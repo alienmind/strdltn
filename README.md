@@ -31,6 +31,8 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 - **Faders**: a strip per part of the song you play, with faders, level meters, mute, solo,
   sidechain cables you drag, and drag-and-drop from the Browser to add new tracks. Every
   change is plain Strudel code.
+- **Arrangement**: the song's `arrange()` sections on a timeline, a lane per part with a clip
+  where it plays, and a Session grid that launches a section on the next bar.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
@@ -462,7 +464,7 @@ plays or stops.
 | `strdltn.samplesFolder` | The folder of your own samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
-| `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
+| `strdltn.panels.autoHide` | Hide the Faders, Devices, Arrangement and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |
 | `strdltn.experimental.fm1Flash` | Experimental (off by default, USE AT YOUR OWN RISK): enable USB-MIDI SysEx flashing of `.fwsc` firmwares to M-VAVE FM-1 hardware. No responsibility for damaged hardware |
 

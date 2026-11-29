@@ -29,7 +29,7 @@ export const Root = () => (
     calculateMetadata={async () => {
       const take = await json<ShowcaseProps>('manifest.json');
       // The video is as big as the page the take was laid out at (2560x1440 by default).
-      return { durationInFrames: take.frames.length, width: take.window.w, height: take.window.h, props: take };
+      return { durationInFrames: take.durationInFrames ?? take.frames.length, width: take.window.w, height: take.window.h, props: take };
     }}
   />
   <Composition

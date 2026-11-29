@@ -207,7 +207,9 @@ the take into `tmp/showcase/`; `video/src/Showcase.tsx` puts it together (`pnpm 
 `strdltn-showcase.mp4` of the release v0.5.0, and `doc/ABOUT.md` plays it in a `<video>` tag with the poster
 `doc/screenshot-showcase.png`. GitHub serves release assets as `application/octet-stream` with `attachment`, but
 answers range requests, and Chrome plays the address inline (checked on 2026-11-28). A new take replaces the asset
-and the poster. The full method,
+and the poster. Retaken on 2026-11-29 with 0.6.0 (`pnpm showcase`, one runner): 206.8 s at 1920x1200, the song peaked at
+0.748 (-2.5 dB); the master is 111 MB, the 1280x800 web copy 18 MB, now the asset `strdltn-showcase.mp4` of the
+release v0.6.0, and the poster a 1280x800 frame at 2:30. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
 one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`); a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter

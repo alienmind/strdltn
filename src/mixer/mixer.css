@@ -308,6 +308,15 @@ button:disabled { cursor: default; opacity: .35; }
 	color: var(--vscode-descriptionForeground);
 }
 .strip.master .meter-scale span { left: 37px; }
+/* The dB numbers once, on Master: on every strip they were the same column of numbers eleven times.
+   The tick marks stay on every meter. */
+.strip:not(.master) .meter-scale { display: none; }
+.strips:not(.any-open) .fader.metered .blank { display: none; }
+/* A low panel: the scope gives its height to the meters, and the cables need less room. */
+@media (max-height: 320px) {
+	.strip .scope-box { display: none; }
+	.strips { padding-bottom: 64px; }
+}
 .meter-well canvas.meter { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--vscode-descriptionForeground); font-family: var(--vscode-font-family); }
 .fader.metered .meter-well input {
 	position: absolute;

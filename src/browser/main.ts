@@ -107,7 +107,9 @@ const record = (options?: { replace?: boolean }) => {
 };
 const DEFAULT_SPLIT_RATIO = 0.42;
 /** Below this sidebar width (px), collapse two-column split back to stacked accordion. */
-const SPLIT_MIN_WIDTH = 280;
+// Two columns only where both can show names: at 280 px a 300 px side bar (VS Code's
+// default) split, and the Library cut every name to "So..." and "Dr..." (UX review, 2026-11-29).
+const SPLIT_MIN_WIDTH = 440;
 let splitRatio = typeof saved?.splitRatio === 'number' ? Math.max(0.25, Math.min(0.65, saved.splitRatio)) : DEFAULT_SPLIT_RATIO;
 let isSplit = false;
 

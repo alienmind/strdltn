@@ -349,7 +349,7 @@ song plays.
   Capture: Cropped Mixer bottom panel (~1440x360).
   Workspace / Song: template/demo.strudel playing.
   UI State:
-    - Left utility column visible (blue > and < unfold/fold buttons, Reset MIDI Mappings, Show MIDI Mappings, Show MIDI Routing).
+    - Top bar of the Mixer visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with active stereo green meter and peak dB readout.
     - Chain strips side by side (kick, bass unfolded showing inner blue faders, pad, hats, vocals, etc.), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
   Must show: Master strip, unfolded inner blue faders, stereo level meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.

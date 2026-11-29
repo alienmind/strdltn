@@ -53,12 +53,18 @@ const foldAll = (open: boolean) => {
 	keep();
 	draw();
 };
-tool('Expand', 'Expand every strip: all their sliders', () => foldAll(true)).classList.add('accent');
-tool('Collapse', 'Collapse every strip to its gain', () => foldAll(false)).classList.add('accent');
+// One button that does what is not done yet: two accented buttons for a rare action shouted over the strips.
+const allOpen = () => !!model?.chains.length && model.chains.every((chain) => unfolded.has(chain.name));
+const foldButton = tool('Expand all', '', () => foldAll(!allOpen()));
+const updateFoldButton = () => {
+	const open = allOpen();
+	foldButton.textContent = open ? 'Collapse all' : 'Expand all';
+	foldButton.title = open ? 'Fold every strip to its gain fader' : 'Unfold every strip: all its sliders';
+	foldButton.disabled = !model?.chains.length;
+};
 const saveColorsBtn = tool('Save Colors', 'Write auto-assigned // @color comments into the song for chains without one', () => post({ type: 'assignColors' }));
 tool('MIDI Mappings', 'Every knob mapped in this song: its CC and the line it moves', () => showMappings(true));
 const resetMappings = tool('Reset MIDI', 'Take every .knob(...) and the knob snippet out of the song. Ctrl+Z in the editor brings them back', () => post({ type: 'unmapKnobs' }));
-tool('MIDI Routing', 'The cables that route MIDI instruments. Not built yet (doc/TODO.md)');
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
@@ -287,6 +293,10 @@ function draw(): void {
 	staleNote.title = error ?? '';
 	strips.classList.toggle('old', !!error);
 	strips.querySelectorAll('.strip, .empty').forEach((node) => node.remove());
+	updateFoldButton();
+	// The empty label rows under a meter are there to line it up with the sliders of an unfolded strip.
+	// With every strip folded nothing needs lining up, and the rows only took height from the meters.
+	strips.classList.toggle('any-open', !!model?.chains.some((chain) => unfolded.has(chain.name)) || unfolded.has(MASTER));
 	strips.appendChild(masterStrip(model));
 	if (!model) {
 		strips.appendChild(el('div', 'empty', song ? '' : 'Open a .strudel file to see its chains here.'));

@@ -302,7 +302,7 @@ Live does: one strip per part of the song.
   Capture: Cropped Mixer bottom panel (~1440x360).
   Workspace / Song: template/demo.strudel playing.
   UI State:
-    - Left utility column visible (blue > and < unfold/fold buttons, Reset MIDI Mappings, Show MIDI Mappings, Show MIDI Routing).
+    - Top bar of the Mixer visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with stereo green meter and peak dB readout.
     - Chain strips side by side (with bass unfolded to show inner blue faders), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
   Must show: Master strip, unfolded inner blue faders, stereo meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
@@ -365,15 +365,16 @@ kick's jack to every strip on those orbits.
 
 ### The column of buttons
 
-Left of the strips:
+In the bar above the strips:
 
 | Button | Does |
 |---|---|
-| `>` (blue) | Unfolds every strip, the Master included |
-| `<` (blue) | Folds every strip back to its gain |
-| Reset MIDI Mappings | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Grey when there is none |
-| Show MIDI Mappings | A window with every mapped knob (section 6) |
-| Show MIDI Routing | Not available yet |
+| Expand all / Collapse all | Unfolds every strip with all its sliders, or folds every strip back to its gain |
+| Save Colors | Writes the automatic track colors into the song as `// @color` comments |
+| MIDI Mappings | A window with every mapped knob (section 6) |
+| Reset MIDI | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Grey when there is none |
+
+The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 
 ### Placing the Mixer
 

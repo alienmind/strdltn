@@ -207,6 +207,16 @@ exports.list = [
 					await sleep(1500);
 					await click(knob(1), { double: true });
 				},
+				// Fold two panels: their screens go and their knobs stay. Then open them again.
+				async () => {
+					await click({ css: '.panel header .fold', nth: 0 });
+					await sleep(500);
+					await click({ css: '.panel header .fold', nth: 1 });
+					await sleep(2000);
+					await click({ css: '.panel header .fold', nth: 0 });
+					await sleep(400);
+					await click({ css: '.panel header .fold', nth: 1 });
+				},
 			]);
 		},
 	},

@@ -1656,7 +1656,9 @@ whether the editor holds the same, and whether the file kept its line endings.
   `strdltn-<version>-<target>.vsix`.
 - `release` (on tags `v*`): verifies the tag matches `package.json`, creates a GitHub release
   with all `.vsix` files and `strdltn-manual.pdf`, and publishes the universal `.vsix` alone to
-  the VS Code Marketplace (publisher `alienmind`) when the repository has the secret `VSCE_PAT`.
+  the VS Code Marketplace (publisher `alienmind`) with trusted publishing: no secret, the job's
+  OIDC token (`id-token: write`) traded by `vsce publish --oidc`, allowed by a policy on the
+  publisher for `alienmind/strdltn` and `ci.yml`.
 
 The integration test does not run in CI yet.
 

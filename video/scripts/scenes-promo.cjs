@@ -173,7 +173,14 @@ exports.list = [
 			// Play brings the Faders view to the front: wait for that, then the Visuals tab, where the stage plays.
 			await sleep(1800);
 			await click({ in: 'workbench', css: '.part.panel .action-item', text: 'strdltn::Visuals' });
-			await cmd('strdltn.visuals.focus');
+			// The stage starts a few seconds after Play and then brings the Faders view forward again: Visuals is put
+			// back in front through that (a take on 2026-11-29 showed the Faders view all scene long).
+			void (async () => {
+				for (let i = 0; i < 12; i++) {
+					await sleep(400);
+					await cmd('strdltn.visuals.focus');
+				}
+			})();
 			await zoom({ region: 'panel' }, 0);
 			await at(S - 0.3);
 		},
@@ -210,6 +217,8 @@ exports.list = [
 		id: '08-files',
 		before: async ({ cmd, vscode, ws, sleep }) => {
 			const path = require('path');
+			// The recording's notification of 07 stays otherwise.
+			await cmd('notifications.clearAll').then(undefined, () => undefined);
 			await cmd('workbench.view.explorer');
 			await cmd('revealInExplorer', vscode.Uri.file(path.join(ws, 'samples')));
 			await cmd('revealInExplorer', vscode.Uri.file(path.join(ws, 'lib')));

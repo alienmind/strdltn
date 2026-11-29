@@ -53,7 +53,7 @@ export class SynthsGallery implements vscode.Disposable {
 			this.post({ type: 'tab', tab });
 			return;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.synthsGallery', 'Synths Gallery', vscode.ViewColumn.Active, {
+		const panel = vscode.window.createWebviewPanel('strdltn.synthsGallery', 'strdltn::Synths Gallery', vscode.ViewColumn.Active, {
 			retainContextWhenHidden: true,
 		});
 		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');

@@ -92,8 +92,9 @@ extension)". The sound comes out of your browser. MIDI works on desktop VS Code 
 |---|---|
 | Activity bar, the [str]dltn icon | Opens the side bar with the Browser: Controls, Library, Contents and Reference |
 | Editor area | Your `.strudel` files, in the Strudel editor or the native VS Code editor |
-| Bottom panel, Mixer tab | A strip per part of the song in front |
-| Bottom panel, Devices tab | A panel per firmware synth that plays |
+| Bottom panel, strdltn::Mixer tab | A strip per part of the song in front |
+| Bottom panel, strdltn::Devices tab | A panel per firmware synth that plays |
+| Bottom panel, strdltn::Visuals tab | The visuals of a song played from the native editor |
 | Status bar, right | What the song in front does: playing, stopped, error. A click plays or stops |
 
 The editor's title bar has Play (green), Stop (red) and the button that switches between the
@@ -174,7 +175,7 @@ The native editor shows the same three aligned **M / S / C** line action badges 
 line numbers. Hover a badge for one-click **M** (Mute), **S** (Solo) and **C** (MIDI Capture)
 links, or right click a line number for the same actions.
 
-The stage's place is the setting `strdltn.stage.position`.
+The stage plays in the **strdltn::Visuals** tab of the bottom panel, next to the Mixer and Devices tabs. It keeps playing while another tab is in front. Playing another file in the native editor moves the stage to that file.
 
 ### Playing and stopping
 
@@ -600,7 +601,6 @@ On a Mac, Cmd in place of Ctrl.
 |---|---|
 | `strdltn.editor.theme` | The color theme of the Strudel editor, one of strudel.cc's |
 | `strdltn.editor.fontFamily`, `strdltn.editor.fontSize` | Its font. Empty and 0 take your VS Code editor's |
-| `strdltn.stage.position` | Where the stage opens beside the native editor |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.firmwareFolder` | The folder of your firmwares. Default `firmware` |

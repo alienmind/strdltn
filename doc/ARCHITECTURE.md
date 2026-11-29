@@ -91,7 +91,7 @@ message.
 | Layout | Where | What shows |
 |---|---|---|
 | `editor` | Custom editor tab for the `.strudel` file | Code in CodeMirror, widgets inline in the text |
-| `stage` | Panel below the native text editor (`strdltn.stage.position`) | No code. Widgets in a dock, global visuals behind |
+| `stage` | strdltn::Visuals, in the bottom panel (`src/extension/visuals.ts`) | No code. Widgets in a dock, global visuals behind |
 
 The toggle command (`strdltn.toggleMode`, title bar button, Ctrl+Alt+M) runs
 `vscode.openWith` on the same file with the other editor type. Opening the Strudel
@@ -895,15 +895,18 @@ stage. The test sends commands, which is not a key press.
 
 ## The stage
 
-The stage opens below the code by default, so the code keeps the whole width of the
-window. VS Code has no "below" for a new panel: `ViewColumn` only knows columns side by
-side. So `openStage` runs `workbench.action.newGroupBelow`, which splits an empty group
-off under the code and makes it active, creates the panel there (`ViewColumn.Active`),
-and then gives the focus back to the code with `showTextDocument`. A second play while
-this runs waits for the same stage instead of opening another. With
-`strdltn.stage.position` set to `beside` the stage opens to the right of the code, as it
-did before. Either way the user can drag it anywhere. Seen in the screenshot of
-`pnpm test:quick` in VS Code 1.147: the stage under the code, the cursor in the code.
+The stage plays in strdltn::Visuals, a webview view in the bottom panel next to
+strdltn::Mixer and strdltn::Devices (`VisualsView`, `src/extension/visuals.ts`). It used to
+open as an editor tab in a group split off under the code (`workbench.action.newGroupBelow`),
+with `strdltn.stage.position` for beside; the maintainer found a panel of visuals among the
+editors out of place (2026-11-29), and the setting is gone. A Session takes a
+`SessionSurface`, which an editor tab (`WebviewPanel`) is and a lease of the Visuals view
+(`VisualsSurface`) also is: disposing the lease ends that stage, not the view. One view, so
+one stage at a time: playing another native file takes the view over and the stage before
+stops. The view keeps its page while another panel tab is in front
+(`retainContextWhenHidden`), so the song keeps playing. Showing the view for the first time
+takes the focus; `openStage` gives it back to the code with `showTextDocument`. A second play
+while this runs waits for the same stage instead of opening another.
 
 ## Typing `//` over a selection
 

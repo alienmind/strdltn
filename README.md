@@ -308,7 +308,7 @@ playing. Hydra visuals work too.
 
 A button in the title bar switches the same file to the native VS Code editor, for
 bigger edits with your own keys and extensions. Press play there and a
-stage opens below the code with the visuals of the song. Each is named from your code:
+stage opens in the strdltn::Visuals tab of the bottom panel, next to the Mixer, with the visuals of the song. Each is named from your code:
 the name of the pattern (`$kick:`), the name of a variable, the comment above the line,
 or the code itself. The sliders are faders in the Mixer.
 

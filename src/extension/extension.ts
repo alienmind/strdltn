@@ -29,12 +29,12 @@ import { saveAudio } from './render';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import { SnippetLibrary } from './snippets';
 import { WelcomeScreen } from './welcome';
+import { VISUALS_VIEW, VisualsView } from './visuals';
 
 /** `git describe` of the checkout this bundle was built from. Set by scripts/build.mjs. */
 declare const __BUILD__: string;
 
 const EDITOR_VIEW_TYPE = 'strdltn.editor';
-const STAGE_VIEW_TYPE = 'strdltn.stage';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
 export interface StrdltnApi {
@@ -137,6 +137,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const midi = new MidiBridge(context.asAbsolutePath('dist'), output);
 	context.subscriptions.push(midi);
 	const snippets = new SnippetLibrary();
+	const visuals = new VisualsView();
 	const songs = new SongList();
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
@@ -275,7 +276,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
 	// waits an answer for. A new page asks for frames again.
 	const devices = new DevicesView(context, output, (text) => insertText(text));
-	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'Mixer', contextKey: 'strdltn.mixerFloating' });
+	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Mixer', contextKey: 'strdltn.mixerFloating' });
 	const diagnostics = vscode.languages.createDiagnosticCollection('strdltn');
 	// Right side, beside the language of the file: it is about the file in front.
 	const status = vscode.window.createStatusBarItem('strdltn.status', vscode.StatusBarAlignment.Right, 101);
@@ -389,6 +390,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
 		vscode.window.registerWebviewViewProvider('strdltn.mixer', mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.window.registerWebviewViewProvider('strdltn.devices', devices),
+		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
+		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.commands.registerCommand('strdltn.mixer.float', () => mixerPlace.float()),
 		vscode.commands.registerCommand('strdltn.mixer.dock', () => mixerPlace.dock()),
 		diagnostics,
@@ -961,25 +964,15 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	}
 
 	/**
-	 * Opens the stage of a file: below the code by default, or beside it
-	 * (`strdltn.stage.position`). VS Code has no "below" for a new panel, so an empty
-	 * group is split off under the code first and the stage is created in it. Then the
-	 * focus goes back to the code. The user can drag the stage anywhere after that.
+	 * Opens the stage of a file in strdltn::Visuals, the view in the panel next to the Mixer.
+	 * The stage of another file that had the view stops. The focus goes back to the code.
 	 */
 	async function openStage(editor: vscode.TextEditor): Promise<Session> {
-		const below = vscode.workspace.getConfiguration('strdltn').get('stage.position', 'below') === 'below';
-		if (below) await vscode.commands.executeCommand('workbench.action.newGroupBelow');
-		const name = editor.document.uri.path.split('/').pop();
-		const panel = vscode.window.createWebviewPanel(
-			STAGE_VIEW_TYPE,
-			`Stage: ${name}`,
-			{ viewColumn: below ? vscode.ViewColumn.Active : vscode.ViewColumn.Beside, preserveFocus: !below },
-			{ retainContextWhenHidden: true },
-		);
-		const session = new Session(context, editor.document, panel, 'stage', host);
+		const surface = await visuals.take();
+		const session = new Session(context, editor.document, surface, 'stage', host);
 		sessions.add(session);
 		updateStatus();
-		if (below) await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
+		await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
 		return session;
 	}
 

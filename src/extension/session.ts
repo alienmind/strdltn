@@ -9,6 +9,7 @@ import { scanSamples } from './samples';
 import { isMidiMessage, type MidiBridge } from './midi';
 import type { InsertArgument } from '../shared/context';
 import type { DeviceInfo, DeviceRequest } from '../shared/devices';
+import type { SessionSurface } from './visuals';
 
 /** What a session needs from the extension, and what it tells it. */
 export interface SessionHost {
@@ -98,7 +99,7 @@ export class Session {
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		readonly document: vscode.TextDocument,
-		readonly panel: vscode.WebviewPanel,
+		readonly panel: SessionSurface,
 		readonly mode: Mode,
 		private readonly host: SessionHost,
 	) {

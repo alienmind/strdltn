@@ -76,6 +76,8 @@ export interface StrdltnApi {
 	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };
 	/** Runs the Welcome tab's start-up decision as a start outside a test host would; returns whether it opened. */
 	welcomeStartup(): boolean;
+	/** Whether the Faders, Devices and Visuals views are shown now (`strdltn.showPanels`). */
+	panelsShown(): boolean;
 	/** Handles a message as if the Browser had sent it: a click on a row, a color. */
 	browserMessage(message: FromBrowser): Promise<void>;
 	/** The previews the Browser played without the engine. */
@@ -341,6 +343,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 				void mixerPlace.reveal();
 			} else if (!session.started) playing.delete(session);
 			updateStatus();
+			updatePanels();
 		},
 	};
 	/** The sessions that played at the last state report, to see a song start. */
@@ -581,6 +584,23 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	 * waiting for a click, or an error in the code. It is hidden in a tab that is not a
 	 * Strudel file, unless a song still plays in the background. Then it names that song.
 	 */
+	/**
+	 * `strdltn.showPanels`, the `when` of the Faders, Devices and Visuals views (UX-12): shown while a
+	 * `.strudel` file is in front (Strudel editor or native) or a song plays, hidden on other code, unless
+	 * `strdltn.panels.autoHide` is off. The Strudel editor is a custom editor, so `activeTextEditor` is
+	 * undefined there: the active tab says which file is in front.
+	 */
+	let panelsShown = true;
+	function updatePanels(): void {
+		const autoHide = vscode.workspace.getConfiguration('strdltn').get<boolean>('panels.autoHide', true);
+		const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+		const uri = tab instanceof vscode.TabInputCustom || tab instanceof vscode.TabInputText ? tab.uri : undefined;
+		const strudelInFront = !!uri && uri.path.endsWith('.strudel');
+		const show = !autoHide || strudelInFront || playing.size > 0;
+		panelsShown = show;
+		void vscode.commands.executeCommand('setContext', 'strdltn.showPanels', show);
+	}
+
 	function updateStatus(): void {
 		const native = vscode.window.activeTextEditor;
 		const front = frontSession();
@@ -1097,6 +1117,15 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	void Promise.all([snippets.refresh(), songs.refresh()]).then(() => browser.start());
 	void recallSounds();
 	updateStatus();
+	updatePanels();
+	context.subscriptions.push(
+		vscode.window.tabGroups.onDidChangeTabGroups(() => updatePanels()),
+		vscode.window.tabGroups.onDidChangeTabs(() => updatePanels()),
+		vscode.window.onDidChangeActiveTextEditor(() => updatePanels()),
+		vscode.workspace.onDidChangeConfiguration((event) => {
+			if (event.affectsConfiguration('strdltn.panels.autoHide')) updatePanels();
+		}),
+	);
 	welcome.maybeShowOnStartup();
 
 	return {
@@ -1149,6 +1178,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		controls: () => mixer.lastControls,
 		welcome: () => ({ dismissed: welcome.dismissed, shown: welcome.shown, wouldAutoShow: welcome.wouldAutoShow() }),
 		welcomeStartup: () => welcome.startup(false),
+		panelsShown: () => panelsShown,
 		browserPreviews: () => [...browser.previews],
 		mixer: () => mixer.current(),
 		devices: () => devices.current(),

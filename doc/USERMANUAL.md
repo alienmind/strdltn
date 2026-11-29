@@ -1,6 +1,6 @@
 ---
 title: "[str]dltn Live[code] - User manual"
-subtitle: "Version 0.5"
+subtitle: "Version 0.6"
 ---
 
 ![[str]dltn Live[code]](logo.jpg)
@@ -19,7 +19,9 @@ adds a few things on top:
   colors and tags;
 - the Faders view, with a strip per part of your song, level meters and sidechain cables;
 - MIDI knobs on any slider of your code, with mappings you can list and reset;
-- panels for synth firmwares, each with its own screen and keys;
+- hundreds of synths made for the M-VAVE FM-1, installed with one click, each with its own
+  screen, keys and knobs in the Devices tab;
+- the visuals of a song in their own tab when you use the native editor;
 - recording and rendering to `.wav` and `.mp3`.
 
 This manual walks through everything you can see and do, one part of the screen at a
@@ -52,6 +54,11 @@ its authors.
 [latest release](https://github.com/alienmind/strdltn/releases/latest). In VS Code, open the
 Extensions view, press `...` and choose "Install from VSIX...".
 
+**Welcome.** The first time the extension starts, a Welcome tab opens with a short tour:
+**Play the demo song** opens `demo.strudel` and plays it, and each card has a **Try it**
+button. Tick "Do not show me this again" to keep it closed. It opens by itself only once; the
+home button in the title of the [str]dltn side bar brings it back any time.
+
 **First sound.** Make a file called `song.strudel` and type:
 
 ```
@@ -68,6 +75,18 @@ without a click inside the page; one click is enough.
 project: `demo.strudel` (a full song), `examples/` (songs to learn from, from a first beat
 to full tracks), `lib/` (snippets) and `samples/` (your own sounds). Open the folder in VS
 Code and open `demo.strudel`.
+
+**A clean music profile.** The music folder holds `strdltn.code-profile`, a VS Code profile
+called "Strudel": the extension on, autosave off for songs, and the bottom panel tidied
+(Ports, Comments and Debug Console unpinned, Faders and Devices first). Import it from the
+Welcome tab, or with **Profiles: Import Profile...** in the Command Palette. To open your
+music in it every time, start VS Code with `code --profile "Strudel" <your music folder>`. On
+Windows you can also make `.strudel` files open with it: point the file type at
+`code --profile "Strudel" "%1"`.
+
+**Panels that step aside.** The strdltn::Faders, strdltn::Devices and strdltn::Visuals tabs
+hide while another kind of file is in front and no song plays, and come back with a
+`.strudel` file. The setting `strdltn.panels.autoHide` turns this off.
 
 **In the browser, with nothing installed.** Fork the repository on GitHub, then Code,
 Codespaces, `...`, "New with options", and choose "[str]dltn Live[code] template (released
@@ -127,6 +146,11 @@ Both edit the same file; pick the one that suits the moment.
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
 - **Hydra.** `await initHydra()` draws [Hydra](https://hydra.ojack.xyz) visuals behind the
   code, driven by your pattern.
+- **Track colors.** Every labeled part has a thin color bar beside its lines, the same color
+  as its strip in the Faders view.
+- **Errors.** A mistake in the code shows a message at the bottom of the editor, and the
+  song keeps playing the last version that worked. **Jump to error** selects the line; the
+  message goes away once the code plays again.
 - **Line actions (`M` / `S` / `C`).** Left of the line numbers, every labeled chain line has
   **M** (Mute) and **S** (Solo) buttons, and every line with a `slider(...)` has a **C**
   (MIDI Capture) button — each with a hover tooltip (see section 6). Other lines keep empty
@@ -149,19 +173,19 @@ Both edit the same file; pick the one that suits the moment.
 ### The native editor and the stage
 
 The native editor is plain VS Code: your keys, your extensions, and an
-underline under the exact place of an error. Press play there and a **stage** opens below the
-code with the song's visuals and sliders, each named from your code.
+underline under the exact place of an error. Press play there and the **stage**, with the
+song's visuals and sliders, each named from your code, plays in the **strdltn::Visuals** tab
+of the bottom panel.
 
-![The native VS Code editor with the stage below it showing named visuals, and the Faders view at the bottom](manual/stage.png)
+![The native VS Code editor with the stage playing in the strdltn::Visuals tab of the bottom panel](manual/stage.png)
 <!-- SCREENSHOT SPEC: doc/manual/stage.png
   File: doc/manual/stage.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale).
   Workspace / Song: template/demo.strudel switched to the native VS Code editor (Ctrl+Alt+M) and playing.
   UI State:
     - Upper editor group: native VS Code text editor showing Strudel syntax highlighting and left-margin knob icons.
-    - Lower editor group: Stage panel displaying named visuals/scopes (each labeled from its chain or comment).
-    - Bottom panel: Faders visible with active level meters and strips.
-  Must show: Native VS Code editor on top, Stage with named visuals underneath, Faders in the bottom panel.
+    - Bottom panel: the strdltn::Visuals tab displaying named visuals/scopes (each labeled from its chain or comment).
+  Must show: Native VS Code editor on top, the strdltn::Visuals tab with named visuals in the bottom panel.
 -->
 
 How a visual or a slider on the stage gets its name, first rule that fits:
@@ -197,7 +221,9 @@ Back/Forward history, search, preview toggle, colors and the Built-in switch. **
 and **Reference** pick what you want to see; **Contents** shows it, and is called
 **Results** while you search. A click on anything in the Library or the Reference folds
 Library and Reference so Contents fills the height below Controls; open Library again by
-its header or click Back (`Alt+Left`). Opening Reference folds Library and Contents.
+its header or click Back (`Alt+Left`). Opening Reference folds Library and Contents. In a side
+bar wider than 440 px, Library and Reference sit in a column on the left and Contents on the
+right, with a divider you can drag (a double click resets it).
 
 ![The 4-pane Browser: Controls at top with Play/Stop/Record/Render/Undo/Redo/BPM, Back/Forward and search, Library tree, Contents with chips and details, and Reference](manual/browser.png)
 <!-- SCREENSHOT SPEC: doc/manual/browser.png
@@ -217,14 +243,17 @@ The **Controls** pane at the top of the Browser holds:
 | Control | Does |
 |---|---|
 | Play (green) | Plays the song in front |
+| Counter | Where the song is: bar and beat, with four lights that blink on the beat |
 | Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
 | Record (red circle) | Records what you hear (section 9) |
 | Render (arrow down) | Renders the whole song to a file (section 9) |
 | Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
-| BPM | The tempo. Type a number to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120 |
+| BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
+| LIM | A limiter on the master: on, the mix cannot clip at the speakers |
+| Song bar | The length of the song (from `// @length` or `arrange(...)`), with its sections. A click jumps there while it plays |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
-| Colors and Built-in | Seven color filter dots and the Built-in / Not built-in / All switch |
+| Colors, Built-in and Filter | Seven color filter dots, the Built-in / Not built-in / All switch, and the Filter button. The tags you picked show as pills under them |
 
 ### Search, colors, categories
 
@@ -234,6 +263,11 @@ The **Controls** pane at the top of the Browser holds:
 - **Colors.** Seven dots in Controls. A click shows everything with that color. Right
   click a dot to rename it; the first is "Favorites". The keys 1 to 7 color the selected
   rows, 0 clears.
+- **Filter.** The Filter button opens every tag group of what the list holds: the kind of
+  sound (Kick, Snare, Bass, Pad), the maker of a drum machine, how a synth runs, its
+  repository. A click picks a tag, Ctrl+click adds another of the same group; Clear takes them
+  all off. Close it with Esc or a click outside: only the tags you picked stay on screen, as
+  pills under the colors, and a click on a pill takes it off.
 - **Built-in.** Beside the colors: one click shows only what comes with Strudel, a second
   only what does not (your project and the packs your songs load), a third everything.
 - **Collections.** Save a search with the button in Contents, and it becomes a row here.
@@ -259,24 +293,31 @@ The **Controls** pane at the top of the Browser holds:
 
 - One list of what you picked, with no headings: the part it belongs to (the drum machine,
   the folder) is written after each name.
-- **Tag chips** on top narrow the list. Tags come by themselves from the names (Kick,
-  Snare, Hihat for drums; Bass, Pad, Keys for instruments; the maker of a drum machine;
-  `Runtime/...` for FM-1 synths). Ctrl+click a chip to take several of one group.
+- The **Filter** in Controls narrows the list by tags. Tags come by themselves from the
+  names (Kick, Snare, Hihat for drums; Bass, Pad, Keys for instruments; the maker of a drum
+  machine; how an FM-1 synth runs).
 - **Details** at the bottom: the selected item's tags, its description, a snippet's code, a
   function's parameters and an example, FM-1 Screen/Editor buttons, and seven dots to put it
   in a collection.
+- **Samples and drums show their waveform** in the details, 40 px high: the mouse wheel zooms,
+  a line moves while it plays, and two handles trim it. **Play** hears just the trimmed part;
+  **Insert trimmed** types it with `.begin(...)` and `.end(...)`, or drag that button into
+  the song.
+- The gallery button on Sounds and on FM-1 Synths opens the **Synths Gallery**, a tab with
+  every synth as a card with its picture, to hear, insert or install.
 
 | Do on a row | What happens |
 |---|---|
 | Click a sound or synth | Plays a 1-loop preview with smooth 0.5 s fade-out and clean disposal when the speaker button is on (works even with no song open). Never types |
-| Drag into the editor | Inserts a complete playable `$name:` line with an example pattern and `.gain(slider(...))` (inside `"..."`, only the bare name; dragging an effect function like `lpf` or `room` onto an existing chain appends it to that chain; Available FM-1 synths install first) |
-| Drag onto the Faders view | Highlights the Faders view strip area and appends a new playable `$name:` strip at the bottom of the song |
+| Drag into the Strudel editor | Inserts a complete playable `$name:` line with an example pattern and `.gain(slider(...))` (inside `"..."`, only the bare name; dragging an effect function like `lpf` or `room` onto an existing chain appends it to that chain; Available FM-1 synths install first) |
+| Drag onto the Faders view | Appends a new playable `$name:` strip at the bottom of the song |
 | Enter, or double click | Types the code that plays it at the cursor: `s("bd")`, `s("bd").bank("RolandTR909")`, `note("c3").s("sawtooth")`. Inside a string, only the name |
 | Double click a song or a snippet | Opens its file in the Strudel editor |
 | The second insert button of a song | Types the song's code, without its header, at the cursor |
 | "Insert an example" on a function | Types the function's example from the reference at the cursor |
 | Enter on a snippet | Inserts its code at the cursor |
 | Space | Plays |
+| Drag into the native editor | Not possible: VS Code passes no drop from the Browser to it. Use Enter or the insert button there |
 | Right click | Colors, insert, copy, open, "Edit tags..." |
 
 Every sound and synth — samples, drum machines, oscillators, wavetables, soundfonts,
@@ -304,8 +345,8 @@ Live does: one strip per part of the song.
   UI State:
     - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with stereo green meter and peak dB readout.
-    - Chain strips side by side (with bass unfolded to show inner blue faders), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
-  Must show: Master strip, unfolded inner blue faders, stereo meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
+    - Chain strips side by side, each with its own top color bar (with bass unfolded to show inner faders), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and solid sidechain cables from the kick, each in the color of the strip it plugs into.
+  Must show: Master strip, colored strips, unfolded inner faders, stereo meters with peak dB on Master, M/S, knob buttons, pump meters, and colored ducking cables.
 -->
 
 ### Where the strips come from
@@ -328,6 +369,10 @@ The Faders view reads your code. It never needs the song to play.
   such as `all(x => x.djf(DJ))` that acts on the whole song, or a slider nothing uses at
   all. A slider nothing uses is dimmed and says "not used": it changes nothing until a chain
   uses it.
+- **Track colors.** Each strip has a color bar on top, the same color as the bar beside its
+  lines in the code. A click on it picks another color and writes `// @color <name>` above the
+  chain; **Auto** takes it off. **Save Colors** in the bar writes the automatic colors of every
+  chain into the song.
 - **Every change is code.** A fader writes the number in the code; M, S, G and the cables
   write labels and calls. Ctrl+Z in the editor takes any of them back.
 
@@ -356,14 +401,15 @@ The Faders view reads your code. It never needs the song to play.
 ### Sidechain cables
 
 A chain with `.duck("2:3")` turns orbits 2 and 3 down each time it hits: the classic
-pumping of a kick against a bass. The Faders view draws it as an orange dashed cable from the
-kick's jack to every strip on those orbits.
+pumping of a kick against a bass. The Faders view draws it as a cable from the kick's jack to
+every strip on those orbits, each cable in the color of the strip it plugs into. A cable flashes
+when the kick hits.
 
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
   and the target gets an `.orbit()` of its own if it had none.
 - **Remove one:** drag the cable off by its end.
 
-### The column of buttons
+### The bar above the strips
 
 In the bar above the strips:
 
@@ -375,6 +421,8 @@ In the bar above the strips:
 | Reset MIDI | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Only there when a knob is mapped |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
+The strips always fit the height of the panel: in a low panel the meters get shorter and the
+pump meters are hidden, and below that the strips scroll.
 
 ### Placing the Faders view
 
@@ -460,7 +508,10 @@ Under **Plugins > FM-1 Synths** in the Browser, every FM-1 synth is listed in on
 category divided into **Installed** and **Available** (hover or click **`?`** on `Plugins`
 or `FM-1 Synths` for the technology guide, and click **`+`** or run **strdltn: Manage FM-1
 firmware repositories...** to inspect built-in repos or add custom repository URLs). Every
-row carries a technology badge and can be filtered with `Runtime/...` and `Repo/...` chips:
+row shows the synth's screen picture and a technology badge, and the Filter narrows the list
+by how it runs and by repository. A double click (or **Install** in the details) installs an
+Available synth into `firmware/`; **Download all (N)** installs every synth the list shows, with
+a progress notification you can cancel:
 
 - **`WASM` (VIBE FM `.wasm`):** open-source VIBE FM `.wasm` builds played as
   `s("vibefm1:<id>")` (from `firmware/` or `firmware('https://.../name.wasm')`). `.progNum(55)`
@@ -499,7 +550,7 @@ row carries a technology badge and can be filtered with `Runtime/...` and `Repo/
   Must show: Runtime chips, color-coded WASM / FWSC / MIDI badges, screen thumbnails, and SHRUB details with the Editor button.
 -->
 
-![OBERVAVE playing on two orbits, each with its own live screen, F1-F6 keys and parameter sliders in the Devices tab](manual/devices.png)
+![OBERVAVE playing on two orbits, each with its own live screen, F1-F6 keys and a grid of parameter knobs in the Devices tab](manual/devices.png)
 <!-- SCREENSHOT SPEC: doc/manual/devices.png
   File: doc/manual/devices.png
   Capture: Cropped bottom panel (Devices tab) (~1440x420).
@@ -507,7 +558,7 @@ row carries a technology badge and can be filtered with `Runtime/...` and `Repo/
   UI State:
     - Bottom panel switched to the Devices tab.
     - At least two OBERVAVE panels side by side (orbit 2 bass and orbit 3 pad).
-  Must show: Live 480x320 firmware displays, F1 to F6 soft keys underneath, parameter sliders on the right, and fold/maximize/pop-out buttons in each panel header.
+  Must show: Live firmware displays in their bezels, F1 to F6 soft keys underneath, the grid of parameter knobs with its search box and group tabs, and fold/maximize/pop-out buttons in each panel header.
 -->
 
 The **Devices** tab shows a panel per firmware that plays, one per orbit:
@@ -515,10 +566,20 @@ The **Devices** tab shows a panel per firmware that plays, one per orbit:
 - the firmware's own **screen**, live;
 - its six soft keys **F1 to F6**;
 - the mouse wheel over the screen turns its **DATA** knob;
-- its **parameters** as sliders on the right.
+- its **parameters** as a grid of knobs in the color of its part: drag a knob up or down
+  (Shift for fine steps), double click to reset it, right click to copy it as `.vp(...)` or to
+  insert a slider for it. A search box and group tabs (OSC, FLT, ENV, FX, MIX) find a
+  parameter among hundreds.
 
-Fold a panel with its arrow, fill the view with it, or take it out into a tab of its own.
-Effects on its line, such as `.room()`, do not reach a firmware yet.
+A knob here changes the sound only; the code changes when you copy it in. Fold a panel with
+its arrow, fill the view with it, or take it out into a tab of its own. The header follows the
+part's name and color.
+
+**Effects on a firmware line.** `.lpf()`, `.hpf()`, `.pan()`, `.gain()`, `.room()` and
+`.delay()` on a `vibefm1` or `fm1` line work as on any other sound, and so does the part's
+fader in the Faders view. Two parts that play the same firmware on the same orbit share
+these effects; give them their own orbits to set them apart. A `.fwsc` synth that is too
+heavy for VS Code stops with a message in Output > strdltn: use **Run Native** for it.
 
 ## 9. Recording and rendering
 
@@ -608,6 +669,7 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
 | `strdltn.render.cycles` | Length of a render when the song has no `@length` |
 | `strdltn.render.mp3Bitrate` | Quality of the `.mp3` of Record and Render |
+| `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.midi.debug` | Write every MIDI message to the Output |
 | `strdltn.midi.highPriority` | Raise VS Code's priority while MIDI plays |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown in `Plugins > FM-1 Synths` |

@@ -36,7 +36,20 @@ export class DevicesView implements vscode.WebviewViewProvider {
 		private readonly context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly onInsert?: (text: string) => Promise<void>,
-	) {}
+	) {
+		// The owning chain (its name and color in the header) is matched when the list is sent. A chain
+		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
+		// name (integration test, 2026-11-29): the list goes again a moment after the song's text changes.
+		context.subscriptions.push(
+			vscode.workspace.onDidChangeTextDocument((event) => {
+				if (!event.contentChanges.length || ![...this.lists.keys()].some((session) => session.document === event.document)) return;
+				clearTimeout(this.textTimer);
+				this.textTimer = setTimeout(() => this.send(), 300);
+			}),
+		);
+	}
+
+	private textTimer?: ReturnType<typeof setTimeout>;
 
 	resolveWebviewView(view: vscode.WebviewView): void {
 		const page = this.open(view.webview);

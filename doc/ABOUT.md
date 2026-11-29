@@ -53,6 +53,14 @@ Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Co
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
 
+> **Version 0.6.1**: maintenance. The extension is now `alienmind.strdltn` on the VS Code
+> Marketplace. A folded device panel keeps its knobs and hides only the screen. Two new
+> examples play FM-1 synths: four at once in one song, and SHRUB on a real FM-1 over MIDI. New
+> videos on the release: a 6-minute
+> [walkthrough](https://github.com/alienmind/strdltn/releases/download/v0.6.1/strdltn-walkthrough.mp4)
+> and a tour of the
+> [FM-1 features](https://github.com/alienmind/strdltn/releases/download/v0.6.1/strdltn-fm1.mp4).
+
 > **Version 0.6.0**: a visual overhaul and less on screen. Track colors shared by the code
 > and the **strdltn::Faders** panel (the Mixer, renamed: it holds every fader of a song), solid
 > sidechain cables in the color of the part they duck, a **Filter** popup for the Browser's tags,

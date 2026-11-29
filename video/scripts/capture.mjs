@@ -18,7 +18,7 @@
 // firmwares and the hub's pictures stay warm from one run to the next.
 // Writes tmp/<recording>/captures/<scene>/*.jpg, captures/manifest.json, audio/<scene>-<n>.wav, song/demo.wav.
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
 
@@ -73,6 +73,9 @@ cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWi
 	if (RECORDING === 'walkthrough' && existsSync(techno)) {
 		let text = readFileSync(techno, 'utf8');
 		for (const [name, value] of [['HATS', '.8'], ['ROLL', '.5'], ['BASS', '.8'], ['ACID', '.6']]) text = text.replace(`const ${name} = slider(0,`, `const ${name} = slider(${value},`);
+		// With everything up it peaks at 3.5 of full scale (take of 2026-11-29), and the recorder writes 16-bit WAV,
+		// which cuts everything above 1: the whole mix a quarter down.
+		text = text.replace('all(x => x.djf(DJ))', 'all(x => x.djf(DJ).postgain(.25))');
 		writeFileSync(techno, text);
 	}
 }
@@ -688,7 +691,11 @@ try {
 				console.log(`[${body.op}] failed:`, error?.message ?? error);
 				result = { error: String(error?.message ?? error) };
 			}
-			writeFileSync(join(signals, want.replace(/\.req$/, '.res')), JSON.stringify(result ?? null));
+			// Written whole, then renamed: the driver reads a .res as soon as it exists, and once read half of one
+			// ("Unexpected end of JSON input", take of 2026-11-29).
+			const res = join(signals, want.replace(/\.req$/, '.res'));
+			writeFileSync(`${res}.tmp`, JSON.stringify(result ?? null));
+			renameSync(`${res}.tmp`, res);
 		}
 		await sleep(30);
 	}

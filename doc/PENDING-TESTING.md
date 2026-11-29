@@ -13,6 +13,7 @@ Target: **desktop VS Code, Extension Development Host launched with F5**, worksp
 |---|---|---|---|
 | 1 | Filter popup | Search `bd`, click **Filter** at the end of the color row, pick `Drums: Kick` and Ctrl+click two makers, then close the popup (Esc or a click outside) | The popup lists every tag group over the Browser; after closing, only the three picked tags show as pills under the colors and the button says `Filter (3)`; clicking a pill takes it off; Results has no chip block any more |
 | 2 | Drag cancelled | Start dragging a Browser row over the Strudel editor and press Esc before letting go; also drag a row and let go back on the Browser | Nothing is inserted in either case |
+| 3 | Welcome from the side bar | Close the Welcome tab, then click the home icon in the title bar of the [str]dltn Live[code] side bar | The Welcome tab opens again |
 
 ## Mixer and Editor
 

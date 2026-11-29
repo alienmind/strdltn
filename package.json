@@ -255,6 +255,11 @@
 			],
 			"view/title": [
 				{
+					"command": "strdltn.openWelcome",
+					"when": "view == strdltn.browser",
+					"group": "navigation@1"
+				},
+				{
 					"command": "strdltn.refreshBrowser",
 					"when": "view == strdltn.browser",
 					"group": "navigation@2"

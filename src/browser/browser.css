@@ -1065,9 +1065,10 @@ svg {
 	background: #000;
 }
 
+/* Shown on hover or on the picked row only: always there, they crowded the names of a narrow Library. */
 .nav-row .info-btn {
 	flex: none;
-	display: inline-flex;
+	display: none;
 	align-items: center;
 	justify-content: center;
 	width: 15px;
@@ -1079,6 +1080,11 @@ svg {
 	color: var(--vscode-descriptionForeground);
 	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .45));
 	opacity: 0.7;
+}
+.nav-row:hover .info-btn,
+.nav-row.active .info-btn,
+.nav-row:focus-within .info-btn {
+	display: inline-flex;
 }
 .nav-row .info-btn:hover { opacity: 1; color: var(--vscode-foreground); border-color: var(--vscode-focusBorder); }
 
@@ -1560,7 +1566,6 @@ svg {
 }
 
 .info-btn.gallery-btn {
-	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	padding: 0;

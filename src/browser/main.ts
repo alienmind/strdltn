@@ -269,10 +269,6 @@ function setFilterOpen(open: boolean): void {
 	colorbar.querySelector('.filter-button')?.classList.toggle('open', open);
 }
 const nav = libraryPane.body.appendChild(el('div', 'nav'));
-// The user manual of the latest release, at the foot of the Library (the maintainer, 2026-11-22).
-const manual = libraryPane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
-manual.title = 'Opens the user manual of the latest release in your browser';
-manual.addEventListener('click', () => post({ type: 'openManual' }));
 const chips = filterPop.appendChild(el('div', 'chips'));
 const resultbar = contentsPane.body.appendChild(el('div', 'resultbar'));
 const resultsBox = contentsPane.body.appendChild(el('div', 'results'));
@@ -280,6 +276,11 @@ resultsBox.tabIndex = 0;
 const spacer = resultsBox.appendChild(el('div', 'spacer'));
 const details = contentsPane.body.appendChild(el('div', 'details'));
 const referenceNav = referencePane.body.appendChild(el('div', 'nav'));
+// The user manual of the latest release, under the Reference: it is reference too (the maintainer,
+// 2026-11-29; it sat at the foot of the Library before).
+const manual = referencePane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
+manual.title = 'Opens the user manual of the latest release in your browser';
+manual.addEventListener('click', () => post({ type: 'openManual' }));
 
 /**
  * The fold rules the maintainer asked for (2026-11-25 and 2026-11-26). Controls stays open unless folded by its own

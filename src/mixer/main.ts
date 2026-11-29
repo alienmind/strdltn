@@ -718,6 +718,14 @@ function report(): void {
 				faders: strip.querySelectorAll('.fader').length,
 			})),
 			cables: cables.count(),
+			cableColors: [...cables.svg.querySelectorAll<SVGPathElement>('.cable.sidechain path.cable-wire')].map((path) => getComputedStyle(path).stroke),
+			fits: (() => {
+				const area = strips.getBoundingClientRect();
+				return [...strips.querySelectorAll<HTMLElement>('.strip')].every((strip) => {
+					const foot = strip.querySelector('footer') ?? strip;
+					return foot.getBoundingClientRect().bottom <= area.bottom + 0.5 && strip.scrollHeight <= strip.clientHeight + 1;
+				});
+			})(),
 		}),
 	);
 }

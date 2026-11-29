@@ -247,12 +247,31 @@ let nativeRunning = new Set<string>();
 let flashEnabled = false;
 // The colors and the Built-in button, right under the search: they filter like it does.
 const colorbar = controlsPane.body.appendChild(el('div', 'colorbar'));
+// The tags picked in the Filter popup, as pills under the colors: only these stay on screen
+// (the maintainer, 2026-11-29: every tag group over Results was too much).
+const activeTags = controlsPane.body.appendChild(el('div', 'active-tags'));
+// The Filter popup: every tag group of what the other filters leave. Opened from the colorbar.
+const filterPop = controlsPane.body.appendChild(el('div', 'filter-pop'));
+filterPop.hidden = true;
+const filterHead = filterPop.appendChild(el('div', 'filter-head'));
+filterHead.appendChild(el('span', 'filter-title', 'Filter'));
+const filterClear = filterHead.appendChild(el('button', 'chip more', 'Clear'));
+filterClear.title = 'Take off every tag';
+filterClear.addEventListener('click', () => setFilter({ chips: [] }));
+filterHead.appendChild(button('close', 'Close (Esc)', () => setFilterOpen(false)));
+let filterOpen = false;
+
+function setFilterOpen(open: boolean): void {
+	filterOpen = open;
+	filterPop.hidden = !open;
+	colorbar.querySelector('.filter-button')?.classList.toggle('open', open);
+}
 const nav = libraryPane.body.appendChild(el('div', 'nav'));
 // The user manual of the latest release, at the foot of the Library (the maintainer, 2026-11-22).
 const manual = libraryPane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
 manual.title = 'Opens the user manual of the latest release in your browser';
 manual.addEventListener('click', () => post({ type: 'openManual' }));
-const chips = contentsPane.body.appendChild(el('div', 'chips'));
+const chips = filterPop.appendChild(el('div', 'chips'));
 const resultbar = contentsPane.body.appendChild(el('div', 'resultbar'));
 const resultsBox = contentsPane.body.appendChild(el('div', 'results'));
 resultsBox.tabIndex = 0;
@@ -478,6 +497,7 @@ function update(): void {
 	previewButton.title = preview ? 'Preview on click is ON. Press to turn it off' : 'Preview on click is OFF. Press to turn it on';
 	drawHistory();
 	drawNav();
+	drawActiveTags();
 	const shown = drawChips();
 	results = filterItems(scoped(items, filter), filter, user);
 	drawPanes();
@@ -485,7 +505,7 @@ function update(): void {
 	drawResultbar();
 	drawRows();
 	drawDetails();
-	post({ type: 'state', filter, results: results.length, rows: rows.length, chips: shown, panes: { ...panes } });
+	post({ type: 'state', filter, results: results.length, rows: rows.length, chips: shown, panes: { ...panes }, filterOpen, activeTags: activeTags.childElementCount });
 }
 
 function section(id: string, title: string, body: (into: HTMLElement) => void): HTMLElement {
@@ -528,6 +548,26 @@ function drawColorbar(): void {
 				? 'Only what comes with Strudel. Click: only what does not (your project, the packs it loads)'
 				: 'Only your project and the packs it loads. Click: everything';
 	builtin.addEventListener('click', () => setFilter({ builtin: filter.builtin === undefined ? true : filter.builtin ? false : undefined, place: undefined }));
+	const picked = filter.chips.length;
+	const filterButton = colorbar.appendChild(el('button', `chip filter-button${picked ? ' on' : ''}${filterOpen ? ' open' : ''}`));
+	filterButton.innerHTML = icon('tag');
+	filterButton.appendChild(el('span', '', picked ? `Filter (${picked})` : 'Filter'));
+	filterButton.title = 'Filter by tags: kind, maker, runtime, repository, creator...';
+	filterButton.addEventListener('click', () => setFilterOpen(!filterOpen));
+}
+
+/** The picked tags as pills under the colors; a click takes one off. */
+function drawActiveTags(): void {
+	activeTags.replaceChildren();
+	activeTags.hidden = !filter.chips.length;
+	for (const tag of filter.chips) {
+		const slash = tag.indexOf('/');
+		const pill = activeTags.appendChild(el('button', 'chip on active-tag'));
+		pill.appendChild(el('span', 'tag-group', `${tag.slice(0, slash)}:`));
+		pill.appendChild(el('span', '', ` ${tag.slice(slash + 1)} \u00d7`));
+		pill.title = `${tag}. Click to take it off`;
+		pill.addEventListener('click', () => toggleChip(tag, true));
+	}
 }
 
 function drawNav(): void {
@@ -1337,11 +1377,20 @@ function closeMenu(): void {
 }
 
 function closePopups(): void {
+	setFilterOpen(false);
 	closeMenu();
 	closePopover();
 	dialog?.remove();
 	dialog = undefined;
 }
+
+// A click outside the Filter popup and its button closes it.
+document.addEventListener('mousedown', (event) => {
+	if (!filterOpen) return;
+	const target = event.target as HTMLElement | null;
+	if (target?.closest('.filter-pop') || target?.closest('.filter-button')) return;
+	setFilterOpen(false);
+});
 
 document.addEventListener('mousedown', (event) => {
 	if (!popover || !popoverPinned) return;
@@ -1491,6 +1540,7 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			return update();
 		case 'stage': {
 			Object.assign(panes, message.panes ?? {});
+			if (message.filterOpen !== undefined) setFilterOpen(message.filterOpen);
 			update();
 			const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
 			if (index >= 0) moveCursor(index, false);

@@ -66,7 +66,7 @@ export type ToBrowser =
 	/** The filter changed in another view, or by a command. `open` opens headings in Results, for the integration test. */
 	| { type: 'filter'; filter: BrowserFilterState; show?: boolean }
 	/** For the pictures of the manual: opens and folds panes, and selects one row so the details show it. */
-	| { type: 'stage'; panes?: Partial<BrowserPanes>; select?: string };
+	| { type: 'stage'; panes?: Partial<BrowserPanes>; select?: string; filterOpen?: boolean };
 
 export type FromBrowser =
 	| { type: 'ready' }
@@ -107,7 +107,7 @@ export type FromBrowser =
 	/** Ctrl+F in a view without a search field: the Library's field gets the cursor. */
 	| { type: 'focusSearch' }
 	/** What Results shows now. The integration test reads it. */
-	| { type: 'state'; filter: BrowserFilterState; results: number; rows: number; chips: number; panes: BrowserPanes }
+	| { type: 'state'; filter: BrowserFilterState; results: number; rows: number; chips: number; panes: BrowserPanes; filterOpen: boolean; activeTags: number }
 	| { type: 'log'; message: string }
 	/** The user started dragging a Browser row (`trim`: the `.begin().end()` of a trimmed sample). The host keeps it for the drop relay. */
 	| { type: 'dragItem'; id: string; index?: number; trim?: string }

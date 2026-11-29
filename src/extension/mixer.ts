@@ -130,6 +130,14 @@ export class MixerView implements Surface {
 		return { song: this.document && vscode.workspace.asRelativePath(this.document.uri), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopeFrames, lastScopes: this.lastScopes, meterPeaks: { ...this.meterPeaks } };
 	}
 
+	/** A message as the Mixer's page would send it. For the integration test. */
+	receive(message: FromMixer): void {
+		this.handle(message);
+	}
+
+	/** What Music Controls were sent last. For the integration test. */
+	lastControls?: ControlsState;
+
 	/** Unfolds the named strips and folds the others, and returns what the page reports after it has drawn. */
 	async show(unfold: string[]): Promise<Extract<FromMixer, { type: 'state' }> | undefined> {
 		// A view that was just opened reports its first draw, before the model arrives. Wait for
@@ -236,7 +244,7 @@ export class MixerView implements Surface {
 		const stack = this.document ? this.stackOf(this.document) : undefined;
 		const arrangement = this.document ? this.arrangementOf(this.document) : { sections: [] };
 		const hasError = !!this.error || (this.document ? !!this.actions.hasError?.(this.document) : false);
-		this.actions.controls({
+		this.lastControls = {
 			song,
 			known: !!this.model,
 			tempo: this.model?.tempo && { bpm: this.model.tempo.bpm },
@@ -249,7 +257,8 @@ export class MixerView implements Surface {
 			lengthCycles: arrangement.lengthCycles,
 			sections: arrangement.sections,
 			limiter: this.actions.limiterEnabled?.() ?? false,
-		});
+		};
+		this.actions.controls(this.lastControls);
 	}
 
 	private handle(message: FromMixer): void {

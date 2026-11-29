@@ -293,6 +293,33 @@ export async function run(): Promise<void> {
 			global: mixer.model.global.length,
 		};
 		steps.mixerFolded = await api.mixerShow([]);
+		// Every sidechain cable in its own color (the color of the strip it plugs into), and every strip whole in the panel.
+		steps.mixerCables = (() => {
+			const state = api.mixer().state;
+			const colors = state?.cableColors ?? [];
+			return { cables: state?.cables, colors, distinct: new Set(colors).size, fits: state?.fits };
+		})();
+		// Music Controls while demo.strudel plays: the arrangement, then a seek back by the arrangement bar, then the limiter.
+		{
+			const controls = () => api.controls();
+			await until(() => (controls()?.clock?.cycle ?? 0) > 6, 20000);
+			const before = controls()?.clock?.cycle;
+			await api.browserMessage({ type: 'seek', cycle: 2 });
+			await sleep(1500);
+			const after = controls()?.clock?.cycle;
+			await api.browserMessage({ type: 'limiter', on: true });
+			await sleep(800);
+			const limiterOn = controls()?.limiter;
+			await api.browserMessage({ type: 'limiter', on: false });
+			await sleep(500);
+			steps.controlsWhilePlaying = {
+				lengthCycles: controls()?.lengthCycles,
+				sections: controls()?.sections?.map((s) => `${s.label}@${s.start}+${s.cycles}`),
+				seek: { before, after, landed: before !== undefined && after !== undefined && after >= 2 && after < 4.5 },
+				limiterOn,
+				limiterOff: controls()?.limiter,
+			};
+		}
 		await sleep(800);
 		await shot('mixer');
 		steps.mixerBass = await api.mixerShow(['bass']);
@@ -365,6 +392,106 @@ export async function run(): Promise<void> {
 			save();
 		}
 
+		// 2a3c. Browser drops by the drop relay, and Render with the limiter on, on a scratch song in the Strudel editor.
+		// A real drag never reaches the editor (see "Drop relay" in doc/ARCHITECTURE.md), so the test sends what the
+		// pages send: the Browser's dragItem and dragEnd, and the editor's or Mixer's pointerEnter.
+		{
+			const uri = vscode.Uri.joinPath(folder, 'zz-relay-test.strudel');
+			const song = '// relay test, written by the integration test and deleted after it\n// @length 2\nsetcpm(240/4)\n$hats: s("hh*8").gain(slider(0.5, 0, 1))\n';
+			await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(song));
+			const results: Record<string, unknown> = {};
+			const made: vscode.Uri[] = [];
+			try {
+				await vscode.commands.executeCommand('vscode.openWith', uri, EDITOR);
+				await until(() => has('editor', uri, 'local samples'), 30000);
+				const lines = async () => (await textLf(uri)).split('\n').filter((line) => line.startsWith('$')).length;
+				const drag = async (id: string, end: () => Promise<void>, trim?: string) => {
+					const before = await lines();
+					const at = (await textLf(uri)).length;
+					await api.browserMessage({ type: 'dragItem', id, trim });
+					await end();
+					const enter = () => api.editorMessage(uri, { type: 'pointerEnter', offset: at });
+					return { before, enter };
+				};
+				// Let go outside the Browser, then the pointer comes into the editor: one new line.
+				{
+					const { before, enter } = await drag('sound:bd', () => api.browserMessage({ type: 'dragEnd', outside: true }));
+					await enter();
+					await sleep(800);
+					results.dropped = { linesBefore: before, linesAfter: await lines() };
+				}
+				// Let go inside the Browser (a cancel, or a drop on itself): nothing.
+				{
+					const { before, enter } = await drag('sound:bd', () => api.browserMessage({ type: 'dragEnd', outside: false }));
+					await enter();
+					await sleep(800);
+					results.cancelled = { linesBefore: before, linesAfter: await lines() };
+				}
+				// The pointer comes in long after the drag ended elsewhere: nothing.
+				{
+					const { before, enter } = await drag('sound:bd', () => api.browserMessage({ type: 'dragEnd', outside: true }));
+					await sleep(1000);
+					await enter();
+					await sleep(800);
+					results.late = { linesBefore: before, linesAfter: await lines() };
+				}
+				// The pointer comes in first, then the drag's end arrives: one new line, with the trim of the waveform.
+				{
+					const { before, enter } = await drag('sound:bd', async () => undefined, '.begin(0.1).end(0.5)');
+					await enter();
+					await api.browserMessage({ type: 'dragEnd', outside: true });
+					await sleep(800);
+					const text = await textLf(uri);
+					results.trimmedFirstEnter = { linesBefore: before, linesAfter: await lines(), trimmed: text.includes('.begin(0.1).end(0.5)') };
+				}
+				// Onto the Mixer's strips.
+				{
+					const before = await lines();
+					await api.browserMessage({ type: 'dragItem', id: 'sound:sawtooth' });
+					await api.browserMessage({ type: 'dragEnd', outside: true });
+					api.mixerMessage({ type: 'pointerEnter', onStrips: true });
+					await sleep(800);
+					results.mixer = { linesBefore: before, linesAfter: await lines() };
+				}
+				await (await vscode.workspace.openTextDocument(uri)).save();
+				// Render with LIM on: before the fix the render threw (the output was on the limiter) or was audible.
+				await api.browserMessage({ type: 'limiter', on: true });
+				const start = Date.now();
+				await vscode.commands.executeCommand('strdltn.render');
+				const renders = async () =>
+					(await vscode.workspace.fs.readDirectory(folder)).filter(([name]) => name.startsWith('zz-relay-test') && /\.(wav|mp3)$/.test(name)).map(([name]) => name);
+				let found: string[] = [];
+				const end = Date.now() + 40000;
+				while (Date.now() < end && !found.some((name) => name.endsWith('.mp3'))) {
+					found = await renders();
+					await sleep(500);
+				}
+				made.push(...found.map((name) => vscode.Uri.joinPath(folder, name)));
+				results.renderWithLimiter = { files: found, seconds: Math.round((Date.now() - start) / 1000), errors: problems('editor', uri) };
+				await api.browserMessage({ type: 'limiter', on: false });
+			} finally {
+				await vscode.commands.executeCommand('strdltn.stop');
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === uri.toString());
+				await vscode.window.tabGroups.close(open, true);
+				await vscode.workspace.fs.delete(uri).then(undefined, () => undefined);
+				for (const file of made) await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
+			}
+			steps.dropRelay = results;
+			save();
+		}
+
+		// 2a3d. The Welcome tab opens by itself once, then never again (it opened on every start before).
+		{
+			const at = api.welcome();
+			const first = api.welcomeStartup();
+			await sleep(800);
+			const second = api.welcomeStartup();
+			steps.welcomeOnce = { before: at, first, second, after: api.welcome() };
+			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => /Welcome to/.test(tab.label));
+			await vscode.window.tabGroups.close(open, true);
+			save();
+		}
+
 		// 2a4. Clicking and typing in the Strudel editor with real input, while a song plays.
 		// Each case says where the click put the cursor, whether the document is the text
 		// we expected, and whether the editor holds the same text as the document. The
@@ -421,6 +548,11 @@ export async function run(): Promise<void> {
 		steps.browserSearch = await api.browserShow({ ...everything, category: 'all', query: '909 bd' });
 		steps.browserSearchHost = api.browserFind({ category: 'all', query: '909 bd' }).slice(0, 5);
 		steps.browserChips = await api.browserShow({ ...everything, category: 'drums', chips: ['Drums/Kick', 'Maker/Roland'] });
+		// The tags live in the Filter popup; only the picked ones show as pills under the colors.
+		steps.browserFilterPopup = await api.browserFilterPopup(true);
+		await shot('browser-filter');
+		steps.browserFilterClosed = await api.browserFilterPopup(false);
+		await shot('browser-filter-picked');
 		await sleep(800);
 		await shot('browser-chips');
 		steps.browserFunctions = await api.browserShow({ ...everything, category: 'functions', query: 'lpf' });
@@ -867,6 +999,21 @@ export async function run(): Promise<void> {
 					panels: now.state?.panels,
 				};
 				await shot('devices');
+				// The header follows a renamed chain: the panel is kept (same parameters), its name changes.
+				const document = await vscode.workspace.openTextDocument(file);
+				const original = document.getText();
+				const label = /^\$(\w+):(?=.*vibefm1)/m.exec(lf(original))?.[1];
+				if (label) {
+					const renamed = original.replace(`$${label}:`, '$zzrenamed:');
+					await restore(file, renamed);
+					await vscode.commands.executeCommand('strdltn.play');
+					const followed = await until(() => api.devices().state?.panels.some((panel) => panel.where.includes('zzrenamed')) === true, 10000);
+					steps.devicesRename = { label, followed, panels: api.devices().state?.panels.map((panel) => panel.where) };
+					await restore(file, original);
+					await (await vscode.workspace.openTextDocument(file)).save();
+				} else {
+					steps.devicesRename = { error: 'no vibefm1 chain label found' };
+				}
 				save();
 			}
 			// MIDI through the extension host's worker (phase 5): the ports it found, and how late it sent.

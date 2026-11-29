@@ -299,7 +299,8 @@ export class Session {
 		void this.panel.webview.postMessage(message);
 	}
 
-	private async receive(message: FromWebview): Promise<void> {
+	/** A message of the page. Public so the integration test can send what the page would. */
+	async receive(message: FromWebview): Promise<void> {
 		if (isMidiMessage(message)) return this.host.midi.receive(this.midiId, (m) => this.post(m), message);
 		switch (message.type) {
 			case 'ready': {

@@ -7,6 +7,13 @@ so the maintainer can batch many features into one manual test pass.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `template/`.
 
+## Browser
+
+| # | Area | Do this | Should happen |
+|---|---|---|---|
+| 1 | Filter popup | Search `bd`, click **Filter** at the end of the color row, pick `Drums: Kick` and Ctrl+click two makers, then close the popup (Esc or a click outside) | The popup lists every tag group over the Browser; after closing, only the three picked tags show as pills under the colors and the button says `Filter (3)`; clicking a pill takes it off; Results has no chip block any more |
+| 2 | Drag cancelled | Start dragging a Browser row over the Strudel editor and press Esc before letting go; also drag a row and let go back on the Browser | Nothing is inserted in either case |
+
 ## Mixer and Editor
 
 | # | Area | Do this | Should happen |

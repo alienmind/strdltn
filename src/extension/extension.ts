@@ -3,7 +3,9 @@ import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shar
 import { CATEGORIES } from '../shared/catalog';
 import { chooseInsertEdits, type InsertArgument } from '../shared/context';
 import { DROP_MIME, dropEdits } from '../shared/drop';
-import type { SoundInfo } from '../shared/protocol';
+import type { FromWebview, SoundInfo } from '../shared/protocol';
+import type { FromMixer } from '../shared/mixer';
+import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
 import { FirmwareCache, FirmwareLibrary } from './firmware';
@@ -62,6 +64,18 @@ export interface StrdltnApi {
 	browserState(): unknown;
 	/** Opens and folds the Browser's panes and selects a row by item id. For the pictures of the manual. */
 	browserStage(panes: Record<string, boolean>, select?: string): Promise<unknown>;
+	/** Opens or closes the Browser's Filter popup, and returns what the page reports. */
+	browserFilterPopup(open: boolean): Promise<unknown>;
+	/** Hands a message to the Strudel editor's host as if its page had sent it (a pointer coming in, for the drop relay). */
+	editorMessage(uri: vscode.Uri, message: FromWebview): Promise<boolean>;
+	/** Hands a message to the Mixer's host as if its page had sent it. */
+	mixerMessage(message: FromMixer): void;
+	/** What Music Controls were sent last: tempo, clock, sections, limiter. */
+	controls(): ControlsState | undefined;
+	/** The Welcome tab's auto-open state. */
+	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };
+	/** Runs the Welcome tab's start-up decision as a start outside a test host would; returns whether it opened. */
+	welcomeStartup(): boolean;
 	/** Handles a message as if the Browser had sent it: a click on a row, a color. */
 	browserMessage(message: FromBrowser): Promise<void>;
 	/** The previews the Browser played without the engine. */
@@ -1127,6 +1141,21 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			await new Promise((resolve) => setTimeout(resolve, 600));
 			return browser.state();
 		},
+		browserFilterPopup: async (open) => {
+			browser.stage({ filterOpen: open });
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			return browser.state();
+		},
+		editorMessage: async (uri, message) => {
+			const session = [...sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString());
+			if (!session) return false;
+			await session.receive(message);
+			return true;
+		},
+		mixerMessage: (message) => mixer.receive(message),
+		controls: () => mixer.lastControls,
+		welcome: () => ({ dismissed: welcome.dismissed, shown: welcome.shown, wouldAutoShow: welcome.wouldAutoShow() }),
+		welcomeStartup: () => welcome.startup(false),
 		browserPreviews: () => [...browser.previews],
 		mixer: () => mixer.current(),
 		devices: () => devices.current(),

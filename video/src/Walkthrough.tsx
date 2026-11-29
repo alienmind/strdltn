@@ -74,10 +74,16 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
   // Where two parts overlap, a song switch (driver.cjs, switchSong): the old one fades out and the new one in across
   // the overlap, equal power, so the music never halts (the maintainer, 2026-11-29).
   const parts = take.audio.map((p) => ({ ...p, end: p.offset + (p.seconds ?? total / fps) }));
-  const fades = parts.map((p) => ({
-    in: Math.max(0, ...parts.filter((q) => q.offset < p.offset && q.end > p.offset).map((q) => q.end - p.offset)),
-    out: Math.max(0, ...parts.filter((q) => q.offset > p.offset && q.offset < p.end).map((q) => p.end - q.offset)),
-  }));
+  // Where a part ends before the next one starts, the engine went away (Ctrl+Alt+M opens the song in another editor,
+  // and the sound does not cross yet): a second out and a second in, so the music fades there instead of halting.
+  const GAP_FADE = 1;
+  const fades = parts.map((p) => {
+    const overlapIn = Math.max(0, ...parts.filter((q) => q.offset < p.offset && q.end > p.offset).map((q) => q.end - p.offset));
+    const overlapOut = Math.max(0, ...parts.filter((q) => q.offset > p.offset && q.offset < p.end).map((q) => p.end - q.offset));
+    const gapBefore = p.offset > 0.5 && !overlapIn;
+    const gapAfter = p.end < total / fps - 2 && !overlapOut;
+    return { in: overlapIn || (gapBefore ? Math.min(GAP_FADE, (p.end - p.offset) / 3) : 0), out: overlapOut || (gapAfter ? Math.min(GAP_FADE, (p.end - p.offset) / 3) : 0) };
+  });
   const volume = (frame: number, index: number) => {
     const { offset, end } = parts[index];
     const t = frame / fps + offset;

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { StrdltnApi } from '../extension/extension';
 import { diffText } from '../shared/protocol';
+import { setEuclid, toggleStep } from '../shared/steps';
 
 const EDITOR = 'strdltn.editor';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -681,6 +682,82 @@ export async function run(): Promise<void> {
 				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 				await sleep(800);
 				// The next steps want the demo playing again. A song that starts brings the Faders view to the front.
+				await vscode.commands.executeCommand('strdltn.play');
+				await sleep(2000);
+			}
+			save();
+		}
+
+		// 2a3h. Clip editors (DAW-11): a small song with a melody part and a drum part. The piano roll and the step
+		// sequencer open through the API as their gutter buttons open them, an edit goes in through each as their page
+		// sends it, and we record the line after each write, that the song still plays without an error, and pictures.
+		{
+			const results: Record<string, unknown> = {};
+			steps.clips = results;
+			const file = vscode.Uri.joinPath(folder, 'zz-clip-test.strudel');
+			const song = ['setcpm(120/4)', '$lead: note("c3 e3 g3 b3").s("sawtooth").lpf(1200).gain(.5)', '$drums: s("bd*4, ~ sd ~ sd")', ''].join('\n');
+			const lineOf = async (label: string) => (await textLf(file)).split('\n').find((line) => line.startsWith(`${label}:`));
+			const clip = (label: string) => api.clips().find((c) => c.label === label);
+			const healthy = () => {
+				const s = session('editor', file);
+				return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
+			};
+			try {
+				await vscode.commands.executeCommand('strdltn.stop');
+				await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
+				await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+				await until(() => has('editor', file, 'local samples'), 30000);
+				await vscode.commands.executeCommand('strdltn.play');
+				await until(() => !!session('editor', file)?.started, 20000);
+				await sleep(1500);
+
+				results.leadOpened = await api.clipOpen(file, '$lead');
+				// The tab asks the engine what the part plays; the answer comes with the next model.
+				await until(() => (clip('$lead')?.model?.played?.length ?? 0) > 0, 8000);
+				const lead = clip('$lead');
+				results.lead = { editable: lead?.model?.editable, reason: lead?.model?.reason, notes: lead?.model?.melody?.notes.length, played: lead?.model?.played?.length, cycles: lead?.model?.cycles };
+				await shot('pianoroll');
+				// Shorten b3 to an eighth and add d4 after it: "c3 e3 g3 b3" becomes "c3@2 e3@2 g3@2 b3 d4".
+				const notes = (lead?.model?.melody?.notes ?? []).map((n) => (n.pitch === 59 ? { ...n, length: 0.125 } : n));
+				notes.push({ start: 0.875, length: 0.125, pitch: 62, velocity: 1, chance: 1 });
+				await api.clipMessage('$lead', { type: 'notes', notes, velocity: false });
+				await sleep(1500);
+				results.leadLine = await lineOf('$lead');
+				results.leadWrites = clip('$lead')?.writes;
+				results.leadRefused = clip('$lead')?.refused;
+				results.leadAfter = await api.clipShow('$lead');
+				results.leadHealthy = healthy();
+				await shot('pianoroll-edited');
+
+				results.drumsOpened = await api.clipOpen(file, '$drums');
+				await until(() => (clip('$drums')?.model?.played?.length ?? 0) > 0, 8000);
+				const drums = clip('$drums')?.model?.drums;
+				results.drums = { rows: drums?.rows.map((r) => r.sound), steps: drums?.steps, played: clip('$drums')?.model?.played?.length };
+				if (drums) {
+					// The snare on step 15 too, then the kick as an Euclid ring of 3 over 8 turned by 2.
+					await api.clipMessage('$drums', { type: 'drums', drums: toggleStep(drums, 1, 14) });
+					await sleep(800);
+					results.drumsToggled = await lineOf('$drums');
+					const now = clip('$drums')?.model?.drums;
+					if (now) await api.clipMessage('$drums', { type: 'drums', drums: setEuclid(now, 0, 3, 8, 2) });
+					await sleep(1500);
+					results.drumsEuclid = await lineOf('$drums');
+				}
+				results.drumsWrites = clip('$drums')?.writes;
+				results.drumsRefused = clip('$drums')?.refused;
+				results.drumsAfter = await api.clipShow('$drums');
+				results.drumsHealthy = healthy();
+				await shot('stepsequencer');
+			} catch (error) {
+				results.error = String(error);
+			} finally {
+				api.clipCloseAll();
+				await vscode.commands.executeCommand('strdltn.stop');
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
+				await vscode.window.tabGroups.close(open, true);
+				await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
+				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+				await sleep(800);
 				await vscode.commands.executeCommand('strdltn.play');
 				await sleep(2000);
 			}

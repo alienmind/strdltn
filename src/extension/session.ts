@@ -40,6 +40,8 @@ export interface SessionHost {
 	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
 	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
 	onDrop?(document: vscode.TextDocument, offset: number, info: { id?: string; index?: number; text?: string }): Promise<void>;
+	/** The pointer came into the editor at `offset`: the drop relay of the Browser decides whether it was a drop. */
+	onPointerEnter?(document: vscode.TextDocument, offset: number): void;
 	/** Engine asks for the cached `fm1_web.wasm` file so it can emulate `.fwsc` firmwares. */
 	onWantEmuWasm?(): Promise<vscode.Uri | undefined>;
 	/** Live scheduler clock snapshot while playing, for the Browser Transport HUD. */
@@ -335,6 +337,9 @@ export class Session {
 				break;
 			case 'dropItem':
 				void this.host.onDrop?.(this.document, message.offset, message);
+				break;
+			case 'pointerEnter':
+				this.host.onPointerEnter?.(this.document, message.offset);
 				break;
 			case 'wantEmuWasm':
 				void this.host.onWantEmuWasm?.().then(

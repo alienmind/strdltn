@@ -151,10 +151,14 @@ export function dropEdits(
 	code: string,
 	offset: number,
 	index?: number,
-	options?: { midiPort?: string },
+	options?: { midiPort?: string; trim?: string },
 ): InsertEdit[] {
 	const pos = Math.max(0, Math.min(code.length, offset));
-	const { line, bare, bank } = dropLine(item, code, index, options);
+	const dropped = dropLine(item, code, index, options);
+	const { bare, bank } = dropped;
+	// A trimmed sample (dragged from the waveform of Details) plays only its slice: `.begin().end()` before the gain.
+	const trim = options?.trim && item.kind === 'sound' ? options.trim : '';
+	const line = trim ? (dropped.line.includes('.gain(') ? dropped.line.replace('.gain(', `${trim}.gain(`) : `${dropped.line}${trim}`) : dropped.line;
 	if (insideString(code, pos)) return chooseInsertEdits(code, pos, pos, line, bare, item.argument, bank);
 	// Dropping an effect function (e.g. `lpf`, `room`, `delay`) onto an existing chain appends it to that chain's spine.
 	if (item.kind === 'function' && EFFECT_CALLS[item.label]) {

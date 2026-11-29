@@ -175,6 +175,8 @@ export type FromWebview =
 	| { type: 'toggleChain'; chain: number; button: 'mute' | 'solo' }
 	/** Something (a Browser synth/sound/firmware or plain text) was dropped onto the Strudel editor at `offset`. */
 	| { type: 'dropItem'; id?: string; index?: number; text?: string; offset: number }
+	/** The pointer came into the editor from outside its page, over `offset`. The host's drop relay reads it. */
+	| { type: 'pointerEnter'; offset: number }
 	/** Engine asks the host to fetch/cache `fm1_web.wasm` on demand for `.fwsc` playback. */
 	| { type: 'wantEmuWasm' }
 	/** Live scheduler clock snapshot for the Browser Transport HUD (`BAR / BEAT` and arrangement progress). */

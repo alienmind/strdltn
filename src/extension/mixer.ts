@@ -37,6 +37,8 @@ export interface MixerActions {
 	seek?(document: vscode.TextDocument, cycle: number): void;
 	/** A Browser item was dropped onto the Mixer to append as a new chain. */
 	dropItem?(document: vscode.TextDocument, info: { id?: string; index?: number; text?: string }): Promise<void>;
+	/** The pointer came into the Mixer's strips: the drop relay of the Browser decides whether it was a drop. */
+	pointerEntered?(document: vscode.TextDocument): void;
 }
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
@@ -278,6 +280,9 @@ export class MixerView implements Surface {
 				return void this.handleAsync(message);
 			case 'dropItem':
 				if (this.document) void this.actions.dropItem?.(this.document, message);
+				return;
+			case 'pointerEnter':
+				if (this.document && message.onStrips) this.actions.pointerEntered?.(this.document);
 				return;
 			case 'state':
 				this.lastState = message;

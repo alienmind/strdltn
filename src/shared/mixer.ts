@@ -43,6 +43,8 @@ export type FromMixer =
 	| { type: 'slider'; index: number; value: string }
 	/** A Browser item (synth, firmware, drum, sample, snippet) dropped onto the Mixer to append as a new track. */
 	| { type: 'dropItem'; id?: string; index?: number; text?: string }
+	/** The pointer came into the Mixer from outside its page; `onStrips`: over the strips. The host's drop relay reads it. */
+	| { type: 'pointerEnter'; onStrips: boolean }
 	/** What the page shows, after it has drawn. For the integration test. */
 	| { type: 'state'; strips: { name: string; unfolded: boolean; faders: number }[]; cables: number }
 	| { type: 'log'; message: string };

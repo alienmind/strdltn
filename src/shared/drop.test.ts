@@ -99,3 +99,12 @@ test('dropping a banked drum sound inside s("...") inserts short name and adds/u
 	assert.equal(apply('$d: s("bd |").bank("RolandTR808")', sd909, 1), '$d: s("bd sd:1").bank("RolandTR909")');
 	assert.equal(apply('$d: s("bd |").bank("RolandTR909")', sd909), '$d: s("bd sd").bank("RolandTR909")');
 });
+
+test('a trimmed sample dropped as a line plays only its slice, before the gain', () => {
+	const kick = item({ label: 'bd', category: 'drums', bank: 'RolandTR909', tags: ['Drums/Kick'] });
+	const [edit] = dropEdits(kick, '', 0, undefined, { trim: '.begin(0.1).end(0.6)' });
+	assert.equal(edit.insert, '$kick: s("bd*4").bank("RolandTR909").begin(0.1).end(0.6).gain(slider(0.9, 0, 1))');
+	// Inside a string only the name goes in: a slice belongs to the chain, not to one step.
+	const code = '$hats: s("hh ")';
+	assert.equal(dropEdits(kick, code, 13, undefined, { trim: '.begin(0.1)' }).some((e) => e.insert.includes('.begin')), false);
+});

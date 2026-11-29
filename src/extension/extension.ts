@@ -255,6 +255,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			session?.seek(cycle);
 		},
 		dropItem: (document, info) => dropOntoDocument(document, lf(document.getText()).length, info),
+		pointerEntered: (document) => browser.pointerEntered(() => void dropOntoDocument(document, lf(document.getText()).length, {})),
 	});
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
@@ -293,6 +294,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
+		onPointerEnter: (document, offset) => browser.pointerEntered(() => void dropOntoDocument(document, offset, {})),
 		onWantEmuWasm: () => market.emuWasmFile().catch(() => undefined),
 		onDevices: (session, list) => devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => devices.frame(session, key, px, values),
@@ -701,7 +703,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		}
 		const fresh = lf(document.getText());
 		const midiPort = item.kind === 'firmware' && item.runtime === 'hardware' ? midi.findOutput('fm-1') : undefined;
-		const changes = dropEdits(item, fresh, offset, resolved.index, { midiPort });
+		const changes = dropEdits(item, fresh, offset, resolved.index, { midiPort, trim: resolved.trim });
 		const edit = new vscode.WorkspaceEdit();
 		if (item.kind === 'firmware' && item.runtime === 'hardware') {
 			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === item.id.slice('firmware:'.length));

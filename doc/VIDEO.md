@@ -82,7 +82,9 @@ have in `scripts/test-vscode.mjs` covers most of it:
 - The scenes are set up by `video/scripts/driver.cjs`, which runs inside the capture's VS Code
   (`extensionTestsPath`) and talks to the runner through files. It reverts and closes every song it opened, so the
   template is not written.
-- The window asks for 1920x1080, but the screen limits it: on the maintainer's PC the frames are 1440x900 (16:10).
+- The window asks for 1920x1080, but the screen limits it: on the maintainer's PC the frames were 1440x900 (16:10) in
+  the first capture. The integration test now sets its window to 1920x1200 the same way and grows the bottom panel
+  until the Mixer needs no scrolling (see "Screenshots" in `doc/ARCHITECTURE.md`); a new capture should do both.
   The composition scales them to cover 16:9 and crops a little top and bottom; zooms stay under 2.1x.
 - No mouse pointer shows in a capture. The first cut needs none: every action goes through the extension's API
   (`browserShow`, `mixerShow`, `mixerSlider`, `mixerReveal`). A later cut with clicks wants MuseColor's fake cursor.

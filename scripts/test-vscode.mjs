@@ -276,11 +276,33 @@ async function runInputs(targets) {
 	workbench.close();
 }
 
+// The window at 1920x1200 (16:10, as the pictures in the docs), set once through DevTools as the
+// video capture does. The default window of 1440x900 left the bottom panel too low for the Mixer
+// and its cables, which scrolled in every picture (the maintainer, 2026-11-29).
+const WINDOW = { width: 1920, height: 1200 };
+let sized = false;
+async function sizeWindow(targets) {
+	if (sized) return;
+	const page = targets.find((target) => target.type === 'page' && target.url.startsWith('vscode-file://'));
+	if (!page) return;
+	sized = true;
+	const browser = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`)).json()).webSocketDebuggerUrl;
+	const session = await cdpSession(browser);
+	const found = await session.send('Browser.getWindowForTarget', { targetId: page.id });
+	if (found?.windowId !== undefined) {
+		await session.send('Browser.setWindowBounds', { windowId: found.windowId, bounds: { left: 0, top: 0, ...WINDOW, windowState: 'normal' } });
+		const now = await session.send('Browser.getWindowBounds', { windowId: found.windowId });
+		console.log(`test: window ${now?.bounds?.width}x${now?.bounds?.height}`);
+	}
+	session.close();
+}
+
 let running = true;
 (async () => {
 	while (running) {
 		try {
 			const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+			await sizeWindow(targets);
 			await takeRequestedShots(targets);
 			await runInputs(targets);
 			for (const target of targets) {

@@ -730,6 +730,7 @@ function report(): void {
 			})),
 			cables: cables.count(),
 			cableColors: [...cables.svg.querySelectorAll<SVGPathElement>('.cable.sidechain path.cable-wire')].map((path) => getComputedStyle(path).stroke),
+			scrolls: strips.scrollHeight > strips.clientHeight + 1,
 			fits: (() => {
 				const area = strips.getBoundingClientRect();
 				return [...strips.querySelectorAll<HTMLElement>('.strip')].every((strip) => {

@@ -1290,7 +1290,7 @@ The firmware runs in the AudioWorklet of the engine that plays the song; the vie
 | worklet | engine page | `ready` with the parameter list | When the copy starts. The page keeps the copies that run in `running` (`src/webview/vibe/index.ts`) |
 | engine | host | `devices {devices}` | When a copy starts or ends. The host keeps a list per engine (`DevicesView`) and sends the view all of them, with the song's file name and an id per engine |
 | view | host | `request {engine, action, key, ...}` | Routed to the engine by its id, as `device {request}` |
-| view | worklet | `draw {on}` | A panel open and shown: draw. Folded, or the view hidden: stop |
+| view | worklet | `draw {on}` | A panel's screen open and shown: draw. Folded (knobs only), or the view hidden: stop |
 | worklet | view | `frame {px, values}` | `vibe_wasm_draw` between two blocks, about 30 a second, the whole 480 x 320 RGB565 frame as a `Uint8Array`, and every parameter's value. A frame equal to the last with the same values is not sent |
 | view | worklet | `painted` | After the frame is on the canvas. The worklet sends no second frame before it: one frame in flight per panel, the rule of spike F1. A page that goes away without answering leaves the worklet waiting, so it draws nothing more until a new page asks |
 | view | worklet | `param {index, value}` | A slider moved: `vibe_wasm_param_set` at the current frame. The slider stops following the frames while the hand holds it |
@@ -1299,7 +1299,8 @@ The firmware runs in the AudioWorklet of the engine that plays the song; the vie
 The view's page is not kept while hidden (no `retainContextWhenHidden`): a hidden page draws nothing.
 
 **Fold, maximize, take out.** A panel folds with its arrow; the fold is kept per `<id>@<orbit>`, so the same
-firmware on the same orbit stays folded in the next song. Maximize (the diagonal arrow) hides the other panels and
+firmware on the same orbit stays folded in the next song. Folded hides the screen and its F keys and stops its frames;
+the knobs stay, as they fit the panel's height (a firmware without parameters folds to its header). Maximize (the diagonal arrow) hides the other panels and
 gives the screen the room of the view; the screen keeps its 3:2 with `object-fit: contain`. Take out (the arrow up
 right) opens an editor tab `strdltn.deviceTab` with the same page for that one device. The firmware stays in the
 engine; only its picture moves. The host keeps, per copy, the page that asked to draw it last (`owner` in
@@ -1654,14 +1655,14 @@ whether the editor holds the same, and whether the file kept its line endings.
   bundle the official `fm1-live` JIT binary into `bin/<target>/` and builds a platform-specific
   `strdltn-<version>-<target>.vsix`.
 - `release` (on tags `v*`): verifies the tag matches `package.json`, creates a GitHub release
-  with all `.vsix` files and `strdltn-manual.pdf`, and publishes to the VS Code Marketplace
-  when `VSCE_PAT` is configured.
+  with all `.vsix` files and `strdltn-manual.pdf`, and publishes the universal `.vsix` alone to
+  the VS Code Marketplace (publisher `alienmind`) when the repository has the secret `VSCE_PAT`.
 
 The integration test does not run in CI yet.
 
 ## Codespaces
 
-The extension is not on the Marketplace, so a devcontainer installs the `.vsix` itself.
+The extension is on the Marketplace as `alienmind.strdltn` since 0.6.0 (published by hand), but the devcontainers still install the `.vsix` from a GitHub release themselves; installing by id is in `doc/TODO.md`.
 
 | File | For | Gets the extension from |
 |---|---|---|

@@ -1,8 +1,12 @@
 import { Composition, staticFile } from 'remotion';
 import config from '../video.config.json';
 import script from '../script.json';
+import fm1 from '../fm1.json';
+import walkthrough from '../walkthrough.json';
 import { Promo, type PromoProps, type SceneData } from './Promo';
 import { Showcase, type ShowcaseProps } from './Showcase';
+import type { Capture } from './Take';
+import { Walkthrough, type WalkScene, type WalkthroughProps } from './Walkthrough';
 
 const CLOSE_AIR = 2.4; // seconds the end card stays after its line
 
@@ -10,6 +14,23 @@ async function json<T>(path: string): Promise<T> {
   const res = await fetch(staticFile(path));
   if (!res.ok) throw new Error(`Missing asset ${path}: run the voice and capture steps first`);
   return (await res.json()) as T;
+}
+
+type OneTakeManifest = Record<string, { start: number; end?: number }> & { take?: Capture };
+
+/** A one-take recording (capture.mjs, ONE_TAKE): the take, and each scene from its mark to the next one. */
+async function oneTake(list: { id: string; voice: string; title?: string }[], extra: Partial<WalkthroughProps>) {
+  const manifest = await json<OneTakeManifest>('captures/manifest.json');
+  const voice = await json<Record<string, number>>(`voice/${config.voice}/durations.json`);
+  const take = manifest.take ?? null;
+  const total = take ? take.frames.length : 1;
+  const marked = list.filter((s) => manifest[s.id] && typeof manifest[s.id].start === 'number');
+  const scenes: WalkScene[] = marked.map((s, i) => {
+    const from = Math.round(manifest[s.id].start * config.fps);
+    const next = i + 1 < marked.length ? Math.round(manifest[marked[i + 1].id].start * config.fps) : total;
+    return { id: s.id, title: s.title ?? '', text: s.voice, from, frames: next - from, voiceSeconds: voice[s.id] ?? 0 };
+  });
+  return { durationInFrames: Math.max(1, total), props: { take, scenes, endSeconds: 6, ...extra } };
 }
 
 export const Root = () => (
@@ -26,7 +47,7 @@ export const Root = () => (
     calculateMetadata={async () => {
       const take = await json<ShowcaseProps>('manifest.json');
       // The video is as big as the page the take was laid out at (2560x1440 by default).
-      return { durationInFrames: take.frames.length, width: take.window.w, height: take.window.h, props: take };
+      return { durationInFrames: take.durationInFrames ?? take.frames.length, width: take.window.w, height: take.window.h, props: take };
     }}
   />
   <Composition
@@ -38,19 +59,41 @@ export const Root = () => (
     durationInFrames={config.fps * 45}
     defaultProps={{ scenes: [] } satisfies PromoProps}
     calculateMetadata={async () => {
-      const captures = await json<Record<string, { seconds: number; frames: string[] }>>('captures/manifest.json');
+      const captures = await json<Record<string, Capture>>('captures/manifest.json');
       const voice = await json<Record<string, number>>(`voice/${config.voice}/durations.json`);
       let from = 0;
       const scenes: SceneData[] = script.scenes.map((s) => {
         const capture = captures[s.id];
         const voiceSeconds = voice[s.id] ?? 0;
         const frames = capture ? capture.frames.length : Math.round((voiceSeconds + CLOSE_AIR) * config.fps);
-        const scene: SceneData = { id: s.id, text: s.voice, from, frames, voiceSeconds, images: capture?.frames ?? null };
+        const scene: SceneData = { id: s.id, text: s.voice, from, frames, voiceSeconds, take: capture ?? null };
         from += frames;
         return scene;
       });
       return { durationInFrames: from, props: { scenes } };
     }}
+  />
+  {/* The walkthrough: one take, rendered with --public-dir=../tmp/walkthrough. */}
+  <Composition
+    id="Walkthrough"
+    component={Walkthrough}
+    fps={config.fps}
+    width={config.width}
+    height={config.height}
+    durationInFrames={config.fps * 60}
+    defaultProps={{ take: null, scenes: [], endSeconds: 6 } satisfies WalkthroughProps}
+    calculateMetadata={() => oneTake(walkthrough.scenes, { endSeconds: 6 })}
+  />
+  {/* The FM-1 video: one take of the FM-1 example, rendered with --public-dir=../tmp/fm1. */}
+  <Composition
+    id="Fm1"
+    component={Walkthrough}
+    fps={config.fps}
+    width={config.width}
+    height={config.height}
+    durationInFrames={config.fps * 60}
+    defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
+    calculateMetadata={() => oneTake(fm1.scenes, { endSeconds: 5, subtitle: 'FM-1 features', chapters: false })}
   />
   </>
 );

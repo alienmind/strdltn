@@ -17,22 +17,35 @@ const DJ_CC = 21;
 const SQUELCH_CC = 22;
 
 exports.run = async () => {
-	const api = await vscode.extensions.getExtension('strdltn.strdltn').activate();
+	const api = await vscode.extensions.getExtension('alienmind.strdltn').activate();
 	const wait = async (file) => {
 		while (!fs.existsSync(path.join(signals, file))) await sleep(50);
 		return fs.readFileSync(path.join(signals, file), 'utf8');
 	};
 	try {
-		// The stage: no song open, the Mixer in the bottom panel. The runner clicks the rest.
+		// The stage: the song open in the Strudel editor, the Browser on Controls and the Library, the Faders view in
+		// the bottom panel. The runner clicks into the code and Play (a short entry: the maintainer, 2026-11-29).
 		await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+		await vscode.commands.executeCommand('strdltn.browser.focus');
+		await api.browserStage({ controls: true, library: true, contents: false, reference: false });
+		await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(path.join(process.env.SHOWCASE_WS, SONG)), 'strdltn.editor');
+		await sleep(5000);
 		await vscode.commands.executeCommand('strdltn.mixer.focus');
-		await vscode.commands.executeCommand('workbench.view.explorer');
-		await sleep(2500);
+		// Again once the Browser's page surely exists: sent before, the panes stayed as they were (a take on
+		// 2026-11-29 showed Contents open under the Library).
+		const panes = await api.browserStage({ controls: true, library: true, contents: false, reference: false });
+		fs.appendFileSync(path.join(signals, 'driver.log'), `[driver] browser panes ${JSON.stringify(panes?.panes)}
+`);
+		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+		await sleep(1500);
 
 		fs.writeFileSync(path.join(signals, 'ready'), '');
 		const t0 = Number(await wait('playing')) * 1000;
 		// No song started: nothing to follow.
 		if (!t0) throw new Error('the runner did not start the song');
+		// Opening the song from Songs left the Browser on its results: back to Controls and the Library, so the take
+		// shows the Library with all its categories (the maintainer, 2026-11-29).
+		await api.browserStage({ controls: true, library: true, contents: false, reference: false });
 		const at = async (bar) => {
 			const ms = t0 + bar * BAR - Date.now();
 			if (ms > 0) await sleep(ms);

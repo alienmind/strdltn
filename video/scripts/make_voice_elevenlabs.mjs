@@ -3,6 +3,7 @@
 //
 //   node scripts/make_voice_elevenlabs.mjs                  promo (video/script.json) -> tmp/promo/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs walkthrough      walkthrough.json         -> tmp/walkthrough/voice/<voice>/
+//   node scripts/make_voice_elevenlabs.mjs fm1              fm1.json                 -> tmp/fm1/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs voices           lists the account's premade voices, makes no speech
 //
 // The key: ELEVENLABS_API_KEY, from the environment or from the .env at the repository root that
@@ -39,8 +40,9 @@ if (what === 'voices') {
 }
 
 if (!settings.voiceId) throw new Error('Set elevenlabs.voiceId in video/video.config.json');
-const scriptFile = what === 'walkthrough' ? 'walkthrough.json' : 'script.json';
-const assets = join(root, 'tmp', what === 'walkthrough' ? 'walkthrough' : 'promo');
+const SCRIPTS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json' };
+const scriptFile = SCRIPTS[what] ?? 'script.json';
+const assets = join(root, 'tmp', SCRIPTS[what] ? what : 'promo');
 const out = join(assets, 'voice', config.voice);
 const cache = join(out, 'cache');
 mkdirSync(cache, { recursive: true });
@@ -54,6 +56,20 @@ const PAUSE_SECONDS = settings.pauseSeconds ?? 0.8;
 const GAP_SECONDS = 0.15;
 
 const silence = (seconds) => Buffer.alloc(Math.round(seconds * RATE) * 2);
+
+/**
+ * The voice up to a peak of 0.95, at most +14 dB. ElevenLabs' PCM came at about -10 dB peak and -28 dB on average,
+ * under a music bed normalised to 0.95, and the maintainer found the voice too low (2026-11-29). Applied when the
+ * scene is put together, so the cache keeps the original and no line is asked again.
+ */
+function loud(pcm) {
+	let peak = 1;
+	for (let i = 0; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
+	const gain = Math.min(5, (0.95 * 32767) / peak);
+	const out = Buffer.alloc(pcm.length);
+	for (let i = 0; i < pcm.length; i += 2) out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(pcm.readInt16LE(i) * gain))), i);
+	return out;
+}
 
 function wav(pcm) {
 	const header = Buffer.alloc(44);
@@ -73,9 +89,16 @@ function wav(pcm) {
 	return Buffer.concat([header, pcm]);
 }
 
+/**
+ * How a line is said, where it differs from how it is written. The captions show the script as written; the voice
+ * says "Strudelton" for [str]dltn (the maintainer, 2026-11-29: the read spelled it out).
+ */
+const SAY = [[/\[str\]dltn/g, 'Strudelton']];
+const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text);
+
 /** The line as stretches of speech and pauses, in order. */
 function parts(voice) {
-	return voice
+	return spoken(voice)
 		.split(/(\(pause\))/)
 		.map((part) => part.trim())
 		.filter(Boolean)
@@ -118,7 +141,7 @@ for (const scene of scenes) {
 		pieces.push(await speak(part.text, stretches[index - 1], stretches[index + 1]), silence(GAP_SECONDS));
 		index++;
 	}
-	const pcm = Buffer.concat(pieces);
+	const pcm = loud(Buffer.concat(pieces));
 	writeFileSync(join(out, `${scene.id}.wav`), wav(pcm));
 	const seconds = pcm.length / 2 / RATE;
 	durations[scene.id] = Math.round(seconds * 100) / 100;

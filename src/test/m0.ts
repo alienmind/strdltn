@@ -16,7 +16,7 @@ export async function run(): Promise<void> {
 	const steps = result.steps as Record<string, unknown>;
 	const save = () => out && writeFileSync(out, JSON.stringify(result, null, 2));
 	try {
-		const extension = vscode.extensions.getExtension<StrdltnApi>('strdltn.strdltn')!;
+		const extension = vscode.extensions.getExtension<StrdltnApi>('alienmind.strdltn')!;
 		const api = await extension.activate();
 		result.identity = api.identity;
 		// The side bar shows [str]dltn's Browser, not the Explorer a new window opens with: the pictures
@@ -903,8 +903,12 @@ export async function run(): Promise<void> {
 
 		// 7a. A song that loads a pack from GitHub: its sounds are listed before it has
 		// played, and the pack is copied into the cache of the workspace.
-		const coastline = vscode.Uri.joinPath(folder, 'examples', '05-coastline.strudel');
+		// A song of our own that loads someone's pack (the examples by other people were removed on 2026-11-29).
+		const coastline = vscode.Uri.joinPath(folder, 'zz-pack-crate.strudel');
 		if (!quick) {
+		await vscode.workspace.fs.writeFile(coastline, new TextEncoder().encode(`samples('github:eddyflux/crate')
+$: s("bd*4").bank("crate")
+`));
 		await vscode.commands.executeCommand('vscode.openWith', coastline, EDITOR);
 		steps.packListedBeforePlay = await until(() => api.sounds().some((s) => s.tag === 'github:eddyflux/crate'), 40000);
 		steps.packItems = api.browserFind({ place: 'packs' }).length;
@@ -913,6 +917,7 @@ export async function run(): Promise<void> {
 		steps.packs = api.packs();
 		steps.packServedFromCache = await until(() => has('editor', coastline, 'github:eddyflux/crate (cached): registered'), 20000);
 		await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+		await vscode.workspace.fs.delete(coastline).then(undefined, () => undefined);
 
 		// 7a2. A pack by its https address, and a map written in the song with a remote
 		// base. The first play of the map is from the network, the next from the cache.

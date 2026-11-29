@@ -1,122 +1,222 @@
-// Runs inside the capture's VS Code (extensionTestsPath). It sets up each scene through the extension's API and asks
-// the runner (capture.mjs) to record it, by dropping files into the signal folder:
-//   <name>.want  -> the runner does it (record the song, or record a scene for <seconds>) and answers <name>.done
-// The template is never written: every song opened is reverted and closed at the end.
+// Runs inside the capture's VS Code (extensionTestsPath). It sets each scene up through the extension's API, plays
+// the scene's steps (scenes-promo.cjs or scenes-walkthrough.cjs) and asks the runner (capture.mjs) for everything
+// that must be seen: a click, a drag, typing, a zoom. A request is a file `<n>.req` in the signal folder; the
+// runner answers `<n>.res`. Every scene ends with the song as it began: its text is put back and saved (the
+// workspace is a copy of music/, see capture.mjs), the Browser and the Faders view back to the stage.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const signals = process.env.PROMO_SIGNALS;
-const ws = process.env.PROMO_WS;
-const only = process.env.PROMO_ONLY || '';
-const durations = JSON.parse(process.env.PROMO_SCENES);
+const signals = process.env.CAP_SIGNALS;
+const ws = process.env.CAP_WS;
+const only = process.env.CAP_ONLY || '';
+const recording = process.env.CAP_RECORDING || 'promo';
+const seconds = JSON.parse(process.env.CAP_SCENES);
+// The song of the recording (its script's `song`); a scene with a `song` of its own opens that one (one take).
+const SONG = process.env.CAP_SONG || 'demo.strudel';
+const ONE_TAKE = process.env.CAP_ONE_TAKE === '1';
+// How long two songs overlap at a switch, in ms: four bars at 133 BPM.
+const CROSSFADE = 4 * ((60 / 133) * 4) * 1000;
+// One bar of the demo: 133 BPM, four beats.
+const BAR = (60 / 133) * 4;
+// The demo's sections, in bars (BARS in demo.strudel).
+const SECTIONS = { COUNTDOWN: 0, INTRO: 10, VERSE: 26, BUILD: 42, DROP: 50, BREAKDOWN: 66, 'FINAL DROP': 74, OUTRO: 90 };
+// The loopback port the knobs come through: loopMIDI on the maintainer's PC.
+const MIDI_PORT = 'loopMIDI Port';
 
-async function ask(name, body = {}) {
-	fs.writeFileSync(path.join(signals, `${name}.want`), JSON.stringify(body));
-	const done = path.join(signals, `${name}.done`);
-	while (!fs.existsSync(done)) await sleep(200);
-	return fs.readFileSync(done, 'utf8');
+let n = 0;
+async function rpc(op, body = {}) {
+	const id = String(++n).padStart(5, '0');
+	fs.writeFileSync(path.join(signals, `${id}.req.tmp`), JSON.stringify({ op, ...body }));
+	fs.renameSync(path.join(signals, `${id}.req.tmp`), path.join(signals, `${id}.req`));
+	const res = path.join(signals, `${id}.res`);
+	while (!fs.existsSync(res)) await sleep(25);
+	await sleep(5);
+	const text = fs.readFileSync(res, 'utf8');
+	fs.rmSync(res);
+	return JSON.parse(text);
 }
+const say = (line) => fs.appendFileSync(path.join(signals, 'driver.log'), `[driver] ${line}\n`);
 
 exports.run = async () => {
-	const api = await vscode.extensions.getExtension('strdltn.strdltn').activate();
-	const open = async (file) => {
-		await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(path.join(ws, file)), 'strdltn.editor');
-		await sleep(5000);
+	const api = await vscode.extensions.getExtension('alienmind.strdltn').activate();
+	let song = SONG;
+	let uri = vscode.Uri.file(path.join(ws, song));
+	const doc = () => vscode.workspace.textDocuments.find((d) => d.uri.fsPath === uri.fsPath);
+	const until = async (test, ms = 20000) => {
+		const end = Date.now() + ms;
+		while (Date.now() < end) {
+			if (await test()) return true;
+			await sleep(200);
+		}
+		return false;
 	};
-	const play = async () => {
-		await vscode.commands.executeCommand('strdltn.play');
-		await sleep(3000);
+
+	const ctx = {
+		api,
+		vscode,
+		ws,
+		get uri() {
+			return uri;
+		},
+		get song() {
+			return song;
+		},
+		rpc,
+		say,
+		sleep,
+		until,
+		BAR,
+		MIDI_PORT,
+		SECTIONS,
+		text: () => doc()?.getText() ?? '',
+		hover: (target, o = {}) => rpc('hover', { target, ...o }),
+		click: (target, o = {}) => rpc('click', { target, ...o }),
+		drag: (from, to, o = {}) => rpc('drag', { from, to, ...o }),
+		find: (target) => rpc('find', { target }),
+		type: (text) => rpc('type', { text }),
+		key: (key, modifiers = []) => rpc('key', { key, modifiers }),
+		zoom: (target, pad) => rpc('zoom', { target, pad }),
+		full: () => rpc('zoom', { target: null }),
+		park: (x, y) => rpc('move', { x, y }),
+		scroll: (text, ms = 1500) => rpc('scroll', { text, ms }),
+		toasts: (on) => rpc('toasts', { on }),
+		wheel: (target, dy, steps) => rpc('wheel', { target, dy, steps }),
+		cmd: (id, ...args) => vscode.commands.executeCommand(id, ...args),
+		/** A box around the code that holds `text`: from its start, `w` wide and `h` high, with it a third down. */
+		codeBox: async (text, w = 900, h = 360) => {
+			// The line on screen, from the DOM: CodeMirror's coordsAtPos can be off by the height of the scope and
+			// pianoroll widgets above (measured: 80 px low near the end of the demo).
+			const line = text.trim().split('\n')[0];
+			const at = await rpc('find', { target: { css: '.cm-line', has: line } });
+			return at ? { x: at.x - 10, y: at.y + at.h / 2 - h / 3, w, h } : null;
+		},
+		cc: (number, value) => api.midiSend(MIDI_PORT, [0xb0, number, Math.max(0, Math.min(127, Math.round(value)))]),
+		chain: (name) => api.mixer().model?.chains.findIndex((c) => c.name === name) ?? -1,
+		sliderOf: (constant) => api.mixer().model?.sliders.findIndex((s) => s.constant === constant) ?? -1,
+		seek: (bar) => api.browserMessage({ type: 'seek', cycle: bar }),
+		/** Set by a recording's setup when its song starts from bar 0; songBar() is where the song is now, in bars. */
+		songStart: 0,
+		songBar: () => (ctx.songStart ? (Date.now() - ctx.songStart) / 1000 / BAR : 0),
+		/**
+		 * Another song in front, on camera: the one playing stops, the other opens in the Strudel editor and plays from
+		 * `bar`. The take's sound is cut around it, since each song has its own engine.
+		 */
+		switchSong: async (file, bar) => {
+			if (file === song) return;
+			// The promo cuts. A one take crossfades (the maintainer, 2026-11-29: the music halted at every switch): the
+			// old song plays on while the new one starts, both are recorded for CROSSFADE, the composition fades one
+			// into the other over that overlap, and only then the old song stops.
+			if (!ONE_TAKE) await vscode.commands.executeCommand('strdltn.stop');
+			song = file;
+			uri = vscode.Uri.file(path.join(ws, song));
+			await rpc('useSong', { file });
+			await ctx.open();
+			await ctx.play();
+			if (bar !== undefined) await ctx.seek(bar);
+			if (ONE_TAKE) {
+				say(`song ${file}: ${JSON.stringify(await rpc('audioResume'))}`);
+				await sleep(CROSSFADE);
+				say(`song ${file}, the old one: ${JSON.stringify(await rpc('audioCut', { stopSong: true }))}`);
+			}
+			await ctx.stage();
+		},
+		open: async () => {
+			await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
+			await until(() => api.sessions().some((s) => s.uri === uri.toString() && s.mode === 'editor'), 20000);
+		},
+		play: async () => {
+			await vscode.commands.executeCommand('strdltn.play');
+			await until(() => api.sessions().some((s) => s.uri === uri.toString() && s.started), 30000);
+		},
+		/** The song as it was before the scene, saved, and played again if it plays. */
+		restore: async (original) => {
+			const d = doc();
+			if (!d || d.getText() === original) return;
+			const edit = new vscode.WorkspaceEdit();
+			edit.replace(d.uri, new vscode.Range(0, 0, d.lineCount, 0), original);
+			await vscode.workspace.applyEdit(edit);
+			await d.save();
+			if (api.sessions().some((s) => s.uri === uri.toString() && s.started)) await vscode.commands.executeCommand('strdltn.play');
+		},
+		/** The window as every scene starts: the demo in front, the Browser on Controls and the Library, the Faders view. */
+		stage: async ({ panel = 'strdltn.mixer.focus' } = {}) => {
+			await vscode.commands.executeCommand('notifications.clearAll');
+			await vscode.commands.executeCommand('workbench.view.extension.strdltn');
+			await api.browserStage({ controls: true, library: true, contents: false, reference: false });
+			await vscode.commands.executeCommand(panel);
+			await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+		},
 	};
+
+	const scenes = require(path.join(__dirname, `scenes-${recording}.cjs`));
 	const want = (id) => !only || only === id || (only === 'scenes' && id !== 'song');
 	try {
-		// The song: the whole demo, recorded from the engine while nothing else happens.
-		if (want('song')) {
-			await open('demo.strudel');
-			await play();
-			await ask('song', { file: 'demo.strudel', seconds: Number(process.env.PROMO_SONG_SECONDS) });
-			await vscode.commands.executeCommand('strdltn.stop');
-			await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
-		}
+		await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+		await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar').then(undefined, () => undefined);
+		await ctx.open();
+		await ctx.stage();
+		// A first MIDI message opens the loopback port, so the first knob mapped later is not the one that pays for it.
+		await ctx.cc(127, 0);
+		await ctx.play();
+		// The first run fetches the sample packs and the firmware; later runs have them in the cache.
+		await sleep(8000);
+		await scenes.setup?.(ctx);
+		// `probe`: the stage is set and the window stays open until the file `probe-done` appears, to look at the pages.
+		if (only === 'probe') while (!fs.existsSync(path.join(signals, 'probe-done'))) await sleep(500);
 
-		// 01: the demo playing, the Library at the side and the Mixer below.
-		if (want('01-hook') || want('02-browser') || want('03-mixer')) {
-			await open('demo.strudel');
-			await vscode.commands.executeCommand('workbench.view.extension.strdltn');
-			await play();
-			await vscode.commands.executeCommand('strdltn.mixer.focus');
-			// The editor on the kick, where the code lights up as it plays.
-			const kick = api.mixer().model?.chains.findIndex((chain) => chain.name === 'kick') ?? -1;
-			if (kick >= 0) api.mixerReveal(kick);
-			await sleep(2000);
+		if (recording === 'promo' && want('song')) {
+			await ctx.seek(0);
+			await sleep(1000);
+			await rpc('song', { seconds: Number(process.env.CAP_SONG_SECONDS) });
 		}
-		if (want('01-hook')) await ask('01-hook', { seconds: durations['01-hook'] });
-
-		// 02: the Library, then the TR-909, then a search, a step every third of the scene.
-		if (want('02-browser')) {
-			const everything = { query: '', chips: [], color: undefined, place: undefined, scope: undefined };
-			const tr909 = api.browserGroups('drums').find((bank) => /^rolandtr909$/i.test(bank));
-			await api.browserShow({ ...everything, category: 'all' });
-			const third = (durations['02-browser'] * 1000) / 3;
-			const steps = (async () => {
-				await sleep(third);
-				await api.browserShow({ ...everything, category: 'drums' }, tr909 ? [tr909] : []);
-				await sleep(third);
-				await api.browserShow({ ...everything, category: 'all', query: '909 bd' });
-			})();
-			await ask('02-browser', { seconds: durations['02-browser'] });
-			await steps;
+		for (const scene of scenes.list) {
+			if (!want(scene.id) || only === 'song') continue;
+			const S = (seconds[scene.id] ?? 6) + (scene.extra ?? 0);
+			// A scene of another song: that song comes to the front first (one take: on camera, between the scenes).
+			let mark = Date.now();
+			const took = (what) => {
+				say(`${scene.id} ${what}: ${((Date.now() - mark) / 1000).toFixed(1)} s`);
+				mark = Date.now();
+			};
+			if (scene.song) {
+				await ctx.switchSong(scene.song, scene.bar);
+				took('song switch');
+			}
+			const original = ctx.text();
+			try {
+				await scene.before?.(ctx);
+				took('before');
+				await vscode.commands.executeCommand('notifications.clearAll');
+				// One take: no pause between the scenes, the camera is rolling.
+				if (!ONE_TAKE) await sleep(600);
+				const { t0 } = await rpc('sceneStart', { id: scene.id });
+				const at = async (s) => {
+					const ms = t0 * 1000 + s * 1000 - Date.now();
+					if (ms > 0) await sleep(ms);
+				};
+				await scene.run({ ...ctx, S, at, original });
+				await at(S);
+				await rpc('sceneEnd', { id: scene.id });
+			} catch (error) {
+				say(`${scene.id}: ${error?.stack ?? error}`);
+				await rpc('sceneEnd', { id: scene.id }).catch(() => undefined);
+			}
+			mark = Date.now();
+			await scene.after?.(ctx);
+			took('after');
+			await ctx.restore(original);
+			took('restore');
+			await ctx.stage();
+			took('stage');
 		}
-
-		// 03: the Mixer, the bass unfolded, its fader riding up and down. The code follows.
-		if (want('03-mixer')) {
-			await api.mixerShow(['bass']);
-			const model = api.mixer().model;
-			const index = model?.sliders.findIndex((s) => s.constant === 'BASS_VOL') ?? -1;
-			const ride = (async () => {
-				if (index < 0) return;
-				const ms = durations['03-mixer'] * 1000;
-				const start = Date.now();
-				while (Date.now() - start < ms) {
-					const t = (Date.now() - start) / ms;
-					api.mixerSlider(index, (0.3 + 0.6 * Math.sin(Math.PI * t)).toFixed(3));
-					await sleep(120);
-				}
-			})();
-			await ask('03-mixer', { seconds: durations['03-mixer'] });
-			await ride;
-		}
-		if (want('01-hook') || want('02-browser') || want('03-mixer')) {
-			await vscode.commands.executeCommand('strdltn.stop');
-			await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
-		}
-
-		// 04: OBERVAVE from the VIBE FM SDK, two copies with their own screens in the Devices tab.
-		if (want('04-devices') || want('05-files')) {
-			await open('examples/07-vibefm1-obervave.strudel');
-			await play();
-			await vscode.commands.executeCommand('strdltn.devices.focus');
-			// The firmware is fetched and compiled on its first note.
-			await sleep(8000);
-		}
-		if (want('04-devices')) await ask('04-devices', { seconds: durations['04-devices'] });
-
-		// 05: the files of the project, the songs folder open.
-		if (want('05-files')) {
-			await vscode.commands.executeCommand('workbench.view.explorer');
-			await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(path.join(ws, 'examples', '07-vibefm1-obervave.strudel')));
-			await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(path.join(ws, 'samples', 'sos-vocals')));
-			await sleep(1500);
-			await ask('05-files', { seconds: durations['05-files'] });
-		}
-		if (want('04-devices') || want('05-files')) {
-			await vscode.commands.executeCommand('strdltn.stop');
-			await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
-		}
+		if (ONE_TAKE) await rpc('takeEnd');
+		await vscode.commands.executeCommand('strdltn.stop');
 	} catch (error) {
 		fs.writeFileSync(path.join(signals, 'error.txt'), String(error?.stack ?? error));
 	}
+	// The copy of music/ may have been written; nothing of the template is.
 	fs.writeFileSync(path.join(signals, 'finished'), '');
 	await sleep(500);
 };

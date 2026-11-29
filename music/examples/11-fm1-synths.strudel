@@ -1,0 +1,60 @@
+// @title FM-1 synths
+// @details Four FM-1 synths in one song. OBERVAVE (by zvenson, GPL-3.0) plays the bassline, a
+//   growl and the pad, and S1VAVE from The Firmware Hub plays a stab. Each part runs its own copy
+//   of its firmware, with its own sound and its own panel in the Devices tab. Needs the network
+//   for both firmwares.
+// @tags firmware, vibefm1, techno
+// @by alienmind
+setcpm(132/4)
+
+firmware({
+  obervave: 'https://raw.githubusercontent.com/Vibe-FM-SDK/vibe-fm-sdk/main/firmwares/obervave.wasm',
+  s1vave: 'https://play.thefirmwarehub.com/firmware/s1vave.wasm',
+})
+
+// OBERVAVE's factory sounds, by program number
+const DEEP_BASS = 55, XMOD_GROWL = 30, DARK_PAD = 43
+
+// The levels. The drums sit low: the TR-909 samples are much louder than the firmwares
+const KICK = slider(.45, 0, 1)
+const DRUMS = slider(.3, 0, 1)
+const HATS = slider(.3, 0, 1)
+const BASS = slider(1, 0, 1.5)
+const ACID = slider(.5, 0, 1)
+const STAB = slider(.6, 0, 1)
+const PAD = slider(.4, 0, 1)
+const DJ = slider(.5, 0, 1)
+
+// the kick pushes the bassline down a little on every beat
+$kick: s("bd*4").bank("RolandTR909")
+  .duck(2).duckattack(.15).duckdepth(.4)
+  .gain(KICK)._scope()
+
+$clap: s("~ cp ~ cp").bank("RolandTR909").room(.2).gain(DRUMS)
+
+$oh: s("[~ oh]*4, hh*16").bank("RolandTR909")
+  .gain("[.3 .5 .35 .7]*4").gain(HATS).room(.2)
+
+// the rolling bassline: OBERVAVE's DEEP BASS
+$bassline: note("<c2 c2 ab1 bb1>").struct("[~ x x x]*4")
+  .s("vibefm1:obervave").progNum(DEEP_BASS)
+  .velocity(1).gain(BASS).orbit(2)._scope()
+
+// a random line, frozen so it repeats, on XMOD GROWL
+$acid: n(irand(8).seg(16).rib(3, 1))
+  .scale("c3:phrygian")
+  .s("vibefm1:obervave").progNum(XMOD_GROWL)
+  .velocity(.8).gain(ACID).orbit(3)._pianoroll()
+
+// a second firmware: S1VAVE, a virtual analog, on the offbeat of every other bar
+$stab: note("<[c4,eb4,g4] ~ [ab3,c4,eb4] ~>").struct("~ x ~ ~")
+  .s("vibefm1:s1vave")
+  .velocity(.8).gain(STAB).orbit(4)
+
+// DARK PAD, two bars a chord
+$pad: chord("<Cm Cm Ab Bb>").voicing().slow(2)
+  .s("vibefm1:obervave").progNum(DARK_PAD)
+  .velocity(.8).gain(PAD).orbit(5)
+
+// one filter over everything that plays
+all(x => x.djf(DJ))

@@ -117,6 +117,14 @@
 				"title": "strdltn: MIDI Capture (C) for this line's slider"
 			},
 			{
+				"command": "strdltn.clip.open",
+				"title": "strdltn: Open Clip Editor (piano roll or step sequencer) of the part at the cursor"
+			},
+			{
+				"command": "strdltn.clip.openLine",
+				"title": "strdltn: Open Clip Editor of this part"
+			},
+			{
 				"command": "strdltn.editor.find",
 				"title": "strdltn: Find in the Strudel editor"
 			},
@@ -238,6 +246,10 @@
 				{
 					"command": "strdltn.knobLearnLine",
 					"when": "editorLangId == strudel"
+				},
+				{
+					"command": "strdltn.clip.openLine",
+					"when": "editorLangId == strudel"
 				}
 			],
 			"editor/title": [
@@ -291,6 +303,10 @@
 				},
 				{
 					"command": "strdltn.knobLearnLine",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.clip.openLine",
 					"when": "false"
 				},
 				{

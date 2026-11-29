@@ -317,6 +317,8 @@ export type FromArrangement =
 	| { type: 'launch'; section: number }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' }
+	/** A double click on a clip: open the part's clip editor from bar `bar`. */
+	| { type: 'openClip'; chain: number; bar: number }
 	| { type: 'mode'; mode: ArrangementMode }
 	/** What the page shows, after it has drawn. For the integration test. */
 	| {

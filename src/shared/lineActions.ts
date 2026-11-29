@@ -1,6 +1,7 @@
-// Per-line editor gutter actions (M = Mute, S = Solo, C = MIDI Capture).
+// Per-line editor gutter actions (M = Mute, S = Solo, C = MIDI Capture, and the clip editor of a melody or drum part).
 // Pure functions so both the Strudel editor gutter and unit tests share one source of truth.
 import { readChains } from './chains.ts';
+import { type ClipKind, clipKinds } from './clip.ts';
 import { sliderAt } from './knob.ts';
 
 export interface LineAction {
@@ -14,6 +15,8 @@ export interface LineAction {
 	sliderFrom?: number;
 	/** Mapped CC number on that slider, if `.knob(cc)` is present. */
 	cc?: number;
+	/** On the start line of a melody or drum part: the button that opens its piano roll or step sequencer. */
+	clip?: ClipKind;
 }
 
 const SLIDER_RE = /\bslider\s*\(/;
@@ -59,6 +62,7 @@ export function lineActionMap(code: string): Map<number, LineAction> {
 
 	const model = readChains(code);
 	if (!('error' in model)) {
+		const kinds = clipKinds(code, model);
 		model.chains.forEach((chain, index) => {
 			const startLine = lineOfOffset(starts, chain.from);
 			const endLine = lineOfOffset(starts, Math.max(chain.from, chain.to - 1));
@@ -70,6 +74,7 @@ export function lineActionMap(code: string): Map<number, LineAction> {
 			entry.chain = index;
 			entry.muted = chain.muted;
 			entry.solo = chain.solo;
+			if (kinds[index]) entry.clip = kinds[index];
 		});
 	} else {
 		let chainIndex = 0;

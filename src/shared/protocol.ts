@@ -119,7 +119,22 @@ export type ToWebview =
 	/** A scene of the Session grid: jump to the start of section `section` at the next bar line. Answered with `jump`. */
 	| { type: 'launch'; section: number }
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
-	| { type: 'activity'; on: boolean };
+	| { type: 'activity'; on: boolean }
+	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
+	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }
+	/** The command "Open Clip Editor": the page answers `openClip` with the part under its cursor. */
+	| { type: 'clipAtCursor' };
+
+/** One note or hit a part plays, for a clip editor: start and end in cycles of the song, and what it plays. */
+export interface ClipHap {
+	begin: number;
+	end: number;
+	/** MIDI number of `note` (a name or a number) or of `freq`. */
+	note?: number;
+	/** `s` with its sample number: `bd`, `bd:3`. */
+	sound?: string;
+	velocity?: number;
+}
 
 /** The editing actions of the Strudel editor that VS Code's keys reach through our commands. */
 export type EditorAction = 'find' | 'replace' | 'gotoLine' | 'selectNextMatch' | 'selectAllMatches';
@@ -176,6 +191,10 @@ export type FromWebview =
 	| { type: 'sliderLive'; from: number; value: number }
 	/** MIDI learn for the slider whose number starts at `from` (undefined: no slider there). The host does the learn. */
 	| { type: 'knobLearnAt'; from?: number; toggle?: boolean }
+	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. */
+	| { type: 'openClip'; chain: number }
+	/** The answer to `clipQuery`; no `haps` when the engine has no pattern for the part (not evaluated yet). */
+	| { type: 'clipHaps'; id: number; haps?: ClipHap[]; error?: string }
 	/** M or S button clicked in the code editor's line-actions gutter for chain `chain`. */
 	| { type: 'toggleChain'; chain: number; button: 'mute' | 'solo' }
 	/** Something (a Browser synth/sound/firmware or plain text) was dropped onto the Strudel editor at `offset`. */

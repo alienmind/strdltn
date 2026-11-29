@@ -26,6 +26,8 @@ export interface ArrangementActions {
 	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
 	toggleChain(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	isPlaying(document: vscode.TextDocument): boolean;
+	/** A double click on a clip: its part's clip editor, from the clip's first bar. */
+	openClip(document: vscode.TextDocument, chain: number, bar: number): void;
 	/** Starts the song, as Play in Music Controls does. */
 	play(document: vscode.TextDocument): void;
 }
@@ -208,6 +210,9 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 			}
 			case 'toggle':
 				if (this.document) void this.actions.toggleChain(this.document, message.chain, message.button);
+				return;
+			case 'openClip':
+				if (this.document) this.actions.openClip(this.document, message.chain, message.bar);
 				return;
 			case 'mode':
 				this.mode = message.mode;

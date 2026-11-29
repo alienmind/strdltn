@@ -507,7 +507,10 @@ exports.list = [
 					await cmd('strdltn.toggleMode');
 					await sleep(1200);
 					void cmd('strdltn.play');
+					// Play brings the Faders view to the front: wait for that, then the Visuals tab, where the stage plays.
+					await sleep(1800);
 					await click(panelTab('Visuals'));
+					await cmd('strdltn.visuals.focus');
 					say(`07 native sound: ${JSON.stringify(await rpc('audioResume'))}`);
 					await zoom({ region: 'panel' }, 0);
 				},

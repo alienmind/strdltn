@@ -46,6 +46,19 @@ const ws = join(repo, 'tmp', 'video-ws', RECORDING);
 mkdirSync(ws, { recursive: true });
 for (const entry of readdirSync(ws)) if (entry !== '.strdltn') rmSync(join(ws, entry), { recursive: true, force: true });
 cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWith('.strdltn') && existsSync(join(ws, '.strdltn'))) });
+// Hydra off in the copy (never in music/): drawn behind the code in every scene, it hid the code, and the maintainer
+// wants it at most briefly (2026-11-29). The block from `await initHydra` to its `.out()` becomes comments.
+{
+	const demo = join(ws, 'demo.strudel');
+	const text = readFileSync(demo, 'utf8');
+	const from = text.indexOf('await initHydra');
+	const to = from < 0 ? -1 : text.indexOf('.out()', from);
+	if (from >= 0 && to > from) {
+		const end = to + '.out()'.length;
+		const block = text.slice(from, end).split('\n').map((line) => `// ${line}`).join('\n');
+		writeFileSync(demo, text.slice(0, from) + block + text.slice(end));
+	}
+}
 
 const exe = process.env.VSCODE_EXE ?? join(repo, '.vscode-test', readdirSync(join(repo, '.vscode-test')).find((d) => d.startsWith('vscode-win32')), 'Code.exe');
 const profile = join(repo, 'tmp', 'video-profile');

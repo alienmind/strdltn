@@ -170,7 +170,10 @@ exports.list = [
 			void cmd('strdltn.toggleMode');
 			await sleep(1300);
 			void cmd('strdltn.play');
+			// Play brings the Faders view to the front: wait for that, then the Visuals tab, where the stage plays.
+			await sleep(1800);
 			await click({ in: 'workbench', css: '.part.panel .action-item', text: 'strdltn::Visuals' });
+			await cmd('strdltn.visuals.focus');
 			await zoom({ region: 'panel' }, 0);
 			await at(S - 0.3);
 		},

@@ -22,7 +22,7 @@ through the extension's API, as the other scenes are.
 | Piece | Tool | Notes |
 |---|---|---|
 | Script and timing | `video/script.json`, one block per scene | The script drives everything else |
-| Voice-over | Piper (free, offline) for the draft; the final engine decided after hearing it | One audio file per scene, so a scene can be redone alone |
+| Voice-over | ElevenLabs (`eleven_v4`, the maintainer's voice `vOTTZfWBDafA5FKkGZ5c`, chosen 2026-11-29); Piper (free, offline) stays as `pnpm voice:piper` | One audio file per scene, so a scene can be redone alone |
 | Screen capture | The VS Code window driven through the Chrome DevTools Protocol, as `scripts/test-vscode.mjs` does | Repeatable. Run it again when the UI changes |
 | Composition | Remotion (video written as React components) | Zooms, captions, transitions, audio mix. It ships its own ffmpeg |
 | Music | A song of ours, played by strdltn itself | No licence to clear. See "Sound" |
@@ -44,7 +44,7 @@ the tests), and every generated file under `tmp/promo/`, which git ignores.
 
 | Step | Command (from `video/`) | Writes |
 |---|---|---|
-| Voice | `pnpm voice` (needs `pip install piper-tts`) | `tmp/promo/voice/<voice>/<scene>.wav`, `durations.json` |
+| Voice | `pnpm voice` (ElevenLabs, promo), `pnpm voice:walkthrough`, `pnpm voices` (lists voices, makes no speech); `pnpm voice:piper` for Piper (needs `pip install piper-tts`, and `voice` set back to its model in the config) | `tmp/promo/voice/<voice>/<scene>.wav` (`tmp/walkthrough/...` for the walkthrough), `durations.json` |
 | Capture | `pnpm capture`, or `pnpm capture 05-devices` for one scene | `tmp/promo/captures/<scene>/*.jpg`, `manifest.json` |
 | Song | `pnpm capture song` (part of `pnpm capture`) | `tmp/promo/song/demo.wav` |
 | Preview | `pnpm studio` | |
@@ -121,6 +121,19 @@ strdltn::Visuals tab, FM-1 Synths with Installed and Available, the Devices knob
 the Reference with the user manual. Gone: the blue fold buttons and the dashed orange cables of the Mixer, the stage
 under the code. The capture driver has no steps for the new scenes yet; the integration test's window (1920x1200,
 Browser open in the side bar) is the setup to copy.
+
+## ElevenLabs voice
+
+`video/scripts/make_voice_elevenlabs.mjs` writes what Piper wrote (one WAV per scene and `durations.json` under
+`tmp/<recording>/voice/<voice>/`), so the composition did not change. The voice, model, stability, similarity and
+the length of a `(pause)` are `elevenlabs` in `video/video.config.json`; `voice` there (`elevenlabs`) names the folder
+the composition reads. Each stretch of speech between `(pause)` marks is one request, with the stretches before and
+after it as `previousText` and `nextText` (ElevenLabs' request stitching: the scenes sound like one read); a pause is
+silence. The audio comes as 24 kHz 16-bit PCM, available on every plan, and the script adds the WAV header itself.
+Requests are cached under `voice/<voice>/cache/` by their text, neighbours, voice, model and settings, so a changed
+line costs only that line. The key is `ELEVENLABS_API_KEY`, in the git-ignored `.env` at the repository root that
+`npx -y @elevenlabs/cli@latest onboard init` wrote on 2026-11-29; the script loads it and never prints it. About 700
+characters for the promo and 3,300 for the walkthrough per full pass.
 
 ## Narration
 

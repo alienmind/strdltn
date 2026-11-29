@@ -1,0 +1,129 @@
+// One WAV per scene with ElevenLabs, and their durations: the same output as make_voice.py (Piper), so the
+// composition does not change. The voice, model and settings are in video.config.json (`elevenlabs`).
+//
+//   node scripts/make_voice_elevenlabs.mjs                  promo (video/script.json) -> tmp/promo/voice/<voice>/
+//   node scripts/make_voice_elevenlabs.mjs walkthrough      walkthrough.json         -> tmp/walkthrough/voice/<voice>/
+//   node scripts/make_voice_elevenlabs.mjs voices           lists the account's premade voices, makes no speech
+//
+// The key: ELEVENLABS_API_KEY, from the environment or from the .env at the repository root that
+// `npx @elevenlabs/cli onboard init` wrote. It is never printed.
+//
+// Every scene is one request per stretch of speech between `(pause)` marks, with the text before and after it as
+// `previousText` / `nextText` (ElevenLabs' request stitching), so the scenes sound like one read and not like
+// clips. A `(pause)` is silence. A request is kept in a cache under the voice folder, keyed by its text, its
+// neighbours, the voice, the model and the settings, so changing one line makes only that line again.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
+
+const video = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(video, '..');
+const envFile = join(root, '.env');
+if (!process.env.ELEVENLABS_API_KEY && existsSync(envFile)) process.loadEnvFile(envFile);
+if (!process.env.ELEVENLABS_API_KEY) {
+	console.error('No ELEVENLABS_API_KEY: run `npx -y @elevenlabs/cli@latest onboard init` at the repository root.');
+	process.exit(1);
+}
+
+const config = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8'));
+const settings = config.elevenlabs ?? {};
+const client = new ElevenLabsClient();
+const what = process.argv[2] ?? 'promo';
+
+if (what === 'voices') {
+	const { voices } = await client.voices.getAll();
+	for (const voice of voices) console.log(`${voice.voiceId}  ${voice.name}  (${voice.category}) ${Object.values(voice.labels ?? {}).join(', ')}`);
+	process.exit(0);
+}
+
+if (!settings.voiceId) throw new Error('Set elevenlabs.voiceId in video/video.config.json');
+const scriptFile = what === 'walkthrough' ? 'walkthrough.json' : 'script.json';
+const assets = join(root, 'tmp', what === 'walkthrough' ? 'walkthrough' : 'promo');
+const out = join(assets, 'voice', config.voice);
+const cache = join(out, 'cache');
+mkdirSync(cache, { recursive: true });
+
+/** PCM at 24 kHz, 16 bit, mono: on every plan, and no decoder needed to measure or join it. */
+const RATE = 24000;
+const FORMAT = 'pcm_24000';
+/** A `(pause)` in a line: a beat of music with no voice. */
+const PAUSE_SECONDS = settings.pauseSeconds ?? 0.8;
+/** Silence after each stretch of speech inside a scene, so sentences do not run into a pause. */
+const GAP_SECONDS = 0.15;
+
+const silence = (seconds) => Buffer.alloc(Math.round(seconds * RATE) * 2);
+
+function wav(pcm) {
+	const header = Buffer.alloc(44);
+	header.write('RIFF', 0);
+	header.writeUInt32LE(36 + pcm.length, 4);
+	header.write('WAVE', 8);
+	header.write('fmt ', 12);
+	header.writeUInt32LE(16, 16);
+	header.writeUInt16LE(1, 20);
+	header.writeUInt16LE(1, 22);
+	header.writeUInt32LE(RATE, 24);
+	header.writeUInt32LE(RATE * 2, 28);
+	header.writeUInt16LE(2, 32);
+	header.writeUInt16LE(16, 34);
+	header.write('data', 36);
+	header.writeUInt32LE(pcm.length, 40);
+	return Buffer.concat([header, pcm]);
+}
+
+/** The line as stretches of speech and pauses, in order. */
+function parts(voice) {
+	return voice
+		.split(/(\(pause\))/)
+		.map((part) => part.trim())
+		.filter(Boolean)
+		.map((part) => (part === '(pause)' ? { pause: true } : { text: part }));
+}
+
+async function speak(text, previousText, nextText) {
+	const request = {
+		text,
+		modelId: settings.model ?? 'eleven_v4',
+		outputFormat: FORMAT,
+		voiceSettings: { stability: settings.stability ?? 0.5, similarityBoost: settings.similarityBoost ?? 0.75 },
+		...(previousText ? { previousText } : {}),
+		...(nextText ? { nextText } : {}),
+	};
+	const key = createHash('sha256').update(JSON.stringify({ voice: settings.voiceId, ...request })).digest('hex').slice(0, 20);
+	const file = join(cache, `${key}.pcm`);
+	if (existsSync(file)) return readFileSync(file);
+	const stream = await client.textToSpeech.convert(settings.voiceId, request);
+	const chunks = [];
+	for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+	const pcm = Buffer.concat(chunks);
+	writeFileSync(file, pcm);
+	return pcm;
+}
+
+const scenes = JSON.parse(readFileSync(join(video, scriptFile), 'utf8')).scenes;
+// The whole read as one list of stretches, so each knows what is said before and after it, across scenes too.
+const stretches = scenes.flatMap((scene) => parts(scene.voice).filter((part) => !part.pause).map((part) => part.text));
+let index = 0;
+const durations = {};
+let total = 0;
+for (const scene of scenes) {
+	const pieces = [];
+	for (const part of parts(scene.voice)) {
+		if (part.pause) {
+			pieces.push(silence(PAUSE_SECONDS));
+			continue;
+		}
+		pieces.push(await speak(part.text, stretches[index - 1], stretches[index + 1]), silence(GAP_SECONDS));
+		index++;
+	}
+	const pcm = Buffer.concat(pieces);
+	writeFileSync(join(out, `${scene.id}.wav`), wav(pcm));
+	const seconds = pcm.length / 2 / RATE;
+	durations[scene.id] = Math.round(seconds * 100) / 100;
+	total += seconds;
+	console.log(`${scene.id.padEnd(16)} ${seconds.toFixed(2).padStart(6)} s`);
+}
+writeFileSync(join(out, 'durations.json'), JSON.stringify(durations, null, 2));
+console.log(`total voice ${total.toFixed(1)} s -> ${out}`);

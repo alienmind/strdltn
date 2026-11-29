@@ -52,3 +52,8 @@ test('parseArrangement names a section only by a comment right after its tuple',
 	const url = '$main: arrange([4, a], [4, b]); samples("https://example.com/x")\n';
 	assert.deepEqual(parseArrangement(url).sections.map((s) => s.label), ['a', 'b']);
 });
+
+test('parseArrangement skips an arrange() inside a list of values', () => {
+	const code = '// @length 32\nconst CUTOFF = [600, arrange([9, "300"], [4, saw])]\n$pad: s("x").lpf(CUTOFF[1])\n';
+	assert.deepEqual(parseArrangement(code), { lengthCycles: 32, sections: [{ label: '32 bars', start: 0, cycles: 32 }] });
+});

@@ -385,6 +385,9 @@ export class Session {
 				await this.host.onAudio?.(this, message.kind, message.wav, { seconds: message.seconds, peak: message.peak });
 				break;
 			case 'audioError':
+				// In the log too: the notification alone left no trace for the Output channel or the test.
+				this.logs.push(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
+				this.host.output.appendLine(this.logs[this.logs.length - 1]);
 				if (message.kind === 'render') {
 					this.rendering = false;
 					this.renderDone?.();

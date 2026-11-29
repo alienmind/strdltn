@@ -1,0 +1,30 @@
+// @title FM-1 hardware: SHRUB over MIDI
+// @details A real M-VAVE FM-1 running Xfer's SHRUB, played from the editor over desktop MIDI. The
+//   midimap names SHRUB's knobs, so .cutoff() turns into CC 74 on the synth and the filter opens
+//   over eight bars. The first macro, CC 16, moves with a slow sine on a line of its own. The drums
+//   play in the editor. Without an FM-1, the bass is not heard and the rest plays. Desktop VS
+//   Code only: a webview may not use MIDI.
+// @tags firmware, midi, shrub
+// @by alienmind
+setcpm(124/4)
+
+// SHRUB's knobs as CC numbers: the same map the Browser types for the SHRUB (FM-1 Hardware) row
+midimaps({ 'shrub-midi': { cutoff: 74, macro1: 16, macro2: 17, macro3: 18, macro4: 19 } })
+
+// Your FM-1's MIDI port. A click on it in the Library's MIDI category types its name.
+const FM1 = 'M-VAVE FM-1'
+
+$kick: s("bd*4").bank("RolandTR909").gain(.9)
+
+$hats: s("[~ hh]*4, ~ oh").bank("RolandTR909").gain(.4)
+
+$clap: s("~ cp").bank("RolandTR909").room(.3).gain(.5)
+
+// SHRUB on the FM-1: a bass line, its filter opening over 8 bars (0 to 1 is CC 0 to 127)
+$shrub: note("<c2 c2 ab1 bb1>").struct("x ~ x x ~ x x ~")
+  .cutoff(saw.slow(8).range(.15, .85))
+  .midi(FM1).midimap('shrub-midi')
+
+// SHRUB's first macro, CC 16, on a slow sine: a CC alone, no notes
+$macro: ccn(16).ccv(sine.slow(4)).seg(16)
+  .midi(FM1, { isController: true })

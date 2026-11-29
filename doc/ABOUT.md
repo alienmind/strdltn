@@ -38,13 +38,13 @@ song you play, and your music as plain files in a project.
 
 A song made in [str]dltn Live[code], played from start to end in one take: the editor follows
 each section, the Faders view opens, MIDI knobs turn the bass and a DJ filter, and a VIBE FM firmware
-plays the final drop. Recorded in November 2026, before the Browser got its current panes.
+plays the final drop. Recorded on 2026-11-29 with version 0.6.0.
 
-<video controls preload="metadata" playsinline poster="screenshot-showcase.png" width="100%" src="https://github.com/alienmind/strdltn/releases/download/v0.5.0/strdltn-showcase.mp4">
-  <a href="https://github.com/alienmind/strdltn/releases/download/v0.5.0/strdltn-showcase.mp4">Watch the demo video (MP4, 3 min 26 s)</a>
+<video controls preload="metadata" playsinline poster="screenshot-showcase.png" width="100%" src="https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-showcase.mp4">
+  <a href="https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-showcase.mp4">Watch the demo video (MP4, 3 min 15 s)</a>
 </video>
-<!-- VIDEO SPEC: the showcase take of doc/VIDEO.md ("Showcase"), 1280x720 H.264 with the moov atom first
-  (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.5.0. The address plays inline in a <video> tag
+<!-- VIDEO SPEC: the showcase take of doc/VIDEO.md ("Showcase"), 1280x800 H.264 with the moov atom first
+  (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.6.0 (3 min 15 s, 17 MB, 1280x800, screen grab recorded 2026-11-29). The address plays inline in a <video> tag
   (checked in Chrome on 2026-11-28: GitHub answers range requests). The poster is doc/screenshot-showcase.png, a
   frame at 2:30 of the take; the home page copies it beside the page with the other pictures.
 -->
@@ -52,6 +52,16 @@ plays the final drop. Recorded in November 2026, before the Browser got its curr
 Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Code and
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
+
+> **Version 0.6.1**: maintenance. The extension is now `alienmind.strdltn` on the VS Code
+> Marketplace. A folded device panel keeps its knobs and hides only the screen. New examples:
+> four FM-1 synths at once in one song, SHRUB on a real FM-1 over MIDI, and the video's song, Sea
+> of Souls with the acid and the melodic techno as one arrangement. The examples by other
+> authors are gone; the examples are all ours now. New
+> videos on the release: a 6-minute
+> [walkthrough](https://github.com/alienmind/strdltn/releases/download/v0.6.1/strdltn-walkthrough.mp4)
+> and a tour of the
+> [FM-1 features](https://github.com/alienmind/strdltn/releases/download/v0.6.1/strdltn-fm1.mp4).
 
 > **Version 0.6.0**: a visual overhaul and less on screen. Track colors shared by the code
 > and the **strdltn::Faders** panel (the Mixer, renamed: it holds every fader of a song), solid

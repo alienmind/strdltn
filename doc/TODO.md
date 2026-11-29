@@ -6,7 +6,7 @@ from here.
 ## State
 
 **`main` holds everything up through version 0.5.1 (PR #14 merged on 2026-11-26, `5b5fbf0`).**
-The extension is [str]dltn Live[code]: id `strdltn.strdltn`, commands and settings
+The extension is [str]dltn Live[code]: id `alienmind.strdltn`, commands and settings
 `strdltn.*`, cache `.strdltn/`, so it installs beside vstrudel without a clash.
 
 Merged through 0.5.1:
@@ -22,7 +22,7 @@ Merged through 0.5.1:
   4-pane Browser (Controls, Back/Forward history, Undo/Redo, single-click previews, full
   drag-to-insert), and aligned `M / S / C` line controls in both editors.
 
-**In flight: `feat/ui-overhaul`** (branched from `main` at `5b5fbf0` on 2026-11-26), version 0.6.0, in PR #15 for the maintainer to merge; then tag `v0.6.0`. After that: the videos (showcase with `pnpm showcase`, then the promo and the walkthrough, which need their drivers and the cursor; see `doc/VIDEO.md`). Known glitch: the Hydra background in strdltn::Visuals stops short of the right edge of a wide panel.
+**Released: 0.6.0** (PR #15 merged, tag `v0.6.0`, the three videos on its release). **In flight: `feat/videos`**, version 0.6.1, in a pull request for the maintainer to merge; then tag `v0.6.1` and put the walkthrough and FM-1 videos (recorded 2026-11-29, see `doc/VIDEO.md`) on its release. Known glitch: the Hydra background in strdltn::Visuals stops short of the right edge of a wide panel.
 Focus for this batch: **low-hanging fruits and the visual UX/UI overhaul** (Batch A below)
 without going deep into DAW/engine features yet. Detailed pending specs live in
 `doc/NEW_FEATURES.md` (shrink it and consolidate into `doc/ARCHITECTURE.md` as each item
@@ -129,8 +129,8 @@ code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-1
   `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
   on the publisher's page.
 
-Left for the maintainer, in order: create the publisher on marketplace.visualstudio.com/manage
-(its id replaces the placeholder `publisher` in `package.json`); set up trusted publishing for
+Left for the maintainer, in order: the publisher exists (`alienmind`, set in `package.json` on
+2026-11-29, so the extension id is `alienmind.strdltn`); set up trusted publishing for
 `alienmind/strdltn`; say when to switch the workflow to it. Releases stay the maintainer's call.
 
 ## MIDI (remaining)
@@ -306,10 +306,11 @@ Decided: music projects get the extension from the VS Code Marketplace. The pipe
 already has the publish step. It does nothing until the repository has a `VSCE_PAT`
 secret. What is left, in order:
 
-1. The maintainer creates a publisher on the Marketplace and a token for it. Only the
-   maintainer can do this.
-2. Set `publisher` in `package.json` to that publisher id. This changes the extension
-   id, which is `<publisher>.strdltn`. The id is also written in `src/test/m0.ts`.
+1. Done: the publisher is `alienmind` and `package.json` says so (2026-11-29). The extension
+   id is `alienmind.strdltn`, also written in `src/test/m0.ts`, the video drivers and
+   `music/strdltn.code-profile`. 0.6.0 is published by hand from a local build with it; the
+   GitHub release of 0.6.0 still has `strdltn.strdltn`, and 0.6.1 will be the first release with it.
+2. A token for the publisher.
 3. Add the token to the GitHub repository as the secret `VSCE_PAT`.
 4. Tag a release. The pipeline publishes it.
 5. Change the three devcontainer files to install by id
@@ -396,7 +397,7 @@ column says, then delete the spike. None of these is started unless it says so.
 | S2 | Can the weights be served from `.strdltn/tmp/models/` through `asWebviewUri`, or does the runtime insist on its own download? | Same spike as S1, with the files fetched by the extension host first | Works or not, and what had to be configured | "Local model" below |
 | S3 | Does a completion extension with a local server complete `.strudel` files? | Install llama.cpp (or Ollama) on the host and `llama.vscode` (or Continue) in the test profile. Type in a `.strudel` file in the native editor | Whether it offers anything, whether it needs `.strudel` mapped to JavaScript, tokens per second on the CPU | "Completion from another extension" below |
 | S4 | Do local reference files change what stock completion offers? | With Copilot on, type the start of a rare function in a `.strudel` file, first without and then with a reference file open in another tab, then with it only on disk | What was offered in each of the three cases | "Strudel's documentation as local examples" below |
-| S7 | Does the pack cache work in Codespaces? | Open `examples/05-coastline.strudel` in a Codespace | Whether the files arrive in `.strdltn/cache/` and play from there | "Measured" in `doc/ARCHITECTURE.md` |
+| S7 | Does the pack cache work in Codespaces? | Open a song with `samples('github:eddyflux/crate')` in a Codespace | Whether the files arrive in `.strdltn/cache/` and play from there | "Measured" in `doc/ARCHITECTURE.md` |
 | J1 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines play clicks on every beat; compare reported wall times | Offset in ms (gates DAW-8 Two Decks) | "Decks" in `doc/ARCHITECTURE.md` |
 | J2 | Can the deck EQ/filter/fader chain sit between superdough's `destinationGain` and destination and survive `reset()`? | In webview with `demo.strudel` | Works across `reset()` (gates DAW-8) | "Decks" in `doc/ARCHITECTURE.md` |
 | J4 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, Sync, log offset per bar | Offset per bar (bar is 5 ms, gates DAW-8) | "Decks" in `doc/ARCHITECTURE.md` |

@@ -45,11 +45,71 @@ the tests), and every generated file under `tmp/promo/`, which git ignores.
 | Step | Command (from `video/`) | Writes |
 |---|---|---|
 | Voice | `pnpm voice` (ElevenLabs, promo), `pnpm voice:walkthrough`, `pnpm voices` (lists voices, makes no speech); `pnpm voice:piper` for Piper (needs `pip install piper-tts`, and `voice` set back to its model in the config) | `tmp/promo/voice/<voice>/<scene>.wav` (`tmp/walkthrough/...` for the walkthrough), `durations.json` |
-| Capture | `pnpm capture`, or `pnpm capture 05-devices` for one scene | `tmp/promo/captures/<scene>/*.jpg`, `manifest.json` |
-| Song | `pnpm capture song` (part of `pnpm capture`) | `tmp/promo/song/demo.wav` |
+| Capture | `pnpm capture` (promo: song bed and scenes), `node scripts/capture.mjs promo scenes`, `node scripts/capture.mjs promo 05-synths` for one scene; `pnpm capture:walkthrough` | `tmp/<recording>/captures/<scene>/*.jpg`, `captures/manifest.json`, `tmp/walkthrough/audio/*.wav` |
+| Song | `node scripts/capture.mjs promo song` (part of `pnpm capture`) | `tmp/promo/song/demo.wav` |
 | Preview | `pnpm studio` | |
 | Draft | `pnpm render:draft` | `tmp/promo/out/promo-draft.mp4` (960x540) |
-| Final | `pnpm render` | `tmp/promo/out/promo.mp4` (1920x1080) |
+| Final | `pnpm render`, `pnpm render:walkthrough` | `tmp/promo/out/promo.mp4`, `tmp/walkthrough/out/walkthrough.mp4` (1920x1080) |
+| All of it | `pnpm promo`, `pnpm walkthrough` at the repository root: capture, then render | |
+
+## Capture pipeline
+
+Built on 2026-11-29 for draft 4 of the promo and draft 6 of the walkthrough; the old five-scene driver is gone.
+
+| File | What it does |
+|---|---|
+| `video/scripts/capture.mjs` | The runner, outside VS Code: starts the capture's VS Code, sizes the real window to 1920x1200 with `SetWindowPos` and lays the page out at the same size (`Emulation.setDeviceMetricsOverride`), hides scrollbars and notification toasts, clicks the audio overlay, records each scene's repaints (a screenshot when the screencast sends nothing for 0.2 s), moves the real pointer, types, and pulls the sound from the engine's test hook. It finds what to click by CSS selector, text or title in any webview or in the workbench, or by a place in the code (`coords` of the hook) |
+| `video/scripts/cursor.mjs` | The pointer's paths, after "Cursor" below, seeded by the scene's id |
+| `video/scripts/driver.cjs` | Inside VS Code: opens the demo, plays it, puts each scene's stage up through the extension's API and asks the runner for each visible action by a file in the signal folder (`<n>.req`, answered `<n>.res`). After each scene it puts the song's text back and saves it |
+| `video/scripts/scenes-promo.cjs`, `scenes-walkthrough.cjs` | The scenes' steps: `before` (off camera), `run` (on camera, `at(s)` waits for second s of the scene), `after` |
+| `video/src/Take.tsx` | One captured scene: frames, camera from the logged zoom wishes, the cursor drawn from the logged path (arrow about 24 px, I-beam over code, a ring on each press, a slow drift at rest), captions, the end card |
+| `video/src/Promo.tsx`, `video/src/Walkthrough.tsx` | The two compositions |
+
+How it runs:
+
+- The workspace is a fresh copy of `music/` in `tmp/<recording>/ws` (its `.strdltn` pack cache kept), so the
+  maintainer's songs are never written; Record writes its takes there. The profile is kept in `tmp/video-profile`,
+  so packs, firmwares and the hub's pictures stay warm between runs. The window has its own debugging port (9347)
+  and the runner ends it by its process id, never another VS Code.
+- A scene lasts its voice plus 1.2 s at least; it runs longer when its steps take longer. The camera takes boxes
+  (a part of VS Code, an element, a box around a line of code) and eases between them in 1.1 s, up to 1.75x.
+- Captions sit at the top while the camera frames the lower half of the window or the whole of it (the Faders view
+  is at the bottom), and at the bottom otherwise.
+- Clicks, hovers, fader and knob drags, the wheel and typing are real input (`Input.dispatchMouseEvent`,
+  `Input.insertText`). Drags from the Browser into the editor or onto the Faders view are not: an HTML drag cannot be
+  started from DevTools (a press and move on a draggable row would start the OS drag loop), so the pointer moves
+  along the same path with no button held, the composition draws it pressed, and the driver drops through the API
+  (`browserMessage` `dragItem`/`dragEnd`, `editorMessage` `pointerEnter`), as the integration test does.
+- A fader is grabbed at its thumb (worked out from its value): a press elsewhere on the vertical range makes it
+  jump there (measured: 0.178 to 1 in the first take).
+- The Devices view shows a firmware's copy only from its first note: the scene seeks to the FINAL DROP off camera
+  and waits for `api.devices()` before it starts.
+- Ctrl+Alt+M (`strdltn.toggleMode`) takes about a second and a half before the native editor shows.
+- Record's notification comes when the mp3 is made, up to a few seconds after the second click: the scene waits for it.
+- After a drop the Strudel editor can scroll away (seen once, to line 220): the scene glides back with the hook's
+  `scrollTo`.
+
+Measured on 2026-11-29 (promo, draft 4): eight captured scenes of 5.5 to 9.1 s and the end card, 66.1 s in all;
+the master `promo.mp4` is 84 MB, the web copy 15 MB. The song bed peaked at 0.664 (-3.6 dB) and was scaled to 0.95.
+The web copy is the asset `strdltn-promo.mp4` of the release v0.6.0
+(`https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-promo.mp4`).
+
+The ffmpeg that Remotion ships has no `select` or `volumedetect` filter and no raw `s16le` output; frames for a
+check are taken one at a time with `-ss`, and levels measured from a `pcm_s16le` WAV.
+
+Walkthrough state (2026-11-29, paused by the maintainer before its final capture): the voice is made
+(`pnpm voice:walkthrough`, 236.5 s for the 10 scenes, much shorter than the 9 minutes estimated for a human read),
+`scenes-walkthrough.cjs` holds all ten scenes, and `Walkthrough.tsx` (title, chapter labels, captions, per-scene
+sound ducked under the voice, end card over the last 6 s) is registered in `Root.tsx`. One full capture ran: the
+scenes were 11 to 67 s, 5 min 20 s in all, and 3.5 GB of frames before unreferenced repaints were pruned (now done at
+the end of each scene). Found in it and fixed in the scripts since, not yet captured again: a click at a place in
+the code landed 80 px low (CodeMirror's `coordsAtPos` under the scope widgets; clicks now use the `.cm-line` box);
+the scene sound of 07 and 08 had gaps around Ctrl+Alt+M and Record. Not verified: a render of the walkthrough (the
+first draft ran out of disk: Remotion copies the whole public folder, 2.3 GB, into %TEMP%, and the disk had 2 GB
+free; the workspace copy now sits outside the public folder in `tmp/video-ws/`). The last start of the capture did
+not open VS Code (the runner waited for a window that never came, then failed in `attach`); not yet diagnosed.
+The maintainer paused the walkthrough to change the capture method after seeing dropped frames and a soft picture
+in the showcase, which uses the same screencast.
 
 ## Recipe
 
@@ -161,21 +221,91 @@ the take into `tmp/showcase/`; `video/src/Showcase.tsx` puts it together (`pnpm 
 `strdltn-showcase.mp4` of the release v0.5.0, and `doc/ABOUT.md` plays it in a `<video>` tag with the poster
 `doc/screenshot-showcase.png`. GitHub serves release assets as `application/octet-stream` with `attachment`, but
 answers range requests, and Chrome plays the address inline (checked on 2026-11-28). A new take replaces the asset
-and the poster. The full method,
+and the poster. Retaken on 2026-11-29 with 0.6.0 (`pnpm showcase`, one runner): 206.8 s at 1920x1200, the song peaked at
+0.748 (-2.5 dB); the master is 111 MB, the 1280x800 web copy 18 MB, now the asset `strdltn-showcase.mp4` of the
+release v0.6.0, and the poster a 1280x800 frame at 2:30. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
-one take, because the knobs change the sound; the page laid out at 1920x1080 whatever the screen; a screenshot when
+one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`); a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 
+### The showcase capture since 2026-11-29
+
+The take is the screen itself: ffmpeg's `gdigrab` (Remotion's own `ffmpeg.exe`) records the window's client area,
+1920x1200, at a steady 30 fps with x264 `ultrafast` at CRF 16, and the composition plays that file (`take.mp4`)
+under its zooms and cursor; the song is still recorded from the engine. The screencast of DevTools before it sent a
+picture only when the page repainted: a take had 58 freezes of 133 ms or more (the longest 400 ms) and JPEGs at
+quality 70; the screen grab had 4 still stretches of 133 ms or more, at quiet moments of the song. Measured on
+2026-11-29. Its condition: the screen unlocked and the take window visible. The runner puts the window on top,
+refuses to start on a locked screen (a take recorded black while the session was locked) and warns if it locks
+during the take. NVENC fails to open on this machine (`Could not open encoder`); x264 keeps 30 fps. The take opens
+on the song with the Library on screen (the driver opens it and folds Contents once the Browser page exists), a
+click in the code and Play. The title bar loses its "[Extension Development Host]" text from the first frame
+(`UNTITLE`). The v0.6.0 asset `strdltn-showcase.mp4`: 3 min 15 s, 1280x800, 17 MB, from a 98 MB 1920x1200 render.
+
+### The three videos of v0.6.0 (2026-11-29)
+
+All three are assets of the release v0.6.0, captured with the screen grab (`gdigrab`, 30 fps, x264) with the screen
+unlocked: `strdltn-showcase.mp4` (3 min 15 s, 1280x800, 17 MB), `strdltn-promo.mp4` (1 min 5 s, 1280x720, 9 MB) and
+`strdltn-walkthrough.mp4` (4 min 41 s, 1280x720, 32 MB). Voices from ElevenLabs, kept in `tmp/<recording>/voice/`
+with their per-line cache, so a retake of the picture spends no credits. The capture plays a copy of `music/` with the
+demo's Hydra block commented out (it hid the code); the Visuals scenes start the native editor's stage before they
+record, because the stage brings the Faders view forward a few seconds after Play. Known flaws: the per-line scopes in
+the editor are flat, because the song's last line `all(x=>x.fft(4).scope(...))` sends every note to analyser 1 (see
+the drawer, "Per-chain scopes from the analysers"); in the walkthrough's synths scene the effect typed on the `$fm:`
+line was not confirmed (`03 fm line: false` in the driver log). Before the screen grab, the driver had a line break
+inside a string (`split('
+')`), which crashed it on load and closed VS Code at once: the "VS Code never opened" of
+the first attempts.
+
 ## Walkthrough
 
-A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Faders view, the synths and the Browser in
-detail, then the editor, MIDI, the native editor and its visuals, recording, help, and files. The script is
+A second video, about 6 minutes: a short intro, then the Faders view, the synths and the Browser in detail, then the
+editor, MIDI, the native editor and its visuals, recording, help, and files. Its song is
+`music/examples/12-video.strudel`, made for it: Sea of Souls (the demo) with the acid techno and the melodic techno
+examples as two more sections of one arrangement, so the long video does not sit on one sound. Everything is in F
+phrygian at 133 BPM: the acid techno's bass moves from C to F, and the melodic techno's `Dm7 Bbmaj7 F C` becomes
+`Fm7 Dbmaj7 Ab Ebm`, the same i VI III VII. The DJ filter (`djf`) sweeps each hand-off over 4 bars. The take plays it
+from bar 0 to its last section, the singer's "silence" alone and its echo, and ends there. We tried two songs that
+took turns first, crossfading on each switch; they never matched in tempo and the maintainer turned it down
+(2026-11-29). The script is
 `video/walkthrough.json`, in the promo's format plus a `title` per scene and `notes` for the whole take. It is made
 the same way as the promo (one voice file per scene, the capture sized to it); the maintainer may record the voice
 himself. Voice notes: read each line twice before recording, change any sentence that trips you, leave a second of
 silence at both ends of each file, and say the name however you say it, or not at all (the title and the end card
 show it).
+
+### Workspace of a take
+
+Every recording (promo, walkthrough, FM-1, showcase) plays a fresh copy of `music/` in `tmp/video-ws/<name>`
+(`video/scripts/workspace.mjs`), never `music/` itself. In the copy, every file git has is put back as committed:
+the maintainer's edits in `music/` are performances and work in progress, and they stay there, out of every take. A
+file git does not have yet is copied as it is. We added this after the FM-1 take of 2026-11-29 came out silent: an
+uncommitted solo and a fader at 0 in example 11 had gone into it. The showcase used to open `music/` directly.
+
+### One take
+
+The walkthrough and the FM-1 video are one take (`ONE_TAKE` in `video/scripts/capture.mjs`): one screen grab and one
+recording of the engine's sound from the first scene's start to the last one's end, written as
+`captures/take/take.mp4` and `audio/take-<n>.wav`, with each scene's start and end in seconds in
+`captures/manifest.json`. The composition plays the take whole and lays each voice at its scene's mark; the sound ducks
+under every voice. The setup between two scenes is on camera and kept short. The song is never sought between
+scenes: the setup starts it at bar 0 and keeps a clock (`songStart`, `songBar()` in `driver.cjs`); the native editor
+scene, whose engines start again from bar 0, seeks back to the clock; the last scene waits for the song's last bar.
+Where the engine changes (Ctrl+Alt+M), the sound has a gap; the composition fades out and in around it. A scene can
+still bring another song to the front (`song` on a scene, `switchSong` in `driver.cjs`): the switch crossfades over
+four bars (`CROSSFADE`), the composition fading one into the other, and then the runner stops the old song inside its
+own page (`audioCut` with `stopSong`). No recording uses it now.
+
+We changed to this after the walkthrough of v0.6.0 (2026-11-29). Each scene had its own take and its own sound, and
+the setups sought the song back to the DROP, so the music reset at every cut. Worse, after the native editor scene
+(07) the Strudel editor played the demo again from bar 0. That is its COUNTDOWN: sparse, a riser, no full beat. From
+scene 08 on, the beat measured 0.90 s instead of 0.45 s and the level 6 dB lower, which the maintainer heard as the
+sound slowing down. Scene 07 now seeks back to the DROP right after the new start.
+
+The take window goes on the second monitor when there is one (`MONITOR` in `capture.mjs`; `MONITOR=1` keeps it on the
+main one). The runner's input goes through DevTools, not the real mouse, so the maintainer can work on the main monitor
+during a take, as long as nothing covers the take window and the screen stays unlocked.
 
 ## Script format
 
@@ -217,6 +347,34 @@ serves both, with a seed per scene, so a retake moves the same way.
 Drawn: the system arrow at about 24 px for 1080p, a soft shadow, a ring of about 250 ms on each click, the I-beam over
 editor text. The camera may follow the cursor a little when it zooms; it never jumps with it.
 
+## FM-1 video
+
+A third short video, about 2 min 10 s (115 s of voice), for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". Made like the
+walkthrough: one take (see "One take"), the ElevenLabs voice, captions, and the promo's end card pointing at
+`www.alienmind.eu/strdltn`. The script is `video/fm1.json`, the steps `video/scripts/scenes-fm1.cjs`, the composition
+`Fm1` (`video/src/Walkthrough.tsx` without chapter titles). `pnpm fm1` records and renders it into `tmp/fm1/out/fm1.mp4`;
+the voice first: `node video/scripts/make_voice_elevenlabs.mjs fm1`. Not recorded yet.
+
+Two songs, both in `music/examples/`:
+
+| Song | What it shows |
+|---|---|
+| `11-fm1-synths.strudel` | Called `11-fm1-acid-techno` until 2026-11-29 (the video does not call it that). The acid techno example (02) with its sawtooth bassline, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, XMOD GROWL 30, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The drums sit low: at the levels of 02 they peaked at 0 dB and the master at +6.5 dB, and the kick's 80 % duck hid the bassline. Measured with the meters on 2026-11-29 after the change: bassline -7.4 dB, kick -6.9 dB, master -2.6 dB. The song of the whole take |
+| `13-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play. Not in the video. The SHRUB midimap is expected to work, not tested on the device |
+
+The scenes, in order: hook (what strdltn is, and that it plays FM-1 synths), the FM-1 Synths category of the Browser,
+the Synths Gallery tab (a click on a card auditions it, Screen opens its live screen), the three engines (WASM in the
+editor, FWSC as the real firmware emulated or run native, MIDI to the hardware), the bassline in the code (a program
+change on camera), the firmware copies in strdltn::Devices, the same parts on strdltn::Faders with the DJ filter,
+SHRUB, the experimental flash setting (ticked, its menu entry shown, never run, unticked after), the end card.
+
+SHRUB is shown through its WASM build: the scene installs SHRUB (WASM) from the Browser (it downloads
+`https://shrub.audio/sim/shrub_sim.wasm`, 751 KB; curl without a browser User-Agent gets no answer), adds a `$shrub:`
+line on orbit 6, and its screen shows in its own Devices panel. Measured 2026-11-29 in a muted test window: it plays at
+-4.3 dB at velocity .9, so the line plays at velocity .6 and gain .4. Then the SHRUB (FM-1 Hardware) row shows the CC
+map for a real FM-1. No footage of the device is needed. Run Native is not shown: `fm1-live` opens a window outside VS
+Code that the grab does not see.
+
 ## Recordings
 
 Two takes, made the same way, one after the other.
@@ -224,9 +382,9 @@ Two takes, made the same way, one after the other.
 | | Promo | Walkthrough |
 |---|---|---|
 | Script | `video/script.json` | `video/walkthrough.json` |
-| Length | About 50 s, 9 scenes | About 9 min, 10 scenes |
+| Length | About 65 s, 9 scenes | About 5 min, 10 scenes, one take |
 | Voice | Text to speech (draft) or the maintainer | The maintainer, or text to speech |
-| Music | `demo.strudel` from its DROP as a bed, recorded once, ducked under the voice (see "Sound") | The song's own sound in each scene, recorded with the picture: the scenes change it (faders, mutes, effects), so picture and sound are one take, as in the showcase |
+| Music | `demo.strudel` from its DROP as a bed, recorded once, ducked under the voice (see "Sound") | The songs' own sound, recorded with the picture in one take (see "One take"): the scenes change it (faders, mutes, effects) |
 | Cursor | Yes | Yes |
 | Output | 1920x1080 master; a 1280x720 copy for the web; a vertical cut later | 1920x1080 master; a 1280x720 copy for the web |
 

@@ -289,7 +289,7 @@ at once.
 Your colors, tags and saved searches are kept in `strdltn.index.json` at the root of your
 project. Commit it and they travel with your songs.
 
-"User manual (PDF)", at the foot of the Library, opens this manual.
+"User manual (PDF)", under the Reference, opens this manual.
 
 ## 5. The Mixer
 
@@ -630,6 +630,6 @@ not to the Strudel project.
 
 ## This manual as a PDF
 
-Every release carries this manual as `strdltn-manual.pdf`; "User manual (PDF)" at the foot
-of the Library opens it. From the project's source, `pnpm manual` makes it with Chrome or
+Every release carries this manual as `strdltn-manual.pdf`; "User manual (PDF)" under the
+Reference opens it. From the project's source, `pnpm manual` makes it with Chrome or
 Edge.

@@ -16,6 +16,7 @@ Target: **desktop VS Code, Extension Development Host launched with F5**, worksp
 | B3 | Welcome from the side bar | Close the Welcome tab, then click the home icon in the title bar of the [str]dltn Live[code] side bar | The Welcome tab opens again |
 | B4 | strdltn::Visuals and tab names | Switch `demo.strudel` to the native editor (`Ctrl+Alt+M`) and play it; click the Terminal tab, then back; play a second file from the native editor | The bottom panel tabs read `strdltn::Mixer`, `strdltn::Devices`, `strdltn::Visuals`; the stage shows in `strdltn::Visuals` (no editor split); the song keeps playing while Terminal is in front; the second file takes the Visuals tab over and the first stops |
 | B5 | Less on screen | With the side bar at its default width, open the Browser; hover `Sounds` and `Plugins` in the Library; look at the Mixer with every strip folded, then click **Expand all**; make the bottom panel low | Library and Contents are stacked (two columns only past 440 px); the gallery, `+` and `?` buttons show only on hover; the Mixer bar has one **Expand all / Collapse all** button and no blue buttons; dB numbers only on Master; folded strips have no empty rows under the meter; a low panel hides the scopes instead of cutting strips |
+| B6 | User manual in Reference | Open the Reference pane of the Browser and click **User manual (PDF)** under its list | The manual of the latest release opens in your browser; the Library has no manual link at its foot any more |
 
 ## Mixer and Editor
 

@@ -226,7 +226,7 @@ browser.
   code, a function's parameters and an example, or an FM-1 synth's screen/editor buttons.
 - A song can be inserted at the cursor too (its code, without its header), and a function
   has "Insert an example".
-- "User manual (PDF)" at the foot of the Library opens the manual of the latest release.
+- "User manual (PDF)" under the Reference opens the manual of the latest release.
 - The list is there as soon as VS Code starts, before you open a song.
 
 ![Plugins > FM-1 Synths in the Browser showing Installed, Hardware (MIDI) with SHRUB, and Available VIBE WASM and FWSC firmwares](doc/screenshot-fm1-synths.png)
@@ -389,13 +389,13 @@ filters remain reachable while Library and Reference auto-fold to give Contents 
 - **Library.** Collections (your saved searches) and the category tree: All, Sounds
   (Synths, Soundfonts, Wavetables), Drums (by bank, with `.bank("...")` on hover), Samples,
   Plugins > FM-1 Synths (Installed, Available), Render, MIDI, Songs,
-  Snippets, plus "User manual (PDF)" at the foot.
-- **Contents / Results.** Tag chips on top narrow the flat list; rows show their group as
+  Snippets.
+- **Contents / Results.** The Filter button next to the colors opens every tag group; the picked tags stay as pills under the colors and narrow the flat list; rows show their group as
   dim text. Arrow keys move, Enter inserts (or opens a song), Space plays, drag and drop
   inserts a playable `$name:` line into code (or appends an effect onto a chain, or adds a
   strip in the Mixer).
 - **Reference.** Every function of Strudel with parameters, descriptions and "Insert an
-  example".
+  example", plus "User manual (PDF)" under the list.
 - **Details.** At the bottom of Contents: seven color dots, "Tags..." button, tags,
   description, code/parameters, and FM-1 Screen / Editor buttons.
 

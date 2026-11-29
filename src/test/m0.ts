@@ -19,6 +19,10 @@ export async function run(): Promise<void> {
 		const extension = vscode.extensions.getExtension<StrdltnApi>('strdltn.strdltn')!;
 		const api = await extension.activate();
 		result.identity = api.identity;
+		// The side bar shows [str]dltn's Browser, not the Explorer a new window opens with: the pictures
+		// and the video show our views (the maintainer, 2026-11-29). The focus goes back to the editors.
+		await vscode.commands.executeCommand('strdltn.browser.focus');
+		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 		const folder = vscode.workspace.workspaceFolders![0].uri;
 		const demo = vscode.Uri.joinPath(folder, 'demo.strudel');
 		const hydra = vscode.Uri.joinPath(folder, 'examples', '04-hydra-visuals.strudel');

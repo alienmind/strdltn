@@ -332,7 +332,7 @@ editor text. The camera may follow the cursor a little when it zooms; it never j
 
 ## FM-1 video
 
-A third short video, about 85 s, for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". Made like the
+A third short video, about 2 min 10 s (115 s of voice), for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". Made like the
 walkthrough: one take (see "One take"), the ElevenLabs voice, captions, and the promo's end card pointing at
 `www.alienmind.eu/strdltn`. The script is `video/fm1.json`, the steps `video/scripts/scenes-fm1.cjs`, the composition
 `Fm1` (`video/src/Walkthrough.tsx` without chapter titles). `pnpm fm1` records and renders it into `tmp/fm1/out/fm1.mp4`;

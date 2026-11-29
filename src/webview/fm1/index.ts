@@ -215,7 +215,7 @@ async function createNode(ac: AudioContext, id: string, onRuntimeError?: (kind: 
 			if (!settled) {
 				settled = true;
 				if (msg.t === 'ready') resolveReady();
-				else rejectReady(new Error(msg.message));
+				else if (msg.t !== 'playing') rejectReady(new Error(msg.message));
 				return;
 			}
 			if (msg.t === 'overload' || msg.t === 'error') {

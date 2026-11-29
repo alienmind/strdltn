@@ -299,7 +299,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 // A hidden view stops the drawing; shown again, the open panels ask for frames again.
 document.addEventListener('visibilitychange', refresh);
 
-/** A panel draws while it can be seen: not folded, not in a tab, the page shown, and not behind a maximized one. */
+/** A panel's screen draws while it can be seen: not folded (folded shows only the knobs), not in a tab, the page shown, and not behind a maximized one. */
 function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden) return false;

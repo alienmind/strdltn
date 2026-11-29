@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "voice": "python -I scripts/make_voice.py",
+    "voice": "node scripts/make_voice_elevenlabs.mjs",
+    "voice:walkthrough": "node scripts/make_voice_elevenlabs.mjs walkthrough",
+    "voices": "node scripts/make_voice_elevenlabs.mjs voices",
+    "voice:piper": "python -I scripts/make_voice.py en_US-ryan-high",
     "capture": "node scripts/capture.mjs",
     "studio": "remotion studio src/index.ts --public-dir=../tmp/promo",
     "render": "remotion render src/index.ts Promo ../tmp/promo/out/promo.mp4 --public-dir=../tmp/promo",
@@ -13,6 +16,7 @@
     "render:showcase-draft": "remotion render src/index.ts Showcase ../tmp/showcase/out/showcase-draft.mp4 --public-dir=../tmp/showcase --scale=0.5 --audio-codec=aac --audio-bitrate=320k"
   },
   "dependencies": {
+    "@elevenlabs/elevenlabs-js": "2.80.0",
     "@remotion/cli": "4.0.544",
     "react": "19.3.1",
     "react-dom": "19.3.1",

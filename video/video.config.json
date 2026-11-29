@@ -1,5 +1,5 @@
 {
-  "voice": "en_US-ryan-high",
+  "voice": "elevenlabs",
   "voiceModels": "../../musicapp/tmp/promo/voices",
   "fps": 30,
   "width": 1920,
@@ -7,5 +7,12 @@
   "url": "github.com/alienmind/strdltn",
   "song": "demo.strudel",
   "songSeconds": 182,
-  "songStart": 90.2
+  "songStart": 90.2,
+  "elevenlabs": {
+    "voiceId": "vOTTZfWBDafA5FKkGZ5c",
+    "model": "eleven_v4",
+    "stability": 0.5,
+    "similarityBoost": 0.75,
+    "pauseSeconds": 0.8
+  }
 }

@@ -600,7 +600,7 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 /**
  * Every fader has the same rows, so faders, names and knob buttons line up across the
  * strips (the maintainer, 2026-11-22): a top row (the peak of a metered fader, else empty),
- * the track (one height for plain and metered faders, --track in mixer.css), the label, the
+ * the track (it takes the free height of the strip, so plain and metered tracks match), the label, the
  * detail and the value (blank but there on a gain fader, whose value is over the scope), and
  * the knob button.
  */

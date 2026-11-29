@@ -8,7 +8,7 @@ const panelTab = (name) => ({ in: 'workbench', css: '.part.panel .action-item', 
 const knob = (nth) => ({ css: '.knob-cell:not([hidden]) .knob-dial', nth });
 const card = (id, inner = '') => ({ css: `article.card[data-id="firmware:${id}"]${inner ? ` ${inner}` : ''}` });
 // The line the SHRUB scene adds to the song, below the pad: SHRUB on its own orbit, so its own Devices panel.
-const SHRUB_LINE = '\n// SHRUB from shrub.audio, as WASM: copy 5, orbit 6\n$shrub: n("<0 3 5 7>*2").scale("c4:minor")\n  .s("vibefm1:shrub-wasm")\n  .velocity(.6).gain(.4).orbit(6)\n';
+const SHRUB_LINE = '\n// SHRUB from shrub.audio\n$shrub: n("<0 3 5 7>*2").scale("c4:minor")\n  .s("vibefm1:shrub-wasm")\n  .velocity(.6).gain(.4).orbit(6)\n';
 
 async function libraryHome({ api }) {
 	await api.browserShow({ category: 'all', query: '', chips: [], color: undefined, place: undefined, scope: undefined, group: undefined });
@@ -280,9 +280,14 @@ exports.list = [
 					await click(panelTab('Devices'));
 					await full();
 					await until(async () => !!(await ctx.find(shrubPanel('.max-button'))), 8000);
-					await click(shrubPanel('.max-button'));
-					await sleep(600);
-					await zoom({ region: 'panel' }, 0);
+					// Maximized, the panel has the class `max`; one click did not take in the take of 2026-11-29.
+					for (let i = 0; i < 3 && !(await ctx.find({ css: 'section.panel.max[title*="shrub" i]' })); i++) {
+						await click(shrubPanel('.max-button'));
+						await sleep(700);
+					}
+					say(`08 SHRUB maximized: ${!!(await ctx.find({ css: 'section.panel.max[title*="shrub" i]' }))}`);
+					// The camera on the screen itself, maximized or not.
+					await zoom(shrubPanel('.bezel canvas'), 30);
 					await hover(shrubPanel('.bezel canvas'));
 				},
 			]);

@@ -92,3 +92,11 @@ test('lineActionMap propagates owning chain color across multi-line chain blocks
 	assert.equal(map.get(3)?.color, '#f08c2e');
 	assert.equal(map.get(5)?.color, undefined);
 });
+
+test('a melody or drum part gets its clip button on its first line', () => {
+	const code = ['$lead: note("c3 e3 g3 b3").s("sawtooth")', '$drums: s("bd*4, ~ sd ~ sd")', '$pad: s("sawtooth").lpf(400)'].join('\n');
+	const map = lineActionMap(code);
+	assert.equal(map.get(0)?.clip, 'melody');
+	assert.equal(map.get(1)?.clip, 'drums');
+	assert.equal(map.get(2)?.clip, undefined);
+});

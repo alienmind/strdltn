@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
-import { type EditorAction, type EditorSettings, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type ClipHap, type EditorAction, type EditorSettings, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { findPackSources } from '../shared/packs';
 import type { PackCache } from './packs';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
@@ -28,6 +28,12 @@ export interface SessionHost {
 	onKnobLearn?(document: vscode.TextDocument, from: number | undefined, toggle?: boolean): Promise<void>;
 	/** M or S line action clicked in the code editor gutter. */
 	onToggleChain?(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
+	/** The clip button of a part in the gutter: open its piano roll or step sequencer. */
+	onOpenClip?(document: vscode.TextDocument, chain: number): void;
+	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
+	onEvaluated?(session: Session, ok: boolean): void;
+	/** The answer to `clipQuery`. */
+	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
 	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
 	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
 	/** A slider of the song moved live, for the Mixer. */
@@ -217,6 +223,18 @@ export class Session {
 		if (this.ready) this.post({ type: 'activity', on });
 	}
 
+	/** Asks the page for the part under its cursor; it answers `openClip`. */
+	askClipAtCursor(): void {
+		if (this.ready) this.post({ type: 'clipAtCursor' });
+	}
+
+	/** Asks what part `chain` (its label) plays from cycle `from` for `cycles` cycles. Answered with `clipHaps`. False before the page is ready. */
+	clipQuery(id: number, chain: string, from: number, cycles: number): boolean {
+		if (!this.ready) return false;
+		this.post({ type: 'clipQuery', id, chain, from, cycles });
+		return true;
+	}
+
 	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
 	launch(section: number): void {
 		if (this.ready) this.post({ type: 'launch', section });
@@ -353,12 +371,19 @@ export class Session {
 				break;
 			case 'evaluated':
 				this.showError(message.error);
+				this.host.onEvaluated?.(this, !message.error);
+				break;
+			case 'clipHaps':
+				this.host.onClipHaps?.(this, message.id, message.haps);
 				break;
 			case 'knobLearnAt':
 				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);
 				break;
 			case 'toggleChain':
 				void this.host.onToggleChain?.(this.document, message.chain, message.button);
+				break;
+			case 'openClip':
+				this.host.onOpenClip?.(this.document, message.chain);
 				break;
 			case 'dropItem':
 				void this.host.onDrop?.(this.document, message.offset, message);
@@ -607,7 +632,7 @@ export class Session {
 	.dock-slot output { width: 64px; font-family: var(--vscode-editor-font-family, monospace); font-variant-numeric: tabular-nums; opacity: .85; }
 	/* Line actions (track color bar + M / S / C), left of the line numbers (main.ts, lineActions). */
 	.strdltn-actions .cm-gutterElement { padding: 0 3px 0 3px; display: flex; align-items: center; }
-	.strdltn-act-row { display: inline-grid; grid-template-columns: 3px 15px 15px 15px; gap: 2px; align-items: center; }
+	.strdltn-act-row { display: inline-grid; grid-template-columns: 3px 15px 15px 15px 15px; gap: 2px; align-items: center; }
 	.strdltn-act-color { display: inline-block; width: 3px; height: 100%; min-height: 15px; border-radius: 1px; background: transparent; }
 	.strdltn-act-gap { display: inline-block; width: 15px; height: 15px; }
 	.strdltn-act { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px;
@@ -620,6 +645,7 @@ export class Session {
 	.strdltn-act-c.on { background: var(--vscode-charts-green, #3fb950); border-color: var(--vscode-charts-green, #3fb950); color: #111; opacity: 1; }
 	.strdltn-act-c.learning { background: var(--vscode-charts-red, #f85149); border-color: var(--vscode-charts-red, #f85149); color: #fff; opacity: 1; animation: strdltn-learn 1s ease-in-out infinite; }
 	@keyframes strdltn-learn { 50% { opacity: .45; } }
+	.strdltn-act-e svg { display: block; }
 	/* Glassmorphic audio unlock overlay. Clicking anywhere on #unlock enables Web Audio. */
 	#unlock {
 		position: fixed;

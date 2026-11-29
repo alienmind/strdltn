@@ -21,10 +21,11 @@ import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
 import { githubBase, hasOwnBases, isRemote, packFiles, type PackInfo } from '../shared/packs';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
-import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type ClipHap, type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
+import { readChains } from '../shared/chains';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
@@ -207,6 +208,18 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'launch':
 			launchSection(message.section);
+			break;
+		case 'clipAtCursor': {
+			if (!mirror || mode !== 'editor') break;
+			const model = readChains(mirror.editor.state.doc.toString());
+			const head = mirror.editor.state.selection.main.head;
+			const chain = 'error' in model ? -1 : model.chains.findIndex((c) => c.from <= head && head <= c.to);
+			if (chain >= 0) post({ type: 'openClip', chain });
+			else log('info', 'clip: the cursor is not in a part');
+			break;
+		}
+		case 'clipQuery':
+			post(clipHaps(message.id, message.chain, message.from, message.cycles));
 			break;
 		case 'activity':
 			activityWanted = message.on;
@@ -1171,6 +1184,7 @@ class LineActionsMarker extends GutterMarker {
 	readonly sliderFrom: number | undefined;
 	readonly cc: number | undefined;
 	readonly learning: boolean;
+	readonly clip: LineAction['clip'];
 
 	constructor(action: LineAction, learning = false) {
 		super();
@@ -1181,6 +1195,7 @@ class LineActionsMarker extends GutterMarker {
 		this.sliderFrom = action.sliderFrom;
 		this.cc = action.cc;
 		this.learning = learning;
+		this.clip = action.clip;
 	}
 
 	eq(other: LineActionsMarker): boolean {
@@ -1191,7 +1206,8 @@ class LineActionsMarker extends GutterMarker {
 			other.color === this.color &&
 			other.sliderFrom === this.sliderFrom &&
 			other.cc === this.cc &&
-			other.learning === this.learning
+			other.learning === this.learning &&
+			other.clip === this.clip
 		);
 	}
 
@@ -1243,9 +1259,30 @@ class LineActionsMarker extends GutterMarker {
 			row.appendChild(gapC);
 		}
 
+		if (this.clip && this.chain !== undefined) {
+			const e = document.createElement('span');
+			e.className = `strdltn-act strdltn-act-e`;
+			e.dataset.chain = String(this.chain);
+			// Drawn, not a letter: the column already has M, S and C, and a note or a pad grid says more than a fourth letter.
+			e.innerHTML = this.clip === 'melody' ? CLIP_MELODY_ICON : CLIP_DRUMS_ICON;
+			e.title = this.clip === 'melody' ? 'Open the piano roll of this part' : 'Open the step sequencer of this part';
+			row.appendChild(e);
+		} else {
+			const gapE = document.createElement('span');
+			gapE.className = 'strdltn-act-gap';
+			row.appendChild(gapE);
+		}
+
 		return row;
 	}
 }
+
+/** Three notes at different heights and lengths: a piano roll. */
+const CLIP_MELODY_ICON =
+	'<svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor"><rect x="0.5" y="7" width="4" height="2" rx="0.6"/><rect x="3.5" y="4" width="3.5" height="2" rx="0.6"/><rect x="6.5" y="1.5" width="4" height="2" rx="0.6"/></svg>';
+/** A 3 x 3 grid of steps, some lit: a step sequencer. */
+const CLIP_DRUMS_ICON =
+	'<svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor"><rect x="0.5" y="0.5" width="2.6" height="2.6" rx="0.5"/><rect x="4.2" y="0.5" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="7.9" y="0.5" width="2.6" height="2.6" rx="0.5"/><rect x="0.5" y="4.2" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="4.2" y="4.2" width="2.6" height="2.6" rx="0.5"/><rect x="7.9" y="4.2" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="0.5" y="7.9" width="2.6" height="2.6" rx="0.5"/><rect x="4.2" y="7.9" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="7.9" y="7.9" width="2.6" height="2.6" rx="0.5"/></svg>';
 
 function lineActions() {
 	let cachedText = '';
@@ -1269,7 +1306,7 @@ function lineActions() {
 				return new LineActionsMarker(action, learning);
 			},
 			lineMarkerChange: (update) => update.docChanged || update.transactions.some((t) => t.effects.some((e) => e.is(learningEffect))),
-			initialSpacer: () => new LineActionsMarker({ chain: 0, sliderFrom: 0 }),
+			initialSpacer: () => new LineActionsMarker({ chain: 0, sliderFrom: 0, clip: 'melody' }),
 			domEventHandlers: {
 				mousedown(_view, _line, event) {
 					const target = (event.target as HTMLElement | null)?.closest('.strdltn-act') as HTMLElement | null;
@@ -1284,6 +1321,10 @@ function lineActions() {
 					}
 					if (target.classList.contains('strdltn-act-c') && target.dataset.from !== undefined) {
 						post({ type: 'knobLearnAt', from: Number(target.dataset.from), toggle: true });
+						return true;
+					}
+					if (target.classList.contains('strdltn-act-e') && target.dataset.chain !== undefined) {
+						post({ type: 'openClip', chain: Number(target.dataset.chain) });
 						return true;
 					}
 					return false;
@@ -1437,6 +1478,37 @@ async function sampleActivity(run: number): Promise<void> {
 	activityStale = false;
 	log('info', `activity: ${chains.length} parts, ${sampled.length} bars, ${report.ms} ms`);
 	post({ type: 'activity', report });
+}
+
+/**
+ * What one part plays from cycle `from` for `cycles` cycles, for a clip editor: every onset that makes a sound, with its
+ * pitch or its sound. From the part's pattern of the last good evaluation, kept before upstream silences a muted part,
+ * so the piano roll shows what the code plays, transforms after the string (`.fast`, `.add`, `.mask`) included.
+ */
+function clipHaps(id: number, chain: string, from: number, cycles: number): Extract<FromWebview, { type: 'clipHaps' }> {
+	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (jumpInner ?? mirror?.repl?.scheduler?.pattern) : undefined);
+	if (!pattern) return { type: 'clipHaps', id };
+	try {
+		const cps = Number(mirror?.repl?.scheduler?.cps ?? 0.5);
+		const haps: ClipHap[] = [];
+		for (const hap of pattern.queryArc(from, from + cycles, { _cps: cps })) {
+			if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= 2000) continue;
+			const value = hap.value && typeof hap.value === 'object' ? hap.value : { s: hap.value };
+			const note = pitchOf(value);
+			const sound = typeof value.s === 'string' ? (value.n !== undefined && typeof value.n === 'number' ? `${value.s}:${value.n}` : value.s) : undefined;
+			const velocity = typeof value.velocity === 'number' ? value.velocity : undefined;
+			haps.push({
+				begin: Number(hap.whole.begin),
+				end: Number(hap.whole.end),
+				...(note === undefined ? {} : { note }),
+				...(sound === undefined ? {} : { sound }),
+				...(velocity === undefined ? {} : { velocity }),
+			});
+		}
+		return { type: 'clipHaps', id, haps };
+	} catch (error) {
+		return { type: 'clipHaps', id, error: (error as Error).message };
+	}
 }
 
 /** A launch waiting for its bar: from cycle `at` of the scheduler's timeline the song plays from cycle `to`. */

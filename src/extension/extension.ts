@@ -3,7 +3,7 @@ import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shar
 import { CATEGORIES } from '../shared/catalog';
 import { chooseInsertEdits, type InsertArgument } from '../shared/context';
 import { DROP_MIME, dropEdits } from '../shared/drop';
-import type { FromWebview, SoundInfo } from '../shared/protocol';
+import type { ClipHap, FromWebview, SoundInfo } from '../shared/protocol';
 import type { FromArrangement } from '../shared/arrangement';
 import type { FromMixer } from '../shared/mixer';
 import type { ControlsState } from '../shared/controls';
@@ -14,8 +14,10 @@ import { SynthsGallery } from './gallery';
 import { FirmwareScreen } from './screen';
 import { FirmwareMarket } from './market';
 import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type InstalledFirmware, midimapLoadEdit } from '../shared/firmware';
-import { labelEdit } from '../shared/chains';
+import { labelEdit, readChains } from '../shared/chains';
 import { ArrangementView } from './arrangement';
+import { ClipEditors } from './clips';
+import type { FromClip } from '../shared/clipView';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
 import { MidiBridge } from './midi';
@@ -109,6 +111,15 @@ export interface StrdltnApi {
 	arrangementShow(mode: 'arrangement' | 'session'): ReturnType<ArrangementView['show']>;
 	/** Hands a message to the Arrangement's host as if its page had sent it: a scene launch, a seek. */
 	arrangementMessage(message: FromArrangement): void;
+	/** Opens the clip editor of part `label` of a song, as its gutter button does, and returns what its page reports. */
+	clipOpen(uri: vscode.Uri, label: string, from?: number): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
+	/** Brings the clip tab of `label` to the front and returns what its page reports. */
+	clipShow(label: string): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
+	/** What the open clip tabs show: the model, the line of the part, the writes and the last refusal. */
+	clips(): ReturnType<ClipEditors['current']>;
+	/** Hands a message to a clip tab's host as if its page had sent it (an edit), and waits for the write. */
+	clipMessage(label: string, message: FromClip): Promise<boolean>;
+	clipCloseAll(): void;
 	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
 	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
 	/** Moves a fader of the Mixer, as a drag would. For the test. */
@@ -287,6 +298,41 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	// waits an answer for. A new page asks for frames again.
 	const devices = new DevicesView(context, output, (text) => insertText(text));
 	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
+	/** Answers of the engines to `clipQuery`, by id. */
+	const clipAnswers = new Map<number, (haps: ClipHap[] | undefined) => void>();
+	let clipQueryId = 0;
+	const clips = new ClipEditors(context, output, {
+		query: (document, label, from, cycles) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready);
+			const id = ++clipQueryId;
+			if (!session?.clipQuery(id, label, from, cycles)) return Promise.resolve(undefined);
+			return new Promise((resolve) => {
+				const timer = setTimeout(() => {
+					clipAnswers.delete(id);
+					resolve(undefined);
+				}, 3000);
+				clipAnswers.set(id, (haps) => {
+					clearTimeout(timer);
+					clipAnswers.delete(id);
+					resolve(haps);
+				});
+			});
+		},
+		evaluate: evaluateIfPlaying,
+		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
+	});
+	/** The part under the cursor of the song in front, in either editor. */
+	const openClipAtCursor = () => {
+		const native = vscode.window.activeTextEditor;
+		if (native?.document.languageId === 'strudel') {
+			const text = native.document.getText(new vscode.Range(new vscode.Position(0, 0), native.selection.active));
+			const chain = clips.chainAt(native.document, lf(text).length);
+			if (chain !== undefined) return void clips.open(native.document, chain);
+		}
+		const session = [...sessions].find((s) => s.panel.active && s.mode === 'editor');
+		if (session) return session.askClipAtCursor();
+		void vscode.window.showInformationMessage('strdltn: put the cursor on a part of a song to open its clip.');
+	};
 	/** strdltn::Arrangement is open: the engines sample their parts after each evaluation. */
 	let arrangementOpen = false;
 	const arrangement = new ArrangementView(context, output, {
@@ -301,6 +347,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return !!session;
 		},
 		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
+		openClip: (document, chain, bar) => void clips.open(document, chain, bar),
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
 		play: (document) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);
@@ -334,6 +381,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
 		onScopes: (document, scopes) => mixer.setScopes(document, scopes),
 		onClock: (document, clock) => {
+			clips.setClock(document, clock);
 			mixer.setClock(document, clock);
 			arrangement.setClock(document, clock);
 		},
@@ -345,6 +393,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
+		onOpenClip: (document, chain) => void clips.open(document, chain),
+		onEvaluated: (session) => clips.evaluated(session.document),
+		onClipHaps: (_session, id, haps) => clipAnswers.get(id)?.(haps),
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
 		onPointerEnter: (document, offset) => browser.pointerEntered(() => void dropOntoDocument(document, offset, {})),
 		onWantEmuWasm: () => market.emuWasmFile().catch(() => undefined),
@@ -374,6 +425,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			// it plays, that is where its levels are.
 			mixer.setPlaying(session.document, session.started);
 			arrangement.setPlaying(session.document, session.started);
+			clips.setPlaying(session.document, session.started);
 			if (session.started && !playing.has(session)) {
 				playing.add(session);
 				void mixerPlace.reveal();
@@ -432,6 +484,16 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// Not kept while hidden: the host holds the mode and the sampling, and a new page gets them on `ready`.
 		vscode.window.registerWebviewViewProvider('strdltn.arrangement', arrangement),
 		vscode.commands.registerCommand('strdltn.arrangement.toggleMode', () => arrangement.setMode()),
+		vscode.commands.registerCommand('strdltn.clip.open', openClipAtCursor),
+		vscode.commands.registerCommand('strdltn.clip.openLine', async (arg?: { lineNumber: number; uri: vscode.Uri }) => {
+			if (!arg?.uri) return openClipAtCursor();
+			const document = await vscode.workspace.openTextDocument(arg.uri);
+			const line = document.lineAt(arg.lineNumber - 1);
+			const offset = lf(document.getText(new vscode.Range(new vscode.Position(0, 0), new vscode.Position(line.lineNumber, line.firstNonWhitespaceCharacterIndex)))).length;
+			const chain = clips.chainAt(document, offset);
+			if (chain === undefined) return void vscode.window.showInformationMessage('strdltn: this line is not part of a melody or drum part.');
+			clips.open(document, chain);
+		}),
 		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
 		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.commands.registerCommand('strdltn.mixer.float', () => mixerPlace.float()),
@@ -1224,6 +1286,18 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		arrangement: () => arrangement.current(),
 		arrangementShow: (mode) => arrangement.show(mode),
 		arrangementMessage: (message) => arrangement.receive(message),
+		clipOpen: async (uri, label, from) => {
+			const document = await vscode.workspace.openTextDocument(uri);
+			const model = readChains(lf(document.getText()));
+			if ('error' in model) return undefined;
+			const chain = model.chains.findIndex((c) => c.label === label);
+			if (chain < 0 || !clips.open(document, chain, from)) return undefined;
+			return clips.show(label);
+		},
+		clipShow: (label) => clips.show(label),
+		clips: () => clips.current(),
+		clipMessage: (label, message) => clips.receive(label, message),
+		clipCloseAll: () => clips.closeAll(),
 		firmware: () => ({
 			installed: firmwareLibrary.all(),
 			hub: market.hub.all().length,

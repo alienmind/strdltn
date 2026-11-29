@@ -213,7 +213,15 @@ timeline.addEventListener('pointermove', (event) => {
 });
 timeline.addEventListener('pointerup', () => (overviewDrag = false));
 timeline.addEventListener('dblclick', (event) => {
-	if (event.clientY - timeline.getBoundingClientRect().top < RULER) fit(true);
+	const rect = timeline.getBoundingClientRect();
+	const y = event.clientY - rect.top;
+	if (y < RULER) return fit(true);
+	if (y >= height() - OVERVIEW) return;
+	// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar.
+	const index = Math.floor((y - RULER + scrollY) / LANE);
+	const at = (event.clientX - rect.left + scrollX) / zoom;
+	const clip = lanes[index]?.clips.find((c) => at >= c.start && at < c.start + c.bars);
+	if (clip && tracks[index]) post({ type: 'openClip', chain: index, bar: clip.start });
 });
 
 function overviewTo(x: number): void {

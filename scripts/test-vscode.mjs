@@ -121,6 +121,14 @@ async function takeRequestedShots(targets) {
 	for (const request of requests) {
 		await evaluateIn(workbench.webSocketDebuggerUrl, untitle, false);
 		const picture = await cdp(workbench.webSocketDebuggerUrl, 'Page.captureScreenshot', { format: 'png' });
+		// Where the side bar, the editor area and the panel are in the picture: the pictures of the docs are cut
+		// from these, not from coordinates guessed for one window size.
+		const layout = await evaluateIn(
+			workbench.webSocketDebuggerUrl,
+			`JSON.stringify(Object.fromEntries(['sidebar', 'editor', 'panel'].map((part) => { const e = document.querySelector('.part.' + part); const r = e && e.offsetParent !== null ? e.getBoundingClientRect() : null; return [part, r && { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }]; })))`,
+			false,
+		);
+		if (layout) writeFileSync(join(shots, request.replace(/\.request$/, '.layout.json')), layout);
 		rmSync(join(shots, request), { force: true });
 		if (picture?.data) writeFileSync(join(shots, request.replace(/\.request$/, '.png')), Buffer.from(picture.data, 'base64'));
 	}

@@ -1,0 +1,61 @@
+// @title FM-1 acid techno
+// @details The acid techno example with its synths swapped for FM-1 firmwares. OBERVAVE (by
+//   zvenson, GPL-3.0) plays the rolling bass, the acid line and the pad, and S1VAVE from The
+//   Firmware Hub plays a stab. Each part sits on its own orbit, so each one runs its own copy of
+//   the firmware with its own program: four synths at once, each one a panel in the Devices tab.
+//   The kick ducks only orbit 2, the bass. Needs the network for both firmwares.
+// @tags firmware, vibefm1, techno
+// @by alienmind
+setcpm(132/4)
+
+firmware({
+  obervave: 'https://raw.githubusercontent.com/Vibe-FM-SDK/vibe-fm-sdk/main/firmwares/obervave.wasm',
+  s1vave: 'https://play.thefirmwarehub.com/firmware/s1vave.wasm',
+})
+
+// OBERVAVE's factory sounds, by program number
+const DEEP_BASS = 55, ACID_LINE = 53, DARK_PAD = 43
+
+const KICK = slider(1, 0, 1)
+const DRUMS = slider(1, 0, 1)
+const HATS = slider(.8, 0, 1)
+// The firmware parts take a velocity, 0 to 1, as a key on the FM-1 would
+const BASS = slider(.9, 0, 1)
+const ACID = slider(.7, 0, 1)
+const STAB = slider(.5, 0, 1)
+const PAD = slider(.5, 0, 1)
+const DJ = slider(.5, 0, 1)
+
+// the kick turns orbit 2 down each time it hits: the bass pumps
+$kick: s("bd*4").bank("RolandTR909")
+  .duck(2).duckattack(.2).duckdepth(.8)
+  .gain(KICK)._scope()
+
+$clap: s("~ cp ~ cp").bank("RolandTR909").room(.2).gain(DRUMS)
+
+$oh: s("[~ oh]*4, hh*16").bank("RolandTR909")
+  .gain("[.3 .5 .35 .7]*4").gain(HATS).room(.2)
+
+// the rolling bass of the acid example, now OBERVAVE's DEEP BASS: copy 1, orbit 2
+$bass: note("<c2 c2 ab1 bb1>").struct("[~ x x x]*4")
+  .s("vibefm1:obervave").progNum(DEEP_BASS)
+  .velocity(BASS).orbit(2)._scope()
+
+// the same random line as the acid example, frozen, on ACID LINE: copy 2, orbit 3
+$acid: n(irand(8).seg(16).rib(3, 1))
+  .scale("c3:phrygian")
+  .s("vibefm1:obervave").progNum(ACID_LINE)
+  .velocity(ACID).orbit(3)._pianoroll()
+
+// a second firmware: S1VAVE, a virtual analog, on the offbeat of every other bar: orbit 4
+$stab: note("<[c4,eb4,g4] ~ [ab3,c4,eb4] ~>").struct("~ x ~ ~")
+  .s("vibefm1:s1vave")
+  .velocity(STAB).orbit(4)
+
+// DARK PAD, two bars a chord: copy 3 of OBERVAVE, orbit 5
+$pad: chord("<Cm Cm Ab Bb>").voicing().slow(2)
+  .s("vibefm1:obervave").progNum(DARK_PAD)
+  .velocity(PAD).orbit(5)
+
+// the DJ filter on everything that plays
+all(x => x.djf(DJ))

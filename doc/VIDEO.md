@@ -308,6 +308,34 @@ serves both, with a seed per scene, so a retake moves the same way.
 Drawn: the system arrow at about 24 px for 1080p, a soft shadow, a ring of about 250 ms on each click, the I-beam over
 editor text. The camera may follow the cursor a little when it zooms; it never jumps with it.
 
+## FM-1 video
+
+A third short video, about 75 s, for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". It is the
+promo's shape (ElevenLabs voice, a music bed, the same end card pointing at `www.alienmind.eu/strdltn`) with the
+FM-1 parts of the extension in the middle. Planned, not recorded. The script is `video/fm1.json` (recording `fm1`).
+
+Two songs, both in `music/examples/`:
+
+| Song | What it shows |
+|---|---|
+| `11-fm1-acid-techno.strudel` | The acid techno example (02) with its sawtooth bass, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, ACID LINE 53, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The kick still ducks orbit 2. The music bed of the video |
+| `12-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play |
+
+The scenes, in order: hook (what strdltn is, and that it plays FM-1 synths), the FM-1 Synths category of the Browser,
+the three engines (WASM in the editor, FWSC as the real firmware emulated or run native, MIDI to the hardware), the
+bassline swap in the code, the firmware copies in strdltn::Devices, the same parts on strdltn::Faders, SHRUB over MIDI
+with its midimap, the experimental flash setting (shown, never run), the end card.
+
+What is still to do before a take:
+
+- `video/scripts/scenes-fm1.cjs` with the steps of each scene, and `capture.mjs`/`driver.cjs` taught a song other than
+  `demo.strudel` (both have `SONG` and `SECTIONS` fixed to the demo now).
+- An `Fm1` composition, the promo's with its own title card.
+- Play both songs once: S1VAVE's default program and the SHRUB midimap are expected to work, not tested. The SHRUB
+  scene needs the FM-1 plugged in for its sound; without it the scene shows the code and the Browser only.
+- Whether the FWSC scene shows Run Native (it opens `fm1-live`, a window outside VS Code that the grab of the VS Code
+  window does not see).
+
 ## Recordings
 
 Two takes, made the same way, one after the other.

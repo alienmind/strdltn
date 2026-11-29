@@ -9,4 +9,9 @@ Target: **desktop VS Code, Extension Development Host launched with F5**, worksp
 
 ## Checks
 
-Nothing waits for a manual test. Everything up to 0.6.0 passed on 2026-11-29.
+Everything up to 0.6.0 passed on 2026-11-29.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| F1 | Open `examples/11-fm1-acid-techno.strudel`, Ctrl+Enter | Drums, OBERVAVE bass, acid and pad, and a S1VAVE stab play; strdltn::Devices shows four panels; the bass pumps with the kick |
+| F2 | With an FM-1 on SHRUB plugged in, open `examples/12-fm1-shrub-midi.strudel`, Ctrl+Enter | SHRUB plays the bass, its filter opens over 8 bars, the first macro moves. Without an FM-1 the drums play and nothing stops the song |

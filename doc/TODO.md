@@ -38,7 +38,27 @@ No blocking spikes; mostly visual, layout, and ergonomic improvements in the exi
 |---|---|---|---|
 | - | - | Batch A is done: `UX-12` and the rename of `template/` to `music/` (#19) shipped on `feat/ui-overhaul` on 2026-11-29 | - |
 
-### Batch B - Interactive Tools & Browser Power Features (After Batch A)
+### Plan for 0.7.0 (branch `feature/arrangement`, decided by the maintainer on 2026-11-29)
+
+Batch B whole, and Batch C whole except the DJ features, which move to a new Batch D. Built in this
+order, each step with unit tests, new steps in the integration test (`src/test/m0.ts`), its manual
+checks in `doc/PENDING-TESTING.md`, and its design moved from `doc/NEW_FEATURES.md` to
+`doc/ARCHITECTURE.md` as it ships. The visual parts (arrangement, session grid, piano roll, step
+sequencer) take Ableton Live as the model and keep our own look (`doc/ARCHITECTURE.md`, the visual
+language of the Faders and Devices views).
+
+| Step | ID | What |
+|---|---|---|
+| 1 | DAW-10 | Arrangement view and session grid, from the song's `arrange()` sections |
+| 2 | DAW-11 | Piano roll for pitched lines, step sequencer and Euclid ring for drum lines, writing mini-notation |
+| 3 | 17, 18 | Render a pattern to `.mid`; record MIDI input into a pattern |
+| 4 | DAW-9 | Automation recording of sliders into `<song>.arrangement.json`, and its playback |
+| 5 | DAW-5, UX-9 | MIDI strips and cables in the Faders view; LFO drawer; macro knobs and slider snapshots |
+| 6 | UX-4, 5, UX-6, 6d | Batch B: sound hot-swap, songs as files, firmware `.vp()` and store, the tutorial game |
+| 7 | UX-7, UX-8, 6b | Effect rack, filter curve with spectrum, stacks in the Faders view |
+| later | DAW-6, DAW-7, 10, 11, 14 | Engine architecture (spikes E1-E5 first), sample pack import, wave editor, the rest of the keybindings |
+
+### Batch B - Interactive Tools & Browser Power Features
 
 | ID | What | Pointer |
 |---|---|---|
@@ -47,28 +67,32 @@ No blocking spikes; mostly visual, layout, and ergonomic improvements in the exi
 | 5 | **Songs as files in the Browser & custom Places folders**: `+` Create new track, F2 rename, Delete, Reveal, `strdltn.browser.folders` | `doc/NEW_FEATURES.md` section 3 |
 | UX-6 (Runtime) | **Firmware `.vp()` & Store**: `.vp(id, value)`, `vibe_host_store` persistence in `.strdltn/firmware-store/`, `.midi("vibefm1:...")`, firmware cache clear | `doc/NEW_FEATURES.md` section 5 |
 
-### Batch C - Deep DAW, DJ & Engine Architecture (Deferred Until After Visual Overhaul)
+### Batch C - MIDI, Automation, Arrangement & Sequencing (everything but DJ)
 
 | ID | What | State / Pointer |
 |---|---|---|
+| DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10)**: timeline of the song's sections and parts, session grid launching sections on the next bar, export to `arrange()` | `doc/NEW_FEATURES.md` section 9 |
+| DAW-11 | **Advanced Sequencing & Melody/Drum Line Actions (Phase 11)**: piano roll & Drum Rack line actions, step sequencer + Euclid ring, Visual Breakbeat Slicer, chords/arp, groove, chance, echo, Visual LFO Drawer | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
+| DAW-9 | **Performance & Automation Recording (Phase 9)**: Record Automation into `*.arrangement.json` with punch-in and cycle-accurate playback | Spikes A1, A2. `doc/NEW_FEATURES.md` section 9 |
+| 17 | **Render a pattern to MIDI (`.mid`)**: export song/chain to format-1 `.mid` | `doc/NEW_FEATURES.md` section 10 |
+| 18 | **Record MIDI into a pattern**: arm, count-in, quantize MIDI keyboard input into mini-notation | `doc/NEW_FEATURES.md` section 10 |
+| DAW-5 | **MIDI in Mixer (Phase 5 remainder)**: MIDI device strips, purple MIDI routing cables, `[ ALL \| CHAINS \| MIDI ]` view switch, Codespaces MIDI hint | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
+| UX-9 | **Global Performance Macro Rack & Morphable Scene Snapshots**: 8-knob macro bar + 8 recallable/morphable slider snapshots in `strdltn.index.json` | `doc/NEW_FEATURES.md` section 10 |
 | UX-7 | **Ableton-Style Per-Chain Effect Rack (`src/shared/rack.ts`)**: logical Device Cards in true `superdough` DSP order + reorderable Pattern FX; `/* ... */` bypass LED; `+ Add Effect`; `Pin as Slider` | `doc/NEW_FEATURES.md` section 6 |
 | UX-8 | **Visual Filter Curve + Live Per-Chain FFT Spectrum**: 64-bin log FFT on existing `meterOrbits()` `AnalyserNode` + analytical RBJ biquad curve + draggable HPF/BPF/LPF nodes | `doc/NEW_FEATURES.md` section 6 |
 | 6b | **Stacks in the Mixer**: `stack(...)` foldable group strips | `doc/NEW_FEATURES.md` section 7 |
-| DAW-5 | **MIDI in Mixer (Phase 5 remainder)**: MIDI device strips, purple MIDI routing cables, `[ ALL \| CHAINS \| MIDI ]` view switch, Codespaces MIDI hint | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
-| DAW-8 | **DJ Two-Deck Performance Suite + Split-Mono Headphone Cueing (Phase 8)**: `[ DECKS ]` view, twin decks, Sync/nudge, crossfader, 3-band kill-isolator EQ, filter, beat-repeat pads, Split-Mono Cue (`L=Master / R=Cue`) | Spikes J1, J2, J4 first. `doc/NEW_FEATURES.md` section 8 |
-| DAW-9 | **Performance & Automation Recording (Phase 9)**: Record Automation into `*.arrangement.json` with punch-in and cycle-accurate playback | Spikes A1, A2 first. `doc/NEW_FEATURES.md` section 9 |
-| DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10)**: custom timeline editor for `*.arrangement.json`, export to `arrange()`, plus Session View clip/section launcher over `arrange()`/`pick()`/`mask()` | Spike A3 for export. `doc/NEW_FEATURES.md` section 9 |
-| DAW-11 | **Advanced Sequencing & Melody/Drum Line Actions (Phase 11)**: piano roll & Drum Rack line actions, step sequencer + Euclid ring, Visual Breakbeat Slicer, chords/arp, groove, chance, echo, Visual LFO Drawer | Spikes Q1, Q2 first. `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
-| UX-9 | **Global Performance Macro Rack & Morphable Scene Snapshots**: 8-knob macro bar + 8 recallable/morphable slider snapshots in `strdltn.index.json` | `doc/NEW_FEATURES.md` section 10 |
 | DAW-6 | **One Shared Engine in the Browser (Phase 6)**: shared `AudioContext` in Browser + Web Worker scheduler (audio across editor switches, unlocks Stage dock/float) | Spikes E1, E2, E4, E5 first. `doc/NEW_FEATURES.md` section 11 |
 | DAW-7 | **Engine as a Browser Page (Phase 7)**: local/forwarded browser engine over WebSocket for Codespaces WebMIDI | Spike E3 first. `doc/NEW_FEATURES.md` section 11 |
 | 10 | **Import sample packs from file system**: drag OS files/folders, `patchbay` classification rules | Not designed. See "Importing sample packs" below |
 | 11 | **Wave editor panel**: built on `github:alienmind/AudioMass#strdltn-1` | Not designed. See "Wave editor" below |
 | 14 | **Strudel editor keybindings**: Ctrl+H, Ctrl+D, Ctrl+Shift+L built; CodeMirror-owned defaults still ignore rebindings | Partial. See "Keybindings in the Strudel editor" below |
-| 17 | **Render a pattern to MIDI (`.mid`)**: export song/chain to format-1 `.mid` | `doc/NEW_FEATURES.md` section 10 |
-| 18 | **Record MIDI into a pattern**: arm, count-in, quantize MIDI keyboard input into mini-notation | `doc/NEW_FEATURES.md` section 10 |
+
+### Batch D - DJ (after 0.7.0)
+
+| ID | What | State / Pointer |
+|---|---|---|
+| DAW-8 | **DJ Two-Deck Performance Suite + Split-Mono Headphone Cueing (Phase 8)**: `[ DECKS ]` view, twin decks, Sync/nudge, crossfader, 3-band kill-isolator EQ, filter, beat-repeat pads, Split-Mono Cue (`L=Master / R=Cue`) | Spikes J1, J2, J4 first. `doc/NEW_FEATURES.md` section 8 |
 | 2 | **Sound card output picker**: blocked in VS Code webview (Spike S6); use Windows per-app output, Split-Mono Cue (`DAW-8`), or `DAW-7` | Blocked in webview (S6). See "Sound card" below |
-| 8 | **Promo video**: walkthrough captured from real VS Code window | First cut rendered (36 s), not watched yet. See `doc/VIDEO.md` |
 
 ## Next: test by hand
 

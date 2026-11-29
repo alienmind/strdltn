@@ -1,5 +1,5 @@
 """Cuts the pictures of doc/ and doc/manual/ from the screenshots of `pnpm test:vscode`, using the layout the runner
-saves beside each one (`<name>.layout.json`). Run after a full test run: `python -I scripts/doc-pictures.py`. Needs Pillow."""
+saves beside each one (`<name>.layout.json`). Run after a full test run: `python scripts/doc-pictures.py`. Needs Pillow."""
 import json
 import sys
 from pathlib import Path

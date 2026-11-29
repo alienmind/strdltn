@@ -53,17 +53,19 @@ Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Co
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
 
-> **Version 0.5.1**: unified **Plugins > FM-1 Synths** catalog (`Installed` / `Available`)
-> with direct downloads, batch **Download all**, centered preloaded screens, **VIBE FM**
-> (`.wasm`, including native **SHRUB (WASM)**), real **FM-1** `.fwsc` firmwares (browser
-> `fm1-emu` and native `fm1-live`), Hardware MIDI profiles, and experimental USB-MIDI SysEx
-> flashing; the unified 4-pane Browser with Controls, Back/Forward history, song Undo/Redo,
-> single-click previews for every sound/synth/firmware, and full drag-to-insert into both
-> editors and the Faders view; plus `M` / `S` / `C` line controls in both the Strudel and native
-> VS Code editors. Version 0.5.0 brought MIDI knobs on sliders, the Master strip, and the
-> user manual; 0.4 brought desktop MIDI, recording/rendering to `.wav`/`.mp3`, and level
-> meters; 0.3 brought the Devices view; 0.2 the Faders view and Library. See "What is missing" at
-> the end.
+> **Version 0.6.0**: a visual overhaul and less on screen. Track colors shared by the code
+> and the **strdltn::Faders** panel (the Mixer, renamed: it holds every fader of a song), solid
+> sidechain cables in the color of the part they duck, a **Filter** popup for the Browser's tags,
+> a transport with bar and beat, tap tempo, a master limiter and a song bar you can click to
+> jump, sample waveforms you can trim and drag in, a full-screen **Synths Gallery**, a
+> **Welcome** tab, the visuals of the native editor in their own **strdltn::Visuals** tab, the
+> Devices panel as a grid of knobs with search and groups, real screen pictures for every FM-1
+> synth, and Strudel's effects (`lpf`, `room`, `pan`, `gain`...) on firmware lines. The music
+> folder is now `music/`, with a clean "Strudel" VS Code profile, and our panels step aside
+> while you write other code. Version 0.5.1 brought the unified FM-1 Synths catalog with real
+> `.fwsc` firmwares; 0.5.0 MIDI knobs on sliders and the user manual; 0.4 desktop MIDI,
+> recording and level meters; 0.3 the Devices view; 0.2 the Faders view and the Library. See
+> "What is missing" at the end.
 
 > **M-VAVE FM-1, VIBE FM (.wasm) and real FM-1 (.fwsc) firmwares.** Got an FM-1? Play it
 > over desktop MIDI with built-in Hardware profiles (**SHRUB** with CC 74 cutoff, CC 16-19

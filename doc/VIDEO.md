@@ -109,6 +109,14 @@ levels came down on 2026-11-21: `.duck("2,3,4,5")` played the kick four times (n
 Under the voice the song steps down, as MuseColor's music does: its volume is a function of time, 0.8 in the open
 and 0.22 under the voice, with 0.25 s ramps. That is the sidechain, done without audio analysis.
 
+Status (2026-11-29): both scripts rewritten for what the extension does now (draft 3), text only: the promo
+`video/script.json` (9 scenes, about 50 s) and the walkthrough `video/walkthrough.md` (12 chapters, about 14
+minutes). New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
+strdltn::Visuals tab, FM-1 Synths with Installed and Available, the Devices knob grid, effects on firmware lines,
+the Reference with the user manual. Gone: the blue fold buttons and the dashed orange cables of the Mixer, the stage
+under the code. The capture driver has no steps for the new scenes yet; the integration test's window (1920x1200,
+Browser open in the side bar) is the setup to copy.
+
 ## Narration
 
 The maintainer found draft 1 robotic: every line was a feature list squeezed into one sentence ("Faders and
@@ -142,8 +150,8 @@ the screencast sends nothing for 0.2 s; Hydra only in the drops and at half reso
 
 ## Walkthrough
 
-A second video, about 12 minutes, chapter by chapter: hello, a first sound, the Strudel editor, the two editors,
-the Library, the Mixer, MIDI knobs, MIDI out, synth firmwares, recording, files. The script is
+A second video, about 14 minutes, chapter by chapter: hello, a first sound, the Strudel editor, the two editors,
+the Browser, the Mixer, MIDI knobs, MIDI out, FM-1 synths, recording, reference and help, files. The script is
 `video/walkthrough.md`: per chapter the screen actions and the narration, with pauses for the music. It is made
 the same way as the promo (one voice file per chapter, the capture sized to it), and the maintainer may record the
 voice himself instead of a text-to-speech voice. Planned, not made. The capture driver needs a step per chapter;
@@ -151,19 +159,9 @@ the promo's steps cover chapters 1, 5, 6 and 9 already.
 
 ## Scenes
 
-A first outline, about 60 s. Every scene shows something that works today.
-
-| # | Scene | Screen | Zoom on |
-|---|---|---|---|
-| 1 | Hook | `demo.strudel` playing in the Strudel editor, the code lighting up as it plays | The lit notes in the code |
-| 2 | Live edit | A number typed in the code; the sound changes without a stop | The changed number |
-| 3 | Browser | A search in the Library, a sound previewed, inserted as code | The result row, then the inserted line |
-| 4 | Mixer | Faders moved, a part muted and soloed, a duck cable dragged, the pump meters | A fader and the number it writes in the code |
-| 4b | Knobs | A knob button red, then green; a knob turned, the slider and the fader following | The knob column beside the code |
-| 5 | Devices | OBERVAVE playing, its own screen and knobs in the Devices tab, F3 and F4 change its sound | The firmware's screen |
-| 6 | Visuals | The stage with Hydra beside the code | The visuals |
-| 7 | Outside edits | Git or another editor changes the song while it plays, and the sound follows | The edit landing in the code |
-| 8 | Close | Logo, `github.com/alienmind/strdltn`, "Runs in VS Code and Codespaces" | None |
+The scenes of the promo are `video/script.json`: per scene the voice line, what the screen shows and where the
+camera zooms. Every scene shows something that works today (checked against `doc/PENDING-TESTING.md` and the
+integration test on 2026-11-29).
 
 ## Licences
 

@@ -7,7 +7,8 @@
 // The piano roll is one canvas (keys, ruler, grid, velocity lane), so a redraw for the playhead is one pass. The step
 // grid and the ring are DOM and SVG: few cells, and each takes focus and a tooltip.
 import './clip.css';
-import type { ClipModel, FromClip, ToClip } from '../shared/clipView.ts';
+import type { ClipModel, FromClip, RecordView, ToClip } from '../shared/clipView.ts';
+import { keyPitch } from '../shared/midiRecord.ts';
 import { degreeToMidi, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
 import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
 import { euclid } from '../shared/euclid.ts';
@@ -50,6 +51,9 @@ let scrollRow = 0;
 let scrolled = false;
 /** The velocities were changed by hand in this tab: writes carry `.velocity(...)` from now on. */
 let velocityTouched = false;
+/** The recording as the host last sent it; `off` while not armed. */
+let record: RecordView = { phase: 'off', overdub: false, input: 'all', inputs: [], notes: [], hits: [], octave: 0 };
+const armed = () => record.phase !== 'off';
 
 function now(): number | undefined {
 	if (!playing || !clock) return undefined;
@@ -73,11 +77,12 @@ const title = bar.appendChild(el('span', 'title'));
 const song = bar.appendChild(el('span', 'song'));
 const tools = bar.appendChild(el('div', 'toolbar'));
 bar.appendChild(el('span', 'spacer'));
+const recTools = bar.appendChild(el('div', 'toolbar rec-tools'));
 const readout = bar.appendChild(el('span', 'readout tabular'));
 const message = app.appendChild(el('div', 'message'));
 const body = app.appendChild(el('div', 'body'));
 const probes = app.appendChild(el('div', 'probes'));
-const PROBES = ['bg', 'fg', 'dim', 'bar', 'beat', 'sub', 'shade', 'play', 'solo', 'midi', 'keyWhite', 'keyBlack', 'border', 'ghost'] as const;
+const PROBES = ['bg', 'fg', 'dim', 'bar', 'beat', 'sub', 'shade', 'play', 'solo', 'midi', 'rec', 'keyWhite', 'keyBlack', 'border', 'ghost'] as const;
 const probeEls = Object.fromEntries(PROBES.map((name) => [name, probes.appendChild(el('span', `probe-${name}`))])) as Record<(typeof PROBES)[number], HTMLElement>;
 let colors = readColors();
 setInterval(() => {
@@ -157,6 +162,85 @@ function drawBar(): void {
 	message.hidden = !lines.length;
 }
 
+// ---- recording -------------------------------------------------------------------------------------------------------
+//
+// Record: arm, a bar of count-in from the next bar line, then the clip's length is recorded from the MIDI inputs (or the
+// computer keyboard: A W S E D F T G Y H U J K, Z and X for the octave) while the song plays. The host keeps the takes
+// and writes them; this page shows the count-in and what was heard. Built once and updated in place: the host sends the
+// state up to 20 times a second, and a select that is built again closes while it is open.
+
+const recButton = recTools.appendChild(el('button', 'tool rec', 'Rec'));
+recButton.title = 'Record: a bar of count-in, then the clip is recorded from MIDI or the computer keyboard while the song plays. Click again to stop and write.';
+const overdubButton = recTools.appendChild(el('button', 'tool', 'Overdub'));
+overdubButton.title = 'Off: the recording replaces the clip. On: it is added to what is there.';
+const inputSelect = recTools.appendChild(el('select', 'input'));
+inputSelect.title = 'Which MIDI input to record. The computer keyboard always plays while armed.';
+const recStatus = recTools.appendChild(el('span', 'rec-status tabular'));
+const midiButton = recTools.appendChild(el('button', 'tool', 'Render .mid'));
+midiButton.title = 'Write this part to a MIDI file next to the song';
+
+recButton.addEventListener('click', () => {
+	if (!model) return;
+	const steps = model.kind === 'drums' ? (drums?.steps ?? 16) : snap;
+	post({ type: 'record', on: !armed(), overdub: record.overdub, input: record.input, snap: steps });
+});
+overdubButton.addEventListener('click', () => post({ type: 'recordOptions', overdub: !record.overdub, input: record.input }));
+inputSelect.addEventListener('change', () => post({ type: 'recordOptions', overdub: record.overdub, input: inputSelect.value }));
+midiButton.addEventListener('click', () => post({ type: 'renderMidi' }));
+
+function drawRecord(): void {
+	recButton.disabled = !model?.editable && !armed();
+	recButton.classList.toggle('armed', armed());
+	recButton.classList.toggle('recording', record.phase === 'recording');
+	recButton.textContent = record.phase === 'recording' ? 'Stop' : armed() ? 'Armed' : 'Rec';
+	overdubButton.classList.toggle('on', record.overdub);
+	const options = [['all', 'All MIDI inputs'], ['keys', 'Computer keyboard'], ...record.inputs.map((name) => [name, name])];
+	if (inputSelect.options.length !== options.length || options.some(([value], i) => inputSelect.options[i]?.value !== value)) {
+		inputSelect.replaceChildren(...options.map(([value, label]) => Object.assign(el('option', '', label), { value })));
+	}
+	inputSelect.value = record.input;
+	const keys = `keys octave ${record.octave >= 0 ? '+' : ''}${record.octave} (Z/X)`;
+	let status = record.result ?? '';
+	if (record.phase === 'waiting') status = record.beats === undefined ? 'armed: waiting for the song' : `armed: count-in in ${Math.max(1, record.beats - 4)} beats`;
+	else if (record.phase === 'countIn') status = `count-in ${record.beats ?? ''}`;
+	else if (record.phase === 'recording') status = `rec ${Math.round((record.progress ?? 0) * 100)}%, ${record.notes.length + record.hits.length} heard, ${keys}`;
+	recStatus.textContent = status;
+	recStatus.classList.toggle('counting', record.phase === 'countIn');
+	recStatus.classList.toggle('live', record.phase === 'recording');
+	app.classList.toggle('recording', record.phase === 'recording');
+	markHits();
+}
+
+/** The computer keyboard plays notes while a recording is armed. Key repeat and keys with a modifier play nothing. */
+const down = new Map<string, number>();
+window.addEventListener('keydown', (event) => {
+	if (!model || event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement)?.tagName === 'SELECT') return;
+	const key = event.key.toLowerCase();
+	if (!armed()) return;
+	if (key === 'z' || key === 'x') {
+		post({ type: 'octave', octave: Math.max(-4, Math.min(4, record.octave + (key === 'z' ? -1 : 1))) });
+		event.preventDefault();
+		return;
+	}
+	if (event.repeat || down.has(key)) return;
+	const pitch = keyPitch(key, record.octave, model.kind);
+	if (pitch === undefined) return;
+	down.set(key, pitch);
+	post({ type: 'key', pitch, on: true });
+	event.preventDefault();
+});
+window.addEventListener('keyup', (event) => {
+	const key = event.key.toLowerCase();
+	const pitch = down.get(key);
+	if (pitch === undefined) return;
+	down.delete(key);
+	post({ type: 'key', pitch, on: false });
+});
+window.addEventListener('blur', () => {
+	for (const pitch of down.values()) post({ type: 'key', pitch, on: false });
+	down.clear();
+});
+
 // ---- piano roll ------------------------------------------------------------------------------------------------------
 
 const KEYS = 56;
@@ -200,7 +284,7 @@ function ghosts() {
 
 /** The rows shown, highest first. */
 function rows(): number[] {
-	const values = [...notes.map((n) => Math.round(n.pitch)), ...playedRows().map((p) => p.row)];
+	const values = [...notes.map((n) => Math.round(n.pitch)), ...playedRows().map((p) => p.row), ...record.notes.map((n) => Math.round(n.pitch))];
 	if (fold && values.length) return [...new Set(values)].sort((a, b) => b - a);
 	const span = Math.max(degrees() ? 15 : 25, visibleRows());
 	let lo = values.length ? Math.min(...values) - 2 : degrees() ? 0 : 48;
@@ -346,6 +430,18 @@ function drawRoll(): void {
 			g.fillText(rowLabel(Math.round(n.pitch)), x + 4, y + rowH - 3);
 		}
 	});
+	// What the recording heard so far, in the MIDI color, over the clip.
+	for (const n of record.notes) {
+		const y = yOfRow(Math.round(n.pitch), list);
+		if (y === undefined) continue;
+		const x = xOf(n.start);
+		g.fillStyle = mix(colors.midi, colors.bg, 0.4 + 0.6 * n.velocity);
+		roundRect(g, x + 0.5, y + 1, Math.max(3, xOf(n.start + n.length) - x - 1), rowH - 2, 2);
+		g.fill();
+		g.strokeStyle = colors.rec;
+		g.lineWidth = 1.5;
+		g.stroke();
+	}
 	g.restore();
 	// Keys.
 	list.forEach((value, index) => {
@@ -647,8 +743,15 @@ function drawSeq(): void {
 		cells.push(rowCells);
 	});
 	if (!drums.rows.length) grid.appendChild(el('div', 'empty', 'No sounds to show.'));
+	markHits();
 	drawRing();
 	lastStep = -1;
+}
+
+/** Steps the recording heard, outlined in the step grid. */
+function markHits(): void {
+	for (const row of cells) for (const cell of row) cell.classList.remove('rec');
+	for (const hit of record.hits) cells[hit.row]?.[hit.step]?.classList.add('rec');
 }
 
 function commitDrums(next: Drums): void {
@@ -823,6 +926,7 @@ function render(): void {
 		if (!seq.parentElement) body.appendChild(seq);
 	}
 	drawBar();
+	drawRecord();
 	if (model.kind === 'melody') draw();
 	else drawSeq();
 }
@@ -903,6 +1007,11 @@ window.addEventListener('message', (event: MessageEvent<ToClip>) => {
 			return;
 		case 'report':
 			requestAnimationFrame(() => report());
+			return;
+		case 'record':
+			record = m.view;
+			drawRecord();
+			draw();
 			return;
 	}
 });

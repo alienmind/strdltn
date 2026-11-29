@@ -34,6 +34,8 @@ export interface SessionHost {
 	onEvaluated?(session: Session, ok: boolean): void;
 	/** The answer to `clipQuery`. */
 	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
+	/** The answer to `midiQuery`, for Render to .mid. */
+	onMidiHaps?(session: Session, answer: Extract<FromWebview, { type: 'midiHaps' }>): void;
 	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
 	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
 	/** A slider of the song moved live, for the Mixer. */
@@ -235,6 +237,13 @@ export class Session {
 		return true;
 	}
 
+	/** Asks for the haps of parts `chains` (all when undefined) in [0, cycles), for Render to .mid. Answered with `midiHaps`. */
+	midiQuery(id: number, chains: string[] | undefined, cycles: number): boolean {
+		if (!this.ready) return false;
+		this.post({ type: 'midiQuery', id, ...(chains ? { chains } : {}), cycles });
+		return true;
+	}
+
 	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
 	launch(section: number): void {
 		if (this.ready) this.post({ type: 'launch', section });
@@ -375,6 +384,9 @@ export class Session {
 				break;
 			case 'clipHaps':
 				this.host.onClipHaps?.(this, message.id, message.haps);
+				break;
+			case 'midiHaps':
+				this.host.onMidiHaps?.(this, message);
 				break;
 			case 'knobLearnAt':
 				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);

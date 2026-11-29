@@ -9,7 +9,7 @@
 // runs inside the VS Code window and plays the arrangement: what the editor and the Mixer show per section, and
 // the knobs, sent as MIDI through a loopback port. They talk through files in a signal folder.
 // Writes tmp/showcase/frames/*.jpg, tmp/showcase/song.wav and tmp/showcase/manifest.json.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,7 +21,7 @@ const FPS = 30;
 // The size the page is laid out at, whatever the screen. 2560x1440 showed everything but the page sent too few
 // pictures where it is busy (5 to 13 a second in the BUILD), so 1920x1080, with the panel at 57% of the height so
 // the cables still show (the maintainer, 2026-11-22). SIZE=2560x1440 for another.
-const [W, H] = (process.env.SIZE ?? '1920x1080').split('x').map(Number);
+const [W, H] = (process.env.SIZE ?? '1920x1200').split('x').map(Number);
 // The song of the take: the demo without its explanatory comments (the maintainer, 2026-11-22). SONG=... for another.
 const SONG = process.env.SONG ?? 'sea_of_souls.strudel';
 
@@ -152,14 +152,23 @@ async function hideScrollbars() {
 	}
 }
 
-// The window at 1920x1080, as far as the screen allows.
+// The real window at the size of the take, with Windows' SetWindowPos: DevTools' Browser.setWindowBounds does
+// nothing in VS Code's Electron (measured 2026-11-29), and a page laid out larger than its window cut the Faders
+// view at the bottom (the maintainer, 2026-11-29). The layout override of fullHd() then matches the window.
 async function size() {
-	const wb = await workbench();
-	const browser = (await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl;
-	const b = await session(browser);
-	const w = await b.send('Browser.getWindowForTarget', { targetId: wb.id });
-	if (w.result) await b.send('Browser.setWindowBounds', { windowId: w.result.windowId, bounds: { left: 0, top: 0, width: 1920, height: 1080, windowState: 'normal' } });
-	b.close();
+	if (process.platform !== 'win32') return;
+	const script = [
+		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }'`,
+		'[W]::SetProcessDPIAware() | Out-Null',
+		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
+		'[W]::ShowWindow($h, 9) | Out-Null',
+		`[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, ${W + 16}, ${H + 8}, 4)`,
+	].join('; ');
+	try {
+		execFileSync('powershell', ['-NoProfile', '-Command', script]);
+	} catch (error) {
+		console.log(`[window] not resized: ${error.message}`);
+	}
 }
 
 /**

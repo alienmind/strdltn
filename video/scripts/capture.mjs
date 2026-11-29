@@ -161,11 +161,15 @@ async function watchdog() {
 
 const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
 const HIDE_WORKBENCH = `(() => { if (document.getElementById('capture-css')) return; const s = document.createElement('style'); s.id = 'capture-css'; s.textContent = '.monaco-scrollable-element > .scrollbar, .monaco-scrollable-element > .shadow { display: none !important; } .notifications-toasts { display: none !important; }'; document.head.appendChild(s); })()`;
+
+/** Takes "[Extension Development Host]" out of the title bar, now and while the take runs (decision 11: no dev-host text in pictures). */
+const UNTITLE = `(() => { const fix = () => { const w = document.createTreeWalker(document.querySelector('.part.titlebar') ?? document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.includes('[Extension Development Host]')) n.nodeValue = n.nodeValue.split('[Extension Development Host]').join('').replace(/^[\s-]+/, ''); }; fix(); if (!window.__untitle) window.__untitle = setInterval(fix, 500); })()`;
 const HIDE_PAGE = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { if (!d || !d.head || d.getElementById('capture-css')) continue; const s = d.createElement('style'); s.id = 'capture-css'; s.textContent = '::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } * { scrollbar-width: none !important; }'; d.head.appendChild(s); } })()`;
 /** Toasts are hidden, except in a scene that shows one (the recording's notification). */
 let toasts = false;
 async function tidy() {
 	await wb?.ev(HIDE_WORKBENCH);
+	await wb?.ev(UNTITLE);
 	await wb?.ev(`(() => { const s = document.getElementById('capture-css'); if (s) s.disabled = false; const t = document.getElementById('capture-toasts'); const want = ${toasts}; if (want && !t) { const e = document.createElement('style'); e.id = 'capture-toasts'; e.textContent = '.notifications-toasts { display: flex !important; }'; document.head.appendChild(e); } if (!want && t) t.remove(); })()`);
 	for (const t of await webviews()) {
 		try {

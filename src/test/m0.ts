@@ -298,7 +298,8 @@ export async function run(): Promise<void> {
 			let state = await api.mixerShow([]);
 			let steps_ = 0;
 			for (; steps_ < 12 && state?.scrolls; steps_++) {
-				await vscode.commands.executeCommand('strdltn.mixer.focus');
+				// The view size command grows the part that has the focus: the panel, not the Mixer's page in it.
+				await vscode.commands.executeCommand('workbench.action.focusPanel');
 				await vscode.commands.executeCommand('workbench.action.increaseViewSize');
 				await sleep(300);
 				state = await api.mixerShow([]);
@@ -1047,7 +1048,8 @@ export async function run(): Promise<void> {
 					const index = api.mixer().model?.chains.findIndex((chain) => chain.name === 'bass') ?? -1;
 					const peak = () => {
 						const peaks = api.mixer().meterPeaks;
-						return peaks[String(index)] ?? peaks.bass;
+						// Meters are keyed by the chain's label.
+						return peaks.$bass;
 					};
 					// The meters reach the host while the Mixer's page is shown; Devices was in front until here.
 					await vscode.commands.executeCommand('strdltn.mixer.focus');

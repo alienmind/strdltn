@@ -83,7 +83,8 @@ have in `scripts/test-vscode.mjs` covers most of it:
   (`extensionTestsPath`) and talks to the runner through files. It reverts and closes every song it opened, so the
   template is not written.
 - The window asks for 1920x1080, but the screen limits it: on the maintainer's PC the frames were 1440x900 (16:10) in
-  the first capture. The integration test now sets its window to 1920x1200 the same way and grows the bottom panel
+  the first capture. `Browser.setWindowBounds` does nothing in VS Code's Electron, which is why. The integration test now sets its window
+  to 1920x1200 with Windows' `SetWindowPos` (measured: the pictures are 1904x1192 inside the frame) and grows the bottom panel
   until the Mixer needs no scrolling (see "Screenshots" in `doc/ARCHITECTURE.md`); a new capture should do both.
   The composition scales them to cover 16:9 and crops a little top and bottom; zooms stay under 2.1x.
 - No mouse pointer shows in a capture. The first cut needs none: every action goes through the extension's API

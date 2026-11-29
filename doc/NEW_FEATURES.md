@@ -226,16 +226,23 @@ Adds a fourth Mixer view `[ ALL | CHAINS | MIDI | DECKS ]` for live DJing betwee
 - Decided (maintainer, 2026-11-29): an optional "record untried typing" toggle for code-writing
   video replay, off by default.
 
-### Arrangement View & Live Session Clip Matrix (`DAW-10` - Phase 10)
+### Arrangement View & Live Session Clip Matrix (`DAW-10` - Phase 10, remainder)
 
-- **Arrangement custom editor (`*.arrangement.json`):** Bar/beat ruler with playhead, code
-  evaluation marks, one lane per chain (showing active bars; deleting a range inserts a
-  mute/unmute pair), foldable slider automation curve lanes (drag points, pencil draw, snap to
-  step), deck lanes, range copy/paste, and **Export to plain Strudel** via `arrange([bars, part])`
-  and value patterns (Spike A3).
-- **Live Session Clip Matrix:** Compact Ableton Session View grid where columns are `$chain:`
-  tracks and rows are scenes/sections auto-detected from `arrange()` / `pick()` / `mask()` (or
-  recorded snapshots), with quantized next-bar launch countdown.
+The read-only view is built: strdltn::Arrangement with its timeline and Session grid, sections from `arrange()`, clips
+sampled by the engine, playhead, seek, quantized scene launch, M and S ("Arrangement view" in `doc/ARCHITECTURE.md`).
+What is left:
+
+- **Editing that writes the song:** drag a clip edge to change a section's bar count (writes `arrange()` or the `BARS`
+  list), move or Alt-copy a clip, delete a range (inserts a mute/unmute pair), loop brace, time selection, range
+  copy/paste. One undo step per gesture, as `setColor`.
+- **`*.arrangement.json` custom editor** with code evaluation marks, foldable slider automation curve lanes (drag
+  points, pencil draw, snap to step) and deck lanes, after `DAW-9` records them; **Export to plain Strudel** via
+  `arrange([bars, part])` and value patterns (Spike A3).
+- **Session grid extras:** scenes from `pick()` / `mask()` or recorded snapshots when a song has no `arrange()`; a
+  launch quantization chooser (1 beat, 1 bar, 2 bars, 4 bars, none; now always 1 bar); Stop All; a double click on a
+  slot that opens its section in the timeline; drag a slot to another row (rewrites `arrange()`).
+- **Timeline extras from the design brief:** lane height (40, 24, 96 px, drag or Alt+wheel), activity LED in the
+  headers, a time ruler, keyboard moves by section (Ctrl+Left/Right).
 
 ---
 

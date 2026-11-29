@@ -49,7 +49,7 @@ language of the Faders and Devices views).
 
 | Step | ID | What |
 |---|---|---|
-| 1 | DAW-10 | Arrangement view and session grid, from the song's `arrange()` sections |
+| 1 | DAW-10 | Arrangement view and session grid, from the song's `arrange()` sections. Built read-only (timeline, Session grid, quantized scene launch, M/S): waits for the integration test and the manual checks A1-A8. Editing the song from the view and export to `arrange()` are left (`doc/NEW_FEATURES.md` section 9) |
 | 2 | DAW-11 | Piano roll for pitched lines, step sequencer and Euclid ring for drum lines, writing mini-notation |
 | 3 | 17, 18 | Render a pattern to `.mid`; record MIDI input into a pattern |
 | 4 | DAW-9 | Automation recording of sliders into `<song>.arrangement.json`, and its playback |
@@ -71,7 +71,7 @@ language of the Faders and Devices views).
 
 | ID | What | State / Pointer |
 |---|---|---|
-| DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10)**: timeline of the song's sections and parts, session grid launching sections on the next bar, export to `arrange()` | `doc/NEW_FEATURES.md` section 9 |
+| DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10), remainder**: the read-only view is built ("Arrangement view" in `doc/ARCHITECTURE.md`); left: editing clips and sections from the view, `*.arrangement.json` lanes, export to `arrange()`, launch quantization chooser | `doc/NEW_FEATURES.md` section 9 |
 | DAW-11 | **Advanced Sequencing & Melody/Drum Line Actions (Phase 11)**: piano roll & Drum Rack line actions, step sequencer + Euclid ring, Visual Breakbeat Slicer, chords/arp, groove, chance, echo, Visual LFO Drawer | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
 | DAW-9 | **Performance & Automation Recording (Phase 9)**: Record Automation into `*.arrangement.json` with punch-in and cycle-accurate playback | Spikes A1, A2. `doc/NEW_FEATURES.md` section 9 |
 | 17 | **Render a pattern to MIDI (`.mid`)**: export song/chain to format-1 `.mid` | `doc/NEW_FEATURES.md` section 10 |

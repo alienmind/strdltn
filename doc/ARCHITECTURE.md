@@ -133,6 +133,8 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | webview -> host | `cacheFiles {id, base, files}` | A song called `samples(map, base)` with a remote base. Does the cache hold these files? |
 | host -> webview | `cachedFiles {id, base?}` | The answer: the address of the cached folder when every file is in it |
 | webview -> host | `log {level, message}` | Goes to the `strdltn` output channel |
+| host -> webview | `activity {on}`, `launch {section}` | The Arrangement view is open; jump to a section at the next bar. See "Arrangement view" |
+| webview -> host | `activity {report}`, `jump {state, section, at, to}` | What each part plays per bar; a launch queued, landed or dropped |
 
 ## Text sync
 
@@ -277,7 +279,7 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **Full-Screen Synths Gallery Tab (`UX-10`).** Clicking the pop-out button on **Sounds**, **Plugins**, or **FM-1 Synths** in the Browser tree (or in `.resultbar`), or running `strdltn: Open Synths Gallery`, opens an optional, closable editor-area `WebviewPanel` (`strdltn.synthsGallery`, hosted by `SynthsGallery` in `src/extension/gallery.ts`, page bundle `dist/gallery.js` + `dist/gallery.css`, shared filtering in `src/shared/gallery.ts`). It renders all FM-1 firmwares (Installed and Available) plus built-in Strudel synths, wavetables, and soundfonts in a responsive multi-column card grid with centered 3:2 screen previews (or SVG waveform/piano art for built-in synths), runtime/status badges (`WASM`, `FWSC`, `MIDI`, `EXT`), section pill tabs (`All`, `FM-1 Synths`, `Installed`, `Available`, `Built-in Synths`, `Soundfonts`), dynamic `Runtime/...` / `Repo/...` / `Type/...` filter chips, single-click audio audition (reusing `src/browser/preview.ts` or routing to a playing song engine), **Install** / **Download all**, **Insert**, **Screen**, **Run Native**, **Editor**, and **Repositories...** actions. Closing the tab leaves playback and the sidebar Browser untouched.
 
-**Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "Strudel" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders and Devices first). The Welcome tab imports it (`workbench.profiles.actions.importProfile`); the user manual documents `code --profile "Strudel" <folder>` and a Windows file association with `code --profile "Strudel" "%1"`. Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
+**Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "Strudel" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders and Devices first). The Welcome tab imports it (`workbench.profiles.actions.importProfile`); the user manual documents `code --profile "Strudel" <folder>` and a Windows file association with `code --profile "Strudel" "%1"`. Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices, Arrangement and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
 
 **First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on first install (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself once: `strdltn.welcomeShown` in `globalState` records that it did (before, it opened on every start until the box was ticked). A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
@@ -1329,6 +1331,97 @@ development host with clicks sent through DevTools, from screenshots: one panel 
 whole screen while the view's panel says "in a tab" and the other panels keep drawing. The integration
 test records the copies, the frames that reached the view and a picture while `07-vibefm1-obervave.strudel` plays
 (`steps.devices`, `tmp/shots/devices.png`). Not checked: a Codespace.
+
+## Arrangement view
+
+strdltn::Arrangement is a tab of the bottom panel (`strdltn.arrangement`, in its own container `strdltn-arrangement`,
+`when: strdltn.showPanels`), built for 0.7.0 step 1 (`DAW-10`) on `feature/arrangement`. It shows the song in front
+(the same rule as the Faders view: the `.strudel` file of the active tab, kept while the focus is elsewhere) in two
+modes, switched by the toolbar of the page or by `strdltn.arrangement.toggleMode` (the layout button in the view's
+title). The mode is kept in the workspace state.
+
+- **Arrangement**: a bar ruler with the sections under it, one lane per part (`$name:`) with a header on the left
+  (name, track color as a 3px border, M and S), and a clip where a part plays. Each clip has a title strip in the
+  track color with the section's name and a preview: note positions by pitch for a pitched part, ticks per hit for
+  drums when the zoom is 16 px a bar or more, else the hit count of each bar as a bar chart. A muted part is drawn at
+  42% opacity. The playhead follows the song clock. An overview strip at the bottom shows the whole song with the part
+  in view outlined; a click or drag there scrolls.
+- **Session**: a DOM grid, columns are parts, rows are sections (scenes), a launch button per scene on the right
+  (sticky). A filled cell is a part that plays in that section, in the track color. The scene that plays has a green
+  border and its cells a progress bar; a queued scene blinks amber (steady under `prefers-reduced-motion`) and counts
+  down bars and beats until it lands.
+
+### Parts
+
+| Part | File | What |
+|---|---|---|
+| Sections | `src/shared/controls.ts`, `parseArrangement` | `arrange([bars, part], ...)`, `// @length`, and, new here, `arrange(...BARS.map(...))` with `const BARS = [10, 16, ...]`. Names come from a comment that lists them by index (`0 COUNTDOWN  1 INTRO ... 8 FINAL DROP`, over one or more `//` lines; `sectionNames`), else S1, S2... Music Controls show the same names |
+| Sampling | `src/webview/main.ts`, `sampleActivity` | Queries each part's evaluated pattern, bar by bar, in the engine page |
+| Pure logic | `src/shared/arrangement.ts` | Which bars to sample, what a hap counts for, the clips, the timeline geometry, the bar a launch lands on, and the messages of the view. Tests in `src/shared/arrangement.test.ts` |
+| Host | `src/extension/arrangement.ts`, `ArrangementView` | Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click), routes seeks, launches and M/S |
+| Page | `src/arrangement/main.ts`, `arrangement.css` | One canvas for ruler, lanes and overview, redrawn from a second canvas that holds everything but the playhead; DOM for headers and the Session grid |
+
+### Sampling
+
+After an evaluation that went well, the engine has each part's pattern: our wrapper of upstream's `Pattern.prototype.p`
+(`tagChains`) keeps `this` by label before upstream turns a muted label (`_$kick`) into silence. 400 ms later (the new
+code's first notes are scheduled first) `sampleActivity` queries `pattern.queryArc(bar, bar + 1, { _cps })` for each
+part and each sampled bar, and counts the haps with an onset whose gain, velocity and postgain are not 0 (`audible`).
+A part under `.mask()` has no haps where it is masked, which is how our songs switch parts per section. It keeps up to
+16 hits a bar with their place in the bar and their pitch (`note` as a number or a name, or `freq`; `n` alone is a
+sample index, not a pitch). The result goes to the host as `activity {report}` and from there to the view.
+
+The work is bounded: every bar of a section up to 64 (a longer section at even steps, a bar that was not sampled counts
+as the sampled bar before it), at most 1024 bars for the whole song, and it runs in slices of about 6 ms with a
+`setTimeout(0)` between them, since the scheduler runs on the same thread. A newer evaluation stops an older sampling.
+It runs only while the view is open: the host sends `activity {on}` to every engine when the view's visibility changes
+(and on `ready`), an evaluation while it is closed marks the sampling old, and opening the view samples again.
+
+Measured in Node (not in the webview), on 2026-11-29, with the song evaluated by `@strudel/transpiler` and the same
+query code: `music/examples/12-video.strudel`, 17 parts x 202 bars, 19447 haps, took 3.3 s of query work (`$hhr`
+0.55 s, `$riser` 0.46 s, `$bass` 0.42 s); querying 2 to 32 bars at a time instead of one was not faster (3.0 to 3.4 s).
+The cost is per hap, not per call. The engine logs `activity: <parts> parts, <bars> bars, <ms> ms` (work time, without
+the yields) and the host writes it to Output > strdltn; the integration test records it as `sampleMs`.
+
+A clip is one section of one part, from its first playing bar of the section to its last; rests inside stay in the
+clip. Runs of playing bars as separate clips were tried first: 12-video's vocals, one word every other bar, became 49
+clips of one bar.
+
+### Messages
+
+| From | To | Message | What |
+|---|---|---|---|
+| host | engine | `activity {on}` | The view is open or closed: sample after each evaluation, or not |
+| engine | host | `activity {report}` | Sections, sampled bars, per part the bars with hits, and the work time |
+| view | host | `seek {cycle}` | A click on the ruler (that bar) or on a section (its start). The seek of Music Controls (`seek` to the engine): at once |
+| view | host | `launch {section}` | A scene or a filled cell of the Session grid. Stopped: the host plays the song and seeks to the section once it runs |
+| host | engine | `launch {section}` | Jump to the section's start at the next bar line |
+| engine | host -> view | `jump {state, section, at, to}` | `queued` until bar `at`, `landed` there (the song now at cycle `to`), or `dropped` by a newer launch or a stop |
+| view | host | `toggle {chain, button}` | M or S: the same label edit as the gutter and the Faders view (`labelEdit`), then evaluated if playing |
+| host | view | `model`, `clock`, `playing`, `mode` | The song's parts, sections and lanes; the scheduler clock (every 400 ms, the page moves the playhead between them by `cps`); play state; mode |
+| view | host | `state` | What the page drew, on `report`. For the integration test (`api.arrangement()`, `api.arrangementShow(mode)`) |
+
+### Quantized launch
+
+A seek moves the scheduler at once and cuts into a beat; a scene launch waits for the next bar line. The cyclist of
+@strudel/core 1.2.6 asks `this.pattern.queryArc(begin, end)` once a tick (about 50 ms) and times each hap from
+`hap.whole.begin` against its anchor (`num_cycles_at_cps_change`, `seconds_at_cps_change`). `launchSection` picks the
+first bar line after `scheduler.now()` that the scheduler has not queried yet (`launchBar`, against `lastEnd`) and puts
+a getter on the scheduler's `pattern` property. For the one tick whose span holds that bar line, the getter's pattern
+answers with the old place up to the bar and `pattern.early(to - at)` after it: the section, shifted onto the old
+timeline, so every hap of that tick is on time. In a microtask after the tick (once the cyclist has timed its haps), the
+scheduler is moved as `seekCycle` moves it (`lastBegin`, `lastEnd`, `num_ticks_since_cps_change = 0`,
+`num_cycles_at_cps_change`), and the next tick goes on from the section. The target keeps the pass of the loop
+(`launchTarget`), so the bar counter does not jump back to bar 1 on a song that already looped. An evaluation while a
+launch waits keeps it: `setPattern` writes through the property's setter. Expected from reading the cyclist, not
+measured by ear: the integration test records the bar it waited for, that it landed, and the clock after it.
+
+### Not built
+
+Editing from the view: dragging clip edges to change `arrange()` bar counts, moving or copying clips, deleting a range,
+loop brace, time selection, automation lanes, export to `arrange()`, launching a single clip (a cell launches its whole
+scene: the code stays the song, and one part cannot play another section than the rest), a Stop All button, a launch
+quantization chooser (always one bar), lane height resizing. These stay in `doc/NEW_FEATURES.md` section 9.
 
 ## Status bar
 

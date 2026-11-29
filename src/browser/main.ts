@@ -978,7 +978,9 @@ function iconOf(item: CatalogItem): string {
 
 /** Tells the host a drag ended, and whether it was let go outside this page (the drop relay). */
 function dragEnded(event: DragEvent): void {
-	const outside = event.clientX < 0 || event.clientY < 0 || event.clientX > innerWidth || event.clientY > innerHeight || event.dataTransfer?.dropEffect === 'none';
+	// Where it was let go, not the drop effect: a release on a target that cannot take drops and
+	// a release on the Browser itself both end with `none`.
+	const outside = event.clientX < 0 || event.clientY < 0 || event.clientX > innerWidth || event.clientY > innerHeight;
 	post({ type: 'dragEnd', outside });
 }
 

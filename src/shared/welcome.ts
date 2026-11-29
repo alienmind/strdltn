@@ -99,7 +99,7 @@ export type FromWelcome =
 	| { type: 'action'; action: WelcomeAction }
 	| { type: 'setDismissed'; dismissed: boolean };
 
-/** Pure gate for first-install auto-open: suppressed when dismissed or during automated test runs. */
-export function shouldAutoShowWelcome(dismissed: boolean, isTestHost: boolean): boolean {
-	return !dismissed && !isTestHost;
+/** Pure gate for the first-install auto-open: once, never after "Do not show me this again", never in a test host. */
+export function shouldAutoShowWelcome(dismissed: boolean, shown: boolean, isTestHost: boolean): boolean {
+	return !dismissed && !shown && !isTestHost;
 }

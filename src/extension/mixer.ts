@@ -214,12 +214,27 @@ export class MixerView implements Surface {
 		this.sendControls();
 	}
 
+	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
+
+	/**
+	 * The song's arrangement, parsed once per version of the document. The clock comes every
+	 * 400 ms while a song plays, and each one parsed the whole song with acorn again.
+	 */
+	private arrangementOf(document: vscode.TextDocument): ReturnType<typeof parseArrangement> {
+		const uri = document.uri.toString();
+		const cached = this.arrangementCache;
+		if (cached && cached.uri === uri && cached.version === document.version) return cached.value;
+		const value = parseArrangement(lf(document.getText()));
+		this.arrangementCache = { uri, version: document.version, value };
+		return value;
+	}
+
 	/** What Music Controls show. Sent on every change of the song, its model, clock, or playing state. */
 	private sendControls(): void {
 		const song = this.document?.uri.path.split('/').pop();
 		const busy = this.document ? this.actions.busy(this.document) : { recording: false, rendering: false };
 		const stack = this.document ? this.stackOf(this.document) : undefined;
-		const arrangement = this.document ? parseArrangement(lf(this.document.getText())) : { sections: [] };
+		const arrangement = this.document ? this.arrangementOf(this.document) : { sections: [] };
 		const hasError = !!this.error || (this.document ? !!this.actions.hasError?.(this.document) : false);
 		this.actions.controls({
 			song,

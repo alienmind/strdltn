@@ -56,3 +56,9 @@ describe('Devices parameter grouping and formatting', () => {
 		assert.equal(formatVpSliderSnippet(params[4], 0.35), '.vp("fx_reverb", slider(0.35, 0, 1))');
 	});
 });
+
+describe('classifyParamGroup with camelCase ids', () => {
+	it('splits camelCase before lowercasing, so filterCutoff is a filter knob', () => {
+		assert.equal(classifyParamGroup({ id: 'filterCutoff', name: 'filterCutoff' }), 'FLT');
+	});
+});

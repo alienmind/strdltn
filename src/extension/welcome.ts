@@ -3,6 +3,8 @@ import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAc
 import { setPage } from './surface';
 
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
+/** Set the first time the tab opens by itself: it opened on every start before (review of 2026-11-29). */
+const WELCOME_SHOWN_KEY = 'strdltn.welcomeShown';
 
 export interface WelcomeHost {
 	hasDemo(): boolean;
@@ -27,10 +29,21 @@ export class WelcomeScreen implements vscode.Disposable {
 		return this.context.globalState.get<boolean>(WELCOME_DISMISSED_KEY, false);
 	}
 
-	/** Opens on first install if not dismissed and not running inside an automated test host. */
+	/** Whether the tab already opened once by itself. */
+	get shown(): boolean {
+		return this.context.globalState.get<boolean>(WELCOME_SHOWN_KEY, false);
+	}
+
+	/** Whether a start outside a test host would open the tab now. For the integration test. */
+	wouldAutoShow(): boolean {
+		return shouldAutoShowWelcome(this.dismissed, this.shown, false);
+	}
+
+	/** Opens once on first install, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
 		const isTestHost = Boolean(process.env.VSTRUDEL_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
-		if (shouldAutoShowWelcome(this.dismissed, isTestHost)) {
+		if (shouldAutoShowWelcome(this.dismissed, this.shown, isTestHost)) {
+			void this.context.globalState.update(WELCOME_SHOWN_KEY, true);
 			this.open();
 		}
 	}

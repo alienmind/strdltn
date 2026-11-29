@@ -355,7 +355,7 @@ Two songs, both in `music/examples/`:
 
 | Song | What it shows |
 |---|---|
-| `11-fm1-acid-techno.strudel` | The acid techno example (02) with its sawtooth bassline, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, XMOD GROWL 30, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The drums sit low: at the levels of 02 they peaked at 0 dB and the master at +6.5 dB, and the kick's 80 % duck hid the bassline. Measured with the meters on 2026-11-29 after the change: bassline -7.4 dB, kick -6.9 dB, master -2.6 dB. The song of the whole take |
+| `11-fm1-synths.strudel` | Called `11-fm1-acid-techno` until 2026-11-29 (the video does not call it that). The acid techno example (02) with its sawtooth bassline, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, XMOD GROWL 30, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The drums sit low: at the levels of 02 they peaked at 0 dB and the master at +6.5 dB, and the kick's 80 % duck hid the bassline. Measured with the meters on 2026-11-29 after the change: bassline -7.4 dB, kick -6.9 dB, master -2.6 dB. The song of the whole take |
 | `12-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play. Not in the video. The SHRUB midimap is expected to work, not tested on the device |
 
 The scenes, in order: hook (what strdltn is, and that it plays FM-1 synths), the FM-1 Synths category of the Browser,

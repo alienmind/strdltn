@@ -301,7 +301,9 @@ function size() {
 async function find(target) {
 	if (!target) return null;
 	if (target.x !== undefined && target.css === undefined) return { x: target.x, y: target.y, w: 0, h: 0 };
-	const pick = `(doc, css, text, has, title, nth) => {
+	// `reveal`: scrolled into view first; a panel off the side of a row that scrolls is otherwise not there (SHRUB's
+	// Devices panel in the FM-1 takes of 2026-11-29).
+	const pick = `(doc, css, text, has, title, nth, reveal) => {
 		const all = [...doc.querySelectorAll(css)].filter((e) => {
 			const r = e.getBoundingClientRect();
 			if (!r.width || !r.height) return false;
@@ -313,10 +315,11 @@ async function find(target) {
 		});
 		const e = all[nth < 0 ? all.length + nth : nth];
 		if (!e) return null;
+		if (reveal) e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 		const r = e.getBoundingClientRect();
 		return { x: r.left, y: r.top, w: r.width, h: r.height };
 	}`;
-	const args = [target.css, target.text ?? null, target.has ?? null, target.title ?? null, target.nth ?? 0].map((a) => JSON.stringify(a)).join(', ');
+	const args = [target.css, target.text ?? null, target.has ?? null, target.title ?? null, target.nth ?? 0, !!target.reveal].map((a) => JSON.stringify(a)).join(', ');
 	if (target.in === 'workbench') return wb.ev(`(${pick})(document, ${args})`);
 	for (const t of await webviews()) {
 		const id = new URL(t.url).searchParams.get('id');

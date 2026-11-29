@@ -214,17 +214,22 @@ Adds a fourth Mixer view `[ ALL | CHAINS | MIDI | DECKS ]` for live DJing betwee
 
 ## 9. Recording (`DAW-9`), Arrangement View & Session Clip Matrix (`DAW-10`)
 
-### Performance & Automation Recording (`DAW-9` - Phase 9)
+### Performance & Automation Recording (`DAW-9` - Phase 9, remainder)
 
-- **Record Automation** button (empty red circle beside Record audio in Music Controls) records
-  every performance action against the scheduler's cycle: evaluated code snapshots (stored as
-  diffs from `afterEval`), slider/fader/knob trajectories (<=50 Hz, keyed by semantic name such
-  as `KICK_VOL` or `bass.lpf` rather than text offset), mute/solo/cable edits, and deck controls.
-- Saved beside the song as `<song>.arrangement.json` (plain git-friendly file; song `.strudel`
-  stays pure Strudel). Supports count-in, punch-in over a bar range, and cycle-accurate playback
-  (evaluating code ahead by measured lead time, Spikes A1-A2).
-- Decided (maintainer, 2026-11-29): an optional "record untried typing" toggle for code-writing
-  video replay, off by default.
+Slider automation is built: Record Automation, `<song>.arrangement.json`, playback, override and Re-enable, and the
+lanes in strdltn::Arrangement ("Automation" in `doc/ARCHITECTURE.md`). What is left:
+
+- **More than sliders:** record evaluated code snapshots (diffs from `afterEval`), mute/solo/cable edits and deck
+  controls against the scheduler's cycle into the same file, and play them back by evaluating ahead by the measured
+  lead time (Spike A1).
+- **Count-in** before an automation take, and **punch-in over a bar range** chosen in the Arrangement (now a lane is
+  replaced from the first move of its slider to the stop).
+- **Lane editing extras** from the design brief: Alt-drag a segment to curve it, Alt-double-click to straighten,
+  draw mode (B) that paints steps one grid wide, a value readout on hover, a time selection to copy or clear, lane
+  height resizing, and the small standalone strip in a slider's context menu.
+- **Export to plain Strudel:** a lane written as a value pattern into the song (Spike A3), so it plays on strudel.cc.
+- Decided (maintainer, 2026-11-29): an optional "record untried typing" toggle for code-writing video replay, off by
+  default.
 
 ### Arrangement View & Live Session Clip Matrix (`DAW-10` - Phase 10, remainder)
 
@@ -235,9 +240,9 @@ What is left:
 - **Editing that writes the song:** drag a clip edge to change a section's bar count (writes `arrange()` or the `BARS`
   list), move or Alt-copy a clip, delete a range (inserts a mute/unmute pair), loop brace, time selection, range
   copy/paste. One undo step per gesture, as `setColor`.
-- **`*.arrangement.json` custom editor** with code evaluation marks, foldable slider automation curve lanes (drag
-  points, pencil draw, snap to step) and deck lanes, after `DAW-9` records them; **Export to plain Strudel** via
-  `arrange([bars, part])` and value patterns (Spike A3).
+- **`*.arrangement.json` custom editor** with code evaluation marks and deck lanes, after `DAW-9` records them (the
+  slider lanes are drawn and edited in strdltn::Arrangement); **Export to plain Strudel** via `arrange([bars, part])`
+  and value patterns (Spike A3).
 - **Session grid extras:** scenes from `pick()` / `mask()` or recorded snapshots when a song has no `arrange()`; a
   launch quantization chooser (1 beat, 1 bar, 2 bars, 4 bars, none; now always 1 bar); Stop All; a double click on a
   slot that opens its section in the timeline; drag a slot to another row (rewrites `arrange()`).

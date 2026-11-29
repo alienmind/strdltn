@@ -4,6 +4,7 @@
 // `bd:3` does for samples. A firmware is a whole synth, often with its own sequencer, so it runs as one
 // AudioWorkletNode per firmware and orbit, and each hap only sends it notes.
 import * as strudelWebaudio from '@strudel/webaudio';
+import { createStreamBus, type OrbitLike, type StreamBus } from '../streamBus';
 import { unzipSync } from 'fflate';
 import type { DeviceInfo, DeviceParam, DeviceRequest } from '../../shared/devices';
 import { type FirmwareCacheMap, firmwareIdFromUrl } from '../../shared/firmware';
@@ -30,6 +31,8 @@ interface Instance {
 	orbit: number;
 	params: DeviceParam[];
 	node: AudioWorkletNode;
+	/** The line's effects on this copy's stream: filters, pan, gain, room and delay sends (src/webview/streamBus.ts). */
+	bus: StreamBus;
 	post(message: ToVibeWorklet): void;
 	/** The tempo last sent, so that it goes out only when it changes. */
 	bpm?: number;
@@ -241,7 +244,10 @@ function forget(id: string): void {
 	modules.delete(id);
 	for (const [key, pending] of instances) {
 		if (!key.startsWith(`${id}@`)) continue;
-		void pending.then((instance) => instance?.node.disconnect());
+		void pending.then((instance) => {
+			instance?.node.disconnect();
+			instance?.bus.dispose();
+		});
 		instances.delete(key);
 		running.delete(key);
 	}
@@ -255,7 +261,11 @@ function forget(id: string): void {
  */
 export function resetFirmware(): void {
 	stopFirmwarePreview();
-	for (const pending of instances.values()) void pending.then((instance) => instance?.node.disconnect());
+	for (const pending of instances.values())
+		void pending.then((instance) => {
+			instance?.node.disconnect();
+			instance?.bus.dispose();
+		});
 	instances.clear();
 	running.clear();
 	offline.clear();
@@ -311,8 +321,9 @@ async function trigger(t: number, value: any): Promise<undefined> {
 		await moduleFor(id);
 		const key = `${id}@${orbit}`;
 		let copy = offline.get(key);
-		if (!copy) offline.set(key, (copy = { id, orbit, events: [], programs: new Map() }));
+		if (!copy) offline.set(key, (copy = { id, orbit, events: [], programs: new Map(), fx: [] }));
 		copy.events.push(...noteEvents(t, value, ac.sampleRate, copy.programs));
+		copy.fx.push({ t, value });
 		return undefined;
 	}
 	const instance = await instanceFor(id, orbit);
@@ -323,10 +334,13 @@ async function trigger(t: number, value: any): Promise<undefined> {
 	const events = noteEvents(t, value, rate, instance.programs);
 	// The firmware's sound joins its orbit here, not through superdough's notes, so its chain's meter is fed here. Two
 	// chains on one copy both see the whole copy.
+	// The note sets the line's effects on the stream at its own time.
+	instance.bus.apply(t, value, host.clock().cps);
 	const meter = host.meter?.(value);
 	if (meter && !(instance.metered ??= new Set()).has(meter)) {
 		instance.metered.add(meter);
-		instance.node.connect(meter);
+		// After the bus: the meter shows what the line's gain and filters leave.
+		instance.bus.post.connect(meter);
 	}
 	sendClock(instance);
 	instance.post({ t: 'events', events });
@@ -364,7 +378,7 @@ function noteEvents(t: number, value: any, rate: number, programs: Map<number, n
  * render ended (measured: a firmware-only song rendered silent). So the notes wait here, and the copy is made with
  * all of them in its options when the render starts.
  */
-const offline = new Map<string, { id: string; orbit: number; events: VibeEvent[]; programs: Map<number, number> }>();
+const offline = new Map<string, { id: string; orbit: number; events: VibeEvent[]; programs: Map<number, number>; fx: { t: number; value: any }[] }>();
 
 /** Called by the render just before startRendering: makes the copies of the render with their notes. */
 /** `startCycle`: the cycle at frame 0 of this context. A render comes in chunks, and a firmware's clock starts there. */
@@ -381,7 +395,10 @@ export async function prepareOfflineFirmware(ac: OfflineAudioContext, startCycle
 			// The chunk plays from startCycle at frame 0, with the song's tempo, as a live play tells a firmware.
 			processorOptions: { module: await moduleFor(copy.id), clock: { frame: 0, cycle: startCycle, cps, playing: true }, events },
 		});
-		node.connect(strudelWebaudio.getSuperdoughAudioController().getOrbit(copy.orbit).summingNode);
+		// The render hears the line's effects too: every note's values, scheduled before the render starts.
+		const bus = createStreamBus(ac, strudelWebaudio.getSuperdoughAudioController().getOrbit(copy.orbit) as unknown as OrbitLike);
+		for (const { t, value } of copy.fx) bus.apply(t, value, cps);
+		node.connect(bus.input);
 	}
 	offline.clear();
 }
@@ -498,6 +515,8 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 	});
 	const key = `${id}@${orbit}`;
 	let params: DeviceParam[] = [];
+	// Into the orbit's sum through the line's effects; the orbit's filter (djf) and ducking apply after.
+	const bus = createStreamBus(ac, strudelWebaudio.getSuperdoughAudioController().getOrbit(orbit) as unknown as OrbitLike);
 	const ready = new Promise<boolean>((resolve) => {
 		node.port.onmessage = (event: MessageEvent<FromVibeWorklet>) => {
 			const m = event.data;
@@ -510,6 +529,7 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 			else if (m.t === 'crash') {
 				host.log('error', `firmware ${id} stopped: ${m.error}`);
 				node.disconnect();
+				bus.dispose();
 				instances.delete(key);
 				if (running.delete(key)) announce();
 				resolve(false);
@@ -517,10 +537,8 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 		};
 	});
 	if (!(await ready)) return undefined;
-	// Into the orbit's sum: the orbit's filter (djf) and ducking apply. A hap's own effects (room, lpf, pan) do not,
-	// because superdough builds those per hap and the firmware's sound is one stream.
-	node.connect(strudelWebaudio.getSuperdoughAudioController().getOrbit(orbit).summingNode);
-	const instance: Instance = { key, id, orbit, params, node, post: (message) => node.port.postMessage(message), programs: new Map() };
+	node.connect(bus.input);
+	const instance: Instance = { key, id, orbit, params, node, bus, post: (message) => node.port.postMessage(message), programs: new Map() };
 	running.set(key, instance);
 	announce();
 	// Started by the first note of a song that already plays: its sequencer has to know.

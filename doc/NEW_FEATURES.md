@@ -128,15 +128,9 @@ We combine three supported mechanisms instead:
 
 Firmware Hub discovery, install, batch download, VIBE `.wasm`, `SHRUB (WASM)`, `.fwsc`
 (`fm1-emu` and native `fm1-live`), Hardware MIDI profiles, and Devices live screens, hardware
-bezel/soft keys, SVG rotary arc knob grid, and parameter search/auto-grouping are **already
-shipped** (see `doc/ARCHITECTURE.md`). Only these runtime enhancements remain unbuilt:
+bezel/soft keys, SVG rotary arc knob grid, parameter search/auto-grouping, and the per-firmware
+effects bus (`lpf`, `hpf`, `pan`, `gain`, `room`, `delay`) are **already shipped** (see `doc/ARCHITECTURE.md`). Only these runtime enhancements remain unbuilt:
 
-- **Per-firmware continuous stream FX bus (same pattern as `djf`, Decision 14):** Insert one
-  persistent Web Audio FX chain per firmware instance (`id@orbit`) right before
-  `orbit.summingNode` (`worklet -> hpf -> lpf -> pan -> gain -> orbit.summingNode`, plus
-  persistent `roomSend -> orbit.getReverb()` and `delaySend -> orbit.getDelay()` taps),
-  scheduling `setValueAtTime` from each hap in `trigger()` (and in offline render). Works for
-  both `vibefm1` and `fm1` with zero stream duplication / chord-doubling.
 - **`.vp()` automation, persistent store & `.midi("vibefm1:...")`:** Wire `.vp(id, val)`
   through `VIBE_EV_PARAM` so sliders in code automate firmware parameters; persist
   `vibe_host_store` writes in `.strdltn/firmware-store/<id>/`; route `.midi("vibefm1:...")`

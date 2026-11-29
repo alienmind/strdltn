@@ -45,11 +45,57 @@ the tests), and every generated file under `tmp/promo/`, which git ignores.
 | Step | Command (from `video/`) | Writes |
 |---|---|---|
 | Voice | `pnpm voice` (ElevenLabs, promo), `pnpm voice:walkthrough`, `pnpm voices` (lists voices, makes no speech); `pnpm voice:piper` for Piper (needs `pip install piper-tts`, and `voice` set back to its model in the config) | `tmp/promo/voice/<voice>/<scene>.wav` (`tmp/walkthrough/...` for the walkthrough), `durations.json` |
-| Capture | `pnpm capture`, or `pnpm capture 05-devices` for one scene | `tmp/promo/captures/<scene>/*.jpg`, `manifest.json` |
-| Song | `pnpm capture song` (part of `pnpm capture`) | `tmp/promo/song/demo.wav` |
+| Capture | `pnpm capture` (promo: song bed and scenes), `node scripts/capture.mjs promo scenes`, `node scripts/capture.mjs promo 05-synths` for one scene; `pnpm capture:walkthrough` | `tmp/<recording>/captures/<scene>/*.jpg`, `captures/manifest.json`, `tmp/walkthrough/audio/*.wav` |
+| Song | `node scripts/capture.mjs promo song` (part of `pnpm capture`) | `tmp/promo/song/demo.wav` |
 | Preview | `pnpm studio` | |
 | Draft | `pnpm render:draft` | `tmp/promo/out/promo-draft.mp4` (960x540) |
-| Final | `pnpm render` | `tmp/promo/out/promo.mp4` (1920x1080) |
+| Final | `pnpm render`, `pnpm render:walkthrough` | `tmp/promo/out/promo.mp4`, `tmp/walkthrough/out/walkthrough.mp4` (1920x1080) |
+| All of it | `pnpm promo`, `pnpm walkthrough` at the repository root: capture, then render | |
+
+## Capture pipeline
+
+Built on 2026-11-29 for draft 4 of the promo and draft 6 of the walkthrough; the old five-scene driver is gone.
+
+| File | What it does |
+|---|---|
+| `video/scripts/capture.mjs` | The runner, outside VS Code: starts the capture's VS Code, sizes the real window to 1920x1200 with `SetWindowPos` and lays the page out at the same size (`Emulation.setDeviceMetricsOverride`), hides scrollbars and notification toasts, clicks the audio overlay, records each scene's repaints (a screenshot when the screencast sends nothing for 0.2 s), moves the real pointer, types, and pulls the sound from the engine's test hook. It finds what to click by CSS selector, text or title in any webview or in the workbench, or by a place in the code (`coords` of the hook) |
+| `video/scripts/cursor.mjs` | The pointer's paths, after "Cursor" below, seeded by the scene's id |
+| `video/scripts/driver.cjs` | Inside VS Code: opens the demo, plays it, puts each scene's stage up through the extension's API and asks the runner for each visible action by a file in the signal folder (`<n>.req`, answered `<n>.res`). After each scene it puts the song's text back and saves it |
+| `video/scripts/scenes-promo.cjs`, `scenes-walkthrough.cjs` | The scenes' steps: `before` (off camera), `run` (on camera, `at(s)` waits for second s of the scene), `after` |
+| `video/src/Take.tsx` | One captured scene: frames, camera from the logged zoom wishes, the cursor drawn from the logged path (arrow about 24 px, I-beam over code, a ring on each press, a slow drift at rest), captions, the end card |
+| `video/src/Promo.tsx`, `video/src/Walkthrough.tsx` | The two compositions |
+
+How it runs:
+
+- The workspace is a fresh copy of `music/` in `tmp/<recording>/ws` (its `.strdltn` pack cache kept), so the
+  maintainer's songs are never written; Record writes its takes there. The profile is kept in `tmp/video-profile`,
+  so packs, firmwares and the hub's pictures stay warm between runs. The window has its own debugging port (9347)
+  and the runner ends it by its process id, never another VS Code.
+- A scene lasts its voice plus 1.2 s at least; it runs longer when its steps take longer. The camera takes boxes
+  (a part of VS Code, an element, a box around a line of code) and eases between them in 1.1 s, up to 1.75x.
+- Captions sit at the top while the camera frames the lower half of the window or the whole of it (the Faders view
+  is at the bottom), and at the bottom otherwise.
+- Clicks, hovers, fader and knob drags, the wheel and typing are real input (`Input.dispatchMouseEvent`,
+  `Input.insertText`). Drags from the Browser into the editor or onto the Faders view are not: an HTML drag cannot be
+  started from DevTools (a press and move on a draggable row would start the OS drag loop), so the pointer moves
+  along the same path with no button held, the composition draws it pressed, and the driver drops through the API
+  (`browserMessage` `dragItem`/`dragEnd`, `editorMessage` `pointerEnter`), as the integration test does.
+- A fader is grabbed at its thumb (worked out from its value): a press elsewhere on the vertical range makes it
+  jump there (measured: 0.178 to 1 in the first take).
+- The Devices view shows a firmware's copy only from its first note: the scene seeks to the FINAL DROP off camera
+  and waits for `api.devices()` before it starts.
+- Ctrl+Alt+M (`strdltn.toggleMode`) takes about a second and a half before the native editor shows.
+- Record's notification comes when the mp3 is made, up to a few seconds after the second click: the scene waits for it.
+- After a drop the Strudel editor can scroll away (seen once, to line 220): the scene glides back with the hook's
+  `scrollTo`.
+
+Measured on 2026-11-29 (promo, draft 4): eight captured scenes of 5.5 to 9.1 s and the end card, 66.1 s in all;
+the master `promo.mp4` is 84 MB, the web copy 15 MB. The song bed peaked at 0.664 (-3.6 dB) and was scaled to 0.95.
+The web copy is the asset `strdltn-promo.mp4` of the release v0.6.0
+(`https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-promo.mp4`).
+
+The ffmpeg that Remotion ships has no `select` or `volumedetect` filter and no raw `s16le` output; frames for a
+check are taken one at a time with `-ss`, and levels measured from a `pcm_s16le` WAV.
 
 ## Recipe
 

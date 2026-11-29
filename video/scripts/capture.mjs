@@ -1,32 +1,55 @@
-// Captures the promo's scenes from a throwaway VS Code with the extension, and records the demo song from the engine.
+// Captures the scenes of a recording (doc/VIDEO.md, "Recordings") from a VS Code window with the extension.
 //
-//   node scripts/capture.mjs            the song and every scene
-//   node scripts/capture.mjs song       only the song
-//   node scripts/capture.mjs scenes     only the scenes
-//   node scripts/capture.mjs 03-mixer   one scene
+//   node scripts/capture.mjs                     the promo: the song bed and every scene
+//   node scripts/capture.mjs promo song          only the promo's song bed
+//   node scripts/capture.mjs promo scenes        only the promo's scenes
+//   node scripts/capture.mjs promo 03-mixer      one scene
+//   node scripts/capture.mjs walkthrough         every scene of the walkthrough, each with its own sound
 //
-// The window is muted (--mute-audio): the song is taken from superdough's output by the engine's test hook
-// (`record` in src/webview/main.ts), not from the speakers. Frames come from Chrome's screencast of the VS Code
-// window, every repaint saved with its time and laid on a 30 fps grid: frame i shows the last repaint before i/30 s,
-// as in MuseColor's capture. Writes tmp/promo/captures/<scene>/, captures/manifest.json and song/demo.wav.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// The runner (this file, outside VS Code) owns the picture, the pointer, the keys and the sound: it records the
+// window's repaints, moves the real pointer along human paths (cursor.mjs) and logs them for the composition, types,
+// and pulls the sound from the engine's test hook (`record` in src/webview/main.ts). The driver (driver.cjs, inside
+// VS Code) owns the song and the extension: it sets each scene up through the extension's API, asks the runner for
+// what must be seen (a click, a drag, a zoom) by files in a signal folder, and puts the song back after each scene.
+//
+// The window is real and 1920x1200 (SetWindowPos), the page laid out at the same size (a device metrics override),
+// muted (--mute-audio: the graph still runs). The workspace is a copy of music/ under tmp/<recording>/ws, so the
+// maintainer's songs are never written, and the profile is kept in tmp/video-profile so the sample packs, the
+// firmwares and the hub's pictures stay warm from one run to the next.
+// Writes tmp/<recording>/captures/<scene>/*.jpg, captures/manifest.json, audio/<scene>-<n>.wav, song/demo.wav.
+import { execFileSync, spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
-const assets = join(repo, 'tmp', 'promo');
+const RECORDING = ['promo', 'walkthrough'].includes(process.argv[2]) ? process.argv[2] : 'promo';
+const only = (['promo', 'walkthrough'].includes(process.argv[2]) ? process.argv[3] : process.argv[2]) ?? '';
+const assets = join(repo, 'tmp', RECORDING);
 const config = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8'));
+const script = JSON.parse(readFileSync(join(video, RECORDING === 'walkthrough' ? 'walkthrough.json' : 'script.json'), 'utf8'));
 const durations = JSON.parse(readFileSync(join(assets, 'voice', config.voice, 'durations.json'), 'utf8'));
-const only = process.argv[2] ?? '';
+const FPS = config.fps;
+const [W, H] = (process.env.SIZE ?? '1920x1200').split('x').map(Number);
 // A scene lasts its line, plus the air before (the line starts 0.3 s in) and after.
-const AIR = 0.3 + 0.7;
-const sceneSeconds = Object.fromEntries(Object.entries(durations).map(([id, d]) => [id, Math.round((d + AIR) * 100) / 100]));
+const AIR = 0.3 + 0.9;
+const sceneSeconds = Object.fromEntries(script.scenes.map((s) => [s.id, Math.round(((durations[s.id] ?? 3) + AIR) * 100) / 100]));
+
+// The end card's logo, in the composition's public folder.
+mkdirSync(assets, { recursive: true });
+cpSync(join(repo, 'doc', 'logo.jpg'), join(assets, 'logo.jpg'));
+
+// The workspace: a fresh copy of music/ for each run, its pack cache kept.
+const ws = join(assets, 'ws');
+mkdirSync(ws, { recursive: true });
+for (const entry of readdirSync(ws)) if (entry !== '.strdltn') rmSync(join(ws, entry), { recursive: true, force: true });
+cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWith('.strdltn') && existsSync(join(ws, '.strdltn'))) });
 
 const exe = process.env.VSCODE_EXE ?? join(repo, '.vscode-test', readdirSync(join(repo, '.vscode-test')).find((d) => d.startsWith('vscode-win32')), 'Code.exe');
-const profile = mkdtempSync(join(tmpdir(), 'promo-'));
-const signals = join(profile, 'signals');
+const profile = join(repo, 'tmp', 'video-profile');
+const signals = join(assets, 'signals');
+rmSync(signals, { recursive: true, force: true });
 mkdirSync(signals, { recursive: true });
 mkdirSync(join(profile, 'user', 'User'), { recursive: true });
 writeFileSync(
@@ -35,31 +58,43 @@ writeFileSync(
 		'workbench.startupEditor': 'none',
 		'workbench.secondarySideBar.defaultVisibility': 'hidden',
 		'chat.commandCenter.enabled': false,
+		'chat.disableAIFeatures': true,
 		'git.openRepositoryInParentFolders': 'never',
+		'git.enabled': false,
 		'window.zoomLevel': 0,
 		'workbench.colorTheme': 'Default Dark Modern',
 		'workbench.tips.enabled': false,
 		'window.commandCenter': false,
 		'editor.minimap.enabled': false,
+		'workbench.editor.restoreViewState': false,
+		'window.restoreWindows': 'none',
+		'files.hotExit': 'off',
+		'update.mode': 'none',
+		'extensions.ignoreRecommendations': true,
+		'telemetry.telemetryLevel': 'off',
+		'strdltn.midi.debug': false,
 	}),
 );
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));
 Object.assign(env, {
-	PROMO_SIGNALS: signals,
-	PROMO_WS: join(repo, 'music'),
-	PROMO_ONLY: only,
-	PROMO_SCENES: JSON.stringify(sceneSeconds),
-	PROMO_SONG_SECONDS: String(config.songSeconds),
+	CAP_SIGNALS: signals,
+	CAP_WS: ws,
+	CAP_ONLY: only,
+	CAP_RECORDING: RECORDING,
+	CAP_SCENES: JSON.stringify(sceneSeconds),
+	CAP_SONG_SECONDS: String(config.songSeconds),
 });
-const PORT = 9345;
+// A port of its own, so the window is found and closed by it and never the maintainer's VS Code.
+const PORT = 9347;
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
-	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'music'),
+	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ws,
 ], { env, stdio: 'ignore' });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const now = () => Date.now() / 1000;
 const targets = async () => { try { return await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); } catch { return []; } };
 
 /** A DevTools connection kept open: calls by id, and events to a handler. */
@@ -75,135 +110,454 @@ async function session(url, onEvent = () => {}) {
 	const send = (method, params = {}) => new Promise((ok) => {
 		const id = n++;
 		wait.set(id, ok);
-		s.send(JSON.stringify({ id, method, params }));
+		try { s.send(JSON.stringify({ id, method, params })); } catch { wait.delete(id); ok({ error: 'closed' }); }
 		setTimeout(() => wait.has(id) && (wait.delete(id), ok({ error: 'timeout' })), 30000);
 	});
 	const ev = async (expression, userGesture = false) => {
 		const r = await send('Runtime.evaluate', { expression, userGesture, awaitPromise: true, returnByValue: true });
 		return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description;
 	};
-	return { send, ev, close: () => s.close() };
+	return { send, ev, close: () => { try { s.close(); } catch {} } };
 }
 
 const workbench = async () => (await targets()).find((t) => t.type === 'page' && t.url.startsWith('vscode-file://'));
-/** The test hook of the engine page inside a webview target, as scripts/test-vscode.mjs finds it. */
+const webviews = async () => (await targets()).filter((t) => t.url.includes('vscode-webview') && t.webSocketDebuggerUrl);
 const HOOK = `(() => { for (const w of [window, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentWindow } catch { return null } })]) if (w && w.__strdltnTest) return w.__strdltnTest; })()`;
-const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
 
-// The window at 1920x1080, as far as the screen allows. The frames are scaled to the video in the composition.
-let sized = false;
-async function size() {
-	const wb = await workbench();
-	if (!wb || sized) return;
-	sized = true;
-	const browser = (await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl;
-	const b = await session(browser);
-	const w = await b.send('Browser.getWindowForTarget', { targetId: wb.id });
-	if (w.result) await b.send('Browser.setWindowBounds', { windowId: w.result.windowId, bounds: { left: 0, top: 0, width: 1920, height: 1080, windowState: 'normal' } });
-	b.close();
-}
-
-async function clickOverlay() {
-	for (const t of (await targets()).filter((t) => t.url.includes('vscode-webview') && t.webSocketDebuggerUrl)) {
-		const s = await session(t.webSocketDebuggerUrl);
-		await s.ev(OVERLAY, true);
-		s.close();
-	}
-}
-
-/** The engine page that plays `file`: the webview whose hook's text has the song's title line. */
-async function engineOf(file) {
-	const head = readFileSync(join(repo, 'music', file), 'utf8').split('\n')[0];
-	for (const t of (await targets()).filter((t) => t.url.includes('vscode-webview') && t.webSocketDebuggerUrl)) {
-		const s = await session(t.webSocketDebuggerUrl);
-		const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);
-		if (text === head) return s;
-		s.close();
-	}
-	return undefined;
-}
-
-async function recordSong({ file, seconds }) {
-	const engine = await engineOf(file);
-	if (!engine) throw new Error(`no engine plays ${file}`);
-	console.log('[song]', await engine.ev(`${HOOK}.record.start()`));
-	await sleep(seconds * 1000);
-	const { chunks, peak } = await engine.ev(`${HOOK}.record.stop()`);
-	console.log(`[song] peak ${peak.toFixed(3)} of full scale (${(20 * Math.log10(peak)).toFixed(1)} dB), scaled to 0.95`);
-	const parts = [];
-	for (let i = 0; i < chunks; i++) parts.push(Buffer.from(await engine.ev(`${HOOK}.record.chunk(${i})`), 'base64'));
-	engine.close();
-	mkdirSync(join(assets, 'song'), { recursive: true });
-	const out = join(assets, 'song', file.replace(/\.strudel$/, '.wav'));
-	writeFileSync(out, Buffer.concat(parts));
-	console.log('[song]', out, Math.round(Buffer.concat(parts).length / 1e6), 'MB');
-}
-
-async function recordScene(id, seconds) {
-	const dir = join(assets, 'captures', id);
-	rmSync(dir, { recursive: true, force: true });
-	mkdirSync(dir, { recursive: true });
-	const wb = await workbench();
-	const shots = [];
-	let s;
-	s = await session(wb.webSocketDebuggerUrl, (m) => {
+// The page laid out at W x H, on a session kept open for the whole run; it also receives the screencast.
+let wb;
+let casting = false;
+let lastFrame = 0;
+let scene = null;
+async function attach() {
+	wb = await session((await workbench()).webSocketDebuggerUrl, (m) => {
 		if (m.method !== 'Page.screencastFrame') return;
-		const name = `r${String(shots.length).padStart(5, '0')}.jpg`;
-		writeFileSync(join(dir, name), Buffer.from(m.params.data, 'base64'));
-		shots.push({ name, t: m.params.metadata.timestamp });
-		void s.send('Page.screencastFrameAck', { sessionId: m.params.sessionId });
+		void wb.send('Page.screencastFrameAck', { sessionId: m.params.sessionId });
+		if (casting) keep(Buffer.from(m.params.data, 'base64'), m.params.metadata.timestamp);
 	});
-	const first = await s.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
-	const start = Date.now() / 1000;
-	writeFileSync(join(dir, 'r-first.jpg'), Buffer.from(first.result.data, 'base64'));
-	await s.send('Page.startScreencast', { format: 'jpeg', quality: 90, everyNthFrame: 1 });
-	await sleep(seconds * 1000);
-	await s.send('Page.stopScreencast');
-	s.close();
-	// The 30 fps grid: each frame shows the last repaint before its time.
-	const frames = [];
-	for (let i = 0; i < Math.round(seconds * config.fps); i++) {
-		const t = start + i / config.fps;
-		let pick = 'r-first.jpg';
-		for (const shot of shots) if (shot.t <= t) pick = shot.name;
-		frames.push(pick);
+	await wb.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+}
+
+function keep(jpeg, t) {
+	if (!scene) return;
+	const name = `r${String(scene.shots.length).padStart(5, '0')}.jpg`;
+	writeFileSync(join(scene.dir, name), jpeg);
+	scene.shots.push({ name, t });
+	lastFrame = now();
+}
+
+// The screencast under a device metrics override sends repaints irregularly (showcase, 2026-11-22): when none came
+// for 0.2 s, a screenshot instead.
+let shooting = false;
+async function watchdog() {
+	if (!casting || shooting || now() - lastFrame < 0.2) return;
+	shooting = true;
+	const t = now();
+	const shot = await wb.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+	if (shot.result && casting) keep(Buffer.from(shot.result.data, 'base64'), t);
+	shooting = false;
+}
+
+const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
+const HIDE_WORKBENCH = `(() => { if (document.getElementById('capture-css')) return; const s = document.createElement('style'); s.id = 'capture-css'; s.textContent = '.monaco-scrollable-element > .scrollbar, .monaco-scrollable-element > .shadow { display: none !important; } .notifications-toasts { display: none !important; }'; document.head.appendChild(s); })()`;
+const HIDE_PAGE = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { if (!d || !d.head || d.getElementById('capture-css')) continue; const s = d.createElement('style'); s.id = 'capture-css'; s.textContent = '::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } * { scrollbar-width: none !important; }'; d.head.appendChild(s); } })()`;
+/** Toasts are hidden, except in a scene that shows one (the recording's notification). */
+let toasts = false;
+async function tidy() {
+	await wb?.ev(HIDE_WORKBENCH);
+	await wb?.ev(`(() => { const s = document.getElementById('capture-css'); if (s) s.disabled = false; const t = document.getElementById('capture-toasts'); const want = ${toasts}; if (want && !t) { const e = document.createElement('style'); e.id = 'capture-toasts'; e.textContent = '.notifications-toasts { display: flex !important; }'; document.head.appendChild(e); } if (!want && t) t.remove(); })()`);
+	for (const t of await webviews()) {
+		try {
+			const s = await session(t.webSocketDebuggerUrl);
+			await s.ev(HIDE_PAGE);
+			await s.ev(OVERLAY, true);
+			s.close();
+		} catch {}
 	}
-	console.log(`[scene] ${id}: ${shots.length} repaints, ${frames.length} frames`);
-	return { seconds, frames };
+}
+
+// The real window at the size of the take: Browser.setWindowBounds does nothing in VS Code's Electron.
+function size() {
+	if (process.platform !== 'win32') return;
+	const script = [
+		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }'`,
+		'[W]::SetProcessDPIAware() | Out-Null',
+		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
+		'[W]::ShowWindow($h, 9) | Out-Null',
+		`[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, ${W + 16}, ${H + 8}, 4)`,
+	].join('; ');
+	try {
+		execFileSync('powershell', ['-NoProfile', '-Command', script]);
+	} catch (error) {
+		console.log(`[window] not resized: ${error.message}`);
+	}
+}
+
+/**
+ * Where something is in the window, as a box {x, y, w, h}. A target is
+ *   { css, text?, has?, title?, nth?, in? }   an element: `text` the start of its text, `has` a part of it, `title`
+ *                                            a regular expression on its title; `in: 'workbench'` for VS Code's own
+ *   { code, at? }                            the place in the Strudel editor where `code` is written
+ *   { x, y }                                 a point
+ */
+async function find(target) {
+	if (!target) return null;
+	if (target.x !== undefined && target.css === undefined) return { x: target.x, y: target.y, w: 0, h: 0 };
+	const pick = `(doc, css, text, has, title, nth) => {
+		const all = [...doc.querySelectorAll(css)].filter((e) => {
+			const r = e.getBoundingClientRect();
+			if (!r.width || !r.height) return false;
+			const t = (e.textContent || '').trim();
+			if (text !== null && !t.startsWith(text)) return false;
+			if (has !== null && !t.includes(has)) return false;
+			if (title !== null && !new RegExp(title, 'i').test(e.getAttribute('title') || e.getAttribute('aria-label') || '')) return false;
+			return true;
+		});
+		const e = all[nth < 0 ? all.length + nth : nth];
+		if (!e) return null;
+		const r = e.getBoundingClientRect();
+		return { x: r.left, y: r.top, w: r.width, h: r.height };
+	}`;
+	const args = [target.css, target.text ?? null, target.has ?? null, target.title ?? null, target.nth ?? 0].map((a) => JSON.stringify(a)).join(', ');
+	if (target.in === 'workbench') return wb.ev(`(${pick})(document, ${args})`);
+	for (const t of await webviews()) {
+		const id = new URL(t.url).searchParams.get('id');
+		const outer = await wb.ev(`(() => { const f = [...document.querySelectorAll('iframe')].find((f) => f.src.includes(${JSON.stringify(id)})); if (!f) return null; const r = f.getBoundingClientRect(); return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; })()`);
+		if (!outer) continue;
+		let s;
+		try {
+			s = await session(t.webSocketDebuggerUrl);
+			const expression = target.code !== undefined
+				? `(() => { const h = ${HOOK}; if (!h) return null; const text = h.text(); const at = text.indexOf(${JSON.stringify(target.code)}); if (at < 0) return null; const pos = at + (${JSON.stringify(target.at ?? 'start')} === 'end' ? ${JSON.stringify(target.code)}.length : 0); const c = h.coords(pos); if (!c) return null; const frame = document.querySelector('iframe'); const f = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }; return { x: f.left + c.x - 1, y: f.top + c.y - 9, w: 2, h: 18 }; })()`
+				: `(() => { const frame = document.querySelector('iframe'); const doc = frame ? frame.contentDocument : document; if (!doc) return null; const r = (${pick})(doc, ${args}); if (!r) return null; const f = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }; return { x: f.left + r.x, y: f.top + r.y, w: r.w, h: r.h }; })()`;
+			const inner = await s.ev(expression);
+			if (!inner || typeof inner !== 'object') continue;
+			const box = { x: outer.x + inner.x, y: outer.y + inner.y, w: inner.w, h: inner.h };
+			// Off the visible part of its view (scrolled away): not there.
+			const cy = box.y + box.h / 2;
+			const cx = box.x + box.w / 2;
+			if (cy < outer.y || cy > outer.y + outer.h || cx < outer.x || cx > outer.x + outer.w) continue;
+			return box;
+		} catch {
+		} finally {
+			s?.close();
+		}
+	}
+	return null;
+}
+
+// The pointer: where it is, and every point it went through with its time, for the composition to draw.
+const cursor = { x: W * 0.75, y: H * 0.3 };
+let random = rng('start');
+let pressed = false;
+let ibeam = false;
+const log = (kind, extra = {}) => scene?.cursor.push({ t: now() - scene.start, x: Math.round(cursor.x * 10) / 10, y: Math.round(cursor.y * 10) / 10, kind, ...extra });
+const MODIFIERS = { alt: 1, ctrl: 2, meta: 4, shift: 8 };
+const mods = (list = []) => list.reduce((n, m) => n | (MODIFIERS[m] ?? 0), 0);
+
+async function moveTo(point, { width = 24, slow = 1, button = 'none', modifiers = 0, real = true } = {}) {
+	const points = movePath(cursor, point, { width, random, slow });
+	const start = now();
+	for (const p of points) {
+		const wait = start + p.t - now();
+		if (wait > 0) await sleep(wait * 1000);
+		cursor.x = p.x;
+		cursor.y = p.y;
+		if (real) await wb.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button, buttons: button === 'left' ? 1 : 0, modifiers });
+		log('move');
+	}
+}
+
+async function press(type, button, clickCount, modifiers) {
+	await wb.send('Input.dispatchMouseEvent', { type, x: cursor.x, y: cursor.y, button, buttons: type === 'mousePressed' && button === 'left' ? 1 : 0, clickCount, modifiers });
+}
+
+/** Points the pointer at a target: a move, then a rest on it. Returns the box, or null when it is not there. */
+async function hover(target, { rest = true } = {}) {
+	const box = await find(target);
+	if (!box) return null;
+	ibeam = target.code !== undefined || !!target.ibeam;
+	await moveTo(aimAt(box, random), { width: box.w });
+	log(ibeam ? 'ibeam' : 'arrow');
+	if (rest) await sleep(timing.rest(random) * 1000);
+	return box;
+}
+
+async function click(target, { double = false, right = false, modifiers = [] } = {}) {
+	const box = await hover(target);
+	if (!box) return null;
+	const button = right ? 'right' : 'left';
+	const m = mods(modifiers);
+	await press('mousePressed', button, 1, m);
+	log('down');
+	await sleep(timing.hold(random) * 1000);
+	await press('mouseReleased', button, 1, m);
+	log('up');
+	if (double) {
+		await sleep(random.between(0.08, 0.13) * 1000);
+		await press('mousePressed', button, 2, m);
+		log('down');
+		await sleep(timing.hold(random) * 1000);
+		await press('mouseReleased', button, 2, m);
+		log('up');
+	}
+	await sleep(120);
+	return box;
+}
+
+/**
+ * A drag from a target to another target or by an offset. `real: false` is for a drag the page cannot get from
+ * DevTools (an HTML drag and drop between views, see "Drop relay" in doc/ARCHITECTURE.md): the pointer moves with no
+ * button held and the composition draws it pressed; the driver makes the drop through the extension's API.
+ */
+async function drag(from, to, { real = true, by, modifiers = [], steps } = {}) {
+	const box = await hover(from);
+	if (!box) return null;
+	const m = mods(modifiers);
+	if (real) await press('mousePressed', 'left', 1, m);
+	pressed = true;
+	log('down');
+	await sleep(timing.dragWait * 1000);
+	let end;
+	if (by) end = { x: cursor.x + by.x, y: cursor.y + by.y };
+	else {
+		const b = await find(to);
+		if (!b) end = { ...cursor };
+		else end = aimAt(b, random);
+	}
+	if (steps) {
+		// A hand that goes back and forth on a fader: through each point in turn.
+		for (const p of steps) await moveTo({ x: cursor.x + p.x, y: cursor.y + p.y }, { slow: timing.dragSlow, button: real ? 'left' : 'none', modifiers: m });
+	} else await moveTo(end, { slow: timing.dragSlow, button: real ? 'left' : 'none', modifiers: m, width: 40 });
+	await sleep(timing.dragSettle * 1000);
+	if (real) await press('mouseReleased', 'left', 1, m);
+	pressed = false;
+	log('up');
+	return { from: box, to: { ...cursor } };
+}
+
+async function key(k, modifiers = []) {
+	const codes = { End: 35, Home: 36, Enter: 13, Backspace: 8, Escape: 27, Delete: 46, Tab: 9, ArrowDown: 40, ArrowUp: 38 };
+	const vk = codes[k] ?? k.toUpperCase().charCodeAt(0);
+	const code = codes[k] ? k : `Key${k.toUpperCase()}`;
+	const params = { key: k, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers: mods(modifiers) };
+	await wb.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...params });
+	await wb.send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+}
+
+async function type(text) {
+	for (const ch of text) {
+		if (ch === '\n') await key('Enter');
+		else await wb.send('Input.insertText', { text: ch });
+		await sleep(timing.key(random) * 1000);
+	}
+}
+
+/** The camera's wishes, for the composition: from now, frame this box (null: the whole window). */
+async function zoom(target, pad = 40) {
+	let rect = null;
+	if (target && target.region) {
+		const selector = { editor: '.part.editor', panel: '.part.panel', sidebar: '.part.sidebar' }[target.region];
+		rect = selector ? await wb.ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`) : null;
+	} else if (target && target.box) rect = target.box;
+	else if (target) rect = await find(target);
+	if (rect && pad) rect = { x: rect.x - pad, y: rect.y - pad, w: rect.w + 2 * pad, h: rect.h + 2 * pad };
+	scene?.zoom.push({ t: now() - scene.start, rect });
+	return rect;
+}
+
+/** The engine that plays the song: the webview whose hook's text starts as the song does. */
+async function engine() {
+	const head = readFileSync(join(ws, config.song), 'utf8').split('\n')[0];
+	for (const t of await webviews()) {
+		try {
+			const s = await session(t.webSocketDebuggerUrl);
+			const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);
+			if (text === head) return s;
+			s.close();
+		} catch {}
+	}
+	return null;
+}
+
+/** Pulls the WAV the hook's recorder built, in 1 MB base64 chunks. */
+async function download(e, chunks) {
+	const parts = [];
+	for (let i = 0; i < chunks; i++) {
+		const part = await e.ev(`${HOOK}.record.chunk(${i})`);
+		if (typeof part !== 'string') throw new Error(`chunk ${i} of ${chunks} did not come: ${part}`);
+		parts.push(Buffer.from(part, 'base64'));
+	}
+	return Buffer.concat(parts);
+}
+
+// The walkthrough's sound: what the engine played during the scene, from the moment the scene started. A scene that
+// presses Record, or swaps the engine (Ctrl+Alt+M), cuts it into parts (audioCut, audioResume).
+async function audioStart() {
+	const e = await engine();
+	if (!e) return 'no engine';
+	for (let i = 0; i < 40; i++) {
+		const said = await e.ev(`${HOOK}.record.start()`);
+		if (String(said).startsWith('recording')) {
+			scene.audio.push({ engine: e, offset: now() - scene.start });
+			return said;
+		}
+		await sleep(100);
+	}
+	e.close();
+	return 'not recording';
+}
+async function audioCut() {
+	const part = scene?.audio.find((a) => a.engine);
+	if (!part) return 'nothing recording';
+	const { engine: e } = part;
+	delete part.engine;
+	const { chunks, peak, seconds } = (await e.ev(`${HOOK}.record.stop(false)`)) ?? {};
+	if (!chunks) return 'no take';
+	const file = `${scene.id}-${scene.audio.indexOf(part)}.wav`;
+	mkdirSync(join(assets, 'audio'), { recursive: true });
+	writeFileSync(join(assets, 'audio', file), await download(e, chunks));
+	e.close();
+	Object.assign(part, { file, peak, seconds });
+	return `${file}: ${seconds?.toFixed(1)} s, peak ${peak?.toFixed(2)}`;
+}
+
+async function recordSong(seconds) {
+	const e = await engine();
+	if (!e) throw new Error('no engine plays the song');
+	console.log('[song]', await e.ev(`${HOOK}.record.start()`));
+	await sleep(seconds * 1000);
+	const { chunks, peak } = await e.ev(`${HOOK}.record.stop()`);
+	console.log(`[song] peak ${peak.toFixed(3)} of full scale (${(20 * Math.log10(peak)).toFixed(1)} dB), scaled to 0.95`);
+	const wav = await download(e, chunks);
+	e.close();
+	mkdirSync(join(assets, 'song'), { recursive: true });
+	writeFileSync(join(assets, 'song', config.song.replace(/\.strudel$/, '.wav')), wav);
+	console.log('[song]', Math.round(wav.length / 1e6), 'MB');
 }
 
 const manifestFile = join(assets, 'captures', 'manifest.json');
 mkdirSync(join(assets, 'captures'), { recursive: true });
 const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
 
-const loop = setInterval(async () => {
-	await size();
-	await clickOverlay();
-}, 1000);
+async function sceneStart({ id }) {
+	const dir = join(assets, 'captures', id);
+	rmSync(dir, { recursive: true, force: true });
+	mkdirSync(dir, { recursive: true });
+	random = rng(id);
+	scene = { id, dir, start: now(), shots: [], cursor: [], zoom: [], audio: [] };
+	log(ibeam ? 'ibeam' : 'arrow');
+	const first = await wb.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
+	if (first.result) keep(Buffer.from(first.result.data, 'base64'), now());
+	casting = true;
+	lastFrame = now();
+	await wb.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1, maxWidth: W, maxHeight: H });
+	if (RECORDING === 'walkthrough') console.log(`[${id}] sound:`, await audioStart());
+	scene.start = now();
+	return { t0: scene.start };
+}
 
+async function sceneEnd() {
+	const end = now();
+	casting = false;
+	await wb.send('Page.stopScreencast');
+	if (RECORDING === 'walkthrough') console.log(`[${scene.id}] sound:`, await audioCut());
+	const seconds = end - scene.start;
+	// The fps grid: each frame shows the last repaint before its time.
+	const frames = [];
+	let k = 0;
+	for (let i = 0; i < Math.round(seconds * FPS); i++) {
+		const t = scene.start + i / FPS;
+		while (k + 1 < scene.shots.length && scene.shots[k + 1].t <= t) k++;
+		frames.push(scene.shots[k]?.name);
+	}
+	manifest[scene.id] = {
+		seconds: Math.round(seconds * 100) / 100,
+		window: { w: W, h: H },
+		frames,
+		cursor: scene.cursor,
+		zoom: scene.zoom,
+		audio: scene.audio.filter((a) => a.file).map(({ file, offset, peak }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak })),
+	};
+	writeFileSync(manifestFile, JSON.stringify(manifest));
+	console.log(`[${scene.id}] ${scene.shots.length} repaints, ${frames.length} frames, ${seconds.toFixed(1)} s (voice ${durations[scene.id]} s)`);
+	scene = null;
+	return { seconds };
+}
+
+const OPS = {
+	sceneStart,
+	sceneEnd,
+	song: ({ seconds }) => recordSong(seconds),
+	find: ({ target }) => find(target),
+	hover: ({ target, rest }) => hover(target, { rest }),
+	click: ({ target, ...o }) => click(target, o),
+	drag: ({ from, to, ...o }) => drag(from, to, o),
+	move: async ({ x, y }) => { await moveTo({ x, y }); log(ibeam ? 'ibeam' : 'arrow'); return true; },
+	type: ({ text }) => type(text),
+	key: ({ key: k, modifiers }) => key(k, modifiers),
+	zoom: ({ target, pad }) => zoom(target, pad),
+	toasts: ({ on }) => { toasts = !!on; return tidy(); },
+	scroll: async ({ text, ms }) => { const e = await engine(); const r = await e?.ev(`${HOOK}.scrollTo(${JSON.stringify(text)}, ${ms ?? 1500})`); e?.close(); return r; },
+	audioCut: () => audioCut(),
+	audioResume: () => audioStart(),
+	// A take made by the song's own Record button, laid in the scene's sound where it started (`mark`).
+	audioMark: () => ({ t: now() - (scene?.start ?? now()) }),
+	audioAdd: ({ path, offset }) => {
+		const file = `${scene.id}-${scene.audio.length}.wav`;
+		mkdirSync(join(assets, 'audio'), { recursive: true });
+		cpSync(path, join(assets, 'audio', file));
+		scene.audio.push({ file, offset });
+		return file;
+	},
+	/** The wheel over a target, `dy` pixels in `steps` notches, as a hand scrolls a list. */
+	wheel: async ({ target, dy, steps = 6 }) => {
+		const box = await hover(target);
+		if (!box) return null;
+		for (let i = 0; i < steps; i++) {
+			await wb.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: cursor.x, y: cursor.y, deltaX: 0, deltaY: dy / steps });
+			await sleep(random.between(90, 160));
+		}
+		return box;
+	},
+	resize: () => size(),
+};
+
+process.on('unhandledRejection', (e) => console.log('[runner] error:', e?.stack ?? e));
+let tidying;
+let dog;
 try {
+	while (!(await workbench())) await sleep(500);
+	await sleep(2000);
+	size();
+	await attach();
+	tidying = setInterval(() => void tidy(), 1500);
+	dog = setInterval(() => void watchdog(), 100);
 	while (!existsSync(join(signals, 'finished'))) {
-		for (const want of readdirSync(signals).filter((f) => f.endsWith('.want'))) {
-			const name = want.replace(/\.want$/, '');
+		for (const want of readdirSync(signals).filter((f) => f.endsWith('.req')).sort()) {
 			const body = JSON.parse(readFileSync(join(signals, want), 'utf8'));
 			rmSync(join(signals, want));
+			let result;
 			try {
-				if (name === 'song') await recordSong(body);
-				else {
-					manifest[name] = await recordScene(name, body.seconds);
-					writeFileSync(manifestFile, JSON.stringify(manifest, null, 1));
-				}
+				result = await OPS[body.op](body);
 			} catch (error) {
-				console.log(`[${name}] failed:`, error?.message ?? error);
+				console.log(`[${body.op}] failed:`, error?.message ?? error);
+				result = { error: String(error?.message ?? error) };
 			}
-			writeFileSync(join(signals, `${name}.done`), 'ok');
+			writeFileSync(join(signals, want.replace(/\.req$/, '.res')), JSON.stringify(result ?? null));
 		}
-		await sleep(200);
+		await sleep(30);
 	}
 	if (existsSync(join(signals, 'error.txt'))) console.log('[driver]', readFileSync(join(signals, 'error.txt'), 'utf8'));
+	if (existsSync(join(signals, 'driver.log'))) console.log(readFileSync(join(signals, 'driver.log'), 'utf8'));
+} catch (error) {
+	console.log('[runner] error:', error?.stack ?? error);
 } finally {
-	clearInterval(loop);
+	clearInterval(tidying);
+	clearInterval(dog);
+	wb?.close();
 	await sleep(2000);
-	child.kill();
-	rmSync(profile, { recursive: true, force: true });
+	// Only this window: the process we started, and whatever still listens on our own debugging port.
+	try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+	console.log('exit');
 }

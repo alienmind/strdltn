@@ -246,7 +246,8 @@ exports.list = [
 				async () => {
 					await ctx.scroll('$fm:', 800);
 					await zoom({ box: await codeBox('$fm:', 1000, 300) }, 0);
-					await click({ code: '.orbit(7)._scope()', at: 'end' });
+					// The line's box spans the editor: a click right of the text puts the cursor at its end.
+					await click({ css: '.cm-line', has: '.orbit(7)._scope()', ibeam: true });
 					await key('End');
 					await type('.lpf(800).room(.5)');
 					await sleep(300);
@@ -417,7 +418,7 @@ exports.list = [
 				async () => {
 					await ctx.scroll('$clap:', 800);
 					await zoom({ box: await codeBox('$clap:', 1100, 420) }, 0);
-					await click({ code: '.gain(CLAP_VOL)', at: 'end' });
+					await click({ css: '.cm-line', has: '.gain(CLAP_VOL)', ibeam: true });
 					await key('End');
 					await type(')');
 					await sleep(400);
@@ -498,29 +499,30 @@ exports.list = [
 			const { cmd, sleep, zoom, full, click, rpc, say } = ctx;
 			await steps(ctx, [
 				async () => {
+					// Two seconds of the song before the switch: the engine of the Strudel editor goes with it, so the
+					// scene's sound is cut here and taken again from the engine that plays next.
 					await full();
+					await sleep(2000);
 					say(`07 sound: ${JSON.stringify(await rpc('audioCut'))}`);
 					await cmd('strdltn.toggleMode');
-					await sleep(1500);
-				},
-				async () => {
+					await sleep(1200);
 					void cmd('strdltn.play');
 					await click(panelTab('Visuals'));
-					await sleep(1500);
 					say(`07 native sound: ${JSON.stringify(await rpc('audioResume'))}`);
 					await zoom({ region: 'panel' }, 0);
 				},
 				async () => {
-					await sleep(500);
+					await sleep(4000);
 				},
 				async () => {
 					await full();
 					say(`07 sound: ${JSON.stringify(await rpc('audioCut'))}`);
 					await cmd('strdltn.toggleMode');
-					await sleep(2500);
+					await sleep(2000);
 					await ctx.play();
 					await click(panelTab('Faders'));
 					say(`07 back: ${JSON.stringify(await rpc('audioResume'))}`);
+					await sleep(3000);
 				},
 			]);
 		},
@@ -551,12 +553,12 @@ exports.list = [
 					await click(record);
 					await sleep(4500);
 					await click(record);
+					await rpc('audioResume');
 				},
 				async () => {
 					await until(async () => !!(await find(toast)), 6000);
 					const takes = fs.readdirSync(ws).filter((f) => /^demo\.rec-.*\.wav$/.test(f)).sort();
 					if (takes.length) say(`08 take: ${JSON.stringify(await rpc('audioAdd', { path: path.join(ws, takes[takes.length - 1]), offset: mark.t + 0.15 }))}`);
-					await rpc('audioResume');
 					await zoom(toast, 60);
 					await hover(toast);
 					await sleep(1500);

@@ -40,8 +40,9 @@ const sceneSeconds = Object.fromEntries(script.scenes.map((s) => [s.id, Math.rou
 mkdirSync(assets, { recursive: true });
 cpSync(join(repo, 'doc', 'logo.jpg'), join(assets, 'logo.jpg'));
 
-// The workspace: a fresh copy of music/ for each run, its pack cache kept.
-const ws = join(assets, 'ws');
+// The workspace: a fresh copy of music/ for each run, its pack cache kept. Outside tmp/<recording>, which is the
+// composition's public folder and is copied whole for each render.
+const ws = join(repo, 'tmp', 'video-ws', RECORDING);
 mkdirSync(ws, { recursive: true });
 for (const entry of readdirSync(ws)) if (entry !== '.strdltn') rmSync(join(ws, entry), { recursive: true, force: true });
 cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWith('.strdltn') && existsSync(join(ws, '.strdltn'))) });
@@ -451,7 +452,7 @@ async function sceneStart({ id }) {
 	if (first.result) keep(Buffer.from(first.result.data, 'base64'), now());
 	casting = true;
 	lastFrame = now();
-	await wb.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1, maxWidth: W, maxHeight: H });
+	await wb.send('Page.startScreencast', { format: 'jpeg', quality: 72, everyNthFrame: 1, maxWidth: W, maxHeight: H });
 	if (RECORDING === 'walkthrough') console.log(`[${id}] sound:`, await audioStart());
 	scene.start = now();
 	return { t0: scene.start };
@@ -480,6 +481,9 @@ async function sceneEnd() {
 		audio: scene.audio.filter((a) => a.file).map(({ file, offset, peak }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak })),
 	};
 	writeFileSync(manifestFile, JSON.stringify(manifest));
+	// Repaints no frame shows go: the screencast sends up to 60 a second, the video takes 30 (a third of the disk).
+	const used = new Set(frames);
+	for (const shot of scene.shots) if (!used.has(shot.name)) rmSync(join(scene.dir, shot.name), { force: true });
 	console.log(`[${scene.id}] ${scene.shots.length} repaints, ${frames.length} frames, ${seconds.toFixed(1)} s (voice ${durations[scene.id]} s)`);
 	scene = null;
 	return { seconds };

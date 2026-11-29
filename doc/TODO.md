@@ -113,14 +113,27 @@ Only genuinely open decisions live here. Decided and shipped items are deleted a
 
 | # | Question | What we do meanwhile |
 |---|---|---|
-| 8 | **Sound across a mode switch:** switching Strudel <-> native editor stops sound today (solved by `DAW-6` Shared Browser Engine in Wave 7). Keep stopping until `DAW-6`? | Sound stops |
-| 10 | **VS Code Marketplace publishing:** `package.json` currently has placeholder `"publisher": "strdltn"` and releases ship only as `.vsix` files on GitHub Releases. Do you want to publish on the official Microsoft VS Code Marketplace (which requires registering a real Publisher ID and adding a `VSCE_PAT` GitHub secret), or stay on GitHub Releases `.vsix` for now? | GitHub Releases `.vsix` only |
-| 11 | **Test screenshot title:** should integration-test screenshots keep the title `"[Extension Development Host]"`? | Kept |
 | 14 | **Firmware stream effects like `djf`:** we can route `lpf`, `hpf`, `pan`, `gain`, `room`, and `delay` for every `vibefm1` / `fm1` firmware using the same continuous-stream bus pattern as `djf` (one persistent FX chain + orbit reverb/delay sends per `id@orbit`, zero chord-doubling). Build this in Wave 3 (`UX-6`)? | Ready to build (see `doc/NEW_FEATURES.md` section 5) |
-| 19 | **Devices knob editing (`UX-6`):** should turning a knob in Devices change sound only + offer "Copy `.vp(...)`" (recommended), or write `.vp()` directly into the code? | Sound only + Copy |
-| 20 | **DJ deck defaults (`DAW-8`):** start decks at neutral EQ/faders each session, or remember last deck state in `strdltn.index.json`? | Neutral |
-| 21 | **DJ deck EQ (`DAW-8`):** full-kill isolator EQ or shelving EQ? | Full-kill isolator |
-| 22 | **Automation recording (`DAW-9`):** add an optional toggle to also record untried typing for code-writing video replay? | Off by default |
+
+## Marketplace publishing
+
+Decided (maintainer, 2026-11-29): publish on the VS Code Marketplace, with
+`https://www.alienmind.eu/strdltn/` (the page built from `doc/ABOUT.md`) as the homepage.
+`package.json` has it as `homepage`, and `bugs` points at the GitHub issues. What we learned from
+code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-11-29:
+
+- The Marketplace hosts the `.vsix`; no link to a GitHub build is needed. The `.vsix` on GitHub
+  Releases stays for people who install by hand.
+- The homepage is a plain link. It answers HEAD with 200 (checked).
+- The verified-publisher check mark is separate and later: it needs a domain that is not a
+  subdomain (`alienmind.eu`, not `www.`), a DNS TXT record, and 6 months on the Marketplace.
+- Azure DevOps global PATs are retired on 2026-12-01. The release workflow publishes with
+  `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
+  on the publisher's page.
+
+Left for the maintainer, in order: create the publisher on marketplace.visualstudio.com/manage
+(its id replaces the placeholder `publisher` in `package.json`); set up trusted publishing for
+`alienmind/strdltn`; say when to switch the workflow to it. Releases stay the maintainer's call.
 
 ## MIDI (remaining)
 

@@ -108,7 +108,18 @@ async function takeRequestedShots(targets) {
 	if (!requests.length) return;
 	const workbench = targets.find((target) => target.type === 'page' && target.url.startsWith('vscode-file://'));
 	if (!workbench?.webSocketDebuggerUrl) return;
+	// VS Code puts "[Extension Development Host]" in the title of a window with an extension under
+	// development, and no setting takes it out. The pictures go into the docs and the manual, where
+	// it is noise (decision 11, 2026-11-29), so the text is taken out of the title bar before each
+	// picture. Only the picture changes: the window keeps its title.
+	const untitle = `(() => {
+		const walker = document.createTreeWalker(document.querySelector('.part.titlebar') ?? document.body, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (node.nodeValue.includes('[Extension Development Host]')) node.nodeValue = node.nodeValue.split('[Extension Development Host]').join('').replace(/^[\\s-]+/, '');
+		}
+	})()`;
 	for (const request of requests) {
+		await evaluateIn(workbench.webSocketDebuggerUrl, untitle, false);
 		const picture = await cdp(workbench.webSocketDebuggerUrl, 'Page.captureScreenshot', { format: 'png' });
 		rmSync(join(shots, request), { force: true });
 		if (picture?.data) writeFileSync(join(shots, request.replace(/\.request$/, '.png')), Buffer.from(picture.data, 'base64'));

@@ -142,8 +142,8 @@ shipped** (see `doc/ARCHITECTURE.md`). Only these runtime enhancements remain un
   `vibe_host_store` writes in `.strdltn/firmware-store/<id>/`; route `.midi("vibefm1:...")`
   (CCs + `midimaps`) to running VIBE firmwares; add a "Clear firmware cache" command for
   global storage; and verify transport sync on a self-sequencing firmware (SLOOP).
-- Open decision (19 in `doc/TODO.md`): turning a knob in Devices changes sound only + "Copy as
-  code" (recommended) vs writing `.vp()` directly into code.
+- Decided (maintainer, 2026-11-29): turning a knob in Devices changes the sound only; the code
+  changes only through "Copy `.vp(...)`" or "Insert slider" on the knob's menu.
 
 ---
 
@@ -245,8 +245,9 @@ Adds a fourth Mixer view `[ ALL | CHAINS | MIDI | DECKS ]` for live DJing betwee
   and Codespaces.
 - **Messages:** `clock {cps, cycle, wallTime}`, `deck {gain, xfade, eq, filter}`,
   `tempo {cps, keep}`, `nudge {factor, ms}`, `startAt {wallTime}`.
-- **Open decisions (in `doc/TODO.md`):** Decision 20 (start deck settings at neutral vs
-  remember in `strdltn.index.json`); Decision 21 (isolator kill EQ vs shelving EQ).
+- **Decided (maintainer, 2026-11-29):** decks start at neutral EQ, filter and faders in every
+  session (nothing remembered in `strdltn.index.json`); the EQ is a full-kill isolator, not a
+  shelving EQ.
 
 ---
 
@@ -261,8 +262,8 @@ Adds a fourth Mixer view `[ ALL | CHAINS | MIDI | DECKS ]` for live DJing betwee
 - Saved beside the song as `<song>.arrangement.json` (plain git-friendly file; song `.strudel`
   stays pure Strudel). Supports count-in, punch-in over a bar range, and cycle-accurate playback
   (evaluating code ahead by measured lead time, Spikes A1-A2).
-- Open decision (22 in `doc/TODO.md`): optional "record untried typing" for code-writing video
-  replay (off by default).
+- Decided (maintainer, 2026-11-29): an optional "record untried typing" toggle for code-writing
+  video replay, off by default.
 
 ### Arrangement View & Live Session Clip Matrix (`DAW-10` - Phase 10)
 
@@ -321,6 +322,8 @@ undoable Strudel mini-notation back into the song (Spikes Q1-Q2).
   (`retainContextWhenHidden`) and run code evaluation + clock + `queryArc` lookahead in a
   dedicated Web Worker (matching `m4l-gugelhupf`).
 - Editors and Stage become lightweight views receiving highlight/draw events through the host.
+- Until then a switch between the Strudel editor and the native editor stops the sound, as
+  today (maintainer, 2026-11-29: keep it stopping until `DAW-6`).
 - **Unlocks:** sound continues seamlessly across Strudel <-> native editor switches, one audio
   unlock per VS Code window, exact shared clock across decks, and Stage dock/float.
 - **Gated by spikes:** E1 (hidden webview audio/timers), E2 (remote highlighting/drawing in

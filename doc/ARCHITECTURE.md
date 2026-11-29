@@ -1603,7 +1603,7 @@ hid the fact that a click was needed.
 
 The test can ask for a picture of the whole window. It drops a `<name>.request` file,
 the runner takes a screenshot with `Page.captureScreenshot` and writes
-`.strdltn/tmp/shots/<name>.png`. This is how we look at the UI without a person. The pictures in `doc/` that
+`.strdltn/tmp/shots/<name>.png`. This is how we look at the UI without a person. Before each picture the runner takes "[Extension Development Host]" out of the title bar's text (VS Code has no setting for it), so the pictures in the docs show the plain title; the window itself keeps it. The pictures in `doc/` that
 `doc/ABOUT.md` shows are copies of these.
 
 **Workspace `.strdltn/` layout.** All extension-managed workspace folders live under `.strdltn/`

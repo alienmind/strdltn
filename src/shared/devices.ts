@@ -64,5 +64,5 @@ export type FromDevices =
 	| { type: 'copyText'; text: string }
 	/** Inserts a `.vp(id, slider(...))` snippet into the active editor from a knob context menu. */
 	| { type: 'insertText'; text: string }
-	| { type: 'state'; panels: { key: string; open: boolean; frames: number }[] }
+	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[] }
 	| { type: 'log'; message: string };

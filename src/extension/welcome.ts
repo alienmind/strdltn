@@ -42,10 +42,15 @@ export class WelcomeScreen implements vscode.Disposable {
 	/** Opens once on first install, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
 		const isTestHost = Boolean(process.env.VSTRUDEL_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
-		if (shouldAutoShowWelcome(this.dismissed, this.shown, isTestHost)) {
-			void this.context.globalState.update(WELCOME_SHOWN_KEY, true);
-			this.open();
-		}
+		this.startup(isTestHost);
+	}
+
+	/** The start-up decision; returns whether the tab opened. The integration test calls it as a start outside a test host. */
+	startup(isTestHost: boolean): boolean {
+		if (!shouldAutoShowWelcome(this.dismissed, this.shown, isTestHost)) return false;
+		void this.context.globalState.update(WELCOME_SHOWN_KEY, true);
+		this.open();
+		return true;
 	}
 
 	/** Opens or reveals the Welcome Screen tab. */

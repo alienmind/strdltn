@@ -432,9 +432,77 @@ svg {
 
 .chips {
 	flex: none;
+	padding: 0 2px 4px;
+}
+
+/* The Filter popup under the colorbar: every tag group, on demand (the maintainer, 2026-11-29). */
+.pane-controls > .pane-body {
+	position: relative;
+}
+
+.filter-pop {
+	position: absolute;
+	top: 100%;
+	left: 6px;
+	right: 6px;
+	z-index: 30;
+	max-height: min(60vh, 420px);
 	overflow-y: auto;
-	max-height: 30%;
-	padding: 0 8px 4px 8px;
+	padding: 6px 8px 8px;
+	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
+	border-radius: 6px;
+	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+	box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+}
+
+.filter-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-bottom: 4px;
+	margin-bottom: 2px;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+}
+
+.filter-head .filter-title {
+	flex: 1;
+	font-weight: 600;
+}
+
+.chip.filter-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+	font: inherit;
+	font-size: 11px;
+}
+
+.chip.filter-button svg {
+	width: 12px;
+	height: 12px;
+}
+
+.chip.filter-button.open {
+	opacity: 1;
+	outline: 1px solid var(--vscode-focusBorder);
+}
+
+.active-tags {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 0 8px 6px 10px;
+}
+
+.chip.active-tag {
+	font: inherit;
+	font-size: 11px;
+}
+
+.chip.active-tag .tag-group {
+	opacity: .75;
 }
 
 .chip-group {

@@ -212,7 +212,7 @@ the side bar is webviews only now. The plan it comes from is phase 1 of `doc/DAW
 |---|---|
 | Controls | Open by default, collapsible by its header, never auto-folded: Music Controls (Play, Stop, Record, Render, Undo, Redo, BPM, song); Back and Forward history buttons beside the search field and the preview toggle; one row with the seven colors and the Built-in button |
 | Library | Collections with the saved searches, when there are any; the Library tree: All, Sounds, Drums, Samples, Plugins (with FM-1 Synths under it), Render, MIDI, Songs, Snippets; the link to the manual |
-| Contents | What the trees pick, as a flat list: the chips, the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
+| Contents | What the trees pick, as a flat list: the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
 | Reference | The Reference tree: All, Functions, later Tutorial (`doc/NEW_FEATURES.md` section 3) |
 
 Each pane has a header drawn as VS Code draws the sections of a side bar, and folds by it. The rules, asked by the
@@ -328,6 +328,8 @@ synth, Source/Default, Local, Pack or Firmware. A snippet gets Category, its `@t
 Tag, and `@by` and `@credits` as Creator. Measured on the maintainer's list of 1649
 sounds: every drum machine sound has a Drums tag, and 20 other sounds have neither a
 Drums nor a Sounds tag (`ka`, `dhin` and the other tabla syllables, `jazz`, `metal`).
+
+**Filter popup.** The chips live in a popup, not over Results: a Filter button at the end of the colorbar (with the count of picked tags) opens it under the top bar, with every tag group, Clear and a close button; Escape or a click outside closes it. Only the picked tags stay on screen, as pills under the colors, and a click takes one off. The maintainer asked for it on 2026-11-29: every tag group over Results took half the view. The page reports `filterOpen` and `activeTags` for the integration test.
 
 **Search and chips.** The search is split into words, and every word must match the
 name, the item's text (bank, folder, description, the start of a snippet's code) or a

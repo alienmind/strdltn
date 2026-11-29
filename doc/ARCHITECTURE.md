@@ -1524,8 +1524,92 @@ song still plays.
 A per-step velocity in the step sequencer (a `.velocity` string cannot differ per row of a stack without playing notes
 twice; it needs one string per row). Drawing across cells, a rubber-band selection, Alt-drag copy and a preview on a
 click of a key. Adding a new sound row. Notes held across a bar line (a cycle of `< >` ends there). The drum pads with
-a MIDI note map and recording, and recording a MIDI keyboard into the piano roll (`doc/TODO.md`, items 18 and
-"Line actions: melody and drums").
+a MIDI note map (`doc/TODO.md`, "Line actions: melody and drums"). Recording into a clip is in "MIDI clips" below.
+
+## MIDI clips
+
+Built for 0.7.0 step 3 (items 17 and 18) on `feature/arrangement`: a part or a whole song is written to a Standard MIDI
+File, and a MIDI keyboard (or the computer keyboard) is recorded into a part through the writers of the clip editors.
+
+### MIDI files
+
+`strdltn.renderMidi` ("strdltn: Render to MIDI file (.mid)"): in the Command Palette and as the export button in the
+title of the Faders and Arrangement views, for the whole song in front; and Render .mid in a clip tab, for that part.
+A quick pick asks for the length: the song's length (`// @length`, else the sum of its `arrange()` sections) first when
+it has one, else 8 bars, then 4, 8, 16, 32. The file goes next to the song as `<song>.mid`, or `<song>.<part>.mid`
+for one part; a file that is there is replaced only after a modal "Replace".
+
+| Part | File | What |
+|---|---|---|
+| Query | `src/webview/main.ts`, `midiHaps` | The parts' patterns as the Arrangement samples them (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced), queried over `[0, cycles)`: every onset that makes a sound, with the fields of its value a file needs (`note`, `freq`, `n`, `s`, `velocity`, `gain`, `midichan`, `clip`, `legato`). A stopped song is evaluated first without playing (`repl.evaluate(code, false)`), so the file is the code as it is now; a playing song gives what is heard. At most 20000 haps a part |
+| Mapper | `src/shared/midiRender.ts` | `hapToNote`: a pitch from `note` (number or name) or `freq`; a drum sound (`isDrumWord`: `bd`, `tr909_sd`, `hh:3`) is its General MIDI note on channel 10 (`src/shared/gmDrums.ts`: bd 36, rim 37, sd 38, cp 39, hh 42, lt 45, oh 46, mt 47, cr 49, ht 50, rd 51, tamb 54, cb 56, sh 70, perc 75, any other drum word 76). `n` alone is no pitch: superdough 1.3.0 plays a synth from `note` or `freq` only (`getFrequencyFromValue`). Velocity from `velocity`, else `gain`, as 1 to 127; channel `midichan`, else 1 (10 for drums); length times `clip` (or `legato`). `noteEvents`: of two notes of one pitch and channel that overlap, the first stops where the second starts; of two on one tick the louder stays; a note past the end stops there. `audibleParts`: a song render leaves muted parts out, and keeps only the soloed ones when one is |
+| Writer | `src/shared/smf.ts` | `writeSmf`: format 1, 480 ticks a quarter, `MThd`, then one `MTrk` per track, every channel event with its status byte (no running status), events on one tick ordered meta, note off, the rest; `FF 2F 00` at the end. `readSmf` parses a file back (running status and SysEx too), for the tests |
+| Host | `src/extension/midiExport.ts`, `MidiExport` | The quick pick, the engine query (`midiQuery` -> `midiHaps`; a song without an engine is opened in the Strudel editor), the file, the message |
+
+The file: track 1 holds the song's name, the tempo (`FF 51`, cps * 240 beats per minute, one cycle being a bar of four
+beats) and 4/4 (`FF 58`); then one track per part, named after its label without `$` and its marks (`$#0` is
+"part 1"). Haps without a pitch or a drum sound are left out and counted in Output > strdltn. Checked in the unit tests
+(`smf.test.ts`, `midiRender.test.ts`): the bytes of a small file one by one, variable-length quantities at every
+boundary, a rendered song read back. Not yet opened in a DAW.
+
+### Recording into a clip
+
+The toolbar of a clip tab has Rec, Overdub, the input (All MIDI inputs, Computer keyboard, or one input by name), and a
+status. Rec arms; the host keeps the recording (`ClipEditors`, `src/extension/clips.ts`) and the page only shows it.
+
+- **Time**: the host has the engine's clock (`clock {cycle, cps, at}`, every 400 ms) and places a note at
+  `cycle + (t - at) * cps - 0.12 * cps`. The 0.12 s is the scheduler's latency (a hap plays 0.1 s after its cycle comes
+  up) and an output delay, since a player plays along with what is heard. Expected from reading the cyclist of
+  @strudel/core 1.2.6, not measured by ear. A MIDI note keeps the time the worker read it (`at` of its `input` message).
+- **Count-in**: armed at cycle c, the count-in is the bar from the next bar line, and the recording starts one bar
+  later (`recordStart`), so it starts on a downbeat after four beats. Armed while stopped, the song starts. The status
+  shows the beats left; the recording runs for the clip's length (drums: one cycle) and ends there, on Rec (now Stop),
+  or when the song stops, and then writes. A stop before the recording started writes nothing.
+- **Notes** (`src/shared/midiRecord.ts`): `quantizeTakes` snaps each start to the tab's snap (the step count for
+  drums), wraps it around the clip (a 2-bar clip from cycle 0 takes a note of cycle 5 as its second bar), pulls a note
+  half a step early onto the first step, holds a note still down at the end until the end, cuts it at its bar line, and
+  keeps it at least one step; velocity / 127 in hundredths. Replace writes the recorded notes alone; Overdub adds them to
+  the clip (a recorded note replaces an old one on the same step and pitch). `.velocity(...)` is written only when the
+  velocities differ or the line has a velocity string. A part in scale degrees gets degrees (`midiToDegree`, the degree
+  below for a note outside the scale); `n(...)` without a scale is refused, it holds no pitch.
+- **Drums**: a note goes to the row whose sound is its GM drum (38 -> the `sd` row, `tr909_sd` too), else to the rows
+  in order from C1 (36 the first row); other notes are ignored. Replace clears the rows first, Overdub adds; a changed
+  row loses its Euclid ring, as a hand edit does. Written through the steps writer.
+- **Inputs**: a MIDI recording opens every input (`MidiBridge.listenInputs`), or the chosen one, which starts the MIDI
+  worker. The bridge fires `onInput` for every message of an open input, whether a song listens or not; the clip
+  editors take note on and note off from it on any channel. The computer keyboard plays while armed: A W S E D F T G
+  Y H U J K are one octave from C4 (C1 in a drum tab, so A is the first row), Z and X move the octave, velocity 100.
+- **Live**: the host sends `record {view}` when something changed (up to 20 times a second): the phase, the beats
+  left, the progress, and what was heard on the clip's grid. The piano roll draws those notes in the MIDI color with a
+  red outline over the clip; the step grid outlines the heard steps.
+- **Test**: `api.midiInject(port, bytes)` hands bytes to the bridge where the worker's input messages arrive
+  (`MidiBridge.inject`), so a recording hears them as it hears a keyboard, without hardware or the worker.
+
+### Messages
+
+| From | To | Message | What |
+|---|---|---|---|
+| host | engine | `midiQuery {id, chains?, cycles}` | The haps of the parts (all when `chains` is missing) in `[0, cycles)` |
+| engine | host | `midiHaps {id, cps, parts?, error?}` | Per part its label and haps; `error` when the song does not evaluate |
+| clip page | host | `record {on, overdub, input, snap}` | Rec: arm, or stop and write |
+| clip page | host | `recordOptions {overdub, input}`, `key {pitch, on}`, `octave {octave}` | Toolbar changes; a key of the computer keyboard while armed |
+| clip page | host | `renderMidi` | Render .mid of the tab's part |
+| host | clip page | `record {view}` | `RecordView` in `src/shared/clipView.ts` |
+
+API for the integration test, usable from a plain extensionTestsPath script: `midiRender(uri, part, cycles)` (no quick
+pick, replaces the file, no message; returns the file, the tracks with their note counts, the BPM) and
+`midiInject(port, bytes)`. A recording is armed with `clipMessage(label, {type: 'record', on: true, overdub, input,
+snap})` as the page sends it, and `clips()[i].record` gives its phase, `now`, `start`, `end`, the notes heard and the
+result. The integration test (`steps.midiClips`, picture `clip-recorded`) renders `zz-midi-test.strudel` and its
+`$lead`, reads both files back, records four notes into `$lead` (replace) and two hits into `$drums` (overdub). Not yet
+run.
+
+### Not built
+
+No monitoring: a MIDI keyboard is not heard through the part while recording, the notes go to the clip only. No
+metronome click in the count-in. No loop recording (a new pass after the clip's length) and no takes as variations
+(`< >` of takes). No per-step drum velocity from a recording (the step sequencer has none). No CCs, pitch bend or
+program changes in a .mid file, and one tempo for the whole file (the cps at the render).
 
 ## Status bar
 
@@ -2010,6 +2094,8 @@ stop -> midiPanic                  -> panic(engine)              -> notes off of
   itself, because it reads the ports before it takes a message; so the first notes of a
   song do not wait for the port list. A port opens when its first events arrive, and an
   active sensing byte warms it up.
+- Every message of an open input also goes out as `MidiBridge.onInput`, whether a song listens or not: the clip editors
+  record from it ("Recording into a clip"). `inject(port, bytes)` puts bytes in at the same place, for the test API.
 - Panic: a stop drops the engine's queued events and sends a note off for each note it
   holds; closing the extension sends CC 123 on every channel of every open port too.
 - Packaging: the worker is its own bundle, `dist/midi-worker.cjs`. The loader of

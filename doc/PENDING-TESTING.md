@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, P, X): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, P, R, X): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -38,3 +38,13 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | P11 | Select `bd`, turn the ring's knobs (drag, wheel or arrows): hits, steps, rotate | The ring redraws, the row's steps follow, the string gets `bd(3,8,2)`, and the Euclid pill lights; a click on one of its steps after that writes plain steps again |
 | P12 | In strdltn::Arrangement, double-click a clip of a part with notes or drums | Its clip tab opens on that clip's first bar |
 | P13 | Put the cursor in a part and run "strdltn: Open Clip Editor ... at the cursor"; in the native editor, right-click a line number of a part | The clip tab of that part opens (the line-number menu has "Open Clip Editor of this part") |
+| R1 | Open `zz.strudel` of P1 (`setcps(0.5)` at the top), click the export button in the title of strdltn::Faders, pick 4 bars | `zz.mid` appears next to the song; a toast says 3 tracks, the notes and 120 BPM; Output > strdltn has a `midi file:` line |
+| R2 | Open `zz.mid` in a DAW or a MIDI file viewer | A tempo track at 120 BPM in 4/4, a track `lead` with four notes a bar (c3 e3 g3 b3) on channel 1, a track `drums` with kick 36 and snare 38 on channel 10 |
+| R3 | Run R1 again | A modal asks to replace `zz.mid`; Cancel keeps the old file |
+| R4 | In the clip tab of `$lead`, click Render .mid | The same quick pick; `zz.lead.mid` holds one track besides the tempo |
+| R5 | Mute `$drums` (M), render the song again from the Arrangement view's title button | The file has no drums track |
+| R6 | In the clip tab of `$lead`, with the song stopped, click Rec | The song starts, the button says Armed, the status counts the beats down to the bar, then `count-in 4 3 2 1`, then `rec` with a percentage, the bar of the tab turns red |
+| R7 | During R6, play four notes on a MIDI keyboard (or press A, D, G, K with the tab focused) on the beats | The notes appear in purple with a red outline as they are played; at the end of the bar the string becomes them (`c4 e4 g4 c5` for A D G K), and the song plays them at once |
+| R8 | Turn Overdub on, Rec again, play one note between two others | The old notes stay and the new one is added |
+| R9 | In the clip tab of `$drums`, Rec, then press A (kick) and W (snare) or hit pads that send 36 and 38 | The heard steps are outlined; at the end the rows `bd` and `sd` hold exactly the hits played (replace) |
+| R10 | Rec, then click Stop during the count-in; Rec, then stop the song in the middle of the recording | The first writes nothing and says so; the second writes what was played so far |

@@ -37,6 +37,9 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   on its clip in the Arrangement) opens it in a tab. Draw, move and stretch notes and set their
   velocity, or toggle steps, set a chance and turn an Euclid ring. Each edit is written back
   into the part's string as plain mini-notation, so the song still plays on strudel.cc.
+- **MIDI clips**: Record in a clip tab plays a bar of count-in, then records a MIDI keyboard (or
+  the computer keyboard, A to K) into the part, snapped to the grid, replacing or overdubbing.
+  Render to `.mid` writes the song or one part as a MIDI file for any DAW.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
@@ -175,6 +178,10 @@ browser.
   `strdltn.render.cycles`). Everything you hear is in it, firmwares included; MIDI devices stay quiet meanwhile.
 - The MP3's bitrate is the setting `strdltn.render.mp3Bitrate` (320 kbit/s by default).
 - Renders and recordings show under Render in the Library. A click plays one.
+- Render to MIDI file: the export button in the title of the Faders and Arrangement views (or "strdltn: Render to MIDI
+  file" in the Command Palette, or Render .mid in a clip tab for one part) asks how many bars and writes `<song>.mid`
+  (or `<song>.<part>.mid`): a tempo track and one track per part, notes on channel 1 (or `midichan`), drums as General
+  MIDI drum notes on channel 10.
 
 **Devices**
 

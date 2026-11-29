@@ -3,6 +3,7 @@
 // which needs no engine: which bars to sample, what a hap counts for, the clips, the geometry of the timeline, and the
 // bar a quantized launch lands on. Both sides import it. See "Arrangement view" in doc/ARCHITECTURE.md.
 import type { ArrangementSection } from './controls.ts';
+import type { AutomationView, Point } from './automation.ts';
 
 /** At most this many bars of one section are queried. A longer section is sampled at even steps. */
 export const MAX_SAMPLED_BARS = 64;
@@ -301,7 +302,9 @@ export type ToArrangement =
 	 * The song in front. `lanes[i]` belongs to `tracks[i]`. `sampled` is false while no engine has played this version
 	 * of the song: the lanes are empty then. `stale`: the code does not parse, the tracks are the last good ones.
 	 */
-	| { type: 'model'; song?: string; tracks: ArrangementTrack[]; sections: ArrangementSection[]; lanes: Lane[]; sampled: boolean; ms?: number; stale?: boolean }
+	| { type: 'model'; song?: string; tracks: ArrangementTrack[]; sections: ArrangementSection[]; lanes: Lane[]; sampled: boolean; ms?: number; stale?: boolean; automation?: AutomationView }
+	/** The song's automation lanes changed (a take, an edit, an override, the file changed on disk). */
+	| { type: 'automation'; automation: AutomationView }
 	| { type: 'clock'; cycle: number; cps: number; at: number }
 	| { type: 'playing'; on: boolean }
 	| ({ type: 'jump' } & JumpState)
@@ -320,6 +323,12 @@ export type FromArrangement =
 	/** A double click on a clip: open the part's clip editor from bar `bar`. */
 	| { type: 'openClip'; chain: number; bar: number }
 	| { type: 'mode'; mode: ArrangementMode }
+	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
+	| { type: 'automationPoints'; key: string; points: Point[] }
+	/** The LED of a lane. */
+	| { type: 'automationOn'; key: string; on: boolean }
+	/** Re-enable Automation in the toolbar. */
+	| { type: 'automationReenable' }
 	/** What the page shows, after it has drawn. For the integration test. */
 	| {
 			type: 'state';
@@ -335,6 +344,10 @@ export type FromArrangement =
 			playingScene: number;
 			/** The scene that waits for its bar, if any. */
 			queued?: number;
+			/** Automation lanes drawn, their points, and whether Re-enable is lit. */
+			automationLanes: number;
+			automationPoints: number;
+			reenable: boolean;
 			width: number;
 			height: number;
 	  }

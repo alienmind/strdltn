@@ -39,7 +39,21 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		'<circle cx="8" cy="8" r="5" fill="currentColor"/>',
 	);
 	record.addEventListener('click', () => post({ type: 'transport', action: 'record' }));
-	makeBtn(pill, 'record', 'Record automation: not built yet', '<circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/>').disabled = true;
+	const automation = makeBtn(
+		pill,
+		'record automation',
+		'Record automation: while the song plays, every move of a slider (in the code, a fader, a MIDI knob) is recorded into its lane in <song>.arrangement.json',
+		'<circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+	);
+	automation.addEventListener('click', () => post({ type: 'automation', action: 'record' }));
+	const reenable = makeBtn(
+		pill,
+		'reenable',
+		'Re-enable automation: a slider moved by hand turned its lane off. Click to let the lanes play again',
+		'<path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.6 2.2v2.8h2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+	);
+	reenable.disabled = true;
+	reenable.addEventListener('click', () => post({ type: 'automation', action: 'reenable' }));
 	const render = makeBtn(
 		pill,
 		'render',
@@ -255,6 +269,9 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		state = next;
 		play.classList.toggle('on', next.playing);
 		record.classList.toggle('on', !!next.recording);
+		automation.classList.toggle('on', !!next.automation?.armed);
+		reenable.disabled = !next.automation?.overridden;
+		reenable.classList.toggle('lit', !!next.automation?.overridden);
 		render.classList.toggle('busy', !!next.rendering);
 		render.disabled = !!next.rendering;
 		render.title = next.rendering ? 'Rendering...' : 'Render audio';

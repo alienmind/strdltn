@@ -16,6 +16,7 @@ import { FirmwareMarket } from './market';
 import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type InstalledFirmware, midimapLoadEdit } from '../shared/firmware';
 import { labelEdit, readChains } from '../shared/chains';
 import { ArrangementView } from './arrangement';
+import { Automation } from './automation';
 import { ClipEditors } from './clips';
 import type { FromClip } from '../shared/clipView';
 import { DevicesView } from './devices';
@@ -131,6 +132,14 @@ export interface StrdltnApi {
 	 * input, so a clip recording hears them. Works without the MIDI worker or any hardware.
 	 */
 	midiInject(port: string, bytes: number[]): void;
+	/** Record Automation on or off (toggles without `on`), as its button in Music Controls. */
+	automationRecord(on?: boolean): void;
+	/**
+	 * The automation of a song, after its file was read and every write landed: the file's text, the lanes as the
+	 * Arrangement view gets them, and the echoes of playback (the value the engine took, the cycle it was meant for, the
+	 * value of the lane there, and how far ahead of the engine's clock it arrived).
+	 */
+	automation(uri: vscode.Uri): Promise<ReturnType<Automation['current']>>;
 	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
 	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
 	/** Moves a fader of the Mixer, as a drag would. For the test. */
@@ -273,6 +282,16 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		for (const session of sessions) session.setLimiter(on);
 	};
 
+	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
+	const automation = new Automation(output, {
+		moveSlider: (document, index, from, value) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready && s.started);
+			session?.moveSlider(index, from, value, true);
+			return !!session;
+		},
+		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
+	});
+	context.subscriptions.push(automation);
 	const mixer = new MixerView(context, output, {
 		reveal: (document, offset) => void revealOffset(document, offset),
 		moveSlider: (document, index, from, value) => {
@@ -303,6 +322,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		dropItem: (document, info) => dropOntoDocument(document, lf(document.getText()).length, info),
 		pointerEntered: (document) => browser.pointerEntered(() => void dropOntoDocument(document, lf(document.getText()).length, {})),
+		automation: (document, action) => {
+			if (action === 'record') automation.setArmed(!automation.armed);
+			else if (document) void automation.reenable(document);
+		},
+		automationState: (document) => ({ armed: automation.armed, overridden: !!document && automation.view(document).overridden }),
 	});
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
@@ -388,7 +412,17 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			if (session) return session.play();
 			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand('strdltn.play'));
 		},
+		automation: (document) => automation.view(document),
+		automationPoints: (document, key, points) => automation.setPoints(document, key, points),
+		automationOn: (document, key, on) => automation.setOn(document, key, on),
+		automationReenable: (document) => automation.reenable(document),
 	});
+	context.subscriptions.push(
+		automation.onDidChange((uri) => {
+			mixer.refreshControls();
+			arrangement.automationChanged(uri);
+		}),
+	);
 	const diagnostics = vscode.languages.createDiagnosticCollection('strdltn');
 	// Right side, beside the language of the file: it is about the file in front.
 	const status = vscode.window.createStatusBarItem('strdltn.status', vscode.StatusBarAlignment.Right, 101);
@@ -418,12 +452,16 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			clips.setClock(document, clock);
 			mixer.setClock(document, clock);
 			arrangement.setClock(document, clock);
+			automation.setClock(document, clock);
 		},
 		onActivity: (document, report) => arrangement.setActivity(document, report),
 		activityWanted: () => arrangementOpen,
 		onJump: (document, jump) => arrangement.setJump(document, jump),
 		limiterEnabled: () => limiterOn,
-		onSliderLive: (document, from, value) => mixer.sliderLive(document, from, value),
+		onSliderLive: (document, from, value, echo) => {
+			mixer.sliderLive(document, from, value);
+			automation.sliderLive(document, from, value, echo);
+		},
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
@@ -461,6 +499,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			mixer.setPlaying(session.document, session.started);
 			arrangement.setPlaying(session.document, session.started);
 			clips.setPlaying(session.document, session.started);
+			automation.setPlaying(session.document, [...sessions].some((s) => s.document === session.document && s.started));
 			if (session.started && !playing.has(session)) {
 				playing.add(session);
 				void mixerPlace.reveal();
@@ -519,6 +558,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// Not kept while hidden: the host holds the mode and the sampling, and a new page gets them on `ready`.
 		vscode.window.registerWebviewViewProvider('strdltn.arrangement', arrangement),
 		vscode.commands.registerCommand('strdltn.arrangement.toggleMode', () => arrangement.setMode()),
+		vscode.commands.registerCommand('strdltn.automation.record', () => automation.setArmed(!automation.armed)),
+		vscode.commands.registerCommand('strdltn.automation.reenable', () => {
+			const document = mixer.front();
+			if (document) return automation.reenable(document);
+		}),
 		vscode.commands.registerCommand('strdltn.clip.open', openClipAtCursor),
 		vscode.commands.registerCommand('strdltn.clip.openLine', async (arg?: { lineNumber: number; uri: vscode.Uri }) => {
 			if (!arg?.uri) return openClipAtCursor();
@@ -1348,6 +1392,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		clipCloseAll: () => clips.closeAll(),
 		midiRender: async (uri, part, cycles) => midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
 		midiInject: (port, bytes) => midi.inject(port, bytes),
+		automationRecord: (on) => automation.setArmed(on ?? !automation.armed),
+		automation: async (uri) => {
+			const document = await vscode.workspace.openTextDocument(uri);
+			await automation.settled(document);
+			return automation.current(document);
+		},
 		firmware: () => ({
 			installed: firmwareLibrary.all(),
 			hub: market.hub.all().length,

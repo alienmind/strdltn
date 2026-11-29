@@ -39,6 +39,10 @@ export interface MixerActions {
 	dropItem?(document: vscode.TextDocument, info: { id?: string; index?: number; text?: string }): Promise<void>;
 	/** The pointer came into the Mixer's strips: the drop relay of the Browser decides whether it was a drop. */
 	pointerEntered?(document: vscode.TextDocument): void;
+	/** Record Automation or Re-enable Automation, from Music Controls. */
+	automation?(document: vscode.TextDocument | undefined, action: 'record' | 'reenable'): void;
+	/** What the automation buttons of Music Controls show for a song. */
+	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
 }
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
@@ -167,6 +171,7 @@ export class MixerView implements Surface {
 			this.sendControls();
 			return;
 		}
+		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (message.type === 'seek') {
 			if (this.document) this.actions.seek?.(this.document, message.cycle);
 			return;
@@ -237,6 +242,16 @@ export class MixerView implements Surface {
 		return value;
 	}
 
+	/** Automation was armed or a lane changed: Music Controls show it. */
+	refreshControls(): void {
+		this.sendControls();
+	}
+
+	/** The song the Faders view and Music Controls act on. */
+	front(): vscode.TextDocument | undefined {
+		return this.document;
+	}
+
 	/** What Music Controls show. Sent on every change of the song, its model, clock, or playing state. */
 	private sendControls(): void {
 		const song = this.document?.uri.path.split('/').pop();
@@ -257,6 +272,7 @@ export class MixerView implements Surface {
 			lengthCycles: arrangement.lengthCycles,
 			sections: arrangement.sections,
 			limiter: this.actions.limiterEnabled?.() ?? false,
+			automation: this.actions.automationState?.(this.document),
 		};
 		this.actions.controls(this.lastControls);
 	}

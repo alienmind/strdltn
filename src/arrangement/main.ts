@@ -24,6 +24,7 @@ import {
 	type ToArrangement,
 	zoomAround,
 } from '../shared/arrangement.ts';
+import { addPoint, type AutomationLaneView, type AutomationView, clampValue, movePoint, type Point, removePoint, snapCycle } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
@@ -34,9 +35,12 @@ const post = (message: FromArrangement) => vscode.postMessage(message);
 interface Saved {
 	zoom?: number;
 	follow: boolean;
+	/** Automation lanes folded by hand, by name. */
+	folded?: string[];
+	snap?: boolean;
 }
 const saved: Saved = { follow: true, ...((vscode.getState() as Saved | undefined) ?? {}) };
-const keep = () => vscode.setState({ zoom, follow } satisfies Saved);
+const keep = () => vscode.setState({ zoom, follow, folded: [...folded], snap } satisfies Saved);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
 	const node = document.createElement(tag);
@@ -52,6 +56,11 @@ const RULER = NUMBERS + SECTIONS;
 const OVERVIEW = 14;
 const LANE = 40;
 const TITLE = 12;
+/** An automation lane, open and folded (name and LED in one row, the curve thin). */
+const AUTO = 48;
+const AUTO_FOLDED = 20;
+/** How near (CSS pixels) a pointer has to be to a breakpoint to take it. */
+const HIT = 6;
 
 // ---- state ---------------------------------------------------------------------------------------------------------
 
@@ -72,6 +81,12 @@ let scrollY = 0;
 let follow = saved.follow;
 /** Zoomed by hand (or saved): a new song does not fit itself to the width then. */
 let zoomedByHand = saved.zoom !== undefined;
+let automation: AutomationView = { lanes: [], armed: false, recording: false, overridden: false };
+const folded = new Set<string>(saved.folded ?? []);
+let snap = saved.snap ?? true;
+/** The breakpoint picked last (Delete removes it), and the lane being dragged, drawn from this copy until mouse-up. */
+let selected: { key: string; index: number } | undefined;
+let editing: { key: string; points: Point[] } | undefined;
 
 /** The song's position in cycles now, from the last clock and its tempo. */
 function now(): number | undefined {
@@ -96,6 +111,9 @@ const tool = (parent: HTMLElement, text: string, title: string, onClick: () => v
 	return button;
 };
 const timelineTools = toolbar.appendChild(el('span', 'toolbar'));
+const reenableButton = tool(timelineTools, 'Re-enable', 'Re-enable automation: a slider moved by hand turned its lane off. Click to let every lane play again', () => post({ type: 'automationReenable' }));
+reenableButton.disabled = true;
+const snapButton = tool(timelineTools, 'Snap', 'Snap automation breakpoints to the grid: a beat when beats show, else a bar', () => setSnap(!snap));
 const followButton = tool(timelineTools, 'Follow', 'Keep the playhead in sight while the song plays (F)', () => setFollow(!follow));
 tool(timelineTools, '-', 'Zoom out (-, or Ctrl+wheel)', () => zoomBy(1 / 1.5));
 tool(timelineTools, '+', 'Zoom in (+, or Ctrl+wheel)', () => zoomBy(1.5));
@@ -111,6 +129,13 @@ function setFollow(on: boolean): void {
 	invalidate();
 }
 setFollow(follow);
+
+function setSnap(on: boolean): void {
+	snap = on;
+	snapButton.classList.toggle('on', on);
+	keep();
+}
+setSnap(snap);
 
 // ---- arrangement mode: headers + canvas ----------------------------------------------------------------------------
 
@@ -128,7 +153,7 @@ const ctx = canvas.getContext('2d')!;
 const layer = document.createElement('canvas');
 const layerCtx = layer.getContext('2d')!;
 const probes = app.appendChild(el('div', 'probes'));
-const PROBES = ['bg', 'raised', 'fg', 'dim', 'bar', 'beat', 'shade', 'section', 'section-fg', 'play', 'warn', 'focus', 'border'] as const;
+const PROBES = ['bg', 'raised', 'fg', 'dim', 'bar', 'beat', 'shade', 'section', 'section-fg', 'play', 'warn', 'focus', 'border', 'rec', 'editor'] as const;
 const probeElements = Object.fromEntries(PROBES.map((name) => [name, probes.appendChild(el('span', `probe-${name}`))])) as Record<(typeof PROBES)[number], HTMLElement>;
 let colors = readColors();
 /** The theme can change while the page is open: the colors are read again now and then. */
@@ -166,9 +191,140 @@ function zoomBy(factor: number, anchor = width() / 2): void {
 	invalidate();
 }
 
+// ---- automation lanes: geometry ------------------------------------------------------------------------------------
+
+const autoHeight = (lane: AutomationLaneView) => (folded.has(lane.key) ? AUTO_FOLDED : AUTO);
+/** Where each automation lane starts, from the top of the lanes, below the parts. */
+function autoTops(): number[] {
+	let top = tracks.length * LANE;
+	return automation.lanes.map((lane) => {
+		const at = top;
+		top += autoHeight(lane);
+		return at;
+	});
+}
+const contentHeight = () => tracks.length * LANE + automation.lanes.reduce((sum, lane) => sum + autoHeight(lane), 0);
+/** The points of a lane as drawn: the copy being dragged, else the host's. */
+const pointsOf = (lane: AutomationLaneView) => (editing?.key === lane.key ? editing.points : lane.points);
+const PAD = 5;
+const valueY = (lane: AutomationLaneView, top: number, h: number, value: number) => {
+	const span = lane.max - lane.min || 1;
+	return top + PAD + (1 - (value - lane.min) / span) * (h - 2 * PAD);
+};
+const yValue = (lane: AutomationLaneView, top: number, h: number, y: number) => {
+	const span = lane.max - lane.min || 1;
+	return clampValue(lane.min + (1 - (y - top - PAD) / Math.max(1, h - 2 * PAD)) * span, lane.min, lane.max);
+};
+/** A beat when the grid draws beats, else a bar. */
+const snapGrid = () => (snap ? (zoom >= 24 ? 0.25 : 1) : undefined);
+
+/** The automation lane under a y of the timeline, with its top in canvas pixels. */
+function autoAt(y: number): { lane: AutomationLaneView; top: number; h: number } | undefined {
+	if (y < RULER || y >= height() - OVERVIEW) return undefined;
+	const tops = autoTops();
+	for (let i = 0; i < automation.lanes.length; i++) {
+		const lane = automation.lanes[i];
+		const top = RULER + tops[i] - scrollY;
+		const h = autoHeight(lane);
+		if (y >= top && y < top + h) return { lane, top, h };
+	}
+	return undefined;
+}
+
+/** The breakpoint of a lane within HIT pixels of (x, y). */
+function pointAt(lane: AutomationLaneView, top: number, h: number, x: number, y: number): number | undefined {
+	let best: number | undefined;
+	let bestDistance = HIT;
+	pointsOf(lane).forEach(([cycle, value], i) => {
+		const distance = Math.hypot(cycle * zoom - scrollX - x, valueY(lane, top, h, value) - y);
+		if (distance <= bestDistance) {
+			best = i;
+			bestDistance = distance;
+		}
+	});
+	return best;
+}
+
+// ---- automation lanes: editing --------------------------------------------------------------------------------------
+// Live's rules: a click on empty space adds a point, a drag moves one, a double click or Delete removes it, Shift moves
+// the value finely. The file is written once per gesture, on mouse-up.
+
+let drag: { key: string; lane: AutomationLaneView; top: number; h: number; index: number; startY: number; startValue: number; startX: number; moved: boolean } | undefined;
+/** A point added by the first click of a double click is not removed by the double click. */
+let lastAdded: { key: string; at: number } | undefined;
+
+function startPointDrag(event: PointerEvent, hit: { lane: AutomationLaneView; top: number; h: number }, x: number, y: number): void {
+	const { lane, top, h } = hit;
+	let index = pointAt(lane, top, h, x, y);
+	let points = pointsOf(lane);
+	let added = false;
+	if (index === undefined) {
+		const cycle = Math.max(0, snapCycle((x + scrollX) / zoom, snapGrid()));
+		({ points, index } = addPoint(points, [cycle, yValue(lane, top, h, y)]));
+		added = true;
+		lastAdded = { key: lane.key, at: Date.now() };
+	}
+	editing = { key: lane.key, points };
+	selected = { key: lane.key, index };
+	drag = { key: lane.key, lane, top, h, index, startY: y, startValue: points[index][1], startX: x, moved: added };
+	timeline.setPointerCapture(event.pointerId);
+	arrangement.focus();
+	invalidate();
+}
+
+function dragTo(event: PointerEvent): void {
+	if (!drag || !editing) return;
+	const rect = timeline.getBoundingClientRect();
+	const x = event.clientX - rect.left;
+	const y = event.clientY - rect.top;
+	if (!drag.moved && Math.hypot(x - drag.startX, y - drag.startY) < 3) return;
+	drag.moved = true;
+	const { lane, top, h } = drag;
+	const span = lane.max - lane.min || 1;
+	// Shift: a tenth of the value per pixel, and the time stays.
+	const value = event.shiftKey
+		? clampValue(drag.startValue - ((y - drag.startY) / Math.max(1, h - 2 * PAD)) * span * 0.1, lane.min, lane.max)
+		: yValue(lane, top, h, y);
+	const cycle = event.shiftKey ? editing.points[drag.index][0] : Math.max(0, snapCycle((x + scrollX) / zoom, snapGrid()));
+	editing = { key: drag.key, points: movePoint(editing.points, drag.index, [cycle, value]) };
+	invalidate();
+}
+
+function endPointDrag(): void {
+	const done = drag;
+	drag = undefined;
+	if (!done || !editing) return;
+	// The copy is kept until the host's lane comes back (`setAutomation`), so the curve does not jump back for a frame
+	// and a click right after a drag works on the dragged points.
+	if (done.moved) post({ type: 'automationPoints', key: done.key, points: editing.points });
+	invalidate();
+}
+
+function removeSelected(): boolean {
+	const pick = selected;
+	if (!pick) return false;
+	const lane = automation.lanes.find((l) => l.key === pick.key);
+	if (!lane || !pointsOf(lane)[pick.index]) return false;
+	const points = removePoint(pointsOf(lane), pick.index);
+	editing = { key: lane.key, points };
+	selected = undefined;
+	post({ type: 'automationPoints', key: lane.key, points });
+	invalidate();
+	return true;
+}
+
+/** The pointer over a lane: a hand on a breakpoint, a crosshair on empty space. */
+function hover(event: PointerEvent): void {
+	const rect = timeline.getBoundingClientRect();
+	const x = event.clientX - rect.left;
+	const y = event.clientY - rect.top;
+	const hit = autoAt(y);
+	timeline.style.cursor = !hit || folded.has(hit.lane.key) ? '' : pointAt(hit.lane, hit.top, hit.h, x, y) !== undefined ? 'grab' : 'crosshair';
+}
+
 function scrollBy(dx: number, dy: number): void {
 	scrollX = clampScroll(scrollX + dx, zoom, totalBars(), width());
-	const maxY = Math.max(0, tracks.length * LANE - lanesHeight());
+	const maxY = Math.max(0, contentHeight() - lanesHeight());
 	scrollY = Math.min(maxY, Math.max(0, scrollY + dy));
 	invalidate();
 }
@@ -206,17 +362,36 @@ timeline.addEventListener('pointerdown', (event) => {
 		overviewDrag = true;
 		timeline.setPointerCapture(event.pointerId);
 		overviewTo(x);
+		return;
 	}
+	const hit = autoAt(y);
+	if (hit && zoom && !folded.has(hit.lane.key) && event.button === 0) startPointDrag(event, hit, x, y);
 });
 timeline.addEventListener('pointermove', (event) => {
 	if (overviewDrag) overviewTo(event.clientX - timeline.getBoundingClientRect().left);
+	else if (drag) dragTo(event);
+	else hover(event);
 });
-timeline.addEventListener('pointerup', () => (overviewDrag = false));
+timeline.addEventListener('pointerup', () => {
+	overviewDrag = false;
+	endPointDrag();
+});
+timeline.addEventListener('pointercancel', () => endPointDrag());
 timeline.addEventListener('dblclick', (event) => {
 	const rect = timeline.getBoundingClientRect();
 	const y = event.clientY - rect.top;
 	if (y < RULER) return fit(true);
 	if (y >= height() - OVERVIEW) return;
+	const hit = autoAt(y);
+	if (hit) {
+		// A double click on a breakpoint removes it; the point the first click of it added stays.
+		if (folded.has(hit.lane.key)) return;
+		const index = pointAt(hit.lane, hit.top, hit.h, event.clientX - rect.left, y);
+		if (index === undefined || (lastAdded?.key === hit.lane.key && Date.now() - lastAdded.at < 600)) return;
+		selected = { key: hit.lane.key, index };
+		removeSelected();
+		return;
+	}
 	// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar.
 	const index = Math.floor((y - RULER + scrollY) / LANE);
 	const at = (event.clientX - rect.left + scrollX) / zoom;
@@ -241,7 +416,18 @@ arrangement.addEventListener('keydown', (event) => {
 	else if (event.key === 'ArrowRight') scrollBy(zoom * 4, 0);
 	else if (event.key === 'ArrowLeft') scrollBy(-zoom * 4, 0);
 	else if (event.key === 'Home') scrollBy(-Infinity, 0);
-	else return;
+	else if (event.key === 'Delete' || event.key === 'Backspace') {
+		if (!removeSelected()) return;
+	} else if (event.key === 'a' || event.key === 'A') {
+		// Show or fold every automation lane.
+		const all = automation.lanes.every((lane) => folded.has(lane.key));
+		for (const lane of automation.lanes) {
+			if (all) folded.delete(lane.key);
+			else folded.add(lane.key);
+		}
+		keep();
+		render();
+	} else return;
 	event.preventDefault();
 });
 
@@ -262,6 +448,26 @@ function drawHeads(): void {
 			s.addEventListener('click', () => post({ type: 'toggle', chain: index, button: 'solo' }));
 		}
 	});
+	for (const lane of automation.lanes) {
+		const head = headInner.appendChild(el('div', `head auto${lane.known ? '' : ' unknown'}`));
+		head.style.height = `${autoHeight(lane)}px`;
+		head.style.setProperty('--track-color', lane.color ?? 'var(--vscode-descriptionForeground)');
+		const fold = head.appendChild(el('button', 'fold', folded.has(lane.key) ? '\u25B8' : '\u25BE'));
+		fold.title = folded.has(lane.key) ? 'Show the lane (A: every lane)' : 'Fold the lane (A: every lane)';
+		fold.addEventListener('click', () => {
+			if (folded.has(lane.key)) folded.delete(lane.key);
+			else folded.add(lane.key);
+			keep();
+			render();
+		});
+		const name = head.appendChild(el('span', 'name', lane.key));
+		name.title = lane.known
+			? `Automation of ${lane.key}, ${lane.points.length} points. Click empty space to add a point, drag to move (Shift: fine), double click or Delete to remove`
+			: `${lane.key} is not a slider of this song: the lane stays in the file and does not play`;
+		const led = head.appendChild(el('button', `led${lane.on ? ' on' : ''}`));
+		led.title = lane.on ? 'The lane plays. Click to turn it off' : 'Off: the slider was moved by hand, or turned off here. Click to let the lane play';
+		led.addEventListener('click', () => post({ type: 'automationOn', key: lane.key, on: !lane.on }));
+	}
 }
 
 let layerDirty = true;
@@ -367,6 +573,13 @@ function drawLayer(w: number, h: number): void {
 		}
 		g.globalAlpha = 1;
 	});
+	const tops = autoTops();
+	automation.lanes.forEach((lane, i) => {
+		const top = lanesTop + tops[i] - scrollY;
+		const lh = autoHeight(lane);
+		if (top > lanesBottom || top + lh < lanesTop) return;
+		drawAutomation(g, lane, top, lh, w);
+	});
 	// A stronger line where each section starts.
 	g.fillStyle = colors.dim;
 	g.globalAlpha = 0.5;
@@ -423,6 +636,82 @@ function drawLayer(w: number, h: number): void {
 		g.lineWidth = 1;
 		g.strokeRect(Math.round((scrollX / zoom) * scale) + 0.5, oy + 0.5, Math.max(4, (w / zoom) * scale) - 1, OVERVIEW - 1);
 	}
+}
+
+/**
+ * One automation lane: the area under the curve at 18% of the part's color, the line, and the breakpoints as small
+ * caps in the look of the Devices view's knobs (editor background, a ring in the part's color). A lane that is off is
+ * drawn dashed at half strength, as Live greys an overridden envelope.
+ */
+function drawAutomation(g: CanvasRenderingContext2D, lane: AutomationLaneView, top: number, h: number, w: number): void {
+	const color = lane.color ?? colors.dim;
+	g.fillStyle = colors.border;
+	g.fillRect(0, top + h - 1, w, 1);
+	const points = pointsOf(lane);
+	if (!points.length) return;
+	const open = !folded.has(lane.key);
+	const x = (cycle: number) => cycle * zoom - scrollX;
+	const y = (value: number) => (open ? valueY(lane, top, h, value) : top + 3 + (1 - (value - lane.min) / (lane.max - lane.min || 1)) * (h - 8));
+	const left = Math.min(0, x(points[0][0]));
+	const right = Math.max(w, x(points[points.length - 1][0]));
+	const path = new Path2D();
+	path.moveTo(left, y(points[0][1]));
+	for (const [cycle, value] of points) path.lineTo(x(cycle), y(value));
+	path.lineTo(right, y(points[points.length - 1][1]));
+	g.save();
+	g.globalAlpha = lane.on && lane.known ? 1 : 0.5;
+	if (open) {
+		const area = new Path2D(path);
+		area.lineTo(right, top + h - 1);
+		area.lineTo(left, top + h - 1);
+		area.closePath();
+		g.globalAlpha *= 0.18;
+		g.fillStyle = color;
+		g.fill(area);
+		g.globalAlpha /= 0.18;
+	}
+	g.strokeStyle = color;
+	g.lineWidth = open ? 1.5 : 1;
+	g.lineJoin = 'round';
+	if (!lane.on) g.setLineDash([4, 3]);
+	g.stroke(path);
+	g.setLineDash([]);
+	if (open) {
+		points.forEach(([cycle, value], i) => {
+			const px = x(cycle);
+			if (px < -HIT || px > w + HIT) return;
+			const picked = selected?.key === lane.key && selected.index === i;
+			g.beginPath();
+			g.arc(px, y(value), 3, 0, Math.PI * 2);
+			g.fillStyle = picked ? color : colors.editor;
+			g.fill();
+			g.lineWidth = 1.5;
+			g.strokeStyle = color;
+			g.stroke();
+			if (picked) {
+				// The value in a pill above the point, as the peak hold of the Faders view.
+				const label = String(Math.round(value * 1000) / 1000);
+				g.font = `10px ${getComputedStyle(document.body).fontFamily}`;
+				const tw = g.measureText(label).width + 8;
+				const ly = Math.max(top + 1, y(value) - 18);
+				g.fillStyle = colors.raised;
+				roundRect(g, px - tw / 2, ly, tw, 13, 3);
+				g.fill();
+				g.fillStyle = colors.fg;
+				g.textBaseline = 'middle';
+				g.fillText(label, px - tw / 2 + 4, ly + 7);
+			}
+		});
+		// The slider's range at the left edge.
+		g.globalAlpha = 0.7;
+		g.fillStyle = colors.dim;
+		g.font = `9.5px ${getComputedStyle(document.body).fontFamily}`;
+		g.textBaseline = 'top';
+		g.fillText(String(lane.max), 3, top + 2);
+		g.textBaseline = 'bottom';
+		g.fillText(String(lane.min), 3, top + h - 2);
+	}
+	g.restore();
 }
 
 function drawClip(g: CanvasRenderingContext2D, track: ArrangementTrack, lane: Lane, clip: Lane['clips'][number], x: number, y: number, w: number, h: number): void {
@@ -658,6 +947,8 @@ function render(): void {
 			: !sampled
 				? 'Play the song to see where each part plays'
 				: '';
+	reenableButton.disabled = !automation.overridden;
+	reenableButton.classList.toggle('lit', automation.overridden);
 	if (mode === 'arrangement') {
 		drawHeads();
 		invalidate();
@@ -681,9 +972,20 @@ function report(): void {
 		playhead: position === undefined ? undefined : Math.round(songPosition(position, sections) * 100) / 100,
 		playingScene: position === undefined ? -1 : sectionAt(sections, position),
 		queued: queued?.section,
+		automationLanes: mode === 'arrangement' ? automation.lanes.length : 0,
+		automationPoints: automation.lanes.reduce((sum, lane) => sum + lane.points.length, 0),
+		reenable: !reenableButton.disabled,
 		width: mode === 'arrangement' ? width() : session.clientWidth,
 		height: mode === 'arrangement' ? height() : session.clientHeight,
 	});
+}
+
+/** The host's lanes. A drag in progress keeps its own copy; a finished one gives way to what was written. */
+function setAutomation(next: AutomationView): void {
+	automation = next;
+	if (!drag) editing = undefined;
+	const pick = selected;
+	if (pick && !automation.lanes.find((lane) => lane.key === pick.key)?.points[pick.index]) selected = undefined;
 }
 
 window.addEventListener('message', (event: MessageEvent<ToArrangement>) => {
@@ -698,6 +1000,7 @@ window.addEventListener('message', (event: MessageEvent<ToArrangement>) => {
 			lanes = message.lanes;
 			sampled = message.sampled;
 			stale = !!message.stale;
+			if (message.automation) setAutomation(message.automation);
 			if (songChanged) {
 				scrollY = 0;
 				queued = undefined;
@@ -706,6 +1009,10 @@ window.addEventListener('message', (event: MessageEvent<ToArrangement>) => {
 			render();
 			return;
 		}
+		case 'automation':
+			setAutomation(message.automation);
+			render();
+			return;
 		case 'clock':
 			clock = { cycle: message.cycle, cps: message.cps, at: message.at };
 			if (mode === 'arrangement') schedule();

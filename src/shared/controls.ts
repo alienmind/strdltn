@@ -47,6 +47,8 @@ export interface ControlsState {
 	sections?: ArrangementSection[];
 	/** Whether the Master output safety limiter (`DynamicsCompressorNode`) is enabled. */
 	limiter?: boolean;
+	/** Record Automation is armed; a lane of the song was turned off by a move by hand (Re-enable lights). */
+	automation?: { armed: boolean; overridden: boolean };
 }
 
 export type FromControls =
@@ -57,7 +59,9 @@ export type FromControls =
 	/** Toggle the Master output safety limiter (`DynamicsCompressorNode`). */
 	| { type: 'limiter'; on: boolean }
 	/** Seek the playing song's scheduler to `cycle`. */
-	| { type: 'seek'; cycle: number };
+	| { type: 'seek'; cycle: number }
+	/** Record Automation on or off; Re-enable Automation of the song in front. */
+	| { type: 'automation'; action: 'record' | 'reenable' };
 
 /** Converts a 0-based cycle number into 1-based `{ bar, beat }` (4 beats per cycle). */
 export function cycleToBarBeat(cycle: number): { bar: number; beat: number } {

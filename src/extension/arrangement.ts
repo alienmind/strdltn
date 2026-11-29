@@ -11,6 +11,7 @@ import {
 	songSections,
 	type ToArrangement,
 } from '../shared/arrangement';
+import type { AutomationView, Point } from '../shared/automation';
 import { type MixerChain, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { lf } from '../shared/sync';
@@ -30,6 +31,12 @@ export interface ArrangementActions {
 	openClip(document: vscode.TextDocument, chain: number, bar: number): void;
 	/** Starts the song, as Play in Music Controls does. */
 	play(document: vscode.TextDocument): void;
+	/** The song's automation lanes, as the view draws them. */
+	automation(document: vscode.TextDocument): AutomationView;
+	/** An edit of a lane, its LED, or Re-enable Automation. */
+	automationPoints(document: vscode.TextDocument, key: string, points: Point[]): Promise<void>;
+	automationOn(document: vscode.TextDocument, key: string, on: boolean): Promise<void>;
+	automationReenable(document: vscode.TextDocument): Promise<void>;
 }
 
 /** A pause after typing before the chains are read again, as the Faders view waits. */
@@ -143,6 +150,12 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		this.post({ type: 'jump', ...jump });
 	}
 
+	/** The automation of a song changed: the view draws its lanes again. */
+	automationChanged(uri: vscode.Uri | undefined): void {
+		if (!this.document || (uri && uri.toString() !== this.document.uri.toString())) return;
+		this.post({ type: 'automation', automation: this.actions.automation(this.document) });
+	}
+
 	/** What the view shows, for the integration test. */
 	current(): { song?: string; mode: ArrangementMode; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number } {
 		const report = this.report();
@@ -217,6 +230,15 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 			case 'mode':
 				this.mode = message.mode;
 				void this.context.workspaceState.update('strdltn.arrangement.mode', message.mode);
+				return;
+			case 'automationPoints':
+				if (this.document) void this.actions.automationPoints(this.document, message.key, message.points);
+				return;
+			case 'automationOn':
+				if (this.document) void this.actions.automationOn(this.document, message.key, message.on);
+				return;
+			case 'automationReenable':
+				if (this.document) void this.actions.automationReenable(this.document);
 				return;
 			case 'state':
 				this.lastState = message;
@@ -301,6 +323,7 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 			sampled: !!report,
 			ms: report?.ms,
 			stale: this.stale || undefined,
+			automation: this.document ? this.actions.automation(this.document) : undefined,
 		});
 	}
 

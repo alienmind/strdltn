@@ -595,6 +595,21 @@ async function oneTakeStart(id) {
 		track.start = track.grab.startedAt;
 		log(ibeam ? 'ibeam' : 'arrow');
 		console.log('[take] sound:', await audioStart());
+		// The page that records can go away under the take (the FM-1 take of 2026-11-29 ended with no sound): every
+		// 2 s, how much it holds, and the moment it stops answering.
+		let lastFrames = -1;
+		track.watch = setInterval(async () => {
+			const part = track?.audio.find((a) => a.engine);
+			if (!part) return;
+			let frames;
+			try {
+				frames = await part.engine.ev(`(() => { const h = ${HOOK}; return h ? h.record.frames() : 'no hook' })()`);
+			} catch (error) {
+				frames = `error ${error?.message ?? error}`;
+			}
+			if (typeof frames !== 'number' || frames < lastFrames) console.log(`[take] ${(now() - track.start).toFixed(1)} s: recorder ${frames} (was ${lastFrames})`);
+			lastFrames = typeof frames === 'number' ? frames : lastFrames;
+		}, 2000);
 	}
 	random = rng(id);
 	scene = { id, start: now() };
@@ -612,6 +627,7 @@ async function oneTakeEnd() {
 /** The end of the one take: the sound and the grab stop, and the take goes in the manifest as `take`. */
 async function takeEnd() {
 	if (!track) return null;
+	clearInterval(track.watch);
 	console.log('[take] sound:', await audioCut());
 	const end = now();
 	await track.grab.stop();

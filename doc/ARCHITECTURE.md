@@ -566,6 +566,8 @@ and `analyze` holds one id per note, so superdough had analyser `1` only (measur
 late the levels arrive through the host is not measured (spike D3); the integration test
 counts the frames that arrive while `demo.strudel` plays.
 
+**Cable colors.** A sidechain cable is a solid line in the track color of the strip it plugs into (`CableSpec.color`, the `--cable` variable on its SVG group), so each ducked orbit has its own color; its plugs, pill and label take the same color, and a duck hit brightens it. The maintainer asked for this on 2026-11-29: all cables were one dashed orange and could not be told apart. The cable in the hand stays the plain sidechain color.
+
 **Cable drags.** Every strip has one jack at its foot. The cables the chain sends (its
 duck) start there and the cables that duck it end there: the first build had two jacks
 on a ducked strip, and the maintainer found two plugs on one strip confusing (2026-11-21).

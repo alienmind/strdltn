@@ -19,6 +19,8 @@ export interface CableSpec {
 	/** Source chain index (for ducking pulse animation when that chain triggers). */
 	fromChain?: number;
 	label?: string;
+	/** The track color of the strip the cable plugs into, so each ducked orbit has its own cable color. */
+	color?: string;
 }
 
 interface Point {
@@ -73,6 +75,8 @@ export class CableLayer {
 		for (const spec of specs) {
 			const old = this.cables.get(spec.key);
 			const cable: Cable = old ? { ...old, ...spec } : this.create(spec);
+			if (spec.color) cable.group.style.setProperty('--cable', spec.color);
+			else cable.group.style.removeProperty('--cable');
 			next.set(spec.key, cable);
 		}
 		for (const [key, cable] of this.cables) if (!next.has(key)) this.remove(cable);

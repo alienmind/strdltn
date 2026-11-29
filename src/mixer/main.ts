@@ -313,6 +313,7 @@ function draw(): void {
 			kind: 'sidechain',
 			fromChain: duck.from,
 			label: `orbit ${duck.orbit}`,
+			color: model!.chains[duck.to!]?.color,
 		}));
 	drawCables();
 	// A redraw makes new faders: the dim handles of waiting knobs go on them again.

@@ -1180,8 +1180,11 @@ held number, and took the meter for one measured before the gain. A Master strip
 there, dim when no song is shown, and the global sliders (in `setcps()` or used by no chain) are its inner sliders,
 folded and unfolded as a chain's own, so there is no strip "global" any more. Every
 fader has the same rows (top, track, label, detail, value, knob button; blank rows where a fader has nothing to show)
-and one track height, `--track` in `mixer.css`, so faders, names and knob buttons line up across strips (the
-maintainer found them misaligned). Built on
+and every track takes the free height of its strip, so faders, names and knob buttons line up across strips (the
+maintainer found them misaligned). The strips fill one grid row as tall as the panel minus 100px kept for the
+cables, and the tracks (60 to 400px) take what the fixed rows leave. An earlier fixed height, `100vh` minus a
+measured sum, cut off M, S, the scope and the jacks once the strip grew a color bar and a top toolbar
+(measured 2026-11-29); a panel too low for 60px tracks scrolls instead. Built on
 2026-11-22 on `feat/midi`, asked by the maintainer after Record measured the demo peaking at +8.3 dB.
 
 The meters show the real audio, not the notes (the pump meter under the faders still shows the notes). superdough plays

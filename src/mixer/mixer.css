@@ -6,8 +6,6 @@
 	--strip: 92px;
 	--fader: 42px;
 	--sidechain: var(--strdltn-sidechain);
-	/* One height for every fader's track, plain or metered, so they line up across strips. */
-	--track: clamp(60px, calc(100vh - 266px), 400px);
 }
 * { box-sizing: border-box; }
 html, body {
@@ -72,8 +70,13 @@ button:disabled { cursor: default; opacity: .35; }
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: max-content;
+	/* One row as tall as the panel leaves after the 100px for the cables. The tracks of the
+	   faders take what the rest of the strip does not need, so the strip never runs past the
+	   panel. A fixed guess (100vh minus the rest) cut off M, S, the scope and the jacks each
+	   time the strip grew. */
+	grid-template-rows: minmax(min-content, 1fr);
 	align-items: stretch;
-	align-content: start;
+	align-content: stretch;
 	justify-content: start;
 	gap: 5px;
 	padding: 6px 10px 100px;
@@ -151,7 +154,7 @@ button:disabled { cursor: default; opacity: .35; }
 .strip header .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-weight: 600; font-size: 12px; }
 .strip header .name:hover { text-decoration: underline; }
 
-.body { flex: 1; display: flex; gap: 4px; padding: 0 4px 0 6px; }
+.body { flex: 1; min-height: 0; display: flex; gap: 4px; padding: 0 4px 0 6px; }
 
 .badge {
 	width: 22px;
@@ -173,6 +176,8 @@ button:disabled { cursor: default; opacity: .35; }
 
 .faders { flex: 1; display: flex; justify-content: center; gap: 3px; }
 .fader { display: flex; flex-direction: column; align-items: center; width: var(--fader); min-width: 0; }
+/* Every fader has the same fixed rows around its track, so tracks that share the free height line up across strips. */
+.sub-well, .meter-well { flex: 1 1 0; min-height: 60px; max-height: 400px; }
 .fader .top { display: block; height: 17px; }
 .fader .label, .fader .detail, .fader .value { display: block; height: 15px; line-height: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 .fader .blank { visibility: hidden; }
@@ -186,7 +191,6 @@ button:disabled { cursor: default; opacity: .35; }
 .sub-well {
 	position: relative;
 	width: 24px;
-	height: var(--track);
 	margin: 3px 0 5px;
 	display: flex;
 	justify-content: center;
@@ -290,7 +294,7 @@ button:disabled { cursor: default; opacity: .35; }
 /* Level meters, as Live's, with segmented LED gaps, peak ticks, and wider stereo bars on Master. */
 .fader.metered { width: 52px; }
 .strip.master .fader.metered { width: 58px; }
-.meter-well { position: relative; width: 100%; height: var(--track); margin: 3px 0 5px; }
+.meter-well { position: relative; width: 100%; margin: 3px 0 5px; }
 .peakhold { height: 17px; }
 .meter-scale { position: absolute; inset: 0; pointer-events: none; }
 .meter-scale span {

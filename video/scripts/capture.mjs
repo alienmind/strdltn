@@ -125,38 +125,59 @@ const workbench = async () => (await targets()).find((t) => t.type === 'page' &&
 const webviews = async () => (await targets()).filter((t) => t.url.includes('vscode-webview') && t.webSocketDebuggerUrl);
 const HOOK = `(() => { for (const w of [window, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentWindow } catch { return null } })]) if (w && w.__strdltnTest) return w.__strdltnTest; })()`;
 
-// The page laid out at W x H, on a session kept open for the whole run; it also receives the screencast.
+// The workbench's DevTools session, kept open for the whole run: input, layout queries, tidying.
 let wb;
-let casting = false;
-let lastFrame = 0;
 let scene = null;
 async function attach() {
-	wb = await session((await workbench()).webSocketDebuggerUrl, (m) => {
-		if (m.method !== 'Page.screencastFrame') return;
-		void wb.send('Page.screencastFrameAck', { sessionId: m.params.sessionId });
-		if (casting) keep(Buffer.from(m.params.data, 'base64'), m.params.metadata.timestamp);
+	wb = await session((await workbench()).webSocketDebuggerUrl);
+}
+
+/**
+ * Each scene is the screen itself: ffmpeg's gdigrab records the window's client area at a steady 30 fps (x264
+ * ultrafast, CRF 16) into captures/<scene>/take.mp4. The DevTools screencast before it sent a picture only on a
+ * repaint, and froze for up to 400 ms under load (the showcase, 2026-11-29); its JPEGs were soft. The screen must be
+ * unlocked and the window visible: it is put on top for the run.
+ */
+const FFMPEG = (() => {
+	const base = join(video, 'node_modules', '.pnpm');
+	const dir = readdirSync(base).find((d) => d.startsWith('@remotion+compositor-win32-x64'));
+	return dir ? join(base, dir, 'node_modules', '@remotion', dir.replace('@remotion+', '').replace(/@.*$/, ''), 'ffmpeg.exe') : 'ffmpeg';
+})();
+let area = null;
+async function grab(file) {
+	const args = ['-hide_banner', '-y', '-f', 'gdigrab', '-framerate', String(FPS), '-draw_mouse', '0'];
+	if (area) args.push('-offset_x', String(area.x), '-offset_y', String(area.y), '-video_size', `${area.w}x${area.h}`);
+	args.push('-i', 'desktop', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p', file);
+	const ff = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+	let text = '';
+	const startedAt = await new Promise((resolve) => {
+		ff.stderr.on('data', (chunk) => {
+			text += chunk.toString();
+			// gdigrab stamps its first frame with the wall clock: the time frame 0 of the scene shows.
+			const m = /start: ([\d.]+)/.exec(text);
+			if (m) resolve(Number(m[1]));
+		});
+		setTimeout(() => resolve(now()), 5000);
 	});
-	await wb.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+	return {
+		startedAt,
+		stop: () =>
+			new Promise((resolve) => {
+				ff.on('exit', resolve);
+				ff.stdin.write('q');
+				setTimeout(() => (ff.kill(), resolve()), 20000);
+			}),
+	};
 }
 
-function keep(jpeg, t) {
-	if (!scene) return;
-	const name = `r${String(scene.shots.length).padStart(5, '0')}.jpg`;
-	writeFileSync(join(scene.dir, name), jpeg);
-	scene.shots.push({ name, t });
-	lastFrame = now();
-}
-
-// The screencast under a device metrics override sends repaints irregularly (showcase, 2026-11-22): when none came
-// for 0.2 s, a screenshot instead.
-let shooting = false;
-async function watchdog() {
-	if (!casting || shooting || now() - lastFrame < 0.2) return;
-	shooting = true;
-	const t = now();
-	const shot = await wb.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
-	if (shot.result && casting) keep(Buffer.from(shot.result.data, 'base64'), t);
-	shooting = false;
+/** Whether the Windows session is locked: the screen grab then records black. */
+function locked() {
+	if (process.platform !== 'win32') return false;
+	try {
+		return execFileSync('powershell', ['-NoProfile', '-Command', '[bool](Get-Process -Name LogonUI -ErrorAction SilentlyContinue)'], { encoding: 'utf8' }).trim() === 'True';
+	} catch {
+		return false;
+	}
 }
 
 const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
@@ -181,18 +202,26 @@ async function tidy() {
 	}
 }
 
-// The real window at the size of the take: Browser.setWindowBounds does nothing in VS Code's Electron.
+// The real window at the size of the take (Browser.setWindowBounds does nothing in VS Code's Electron), on top of
+// everything for the run, and where its client area is on the screen, for the grab.
 function size() {
 	if (process.platform !== 'win32') return;
 	const script = [
-		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }'`,
+		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public struct PT { public int X, Y; } public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p); }'`,
 		'[W]::SetProcessDPIAware() | Out-Null',
 		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
 		'[W]::ShowWindow($h, 9) | Out-Null',
-		`[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, ${W + 16}, ${H + 8}, 4)`,
+		`[W]::SetWindowPos($h, [IntPtr](-1), 0, 0, ${W + 16}, ${H + 8}, 0x40) | Out-Null`,
+		'[W]::SetForegroundWindow($h) | Out-Null',
+		'Start-Sleep -Milliseconds 500',
+		'$r = New-Object RECT; [W]::GetClientRect($h, [ref]$r) | Out-Null',
+		'$p = New-Object PT; [W]::ClientToScreen($h, [ref]$p) | Out-Null',
+		'"$($p.X) $($p.Y) $($r.R) $($r.B)"',
 	].join('; ');
 	try {
-		execFileSync('powershell', ['-NoProfile', '-Command', script]);
+		const [x, y, w, h] = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\s+/).map(Number);
+		area = { x, y, w, h };
+		console.log(`[window] client area ${w}x${h} at ${x},${y}`);
 	} catch (error) {
 		console.log(`[window] not resized: ${error.message}`);
 	}
@@ -450,45 +479,33 @@ async function sceneStart({ id }) {
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
 	random = rng(id);
-	scene = { id, dir, start: now(), shots: [], cursor: [], zoom: [], audio: [] };
+	if (locked()) console.log(`[${id}] WARNING: the screen is locked, this scene records black`);
+	scene = { id, dir, start: now(), cursor: [], zoom: [], audio: [] };
+	scene.grab = await grab(join(dir, 'take.mp4'));
+	scene.start = scene.grab.startedAt;
 	log(ibeam ? 'ibeam' : 'arrow');
-	const first = await wb.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
-	if (first.result) keep(Buffer.from(first.result.data, 'base64'), now());
-	casting = true;
-	lastFrame = now();
-	await wb.send('Page.startScreencast', { format: 'jpeg', quality: 72, everyNthFrame: 1, maxWidth: W, maxHeight: H });
 	if (RECORDING === 'walkthrough') console.log(`[${id}] sound:`, await audioStart());
-	scene.start = now();
 	return { t0: scene.start };
 }
 
 async function sceneEnd() {
 	const end = now();
-	casting = false;
-	await wb.send('Page.stopScreencast');
 	if (RECORDING === 'walkthrough') console.log(`[${scene.id}] sound:`, await audioCut());
+	await scene.grab.stop();
 	const seconds = end - scene.start;
-	// The fps grid: each frame shows the last repaint before its time.
-	const frames = [];
-	let k = 0;
-	for (let i = 0; i < Math.round(seconds * FPS); i++) {
-		const t = scene.start + i / FPS;
-		while (k + 1 < scene.shots.length && scene.shots[k + 1].t <= t) k++;
-		frames.push(scene.shots[k]?.name);
-	}
+	const count = Math.round(seconds * FPS);
 	manifest[scene.id] = {
 		seconds: Math.round(seconds * 100) / 100,
-		window: { w: W, h: H },
-		frames,
+		window: { w: area?.w ?? W, h: area?.h ?? H },
+		video: 'take.mp4',
+		// One entry per frame of the scene, so the compositions count them as before; the pictures are in take.mp4.
+		frames: new Array(count).fill(''),
 		cursor: scene.cursor,
 		zoom: scene.zoom,
 		audio: scene.audio.filter((a) => a.file).map(({ file, offset, peak }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak })),
 	};
 	writeFileSync(manifestFile, JSON.stringify(manifest));
-	// Repaints no frame shows go: the screencast sends up to 60 a second, the video takes 30 (a third of the disk).
-	const used = new Set(frames);
-	for (const shot of scene.shots) if (!used.has(shot.name)) rmSync(join(scene.dir, shot.name), { force: true });
-	console.log(`[${scene.id}] ${scene.shots.length} repaints, ${frames.length} frames, ${seconds.toFixed(1)} s (voice ${durations[scene.id]} s)`);
+	console.log(`[${scene.id}] ${count} frames grabbed, ${seconds.toFixed(1)} s (voice ${durations[scene.id]} s)`);
 	scene = null;
 	return { seconds };
 }
@@ -533,14 +550,13 @@ const OPS = {
 
 process.on('unhandledRejection', (e) => console.log('[runner] error:', e?.stack ?? e));
 let tidying;
-let dog;
 try {
 	while (!(await workbench())) await sleep(500);
 	await sleep(2000);
+	if (locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it, keep the take window visible, and run again.');
 	size();
 	await attach();
 	tidying = setInterval(() => void tidy(), 1500);
-	dog = setInterval(() => void watchdog(), 100);
 	while (!existsSync(join(signals, 'finished'))) {
 		for (const want of readdirSync(signals).filter((f) => f.endsWith('.req')).sort()) {
 			const body = JSON.parse(readFileSync(join(signals, want), 'utf8'));
@@ -562,7 +578,6 @@ try {
 	console.log('[runner] error:', error?.stack ?? error);
 } finally {
 	clearInterval(tidying);
-	clearInterval(dog);
 	wb?.close();
 	await sleep(2000);
 	// Only this window: the process we started, and whatever still listens on our own debugging port.

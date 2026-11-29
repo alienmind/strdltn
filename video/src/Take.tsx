@@ -1,13 +1,15 @@
 // One captured scene on screen (video/scripts/capture.mjs): its frames, the camera easing between the boxes the
 // driver asked to frame, and the cursor drawn from the pointer's logged path (doc/VIDEO.md, "Cursor"). The promo
 // and the walkthrough both use it.
-import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type CursorPoint = { t: number; x: number; y: number; kind: 'move' | 'arrow' | 'ibeam' | 'down' | 'up' };
 export type Capture = {
   seconds: number;
   window: { w: number; h: number };
+  /** The scene as a video (screen grab, since 2026-11-29); `frames` then only counts the frames. */
+  video?: string;
   frames: string[];
   cursor: CursorPoint[];
   zoom: { t: number; rect: Rect | null }[];
@@ -111,7 +113,11 @@ export const Take = ({ take, dir }: { take: Capture; dir: string }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: '#0a0a0a', overflow: 'hidden', opacity: fadeIn }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: take.window.w * k, height: take.window.h * k, transformOrigin: '0 0', transform }}>
-        {file ? <Img src={staticFile(`${dir}/${file}`)} style={{ width: '100%', height: '100%' }} /> : null}
+        {take.video ? (
+          <OffthreadVideo src={staticFile(`${dir}/${take.video}`)} muted style={{ width: '100%', height: '100%' }} />
+        ) : file ? (
+          <Img src={staticFile(`${dir}/${file}`)} style={{ width: '100%', height: '100%' }} />
+        ) : null}
       </div>
       {c && at ? (
         <div style={{ position: 'absolute', left: at.x, top: at.y }}>

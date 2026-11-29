@@ -113,10 +113,12 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 					if (!cycles || !Number.isFinite(cycles) || cycles <= 0) continue;
 					const second = arg.elements[1];
 					let label = `S${found.length + 1}`;
-					// Check trailing comment on the tuple's line first (e.g. `[8, intro], // Intro`).
+					// A comment right after the tuple names it (`[8, intro], // Intro`), only with nothing
+					// but a comma and spaces between: `arrange([8, a], [16, b]) // song` names no section,
+					// and a `//` inside a later string is no comment.
 					const lineEnd = code.indexOf('\n', arg.end);
 					const tail = code.slice(arg.end, lineEnd < 0 ? code.length : lineEnd);
-					const comment = /\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
+					const comment = /^[\s,]*\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
 					if (comment) label = comment.slice(0, 18);
 					else if (second?.type === 'Identifier') label = second.name;
 					else if (second?.type === 'Literal' && typeof second.value === 'string') label = second.value.slice(0, 16);

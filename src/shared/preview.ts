@@ -69,3 +69,12 @@ export function previewPlan(sound: SoundInfo | undefined, index: number): Previe
 	if (sound.type === 'sample') return { kind: 'superdough', name: sound.name, index, pitched: false };
 	return undefined;
 }
+
+/**
+ * The share of a slice of `sliceSeconds` that a preview of `playSeconds` plays. The waveform's
+ * playhead runs over that share: over the whole slice it ran too fast on long samples.
+ */
+export function playedShareOf(sliceSeconds: number, playSeconds: number): number {
+	if (!(sliceSeconds > 0) || !(playSeconds > 0)) return 1;
+	return Math.min(1, playSeconds / sliceSeconds);
+}

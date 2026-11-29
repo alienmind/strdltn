@@ -45,3 +45,10 @@ test('parseArrangement reads arrange() sections and // @length headers', () => {
 
 	assert.deepEqual(parseArrangement('$kick: s("bd*4")'), { sections: [] });
 });
+
+test('parseArrangement names a section only by a comment right after its tuple', () => {
+	const oneLine = 'const intro = s("bd")\nconst drop = s("hh")\n$main: arrange([8, intro], [16, drop]) // full song\n';
+	assert.deepEqual(parseArrangement(oneLine).sections.map((s) => s.label), ['intro', 'drop']);
+	const url = '$main: arrange([4, a], [4, b]); samples("https://example.com/x")\n';
+	assert.deepEqual(parseArrangement(url).sections.map((s) => s.label), ['a', 'b']);
+});

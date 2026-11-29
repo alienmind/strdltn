@@ -28,6 +28,7 @@ import type { ControlsState, FromControls } from '../shared/controls';
 import type { GalleryTab } from '../shared/gallery';
 import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
+import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
 export const INDEX_FILE = 'strdltn.index.json';
@@ -89,9 +90,6 @@ const NO_FILTER: BrowserFilterState = { category: 'all', query: '', chips: [] };
  * views, and does what a row asks (play, insert, open). A view that changes the filter
  * sends it here, and the host hands it to the others.
  */
-/** How close the end of a Browser drag and the pointer coming into a target must be to count as a drop. Measured gap: about 1 ms. */
-const RELAY_MS = 800;
-
 export class BrowserView {
 	private readonly views = new Map<BrowserPage, vscode.WebviewView>();
 	/** The previews the pages played themselves, as they reported them. For the integration test. */
@@ -114,17 +112,8 @@ export class BrowserView {
 	private readonly userListeners = new Set<(user: UserIndex) => void>();
 	/** Last item dragged from the Browser, so cross-webview drops work even if Chromium strips custom MIME data. */
 	private lastDrag?: { id: string; index?: number; trim?: string; at: number };
-	/**
-	 * Drop relay. A drag from this webview never reaches another webview or the text editor:
-	 * Chromium gives the drag events of one page only to pages of the same renderer process,
-	 * and every webview has its own (measured on VS Code 1.147 with a real mouse, 2026-11-29:
-	 * the editor got no event at all, the native editor neither). What does arrive, about 1 ms
-	 * after the button is let go, is a `pointerover` in the page under the pointer. So the
-	 * Browser says when its drag ends outside itself, the editor and the Mixer say when the
-	 * pointer comes in, and the two together within RELAY_MS are the drop.
-	 */
-	private dragEndedAt = 0;
-	private pendingTarget?: { at: number; drop: () => void };
+	/** Matches the end of a Browser drag with the pointer coming into a target: see src/shared/dropRelay.ts. */
+	private readonly relay = new DropRelay();
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -323,33 +312,10 @@ export class BrowserView {
 		return undefined;
 	}
 
-	/**
-	 * The pointer came into a drop target (the Strudel editor, the Mixer's strips). `drop` does
-	 * the drop there; it runs only when a Browser drag ended outside the Browser just before or
-	 * just after. See `dragEndedAt`.
-	 */
+	/** The pointer came into a drop target (the Strudel editor, the Mixer's strips). `drop` does the drop there, if this ends a Browser drag. */
 	pointerEntered(drop: () => void): void {
-		if (!this.lastDrag) return;
-		const now = Date.now();
-		if (now - this.dragEndedAt < RELAY_MS) {
-			this.dragEndedAt = 0;
-			drop();
-		} else {
-			this.pendingTarget = { at: now, drop };
-		}
-	}
-
-	private dragEnded(outside: boolean): void {
-		const target = this.pendingTarget;
-		this.pendingTarget = undefined;
-		if (!outside || !this.lastDrag) {
-			this.dragEndedAt = 0;
-			return;
-		}
-		// The pointer may come in before the Browser's dragend reaches us: a target that came
-		// in while the drag was on is the drop, since no pointer event reaches it during a drag.
-		if (target && Date.now() - target.at < RELAY_MS && target.at >= this.lastDrag.at) target.drop();
-		else this.dragEndedAt = Date.now();
+		if (!this.lastDrag) return this.relay.cancel();
+		this.relay.enter(drop);
 	}
 
 	async refresh(): Promise<void> {
@@ -602,11 +568,13 @@ export class BrowserView {
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };
-				this.pendingTarget = undefined;
-				this.dragEndedAt = 0;
+				this.relay.start();
 				return;
 			case 'dragEnd':
-				return this.dragEnded(message.outside);
+				// Let go inside the Browser: nothing is dropped, and nothing may be later.
+				if (!message.outside) this.lastDrag = undefined;
+				this.relay.end(message.outside);
+				return;
 			case 'openManual':
 				return void vscode.env.openExternal(vscode.Uri.parse(MANUAL_URL));
 			case 'openGallery':

@@ -5,7 +5,7 @@
 import * as strudelSoundfonts from '@strudel/soundfonts';
 import * as strudelWebaudio from '@strudel/webaudio';
 import { unzipSync } from 'fflate';
-import { PREVIEW_FADE, type PreviewPlan, previewCycleSeconds } from '../shared/preview.ts';
+import { PREVIEW_FADE, type PreviewPlan, playedShareOf, previewCycleSeconds } from '../shared/preview.ts';
 import type { FromFm1Worklet, ToFm1Worklet } from '../webview/fm1/worklet.ts';
 import type { ToVibeWorklet } from '../webview/vibe/worklet.ts';
 
@@ -29,6 +29,7 @@ export interface ActiveSamplePlay {
 }
 
 let activeSample: ActiveSamplePlay | undefined;
+
 const stateListeners = new Set<(active: ActiveSamplePlay | undefined) => void>();
 
 /** Subscribes to Browser sample playback start/end so waveform canvases can animate their playhead. */
@@ -353,6 +354,8 @@ export async function playPreview(plan: PreviewPlan, log: (message: string) => v
 	let sampleUrl: string | undefined;
 	let sampleBegin = 0;
 	let sampleEnd = 1;
+	/** The share of the trimmed slice that plays: a slice longer than the preview plays only its start. */
+	let playedShare = 1;
 	try {
 		if (plan.kind === 'sample') {
 			const decoded = await decodeSampleUrl(plan.url);
@@ -377,6 +380,7 @@ export async function playPreview(plan: PreviewPlan, log: (message: string) => v
 					fade = Math.min(0.05, length * 0.2);
 				}
 				sampleRangeDuration = Math.min(sliceLen, length + fade);
+				playedShare = playedShareOf(sliceLen, length);
 			}
 			source = node;
 		} else if (plan.kind === 'oscillator') {
@@ -410,7 +414,7 @@ export async function playPreview(plan: PreviewPlan, log: (message: string) => v
 		source.stop(stopAt + 0.02);
 	}
 	if (sampleUrl && !(plan.kind === 'sample' && plan.loop)) {
-		setActiveSample({ url: sampleUrl, startedAt: now, playDuration: Math.max(0.02, length), begin: sampleBegin, end: sampleEnd, ctx });
+		setActiveSample({ url: sampleUrl, startedAt: now, playDuration: Math.max(0.02, length), begin: sampleBegin, end: sampleBegin + (sampleEnd - sampleBegin) * playedShare, ctx });
 	}
 
 	let disposed = false;

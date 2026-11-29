@@ -334,7 +334,7 @@ function show(): void {
 		const known = panels.get(key);
 		if (known && sameParams(known.device.params, device.params)) {
 			known.device = device;
-			if (device.color) known.root.style.setProperty('--track-color', device.color);
+			syncHeader(known.root, device);
 			continue;
 		}
 		known?.root.remove();
@@ -368,10 +368,10 @@ function header(root: HTMLElement, name: string, where: string, color: string | 
 	const fold = head.appendChild(el('button', 'fold'));
 	fold.title = 'Fold or unfold';
 	fold.addEventListener('click', actions.fold);
-	if (color) {
-		root.style.setProperty('--track-color', color);
-		head.appendChild(el('span', 'swatch'));
-	}
+	// The swatch is always there and hidden without a color, so a color that comes later shows.
+	const swatch = head.appendChild(el('span', 'swatch'));
+	swatch.hidden = !color;
+	if (color) root.style.setProperty('--track-color', color);
 	head.appendChild(el('span', 'name', name));
 	head.appendChild(el('span', 'where', where));
 	head.appendChild(el('span', 'gap'));
@@ -387,12 +387,30 @@ function header(root: HTMLElement, name: string, where: string, color: string | 
 	return led;
 }
 
+function whereOf(device: ViewDevice): string {
+	return [device.chainName, `orbit ${device.orbit}`, device.song].filter(Boolean).join(' - ');
+}
+
+/**
+ * A device sent again with the same parameters keeps its panel; its chain may have a new
+ * name or color meanwhile (a renamed label, a `// @color`), and the header follows.
+ */
+function syncHeader(root: HTMLElement, device: ViewDevice): void {
+	if (device.color) root.style.setProperty('--track-color', device.color);
+	else root.style.removeProperty('--track-color');
+	const swatch = root.querySelector<HTMLElement>(':scope > header > .swatch');
+	if (swatch) swatch.hidden = !device.color;
+	const where = root.querySelector(':scope > header > .where');
+	if (where) where.textContent = whereOf(device);
+	root.title = `${device.id} on orbit ${device.orbit}, played by ${device.song}`;
+}
+
 function build(device: ViewDevice): Panel {
 	const key = id(device);
 	const root = el('section', 'panel');
 	root.title = `${device.id} on orbit ${device.orbit}, played by ${device.song}`;
 
-	const where = [device.chainName, `orbit ${device.orbit}`, device.song].filter(Boolean).join(' - ');
+	const where = whereOf(device);
 	const led = header(root, device.id.toUpperCase(), where, device.color, {
 		fold: () => {
 			if (page.out.includes(key)) page = { ...page, out: page.out.filter((k) => k !== key) };
@@ -551,7 +569,16 @@ function paint(message: Extract<ToDevices, { type: 'frame' }>): void {
 }
 
 function report(): void {
-	post({ type: 'state', panels: [...panels.values()].map((p) => ({ key: p.device.key, open: visible(p), frames: p.frames })) });
+	post({
+		type: 'state',
+		panels: [...panels.values()].map((p) => ({
+			key: p.device.key,
+			open: visible(p),
+			frames: p.frames,
+			where: p.root.querySelector(':scope > header > .where')?.textContent ?? '',
+			color: p.root.style.getPropertyValue('--track-color') || undefined,
+		})),
+	});
 }
 
 post({ type: 'ready' });

@@ -34,7 +34,8 @@ const GROUP_RULES: readonly { id: ParamGroupId; pattern: RegExp }[] = [
 
 /** Auto-classifies a firmware parameter into a synth section group from its id and label. */
 export function classifyParamGroup(param: Pick<DeviceParam, 'id' | 'name'>): ParamGroupId {
-	const haystack = `${param.id} ${param.name}`.toLowerCase().replace(/([a-z])([A-Z])/g, '$1 $2');
+	// camelCase is split before lowercasing: after, there are no capitals left to split on.
+	const haystack = `${param.id} ${param.name}`.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 	for (const rule of GROUP_RULES) {
 		if (rule.pattern.test(haystack)) return rule.id;
 	}

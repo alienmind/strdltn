@@ -1348,9 +1348,15 @@ function postClock(): void {
 function seekCycle(cycle: number): void {
 	const scheduler = mirror?.repl?.scheduler;
 	if (!scheduler?.started || !Number.isFinite(cycle)) return;
-	const ctx = strudelWebaudio.getAudioContext();
-	scheduler.num_cycles_at_cps_change = Math.max(0, cycle);
-	scheduler.seconds_at_cps_change = ctx.currentTime;
+	// Cyclist (@strudel/core 1.2.6) queries from `lastEnd` and, on the tick after
+	// `num_ticks_since_cps_change` is 0, re-anchors itself at `lastEnd` and that tick's time.
+	// Setting only the anchor left the next query to begin where it was and run to the anchor
+	// plus all the ticks since the last tempo change: a click went to the wrong bar.
+	const target = Math.max(0, cycle);
+	scheduler.lastBegin = target;
+	scheduler.lastEnd = target;
+	scheduler.num_ticks_since_cps_change = 0;
+	scheduler.num_cycles_at_cps_change = target;
 	postClock();
 }
 
@@ -1365,6 +1371,8 @@ function setMasterLimiter(on: boolean): void {
 }
 
 function syncMasterLimiter(): void {
+	// A render keeps the speakers off; the limiter is put back when it ends (renderSong's finally).
+	if (renderingNow) return;
 	const context = strudelWebaudio.getAudioContext();
 	if (context instanceof OfflineAudioContext) return;
 	const tap = (strudelWebaudio.getSuperdoughAudioController() as any)?.output?.destinationGain as AudioNode | undefined;
@@ -1734,9 +1742,19 @@ async function renderSong(cycles: number): Promise<void> {
 		const rate = context.sampleRate;
 		const seconds = cycles / cps;
 		log('info', `render: ${cycles} cycles at ${(cps * 240).toFixed(1)} BPM, ${seconds.toFixed(1)} s, in real time with the speakers off`);
-		tap.disconnect(context.destination);
-		setMidiMuted(true);
+		// The speakers go off. The tap feeds the destination, or the limiter when LIM is on:
+		// disconnecting from the destination alone threw then, and the render failed.
 		renderingNow = true;
+		for (const target of [context.destination, limiterNode]) {
+			if (!target) continue;
+			try {
+				tap.disconnect(target);
+			} catch {
+				// Not connected there.
+			}
+		}
+		limiterSource = undefined;
+		setMidiMuted(true);
 		takes.start();
 		await play();
 		const scheduler = mirror.repl.scheduler;

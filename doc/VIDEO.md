@@ -260,10 +260,15 @@ the first attempts.
 
 ## Walkthrough
 
-A second video, about 5 minutes: a short intro, then the Faders view, the synths and the Browser in detail, then the
-editor, MIDI, the native editor and its visuals, recording, help, and files. Two songs take turns, so the long video
-does not sit on one song: `demo.strudel` for scenes 01-03, 06-07 and 10, the acid techno example
-(`examples/02-acid-techno.strudel`, its hats, roll, bass and acid up in the take's copy) for 04-05 and 08-09. The script is
+A second video, about 6 minutes: a short intro, then the Faders view, the synths and the Browser in detail, then the
+editor, MIDI, the native editor and its visuals, recording, help, and files. Its song is
+`music/examples/12-video.strudel`, made for it: Sea of Souls (the demo) with the acid techno and the melodic techno
+examples as two more sections of one arrangement, so the long video does not sit on one sound. Everything is in F
+phrygian at 133 BPM: the acid techno's bass moves from C to F, and the melodic techno's `Dm7 Bbmaj7 F C` becomes
+`Fm7 Dbmaj7 Ab Ebm`, the same i VI III VII. The DJ filter (`djf`) sweeps each hand-off over 4 bars. The take plays it
+from bar 0 to its last section, the singer's "silence" alone and its echo, and ends there. We tried two songs that
+took turns first, crossfading on each switch; they never matched in tempo and the maintainer turned it down
+(2026-11-29). The script is
 `video/walkthrough.json`, in the promo's format plus a `title` per scene and `notes` for the whole take. It is made
 the same way as the promo (one voice file per scene, the capture sized to it); the maintainer may record the voice
 himself. Voice notes: read each line twice before recording, change any sentence that trips you, leave a second of
@@ -284,14 +289,13 @@ The walkthrough and the FM-1 video are one take (`ONE_TAKE` in `video/scripts/ca
 recording of the engine's sound from the first scene's start to the last one's end, written as
 `captures/take/take.mp4` and `audio/take-<n>.wav`, with each scene's start and end in seconds in
 `captures/manifest.json`. The composition plays the take whole and lays each voice at its scene's mark; the sound ducks
-under every voice. The setup between two scenes is on camera and kept short. A song switch (`song` on a scene in
-`scenes-walkthrough.cjs`, `switchSong` in `driver.cjs`) happens on camera: the old song stops, the other opens and
-plays from the scene's `bar`. Each song has its own engine, so the switch crossfades: the old song plays on while the
-new one starts, both are recorded for four bars (`CROSSFADE` in `driver.cjs`), the composition fades one into the other
-over that overlap at equal power, and then the runner stops the old song inside its own page (`audioCut` with
-`stopSong`). The two songs share a tempo: the take's copy of the acid techno example runs at the demo's 133 BPM. The
-walkthrough ends on bar 12.1 of the demo, the singer's "silence": one bar later the song stops, and its echo rings out
-under the end card. Both asked for by the maintainer on 2026-11-29, after the music halted at every switch.
+under every voice. The setup between two scenes is on camera and kept short. The song is never sought between
+scenes: the setup starts it at bar 0 and keeps a clock (`songStart`, `songBar()` in `driver.cjs`); the native editor
+scene, whose engines start again from bar 0, seeks back to the clock; the last scene waits for the song's last bar.
+Where the engine changes (Ctrl+Alt+M), the sound has a gap; the composition fades out and in around it. A scene can
+still bring another song to the front (`song` on a scene, `switchSong` in `driver.cjs`): the switch crossfades over
+four bars (`CROSSFADE`), the composition fading one into the other, and then the runner stops the old song inside its
+own page (`audioCut` with `stopSong`). No recording uses it now.
 
 We changed to this after the walkthrough of v0.6.0 (2026-11-29). Each scene had its own take and its own sound, and
 the setups sought the song back to the DROP, so the music reset at every cut. Worse, after the native editor scene
@@ -356,7 +360,7 @@ Two songs, both in `music/examples/`:
 | Song | What it shows |
 |---|---|
 | `11-fm1-synths.strudel` | Called `11-fm1-acid-techno` until 2026-11-29 (the video does not call it that). The acid techno example (02) with its sawtooth bassline, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, XMOD GROWL 30, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The drums sit low: at the levels of 02 they peaked at 0 dB and the master at +6.5 dB, and the kick's 80 % duck hid the bassline. Measured with the meters on 2026-11-29 after the change: bassline -7.4 dB, kick -6.9 dB, master -2.6 dB. The song of the whole take |
-| `12-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play. Not in the video. The SHRUB midimap is expected to work, not tested on the device |
+| `13-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play. Not in the video. The SHRUB midimap is expected to work, not tested on the device |
 
 The scenes, in order: hook (what strdltn is, and that it plays FM-1 synths), the FM-1 Synths category of the Browser,
 the Synths Gallery tab (a click on a card auditions it, Screen opens its live screen), the three engines (WASM in the

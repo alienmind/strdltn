@@ -54,8 +54,10 @@ in GitHub Codespaces, so you can also keep a music project as a repository and p
 from a browser on any machine, with nothing installed.
 
 > **Version 0.6.1**: maintenance. The extension is now `alienmind.strdltn` on the VS Code
-> Marketplace. A folded device panel keeps its knobs and hides only the screen. Two new
-> examples play FM-1 synths: four at once in one song, and SHRUB on a real FM-1 over MIDI. New
+> Marketplace. A folded device panel keeps its knobs and hides only the screen. New examples:
+> four FM-1 synths at once in one song, SHRUB on a real FM-1 over MIDI, and the video's song, Sea
+> of Souls with the acid and the melodic techno as one arrangement. The examples by other
+> authors are gone; the examples are all ours now. New
 > videos on the release: a 6-minute
 > [walkthrough](https://github.com/alienmind/strdltn/releases/download/v0.6.1/strdltn-walkthrough.mp4)
 > and a tour of the

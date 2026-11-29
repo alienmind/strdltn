@@ -96,6 +96,9 @@ exports.run = async () => {
 		chain: (name) => api.mixer().model?.chains.findIndex((c) => c.name === name) ?? -1,
 		sliderOf: (constant) => api.mixer().model?.sliders.findIndex((s) => s.constant === constant) ?? -1,
 		seek: (bar) => api.browserMessage({ type: 'seek', cycle: bar }),
+		/** Set by a recording's setup when its song starts from bar 0; songBar() is where the song is now, in bars. */
+		songStart: 0,
+		songBar: () => (ctx.songStart ? (Date.now() - ctx.songStart) / 1000 / BAR : 0),
 		/**
 		 * Another song in front, on camera: the one playing stops, the other opens in the Strudel editor and plays from
 		 * `bar`. The take's sound is cut around it, since each song has its own engine.

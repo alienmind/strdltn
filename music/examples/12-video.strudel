@@ -1,0 +1,358 @@
+// @title Sea of Souls (video mix)
+// @by AlienMind & ElaDark (voices)
+// @license CC BY-NC-SA 4.0
+// @credits Switch Angel for acid and the trance gate
+// @length 186
+// @details The song of the walkthrough video: Sea of Souls with the acid techno and the melodic
+//   techno examples as two more sections of one arrangement. All of it in F phrygian at 133 BPM:
+//   the acid techno's bass moves from C to F (c ab bb becomes f db eb), and the melodic techno's
+//   Dm7 Bbmaj7 F C becomes Fm7 Dbmaj7 Ab Ebm, the same i VI III VII in F phrygian. It ends on the
+//   singer's "silence", alone.
+//
+// Tempo 133 bpm at 4/4: one cycle is one bar
+setCps(133/60/4)
+
+// The vocals, from this project on GitHub, so the song also plays when pasted into strudel.cc
+samples('github:alienmind/strdltn/main/music/samples')
+
+// OBERVAVE, a VIBE FM firmware from The Firmware Hub. strudel.cc has no firmware(), so there
+// the line does nothing and that part stays silent
+typeof firmware !== 'undefined' && firmware('https://raw.githubusercontent.com/Vibe-FM-SDK/vibe-fm-sdk/main/firmwares/obervave.wasm')
+
+//   ___ _               _
+//  / __| |_ _ _ _  _ __| |_ _  _ _ _ ___
+//  \__ \  _| '_| || / _|  _| || | '_/ -_)
+//  |___/\__|_|  \_,_\__|\__|\_,_|_| \___|
+
+// The sections and their length in bars:
+//   0 COUNTDOWN  1 INTRO  2 VERSE  3 BUILD  4 DROP  5 ACID  6 BREAKDOWN  7 MELODIC
+//   8 FINAL DROP  9 OUTRO  10 SILENCE  11 END
+// SILENCE is the word "silence" and its echo; the END is 4 bars of nothing before the song
+// starts again
+const BARS = [10, 16, 16, 8, 16, 32, 8, 32, 32, 10, 2, 4]
+
+// One entry per section, in the order above. A section past the end of a list is silent
+const part = (list) => arrange(...BARS.map((bars, i) => [bars, i < list.length ? reify(list[i]) : silence]))
+
+// One beat in seconds, for delays in time with the song: BEAT * .75 is a dotted eighth
+const BEAT = 60 / 133
+
+// A 303: the filter envelope (amount) with a short decay and a high resonance squelches
+register('acid', (amount, pat) => pat.s("sawtooth").lpenv(amount).lpd(.14).lpq(11))
+
+// Switch Angel's trance gate: chops a sound into sixteenths that open at random, the same each
+// time round
+register('trancegate', (density, seed, length, x) => {
+  density = reify(density).add(.5)
+  return x.struct(rand.mul(density).round().seg(16).rib(seed, length)).clip(.7)
+})
+
+// Sections & variations
+//                 CD  INTRO          VERSE BUILD      DROP ACID BREAK MELODIC FINAL OUTRO        SILENCE
+const KICK_IN   = [0,  1,             1,    "<0!7 1>", 1,   1,   0,    1,      1,    "<1!6 0!4>", 0]
+const SNARE_IN  = [0,  "<0!5 1!11>",  1,    1,         1,   0,   0,    0,      1,    0,           0]
+const HH_IN     = [0,  "<0!5 1!11>",  1,    1,         1,   1,   1,    1,      1,    "<1!8 0!2>", 0]
+const HHR_IN    = ["<1!9 0>", 0,      1,    1,         1,   1,   1,    0,      1,    0,           0]
+const BASS_IN   = [0,  "<0 1!15>",    1,    1,         1,   0,   0,    0,      1,    "<1!4 0!6>", 0]
+const ACID_IN   = [0,  0,             1,    0,         1,   0,   1,    0,      1,    "<1!2 0!8>", 0]
+const VOCALS_IN = [1,  1,             1,    1,         1,   1,   1,    1,      1,    1,           1]
+const CLAP_IN   = [0,  0,             0,    0,         1,   1,   0,    0,      1,    0,           0]
+// The pad: from bar 10 of the INTRO to the start of the OUTRO, out for the MELODIC section,
+// whose own chords take over
+const PAD_IN    = [0,  "<0!9 1!7>",   1,    1,         1,   1,   1,    0,      1,    "<1!4 0!6>", 0]
+// The pad's trance gate: from bar 14 of the INTRO through the BUILD on one held chord; then the
+// BREAKDOWN and the second half of the FINAL DROP
+const PAD_GATE  = [0,  "<0!13 1!3>",  1,    1,         0,   0,   1,    0,      "<0!16 1!16>", 0, 0]
+const RISER_IN  = ["<1!9 0>", 1,      1,    1,         1,   1,   1,    1,      1,    1,           0]
+// The BUILD thins the band out over its last 4 bars; the DROP opens it again
+const BUILD_HPF = [20, 20,            20,   "<20!4 150 400 900 1800>", 20, 20, 20, 20, 20, 20, 20]
+// The acid techno, in the ACID section: its rolling bass and its frozen squelch line
+const ROLL_IN    = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+const SQUELCH_IN = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+// The melodic techno: its arpeggio comes in over the last 4 bars of the BREAKDOWN
+const ARP_IN    = [0, 0, 0, 0, 0, 0, "<0!4 1!4>", 1, 0, 0, 0]
+const STABS_IN  = [0, 0, 0, 0, 0, 0, 0, 1, "<1!8 0!24>", 0, 0]
+const PERC_IN   = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+const MBASS_IN  = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+// OBERVAVE doubles the pad from the VERSE on, out in the BREAKDOWN and the MELODIC section
+const FM_IN     = [0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0]
+
+
+//    ___         _           _
+//   / __|___ _ _| |_ _ _ ___| |___
+//  | (__/ _ \ ' \  _| '_/ _ \ (_-<
+//   \___\___/_||_\__|_| \___/_/__/
+
+// The level of each part, one fader per part in the Mixer. The arrangement brings parts
+// in and out; these set how loud.
+const KICK_VOL=slider(0.31,0,1)
+const SNARE_VOL=slider(0.248,0,1)
+const HH_VOL=slider(0.161,0,1)
+const HHR_VOL=slider(0.099,0,1)
+const VOCALS_VOL=slider(0.557,0,1)
+const BASS_VOL=slider(0.178,0,1)
+const ACID_VOL=slider(0.293,0,1)
+const CLAP_VOL=slider(0.174,0,1)
+const PAD_VOL=slider(0.241,0,1)
+const RISER_VOL=slider(0.62,0,1)
+const FM_VOL=slider(0.45,0,1)
+const ROLL_VOL=slider(0.16,0,1)
+const SQUELCH_VOL=slider(0.2,0,1)
+const ARP_VOL=slider(0.3,0,1)
+const STABS_VOL=slider(0.16,0,1)
+const PERC_VOL=slider(0.2,0,1)
+const MBASS_VOL=slider(0.35,0,1)
+
+
+const BASS_SQUELCH=slider(1,0,2)      // bass: the filter envelope, the squelch
+const BASS_CUTOFF_MUL=slider(1.208,.5,2)  // bass: the cutoff sweep
+const ACID_DRIVE=slider(1.128,0,6)        // acid: distortion
+const HATS_OPEN=slider(1,.2,1.5)      // hhr: the rolling hats' filter
+const VOCALS_ECHO=slider(1,0,1.5)     // vocals: the dub delay
+const RISER_OPEN=slider(1,.5,2)       // riser: its high-pass
+const PAD_OPEN=slider(1,.5,2)         // pad: its filter
+const PAD_SPACE=slider(.8,0,1)        // pad: its room
+const ROLL_GRIT=slider(1.5,0,6)       // roll: distortion
+const SQUELCH=slider(2.7,0,8)         // squelch: the filter envelope
+const MELODIC_OPEN=slider(3000,200,4000)  // arp and stabs: one filter
+
+
+//  __   __            _
+//  \ \ / /__  __ __ _| |___
+//   \ V / _ \/ _/ _` | (_-<
+//    \_/\___/\__\__,_|_/__/
+
+// The counter for the countdowns, the singer in between
+const VOCALS = ["numbers", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "numbers", "sos-vocals"]
+
+const VOCALS_PATTERN = [
+  // COUNTDOWN: a bar of silence, then one number a bar, 8 down to 0
+  "<~ 8 7 6 5 4 3 2 1 0>",
+  // INTRO: a bar of rest, then the phrase every other bar
+  "<~ 0 ~ 1 ~ 2 ~ [3 4] ~ 5 ~ 6 ~ 7 ~ 8>",
+  // VERSE: the phrase, every other bar
+  "<<0 1 2 [3 4] 5 6 7 8 9 10> ~>",
+  // BUILD: the first word, stuttering faster every 2 bars
+  "<0*2 0*2 0*4 0*4 0*8 0*8 0*16 ~>",
+  // DROP: the phrase
+  "<<0 1 2 [3 4] 5 6 7 8 9 10> ~>",
+  // ACID: a word now and then, over the squelch
+  "<<1 2 [3 4] 5> ~ ~ ~>",
+  // BREAKDOWN: slower, with space
+  "<<0 ~ 2 ~> ~>",
+  // MELODIC: the second half of the phrase, sparse
+  "<<5 6 7 8> ~ ~ ~>",
+  // FINAL DROP: the phrase, every bar
+  "<0 1 2 [3 4] 5 6 7 8 9 10>",
+  // OUTRO: the countdown again
+  "<~ 8 7 6 5 4 3 2 1 0>",
+  // SILENCE: the word, alone, and a bar for its echo
+  "<0 ~>",
+]
+
+// A dub delay on a dotted eighth, more of it where there is space
+const VOCALS_DELAY = [.2, .3, .3, .5, .25, .3, .6, .4, .25, .5, .6]
+
+$vocals: n(part(VOCALS_PATTERN)).s(part(VOCALS))
+  .mask(part(VOCALS_IN))
+  // Width: the right side a 32nd late, half way out
+  .juxBy(.5, x => x.late(1/32))
+  .delay(part(VOCALS_DELAY).mul(VOCALS_ECHO)).delaytime(BEAT * .75).delayfeedback(.45)
+  .room(.3).hpf(part(BUILD_HPF))
+  .orbit(6)
+  .gain(VOCALS_VOL)._pianoroll()._scope()
+
+
+//   __  __     _         _
+//  |  \/  |___| |___  __| |_  _
+//  | |\/| / -_) / _ \/ _` | || |
+//  |_|  |_\___|_\___/\__,_|\_, |
+//                          |__/
+
+// Added to the bass line: the drops move through a progression
+const CHORD_PROGRESSION = ["0", "0", "0", "0", "<0 7 5 6>", "<0 7 5 6>", "0", "0", "<0 7 5 6>", "0", "0"]
+
+const BASSLINE_PATTERN = [
+  "0*16",                 // COUNTDOWN (silent)
+  "0*16",                 // INTRO
+  "<[-13 0 -13 1]>*4",    // VERSE
+  "0*16",                 // BUILD: one note, the filter does the work
+  "<[-13 0 1 13]>*4",     // DROP
+  "0*16",                 // ACID (the rolling bass plays)
+  "0*16",                 // BREAKDOWN (silent)
+  "0*16",                 // MELODIC (its own bass plays)
+  "<[-13 0 1 13]>*4",     // FINAL DROP
+  "0*16",                 // OUTRO
+]
+
+// The energy: the bass filter's cutoff and envelope per section. Sweeps rise over the
+// whole section; isaw falls, to close the filter at the end.
+const BASS_CUTOFF = [200, saw.slow(16).range(200, 300), saw.slow(16).range(250, 450), saw.slow(8).range(300, 2500), 600, 600, 200, 600, 900, isaw.slow(10).range(200, 900)]
+const BASS_ENERGY = [1, saw.slow(16).range(1, 2), saw.slow(16).range(2, 3), 3, 4, 4, 1, 2, 4, isaw.slow(10).range(1, 4)]
+const ACID_ENERGY = [1, 1, 2, 1, 3, 3, 1, 2, 4, 2]
+
+// The melodic techno's chords, in F phrygian: i VI III VII
+const MELODIC_CHORDS = "<Fm7 Dbmaj7 Ab Ebm>"
+
+
+//   ___
+//  |   \ _ _ _  _ _ __  ___
+//  | |) | '_| || | '  \(_-<
+//  |___/|_|  \_,_|_|_|_/__/
+
+// KICK - 4 on the floor, sidechained into orbits 2 to 5 so they pump
+$kick: s("[bd]*4").bank("tr909")
+  .mask(part(KICK_IN))
+  .gain(KICK_VOL)
+.duck("2:3:4:5:7").duckattack(.2).duckdepth(.8)._scope()
+
+// Snare: backbeat only from bar 6 of the INTRO, and in the BUILD a roll that doubles every 2 bars
+const SNARE_PATTERN = ["~", "~ sd ~ sd", "~ sd ~ sd", "<[~ sd]*2!2 sd*4!2 sd*8!2 sd*16!2>", "~ sd ~ sd", "~", "~", "~", "~ sd ~ sd", "~"]
+$snare: s(part(SNARE_PATTERN)).bank("tr909").mask(part(SNARE_IN)).room(.2).hpf(part(BUILD_HPF)).gain(SNARE_VOL)
+
+// 909 claps on 2 and 4 in the drops and the ACID section, a little to the right
+$clap: s("~ cp ~ cp").bank("tr909").mask(part(CLAP_IN)).pan(.6).gain(CLAP_VOL)
+
+// Rolling hats: sixteenths with an accent on every fourth, so they roll and do not
+// hammer (as lib/drums/rolling-hats), drifting slowly between left and right
+$hh: s("hh*16").bank("tr909").mask(part(HH_IN))
+  .velocity("[.4 .65 .5 1]*4")
+  .pan(sine.slow(2).range(.3, .7)).hpf(part(BUILD_HPF)).gain(HH_VOL)._scope()
+
+// Rolling hihat. In the COUNTDOWN its filter opens bar by bar
+const HHR_CUTOFF = [saw.slow(10).range(800, 8000), 8000, 8000, 8000, 8000, 8000, 3000, 8000, 8000, 8000]
+// Accents on the beat; jux(rev) plays it backwards on the right, for width
+$hhr: s("hh!16").bank("yamaharm50").mask(part(HHR_IN)).velocity("[1 .6 .8 .6]*4")
+  .lpf(part(HHR_CUTOFF).mul(HATS_OPEN)).hpf(part(BUILD_HPF)).jux(rev).gain(HHR_VOL)._scope()
+
+// The melodic techno's percussion: rimshots and a cowbell, 808
+$perc: s("rim(3,8), cb(5,16,2)").bank("RolandTR808").mask(part(PERC_IN)).gain(PERC_VOL)
+
+//   ___             _ _
+//  | _ ) __ _ _____| (_)_ _  ___
+//  | _ \/ _` (_-<_-< | | ' \/ -_)
+//  |___/\__,_/__/__/_|_|_||_\___|
+
+// A tb303 whose filter follows the arrangement
+$bass: n(part(BASSLINE_PATTERN).add(part(CHORD_PROGRESSION))).scale("f2:phrygian")._pianoroll()
+  .mask(part(BASS_IN))
+  .acid(part(BASS_ENERGY).mul(BASS_SQUELCH)).lpf(part(BASS_CUTOFF).mul(BASS_CUTOFF_MUL)).hpf(part(BUILD_HPF)).gain(BASS_VOL)
+  // Pumps with the kick
+  .orbit(2)._scope()
+
+// Acid: a random 303 line above the bass, occasionally an octave up, made repeatable with rib
+$acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._pianoroll()
+  .rib(10,4)
+  .mask(part(ACID_IN))
+  .dist(ACID_DRIVE).distvol(.3)
+  // The cutoff and the resonance drift a little, slowly and at random, so the line breathes
+  .s("sawtooth").lpf(perlin.slow(4).range(150, 380)).lpenv(part(ACID_ENERGY))
+  .lpq(perlin.slow(8).early(3).range(10, 15)).hpf(part(BUILD_HPF)).gain(ACID_VOL)
+  .orbit(3)._scope()
+
+// The acid techno's rolling bass, now in F: three sixteenths per beat around the kick
+$roll: note("<f1 f1 db1 eb1>").struct("[~ x x x]*4")
+  .s("sawtooth").lpf(500).lpq(6).decay(.15).sustain(0)
+  .distort(ROLL_GRIT)
+  .mask(part(ROLL_IN))
+  .orbit(2).gain(ROLL_VOL)._scope()
+
+// The acid techno's squelch: random notes, frozen so the same line repeats every bar
+$squelch: n(irand(8).seg(16).rib(3, 1)).scale("f2:phrygian")
+  .acid(SQUELCH).lpf(180)
+  .mask(part(SQUELCH_IN))
+  .orbit(3).gain(SQUELCH_VOL)._pianoroll()
+
+// The melodic techno's bass: the root of each chord, eighths
+$mbass: chord(MELODIC_CHORDS).rootNotes(2).struct("x*8")
+  .s("sawtooth").lpf(400)
+  .mask(part(MBASS_IN))
+  .orbit(2).gain(MBASS_VOL)
+
+
+//   _____  __
+//  | __\ \/ /
+//  | _| >  <
+//  |_| /_/\_\
+
+// Riser: rises through the COUNTDOWN and the BUILD. Its high-pass climbs with it, it
+// circles the stereo field twice a bar, and it echoes into a room.
+const RISER_GAIN = [saw.slow(10).range(0, .35), 0, 0, saw.slow(8).range(0, .5), 0, 0, .1, 0, 0, isaw.slow(10).range(0, .3)]
+const RISER_HPF  = [saw.slow(10).range(200, 2000), 200, 200, saw.slow(8).range(200, 4000), 200, 200, 500, 200, 200, isaw.slow(10).range(200, 2000)]
+// In the OUTRO a low-pass closes it down to nothing
+const RISER_LPF  = [20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, isaw.slow(10).range(50, 6000)]
+$riser: s("pulse").seg(16).dec(.1).fm(time).fmh(time)
+  .mask(part(RISER_IN))
+  .hpf(part(RISER_HPF).mul(RISER_OPEN)).lpf(part(RISER_LPF)).pan(sine.fast(2))
+  .delay(.4).delaytime(BEAT * .5).delayfeedback(.5).room(.5)
+  .orbit(4)
+  // The arrangement's level rides on velocity, so the fader stays the gain
+  .velocity(part(RISER_GAIN))
+  .gain(RISER_VOL)._scope()
+
+// Pad: a wide supersaw on the progression of the drops, its filter opening with the
+// energy, through a large room. It pumps with the kick (orbit 5).
+// INTRO: the pad comes in at bar 10 on one chord, its filter opens over 4 bars and stays open
+const PAD_CUTOFF = [600, arrange([9, "300"], [4, saw.slow(4).range(300, 2400)], [3, "2400"]), 2400, 2400, 1200, 1200, 700, 1200, 1800, isaw.slow(10).range(300, 1200)]
+// The end of the ACID section: a high-pass rises over its last 4 bars, out into the BREAKDOWN
+const PAD_HPF = [20, 20, 20, "<20!4 150 400 900 1800>", 20, arrange([28, "20"], [4, saw.slow(4).range(20, 2000)]), 20, 20, 20, 20]
+$pad: n(part(CHORD_PROGRESSION).add("[0,2,4]")).scale("f3:phrygian")
+  .mask(part(PAD_IN))
+  .s("supersaw").detune(.6).attack(.5).release(2)
+  .when(part(PAD_GATE), x => x.trancegate(1.5, 45, 1).attack(.01).release(.1))
+  .lpf(part(PAD_CUTOFF).mul(PAD_OPEN)).hpf(part(PAD_HPF)).room(PAD_SPACE)
+  .orbit(5)
+  .gain(PAD_VOL)._scope()
+
+// The melodic techno's arpeggio and stabs, on its chords in F phrygian, one filter for both
+$arp: n("0 2 1 3 2 1 3 0").fast(2)
+  .chord(MELODIC_CHORDS).voicing()
+  .s("supersaw").clip(.5)
+  .lpf(MELODIC_OPEN).lpq(4)
+  .delay(.4).room(.5)
+  .mask(part(ARP_IN))
+  .orbit(5).gain(ARP_VOL)._pianoroll()
+
+$stabs: chord(MELODIC_CHORDS).voicing()
+  .struct("~ x ~ ~ x ~ ~ x")
+  .s("sawtooth").decay(.15).sustain(0)
+  .lpf(MELODIC_OPEN).delay(.5)
+  .mask(part(STABS_IN))
+  .orbit(5).gain(STABS_VOL)
+
+// OBERVAVE doubles the pad's chords, on its own orbit, pumping with the kick. A firmware hears
+// a note's velocity, not its gain: FM_VOL sets the velocity, and is also the gain so that the
+// Mixer shows it as the strip's fader
+$fm: n(part(CHORD_PROGRESSION).add("[0,2,4]")).scale("f3:phrygian")
+  .mask(part(FM_IN))
+  .s("vibefm1:obervave").progNum(43).gain(FM_VOL).velocity(FM_VOL)
+  .orbit(7)._scope()
+
+
+//   ___  _
+//  |   \(_)
+//  | |) | |
+//  |___// |  The DJ filter between the songs
+//      |__/
+
+// .5 lets everything through, lower closes a low-pass, higher opens a high-pass. Each hand-off
+// sweeps over 4 bars: the DROP closes into the ACID section, which opens; the ACID section rises
+// into a high-pass and the BREAKDOWN comes back down; the MELODIC section closes into the FINAL
+// DROP, which opens.
+const DJ_SWEEP = [
+  .5, .5, .5, .5,
+  arrange([12, ".5"], [4, isaw.slow(4).range(.22, .5)]),                                  // DROP
+  arrange([4, saw.slow(4).range(.22, .5)], [24, ".5"], [4, saw.slow(4).range(.5, .78)]),  // ACID
+  arrange([4, isaw.slow(4).range(.5, .78)], [4, ".5"]),                                   // BREAKDOWN
+  arrange([28, ".5"], [4, isaw.slow(4).range(.22, .5)]),                                  // MELODIC
+  arrange([4, saw.slow(4).range(.22, .5)], [28, ".5"]),                                   // FINAL DROP
+  .5, .5,
+]
+all(x => x.djf(part(DJ_SWEEP)))
+
+
+// This work is licensed under a Creative Commons
+// Attribution-NonCommercial-ShareAlike 4.0 International License.
+//
+// To view a copy of this license, visit:
+// http://creativecommons.org/licenses/by-nc-sa/4.0/

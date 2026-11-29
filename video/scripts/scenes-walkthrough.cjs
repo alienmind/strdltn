@@ -1,20 +1,16 @@
 // The walkthrough's scenes (video/walkthrough.json), as driver.cjs plays them. Each scene's steps are groups
 // spread over the length of its voice: group i starts at i/n of the scene (`pace`), or later when the one before
-// took longer. The walkthrough is one take (capture.mjs, ONE_TAKE): the song plays on from scene to scene and is
-// never sought back between them, so a jump in the music is only one the viewer sees (a click on the song's bar).
-// Two songs take turns (the maintainer, 2026-11-29): demo.strudel and the acid techno example. A scene with a
-// `song` brings that song to the front on camera before it starts (driver.cjs, switchSong), from bar `bar`.
+// took longer. The walkthrough is one take (capture.mjs, ONE_TAKE) of one song, examples/12-video.strudel: Sea of
+// Souls with the acid techno and the melodic techno as sections of one arrangement, in one key and at one tempo (the
+// maintainer, 2026-11-29: two songs crossfading at different tempos did not work). It plays from bar 0 at the first
+// scene to the singer's "silence" at the end, never sought: the clock `songBar` says where it is.
 const fs = require('fs');
 const path = require('path');
 const { thumb } = require('./scenes-promo.cjs');
 
 const RIGHT_PARK = { x: 1840, y: 170 };
-const DEMO = 'demo.strudel';
-const TECHNO = 'examples/02-acid-techno.strudel';
-// The demo's DROP, in bars (driver.cjs, SECTIONS).
-const DROP = 50;
-// Bar 12.1 on the song's counter (bar 11 from 0): the singer's "silence" (samples/sos-vocals/00-silence.mp3).
-const SILENCE = 11;
+// The bar after the singer's last "silence" and its echo (BARS in 12-video.strudel): the take ends there.
+const SONG_END = 182;
 const panelTab = (name) => ({ in: 'workbench', css: '.part.panel .action-item', text: `strdltn::${name}` });
 const strip = (i, inner = '') => ({ css: `section.strip[data-chain="${i}"]${inner ? ` ${inner}` : ''}` });
 const tool = (text) => ({ css: '.toolbar .tool', text });
@@ -38,13 +34,12 @@ async function steps(ctx, groups) {
 
 exports.setup = async (ctx) => {
 	await libraryHome(ctx);
-	// OBERVAVE plays only in the FINAL DROP: warmed here, before the take, so its Devices copy is there in 03.
-	await ctx.seek(ctx.SECTIONS['FINAL DROP']);
-	await ctx.until(() => (ctx.api.devices()?.devices?.length ?? 0) > 0, 20000);
-	await ctx.seek(ctx.SECTIONS.DROP);
 	await ctx.scroll('$kick:', 300);
 	await ctx.park(RIGHT_PARK.x, RIGHT_PARK.y);
 	await ctx.sleep(1500);
+	// From the top, as the take starts: the countdown plays under the title.
+	await ctx.seek(0);
+	ctx.songStart = Date.now();
 };
 
 exports.list = [
@@ -173,7 +168,7 @@ exports.list = [
 			await ctx.sleep(600);
 		},
 		run: async (ctx) => {
-			const { api, hover, click, drag, zoom, full, sleep, key, type, wheel, seek, SECTIONS, say, cmd, codeBox, text } = ctx;
+			const { api, hover, click, drag, zoom, full, sleep, key, type, wheel, say, cmd, codeBox, text } = ctx;
 			const knob = (nth) => ({ css: '.knob-cell:not([hidden]) .knob-dial', nth });
 			await steps(ctx, [
 				async () => {
@@ -209,10 +204,8 @@ exports.list = [
 					await cmd('workbench.action.focusActiveEditorGroup');
 				},
 				async () => {
-					await libraryHome(api ? ctx : ctx);
-					await hover({ css: '.arrange-seg', title: '^FINAL DROP' });
-					await seek(SECTIONS['FINAL DROP']);
-					await click({ css: '.arrange-seg', title: '^FINAL DROP' });
+					await libraryHome(ctx);
+					await hover({ css: '.arrange-bar' });
 					await sleep(600);
 					await click(panelTab('Devices'));
 					await zoom({ region: 'panel' }, 0);
@@ -275,16 +268,13 @@ exports.list = [
 	},
 	{
 		id: '04-browser',
-		song: TECHNO,
-		bar: 0,
 		before: async (ctx) => {
 			await libraryHome(ctx);
-			await ctx.scroll('// rolling hats', 300);
+			await ctx.scroll('// KICK - 4', 300);
 		},
 		run: async (ctx) => {
 			const { api, hover, click, drag, zoom, full, sleep, key, type, uri, text, codeBox, say } = ctx;
-			// The blank line above the rolling hats of the techno example: where a drop puts its new line.
-			const blank = '\n// rolling hats';
+			const blank = '\n// KICK - 4';
 			const dropInto = async (id, trim) => {
 				await api.browserMessage({ type: 'dragItem', id, trim });
 				return async (from) => {
@@ -402,7 +392,6 @@ exports.list = [
 	},
 	{
 		id: '05-editor',
-		song: TECHNO,
 		before: async (ctx) => {
 			await ctx.scroll('$snare:', 300);
 			await ctx.park(1500, 500);
@@ -419,8 +408,8 @@ exports.list = [
 					await click({ css: '.strdltn-act-m', nth: 1 });
 				},
 				async () => {
-					await ctx.scroll('const KICK =', 800);
-					await zoom({ box: await codeBox('const KICK =', 900, 360) }, 0);
+					await ctx.scroll('const KICK_VOL', 800);
+					await zoom({ box: await codeBox('const KICK_VOL', 900, 360) }, 0);
 					await drag({ css: '.cm-slider input', nth: 4 }, null, { steps: [{ x: 18, y: 0 }, { x: -10, y: 0 }] });
 					await sleep(1500);
 					await ctx.restore(ctx.original);
@@ -428,7 +417,7 @@ exports.list = [
 				async () => {
 					await ctx.scroll('$clap:', 800);
 					await zoom({ box: await codeBox('$clap:', 1100, 420) }, 0);
-					await click({ css: '.cm-line', has: '.room(.2).gain(DRUMS)', ibeam: true });
+					await click({ css: '.cm-line', has: '.gain(CLAP_VOL)', ibeam: true });
 					await key('End');
 					await type(')');
 					await sleep(400);
@@ -451,8 +440,6 @@ exports.list = [
 	},
 	{
 		id: '06-midi',
-		song: DEMO,
-		bar: DROP,
 		before: async (ctx) => {
 			await ctx.api.mixerShow([]);
 			await ctx.scroll('const KICK_VOL', 300);
@@ -541,9 +528,8 @@ exports.list = [
 					await cmd('strdltn.toggleMode');
 					await sleep(2000);
 					await ctx.play();
-					// A new start plays from bar 0, the COUNTDOWN: that was the quiet, half-time sound in the takes of
-					// 2026-11-29. Back to the DROP at once.
-					await ctx.seek(DROP);
+					// A new start plays from bar 0: back at once to where the song is on its clock.
+					await ctx.seek(ctx.songBar());
 					await click(panelTab('Faders'));
 					say(`07 back: ${JSON.stringify(await rpc('audioResume'))}`);
 					await sleep(3000);
@@ -555,14 +541,12 @@ exports.list = [
 			if (!api.sessions().some((s) => s.uri === uri.toString() && s.mode === 'editor')) {
 				await open();
 				await play();
-				await ctx.seek(DROP);
+				await ctx.seek(ctx.songBar());
 			}
 		},
 	},
 	{
 		id: '08-recording',
-		song: TECHNO,
-		bar: 0,
 		before: async (ctx) => {
 			await ctx.toasts(true);
 		},
@@ -616,7 +600,6 @@ exports.list = [
 	},
 	{
 		id: '09-help',
-		song: TECHNO,
 		before: async (ctx) => {
 			await ctx.api.browserStage({ controls: true, library: false, contents: true, reference: true });
 		},
@@ -647,10 +630,7 @@ exports.list = [
 	},
 	{
 		id: '10-end',
-		song: DEMO,
-		bar: DROP,
-		// Five seconds more than the voice: the stop comes about 4 s before the end, so the echo rings under the end card.
-		extra: 5,
+		// The scene lasts until the song ends on its own: the OUTRO's countdown, then "silence" and its echo.
 		before: async ({ cmd, vscode, ws, sleep }) => {
 			await cmd('workbench.view.explorer');
 			await cmd('revealInExplorer', vscode.Uri.file(path.join(ws, 'lib')));
@@ -658,7 +638,7 @@ exports.list = [
 			await sleep(800);
 		},
 		run: async (ctx) => {
-			const { hover, zoom, full, sleep, ws, api, seek, SECTIONS, cmd, click } = ctx;
+			const { hover, zoom, full, sleep, ws, api, cmd, click, say } = ctx;
 			const extra = path.join(ws, 'samples', 'zz-new-take.wav');
 			await steps(ctx, [
 				async () => {
@@ -678,16 +658,14 @@ exports.list = [
 					await sleep(2500);
 					await hover({ css: '.row', nth: 0 });
 				},
-				// The end (the maintainer, 2026-11-29): bar 12.1 of the demo, where the singer says "silence"; one bar
-				// later the song stops and its echo rings out under the end card.
 				async () => {
 					fs.rmSync(extra, { force: true });
 					await libraryHome(ctx);
 					await full();
 					await ctx.park(RIGHT_PARK.x, RIGHT_PARK.y);
-					await seek(SILENCE);
-					await sleep(ctx.BAR * 1000);
-					await cmd('strdltn.stop');
+					// The song ends by itself: the take waits for its last bar.
+					await ctx.until(() => ctx.songBar() >= SONG_END, 120000);
+					say(`10 song bar at the end: ${ctx.songBar().toFixed(2)}`);
 				},
 			]);
 		},

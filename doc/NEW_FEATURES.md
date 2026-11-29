@@ -248,19 +248,18 @@ What is left:
 
 ## 10. Advanced Sequencing, Melody/Drum Line Actions, MIDI Clips & Macros (`DAW-11`, `UX-9`, `#17`, `#18`)
 
-All sequencing devices open as bottom-panel `Devices` panels (or from line-action buttons beside
-`M / S / C` in the editor gutter), read calls via `src/shared/chains.ts`, and write clean,
-undoable Strudel mini-notation back into the song (Spikes Q1-Q2).
+The piano roll and the step sequencer with its Euclid ring are built (strdltn::Clip, "Clip editors" in
+`doc/ARCHITECTURE.md`): they open from the clip button beside `M / S / C`, read the part's string and write
+mini-notation back. What is left of this section writes into the same strings through the same writers
+(`src/shared/pianoroll.ts`, `src/shared/steps.ts`).
 
-- **Melody & Drum Rack line actions (`doc/TODO.md` #20):**
-  - **Melody button** on pitched lines (`note(...)`, `n(...).scale(...)`): opens a scale-fitted
-    piano roll that records quantized notes from MIDI keyboard or computer keyboard (absolute
-    `c3 e3 g3` or scale-relative `0 2 4`, replace/overdub, held notes `note@k`).
-  - **Drum Rack button** on drum lines (`s("bd sd hh")`, `.bank(...)`): 4x4 pad grid (C1 to
-    D#2), sample names, M/S/play per pad, customizable MIDI note map, and loop-record arm.
-- **Step Sequencer & Circular Euclidean Rhythm Ring:** 8/12/16/32-step grid with live playhead,
-  drag velocity (`.velocity(...)`), right-click step chance (`?`), and visual circular Euclid
-  ring writing `beat("0,4,8,11", 16)` or `.euclidRot(5, 16, 2)`.
+- **Recording into the piano roll (`doc/TODO.md` "Line actions: melody and drums", item 18):** a record button in
+  strdltn::Clip that takes notes from a MIDI keyboard or the computer keyboard, quantized to the snap, written
+  absolute or as scale degrees, replace or overdub.
+- **Drum Rack pads:** in the step sequencer's tab, a 4x4 pad grid (C1 to D#2), sample names, M/S/play per pad, a
+  MIDI note map that can be changed, and a loop-record arm that writes the hits into the rows.
+- **Per-step velocity in the step sequencer:** needs one `.velocity("...")` per row, so the rows must become separate
+  patterns (`stack(s("bd*4").velocity("..."), ...)`), or upstream gains a per-event velocity in mini-notation.
 - **Visual Breakbeat Slicer:** Waveform cut into 4/8/16 clickable/MIDI-mappable pads writing
   `.slice(8, "0 3 [2 2] 5 4 7 6 1")` or `.splice(...)`.
 - **Additional Phase 11 generators:** Chords/Arp (`chord(...).voicing().arp(...)`), Groove

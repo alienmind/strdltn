@@ -50,7 +50,7 @@ language of the Faders and Devices views).
 | Step | ID | What |
 |---|---|---|
 | 1 | DAW-10 | Arrangement view and session grid, from the song's `arrange()` sections. Built read-only (timeline, Session grid, quantized scene launch, M/S): waits for the integration test and the manual checks A1-A8. Editing the song from the view and export to `arrange()` are left (`doc/NEW_FEATURES.md` section 9) |
-| 2 | DAW-11 | Piano roll for pitched lines, step sequencer and Euclid ring for drum lines, writing mini-notation |
+| 2 | DAW-11 | Built: strdltn::Clip, a piano roll for melody parts and a step sequencer with an Euclid ring for drum parts, writing mini-notation ("Clip editors" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.clips`) and the manual checks P1-P13. Left: recording, drum pads, per-step drum velocity (`doc/NEW_FEATURES.md` section 10) |
 | 3 | 17, 18 | Render a pattern to `.mid`; record MIDI input into a pattern |
 | 4 | DAW-9 | Automation recording of sliders into `<song>.arrangement.json`, and its playback |
 | 5 | DAW-5, UX-9 | MIDI strips and cables in the Faders view; LFO drawer; macro knobs and slider snapshots |
@@ -72,7 +72,7 @@ language of the Faders and Devices views).
 | ID | What | State / Pointer |
 |---|---|---|
 | DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10), remainder**: the read-only view is built ("Arrangement view" in `doc/ARCHITECTURE.md`); left: editing clips and sections from the view, `*.arrangement.json` lanes, export to `arrange()`, launch quantization chooser | `doc/NEW_FEATURES.md` section 9 |
-| DAW-11 | **Advanced Sequencing & Melody/Drum Line Actions (Phase 11)**: piano roll & Drum Rack line actions, step sequencer + Euclid ring, Visual Breakbeat Slicer, chords/arp, groove, chance, echo, Visual LFO Drawer | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
+| DAW-11 | **Advanced Sequencing (Phase 11), remainder**: the piano roll, step sequencer and Euclid ring are built (strdltn::Clip); left: recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum velocity, Visual Breakbeat Slicer, chords/arp, groove, echo, Visual LFO Drawer | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
 | DAW-9 | **Performance & Automation Recording (Phase 9)**: Record Automation into `*.arrangement.json` with punch-in and cycle-accurate playback | Spikes A1, A2. `doc/NEW_FEATURES.md` section 9 |
 | 17 | **Render a pattern to MIDI (`.mid`)**: export song/chain to format-1 `.mid` | `doc/NEW_FEATURES.md` section 10 |
 | 18 | **Record MIDI into a pattern**: arm, count-in, quantize MIDI keyboard input into mini-notation | `doc/NEW_FEATURES.md` section 10 |
@@ -242,29 +242,23 @@ hub's), and asking Xfer again (decision 15) whether SHRUB can keep the FM-1's US
 
 ## Line actions: melody and drums
 
-Asked by the maintainer on 2026-11-22, to plan, not designed. More icons in the column of
-line actions (see "Line actions"), beside the knob button, on the lines they fit.
+Asked by the maintainer on 2026-11-22. The buttons, the piano roll and the step sequencer are built
+(strdltn::Clip, "Clip editors" in `doc/ARCHITECTURE.md`): a melody or drum part is recognized from its
+calls (`src/shared/clip.ts`), notes are written absolute or as scale degrees in the form the line
+uses, the snap starts at the line's own subdivision, and a part built by code (`irand`, `.rib(...)`,
+`stack(...)`) opens read-only with the reason. Left:
 
-- **Melody.** A line that plays notes (`note(...)`, `n(...)` with a `.scale(...)`, and
-  the like) gets a melody button. It opens a piano roll fitted to that line: its range,
-  its scale, its length in cycles. It listens to a MIDI keyboard and writes the notes it
-  hears into the line, quantized to the song's tempo, in the form the line already uses.
-  To discuss, and the maintainer wants options: notes written absolute (`c3 e3 g3`) or
-  relative to the scale of the line (`0 2 4` under `.scale("C:minor")`); what happens to
-  the notes already there (replace, overdub, a new variation); the quantize grid (a
-  sixteenth by default, or the line's own subdivision); a note held across a step.
-- **Drums.** A line that plays a drum kit (`s("bd sd hh")`, a `.bank(...)`) gets a drum
-  rack button. It opens a grid of pads as Live's Drum Rack (the maintainer's picture: four
-  by four, each pad named by its note, C1 to D#2, the sample's name on a pad that has one,
-  M and S and a play button on each). Each pad is mapped to a note of a MIDI controller,
-  and the mapping can be changed. Each rack has a record button: arm it, play the pads while
-  the song plays, and the hits are written into the line, quantized.
-- Goes with item 18 (record MIDI into a pattern) and `DAW-11` (`doc/NEW_FEATURES.md` section 10:
-  devices that write patterns from taps: drum pad, step sequencer, piano roll). Those are
-  the same need, reached from the line of code instead of from a device.
-- Open: how a line is recognized as a melody or a drum line (the parser of
-  `src/shared/chains.ts` reads calls already); a line with both; lines that build their
-  notes from functions (`irand`, `.rib(...)`), which a piano roll cannot write back into.
+- **Recording a melody.** A record button in the piano roll that listens to a MIDI keyboard and
+  writes the notes it hears into the line, quantized to the snap. To discuss, the maintainer wants
+  options: what happens to the notes already there (replace, overdub, a new variation). Goes with
+  item 18 (record MIDI into a pattern).
+- **Drum pads.** A grid of pads as Live's Drum Rack in the drum tab (the maintainer's picture: four
+  by four, each pad named by its note, C1 to D#2, the sample's name on a pad that has one, M and S
+  and a play button on each). Each pad is mapped to a note of a MIDI controller, and the mapping can
+  be changed. A record button: arm it, play the pads while the song plays, and the hits are written
+  into the rows, quantized.
+- A note held across a bar line, and per-step velocity of drums, are not written yet
+  (`doc/NEW_FEATURES.md` section 10).
 
 ## Keybindings in the Strudel editor
 

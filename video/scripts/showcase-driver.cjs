@@ -33,6 +33,9 @@ exports.run = async () => {
 		const t0 = Number(await wait('playing')) * 1000;
 		// No song started: nothing to follow.
 		if (!t0) throw new Error('the runner did not start the song');
+		// Opening the song from Songs left the Browser on its results: back to Controls and the Library, so the take
+		// shows the Library with all its categories (the maintainer, 2026-11-29).
+		await api.browserStage({ controls: true, library: true, contents: false, reference: false });
 		const at = async (bar) => {
 			const ms = t0 + bar * BAR - Date.now();
 			if (ms > 0) await sleep(ms);

@@ -163,7 +163,7 @@ the take into `tmp/showcase/`; `video/src/Showcase.tsx` puts it together (`pnpm 
 answers range requests, and Chrome plays the address inline (checked on 2026-11-28). A new take replaces the asset
 and the poster. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
-one take, because the knobs change the sound; the page laid out at 1920x1080 whatever the screen; a screenshot when
+one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`); a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 

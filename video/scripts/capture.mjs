@@ -209,7 +209,9 @@ function size() {
 	const script = [
 		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public struct PT { public int X, Y; } public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p); }'`,
 		'[W]::SetProcessDPIAware() | Out-Null',
-		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
+		// The Code.exe on our debugging port that owns a window: the process we started is only a launcher, and
+		// VS Code may replace its first window with the workspace's (the run of 2026-11-29 found a window of 0x0).
+		`$ids = (Get-CimInstance Win32_Process -Filter "Name='Code.exe'" | Where-Object { $_.CommandLine -match 'remote-debugging-port=${PORT}' }).ProcessId; $h = (Get-Process -Id $ids -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle`,
 		'[W]::ShowWindow($h, 9) | Out-Null',
 		`[W]::SetWindowPos($h, [IntPtr](-1), 0, 0, ${W + 16}, ${H + 8}, 0x40) | Out-Null`,
 		'[W]::SetForegroundWindow($h) | Out-Null',
@@ -551,8 +553,12 @@ const OPS = {
 process.on('unhandledRejection', (e) => console.log('[runner] error:', e?.stack ?? e));
 let tidying;
 try {
-	while (!(await workbench())) await sleep(500);
-	await sleep(2000);
+	// The workbench, there for 3 s in a row: VS Code may close its first window and open the workspace in another.
+	for (let steady = 0, waited = 0; steady < 6; waited++) {
+		steady = (await workbench()) ? steady + 1 : 0;
+		if (waited > 240) throw new Error('no steady VS Code window after 2 minutes');
+		await sleep(500);
+	}
 	if (locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it, keep the take window visible, and run again.');
 	size();
 	await attach();
@@ -576,6 +582,8 @@ try {
 	if (existsSync(join(signals, 'driver.log'))) console.log(readFileSync(join(signals, 'driver.log'), 'utf8'));
 } catch (error) {
 	console.log('[runner] error:', error?.stack ?? error);
+	// A failed capture must not go on to the render of whatever an older capture left (`pnpm promo` runs both).
+	process.exitCode = 1;
 } finally {
 	clearInterval(tidying);
 	wb?.close();

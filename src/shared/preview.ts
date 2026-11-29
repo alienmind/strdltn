@@ -13,7 +13,7 @@ const MAX_CYCLE_SECONDS = 4;
 
 export type PreviewPlan =
 	/** A sample file: drum machines, the project's samples, packs. `loop` for a one-cycle wavetable. */
-	| { kind: 'sample'; url: string; loop?: boolean; duration?: number }
+	| { kind: 'sample'; url: string; loop?: boolean; duration?: number; begin?: number; end?: number }
 	/** One of the plain waveforms of superdough. */
 	| { kind: 'oscillator'; wave: OscillatorType; duration?: number }
 	| { kind: 'noise'; color: 'white' | 'pink' | 'brown'; duration?: number }
@@ -68,4 +68,13 @@ export function previewPlan(sound: SoundInfo | undefined, index: number): Previe
 	if (sound.type === 'soundfont') return { kind: 'superdough', name: sound.name, index, pitched: true };
 	if (sound.type === 'sample') return { kind: 'superdough', name: sound.name, index, pitched: false };
 	return undefined;
+}
+
+/**
+ * The share of a slice of `sliceSeconds` that a preview of `playSeconds` plays. The waveform's
+ * playhead runs over that share: over the whole slice it ran too fast on long samples.
+ */
+export function playedShareOf(sliceSeconds: number, playSeconds: number): number {
+	if (!(sliceSeconds > 0) || !(playSeconds > 0)) return 1;
+	return Math.min(1, playSeconds / sliceSeconds);
 }

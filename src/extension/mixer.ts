@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
-import { duckEdits, type Edits, gainEdit, labelEdit, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
-import type { ControlsState, FromControls, TransportAction } from '../shared/controls';
+import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
+import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import { diffText, type ScopeFrame } from '../shared/protocol';
@@ -27,8 +27,18 @@ export interface MixerActions {
 	busy(document: vscode.TextDocument): { recording: boolean; rendering: boolean };
 	/** What Music Controls show changed. */
 	controls(state: ControlsState): void;
+	/** Master safety limiter toggled in Controls. */
+	setLimiter?(on: boolean): void;
+	/** Whether the Master safety limiter is currently enabled. */
+	limiterEnabled?(): boolean;
+	/** Whether the active document currently has an evaluation error. */
+	hasError?(document: vscode.TextDocument): boolean;
+	/** Seeks the active document's playing engine to `cycle`. */
+	seek?(document: vscode.TextDocument, cycle: number): void;
 	/** A Browser item was dropped onto the Mixer to append as a new chain. */
 	dropItem?(document: vscode.TextDocument, info: { id?: string; index?: number; text?: string }): Promise<void>;
+	/** The pointer came into the Mixer's strips: the drop relay of the Browser decides whether it was a drop. */
+	pointerEntered?(document: vscode.TextDocument): void;
 }
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
@@ -120,6 +130,14 @@ export class MixerView implements Surface {
 		return { song: this.document && vscode.workspace.asRelativePath(this.document.uri), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopeFrames, lastScopes: this.lastScopes, meterPeaks: { ...this.meterPeaks } };
 	}
 
+	/** A message as the Mixer's page would send it. For the integration test. */
+	receive(message: FromMixer): void {
+		this.handle(message);
+	}
+
+	/** What Music Controls were sent last. For the integration test. */
+	lastControls?: ControlsState;
+
 	/** Unfolds the named strips and folds the others, and returns what the page reports after it has drawn. */
 	async show(unfold: string[]): Promise<Extract<FromMixer, { type: 'state' }> | undefined> {
 		// A view that was just opened reports its first draw, before the model arrives. Wait for
@@ -144,6 +162,15 @@ export class MixerView implements Surface {
 	 */
 	control(message: FromControls): void {
 		if (message.type === 'tempo') return void this.setTempo(message.bpm);
+		if (message.type === 'limiter') {
+			this.actions.setLimiter?.(message.on);
+			this.sendControls();
+			return;
+		}
+		if (message.type === 'seek') {
+			if (this.document) this.actions.seek?.(this.document, message.cycle);
+			return;
+		}
 		if (!this.document) return;
 		if (message.action === 'undo' || message.action === 'redo') return void this.stepHistory(message.action);
 		this.actions.transport(this.document, message.action);
@@ -186,20 +213,52 @@ export class MixerView implements Surface {
 		this.sendControls();
 	}
 
-	/** What Music Controls show. Sent on every change of the song, its model or its playing. */
+	/** Latest scheduler clock snapshot of the active song for the Browser Transport HUD. */
+	private clock?: ClockSnapshot;
+
+	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
+		if (document !== this.document) return;
+		this.clock = clock;
+		this.sendControls();
+	}
+
+	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
+
+	/**
+	 * The song's arrangement, parsed once per version of the document. The clock comes every
+	 * 400 ms while a song plays, and each one parsed the whole song with acorn again.
+	 */
+	private arrangementOf(document: vscode.TextDocument): ReturnType<typeof parseArrangement> {
+		const uri = document.uri.toString();
+		const cached = this.arrangementCache;
+		if (cached && cached.uri === uri && cached.version === document.version) return cached.value;
+		const value = parseArrangement(lf(document.getText()));
+		this.arrangementCache = { uri, version: document.version, value };
+		return value;
+	}
+
+	/** What Music Controls show. Sent on every change of the song, its model, clock, or playing state. */
 	private sendControls(): void {
 		const song = this.document?.uri.path.split('/').pop();
 		const busy = this.document ? this.actions.busy(this.document) : { recording: false, rendering: false };
 		const stack = this.document ? this.stackOf(this.document) : undefined;
-		this.actions.controls({
+		const arrangement = this.document ? this.arrangementOf(this.document) : { sections: [] };
+		const hasError = !!this.error || (this.document ? !!this.actions.hasError?.(this.document) : false);
+		this.lastControls = {
 			song,
 			known: !!this.model,
 			tempo: this.model?.tempo && { bpm: this.model.tempo.bpm },
 			playing: this.playing,
+			error: hasError,
 			...busy,
 			canUndo: stack?.canUndo() ?? false,
 			canRedo: stack?.canRedo() ?? false,
-		});
+			clock: this.playing ? this.clock : undefined,
+			lengthCycles: arrangement.lengthCycles,
+			sections: arrangement.sections,
+			limiter: this.actions.limiterEnabled?.() ?? false,
+		};
+		this.actions.controls(this.lastControls);
 	}
 
 	private handle(message: FromMixer): void {
@@ -230,11 +289,24 @@ export class MixerView implements Surface {
 			}
 			case 'toggle':
 				return void this.toggle(message.chain, message.button);
+			case 'setColor': {
+				if (!this.document) return;
+				const text = lf(this.document.getText());
+				return void this.write(this.document, text, colorEdit(text, message.chain, message.color));
+			}
+			case 'assignColors': {
+				if (!this.document) return;
+				const text = lf(this.document.getText());
+				return void this.writeAll(this.document, text, { edits: assignMissingColorEdits(text) });
+			}
 			case 'duck':
 			case 'unduck':
 				return void this.handleAsync(message);
 			case 'dropItem':
 				if (this.document) void this.actions.dropItem?.(this.document, message);
+				return;
+			case 'pointerEnter':
+				if (this.document && message.onStrips) this.actions.pointerEntered?.(this.document);
 				return;
 			case 'state':
 				this.lastState = message;
@@ -351,6 +423,7 @@ export class MixerView implements Surface {
 	setPlaying(document: vscode.TextDocument, on: boolean): void {
 		if (document !== this.document) return;
 		this.playing = on;
+		if (!on) this.clock = undefined;
 		this.post({ type: 'playing', on });
 		this.sendControls();
 	}

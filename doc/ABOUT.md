@@ -19,36 +19,53 @@ it, in the manner of Ableton Live: a browser of every
 sound, synth, FM-1 firmware, snippet, song and function, a mixer and music controls for the
 song you play, and your music as plain files in a project.
 
-![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Mixer with level meters and sidechain cables below](screenshot-overview.png)
+![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](screenshot-overview.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-overview.png
   File: doc/screenshot-overview.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: template/demo.strudel open in the Strudel editor and actively playing.
+  Workspace / Song: music/demo.strudel open in the Strudel editor and actively playing.
   UI State:
     - Left side bar: [str]dltn Browser visible with Controls pane open at top (Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, search box, preview speaker, 7 color dots, Built-in), Library/Contents showing Drums or Sounds with rows and tag chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes/visuals, inline sliders, note outlines active, and knob buttons in the left gutter.
-    - Bottom panel: Mixer tab active showing Master strip first, then song strips (with bass unfolded to show inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain ducking cables.
+    - Bottom panel: Faders tab active showing Master strip first, then song strips (with bass unfolded to show inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain ducking cables.
     - Status bar right: "strdltn: playing".
-  Must show: All three main regions (4-pane Browser, Strudel editor with live visuals, Mixer with meters and cables) clearly legible in one window.
+  Must show: All three main regions (4-pane Browser, Strudel editor with live visuals, Faders with meters and cables) clearly legible in one window.
 -->
 
 [Download the latest release](https://github.com/alienmind/strdltn/releases/latest) | [User manual (PDF)](https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf) | [Source on GitHub](https://github.com/alienmind/strdltn)
+
+## Demo video
+
+A song made in [str]dltn Live[code], played from start to end in one take: the editor follows
+each section, the Faders view opens, MIDI knobs turn the bass and a DJ filter, and a VIBE FM firmware
+plays the final drop. Recorded in November 2026, before the Browser got its current panes.
+
+<video controls preload="metadata" playsinline poster="screenshot-showcase.png" width="100%" src="https://github.com/alienmind/strdltn/releases/download/v0.5.0/strdltn-showcase.mp4">
+  <a href="https://github.com/alienmind/strdltn/releases/download/v0.5.0/strdltn-showcase.mp4">Watch the demo video (MP4, 3 min 26 s)</a>
+</video>
+<!-- VIDEO SPEC: the showcase take of doc/VIDEO.md ("Showcase"), 1280x720 H.264 with the moov atom first
+  (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.5.0. The address plays inline in a <video> tag
+  (checked in Chrome on 2026-11-28: GitHub answers range requests). The poster is doc/screenshot-showcase.png, a
+  frame at 2:30 of the take; the home page copies it beside the page with the other pictures.
+-->
 
 Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Code and
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
 
-> **Version 0.5.1**: unified **Plugins > FM-1 Synths** catalog (`Installed` / `Available`)
-> with direct downloads, batch **Download all**, centered preloaded screens, **VIBE FM**
-> (`.wasm`, including native **SHRUB (WASM)**), real **FM-1** `.fwsc` firmwares (browser
-> `fm1-emu` and native `fm1-live`), Hardware MIDI profiles, and experimental USB-MIDI SysEx
-> flashing; the unified 4-pane Browser with Controls, Back/Forward history, song Undo/Redo,
-> single-click previews for every sound/synth/firmware, and full drag-to-insert into both
-> editors and the Mixer; plus `M` / `S` / `C` line controls in both the Strudel and native
-> VS Code editors. Version 0.5.0 brought MIDI knobs on sliders, the Master strip, and the
-> user manual; 0.4 brought desktop MIDI, recording/rendering to `.wav`/`.mp3`, and level
-> meters; 0.3 brought the Devices view; 0.2 the Mixer and Library. See "What is missing" at
-> the end.
+> **Version 0.6.0**: a visual overhaul and less on screen. Track colors shared by the code
+> and the **strdltn::Faders** panel (the Mixer, renamed: it holds every fader of a song), solid
+> sidechain cables in the color of the part they duck, a **Filter** popup for the Browser's tags,
+> a transport with bar and beat, tap tempo, a master limiter and a song bar you can click to
+> jump, sample waveforms you can trim and drag in, a full-screen **Synths Gallery**, a
+> **Welcome** tab, the visuals of the native editor in their own **strdltn::Visuals** tab, the
+> Devices panel as a grid of knobs with search and groups, real screen pictures for every FM-1
+> synth, and Strudel's effects (`lpf`, `room`, `pan`, `gain`...) on firmware lines. The music
+> folder is now `music/`, with a clean "Strudel" VS Code profile, and our panels step aside
+> while you write other code. Version 0.5.1 brought the unified FM-1 Synths catalog with real
+> `.fwsc` firmwares; 0.5.0 MIDI knobs on sliders and the user manual; 0.4 desktop MIDI,
+> recording and level meters; 0.3 the Devices view; 0.2 the Faders view and the Library. See
+> "What is missing" at the end.
 
 > **M-VAVE FM-1, VIBE FM (.wasm) and real FM-1 (.fwsc) firmwares.** Got an FM-1? Play it
 > over desktop MIDI with built-in Hardware profiles (**SHRUB** with CC 74 cutoff, CC 16-19
@@ -84,7 +101,7 @@ it because the scope grew beyond a VS Code extension.
 - Ctrl+. stops the song in front. Press it again to stop a song that plays in another
   tab. "strdltn: Stop all" stops every song.
 
-**Mixer and Music Controls**
+**Faders and Music Controls**
 
 - A mixer in the bottom panel: the Master strip first, then one strip per part of the song
   (`$kick:`, `bass:`), side by side as in the Session view of Live. A song or snippet
@@ -98,21 +115,21 @@ it because the scope grew beyond a VS Code extension.
   cable off to stop. The code gets the `.duck()` and `.orbit()` for it.
 - Music Controls in the top Controls pane of the Browser: Play, Stop, Record, Render, song
   Undo and Redo, and the BPM of the song. Type a BPM to set it, double click for Strudel's 120.
-- Drag any instrument from the Browser onto the Mixer strip area to append a new strip.
-- The Mixer can float in a window of its own, and comes to the front when a song plays.
+- Drag any instrument from the Browser onto the Faders view strip area to append a new strip.
+- The Faders view can float in a window of its own, and comes to the front when a song plays.
 - Level meters on every strip and on the Master, with the peak in dB.
 - Record what you hear, or render the whole song, to `.wav` and `.mp3` next to it.
 
 **MIDI**
 
 - Line actions (`M` / `S` / `C`) left of the line numbers in the Strudel editor (Mute,
-  Solo, and MIDI Capture with tooltips), plus a knob button under every fader of the Mixer.
+  Solo, and MIDI Capture with tooltips), plus a knob button under every fader of the Faders view.
   Click `C` (it turns red), turn a knob on your controller (it turns green): that knob now
   moves the slider, the sound and the number in the code. It takes over once it reaches the
   slider's value, and a dim second handle on the fader shows where your knob is until then.
 - The mapping is plain code, `.knob(74)` after the slider, so it stays with the song. On
   strudel.cc the song plays without the knob.
-- "Show MIDI Mappings" in the Mixer lists every knob with its line of code; "Reset MIDI
+- "Show MIDI Mappings" in the Faders view lists every knob with its line of code; "Reset MIDI
   Mappings" removes them all.
 - `.midi('device')` plays a synth or a drum machine in time with the sound; `midin()` and
   `midikeys()` read a controller or a keyboard. The Library lists your devices. Desktop
@@ -132,7 +149,7 @@ it because the scope grew beyond a VS Code extension.
   waves, soundfonts, `supersaw`, `zzfx`, VIBE `.wasm`, emulated `.fwsc`, and hardware MIDI
   profiles), even with no song open, for 1 loop with a smooth fade-out and clean disposal.
 - Drag and drop from the Browser into the editor to expand a full playable `$name:` line
-  (or append an effect onto an existing chain), or onto the Mixer to append a new strip.
+  (or append an effect onto an existing chain), or onto the Faders view to append a new strip.
 - Two buttons on each sound: one types its code at the cursor, one plays it.
 - The list is there as soon as VS Code starts, before you open a song.
 - Your own samples: audio files in a `samples/` folder are sounds, with no setup. New
@@ -166,13 +183,13 @@ it because the scope grew beyond a VS Code extension.
 the same editor and engine as on strudel.cc, and new Strudel features arrive with a
 version bump.
 
-### The Mixer
+### The Faders view
 
-![The Mixer: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](screenshot-music.png)
+![The Faders view: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](screenshot-music.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-music.png
   File: doc/screenshot-music.png (shared with README.md).
-  Capture: Cropped Mixer bottom panel (~1440x360).
-  Workspace / Song: template/demo.strudel playing.
+  Capture: Cropped Faders bottom panel (~1440x360).
+  Workspace / Song: music/demo.strudel playing.
   UI State:
     - Left utility column visible (blue > and < unfold/fold buttons, Reset MIDI Mappings, Show MIDI Mappings, Show MIDI Routing).
     - Master strip first with active stereo green meter and peak dB readout.
@@ -180,12 +197,12 @@ version bump.
   Must show: Master strip, unfolded inner blue faders, stereo level meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
 -->
 
-The bottom panel has a tab called Mixer. It shows the song in front: the Master first,
+The bottom panel has a tab called Faders. It shows the song in front: the Master first,
 then a strip for each part, with its fader on a level meter, M and S, a knob button under
 every fader, and orange cables for the sidechain. Drag from the jack at the foot of a strip
 onto another strip and the first ducks the second; the code gets `.duck("2")` and, if
 needed, an `.orbit()` of its own for the target. Drop any instrument from the Browser onto
-the Mixer strip area to append a new strip. Every change is an edit of the song, so
+the Faders view strip area to append a new strip. Every change is an edit of the song, so
 Undo takes it back and the song stays plain Strudel.
 
 ### MIDI knobs
@@ -193,7 +210,7 @@ Undo takes it back and the song stays plain Strudel.
 Every slider of a song can follow a knob of your MIDI controller. Click the small knob
 beside its line, or under its fader: it turns red while it listens. Turn a knob and it turns
 green, and the code says `.knob(74)`. From then on the knob moves the slider, the sound, the
-number in the code and the fader in the Mixer. A knob that sits somewhere else waits until
+number in the code and the fader in the Faders view. A knob that sits somewhere else waits until
 it reaches the slider's value, so the sound never jumps; a dim handle on the fader shows
 where it is meanwhile.
 
@@ -203,7 +220,7 @@ where it is meanwhile.
 <!-- SCREENSHOT SPEC: doc/screenshot-fm1-synths.png
   File: doc/screenshot-fm1-synths.png (shared with README.md).
   Capture: Cropped Browser side bar (~360px wide, full height) showing Plugins > FM-1 Synths.
-  Workspace / Song: template/ workspace open.
+  Workspace / Song: music/ workspace open.
   UI State:
     - Controls pane open at top; Contents showing Plugins > FM-1 Synths with Runtime chips (Runtime/VIBE WASM, Runtime/FM-1 Emulated, Runtime/Hardware MIDI), rows with color-coded WASM (green), FWSC (orange) and MIDI (purple) badges and VIBE screen thumbnails.
     - SHRUB (FM-1 Hardware) selected with Details showing CC 74 / CC 16-19 and the "Editor..." button.
@@ -214,7 +231,7 @@ where it is meanwhile.
 <!-- SCREENSHOT SPEC: doc/screenshot-devices.png
   File: doc/screenshot-devices.png (shared with README.md).
   Capture: Cropped bottom panel (Devices tab) (~1440x420).
-  Workspace / Song: template/examples/07-vibefm1-obervave.strudel open and playing.
+  Workspace / Song: music/examples/07-vibefm1-obervave.strudel open and playing.
   UI State:
     - Bottom panel switched to Devices showing at least two OBERVAVE panels (orbit 2 bass and orbit 3 pad).
   Must show: Live 480x320 firmware displays, F1 to F6 soft keys underneath, parameter sliders on the right, and fold/maximize/pop-out header buttons.
@@ -238,7 +255,7 @@ for bricked or damaged hardware.
 <!-- SCREENSHOT SPEC: doc/screenshot-browser.png
   File: doc/screenshot-browser.png (shared with README.md).
   Capture: Cropped Browser side bar (~320-360px wide, ~750-900px tall).
-  Workspace / Song: template/ workspace open.
+  Workspace / Song: music/ workspace open.
   UI State:
     - Four stacked pane headers visible inside the Browser view: Controls (open), Library (showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, sound rows and Details pane at bottom), and Reference (collapsed at bottom).
     - Controls pane shows Play, Stop, Record, Render, Undo, Redo, BPM, Back/Forward arrows beside Search and speaker preview toggle, and the 7 color dots + Built-in button.
@@ -250,7 +267,7 @@ Back/Forward history, search, preview toggle, colors and Built-in filter), **Lib
 **Contents** (**Results** while searching), and **Reference**. Single-click any sound or
 synth to hear a 1-loop preview with smooth fade-out, even with no song open. Drag any row
 into the editor to insert a full playable `$name:` line (or an effect onto an existing
-chain), or drop it onto the Mixer to add a strip.
+chain), or drop it onto the Faders view to add a strip.
 
 Your own samples need no setup. Put audio files in a `samples/` folder:
 
@@ -305,21 +322,21 @@ One button in the title bar switches a file between two editors:
   other extensions. Press play there and a **stage** opens beside the
   code.
 
-![The native VS Code editor with the stage below it showing named visuals, and the Mixer in the bottom panel](screenshot-stage.png)
+![The native VS Code editor with the stage below it showing named visuals, and the Faders view in the bottom panel](screenshot-stage.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-stage.png
   File: doc/screenshot-stage.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: template/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
+  Workspace / Song: music/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
   UI State:
     - Top editor group: native VS Code editor showing Strudel code with syntax highlighting and knob icons in the gutter left of line numbers.
     - Lower editor group: Stage panel showing live named visuals/scopes (each labeled from its chain or comment).
-    - Bottom panel: Mixer visible with live meters and strips.
-  Must show: Native VS Code editor on top, Stage with named scopes underneath, Mixer at the bottom.
+    - Bottom panel: Faders visible with live meters and strips.
+  Must show: Native VS Code editor on top, Stage with named scopes underneath, Faders at the bottom.
 -->
 
 The stage shows the visuals of the song. Each one is named from your code: the name of
 the pattern (`$kick:`), the name of a variable, the comment above the line, or the code
-itself. The sliders are in the Mixer.
+itself. The sliders are in the Faders view.
 
 ### Hydra visuals
 
@@ -330,7 +347,7 @@ the visuals draw behind your code, driven by your pattern.
 <!-- SCREENSHOT SPEC: doc/screenshot-hydra.png
   File: doc/screenshot-hydra.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
+  Workspace / Song: music/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
   UI State:
     - Strudel editor focused and playing so Hydra canvas renders vivid geometric/shader shapes behind the code text.
     - Code text legible over the Hydra background; active notes outlined.
@@ -354,7 +371,7 @@ the visuals draw behind your code, driven by your pattern.
 
 1. Open [github.com/alienmind/strdltn](https://github.com/alienmind/strdltn).
 2. Press **Code**, then **Codespaces**, then `...` and **New with options**.
-3. Choose the configuration **[str]dltn Live[code] template (released extension)** and create it.
+3. Choose the configuration **[str]dltn Live[code] music (released extension)** and create it.
 4. Open `demo.strudel`, click in the code and press **Ctrl+Enter**.
 
 The sound comes out of your browser.
@@ -386,7 +403,7 @@ On a Mac use Cmd in place of Ctrl. The [user manual](https://github.com/alienmin
 
 - MIDI in Codespaces. VS Code does not let an extension's page use MIDI, so MIDI goes
   through the part of the extension that runs on your machine. In a Codespace that part
-  runs in the cloud and cannot see your devices. MIDI devices are not in the Mixer yet.
+  runs in the cloud and cannot see your devices. MIDI devices are not in the Faders view yet.
 - The sound stops when you switch between the two editors.
 - Playing notes are not outlined in the native editor.
 - No completion or documentation on hover in the code yet. The Reference lists the

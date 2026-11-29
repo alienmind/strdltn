@@ -39,6 +39,10 @@ export interface ViewDevice extends DeviceInfo {
 	/** Which engine runs it: an id the host gives each one. */
 	engine: string;
 	song: string;
+	/** Track color (`#rrggbb`) of the owning chain in the song, when matched. */
+	color?: string;
+	/** Owning chain name in the song, when matched. */
+	chainName?: string;
 }
 
 export type ToDevices =
@@ -56,5 +60,9 @@ export type FromDevices =
 	| ({ type: 'request'; engine: string } & DeviceRequest)
 	/** Take a device out of the view into an editor tab. */
 	| { type: 'takeOut'; engine: string; key: string }
-	| { type: 'state'; panels: { key: string; open: boolean; frames: number }[] }
+	/** Copies a `.vp(id, val)` snippet to the clipboard from a knob context menu. */
+	| { type: 'copyText'; text: string }
+	/** Inserts a `.vp(id, slider(...))` snippet into the active editor from a knob context menu. */
+	| { type: 'insertText'; text: string }
+	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[] }
 	| { type: 'log'; message: string };

@@ -1,5 +1,7 @@
 # CLAUDE.md - working rules for agents in this repo
 
+@AGENTS.md
+
 This file is enough to start work in a new session. The first part, "Handover", is
 about this project and is kept current. Everything after it is house rules that would
 fit any project.
@@ -44,9 +46,9 @@ the plan for the local model.
 | `pnpm build`, `pnpm typecheck` | After every change |
 | `pnpm test:unit` | Fast. After every change |
 | `pnpm test:quick` | The integration test without the long parts, silent, about 5 minutes. Not during the work: see below |
-| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of `template/`, and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
+| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of `music/`, and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
 | `pnpm promote` | Installs a build into the maintainer's own VS Code. Only on request |
-| `pnpm reference`, `pnpm tutorial` | Write `template/reference/` again from upstream. After a Strudel update |
+| `pnpm reference`, `pnpm tutorial` | Write `music/reference/` again from upstream. After a Strudel update |
 
 When the integration test runs: only when a pull request is about to be opened or
 finished for the maintainer to merge, as the last check, and then once. Not after each
@@ -59,9 +61,9 @@ What to know about the real test:
   at the machine.
 - Do not build while it runs. A build empties `dist/`, and the test window loads from
   there.
-- It writes screenshots to `tmp/shots/`. Look at them: they are how we see the UI.
+- It writes screenshots to `.strdltn/tmp/shots/`. Look at them: they are how we see the UI.
 - It records, it does not assert. Read the JSON.
-- `template/demo.strudel` is the maintainer's own song and the subject of the test. Do
+- `music/demo.strudel` is the maintainer's own song and the subject of the test. Do
   not replace it with another one.
 
 ### Standing instructions from the maintainer
@@ -97,6 +99,11 @@ What to know about the real test:
   or merging superseded ones, and removing items once verified) without tying entries to a
   branch name, so the file carries cleanly across merges and the maintainer can batch many
   feature branches into a single manual test pass.
+- **Stay harness-agnostic.** Canonical AI assistant rules live in `AGENTS.md` and `CLAUDE.md`
+  (and `music/AGENTS.md` + `music/.agents/skills/` for music projects). Any
+  harness-specific file (`GEMINI.md`, `.github/copilot-instructions.md`,
+  `.github/instructions/*.instructions.md`, `.claude/skills/*`) must stay a thin `@`
+  reference with no duplicated rules.
 
 ### What VS Code does that is easy to forget
 
@@ -170,10 +177,10 @@ Do NOT re-explain how the host application works. Example of the whole thing:
 >
 > Expected still broken: sound stops when the tab is hidden.
 
-## Scratch work goes in `tmp/`
+## Scratch work goes in `.strdltn/tmp/`
 
 Anything exploratory - a standalone spike, a scratch harness, a dump you are reading
-once - goes under `tmp/`, which is gitignored. Not the repo root.
+once - goes under `.strdltn/tmp/`, which is gitignored. Not the repo root.
 
 A spike that answered its question is DELETED once the answer is written down (in
 `doc/ARCHITECTURE.md` or `doc/DRAWER_OF_FAILED_IDEAS.md`). The finding is what has

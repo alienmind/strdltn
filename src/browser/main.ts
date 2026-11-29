@@ -6,7 +6,7 @@
 // an extension no way to fold one of its views (measured in 1.147). See "Browser" in doc/ARCHITECTURE.md.
 import './browser.css';
 import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
-import { CATEGORIES, type CatalogItem, COLOR_COUNT, colorsOf, emptyUserIndex, inCategory, opens, parentOf, PLACES, type SavedSearch, tagsOf, type UserIndex } from '../shared/catalog.ts';
+import { CATEGORIES, type CatalogItem, COLOR_COUNT, colorsOf, emptyUserIndex, inCategory, opens, parentOf, PLACES, type SavedSearch, soundCode, tagsOf, type UserIndex } from '../shared/catalog.ts';
 import { DROP_MIME, dropLine } from '../shared/drop.ts';
 import { BrowserHistory, type BrowserHistoryState, type BrowserSnapshot, describeSnapshot } from '../shared/history.ts';
 import { chipGroups, filterItems, groupItems } from '../shared/search.ts';
@@ -14,6 +14,7 @@ import { TAG_GROUPS } from '../shared/tags.ts';
 import { createControls } from './controls.ts';
 import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
+import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 const vscode = acquireVsCodeApi();
@@ -37,6 +38,8 @@ interface Saved {
 	/** Tree rows the user unfolded: a category id, or `<category>|<group>` is never needed. */
 	tree?: string[];
 	history?: BrowserHistoryState;
+	/** Persisted left column width ratio (0.25..0.65) in two-column split mode. */
+	splitRatio?: number;
 }
 
 /** The four panes of the view. */
@@ -58,6 +61,26 @@ let results: CatalogItem[] = [];
 const selection = new Set<string>();
 let cursor = -1;
 let anchor = -1;
+/** Row currently previewing, for the animated mini-EQ indicator. */
+let previewingKey: string | undefined;
+let previewingTimer: ReturnType<typeof setTimeout> | undefined;
+/** Per-row `.begin()`/`.end()` trim range adjusted in the Details waveform. */
+const trims = new Map<string, TrimRange>();
+let disposeWaveform: (() => void) | undefined;
+
+function setPreviewing(key: string | undefined, ms = 2200): void {
+	clearTimeout(previewingTimer);
+	previewingKey = key;
+	drawRows();
+	if (key) {
+		previewingTimer = setTimeout(() => {
+			if (previewingKey === key) {
+				previewingKey = undefined;
+				drawRows();
+			}
+		}, ms);
+	}
+}
 
 const panes: BrowserPanes = {
 	controls: saved?.panes?.controls ?? true,
@@ -82,7 +105,16 @@ const record = (options?: { replace?: boolean }) => {
 	if (!options?.replace) lastSearchAt = 0;
 	history.push(snapshot(), options);
 };
-const keep = () => vscode.setState({ sections, headings, chipsOpen: [...chipsOpen], panes, tree: [...tree], history: history.toState() } satisfies Saved);
+const DEFAULT_SPLIT_RATIO = 0.42;
+/** Below this sidebar width (px), collapse two-column split back to stacked accordion. */
+// Two columns only where both can show names: at 280 px a 300 px side bar (VS Code's
+// default) split, and the Library cut every name to "So..." and "Dr..." (UX review, 2026-11-29).
+const SPLIT_MIN_WIDTH = 440;
+let splitRatio = typeof saved?.splitRatio === 'number' ? Math.max(0.25, Math.min(0.65, saved.splitRatio)) : DEFAULT_SPLIT_RATIO;
+let isSplit = false;
+
+const keep = () =>
+	vscode.setState({ sections, headings, chipsOpen: [...chipsOpen], panes, tree: [...tree], history: history.toState(), splitRatio } satisfies Saved);
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
 	const node = document.createElement(tag);
 	if (className) node.className = className;
@@ -112,8 +144,8 @@ const app = document.getElementById('app')!;
 app.hidden = true;
 
 /** A pane: a header like a VS Code section, and a body. */
-function pane(id: Pane, title: string): { box: HTMLElement; head: HTMLElement; title: HTMLElement; count: HTMLElement; body: HTMLElement } {
-	const box = app.appendChild(el('div', `pane pane-${id}`));
+function pane(parent: HTMLElement, id: Pane, title: string): { box: HTMLElement; head: HTMLElement; title: HTMLElement; count: HTMLElement; body: HTMLElement } {
+	const box = parent.appendChild(el('div', `pane pane-${id}`));
 	const head = box.appendChild(el('div', 'pane-head'));
 	head.tabIndex = 0;
 	head.innerHTML = icon('chevron');
@@ -129,10 +161,75 @@ function pane(id: Pane, title: string): { box: HTMLElement; head: HTMLElement; t
 	const body = box.appendChild(el('div', 'pane-body'));
 	return { box, head, title: name, count, body };
 }
-const controlsPane = pane('controls', 'Controls');
-const libraryPane = pane('library', 'Library');
-const contentsPane = pane('contents', 'Contents');
-const referencePane = pane('reference', 'Reference');
+const controlsPane = pane(app, 'controls', 'Controls');
+const columns = app.appendChild(el('div', 'browser-columns'));
+const leftCol = columns.appendChild(el('div', 'col-left'));
+const splitter = columns.appendChild(el('div', 'col-splitter'));
+splitter.title = 'Drag to resize columns. Double-click to reset';
+const rightCol = columns.appendChild(el('div', 'col-right'));
+const libraryPane = pane(leftCol, 'library', 'Library');
+const referencePane = pane(leftCol, 'reference', 'Reference');
+const contentsPane = pane(rightCol, 'contents', 'Contents');
+
+function applySplitLayout(): void {
+	isSplit = app.clientWidth >= SPLIT_MIN_WIDTH;
+	columns.classList.toggle('split', isSplit);
+	if (isSplit) {
+		const leftOpen = panes.library || panes.reference;
+		const rightOpen = panes.contents;
+		leftCol.classList.toggle('collapsed', !leftOpen);
+		rightCol.classList.toggle('collapsed', !rightOpen);
+		splitter.hidden = !leftOpen || !rightOpen;
+		if (leftOpen && rightOpen) {
+			leftCol.style.width = `${Math.round(splitRatio * 1000) / 10}%`;
+		} else {
+			leftCol.style.width = '';
+		}
+	} else {
+		leftCol.classList.remove('collapsed');
+		rightCol.classList.remove('collapsed');
+		splitter.hidden = true;
+		leftCol.style.width = '';
+	}
+}
+
+splitter.addEventListener('pointerdown', (event) => {
+	if (event.button !== 0 || !isSplit) return;
+	event.preventDefault();
+	splitter.setPointerCapture(event.pointerId);
+	splitter.classList.add('dragging');
+	const startX = event.clientX;
+	const startW = leftCol.getBoundingClientRect().width;
+	const totalW = columns.getBoundingClientRect().width || 1;
+	const move = (e: PointerEvent) => {
+		const nextW = Math.max(110, Math.min(totalW - 140, startW + (e.clientX - startX)));
+		splitRatio = Math.max(0.25, Math.min(0.65, nextW / totalW));
+		leftCol.style.width = `${Math.round(splitRatio * 1000) / 10}%`;
+		drawRows();
+	};
+	const end = () => {
+		splitter.classList.remove('dragging');
+		splitter.removeEventListener('pointermove', move);
+		splitter.removeEventListener('pointerup', end);
+		splitter.removeEventListener('pointercancel', end);
+		keep();
+	};
+	splitter.addEventListener('pointermove', move);
+	splitter.addEventListener('pointerup', end);
+	splitter.addEventListener('pointercancel', end);
+});
+splitter.addEventListener('dblclick', () => {
+	splitRatio = DEFAULT_SPLIT_RATIO;
+	keep();
+	applySplitLayout();
+	drawRows();
+});
+new ResizeObserver(() => {
+	const wasSplit = isSplit;
+	applySplitLayout();
+	if (wasSplit !== isSplit) drawPanes();
+	drawRows();
+}).observe(app);
 // Controls pane: Music Controls (centered BPM), then search + preview + Back/Forward on the right, then colors and Built-in.
 const controlsBox = controlsPane.body.appendChild(el('div'));
 const showControls = createControls(controlsBox, post);
@@ -152,18 +249,38 @@ let nativeRunning = new Set<string>();
 let flashEnabled = false;
 // The colors and the Built-in button, right under the search: they filter like it does.
 const colorbar = controlsPane.body.appendChild(el('div', 'colorbar'));
+// The tags picked in the Filter popup, as pills under the colors: only these stay on screen
+// (the maintainer, 2026-11-29: every tag group over Results was too much).
+const activeTags = controlsPane.body.appendChild(el('div', 'active-tags'));
+// The Filter popup: every tag group of what the other filters leave. Opened from the colorbar.
+const filterPop = controlsPane.body.appendChild(el('div', 'filter-pop'));
+filterPop.hidden = true;
+const filterHead = filterPop.appendChild(el('div', 'filter-head'));
+filterHead.appendChild(el('span', 'filter-title', 'Filter'));
+const filterClear = filterHead.appendChild(el('button', 'chip more', 'Clear'));
+filterClear.title = 'Take off every tag';
+filterClear.addEventListener('click', () => setFilter({ chips: [] }));
+filterHead.appendChild(button('close', 'Close (Esc)', () => setFilterOpen(false)));
+let filterOpen = false;
+
+function setFilterOpen(open: boolean): void {
+	filterOpen = open;
+	filterPop.hidden = !open;
+	colorbar.querySelector('.filter-button')?.classList.toggle('open', open);
+}
 const nav = libraryPane.body.appendChild(el('div', 'nav'));
-// The user manual of the latest release, at the foot of the Library (the maintainer, 2026-11-22).
-const manual = libraryPane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
-manual.title = 'Opens the user manual of the latest release in your browser';
-manual.addEventListener('click', () => post({ type: 'openManual' }));
-const chips = contentsPane.body.appendChild(el('div', 'chips'));
+const chips = filterPop.appendChild(el('div', 'chips'));
 const resultbar = contentsPane.body.appendChild(el('div', 'resultbar'));
 const resultsBox = contentsPane.body.appendChild(el('div', 'results'));
 resultsBox.tabIndex = 0;
 const spacer = resultsBox.appendChild(el('div', 'spacer'));
 const details = contentsPane.body.appendChild(el('div', 'details'));
 const referenceNav = referencePane.body.appendChild(el('div', 'nav'));
+// The user manual of the latest release, under the Reference: it is reference too (the maintainer,
+// 2026-11-29; it sat at the foot of the Library before).
+const manual = referencePane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
+manual.title = 'Opens the user manual of the latest release in your browser';
+manual.addEventListener('click', () => post({ type: 'openManual' }));
 
 /**
  * The fold rules the maintainer asked for (2026-11-25 and 2026-11-26). Controls stays open unless folded by its own
@@ -171,14 +288,14 @@ const referenceNav = referencePane.body.appendChild(el('div', 'nav'));
  */
 function togglePane(id: Pane): void {
 	panes[id] = !panes[id];
-	if (id === 'reference' && panes.reference) panes.library = panes.contents = false;
+	if (!isSplit && id === 'reference' && panes.reference) panes.library = panes.contents = false;
 	record();
 	update();
 }
 
-/** Something was picked in a tree: Contents alone shows it below Controls, at full height. */
+/** Something was picked in a tree: in narrow stacked mode Contents takes full height; in split mode both columns stay visible. */
 function showContents(): void {
-	panes.library = panes.reference = false;
+	if (!isSplit) panes.library = panes.reference = false;
 	panes.contents = true;
 }
 
@@ -187,12 +304,19 @@ function drawPanes(): void {
 		part.box.classList.toggle('open', panes[id]);
 		part.head.setAttribute('aria-expanded', String(panes[id]));
 	}
-	// The pane that takes the height that is left: Contents when it is open, else Reference or Library. Controls never grows.
-	const grow: Pane | undefined = panes.contents ? 'contents' : panes.reference ? 'reference' : panes.library ? 'library' : undefined;
+	applySplitLayout();
 	controlsPane.box.classList.remove('grow');
-	libraryPane.box.classList.toggle('grow', grow === 'library');
-	contentsPane.box.classList.toggle('grow', grow === 'contents');
-	referencePane.box.classList.toggle('grow', grow === 'reference');
+	if (isSplit) {
+		// Left column: Library and Reference share height cleanly; right column: Contents fills the column.
+		libraryPane.box.classList.toggle('grow', panes.library);
+		referencePane.box.classList.toggle('grow', panes.reference && !panes.library);
+		contentsPane.box.classList.toggle('grow', panes.contents);
+	} else {
+		const grow: Pane | undefined = panes.contents ? 'contents' : panes.reference ? 'reference' : panes.library ? 'library' : undefined;
+		libraryPane.box.classList.toggle('grow', grow === 'library');
+		contentsPane.box.classList.toggle('grow', grow === 'contents');
+		referencePane.box.classList.toggle('grow', grow === 'reference');
+	}
 	// Results only while a search is typed; else it shows the contents of what is picked.
 	contentsPane.title.textContent = filter.query.trim() ? 'Results' : 'Contents';
 	contentsPane.count.textContent = String(results.length);
@@ -376,6 +500,7 @@ function update(): void {
 	previewButton.title = preview ? 'Preview on click is ON. Press to turn it off' : 'Preview on click is OFF. Press to turn it on';
 	drawHistory();
 	drawNav();
+	drawActiveTags();
 	const shown = drawChips();
 	results = filterItems(scoped(items, filter), filter, user);
 	drawPanes();
@@ -383,7 +508,7 @@ function update(): void {
 	drawResultbar();
 	drawRows();
 	drawDetails();
-	post({ type: 'state', filter, results: results.length, rows: rows.length, chips: shown, panes: { ...panes } });
+	post({ type: 'state', filter, results: results.length, rows: rows.length, chips: shown, panes: { ...panes }, filterOpen, activeTags: activeTags.childElementCount });
 }
 
 function section(id: string, title: string, body: (into: HTMLElement) => void): HTMLElement {
@@ -426,6 +551,26 @@ function drawColorbar(): void {
 				? 'Only what comes with Strudel. Click: only what does not (your project, the packs it loads)'
 				: 'Only your project and the packs it loads. Click: everything';
 	builtin.addEventListener('click', () => setFilter({ builtin: filter.builtin === undefined ? true : filter.builtin ? false : undefined, place: undefined }));
+	const picked = filter.chips.length;
+	const filterButton = colorbar.appendChild(el('button', `chip filter-button${picked ? ' on' : ''}${filterOpen ? ' open' : ''}`));
+	filterButton.innerHTML = icon('tag');
+	filterButton.appendChild(el('span', '', picked ? `Filter (${picked})` : 'Filter'));
+	filterButton.title = 'Filter by tags: kind, maker, runtime, repository, creator...';
+	filterButton.addEventListener('click', () => setFilterOpen(!filterOpen));
+}
+
+/** The picked tags as pills under the colors; a click takes one off. */
+function drawActiveTags(): void {
+	activeTags.replaceChildren();
+	activeTags.hidden = !filter.chips.length;
+	for (const tag of filter.chips) {
+		const slash = tag.indexOf('/');
+		const pill = activeTags.appendChild(el('button', 'chip on active-tag'));
+		pill.appendChild(el('span', 'tag-group', `${tag.slice(0, slash)}:`));
+		pill.appendChild(el('span', '', ` ${tag.slice(slash + 1)} \u00d7`));
+		pill.title = `${tag}. Click to take it off`;
+		pill.addEventListener('click', () => toggleChip(tag, true));
+	}
 }
 
 function drawNav(): void {
@@ -476,6 +621,15 @@ function drawTree(body: HTMLElement, of: BrowserPage): void {
 		const unfolded = foldable && tree.has(category.id);
 		const on = filter.category === category.id && !filter.group;
 		const row = body.appendChild(navRow(category.icon, category.label, mine.length, on, parent ? 1 : 0, foldable ? unfolded : undefined));
+		if (category.id === 'sounds' || category.id === 'plugins' || category.id === 'fm1') {
+			const galleryBtn = button(
+				'gallery',
+				'Open Full-Screen Synths Gallery tab',
+				() => post({ type: 'openGallery', tab: category.id === 'sounds' ? 'synths' : 'fm1' }),
+				'info-btn gallery-btn',
+			);
+			row.insertBefore(galleryBtn, row.lastChild);
+		}
 		if (category.id === 'plugins' || category.id === 'fm1') {
 			if (category.id === 'plugins') {
 				const reposBtn = el('button', 'info-btn repos-btn', '+');
@@ -593,14 +747,37 @@ function drawResultbar(): void {
 	resultbar.replaceChildren();
 	const scopes: Record<BrowserPage, string> = { library: 'Library', reference: 'Reference', results: '' };
 	const category = filter.category !== 'all' ? CATEGORIES.find((c) => c.id === filter.category)?.label : filter.scope ? scopes[filter.scope] : '';
-	const where = [category, filter.group].filter(Boolean).join(' > ');
-	// "Results" only for a search, as the pane's title: else it is what the tree picked.
 	const noun = filter.query.trim() ? (results.length === 1 ? 'result' : 'results') : results.length === 1 ? 'item' : 'items';
-	const parts = [`${results.length} ${noun}`, where ? `in ${where}` : ''];
-	if (filter.color) parts.push(user.colorNames[filter.color - 1]);
-	if (filter.place) parts.push(PLACES.find((p) => p.id === filter.place)?.label ?? '');
-	if (filter.builtin !== undefined) parts.push(filter.builtin ? 'built in' : 'not built in');
-	resultbar.appendChild(el('span', 'summary', parts.filter(Boolean).join(' ')));
+	const summaryParts = [`${results.length} ${noun}`];
+	if (filter.color) summaryParts.push(user.colorNames[filter.color - 1]);
+	if (filter.place) summaryParts.push(PLACES.find((p) => p.id === filter.place)?.label ?? '');
+	if (filter.builtin !== undefined) summaryParts.push(filter.builtin ? 'built in' : 'not built in');
+	resultbar.appendChild(el('span', 'summary', summaryParts.filter(Boolean).join(' - ')));
+	// Removable category / group breadcrumb pill (e.g. `Drums > RolandTR909 x`).
+	if (category || filter.group) {
+		const crumb = resultbar.appendChild(el('span', 'crumb'));
+		if (category) {
+			const catBtn = crumb.appendChild(el('button', 'crumb-part', category));
+			catBtn.title = filter.group ? `Show all of ${category}` : `Clear ${category} filter`;
+			catBtn.addEventListener('click', () => {
+				if (filter.group) setFilter({ group: undefined });
+				else setFilter({ category: 'all', scope: undefined, group: undefined });
+			});
+		}
+		if (filter.group) {
+			if (category) crumb.appendChild(el('span', 'crumb-sep', '>'));
+			crumb.appendChild(el('span', 'crumb-group', filter.group));
+		}
+		const clearCrumb = crumb.appendChild(el('button', 'crumb-clear', '\u00d7'));
+		clearCrumb.title = 'Clear category/group filter';
+		clearCrumb.addEventListener('click', () => setFilter({ category: 'all', scope: undefined, group: undefined }));
+	}
+	if (filter.category === 'sounds' || filter.category === 'fm1' || filter.category === 'plugins') {
+		const galleryBtn = resultbar.appendChild(el('button', 'elsewhere gallery-open'));
+		galleryBtn.innerHTML = `${icon('gallery')}<span>Gallery</span>`;
+		galleryBtn.title = 'Open Synths & FM-1 Gallery in a full-size editor tab';
+		galleryBtn.addEventListener('click', () => post({ type: 'openGallery', tab: filter.category === 'sounds' ? 'synths' : 'fm1' }));
+	}
 	const installable = results.filter((item) => item.kind === 'firmware' && item.available && !item.externalUrl);
 	if (installable.length > 0 && (filter.category === 'fm1' || filter.category === 'plugins' || filter.query.trim())) {
 		const batch = resultbar.appendChild(el('button', 'elsewhere batch-install'));
@@ -697,7 +874,8 @@ function emptyText(): string {
 
 function drawRow(row: Row, index: number): HTMLElement {
 	const key = rowKey(row);
-	const node = el('div', `row${selection.has(key) ? ' selected' : ''}${index === cursor ? ' cursor' : ''}`);
+	const isPreviewing = previewingKey === key;
+	const node = el('div', `row${selection.has(key) ? ' selected' : ''}${index === cursor ? ' cursor' : ''}${isPreviewing ? ' previewing' : ''}`);
 	node.style.top = `${tops[index]}px`;
 	node.style.height = `${heightAt(index)}px`;
 	const depth = row.type === 'heading' ? 0 : row.depth;
@@ -726,6 +904,11 @@ function drawRow(row: Row, index: number): HTMLElement {
 		node.appendChild(kindIcon);
 		const label = row.type === 'variation' ? variationLabel(item, row.index) : item.label;
 		node.appendChild(el('span', 'label', label));
+		if (isPreviewing) {
+			const eq = node.appendChild(el('span', 'mini-eq'));
+			eq.title = 'Previewing';
+			eq.innerHTML = '<i></i><i></i><i></i>';
+		}
 		// The bank or folder, unless a group is picked in the tree and says it already.
 		const detail = item.detail ?? (!filter.group && item.group !== '.' ? item.group : '');
 		node.appendChild(el('span', 'detail', row.type === 'item' ? [item.count ? String(item.count) : '', detail].filter(Boolean).join('  ') : ''));
@@ -752,7 +935,13 @@ function drawRow(row: Row, index: number): HTMLElement {
 			// Said by the badge unless the tree's Available is picked, which says it already.
 			if (item.available && filter.group !== 'Available') picture.appendChild(el('span', 'badge', 'Available'));
 		}
-		if (item.sound && !item.externalUrl) actions.appendChild(button('play', 'Play once', () => post({ type: 'play', id: item.id, index: index_ })));
+		if (item.sound && !item.externalUrl)
+			actions.appendChild(
+				button('play', 'Play once', () => {
+					setPreviewing(key);
+					post({ type: 'play', id: item.id, index: index_ });
+				}),
+			);
 		if (item.available)
 			actions.appendChild(
 				button(
@@ -806,6 +995,7 @@ function drawRow(row: Row, index: number): HTMLElement {
 			event.dataTransfer.setData('text/plain', dropLine(item, '', index_).line);
 			post({ type: 'dragItem', id: item.id, index: index_ });
 		});
+		node.addEventListener('dragend', dragEnded);
 	}
 	node.addEventListener('contextmenu', (event) => {
 		event.preventDefault();
@@ -829,16 +1019,55 @@ function iconOf(item: CatalogItem): string {
 	return CATEGORIES.find((c) => c.id === item.category)?.icon ?? 'sample';
 }
 
+/** Tells the host a drag ended, and whether it was let go outside this page (the drop relay). */
+function dragEnded(event: DragEvent): void {
+	// Where it was let go, not the drop effect: a release on a target that cannot take drops and
+	// a release on the Browser itself both end with `none`.
+	const outside = event.clientX < 0 || event.clientY < 0 || event.clientX > innerWidth || event.clientY > innerHeight;
+	post({ type: 'dragEnd', outside });
+}
+
 function drawDetails(): void {
+	disposeWaveform?.();
+	disposeWaveform = undefined;
 	details.replaceChildren();
 	const row = rows[cursor];
 	if (!row || row.type === 'heading') return;
 	const { item } = row;
+	const key = rowKey(row);
+	const variationIndex = row.type === 'variation' ? row.index : undefined;
 	const title = details.appendChild(el('h3'));
 	title.innerHTML = icon(iconOf(item));
 	title.appendChild(el('span', '', row.type === 'variation' ? variationLabel(item, row.index) : item.label));
 	const kind = CATEGORIES.find((c) => c.id === item.category)?.label ?? item.kind;
 	details.appendChild(el('div', 'sub', [kind, item.group, item.count ? `${item.count} variations` : '', item.path ?? ''].filter(Boolean).join('  -  ')));
+	// 40px zoomable waveform with live playhead and `.begin()`/`.end()` trim handles for samples and drums.
+	if (item.kind === 'sound' && item.urls?.length) {
+		const idx = variationIndex ?? 0;
+		const url = item.urls[((idx % item.urls.length) + item.urls.length) % item.urls.length];
+		const initialTrim = trims.get(key) ?? { begin: 0, end: 1 };
+		disposeWaveform = mountWaveform(details, {
+			url,
+			trim: initialTrim,
+			onTrimChange: (next) => trims.set(key, next),
+			onPlay: (t) => {
+				setPreviewing(key);
+				void playPreview({ kind: 'sample', url, begin: t.begin, end: t.end }, (text) => post({ type: 'log', message: text }));
+			},
+			onInsertTrimmed: (t) => {
+				const base = soundCode(item, variationIndex)?.code ?? `s("${item.label}")`;
+				post({ type: 'insertText', text: `${base}${trimSuffix(t)}` });
+			},
+			onDragTrimmed: (event, t) => {
+				if (!event.dataTransfer) return;
+				event.dataTransfer.effectAllowed = 'copy';
+				event.dataTransfer.setData(DROP_MIME, JSON.stringify({ id: item.id, index: variationIndex }));
+				event.dataTransfer.setData('text/plain', `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`);
+				post({ type: 'dragItem', id: item.id, index: variationIndex, trim: trimSuffix(t) || undefined });
+			},
+			onDragEnd: dragEnded,
+		});
+	}
 	const tags = tagsOf(item, user);
 	const colors = colorsOf(item, user);
 	// The collections of this item, as the dots of Collections: a click puts it in one or
@@ -967,6 +1196,15 @@ function onRowClick(index: number, event: MouseEvent): void {
 
 function playRow(row: Row): void {
 	if (row.type === 'heading' || !row.item.sound) return;
+	const key = rowKey(row);
+	setPreviewing(key);
+	const trim = trims.get(key);
+	if (trim && (trim.begin > 0.005 || trim.end < 0.995) && row.item.urls?.length) {
+		const idx = row.type === 'variation' ? row.index : 0;
+		const url = row.item.urls[((idx % row.item.urls.length) + row.item.urls.length) % row.item.urls.length];
+		void playPreview({ kind: 'sample', url, begin: trim.begin, end: trim.end }, (text) => post({ type: 'log', message: text }));
+		return;
+	}
 	post({ type: 'play', id: row.item.id, index: row.type === 'variation' ? row.index : undefined });
 }
 
@@ -1142,11 +1380,20 @@ function closeMenu(): void {
 }
 
 function closePopups(): void {
+	setFilterOpen(false);
 	closeMenu();
 	closePopover();
 	dialog?.remove();
 	dialog = undefined;
 }
+
+// A click outside the Filter popup and its button closes it.
+document.addEventListener('mousedown', (event) => {
+	if (!filterOpen) return;
+	const target = event.target as HTMLElement | null;
+	if (target?.closest('.filter-pop') || target?.closest('.filter-button')) return;
+	setFilterOpen(false);
+});
 
 document.addEventListener('mousedown', (event) => {
 	if (!popover || !popoverPinned) return;
@@ -1283,8 +1530,10 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 		case 'controls':
 			return showControls(message.state);
 		case 'playPreview':
+			if (message.plan.duration) setPreviewing(previewingKey, Math.ceil((message.plan.duration + 0.5) * 1000));
 			return void playPreview(message.plan, (text) => post({ type: 'log', message: text }));
 		case 'stopPreview':
+			setPreviewing(undefined);
 			return stopPreview();
 		case 'nativeRunning':
 			nativeRunning = new Set(message.ids);
@@ -1294,6 +1543,7 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			return update();
 		case 'stage': {
 			Object.assign(panes, message.panes ?? {});
+			if (message.filterOpen !== undefined) setFilterOpen(message.filterOpen);
 			update();
 			const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
 			if (index >= 0) moveCursor(index, false);

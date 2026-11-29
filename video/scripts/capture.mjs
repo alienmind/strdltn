@@ -46,7 +46,7 @@ writeFileSync(
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));
 Object.assign(env, {
 	PROMO_SIGNALS: signals,
-	PROMO_WS: join(repo, 'template'),
+	PROMO_WS: join(repo, 'music'),
 	PROMO_ONLY: only,
 	PROMO_SCENES: JSON.stringify(sceneSeconds),
 	PROMO_SONG_SECONDS: String(config.songSeconds),
@@ -56,7 +56,7 @@ const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
-	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'template'),
+	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'music'),
 ], { env, stdio: 'ignore' });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -113,7 +113,7 @@ async function clickOverlay() {
 
 /** The engine page that plays `file`: the webview whose hook's text has the song's title line. */
 async function engineOf(file) {
-	const head = readFileSync(join(repo, 'template', file), 'utf8').split('\n')[0];
+	const head = readFileSync(join(repo, 'music', file), 'utf8').split('\n')[0];
 	for (const t of (await targets()).filter((t) => t.url.includes('vscode-webview') && t.webSocketDebuggerUrl)) {
 		const s = await session(t.webSocketDebuggerUrl);
 		const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);

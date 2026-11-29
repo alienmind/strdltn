@@ -20,8 +20,8 @@ const mode = new URLSearchParams(location.search).get('mode') || 'editor';
 window.__messages = [];
 window.acquireVsCodeApi = () => ({ postMessage(m) {
   window.__messages.push(m); console.log('[smoke]', JSON.stringify(m));
-  if (m.type === 'ready') fetch('/template/demo.strudel').then(r => r.text()).then(text =>
-    window.postMessage({ type: 'init', text, mode, samples: { blip: [location.origin + '/template/samples/blip/blip.wav'] }, firmware: [],
+  if (m.type === 'ready') fetch('/music/demo.strudel').then(r => r.text()).then(text =>
+    window.postMessage({ type: 'init', text, mode, samples: { blip: [location.origin + '/music/samples/blip/blip.wav'] }, firmware: [],
       settings: { theme: 'strudelTheme', fontFamily: 'monospace', fontSize: 14 } }, '*'));
 }});
 </script>

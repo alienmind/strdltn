@@ -3,6 +3,8 @@
 How [str]dltn Live[code] is built, and what we know about the platform. Each fact says whether it
 was measured or is only expected.
 
+
+Naming: the panel users see as **strdltn::Faders** (renamed from strdltn::Mixer on 2026-11-29: it holds every fader of a song, not only the gain) is the Mixer in the code and in this file: `MixerView`, `src/mixer/`, the view id `strdltn.mixer` (kept, so layouts and keybindings carry over).
 ## Goal
 
 A VS Code extension that makes VS Code an IDE for Strudel. It has to run in desktop VS
@@ -91,7 +93,7 @@ message.
 | Layout | Where | What shows |
 |---|---|---|
 | `editor` | Custom editor tab for the `.strudel` file | Code in CodeMirror, widgets inline in the text |
-| `stage` | Panel below the native text editor (`strdltn.stage.position`) | No code. Widgets in a dock, global visuals behind |
+| `stage` | strdltn::Visuals, in the bottom panel (`src/extension/visuals.ts`) | No code. Widgets in a dock, global visuals behind |
 
 The toggle command (`strdltn.toggleMode`, title bar button, Ctrl+Alt+M) runs
 `vscode.openWith` on the same file with the other editor type. Opening the Strudel
@@ -212,7 +214,7 @@ the side bar is webviews only now. The plan it comes from is phase 1 of `doc/DAW
 |---|---|
 | Controls | Open by default, collapsible by its header, never auto-folded: Music Controls (Play, Stop, Record, Render, Undo, Redo, BPM, song); Back and Forward history buttons beside the search field and the preview toggle; one row with the seven colors and the Built-in button |
 | Library | Collections with the saved searches, when there are any; the Library tree: All, Sounds, Drums, Samples, Plugins (with FM-1 Synths under it), Render, MIDI, Songs, Snippets; the link to the manual |
-| Contents | What the trees pick, as a flat list: the chips, the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
+| Contents | What the trees pick, as a flat list: the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
 | Reference | The Reference tree: All, Functions, later Tutorial (`doc/NEW_FEATURES.md` section 3) |
 
 Each pane has a header drawn as VS Code draws the sections of a side bar, and folds by it. The rules, asked by the
@@ -265,7 +267,19 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **Drag and drop into the editor and Mixer.** Every Browser item row is draggable (`DROP_MIME = 'application/vnd.strdltn.item'` plus `text/plain` and a host-side `lastDrag` fallback). Dropping onto either the Strudel editor (`browserDrop()` in `src/webview/main.ts` -> `onDrop`) or the native editor (`registerDocumentDropEditProvider('strudel', ...)`) runs `dropEdit` (`src/shared/drop.ts`): inside a string it inserts the bare name; dropping an effect function (`EFFECT_CALLS`, e.g. `lpf`, `room`, `delay`, `distort`) onto an existing chain line appends `.effect(...)` onto that chain's end; anywhere else it inserts a full playable `$name:` line with a unique label and `.gain(slider(...))` on its own line without splitting existing code (handling VIBE `vibefm1:<id>`, emulated `fm1:<id>`, and Hardware MIDI `.midi(...).midimap(...)` profiles). Dropping an Available FM-1 firmware (`.wasm` or `.fwsc`) installs it into `firmware/<id>/` automatically before inserting, and dropping a Hardware MIDI profile adds its `midimaps(...)` block if missing. Dropping any Browser item onto the Mixer's strip area (`.strips`, dashed `.drop-ready` highlight) sends `{ type: 'dropItem' }` to append a new playable `$name:` strip at the bottom of the active song.
 
+**Drop relay.** None of the drop handlers above ever sees a drag made with a real mouse. Measured on VS Code 1.147 on 2026-11-29 with a real OS drag (SetCursorPos and mouse_event on a test window, `.strdltn/tmp` spike): the Browser gets its own `dragstart`, `dragenter` and `dragleave`; the Strudel editor's page gets no drag event at all, and neither does the workbench page under the native editor. Chromium only gives the drag events of a page to pages of the same renderer process, and every webview runs in its own. The same drag made with the DevTools protocol (`Input.dispatchDragEvent`) does reach the editor and the line goes in, which is how the earlier version looked fine. What reaches the target with a real mouse is a `pointerover` and a `pointermove` at the drop point, about 1 ms after the button is let go, with the mouse still. So the host relays: the Browser posts `dragItem` (with `trim` when the drag comes from the waveform's "Insert trimmed" button) and `dragEnd { outside }`; the Strudel editor posts `pointerEnter { offset }` (`posAtCoords`, not precise) and the Mixer `pointerEnter { onStrips }` when the pointer comes in from outside the page (`relatedTarget === null`, no button held); `DropRelay` (`src/shared/dropRelay.ts`, unit-tested) counts the two within `RELAY_MS` (300 ms), in either order, as the drop, once per drag, and `BrowserView` runs the same `dropOntoDocument` as before. "Outside" is where the Browser's `dragend` says the pointer was, not its `dropEffect`, which is `none` for a release on the Browser too; a drag let go inside the Browser clears the drag. A drag cancelled with Escape over the editor comes in with the button still held, and the target ignores a pointer that comes in with a button down (expected, not measured). The relay is built on the two measurements; the whole chain with a real mouse was not measured yet (the screen locked). A drop onto the native text editor cannot be relayed: it posts no pointer event to us, so Insert is the way there. A drag let go over another place and followed within 300 ms by the pointer entering the editor still counts as a drop there.
+
+**Firmware effects bus.** A firmware plays one stream per id and orbit, not a voice per note, so superdough's per-note chain never sees it, and `.lpf()`, `.room()` or `.gain()` on a `vibefm1` or `fm1` line did nothing (the stream went straight into `orbit.summingNode`). `createStreamBus` (`src/webview/streamBus.ts`, decision 14, built 2026-11-29) gives each copy one persistent chain, as superdough's `djf` is one per orbit: `node -> hpf -> lpf -> StereoPanner -> gain -> orbit.summingNode`, with room and delay sends from after the gain into the orbit's own `getReverb()` and `getDelay()` (the arguments superdough passes, so the firmware and the orbit's notes share one reverb). Every note sets the values at its own time (`setTargetAtTime`, 5 ms), with Strudel's aliases (`cutoff`, `hcutoff`, `sz`, `delayfb`...); a value the note lacks goes back to neutral (filters open, pan centred, gain 1, sends 0). The delay time follows the song: 3/16 of a cycle unless `delaytime` is set. A render gets the same chain in the offline context with every note's values. The chain's level meter listens after the gain, so the Mixer's gain fader now moves a firmware's meter and its sound. Two lines on one copy (same firmware, same orbit) share the chain and the last note wins; they need their own orbits to differ. Songs that had `.gain()` on a firmware line play at that gain now, where it was ignored before. Unit-tested with a fake AudioContext; the integration test sets `.gain(0)` on OBERVAVE's pad in example 07 and reads its meter (`firmwareGainBus`).
+
+**`.fwsc` in WebAssembly.** The `strdltn-fm1` worklet (`src/webview/fm1/worklet.ts`) posts `ready` once the package is loaded, but the firmware then boots over many audio blocks, in slices so the audio thread never blocks, for up to `MAX_BOOT_QUANTA` (about 4 s). A MIDI note sent in that time is lost. The worklet posts `playing` with its first audio, and the Browser preview sends its note and starts its 2 s envelope only then; before, it sent the note 50 ms after `ready`, so a firmware that booted in more than 2 s previewed as silence. In a song, a firmware that misses the real-time budget trips the overload guard: the instance is dropped, the next note boots it again, and the log says it once. That is how a heavy firmware sounds once and then not at all. It is the emulation at 240 MHz on the audio thread, not a clash with Strudel's output. Run Native (`fm1-live`) is the way to play those.
+
 **Song Undo and Redo.** Music Controls holds Undo and Redo buttons backed by a per-document `UndoStack` (`src/shared/undo.ts`) in `MixerView`. It tracks all document changes (typing, Mixer toggles, cables, inserts, drops), coalesces rapid small typing edits within 600 ms, syncs with native VS Code undo/redo reasons, applies minimal `diffText` edits without stealing focus from the Browser, and re-evaluates when the song plays and the restored text parses cleanly.
+
+**Full-Screen Synths Gallery Tab (`UX-10`).** Clicking the pop-out button on **Sounds**, **Plugins**, or **FM-1 Synths** in the Browser tree (or in `.resultbar`), or running `strdltn: Open Synths Gallery`, opens an optional, closable editor-area `WebviewPanel` (`strdltn.synthsGallery`, hosted by `SynthsGallery` in `src/extension/gallery.ts`, page bundle `dist/gallery.js` + `dist/gallery.css`, shared filtering in `src/shared/gallery.ts`). It renders all FM-1 firmwares (Installed and Available) plus built-in Strudel synths, wavetables, and soundfonts in a responsive multi-column card grid with centered 3:2 screen previews (or SVG waveform/piano art for built-in synths), runtime/status badges (`WASM`, `FWSC`, `MIDI`, `EXT`), section pill tabs (`All`, `FM-1 Synths`, `Installed`, `Available`, `Built-in Synths`, `Soundfonts`), dynamic `Runtime/...` / `Repo/...` / `Type/...` filter chips, single-click audio audition (reusing `src/browser/preview.ts` or routing to a playing song engine), **Install** / **Download all**, **Insert**, **Screen**, **Run Native**, **Editor**, and **Repositories...** actions. Closing the tab leaves playback and the sidebar Browser untouched.
+
+**Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "Strudel" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders and Devices first). The Welcome tab imports it (`workbench.profiles.actions.importProfile`); the user manual documents `code --profile "Strudel" <folder>` and a Windows file association with `code --profile "Strudel" "%1"`. Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
+
+**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on first install (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself once: `strdltn.welcomeShown` in `globalState` records that it did (before, it opened on every start until the box was ticked). A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
 **Heights.** VS Code gives the views of a side bar equal heights unless `initialSize`
 says otherwise, and with four views the Library's categories were cut off under the logo
@@ -321,6 +335,8 @@ Tag, and `@by` and `@credits` as Creator. Measured on the maintainer's list of 1
 sounds: every drum machine sound has a Drums tag, and 20 other sounds have neither a
 Drums nor a Sounds tag (`ka`, `dhin` and the other tabla syllables, `jazz`, `metal`).
 
+**Filter popup.** The chips live in a popup, not over Results: a Filter button at the end of the colorbar (with the count of picked tags) opens it under the top bar, with every tag group, Clear and a close button; Escape or a click outside closes it. Only the picked tags stay on screen, as pills under the colors, and a click takes one off. The maintainer asked for it on 2026-11-29: every tag group over Results took half the view. The page reports `filterOpen` and `activeTags` for the integration test.
+
 **Search and chips.** The search is split into words, and every word must match the
 name, the item's text (bank, folder, description, the start of a snippet's code) or a
 tag. `#kick` matches only tags. Chips: any chip of a group, and every group with a chosen
@@ -337,7 +353,12 @@ snippet go into its own header instead (`setSnippetTags` in `src/shared/snippet.
 replaces or adds the `// @tags` line), so they travel with the file; only free tags
 (`Tag/...`) go there.
 
-**The page.** Results are a virtual list: only the rows in sight exist, 22 pixels each,
+**The page.** Controls stays pinned across the top. Below it, `.browser-columns` uses an
+Ableton-style two-column layout whenever the sidebar is at least 280 px wide (`ResizeObserver`):
+Library and collapsible Reference sit on the left column, separated by a draggable vertical
+splitter (persisted ratio, double-click resets) from Contents/Results + Details on the right
+column. Narrowing the sidebar below 280 px falls back cleanly to a stacked accordion layout.
+Results are a virtual list: only the rows in sight exist, 22 pixels each,
 because 2000 rows made every keystroke slow. A heading opens by itself when it is the
 only one, or when there are at most 600 results and at most 24 headings or a filter is
 set; Drums with its 139 banks starts closed. What the user opened or closed is kept until
@@ -358,7 +379,7 @@ a click selects, or selects and previews, and putting text into the code is Ente
 double click or the insert button. Until the Sounds view had that rule, a click on a
 sound typed its name, and it did so into any file that had the focus.
 
-**Preview.** With preview on (the speaker beside the search, kept in `globalState`), a
+**Preview, waveform, trim handles, and breadcrumbs.** With preview on (the speaker beside the search, kept in `globalState`), a
 click on a sound plays it once through `superdough()`, with the note `a3` for anything
 that is not a plain sample list, as the sounds tab of strudel.cc does. While the song
 plays, the preview starts on the next beat of the song and lasts one beat: the webview
@@ -367,21 +388,30 @@ works out the audio time of a cycle with the formula of upstream's Cyclist
 `cyclist.mjs` of `@strudel/core` 1.2.6), one cycle being four beats. Measured in the quick
 test: "preview: bd:0 on beat 2" while the stage played. Whether it is heard on the beat
 is for the hand test.
+The row currently previewing shows a 3-bar animated mini-EQ indicator (`.mini-eq`). For sample
+and drum sounds (`CatalogItem.urls`), the Details pane renders a 40px zoomable waveform
+`<canvas>` (`src/browser/waveform.ts`) reusing `preview.ts`'s `AudioBuffer` cache, with live
+playhead, duration, sample rate, draggable `.begin()`/`.end()` trim handles (auditioning the
+trimmed slice on release), and an **Insert trimmed** button. `.resultbar` displays a removable
+category/group breadcrumb pill (`Drums > RolandTR909 x`).
 
 **Insert as code.** A sound is inserted as the code that plays it (`soundCode` in
-`src/shared/catalog.ts`): `s("bd")`, `s("bd:3")`, `s("bd").bank("rolandtr909")` for a
-drum machine sound, `note("c3").s("sawtooth")` for a synth, a soundfont or a wavetable,
+`src/shared/catalog.ts`): `s("bd")`, `s("bd:3")`, `s("bd").bank("RolandTR909")` for a
+banked drum/sample sound, `note("c3").s("sawtooth")` for a synth, a soundfont or a wavetable,
 which make no sound without a note, and `note("c3").s("vibefm1:obervave")` for a firmware.
-When the cursor is inside a string of its line (`insideString` in
-`src/shared/context.ts`), only the name goes in: `s("bd hh <>")` gets `sd`, not a call.
+When the cursor is inside a string of its line (`chooseInsertEdits` in `src/shared/context.ts`
+and `dropEdits` in `src/shared/drop.ts`), only the short/bare name goes in: `s("bd hh <>")`
+gets `sd`, not a call. For banked sounds inserted or dropped inside `s("...")` or `sound("...")`,
+the short name goes into the string and `.bank("<bank>")` is added or updated on the enclosing
+chain spine in the same undo step; inside `.bank("<>")` only the bank name goes in.
 The host decides that for the native editor, the webview for the Strudel editor, from
 the same function. Copy gives the name.
 
 **Inserting** goes to the Strudel editor when it is the active tab, and to the native
 editor when that shows a Strudel file. `window.activeTextEditor` is undefined while the
 Strudel editor is active, because it is a webview. Nothing is inserted into a file of
-another language. A sound is always typed by its full name (`RolandTR909_bd`), which is
-valid anywhere.
+another language. Banked drum and sample sounds emit the short name with `.bank("...")`
+separately instead of concatenated `<bank>_<sound>`.
 
 **The sound list.** superdough keeps every sound it can play in `soundMap`. The webview
 sends that list to the host after loading and again whenever it changes (300 ms after
@@ -404,10 +434,14 @@ chains from `$kick` show with their scopes and sliders), the Browser on Drums > 
 (`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
 (`manual-fm1`). The stage, Devices and Hydra shots come from their own steps of the full run. Every shot first clears
 the notifications, because a toast of an earlier step sat over the Mixer in every later picture. The files are then cut
-with Pillow from the 1440 by 900 window: whole window for overview, stage and Hydra; the side bar (x 48-348, y 40-868)
-for the Browser, Reference and FM-1 Synths; the editor group (x 353-1440, y 40-572) for the editor; the bottom panel
-(x 353-1440, y 576-868) for the Mixer and Devices. The window title says "[Extension Development Host]" (decision 11
-of `doc/TODO.md`). Made on 2026-11-26.
+with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
+editor group for the editor; the bottom panel for the Mixer and Devices. The pictures of 2026-11-26 came from a 1440 by
+900 window (side bar x 48-348, y 40-868; editor x 353-1440, y 40-572; panel x 353-1440, y 576-868). Since 2026-11-29
+the runner sets the window to 1920 by 1200 with Windows' `SetWindowPos` (DevTools' `Browser.setWindowBounds`, which the
+video capture used, does nothing in VS Code's Electron: measured, the pictures stayed 1440 by 900), and
+the test grows the bottom panel (`workbench.action.increaseViewSize` on the Mixer) until the Mixer's page reports that
+its strips, cables included, no longer scroll (`scrolls` in its state, `panelGrown` in the report): at 1440 by 900 the
+cables hung below the panel in every picture. The runner saves the place of the side bar, the editor area and the panel beside every picture (`<name>.layout.json`), and `python scripts/doc-pictures.py` cuts the doc and manual pictures from them (which shot goes to which file is its `JOBS` list); no crop box is written by hand. The pictures of 0.6.0 were made this way on 2026-11-29.
 
 **Logo and icons.** The Browser has no logo any more: the maintainer took it out on
 2026-11-21 (its colors did not match the theme and it took room), and `media/logo.jpg`
@@ -465,16 +499,23 @@ Strudel's default (`cps = 0.5` in cyclist.mjs of @strudel/core 1.2.6). Typing a 
 Enter writes `setcpm(<bpm>/4)`, upstream's own form for BPM, in place of the call or as the
 first statement after the header comments (`tempoEdit`). A double click takes the call
 out, line and all. A tempo that is not plain arithmetic (a slider) disables the box. The
-row is built once and updated in place, so a redraw while typing keeps the field. In a
-narrow side bar it wraps onto two lines.
-Record and record automation come here later (`doc/NEW_FEATURES.md` section 9).
+row is built once and updated in place, so a redraw while typing keeps the field.
+**Beat-Synced Transport HUD & Master Safety Limiter (`src/browser/controls.ts`, `src/shared/controls.ts`).**
+Play, Stop, Record, Record Automation (placeholder), and Render sit in a recessed `.transport-pill`
+alongside Undo, Redo, and a toggleable **LIM** button (`strdltn.masterLimiter` in `globalState`)
+that inserts a brickwall `DynamicsCompressorNode` (`threshold -1.5 dB`, `ratio 20`) on
+`destinationGain`. Below the pill: a live `BAR.BEAT` readout (`tabular-nums`) and 4-dot beat LEDs
+interpolated at 60 fps from engine `clock` snapshots (`scheduler.now()`, `scheduler.cps`), a **BPM**
+button with 4-tap Tap Tempo (`tapTempoBpm`) and vertical drag on the BPM input (`Shift` for 0.1 steps),
+an active-song status sub-row (green playing / red error or recording / gray stopped), and a clickable
+`arrange()` / `// @length` section progress bar (`parseArrangement`) that seeks the running scheduler.
+Record automation comes here later (`doc/NEW_FEATURES.md` section 9).
 
-**Layout.** Top to bottom: the name, the peak of the level meter, the gain fader on its
-meter (as tall as the panel allows), M and S side by side, the scope with the gain's value
-in its corner, and the jack, centered, which tells the orbit in its tooltip. Asked by the
-maintainer on 2026-11-22, who found the stacked M, S, G and the "gain" text under the
-fader too much: the strip no longer grows when a gain fader comes or goes.
-Phase 2 of `doc/DAW-PLAN.md`, and phase 3 in progress.
+**Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow, 6px pulsing note-activity LED, and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).
+
+**Track colors (`src/shared/colors.ts`).** Curated 14-color Ableton-inspired palette fixed across themes. `readChains()` parses `// @color <name|#rrggbb>` comments directly above chains (allowing intervening comment lines; a blank line breaks the link) and deterministically auto-assigns unused palette colors to chains without one. Clicking a strip's top color bar writes, updates, or clears `// @color` in one undo step (`colorEdit`), and **Save Colors** writes missing comments in one batch (`assignMissingColorEdits`). The same color renders as a 3px vertical bar in both editors' gutter (`lineActionMap` / `lineActionSvg`), in Mixer strips and scopes, and as the owning-chain swatch on Devices panels.
+
+**Shared tokens, unlock overlay, frosted Stage, and inline error toast.** `src/shared/tokens.css` defines shared semantic CSS variables (`--strdltn-play`, `--strdltn-rec`, `--strdltn-warn`, `--strdltn-mute`, `--strdltn-solo`, `--strdltn-sidechain`, `--strdltn-midi`, `--strdltn-surface-raised`, `--strdltn-surface-recessed`) and `tabular-nums` for live numeric readouts. In `src/extension/session.ts` and `src/webview/main.ts`, `#unlock` uses a glassmorphic card, Stage `.dock-group` cards use a frosted `backdrop-filter: blur(8px)` backdrop over Hydra visuals, and eval errors show a dismissible bottom toast with a **Jump to error** button wired to `locateError()`.
 
 **Dock and float.** The button with the window icon in the Mixer's title floats it:
 `Place.float` in `src/extension/surface.ts` makes an editor tab (`strdltn.mixerTab`),
@@ -504,7 +545,7 @@ snippets are written that way. Then that expression is the one chain (`bare`), f
 (`samples`, `setcps`, `initHydra`...). Its strip takes the file's name. M and S are
 disabled on it, since there is no label to write on; G works. A song with at least one
 label has only the labeled chains, as the transpiler plays them. Measured over
-`template/lib/`: every snippet has a strip now; before, 17 of 22 said "no chains".
+`music/lib/`: every snippet has a strip now; before, 17 of 22 said "no chains".
 
 **Shown on play.** When a song goes from stopped to playing, the Mixer comes to the
 front (`Place.reveal`): `view.show(true)` for a view that exists, the floating tab's
@@ -536,6 +577,8 @@ and `analyze` holds one id per note, so superdough had analyser `1` only (measur
 2026-11-21, from the log). See "Per-chain scopes from the analysers" in the drawer. How
 late the levels arrive through the host is not measured (spike D3); the integration test
 counts the frames that arrive while `demo.strudel` plays.
+
+**Cable colors.** A sidechain cable is a solid line in the track color of the strip it plugs into (`CableSpec.color`, the `--cable` variable on its SVG group), so each ducked orbit has its own color; its plugs, pill and label take the same color, and a duck hit brightens it. The maintainer asked for this on 2026-11-29: all cables were one dashed orange and could not be told apart. The cable in the hand stays the plain sidechain color.
 
 **Cable drags.** Every strip has one jack at its foot. The cables the chain sends (its
 duck) start there and the cables that duck it end there: the first build had two jacks
@@ -758,13 +801,15 @@ their cached copies and register the packs again from the network. Nothing is do
 again at that moment. A pack comes back the next time a song that loads it is opened or
 edited.
 
-## The template
+## The music folder
 
-`template/` is what a user starts from, and what every test opens.
+The music project of this repo is `music/` (it was `template/` until 2026-11-29, #19: the name says what it holds, and a folder called music binds cleanly to the "Strudel" profile). The songs load their samples from `github:alienmind/strdltn/main/music/samples`, which exists on `main` once the rename is merged; a copy of a song made before then still points at `template/samples`.
+
+`music/` is what a user starts from, and what every test opens.
 
 | Path | Holds |
 |---|---|
-| `demo.strudel` | "Sea of Souls (club mix)" by the maintainer. The test plays it on every run. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn/main/template/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`): the address works only once the files are on `main` |
+| `demo.strudel` | "Sea of Souls (club mix)" by the maintainer. The test plays it on every run. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn/main/music/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`): the address works only once the files are on `main` |
 | `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
 | `lib/` | Snippets by category, one folder each |
 | `samples/` | Local samples |
@@ -790,20 +835,19 @@ on both sides:
 
 | File | Read by | Says |
 |---|---|---|
-| `AGENTS.md` (root) | Agents that read `AGENTS.md` | A request about music edits the open `.strudel` file. A request about the tool follows `CLAUDE.md` |
-| `.github/instructions/strudel.instructions.md` | Copilot, for files that match `applyTo: "**/*.strudel"` | The same, with an example, and where the guide to the language is |
-| `template/AGENTS.md` | Agents in a music project made from the template | The rules for a song, the folders, and a short guide to Strudel |
-| `template/.github/copilot-instructions.md` | Copilot in a music project | A short version, pointing at `template/AGENTS.md` |
-| `template/.github/instructions/strudel.instructions.md` | Copilot in a music project, for `**/*.strudel` | The same as the root one, with paths from the root of the music project |
+| `AGENTS.md` (root) | Canonical entry point for all agents | Routes music requests to `music/AGENTS.md` and extension requests to `CLAUDE.md` |
+| `CLAUDE.md` (root) | Canonical extension working rules (starts with `@AGENTS.md`) | Handover, build/test commands, standing instructions, and doc lifecycle rules |
+| `GEMINI.md`, `.github/copilot-instructions.md`, `.github/instructions/strudel.instructions.md` | Harness-specific shims at repo root | Thin `@` references to `AGENTS.md` (and `music/AGENTS.md` for `**/*.strudel`) with no duplicated rules |
+| `music/AGENTS.md` | Canonical guide in a music project made from the template | Full rules for a song, the folders, and a short guide to Strudel |
+| `music/.agents/skills/strudel-midi/SKILL.md` | Canonical harness-agnostic MIDI skill | How to read MIDI devices/CCs, write MIDI patterns, and map sliders to knobs |
+| `music/CLAUDE.md`, `music/GEMINI.md`, `music/.github/copilot-instructions.md`, `music/.github/instructions/strudel.instructions.md`, `music/.claude/skills/strudel-midi/SKILL.md` | Harness-specific shims in a music project | Thin `@` references to `music/AGENTS.md` or `music/.agents/skills/strudel-midi/SKILL.md` (keeping required YAML frontmatter where a harness needs it) |
 
-The template needs its own copy of the `.strudel` instructions. Seen by the maintainer:
-with `template/` open as its own folder, Copilot's agent asked for permission to read
-`.github/instructions/strudel.instructions.md` of the repo above it, and only answered
-well after it got it. A music project made from the template has no such repo above it,
-so everything an assistant needs has to be inside the project. The two copies say the
-same thing and differ in their paths. Change both together.
+The template needs its own self-contained copy of the shims because a music project made from
+the template has no parent repo above it (seen by the maintainer with Copilot asking permission
+to read the parent folder). Keeping all actual content in `AGENTS.md`, `CLAUDE.md`,
+`music/AGENTS.md`, and `music/.agents/skills/` ensures zero drift across harnesses.
 
-`template/AGENTS.md` says what a request about music means (edit the open song, the
+`music/AGENTS.md` says what a request about music means (edit the open song, the
 smallest change, keep the rest), how a song is written (one `$name:` pattern per part),
 the sounds, the mini-notation and the common effects in tables, and where to look before
 using a function. Its tables only name functions that exist in the pinned version:
@@ -816,8 +860,8 @@ guessing a name:
 
 | File | Made by | From |
 |---|---|---|
-| `template/reference/strudel-functions.md` | `pnpm reference` (`scripts/build-reference.mjs`) | `@strudel/reference` 1.2.2, pinned as a dev dependency: 538 functions with their parameters, 366 of them with examples. 139 KB |
-| `template/reference/strudel-tutorial.md` | `pnpm tutorial` (`scripts/build-tutorial.mjs`) | The workshop and the "learn" pages of strudel.cc, fetched from the Strudel source at commit `f610965f4332`, the tag `@strudel/codemirror@1.3.0`. 25 pages, 100 KB |
+| `music/reference/strudel-functions.md` | `pnpm reference` (`scripts/build-reference.mjs`) | `@strudel/reference` 1.2.2, pinned as a dev dependency: 538 functions with their parameters, 366 of them with examples. 139 KB |
+| `music/reference/strudel-tutorial.md` | `pnpm tutorial` (`scripts/build-tutorial.mjs`) | The workshop and the "learn" pages of strudel.cc, fetched from the Strudel source at commit `f610965f4332`, the tag `@strudel/codemirror@1.3.0`. 25 pages, 100 KB |
 
 Both are AGPL-3.0-or-later, as Strudel and this repo, and say so at the top. Both are
 plain ASCII. The tutorial turns each live code field of the site into a code block and
@@ -863,15 +907,18 @@ stage. The test sends commands, which is not a key press.
 
 ## The stage
 
-The stage opens below the code by default, so the code keeps the whole width of the
-window. VS Code has no "below" for a new panel: `ViewColumn` only knows columns side by
-side. So `openStage` runs `workbench.action.newGroupBelow`, which splits an empty group
-off under the code and makes it active, creates the panel there (`ViewColumn.Active`),
-and then gives the focus back to the code with `showTextDocument`. A second play while
-this runs waits for the same stage instead of opening another. With
-`strdltn.stage.position` set to `beside` the stage opens to the right of the code, as it
-did before. Either way the user can drag it anywhere. Seen in the screenshot of
-`pnpm test:quick` in VS Code 1.147: the stage under the code, the cursor in the code.
+The stage plays in strdltn::Visuals, a webview view in the bottom panel next to
+strdltn::Faders and strdltn::Devices (`VisualsView`, `src/extension/visuals.ts`). It used to
+open as an editor tab in a group split off under the code (`workbench.action.newGroupBelow`),
+with `strdltn.stage.position` for beside; the maintainer found a panel of visuals among the
+editors out of place (2026-11-29), and the setting is gone. A Session takes a
+`SessionSurface`, which an editor tab (`WebviewPanel`) is and a lease of the Visuals view
+(`VisualsSurface`) also is: disposing the lease ends that stage, not the view. One view, so
+one stage at a time: playing another native file takes the view over and the stage before
+stops. The view keeps its page while another panel tab is in front
+(`retainContextWhenHidden`), so the song keeps playing. Showing the view for the first time
+takes the focus; `openStage` gives it back to the code with `showTextDocument`. A second play
+while this runs waits for the same stage instead of opening another.
 
 ## Typing `//` over a selection
 
@@ -1108,8 +1155,8 @@ others under Available. `FirmwareMarket` (`src/extension/market.ts`) keeps the i
 | Part | What |
 |---|---|
 | `HubCatalog` | Reads `index.json` of the Playground (VIBE `.wasm` builds), `thefirmwarehub.com/catalog.json` (real FM-1 `.fwsc` packages), and configured `strdltn.firmware.repositories` (defaulting to `shrub-audio` with direct `SHRUB (WASM)` at `https://shrub.audio/sim/shrub_sim.wasm` and `SHRUB.fwsc` at `https://shrub.audio/editor/firmware/SHRUB.fwsc`), at most once a day with User-Agent `strdltn/<version> (VS Code extension; +https://github.com/alienmind/strdltn)`, kept in global storage for offline use. `mergeHubFirmwares` joins them so lightweight VIBE `.wasm` wins when both exist and `.fwsc` fills in the rest |
-| `FirmwarePreviews` | Preloads lightweight Hub/SHRUB screen thumbnails (~2-7 KB) for every firmware without downloading its binary, centered in the Browser card; also generates local PNGs for VIBE `.wasm` firmwares via `dist/preview-worker.cjs` and downloads/caches `fm1_web.wasm` (`FM1_EMU_WASM_URL`, MIT, `fm1-emu`) on demand into `firmware/files/` so no firmware or emulator binary is bundled in the universal `.vsix` |
-| Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `<firmware folder>/<id>/<id>.wasm` (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). `template/firmware/` is in `.gitignore` |
+| `FirmwarePreviews` | Preloads lightweight Hub/SHRUB screen thumbnails for every firmware without downloading its binary: the `card` of the hub's `catalog.json` when it has one (239 of 346 on 2026-11-29), else `img/w160/<id>.webp`, which is a 404 for many `.fwsc` firmwares (a22, abyss, adrift) and left them without a picture; centered in the Browser card; also generates local PNGs for VIBE `.wasm` firmwares via `dist/preview-worker.cjs` and downloads/caches `fm1_web.wasm` (`FM1_EMU_WASM_URL`, MIT, `fm1-emu`) on demand into `firmware/files/` so no firmware or emulator binary is bundled in the universal `.vsix` |
+| Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `<firmware folder>/<id>/<id>.wasm` (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). `music/firmware/` is in `.gitignore` |
 | Hardware MIDI profiles & Experimental Flash | `HARDWARE_FM1_PROFILES` (`src/shared/firmware.ts`) lists real FM-1 hardware firmwares played over desktop MIDI: SHRUB (Xfer Records, cutoff CC 74 + macros CC 16-19, `shrub.audio/editor/`) and M-VAVE FM-1 Stock (cutoff CC 2). Inserting or dropping auto-detects a connected FM-1 MIDI output port (`MidiBridge.findOutput`), adds `midimaps(...)` via `midimapLoadEdit`, and inserts `$<id>: note(...).midi('<port>').midimap('<id>')`. Clicking "Editor..." opens the companion editor URL externally. Direct USB-MIDI SysEx hardware flashing (`src/extension/fm1Flasher.ts`) is gated off by default behind `strdltn.experimental.fm1Flash` |
 
 Measured on 2026-11-24 in `pnpm test:quick` (VS Code 1.147, Windows 11): the list had 44 firmwares; all 44
@@ -1156,8 +1203,11 @@ held number, and took the meter for one measured before the gain. A Master strip
 there, dim when no song is shown, and the global sliders (in `setcps()` or used by no chain) are its inner sliders,
 folded and unfolded as a chain's own, so there is no strip "global" any more. Every
 fader has the same rows (top, track, label, detail, value, knob button; blank rows where a fader has nothing to show)
-and one track height, `--track` in `mixer.css`, so faders, names and knob buttons line up across strips (the
-maintainer found them misaligned). Built on
+and every track takes the free height of its strip, so faders, names and knob buttons line up across strips (the
+maintainer found them misaligned). The strips fill one grid row as tall as the panel minus 100px kept for the
+cables, and the tracks (60 to 400px) take what the fixed rows leave. An earlier fixed height, `100vh` minus a
+measured sum, cut off M, S, the scope and the jacks once the strip grew a color bar and a top toolbar
+(measured 2026-11-29); a panel too low for 60px tracks scrolls instead. Built on
 2026-11-22 on `feat/midi`, asked by the maintainer after Record measured the demo peaking at +8.3 dB.
 
 The meters show the real audio, not the notes (the pump meter under the faders still shows the notes). superdough plays
@@ -1257,9 +1307,20 @@ engine; only its picture moves. The host keeps, per copy, the page that asked to
 stays in flight per copy wherever it is shown. In the view, a panel that is in a tab says so; unfolding it brings
 the picture back to the view, and the tab stops getting frames. A tab whose copy ends closes itself.
 
+**Hardware bezel, rotary arc knobs, and parameter search (`UX-6` UI).** The 480x320 display sits inside a recessed
+dark hardware bezel (`.bezel`) with tactile aligned F1-F6 soft keys underneath and an activity LED in the panel
+header that glows on live frame updates and control presses (tinted by the owning chain's track color). Declared
+parameters (`vibe_wasm_param_info`) render as a responsive grid of custom SVG 270-degree rotary arc knobs (bipolar
+center-out when `min < 0 < max`): vertical pointer drag, `Shift`+drag fine control (0.1x), wheel and arrow-key
+adjustment, double-click reset to `param.def`, and a right-click context menu offering **Copy `.vp("<id>", <val>)`**,
+**Insert slider at cursor** (`.vp("<id>", slider(...))`), and **Reset to default**. For devices with more than 8
+parameters (such as OBERVAVE's 236 parameters), a sticky toolbar above the knob grid provides free-text search and
+prefix auto-grouping pills (`OSC`, `FLT`, `ENV`, `MOD`, `FX`, `MIX`, `OTHER`, implemented in
+`src/shared/deviceParams.ts` with unit tests in `src/shared/deviceParams.test.ts`).
+
 **SHRUB (historical note):** The experimental `strdltn.experimental.shrubEditor` iframe panel (`src/extension/shrub.ts`) was removed on 2026-11-26 once SHRUB gained full integration under `Plugins > FM-1 Synths` (`SHRUB (WASM)`, `SHRUB.fwsc` + `Run Native`, and Hardware MIDI profile with external `Editor...` link).
 
-Checked by hand on 2026-11-21 in a development host on Windows, with `template/examples/07-vibefm1-obervave.strudel`
+Checked by hand on 2026-11-21 in a development host on Windows, with `music/examples/07-vibefm1-obervave.strudel`
 playing: OBERVAVE's panels for orbits 2 and 3 in view, each with its own display ("56 DEEP BASS", "44 DARK PAD")
 and its parameter values moving; the panel of orbit 4 is off to the right and was not looked at. Picture: `doc/screenshot-devices.png`. The maintainer's hand test of the same day passed: all three panels, the
 wheel, F3 and F4 (PRG- and PRG+), a parameter slider, fold and unfold. Maximize and take out were then checked in a
@@ -1414,7 +1475,7 @@ In VS Code 1.130.0 on Windows (Electron 42, Chrome 148), with `pnpm test:vscode`
 | A native MIDI module (`@julusian/midi`) in the extension host's runtime | Loads, lists inputs and outputs, sends in 0.05 ms |
 | A 20 ms timer in the extension host's runtime, Windows | Late by 10 ms in the middle, 16 ms at the 95th percentile, 80 ms at worst |
 | Drum machine banks in the Sounds view | 138 |
-| Every file in `template/lib` and `template/examples` plays | 27 files, no error |
+| Every file in `music/lib` and `music/examples` plays | 27 files, no error |
 | A song with `samples('github:eddyflux/crate')`: sounds listed before the first play | Works, 18 sounds |
 | The same pack copied to `.strdltn/cache/` and then answered from there | Works: 367 files, 175 MB |
 
@@ -1451,7 +1512,7 @@ view:
 
 | What | Result |
 |---|---|
-| The Files view on `template/` | 29 files. Top level: `examples`, `lib`, `demo.strudel` |
+| The Files view on `music/` | 29 files. Top level: `examples`, `lib`, `demo.strudel` |
 | A click on the name of a sound, in the Strudel editor and in the native editor with a stage | The sound is played and nothing is typed, both times |
 | Insert a sound while a markdown file has the focus | Nothing is typed |
 | The Snippets view as a tree | Seen in the screenshot: folders, a colored dot and the tags per row, the two buttons on the selected row |
@@ -1500,8 +1561,8 @@ VIBE FM SDK repo (OBERVAVE 3.4, GPL-3.0), on 2026-11-20:
 | `note("c2*4").s("vibefm1:<obervave second>")`, two firmwares, at cps 0.5 | The first sounds in cycle 0, the second in cycle 1. The first only rings out in cycle 1 |
 | `vibefm1:1`, and a preview of variation 1 from the Sounds view | The second firmware plays |
 | `vibefm1:nosuch` | One error, "no such firmware. There are: obervave, second". Nothing starts |
-| `template/examples/07-vibefm1-obervave.strudel`, OBERVAVE from GitHub through `firmware()` | Plays with no error. Three copies on orbits 2, 3, 4. Spectral centroid: bass about 150 Hz, pad 350 Hz, arp 3.6 kHz |
-| `template/examples/08-vibefm1-patterns.strudel`, `.progNum("<35 28 53 2>")` | The lead's centroid per cycle: 2939, 517, 723, 1406 Hz, then the same shape again. The program changes the sound |
+| `music/examples/07-vibefm1-obervave.strudel`, OBERVAVE from GitHub through `firmware()` | Plays with no error. Three copies on orbits 2, 3, 4. Spectral centroid: bass about 150 Hz, pad 350 Hz, arp 3.6 kHz |
+| `music/examples/08-vibefm1-patterns.strudel`, `.progNum("<35 28 53 2>")` | The lead's centroid per cycle: 2939, 517, 723, 1406 Hz, then the same shape again. The program changes the sound |
 | A package `.zip` (the wasm and `firmware.json` in a folder) through `firmware()` | Plays |
 | A file named `.fwsc` through `firmware()` | One error that says it is an FM-1 hardware firmware. Not fetched again |
 | `FirmwareCache` in Node with a stand-in for `vscode.workspace.fs`, OBERVAVE from raw.githubusercontent.com | One download for two requests at once, 846,689 bytes, `.complete` holds the address. A 404 is logged, not thrown |
@@ -1554,8 +1615,15 @@ hid the fact that a click was needed.
 
 The test can ask for a picture of the whole window. It drops a `<name>.request` file,
 the runner takes a screenshot with `Page.captureScreenshot` and writes
-`tmp/shots/<name>.png`. This is how we look at the UI without a person. The pictures in `doc/` that
+`.strdltn/tmp/shots/<name>.png`. This is how we look at the UI without a person. Before each picture the runner takes "[Extension Development Host]" out of the title bar's text (VS Code has no setting for it), so the pictures in the docs show the plain title; the window itself keeps it. The pictures in `doc/` that
 `doc/ABOUT.md` shows are copies of these.
+
+**Workspace `.strdltn/` layout.** All extension-managed workspace folders live under `.strdltn/`
+(`src/shared/workspace.ts`, `src/extension/workspace.ts`) with a self-contained `.strdltn/.gitignore`
+ignoring `*` so user workspaces never collide with a project's own `tmp/` folder:
+- `.strdltn/cache/` - remote sample packs (`PackCache`) and cached firmware URLs (`FirmwareCache`).
+- `.strdltn/tmp/` - workspace scratch/temporary artifacts, local model weights, and temporary script/test outputs (`scripts/test-vscode.mjs`, `scripts/manual-pdf.mjs`, `scripts/fetch-fm1-native.mjs`).
+`SongList`, `SnippetLibrary`, and `FirmwareLibrary` all exclude `.strdltn/` via `STRDLTN_EXCLUDE_GLOB`.
 
 The test can also click and type with real input. It drops `<name>.input`: the text the
 target editor holds (`match`, because a Strudel editor kept in the background still says
@@ -1598,8 +1666,8 @@ The extension is not on the Marketplace, so a devcontainer installs the `.vsix` 
 | File | For | Gets the extension from |
 |---|---|---|
 | `.devcontainer/devcontainer.json` | Working on the extension | Builds it from the checkout |
-| `.devcontainer/template/devcontainer.json` | Trying the template from this repo. Opens `template/` | The latest GitHub release |
-| `template/.devcontainer/devcontainer.json` | The template once it is its own repo | The latest GitHub release |
+| `.devcontainer/music/devcontainer.json` | Trying the template from this repo. Opens `music/` | The latest GitHub release |
+| `music/.devcontainer/devcontainer.json` | The template once it is its own repo | The latest GitHub release |
 
 All three install with `code --install-extension` in `postAttachCommand`, because the
 `code` command needs a connected editor. Measured in Codespaces: the command runs there

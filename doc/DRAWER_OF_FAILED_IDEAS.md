@@ -6,6 +6,10 @@ starting a spike.
 Each entry says whether the idea was **tried** (we ran it) or **designed** (we dropped
 it on paper).
 
+## HTML drag and drop from the Browser into another view
+
+Tried. Every Browser row set `application/vnd.strdltn.item` and `text/plain` on `dragstart`, and the Strudel editor, the Mixer and a `DocumentDropEditProvider` read them on `drop`. With a real mouse no drop ever arrived (measured 2026-11-29 on VS Code 1.147): Chromium keeps the drag events of a page inside its renderer process, and each webview has its own. A drag made with the DevTools protocol does arrive, so it looked fine in a scripted check. We kept the handlers and added the drop relay ("Drop relay" in ARCHITECTURE.md).
+
 ## Sound engine in the extension host
 
 Designed. In Codespaces the extension host runs on a remote machine with no sound card.

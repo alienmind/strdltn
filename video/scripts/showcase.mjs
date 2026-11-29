@@ -49,13 +49,13 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'frames'), { recursive: true });
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));
-Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: join(repo, 'template'), SHOWCASE_SONG: SONG });
+Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: join(repo, 'music'), SHOWCASE_SONG: SONG });
 const PORT = 9346;
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'showcase-driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
-	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'template'),
+	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'music'),
 ], { env, stdio: 'ignore' });
 
 const shots = [];
@@ -275,7 +275,7 @@ async function startScreencast() {
 
 /** The engine page that plays the song: the webview whose hook's text is the song's. */
 async function engine() {
-	const head = readFileSync(join(repo, 'template', SONG), 'utf8').split('\n')[0];
+	const head = readFileSync(join(repo, 'music', SONG), 'utf8').split('\n')[0];
 	for (const t of await webviews()) {
 		const s = await session(t.webSocketDebuggerUrl);
 		const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);
@@ -366,12 +366,13 @@ try {
 		for (const want of readdirSync(signals).filter((f) => f.endsWith('.click'))) {
 			const body = JSON.parse(readFileSync(join(signals, want), 'utf8'));
 			rmSync(join(signals, want));
-			// A knob button left of the line that holds `text`, in the Strudel editor's gutter.
+			// The C (MIDI Capture) button left of the line that holds `text`, in the Strudel editor's gutter (it was the knob
+			// button, `.strdltn-knob`, before the M / S / C line actions).
 			const at = await inWebview(`(doc) => {
 				const line = [...doc.querySelectorAll('.cm-line')].find((l) => l.textContent.includes(${JSON.stringify(body.text)}));
 				if (!line) return null;
 				const y = line.getBoundingClientRect();
-				const knob = [...doc.querySelectorAll('.strdltn-knob')].find((k) => { const r = k.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (y.top + y.height / 2)) < y.height / 2; });
+				const knob = [...doc.querySelectorAll('.strdltn-act-c')].find((k) => { const r = k.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (y.top + y.height / 2)) < y.height / 2; });
 				return knob ? knob.getBoundingClientRect() : null;
 			}`, state.wb);
 			if (at) await moveAndClick(state.wb, at);

@@ -215,6 +215,8 @@ export interface HubFirmware {
 	editor?: string;
 	/** Browser playground/emulator page on the hub, if any. */
 	playUrl?: string;
+	/** The hub's own picture of the firmware (`card` of catalog.json), absolute. Preferred over the address guessed from the id. */
+	imageUrl?: string;
 	/** The firmware's cheat sheet, a page on the hub. */
 	cheat?: string;
 	/** Order within its repository: 0 first. */
@@ -415,6 +417,15 @@ export function parseHubCatalog(json: unknown, base = HUB_CATALOG, repo = 'The F
 		}
 		const cheat = text(e.cheat);
 		const editor = text(e.editor);
+		// The picture the hub shows. The address guessed from the id (`img/w160/<id>.webp`) is a 404 for
+		// many firmwares (a22, abyss, adrift on 2026-11-29), and their rows stayed without a picture.
+		const card = text(e.card);
+		let imageUrl: string | undefined;
+		try {
+			imageUrl = card ? new URL(card, new URL('/', base)).toString() : undefined;
+		} catch {
+			imageUrl = undefined;
+		}
 		const playUrl = text(e.play);
 		list.push({
 			id,
@@ -431,6 +442,7 @@ export function parseHubCatalog(json: unknown, base = HUB_CATALOG, repo = 'The F
 			editor: editor && /^https?:\/\//.test(editor) ? editor : undefined,
 			playUrl: playUrl && /^https?:\/\//.test(playUrl) ? playUrl : undefined,
 			cheat: cheat ? new URL(cheat, new URL('/', base)).toString() : undefined,
+			...(imageUrl ? { imageUrl } : {}),
 			order: 100 + i,
 		});
 	}

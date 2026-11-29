@@ -14,143 +14,13 @@ either reflects the code or writes clean, undoable Strudel code that plays ident
 
 ---
 
-## 1. Visual Redesign & Track Colors (`UX-1`)
-
-Most views currently rely on flat VS Code defaults (`1px solid var(--vscode-panel-border)`, raw
-native `<input type="range">`, monochrome mixer strips, bare `#unlock` overlay). Elevate them
-into a tactile instrument without adding a UI framework or breaking VS Code light/dark/high-contrast
-theme harmony.
-
-### Track Colors (`// @color <name>`)
-
-Each chain gets a color kept in the song as a normalized comment on the line directly above
-the chain (other comment lines may sit between them; an empty line breaks the link):
-
-```js
-// @color orange
-$kick: s("bd*4").gain(KICK_VOL)
-```
-
-- Value is a curated Ableton-inspired 12-16 palette name (lowercase) or `#rrggbb`, fixed across
-  themes so Mixer, editor gutter, Devices, and later Session/Arrangement match.
-- **Auto-assign:** A chain without `// @color` gets the next unused palette color written
-  above it via the same versioned edit as faders. Picking a color from a strip header color
-  swatch updates or removes that single comment line in one undo step.
-- Parsed by `readChains()` into `MixerChain.color` so every view shares one source of truth.
-- **Where it shows:**
-  - **Mixer:** 3px top accent bar on each strip header, subtle tinted hover/selected glow,
-    track-colored active pump scope (soft vertical gradient fill), and color-coded plug collar
-    on the jack (keeping sidechain cables dashed orange and MIDI cables solid purple).
-  - **Editor gutter:** thin 2-3px vertical colored bar in the `strdltn-actions` gutter along
-    each chain block so code lines map to mixer strips at a glance.
-  - **Devices:** owning chain's color swatch in the device/effect header.
-
-### Shared Tokens & Typography
-
-- Shared CSS variable layer (`--strdltn-play`, `--strdltn-rec`, `--strdltn-warn`,
-  `--strdltn-sidechain`, `--strdltn-midi`, `--strdltn-surface-raised`,
-  `--strdltn-surface-recessed`) across Browser, Mixer, Devices, and Stage.
-- Enforce `font-variant-numeric: tabular-nums` on every live numeric readout (`BPM`,
-  `.peakhold`, `.fader .value`, `.scope-value`, `.param .pvalue`, pane counts).
-
-### Mixer Polish (`src/mixer/main.ts`, `src/mixer/mixer.css`, `src/mixer/cables.ts`)
-
-1. **Custom sub-control faders:** Replace raw `<input type="range">` on unfolded sub-controls
-   (`lpenv`, `lpf`, `dist`) with recessed vertical tracks, a filled value bar (bottom-up accent
-   fill, or center-out bipolar fill for `pan`), and a crisp 2px horizontal cap thumb.
-2. **Pro-grade level meters (`drawMeter`):** Subtle 1px segmented LED gaps or a crisp 2px
-   floating peak-hold tick inside L/R bars, -6 dB / 0 dB guide hairlines, red clip LED cap at
-   top, and a darker/recessed Master strip with thicker right separator and wider stereo meter.
-3. **M / S / Activity micro-interactions:** Distinct active colors for **M** (amber/orange
-   `#e5a00d`) and **S** (vivid blue `#3794ff`) harmonized across Mixer and Editor; 6px pulsing
-   chain activity LED beside strip name driven by existing `ScopeFrame.level` (50 ms); soft
-   vertical gradient fill beneath pump scope waveform with recessed bezel.
-4. **Cables (`src/mixer/cables.ts`):** Dark under-stroke halo (`rgba(0,0,0,0.45)`,
-   `stroke-width: 5`) behind crossing cables; rounded pill backdrop (`<rect rx="3">`) behind
-   orbit labels; briefly brighten/thicken outgoing orange sidechain cables when a ducking chain
-   fires (`frame.level > 0.2`).
-5. **Utility column ergonomics (`.tools`):** Replace sideways rotated text buttons
-   (`writing-mode: vertical-rl`) with a crisp top Mixer toolbar or icon-with-tooltip rail.
-
-### Editor & Stage Polish (`src/webview/main.ts`, `src/extension/session.ts`)
-
-- **Upgrade `#unlock` overlay:** Glassmorphic card with the `[str]dltn` mark, prominent Play
-  button, and 1-line hint.
-- **Stage dock cards:** Frosted dark backdrop (`backdrop-filter: blur(8px)`) on `.dock-group`
-  so visuals remain legible over Hydra backgrounds.
-- **Inline error toast in Strudel editor:** Compact dismissible bottom toast with a *"Jump to
-  error"* button wired to `locateError()` (compensating for lack of native squiggles in webview).
-
----
-
-## 2. Beat-Synced Transport HUD & Master Safety Limiter (`UX-2`)
-
-- **Browser Controls transport (`src/browser/controls.ts`):**
-  - Recessed pill container around `Play / Stop / Rec / Render`.
-  - Live `BAR / BEAT` counter and 4-dot beat pulse LEDs synced to `scheduler.now()`.
-  - **Tap Tempo** (clicking the `BPM` label 4 times) and **vertical drag on BPM** (like
-    Ableton's BPM box) alongside direct typing.
-  - Compact active-song sub-row with live status dot (green = playing, red = error/recording,
-    gray = stopped) and clickable `arrange()` / `@length` section progress bar.
-- **Master Output Safety Limiter:** Optional toggleable soft-clipper / brickwall limiter
-  (`DynamicsCompressorNode`) on `destinationGain` to prevent harsh clipping during live sets.
-
----
-
-## 3. Browser Upgrades: Two-Column Results, Waveforms, Hot-Swap, Synths Gallery, Bank Insertion, `.strdltn/tmp/`, Songs as Files & Tutorial (`UX-3`, `UX-4`, `UX-10`, `UX-11`, `#3b`, `#5`, `#5b`, `#6d`)
-
-### Two-Column Browser Layout: Results to the Right (`UX-11` - maintainer 2026-11-26)
-
-- **Side-by-side Ableton-style columns (`src/browser/main.ts`, `browser.css`):** Move the
-  **Results / Contents** pane out of the stacked vertical accordion and place it **to the
-  right of Library as a second column** (with a draggable vertical splitter between Library
-  on the left and Results + Details on the right, keeping Controls pinned across the top and
-  Reference collapsible).
-- **Responsive fallback:** When the sidebar is narrowed below a comfortable threshold,
-  gracefully collapse back to stacked/toggle layout (or let the user widen the sidebar) so
-  Results always have room to breathe without vertical cramping.
-
-### Waveform Sparklines, Trim Handles & Breadcrumbs (`UX-3`)
-
-- `playPreview()` in `src/browser/main.ts` already fetches and decodes the `AudioBuffer` for
-  samples and drums. Render a 40px zoomable waveform `<canvas>` in `.details` with a moving
-  playhead, duration, sample rate, and draggable `.begin()`/`.end()` trim handles.
-- Add an animated mini-EQ / playing indicator on the Browser row currently previewing.
-- Add a removable category/group breadcrumb pill in `.resultbar` (`Drums > RolandTR909 x`).
+## 3. Browser Upgrades: Hot-Swap, Songs as Files & Tutorial (`UX-4`, `#5`, `#6d`)
 
 ### In-Place Sound Hot-Swap (`UX-4`)
 
 - Ableton `Q`-style workflow: lock the Browser to the `s("...")` or `.bank("...")` token under
   the cursor (reusing `src/shared/context.ts` + `SyncHost`), then step `Up`/`Down` in the
   Browser to swap sounds live inside the playing mix. `Enter` keeps, `Esc` reverts in one undo.
-
-### Full-Screen Synths Gallery Tab (`UX-10` - maintainer 2026-11-26)
-
-- **Expand into main editor area:** Add an expand/pop-out button in the Browser's **Synths**
-  / **Plugins > FM-1 Synths** header (plus command `strdltn: Open Synths Gallery`) that opens
-  a full-size VS Code editor-area webview tab occupying the same main space as the `.strudel`
-  editor. The tab is optional and closable anytime without interrupting playback or the
-  sidebar Browser.
-- **Spacious visual grid:** Show all synths and FM-1 firmwares (Installed and Available) in a
-  responsive multi-column card grid with large centered screen previews, technology badges
-  (`WASM`, `FWSC`, `MIDI`, synth/oscillator categories), search box, `Runtime/...` /
-  `Repo/...` / tag filter chips, single-click audio preview, **Install** / **Download all**,
-  **Insert** into the active song, and **Screen** / **Editor** actions.
-
-### Bank Name + Short Name Separation (`#3b` - maintainer 2026-11-26)
-
-- Change Browser insert and drag-to-insert for banked drum/sample sounds so they emit the
-  short name plus `.bank("...")` separately (for example `s("bd").bank("RolandTR909")`)
-  instead of concatenated `s("RolandTR909_bd")`, matching idiomatic Strudel style and making
-  `.bank()` swaps effortless. Inside an existing `s("...")` string, insert the short name
-  (`bd`) and add/update `.bank("...")` when needed.
-
-### Unify Workspace Temp & Cache Folders under `.strdltn/` (`#5b` - maintainer 2026-11-26)
-
-- Keep remote sample/firmware caches in `.strdltn/cache/` and migrate all other workspace
-  temporary artifacts (scratch files, local model weights, temporary test/export outputs)
-  from root `tmp/` into `.strdltn/tmp/` (with `.strdltn/.gitignore` ignoring `*`) so user
-  workspaces never collide with a project's own `tmp/` folder.
 
 ### Songs as Files & Custom Places (`#5`)
 
@@ -221,53 +91,20 @@ alongside a `.strudel` file:
 
 ---
 
-## 4. Colorful First-Install Welcome Screen (`UX-5`)
-
-Requested by the maintainer (2026-11-22 and updated 2026-11-26): an Eclipse/IDE-style colorful
-**Welcome Screen** webview tab (`Welcome to [str]dltn Live[code]`) shown automatically once on
-first install, plus command `strdltn: Open Welcome Screen` to re-open anytime.
-
-- **Layout:** Hero header with `[str]dltn` mark, one-sentence pitch, and a prominent **"Play the
-  demo song"** button; below, colorful feature cards grouped in onboarding order (Play, Find,
-  Mix, Devices & FM-1 Synths, MIDI, Render), each showing a crisp visual screenshot (from
-  `doc/screenshot-*.png` / `doc/manual/*.png`, with optional short silent VP9 `.webm` clips from
-  `video/` later), a short description, and a **"Try it"** button.
-- **Persistence:** **"Do not show me this again"** checkbox at the bottom stored in
-  `context.globalState` (with optional version tracking to highlight new features on major
-  releases). Respects VS Code theme variables and `prefers-reduced-motion`.
-- **Optional clip spikes (W1-W4):** W1 (VP9 `.webm` playback in Electron webview), W2 (total
-  clip size impact on `.vsix`), W3 (first-start version state), W4 (short VS Code walkthrough
-  pointing to our Welcome tab).
-
----
-
-## 5. Devices Rotary Knob Grid, Param Search & Remaining Firmware Runtime (`UX-6`)
+## 5. Remaining Firmware Runtime (`UX-6` Runtime)
 
 Firmware Hub discovery, install, batch download, VIBE `.wasm`, `SHRUB (WASM)`, `.fwsc`
-(`fm1-emu` and native `fm1-live`), Hardware MIDI profiles, and Devices live screens/soft keys
-are **already shipped** (see `doc/ARCHITECTURE.md`). Only these enhancements remain unbuilt:
+(`fm1-emu` and native `fm1-live`), Hardware MIDI profiles, and Devices live screens, hardware
+bezel/soft keys, SVG rotary arc knob grid, parameter search/auto-grouping, and the per-firmware
+effects bus (`lpf`, `hpf`, `pan`, `gain`, `room`, `delay`) are **already shipped** (see `doc/ARCHITECTURE.md`). Only these runtime enhancements remain unbuilt:
 
-- **SVG rotary arc knobs (`src/devices/main.ts`, `devices.css`):** Replace stacked raw
-  `<input type="range">` bars with a compact grid of SVG rotary knobs (vertical drag,
-  `Shift`+drag fine control, double-click reset to `param.def`, right-click **"Copy
-  `.vp(id, val)`"** or **"Insert slider"**).
-- **Parameter search & auto-grouping:** Filter box inside `.params` and prefix-based group tabs
-  (`OSC`, `FLT`, `ENV`, `FX`) for large synths like OBERVAVE (236 parameters).
-- **Display bezel & soft keys:** Subtle hardware bezel around the 480x320 `<canvas>`, tactile
-  F1-F6 alignment, and subtle active-LED glow on note hits.
-- **Per-firmware continuous stream FX bus (same pattern as `djf`, Decision 14):** Insert one
-  persistent Web Audio FX chain per firmware instance (`id@orbit`) right before
-  `orbit.summingNode` (`worklet -> hpf -> lpf -> pan -> gain -> orbit.summingNode`, plus
-  persistent `roomSend -> orbit.getReverb()` and `delaySend -> orbit.getDelay()` taps),
-  scheduling `setValueAtTime` from each hap in `trigger()` (and in offline render). Works for
-  both `vibefm1` and `fm1` with zero stream duplication / chord-doubling.
 - **`.vp()` automation, persistent store & `.midi("vibefm1:...")`:** Wire `.vp(id, val)`
   through `VIBE_EV_PARAM` so sliders in code automate firmware parameters; persist
   `vibe_host_store` writes in `.strdltn/firmware-store/<id>/`; route `.midi("vibefm1:...")`
   (CCs + `midimaps`) to running VIBE firmwares; add a "Clear firmware cache" command for
   global storage; and verify transport sync on a self-sequencing firmware (SLOOP).
-- Open decision (19 in `doc/TODO.md`): turning a knob in Devices changes sound only + "Copy as
-  code" (recommended) vs writing `.vp()` directly into code.
+- Decided (maintainer, 2026-11-29): turning a knob in Devices changes the sound only; the code
+  changes only through "Copy `.vp(...)`" or "Insert slider" on the knob's menu.
 
 ---
 
@@ -369,8 +206,9 @@ Adds a fourth Mixer view `[ ALL | CHAINS | MIDI | DECKS ]` for live DJing betwee
   and Codespaces.
 - **Messages:** `clock {cps, cycle, wallTime}`, `deck {gain, xfade, eq, filter}`,
   `tempo {cps, keep}`, `nudge {factor, ms}`, `startAt {wallTime}`.
-- **Open decisions (in `doc/TODO.md`):** Decision 20 (start deck settings at neutral vs
-  remember in `strdltn.index.json`); Decision 21 (isolator kill EQ vs shelving EQ).
+- **Decided (maintainer, 2026-11-29):** decks start at neutral EQ, filter and faders in every
+  session (nothing remembered in `strdltn.index.json`); the EQ is a full-kill isolator, not a
+  shelving EQ.
 
 ---
 
@@ -385,8 +223,8 @@ Adds a fourth Mixer view `[ ALL | CHAINS | MIDI | DECKS ]` for live DJing betwee
 - Saved beside the song as `<song>.arrangement.json` (plain git-friendly file; song `.strudel`
   stays pure Strudel). Supports count-in, punch-in over a bar range, and cycle-accurate playback
   (evaluating code ahead by measured lead time, Spikes A1-A2).
-- Open decision (22 in `doc/TODO.md`): optional "record untried typing" for code-writing video
-  replay (off by default).
+- Decided (maintainer, 2026-11-29): an optional "record untried typing" toggle for code-writing
+  video replay, off by default.
 
 ### Arrangement View & Live Session Clip Matrix (`DAW-10` - Phase 10)
 
@@ -445,6 +283,8 @@ undoable Strudel mini-notation back into the song (Spikes Q1-Q2).
   (`retainContextWhenHidden`) and run code evaluation + clock + `queryArc` lookahead in a
   dedicated Web Worker (matching `m4l-gugelhupf`).
 - Editors and Stage become lightweight views receiving highlight/draw events through the host.
+- Until then a switch between the Strudel editor and the native editor stops the sound, as
+  today (maintainer, 2026-11-29: keep it stopping until `DAW-6`).
 - **Unlocks:** sound continues seamlessly across Strudel <-> native editor switches, one audio
   unlock per VS Code window, exact shared clock across decks, and Stage dock/float.
 - **Gated by spikes:** E1 (hidden webview audio/timers), E2 (remote highlighting/drawing in
@@ -460,14 +300,13 @@ undoable Strudel mini-notation back into the song (Spikes Q1-Q2).
 
 ---
 
-## 12. Recommended Execution Waves
+## 12. Recommended Execution Batches
 
-| Wave | Scope | Effort | Spikes / Dependencies |
+| Batch | Scope | Effort | Spikes / Dependencies |
 |---|---|---|---|
-| **Wave 1** | `UX-1`: Track Colors (`// @color`) + Visual Polish Pass (Mixer, Editor, Stage) | 1-2 sessions | None |
-| **Wave 2** | `UX-2` Transport HUD & Limiter + `UX-11` Two-Column Browser (Results on Right) + `UX-3` Waveforms/Breadcrumbs + `UX-4` Hot-Swap + `#3b` Bank/Short-Name Insert + `#5b` `.strdltn/tmp/` Migration | 1-2 sessions | None |
-| **Wave 3** | `UX-5` Welcome Screen + `UX-10` Full-Screen Synths Gallery + `UX-6` Devices Rotary Knobs & Firmware Stream FX Bus + `#6d` Interactive Minigame Tutorial | 2-3 sessions | Optional W1-W4 if adding video clips |
-| **Wave 4** | `UX-7` Per-Chain Effect Rack (`src/shared/rack.ts`) + `UX-8` Visual Filter Curve & Live FFT | 3-4 sessions | Existing `chains.ts` & `meterOrbits()` |
-| **Wave 5** | `DAW-5` Mixer MIDI strips/cables + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
-| **Wave 6** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer/LFO + `UX-9` Macros | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
-| **Wave 7** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Spikes E1-E5 |
+| **Batch A (Active: `feat/ui-overhaul`)** | Visual UX/UI Overhaul (`UX-10` Full-Screen Synths Gallery, `UX-5` Welcome Screen with screenshots, `UX-6` Devices SVG Rotary Knobs/Param Search/Bezel) | 2-3 sessions | None (pure visual/ergonomic wins; no deep DAW spikes) |
+| **Batch B (Interactive Tools)** | `UX-4` In-Place Sound Hot-Swap + `#6d` Interactive Minigame Tutorial (`rustlings` for Strudel + Hardcore Mode) + `#5` Songs as Files & Places + `UX-6` Runtime (per-firmware stream FX bus like `djf`, `.vp()`, `vibe_host_store`, `.midi("vibefm1:...")`, cache clear) | 2-3 sessions | Decision 14/19 |
+| **Batch C1 (Track DSP UI)** | `UX-7` Per-Chain Effect Rack (`src/shared/rack.ts`) + `UX-8` Visual Filter Curve & Live FFT | 3-4 sessions | Existing `chains.ts` & `meterOrbits()` |
+| **Batch C2 (Mixer MIDI & DJ)** | `#6b` Mixer Stacks + `DAW-5` Mixer MIDI strips/cables + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
+| **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer/LFO + `UX-9` Macros + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
+| **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Spikes E1-E5 |

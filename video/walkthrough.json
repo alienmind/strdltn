@@ -1,0 +1,162 @@
+{
+  "title": "[str]dltn Live[code] walkthrough, draft 6",
+  "language": "en",
+  "recording": "walkthrough",
+  "song": "demo.strudel",
+  "notes": [
+    "The viewer knows Strudel: nothing explains it and no song is written from scratch. Every scene uses demo.strudel, playing.",
+    "Narration is plain: it names the feature and says what it does. No jokes, no opinions.",
+    "(pause) in a voice line: a beat of music with no voice.",
+    "Every edit a scene makes to demo.strudel (a color, a cable, an effect) is undone before the next scene.",
+    "Not shown, because they do not work there: dropping from the Browser into the native text editor, and clicking M/S badges in the native editor.",
+    "Use OBERVAVE (WASM) for the synth scene; a heavy .fwsc firmware can be too slow in VS Code."
+  ],
+  "scenes": [
+    {
+      "id": "01-intro",
+      "title": "Intro",
+      "voice": "(pause) This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel. It adds a mixer, synths, a sound browser, MIDI and recording. Here's a tour, starting with the mixer.",
+      "screen": "demo.strudel at its DROP in the Strudel editor: the code lights up, the Mixer meters move, the visuals run behind the code. A title over it: [str]dltn Live[code].",
+      "steps": [
+        "Open demo.strudel in the Strudel editor and play it from the DROP (seek with the song bar in the Browser Controls).",
+        "Hold on the whole window for a few bars, cursor parked in an empty corner.",
+        "Title [str]dltn Live[code] fades in over the picture (composition)."
+      ],
+      "zoom": "The whole window, then the lit code."
+    },
+    {
+      "id": "02-mixer",
+      "title": "The Mixer",
+      "voice": "The Mixer reads the song and builds a strip for every labelled part. Nothing to set up. A fader is the gain slider of that part, so moving it changes the number in the code, and undo works as usual. M and S mute and solo, and they're written into the code too. The meters show each part's real level, and the master shows the numbers. Each part has a color. Pick a new one and it's saved in the song. These cables are sidechains. Drag from one strip's jack to another to make one part duck under the other. Pull the cable off to remove it. Expand all opens every strip with all of its sliders. And the whole mixer can float in its own window.",
+      "screen": "The strdltn::Mixer tab with demo.strudel playing: strips, a fader, M and S, meters, a color change, a new sidechain cable, Expand all, the Mixer floating.",
+      "steps": [
+        "Move the cursor along the Master strip, then across the colored strips.",
+        "Drag the hh fader down a little; zoom on the gain number in the code changing with it. Ctrl+Z.",
+        "Click M on hh, then S on bass; zoom on the _ and S written in front of the labels. Ctrl+Z twice.",
+        "Hover the meters and the dB numbers on Master.",
+        "Click the pad strip's color bar, pick another color; zoom on // @color in the code. Ctrl+Z.",
+        "Hover the cables under the strips. Drag a new cable from the kick's jack onto the acid strip; zoom on .duck() in the code. Drag it off onto empty space.",
+        "Click Expand all; hover the bass's filter sliders. Click Collapse all.",
+        "Click the float button in the panel title: the Mixer opens in its own window. Dock it back."
+      ],
+      "zoom": "The fader, then the number in the code; the M and S; the cables; the open strips."
+    },
+    {
+      "id": "03-synths",
+      "title": "Synths",
+      "voice": "FM-1 Synths lists synths made for the M-VAVE FM-1 hardware synth, from The Firmware Hub and other repositories. Each one shows its screen. The badge says how it runs: WASM runs in VS Code, FWSC is the real FM-1 firmware, emulated, and MIDI plays a real FM-1 over MIDI. A double click installs one, and Download all installs everything in the list. The gallery shows the same synths as big cards. In a song, a synth is just a sound name. While it plays, the Devices tab shows its real screen, its buttons and all its parameters as knobs, with search and groups. Knobs change the sound right away. To keep a setting, copy it as code. And Strudel's effects work on synths too: filter, pan, gain, reverb and delay.",
+      "screen": "Library > Plugins > FM-1 Synths with pictures and badges, an install, the repositories, the Synths Gallery; then the demo's FINAL DROP with OBERVAVE in the strdltn::Devices tab, knobs turned, an effect added in the code.",
+      "steps": [
+        "In the Browser Library, open Plugins > FM-1 Synths. Hover a WASM, an FWSC and a MIDI badge.",
+        "Scroll the Available list slowly. Double click one synth: it installs and moves to Installed.",
+        "Hover the + on Plugins (repository list) and Download all in the result bar; do not click Download all.",
+        "Click the gallery icon: the Synths Gallery tab opens; scroll it a little; close it.",
+        "Jump the demo to the FINAL DROP with the song bar in Controls (the $fm: part plays OBERVAVE only there).",
+        "Open the strdltn::Devices tab: hover the screen, press F3 then F4.",
+        "Drag one knob up; Shift+drag another; double click one to reset.",
+        "Type cut in the parameter search; click the FLT group; clear the search.",
+        "Right click a knob: point at Copy .vp(...), press Escape.",
+        "In the code, add .lpf(800).room(.5) to the $fm: line and play; after a few bars, undo it."
+      ],
+      "zoom": "The pictures and badges; the live screen; the knobs; the new code."
+    },
+    {
+      "id": "04-browser",
+      "title": "The Browser",
+      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. Click the song's bar to jump to that point. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Mixer as a new part.",
+      "screen": "The Browser in the side bar: Controls, Library, previews, search, Filter popup, colors, a trimmed sample dragged into the song, a drum dragged into the song, a synth dragged onto the Mixer.",
+      "steps": [
+        "Hover play, stop, record and render; hover the bar and beat counter.",
+        "Tap BPM four times in time (the tempo shown changes); set it back to 133.",
+        "Hover LIM. Click a point of the song bar: playback jumps there.",
+        "In the Library, open Drums > RolandTR909. Click bd, sd, hh: they preview on the beat.",
+        "Type 909 bd in the search: Results. Click back, then forward.",
+        "Click Filter; pick Kick, Ctrl+click Roland; close with Escape: two tag pills under the colors.",
+        "Remove the pills. Click a color dot on a sound in its details; click that color in the top row: only those sounds; click it again.",
+        "Select a long sample: its waveform in the details. Drag the trim handles, press Play.",
+        "Drag Insert trimmed onto a blank line of the song: a new line with .begin().end(). Undo.",
+        "Drag a drum row into the song: a new playable line. Undo.",
+        "Drag a synth row onto the Mixer strips: a new strip at the end of the song. Undo."
+      ],
+      "zoom": "The Controls; the Filter popup; the waveform; the new line in the code."
+    },
+    {
+      "id": "05-editor",
+      "title": "The editor",
+      "voice": "In the editor, each part has its color and its own mute and solo buttons beside the code. Sliders can be dragged while the song plays. On an error, the music keeps playing and a message takes you to the line.",
+      "screen": "The color bars and M/S buttons beside the code; a slider dragged; a typo with its toast and Jump to error.",
+      "steps": [
+        "Hover the color bar beside a part; click its M, then M again.",
+        "Drag a slider(...) in the code a little and let go.",
+        "Type a stray ) at the end of a line and press Ctrl+Enter: the toast appears, the music keeps playing.",
+        "Click Jump to error; delete the ); Ctrl+Enter: the toast goes."
+      ],
+      "zoom": "The buttons beside the code; the toast."
+    },
+    {
+      "id": "06-midi",
+      "title": "MIDI",
+      "voice": "To map a MIDI knob, click the knob button and turn a knob on your controller. The mapping is saved in the song, and MIDI Mappings lists them all. MIDI out works too: pick a device in the Library and a part plays it.",
+      "screen": "A knob button under a fader: red, a knob turned, green, .knob(74) in the code; MIDI Mappings; the Library's MIDI category.",
+      "steps": [
+        "Under a fader in the Mixer, click the small knob button: it turns red.",
+        "Send CC 74 through the loopback MIDI port (api.midiSend): the button turns green, .knob(74) appears in the code.",
+        "Send a sweep on CC 74: the fader and the sound follow.",
+        "Click MIDI Mappings in the Mixer bar; close it.",
+        "In the Library, open MIDI; hover a device row. Undo the mapping."
+      ],
+      "zoom": "The knob button; the code; the fader."
+    },
+    {
+      "id": "07-visuals",
+      "title": "Native editor and visuals",
+      "voice": "Control Alt M opens the same file in the normal VS Code editor. The visuals then play in the Visuals tab, next to the Mixer.",
+      "screen": "Ctrl+Alt+M to the native editor; play; the strdltn::Visuals tab with the visuals; Ctrl+Alt+M back.",
+      "steps": [
+        "Press Ctrl+Alt+M: the native editor.",
+        "Play: click the strdltn::Visuals tab in the bottom panel.",
+        "Hold on the visuals for a few bars.",
+        "Press Ctrl+Alt+M: back to the Strudel editor; click the strdltn::Mixer tab."
+      ],
+      "zoom": "The Visuals tab."
+    },
+    {
+      "id": "08-recording",
+      "title": "Recording",
+      "voice": "Record saves what you hear as a wav and an mp3 next to the song. Render does the whole song. The takes show up in the Browser.",
+      "screen": "Record pressed and released; the notification; Render; the takes under Render in the Library.",
+      "steps": [
+        "Click Record in Controls; let a few bars play; click Record again.",
+        "Hover the notification with the new .wav and .mp3; dismiss it.",
+        "Hover Render (do not wait for a whole render on camera).",
+        "In the Library, open Render: hover the new take."
+      ],
+      "zoom": "The Record button; the notification; the take in the Library."
+    },
+    {
+      "id": "09-help",
+      "title": "Reference and help",
+      "voice": "The Reference has every Strudel function with an example to insert. The user manual is right below it, and the home button opens the welcome page.",
+      "screen": "The Reference pane with lpf; User manual (PDF) under the list; the home icon and the Welcome tab.",
+      "steps": [
+        "Open the Reference pane; search lpf; select it: its parameters and Insert an example.",
+        "Hover User manual (PDF) under the list.",
+        "Click the home icon in the side bar's title: the Welcome tab; close it."
+      ],
+      "zoom": "The function details."
+    },
+    {
+      "id": "10-end",
+      "title": "Files and end",
+      "voice": "Songs, samples and snippets are plain files, so git works, and it all runs in a Codespace too. [str]dltn Live is free and open source. (pause)",
+      "screen": "The Explorer with songs, samples and lib; a sample dropped into samples appears in the Library; the demo's FINAL DROP; the end card.",
+      "steps": [
+        "Open the Explorer: hover the songs, samples/ and lib/.",
+        "Copy a .wav into samples/ (from the runner): it shows up in the Library a second later. Delete it afterwards.",
+        "Back to the Browser; jump the demo to the FINAL DROP.",
+        "End card (composition): the logo, www.alienmind.eu/strdltn and github.com/alienmind/strdltn."
+      ],
+      "zoom": "The file tree, then the whole window."
+    }
+  ]
+}

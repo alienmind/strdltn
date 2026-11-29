@@ -12,7 +12,7 @@ not as a video that plays in place, so for a post the file is uploaded to the si
 
 Status (2026-11-22): not recorded again. The script is draft 2: the maintainer found the narration robotic (the
 sentences, not the voice), so every line was rewritten as speech, and a scene for MIDI knobs was added
-(`03b-knobs`). A second, longer video is planned: the walkthrough, about 12 minutes, in `video/walkthrough.md`,
+(`03b-knobs`). A second, longer video is planned: the walkthrough, about 12 minutes, in `video/walkthrough.md` (now `video/walkthrough.json`),
 written so the maintainer can record the voice himself. See "Walkthrough". The capture driver
 (`video/scripts/driver.cjs`) has no step for `03b-knobs` yet: it needs a MIDI controller, or the knob's states shown
 through the extension's API, as the other scenes are.
@@ -36,7 +36,8 @@ the tests), and every generated file under `tmp/promo/`, which git ignores.
 
 | In git | What |
 |---|---|
-| `video/script.json` | The scenes: the line, what the screen shows, what the camera zooms on |
+| `video/script.json` | The promo's scenes: the line, what the screen shows, the steps, what the camera zooms on |
+| `video/walkthrough.json` | The walkthrough's scenes, in the same format (see "Script format") |
 | `video/video.config.json` | Voice, size, fps, the song and the workspace the capture opens |
 | `video/scripts/` | Voice generation and the capture |
 | `video/src/` | The Remotion composition, camera moves in `src/camera.ts` |
@@ -87,8 +88,9 @@ have in `scripts/test-vscode.mjs` covers most of it:
   to 1920x1200 with Windows' `SetWindowPos` (measured: the pictures are 1904x1192 inside the frame) and grows the bottom panel
   until the Mixer needs no scrolling (see "Screenshots" in `doc/ARCHITECTURE.md`); a new capture should do both.
   The composition scales them to cover 16:9 and crops a little top and bottom; zooms stay under 2.1x.
-- No mouse pointer shows in a capture. The first cut needs none: every action goes through the extension's API
-  (`browserShow`, `mixerShow`, `mixerSlider`, `mixerReveal`). A later cut with clicks wants MuseColor's fake cursor.
+- No mouse pointer shows in a capture: the screencast has none. The first cut needed none (every action went
+  through the extension's API). Draft 3 and later show clicks and drags, so the composition draws a cursor along
+  the path the driver moved: see "Cursor".
 - Wait for the samples and the firmware to load before the first frame. A scene that opens on a loading state is
   unusable.
 
@@ -110,8 +112,9 @@ Under the voice the song steps down, as MuseColor's music does: its volume is a 
 and 0.22 under the voice, with 0.25 s ramps. That is the sidechain, done without audio analysis.
 
 Status (2026-11-29): both scripts rewritten for what the extension does now (draft 3), text only: the promo
-`video/script.json` (9 scenes, about 50 s) and the walkthrough `video/walkthrough.md` (10 chapters, about 9
-minutes). Draft 6 of the walkthrough, the same day, after the maintainer's notes: plain narration (what each feature is
+`video/script.json` (9 scenes, about 50 s) and the walkthrough `video/walkthrough.json` (10 scenes, about 9
+minutes; it was `video/walkthrough.md` until the maintainer asked for it in the promo's format, to automate it the
+same way). Draft 6 of the walkthrough, the same day, after the maintainer's notes: plain narration (what each feature is
 and does, no jokes or explanations), no Strudel lesson and no song written from scratch; everything is shown on
 `demo.strudel`, and the Mixer, the synths and the Browser come first and in detail. New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
 strdltn::Visuals tab, FM-1 Synths with Installed and Available, the Devices knob grid, effects on firmware lines,
@@ -124,9 +127,9 @@ Browser open in the side bar) is the setup to copy.
 The maintainer found draft 1 robotic: every line was a feature list squeezed into one sentence ("Faders and
 sidechain cables write themselves back as code"). Rules for the lines, the promo's and the walkthrough's:
 
-- Write it as you would say it to a friend looking at your screen: "you", "I", "we", contractions.
-- One idea per sentence. Show the thing, then say what it means to the listener.
-- A question or a small surprise opens a scene better than a statement ("Got a MIDI controller?").
+- Spoken, plain English: "you", contractions, one idea per sentence.
+- Name the feature and say what it does. Nothing more: no jokes, no opinions, no explaining why a musician wants
+  it, no lesson on Strudel (the maintainer, 2026-11-29: drafts 3 to 5 sounded pretentious and over-explained).
 - No word that only the docs use: "chain" is "part", "orbit" is left out, "evaluate" is "play".
 - Read it aloud before generating the voice. If it trips you, rewrite it.
 
@@ -154,10 +157,78 @@ the screencast sends nothing for 0.2 s; Hydra only in the drops and at half reso
 
 A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Mixer, the synths and the Browser in
 detail, then the editor, MIDI, the native editor and its visuals, recording, help, and files. The script is
-`video/walkthrough.md`: per chapter the screen actions and the narration, with pauses for the music. It is made
-the same way as the promo (one voice file per chapter, the capture sized to it), and the maintainer may record the
-voice himself instead of a text-to-speech voice. Planned, not made. The capture driver needs a step per chapter;
-the promo's steps cover chapters 1, 5, 6 and 9 already.
+`video/walkthrough.json`, in the promo's format plus a `title` per scene and `notes` for the whole take. It is made
+the same way as the promo (one voice file per scene, the capture sized to it); the maintainer may record the voice
+himself. Voice notes: read each line twice before recording, change any sentence that trips you, leave a second of
+silence at both ends of each file, and say the name however you say it, or not at all (the title and the end card
+show it).
+
+## Script format
+
+Both scripts (`video/script.json`, `video/walkthrough.json`) are one object: `title`, `language`, `recording`
+(`promo` or `walkthrough`), `song`, and `scenes`. A scene has:
+
+| Field | What |
+|---|---|
+| `id` | Also the name of its voice file and its capture folder |
+| `voice` | The narration. `(pause)` marks a beat of music with no voice |
+| `screen` | One sentence: what the picture shows |
+| `steps` | The actions, in order, as the driver performs them: what is clicked, dragged, typed or hovered, and what should happen |
+| `zoom` | Where the camera goes |
+
+The steps are written for a person to read and a driver to follow; the driver turns each into the extension's API
+(`browserShow`, `mixerShow`, `mixerSlider`, `api.midiSend`...) or into real input, with the cursor below. Every
+scene ends with the song as it began: the steps undo their edits.
+
+## Cursor
+
+Clicks and drags show, so a cursor is drawn, and it must move like a hand, not a robot. The driver moves the real
+pointer (`Input.dispatchMouseEvent` `mouseMoved` at about 60 events a second, so hovers and tooltips react) and logs
+every point with its time; the composition draws the cursor from that log over the frames. One path generator
+serves both, with a seed per scene, so a retake moves the same way.
+
+| Part | Rule |
+|---|---|
+| Aim | Not the centre of the target: a random point in the middle 40% of its box |
+| Duration | Fitts' law: `0.15 s + 0.12 s * log2(1 + distance / target width)`, kept between 0.25 and 1.2 s |
+| Path | A cubic curve, its control points pushed sideways by 5 to 15% of the distance, the side chosen at random; never a straight line |
+| Speed | Slow start and slow end (minimum jerk: `10t^3 - 15t^4 + 6t^5`), not constant |
+| Overshoot | On moves over 300 px: end 4 to 10 px past the aim, then come back in about 120 ms |
+| Wobble | Low, slow noise of 1 to 2 px along the path; no fast shaking |
+| Click | Rest 120 to 250 ms on the aim, press, hold 60 to 110 ms, release |
+| Drag | Press, wait 150 ms, move 1.4 times slower than a plain move, settle 100 ms, release |
+| Typing | 70 to 160 ms a key, now and then a pause of about 300 ms; no typos |
+| Rest | Between steps the cursor stays, drifting 1 to 3 px over a few seconds; it is parked away from what the camera zooms on |
+
+Drawn: the system arrow at about 24 px for 1080p, a soft shadow, a ring of about 250 ms on each click, the I-beam over
+editor text. The camera may follow the cursor a little when it zooms; it never jumps with it.
+
+## Recordings
+
+Two takes, made the same way, one after the other.
+
+| | Promo | Walkthrough |
+|---|---|---|
+| Script | `video/script.json` | `video/walkthrough.json` |
+| Length | About 50 s, 9 scenes | About 9 min, 10 scenes |
+| Voice | Text to speech (draft) or the maintainer | The maintainer, or text to speech |
+| Music | `demo.strudel` from its DROP as a bed, recorded once, ducked under the voice (see "Sound") | The song's own sound in each scene, recorded with the picture: the scenes change it (faders, mutes, effects), so picture and sound are one take, as in the showcase |
+| Cursor | Yes | Yes |
+| Output | 1920x1080 master; a 1280x720 copy for the web; a vertical cut later | 1920x1080 master; a 1280x720 copy for the web |
+
+Setup, the same for both, before the first frame:
+
+1. A copy of `template/` as the workspace (the capture writes to songs; the template stays as it is).
+2. Warm the caches in a first run: the sample packs, OBERVAVE installed, the hub's pictures loaded. A scene that
+   opens on a loading state is unusable.
+3. The window at 1920x1200 with `SetWindowPos` and the Browser open in the side bar, as the integration test does
+   (`scripts/test-vscode.mjs`, `src/test/m0.ts`). The panel at its default height holds the whole Mixer then.
+4. A loopback MIDI port (loopMIDI) for the knob scenes, driven with `api.midiSend`.
+5. No notifications on screen (`notifications.clearAll` before each scene), no Welcome tab, one theme, zoom level 0.
+
+Order of work: the driver steps for each scene, the cursor generator, the voice, then capture and compose the promo,
+then the walkthrough. Review a draft at half size before each final. Publish as for the showcase: the web copy as a
+release asset, the poster beside `doc/ABOUT.md`.
 
 ## Scenes
 

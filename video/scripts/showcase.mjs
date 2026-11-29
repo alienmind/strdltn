@@ -122,6 +122,16 @@ async function hideScrollbars() {
 // The real window at the size of the take, with Windows' SetWindowPos: DevTools' Browser.setWindowBounds does
 // nothing in VS Code's Electron (measured 2026-11-29), and a page laid out larger than its window cut the Faders
 // view at the bottom (the maintainer, 2026-11-29). The take is the window's client area, grabbed from the screen.
+/** Whether the Windows session is locked: then the screen grab records black (a take on 2026-11-29 came out black). */
+function locked() {
+	if (process.platform !== 'win32') return false;
+	try {
+		return execFileSync('powershell', ['-NoProfile', '-Command', '[bool](Get-Process -Name LogonUI -ErrorAction SilentlyContinue)'], { encoding: 'utf8' }).trim() === 'True';
+	} catch {
+		return false;
+	}
+}
+
 async function size() {
 	if (process.platform !== 'win32') return null;
 	const script = [
@@ -359,7 +369,12 @@ try {
 	// Wait for the window, size it, and for the driver to say the stage is set.
 	while (!(await workbench())) await sleep(500);
 	await sleep(2000);
+	if (locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it and keep the take window visible, then run again.');
 	state_area = await size();
+	const lockWatch = setInterval(() => {
+		if (locked()) console.log('[take] WARNING: the screen got locked, the picture from here on is black');
+	}, 10000);
+	process.on('exit', () => clearInterval(lockWatch));
 	emulation = await session((await workbench()).webSocketDebuggerUrl);
 	const hiding = setInterval(() => void hideScrollbars().then(clickOverlay), 1500);
 	process.on('exit', () => clearInterval(hiding));

@@ -7,7 +7,7 @@
     {
       "id": "01-hook",
       "voice": "This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel.",
-      "screen": "demo.strudel playing in the Strudel editor: the code lights up, each part has its color bar beside the code, the strdltn::Mixer tab below with its meters moving.",
+      "screen": "demo.strudel playing in the Strudel editor: the code lights up, each part has its color bar beside the code, the strdltn::Faders tab below with its meters moving.",
       "steps": [
         "Open demo.strudel in the Strudel editor and play it from the DROP.",
         "Hold on the whole window, cursor parked in an empty corner; the title fades in (composition)."
@@ -26,10 +26,10 @@
     },
     {
       "id": "03-mixer",
-      "voice": "The mixer builds a strip for every part. Move a fader, and the number in your code moves with it.",
-      "screen": "The strdltn::Mixer: colored strips, a fader dragged, the gain number in the code following; the kick's colored cables pumping the bass and the pad.",
+      "voice": "The Faders view builds a strip for every part. Move a fader, and the number in your code moves with it.",
+      "screen": "The strdltn::Faders tab: colored strips, a fader dragged, the gain number in the code following; the kick's colored cables pumping the bass and the pad.",
       "steps": [
-        "Drag a fader in the strdltn::Mixer; zoom on the number in the code following.",
+        "Drag a fader in the strdltn::Faders tab; zoom on the number in the code following.",
         "Hover the kick's cables while they pump."
       ],
       "zoom": "The fader, then the number in the code, then the cables."

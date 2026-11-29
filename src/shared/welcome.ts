@@ -45,7 +45,7 @@ export const WELCOME_CARDS: readonly WelcomeCard[] = [
 	{
 		id: 'mix',
 		badge: '03 Mix',
-		title: 'Mixer, Track Colors & Sidechain Cables',
+		title: 'Faders, Track Colors & Sidechain Cables',
 		description: 'Every $name: chain becomes a strip with stereo LED meters, peak hold, color coding, and drag-and-drop sidechain ducking cables written right to code.',
 		imageFile: 'mix.png',
 		accent: '#e5a00d',

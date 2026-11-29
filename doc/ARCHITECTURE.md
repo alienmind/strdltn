@@ -3,6 +3,8 @@
 How [str]dltn Live[code] is built, and what we know about the platform. Each fact says whether it
 was measured or is only expected.
 
+
+Naming: the panel users see as **strdltn::Faders** (renamed from strdltn::Mixer on 2026-11-29: it holds every fader of a song, not only the gain) is the Mixer in the code and in this file: `MixerView`, `src/mixer/`, the view id `strdltn.mixer` (kept, so layouts and keybindings carry over).
 ## Goal
 
 A VS Code extension that makes VS Code an IDE for Strudel. It has to run in desktop VS
@@ -902,7 +904,7 @@ stage. The test sends commands, which is not a key press.
 ## The stage
 
 The stage plays in strdltn::Visuals, a webview view in the bottom panel next to
-strdltn::Mixer and strdltn::Devices (`VisualsView`, `src/extension/visuals.ts`). It used to
+strdltn::Faders and strdltn::Devices (`VisualsView`, `src/extension/visuals.ts`). It used to
 open as an editor tab in a group split off under the code (`workbench.action.newGroupBelow`),
 with `strdltn.stage.position` for beside; the maintainer found a panel of visuals among the
 editors out of place (2026-11-29), and the setting is gone. A Session takes a

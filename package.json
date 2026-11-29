@@ -211,12 +211,12 @@
 			},
 			{
 				"command": "strdltn.mixer.float",
-				"title": "strdltn: Float the Mixer in its own window",
+				"title": "strdltn: Float the Faders view in its own window",
 				"icon": "$(window)"
 			},
 			{
 				"command": "strdltn.mixer.dock",
-				"title": "strdltn: Dock the Mixer in the panel",
+				"title": "strdltn: Dock the Faders view in the panel",
 				"icon": "$(layout-panel)"
 			}
 		],
@@ -530,7 +530,7 @@
 			"panel": [
 				{
 					"id": "strdltn-mixer",
-					"title": "strdltn::Mixer",
+					"title": "strdltn::Faders",
 					"icon": "media/strdltn.svg"
 				},
 				{
@@ -556,7 +556,7 @@
 			"strdltn-mixer": [
 				{
 					"id": "strdltn.mixer",
-					"name": "strdltn::Mixer",
+					"name": "strdltn::Faders",
 					"type": "webview",
 					"when": "!strdltn.mixerFloating"
 				}

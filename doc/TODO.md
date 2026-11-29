@@ -51,7 +51,7 @@ language of the Faders and Devices views).
 |---|---|---|
 | 1 | DAW-10 | Arrangement view and session grid, from the song's `arrange()` sections. Built read-only (timeline, Session grid, quantized scene launch, M/S): waits for the integration test and the manual checks A1-A8. Editing the song from the view and export to `arrange()` are left (`doc/NEW_FEATURES.md` section 9) |
 | 2 | DAW-11 | Built: strdltn::Clip, a piano roll for melody parts and a step sequencer with an Euclid ring for drum parts, writing mini-notation ("Clip editors" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.clips`) and the manual checks P1-P13. Left: recording, drum pads, per-step drum velocity (`doc/NEW_FEATURES.md` section 10) |
-| 3 | 17, 18 | Render a pattern to `.mid`; record MIDI input into a pattern |
+| 3 | 17, 18 | Built: Render to `.mid` of a song or one part, and recording MIDI (or the computer keyboard) into a clip with a count-in, replace or overdub ("MIDI clips" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.midiClips`) and the manual checks R1-R10. Left: CCs in the file, monitoring, metronome, loop recording (`doc/NEW_FEATURES.md` section 10) |
 | 4 | DAW-9 | Automation recording of sliders into `<song>.arrangement.json`, and its playback |
 | 5 | DAW-5, UX-9 | MIDI strips and cables in the Faders view; LFO drawer; macro knobs and slider snapshots |
 | 6 | UX-4, 5, UX-6, 6d | Batch B: sound hot-swap, songs as files, firmware `.vp()` and store, the tutorial game |
@@ -74,8 +74,7 @@ language of the Faders and Devices views).
 | DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10), remainder**: the read-only view is built ("Arrangement view" in `doc/ARCHITECTURE.md`); left: editing clips and sections from the view, `*.arrangement.json` lanes, export to `arrange()`, launch quantization chooser | `doc/NEW_FEATURES.md` section 9 |
 | DAW-11 | **Advanced Sequencing (Phase 11), remainder**: the piano roll, step sequencer and Euclid ring are built (strdltn::Clip); left: recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum velocity, Visual Breakbeat Slicer, chords/arp, groove, echo, Visual LFO Drawer | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
 | DAW-9 | **Performance & Automation Recording (Phase 9)**: Record Automation into `*.arrangement.json` with punch-in and cycle-accurate playback | Spikes A1, A2. `doc/NEW_FEATURES.md` section 9 |
-| 17 | **Render a pattern to MIDI (`.mid`)**: export song/chain to format-1 `.mid` | `doc/NEW_FEATURES.md` section 10 |
-| 18 | **Record MIDI into a pattern**: arm, count-in, quantize MIDI keyboard input into mini-notation | `doc/NEW_FEATURES.md` section 10 |
+| 17, 18 | **MIDI clips, remainder**: Render to `.mid` and recording into a clip are built (0.7.0 step 3); left: CCs in the file, monitoring a keyboard while recording, a metronome in the count-in, loop recording and takes as variations | `doc/NEW_FEATURES.md` section 10 |
 | DAW-5 | **MIDI in Mixer (Phase 5 remainder)**: MIDI device strips, purple MIDI routing cables, `[ ALL \| CHAINS \| MIDI ]` view switch, Codespaces MIDI hint | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
 | UX-9 | **Global Performance Macro Rack & Morphable Scene Snapshots**: 8-knob macro bar + 8 recallable/morphable slider snapshots in `strdltn.index.json` | `doc/NEW_FEATURES.md` section 10 |
 | UX-7 | **Ableton-Style Per-Chain Effect Rack (`src/shared/rack.ts`)**: logical Device Cards in true `superdough` DSP order + reorderable Pattern FX; `/* ... */` bypass LED; `+ Add Effect`; `Pin as Slider` | `doc/NEW_FEATURES.md` section 6 |
@@ -248,10 +247,9 @@ calls (`src/shared/clip.ts`), notes are written absolute or as scale degrees in 
 uses, the snap starts at the line's own subdivision, and a part built by code (`irand`, `.rib(...)`,
 `stack(...)`) opens read-only with the reason. Left:
 
-- **Recording a melody.** A record button in the piano roll that listens to a MIDI keyboard and
-  writes the notes it hears into the line, quantized to the snap. To discuss, the maintainer wants
-  options: what happens to the notes already there (replace, overdub, a new variation). Goes with
-  item 18 (record MIDI into a pattern).
+- **Recording a melody: a new variation.** Recording is built with replace and overdub ("MIDI clips"
+  in `doc/ARCHITECTURE.md`). The third option the maintainer asked about, a take as a new variation
+  (`< >`), is not.
 - **Drum pads.** A grid of pads as Live's Drum Rack in the drum tab (the maintainer's picture: four
   by four, each pad named by its note, C1 to D#2, the sample's name on a pad that has one, M and S
   and a play button on each). Each pad is mapped to a note of a MIDI controller, and the mapping can

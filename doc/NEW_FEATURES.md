@@ -249,13 +249,9 @@ What is left:
 ## 10. Advanced Sequencing, Melody/Drum Line Actions, MIDI Clips & Macros (`DAW-11`, `UX-9`, `#17`, `#18`)
 
 The piano roll and the step sequencer with its Euclid ring are built (strdltn::Clip, "Clip editors" in
-`doc/ARCHITECTURE.md`): they open from the clip button beside `M / S / C`, read the part's string and write
-mini-notation back. What is left of this section writes into the same strings through the same writers
-(`src/shared/pianoroll.ts`, `src/shared/steps.ts`).
+`doc/ARCHITECTURE.md`), and so are recording into them and Render to `.mid` ("MIDI clips" there). What is left of this
+section writes into the same strings through the same writers (`src/shared/pianoroll.ts`, `src/shared/steps.ts`).
 
-- **Recording into the piano roll (`doc/TODO.md` "Line actions: melody and drums", item 18):** a record button in
-  strdltn::Clip that takes notes from a MIDI keyboard or the computer keyboard, quantized to the snap, written
-  absolute or as scale degrees, replace or overdub.
 - **Drum Rack pads:** in the step sequencer's tab, a 4x4 pad grid (C1 to D#2), sample names, M/S/play per pad, a
   MIDI note map that can be changed, and a loop-record arm that writes the hits into the rows.
 - **Per-step velocity in the step sequencer:** needs one `.velocity("...")` per row, so the rows must become separate
@@ -273,11 +269,8 @@ mini-notation back. What is left of this section writes into the same strings th
   mapping one knob to multiple sliders with custom/inverted ranges (e.g. a single "BUILDUP"
   macro), plus 8 recallable/morphable slider snapshots stored in `strdltn.index.json` while
   keeping live numbers in code `slider(...)` calls.
-- **MIDI Clips (`#17`, `#18`):**
-  - **Render pattern to `.mid`:** Query `[0, cycles)` via `queryArc`, map notes/velocities/
-    `midichan`/CCs to a standard format-1 `.mid` file next to the song (480 ticks/beat).
-  - **Record MIDI into a pattern:** Arm, count-in, quantize MIDI input from `MidiBridge` into
-    mini-notation (`[a,b]` chords, `~` rests, `note@k` ties, parallel `.velocity("...")`).
+- **MIDI clips, remainder (`#17`, `#18`):** CCs in a `.mid` file; monitoring a MIDI keyboard through the part while
+  recording; a metronome click in the count-in; loop recording and takes as variations (`< >`).
 
 ---
 

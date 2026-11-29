@@ -503,19 +503,6 @@
 					"minimum": 0,
 					"description": "Font size of the Strudel editor in pixels. 0: the size of the VS Code editor (editor.fontSize)."
 				},
-				"strdltn.stage.position": {
-					"type": "string",
-					"default": "below",
-					"enum": [
-						"below",
-						"beside"
-					],
-					"enumDescriptions": [
-						"Under the code, in a group of its own",
-						"To the right of the code"
-					],
-					"description": "Where the stage opens when a song plays in the native editor. It can be dragged anywhere after that."
-				},
 				"strdltn.remoteSamples.cache": {
 					"type": "boolean",
 					"default": true,
@@ -539,12 +526,17 @@
 			"panel": [
 				{
 					"id": "strdltn-mixer",
-					"title": "Mixer",
+					"title": "strdltn::Mixer",
 					"icon": "media/strdltn.svg"
 				},
 				{
 					"id": "strdltn-devices",
-					"title": "Devices",
+					"title": "strdltn::Devices",
+					"icon": "media/strdltn.svg"
+				},
+				{
+					"id": "strdltn-visuals",
+					"title": "strdltn::Visuals",
 					"icon": "media/strdltn.svg"
 				}
 			]
@@ -560,7 +552,7 @@
 			"strdltn-mixer": [
 				{
 					"id": "strdltn.mixer",
-					"name": "Mixer",
+					"name": "strdltn::Mixer",
 					"type": "webview",
 					"when": "!strdltn.mixerFloating"
 				}
@@ -568,7 +560,14 @@
 			"strdltn-devices": [
 				{
 					"id": "strdltn.devices",
-					"name": "Devices",
+					"name": "strdltn::Devices",
+					"type": "webview"
+				}
+			],
+			"strdltn-visuals": [
+				{
+					"id": "strdltn.visuals",
+					"name": "strdltn::Visuals",
 					"type": "webview"
 				}
 			]

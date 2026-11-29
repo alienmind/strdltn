@@ -743,6 +743,8 @@ export async function run(): Promise<void> {
 		await vscode.commands.executeCommand('strdltn.play');
 		steps.stagePlayed = await until(() => has('stage', demo, 'report:'), 40000);
 		steps.stageReport = last('stage', demo, 'report:');
+		// The stage plays in strdltn::Visuals, in the panel: no editor tab of its own any more.
+		steps.stageInVisuals = !vscode.window.tabGroups.all.flatMap((group) => group.tabs).some((tab) => tab.label.startsWith('Stage:'));
 		steps.stageNeedsClick = has('stage', demo, 'click inside the webview');
 		steps.stageDock = last('stage', demo, 'dock:');
 		{

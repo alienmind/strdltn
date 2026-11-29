@@ -40,6 +40,11 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 - **MIDI clips**: Record in a clip tab plays a bar of count-in, then records a MIDI keyboard (or
   the computer keyboard, A to K) into the part, snapped to the grid, replacing or overdubbing.
   Render to `.mid` writes the song or one part as a MIDI file for any DAW.
+- **Automation**: arm Record Automation (the empty red circle in Music Controls) and every move
+  of a slider while the song plays (in the code, on a fader, on a MIDI knob) is recorded. It plays
+  back on its own, shows as an editable curve under the parts in the Arrangement, and is kept in
+  `<song>.arrangement.json` beside the song, which stays plain Strudel. Move a slider by hand and
+  its lane steps aside until you click Re-enable.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.

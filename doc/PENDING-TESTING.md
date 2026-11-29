@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, P, R, X): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, P, R, U, X): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -48,3 +48,13 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | R8 | Turn Overdub on, Rec again, play one note between two others | The old notes stay and the new one is added |
 | R9 | In the clip tab of `$drums`, Rec, then press A (kick) and W (snare) or hit pads that send 36 and 38 | The heard steps are outlined; at the end the rows `bd` and `sd` hold exactly the hits played (replace) |
 | R10 | Rec, then click Stop during the count-in; Rec, then stop the song in the middle of the recording | The first writes nothing and says so; the second writes what was played so far |
+| U1 | New song `zz-auto.strudel`: `setcps(0.5)`, `const VOL = slider(0.5, 0, 1)`, `$drums: s("bd*4, hh*8").gain(VOL)`. Open it in the Strudel editor, Ctrl+Enter, then click the empty red circle in Music Controls (or run "strdltn: Record automation") | The circle lights red and stays lit (it does not blink like Record) |
+| U2 | While it plays, drag the VOL fader in strdltn::Faders up and down for two bars, then click the circle again | `zz-auto.arrangement.json` appears beside the song: `"VOL"` with a few dozen `[cycle, value]` lines, one per line, and `"on": true`. Output > strdltn says `automation: ... recorded VOL (n moves -> m points)` |
+| U3 | Keep playing (or seek with the song bar back to where you started) and do not touch anything | The drums get louder and softer as you moved them, the VOL fader and the slider in the code move by themselves, and the number in the code does not change (no edit, the tab does not turn dirty) |
+| U4 | Do U2 again with the inline slider in the code, then with a MIDI knob (`slider(0.5, 0, 1).knob(1)`) | Both are recorded the same way; only the range of bars you recorded over is replaced, the rest of the curve stays |
+| U5 | Open strdltn::Arrangement | Under the parts, a lane VOL in the drums color: the curve with a light fill, small round breakpoints, the range 0 and 1 at the left, a red LED |
+| U6 | In the VOL lane: click empty space; drag a point (with Snap on it lands on beats or bars); Shift-drag a point; double-click a point; select one and press Delete | A point is added; it moves and snaps; Shift moves it finely in value only; the double click and Delete remove it. The JSON file changes once per gesture (on mouse-up) and the sound follows |
+| U7 | While the lane plays, drag the VOL fader by hand | The lane's LED goes grey, its curve turns dashed, the fader stays where you put it; Re-enable in the Arrangement toolbar and the circular arrow next to the circle in Music Controls light up. Click either: the lane plays again |
+| U8 | Click the LED of the lane; press A in the Arrangement; click the arrow of the lane head | The LED switches the lane off and on; A folds or shows every lane; the arrow folds one lane to a thin strip |
+| U9 | Rename `VOL` to `LOUD` in the code | The lane shows `VOL` in grey italics ("not a slider of this song") and does not play; the file keeps it |
+| U10 | Edit `zz-auto.arrangement.json` by hand (change a value) and save it | The lane in the Arrangement redraws with the new value and plays it |

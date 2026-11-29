@@ -129,6 +129,8 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | host -> webview | `preview {name, index}` | Play one sound once |
 | host -> webview | `insert {text}` | Insert at the cursor of the Strudel editor |
 | host -> webview | `slider {index, value}` | Move a slider of the stage, as a drag would |
+| host -> webview | `sliderValue {index, from, value, auto?}` | Move a slider as a fader does; `auto` for automation playback: the code is not written. See "Automation" |
+| webview -> host | `sliderLive {from, value, auto?, cycle?}` | A slider moved live (a drag, a fader, a knob; or automation, with `auto` and the scheduler's cycle when it arrived) |
 | webview -> host | `sounds {sounds}` | The engine's sound list, sent after loading and after every change |
 | webview -> host | `state {started, audio, needsClick}` | The scheduler started or stopped, the `AudioContext` changed state, or the click overlay came or went |
 | webview -> host | `evaluated {error?}` | An evaluation ended. With `error` it failed: the message, and the place in the code when a rule found one |
@@ -1424,7 +1426,7 @@ measured by ear: the integration test records the bar it waited for, that it lan
 ### Not built
 
 Editing from the view: dragging clip edges to change `arrange()` bar counts, moving or copying clips, deleting a range,
-loop brace, time selection, automation lanes, export to `arrange()`, launching a single clip (a cell launches its whole
+loop brace, time selection, export to `arrange()`, launching a single clip (a cell launches its whole
 scene: the code stays the song, and one part cannot play another section than the rest), a Stop All button, a launch
 quantization chooser (always one bar), lane height resizing. These stay in `doc/NEW_FEATURES.md` section 9.
 
@@ -1610,6 +1612,136 @@ No monitoring: a MIDI keyboard is not heard through the part while recording, th
 metronome click in the count-in. No loop recording (a new pass after the clip's length) and no takes as variations
 (`< >` of takes). No per-step drum velocity from a recording (the step sequencer has none). No CCs, pitch bend or
 program changes in a .mid file, and one tempo for the whole file (the cps at the render).
+
+## Automation
+
+Built for 0.7.0 step 4 (`DAW-9`) on `feature/arrangement`: moves of sliders are recorded against the song's cycle, kept
+beside the song, played back, and drawn and edited as lanes in strdltn::Arrangement. Only sliders so far: no code
+snapshots, mute/solo or deck controls.
+
+| Part | File | What |
+|---|---|---|
+| Pure logic | `src/shared/automation.ts` | The file format (`parseAutomation`, `serializeAutomation`), `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, the edits of the lanes. Tests in `automation.test.ts` |
+| Host | `src/extension/automation.ts`, `Automation` | Arming, takes, playback at about 30 Hz, override, the file of each song, its reads and writes |
+| Engine | `src/webview/main.ts`, `automationMove` | A playback move: `cm-slider` and the widget's handle, no write of the code; its echo is marked `auto` |
+| View | `src/arrangement/main.ts`, `drawAutomation` | The lanes under the parts, their heads (name, LED, fold), the editing gestures |
+| Music Controls | `src/browser/controls.ts` | Record Automation (empty red circle beside Record, lit while armed) and Re-enable (circular arrow, lit amber when a lane is off) |
+
+### The file
+
+`<song>.arrangement.json` beside the song (`songs/foo.strudel` -> `songs/foo.arrangement.json`), so the song stays plain
+Strudel and plays on strudel.cc without it. Lanes are keyed by the slider's name, never by its place in the text: the
+constant it is assigned to (`const KICK_VOL = slider(...)` -> `KICK_VOL`), else the part and the call it feeds
+(`bass.lpf`), else `slider 3`; a name taken twice gets ` 2`. The text is stable for git: lanes sorted by name, one
+`[cycle, value]` point per line, cycles rounded to 1/10000 and values to 4 decimals, tabs, a newline at the end. Writing
+a file that was read gives the same bytes, and a write of the same text is skipped. Empty lanes are left out, and a song
+without lanes gets no file.
+
+```json
+{
+	"version": 1,
+	"lanes": {
+		"VOL": {
+			"points": [
+				[2.1, 0.1],
+				[3.12, 0.9]
+			],
+			"on": true
+		}
+	}
+}
+```
+
+Cycles are cycles of the song from its start: with `arrange()` or `// @length` the scheduler's cycle modulo the song's
+length (the loop taken off, as the Arrangement view draws it), else the scheduler's cycle as it is. Reading never
+throws: a lane that is not `{points: [[number, number], ...]}` is left out and named in Output > strdltn, and `on` is
+true unless it is `false`. A lane whose name is no slider of the song is kept in the file, drawn grey and italic, and not
+played. A FileSystemWatcher on `**/*.arrangement.json` reads a file again when it changes on disk (git, an agent, a hand
+edit).
+
+### Recording
+
+Record Automation (`strdltn.automation.record`, the button in Music Controls) arms; there is one arm for the window, as
+in Live. While a song plays and the arm is on, every `sliderLive` of that song that is not marked `auto` is a move by
+hand: an inline slider dragged in the Strudel editor, a fader of the Faders view, a MIDI `.knob(cc)`. Each goes into the
+take of its slider at the heard cycle: the host's estimate of the scheduler's cycle now (`cycle + (t - at) * cps` from
+the last `clock`) minus `HEARD` = 0.08 s. The 0.08 s is from reading the cyclist of @strudel/core 1.2.6:
+`scheduler.now()` is the cycle of the scheduler's clock 0.05 s ago (`lastBegin + (t - lastTick - duration) * cps`, with
+`duration` 0.05), and a hap sounds `latency` = 0.1 s after its place on that clock, so what is heard is 0.05 s behind
+`now()`; the other 0.03 s is a guess for the audio output. Not measured by ear. (The clip recording uses 0.12 s for the
+same thing; the two were not compared.) The page sends at most one `sliderLive` per slider per animation frame, or per
+16 ms timer while the Strudel editor's tab is hidden (a hidden page gets no frames).
+
+A take holds, per slider, runs: from the first move of that slider to the stop. A jump of the clock (a seek, a scene
+launch, the loop of `arrange()`: the heard cycle went back more than 0.05 or forward more than 0.5 cycles between two
+ticks) closes the runs and opens new ones where the clock went, holding the slider's last value. At the stop (Record
+Automation off, or the song stops) each run is thinned to 50 points a second, simplified, and punched into the lane:
+over the run's cycles the take replaces the curve, the last value is held to the run's end, and the old curve goes on
+after it, with a step back to its own value there. The lane is on after a take. While a slider is in the hand during a
+take its lane does not play; the others do.
+
+### Playback
+
+While a song plays, the host moves each slider whose lane is on, about 30 times a second (a 33 ms timer), to
+`valueAt(lane, target)` held to the slider's range and step, sent only when it changed. It goes the way a fader does
+(`sliderValue` to the engine), marked `auto`: the page posts `cm-slider`, so upstream's `sliderValues` changes and the
+next query of the scheduler reads it (`ref(() => sliderValues[id])`), and it sets the handle of the inline slider; the
+fader of the Faders view follows through `sliderLive`. The number in the code is not written: playback would be an edit
+of the document 30 times a second, each an undo step and a new read of every view. After playback the code still holds
+the number it had, and the next evaluation starts from it.
+
+`target` is the cycle `LEAD` = 0.27 s ahead of the scheduler's clock. By reading the cyclist: the clock ticks every 0.1
+s and queries up to 0.2 s ahead in slices of 0.05 s, so a cycle is first queried when `now()` is 0.25 s before it; 0.02
+s more is for the message from the host to the page. Expected, not measured by ear. What is measured: the page answers
+a playback move with `sliderLive {auto, cycle}`, where `cycle` is its `scheduler.now()` when the value arrived; the host
+matches it to the value it sent and keeps `{target, value, expected, engine, leadMs}` (`api.automation(uri).echoes`), so
+the integration test records how far ahead of the engine's clock each value landed.
+
+### Override and Re-enable
+
+A move by hand of a slider whose lane is on, while the song plays and no take runs, turns the lane off (Live's
+override: the hand wins) and writes `"on": false`. The lane's LED goes grey and its curve dashed; Re-enable lights in
+the Arrangement toolbar and in Music Controls. Re-enable (`strdltn.automation.reenable`, either button) turns every lane
+of the song on; the LED of a lane switches that lane alone. The page tells echoes of playback from hands: it remembers
+the value it posted for a slider's id and marks the `cm-slider` that carries exactly that value as `auto`.
+
+### Lanes in the Arrangement view
+
+Under the part lanes, one lane per name in the file, 48 px (20 px folded), with a head indented 12 px: a fold arrow,
+the name in the editor font, and the LED (`--strdltn-rec` while on). The curve is in the color of the first part that
+uses the slider (`chains[0]` of the slider in `readChains`), neutral when none: the area under it at 18%, the line 1.5
+px, breakpoints as 3 px circles with the editor background and a ring in the color (filled when selected, with the
+value in a pill above), the slider's min and max at the left edge. Editing follows Live: a click on empty space adds a
+point (and drags it), a drag moves a point (held between its neighbours in time; with Snap on, snapped to a beat when
+beats show, else to a bar), Shift-drag moves the value at a tenth of the speed and keeps the time, and a double click or
+Delete removes a point (the point the first click of a double click added stays). One message per gesture, on mouse-up
+(`automationPoints {key, points}`), and the host writes the file; the page draws its own copy until the host's lane comes
+back. A folds or shows every lane. Checked in headless Chrome with the built page and a fake host on 2026-11-30: add,
+drag, select and Delete send the right lanes, and the heads, the LED and Re-enable show.
+
+### Messages
+
+| From | To | Message | What |
+|---|---|---|---|
+| Music Controls | host | `automation {action}` | `record` or `reenable`. Music Controls get `automation {armed, overridden}` in their state |
+| host | engine | `sliderValue {..., auto: true}` | A playback move |
+| engine | host | `sliderLive {from, value, auto?, cycle?}` | Every live move; `auto` with the engine's cycle for an echo of playback |
+| host | Arrangement | `model {..., automation}`, `automation {automation}` | `AutomationView`: the lanes with their range, color and whether the song has the slider; armed; overridden; a problem reading the file |
+| Arrangement | host | `automationPoints {key, points}`, `automationOn {key, on}`, `automationReenable` | An edit (no points: the lane goes), the LED, Re-enable |
+
+API for the integration test, usable from a plain extensionTestsPath script: `automationRecord(on?)` arms as the button
+does; `automation(uri)` waits for the file to be read and every write to land, and returns the file's text, its path,
+the lanes as the view gets them, the echoes of playback, and the count of overrides and takes. A move by hand is
+`mixerSlider(index, value)`, the path of the Faders view; the view's report (`arrangementShow`) counts `automationLanes`,
+`automationPoints` and whether Re-enable is lit. The integration test (`steps.automation`, picture `automation-lane`)
+records a sweep of `VOL` in `zz-auto-test.strudel`, plays it back from where it started, and records the echoes against
+the lane, the lead, that the code was not written, the override and Re-enable. Not yet run.
+
+### Not built
+
+A count-in before a take; punch-in over a chosen bar range (a lane is replaced from the first move to the stop); curved
+segments (Alt-drag), draw mode, a time selection, lane height; recording code snapshots, mute/solo and deck controls;
+export of a lane to plain Strudel. In `doc/NEW_FEATURES.md` section 9.
 
 ## Status bar
 

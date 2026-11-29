@@ -468,14 +468,22 @@ async function zoom(target, pad = 40) {
 /** The engine that plays the song: the webview whose hook's text starts as the song does. */
 async function engine() {
 	const head = readFileSync(join(ws, song), 'utf8').split('\n')[0];
+	// The page in the Strudel editor first: after a trip to the native editor, the stage page of strdltn::Visuals still
+	// holds the same song, and the sound of scene 10 was once recorded from it, nearly silent (2026-11-29).
+	let other = null;
 	for (const t of await webviews()) {
 		try {
 			const s = await session(t.webSocketDebuggerUrl);
-			const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);
-			if (text === head) return s;
-			s.close();
+			const found = await s.ev(`(() => { const h = ${HOOK}; return h ? { head: h.text().split('\\n')[0], mode: h.mode ? h.mode() : null } : null })()`);
+			if (found?.head === head && found.mode === 'editor') {
+				other?.close();
+				return s;
+			}
+			if (found?.head === head && !other) other = s;
+			else s.close();
 		} catch {}
 	}
+	if (other) return other;
 	return null;
 }
 

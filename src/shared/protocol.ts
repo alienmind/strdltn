@@ -1,4 +1,5 @@
 // Messages between the extension host and a webview. Both sides import this file.
+import type { ActivityReport } from './arrangement';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { InsertArgument } from './context';
 import type { FirmwareCacheMap, FirmwareRuntime } from './firmware';
@@ -114,7 +115,11 @@ export type ToWebview =
 	/** Toggle the Master output safety limiter (`DynamicsCompressorNode`) on `destinationGain`. */
 	| { type: 'limiter'; on: boolean }
 	/** Jump the running scheduler to `cycle`. */
-	| { type: 'seek'; cycle: number };
+	| { type: 'seek'; cycle: number }
+	/** A scene of the Session grid: jump to the start of section `section` at the next bar line. Answered with `jump`. */
+	| { type: 'launch'; section: number }
+	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
+	| { type: 'activity'; on: boolean };
 
 /** The editing actions of the Strudel editor that VS Code's keys reach through our commands. */
 export type EditorAction = 'find' | 'replace' | 'gotoLine' | 'selectNextMatch' | 'selectAllMatches';
@@ -180,7 +185,14 @@ export type FromWebview =
 	/** Engine asks the host to fetch/cache `fm1_web.wasm` on demand for `.fwsc` playback. */
 	| { type: 'wantEmuWasm' }
 	/** Live scheduler clock snapshot for the Browser Transport HUD (`BAR / BEAT` and arrangement progress). */
-	| { type: 'clock'; cycle: number; cps: number; at: number };
+	| { type: 'clock'; cycle: number; cps: number; at: number }
+	/** What each part plays in each bar, sampled after an evaluation, for the Arrangement view. */
+	| { type: 'activity'; report: ActivityReport }
+	/**
+	 * A launch of section `section`: `queued` waits for bar `at`, `landed` jumped there to cycle `to`, `dropped` was
+	 * replaced by another launch, or the song stopped before the bar.
+	 */
+	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped'; section: number; at: number; to: number };
 
 export interface TextChange {
 	from: number;

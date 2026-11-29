@@ -17,7 +17,7 @@ const DJ_CC = 21;
 const SQUELCH_CC = 22;
 
 exports.run = async () => {
-	const api = await vscode.extensions.getExtension('strdltn.strdltn').activate();
+	const api = await vscode.extensions.getExtension('alienmind.strdltn').activate();
 	const wait = async (file) => {
 		while (!fs.existsSync(path.join(signals, file))) await sleep(50);
 		return fs.readFileSync(path.join(signals, file), 'utf8');

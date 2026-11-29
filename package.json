@@ -4,7 +4,7 @@
 	"description": "Your IDE is your DAW. Strudel live coding inside VS Code: an editor for .strudel files with sound, visuals, samples and a snippet library",
 	"version": "0.6.0",
 	"private": true,
-	"publisher": "strdltn",
+	"publisher": "alienmind",
 	"license": "AGPL-3.0-or-later",
 	"icon": "media/icon.png",
 	"homepage": "https://www.alienmind.eu/strdltn/",

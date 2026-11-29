@@ -16,7 +16,7 @@ export async function run(): Promise<void> {
 	const steps = result.steps as Record<string, unknown>;
 	const save = () => out && writeFileSync(out, JSON.stringify(result, null, 2));
 	try {
-		const extension = vscode.extensions.getExtension<StrdltnApi>('strdltn.strdltn')!;
+		const extension = vscode.extensions.getExtension<StrdltnApi>('alienmind.strdltn')!;
 		const api = await extension.activate();
 		result.identity = api.identity;
 		// The side bar shows [str]dltn's Browser, not the Explorer a new window opens with: the pictures

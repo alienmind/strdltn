@@ -433,7 +433,8 @@ the notifications, because a toast of an earlier step sat over the Mixer in ever
 with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
 editor group for the editor; the bottom panel for the Mixer and Devices. The pictures of 2026-11-26 came from a 1440 by
 900 window (side bar x 48-348, y 40-868; editor x 353-1440, y 40-572; panel x 353-1440, y 576-868). Since 2026-11-29
-the runner sets the window to 1920 by 1200 through DevTools (`Browser.setWindowBounds`, as the video capture does), and
+the runner sets the window to 1920 by 1200 with Windows' `SetWindowPos` (DevTools' `Browser.setWindowBounds`, which the
+video capture used, does nothing in VS Code's Electron: measured, the pictures stayed 1440 by 900), and
 the test grows the bottom panel (`workbench.action.increaseViewSize` on the Mixer) until the Mixer's page reports that
 its strips, cables included, no longer scroll (`scrolls` in its state, `panelGrown` in the report): at 1440 by 900 the
 cables hung below the panel in every picture. The crop boxes change with it; take them from a picture of the new run.

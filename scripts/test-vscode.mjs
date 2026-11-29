@@ -276,25 +276,30 @@ async function runInputs(targets) {
 	workbench.close();
 }
 
-// The window at 1920x1200 (16:10, as the pictures in the docs), set once through DevTools as the
-// video capture does. The default window of 1440x900 left the bottom panel too low for the Mixer
-// and its cables, which scrolled in every picture (the maintainer, 2026-11-29).
+// The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
+// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture (the
+// maintainer, 2026-11-29). DevTools' Browser.setWindowBounds, which the video capture used, does
+// nothing in VS Code's Electron (measured 2026-11-29: no bounds came back and the pictures stayed
+// 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.
 const WINDOW = { width: 1920, height: 1200 };
 let sized = false;
 async function sizeWindow(targets) {
-	if (sized) return;
-	const page = targets.find((target) => target.type === 'page' && target.url.startsWith('vscode-file://'));
-	if (!page) return;
+	if (sized || !targets.some((target) => target.type === 'page' && target.url.startsWith('vscode-file://'))) return;
 	sized = true;
-	const browser = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`)).json()).webSocketDebuggerUrl;
-	const session = await cdpSession(browser);
-	const found = await session.send('Browser.getWindowForTarget', { targetId: page.id });
-	if (found?.windowId !== undefined) {
-		await session.send('Browser.setWindowBounds', { windowId: found.windowId, bounds: { left: 0, top: 0, ...WINDOW, windowState: 'normal' } });
-		const now = await session.send('Browser.getWindowBounds', { windowId: found.windowId });
-		console.log(`test: window ${now?.bounds?.width}x${now?.bounds?.height}`);
+	if (process.platform !== 'win32') return;
+	const script = [
+		'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }\'',
+		'[W]::SetProcessDPIAware() | Out-Null',
+		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
+		'[W]::ShowWindow($h, 9) | Out-Null',
+		`[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, ${WINDOW.width}, ${WINDOW.height}, 4)`,
+	].join('; ');
+	try {
+		const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+		console.log(`test: window ${WINDOW.width}x${WINDOW.height}: ${out}`);
+	} catch (error) {
+		console.log(`test: window not resized: ${error.message}`);
 	}
-	session.close();
 }
 
 let running = true;

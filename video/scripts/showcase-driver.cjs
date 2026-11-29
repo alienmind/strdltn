@@ -31,6 +31,11 @@ exports.run = async () => {
 		await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(path.join(process.env.SHOWCASE_WS, SONG)), 'strdltn.editor');
 		await sleep(5000);
 		await vscode.commands.executeCommand('strdltn.mixer.focus');
+		// Again once the Browser's page surely exists: sent before, the panes stayed as they were (a take on
+		// 2026-11-29 showed Contents open under the Library).
+		const panes = await api.browserStage({ controls: true, library: true, contents: false, reference: false });
+		fs.appendFileSync(path.join(signals, 'driver.log'), `[driver] browser panes ${JSON.stringify(panes?.panes)}
+`);
 		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 		await sleep(1500);
 

@@ -1,12 +1,12 @@
 {
-  "title": "[str]dltn Live[code] promo, draft 3",
+  "title": "[str]dltn Live[code] promo, draft 4",
   "language": "en",
   "scenes": [
     {
       "id": "01-hook",
-      "voice": "What if your code editor was also your studio? This is Strudel, playing live, right inside VS Code.",
+      "voice": "That's not a DAW. That's VS Code. Meet [str]dltn Live: it turns your editor into a studio for Strudel, the live coding music language.",
       "screen": "demo.strudel playing in the Strudel editor: the code lights up, each part has its color bar beside the code, the strdltn::Mixer tab below with its meters moving.",
-      "zoom": "The whole window, then the lit code."
+      "zoom": "The whole window, then the lit code; the name [str]dltn Live[code] as a title over it."
     },
     {
       "id": "02-browser",

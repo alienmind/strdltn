@@ -1,8 +1,9 @@
-// The walkthrough (video/walkthrough.json): the captured scenes one after the other, each with its own sound (the
-// song as the scene played it, recorded with the picture), the voice over it with the sound ducked under the
-// voice, captions, the chapter's title, the camera and the cursor. A title over the start; the end card over the
-// last seconds of the last scene, whose sound plays on under it (doc/VIDEO.md, "Recordings").
-import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+// The walkthrough (video/walkthrough.json): one take of the window from the first scene to the last, with its own
+// sound (the songs as the scenes played them, never restarted between scenes), the voice of each scene at the
+// moment the scene started, the sound ducked under every voice, captions, the chapter's title, the camera and the
+// cursor. A title over the start; the end card over the last seconds, the song playing on under it (doc/VIDEO.md,
+// "Recordings"). The FM-1 video is made the same way.
+import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import config from '../video.config.json';
 import { ACCENT, Caption, EndCard, FONT, Take, type Capture } from './Take';
 
@@ -10,24 +11,28 @@ export interface WalkScene {
   id: string;
   title: string;
   text: string;
+  /** The frame of the take where the scene starts, and how many frames it has until the next one. */
   from: number;
   frames: number;
   voiceSeconds: number;
-  take: Capture;
 }
 
 export type WalkthroughProps = {
+  take: Capture | null;
   scenes: WalkScene[];
-  /** Seconds of the end card, over the end of the last scene. */
+  /** Seconds of the end card, over the end of the take. */
   endSeconds: number;
+  /** The big title over the start. */
+  subtitle?: string;
+  /** Chapter numbers and titles: off for the FM-1 video. */
+  chapters?: boolean;
 };
 
 const VOICE_DELAY = 0.3;
-// The scene's own sound: up where nobody speaks, down under the voice, with 0.3 s ramps.
-// Under the voice a little lower since the voice was brought up (2026-11-29).
+// The take's own sound: up where nobody speaks, down under the voice, with 0.3 s ramps.
 const SOUND = { open: 0.85, underVoice: 0.18 };
 
-const Title = ({ frames }: { frames: number }) => {
+const Title = ({ frames, subtitle }: { frames: number; subtitle: string }) => {
   const frame = useCurrentFrame();
   const o = interpolate(frame, [8, 24, frames - 20, frames], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
@@ -36,7 +41,7 @@ const Title = ({ frames }: { frames: number }) => {
         <div style={{ fontSize: 92, fontWeight: 800, color: '#fff', letterSpacing: -1 }}>
           <span style={{ color: ACCENT }}>[str]</span>dltn Live<span style={{ color: ACCENT }}>[code]</span>
         </div>
-        <div style={{ fontSize: 38, fontWeight: 500, color: '#ddd', marginTop: 10 }}>A tour of the VS Code extension</div>
+        <div style={{ fontSize: 38, fontWeight: 500, color: '#ddd', marginTop: 10 }}>{subtitle}</div>
       </div>
     </AbsoluteFill>
   );
@@ -55,47 +60,48 @@ const Chapter = ({ index, title }: { index: number; title: string }) => {
   );
 };
 
-export const Walkthrough = ({ scenes, endSeconds }: WalkthroughProps) => {
-  const { fps } = useVideoConfig();
-  const last = scenes[scenes.length - 1];
+/** The take as a scene sees it: its camera wishes in the scene's own time, for the caption to stay out of the way. */
+const shifted = (take: Capture, seconds: number): Capture => ({ ...take, zoom: take.zoom.map((z) => ({ ...z, t: z.t - seconds })) });
+
+export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of the VS Code extension', chapters = true }: WalkthroughProps) => {
+  const fps = config.fps;
+  if (!take) return <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }} />;
+  const total = take.frames.length;
   const endFrames = Math.round(endSeconds * fps);
+  // Where a voice speaks, in seconds of the take.
+  const voices = scenes.map((s) => ({ a: s.from / fps + VOICE_DELAY, b: s.from / fps + VOICE_DELAY + s.voiceSeconds }));
+  const ramp = 0.3;
+  const volume = (frame: number, offset: number) => {
+    const t = frame / fps + offset;
+    let under = 0;
+    for (const { a, b } of voices) under = Math.max(under, Math.min(1, Math.max(0, Math.min((t - (a - ramp)) / ramp, (b + ramp - t) / ramp))));
+    const v = SOUND.open + (SOUND.underVoice - SOUND.open) * under;
+    // 50 ms in at the start of each part (a part starts where the engine changed: a song switched on camera), so
+    // it does not click, and 1.5 s out at the end of the take.
+    const fade = Math.min(1, (t - offset) / 0.05, (total / fps - t) / 1.5);
+    return Math.max(0, v * fade);
+  };
   return (
     <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }}>
-      {scenes.map((scene, i) => {
-        const a = VOICE_DELAY;
-        const b = VOICE_DELAY + scene.voiceSeconds;
-        const ramp = 0.3;
-        const end = scene.frames / fps;
-        const volume = (frame: number, offset: number) => {
-          const t = frame / fps + offset;
-          const under = Math.min(1, Math.max(0, Math.min((t - (a - ramp)) / ramp, (b + ramp - t) / ramp)));
-          const v = SOUND.open + (SOUND.underVoice - SOUND.open) * under;
-          // Short fades at the cuts between scenes, so a cut in the sound does not click.
-          const fade = Math.min(1, t / 0.25, (end - t) / 0.4);
-          return Math.max(0, v * fade);
-        };
-        return (
-          <Sequence key={scene.id} from={scene.from} durationInFrames={scene.frames}>
-            <Take take={scene.take} dir={`captures/${scene.id}`} />
-            <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={VOICE_DELAY} take={scene.take} />
-            {i > 0 ? <Chapter index={i} title={scene.title} /> : null}
-            {i === 0 ? (
-              <Sequence durationInFrames={Math.round(4.5 * fps)}>
-                <Title frames={Math.round(4.5 * fps)} />
-              </Sequence>
-            ) : null}
-            <Sequence from={Math.round(VOICE_DELAY * fps)}>
-              <Audio src={staticFile(`voice/${config.voice}/${scene.id}.wav`)} />
-            </Sequence>
-            {scene.take.audio.map((part) => (
-              <Sequence key={part.file} from={Math.max(0, Math.round(part.offset * fps))}>
-                <Audio src={staticFile(`audio/${part.file}`)} volume={(f) => volume(f, part.offset)} />
-              </Sequence>
-            ))}
+      <Take take={take} dir="captures/take" />
+      {scenes.map((scene, i) => (
+        <Sequence key={scene.id} from={scene.from} durationInFrames={Math.max(1, scene.frames)}>
+          <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={VOICE_DELAY} take={shifted(take, scene.from / fps)} />
+          {chapters && i > 0 ? <Chapter index={i} title={scene.title} /> : null}
+          <Sequence from={Math.round(VOICE_DELAY * fps)}>
+            <Audio src={staticFile(`voice/${config.voice}/${scene.id}.wav`)} />
           </Sequence>
-        );
-      })}
-      <Sequence from={last.from + last.frames - endFrames} durationInFrames={endFrames}>
+        </Sequence>
+      ))}
+      <Sequence durationInFrames={Math.round(4.5 * fps)}>
+        <Title frames={Math.round(4.5 * fps)} subtitle={subtitle} />
+      </Sequence>
+      {take.audio.map((part) => (
+        <Sequence key={part.file} from={Math.max(0, Math.round(part.offset * fps))}>
+          <Audio src={staticFile(`audio/${part.file}`)} volume={(f) => volume(f, part.offset)} />
+        </Sequence>
+      ))}
+      <Sequence from={Math.max(0, total - endFrames)} durationInFrames={endFrames}>
         <EndCard frames={endFrames} />
       </Sequence>
     </AbsoluteFill>

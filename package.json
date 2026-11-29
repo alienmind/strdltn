@@ -85,6 +85,14 @@
 				"title": "strdltn: Render audio"
 			},
 			{
+				"command": "strdltn.automation.record",
+				"title": "strdltn: Record automation (on / off)"
+			},
+			{
+				"command": "strdltn.automation.reenable",
+				"title": "strdltn: Re-enable automation"
+			},
+			{
 				"command": "strdltn.renderMidi",
 				"title": "strdltn: Render to MIDI file (.mid)",
 				"icon": "$(export)"

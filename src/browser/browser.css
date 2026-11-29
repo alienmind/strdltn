@@ -1474,6 +1474,17 @@ svg {
 	animation: recording 1s steps(2) infinite;
 }
 
+/* Armed automation stays lit, as Live's Automation Arm: it records only while the song plays and a slider moves. */
+.controls .record.automation.on {
+	animation: none;
+}
+
+.controls .reenable.lit {
+	color: var(--strdltn-mute);
+	border-color: var(--strdltn-mute);
+	background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent);
+}
+
 @keyframes recording {
 	50% {
 		background: transparent;

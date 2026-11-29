@@ -89,8 +89,10 @@ export type ToWebview =
 	/**
 	 * A fader of the Mixer moved the slider whose number starts at `from` in the code. The
 	 * sound changes at once and the number in the code follows. `value` is the text to write.
+	 * `auto`: a move of automation playback. The sound and the handles follow, the code is not
+	 * written, and the echo `sliderLive` says `auto` so it is not taken for a hand.
 	 */
-	| { type: 'sliderValue'; index: number; from?: number; value: string }
+	| { type: 'sliderValue'; index: number; from?: number; value: string; auto?: boolean }
 	/** The answer to `cacheFiles`. `base` is the address of the cached folder when every file is in it. */
 	| { type: 'cachedFiles'; id: number; base?: string }
 	/** A request of the Devices view for one of this engine's firmware copies. */
@@ -196,7 +198,8 @@ export type FromWebview =
 	/** A knob that waits for pickup is at `value` (slider units); undefined once it caught the slider. For the Mixer's dim handle. */
 	| { type: 'knobGhost'; from: number; value?: number }
 	/** A slider's value changed live (a drag, a knob, a fader): `from` is where its number is now. For the Mixer. */
-	| { type: 'sliderLive'; from: number; value: number }
+	/** `auto`: the move came from automation playback; `cycle` is `scheduler.now()` when the page took it. */
+	| { type: 'sliderLive'; from: number; value: number; auto?: boolean; cycle?: number }
 	/** MIDI learn for the slider whose number starts at `from` (undefined: no slider there). The host does the learn. */
 	| { type: 'knobLearnAt'; from?: number; toggle?: boolean }
 	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. */

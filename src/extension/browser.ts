@@ -565,6 +565,7 @@ export class BrowserView {
 			case 'tempo':
 			case 'limiter':
 			case 'seek':
+			case 'automation':
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };

@@ -194,3 +194,28 @@ button:disabled { cursor: default; opacity: .35; }
 @media (prefers-reduced-motion: reduce) {
 	.slot.queued .tri, .scene.queued .tri { animation: none; }
 }
+
+/* ---- Automation lanes under the parts (DAW-9) ---- */
+.head.auto {
+	padding-left: 12px;
+	border-left-width: 3px;
+	border-left-style: solid;
+	gap: 3px;
+}
+.head.auto .name { font-size: 11px; font-weight: 500; font-family: var(--vscode-editor-font-family, monospace); }
+.head.auto.unknown .name { opacity: .5; font-style: italic; }
+.head.auto .fold { width: 14px; flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); }
+/* The lane's LED: red while it plays, grey when a move by hand turned it off. A click switches it. */
+.head.auto .led {
+	width: 10px;
+	height: 10px;
+	flex: none;
+	border-radius: 50%;
+	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	background: rgba(128, 128, 128, .35);
+}
+.head.auto .led.on { background: var(--strdltn-rec); border-color: var(--strdltn-rec); box-shadow: 0 0 4px var(--strdltn-rec); }
+.tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }
+.tool.armed { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
+.probe-rec { color: var(--strdltn-rec); }
+.probe-editor { color: var(--vscode-editor-background, #1e1e1e); }

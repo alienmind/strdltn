@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, X): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, P, X): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -25,3 +25,16 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | A6 | While playing, click the scene button of DROP | It blinks amber with a bars.beats countdown, then the song jumps to DROP exactly on the next bar line (no cut beat) and DROP turns green |
 | A7 | Stop, then click a scene button | The song starts and goes straight to that section |
 | A8 | Switch to another song tab, then back; switch the theme to a light one | The view follows the song in front and keeps its mode; text on light track colors stays readable |
+| P1 | New song `zz.strudel` with `$lead: note("c3 e3 g3 b3").s("sawtooth")` and `$drums: s("bd*4, ~ sd ~ sd")`, open it in the Strudel editor | A fourth button after M / S / C on both part lines: three little notes on `$lead`, a pad grid on `$drums`; no button on a line like `$pad: s("sawtooth")` |
+| P2 | Ctrl+Enter, then click the notes button of `$lead` | A tab `strdltn::Clip $lead` opens beside the song: keys on the left, one bar, the four notes in the part's color, a velocity stem under each, the green playhead moving |
+| P3 | In the piano roll, click an empty place, drag a note up and right, drag the right edge of a note, select one and press Delete | Each gesture rewrites the `note("...")` string at once (a held note as `c3@2`, a note on top of another as a second line after `,`), the song plays the change without a stop, and one Ctrl+Z in the song undoes one gesture |
+| P4 | Drag a velocity stem down, then add a note | `.velocity("...")` appears after `note(...)` and stays in step with the notes; the note gets paler |
+| P5 | Change Bars to 2 and add a note in bar 2 | The string becomes `<[...] [...]>` and bar 2 plays every other cycle |
+| P6 | Right-click a note | A small triangle on the note; the string gets `?` (then `?0.25`, `?0.75` on the next clicks) |
+| P7 | Open the clip of `$n: n("0 2 4").scale("C:minor")` | Rows are scale degrees with their note names (`2 eb3`); editing writes degrees (`0 ~ 2 4`) |
+| P8 | Open the clip of a part built by code, for example `note(irand(12).add(48))` | The tab says why it is read-only and shows the notes the engine plays (after one Ctrl+Enter); clicks change nothing |
+| P9 | Click the pad grid button of `$drums` | A step sequencer: rows `bd` and `sd`, 16 steps with the beats marked, the playing step outlined in green, and a ring of the selected row on the right |
+| P10 | Click a few steps, right-click a step, change Steps to 8 and back | The string changes at once (for example `bd*4, ~ ~ sd ~ ~ ~ sd sd`), a right-clicked step is hatched and written `sd?0.25`; 8 steps keep what fits |
+| P11 | Select `bd`, turn the ring's knobs (drag, wheel or arrows): hits, steps, rotate | The ring redraws, the row's steps follow, the string gets `bd(3,8,2)`, and the Euclid pill lights; a click on one of its steps after that writes plain steps again |
+| P12 | In strdltn::Arrangement, double-click a clip of a part with notes or drums | Its clip tab opens on that clip's first bar |
+| P13 | Put the cursor in a part and run "strdltn: Open Clip Editor ... at the cursor"; in the native editor, right-click a line number of a part | The clip tab of that part opens (the line-number menu has "Open Clip Editor of this part") |

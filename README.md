@@ -33,6 +33,10 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   change is plain Strudel code.
 - **Arrangement**: the song's `arrange()` sections on a timeline, a lane per part with a clip
   where it plays, and a Session grid that launches a section on the next bar.
+- **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
+  on its clip in the Arrangement) opens it in a tab. Draw, move and stretch notes and set their
+  velocity, or toggle steps, set a chance and turn an Euclid ring. Each edit is written back
+  into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
@@ -282,7 +286,8 @@ browser.
   message in and out shows in Output > strdltn.
 - **Line actions (`M` / `S` / `C`)** left of the line numbers in the Strudel editor: click
   `M` to mute a chain, `S` to solo it, or `C` (MIDI Capture) on any `slider(...)` line to
-  map a physical MIDI knob, each with hover tooltips.
+  map a physical MIDI knob, each with hover tooltips. A fourth button on a melody or drum
+  part opens its piano roll or step sequencer.
 - **Native FM-1 emulation (`fm1-live`):** click **Run Native** on **SHRUB** (with your own
   `SHRUB.fwsc`) or any `.fwsc` firmware to run it natively at 240 MHz JIT on Windows, macOS
   (Apple Silicon), and Linux - with platform-specific `.vsix` bundles built in GitHub

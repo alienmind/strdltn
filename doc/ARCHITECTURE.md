@@ -73,7 +73,9 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
 | `src/extension/nativeFm1.ts` | Manages native `fm1-live` JIT binary download/bundling and child-process execution for `.fwsc` firmwares |
 | `src/extension/fm1Flasher.ts`, `fm1-flash-worker.ts` | Experimental USB-MIDI SysEx firmware flasher for M-VAVE FM-1 hardware (`strdltn.experimental.fm1Flash`, off by default) |
-| `src/shared/lineActions.ts` | Shared `M` / `S` / `C` line-control model aligned across both the Strudel editor gutter and the native VS Code editor |
+| `src/shared/lineActions.ts` | Shared `M` / `S` / `C` line-control model aligned across both the Strudel editor gutter and the native VS Code editor, and the clip button of a melody or drum part |
+| `src/extension/clips.ts`, `src/clip/main.ts` | strdltn::Clip, the piano roll and step sequencer tab of one part. Pure logic in `src/shared/clip.ts`, `mini.ts`, `euclid.ts`, `pianoroll.ts`, `steps.ts`. Built as `dist/clip.js`. See "Clip editors" |
+| `src/test/upstream.ts` | Upstream `@strudel/mini` and `@strudel/core` bundled for Node, for unit tests that compare with what upstream plays |
 | `src/shared/firmware.ts` | Finds `firmware(...)` addresses, defines `DEFAULT_FIRMWARE_REPOS` (including `SHRUB (WASM)` and `SHRUB.fwsc`), and hardware MIDI profiles. `firmware.test.ts` holds the cases |
 | `src/webview/vibe/core.ts` | Hosts one VIBE `.wasm` or auto-detected `ss_*` native WASM (e.g. `SHRUB (WASM)`) and renders audio + LCD frames. `core.test.ts` holds the cases |
 | `src/webview/vibe/worklet.ts` | The AudioWorklet processor around `core.ts`. Built as `dist/vibe-worklet.js` |
@@ -135,6 +137,8 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | webview -> host | `log {level, message}` | Goes to the `strdltn` output channel |
 | host -> webview | `activity {on}`, `launch {section}` | The Arrangement view is open; jump to a section at the next bar. See "Arrangement view" |
 | webview -> host | `activity {report}`, `jump {state, section, at, to}` | What each part plays per bar; a launch queued, landed or dropped |
+| host -> webview | `clipQuery {id, chain, from, cycles}`, `clipAtCursor` | What a part plays, for a clip editor; the part under the cursor. See "Clip editors" |
+| webview -> host | `clipHaps {id, haps?}`, `openClip {chain}` | The answer; the clip button of a part in the gutter |
 
 ## Text sync
 
@@ -1398,6 +1402,7 @@ clips of one bar.
 | host | engine | `launch {section}` | Jump to the section's start at the next bar line |
 | engine | host -> view | `jump {state, section, at, to}` | `queued` until bar `at`, `landed` there (the song now at cycle `to`), or `dropped` by a newer launch or a stop |
 | view | host | `toggle {chain, button}` | M or S: the same label edit as the gutter and the Faders view (`labelEdit`), then evaluated if playing |
+| view | host | `openClip {chain, bar}` | A double click on a clip: the part's clip editor from that bar (see "Clip editors") |
 | host | view | `model`, `clock`, `playing`, `mode` | The song's parts, sections and lanes; the scheduler clock (every 400 ms, the page moves the playhead between them by `cps`); play state; mode |
 | view | host | `state` | What the page drew, on `report`. For the integration test (`api.arrangement()`, `api.arrangementShow(mode)`) |
 
@@ -1422,6 +1427,105 @@ Editing from the view: dragging clip edges to change `arrange()` bar counts, mov
 loop brace, time selection, automation lanes, export to `arrange()`, launching a single clip (a cell launches its whole
 scene: the code stays the song, and one part cannot play another section than the rest), a Stop All button, a launch
 quantization chooser (always one bar), lane height resizing. These stay in `doc/NEW_FEATURES.md` section 9.
+
+## Clip editors
+
+strdltn::Clip is an editor tab beside the song (`createWebviewPanel` of type `strdltn.clip`, `ViewColumn.Beside`,
+`retainContextWhenHidden`), one per part of a song, titled `strdltn::Clip $bass`. A melody part gets a piano roll, a drum
+part a step sequencer with an Euclid ring. Built for 0.7.0 step 2 (`DAW-11`) on `feature/arrangement`. The code stays the
+song: every edit is written into the part's string as plain mini-notation, so the song still plays on strudel.cc.
+
+Ways in: a fourth button in the line actions of the Strudel editor, after M / S / C, on the first line of a melody part
+(three little notes) or a drum part (a pad grid); a double click on a clip in strdltn::Arrangement (the tab opens on that
+clip's first bar); the command `strdltn.clip.open` (the part under the cursor, in either editor; the Strudel editor is
+asked with `clipAtCursor`); and "Open Clip Editor of this part" in the line-number menu of the native editor
+(`strdltn.clip.openLine`).
+
+### Parts
+
+| Part | File | What |
+|---|---|---|
+| Which part, which string | `src/shared/clip.ts` | `clipKinds` and `readClipSource`, with acorn as `chains.ts`. Melody: `note(...)`, `chord(...)`, or `n(...)` with `.scale(...)` or with a sound that is not a drum. Drums: `s(...)`/`sound(...)` whose words are all drum names (`bd`, `sd`, `hh`, `tr909_bd`, `bd:3`...) or a part with `.bank(...)`. Finds the string of `note`/`n`/`s`/`sound`, `.velocity(...)`, `.scale(...)`, `.bank(...)`, and the calls after the string that change time or pitch (`fast`, `mask`, `add`...) |
+| Mini-notation | `src/shared/mini.ts` | A reader for what we can write back: sequences, `~`/`-`, `[ ]`, `,`, `< >`, `@`, `_`, `!`, `*n`, `?`, `(k,n,r)` on one word, `.`. `/`, `\|`, `{ }`, `..` and a pattern as an Euclid argument are refused with the reason. `events(node, cycle)` gives a cycle's events; `period` the cycles before it repeats |
+| Euclid | `src/shared/euclid.ts` | Bjorklund's pairing as `@strudel/core` 1.2.6 does it, turned `r` steps to the right (`rotate(b, -r)` upstream); `findEuclid` finds `(k, n, r)` for a row |
+| Piano roll model | `src/shared/pianoroll.ts` | `readMelody` (notes with start, length, pitch, velocity, chance), `writeMelody`, `melodyEdits`; note names as upstream (`c3` is 48, octave 3 by default); the scales upstream knows by name, for degree rows |
+| Step model | `src/shared/steps.ts` | `readDrums` (rows of hits on 16, 12, 32, 24, 48 or 64 steps), `writeDrums`, `drumEdits`, and the edits of the page: `toggleStep`, `cycleChance`, `setEuclid`, `setSteps`, `ringOf` |
+| Host | `src/extension/clips.ts`, `ClipEditors` | One tab per part (found again by label, then without mute and solo marks); asks the engine what the part plays; writes the edits |
+| Page | `src/clip/main.ts`, `clip.css` | The piano roll on one canvas (keys, ruler, grid, velocity lane), the step grid as DOM, the ring as SVG with three knobs in the look of the Devices view |
+| Engine | `src/webview/main.ts`, `clipHaps` | Queries the part's pattern of the last good evaluation (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced) for the shown cycles |
+
+### Reading
+
+The grid edits the part's string; what it shows comes from two places. The notes and steps are read from the string
+with our reader, because those are what a write changes. What the engine plays is asked for after each evaluation and
+when the tab opens (`clipQuery {id, chain, from, cycles}`, answered with `clipHaps`: onsets with a sound, their pitch from
+`note` or `freq`, their sample `s:n`, their velocity). Notes the engine plays that the string does not hold are drawn
+as grey outlines: a part with `.fast(2)` or `.add(12)` after its string shows both, with a line in the tab that says
+so. A part that cannot be written (notes built by code as `irand(12)`, `stack(...)`, `chord(...)` symbols, a string our
+reader refuses, drums that change from cycle to cycle) opens read-only and draws what the engine plays, with the
+reason. Before the song was evaluated once there is nothing from the engine, and the tab says to play it.
+
+Length: a melody shows its string's period (the cycles before it repeats, up to 16), and the toolbar offers 1, 2, 4
+and 8 bars and that period. Drums show one cycle. The snap of the piano roll starts at the line's own subdivision
+(the smallest of 1/4, 1/8, 1/16, 1/32 that holds every note), or 1/16 for an empty clip.
+
+### Writing
+
+Each gesture sends the whole clip back (`notes {notes, velocity}` or `drums {drums}`). The host reads the part again
+from the text as it is now, builds the edit with the pure writer, and applies one `WorkspaceEdit` (one undo step), as
+the Faders view does; then the song is evaluated again if it plays. Writes wait for each other, so each reads the text
+the last one left. The same text again is no edit. A write that cannot be made (the string changed under it, a
+velocity set by code) is refused, the tab says why, and Output > strdltn logs it.
+
+The forms we write, the shortest that play the same:
+
+| Clip | Written |
+|---|---|
+| One cycle | `c3 ~ e3 g3`: equal slots, as few as hold every start and end, `~` for an empty slot |
+| A held note | `c3@2` |
+| Notes that start and end together | `[c3,e3]` |
+| Notes that overlap otherwise | a second line after `,`: `c3 e3 g3 b3, c2`. The highest note starts the first line |
+| Several cycles | `<[c3 e3] [g3 b3]>`; cycles that repeat are written once. A clip opened on bar 5 is turned so that bar 5 still plays its first shown cycle |
+| Chance | `c3?` (one half), `c3?0.25` (drops a quarter) |
+| Scale degrees | `0 ~ 2 4` under `.scale(...)`; note names keep flats when the string had them |
+| Velocity | `.velocity("1 0.5 1 1")` after the note call, one value per slot of the whole cycle and never a stack (a stack in `.velocity` plays every note once per line, checked against upstream), `.velocity(0.8)` when all are equal. Written only after a velocity was changed in the tab, or when the line already has a velocity string, so its slots stay in step |
+| A drum row | `bd*4`, `[~ hh]*4` (repeats, when the plain form is longer than four steps), `~ sd ~ sd`, `bd(3,8,2)` for a row set by the ring (or a long row that is an Euclid rhythm exactly) |
+| Drums | rows as a stack, `bd*4, ~ sd ~ sd`; a string that was one sequence (`bd sd hh`) stays one while no two sounds share a step |
+
+A row cleared by hand stays in the tab, empty, until the tab closes. The step count chosen in the toolbar stays while
+the string read back still fits it (`hh*8` reads back on 16 steps and is shown on 8).
+
+### Messages
+
+| From | To | Message | What |
+|---|---|---|---|
+| Strudel editor | host | `openClip {chain}` | The clip button of a part in the gutter, or the answer to `clipAtCursor` |
+| Arrangement | host | `openClip {chain, bar}` | A double click on a clip |
+| host | engine | `clipQuery {id, chain, from, cycles}` | What part `chain` (its label, `$#0` for the first `$:`) plays. After each evaluation (`evaluated`) and on the tab's `ready` |
+| engine | host | `clipHaps {id, haps?}` | Onsets; no `haps` when the engine has no pattern for the part yet |
+| host | page | `model`, `clock`, `playing`, `refused`, `report` | The part's clip (`ClipModel` in `src/shared/clipView.ts`), the scheduler clock for the playhead, play state, a refused write |
+| page | host | `notes`, `drums`, `length`, `state` | An edit, another length, what the page drew (for the integration test: `api.clipOpen`, `api.clipShow`, `api.clips`, `api.clipMessage`) |
+
+### Checked
+
+Measured in Node on 2026-11-30, in the unit tests (`mini.test.ts`, `clip.test.ts`), against upstream `@strudel/mini` and
+`@strudel/core` 1.2.6 bundled by esbuild (`src/test/upstream.ts`; upstream does not load in plain Node, its import of
+`@kabelsalat/web` is stubbed): our reader gives upstream's events for 23 strings (alternation in alternation, `*` on an
+alternation, `.`, `!`, `_`, stacks of alternations) and for every `x(k,n,r)` with k <= n <= 32; every written melody
+and drum string plays the same onsets as the string it was read from; a velocity string with two note lines plays
+each note once. Measured in headless Chrome on 2026-11-30 with the built page and a fake host: the piano roll, the
+degree rows and the step sequencer draw, a click adds a note, a velocity drag and a ring knob send their edit. Not yet
+run in VS Code: the integration test (`steps.clips`, pictures `pianoroll`, `pianoroll-edited`, `stepsequencer`) writes
+`zz-clip-test.strudel`, opens both clips, adds a note, toggles a step, sets a ring, and records the lines and that the
+song still plays.
+
+### Not built
+
+A per-step velocity in the step sequencer (a `.velocity` string cannot differ per row of a stack without playing notes
+twice; it needs one string per row). Drawing across cells, a rubber-band selection, Alt-drag copy and a preview on a
+click of a key. Adding a new sound row. Notes held across a bar line (a cycle of `< >` ends there). The drum pads with
+a MIDI note map and recording, and recording a MIDI keyboard into the piano roll (`doc/TODO.md`, items 18 and
+"Line actions: melody and drums").
 
 ## Status bar
 

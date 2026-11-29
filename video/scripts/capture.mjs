@@ -19,8 +19,9 @@
 // Writes tmp/<recording>/captures/<scene>/*.jpg, captures/manifest.json, audio/<scene>-<n>.wav, song/demo.wav.
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
+import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
@@ -49,10 +50,7 @@ cpSync(join(repo, 'doc', 'logo.jpg'), join(assets, 'logo.jpg'));
 
 // The workspace: a fresh copy of music/ for each run, its pack cache kept. Outside tmp/<recording>, which is the
 // composition's public folder and is copied whole for each render.
-const ws = join(repo, 'tmp', 'video-ws', RECORDING);
-mkdirSync(ws, { recursive: true });
-for (const entry of readdirSync(ws)) if (entry !== '.strdltn') rmSync(join(ws, entry), { recursive: true, force: true });
-cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWith('.strdltn') && existsSync(join(ws, '.strdltn'))) });
+const ws = stableCopy(repo, RECORDING);
 // Hydra off in the copy (never in music/): drawn behind the code in every scene, it hid the code, and the maintainer
 // wants it at most briefly (2026-11-29). The block from `await initHydra` to its `.out()` becomes comments.
 {
@@ -64,15 +62,6 @@ cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWi
 		const end = to + '.out()'.length;
 		const block = text.slice(from, end).split('\n').map((line) => `// ${line}`).join('\n');
 		writeFileSync(demo, text.slice(0, from) + block + text.slice(end));
-	}
-}
-// The songs a take plays, as committed: the maintainer's edits in music/ are work in progress (a solo and a fader at 0
-// in example 11 made the FM-1 take of 2026-11-29 silent) and stay out of the take.
-for (const file of new Set([song, 'demo.strudel', 'examples/02-acid-techno.strudel'])) {
-	try {
-		writeFileSync(join(ws, file), execFileSync('git', ['show', `HEAD:music/${file}`], { cwd: repo }));
-	} catch {
-		// Not committed yet: the file on disk is all there is.
 	}
 }
 // The acid techno example starts with its hats, bass and acid down, to be brought in live. In the walkthrough it is

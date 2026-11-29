@@ -13,9 +13,12 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
+// A copy of music/ with every song as committed (workspace.mjs): the take neither plays nor writes the maintainer's edits.
+const ws = stableCopy(repo, 'showcase');
 const out = join(repo, 'tmp', 'showcase');
 const FPS = 30;
 // The size the page is laid out at, whatever the screen. 2560x1440 showed everything but the page sent too few
@@ -49,13 +52,13 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));
-Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: join(repo, 'music'), SHOWCASE_SONG: SONG });
+Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: ws, SHOWCASE_SONG: SONG });
 const PORT = 9346;
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'showcase-driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
-	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'music'),
+	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ws,
 ], { env, stdio: 'ignore' });
 
 
@@ -313,7 +316,7 @@ async function startScreencast() {
 
 /** The engine page that plays the song: the webview whose hook's text is the song's. */
 async function engine() {
-	const head = readFileSync(join(repo, 'music', SONG), 'utf8').split('\n')[0];
+	const head = readFileSync(join(ws, SONG), 'utf8').split('\n')[0];
 	for (const t of await webviews()) {
 		const s = await session(t.webSocketDebuggerUrl);
 		const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);

@@ -463,3 +463,6 @@ try {
 		rmSync(profile, { recursive: true, force: true });
 	} catch {}
 }
+// The screencast's timers would keep Node alive for ever: the take is done, so the runner ends here and
+// `pnpm showcase` goes on to the render (it hung after every take before, 2026-11-29).
+process.exit(0);

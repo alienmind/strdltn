@@ -51,7 +51,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.folded .fold::before { content: '\25B8'; }
 .panel .name { font-weight: 600; letter-spacing: .04em; }
 .panel .where { color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; }
-.panel.folded .body { display: none; }
+/* Folded hides the screen, not the knobs: they fit in the panel's height and stay usable (the maintainer,
+   2026-11-29). A firmware without parameters has nothing left to show, so its body goes. */
+.panel.folded .screen { display: none; }
+.panel.folded .body:not(:has(.params-pane)) { display: none; }
 
 /* Subtle active-LED glow in the device header */
 .activity-led {

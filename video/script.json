@@ -4,7 +4,7 @@
   "scenes": [
     {
       "id": "01-hook",
-      "voice": "That's not a DAW. That's VS Code. Meet [str]dltn Live: it turns your editor into a studio for Strudel, the live coding music language.",
+      "voice": "This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel.",
       "screen": "demo.strudel playing in the Strudel editor: the code lights up, each part has its color bar beside the code, the strdltn::Mixer tab below with its meters moving.",
       "zoom": "The whole window, then the lit code; the name [str]dltn Live[code] as a title over it."
     },
@@ -16,7 +16,7 @@
     },
     {
       "id": "03-mixer",
-      "voice": "There's a real mixer too. Move a fader, and the number in your code moves with it.",
+      "voice": "The mixer builds a strip for every part. Move a fader, and the number in your code moves with it.",
       "screen": "The strdltn::Mixer: colored strips, a fader dragged, the gain number in the code following; the kick's colored cables pumping the bass and the pad.",
       "zoom": "The fader, then the number in the code, then the cables."
     },
@@ -40,7 +40,7 @@
     },
     {
       "id": "07-record",
-      "voice": "When it sounds good, keep it. One click records exactly what you hear.",
+      "voice": "One click records what you hear, as a wav and an mp3.",
       "screen": "The Controls at the top of the Browser: Record pressed, a few bars, Record again; the notification with the new .wav and .mp3.",
       "zoom": "The Record button, then the notification."
     },

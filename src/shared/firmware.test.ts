@@ -228,3 +228,14 @@ test('parseCustomRepos and parseRepoPayload handle JSON catalogs, direct firmwar
 	assert.equal(wasmEntries[0].runtime, 'vibe');
 	assert.equal(wasmEntries[0].id, 'custom');
 });
+
+test('parseHubCatalog takes the hub card as the picture of a .fwsc firmware', () => {
+	const [a22, plain] = parseHubCatalog({
+		firmwares: [
+			{ id: 'a22', name: 'A22', pkg: 'fw/a22-0.7.2.fwsc', card: 'fw/cards/a22-f6d7e2ac.w640.webp' },
+			{ id: 'zp12', name: 'zp12', pkg: 'fw/zp12-3.0.fwsc', card: null },
+		],
+	});
+	assert.equal(a22.imageUrl, 'https://thefirmwarehub.com/fw/cards/a22-f6d7e2ac.w640.webp');
+	assert.equal(plain.imageUrl, undefined);
+});

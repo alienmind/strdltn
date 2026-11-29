@@ -66,6 +66,15 @@ cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWi
 		writeFileSync(demo, text.slice(0, from) + block + text.slice(end));
 	}
 }
+// The songs a take plays, as committed: the maintainer's edits in music/ are work in progress (a solo and a fader at 0
+// in example 11 made the FM-1 take of 2026-11-29 silent) and stay out of the take.
+for (const file of new Set([song, 'demo.strudel', 'examples/02-acid-techno.strudel'])) {
+	try {
+		writeFileSync(join(ws, file), execFileSync('git', ['show', `HEAD:music/${file}`], { cwd: repo }));
+	} catch {
+		// Not committed yet: the file on disk is all there is.
+	}
+}
 // The acid techno example starts with its hats, bass and acid down, to be brought in live. In the walkthrough it is
 // the bed of four scenes, so the copy starts with them up.
 {

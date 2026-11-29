@@ -13,7 +13,9 @@ const ws = process.env.CAP_WS;
 const only = process.env.CAP_ONLY || '';
 const recording = process.env.CAP_RECORDING || 'promo';
 const seconds = JSON.parse(process.env.CAP_SCENES);
-const SONG = 'demo.strudel';
+// The song of the recording (its script's `song`); a scene with a `song` of its own opens that one (one take).
+const SONG = process.env.CAP_SONG || 'demo.strudel';
+const ONE_TAKE = process.env.CAP_ONE_TAKE === '1';
 // One bar of the demo: 133 BPM, four beats.
 const BAR = (60 / 133) * 4;
 // The demo's sections, in bars (BARS in demo.strudel).
@@ -37,7 +39,8 @@ const say = (line) => fs.appendFileSync(path.join(signals, 'driver.log'), `[driv
 
 exports.run = async () => {
 	const api = await vscode.extensions.getExtension('strdltn.strdltn').activate();
-	const uri = vscode.Uri.file(path.join(ws, SONG));
+	let song = SONG;
+	let uri = vscode.Uri.file(path.join(ws, song));
 	const doc = () => vscode.workspace.textDocuments.find((d) => d.uri.fsPath === uri.fsPath);
 	const until = async (test, ms = 20000) => {
 		const end = Date.now() + ms;
@@ -52,7 +55,12 @@ exports.run = async () => {
 		api,
 		vscode,
 		ws,
-		uri,
+		get uri() {
+			return uri;
+		},
+		get song() {
+			return song;
+		},
 		rpc,
 		say,
 		sleep,
@@ -86,6 +94,23 @@ exports.run = async () => {
 		chain: (name) => api.mixer().model?.chains.findIndex((c) => c.name === name) ?? -1,
 		sliderOf: (constant) => api.mixer().model?.sliders.findIndex((s) => s.constant === constant) ?? -1,
 		seek: (bar) => api.browserMessage({ type: 'seek', cycle: bar }),
+		/**
+		 * Another song in front, on camera: the one playing stops, the other opens in the Strudel editor and plays from
+		 * `bar`. The take's sound is cut around it, since each song has its own engine.
+		 */
+		switchSong: async (file, bar) => {
+			if (file === song) return;
+			if (ONE_TAKE) say(`song ${file}: ${JSON.stringify(await rpc('audioCut'))}`);
+			await vscode.commands.executeCommand('strdltn.stop');
+			song = file;
+			uri = vscode.Uri.file(path.join(ws, song));
+			await rpc('useSong', { file });
+			await ctx.open();
+			await ctx.play();
+			if (bar !== undefined) await ctx.seek(bar);
+			await ctx.stage();
+			if (ONE_TAKE) say(`song ${file}: ${JSON.stringify(await rpc('audioResume'))}`);
+		},
 		open: async () => {
 			await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
 			await until(() => api.sessions().some((s) => s.uri === uri.toString() && s.mode === 'editor'), 20000);
@@ -138,11 +163,14 @@ exports.run = async () => {
 		for (const scene of scenes.list) {
 			if (!want(scene.id) || only === 'song') continue;
 			const S = (seconds[scene.id] ?? 6) + (scene.extra ?? 0);
+			// A scene of another song: that song comes to the front first (one take: on camera, between the scenes).
+			if (scene.song) await ctx.switchSong(scene.song, scene.bar);
 			const original = ctx.text();
 			try {
 				await scene.before?.(ctx);
 				await vscode.commands.executeCommand('notifications.clearAll');
-				await sleep(600);
+				// One take: no pause between the scenes, the camera is rolling.
+				if (!ONE_TAKE) await sleep(600);
 				const { t0 } = await rpc('sceneStart', { id: scene.id });
 				const at = async (s) => {
 					const ms = t0 * 1000 + s * 1000 - Date.now();
@@ -159,6 +187,7 @@ exports.run = async () => {
 			await ctx.restore(original);
 			await ctx.stage();
 		}
+		if (ONE_TAKE) await rpc('takeEnd');
 		await vscode.commands.executeCommand('strdltn.stop');
 	} catch (error) {
 		fs.writeFileSync(path.join(signals, 'error.txt'), String(error?.stack ?? error));

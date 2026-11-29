@@ -24,11 +24,18 @@ import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
-const RECORDING = ['promo', 'walkthrough'].includes(process.argv[2]) ? process.argv[2] : 'promo';
-const only = (['promo', 'walkthrough'].includes(process.argv[2]) ? process.argv[3] : process.argv[2]) ?? '';
+const RECORDINGS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json' };
+const RECORDING = RECORDINGS[process.argv[2]] ? process.argv[2] : 'promo';
+const only = (RECORDINGS[process.argv[2]] ? process.argv[3] : process.argv[2]) ?? '';
+// The walkthrough and the FM-1 video are one take: one screen grab and one sound from the first scene to the last,
+// the song never restarted between scenes (the maintainer, 2026-11-29: the walkthrough's sound reset at every scene).
+// The promo keeps a take per scene over its music bed.
+const ONE_TAKE = RECORDING !== 'promo';
 const assets = join(repo, 'tmp', RECORDING);
 const config = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8'));
-const script = JSON.parse(readFileSync(join(video, RECORDING === 'walkthrough' ? 'walkthrough.json' : 'script.json'), 'utf8'));
+const script = JSON.parse(readFileSync(join(video, RECORDINGS[RECORDING]), 'utf8'));
+// The song the engine plays now: a scene of a one-take recording may open another (op `useSong`).
+let song = script.song ?? config.song;
 const durations = JSON.parse(readFileSync(join(assets, 'voice', config.voice, 'durations.json'), 'utf8'));
 const FPS = config.fps;
 const [W, H] = (process.env.SIZE ?? '1920x1200').split('x').map(Number);
@@ -57,6 +64,16 @@ cpSync(join(repo, 'music'), ws, { recursive: true, filter: (src) => !(src.endsWi
 		const end = to + '.out()'.length;
 		const block = text.slice(from, end).split('\n').map((line) => `// ${line}`).join('\n');
 		writeFileSync(demo, text.slice(0, from) + block + text.slice(end));
+	}
+}
+// The acid techno example starts with its hats, bass and acid down, to be brought in live. In the walkthrough it is
+// the bed of four scenes, so the copy starts with them up.
+{
+	const techno = join(ws, 'examples', '02-acid-techno.strudel');
+	if (RECORDING === 'walkthrough' && existsSync(techno)) {
+		let text = readFileSync(techno, 'utf8');
+		for (const [name, value] of [['HATS', '.8'], ['ROLL', '.5'], ['BASS', '.8'], ['ACID', '.6']]) text = text.replace(`const ${name} = slider(0,`, `const ${name} = slider(${value},`);
+		writeFileSync(techno, text);
 	}
 }
 
@@ -97,6 +114,8 @@ Object.assign(env, {
 	CAP_RECORDING: RECORDING,
 	CAP_SCENES: JSON.stringify(sceneSeconds),
 	CAP_SONG_SECONDS: String(config.songSeconds),
+	CAP_SONG: song,
+	CAP_ONE_TAKE: ONE_TAKE ? '1' : '',
 });
 // A port of its own, so the window is found and closed by it and never the maintainer's VS Code.
 const PORT = 9347;
@@ -141,6 +160,8 @@ const HOOK = `(() => { for (const w of [window, ...[...document.querySelectorAll
 // The workbench's DevTools session, kept open for the whole run: input, layout queries, tidying.
 let wb;
 let scene = null;
+/** The one take (ONE_TAKE): its grab, and the pointer, the camera and the sound in seconds from its first frame. */
+let track = null;
 async function attach() {
 	wb = await session((await workbench()).webSocketDebuggerUrl);
 }
@@ -215,6 +236,25 @@ async function tidy() {
 	}
 }
 
+// Where the take window goes: the top left corner of the second monitor when there is one, so the maintainer can
+// work on the main monitor during a take (the runner's input goes through DevTools, not the real mouse). MONITOR=1
+// keeps it on the main one.
+const MONITOR = (() => {
+	if (process.platform !== 'win32' || process.env.MONITOR === '1') return { x: 0, y: 0 };
+	try {
+		const script = "Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class D { [DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware(); }'; [D]::SetProcessDPIAware() | Out-Null; [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1 | ForEach-Object { \"$($_.Bounds.X) $($_.Bounds.Y) $($_.Bounds.Width) $($_.Bounds.Height)\" }";
+		const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+		if (!out) return { x: 0, y: 0 };
+		const [x, y, w, h] = out.split(/\s+/).map(Number);
+		console.log(`[window] on the second monitor, ${w}x${h} at ${x},${y}`);
+		// Windows 11 draws an invisible 8 px resize border left and right of the window: the client area then starts
+		// at the monitor's left edge, and a 1920x1200 client area fills a 1920x1200 monitor.
+		return { x: x - 8, y };
+	} catch {
+		return { x: 0, y: 0 };
+	}
+})();
+
 // The real window at the size of the take (Browser.setWindowBounds does nothing in VS Code's Electron), on top of
 // everything for the run, and where its client area is on the screen, for the grab.
 function size() {
@@ -226,7 +266,7 @@ function size() {
 		// VS Code may replace its first window with the workspace's (the run of 2026-11-29 found a window of 0x0).
 		`$ids = (Get-CimInstance Win32_Process -Filter "Name='Code.exe'" | Where-Object { $_.CommandLine -match 'remote-debugging-port=${PORT}' }).ProcessId; $h = (Get-Process -Id $ids -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle`,
 		'[W]::ShowWindow($h, 9) | Out-Null',
-		`[W]::SetWindowPos($h, [IntPtr](-1), 0, 0, ${W + 16}, ${H + 8}, 0x40) | Out-Null`,
+		`[W]::SetWindowPos($h, [IntPtr](-1), ${MONITOR.x}, ${MONITOR.y}, ${W + 16}, ${H + 8}, 0x40) | Out-Null`,
 		'[W]::SetForegroundWindow($h) | Out-Null',
 		'Start-Sleep -Milliseconds 500',
 		'$r = New-Object RECT; [W]::GetClientRect($h, [ref]$r) | Out-Null',
@@ -300,7 +340,8 @@ const cursor = { x: W * 0.75, y: H * 0.3 };
 let random = rng('start');
 let pressed = false;
 let ibeam = false;
-const log = (kind, extra = {}) => scene?.cursor.push({ t: now() - scene.start, x: Math.round(cursor.x * 10) / 10, y: Math.round(cursor.y * 10) / 10, kind, ...extra });
+const timeline = () => (ONE_TAKE ? track : scene);
+const log = (kind, extra = {}) => timeline()?.cursor.push({ t: now() - timeline().start, x: Math.round(cursor.x * 10) / 10, y: Math.round(cursor.y * 10) / 10, kind, ...extra });
 const MODIFIERS = { alt: 1, ctrl: 2, meta: 4, shift: 8 };
 const mods = (list = []) => list.reduce((n, m) => n | (MODIFIERS[m] ?? 0), 0);
 
@@ -411,13 +452,13 @@ async function zoom(target, pad = 40) {
 	} else if (target && target.box) rect = target.box;
 	else if (target) rect = await find(target);
 	if (rect && pad) rect = { x: rect.x - pad, y: rect.y - pad, w: rect.w + 2 * pad, h: rect.h + 2 * pad };
-	scene?.zoom.push({ t: now() - scene.start, rect });
+	timeline()?.zoom.push({ t: now() - timeline().start, rect });
 	return rect;
 }
 
 /** The engine that plays the song: the webview whose hook's text starts as the song does. */
 async function engine() {
-	const head = readFileSync(join(ws, config.song), 'utf8').split('\n')[0];
+	const head = readFileSync(join(ws, song), 'utf8').split('\n')[0];
 	for (const t of await webviews()) {
 		try {
 			const s = await session(t.webSocketDebuggerUrl);
@@ -448,7 +489,7 @@ async function audioStart() {
 	for (let i = 0; i < 40; i++) {
 		const said = await e.ev(`${HOOK}.record.start()`);
 		if (String(said).startsWith('recording')) {
-			scene.audio.push({ engine: e, offset: now() - scene.start });
+			timeline().audio.push({ engine: e, offset: now() - timeline().start });
 			return said;
 		}
 		await sleep(100);
@@ -457,13 +498,13 @@ async function audioStart() {
 	return 'not recording';
 }
 async function audioCut() {
-	const part = scene?.audio.find((a) => a.engine);
+	const part = timeline()?.audio.find((a) => a.engine);
 	if (!part) return 'nothing recording';
 	const { engine: e } = part;
 	delete part.engine;
 	const { chunks, peak, seconds } = (await e.ev(`${HOOK}.record.stop(false)`)) ?? {};
 	if (!chunks) return 'no take';
-	const file = `${scene.id}-${scene.audio.indexOf(part)}.wav`;
+	const file = `${ONE_TAKE ? 'take' : scene.id}-${timeline().audio.indexOf(part)}.wav`;
 	mkdirSync(join(assets, 'audio'), { recursive: true });
 	writeFileSync(join(assets, 'audio', file), await download(e, chunks));
 	e.close();
@@ -490,6 +531,7 @@ mkdirSync(join(assets, 'captures'), { recursive: true });
 const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
 
 async function sceneStart({ id }) {
+	if (ONE_TAKE) return oneTakeStart(id);
 	const dir = join(assets, 'captures', id);
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
@@ -499,13 +541,12 @@ async function sceneStart({ id }) {
 	scene.grab = await grab(join(dir, 'take.mp4'));
 	scene.start = scene.grab.startedAt;
 	log(ibeam ? 'ibeam' : 'arrow');
-	if (RECORDING === 'walkthrough') console.log(`[${id}] sound:`, await audioStart());
 	return { t0: scene.start };
 }
 
 async function sceneEnd() {
+	if (ONE_TAKE) return oneTakeEnd();
 	const end = now();
-	if (RECORDING === 'walkthrough') console.log(`[${scene.id}] sound:`, await audioCut());
 	await scene.grab.stop();
 	const seconds = end - scene.start;
 	const count = Math.round(seconds * FPS);
@@ -525,9 +566,63 @@ async function sceneEnd() {
 	return { seconds };
 }
 
+/** A scene of the one take: a mark in it. The first one starts the grab and the sound. */
+async function oneTakeStart(id) {
+	if (!track) {
+		const dir = join(assets, 'captures', 'take');
+		rmSync(dir, { recursive: true, force: true });
+		mkdirSync(dir, { recursive: true });
+		if (locked()) console.log('[take] WARNING: the screen is locked, the take records black');
+		track = { start: now(), cursor: [], zoom: [], audio: [] };
+		track.grab = await grab(join(dir, 'take.mp4'));
+		track.start = track.grab.startedAt;
+		log(ibeam ? 'ibeam' : 'arrow');
+		console.log('[take] sound:', await audioStart());
+	}
+	random = rng(id);
+	scene = { id, start: now() };
+	manifest[id] = { start: Math.round((scene.start - track.start) * 1000) / 1000 };
+	return { t0: scene.start };
+}
+async function oneTakeEnd() {
+	const end = now();
+	manifest[scene.id].end = Math.round((end - track.start) * 1000) / 1000;
+	console.log(`[${scene.id}] ${manifest[scene.id].start.toFixed(1)} s to ${manifest[scene.id].end.toFixed(1)} s of the take (voice ${durations[scene.id]} s)`);
+	writeFileSync(manifestFile, JSON.stringify(manifest));
+	scene = null;
+	return { seconds: end - track.start };
+}
+/** The end of the one take: the sound and the grab stop, and the take goes in the manifest as `take`. */
+async function takeEnd() {
+	if (!track) return null;
+	console.log('[take] sound:', await audioCut());
+	const end = now();
+	await track.grab.stop();
+	const seconds = end - track.start;
+	manifest.take = {
+		seconds: Math.round(seconds * 100) / 100,
+		window: { w: area?.w ?? W, h: area?.h ?? H },
+		video: 'take.mp4',
+		frames: new Array(Math.round(seconds * FPS)).fill(''),
+		cursor: track.cursor,
+		zoom: track.zoom,
+		audio: track.audio.filter((a) => a.file).map(({ file, offset, peak }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak })),
+	};
+	writeFileSync(manifestFile, JSON.stringify(manifest));
+	console.log(`[take] ${seconds.toFixed(1)} s, ${manifest.take.audio.length} sound parts`);
+	track = null;
+	return { seconds };
+}
+
 const OPS = {
 	sceneStart,
 	sceneEnd,
+	takeEnd,
+	/** The engine to record from and scroll in is the one that plays this song now. */
+	useSong: ({ file }) => {
+		song = file;
+		return song;
+	},
 	song: ({ seconds }) => recordSong(seconds),
 	find: ({ target }) => find(target),
 	hover: ({ target, rest }) => hover(target, { rest }),
@@ -542,12 +637,12 @@ const OPS = {
 	audioCut: () => audioCut(),
 	audioResume: () => audioStart(),
 	// A take made by the song's own Record button, laid in the scene's sound where it started (`mark`).
-	audioMark: () => ({ t: now() - (scene?.start ?? now()) }),
+	audioMark: () => ({ t: now() - (timeline()?.start ?? now()) }),
 	audioAdd: ({ path, offset }) => {
-		const file = `${scene.id}-${scene.audio.length}.wav`;
+		const file = `${ONE_TAKE ? 'take' : scene.id}-${timeline().audio.length}.wav`;
 		mkdirSync(join(assets, 'audio'), { recursive: true });
 		cpSync(path, join(assets, 'audio', file));
-		scene.audio.push({ file, offset });
+		timeline().audio.push({ file, offset });
 		return file;
 	},
 	/** The wheel over a target, `dy` pixels in `steps` notches, as a hand scrolls a list. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cycleToBarBeat, parseArrangement, tapTempoBpm } from './controls.ts';
+import { cycleToBarBeat, parseArrangement, sectionNames, tapTempoBpm } from './controls.ts';
 
 test('cycleToBarBeat converts cycles to 1-based bar and 4/4 beat', () => {
 	assert.deepEqual(cycleToBarBeat(0), { bar: 1, beat: 1 });
@@ -56,4 +56,48 @@ test('parseArrangement names a section only by a comment right after its tuple',
 test('parseArrangement skips an arrange() inside a list of values', () => {
 	const code = '// @length 32\nconst CUTOFF = [600, arrange([9, "300"], [4, saw])]\n$pad: s("x").lpf(CUTOFF[1])\n';
 	assert.deepEqual(parseArrangement(code), { lengthCycles: 32, sections: [{ label: '32 bars', start: 0, cycles: 32 }] });
+});
+
+test('parseArrangement reads bar counts spread into arrange() and names them from a comment', () => {
+	const code = [
+		'// @length 50',
+		'// The sections:',
+		'//   0 COUNTDOWN  1 INTRO  2 VERSE',
+		'//   3 FINAL DROP  4 END',
+		'// END is 4 bars of nothing',
+		'const BARS = [10, 16, 16, 4, 4]',
+		'const part = (list) => arrange(...BARS.map((bars, i) => [bars, i < list.length ? reify(list[i]) : silence]))',
+		'const KICK_IN = [0, 1, 1, 1, 0]',
+		'$kick: s("bd*4").mask(part(KICK_IN))',
+	].join('\n');
+	assert.deepEqual(parseArrangement(code), {
+		lengthCycles: 50,
+		sections: [
+			{ label: 'COUNTDOWN', start: 0, cycles: 10 },
+			{ label: 'INTRO', start: 10, cycles: 16 },
+			{ label: 'VERSE', start: 26, cycles: 16 },
+			{ label: 'FINAL DROP', start: 42, cycles: 4 },
+			{ label: 'END', start: 46, cycles: 4 },
+		],
+	});
+});
+
+test('parseArrangement names spread sections S1, S2... without a names comment', () => {
+	const code = 'const BARS = [8, 8, 4]\n$a: arrange(...BARS.map((b, i) => [b, s("bd")]))\n';
+	assert.deepEqual(parseArrangement(code).sections, [
+		{ label: 'S1', start: 0, cycles: 8 },
+		{ label: 'S2', start: 8, cycles: 8 },
+		{ label: 'S3', start: 16, cycles: 4 },
+	]);
+	const inline = '$a: arrange(...[4, 2].map((b) => [b, s("bd")]))\n';
+	assert.deepEqual(parseArrangement(inline).sections.map((s) => `${s.label}:${s.cycles}`), ['S1:4', 'S2:2']);
+});
+
+test('sectionNames takes the numbered list nearest above and skips prose in capitals', () => {
+	const code = ['// 0 A  1 B', '', '// 0 INTRO 1 DROP closes  2 OUTRO', '// 909 claps on 2 and 4', 'const BARS = [1, 2]'].join('\n');
+	// "1 DROP closes" is prose: that list holds 0 INTRO and 2 OUTRO, not in a row, so the one above is taken.
+	assert.deepEqual(sectionNames(code, code.indexOf('const')), ['A', 'B']);
+	assert.deepEqual(sectionNames('// 1 ONE  2 TWO\nconst X = [1]', 20), ['ONE', 'TWO']);
+	assert.deepEqual(sectionNames('const X = [1]\n// 0 LATER  1 ON', 0), ['LATER', 'ON']);
+	assert.deepEqual(sectionNames('// 0 ALONE\nconst X = [1]', 20), []);
 });

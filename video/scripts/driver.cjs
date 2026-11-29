@@ -16,6 +16,8 @@ const seconds = JSON.parse(process.env.CAP_SCENES);
 // The song of the recording (its script's `song`); a scene with a `song` of its own opens that one (one take).
 const SONG = process.env.CAP_SONG || 'demo.strudel';
 const ONE_TAKE = process.env.CAP_ONE_TAKE === '1';
+// How long two songs overlap at a switch, in ms: four bars at 133 BPM.
+const CROSSFADE = 4 * ((60 / 133) * 4) * 1000;
 // One bar of the demo: 133 BPM, four beats.
 const BAR = (60 / 133) * 4;
 // The demo's sections, in bars (BARS in demo.strudel).
@@ -100,16 +102,22 @@ exports.run = async () => {
 		 */
 		switchSong: async (file, bar) => {
 			if (file === song) return;
-			if (ONE_TAKE) say(`song ${file}: ${JSON.stringify(await rpc('audioCut'))}`);
-			await vscode.commands.executeCommand('strdltn.stop');
+			// The promo cuts. A one take crossfades (the maintainer, 2026-11-29: the music halted at every switch): the
+			// old song plays on while the new one starts, both are recorded for CROSSFADE, the composition fades one
+			// into the other over that overlap, and only then the old song stops.
+			if (!ONE_TAKE) await vscode.commands.executeCommand('strdltn.stop');
 			song = file;
 			uri = vscode.Uri.file(path.join(ws, song));
 			await rpc('useSong', { file });
 			await ctx.open();
 			await ctx.play();
 			if (bar !== undefined) await ctx.seek(bar);
+			if (ONE_TAKE) {
+				say(`song ${file}: ${JSON.stringify(await rpc('audioResume'))}`);
+				await sleep(CROSSFADE);
+				say(`song ${file}, the old one: ${JSON.stringify(await rpc('audioCut', { stopSong: true }))}`);
+			}
 			await ctx.stage();
-			if (ONE_TAKE) say(`song ${file}: ${JSON.stringify(await rpc('audioResume'))}`);
 		},
 		open: async () => {
 			await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');

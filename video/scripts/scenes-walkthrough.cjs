@@ -13,6 +13,8 @@ const DEMO = 'demo.strudel';
 const TECHNO = 'examples/02-acid-techno.strudel';
 // The demo's DROP, in bars (driver.cjs, SECTIONS).
 const DROP = 50;
+// Bar 12.1 on the song's counter (bar 11 from 0): the singer's "silence" (samples/sos-vocals/00-silence.mp3).
+const SILENCE = 11;
 const panelTab = (name) => ({ in: 'workbench', css: '.part.panel .action-item', text: `strdltn::${name}` });
 const strip = (i, inner = '') => ({ css: `section.strip[data-chain="${i}"]${inner ? ` ${inner}` : ''}` });
 const tool = (text) => ({ css: '.toolbar .tool', text });
@@ -306,7 +308,7 @@ exports.list = [
 						await sleep(330);
 					}
 					await sleep(1200);
-					await api.mixerTempo(132);
+					await api.mixerTempo(133);
 				},
 				async () => {
 					await hover({ css: '.lim-btn' });
@@ -394,7 +396,7 @@ exports.list = [
 			]);
 		},
 		after: async (ctx) => {
-			await ctx.api.mixerTempo(132).catch(() => undefined);
+			await ctx.api.mixerTempo(133).catch(() => undefined);
 			await libraryHome(ctx);
 		},
 	},
@@ -647,8 +649,8 @@ exports.list = [
 		id: '10-end',
 		song: DEMO,
 		bar: DROP,
-		// Six seconds more than the voice, for the end card over the FINAL DROP.
-		extra: 6,
+		// Five seconds more than the voice: the stop comes about 4 s before the end, so the echo rings under the end card.
+		extra: 5,
 		before: async ({ cmd, vscode, ws, sleep }) => {
 			await cmd('workbench.view.explorer');
 			await cmd('revealInExplorer', vscode.Uri.file(path.join(ws, 'lib')));
@@ -676,13 +678,16 @@ exports.list = [
 					await sleep(2500);
 					await hover({ css: '.row', nth: 0 });
 				},
+				// The end (the maintainer, 2026-11-29): bar 12.1 of the demo, where the singer says "silence"; one bar
+				// later the song stops and its echo rings out under the end card.
 				async () => {
 					fs.rmSync(extra, { force: true });
 					await libraryHome(ctx);
 					await full();
-					await click({ css: '.arrange-seg', title: '^FINAL DROP' });
-					await seek(SECTIONS['FINAL DROP']);
 					await ctx.park(RIGHT_PARK.x, RIGHT_PARK.y);
+					await seek(SILENCE);
+					await sleep(ctx.BAR * 1000);
+					await cmd('strdltn.stop');
 				},
 			]);
 		},

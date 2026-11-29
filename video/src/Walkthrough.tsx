@@ -71,14 +71,24 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
   // Where a voice speaks, in seconds of the take.
   const voices = scenes.map((s) => ({ a: s.from / fps + VOICE_DELAY, b: s.from / fps + VOICE_DELAY + s.voiceSeconds }));
   const ramp = 0.3;
-  const volume = (frame: number, offset: number) => {
+  // Where two parts overlap, a song switch (driver.cjs, switchSong): the old one fades out and the new one in across
+  // the overlap, equal power, so the music never halts (the maintainer, 2026-11-29).
+  const parts = take.audio.map((p) => ({ ...p, end: p.offset + (p.seconds ?? total / fps) }));
+  const fades = parts.map((p) => ({
+    in: Math.max(0, ...parts.filter((q) => q.offset < p.offset && q.end > p.offset).map((q) => q.end - p.offset)),
+    out: Math.max(0, ...parts.filter((q) => q.offset > p.offset && q.offset < p.end).map((q) => p.end - q.offset)),
+  }));
+  const volume = (frame: number, index: number) => {
+    const { offset, end } = parts[index];
     const t = frame / fps + offset;
     let under = 0;
     for (const { a, b } of voices) under = Math.max(under, Math.min(1, Math.max(0, Math.min((t - (a - ramp)) / ramp, (b + ramp - t) / ramp))));
     const v = SOUND.open + (SOUND.underVoice - SOUND.open) * under;
-    // 50 ms in at the start of each part (a part starts where the engine changed: a song switched on camera), so
-    // it does not click, and 1.5 s out at the end of the take.
-    const fade = Math.min(1, (t - offset) / 0.05, (total / fps - t) / 1.5);
+    // In: over the overlap with the song before, else 50 ms so a part does not click. Out: over the overlap with the
+    // song after, and 1.5 s at the end of the take.
+    const fin = Math.min(1, Math.max(0, (t - offset) / Math.max(0.05, fades[index].in)));
+    const fout = fades[index].out > 0 ? Math.min(1, Math.max(0, (end - t) / fades[index].out)) : 1;
+    const fade = Math.sqrt(fin) * Math.sqrt(fout) * Math.min(1, Math.max(0, (total / fps - t) / 1.5));
     return Math.max(0, v * fade);
   };
   return (
@@ -96,9 +106,9 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
       <Sequence durationInFrames={Math.round(4.5 * fps)}>
         <Title frames={Math.round(4.5 * fps)} subtitle={subtitle} />
       </Sequence>
-      {take.audio.map((part) => (
+      {take.audio.map((part, i) => (
         <Sequence key={part.file} from={Math.max(0, Math.round(part.offset * fps))}>
-          <Audio src={staticFile(`audio/${part.file}`)} volume={(f) => volume(f, part.offset)} />
+          <Audio src={staticFile(`audio/${part.file}`)} volume={(f) => volume(f, i)} />
         </Sequence>
       ))}
       <Sequence from={Math.max(0, total - endFrames)} durationInFrames={endFrames}>

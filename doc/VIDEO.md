@@ -286,7 +286,12 @@ recording of the engine's sound from the first scene's start to the last one's e
 `captures/manifest.json`. The composition plays the take whole and lays each voice at its scene's mark; the sound ducks
 under every voice. The setup between two scenes is on camera and kept short. A song switch (`song` on a scene in
 `scenes-walkthrough.cjs`, `switchSong` in `driver.cjs`) happens on camera: the old song stops, the other opens and
-plays from the scene's `bar`; the sound is cut into a new part there, as each song has its own engine.
+plays from the scene's `bar`. Each song has its own engine, so the switch crossfades: the old song plays on while the
+new one starts, both are recorded for four bars (`CROSSFADE` in `driver.cjs`), the composition fades one into the other
+over that overlap at equal power, and then the runner stops the old song inside its own page (`audioCut` with
+`stopSong`). The two songs share a tempo: the take's copy of the acid techno example runs at the demo's 133 BPM. The
+walkthrough ends on bar 12.1 of the demo, the singer's "silence": one bar later the song stops, and its echo rings out
+under the end card. Both asked for by the maintainer on 2026-11-29, after the music halted at every switch.
 
 We changed to this after the walkthrough of v0.6.0 (2026-11-29). Each scene had its own take and its own sound, and
 the setups sought the song back to the DROP, so the music reset at every cut. Worse, after the native editor scene

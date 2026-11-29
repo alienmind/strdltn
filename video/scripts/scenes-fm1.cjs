@@ -169,7 +169,7 @@ exports.list = [
 		after: libraryHome,
 	},
 	{
-		id: '05-bassline',
+		id: '05-code',
 		before: async (ctx) => {
 			await ctx.scroll('firmware({', 300);
 		},
@@ -192,7 +192,7 @@ exports.list = [
 		},
 	},
 	{
-		id: '06-instances',
+		id: '06-synths',
 		before: async (ctx) => {
 			await ctx.cmd('strdltn.devices.focus').then(undefined, () => ctx.click(panelTab('Devices')));
 		},
@@ -230,7 +230,7 @@ exports.list = [
 	{
 		id: '07-faders',
 		run: async (ctx) => {
-			const { click, zoom, hover, sleep, api, sliderOf, chain, codeBox, scroll } = ctx;
+			const { click, zoom, hover, sleep, api, sliderOf, chain } = ctx;
 			const strip = (i, inner = '') => ({ css: `section.strip[data-chain="${i}"]${inner ? ` ${inner}` : ''}` });
 			await steps(ctx, [
 				async () => {
@@ -238,17 +238,13 @@ exports.list = [
 					await zoom({ region: 'panel' }, 0);
 					await hover(strip(chain('bassline'), 'header .name'));
 				},
+				// The bassline's fader down and back up, as a hand would (its range is 0 to 1.5).
 				async () => {
-					await hover(strip(chain('kick'), '.jack'));
-					await sleep(1200);
-				},
-				async () => {
-					await scroll('const DJ', 600);
-					await zoom({ box: await codeBox('const DJ', 900, 300) }, 0);
-					const dj = sliderOf('DJ');
-					for (const v of [0.45, 0.38, 0.3, 0.24, 0.3, 0.4, 0.5]) {
-						api.mixerSlider(dj, String(v));
-						await sleep(450);
+					await hover(strip(chain('bassline'), 'input[type=range]'));
+					const bass = sliderOf('BASS');
+					for (const v of [0.9, 0.75, 0.6, 0.45, 0.6, 0.75, 0.9, 1]) {
+						api.mixerSlider(bass, String(v));
+						await sleep(300);
 					}
 				},
 			]);
@@ -256,11 +252,16 @@ exports.list = [
 	},
 	{
 		id: '08-shrub',
+		// Five seconds past the voice: SHRUB's screen, maximized, holds before the next scene.
+		extra: 5,
 		before: async (ctx) => {
 			await ctx.api.browserShow({ category: 'fm1', query: 'shrub', chips: [], group: undefined });
 		},
 		run: async (ctx) => {
 			const { click, hover, zoom, sleep, api, until, say, scroll, codeBox, full } = ctx;
+			// SHRUB's panel is the fifth, off the right edge of the Devices view (the take of 2026-11-29 never showed it):
+			// maximized, its screen fills the view.
+			const shrubPanel = (inner) => ({ css: `section.panel[title^="shrub-wasm"] ${inner}` });
 			await steps(ctx, [
 				async () => {
 					await zoom({ region: 'sidebar' }, 0);
@@ -277,17 +278,38 @@ exports.list = [
 				},
 				async () => {
 					await click(panelTab('Devices'));
+					await full();
+					await until(async () => !!(await ctx.find(shrubPanel('.max-button'))), 8000);
+					await click(shrubPanel('.max-button'));
+					await sleep(600);
 					await zoom({ region: 'panel' }, 0);
-					await sleep(800);
-					await hover({ css: '.bezel canvas', nth: 4 });
+					await hover(shrubPanel('.bezel canvas'));
 				},
+			]);
+		},
+		after: async (ctx) => {
+			// Back to the panels side by side.
+			await ctx.click({ css: 'section.panel[title^="shrub-wasm"] .max-button' }).catch(() => undefined);
+			await libraryHome(ctx);
+		},
+	},
+	{
+		id: '09-hardware',
+		before: async (ctx) => {
+			await ctx.api.browserShow({ category: 'fm1', query: 'shrub', chips: [], group: undefined });
+		},
+		run: async (ctx) => {
+			const { click, hover, zoom, sleep, full } = ctx;
+			await steps(ctx, [
 				async () => {
 					await zoom({ region: 'sidebar' }, 0);
 					await click({ css: '.row.tall', has: 'FM-1 Hardware' });
 					await sleep(700);
 					await zoom({ css: '.details' }, 40);
+				},
+				async () => {
 					await hover({ css: '.details button', text: 'Editor' });
-					await sleep(1200);
+					await sleep(1500);
 					await full();
 				},
 			]);
@@ -295,7 +317,7 @@ exports.list = [
 		after: libraryHome,
 	},
 	{
-		id: '09-flash',
+		id: '10-flash',
 		before: async (ctx) => {
 			await ctx.cmd('workbench.action.openSettings', 'strdltn.experimental.fm1Flash');
 			await ctx.sleep(1200);
@@ -334,7 +356,7 @@ exports.list = [
 		},
 	},
 	{
-		id: '10-close',
+		id: '11-close',
 		// Five seconds more than the voice, for the end card over the song.
 		extra: 5,
 		run: async (ctx) => {

@@ -46,7 +46,7 @@ No blocking spikes; mostly visual, layout, and ergonomic improvements in the exi
 | UX-4 | **In-Place Sound Hot-Swap ("Live Audition in the Mix")**: Ableton `Q`-style lock to `s("...")`/`.bank("...")` under cursor with live `Up`/`Down` audition | `doc/NEW_FEATURES.md` section 3 |
 | 6d | **Interactive Minigame Reference Tutorial (`rustlings` for Strudel)**: comment-guided `.strudel` stages, floating assistant HUD with **Verify** + concrete feedback, persistent red background on fail until fixed, Web Audio SFX, scores/streaks/ranks, and timed **Hardcore Mode** | `doc/NEW_FEATURES.md` section 3 |
 | 5 | **Songs as files in the Browser & custom Places folders**: `+` Create new track, F2 rename, Delete, Reveal, `strdltn.browser.folders` | `doc/NEW_FEATURES.md` section 3 |
-| UX-6 (Runtime) | **Firmware Stream FX Bus, `.vp()` & Store**: per-firmware `lpf`/`hpf`/`pan`/`gain`/`room`/`delay` bus (like `djf`, Decision 14), `.vp(id, value)`, `vibe_host_store` persistence in `.strdltn/firmware-store/`, `.midi("vibefm1:...")`, firmware cache clear | `doc/NEW_FEATURES.md` section 5 |
+| UX-6 (Runtime) | **Firmware `.vp()` & Store**: `.vp(id, value)`, `vibe_host_store` persistence in `.strdltn/firmware-store/`, `.midi("vibefm1:...")`, firmware cache clear | `doc/NEW_FEATURES.md` section 5 |
 
 ### Batch C - Deep DAW, DJ & Engine Architecture (Deferred Until After Visual Overhaul)
 
@@ -113,7 +113,6 @@ Only genuinely open decisions live here. Decided and shipped items are deleted a
 
 | # | Question | What we do meanwhile |
 |---|---|---|
-| 14 | **Firmware stream effects like `djf`:** we can route `lpf`, `hpf`, `pan`, `gain`, `room`, and `delay` for every `vibefm1` / `fm1` firmware using the same continuous-stream bus pattern as `djf` (one persistent FX chain + orbit reverb/delay sends per `id@orbit`, zero chord-doubling). Build this in Wave 3 (`UX-6`)? | Ready to build (see `doc/NEW_FEATURES.md` section 5) |
 
 ## Marketplace publishing
 

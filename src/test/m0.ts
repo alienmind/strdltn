@@ -1027,6 +1027,26 @@ export async function run(): Promise<void> {
 				} else {
 					steps.devicesRename = { error: 'no vibefm1 chain label found' };
 				}
+				// The line's effects reach the firmware's stream (decision 14, src/webview/streamBus.ts): before,
+				// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on the bass must silence its meter.
+				{
+					const before = await vscode.workspace.openTextDocument(file).then((d) => d.getText());
+					const index = api.mixer().model?.chains.findIndex((chain) => chain.name === 'bass') ?? -1;
+					const peak = () => {
+						const peaks = api.mixer().meterPeaks;
+						return peaks[String(index)] ?? peaks.bass;
+					};
+					await sleep(1500);
+					const loud = peak();
+					await restore(file, before.replace('.velocity(.9).orbit(2)', '.velocity(.9).orbit(2).gain(0)'));
+					await vscode.commands.executeCommand('strdltn.play');
+					await sleep(3000);
+					const quiet = peak();
+					const level = (value?: [number | null, number | null]) => (value ? Math.max(value[0] ?? -200, value[1] ?? -200) : undefined);
+					steps.firmwareGainBus = { index, loud, quiet, silenced: (level(loud) ?? -200) > -60 && (level(quiet) ?? -200) < -60 };
+					await restore(file, before);
+					await (await vscode.workspace.openTextDocument(file)).save();
+				}
 				save();
 			}
 			// MIDI through the extension host's worker (phase 5): the ports it found, and how late it sent.

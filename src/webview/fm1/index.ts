@@ -2,6 +2,7 @@
 // `note("c3 eb3 g3").s("fm1:felucca")`. Uses fm1-emu's WebAssembly emulator (MIT, fetched on demand and cached by
 // the extension host) in `dist/fm1-worklet.js`.
 import * as strudelWebaudio from '@strudel/webaudio';
+import { createStreamBus, type OrbitLike, type StreamBus } from '../streamBus';
 import type { FirmwareInfo } from '../../shared/protocol';
 import type { FromFm1Worklet, ToFm1Worklet } from './worklet';
 
@@ -13,6 +14,8 @@ interface Fm1Host {
 	/** Asks the extension host for the cached `fm1_web.wasm` URL (downloaded on demand into global storage). */
 	emuWasmUrl(): Promise<string | undefined>;
 	meter?(value: any): AudioNode | undefined;
+	/** The song's tempo in cycles per second, for a delay in time with it. */
+	cps?(): number;
 }
 
 interface Fm1Instance {
@@ -20,7 +23,8 @@ interface Fm1Instance {
 	id: string;
 	orbit: number;
 	node: AudioWorkletNode;
-	gain: GainNode;
+	/** The line's effects on this copy's stream (src/webview/streamBus.ts). */
+	bus: StreamBus;
 	timers: Set<ReturnType<typeof setTimeout>>;
 	metered?: Set<AudioNode>;
 }
@@ -77,7 +81,7 @@ function disposeInstance(inst: Fm1Instance): void {
 	}
 	try {
 		inst.node.disconnect();
-		inst.gain.disconnect();
+		inst.bus.dispose();
 	} catch {
 		// Already disconnected.
 	}
@@ -242,11 +246,11 @@ async function instanceFor(id: string, orbit: number): Promise<Fm1Instance | und
 					host.log('error', `fm1 ${id} (${kind}): ${message}`);
 				}
 			});
-			const gain = ac.createGain();
-			node.connect(gain);
-			gain.connect(strudelWebaudio.getSuperdoughAudioController().getOrbit(orbit).summingNode);
+			// Into the orbit's sum through the line's effects; the orbit's filter (djf) and ducking apply after.
+			const bus = createStreamBus(ac, strudelWebaudio.getSuperdoughAudioController().getOrbit(orbit) as unknown as OrbitLike);
+			node.connect(bus.input);
 			host.log('info', `fm1: booted ${id}.fwsc on orbit ${orbit}`);
-			instRef = { key, id, orbit, node, gain, timers: new Set<ReturnType<typeof setTimeout>>() };
+			instRef = { key, id, orbit, node, bus, timers: new Set<ReturnType<typeof setTimeout>>() };
 			return instRef;
 		})().catch((error) => {
 			if (!reported.has(`!${id}`)) host.log('error', `fm1 ${id}: ${(error as Error)?.message ?? error}`);
@@ -268,10 +272,12 @@ async function trigger(t: number, value: any): Promise<undefined> {
 	const orbit = Number(value.orbit ?? 1);
 	const inst = await instanceFor(id, orbit);
 	if (!inst) return undefined;
+	// The note sets the line's effects on the stream at its own time.
+	inst.bus.apply(t, value, host.cps?.() ?? 0.5);
 	const meter = host.meter?.(value);
 	if (meter && !(inst.metered ??= new Set()).has(meter)) {
 		inst.metered.add(meter);
-		inst.gain.connect(meter);
+		inst.bus.post.connect(meter);
 	}
 	const freq = strudelWebaudio.getFrequencyFromValue(value);
 	const note = Math.max(0, Math.min(127, Math.round(12 * Math.log2(freq / 440) + 69)));

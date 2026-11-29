@@ -246,7 +246,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		meter: meterInput,
 		frame: (key, px, values) => post({ type: 'frame', key, px, values }),
 	});
-	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput });
+	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput, cps: () => mirror?.repl?.scheduler?.cps ?? 0.5 });
 
 	mirror = new strudelCodemirror.StrudelMirror({
 		id: REPL_ID,

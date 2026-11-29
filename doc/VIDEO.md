@@ -97,6 +97,20 @@ The web copy is the asset `strdltn-promo.mp4` of the release v0.6.0
 The ffmpeg that Remotion ships has no `select` or `volumedetect` filter and no raw `s16le` output; frames for a
 check are taken one at a time with `-ss`, and levels measured from a `pcm_s16le` WAV.
 
+Walkthrough state (2026-11-29, paused by the maintainer before its final capture): the voice is made
+(`pnpm voice:walkthrough`, 236.5 s for the 10 scenes, much shorter than the 9 minutes estimated for a human read),
+`scenes-walkthrough.cjs` holds all ten scenes, and `Walkthrough.tsx` (title, chapter labels, captions, per-scene
+sound ducked under the voice, end card over the last 6 s) is registered in `Root.tsx`. One full capture ran: the
+scenes were 11 to 67 s, 5 min 20 s in all, and 3.5 GB of frames before unreferenced repaints were pruned (now done at
+the end of each scene). Found in it and fixed in the scripts since, not yet captured again: a click at a place in
+the code landed 80 px low (CodeMirror's `coordsAtPos` under the scope widgets; clicks now use the `.cm-line` box);
+the scene sound of 07 and 08 had gaps around Ctrl+Alt+M and Record. Not verified: a render of the walkthrough (the
+first draft ran out of disk: Remotion copies the whole public folder, 2.3 GB, into %TEMP%, and the disk had 2 GB
+free; the workspace copy now sits outside the public folder in `tmp/video-ws/`). The last start of the capture did
+not open VS Code (the runner waited for a window that never came, then failed in `attach`); not yet diagnosed.
+The maintainer paused the walkthrough to change the capture method after seeing dropped frames and a soft picture
+in the showcase, which uses the same screencast.
+
 ## Recipe
 
 In this order. Each step fixes the input of the next.

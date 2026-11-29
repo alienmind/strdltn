@@ -1049,14 +1049,17 @@ export async function run(): Promise<void> {
 						const peaks = api.mixer().meterPeaks;
 						return peaks[String(index)] ?? peaks.bass;
 					};
-					await sleep(1500);
+					// The meters reach the host while the Mixer's page is shown; Devices was in front until here.
+					await vscode.commands.executeCommand('strdltn.mixer.focus');
+					await sleep(2500);
+					const keys = Object.keys(api.mixer().meterPeaks);
 					const loud = peak();
 					await restore(file, before.replace('.velocity(.9).orbit(2)', '.velocity(.9).orbit(2).gain(0)'));
 					await vscode.commands.executeCommand('strdltn.play');
 					await sleep(3000);
 					const quiet = peak();
 					const level = (value?: [number | null, number | null]) => (value ? Math.max(value[0] ?? -200, value[1] ?? -200) : undefined);
-					steps.firmwareGainBus = { index, loud, quiet, silenced: (level(loud) ?? -200) > -60 && (level(quiet) ?? -200) < -60 };
+					steps.firmwareGainBus = { index, keys, loud: loud ?? null, quiet: quiet ?? null, silenced: (level(loud) ?? -200) > -60 && (level(quiet) ?? -200) < -60 };
 					await restore(file, before);
 					await (await vscode.workspace.openTextDocument(file)).save();
 				}

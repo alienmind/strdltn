@@ -2,7 +2,7 @@
 // @by AlienMind & ElaDark (voices)
 // @license CC BY-NC-SA 4.0
 // @credits Switch Angel for acid and the trance gate
-// @length 186
+// @length 202
 // @details The song of the walkthrough video: Sea of Souls with the acid techno and the melodic
 //   techno examples as two more sections of one arrangement. All of it in F phrygian at 133 BPM:
 //   the acid techno's bass moves from C to F (c ab bb becomes f db eb), and the melodic techno's
@@ -29,7 +29,7 @@ typeof firmware !== 'undefined' && firmware('https://raw.githubusercontent.com/V
 //   8 FINAL DROP  9 OUTRO  10 SILENCE  11 END
 // SILENCE is the word "silence" and its echo; the END is 4 bars of nothing before the song
 // starts again
-const BARS = [10, 16, 16, 8, 16, 32, 8, 32, 32, 10, 2, 4]
+const BARS = [10, 16, 16, 8, 16, 32, 8, 40, 40, 10, 2, 4]
 
 // One entry per section, in the order above. A section past the end of a list is silent
 const part = (list) => arrange(...BARS.map((bars, i) => [bars, i < list.length ? reify(list[i]) : silence]))
@@ -62,7 +62,7 @@ const CLAP_IN   = [0,  0,             0,    0,         1,   1,   0,    0,      1
 const PAD_IN    = [0,  "<0!9 1!7>",   1,    1,         1,   1,   1,    0,      1,    "<1!4 0!6>", 0]
 // The pad's trance gate: from bar 14 of the INTRO through the BUILD on one held chord; then the
 // BREAKDOWN and the second half of the FINAL DROP
-const PAD_GATE  = [0,  "<0!13 1!3>",  1,    1,         0,   0,   1,    0,      "<0!16 1!16>", 0, 0]
+const PAD_GATE  = [0,  "<0!13 1!3>",  1,    1,         0,   0,   1,    0,      "<0!20 1!20>", 0, 0]
 const RISER_IN  = ["<1!9 0>", 1,      1,    1,         1,   1,   1,    1,      1,    1,           0]
 // The BUILD thins the band out over its last 4 bars; the DROP opens it again
 const BUILD_HPF = [20, 20,            20,   "<20!4 150 400 900 1800>", 20, 20, 20, 20, 20, 20, 20]
@@ -71,7 +71,7 @@ const ROLL_IN    = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
 const SQUELCH_IN = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
 // The melodic techno: its arpeggio comes in over the last 4 bars of the BREAKDOWN
 const ARP_IN    = [0, 0, 0, 0, 0, 0, "<0!4 1!4>", 1, 0, 0, 0]
-const STABS_IN  = [0, 0, 0, 0, 0, 0, 0, 1, "<1!8 0!24>", 0, 0]
+const STABS_IN  = [0, 0, 0, 0, 0, 0, 0, 1, "<1!8 0!32>", 0, 0]
 const PERC_IN   = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
 const MBASS_IN  = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
 // OBERVAVE doubles the pad from the VERSE on, out in the BREAKDOWN and the MELODIC section
@@ -344,8 +344,8 @@ const DJ_SWEEP = [
   arrange([12, ".5"], [4, isaw.slow(4).range(.22, .5)]),                                  // DROP
   arrange([4, saw.slow(4).range(.22, .5)], [24, ".5"], [4, saw.slow(4).range(.5, .78)]),  // ACID
   arrange([4, isaw.slow(4).range(.5, .78)], [4, ".5"]),                                   // BREAKDOWN
-  arrange([28, ".5"], [4, isaw.slow(4).range(.22, .5)]),                                  // MELODIC
-  arrange([4, saw.slow(4).range(.22, .5)], [28, ".5"]),                                   // FINAL DROP
+  arrange([36, ".5"], [4, isaw.slow(4).range(.22, .5)]),                                  // MELODIC
+  arrange([4, saw.slow(4).range(.22, .5)], [36, ".5"]),                                   // FINAL DROP
   .5, .5,
 ]
 all(x => x.djf(part(DJ_SWEEP)))

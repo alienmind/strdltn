@@ -310,7 +310,7 @@ editor text. The camera may follow the cursor a little when it zooms; it never j
 
 ## FM-1 video
 
-A third short video, about 75 s, for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". It is the
+A third short video, about 85 s, for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". It is the
 promo's shape (ElevenLabs voice, a music bed, the same end card pointing at `www.alienmind.eu/strdltn`) with the
 FM-1 parts of the extension in the middle. Planned, not recorded. The script is `video/fm1.json` (recording `fm1`).
 
@@ -318,21 +318,22 @@ Two songs, both in `music/examples/`:
 
 | Song | What it shows |
 |---|---|
-| `11-fm1-acid-techno.strudel` | The acid techno example (02) with its sawtooth bass, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, ACID LINE 53, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The kick still ducks orbit 2. The music bed of the video |
-| `12-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play |
+| `11-fm1-acid-techno.strudel` | The acid techno example (02) with its sawtooth bassline, acid line and pad swapped for OBERVAVE programs (DEEP BASS 55, XMOD GROWL 30, DARK PAD 43), and S1VAVE from The Firmware Hub on a stab. Four parts on four orbits, so four firmware copies and four Devices panels. The drums sit low: at the levels of 02 they peaked at 0 dB and the master at +6.5 dB, and the kick's 80 % duck hid the bassline. Measured with the meters on 2026-11-29 after the change: bassline -7.4 dB, kick -6.9 dB, master -2.6 dB. The music bed of the video |
+| `12-fm1-shrub-midi.strudel` | SHRUB on a real FM-1 over desktop MIDI: `midimaps({ 'shrub-midi': ... })`, `.cutoff()` as CC 74 through `.midimap('shrub-midi')`, the first macro as `ccn(16).ccv(...)`. Without an FM-1 only the drums play. In the video it is only on screen: the maintainer films the device and the footage is laid over the take |
 
 The scenes, in order: hook (what strdltn is, and that it plays FM-1 synths), the FM-1 Synths category of the Browser,
-the three engines (WASM in the editor, FWSC as the real firmware emulated or run native, MIDI to the hardware), the
+the Synths Gallery tab (cards, a click auditions a synth, Screen shows its live screen), the three engines (WASM in the editor, FWSC as the real firmware emulated or run native, MIDI to the hardware), the
 bassline swap in the code, the firmware copies in strdltn::Devices, the same parts on strdltn::Faders, SHRUB over MIDI
-with its midimap, the experimental flash setting (shown, never run), the end card.
+with its midimap beside the maintainer's footage of the device, the experimental flash setting (shown, never run), the end card.
 
 What is still to do before a take:
 
 - `video/scripts/scenes-fm1.cjs` with the steps of each scene, and `capture.mjs`/`driver.cjs` taught a song other than
   `demo.strudel` (both have `SONG` and `SECTIONS` fixed to the demo now).
 - An `Fm1` composition, the promo's with its own title card.
-- Play both songs once: S1VAVE's default program and the SHRUB midimap are expected to work, not tested. The SHRUB
-  scene needs the FM-1 plugged in for its sound; without it the scene shows the code and the Browser only.
+- The footage of the FM-1 running SHRUB (the maintainer), and a place for it in the composition: `video/public/fm1/`,
+  laid over the right half of scene 08 with its own sound.
+- The SHRUB midimap is expected to work, not tested on the device.
 - Whether the FWSC scene shows Run Native (it opens `fm1-live`, a window outside VS Code that the grab of the VS Code
   window does not see).
 

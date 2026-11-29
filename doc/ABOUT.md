@@ -41,10 +41,10 @@ each section, the Faders view opens, MIDI knobs turn the bass and a DJ filter, a
 plays the final drop. Recorded on 2026-11-29 with version 0.6.0.
 
 <video controls preload="metadata" playsinline poster="screenshot-showcase.png" width="100%" src="https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-showcase.mp4">
-  <a href="https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-showcase.mp4">Watch the demo video (MP4, 3 min 27 s)</a>
+  <a href="https://github.com/alienmind/strdltn/releases/download/v0.6.0/strdltn-showcase.mp4">Watch the demo video (MP4, 3 min 15 s)</a>
 </video>
 <!-- VIDEO SPEC: the showcase take of doc/VIDEO.md ("Showcase"), 1280x800 H.264 with the moov atom first
-  (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.6.0 (3 min 27 s, 18 MB, recorded 2026-11-29). The address plays inline in a <video> tag
+  (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.6.0 (3 min 15 s, 17 MB, 1280x800, screen grab recorded 2026-11-29). The address plays inline in a <video> tag
   (checked in Chrome on 2026-11-28: GitHub answers range requests). The poster is doc/screenshot-showcase.png, a
   frame at 2:30 of the take; the home page copies it beside the page with the other pictures.
 -->

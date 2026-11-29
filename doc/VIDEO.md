@@ -229,6 +229,20 @@ one take, because the knobs change the sound; the page laid out at 1920x1200 and
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 
+### The showcase capture since 2026-11-29
+
+The take is the screen itself: ffmpeg's `gdigrab` (Remotion's own `ffmpeg.exe`) records the window's client area,
+1920x1200, at a steady 30 fps with x264 `ultrafast` at CRF 16, and the composition plays that file (`take.mp4`)
+under its zooms and cursor; the song is still recorded from the engine. The screencast of DevTools before it sent a
+picture only when the page repainted: a take had 58 freezes of 133 ms or more (the longest 400 ms) and JPEGs at
+quality 70; the screen grab had 4 still stretches of 133 ms or more, at quiet moments of the song. Measured on
+2026-11-29. Its condition: the screen unlocked and the take window visible. The runner puts the window on top,
+refuses to start on a locked screen (a take recorded black while the session was locked) and warns if it locks
+during the take. NVENC fails to open on this machine (`Could not open encoder`); x264 keeps 30 fps. The take opens
+on the song with the Library on screen (the driver opens it and folds Contents once the Browser page exists), a
+click in the code and Play. The title bar loses its "[Extension Development Host]" text from the first frame
+(`UNTITLE`). The v0.6.0 asset `strdltn-showcase.mp4`: 3 min 15 s, 1280x800, 17 MB, from a 98 MB 1920x1200 render.
+
 ## Walkthrough
 
 A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Faders view, the synths and the Browser in

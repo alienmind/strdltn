@@ -270,6 +270,14 @@ himself. Voice notes: read each line twice before recording, change any sentence
 silence at both ends of each file, and say the name however you say it, or not at all (the title and the end card
 show it).
 
+### Workspace of a take
+
+Every recording (promo, walkthrough, FM-1, showcase) plays a fresh copy of `music/` in `tmp/video-ws/<name>`
+(`video/scripts/workspace.mjs`), never `music/` itself. In the copy, every file git has is put back as committed:
+the maintainer's edits in `music/` are performances and work in progress, and they stay there, out of every take. A
+file git does not have yet is copied as it is. We added this after the FM-1 take of 2026-11-29 came out silent: an
+uncommitted solo and a fader at 0 in example 11 had gone into it. The showcase used to open `music/` directly.
+
 ### One take
 
 The walkthrough and the FM-1 video are one take (`ONE_TAKE` in `video/scripts/capture.mjs`): one screen grab and one

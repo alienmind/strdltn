@@ -296,19 +296,11 @@ export async function run(): Promise<void> {
 			ducks: mixer.model.ducks.map((d) => `${mixer.model!.chains[d.from].name}->${d.to === undefined ? 'empty' : mixer.model!.chains[d.to].name}@${d.orbit}`),
 			global: mixer.model.global.length,
 		};
-		// The bottom panel grows until the Mixer, cables included, needs no scrolling: the pictures and the
-		// video show the whole Mixer. VS Code has no command for a panel height, only steps of the focused part.
+		// At 1920x1200 the default panel holds the whole Mixer, cables included. Growing it with
+		// workbench.action.increaseViewSize was tried and dropped: in a full run it grew the editor instead.
 		{
-			let state = await api.mixerShow([]);
-			let steps_ = 0;
-			for (; steps_ < 12 && state?.scrolls; steps_++) {
-				// The view size command grows the part that has the focus: the panel, not the Mixer's page in it.
-				await vscode.commands.executeCommand('workbench.action.focusPanel');
-				await vscode.commands.executeCommand('workbench.action.increaseViewSize');
-				await sleep(300);
-				state = await api.mixerShow([]);
-			}
-			steps.panelGrown = { steps: steps_, scrolls: state?.scrolls, fits: state?.fits };
+			const state = await api.mixerShow([]);
+			steps.panelFits = { scrolls: state?.scrolls, fits: state?.fits };
 		}
 		steps.mixerFolded = await api.mixerShow([]);
 		// Every sidechain cable in its own color (the color of the strip it plugs into), and every strip whole in the panel.
@@ -517,6 +509,46 @@ export async function run(): Promise<void> {
 			steps.welcomeOnce = { before: at, first, second, after: api.welcome() };
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => /Welcome to/.test(tab.label));
 			await vscode.window.tabGroups.close(open, true);
+			save();
+		}
+
+		// 2a3e. The line's effects reach a firmware's stream (decision 14, src/webview/streamBus.ts). Before the bus,
+		// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on OBERVAVE's bass in example 07 must silence its
+		// meter while the master keeps playing. Every meter is recorded, to tell a missing meter from silence.
+		{
+			const file = vscode.Uri.joinPath(folder, 'examples', '07-vibefm1-obervave.strudel');
+			const original = await text(file);
+			const results: Record<string, unknown> = {};
+			const level = (value?: [number | null, number | null]) => (value ? Math.max(value[0] ?? -200, value[1] ?? -200) : undefined);
+			const snapshot = () => Object.fromEntries(Object.entries(api.mixer().meterPeaks).map(([key, value]) => [key, level(value)]));
+			try {
+				await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+				await until(() => has('editor', file, 'local samples'), 30000);
+				await vscode.commands.executeCommand('strdltn.play');
+				results.started = await until(() => session('editor', file)?.started === true, 30000);
+				results.firmwareRunning = await until(() => api.devices().devices.some((device) => device.id === 'obervave'), 40000);
+				await vscode.commands.executeCommand('strdltn.mixer.focus');
+				await sleep(5000);
+				results.song = api.mixer().song;
+				results.loud = snapshot();
+				await restore(file, original.replace('.velocity(.9).orbit(2)', '.velocity(.9).orbit(2).gain(0)'));
+				await vscode.commands.executeCommand('strdltn.play');
+				await sleep(5000);
+				results.quiet = snapshot();
+				const loud = (results.loud as Record<string, number | undefined>).$bass;
+				const quiet = (results.quiet as Record<string, number | undefined>).$bass;
+				results.silenced = loud !== undefined && quiet !== undefined && loud > -60 && quiet < -60;
+				results.logs = session('editor', file)?.logs.filter((line) => /firmware|error/i.test(line)).slice(-6);
+			} catch (error) {
+				results.error = String(error);
+			} finally {
+				await vscode.commands.executeCommand('strdltn.stop');
+				await restore(file, original);
+				await (await vscode.workspace.openTextDocument(file)).save();
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
+				await vscode.window.tabGroups.close(open, true);
+			}
+			steps.firmwareGainBus = results;
 			save();
 		}
 
@@ -1044,30 +1076,6 @@ export async function run(): Promise<void> {
 					await (await vscode.workspace.openTextDocument(file)).save();
 				} else {
 					steps.devicesRename = { error: 'no vibefm1 chain label found' };
-				}
-				// The line's effects reach the firmware's stream (decision 14, src/webview/streamBus.ts): before,
-				// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on the bass must silence its meter.
-				{
-					const before = await vscode.workspace.openTextDocument(file).then((d) => d.getText());
-					const index = api.mixer().model?.chains.findIndex((chain) => chain.name === 'bass') ?? -1;
-					const peak = () => {
-						const peaks = api.mixer().meterPeaks;
-						// Meters are keyed by the chain's label.
-						return peaks.$bass;
-					};
-					// The meters reach the host while the Mixer's page is shown; Devices was in front until here.
-					await vscode.commands.executeCommand('strdltn.mixer.focus');
-					await sleep(2500);
-					const keys = Object.keys(api.mixer().meterPeaks);
-					const loud = peak();
-					await restore(file, before.replace('.velocity(.9).orbit(2)', '.velocity(.9).orbit(2).gain(0)'));
-					await vscode.commands.executeCommand('strdltn.play');
-					await sleep(3000);
-					const quiet = peak();
-					const level = (value?: [number | null, number | null]) => (value ? Math.max(value[0] ?? -200, value[1] ?? -200) : undefined);
-					steps.firmwareGainBus = { index, keys, loud: loud ?? null, quiet: quiet ?? null, silenced: (level(loud) ?? -200) > -60 && (level(quiet) ?? -200) < -60 };
-					await restore(file, before);
-					await (await vscode.workspace.openTextDocument(file)).save();
 				}
 				save();
 			}

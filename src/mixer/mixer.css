@@ -277,13 +277,14 @@ button:disabled { cursor: default; opacity: .35; }
 .cables { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; overflow: visible; }
 .cable path.cable-halo { fill: none; stroke: rgba(0, 0, 0, 0.45); stroke-width: 5.5; stroke-linecap: round; }
 .cable path.cable-wire { fill: none; stroke-width: 2.5; stroke-linecap: round; transition: stroke-width 90ms ease, filter 90ms ease; }
-.cable.sidechain path.cable-wire { stroke: var(--sidechain); stroke-dasharray: 7 5; }
-.cable.sidechain.pulsing path.cable-wire { stroke: #ffb347; stroke-width: 3.6; filter: drop-shadow(0 0 4px rgba(255, 179, 71, 0.75)); }
-.cable.sidechain circle { fill: var(--sidechain); }
-.cable.sidechain.pulsing circle { fill: #ffb347; }
-.cable rect.cable-pill { fill: rgba(18, 20, 24, 0.85); stroke: color-mix(in srgb, var(--sidechain) 65%, transparent); stroke-width: 1; }
-.cable text { fill: var(--sidechain); font-size: 9.5px; font-weight: 600; text-anchor: middle; }
-.cable.drag path.cable-wire { stroke: var(--sidechain); stroke-dasharray: 7 5; }
+/* A solid cable in the track color of the strip it plugs into (--cable, set per cable), so every ducked orbit has its own color. */
+.cable.sidechain path.cable-wire { stroke: var(--cable, var(--sidechain)); }
+.cable.sidechain.pulsing path.cable-wire { stroke-width: 3.6; filter: brightness(1.35) drop-shadow(0 0 4px var(--cable, var(--sidechain))); }
+.cable.sidechain circle { fill: var(--cable, var(--sidechain)); }
+.cable.sidechain.pulsing circle { filter: brightness(1.35); }
+.cable rect.cable-pill { fill: rgba(18, 20, 24, 0.85); stroke: color-mix(in srgb, var(--cable, var(--sidechain)) 65%, transparent); stroke-width: 1; }
+.cable text { fill: var(--cable, var(--sidechain)); font-size: 9.5px; font-weight: 600; text-anchor: middle; }
+.cable.drag path.cable-wire { stroke: var(--sidechain); }
 .cable.drag circle { fill: var(--sidechain); }
 .refusing .cable.drag path.cable-wire { stroke: var(--vscode-errorForeground, #f14c4c); }
 .refusing .cable.drag circle { fill: var(--vscode-errorForeground, #f14c4c); }

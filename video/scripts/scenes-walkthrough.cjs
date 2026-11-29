@@ -510,7 +510,13 @@ exports.list = [
 					// Play brings the Faders view to the front: wait for that, then the Visuals tab, where the stage plays.
 					await sleep(1800);
 					await click(panelTab('Visuals'));
-					await cmd('strdltn.visuals.focus');
+					// The stage starts a few seconds after Play and brings the Faders view forward again: Visuals back in front.
+					void (async () => {
+						for (let i = 0; i < 12; i++) {
+							await sleep(400);
+							await cmd('strdltn.visuals.focus');
+						}
+					})();
 					say(`07 native sound: ${JSON.stringify(await rpc('audioResume'))}`);
 					await zoom({ region: 'panel' }, 0);
 				},

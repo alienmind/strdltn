@@ -513,14 +513,22 @@ export async function run(): Promise<void> {
 		}
 
 		// 2a3e. The line's effects reach a firmware's stream (decision 14, src/webview/streamBus.ts). Before the bus,
-		// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on OBERVAVE's bass in example 07 must silence its
-		// meter while the master keeps playing. Every meter is recorded, to tell a missing meter from silence.
+		// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on OBERVAVE's pad in example 07 (a held chord, so
+		// it is loud all the time; the bass is sparse and ducked) must silence its meter while the rest plays. The
+		// loudest reading over 3 s of every meter is recorded, to tell a missing meter from silence.
 		{
 			const file = vscode.Uri.joinPath(folder, 'examples', '07-vibefm1-obervave.strudel');
 			const original = await text(file);
 			const results: Record<string, unknown> = {};
 			const level = (value?: [number | null, number | null]) => (value ? Math.max(value[0] ?? -200, value[1] ?? -200) : undefined);
-			const snapshot = () => Object.fromEntries(Object.entries(api.mixer().meterPeaks).map(([key, value]) => [key, level(value)]));
+			const snapshot = async () => {
+				const loudest: Record<string, number> = {};
+				for (let i = 0; i < 12; i++) {
+					for (const [key, value] of Object.entries(api.mixer().meterPeaks)) loudest[key] = Math.max(loudest[key] ?? -200, level(value) ?? -200);
+					await sleep(250);
+				}
+				return loudest;
+			};
 			try {
 				await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
 				await until(() => has('editor', file, 'local samples'), 30000);
@@ -528,15 +536,15 @@ export async function run(): Promise<void> {
 				results.started = await until(() => session('editor', file)?.started === true, 30000);
 				results.firmwareRunning = await until(() => api.devices().devices.some((device) => device.id === 'obervave'), 40000);
 				await vscode.commands.executeCommand('strdltn.mixer.focus');
-				await sleep(5000);
+				await sleep(3000);
 				results.song = api.mixer().song;
-				results.loud = snapshot();
-				await restore(file, original.replace('.velocity(.9).orbit(2)', '.velocity(.9).orbit(2).gain(0)'));
+				results.loud = await snapshot();
+				await restore(file, original.replace('.velocity(.6).orbit(3)', '.velocity(.6).orbit(3).gain(0)'));
 				await vscode.commands.executeCommand('strdltn.play');
-				await sleep(5000);
-				results.quiet = snapshot();
-				const loud = (results.loud as Record<string, number | undefined>).$bass;
-				const quiet = (results.quiet as Record<string, number | undefined>).$bass;
+				await sleep(2000);
+				results.quiet = await snapshot();
+				const loud = (results.loud as Record<string, number | undefined>).$pad;
+				const quiet = (results.quiet as Record<string, number | undefined>).$pad;
 				results.silenced = loud !== undefined && quiet !== undefined && loud > -60 && quiet < -60;
 				results.logs = session('editor', file)?.logs.filter((line) => /firmware|error/i.test(line)).slice(-6);
 			} catch (error) {

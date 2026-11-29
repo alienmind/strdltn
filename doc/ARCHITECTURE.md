@@ -441,7 +441,7 @@ the runner sets the window to 1920 by 1200 with Windows' `SetWindowPos` (DevTool
 video capture used, does nothing in VS Code's Electron: measured, the pictures stayed 1440 by 900), and
 the test grows the bottom panel (`workbench.action.increaseViewSize` on the Mixer) until the Mixer's page reports that
 its strips, cables included, no longer scroll (`scrolls` in its state, `panelGrown` in the report): at 1440 by 900 the
-cables hung below the panel in every picture. The runner saves the place of the side bar, the editor area and the panel beside every picture (`<name>.layout.json`), and `python -I scripts/doc-pictures.py` cuts the doc and manual pictures from them (which shot goes to which file is its `JOBS` list); no crop box is written by hand. The pictures of 0.6.0 were made this way on 2026-11-29.
+cables hung below the panel in every picture. The runner saves the place of the side bar, the editor area and the panel beside every picture (`<name>.layout.json`), and `python scripts/doc-pictures.py` cuts the doc and manual pictures from them (which shot goes to which file is its `JOBS` list); no crop box is written by hand. The pictures of 0.6.0 were made this way on 2026-11-29.
 
 **Logo and icons.** The Browser has no logo any more: the maintainer took it out on
 2026-11-21 (its colors did not match the theme and it took room), and `media/logo.jpg`

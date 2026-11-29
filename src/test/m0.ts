@@ -296,11 +296,20 @@ export async function run(): Promise<void> {
 			ducks: mixer.model.ducks.map((d) => `${mixer.model!.chains[d.from].name}->${d.to === undefined ? 'empty' : mixer.model!.chains[d.to].name}@${d.orbit}`),
 			global: mixer.model.global.length,
 		};
-		// At 1920x1200 the default panel holds the whole Mixer, cables included. Growing it with
-		// workbench.action.increaseViewSize was tried and dropped: in a full run it grew the editor instead.
+		// The panel tall enough for the whole Mixer, cables included: the editor is made lower, a step at a time, until
+		// the Mixer's strips stop scrolling. The panel's height is not the same from run to run (about 290 px in a full
+		// run, 420 in a quick one, at 1920x1200), and VS Code has no command that sets it. Growing the focused panel
+		// with workbench.action.increaseViewSize was tried and dropped: in a full run it grew the editor instead.
 		{
-			const state = await api.mixerShow([]);
-			steps.panelFits = { scrolls: state?.scrolls, fits: state?.fits };
+			let state = await api.mixerShow([]);
+			let shrinks = 0;
+			for (; shrinks < 10 && state?.scrolls; shrinks++) {
+				await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+				await vscode.commands.executeCommand('workbench.action.decreaseViewHeight');
+				await sleep(300);
+				state = await api.mixerShow([]);
+			}
+			steps.panelFits = { shrinks, scrolls: state?.scrolls, fits: state?.fits };
 		}
 		steps.mixerFolded = await api.mixerShow([]);
 		// Every sidechain cable in its own color (the color of the strip it plugs into), and every strip whole in the panel.
@@ -845,6 +854,9 @@ export async function run(): Promise<void> {
 		await restore(demo, beforeSlider);
 		await vscode.commands.executeCommand('workbench.action.closeSidebar');
 		await sleep(2500);
+		// The stage plays in strdltn::Visuals; the Faders view comes to the front on play, so the picture asks for Visuals.
+		await vscode.commands.executeCommand('strdltn.visuals.focus');
+		await sleep(1500);
 		await shot('stage');
 
 		// 6. An edit to the document reaches the stage.

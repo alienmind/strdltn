@@ -102,6 +102,13 @@ strips.addEventListener('drop', (event) => {
 	post({ type: 'dropItem', id, index, text: text || undefined });
 });
 
+// A drag from the Browser never gets here (see the drop relay in src/extension/browser.ts):
+// the pointer coming in from outside the page is what the host matches to it.
+window.addEventListener('pointerover', (event) => {
+	if (event.relatedTarget !== null || event.buttons !== 0) return;
+	post({ type: 'pointerEnter', onStrips: !!(event.target as Element | null)?.closest?.('.strips') });
+});
+
 let song: string | undefined;
 /** The slider waiting for a CC (its knob button is red), by where its number starts. */
 let learningFrom: number | undefined;

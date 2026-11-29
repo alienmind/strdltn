@@ -13,6 +13,9 @@ export interface WaveformOptions {
 	trim: TrimRange;
 	onTrimChange: (next: TrimRange) => void;
 	onInsertTrimmed: (trim: TrimRange) => void;
+	/** "Insert trimmed" dragged: fill the drag's data with the trimmed sound. */
+	onDragTrimmed?: (event: DragEvent, trim: TrimRange) => void;
+	onDragEnd?: (event: DragEvent) => void;
 	onPlay: (trim: TrimRange) => void;
 }
 
@@ -68,7 +71,8 @@ export function mountWaveform(container: HTMLElement, options: WaveformOptions):
 	const playBtn = actions.appendChild(el('button', 'chip', 'Play'));
 	playBtn.title = 'Preview sample (respects trim handles)';
 	const insertBtn = actions.appendChild(el('button', 'chip on', 'Insert trimmed'));
-	insertBtn.title = 'Insert with .begin() / .end() at cursor';
+	insertBtn.title = 'Insert with .begin() / .end() at the cursor, or drag it into the song';
+	insertBtn.draggable = !!options.onDragTrimmed;
 	const resetBtn = actions.appendChild(el('button', 'chip', 'Reset'));
 	resetBtn.title = 'Reset trim and zoom';
 
@@ -232,6 +236,8 @@ export function mountWaveform(container: HTMLElement, options: WaveformOptions):
 	);
 	playBtn.addEventListener('click', () => options.onPlay({ ...trim }));
 	insertBtn.addEventListener('click', () => options.onInsertTrimmed({ ...trim }));
+	insertBtn.addEventListener('dragstart', (event) => options.onDragTrimmed?.(event, { ...trim }));
+	insertBtn.addEventListener('dragend', (event) => options.onDragEnd?.(event));
 	resetBtn.addEventListener('click', () => {
 		trim = { begin: 0, end: 1 };
 		zoom = 1;

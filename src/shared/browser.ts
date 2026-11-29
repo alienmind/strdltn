@@ -109,8 +109,10 @@ export type FromBrowser =
 	/** What Results shows now. The integration test reads it. */
 	| { type: 'state'; filter: BrowserFilterState; results: number; rows: number; chips: number; panes: BrowserPanes }
 	| { type: 'log'; message: string }
-	/** The user started dragging a Browser row, so a cross-webview drop can resolve the item even if MIME is stripped. */
-	| { type: 'dragItem'; id: string; index?: number }
+	/** The user started dragging a Browser row (`trim`: the `.begin().end()` of a trimmed sample). The host keeps it for the drop relay. */
+	| { type: 'dragItem'; id: string; index?: number; trim?: string }
+	/** A Browser drag ended; `outside`: let go outside the Browser, so it may have been dropped on the editor or the Mixer. */
+	| { type: 'dragEnd'; outside: boolean }
 	/** "User manual (PDF)": the PDF of the latest release, in the user's browser. */
 	| { type: 'openManual' }
 	/** Expands Synths / FM-1 Synths into the full-screen editor-area Synths Gallery tab (UX-10). */

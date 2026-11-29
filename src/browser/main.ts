@@ -952,6 +952,7 @@ function drawRow(row: Row, index: number): HTMLElement {
 			event.dataTransfer.setData('text/plain', dropLine(item, '', index_).line);
 			post({ type: 'dragItem', id: item.id, index: index_ });
 		});
+		node.addEventListener('dragend', dragEnded);
 	}
 	node.addEventListener('contextmenu', (event) => {
 		event.preventDefault();
@@ -973,6 +974,12 @@ function iconOf(item: CatalogItem): string {
 	if (item.kind === 'render') return 'render';
 	if (item.kind !== 'sound') return item.kind;
 	return CATEGORIES.find((c) => c.id === item.category)?.icon ?? 'sample';
+}
+
+/** Tells the host a drag ended, and whether it was let go outside this page (the drop relay). */
+function dragEnded(event: DragEvent): void {
+	const outside = event.clientX < 0 || event.clientY < 0 || event.clientX > innerWidth || event.clientY > innerHeight || event.dataTransfer?.dropEffect === 'none';
+	post({ type: 'dragEnd', outside });
 }
 
 function drawDetails(): void {
@@ -1006,6 +1013,14 @@ function drawDetails(): void {
 				const base = soundCode(item, variationIndex)?.code ?? `s("${item.label}")`;
 				post({ type: 'insertText', text: `${base}${trimSuffix(t)}` });
 			},
+			onDragTrimmed: (event, t) => {
+				if (!event.dataTransfer) return;
+				event.dataTransfer.effectAllowed = 'copy';
+				event.dataTransfer.setData(DROP_MIME, JSON.stringify({ id: item.id, index: variationIndex }));
+				event.dataTransfer.setData('text/plain', `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`);
+				post({ type: 'dragItem', id: item.id, index: variationIndex, trim: trimSuffix(t) || undefined });
+			},
+			onDragEnd: dragEnded,
 		});
 	}
 	const tags = tagsOf(item, user);

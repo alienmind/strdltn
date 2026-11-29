@@ -680,6 +680,13 @@ function insert(text: string, bare?: string, argument?: InsertArgument, bank?: s
  */
 function browserDrop() {
 	let internal = false;
+	// A drag from the Browser never gets here (see the drop relay in src/extension/browser.ts):
+	// the pointer coming in from outside the page is what the host matches to it.
+	window.addEventListener('pointerover', (event) => {
+		if (event.relatedTarget !== null || event.buttons !== 0) return;
+		const view = mirror.editor;
+		post({ type: 'pointerEnter', offset: view.posAtCoords({ x: event.clientX, y: event.clientY }, false) });
+	});
 	return EditorView.domEventHandlers({
 		dragstart: () => {
 			internal = true;

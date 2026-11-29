@@ -77,14 +77,15 @@
     },
     {
       "id": "08-shrub",
-      "voice": "Got the hardware? SHRUB from Xfer runs on the FM-1, and [str]dltn plays it over MIDI. A midimap names its knobs, so cutoff in the code is CC 74 on the synth.",
-      "screen": "Split: the maintainer's own footage of the FM-1 running SHRUB (recorded on camera, laid over the take in the composition) beside 12-fm1-shrub-midi.strudel: midimaps({ 'shrub-midi': ... }) and $shrub: with .cutoff() and .midi(FM1).midimap('shrub-midi'). Then the SHRUB row with its details (CC 74, CC 16-19) and the Editor... button.",
+      "voice": "SHRUB from Xfer is here too. Its WASM build installs from the Browser and plays right in the editor, screen and all. Got the hardware? SHRUB on the FM-1 plays over MIDI, and a midimap names its knobs, so cutoff in the code is CC 74 on the synth.",
+      "screen": "The Browser on FM-1 Synths, search shrub: a double click installs SHRUB (WASM); a $shrub: line with .s(\"vibefm1:shrub-wasm\") joins the song and plays; its screen in strdltn::Devices; then the SHRUB (FM-1 Hardware) row with its details (CC 74, CC 16-19) and the Editor... button.",
       "steps": [
-        "Open examples/12-fm1-shrub-midi.strudel (no need to play it: the sound comes from the footage).",
-        "Show the midimaps line, then $shrub:, then the SHRUB row's details and Editor....",
-        "Composition: the footage of the device over the right half, its own sound under the voice."
+        "Search shrub in FM-1 Synths; double-click SHRUB (WASM): it installs.",
+        "Add $shrub: n(...).s(\"vibefm1:shrub-wasm\").orbit(6) at the end of the song: it plays.",
+        "strdltn::Devices: SHRUB's screen in its own panel.",
+        "Click SHRUB (FM-1 Hardware): its details show the CC map and Editor...."
       ],
-      "zoom": "midimaps(...), then $shrub:, then the details pane."
+      "zoom": "The Browser row, the new line, the SHRUB panel, the details pane."
     },
     {
       "id": "09-flash",

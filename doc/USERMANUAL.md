@@ -71,7 +71,7 @@ press Ctrl+Enter again: the song changes without stopping. **Ctrl+.** stops it.
 The first time, the page may say "Click to enable audio". Browsers start no sound
 without a click inside the page; one click is enough.
 
-**Start from the template.** The `template/` folder of the project is a ready music
+**Start from the music folder.** The `music/` folder of the project is a ready music
 project: `demo.strudel` (a full song), `examples/` (songs to learn from, from a first beat
 to full tracks), `lib/` (snippets) and `samples/` (your own sounds). Open the folder in VS
 Code and open `demo.strudel`.
@@ -89,7 +89,7 @@ hide while another kind of file is in front and no song plays, and come back wit
 `.strudel` file. The setting `strdltn.panels.autoHide` turns this off.
 
 **In the browser, with nothing installed.** Fork the repository on GitHub, then Code,
-Codespaces, `...`, "New with options", and choose "[str]dltn Live[code] template (released
+Codespaces, `...`, "New with options", and choose "[str]dltn Live[code] music (released
 extension)". The sound comes out of your browser. MIDI works on desktop VS Code only.
 
 ## 2. The screen at a glance
@@ -98,7 +98,7 @@ extension)". The sound comes out of your browser. MIDI works on desktop VS Code 
 <!-- SCREENSHOT SPEC: doc/manual/doc-overview.png
   File: doc/manual/doc-overview.png
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: template/demo.strudel open in the Strudel editor and playing.
+  Workspace / Song: music/demo.strudel open in the Strudel editor and playing.
   UI State:
     - Left side bar: Browser view showing Controls (open at top: Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, Search, speaker preview toggle, 7 colors, Built-in), Library/Contents showing Drums or Sounds with rows and chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes, inline sliders, highlighted playing notes, and line action buttons in the left gutter.
@@ -131,7 +131,7 @@ Both edit the same file; pick the one that suits the moment.
 <!-- SCREENSHOT SPEC: doc/manual/editor.png
   File: doc/manual/editor.png
   Capture: Cropped Strudel editor tab (~1000x650) with crisp readable code.
-  Workspace / Song: template/demo.strudel open in the Strudel editor and playing.
+  Workspace / Song: music/demo.strudel open in the Strudel editor and playing.
   UI State:
     - Visible lines include labeled chains ($kick:, $bass:, etc.), inline ._scope() waveforms moving under chains, inline slider(...) controls, and active note highlight boxes.
     - Left gutter next to line numbers clearly shows the line action buttons (M / S / C buttons on chains and sliders, with empty gaps on plain lines keeping alignment).
@@ -163,7 +163,7 @@ Both edit the same file; pick the one that suits the moment.
 <!-- SCREENSHOT SPEC: doc/manual/hydra.png
   File: doc/manual/hydra.png
   Capture: Cropped Strudel editor tab or full window (~1440x900) during Hydra playback.
-  Workspace / Song: template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
+  Workspace / Song: music/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
   UI State:
     - Strudel editor focused and playing so Hydra canvas renders clear geometric/shader visuals behind the code.
     - Code remains readable over the visuals with active notes highlighted.
@@ -181,7 +181,7 @@ of the bottom panel.
 <!-- SCREENSHOT SPEC: doc/manual/stage.png
   File: doc/manual/stage.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale).
-  Workspace / Song: template/demo.strudel switched to the native VS Code editor (Ctrl+Alt+M) and playing.
+  Workspace / Song: music/demo.strudel switched to the native VS Code editor (Ctrl+Alt+M) and playing.
   UI State:
     - Upper editor group: native VS Code text editor showing Strudel syntax highlighting and left-margin knob icons.
     - Bottom panel: the strdltn::Visuals tab displaying named visuals/scopes (each labeled from its chain or comment).
@@ -229,7 +229,7 @@ right, with a divider you can drag (a double click resets it).
 <!-- SCREENSHOT SPEC: doc/manual/browser.png
   File: doc/manual/browser.png
   Capture: Cropped Browser side bar (~340-380px wide, ~780-900px tall).
-  Workspace / Song: template/ workspace open.
+  Workspace / Song: music/ workspace open.
   UI State:
     - All four pane headers visible: Controls (open), Library (open showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, flat rows and Details pane at bottom), and Reference (collapsed at bottom).
     - Controls pane clearly shows Play, Stop, Record, Render, Undo, Redo, BPM, Back/Forward arrows beside Search and speaker preview toggle, and 7 color dots + Built-in button.
@@ -281,7 +281,7 @@ The **Controls** pane at the top of the Browser holds:
 <!-- SCREENSHOT SPEC: doc/manual/reference.png
   File: doc/manual/reference.png
   Capture: Cropped Browser side bar (~340-380px wide, ~780-900px tall).
-  Workspace / Song: template/ workspace open.
+  Workspace / Song: music/ workspace open.
   UI State:
     - Controls pane open at top.
     - Reference > Functions clicked so Contents shows Strudel functions (e.g. searching "lpf" or showing Effect chips) with one function like "lpf" selected.
@@ -341,7 +341,7 @@ Live does: one strip per part of the song.
 <!-- SCREENSHOT SPEC: doc/manual/mixer.png
   File: doc/manual/mixer.png
   Capture: Cropped Faders bottom panel (~1440x360).
-  Workspace / Song: template/demo.strudel playing.
+  Workspace / Song: music/demo.strudel playing.
   UI State:
     - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with stereo green meter and peak dB readout.
@@ -542,7 +542,7 @@ a progress notification you can cancel:
 <!-- SCREENSHOT SPEC: doc/manual/fm1-synths.png
   File: doc/manual/fm1-synths.png
   Capture: Cropped Browser side bar (~360px wide, ~780-900px tall) showing Plugins > FM-1 Synths.
-  Workspace / Song: template/ workspace open with the hub catalog loaded.
+  Workspace / Song: music/ workspace open with the hub catalog loaded.
   UI State:
     - Controls pane open at top.
     - Contents showing Plugins > FM-1 Synths with Runtime chips (Runtime/VIBE WASM, Runtime/FM-1 Emulated, Runtime/Hardware MIDI), rows with color-coded WASM (green), FWSC (orange) and MIDI (purple) badges, and screen thumbnails on VIBE rows.
@@ -554,7 +554,7 @@ a progress notification you can cancel:
 <!-- SCREENSHOT SPEC: doc/manual/devices.png
   File: doc/manual/devices.png
   Capture: Cropped bottom panel (Devices tab) (~1440x420).
-  Workspace / Song: template/examples/07-vibefm1-obervave.strudel open and playing.
+  Workspace / Song: music/examples/07-vibefm1-obervave.strudel open and playing.
   UI State:
     - Bottom panel switched to the Devices tab.
     - At least two OBERVAVE panels side by side (orbit 2 bass and orbit 3 pad).

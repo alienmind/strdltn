@@ -703,7 +703,7 @@ function isReference(node: Node, parent: Node | undefined): boolean {
  * `.gain(KICK_VOL)` and `.gain(KICK_VOL.mul(2))` give "gain", `.lpf(sine.range(200,
  * slider(...)))` gives "range", as the stage's rule does. Arithmetic is not the call a
  * slider feeds: `.lpf(curve.mul(OPEN))` gives "lpf", where a song scales a curve of its
- * arrangement with a slider (template/demo.strudel).
+ * arrangement with a slider (music/demo.strudel).
  */
 const ARITHMETIC = new Set(['mul', 'add', 'sub', 'div', 'mod']);
 

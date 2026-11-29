@@ -24,7 +24,7 @@ function strips(m: MixerModel) {
 // sea_of_souls.strudel is the demo without its explanatory comments: the same Mixer.
 for (const song of ['demo.strudel', 'sea_of_souls.strudel'])
 test(`${song} gives the table of the plan`, () => {
-	const m = model(readFileSync(new URL(`../../template/${song}`, import.meta.url), 'utf8'));
+	const m = model(readFileSync(new URL(`../../music/${song}`, import.meta.url), 'utf8'));
 	assert.deepEqual(strips(m), [
 		{ name: 'vocals', gain: 'gain (VOCALS_VOL)', controls: ['delay (VOCALS_ECHO)'], orbit: 6 },
 		{ name: 'kick', gain: 'gain (KICK_VOL)', controls: [], orbit: 1 },

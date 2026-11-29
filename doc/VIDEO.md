@@ -69,7 +69,7 @@ In this order. Each step fixes the input of the next.
 The capture differs from MuseColor's: the subject is a VS Code window, not a web page in Chrome. What we already
 have in `scripts/test-vscode.mjs` covers most of it:
 
-- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`template/`, or a
+- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`music/`, or a
   copy set up for the video). Settings for a clean window: no welcome tab, no chat, a fixed zoom level, one theme.
 - The window size set through DevTools (`Browser.setWindowBounds`). Capture at 1920x1080 or larger, so a zoom up
   to about 1.5x stays sharp.
@@ -148,7 +148,7 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
 
 ## Showcase
 
-A third video, made on 2026-11-22: `template/sea_of_souls.strudel` played from start to end in one take, picture and
+A third video, made on 2026-11-22: `music/sea_of_souls.strudel` played from start to end in one take, picture and
 sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song and Play; then the editor glides to
 the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
@@ -231,7 +231,7 @@ Two takes, made the same way, one after the other.
 
 Setup, the same for both, before the first frame:
 
-1. A copy of `template/` as the workspace (the capture writes to songs; the template stays as it is).
+1. A copy of `music/` as the workspace (the capture writes to songs; the template stays as it is).
 2. Warm the caches in a first run: the sample packs, OBERVAVE installed, the hub's pictures loaded. A scene that
    opens on a loading state is unusable.
 3. The window at 1920x1200 with `SetWindowPos` and the Browser open in the side bar, as the integration test does
@@ -251,7 +251,7 @@ integration test on 2026-11-29).
 
 ## Licences
 
-- **Our song.** `template/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
+- **Our song.** `music/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
   licences: check those the song uses before publishing.
 - **Firmware.** OBERVAVE is GPL-3.0 (zvenson). Showing it running is fine; credit it in the description.
 - **Voice.** Each text-to-speech voice has its own terms. Check the exact voice for commercial use.

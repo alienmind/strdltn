@@ -876,6 +876,123 @@ export async function run(): Promise<void> {
 			save();
 		}
 
+		// 2a3j. Automation (DAW-9): a small song whose drums play through `const VOL = slider(...)`. Record Automation is
+		// armed through the API, the slider is moved through the path of the Faders view (`mixerSlider`) for about two
+		// cycles, and the take goes into `zz-auto-test.arrangement.json`. Then the song is sent back to where the take
+		// started and plays it back: we record each value the engine took against the lane's value at the cycle it was
+		// meant for, how far ahead of the engine's clock it arrived, that the code was not written meanwhile, that a move
+		// by hand turns the lane off, and what the Arrangement view draws.
+		{
+			const results: Record<string, unknown> = {};
+			steps.automation = results;
+			const file = vscode.Uri.joinPath(folder, 'zz-auto-test.strudel');
+			const json = vscode.Uri.joinPath(folder, 'zz-auto-test.arrangement.json');
+			const song = ['setcps(0.5)', 'const VOL = slider(0.5, 0, 1)', '$drums: s("bd*4, hh*8").gain(VOL)', ''].join('\n');
+			const healthy = () => {
+				const s = session('editor', file);
+				return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
+			};
+			const lane = async () => (await api.automation(file)).view.lanes.find((l) => l.key === 'VOL');
+			try {
+				await vscode.commands.executeCommand('strdltn.stop');
+				await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
+				await vscode.workspace.fs.delete(json).then(undefined, () => undefined);
+				await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+				await until(() => has('editor', file, 'local samples'), 30000);
+				await vscode.commands.executeCommand('strdltn.play');
+				await until(() => !!session('editor', file)?.started, 20000);
+				await sleep(1500);
+
+				// Record: up from 0.1 to 0.9 in 2 s (one cycle at 0.5 cps), then down to 0.3 in 1 s, then held 1 s.
+				api.automationRecord(true);
+				results.armed = api.controls()?.automation;
+				const startClock = api.controls()?.clock;
+				const moves: number[] = [];
+				for (let i = 0; i <= 20; i++) {
+					const value = Math.round((0.1 + (0.8 * i) / 20) * 100) / 100;
+					api.mixerSlider(0, String(value));
+					moves.push(value);
+					await sleep(100);
+				}
+				for (let i = 1; i <= 10; i++) {
+					api.mixerSlider(0, String(Math.round((0.9 - (0.6 * i) / 10) * 100) / 100));
+					await sleep(100);
+				}
+				await sleep(1000);
+				api.automationRecord(false);
+				await until(() => api.controls()?.automation?.armed === false, 3000);
+				await sleep(500);
+				const recorded = await api.automation(file);
+				const vol = recorded.view.lanes.find((l) => l.key === 'VOL');
+				results.recorded = {
+					path: recorded.path,
+					fileBytes: recorded.file?.length,
+					lanes: recorded.view.lanes.map((l) => ({ key: l.key, points: l.points.length, on: l.on, color: l.color, known: l.known })),
+					first: vol?.points[0],
+					last: vol?.points.at(-1),
+					points: vol?.points,
+					moves: moves.length + 10,
+					clockAtArm: startClock && Math.round(startClock.cycle * 1000) / 1000,
+					takes: recorded.takes,
+				};
+				results.fileHead = recorded.file?.split('\n').slice(0, 8).join('\n');
+
+				// Playback from the bar where the take started. The text of the song must stay as it is meanwhile.
+				const from = vol?.points[0]?.[0];
+				if (vol && from !== undefined) {
+					const textBefore = await text(file);
+					const echoesBefore = recorded.echoes.length;
+					api.arrangementMessage({ type: 'seek', cycle: Math.floor(from) });
+					await sleep(4500);
+					const played = await api.automation(file);
+					const echoes = played.echoes.slice(echoesBefore).filter((e) => e.key === 'VOL');
+					const errors = echoes.map((e) => Math.abs(e.value - e.expected));
+					const leads = echoes.map((e) => e.leadMs).filter((v): v is number => v !== undefined).sort((a, b) => a - b);
+					results.playback = {
+						echoes: echoes.length,
+						maxError: errors.length ? Math.max(...errors) : undefined,
+						// A few of them: the cycle the value was meant for, the value the engine took, the lane's value there.
+						samples: echoes.filter((_, i) => i % Math.max(1, Math.floor(echoes.length / 8)) === 0).map((e) => ({ target: e.target, value: e.value, expected: e.expected, engine: e.engine, leadMs: e.leadMs })),
+						leadMs: leads.length ? { min: leads[0], median: leads[Math.floor(leads.length / 2)], max: leads.at(-1) } : undefined,
+						codeUntouched: (await text(file)) === textBefore,
+						laneOn: (await lane())?.on,
+					};
+
+					// A move by hand while the lane plays turns it off; Re-enable turns it on again.
+					api.mixerSlider(0, '0.33');
+					await sleep(800);
+					const after = await api.automation(file);
+					results.override = {
+						laneOn: after.view.lanes.find((l) => l.key === 'VOL')?.on,
+						overridden: after.view.overridden,
+						controls: api.controls()?.automation,
+						overrides: after.overrides,
+						fileSaysOff: after.file?.includes('"on": false'),
+					};
+				}
+				results.view = await api.arrangementShow('arrangement');
+				await shot('automation-lane');
+				api.arrangementMessage({ type: 'automationReenable' });
+				await sleep(600);
+				results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation };
+				results.healthy = healthy();
+			} catch (error) {
+				results.error = String(error);
+			} finally {
+				api.automationRecord(false);
+				await vscode.commands.executeCommand('strdltn.stop');
+				await (await vscode.workspace.openTextDocument(file)).save();
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
+				await vscode.window.tabGroups.close(open, true);
+				for (const uri of [file, json]) await vscode.workspace.fs.delete(uri).then(undefined, () => undefined);
+				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+				await sleep(800);
+				await vscode.commands.executeCommand('strdltn.play');
+				await sleep(2000);
+			}
+			save();
+		}
+
 		// 2a4. Clicking and typing in the Strudel editor with real input, while a song plays.
 		// Each case says where the click put the cursor, whether the document is the text
 		// we expected, and whether the editor holds the same text as the document. The

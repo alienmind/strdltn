@@ -560,6 +560,25 @@ export async function run(): Promise<void> {
 			save();
 		}
 
+		// 2a3f. UX-12: the Faders, Devices and Visuals tabs hide while other code is in front and nothing plays.
+		{
+			await vscode.commands.executeCommand('strdltn.stop');
+			await sleep(1000);
+			const notes = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'AGENTS.md'));
+			await vscode.window.showTextDocument(notes, { preview: false });
+			await sleep(800);
+			const onMarkdown = api.panelsShown();
+			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === notes.uri.toString());
+			await vscode.window.tabGroups.close(open, true);
+			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+			await sleep(800);
+			steps.panelsAutoHide = { onMarkdown, onSong: api.panelsShown() };
+			// The next steps want the demo playing again.
+			await vscode.commands.executeCommand('strdltn.play');
+			await sleep(2000);
+			save();
+		}
+
 		// 2a4. Clicking and typing in the Strudel editor with real input, while a song plays.
 		// Each case says where the click put the cursor, whether the document is the text
 		// we expected, and whether the editor holds the same text as the document. The

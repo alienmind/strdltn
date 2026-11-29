@@ -404,6 +404,11 @@
 					"default": false,
 					"description": "Write every MIDI message, in and out, to the Output channel strdltn, as text: which device, the channel, the note or the CC and its value. To find out what a controller sends and whether a song hears it."
 				},
+				"strdltn.panels.autoHide": {
+					"type": "boolean",
+					"default": true,
+					"description": "Hide the strdltn::Faders, strdltn::Devices and strdltn::Visuals tabs of the bottom panel while the editor in front is not a .strudel file and no song plays, so they do not crowd the panel when you write other code. Off: always shown."
+				},
 				"strdltn.midi.highPriority": {
 					"type": "boolean",
 					"default": false,
@@ -558,21 +563,23 @@
 					"id": "strdltn.mixer",
 					"name": "strdltn::Faders",
 					"type": "webview",
-					"when": "!strdltn.mixerFloating"
+					"when": "!strdltn.mixerFloating && strdltn.showPanels"
 				}
 			],
 			"strdltn-devices": [
 				{
 					"id": "strdltn.devices",
 					"name": "strdltn::Devices",
-					"type": "webview"
+					"type": "webview",
+					"when": "strdltn.showPanels"
 				}
 			],
 			"strdltn-visuals": [
 				{
 					"id": "strdltn.visuals",
 					"name": "strdltn::Visuals",
-					"type": "webview"
+					"type": "webview",
+					"when": "strdltn.showPanels"
 				}
 			]
 		},

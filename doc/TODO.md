@@ -36,8 +36,7 @@ No blocking spikes; mostly visual, layout, and ergonomic improvements in the exi
 
 | Order | ID | What | Pointer |
 |---|---|---|---|
-| 1 | UX-12 | **Clean DAW Profile, View Auto-Hide & `.strudel` File Association**: importable `template/strdltn.code-profile` (hides Ports/Comments/Debug Console, created), auto-hide `Mixer`/`Devices` on non-`.strudel` files via `strdltn.isStrudelFile` `when` clause, and Windows `.strudel` `code --profile "Strudel"` launch docs | `doc/NEW_FEATURES.md` section 4 |
-| 2 | 19 | **Rename `template/` to `music/`**: move `template/` -> `music/` and refactor all code, scripts, launch configs, tests, and docs pointing to it (run as its own clean commit once parallel edits settle) | `doc/NEW_FEATURES.md` section 4 |
+| 1 | 19 | **Rename `template/` to `music/`**: move `template/` -> `music/` and refactor all code, scripts, launch configs, tests, and docs pointing to it (run as its own clean commit once parallel edits settle) | `doc/NEW_FEATURES.md` section 4 |
 
 ### Batch B - Interactive Tools & Browser Power Features (After Batch A)
 

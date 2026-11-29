@@ -22,7 +22,7 @@ Merged through 0.5.1:
   4-pane Browser (Controls, Back/Forward history, Undo/Redo, single-click previews, full
   drag-to-insert), and aligned `M / S / C` line controls in both editors.
 
-**In flight: `feat/ui-overhaul`** (branched from `main` at `5b5fbf0` on 2026-11-26), version 0.6.0, in PR #15 for the maintainer to merge; then tag `v0.6.0`. After that: the videos (showcase with `pnpm showcase`, then the promo and the walkthrough, which need their drivers and the cursor; see `doc/VIDEO.md`). Known glitch: the Hydra background in strdltn::Visuals stops short of the right edge of a wide panel.
+**Released: 0.6.0** (PR #15 merged, tag `v0.6.0`, the three videos on its release). **In flight: `feat/videos`**: fixes to the video pipeline, and the planned FM-1 video for Reddit (`video/fm1.json`, songs `music/examples/11-fm1-acid-techno.strudel` and `12-fm1-shrub-midi.strudel`; what is left is under "FM-1 video" in `doc/VIDEO.md`). Known glitch: the Hydra background in strdltn::Visuals stops short of the right edge of a wide panel.
 Focus for this batch: **low-hanging fruits and the visual UX/UI overhaul** (Batch A below)
 without going deep into DAW/engine features yet. Detailed pending specs live in
 `doc/NEW_FEATURES.md` (shrink it and consolidate into `doc/ARCHITECTURE.md` as each item

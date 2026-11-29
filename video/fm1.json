@@ -1,0 +1,97 @@
+{
+  "title": "[str]dltn - FM-1 features",
+  "language": "en",
+  "recording": "fm1",
+  "song": "examples/11-fm1-acid-techno.strudel",
+  "scenes": [
+    {
+      "id": "01-hook",
+      "voice": "This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel. And if you own an FM-1, it is also the place to play its synths.",
+      "screen": "11-fm1-acid-techno.strudel playing: the code lights up, the strdltn::Devices tab below with four firmware panels, their screens moving.",
+      "steps": [
+        "Open examples/11-fm1-acid-techno.strudel in the Strudel editor and play it.",
+        "Hold on the whole window; the title [str]dltn - FM-1 features fades in (composition)."
+      ],
+      "zoom": "The whole window, then the Devices tab."
+    },
+    {
+      "id": "02-browser",
+      "voice": "Every FM-1 synth is in one place in the Browser. Installed ones on top, the rest of the Firmware Hub below, each with a badge for how it runs.",
+      "screen": "Browser on Plugins > FM-1 Synths: Installed and Available, screen thumbnails, the WASM, FWSC and MIDI badges, the Runtime chips.",
+      "steps": [
+        "Open the FM-1 Synths category.",
+        "Hover over OBERVAVE, then a FWSC row, then SHRUB (FM-1 Hardware)."
+      ],
+      "zoom": "The Browser, rows and badges."
+    },
+    {
+      "id": "03-engines",
+      "voice": "There are three ways to play one. WASM synths are built for the VIBE FM and run inside the editor, at about one percent CPU. FWSC files are the real FM-1 firmware, run by an emulator, or natively at full speed. And MIDI plays the FM-1 itself.",
+      "screen": "The ? technology guide of the FM-1 category, then the three badges side by side.",
+      "steps": [
+        "Click ? in the FM-1 category: the guide opens.",
+        "Point at WASM, FWSC, MIDI in turn."
+      ],
+      "zoom": "The guide, one engine at a time."
+    },
+    {
+      "id": "04-bassline",
+      "voice": "This is the acid techno example, with its sawtooth swapped for OBERVAVE's deep bass. One line of code loads the firmware, and a program number picks the sound.",
+      "screen": "The code: firmware({ obervave, s1vave }), then $bass: with .s(\"vibefm1:obervave\").progNum(DEEP_BASS).",
+      "steps": [
+        "Scroll to firmware({...}), then to $bass:.",
+        "Change progNum(DEEP_BASS) to 16 and back: the bass changes on the next bar."
+      ],
+      "zoom": "firmware({...}), then $bass:."
+    },
+    {
+      "id": "05-instances",
+      "voice": "Every part on its own orbit runs its own copy. Here OBERVAVE plays bass, acid and pad at once, S1VAVE the stabs, and each copy gets a panel with its screen and knobs.",
+      "screen": "strdltn::Devices: four panels, OBERVAVE three times with different programs and S1VAVE once, their screens live.",
+      "steps": [
+        "Bring strdltn::Devices to the front.",
+        "Hover over each panel; turn a knob on the acid copy."
+      ],
+      "zoom": "The Devices panels, one by one."
+    },
+    {
+      "id": "06-faders",
+      "voice": "They are parts like any other: a strip on the faders, the kick ducking the bass, and the DJ filter over all of it.",
+      "screen": "strdltn::Faders: the bass strip pumping with the kick; the DJ slider moved down and up.",
+      "steps": [
+        "Open strdltn::Faders.",
+        "Drag the DJ slider down and back."
+      ],
+      "zoom": "The bass strip, then the DJ slider."
+    },
+    {
+      "id": "07-shrub",
+      "voice": "Got the hardware? SHRUB from Xfer runs on the FM-1, and [str]dltn plays it over MIDI. A midimap names its knobs, so cutoff in the code is CC 74 on the synth.",
+      "screen": "12-fm1-shrub-midi.strudel: midimaps({ 'shrub-midi': ... }), $shrub: with .cutoff() and .midi(FM1).midimap('shrub-midi'). The SHRUB row with its details (CC 74, CC 16-19) and the Editor... button.",
+      "steps": [
+        "Open examples/12-fm1-shrub-midi.strudel and play it.",
+        "Show the midimaps line, then the SHRUB row's details and Editor...."
+      ],
+      "zoom": "midimaps(...), then $shrub:, then the details pane."
+    },
+    {
+      "id": "08-flash",
+      "voice": "And for the brave, an experimental switch flashes firmware to the FM-1 over USB. It is off by default, and at your own risk.",
+      "screen": "Settings filtered on strdltn.experimental.fm1Flash; a FWSC row's menu with Flash to FM-1 hardware (experimental)....",
+      "steps": [
+        "Open Settings on strdltn.experimental.fm1Flash and tick it.",
+        "Open a FWSC row's menu and hover over Flash to FM-1 hardware (experimental)...; do not click it. Untick the setting after the scene."
+      ],
+      "zoom": "The setting, then the menu entry."
+    },
+    {
+      "id": "09-close",
+      "voice": "[str]dltn is free and open source. Bring your FM-1, and come and play.",
+      "screen": "End card: the logo, the name, www.alienmind.eu/strdltn and github.com/alienmind/strdltn.",
+      "steps": [
+        "End card (composition)."
+      ],
+      "zoom": "None."
+    }
+  ]
+}

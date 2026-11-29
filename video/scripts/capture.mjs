@@ -242,7 +242,13 @@ async function tidy() {
 const MONITOR = (() => {
 	if (process.platform !== 'win32' || process.env.MONITOR === '1') return { x: 0, y: 0 };
 	try {
-		const script = "Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class D { [DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware(); }'; [D]::SetProcessDPIAware() | Out-Null; [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1 | ForEach-Object { \"$($_.Bounds.X) $($_.Bounds.Y) $($_.Bounds.Width) $($_.Bounds.Height)\" }";
+		const script = [
+			'Add-Type -AssemblyName System.Windows.Forms',
+			`Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class D { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'`,
+			'[D]::SetProcessDPIAware() | Out-Null',
+			"$s = [System.Windows.Forms.Screen]::AllScreens | Where-Object { -not $_.Primary } | Select-Object -First 1",
+			"if ($s) { '{0} {1} {2} {3}' -f $s.Bounds.X, $s.Bounds.Y, $s.Bounds.Width, $s.Bounds.Height }",
+		].join('; ');
 		const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
 		if (!out) return { x: 0, y: 0 };
 		const [x, y, w, h] = out.split(/\s+/).map(Number);

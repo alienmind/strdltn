@@ -13,7 +13,7 @@ import * as strudelSoundfonts from '@strudel/soundfonts';
 import * as strudelTonal from '@strudel/tonal';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { chooseInsert, type InsertArgument, visualLabel } from '../shared/context';
+import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
 import { toggleComment } from '../shared/comment';
 import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
@@ -36,6 +36,35 @@ const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 
 
 const unlockElement = document.getElementById('unlock')!;
 const dockElement = document.getElementById('dock')!;
+const errorToast = document.getElementById('error-toast');
+const errorToastMsg = errorToast?.querySelector<HTMLElement>('.err-msg');
+const errorToastJump = errorToast?.querySelector<HTMLButtonElement>('.err-jump');
+const errorToastClose = errorToast?.querySelector<HTMLButtonElement>('.err-close');
+let lastErrorPlace: { from: number; to: number } | undefined;
+
+function showErrorToast(message?: string, place?: { from: number; to: number }): void {
+	if (!errorToast || !errorToastMsg || !errorToastJump) return;
+	if (!message) {
+		errorToast.classList.remove('visible');
+		lastErrorPlace = undefined;
+		return;
+	}
+	errorToastMsg.textContent = message;
+	errorToastMsg.title = message;
+	lastErrorPlace = place;
+	errorToastJump.hidden = !place || mode !== 'editor';
+	errorToast.classList.add('visible');
+}
+
+errorToastClose?.addEventListener('click', () => showErrorToast(undefined));
+errorToastJump?.addEventListener('click', () => {
+	if (!mirror || mode !== 'editor' || !lastErrorPlace) return;
+	const max = mirror.editor.state.doc.length;
+	const anchor = Math.max(0, Math.min(max, lastErrorPlace.from));
+	const head = Math.max(anchor, Math.min(max, lastErrorPlace.to));
+	mirror.editor.dispatch({ selection: { anchor, head }, scrollIntoView: true });
+	mirror.editor.focus();
+});
 
 let mirror: any;
 /** Upstream's own `mirror.evaluate`, before init() routes the method through play(). */
@@ -131,7 +160,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void preview(message.name, message.index);
 			break;
 		case 'insert':
-			insert(message.text, message.bare, message.argument);
+			insert(message.text, message.bare, message.argument, message.bank);
 			break;
 		case 'editorAction':
 			if (mirror && mode === 'editor') {
@@ -167,6 +196,12 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'sliderValue':
 			moveSlider(message.index, message.from, message.value);
+			break;
+		case 'limiter':
+			setMasterLimiter(message.on);
+			break;
+		case 'seek':
+			seekCycle(message.cycle);
 			break;
 	}
 });
@@ -211,7 +246,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		meter: meterInput,
 		frame: (key, px, values) => post({ type: 'frame', key, px, values }),
 	});
-	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput });
+	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput, cps: () => mirror?.repl?.scheduler?.cps ?? 0.5 });
 
 	mirror = new strudelCodemirror.StrudelMirror({
 		id: REPL_ID,
@@ -278,6 +313,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			rememberSliders(meta?.widgets ?? []);
 			rememberKnobs(mirror.code);
 			if (mode === 'stage') fillDock(meta?.widgets ?? []);
+			showErrorToast(undefined);
+			syncMasterLimiter();
+			postClock();
 			post({ type: 'evaluated' });
 		},
 		onToggle: (started: boolean) => {
@@ -286,6 +324,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			if (!started) {
 				stopFm1Transport();
 				midiStopped();
+			} else {
+				syncMasterLimiter();
+				postClock();
 			}
 			sendLevels();
 			postState();
@@ -293,6 +334,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onEvalError: (error: Error & { pos?: unknown }) => {
 			log('error', `eval: ${error.message}`);
 			const place = locateError(mirror.code, error);
+			showErrorToast(String(error.message), place);
 			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
 		},
 	});
@@ -615,10 +657,19 @@ function applyFromHost(changes: unknown): void {
 	mirror.editor.dispatch({ changes, annotations: [fromHost.of(true), Transaction.addToHistory.of(false)] });
 }
 
-function insert(text: string, bare?: string, argument?: InsertArgument): void {
+function insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): void {
 	if (!mirror) return;
 	const state = mirror.editor.state;
-	mirror.editor.dispatch(state.replaceSelection(chooseInsert(state.doc.toString(), state.selection.main.from, text, bare, argument)));
+	const sel = state.selection.main;
+	const changes = chooseInsertEdits(state.doc.toString(), sel.from, sel.to, text, bare, argument, bank);
+	if (changes.length === 1 && changes[0].from === sel.from && changes[0].to === sel.to) {
+		mirror.editor.dispatch(state.replaceSelection(changes[0].insert));
+	} else {
+		const primary = changes.find((c) => c.from === sel.from && c.to === sel.to);
+		const deltaBefore = changes.filter((c) => c.to <= sel.from).reduce((sum, c) => sum + c.insert.length - (c.to - c.from), 0);
+		const anchor = sel.from + deltaBefore + (primary ? primary.insert.length : 0);
+		mirror.editor.dispatch({ changes, selection: { anchor }, userEvent: 'input' });
+	}
 	mirror.editor.focus();
 }
 
@@ -629,6 +680,13 @@ function insert(text: string, bare?: string, argument?: InsertArgument): void {
  */
 function browserDrop() {
 	let internal = false;
+	// A drag from the Browser never gets here (see the drop relay in src/extension/browser.ts):
+	// the pointer coming in from outside the page is what the host matches to it.
+	window.addEventListener('pointerover', (event) => {
+		if (event.relatedTarget !== null || event.buttons !== 0) return;
+		const view = mirror.editor;
+		post({ type: 'pointerEnter', offset: view.posAtCoords({ x: event.clientX, y: event.clientY }, false) });
+	});
 	return EditorView.domEventHandlers({
 		dragstart: () => {
 			internal = true;
@@ -1095,6 +1153,7 @@ class LineActionsMarker extends GutterMarker {
 	readonly chain: number | undefined;
 	readonly muted: boolean;
 	readonly solo: boolean;
+	readonly color: string | undefined;
 	readonly sliderFrom: number | undefined;
 	readonly cc: number | undefined;
 	readonly learning: boolean;
@@ -1104,6 +1163,7 @@ class LineActionsMarker extends GutterMarker {
 		this.chain = action.chain;
 		this.muted = !!action.muted;
 		this.solo = !!action.solo;
+		this.color = action.color;
 		this.sliderFrom = action.sliderFrom;
 		this.cc = action.cc;
 		this.learning = learning;
@@ -1114,6 +1174,7 @@ class LineActionsMarker extends GutterMarker {
 			other.chain === this.chain &&
 			other.muted === this.muted &&
 			other.solo === this.solo &&
+			other.color === this.color &&
 			other.sliderFrom === this.sliderFrom &&
 			other.cc === this.cc &&
 			other.learning === this.learning
@@ -1123,6 +1184,11 @@ class LineActionsMarker extends GutterMarker {
 	toDOM(): Node {
 		const row = document.createElement('span');
 		row.className = 'strdltn-act-row';
+
+		const bar = document.createElement('span');
+		bar.className = 'strdltn-act-color';
+		if (this.color) bar.style.background = this.color;
+		row.appendChild(bar);
 
 		if (this.chain !== undefined) {
 			const m = document.createElement('span');
@@ -1268,6 +1334,91 @@ function noteHit(hap: any, at: number): void {
 }
 
 /** About 20 times a second while the song plays: each chain's level, decayed and lifted by the notes that sounded. */
+let lastClockSent = 0;
+function postClock(): void {
+	const scheduler = mirror?.repl?.scheduler;
+	if (!scheduler?.started) return;
+	const cycle = typeof scheduler.now === 'function' ? Number(scheduler.now()) : 0;
+	const cps = Number(scheduler.cps ?? 0.5);
+	if (!Number.isFinite(cycle) || !Number.isFinite(cps) || cps <= 0) return;
+	lastClockSent = Date.now();
+	post({ type: 'clock', cycle, cps, at: lastClockSent });
+}
+
+function seekCycle(cycle: number): void {
+	const scheduler = mirror?.repl?.scheduler;
+	if (!scheduler?.started || !Number.isFinite(cycle)) return;
+	// Cyclist (@strudel/core 1.2.6) queries from `lastEnd` and, on the tick after
+	// `num_ticks_since_cps_change` is 0, re-anchors itself at `lastEnd` and that tick's time.
+	// Setting only the anchor left the next query to begin where it was and run to the anchor
+	// plus all the ticks since the last tempo change: a click went to the wrong bar.
+	const target = Math.max(0, cycle);
+	scheduler.lastBegin = target;
+	scheduler.lastEnd = target;
+	scheduler.num_ticks_since_cps_change = 0;
+	scheduler.num_cycles_at_cps_change = target;
+	postClock();
+}
+
+// Optional brickwall Master output safety limiter (`DynamicsCompressorNode`) on superdough's `destinationGain`.
+let limiterWanted = false;
+let limiterNode: DynamicsCompressorNode | undefined;
+let limiterSource: AudioNode | undefined;
+
+function setMasterLimiter(on: boolean): void {
+	limiterWanted = on;
+	syncMasterLimiter();
+}
+
+function syncMasterLimiter(): void {
+	// A render keeps the speakers off; the limiter is put back when it ends (renderSong's finally).
+	if (renderingNow) return;
+	const context = strudelWebaudio.getAudioContext();
+	if (context instanceof OfflineAudioContext) return;
+	const tap = (strudelWebaudio.getSuperdoughAudioController() as any)?.output?.destinationGain as AudioNode | undefined;
+	if (!tap) return;
+	if (limiterWanted) {
+		if (limiterSource === tap && limiterNode && limiterNode.context === context) return;
+		try {
+			tap.disconnect(context.destination);
+		} catch {
+			// Not directly connected.
+		}
+		let limiter: DynamicsCompressorNode;
+		if (!limiterNode || limiterNode.context !== context) {
+			limiter = (context as AudioContext).createDynamicsCompressor();
+			limiter.threshold.value = -1.5;
+			limiter.knee.value = 3;
+			limiter.ratio.value = 20;
+			limiter.attack.value = 0.002;
+			limiter.release.value = 0.06;
+			limiterNode = limiter;
+		} else {
+			limiter = limiterNode;
+		}
+		try {
+			tap.connect(limiter);
+			limiter.connect((context as AudioContext).destination);
+			limiterSource = tap;
+		} catch {
+			// Context closed or mid-render.
+		}
+	} else if (limiterSource === tap && limiterNode) {
+		try {
+			tap.disconnect(limiterNode);
+			limiterNode.disconnect();
+		} catch {
+			// Already disconnected.
+		}
+		try {
+			tap.connect(context.destination);
+		} catch {
+			// Already connected.
+		}
+		limiterSource = undefined;
+	}
+}
+
 function sendLevels(): void {
 	if (!mirror?.repl?.scheduler?.started) {
 		clearInterval(levelTimer);
@@ -1278,6 +1429,8 @@ function sendLevels(): void {
 	}
 	levelTimer ??= setInterval(() => {
 		if (!mirror?.repl?.scheduler?.started) return sendLevels();
+		syncMasterLimiter();
+		if (Date.now() - lastClockSent >= 400) postClock();
 		const now = strudelWebaudio.getAudioContext().currentTime;
 		const decay = levelTime ? Math.pow(0.5, (now - levelTime) / HALF_LIFE) : 0;
 		levelTime = now;
@@ -1589,9 +1742,19 @@ async function renderSong(cycles: number): Promise<void> {
 		const rate = context.sampleRate;
 		const seconds = cycles / cps;
 		log('info', `render: ${cycles} cycles at ${(cps * 240).toFixed(1)} BPM, ${seconds.toFixed(1)} s, in real time with the speakers off`);
-		tap.disconnect(context.destination);
-		setMidiMuted(true);
+		// The speakers go off. The tap feeds the destination, or the limiter when LIM is on:
+		// disconnecting from the destination alone threw then, and the render failed.
 		renderingNow = true;
+		for (const target of [context.destination, limiterNode]) {
+			if (!target) continue;
+			try {
+				tap.disconnect(target);
+			} catch {
+				// Not connected there.
+			}
+		}
+		limiterSource = undefined;
+		setMidiMuted(true);
 		takes.start();
 		await play();
 		const scheduler = mirror.repl.scheduler;
@@ -1626,7 +1789,12 @@ async function renderSong(cycles: number): Promise<void> {
 		renderingNow = false;
 		setMidiMuted(false);
 		try {
-			tap?.connect(context.destination);
+			if (limiterWanted && limiterNode) {
+				limiterSource = undefined;
+				syncMasterLimiter();
+			} else {
+				tap?.connect(context.destination);
+			}
 		} catch {
 			// The context went away meanwhile.
 		}

@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
+import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
+import { lf } from '../shared/sync';
 import type { Session } from './session';
 import { setPage } from './surface';
 
@@ -33,7 +35,21 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
-	) {}
+		private readonly onInsert?: (text: string) => Promise<void>,
+	) {
+		// The owning chain (its name and color in the header) is matched when the list is sent. A chain
+		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
+		// name (integration test, 2026-11-29): the list goes again a moment after the song's text changes.
+		context.subscriptions.push(
+			vscode.workspace.onDidChangeTextDocument((event) => {
+				if (!event.contentChanges.length || ![...this.lists.keys()].some((session) => session.document === event.document)) return;
+				clearTimeout(this.textTimer);
+				this.textTimer = setTimeout(() => this.send(), 300);
+			}),
+		);
+	}
+
+	private textTimer?: ReturnType<typeof setTimeout>;
 
 	resolveWebviewView(view: vscode.WebviewView): void {
 		const page = this.open(view.webview);
@@ -122,6 +138,13 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			}
 			case 'takeOut':
 				return this.takeOut(message.engine, message.key);
+			case 'copyText':
+				void vscode.env.clipboard.writeText(message.text);
+				void vscode.window.setStatusBarMessage(`strdltn: copied ${message.text}`, 2500);
+				return;
+			case 'insertText':
+				void this.onInsert?.(message.text);
+				return;
 			case 'state':
 				if (!page.only) this.lastState = message;
 				return;
@@ -145,7 +168,18 @@ export class DevicesView implements vscode.WebviewViewProvider {
 		return [...this.lists].flatMap(([session, list]) => {
 			const engine = this.engineId(session);
 			const song = session.document.uri.path.split('/').pop() ?? '';
-			return list.map((device) => ({ ...device, engine, song }));
+			const text = lf(session.document.getText());
+			const parsed = readChains(text);
+			const chains = 'error' in parsed ? [] : parsed.chains;
+			return list.map((device) => {
+				// Match owning chain by explicit firmware reference (`vibefm1:<id>` / `fm1:<id>`) + orbit, or orbit fallback.
+				const needle = device.id.toLowerCase();
+				const owner =
+					chains.find((c) => (c.orbit ?? 1) === device.orbit && text.slice(c.from, c.to).toLowerCase().includes(needle)) ??
+					chains.find((c) => text.slice(c.from, c.to).toLowerCase().includes(needle)) ??
+					chains.find((c) => (c.orbit ?? 1) === device.orbit);
+				return { ...device, engine, song, ...(owner?.color ? { color: owner.color, chainName: owner.name } : {}) };
+			});
 		});
 	}
 

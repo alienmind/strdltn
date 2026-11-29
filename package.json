@@ -2,11 +2,15 @@
 	"name": "strdltn",
 	"displayName": "[str]dltn Live[code]",
 	"description": "Your IDE is your DAW. Strudel live coding inside VS Code: an editor for .strudel files with sound, visuals, samples and a snippet library",
-	"version": "0.5.1",
+	"version": "0.6.0",
 	"private": true,
 	"publisher": "strdltn",
 	"license": "AGPL-3.0-or-later",
 	"icon": "media/icon.png",
+	"homepage": "https://www.alienmind.eu/strdltn/",
+	"bugs": {
+		"url": "https://github.com/alienmind/strdltn/issues"
+	},
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/alienmind/strdltn"
@@ -158,6 +162,16 @@
 				"title": "strdltn: Flash .fwsc firmware to M-VAVE FM-1 hardware (experimental)..."
 			},
 			{
+				"command": "strdltn.openSynthsGallery",
+				"title": "strdltn: Open Synths Gallery",
+				"icon": "$(layout-grid)"
+			},
+			{
+				"command": "strdltn.openWelcome",
+				"title": "strdltn: Open Welcome Screen",
+				"icon": "$(home)"
+			},
+			{
 				"command": "strdltn.openStage",
 				"title": "strdltn: Open stage",
 				"icon": "$(open-preview)"
@@ -197,12 +211,12 @@
 			},
 			{
 				"command": "strdltn.mixer.float",
-				"title": "strdltn: Float the Mixer in its own window",
+				"title": "strdltn: Float the Faders view in its own window",
 				"icon": "$(window)"
 			},
 			{
 				"command": "strdltn.mixer.dock",
-				"title": "strdltn: Dock the Mixer in the panel",
+				"title": "strdltn: Dock the Faders view in the panel",
 				"icon": "$(layout-panel)"
 			}
 		],
@@ -244,6 +258,11 @@
 				}
 			],
 			"view/title": [
+				{
+					"command": "strdltn.openWelcome",
+					"when": "view == strdltn.browser",
+					"group": "navigation@1"
+				},
 				{
 					"command": "strdltn.refreshBrowser",
 					"when": "view == strdltn.browser",
@@ -385,6 +404,11 @@
 					"default": false,
 					"description": "Write every MIDI message, in and out, to the Output channel strdltn, as text: which device, the channel, the note or the CC and its value. To find out what a controller sends and whether a song hears it."
 				},
+				"strdltn.panels.autoHide": {
+					"type": "boolean",
+					"default": true,
+					"description": "Hide the strdltn::Faders, strdltn::Devices and strdltn::Visuals tabs of the bottom panel while the editor in front is not a .strudel file and no song plays, so they do not crowd the panel when you write other code. Off: always shown."
+				},
 				"strdltn.midi.highPriority": {
 					"type": "boolean",
 					"default": false,
@@ -488,19 +512,6 @@
 					"minimum": 0,
 					"description": "Font size of the Strudel editor in pixels. 0: the size of the VS Code editor (editor.fontSize)."
 				},
-				"strdltn.stage.position": {
-					"type": "string",
-					"default": "below",
-					"enum": [
-						"below",
-						"beside"
-					],
-					"enumDescriptions": [
-						"Under the code, in a group of its own",
-						"To the right of the code"
-					],
-					"description": "Where the stage opens when a song plays in the native editor. It can be dragged anywhere after that."
-				},
 				"strdltn.remoteSamples.cache": {
 					"type": "boolean",
 					"default": true,
@@ -524,12 +535,17 @@
 			"panel": [
 				{
 					"id": "strdltn-mixer",
-					"title": "Mixer",
+					"title": "strdltn::Faders",
 					"icon": "media/strdltn.svg"
 				},
 				{
 					"id": "strdltn-devices",
-					"title": "Devices",
+					"title": "strdltn::Devices",
+					"icon": "media/strdltn.svg"
+				},
+				{
+					"id": "strdltn-visuals",
+					"title": "strdltn::Visuals",
 					"icon": "media/strdltn.svg"
 				}
 			]
@@ -545,16 +561,25 @@
 			"strdltn-mixer": [
 				{
 					"id": "strdltn.mixer",
-					"name": "Mixer",
+					"name": "strdltn::Faders",
 					"type": "webview",
-					"when": "!strdltn.mixerFloating"
+					"when": "!strdltn.mixerFloating && strdltn.showPanels"
 				}
 			],
 			"strdltn-devices": [
 				{
 					"id": "strdltn.devices",
-					"name": "Devices",
-					"type": "webview"
+					"name": "strdltn::Devices",
+					"type": "webview",
+					"when": "strdltn.showPanels"
+				}
+			],
+			"strdltn-visuals": [
+				{
+					"id": "strdltn.visuals",
+					"name": "strdltn::Visuals",
+					"type": "webview",
+					"when": "strdltn.showPanels"
 				}
 			]
 		},
@@ -578,6 +603,7 @@
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",
+		"showcase": "pnpm --dir video run showcase && pnpm --dir video run render:showcase",
 		"manual": "node scripts/manual-pdf.mjs",
 		"reference": "node scripts/build-reference.mjs",
 		"tutorial": "node scripts/build-tutorial.mjs",

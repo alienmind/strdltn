@@ -1,12 +1,15 @@
 import * as vscode from 'vscode';
 import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
 import { CATEGORIES } from '../shared/catalog';
-import { chooseInsert, type InsertArgument } from '../shared/context';
-import { DROP_MIME, dropEdit } from '../shared/drop';
-import type { SoundInfo } from '../shared/protocol';
+import { chooseInsertEdits, type InsertArgument } from '../shared/context';
+import { DROP_MIME, dropEdits } from '../shared/drop';
+import type { FromWebview, SoundInfo } from '../shared/protocol';
+import type { FromMixer } from '../shared/mixer';
+import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
 import { FirmwareCache, FirmwareLibrary } from './firmware';
+import { SynthsGallery } from './gallery';
 import { FirmwareScreen } from './screen';
 import { FirmwareMarket } from './market';
 import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type InstalledFirmware, midimapLoadEdit } from '../shared/firmware';
@@ -25,12 +28,13 @@ import { Session, type SessionHost } from './session';
 import { saveAudio } from './render';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import { SnippetLibrary } from './snippets';
+import { WelcomeScreen } from './welcome';
+import { VISUALS_VIEW, VisualsView } from './visuals';
 
 /** `git describe` of the checkout this bundle was built from. Set by scripts/build.mjs. */
 declare const __BUILD__: string;
 
 const EDITOR_VIEW_TYPE = 'strdltn.editor';
-const STAGE_VIEW_TYPE = 'strdltn.stage';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
 export interface StrdltnApi {
@@ -60,6 +64,20 @@ export interface StrdltnApi {
 	browserState(): unknown;
 	/** Opens and folds the Browser's panes and selects a row by item id. For the pictures of the manual. */
 	browserStage(panes: Record<string, boolean>, select?: string): Promise<unknown>;
+	/** Opens or closes the Browser's Filter popup, and returns what the page reports. */
+	browserFilterPopup(open: boolean): Promise<unknown>;
+	/** Hands a message to the Strudel editor's host as if its page had sent it (a pointer coming in, for the drop relay). */
+	editorMessage(uri: vscode.Uri, message: FromWebview): Promise<boolean>;
+	/** Hands a message to the Mixer's host as if its page had sent it. */
+	mixerMessage(message: FromMixer): void;
+	/** What Music Controls were sent last: tempo, clock, sections, limiter. */
+	controls(): ControlsState | undefined;
+	/** The Welcome tab's auto-open state. */
+	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };
+	/** Runs the Welcome tab's start-up decision as a start outside a test host would; returns whether it opened. */
+	welcomeStartup(): boolean;
+	/** Whether the Faders, Devices and Visuals views are shown now (`strdltn.showPanels`). */
+	panelsShown(): boolean;
 	/** Handles a message as if the Browser had sent it: a click on a row, a color. */
 	browserMessage(message: FromBrowser): Promise<void>;
 	/** The previews the Browser played without the engine. */
@@ -121,12 +139,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const midi = new MidiBridge(context.asAbsolutePath('dist'), output);
 	context.subscriptions.push(midi);
 	const snippets = new SnippetLibrary();
+	const visuals = new VisualsView();
 	const songs = new SongList();
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
 		playing: () => [...sessions].some((s) => s.started),
 		control: (message) => mixer.control(message),
-		insert: (text, bare, argument) => insertText(text, bare, argument),
+		insert: (text, bare, argument, bank) => insertText(text, bare, argument, bank),
 		insertFirmware: (text, bare, url) => insertFirmware(text, bare, url),
 		insertHardware: (id) => insertHardware(id),
 		showScreen: (id) => void screen.show(id),
@@ -142,14 +161,40 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		emuWasmFile: () => market.emuWasmFile().catch(() => undefined),
 		previewMidi: (portHint, durationMs) => midi.previewNote(portHint, durationMs),
 		wantFirmware: () => market.want(),
+		openGallery: (tab) => gallery.open(tab),
 	});
 	const market = new FirmwareMarket(context, firmwareLibrary, browser, output);
 	context.subscriptions.push(market);
 	const nativeFm1 = new NativeFm1Host(context, firmwareLibrary, market, output);
 	const fm1Flasher = new Fm1Flasher(context, context.asAbsolutePath('dist'), firmwareLibrary, market, midi, output);
+	let nativeRunningIds: string[] = [];
+	const gallery = new SynthsGallery(context, output, {
+		itemsFor: (webview) => browser.itemsFor(webview),
+		user: () => browser.userIndex(),
+		nativeRunning: () => nativeRunningIds,
+		flashEnabled: () => vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false),
+		wantFirmware: () => market.want(),
+		playForWebview: (id, webview) => browser.playForWebview(id, webview),
+		insert: (id) => browser.handle({ type: 'insert', id }),
+		copy: (id) => browser.handle({ type: 'copy', id }),
+		install: (id) => browser.handle({ type: 'install', id }),
+		installAll: (ids) => browser.handle({ type: 'installAll', ids }),
+		showScreen: (id) => void browser.handle({ type: 'screen', id }),
+		openEditor: (id) => void browser.handle({ type: 'openEditor', id }),
+		runNative: (id) => browser.handle({ type: 'runNative', id }),
+		manageRepos: () => browser.handle({ type: 'manageRepos' }),
+		flashHardware: (id) => browser.handle({ type: 'flashHardware', id }),
+	});
 	context.subscriptions.push(
+		gallery,
+		browser.onDidChangeItems(() => gallery.refreshItems()),
+		browser.onDidChangeUser((user) => gallery.setUser(user)),
 		nativeFm1,
-		nativeFm1.onDidChange((ids) => browser.setNativeRunning(ids)),
+		nativeFm1.onDidChange((ids) => {
+			nativeRunningIds = ids;
+			browser.setNativeRunning(ids);
+			gallery.setNativeRunning(ids);
+		}),
 	);
 	// The popup's Insert does what the Library row's does.
 	const screen = new FirmwareScreen(
@@ -190,6 +235,14 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	};
 	const knobs = new KnobLearn(midi, output, evaluateIfPlaying, toggleChain);
 	context.subscriptions.push(knobs);
+	const LIMITER_KEY = 'strdltn.masterLimiter';
+	let limiterOn = context.globalState.get<boolean>(LIMITER_KEY, false);
+	const setMasterLimiter = (on: boolean) => {
+		limiterOn = on;
+		void context.globalState.update(LIMITER_KEY, on);
+		for (const session of sessions) session.setLimiter(on);
+	};
+
 	const mixer = new MixerView(context, output, {
 		reveal: (document, offset) => void revealOffset(document, offset),
 		moveSlider: (document, index, from, value) => {
@@ -211,13 +264,21 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return { recording: of.some((s) => s.recording), rendering: of.some((s) => s.rendering) };
 		},
 		controls: (state) => browser.setControls(state),
+		setLimiter: setMasterLimiter,
+		limiterEnabled: () => limiterOn,
+		hasError: (document) => [...sessions].some((s) => s.document === document && !!s.error),
+		seek: (document, cycle) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready);
+			session?.seek(cycle);
+		},
 		dropItem: (document, info) => dropOntoDocument(document, lf(document.getText()).length, info),
+		pointerEntered: (document) => browser.pointerEntered(() => void dropOntoDocument(document, lf(document.getText()).length, {})),
 	});
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
 	// waits an answer for. A new page asks for frames again.
-	const devices = new DevicesView(context, output);
-	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'Mixer', contextKey: 'strdltn.mixerFloating' });
+	const devices = new DevicesView(context, output, (text) => insertText(text));
+	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
 	const diagnostics = vscode.languages.createDiagnosticCollection('strdltn');
 	// Right side, beside the language of the file: it is about the file in front.
 	const status = vscode.window.createStatusBarItem('strdltn.status', vscode.StatusBarAlignment.Right, 101);
@@ -243,11 +304,14 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
 		onScopes: (document, scopes) => mixer.setScopes(document, scopes),
+		onClock: (document, clock) => mixer.setClock(document, clock),
+		limiterEnabled: () => limiterOn,
 		onSliderLive: (document, from, value) => mixer.sliderLive(document, from, value),
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
+		onPointerEnter: (document, offset) => browser.pointerEntered(() => void dropOntoDocument(document, offset, {})),
 		onWantEmuWasm: () => market.emuWasmFile().catch(() => undefined),
 		onDevices: (session, list) => devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => devices.frame(session, key, px, values),
@@ -279,6 +343,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 				void mixerPlace.reveal();
 			} else if (!session.started) playing.delete(session);
 			updateStatus();
+			updatePanels();
 		},
 	};
 	/** The sessions that played at the last state report, to see a song start. */
@@ -328,6 +393,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
 		vscode.window.registerWebviewViewProvider('strdltn.mixer', mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.window.registerWebviewViewProvider('strdltn.devices', devices),
+		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
+		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.commands.registerCommand('strdltn.mixer.float', () => mixerPlace.float()),
 		vscode.commands.registerCommand('strdltn.mixer.dock', () => mixerPlace.dock()),
 		diagnostics,
@@ -355,12 +422,14 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// that plays in another tab, so the key always ends a sound you hear.
 		vscode.commands.registerCommand('strdltn.stop', () => {
 			browser.stopPreview();
+			gallery.stopPreview();
 			midi.stopPreview();
 			const front = frontSession();
 			(front?.started ? front : (playingElsewhere() ?? front))?.stop();
 		}),
 		vscode.commands.registerCommand('strdltn.stopAll', () => {
 			browser.stopPreview();
+			gallery.stopPreview();
 			midi.stopPreview();
 			sessions.forEach((s) => s.stop());
 		}),
@@ -388,7 +457,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 				const text = lf(document.getText());
 				const offset = textOffset(text, position);
 				const midiPort = item.kind === 'firmware' && item.runtime === 'hardware' ? midi.findOutput('fm-1') : undefined;
-				const change = dropEdit(item, text, offset, resolved.index, { midiPort });
+				const changes = dropEdits(item, text, offset, resolved.index, { midiPort });
 				const edit = new vscode.WorkspaceEdit();
 				if (item.kind === 'firmware' && item.runtime === 'hardware') {
 					const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === item.id.slice('firmware:'.length));
@@ -404,9 +473,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 						edit.insert(document.uri, new vscode.Position(p.line, p.character), load.text);
 					}
 				}
-				const from = lineColumn(text, change.from);
-				const to = lineColumn(text, change.to);
-				edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
+				for (const change of changes) {
+					const from = lineColumn(text, change.from);
+					const to = lineColumn(text, change.to);
+					edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
+				}
 				const drop = new vscode.DocumentDropEdit('');
 				drop.additionalEdit = edit;
 				return drop;
@@ -494,9 +565,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.commands.registerCommand('strdltn.manageFirmwareRepos', () => market.manageRepos()),
 		vscode.commands.registerCommand('strdltn.installAllFirmwares', () => market.installAll()),
 		vscode.commands.registerCommand('strdltn.flashFm1Hardware', (id?: string) => fm1Flasher.flash(typeof id === 'string' ? id : undefined)),
+		vscode.commands.registerCommand('strdltn.openSynthsGallery', () => gallery.open('all')),
+		vscode.commands.registerCommand('strdltn.openWelcome', () => welcome.open()),
 		vscode.workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('strdltn.experimental.fm1Flash')) {
-				browser.setFlashEnabled(vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false));
+				const on = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
+				browser.setFlashEnabled(on);
+				gallery.setFlashEnabled(on);
 			}
 		}),
 		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(identity)),
@@ -509,6 +584,23 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	 * waiting for a click, or an error in the code. It is hidden in a tab that is not a
 	 * Strudel file, unless a song still plays in the background. Then it names that song.
 	 */
+	/**
+	 * `strdltn.showPanels`, the `when` of the Faders, Devices and Visuals views (UX-12): shown while a
+	 * `.strudel` file is in front (Strudel editor or native) or a song plays, hidden on other code, unless
+	 * `strdltn.panels.autoHide` is off. The Strudel editor is a custom editor, so `activeTextEditor` is
+	 * undefined there: the active tab says which file is in front.
+	 */
+	let panelsShown = true;
+	function updatePanels(): void {
+		const autoHide = vscode.workspace.getConfiguration('strdltn').get<boolean>('panels.autoHide', true);
+		const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+		const uri = tab instanceof vscode.TabInputCustom || tab instanceof vscode.TabInputText ? tab.uri : undefined;
+		const strudelInFront = !!uri && uri.path.endsWith('.strudel');
+		const show = !autoHide || strudelInFront || playing.size > 0;
+		panelsShown = show;
+		void vscode.commands.executeCommand('setContext', 'strdltn.showPanels', show);
+	}
+
 	function updateStatus(): void {
 		const native = vscode.window.activeTextEditor;
 		const front = frontSession();
@@ -648,7 +740,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		}
 		const fresh = lf(document.getText());
 		const midiPort = item.kind === 'firmware' && item.runtime === 'hardware' ? midi.findOutput('fm-1') : undefined;
-		const change = dropEdit(item, fresh, offset, resolved.index, { midiPort });
+		const changes = dropEdits(item, fresh, offset, resolved.index, { midiPort, trim: resolved.trim });
 		const edit = new vscode.WorkspaceEdit();
 		if (item.kind === 'firmware' && item.runtime === 'hardware') {
 			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === item.id.slice('firmware:'.length));
@@ -664,9 +756,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 				edit.insert(document.uri, new vscode.Position(p.line, p.character), load.text);
 			}
 		}
-		const from = lineColumn(fresh, change.from);
-		const to = lineColumn(fresh, change.to);
-		edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
+		for (const change of changes) {
+			const from = lineColumn(fresh, change.from);
+			const to = lineColumn(fresh, change.to);
+			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
+		}
 		if (await vscode.workspace.applyEdit(edit)) {
 			evaluateIfPlaying(document);
 		}
@@ -705,30 +799,37 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	 * Inserts at the cursor of whichever editor the user is working in. The Strudel
 	 * editor is a webview, so `activeTextEditor` is undefined while it is the active tab.
 	 */
-	async function insertText(text: string, bare?: string, argument?: InsertArgument): Promise<void> {
+	async function insertText(text: string, bare?: string, argument?: InsertArgument, bank?: string): Promise<void> {
 		const strudel = activeEditorSession();
 		const native = vscode.window.activeTextEditor;
-		if (strudel) return strudel.insert(text, bare, argument);
+		if (strudel) return strudel.insert(text, bare, argument, bank);
+		const applyNative = async (editor: vscode.TextEditor, selections: readonly vscode.Selection[]) => {
+			const code = lf(editor.document.getText());
+			const seen = new Set<string>();
+			const edits = selections
+				.flatMap((selection) => chooseInsertEdits(code, textOffset(code, selection.start), textOffset(code, selection.end), text, bare, argument, bank))
+				.filter((e) => {
+					const key = `${e.from}:${e.to}:${e.insert}`;
+					if (seen.has(key)) return false;
+					seen.add(key);
+					return true;
+				});
+			await editor.edit((builder) => {
+				for (const e of edits) {
+					const from = lineColumn(code, e.from);
+					const to = lineColumn(code, e.to);
+					builder.replace(new vscode.Range(from.line, from.character, to.line, to.character), e.insert);
+				}
+			});
+		};
 		// Only into a Strudel file. A click in the Sounds view (before the Browser) while a
 		// markdown file had the focus typed sound names into it, and nobody saw it happen.
-		if (isStrudel(native)) {
-			const code = native.document.getText();
-			await native.edit((builder) =>
-				native.selections.forEach((selection) => {
-					builder.replace(selection, chooseInsert(code, native.document.offsetAt(selection.start), text, bare, argument));
-				}),
-			);
-			return;
-		}
+		if (isStrudel(native)) return applyNative(native, native.selections);
 		const last = lastSession('editor');
-		if (last) return last.insert(text, bare, argument);
+		if (last) return last.insert(text, bare, argument, bank);
 		// A tab of ours is in front (the firmware screen), and the song is in the native editor beside it.
 		const visible = vscode.window.visibleTextEditors.find(isStrudel);
-		if (visible) {
-			const code = visible.document.getText();
-			await visible.edit((builder) => builder.replace(visible.selection, chooseInsert(code, visible.document.offsetAt(visible.selection.start), text, bare, argument)));
-			return;
-		}
+		if (visible) return applyNative(visible, [visible.selection]);
 		void vscode.window.showInformationMessage('Open a .strudel file to insert into.');
 	}
 
@@ -883,25 +984,15 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	}
 
 	/**
-	 * Opens the stage of a file: below the code by default, or beside it
-	 * (`strdltn.stage.position`). VS Code has no "below" for a new panel, so an empty
-	 * group is split off under the code first and the stage is created in it. Then the
-	 * focus goes back to the code. The user can drag the stage anywhere after that.
+	 * Opens the stage of a file in strdltn::Visuals, the view in the panel next to the Mixer.
+	 * The stage of another file that had the view stops. The focus goes back to the code.
 	 */
 	async function openStage(editor: vscode.TextEditor): Promise<Session> {
-		const below = vscode.workspace.getConfiguration('strdltn').get('stage.position', 'below') === 'below';
-		if (below) await vscode.commands.executeCommand('workbench.action.newGroupBelow');
-		const name = editor.document.uri.path.split('/').pop();
-		const panel = vscode.window.createWebviewPanel(
-			STAGE_VIEW_TYPE,
-			`Stage: ${name}`,
-			{ viewColumn: below ? vscode.ViewColumn.Active : vscode.ViewColumn.Beside, preserveFocus: !below },
-			{ retainContextWhenHidden: true },
-		);
-		const session = new Session(context, editor.document, panel, 'stage', host);
+		const surface = await visuals.take();
+		const session = new Session(context, editor.document, surface, 'stage', host);
 		sessions.add(session);
 		updateStatus();
-		if (below) await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
+		await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
 		return session;
 	}
 
@@ -937,10 +1028,105 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		}
 	}
 
+	const findDemoUri = async (): Promise<vscode.Uri | undefined> => {
+		const listed = songs.all();
+		const exact = listed.find((p) => /(^|\/)demo\.strudel$/i.test(p));
+		if (exact) return songs.uri(exact);
+		if (listed.length) return songs.uri(listed[0]);
+		const found = await vscode.workspace.findFiles('**/demo.strudel', '**/.strdltn/**', 1);
+		if (found.length) return found[0];
+		const anySong = await vscode.workspace.findFiles('**/*.strudel', '**/.strdltn/**', 1);
+		return anySong[0];
+	};
+
+	const playDemoSong = async (): Promise<void> => {
+		const uri = await findDemoUri();
+		if (uri) {
+			await vscode.commands.executeCommand('vscode.openWith', uri, EDITOR_VIEW_TYPE);
+			for (let i = 0; i < 40; i++) {
+				const session = find(uri, 'editor');
+				if (session?.ready) {
+					session.play();
+					return;
+				}
+				await new Promise((resolve) => setTimeout(resolve, 120));
+			}
+			await vscode.commands.executeCommand('strdltn.play');
+			return;
+		}
+		const starter = [
+			'// @title Welcome Beat',
+			'setcpm(124/4)',
+			'',
+			'// @color rose',
+			'$kick: s("bd*4").bank("RolandTR909").gain(slider(0.85, 0, 1))',
+			'',
+			'// @color cyan',
+			'$hats: s("hh*8").bank("RolandTR909").gain(slider(0.45, 0, 1))',
+			'',
+			'// @color violet',
+			'$bass: note("c2 c2 eb2 g1").s("sawtooth").lpf(slider(720, 120, 4000)).gain(slider(0.6, 0, 1))',
+			'',
+		].join('\n');
+		const doc = await vscode.workspace.openTextDocument({ language: 'strudel', content: starter });
+		await vscode.window.showTextDocument(doc, vscode.ViewColumn.Active);
+		await vscode.commands.executeCommand('strdltn.play');
+	};
+
+	const welcome = new WelcomeScreen(context, {
+		hasDemo: () => songs.all().some((p) => /(^|\/)demo\.strudel$/i.test(p)),
+		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
+		runAction: async (action) => {
+			switch (action) {
+				case 'playDemo':
+					return playDemoSong();
+				case 'tryFind':
+					return browser.focusSearch();
+				case 'tryMix':
+					return mixerPlace.reveal();
+				case 'tryDevices':
+					return gallery.open('all');
+				case 'tryMidi':
+					await vscode.commands.executeCommand(`${BROWSER_VIEW}.focus`);
+					browser.show({ category: 'midi' });
+					return;
+				case 'tryRender': {
+					const session = frontSession() ?? lastSession();
+					if (session) return transportOn(session, 'render');
+					await playDemoSong();
+					void vscode.window.showInformationMessage('Click Render in Browser Controls (or run "strdltn: Render audio") to export .wav and .mp3 files.');
+					return;
+				}
+				case 'importProfile': {
+					try {
+						await vscode.commands.executeCommand('workbench.profiles.actions.importProfile');
+					} catch {
+						void vscode.window.showInformationMessage('Open Settings > Profiles > Import Profile... and select strdltn.code-profile.');
+					}
+					return;
+				}
+				case 'openManual':
+					void vscode.env.openExternal(vscode.Uri.parse('https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf'));
+					return;
+			}
+		},
+	});
+	context.subscriptions.push(welcome);
+
 	// Last, when everything they use exists.
 	void Promise.all([snippets.refresh(), songs.refresh()]).then(() => browser.start());
 	void recallSounds();
 	updateStatus();
+	updatePanels();
+	context.subscriptions.push(
+		vscode.window.tabGroups.onDidChangeTabGroups(() => updatePanels()),
+		vscode.window.tabGroups.onDidChangeTabs(() => updatePanels()),
+		vscode.window.onDidChangeActiveTextEditor(() => updatePanels()),
+		vscode.workspace.onDidChangeConfiguration((event) => {
+			if (event.affectsConfiguration('strdltn.panels.autoHide')) updatePanels();
+		}),
+	);
+	welcome.maybeShowOnStartup();
 
 	return {
 		sessions: () =>
@@ -977,6 +1163,22 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			await new Promise((resolve) => setTimeout(resolve, 600));
 			return browser.state();
 		},
+		browserFilterPopup: async (open) => {
+			browser.stage({ filterOpen: open });
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			return browser.state();
+		},
+		editorMessage: async (uri, message) => {
+			const session = [...sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString());
+			if (!session) return false;
+			await session.receive(message);
+			return true;
+		},
+		mixerMessage: (message) => mixer.receive(message),
+		controls: () => mixer.lastControls,
+		welcome: () => ({ dismissed: welcome.dismissed, shown: welcome.shown, wouldAutoShow: welcome.wouldAutoShow() }),
+		welcomeStartup: () => welcome.startup(false),
+		panelsShown: () => panelsShown,
 		browserPreviews: () => [...browser.previews],
 		mixer: () => mixer.current(),
 		devices: () => devices.current(),

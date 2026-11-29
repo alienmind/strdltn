@@ -60,8 +60,9 @@ export class FirmwareMarket implements vscode.Disposable {
 
 	private async requestPictures(): Promise<void> {
 		const jobs: PreviewJob[] = [];
+		const hubImage = new Map(this.hub.all().flatMap((fw) => (fw.imageUrl ? [[fw.id, fw.imageUrl] as const] : [])));
 		for (const fw of this.library.all()) {
-			const imageUrl = firmwareThumbnailUrl(fw.id, fw.runtime);
+			const imageUrl = hubImage.get(fw.id) ?? firmwareThumbnailUrl(fw.id, fw.runtime);
 			if (fw.runtime === 'fwsc') {
 				if (imageUrl) jobs.push({ itemId: `firmware:${fw.id}`, key: previewKey(`thumb:${imageUrl}`), imageUrl });
 				continue;
@@ -81,7 +82,7 @@ export class FirmwareMarket implements vscode.Disposable {
 			if (imageUrl) jobs.push({ itemId: `firmware:${profile.id}`, key: previewKey(`thumb:${imageUrl}`), imageUrl });
 		}
 		for (const fw of this.available()) {
-			const imageUrl = firmwareThumbnailUrl(fw.id, fw.runtime);
+			const imageUrl = fw.imageUrl ?? firmwareThumbnailUrl(fw.id, fw.runtime);
 			if (fw.runtime === 'fwsc') {
 				if (imageUrl) jobs.push({ itemId: `firmware:${fw.id}`, key: previewKey(`thumb:${imageUrl}`), imageUrl });
 				continue;

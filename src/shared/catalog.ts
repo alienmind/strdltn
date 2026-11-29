@@ -77,6 +77,8 @@ export interface CatalogItem {
 	/** A sound with numbered variations. */
 	count?: number;
 	variations?: string[];
+	/** Audio file URLs for sample/wavetable variations, for Browser waveform preview. */
+	urls?: string[];
 	/** The sound name to preview, and which variation: a firmware of `vibefm1` is picked by its position. */
 	sound?: string;
 	index?: number;
@@ -208,6 +210,7 @@ export function soundItems(sounds: SoundInfo[]): CatalogItem[] {
 			insert: sound.name,
 			count: sound.count > 1 ? sound.count : undefined,
 			variations: sound.variations,
+			...(sound.urls?.length ? { urls: sound.urls } : {}),
 			sound: sound.name,
 			soundType: sound.type,
 			bank: inBank ? split.bank : undefined,
@@ -507,13 +510,13 @@ const PITCHED = new Set(['synth', 'soundfont', 'wavetable', 'firmware']);
  *   drum machine      s("bd").bank("RolandTR909")
  *   synth, soundfont  note("c3").s("sawtooth")
  */
-export function soundCode(item: CatalogItem, index?: number): { code: string; name: string } | undefined {
+export function soundCode(item: CatalogItem, index?: number): { code: string; name: string; short?: string; bank?: string } | undefined {
 	if (item.kind !== 'sound' || !item.sound) return undefined;
 	const variation = index === undefined ? undefined : (item.variations?.[index] ?? String(index));
 	const name = variation === undefined ? item.sound : `${item.sound}:${variation}`;
 	if (item.bank) {
 		const short = variation === undefined ? item.label : `${item.label}:${variation}`;
-		return { code: `s("${short}").bank("${item.bank}")`, name };
+		return { code: `s("${short}").bank("${item.bank}")`, name, short, bank: item.bank };
 	}
 	if (PITCHED.has(item.soundType ?? '')) return { code: `note("c3").s("${name}")`, name };
 	return { code: `s("${name}")`, name };

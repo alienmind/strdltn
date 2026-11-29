@@ -1,6 +1,7 @@
 // Messages between the extension host and the Browser's views. Both sides import this file.
 import type { CatalogItem, CategoryId, PlaceId, SavedSearch, UserIndex } from './catalog.ts';
 import type { ControlsState, FromControls } from './controls.ts';
+import type { GalleryTab } from './gallery.ts';
 import type { PreviewPlan } from './preview.ts';
 
 /**
@@ -65,7 +66,7 @@ export type ToBrowser =
 	/** The filter changed in another view, or by a command. `open` opens headings in Results, for the integration test. */
 	| { type: 'filter'; filter: BrowserFilterState; show?: boolean }
 	/** For the pictures of the manual: opens and folds panes, and selects one row so the details show it. */
-	| { type: 'stage'; panes?: Partial<BrowserPanes>; select?: string };
+	| { type: 'stage'; panes?: Partial<BrowserPanes>; select?: string; filterOpen?: boolean };
 
 export type FromBrowser =
 	| { type: 'ready' }
@@ -106,9 +107,13 @@ export type FromBrowser =
 	/** Ctrl+F in a view without a search field: the Library's field gets the cursor. */
 	| { type: 'focusSearch' }
 	/** What Results shows now. The integration test reads it. */
-	| { type: 'state'; filter: BrowserFilterState; results: number; rows: number; chips: number; panes: BrowserPanes }
+	| { type: 'state'; filter: BrowserFilterState; results: number; rows: number; chips: number; panes: BrowserPanes; filterOpen: boolean; activeTags: number }
 	| { type: 'log'; message: string }
-	/** The user started dragging a Browser row, so a cross-webview drop can resolve the item even if MIME is stripped. */
-	| { type: 'dragItem'; id: string; index?: number }
+	/** The user started dragging a Browser row (`trim`: the `.begin().end()` of a trimmed sample). The host keeps it for the drop relay. */
+	| { type: 'dragItem'; id: string; index?: number; trim?: string }
+	/** A Browser drag ended; `outside`: let go outside the Browser, so it may have been dropped on the editor or the Mixer. */
+	| { type: 'dragEnd'; outside: boolean }
 	/** "User manual (PDF)": the PDF of the latest release, in the user's browser. */
-	| { type: 'openManual' };
+	| { type: 'openManual' }
+	/** Expands Synths / FM-1 Synths into the full-screen editor-area Synths Gallery tab (UX-10). */
+	| { type: 'openGallery'; tab?: GalleryTab };

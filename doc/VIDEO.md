@@ -12,7 +12,7 @@ not as a video that plays in place, so for a post the file is uploaded to the si
 
 Status (2026-11-22): not recorded again. The script is draft 2: the maintainer found the narration robotic (the
 sentences, not the voice), so every line was rewritten as speech, and a scene for MIDI knobs was added
-(`03b-knobs`). A second, longer video is planned: the walkthrough, about 12 minutes, in `video/walkthrough.md`,
+(`03b-knobs`). A second, longer video is planned: the walkthrough, about 12 minutes, in `video/walkthrough.md` (now `video/walkthrough.json`),
 written so the maintainer can record the voice himself. See "Walkthrough". The capture driver
 (`video/scripts/driver.cjs`) has no step for `03b-knobs` yet: it needs a MIDI controller, or the knob's states shown
 through the extension's API, as the other scenes are.
@@ -22,7 +22,7 @@ through the extension's API, as the other scenes are.
 | Piece | Tool | Notes |
 |---|---|---|
 | Script and timing | `video/script.json`, one block per scene | The script drives everything else |
-| Voice-over | Piper (free, offline) for the draft; the final engine decided after hearing it | One audio file per scene, so a scene can be redone alone |
+| Voice-over | ElevenLabs (`eleven_v4`, the maintainer's voice `vOTTZfWBDafA5FKkGZ5c`, chosen 2026-11-29); Piper (free, offline) stays as `pnpm voice:piper` | One audio file per scene, so a scene can be redone alone |
 | Screen capture | The VS Code window driven through the Chrome DevTools Protocol, as `scripts/test-vscode.mjs` does | Repeatable. Run it again when the UI changes |
 | Composition | Remotion (video written as React components) | Zooms, captions, transitions, audio mix. It ships its own ffmpeg |
 | Music | A song of ours, played by strdltn itself | No licence to clear. See "Sound" |
@@ -36,14 +36,15 @@ the tests), and every generated file under `tmp/promo/`, which git ignores.
 
 | In git | What |
 |---|---|
-| `video/script.json` | The scenes: the line, what the screen shows, what the camera zooms on |
+| `video/script.json` | The promo's scenes: the line, what the screen shows, the steps, what the camera zooms on |
+| `video/walkthrough.json` | The walkthrough's scenes, in the same format (see "Script format") |
 | `video/video.config.json` | Voice, size, fps, the song and the workspace the capture opens |
 | `video/scripts/` | Voice generation and the capture |
 | `video/src/` | The Remotion composition, camera moves in `src/camera.ts` |
 
 | Step | Command (from `video/`) | Writes |
 |---|---|---|
-| Voice | `pnpm voice` (needs `pip install piper-tts`) | `tmp/promo/voice/<voice>/<scene>.wav`, `durations.json` |
+| Voice | `pnpm voice` (ElevenLabs, promo), `pnpm voice:walkthrough`, `pnpm voices` (lists voices, makes no speech); `pnpm voice:piper` for Piper (needs `pip install piper-tts`, and `voice` set back to its model in the config) | `tmp/promo/voice/<voice>/<scene>.wav` (`tmp/walkthrough/...` for the walkthrough), `durations.json` |
 | Capture | `pnpm capture`, or `pnpm capture 05-devices` for one scene | `tmp/promo/captures/<scene>/*.jpg`, `manifest.json` |
 | Song | `pnpm capture song` (part of `pnpm capture`) | `tmp/promo/song/demo.wav` |
 | Preview | `pnpm studio` | |
@@ -68,7 +69,7 @@ In this order. Each step fixes the input of the next.
 The capture differs from MuseColor's: the subject is a VS Code window, not a web page in Chrome. What we already
 have in `scripts/test-vscode.mjs` covers most of it:
 
-- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`template/`, or a
+- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`music/`, or a
   copy set up for the video). Settings for a clean window: no welcome tab, no chat, a fixed zoom level, one theme.
 - The window size set through DevTools (`Browser.setWindowBounds`). Capture at 1920x1080 or larger, so a zoom up
   to about 1.5x stays sharp.
@@ -82,10 +83,14 @@ have in `scripts/test-vscode.mjs` covers most of it:
 - The scenes are set up by `video/scripts/driver.cjs`, which runs inside the capture's VS Code
   (`extensionTestsPath`) and talks to the runner through files. It reverts and closes every song it opened, so the
   template is not written.
-- The window asks for 1920x1080, but the screen limits it: on the maintainer's PC the frames are 1440x900 (16:10).
+- The window asks for 1920x1080, but the screen limits it: on the maintainer's PC the frames were 1440x900 (16:10) in
+  the first capture. `Browser.setWindowBounds` does nothing in VS Code's Electron, which is why. The integration test now sets its window
+  to 1920x1200 with Windows' `SetWindowPos` (measured: the pictures are 1904x1192 inside the frame) and grows the bottom panel
+  until the Faders view needs no scrolling (see "Screenshots" in `doc/ARCHITECTURE.md`); a new capture should do both.
   The composition scales them to cover 16:9 and crops a little top and bottom; zooms stay under 2.1x.
-- No mouse pointer shows in a capture. The first cut needs none: every action goes through the extension's API
-  (`browserShow`, `mixerShow`, `mixerSlider`, `mixerReveal`). A later cut with clicks wants MuseColor's fake cursor.
+- No mouse pointer shows in a capture: the screencast has none. The first cut needed none (every action went
+  through the extension's API). Draft 3 and later show clicks and drags, so the composition draws a cursor along
+  the path the driver moved: see "Cursor".
 - Wait for the samples and the firmware to load before the first frame. A scene that opens on a loading state is
   unusable.
 
@@ -100,32 +105,63 @@ going on, and pulls the WAV through DevTools in 1 MB base64 chunks. The composit
 
 Measured on 2026-11-21: the demo's mix peaks at 2.59 times full scale (+8.3 dB). The speakers clip that; the
 recorder scales the take so its peak sits at 0.95 before it writes 16 bits, and says the peak it found. The song's
-levels came down on 2026-11-21: `.duck("2,3,4,5")` played the kick four times (now `"2:3:4:5"`, see "Mixer" in
+levels came down on 2026-11-21: `.duck("2,3,4,5")` played the kick four times (now `"2:3:4:5"`, see "Faders" in
 `doc/ARCHITECTURE.md`), and every fader went to 0.62 of its value. Two takes then peaked at 0.78 and 0.81.
 
 Under the voice the song steps down, as MuseColor's music does: its volume is a function of time, 0.8 in the open
 and 0.22 under the voice, with 0.25 s ramps. That is the sidechain, done without audio analysis.
+
+Status (2026-11-29): both scripts rewritten for what the extension does now (draft 3), text only: the promo
+`video/script.json` (9 scenes, about 50 s) and the walkthrough `video/walkthrough.json` (10 scenes, about 9
+minutes; it was `video/walkthrough.md` until the maintainer asked for it in the promo's format, to automate it the
+same way). Draft 6 of the walkthrough, the same day, after the maintainer's notes: plain narration (what each feature is
+and does, no jokes or explanations), no Strudel lesson and no song written from scratch; everything is shown on
+`demo.strudel`, and the Faders view, the synths and the Browser come first and in detail. New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
+strdltn::Visuals tab, FM-1 Synths with Installed and Available, the Devices knob grid, effects on firmware lines,
+the Reference with the user manual. Gone: the blue fold buttons and the dashed orange cables of the Faders view, the stage
+under the code. The capture driver has no steps for the new scenes yet; the integration test's window (1920x1200,
+Browser open in the side bar) is the setup to copy.
+
+## ElevenLabs voice
+
+`video/scripts/make_voice_elevenlabs.mjs` writes what Piper wrote (one WAV per scene and `durations.json` under
+`tmp/<recording>/voice/<voice>/`), so the composition did not change. The voice, model, stability, similarity and
+the length of a `(pause)` are `elevenlabs` in `video/video.config.json`; `voice` there (`elevenlabs`) names the folder
+the composition reads. Each stretch of speech between `(pause)` marks is one request, with the stretches before and
+after it as `previousText` and `nextText` (ElevenLabs' request stitching: the scenes sound like one read); a pause is
+silence. The audio comes as 24 kHz 16-bit PCM, available on every plan, and the script adds the WAV header itself.
+Requests are cached under `voice/<voice>/cache/` by their text, neighbours, voice, model and settings, so a changed
+line costs only that line. The key is `ELEVENLABS_API_KEY`, in the git-ignored `.env` at the repository root that
+`npx -y @elevenlabs/cli@latest onboard init` wrote on 2026-11-29; the script loads it and never prints it. About 700
+characters for the promo and 3,300 for the walkthrough per full pass.
 
 ## Narration
 
 The maintainer found draft 1 robotic: every line was a feature list squeezed into one sentence ("Faders and
 sidechain cables write themselves back as code"). Rules for the lines, the promo's and the walkthrough's:
 
-- Write it as you would say it to a friend looking at your screen: "you", "I", "we", contractions.
-- One idea per sentence. Show the thing, then say what it means to the listener.
-- A question or a small surprise opens a scene better than a statement ("Got a MIDI controller?").
+- Spoken, plain English: "you", contractions, one idea per sentence.
+- Name the feature and say what it does. Nothing more: no jokes, no opinions, no explaining why a musician wants
+  it, no lesson on Strudel (the maintainer, 2026-11-29: drafts 3 to 5 sounded pretentious and over-explained).
 - No word that only the docs use: "chain" is "part", "orbit" is left out, "evaluate" is "play".
 - Read it aloud before generating the voice. If it trips you, rewrite it.
 
 ## Showcase
 
-A third video, made on 2026-11-22: `template/sea_of_souls.strudel` played from start to end in one take, picture and
+A third video, made on 2026-11-22: `music/sea_of_souls.strudel` played from start to end in one take, picture and
 sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song and Play; then the editor glides to
-the parts of each section, the Mixer unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
+the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
 
-`video/scripts/showcase.mjs` (the runner, outside VS Code) and `video/scripts/showcase-driver.cjs` (inside it) make
-the take into `tmp/showcase/`; `video/src/Showcase.tsx` puts it together (`pnpm render:showcase`). The full method,
+`pnpm showcase` at the repository root records the take and renders it, in one go (needs loopMIDI with the port
+`loopMIDI Port`, and plays the song aloud). `video/scripts/showcase.mjs` (the runner, outside VS Code) and `video/scripts/showcase-driver.cjs` (inside it) make
+the take into `tmp/showcase/`; `video/src/Showcase.tsx` puts it together (`pnpm render:showcase`). Published on
+2026-11-28: a 1280x720 copy for the web (21 MB, from the 137 MB render, with Remotion's bundled `ffmpeg.exe`:
+`-vf scale=1280:-2 -c:v libx264 -preset slow -crf 25 -c:a aac -b:a 160k -movflags +faststart`) is the asset
+`strdltn-showcase.mp4` of the release v0.5.0, and `doc/ABOUT.md` plays it in a `<video>` tag with the poster
+`doc/screenshot-showcase.png`. GitHub serves release assets as `application/octet-stream` with `attachment`, but
+answers range requests, and Chrome plays the address inline (checked on 2026-11-28). A new take replaces the asset
+and the poster. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
 one take, because the knobs change the sound; the page laid out at 1920x1080 whatever the screen; a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
@@ -133,32 +169,90 @@ the screencast sends nothing for 0.2 s; Hydra only in the drops and at half reso
 
 ## Walkthrough
 
-A second video, about 12 minutes, chapter by chapter: hello, a first sound, the Strudel editor, the two editors,
-the Library, the Mixer, MIDI knobs, MIDI out, synth firmwares, recording, files. The script is
-`video/walkthrough.md`: per chapter the screen actions and the narration, with pauses for the music. It is made
-the same way as the promo (one voice file per chapter, the capture sized to it), and the maintainer may record the
-voice himself instead of a text-to-speech voice. Planned, not made. The capture driver needs a step per chapter;
-the promo's steps cover chapters 1, 5, 6 and 9 already.
+A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Faders view, the synths and the Browser in
+detail, then the editor, MIDI, the native editor and its visuals, recording, help, and files. The script is
+`video/walkthrough.json`, in the promo's format plus a `title` per scene and `notes` for the whole take. It is made
+the same way as the promo (one voice file per scene, the capture sized to it); the maintainer may record the voice
+himself. Voice notes: read each line twice before recording, change any sentence that trips you, leave a second of
+silence at both ends of each file, and say the name however you say it, or not at all (the title and the end card
+show it).
+
+## Script format
+
+Both scripts (`video/script.json`, `video/walkthrough.json`) are one object: `title`, `language`, `recording`
+(`promo` or `walkthrough`), `song`, and `scenes`. A scene has:
+
+| Field | What |
+|---|---|
+| `id` | Also the name of its voice file and its capture folder |
+| `voice` | The narration. `(pause)` marks a beat of music with no voice |
+| `screen` | One sentence: what the picture shows |
+| `steps` | The actions, in order, as the driver performs them: what is clicked, dragged, typed or hovered, and what should happen |
+| `zoom` | Where the camera goes |
+
+The steps are written for a person to read and a driver to follow; the driver turns each into the extension's API
+(`browserShow`, `mixerShow`, `mixerSlider`, `api.midiSend`...) or into real input, with the cursor below. Every
+scene ends with the song as it began: the steps undo their edits.
+
+## Cursor
+
+Clicks and drags show, so a cursor is drawn, and it must move like a hand, not a robot. The driver moves the real
+pointer (`Input.dispatchMouseEvent` `mouseMoved` at about 60 events a second, so hovers and tooltips react) and logs
+every point with its time; the composition draws the cursor from that log over the frames. One path generator
+serves both, with a seed per scene, so a retake moves the same way.
+
+| Part | Rule |
+|---|---|
+| Aim | Not the centre of the target: a random point in the middle 40% of its box |
+| Duration | Fitts' law: `0.15 s + 0.12 s * log2(1 + distance / target width)`, kept between 0.25 and 1.2 s |
+| Path | A cubic curve, its control points pushed sideways by 5 to 15% of the distance, the side chosen at random; never a straight line |
+| Speed | Slow start and slow end (minimum jerk: `10t^3 - 15t^4 + 6t^5`), not constant |
+| Overshoot | On moves over 300 px: end 4 to 10 px past the aim, then come back in about 120 ms |
+| Wobble | Low, slow noise of 1 to 2 px along the path; no fast shaking |
+| Click | Rest 120 to 250 ms on the aim, press, hold 60 to 110 ms, release |
+| Drag | Press, wait 150 ms, move 1.4 times slower than a plain move, settle 100 ms, release |
+| Typing | 70 to 160 ms a key, now and then a pause of about 300 ms; no typos |
+| Rest | Between steps the cursor stays, drifting 1 to 3 px over a few seconds; it is parked away from what the camera zooms on |
+
+Drawn: the system arrow at about 24 px for 1080p, a soft shadow, a ring of about 250 ms on each click, the I-beam over
+editor text. The camera may follow the cursor a little when it zooms; it never jumps with it.
+
+## Recordings
+
+Two takes, made the same way, one after the other.
+
+| | Promo | Walkthrough |
+|---|---|---|
+| Script | `video/script.json` | `video/walkthrough.json` |
+| Length | About 50 s, 9 scenes | About 9 min, 10 scenes |
+| Voice | Text to speech (draft) or the maintainer | The maintainer, or text to speech |
+| Music | `demo.strudel` from its DROP as a bed, recorded once, ducked under the voice (see "Sound") | The song's own sound in each scene, recorded with the picture: the scenes change it (faders, mutes, effects), so picture and sound are one take, as in the showcase |
+| Cursor | Yes | Yes |
+| Output | 1920x1080 master; a 1280x720 copy for the web; a vertical cut later | 1920x1080 master; a 1280x720 copy for the web |
+
+Setup, the same for both, before the first frame:
+
+1. A copy of `music/` as the workspace (the capture writes to songs; the template stays as it is).
+2. Warm the caches in a first run: the sample packs, OBERVAVE installed, the hub's pictures loaded. A scene that
+   opens on a loading state is unusable.
+3. The window at 1920x1200 with `SetWindowPos` and the Browser open in the side bar, as the integration test does
+   (`scripts/test-vscode.mjs`, `src/test/m0.ts`). The panel at its default height holds the whole Faders then.
+4. A loopback MIDI port (loopMIDI) for the knob scenes, driven with `api.midiSend`.
+5. No notifications on screen (`notifications.clearAll` before each scene), no Welcome tab, one theme, zoom level 0.
+
+Order of work: the driver steps for each scene, the cursor generator, the voice, then capture and compose the promo,
+then the walkthrough. Review a draft at half size before each final. Publish as for the showcase: the web copy as a
+release asset, the poster beside `doc/ABOUT.md`.
 
 ## Scenes
 
-A first outline, about 60 s. Every scene shows something that works today.
-
-| # | Scene | Screen | Zoom on |
-|---|---|---|---|
-| 1 | Hook | `demo.strudel` playing in the Strudel editor, the code lighting up as it plays | The lit notes in the code |
-| 2 | Live edit | A number typed in the code; the sound changes without a stop | The changed number |
-| 3 | Browser | A search in the Library, a sound previewed, inserted as code | The result row, then the inserted line |
-| 4 | Mixer | Faders moved, a part muted and soloed, a duck cable dragged, the pump meters | A fader and the number it writes in the code |
-| 4b | Knobs | A knob button red, then green; a knob turned, the slider and the fader following | The knob column beside the code |
-| 5 | Devices | OBERVAVE playing, its own screen and knobs in the Devices tab, F3 and F4 change its sound | The firmware's screen |
-| 6 | Visuals | The stage with Hydra beside the code | The visuals |
-| 7 | Outside edits | Git or another editor changes the song while it plays, and the sound follows | The edit landing in the code |
-| 8 | Close | Logo, `github.com/alienmind/strdltn`, "Runs in VS Code and Codespaces" | None |
+The scenes of the promo are `video/script.json`: per scene the voice line, what the screen shows and where the
+camera zooms. Every scene shows something that works today (checked against `doc/PENDING-TESTING.md` and the
+integration test on 2026-11-29).
 
 ## Licences
 
-- **Our song.** `template/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
+- **Our song.** `music/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
   licences: check those the song uses before publishing.
 - **Firmware.** OBERVAVE is GPL-3.0 (zvenson). Showing it running is fine; credit it in the description.
 - **Voice.** Each text-to-speech voice has its own terms. Check the exact voice for commercial use.
@@ -172,7 +266,7 @@ A first outline, about 60 s. Every scene shows something that works today.
 | Voice | Piper `en_US-ryan-high`, the model MuseColor downloaded (`voiceModels` in the config) | Free and offline. The final engine is the maintainer's choice |
 | Name | Not spoken; on the end card only | How "[str]dltn" is pronounced is the maintainer's to say |
 | Song | `demo.strudel` from its DROP | The maintainer's own song, and the energy is there |
-| Scenes | Hook, Browser, Mixer, Devices (OBERVAVE from the VIBE FM SDK), files, end card | The features of the README, and the firmwares |
+| Scenes | Hook, Browser, Faders, Devices (OBERVAVE from the VIBE FM SDK), files, end card | The features of the README, and the firmwares |
 | End card | Logo, "A live coding DAW for Strudel, in VS Code", `github.com/alienmind/strdltn`, the not-official note and the credits | The URL last, as asked |
 | Headless Chrome for Remotion | Copied from MuseColor's `node_modules/.remotion` | Its download host did not answer on 2026-11-21 |
 

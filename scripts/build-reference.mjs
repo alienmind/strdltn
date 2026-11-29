@@ -1,4 +1,4 @@
-// Writes template/reference/strudel-functions.md from the function reference upstream
+// Writes music/reference/strudel-functions.md from the function reference upstream
 // publishes as @strudel/reference (the data behind https://strudel.cc/learn). The file
 // is for an AI assistant that edits a song: it can search it for a function before it
 // uses one, instead of guessing a name. Run it again after the package is updated:
@@ -79,7 +79,7 @@ for (const doc of docs) {
 	for (const example of doc.examples ?? []) lines.push('```', ascii(example), '```', '');
 }
 
-const folder = join(root, 'template', 'reference');
+const folder = join(root, 'music', 'reference');
 mkdirSync(folder, { recursive: true });
 const out = join(folder, 'strudel-functions.md');
 writeFileSync(out, `${lines.join('\n').replace(/\n{3,}/g, '\n\n')}\n`);

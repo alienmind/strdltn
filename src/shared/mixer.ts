@@ -35,10 +35,26 @@ export type FromMixer =
 	| { type: 'unduck'; from: number; orbit: number }
 	/** M or S of a chain clicked: the host flips `_` or `S` in its label. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' | 'gain' | 'scope' }
+	/** Sets or clears `// @color <name>` above chain `chain`. */
+	| { type: 'setColor'; chain: number; color?: string }
+	/** Writes auto-assigned `// @color <name>` comments for all chains that lack one. */
+	| { type: 'assignColors' }
 	/** A fader moved: the slider by its index in the model, and the number as it is to be written. */
 	| { type: 'slider'; index: number; value: string }
 	/** A Browser item (synth, firmware, drum, sample, snippet) dropped onto the Mixer to append as a new track. */
 	| { type: 'dropItem'; id?: string; index?: number; text?: string }
+	/** The pointer came into the Mixer from outside its page; `onStrips`: over the strips. The host's drop relay reads it. */
+	| { type: 'pointerEnter'; onStrips: boolean }
 	/** What the page shows, after it has drawn. For the integration test. */
-	| { type: 'state'; strips: { name: string; unfolded: boolean; faders: number }[]; cables: number }
+	| {
+			type: 'state';
+			strips: { name: string; unfolded: boolean; faders: number }[];
+			cables: number;
+			/** The stroke color each sidechain cable is drawn with. */
+			cableColors: string[];
+			/** Every strip ends inside the strips area, M, S, scope and jack included. */
+			fits: boolean;
+			/** The strips area scrolls up and down: the panel is too low for the strips and the cables under them. */
+			scrolls: boolean;
+	  }
 	| { type: 'log'; message: string };

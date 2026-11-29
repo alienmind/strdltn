@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.strdltn/
 tmp/
 *.vsix
 *.tsbuildinfo
@@ -8,5 +9,7 @@ tmp/
 strdltn-manual.pdf
 bin/
 # Firmwares installed from the Library are GPL and somebody else's: never in the repo.
-template/firmware/
+music/firmware/
 /firmware/
+# Local secrets written by `elevenlabs onboard`
+/.env

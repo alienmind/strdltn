@@ -31,10 +31,12 @@ env.VSTRUDEL_TEST_OUT = out;
 const quick = process.argv.includes('--quick') || process.env.VSTRUDEL_TEST_QUICK === '1';
 if (quick) env.VSTRUDEL_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
-// They end up as tmp/shots/<name>.png, for a person or an agent to look at.
-const shots = join(root, 'tmp', 'shots');
+// They end up as .strdltn/tmp/shots/<name>.png, for a person or an agent to look at.
+const shots = join(root, '.strdltn', 'tmp', 'shots');
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
+const strdltnIgnore = join(root, '.strdltn', '.gitignore');
+if (!existsSync(strdltnIgnore)) writeFileSync(strdltnIgnore, '# Managed by strdltn (cache and temporary files). Safe to delete.\n*\n');
 env.VSTRUDEL_TEST_SHOTS = shots;
 
 // A quiet window for the screenshots: no welcome tab, no git question, no chat panel.
@@ -60,7 +62,7 @@ const args = [
 	'--skip-release-notes',
 	'--disable-updates',
 	...process.argv.slice(2).filter((argument) => argument !== '--quick'),
-	join(root, 'template'),
+	join(root, 'music'),
 ];
 
 // A webview only starts audio after a real click inside it (measured, see
@@ -106,8 +108,27 @@ async function takeRequestedShots(targets) {
 	if (!requests.length) return;
 	const workbench = targets.find((target) => target.type === 'page' && target.url.startsWith('vscode-file://'));
 	if (!workbench?.webSocketDebuggerUrl) return;
+	// VS Code puts "[Extension Development Host]" in the title of a window with an extension under
+	// development, and no setting takes it out. The pictures go into the docs and the manual, where
+	// it is noise (decision 11, 2026-11-29), so the text is taken out of the title bar before each
+	// picture. Only the picture changes: the window keeps its title.
+	const untitle = `(() => {
+		const walker = document.createTreeWalker(document.querySelector('.part.titlebar') ?? document.body, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (node.nodeValue.includes('[Extension Development Host]')) node.nodeValue = node.nodeValue.split('[Extension Development Host]').join('').replace(/^[\\s-]+/, '');
+		}
+	})()`;
 	for (const request of requests) {
+		await evaluateIn(workbench.webSocketDebuggerUrl, untitle, false);
 		const picture = await cdp(workbench.webSocketDebuggerUrl, 'Page.captureScreenshot', { format: 'png' });
+		// Where the side bar, the editor area and the panel are in the picture: the pictures of the docs are cut
+		// from these, not from coordinates guessed for one window size.
+		const layout = await evaluateIn(
+			workbench.webSocketDebuggerUrl,
+			`JSON.stringify(Object.fromEntries(['sidebar', 'editor', 'panel'].map((part) => { const e = document.querySelector('.part.' + part); const r = e && e.offsetParent !== null ? e.getBoundingClientRect() : null; return [part, r && { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }]; })))`,
+			false,
+		);
+		if (layout) writeFileSync(join(shots, request.replace(/\.request$/, '.layout.json')), layout);
 		rmSync(join(shots, request), { force: true });
 		if (picture?.data) writeFileSync(join(shots, request.replace(/\.request$/, '.png')), Buffer.from(picture.data, 'base64'));
 	}
@@ -263,11 +284,38 @@ async function runInputs(targets) {
 	workbench.close();
 }
 
+// The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
+// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture (the
+// maintainer, 2026-11-29). DevTools' Browser.setWindowBounds, which the video capture used, does
+// nothing in VS Code's Electron (measured 2026-11-29: no bounds came back and the pictures stayed
+// 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.
+const WINDOW = { width: 1920, height: 1200 };
+let sized = false;
+async function sizeWindow(targets) {
+	if (sized || !targets.some((target) => target.type === 'page' && target.url.startsWith('vscode-file://'))) return;
+	sized = true;
+	if (process.platform !== 'win32') return;
+	const script = [
+		'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }\'',
+		'[W]::SetProcessDPIAware() | Out-Null',
+		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
+		'[W]::ShowWindow($h, 9) | Out-Null',
+		`[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, ${WINDOW.width}, ${WINDOW.height}, 4)`,
+	].join('; ');
+	try {
+		const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+		console.log(`test: window ${WINDOW.width}x${WINDOW.height}: ${out}`);
+	} catch (error) {
+		console.log(`test: window not resized: ${error.message}`);
+	}
+}
+
 let running = true;
 (async () => {
 	while (running) {
 		try {
 			const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+			await sizeWindow(targets);
 			await takeRequestedShots(targets);
 			await runInputs(targets);
 			for (const target of targets) {

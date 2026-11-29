@@ -25,8 +25,10 @@ import { parseSnippet, setSnippetTags } from '../shared/snippet';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
 import type { ControlsState, FromControls } from '../shared/controls';
-import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, previewPlan } from '../shared/preview';
+import type { GalleryTab } from '../shared/gallery';
+import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
+import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
 export const INDEX_FILE = 'strdltn.index.json';
@@ -39,8 +41,8 @@ export interface BrowserActions {
 	playing(): boolean;
 	/** Play, Stop or BPM of Music Controls, for the song the Mixer shows. */
 	control(message: FromControls): void;
-	/** `bare` goes in instead when the cursor is inside a string. */
-	insert(text: string, bare?: string, argument?: InsertArgument): Promise<void>;
+	/** `bare` goes in instead when the cursor is inside a string. `bank` adds/updates `.bank("...")` inside `s("...")`. */
+	insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): Promise<void>;
 	/** As insert, and a cached firmware's `firmware('<url>')` line at the top of the song when it has none. */
 	insertFirmware(text: string, bare: string, url?: string): Promise<void>;
 	/** Inserts a real FM-1 hardware MIDI profile line plus its `midimaps(...)` definition. */
@@ -67,6 +69,8 @@ export interface BrowserActions {
 	previewMidi(portHint: string, durationMs: number): Promise<string | undefined>;
 	/** FM-1 Synths is in sight: read the hub's list and make the pictures that are missing. */
 	wantFirmware(): void;
+	/** Opens the optional Full-Screen Synths Gallery editor tab (UX-10). */
+	openGallery?(tab?: GalleryTab): void;
 }
 
 const FILTER_KEY = 'strdltn.browserFilter';
@@ -103,8 +107,13 @@ export class BrowserView {
 	private user: UserIndex = readUserIndex(undefined);
 	private preview: boolean;
 	private pushTimer?: ReturnType<typeof setTimeout>;
+	/** Listeners notified when catalog items or user tags change (e.g. Synths Gallery tab). */
+	private readonly itemsListeners = new Set<() => void>();
+	private readonly userListeners = new Set<(user: UserIndex) => void>();
 	/** Last item dragged from the Browser, so cross-webview drops work even if Chromium strips custom MIME data. */
-	private lastDrag?: { id: string; index?: number; at: number };
+	private lastDrag?: { id: string; index?: number; trim?: string; at: number };
+	/** Matches the end of a Browser drag with the pointer coming into a target: see src/shared/dropRelay.ts. */
+	private readonly relay = new DropRelay();
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -204,6 +213,73 @@ export class BrowserView {
 		return this.items;
 	}
 
+	/** Subscribes to catalog item rebuilds (used by the Full-Screen Synths Gallery tab). */
+	onDidChangeItems(listener: () => void): vscode.Disposable {
+		this.itemsListeners.add(listener);
+		return { dispose: () => this.itemsListeners.delete(listener) };
+	}
+
+	/** Subscribes to user index updates (colors, tags, saved searches). */
+	onDidChangeUser(listener: (user: UserIndex) => void): vscode.Disposable {
+		this.userListeners.add(listener);
+		return { dispose: () => this.userListeners.delete(listener) };
+	}
+
+	/** Current user index snapshot. */
+	userIndex(): UserIndex {
+		return this.user;
+	}
+
+	/** Returns all catalog items with firmware preview image URIs resolved for an arbitrary webview (e.g. Synths Gallery). */
+	itemsFor(webview: vscode.Webview): CatalogItem[] {
+		const mapped = Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()]));
+		return this.items.map((item) => {
+			if (item.kind !== 'firmware') return item;
+			const id = item.id.slice('firmware:'.length);
+			return mapped[id] ? { ...item, image: mapped[id] } : item;
+		});
+	}
+
+	/** Plays an item preview for an external webview (Synths Gallery), returning a PreviewPlan when standalone preview is needed. */
+	async playForWebview(id: string, webview: vscode.Webview, index?: number): Promise<PreviewPlan | undefined> {
+		const item = this.item(id);
+		if (!item?.sound) return undefined;
+		const variation = index ?? item.index ?? 0;
+		const bpm = this.controls?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
+		const duration = previewCycleSeconds({ bpm });
+		if (item.kind === 'firmware' && item.runtime === 'hardware') {
+			const fwId = item.id.slice('firmware:'.length);
+			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === fwId);
+			const sent = await this.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
+			if (sent) this.output.appendLine(`browser: preview ${item.label} -> MIDI ${sent}`);
+			else void vscode.window.setStatusBarMessage(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
+			return undefined;
+		}
+		if (this.actions.playing()) {
+			if (item.kind !== 'firmware' || item.index !== undefined) {
+				this.actions.preview(item.sound, variation);
+				return undefined;
+			}
+		}
+		if (item.kind === 'firmware') {
+			const fwId = item.id.slice('firmware:'.length);
+			const file = await this.actions.firmwareFile(fwId);
+			if (!file) return undefined;
+			if (item.runtime === 'fwsc') {
+				const emu = await this.actions.emuWasmFile();
+				if (!emu) return undefined;
+				const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'fm1-worklet.js')).toString();
+				return { kind: 'fm1', id: fwId, url: webview.asWebviewUri(file).toString(), emuUrl: webview.asWebviewUri(emu).toString(), workletUrl, bpm, duration };
+			}
+			const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'vibe-worklet.js')).toString();
+			return { kind: 'firmware', id: fwId, url: webview.asWebviewUri(file).toString(), workletUrl, bpm, duration };
+		}
+		const plan = previewPlan(this.sounds.find((sound) => sound.name === item.sound), variation);
+		if (plan) return { ...plan, duration };
+		this.actions.preview(item.sound, variation);
+		return undefined;
+	}
+
 	/** Stops any standalone preview playing in the Browser view. */
 	stopPreview(): void {
 		this.post({ type: 'stopPreview' });
@@ -220,19 +296,26 @@ export class BrowserView {
 	}
 
 	/** Resolves a dropped item by its MIME id, falling back to the last Browser drag within 15 seconds. */
-	resolveDrop(id?: string, index?: number): { item: CatalogItem; index?: number } | undefined {
+	resolveDrop(id?: string, index?: number): { item: CatalogItem; index?: number; trim?: string } | undefined {
 		if (id) {
+			const trim = this.lastDrag?.id === id ? this.lastDrag.trim : undefined;
 			this.lastDrag = undefined;
 			const item = this.item(id);
-			return item ? { item, index } : undefined;
+			return item ? { item, index, trim } : undefined;
 		}
 		if (this.lastDrag && Date.now() - this.lastDrag.at < 15000) {
 			const drag = this.lastDrag;
 			this.lastDrag = undefined;
 			const item = this.item(drag.id);
-			return item ? { item, index: drag.index } : undefined;
+			return item ? { item, index: drag.index, trim: drag.trim } : undefined;
 		}
 		return undefined;
+	}
+
+	/** The pointer came into a drop target (the Strudel editor, the Mixer's strips). `drop` does the drop there, if this ends a Browser drag. */
+	pointerEntered(drop: () => void): void {
+		if (!this.lastDrag) return this.relay.cancel();
+		this.relay.enter(drop);
 	}
 
 	async refresh(): Promise<void> {
@@ -253,7 +336,10 @@ export class BrowserView {
 		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem)];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
-		this.pushTimer = setTimeout(() => this.post({ type: 'items', items: this.items }), 150);
+		this.pushTimer = setTimeout(() => {
+			this.post({ type: 'items', items: this.items });
+			for (const listener of this.itemsListeners) listener();
+		}, 150);
 	}
 
 	/** The MIDI ports of the machine, from the MIDI bridge. Empty in a Codespace, where the host cannot see them. */
@@ -366,7 +452,7 @@ export class BrowserView {
 				}
 				if (item.kind === 'sound') {
 					const sound = soundCode(item, message.index);
-					if (sound) return this.actions.insert(sound.code, sound.name);
+					if (sound) return this.actions.insert(sound.code, sound.short ?? sound.name, undefined, sound.bank);
 					return;
 				}
 				// A device's name alone when the cursor is in a string: `.midi('|')`.
@@ -477,12 +563,22 @@ export class BrowserView {
 				if (message.action === 'stop') this.post({ type: 'stopPreview' });
 				return this.actions.control(message);
 			case 'tempo':
+			case 'limiter':
+			case 'seek':
 				return this.actions.control(message);
 			case 'dragItem':
-				this.lastDrag = { id: message.id, index: message.index, at: Date.now() };
+				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };
+				this.relay.start();
+				return;
+			case 'dragEnd':
+				// Let go inside the Browser: nothing is dropped, and nothing may be later.
+				if (!message.outside) this.lastDrag = undefined;
+				this.relay.end(message.outside);
 				return;
 			case 'openManual':
 				return void vscode.env.openExternal(vscode.Uri.parse(MANUAL_URL));
+			case 'openGallery':
+				return this.actions.openGallery?.(message.tab);
 			case 'log':
 				this.output.appendLine(`browser: ${message.message}`);
 				if (message.message.startsWith('preview:')) this.previews.push(message.message);
@@ -562,10 +658,12 @@ export class BrowserView {
 			this.user = readUserIndex(undefined);
 		}
 		this.post({ type: 'user', user: this.user });
+		for (const listener of this.userListeners) listener(this.user);
 	}
 
 	private async saveUser(): Promise<void> {
 		this.post({ type: 'user', user: this.user });
+		for (const listener of this.userListeners) listener(this.user);
 		const uri = this.indexUri();
 		if (!uri) return void (await this.context.workspaceState.update(INDEX_FILE, JSON.parse(writeUserIndex(this.user))));
 		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(writeUserIndex(this.user)));

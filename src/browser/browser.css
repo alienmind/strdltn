@@ -1,4 +1,5 @@
 /* The Browser view. Every color is a theme variable of VS Code, so it fits any theme. */
+@import '../shared/tokens.css';
 :root {
 	--row: 22px;
 	/* A firmware's row: its name, then its picture, 480 x 320 shown at 108 x 72. */
@@ -146,6 +147,85 @@ svg {
 .icon-button.on {
 	color: var(--vscode-focusBorder);
 	opacity: 1;
+}
+
+/* Two-column Ableton-style layout (Library/Reference on left, Results/Contents + Details on right) with narrow fallback. */
+.browser-columns {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.browser-columns .col-left,
+.browser-columns .col-right {
+	display: contents;
+}
+
+.browser-columns.split {
+	flex-direction: row;
+	border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, transparent));
+}
+
+.browser-columns.split .col-left {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	min-width: 110px;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.browser-columns.split .col-left.collapsed {
+	width: auto !important;
+	min-width: 0;
+}
+
+.browser-columns.split .col-right {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.browser-columns.split .col-right.collapsed {
+	flex: none;
+}
+
+.browser-columns.split .col-left .pane-reference.open {
+	max-height: 45%;
+}
+
+.browser-columns.split .col-left .pane-reference.open.grow {
+	max-height: none;
+}
+
+.col-splitter {
+	flex: none;
+	width: 5px;
+	cursor: col-resize;
+	position: relative;
+	background: transparent;
+}
+
+.col-splitter::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 2px;
+	width: 1px;
+	background: var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	transition: background 100ms ease, width 100ms ease;
+}
+
+.col-splitter:hover::after,
+.col-splitter.dragging::after {
+	left: 1px;
+	width: 3px;
+	background: var(--vscode-focusBorder, #3794ff);
 }
 
 /* The four panes: Controls, Library, Contents, Reference. Headers as VS Code draws the sections of a side bar.
@@ -352,9 +432,77 @@ svg {
 
 .chips {
 	flex: none;
+	padding: 0 2px 4px;
+}
+
+/* The Filter popup under the colorbar: every tag group, on demand (the maintainer, 2026-11-29). */
+.pane-controls > .pane-body {
+	position: relative;
+}
+
+.filter-pop {
+	position: absolute;
+	top: 100%;
+	left: 6px;
+	right: 6px;
+	z-index: 30;
+	max-height: min(60vh, 420px);
 	overflow-y: auto;
-	max-height: 30%;
-	padding: 0 8px 4px 8px;
+	padding: 6px 8px 8px;
+	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
+	border-radius: 6px;
+	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+	box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+}
+
+.filter-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-bottom: 4px;
+	margin-bottom: 2px;
+	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+}
+
+.filter-head .filter-title {
+	flex: 1;
+	font-weight: 600;
+}
+
+.chip.filter-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+	font: inherit;
+	font-size: 11px;
+}
+
+.chip.filter-button svg {
+	width: 12px;
+	height: 12px;
+}
+
+.chip.filter-button.open {
+	opacity: 1;
+	outline: 1px solid var(--vscode-focusBorder);
+}
+
+.active-tags {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 0 8px 6px 10px;
+}
+
+.chip.active-tag {
+	font: inherit;
+	font-size: 11px;
+}
+
+.chip.active-tag .tag-group {
+	opacity: .75;
 }
 
 .chip-group {
@@ -418,6 +566,202 @@ svg {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Removable category/group breadcrumb pill (`Drums > RolandTR909 x`). */
+.crumb {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	max-width: 60%;
+	padding: 0 5px;
+	height: 17px;
+	border-radius: 9px;
+	background: var(--vscode-badge-background, rgba(128, 128, 128, .25));
+	color: var(--vscode-badge-foreground, var(--vscode-foreground));
+	font-size: 10.5px;
+	white-space: nowrap;
+	overflow: hidden;
+}
+
+.crumb-part {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.crumb-part:hover {
+	text-decoration: underline;
+}
+
+.crumb-sep {
+	opacity: 0.6;
+}
+
+.crumb-group {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.crumb-clear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 13px;
+	height: 13px;
+	margin-left: 1px;
+	border-radius: 50%;
+	font-size: 12px;
+	line-height: 1;
+	opacity: 0.8;
+}
+
+.crumb-clear:hover {
+	opacity: 1;
+	background: rgba(255, 255, 255, .18);
+}
+
+/* Animated mini-EQ indicator on the row currently previewing. */
+.row.previewing .label {
+	color: var(--strdltn-play, #3fb950);
+	font-weight: 600;
+}
+
+.mini-eq {
+	display: inline-flex;
+	align-items: flex-end;
+	gap: 1.5px;
+	height: 11px;
+	flex: none;
+	margin-left: 2px;
+}
+
+.mini-eq i {
+	display: block;
+	width: 2px;
+	height: 4px;
+	border-radius: 1px;
+	background: var(--strdltn-play, #3fb950);
+	animation: mini-eq-bounce 0.65s ease-in-out infinite alternate;
+}
+
+.mini-eq i:nth-child(2) {
+	animation-delay: 0.18s;
+	animation-duration: 0.5s;
+}
+
+.mini-eq i:nth-child(3) {
+	animation-delay: 0.34s;
+	animation-duration: 0.72s;
+}
+
+@keyframes mini-eq-bounce {
+	from { height: 2px; }
+	to { height: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mini-eq i {
+		animation: none;
+		height: 7px;
+	}
+}
+
+/* 40px zoomable waveform with live playhead and draggable .begin() / .end() trim handles in .details. */
+.waveform-box {
+	--wf-accent: var(--vscode-charts-blue, #3794ff);
+	margin: 4px 0 6px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.waveform-meta {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 10.5px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.waveform-info {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.waveform-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	flex: none;
+}
+
+.waveform-wrap {
+	position: relative;
+	height: 40px;
+	border-radius: 4px;
+	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	background: var(--strdltn-surface-recessed);
+	overflow: hidden;
+}
+
+.waveform {
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: pointer;
+}
+
+.trim-handle {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 10px;
+	margin-left: -5px;
+	cursor: ew-resize;
+	z-index: 2;
+}
+
+.trim-handle::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 4px;
+	width: 2px;
+	background: #e5a00d;
+}
+
+.trim-handle::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 1px;
+	width: 8px;
+	height: 8px;
+	border-radius: 0 0 2px 2px;
+	background: #e5a00d;
+}
+
+.trim-handle.right::after {
+	top: auto;
+	bottom: 0;
+	border-radius: 2px 2px 0 0;
+}
+
+.trim-handle:hover::before,
+.trim-handle.dragging::before,
+.trim-handle:hover::after,
+.trim-handle.dragging::after {
+	background: #ffd166;
 }
 
 .resultbar .elsewhere {
@@ -721,9 +1065,10 @@ svg {
 	background: #000;
 }
 
+/* Shown on hover or on the picked row only: always there, they crowded the names of a narrow Library. */
 .nav-row .info-btn {
 	flex: none;
-	display: inline-flex;
+	display: none;
 	align-items: center;
 	justify-content: center;
 	width: 15px;
@@ -735,6 +1080,11 @@ svg {
 	color: var(--vscode-descriptionForeground);
 	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .45));
 	opacity: 0.7;
+}
+.nav-row:hover .info-btn,
+.nav-row.active .info-btn,
+.nav-row:focus-within .info-btn {
+	display: inline-flex;
 }
 .nav-row .info-btn:hover { opacity: 1; color: var(--vscode-foreground); border-color: var(--vscode-focusBorder); }
 
@@ -889,28 +1239,118 @@ svg {
 	white-space: nowrap;
 }
 
-/* Music Controls in the top Controls pane: transport row, then song + centered BPM row. */
+/* Beat-Synced Transport HUD in the top Controls pane (`UX-2`). */
 .controls {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
-	padding: 6px 8px 2px;
+	padding: 6px 8px 4px;
 }
 
 .controls-transport {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 4px;
+	justify-content: space-between;
+	gap: 5px;
 }
 
-.controls-meta {
-	display: grid;
-	grid-template-columns: 1fr auto 1fr;
+.transport-pill {
+	display: inline-flex;
 	align-items: center;
+	gap: 2px;
+	padding: 2px 3px;
+	border-radius: 6px;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .3));
+	box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4);
+}
+
+.transport-utils {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.controls-hud {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	gap: 6px;
 	width: 100%;
+}
+
+.beat-hud {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .28));
+}
+
+.beat-hud .bar-beat {
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	color: var(--vscode-descriptionForeground);
+}
+
+.beat-hud.active .bar-beat {
+	color: var(--vscode-foreground);
+}
+
+.beat-dots {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.beat-dot {
+	display: block;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: rgba(128, 128, 128, .3);
+	transition: background 60ms linear, box-shadow 60ms linear;
+}
+
+.beat-dot.lit {
+	background: var(--vscode-charts-blue, #3794ff);
+	box-shadow: 0 0 5px var(--vscode-charts-blue, #3794ff);
+}
+
+.beat-dot.downbeat.lit {
+	background: var(--strdltn-play);
+	box-shadow: 0 0 6px var(--strdltn-play);
+}
+
+.controls-status {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+}
+
+.status-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	flex: none;
+	background: rgba(128, 128, 128, .45);
+}
+
+.status-dot.play {
+	background: var(--strdltn-play);
+	box-shadow: 0 0 5px var(--strdltn-play);
+}
+
+.status-dot.err {
+	background: var(--strdltn-rec);
+	box-shadow: 0 0 5px var(--strdltn-rec);
 }
 
 .controls .song {
@@ -923,18 +1363,83 @@ svg {
 	min-width: 0;
 }
 
-.controls-meta .bpm {
-	justify-self: center;
+.arrange-bar {
+	position: relative;
+	height: 15px;
+	border-radius: 3px;
+	overflow: hidden;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .3));
+	cursor: pointer;
 }
 
-/* Play green, Stop a red square, as asked by the maintainer; fixed colors, the same in every theme. */
+.arrange-progress {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 0%;
+	background: color-mix(in srgb, var(--strdltn-play) 28%, transparent);
+	border-right: 1.5px solid var(--strdltn-play);
+	pointer-events: none;
+}
+
+.arrange-sections {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	height: 100%;
+}
+
+.arrange-seg {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	padding: 0 3px;
+	font-size: 9.5px;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.arrange-seg + .arrange-seg {
+	border-left: 1px solid rgba(128, 128, 128, .25);
+}
+
+.arrange-seg:hover {
+	color: var(--vscode-foreground);
+	background: rgba(255, 255, 255, .06);
+}
+
+/* Play green, Stop a red square, fixed colors across themes. */
 .controls button {
 	display: grid;
 	place-items: center;
 	width: 24px;
 	height: 22px;
-	border-radius: 3px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	border-radius: 4px;
+	border: 1px solid transparent;
+}
+
+.transport-utils button {
+	border-color: var(--vscode-panel-border, rgba(128, 128, 128, .3));
+}
+
+.controls button.lim-btn {
+	width: auto;
+	padding: 0 5px;
+	font-size: 9.5px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: var(--vscode-descriptionForeground);
+}
+
+.controls button.lim-btn.on {
+	background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent);
+	border-color: var(--strdltn-mute);
+	color: var(--strdltn-mute);
 }
 
 .controls button:hover:not(:disabled) {
@@ -947,31 +1452,25 @@ svg {
 }
 
 .controls .play {
-	color: #3fb950;
+	color: var(--strdltn-play);
 }
 
 .controls .play.on {
 	background: rgba(63, 185, 80, .25);
-	border-color: #3fb950;
+	border-color: var(--strdltn-play);
 }
 
 .controls .stop {
-	color: #f14c4c;
+	color: var(--strdltn-rec);
 }
 
 .controls .record {
-	color: #f14c4c;
-	margin-left: 4px;
+	color: var(--strdltn-rec);
 }
 
-.controls .record+.record {
-	margin-left: 0;
-}
-
-/* Record while it records: lit, as the play button is while it plays. */
 .controls .record.on {
 	background: rgba(241, 76, 76, .25);
-	border-color: #f14c4c;
+	border-color: var(--strdltn-rec);
 	animation: recording 1s steps(2) infinite;
 }
 
@@ -979,11 +1478,6 @@ svg {
 	50% {
 		background: transparent;
 	}
-}
-
-/* Render: the arrow down. It pulses while the render is made. */
-.controls .render {
-	margin-left: 4px;
 }
 
 .controls .render.busy {
@@ -996,30 +1490,55 @@ svg {
 	}
 }
 
-.controls .undo {
-	margin-left: 4px;
-}
-
 .bpm {
-	display: flex;
-	gap: 4px;
+	display: inline-flex;
+	gap: 3px;
 	align-items: center;
 	font-size: 11px;
 	font-weight: 600;
 	color: var(--vscode-descriptionForeground);
 }
 
+.controls button.tap-btn {
+	width: auto;
+	height: 20px;
+	padding: 0 5px;
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	border-radius: 3px;
+	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .3));
+	color: var(--vscode-descriptionForeground);
+}
+
+.controls button.tap-btn:hover {
+	color: var(--vscode-foreground);
+	border-color: var(--vscode-focusBorder, #3794ff);
+}
+
+.controls button.tap-btn.tap-flash {
+	background: var(--vscode-focusBorder, #3794ff);
+	color: #fff;
+	border-color: var(--vscode-focusBorder, #3794ff);
+}
+
 .bpm input {
-	width: 52px;
+	width: 50px;
 	font: inherit;
 	font-family: var(--vscode-editor-font-family, monospace);
+	font-variant-numeric: tabular-nums;
 	font-size: 12px;
 	color: var(--vscode-input-foreground);
 	background: var(--vscode-input-background);
 	border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, .35));
-	border-radius: 2px;
+	border-radius: 3px;
 	padding: 1px 4px;
 	text-align: right;
+	cursor: ns-resize;
+}
+
+.bpm input:focus {
+	cursor: text;
 }
 
 .bpm input.default {
@@ -1044,4 +1563,26 @@ svg {
 .manual-link:hover {
 	text-decoration: underline;
 	color: var(--vscode-textLink-activeForeground, #3794ff);
+}
+
+.info-btn.gallery-btn {
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+}
+
+.info-btn.gallery-btn svg {
+	width: 11px;
+	height: 11px;
+}
+
+.resultbar .gallery-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.resultbar .gallery-open svg {
+	width: 12px;
+	height: 12px;
 }

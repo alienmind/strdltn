@@ -24,7 +24,8 @@ export type WalkthroughProps = {
 
 const VOICE_DELAY = 0.3;
 // The scene's own sound: up where nobody speaks, down under the voice, with 0.3 s ramps.
-const SOUND = { open: 0.85, underVoice: 0.25 };
+// Under the voice a little lower since the voice was brought up (2026-11-29).
+const SOUND = { open: 0.85, underVoice: 0.18 };
 
 const Title = ({ frames }: { frames: number }) => {
   const frame = useCurrentFrame();

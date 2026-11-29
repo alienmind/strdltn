@@ -23,7 +23,8 @@ export type PromoProps = {
 export const VOICE_DELAY = 0.3; // seconds of picture before the line starts
 // The song's level: up in the open and on the end card, down under the voice. A sidechain without analysis: the
 // composition knows when each line starts and ends, so the volume is a function of time with 0.25 s ramps.
-const MUSIC = { open: 0.8, underVoice: 0.22 };
+// Under the voice a little lower since the voice was brought up (2026-11-29): the words on top, the song still there.
+const MUSIC = { open: 0.8, underVoice: 0.15 };
 
 export const Promo = ({ scenes }: PromoProps) => {
   const { fps, durationInFrames } = useVideoConfig();

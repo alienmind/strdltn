@@ -4,10 +4,10 @@
   "recording": "walkthrough",
   "song": "demo.strudel",
   "notes": [
-    "The viewer knows Strudel: nothing explains it and no song is written from scratch. Every scene uses demo.strudel, playing.",
+    "The viewer knows Strudel: nothing explains it and no song is written from scratch. Two songs take turns: demo.strudel for 01-03, 06-07 and 10, the acid techno example (examples/02-acid-techno.strudel) for 04-05 and 08-09. The walkthrough is one take: the song plays on across the scenes and a switch of song happens on camera.",
     "Narration is plain: it names the feature and says what it does. No jokes, no opinions.",
     "(pause) in a voice line: a beat of music with no voice.",
-    "Every edit a scene makes to demo.strudel (a color, a cable, an effect) is undone before the next scene.",
+    "Every edit a scene makes to its song (a color, a cable, an effect) is undone before the next scene.",
     "Not shown, because they do not work there: dropping from the Browser into the native text editor, and clicking M/S badges in the native editor.",
     "Use OBERVAVE (WASM) for the synth scene; a heavy .fwsc firmware can be too slow in VS Code."
   ],
@@ -63,7 +63,7 @@
     {
       "id": "04-browser",
       "title": "The Browser",
-      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. Click the song's bar to jump to that point. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Faders view as a new part.",
+      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Faders view as a new part.",
       "screen": "The Browser in the side bar: Controls, Library, previews, search, Filter popup, colors, a trimmed sample dragged into the song, a drum dragged into the song, a synth dragged onto the Faders view.",
       "steps": [
         "Hover play, stop, record and render; hover the bar and beat counter.",

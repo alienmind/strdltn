@@ -1655,14 +1655,14 @@ whether the editor holds the same, and whether the file kept its line endings.
   bundle the official `fm1-live` JIT binary into `bin/<target>/` and builds a platform-specific
   `strdltn-<version>-<target>.vsix`.
 - `release` (on tags `v*`): verifies the tag matches `package.json`, creates a GitHub release
-  with all `.vsix` files and `strdltn-manual.pdf`, and publishes to the VS Code Marketplace
-  when `VSCE_PAT` is configured.
+  with all `.vsix` files and `strdltn-manual.pdf`, and publishes the universal `.vsix` alone to
+  the VS Code Marketplace (publisher `alienmind`) when the repository has the secret `VSCE_PAT`.
 
 The integration test does not run in CI yet.
 
 ## Codespaces
 
-The extension is not on the Marketplace, so a devcontainer installs the `.vsix` itself.
+The extension is on the Marketplace as `alienmind.strdltn` since 0.6.0 (published by hand), but the devcontainers still install the `.vsix` from a GitHub release themselves; installing by id is in `doc/TODO.md`.
 
 | File | For | Gets the extension from |
 |---|---|---|

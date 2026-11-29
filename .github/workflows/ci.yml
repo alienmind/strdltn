@@ -117,14 +117,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf --title "$GITHUB_REF_NAME" --generate-notes
       # Runs only once the repository has a VSCE_PAT secret. The `publisher` in
-      # package.json must be the Marketplace publisher that the token belongs to.
+      # package.json (alienmind) must be the Marketplace publisher that the token belongs to.
+      # Only the universal .vsix goes to the Marketplace (the maintainer, 2026-11-29): it
+      # plays everything, and downloads fm1-live the first time Run Native is clicked. The
+      # four platform .vsix with fm1-live inside stay on the GitHub release. vsce is the
+      # version of pnpm-lock.yaml.
       - name: Publish to the VS Code Marketplace
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         if: env.VSCE_PAT != ''
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for target in win32-x64 darwin-arm64 linux-x64 linux-arm64; do
-            npx --yes @vscode/vsce publish --packagePath "release-artifacts/strdltn-${version}-${target}.vsix"
-          done
-          npx --yes @vscode/vsce publish --packagePath "release-artifacts/strdltn-${version}.vsix"
+          npx --yes @vscode/vsce@4.1.1 publish --packagePath "release-artifacts/strdltn-${version}.vsix"

@@ -24,6 +24,8 @@ export type ToFm1Worklet =
 
 export type FromFm1Worklet =
 	| { t: 'ready' }
+	/** The firmware made its first audio: boot is over and a note now sounds. Boot takes up to MAX_BOOT_QUANTA. */
+	| { t: 'playing' }
 	| { t: 'overload'; message: string }
 	| { t: 'error'; message: string };
 
@@ -189,6 +191,7 @@ class Fm1Processor extends AudioWorkletProcessor {
 			rightOut?.fill(0);
 			if (have > 0) {
 				this.playing = true;
+				this.port.postMessage({ t: 'playing' } satisfies FromFm1Worklet);
 				this.budget = (this.mhz * 1e6 * 1.2 * n) / (sampleRate || 48000);
 				this.overrunRing.fill(0);
 				this.overrunPos = 0;

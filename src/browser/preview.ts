@@ -268,10 +268,18 @@ export async function playPreview(plan: PreviewPlan, log: (message: string) => v
 			};
 			activeStop = stop;
 
-			await new Promise<void>((resolveReady, rejectReady) => {
+			// A firmware boots over many audio blocks after `ready` (up to about 4 s), and a note sent
+			// before its first audio is lost. The preview used to send its note 50 ms after `ready`
+			// and fade out 2 s later, so a slow boot played nothing. Now the note waits for `playing`.
+			await new Promise<void>((resolvePlaying, rejectBoot) => {
 				node.port.onmessage = (event: MessageEvent<FromFm1Worklet>) => {
-					if (event.data.t === 'ready') resolveReady();
-					else rejectReady(new Error(event.data.message));
+					const msg = event.data;
+					if (msg.t === 'playing') resolvePlaying();
+					else if (msg.t === 'overload' || msg.t === 'error') {
+						log(`preview: fm1:${plan.id} ${msg.t}: ${msg.message}`);
+						rejectBoot(new Error(msg.message));
+						disposeNow();
+					}
 				};
 				node.port.postMessage({ t: 'boot', wasm: emu.slice(0), pkg: pkg.slice(0) } satisfies ToFm1Worklet);
 			});

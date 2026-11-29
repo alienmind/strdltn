@@ -366,12 +366,13 @@ try {
 		for (const want of readdirSync(signals).filter((f) => f.endsWith('.click'))) {
 			const body = JSON.parse(readFileSync(join(signals, want), 'utf8'));
 			rmSync(join(signals, want));
-			// A knob button left of the line that holds `text`, in the Strudel editor's gutter.
+			// The C (MIDI Capture) button left of the line that holds `text`, in the Strudel editor's gutter (it was the knob
+			// button, `.strdltn-knob`, before the M / S / C line actions).
 			const at = await inWebview(`(doc) => {
 				const line = [...doc.querySelectorAll('.cm-line')].find((l) => l.textContent.includes(${JSON.stringify(body.text)}));
 				if (!line) return null;
 				const y = line.getBoundingClientRect();
-				const knob = [...doc.querySelectorAll('.strdltn-knob')].find((k) => { const r = k.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (y.top + y.height / 2)) < y.height / 2; });
+				const knob = [...doc.querySelectorAll('.strdltn-act-c')].find((k) => { const r = k.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (y.top + y.height / 2)) < y.height / 2; });
 				return knob ? knob.getBoundingClientRect() : null;
 			}`, state.wb);
 			if (at) await moveAndClick(state.wb, at);

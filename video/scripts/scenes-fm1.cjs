@@ -127,9 +127,16 @@ exports.list = [
 				},
 			]);
 		},
+		// The gallery and the screen are webview tabs; the song is a custom editor tab. Closing "the active editor"
+		// closed the song when the screen had gone first: the song stopped and the rest of the take was silent
+		// (2026-11-29). Only the webview tabs are closed, and the song comes back to the front, playing.
 		after: async (ctx) => {
+			const { vscode } = ctx;
 			await ctx.key('Escape');
-			await ctx.cmd('workbench.action.closeActiveEditor');
+			const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputWebview);
+			if (tabs.length) await vscode.window.tabGroups.close(tabs);
+			await ctx.open();
+			if (!ctx.api.sessions().some((s) => s.uri === ctx.uri.toString() && s.started)) await ctx.play();
 			await ctx.cmd('workbench.action.focusActiveEditorGroup');
 		},
 	},
@@ -304,7 +311,10 @@ exports.list = [
 					await sleep(800);
 				},
 				async () => {
-					await cmd('workbench.action.closeActiveEditor');
+					// Every tab but the song's: Settings, never the song itself (see 03).
+					const song = ctx.uri.toString();
+					const others = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => !(t.input instanceof vscode.TabInputCustom && t.input.uri.toString() === song));
+					if (others.length) await vscode.window.tabGroups.close(others);
 					await api.browserShow({ category: 'fm1', query: 'shrub', chips: [], group: undefined });
 					await zoom({ region: 'sidebar' }, 0);
 					await sleep(600);

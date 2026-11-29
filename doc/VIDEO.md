@@ -153,7 +153,8 @@ sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song
 the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
 
-`video/scripts/showcase.mjs` (the runner, outside VS Code) and `video/scripts/showcase-driver.cjs` (inside it) make
+`pnpm showcase` at the repository root records the take and renders it, in one go (needs loopMIDI with the port
+`loopMIDI Port`, and plays the song aloud). `video/scripts/showcase.mjs` (the runner, outside VS Code) and `video/scripts/showcase-driver.cjs` (inside it) make
 the take into `tmp/showcase/`; `video/src/Showcase.tsx` puts it together (`pnpm render:showcase`). Published on
 2026-11-28: a 1280x720 copy for the web (21 MB, from the 137 MB render, with Remotion's bundled `ffmpeg.exe`:
 `-vf scale=1280:-2 -c:v libx264 -preset slow -crf 25 -c:a aac -b:a 160k -movflags +faststart`) is the asset

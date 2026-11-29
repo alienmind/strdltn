@@ -8,6 +8,7 @@ import { type FirmwareCache, scanFirmware } from './firmware';
 import { scanSamples } from './samples';
 import { isMidiMessage, type MidiBridge } from './midi';
 import type { InsertArgument } from '../shared/context';
+import type { ActivityReport } from '../shared/arrangement';
 import type { DeviceInfo, DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
 
@@ -47,6 +48,12 @@ export interface SessionHost {
 	onWantEmuWasm?(): Promise<vscode.Uri | undefined>;
 	/** Live scheduler clock snapshot while playing, for the Browser Transport HUD. */
 	onClock?(document: vscode.TextDocument, clock: { cycle: number; cps: number; at: number }): void;
+	/** What each part plays in each bar, after an evaluation, for the Arrangement view. */
+	onActivity?(document: vscode.TextDocument, report: ActivityReport): void;
+	/** A launch of a section: queued, landed on its bar, or dropped. */
+	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
+	/** Whether the Arrangement view is open, sent when a webview becomes ready. */
+	activityWanted?(): boolean;
 	/** Initial Master safety limiter state sent when a webview becomes ready. */
 	limiterEnabled?(): boolean;
 }
@@ -201,6 +208,20 @@ export class Session {
 		if (this.ready) this.post({ type: 'seek', cycle });
 	}
 
+	private activityWanted = false;
+
+	/** The Arrangement view is open: the engine samples its parts after each evaluation. */
+	wantActivity(on: boolean): void {
+		if (this.activityWanted === on) return;
+		this.activityWanted = on;
+		if (this.ready) this.post({ type: 'activity', on });
+	}
+
+	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
+	launch(section: number): void {
+		if (this.ready) this.post({ type: 'launch', section });
+	}
+
 	private packsTimer: ReturnType<typeof setTimeout> | undefined;
 	/** After an edit, wait until the typing stops. A half typed `samples('github:...` is not a pack. */
 	private sendPacksSoon(): void {
@@ -311,6 +332,8 @@ export class Session {
 				this.writes = new DocumentWrites(this.sync.text);
 				this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings() });
 				if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
+				this.activityWanted = !!this.host.activityWanted?.();
+				if (this.activityWanted) this.post({ type: 'activity', on: true });
 				this.ready = true;
 				this.host.onState(this);
 				void this.sendPacks();
@@ -364,6 +387,14 @@ export class Session {
 			case 'clock':
 				this.host.onClock?.(this.document, { cycle: message.cycle, cps: message.cps, at: message.at });
 				break;
+			case 'activity':
+				this.host.onActivity?.(this.document, message.report);
+				break;
+			case 'jump': {
+				const { type: _type, ...jump } = message;
+				this.host.onJump?.(this.document, jump);
+				break;
+			}
 			case 'sliderLive':
 				this.host.onSliderLive?.(this.document, message.from, message.value);
 				break;

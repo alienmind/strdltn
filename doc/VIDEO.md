@@ -243,6 +243,21 @@ on the song with the Library on screen (the driver opens it and folds Contents o
 click in the code and Play. The title bar loses its "[Extension Development Host]" text from the first frame
 (`UNTITLE`). The v0.6.0 asset `strdltn-showcase.mp4`: 3 min 15 s, 1280x800, 17 MB, from a 98 MB 1920x1200 render.
 
+### The three videos of v0.6.0 (2026-11-29)
+
+All three are assets of the release v0.6.0, captured with the screen grab (`gdigrab`, 30 fps, x264) with the screen
+unlocked: `strdltn-showcase.mp4` (3 min 15 s, 1280x800, 17 MB), `strdltn-promo.mp4` (1 min 5 s, 1280x720, 9 MB) and
+`strdltn-walkthrough.mp4` (4 min 41 s, 1280x720, 32 MB). Voices from ElevenLabs, kept in `tmp/<recording>/voice/`
+with their per-line cache, so a retake of the picture spends no credits. The capture plays a copy of `music/` with the
+demo's Hydra block commented out (it hid the code); the Visuals scenes start the native editor's stage before they
+record, because the stage brings the Faders view forward a few seconds after Play. Known flaws: the per-line scopes in
+the editor are flat, because the song's last line `all(x=>x.fft(4).scope(...))` sends every note to analyser 1 (see
+the drawer, "Per-chain scopes from the analysers"); in the walkthrough's synths scene the effect typed on the `$fm:`
+line was not confirmed (`03 fm line: false` in the driver log). Before the screen grab, the driver had a line break
+inside a string (`split('
+')`), which crashed it on load and closed VS Code at once: the "VS Code never opened" of
+the first attempts.
+
 ## Walkthrough
 
 A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Faders view, the synths and the Browser in

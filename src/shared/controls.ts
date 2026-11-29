@@ -100,6 +100,16 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 	try {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as any;
+		// Top-level lists of plain numbers by name: `const BARS = [10, 16, 16, 8]`, the bar counts our songs spread
+		// into `arrange(...BARS.map((bars, i) => [bars, ...]))` (music/demo.strudel).
+		const numberLists = new Map<string, { values: number[]; at: number }>();
+		for (const statement of program.body ?? []) {
+			if (statement.type !== 'VariableDeclaration') continue;
+			for (const declarator of statement.declarations ?? []) {
+				const values = numberList(declarator.init);
+				if (declarator.id?.type === 'Identifier' && values) numberLists.set(declarator.id.name, { values, at: statement.start });
+			}
+		}
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		// `inList`: the node sits in a list. An `arrange()` there is a value that changes over the song (a filter
 		// sweep in a list of values, as `PAD_CUTOFF` in demo.strudel), not the song's sections: the Transport bar
@@ -109,7 +119,16 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 			if (!inList && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
 				const found: ArrangementSection[] = [];
 				let cursor = 0;
-				for (const arg of node.arguments ?? []) {
+				const spread = spreadBars(node, numberLists);
+				if (spread) {
+					const names = sectionNames(code, spread.at);
+					spread.values.forEach((cycles, i) => {
+						if (!Number.isFinite(cycles) || cycles <= 0) return;
+						found.push({ label: names[i] ?? `S${found.length + 1}`, start: cursor, cycles });
+						cursor += cycles;
+					});
+				}
+				for (const arg of spread ? [] : (node.arguments ?? [])) {
 					if (arg?.type !== 'ArrayExpression' || !arg.elements?.length) continue;
 					const first = arg.elements[0];
 					const cycles = first?.type === 'Literal' && typeof first.value === 'number' ? first.value : undefined;
@@ -154,4 +173,73 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
 	}
 	return { sections: [] };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyNode = any;
+
+/** `[10, 16, 8]`: the numbers of a list of plain positive numbers, or undefined. */
+function numberList(node: AnyNode): number[] | undefined {
+	if (node?.type !== 'ArrayExpression' || !node.elements?.length) return undefined;
+	const values: number[] = [];
+	for (const element of node.elements) {
+		if (element?.type !== 'Literal' || typeof element.value !== 'number') return undefined;
+		values.push(element.value);
+	}
+	return values;
+}
+
+/**
+ * `arrange(...BARS.map(...))` or `arrange(...[8, 16].map(...))`: the bar counts of each section, and where the list is
+ * written (its section names are in a comment above it). The callback is not read: our songs give each section its
+ * own entry of every part's list, and the section is what the bar count says.
+ */
+function spreadBars(call: AnyNode, lists: Map<string, { values: number[]; at: number }>): { values: number[]; at: number } | undefined {
+	const args = call.arguments ?? [];
+	if (args.length !== 1 || args[0]?.type !== 'SpreadElement') return undefined;
+	const mapped = args[0].argument;
+	if (mapped?.type !== 'CallExpression' || mapped.callee?.type !== 'MemberExpression' || mapped.callee.property?.name !== 'map') return undefined;
+	const source = mapped.callee.object;
+	if (source?.type === 'Identifier') return lists.get(source.name);
+	const values = numberList(source);
+	return values && { values, at: call.start };
+}
+
+/** `0 INTRO`, `8 FINAL DROP`: an index, then a name in capitals of one or more words, ended by the next index or the line. */
+const NAME_ENTRY = /(?:^|\s)(\d{1,3})\s+([A-Z][A-Z0-9_-]*(?: [A-Z][A-Z0-9_-]*)*)(?=\s+\d|\s*$)/g;
+
+/**
+ * Section names from a comment that lists them by index, as our songs do above their bar counts:
+ *
+ *     //   0 COUNTDOWN  1 INTRO  2 VERSE  3 BUILD  4 DROP  5 ACID  6 BREAKDOWN  7 MELODIC
+ *     //   8 FINAL DROP  9 OUTRO  10 SILENCE  11 END
+ *
+ * A run of `//` lines is one list. The list taken is the last one before `before` (the bar counts) whose indices run
+ * 0, 1, 2... (or 1, 2, 3...) with at least two names; the first such list after it otherwise. Prose in capitals after a
+ * number ("4 DROP closes") is not a name: a name ends at the next index or the end of the line.
+ */
+export function sectionNames(code: string, before: number): string[] {
+	const lists: { names: string[]; end: number }[] = [];
+	let entries: [number, string][] = [];
+	let end = 0;
+	const close = () => {
+		if (entries.length >= 2) {
+			const first = entries[0][0];
+			if ((first === 0 || first === 1) && entries.every(([index], i) => index === first + i)) lists.push({ names: entries.map(([, name]) => name), end });
+		}
+		entries = [];
+	};
+	let offset = 0;
+	for (const line of code.split('\n')) {
+		const comment = /^\s*\/\/(.*)$/.exec(line)?.[1];
+		if (comment === undefined) close();
+		else {
+			for (const match of comment.matchAll(NAME_ENTRY)) entries.push([Number(match[1]), match[2]]);
+			end = offset;
+		}
+		offset += line.length + 1;
+	}
+	close();
+	const above = lists.filter((list) => list.end < before).at(-1);
+	return (above ?? lists.find((list) => list.end >= before))?.names ?? [];
 }

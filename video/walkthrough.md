@@ -1,19 +1,19 @@
 # Walkthrough video: script
 
-A long tour of [str]dltn Live[code], about 13 minutes in 12 chapters, written to be read
-aloud: by a text-to-speech voice, or by the maintainer into a microphone. Each chapter is a
-separate recording, so one can be redone alone. Draft 4, 2026-11-29.
+A tour of [str]dltn Live[code], about 9 minutes in 10 chapters, written to be read aloud: by
+a text-to-speech voice, or by the maintainer into a microphone. Each chapter is a separate
+recording, so one can be redone alone. Draft 6, 2026-11-29.
 
-The tour is a story, not a list: we build one track from an empty file, and every feature
-turns up when the track needs it. The finished demo song opens and closes the video.
+The viewer knows Strudel. The tour does not explain it and does not write a song: everything
+is shown on `demo.strudel`, playing. The three main features come first and in detail (the
+Mixer, the synths, the Browser); the rest follows, shorter.
 
 How to read this file:
 
 - **Screen** is what the capture shows while the line is spoken. **Say** is the narration.
-- The narration is speech: short sentences, "you" and "I", contractions, a bit of fun. It
-  says what a feature is good for, not every button it has; the buttons are in **Screen**.
-  Change any wording that does not sound like you; keep the order of the screen actions.
-- Pauses are marked `(pause)`. Let the music play there: it is part of the demo.
+- The narration is plain: it names the feature and says what it does, in short sentences.
+  No jokes, no opinions, no explaining why it is useful. The details are on screen.
+- Pauses are marked `(pause)`. Let the music play there.
 - Times are a guide at about 140 words a minute, plus the pauses.
 - The capture window is 1920x1200 with the [str]dltn Browser open in the side bar, as the
   integration test sets it up (see "Screenshots" in `doc/ARCHITECTURE.md`).
@@ -23,189 +23,171 @@ The short promo is `video/script.json`; how both are captured and put together i
 
 ---
 
-## 1. Cold open (0:50)
+## 1. Intro (0:30)
 
-**Screen:** Straight in: `demo.strudel` at its DROP, in the Strudel editor. The code lights
-up as it plays, the Mixer meters jump, the sidechain cables pump, the Hydra visuals move
-behind the code. Hold for a few bars. Then a title over it: [str]dltn Live[code].
+**Screen:** `demo.strudel` at its DROP, in the Strudel editor: the code lights up, the Mixer
+meters move, the visuals run behind the code. A title over it: [str]dltn Live[code].
 
 **Say:**
 (pause)
-That's not a DAW. That's VS Code. (pause)
-This is [str]dltn Live, an extension that turns your code editor into a music studio, built
-around Strudel.
-For those who don't know it: Strudel is live coding for music. You write a pattern, it
-plays, and you change it while it plays. It started on strudel.cc, in the browser.
-What I wanted was that, plus the things I miss from a real DAW: a mixer, a sound browser,
-knobs, hardware synths. Without leaving the editor.
-So let's build a track from nothing, and I'll show you all of it on the way.
+This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel.
+It adds a mixer, synths, a sound browser, MIDI and recording. Here's a tour, starting with
+the mixer.
 
-## 2. First beat (0:50)
+## 2. The Mixer (2:00)
 
-**Screen:** A new file, `my-track.strudel`. Type `$drums: s("bd sd, hh*4")`, Ctrl+Enter.
-Then change `hh*4` to `hh*8` and press Ctrl+Enter again; the beat never stops.
-
-**Say:**
-Empty file. One line: kick, snare, four hi-hats. Control Enter. (pause)
-Too sleepy. Eight hats. Control Enter again.
-Hear that? It didn't stop, it didn't restart. It just changed on the next beat. That's the
-whole trick of live coding, and once you've felt it, going back is hard.
-
-## 3. Finding sounds (1:40)
-
-**Screen:** The Browser. Open Drums, pick the TR-909; click a few sounds (they preview in
-time with the beat). Drag the open hi-hat row onto a blank line: a new `$hats:` line goes in
-and plays. Click **Filter**, pick Kick and Roland, close it: only those two tags stay on top.
-Select a long sample, drag the trim handles on its waveform, press Play, then drag
-**Insert trimmed** into the song.
+**Screen:** The strdltn::Mixer tab with `demo.strudel` playing.
+1. The Master strip, then the colored strips, one per part; their names match the labels in
+   the code.
+2. Drag the `hh` fader; zoom on the gain number in the code changing with it. Ctrl+Z.
+3. M on `hh`, S on `bass`; zoom on the `_` and `S` written in front of the labels. Undo both.
+4. The meters and the dB numbers on Master; a peak turning orange.
+5. Click the `pad` strip's color bar, pick another color; zoom on `// @color` in the code and
+   the color bar beside the code changing too.
+6. The sidechain cables from the kick: each in the color of the strip it plugs into. Drag a
+   new one from the kick's jack onto `acid`; zoom on `.duck()` in the code. Pull it off again.
+7. **Expand all**: every strip opens with all its sliders (filters, effects). **Collapse all**.
+8. The float button in the panel's title: the Mixer moves to its own window, then back.
 
 **Say:**
-Typing sound names from memory isn't fun, so here's the Browser. Every sound Strudel knows
-is in here, and your own samples too.
-Click one and you hear it. And with music playing, it waits for the beat, so you hear it in
-context. (pause)
-Like it? Drag it into the song. It arrives as a full line, ready to play.
-There are thousands of sounds, so when you know what you want, filter: kicks, by Roland.
-Done.
-And for samples, I can cut out just the bit I want, right here, and drag that in.
+The Mixer reads the song and builds a strip for every labelled part. Nothing to set up.
+A fader is the gain slider of that part, so moving it changes the number in the code, and
+undo works as usual.
+M and S mute and solo, and they're written into the code too.
+The meters show each part's real level, and the master shows the numbers.
+Each part has a color. Pick a new one and it's saved in the song, and the code uses it too.
+These cables are sidechains. Drag from one strip's jack to another to make one part duck
+under the other. Pull the cable off to remove it.
+Expand all opens every strip with all of its sliders.
+And the whole mixer can float in its own window.
 
-## 4. The editor (1:20)
+## 3. Synths (2:00)
 
-**Screen:** The song, now four or five lines, playing. Zoom on the colored bar and the M and
-S buttons beside a part; click M, then S. A scope under a line, a piano roll. A
-`slider(...)`: drag it, the sound changes, the number updates on release. Then a typo: the
-music keeps playing, a toast appears; **Jump to error**, fix it, the toast goes.
-
-**Say:**
-The song's growing, so let's look at the editor. It's the same one as on strudel.cc, plus a
-few things.
-Each part has a color, and these two buttons mute and solo it. Quick A and B, no hunting.
-Little scopes show what each part is doing. And sliders live right in the code. Grab one,
-the sound moves, and when you let go, the number is saved. (pause)
-Oh, and typos happen. When they do, the music keeps going, and this tells you where it broke.
-
-## 5. The Mixer (1:50)
-
-**Screen:** The strdltn::Mixer. The colored strips, one per part. Drag the hats' fader; the
-number in the code follows. Click a color bar, pick a new color. Drag a cable from the kick's
-jack onto the bass strip: the bass pumps; zoom on the new `.duck()` in the code. Press
-**Expand all**, look at the bass's filter sliders, **Collapse all**.
+**Screen:**
+1. Library > Plugins > FM-1 Synths: **Installed** and **Available**, each synth with its
+   screen picture. Zoom on the badges: WASM, FWSC, MIDI.
+2. Scroll the Available list. Double click one: it installs and moves to Installed.
+3. The `+` on Plugins: the repository list. **Download all** in the result bar.
+4. The gallery icon: the full-screen Synths Gallery tab, with every synth as a card.
+5. Back to `demo.strudel`, jumped to the FINAL DROP with the song's length bar (the `$fm:` part plays
+   OBERVAVE only there). The strdltn::Devices tab: the live
+   screen in its bezel, the F1 to F6 keys, the grid of knobs in the part's color.
+6. Turn a knob, Shift+drag for a fine turn, double click to reset. Search `cut` in the
+   parameters; click the FLT group. Right click a knob: Copy `.vp(...)`.
+7. In the code, add `.lpf(800).room(.5)` to the `$fm:` line: the sound changes.
 
 **Say:**
-Down here is the mixer, and here's my favourite part: I never set it up. It reads the song.
-Every part gets a strip, in the same color as the code.
-Hats too loud? Pull the fader. And look at the code: same number. The mixer doesn't keep its
-own copy of anything. Everything it does is just an edit, so undo works like you'd expect.
-(pause)
-Now, sidechain. Drag a cable from the kick to the bass, and the bass ducks every time the
-kick hits. That pump is half of dance music, and it's one drag. Each cable gets the color of
-the part it ducks, so you can still tell them apart when there are five.
+FM-1 Synths lists synths made for the M-VAVE FM-1 hardware synth, from The Firmware Hub and
+other repositories. Each one shows its screen.
+The badge says how it runs: WASM runs in VS Code, FWSC is the real FM-1 firmware, emulated,
+and MIDI plays a real FM-1 over MIDI.
+A double click installs one, and Download all installs everything in the list.
+The gallery shows the same synths as big cards.
+In a song, a synth is just a sound name. While it plays, the Devices tab shows its real
+screen, its buttons and all its parameters as knobs, with search and groups.
+Knobs change the sound right away. To keep a setting, copy it as code.
+And Strudel's effects work on synths too: filter, pan, gain, reverb and delay.
 
-## 6. Knobs (1:30)
+## 4. The Browser (2:00)
 
-**Screen:** A MIDI controller in shot. Under the bass's filter fader, click the small knob
-button: it turns red. Turn a knob on the controller: the button turns green and `.knob(74)`
-appears in the code. Turn it while the song plays: fader, slider and sound follow. Open
-**MIDI Mappings**.
-
-**Say:**
-Mice are fine. Knobs are better.
-Click this little knob, it goes red. Turn something on your controller. Green. That's the
-whole setup. (pause)
-And now that filter is in my hand. The fader follows, the code follows.
-It's polite, too: the knob only takes over once it reaches the current value, so nothing
-jumps when you grab it. And the mapping lives in the song, so it's still there tomorrow.
-
-## 7. Real synths (2:00)
-
-**Screen:** Library > Plugins > FM-1 Synths: **Installed** and **Available**, each with its
-screen picture and a badge. Scroll the Available list. Double click OBERVAVE: it installs.
-Add `$pad: chord("<Am F C G>").voicing().s("vibefm1:obervave")` to the song and play. The
-strdltn::Devices tab: OBERVAVE's live screen in its bezel, F1 to F6, the grid of knobs; turn
-one, search a parameter, click the FLT group. Then add `.lpf(800).room(.6)` to the pad line.
+**Screen:**
+1. The Controls at the top: play, stop, record, render; the bar and beat counter; the BPM
+   (tap it four times); LIM; the length bar of the song (click a point: playback jumps there).
+2. The Library: Sounds, Drums (open the TR-909), Samples, Plugins, MIDI, Songs, Snippets.
+3. Click a few drum sounds: they preview, in time with the song.
+4. Type `909 bd` in the search: Results. Back and forward with the arrows.
+5. **Filter**: the tag groups; pick Kick and Roland, close: only those two tags stay on top.
+6. Color a sound with the color dots; click a color in the top row: only that color's sounds.
+7. A sample: its waveform in the details; drag the trim handles, Play, then drag
+   **Insert trimmed** onto a blank line of the song.
+8. Drag a drum row into the song: a new playable line. Drag a synth row onto the Mixer: a new
+   strip at the end of the song.
 
 **Say:**
-The track needs a pad, and this is where it gets a bit nerdy.
-There's a tiny hardware synth called the M-VAVE FM-1, and people write whole new synths for
-it. Hundreds of them. They're all listed here, with a picture of each one's screen.
-Double click one, and it's installed. (pause)
-And now it's just a sound in my song. With its real screen, its buttons, all its knobs.
-Turning a knob here changes the sound; when I like it, I copy it into the code.
-And since it's just a sound, the usual effects work: a filter, a bit of reverb, and it sits
-right in the mix.
+The Browser starts with the transport: play, stop, record and render, where you are in the
+song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. Click the song's
+bar to jump to that point.
+The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI
+devices, songs and snippets.
+Click a sound to hear it. While a song plays, the preview comes in on the beat.
+Search looks everywhere, and back and forward work like in a web browser.
+The Filter narrows the list by tags: the kind of sound, the maker, the synth type.
+Colors work as collections. Click a color to see only those sounds.
+Samples show their waveform. Trim one, listen, and drag just that part in.
+Anything can be dragged into the song as a new line, or onto the Mixer as a new part.
 
-## 8. MIDI out (0:40)
+## 5. The editor (0:40)
 
-**Screen:** The Library's MIDI category with a connected synth. Click it: `.midi('...')` is
-typed. A hardware synth plays along (or the MIDI messages scroll in the Output).
-
-**Say:**
-Got real gear on your desk? It works the other way round too. Pick your synth from the list,
-and any part of the song plays it, in time with everything else.
-
-## 9. Your editor, your visuals (0:50)
-
-**Screen:** Ctrl+Alt+M: the song in the native VS Code editor. Play: the bottom panel shows
-the strdltn::Visuals tab with the song's visuals. Click Terminal and back; the music never
-stopped. Ctrl+Alt+M back.
+**Screen:** The demo playing. Zoom on the color bar and the M and S buttons beside a part;
+click them. A `slider(...)` dragged in the code. A typo: the toast, **Jump to error**, fixed.
 
 **Say:**
-Some days you want your plain old VS Code: your keys, your extensions, your copilot. One key,
-same file.
-The visuals don't disappear, they just move into their own tab down here. Jump to the
-terminal, come back, the track's still going.
+In the editor, each part has its color and its own mute and solo buttons beside the code.
+Sliders can be dragged while the song plays. On an error, the music keeps playing and a
+message takes you to the line.
 
-## 10. Keep the take (0:50)
+## 6. MIDI (0:50)
 
-**Screen:** The Controls at the top of the Browser. LIM on. Press Record, ride the filter knob
-for a few bars, press Record again: the notification with the .wav and .mp3. Then Render:
-the whole song as a file. The takes appear in the Library under Render; click one to play it.
-
-**Say:**
-When it sounds good, keep it.
-Record captures exactly what you hear, knob moves and all, as a wav and an mp3 next to your
-song. LIM keeps the master from clipping while you get carried away.
-Render does the whole song, start to finish, and your takes are right there in the Browser.
-
-## 11. When you're stuck (0:40)
-
-**Screen:** The Reference pane: search `lpf`, its parameters and **Insert an example**. Then
-**User manual (PDF)** under the list. Then the home icon in the side bar's title: the
-Welcome tab.
+**Screen:** A MIDI controller in shot. The knob button under a fader: red, then a knob turned,
+green, `.knob(74)` in the code; turn it, the fader follows. **MIDI Mappings**. Then the
+Library's MIDI category: click a device, `.midi('...')` is typed.
 
 **Say:**
-Forgot what a function does? Every Strudel function is in the Reference, with an example you
-can drop straight in. The full manual is right under it. And the little house brings back the
-welcome page whenever you need a fresh start.
+To map a MIDI knob, click the knob button and turn a knob on your controller. The mapping is
+saved in the song, and MIDI Mappings lists them all.
+MIDI out works too: pick a device in the Library and a part plays it.
 
-## 12. It's just files (1:00)
+## 7. Native editor and visuals (0:30)
 
-**Screen:** The Explorer: songs, `samples/`, `lib/`. A sample dropped into `samples/` appears
-in the Library a second later. A Codespace in the browser, the same song playing. Then back
-to `demo.strudel` at its FINAL DROP, and the end card: the logo, `www.alienmind.eu/strdltn`
-and `github.com/alienmind/strdltn`.
+**Screen:** Ctrl+Alt+M: the demo in the native VS Code editor. Play: the strdltn::Visuals tab
+shows the visuals. Ctrl+Alt+M back.
 
 **Say:**
-One last thing, and it's the one I like most. Everything here is a plain file. Songs,
-samples, snippets. So git works, diffs work, and you can open the whole project in a
-Codespace and play it from a browser.
-And it's real Strudel, so a song made here pastes straight into strudel.cc.
-That's [str]dltn Live. It's free and open source. Go make some noise. (pause)
+Control Alt M opens the same file in the normal VS Code editor. The visuals then play in the
+Visuals tab, next to the Mixer.
+
+## 8. Recording (0:30)
+
+**Screen:** Record pressed, a few bars, Record again: the notification. Render. The takes in
+the Library under Render.
+
+**Say:**
+Record saves what you hear as a wav and an mp3 next to the song. Render does the whole song.
+The takes show up in the Browser.
+
+## 9. Reference and help (0:30)
+
+**Screen:** The Reference pane: search `lpf`, its details and **Insert an example**. **User
+manual (PDF)** under the list. The home icon in the side bar's title: the Welcome tab.
+
+**Say:**
+The Reference has every Strudel function with an example to insert. The user manual is right
+below it, and the home button opens the welcome page.
+
+## 10. Files and end (0:30)
+
+**Screen:** The Explorer: songs, `samples/`, `lib/`. A sample dropped into `samples/` shows up
+in the Library. Then the demo at its FINAL DROP, and the end card: the logo,
+`www.alienmind.eu/strdltn` and `github.com/alienmind/strdltn`.
+
+**Say:**
+Songs, samples and snippets are plain files, so git works, and it all runs in a Codespace
+too.
+[str]dltn Live is free and open source. (pause)
 
 ---
 
 ## Notes for recording
 
-- Read each chapter twice before recording it. If a sentence trips you up, change it: the
-  words here are a starting point, not a script to follow letter by letter.
+- If a sentence trips you up, change it: the words here are a starting point.
 - Leave a second of silence at the start and end of each file; the composition trims it.
 - Record the voice before the capture: the length of each chapter sets the length of its
   scene, as for the promo.
 - The name: say it however you say it, or not at all. The title and the end card show it.
-- The track built in chapters 2 to 7 is a scratch file of the capture, deleted after; the
-  cold open and the ending use `demo.strudel`, the maintainer's own song.
+- Every chapter uses `demo.strudel`, the maintainer's own song. Edits made for the capture
+  (a color, a cable, `.lpf()` on `$fm:`) are undone before the next chapter.
 - Not shown on purpose, because they do not work there: dragging from the Browser into the
   native text editor (only the Strudel editor and the Mixer take drops), and clicking the M
   and S badges in the native editor (they work in the Strudel editor).
-- A heavy `.fwsc` firmware can be too much for the computer in VS Code; for chapter 7 use
+- A heavy `.fwsc` firmware can be too much for the computer in VS Code; for chapter 3 use
   OBERVAVE (WASM), which plays smoothly.

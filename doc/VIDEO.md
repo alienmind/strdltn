@@ -110,10 +110,10 @@ Under the voice the song steps down, as MuseColor's music does: its volume is a 
 and 0.22 under the voice, with 0.25 s ramps. That is the sidechain, done without audio analysis.
 
 Status (2026-11-29): both scripts rewritten for what the extension does now (draft 3), text only: the promo
-`video/script.json` (9 scenes, about 50 s) and the walkthrough `video/walkthrough.md` (12 chapters, about 13
-minutes). Draft 4 of the walkthrough, the same day, after the maintainer's notes: it opens on the demo at its drop
-and says what [str]dltn is (not "this is VS Code"), explains Strudel in one line for those who do not know it, and
-tells a story (one track built from an empty file) instead of walking through every button. New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
+`video/script.json` (9 scenes, about 50 s) and the walkthrough `video/walkthrough.md` (10 chapters, about 9
+minutes). Draft 6 of the walkthrough, the same day, after the maintainer's notes: plain narration (what each feature is
+and does, no jokes or explanations), no Strudel lesson and no song written from scratch; everything is shown on
+`demo.strudel`, and the Mixer, the synths and the Browser come first and in detail. New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
 strdltn::Visuals tab, FM-1 Synths with Installed and Available, the Devices knob grid, effects on firmware lines,
 the Reference with the user manual. Gone: the blue fold buttons and the dashed orange cables of the Mixer, the stage
 under the code. The capture driver has no steps for the new scenes yet; the integration test's window (1920x1200,
@@ -152,9 +152,8 @@ the screencast sends nothing for 0.2 s; Hydra only in the drops and at half reso
 
 ## Walkthrough
 
-A second video, about 13 minutes: a cold open on the demo, then one track built from an empty file (first beat,
-finding sounds, the editor, the Mixer, knobs, real synths, MIDI out, the native editor and its visuals, recording),
-help, and files. The script is
+A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Mixer, the synths and the Browser in
+detail, then the editor, MIDI, the native editor and its visuals, recording, help, and files. The script is
 `video/walkthrough.md`: per chapter the screen actions and the narration, with pauses for the music. It is made
 the same way as the promo (one voice file per chapter, the capture sized to it), and the maintainer may record the
 voice himself instead of a text-to-speech voice. Planned, not made. The capture driver needs a step per chapter;

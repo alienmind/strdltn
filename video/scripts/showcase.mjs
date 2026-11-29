@@ -255,7 +255,8 @@ let state_area = null;
 
 /**
  * The take is the screen itself: ffmpeg's gdigrab records the window's client area at a steady 30 fps, encoded on
- * the graphics card (NVENC) at a near-lossless quality, so VS Code keeps the processor. The screencast of DevTools,
+ * x264 at its fastest preset and a near-lossless quality (CRF 16). NVENC was tried first and fails to open on this
+ * machine (`Could not open encoder`, 2026-11-29); x264 ultrafast keeps 30 fps on a 1920x1200 grab (measured). The screencast of DevTools,
  * used before, sends a picture only when the page repaints: under load the take froze for up to 400 ms at a time
  * (58 freezes of 133 ms or more in a take on 2026-11-29), and its JPEGs at quality 70 were soft.
  */
@@ -270,7 +271,7 @@ async function startScreencast() {
 	const take = join(out, 'take.mp4');
 	const args = ['-hide_banner', '-y', '-f', 'gdigrab', '-framerate', String(FPS), '-draw_mouse', '0'];
 	if (area) args.push('-offset_x', String(area.x), '-offset_y', String(area.y), '-video_size', `${area.w}x${area.h}`);
-	args.push('-i', 'desktop', '-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'constqp', '-qp', '18', '-pix_fmt', 'yuv420p', take);
+	args.push('-i', 'desktop', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p', take);
 	grabber = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });
 	let log = '';
 	const started = new Promise((resolve) => {

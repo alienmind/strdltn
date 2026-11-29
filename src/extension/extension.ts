@@ -21,6 +21,7 @@ import type { FromClip } from '../shared/clipView';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
 import { MidiBridge } from './midi';
+import { MidiExport, type MidiRenderResult } from './midiExport';
 import { Fm1Flasher } from './fm1Flasher';
 import { NativeFm1Host } from './nativeFm1';
 import type { MidiPorts } from '../shared/midi';
@@ -120,6 +121,16 @@ export interface StrdltnApi {
 	/** Hands a message to a clip tab's host as if its page had sent it (an edit), and waits for the write. */
 	clipMessage(label: string, message: FromClip): Promise<boolean>;
 	clipCloseAll(): void;
+	/**
+	 * Render to .mid without asking: the whole song (`part` undefined) or one part by its engine label (`$lead`, `$#0`),
+	 * `cycles` from the start, replacing a file that is there. Returns where it wrote and what the tracks hold.
+	 */
+	midiRender(uri: vscode.Uri, part: string | undefined, cycles: number): Promise<MidiRenderResult>;
+	/**
+	 * MIDI bytes as if a MIDI input named `port` had sent them (`[0x90, 60, 100]`), through the same path as a real
+	 * input, so a clip recording hears them. Works without the MIDI worker or any hardware.
+	 */
+	midiInject(port: string, bytes: number[]): void;
 	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
 	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
 	/** Moves a fader of the Mixer, as a drag would. For the test. */
@@ -320,7 +331,30 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		evaluate: evaluateIfPlaying,
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
+		play: (document) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready);
+			if (session) return session.play();
+			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand('strdltn.play'));
+		},
+		listen: (input) => midi.listenInputs(input),
+		renderMidi: (document, label) => void midiExport.render(document, { part: label }),
 	});
+	// Recording into a clip hears every open input, and the clip tabs list the inputs.
+	context.subscriptions.push(
+		midi.onInput((message) => clips.midiIn(message.port, message.bytes, message.at)),
+		midi.onPorts((ports) => clips.setInputs(ports.inputs)),
+	);
+	/** The engine of a song for Render to .mid: a tab that has it, else the song opened in the Strudel editor. */
+	const engineFor = async (document: vscode.TextDocument): Promise<Session | undefined> => {
+		let session = [...sessions].find((s) => s.document === document && s.ready) ?? [...sessions].find((s) => s.document === document);
+		if (!session) {
+			await vscode.commands.executeCommand('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
+			session = [...sessions].find((s) => s.document.uri.toString() === document.uri.toString());
+		}
+		for (let i = 0; session && !session.ready && i < 300; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+		return session?.ready ? session : undefined;
+	};
+	const midiExport = new MidiExport(output, engineFor);
 	/** The part under the cursor of the song in front, in either editor. */
 	const openClipAtCursor = () => {
 		const native = vscode.window.activeTextEditor;
@@ -396,6 +430,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onOpenClip: (document, chain) => void clips.open(document, chain),
 		onEvaluated: (session) => clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => clipAnswers.get(id)?.(haps),
+		onMidiHaps: (_session, answer) => midiExport.answer(answer),
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
 		onPointerEnter: (document, offset) => browser.pointerEntered(() => void dropOntoDocument(document, offset, {})),
 		onWantEmuWasm: () => market.emuWasmFile().catch(() => undefined),
@@ -514,6 +549,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.commands.registerCommand('strdltn.render', async () => {
 			const session = await readySession();
 			if (session) transportOn(session, 'render');
+		}),
+		// The Command Palette and the title buttons of the Faders and Arrangement views: the whole song in front.
+		vscode.commands.registerCommand('strdltn.renderMidi', async (arg?: { uri?: vscode.Uri | string; part?: string; cycles?: number }) => {
+			const document = await songForMidi(arg?.uri);
+			if (!document) return void vscode.window.showInformationMessage('strdltn: open a .strudel song to render it to .mid.');
+			return midiExport.render(document, { part: arg?.part, cycles: arg?.cycles });
 		}),
 		vscode.commands.registerCommand('strdltn.play', async () => {
 			const session = activeEditorSession() ?? (await stageForActiveTextEditor()) ?? onlySession();
@@ -1069,6 +1110,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		return session?.ready ? session : undefined;
 	}
 
+	/** The song a Render to .mid is for: the one named, else the song in front, else the song the user was in last. */
+	async function songForMidi(uri?: vscode.Uri | string): Promise<vscode.TextDocument | undefined> {
+		if (uri) return vscode.workspace.openTextDocument(typeof uri === 'string' ? vscode.Uri.parse(uri) : uri);
+		const native = vscode.window.activeTextEditor;
+		return frontSession()?.document ?? (native?.document.languageId === 'strudel' ? native.document : undefined) ?? lastSession()?.document;
+	}
+
 	function onlySession(): Session | undefined {
 		return sessions.size === 1 ? [...sessions][0] : undefined;
 	}
@@ -1298,6 +1346,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		clips: () => clips.current(),
 		clipMessage: (label, message) => clips.receive(label, message),
 		clipCloseAll: () => clips.closeAll(),
+		midiRender: async (uri, part, cycles) => midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
+		midiInject: (port, bytes) => midi.inject(port, bytes),
 		firmware: () => ({
 			installed: firmwareLibrary.all(),
 			hub: market.hub.all().length,

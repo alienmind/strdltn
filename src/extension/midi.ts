@@ -28,6 +28,9 @@ export class MidiBridge implements vscode.Disposable {
 	private readonly portsChanged = new vscode.EventEmitter<MidiPorts>();
 	/** For the Browser: the ports, whenever they change. */
 	readonly onPorts = this.portsChanged.event;
+	private readonly inputHeard = new vscode.EventEmitter<{ port: string; bytes: number[]; at: number }>();
+	/** Every message of an open input, whether a song listens or not: the clip editors record from it. */
+	readonly onInput = this.inputHeard.event;
 	private statsWaiting: ((stats: Extract<FromMidiWorker, { type: 'stats' }>) => void)[] = [];
 
 	/** The setting strdltn.midi.debug: every message in and out goes to the Output as text. */
@@ -193,7 +196,30 @@ export class MidiBridge implements vscode.Disposable {
 		if (this.worker) this.send({ type: 'panic', source: 'browser-preview' });
 	}
 
-	/** For the integration test: how many events went out and how late. */
+	/**
+	 * Opens inputs for a recording: every input (`all`) or the one named. Returns the inputs of the machine, or
+	 * undefined where MIDI does not load (a remote host).
+	 */
+	async listenInputs(input: string): Promise<string[] | undefined> {
+		const ports = await this.listPorts();
+		if (!ports) return undefined;
+		for (const port of ports.inputs) if (input === 'all' || port === input) this.send({ type: 'listen', port });
+		return ports.inputs;
+	}
+
+	/** The inputs seen so far, without starting the worker. */
+	knownInputs(): string[] {
+		return this.ports?.inputs ?? [];
+	}
+
+	/**
+	 * MIDI bytes as if input `port` had sent them, taken where the worker's input messages are taken, so a recording
+	 * hears them as it hears a keyboard. For the integration test, which has no hardware.
+	 */
+	inject(port: string, bytes: number[]): void {
+		this.fromWorker({ type: 'input', port, bytes, at: epochNow() });
+	}
+
 	/** MIDI bytes to an output at once, outside any song. For the video's capture (`midiSend` of the test API). */
 	async sendNow(port: string, bytes: number[]): Promise<boolean> {
 		if (!(await this.listPorts())) return false;
@@ -201,6 +227,7 @@ export class MidiBridge implements vscode.Disposable {
 		return true;
 	}
 
+	/** For the integration test: how many events went out and how late. */
 	stats(): Promise<Extract<FromMidiWorker, { type: 'stats' }> | undefined> {
 		if (!this.worker) return Promise.resolve(undefined);
 		return new Promise((resolve) => {
@@ -236,6 +263,7 @@ export class MidiBridge implements vscode.Disposable {
 		setTimeout(() => void worker?.terminate(), 50);
 		this.applyPriority();
 		this.portsChanged.dispose();
+		this.inputHeard.dispose();
 		this.disposables.forEach((d) => d.dispose());
 	}
 
@@ -280,6 +308,7 @@ export class MidiBridge implements vscode.Disposable {
 					this.output.appendLine(`[midi] in <- ${message.port}: ${describeMidi(message.bytes)}${heard ? '' : '   (no song listens to this device)'}`);
 				}
 				for (const client of this.clients.values()) if (client.listens.has(message.port)) client.post({ type: 'midiIn', port: message.port, bytes: message.bytes });
+				this.inputHeard.fire({ port: message.port, bytes: message.bytes, at: message.at });
 				break;
 			case 'stats':
 				for (const resolve of this.statsWaiting.splice(0)) resolve(message);

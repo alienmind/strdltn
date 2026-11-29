@@ -4,6 +4,7 @@ import type { DeviceInfo, DeviceRequest } from './devices';
 import type { InsertArgument } from './context';
 import type { FirmwareCacheMap, FirmwareRuntime } from './firmware';
 import type { MidiOut, MidiPorts } from './midi';
+import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
 import type { SyncUpdate } from './sync';
 
@@ -123,9 +124,16 @@ export type ToWebview =
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
 	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }
 	/** The command "Open Clip Editor": the page answers `openClip` with the part under its cursor. */
-	| { type: 'clipAtCursor' };
+	| { type: 'clipAtCursor' }
+	/**
+	 * Render to .mid: every hap with an onset that the parts `chains` (labels as `clipQuery` takes them; every part when
+	 * undefined) play in [0, cycles). Answered with `midiHaps`. A song not evaluated yet is evaluated without playing.
+	 */
+	| { type: 'midiQuery'; id: number; chains?: string[]; cycles: number };
 
 /** One note or hit a part plays, for a clip editor: start and end in cycles of the song, and what it plays. */
+export type { RenderHap };
+
 export interface ClipHap {
 	begin: number;
 	end: number;
@@ -195,6 +203,8 @@ export type FromWebview =
 	| { type: 'openClip'; chain: number }
 	/** The answer to `clipQuery`; no `haps` when the engine has no pattern for the part (not evaluated yet). */
 	| { type: 'clipHaps'; id: number; haps?: ClipHap[]; error?: string }
+	/** The answer to `midiQuery`: the song's cps and each part's haps; `error` when the song does not evaluate. */
+	| { type: 'midiHaps'; id: number; cps: number; parts?: { chain: string; haps: RenderHap[] }[]; error?: string }
 	/** M or S button clicked in the code editor's line-actions gutter for chain `chain`. */
 	| { type: 'toggleChain'; chain: number; button: 'mute' | 'solo' }
 	/** Something (a Browser synth/sound/firmware or plain text) was dropped onto the Strudel editor at `offset`. */

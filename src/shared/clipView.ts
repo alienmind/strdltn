@@ -34,6 +34,32 @@ export interface ClipModel {
 	line: string;
 }
 
+/** What a recording shows in the tab: its phase, the count-in, and the notes or hits heard so far. */
+export interface RecordView {
+	/** `waiting`: armed, for the song to play or for the next bar line; `countIn`: the bar before the recording. */
+	phase: 'off' | 'waiting' | 'countIn' | 'recording';
+	overdub: boolean;
+	/** `all` (every MIDI input), `keys` (the computer keyboard only), or a port's name. */
+	input: string;
+	/** The MIDI inputs of the machine, once the MIDI bridge runs. Empty where it does not (Codespaces). */
+	inputs: string[];
+	/** Beats left of the count-in. */
+	beats?: number;
+	/** 0 to 1 through the recording. */
+	progress?: number;
+	/** The song's cycle as heard now, and where the recording runs (song cycles). For the integration test. */
+	now?: number;
+	start?: number;
+	end?: number;
+	/** What was heard so far, on the clip's grid: notes in the rows of the piano roll, or hits as row and step. */
+	notes: RollNote[];
+	hits: { row: number; step: number }[];
+	/** The Z/X octave shift of the computer keyboard. */
+	octave: number;
+	/** The result of the last recording: "4 notes written", "nothing heard". */
+	result?: string;
+}
+
 export type ToClip =
 	| { type: 'model'; model: ClipModel }
 	| { type: 'clock'; cycle: number; cps: number; at: number }
@@ -41,7 +67,8 @@ export type ToClip =
 	/** An edit that could not be written, and why. */
 	| { type: 'refused'; reason: string }
 	/** Asks the page to say what it shows. For the integration test. */
-	| { type: 'report' };
+	| { type: 'report' }
+	| { type: 'record'; view: RecordView };
 
 export type FromClip =
 	| { type: 'ready' }
@@ -53,4 +80,14 @@ export type FromClip =
 	| { type: 'length'; cycles: number }
 	/** What the page shows, after it has drawn. For the integration test. */
 	| { type: 'state'; kind: ClipKind; editable: boolean; notes: number; rows: number; steps: number; hits: number; played: number; ghosts: number; playhead?: number; width: number; height: number }
-	| { type: 'log'; message: string };
+	| { type: 'log'; message: string }
+	/** The Record button: arm (count-in, then record the clip's length) or stop. `snap`: steps a cycle the notes snap to. */
+	| { type: 'record'; on: boolean; overdub: boolean; input: string; snap: number }
+	/** Overdub or the input changed in the toolbar, armed or not. */
+	| { type: 'recordOptions'; overdub: boolean; input: string }
+	/** A key of the computer keyboard as a MIDI note, while a recording is armed. */
+	| { type: 'key'; pitch: number; on: boolean }
+	/** The Z/X octave shift of the computer keyboard. */
+	| { type: 'octave'; octave: number }
+	/** "Render .mid" of the toolbar: this part to a MIDI file. */
+	| { type: 'renderMidi' };

@@ -21,7 +21,7 @@ import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
 import { githubBase, hasOwnBases, isRemote, packFiles, type PackInfo } from '../shared/packs';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
@@ -221,6 +221,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'clipQuery':
 			post(clipHaps(message.id, message.chain, message.from, message.cycles));
 			break;
+		case 'midiQuery':
+			void midiHaps(message.id, message.chains, message.cycles).then(post);
+			break;
 		case 'activity':
 			activityWanted = message.on;
 			if (activityWanted && activityStale && chainPatterns.size + (mirror?.repl?.scheduler?.pattern ? 1 : 0) > 0) sampleActivitySoon();
@@ -332,6 +335,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			if (mode === 'stage') prepareDock(mirror.code);
 		},
 		afterEval: ({ meta }: { meta: { widgets?: unknown[] } }) => {
+			evaluations++;
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
 			rememberKnobs(mirror.code);
@@ -1508,6 +1512,55 @@ function clipHaps(id: number, chain: string, from: number, cycles: number): Extr
 		return { type: 'clipHaps', id, haps };
 	} catch (error) {
 		return { type: 'clipHaps', id, error: (error as Error).message };
+	}
+}
+
+/** Evaluations that went well, counted by `afterEval`: a render that evaluates first sees whether it did. */
+let evaluations = 0;
+/** The fields of a hap's value a .mid file reads (`hapToNote` in src/shared/midiRender.ts). */
+const MIDI_FIELDS = ['note', 'freq', 'n', 's', 'velocity', 'gain', 'midichan', 'clip', 'legato'] as const;
+/** At most this many haps of one part go to the host; more is a part no DAW wants as one track. */
+const MAX_RENDER_HAPS = 20000;
+
+/**
+ * Render to .mid: every hap with an onset and a sound that the parts play in [0, cycles), with the fields of its value a
+ * MIDI file needs. A stopped song is evaluated first, without playing, so the file is the code as it is now; a playing
+ * song gives its patterns of the last good evaluation, which is what is heard.
+ */
+async function midiHaps(id: number, chains: string[] | undefined, cycles: number): Promise<Extract<FromWebview, { type: 'midiHaps' }>> {
+	const scheduler = mirror?.repl?.scheduler;
+	try {
+		if (!mirror) throw new Error('the editor is not loaded yet');
+		if (!scheduler?.started) {
+			const before = evaluations;
+			await mirror.repl.evaluate(mirror.code, false);
+			if (evaluations === before) throw new Error('the song does not evaluate: see the error in the editor');
+		}
+		const cps = Number(mirror.repl.scheduler?.cps ?? 0.5);
+		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (jumpInner ?? mirror.repl.scheduler?.pattern) ? [['', jumpInner ?? mirror.repl.scheduler.pattern]] : [];
+		const parts: { chain: string; haps: RenderHap[] }[] = [];
+		for (const [chain, pattern] of patterns) {
+			if (chains && !chains.includes(chain)) continue;
+			const haps: RenderHap[] = [];
+			for (const hap of pattern.queryArc(0, cycles, { _cps: cps })) {
+				if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= MAX_RENDER_HAPS) continue;
+				let value: RenderHap['value'];
+				if (hap.value && typeof hap.value === 'object') {
+					const picked: Record<string, unknown> = {};
+					for (const key of MIDI_FIELDS) {
+						const v = hap.value[key];
+						if (typeof v === 'number' || typeof v === 'string') picked[key] = v;
+					}
+					value = picked;
+				} else if (typeof hap.value === 'number' || typeof hap.value === 'string') value = hap.value;
+				else continue;
+				haps.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value });
+			}
+			parts.push({ chain, haps });
+		}
+		return { type: 'midiHaps', id, cps, parts };
+	} catch (error) {
+		return { type: 'midiHaps', id, cps: Number(scheduler?.cps ?? 0.5), error: String((error as Error)?.message ?? error) };
 	}
 }
 

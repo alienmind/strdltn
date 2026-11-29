@@ -157,6 +157,7 @@ button:disabled { cursor: default; }
 .probe-play { color: var(--strdltn-play); }
 .probe-solo { color: var(--strdltn-solo); }
 .probe-midi { color: var(--strdltn-midi); }
+.probe-rec { color: var(--strdltn-rec); }
 .probe-keyWhite { color: color-mix(in srgb, var(--vscode-foreground) 78%, var(--vscode-editor-background)); }
 .probe-keyBlack { color: var(--vscode-editor-background); }
 .probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
@@ -164,4 +165,30 @@ button:disabled { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
 	* { transition: none !important; animation: none !important; }
+}
+
+/* Recording: the Rec button lights red when armed and pulses while it records; the count-in reads in the warn color. */
+.rec-tools { gap: 6px; }
+.tool.rec::before { content: ''; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--strdltn-rec); }
+.tool.rec.armed { border-color: var(--strdltn-rec); color: var(--strdltn-rec); }
+.tool.rec.recording { background: var(--strdltn-rec); color: #fff; border-color: transparent; }
+.tool.rec.recording::before { background: #fff; animation: rec-pulse 1s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { opacity: .25; } }
+.rec-tools select.input {
+	height: 22px;
+	max-width: 160px;
+	font: inherit;
+	font-size: 11px;
+	color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+	background: var(--vscode-dropdown-background, transparent);
+	border: 1px solid var(--vscode-dropdown-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
+	border-radius: 3px;
+}
+.rec-status { font-size: 11px; color: var(--vscode-descriptionForeground); min-width: 12ch; white-space: nowrap; }
+.rec-status.counting { color: var(--strdltn-warn); font-weight: 700; }
+.rec-status.live { color: var(--strdltn-rec); font-weight: 600; }
+#app.recording .bar { border-top-color: var(--strdltn-rec); }
+.cell.rec { outline: 2px solid var(--strdltn-midi); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+	.tool.rec.recording::before { animation: none; }
 }

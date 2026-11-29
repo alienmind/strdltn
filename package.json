@@ -85,6 +85,11 @@
 				"title": "strdltn: Render audio"
 			},
 			{
+				"command": "strdltn.renderMidi",
+				"title": "strdltn: Render to MIDI file (.mid)",
+				"icon": "$(export)"
+			},
+			{
 				"command": "strdltn.stopAll",
 				"title": "strdltn: Stop all"
 			},
@@ -294,6 +299,16 @@
 					"command": "strdltn.arrangement.toggleMode",
 					"when": "view == strdltn.arrangement",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.renderMidi",
+					"when": "view == strdltn.arrangement",
+					"group": "navigation@2"
+				},
+				{
+					"command": "strdltn.renderMidi",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@2"
 				}
 			],
 			"commandPalette": [

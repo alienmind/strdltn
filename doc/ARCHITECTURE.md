@@ -430,10 +430,13 @@ chains from `$kick` show with their scopes and sliders), the Browser on Drums > 
 (`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
 (`manual-fm1`). The stage, Devices and Hydra shots come from their own steps of the full run. Every shot first clears
 the notifications, because a toast of an earlier step sat over the Mixer in every later picture. The files are then cut
-with Pillow from the 1440 by 900 window: whole window for overview, stage and Hydra; the side bar (x 48-348, y 40-868)
-for the Browser, Reference and FM-1 Synths; the editor group (x 353-1440, y 40-572) for the editor; the bottom panel
-(x 353-1440, y 576-868) for the Mixer and Devices. The window title says "[Extension Development Host]" (decision 11
-of `doc/TODO.md`). Made on 2026-11-26.
+with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
+editor group for the editor; the bottom panel for the Mixer and Devices. The pictures of 2026-11-26 came from a 1440 by
+900 window (side bar x 48-348, y 40-868; editor x 353-1440, y 40-572; panel x 353-1440, y 576-868). Since 2026-11-29
+the runner sets the window to 1920 by 1200 through DevTools (`Browser.setWindowBounds`, as the video capture does), and
+the test grows the bottom panel (`workbench.action.increaseViewSize` on the Mixer) until the Mixer's page reports that
+its strips, cables included, no longer scroll (`scrolls` in its state, `panelGrown` in the report): at 1440 by 900 the
+cables hung below the panel in every picture. The crop boxes change with it; take them from a picture of the new run.
 
 **Logo and icons.** The Browser has no logo any more: the maintainer took it out on
 2026-11-21 (its colors did not match the theme and it took room), and `media/logo.jpg`

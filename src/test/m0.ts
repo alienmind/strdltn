@@ -292,6 +292,19 @@ export async function run(): Promise<void> {
 			ducks: mixer.model.ducks.map((d) => `${mixer.model!.chains[d.from].name}->${d.to === undefined ? 'empty' : mixer.model!.chains[d.to].name}@${d.orbit}`),
 			global: mixer.model.global.length,
 		};
+		// The bottom panel grows until the Mixer, cables included, needs no scrolling: the pictures and the
+		// video show the whole Mixer. VS Code has no command for a panel height, only steps of the focused part.
+		{
+			let state = await api.mixerShow([]);
+			let steps_ = 0;
+			for (; steps_ < 12 && state?.scrolls; steps_++) {
+				await vscode.commands.executeCommand('strdltn.mixer.focus');
+				await vscode.commands.executeCommand('workbench.action.increaseViewSize');
+				await sleep(300);
+				state = await api.mixerShow([]);
+			}
+			steps.panelGrown = { steps: steps_, scrolls: state?.scrolls, fits: state?.fits };
+		}
 		steps.mixerFolded = await api.mixerShow([]);
 		// Every sidechain cable in its own color (the color of the strip it plugs into), and every strip whole in the panel.
 		steps.mixerCables = (() => {

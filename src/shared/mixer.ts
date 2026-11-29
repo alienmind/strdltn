@@ -54,5 +54,7 @@ export type FromMixer =
 			cableColors: string[];
 			/** Every strip ends inside the strips area, M, S, scope and jack included. */
 			fits: boolean;
+			/** The strips area scrolls up and down: the panel is too low for the strips and the cables under them. */
+			scrolls: boolean;
 	  }
 	| { type: 'log'; message: string };

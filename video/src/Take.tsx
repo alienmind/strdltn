@@ -13,7 +13,7 @@ export type Capture = {
   frames: string[];
   cursor: CursorPoint[];
   zoom: { t: number; rect: Rect | null }[];
-  audio: { file: string; offset: number; peak?: number }[];
+  audio: { file: string; offset: number; peak?: number; seconds?: number }[];
 };
 
 /** Seconds a camera move takes, eased in and out. */

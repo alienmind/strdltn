@@ -74,6 +74,8 @@ const ws = stableCopy(repo, RECORDING);
 		// With everything up it peaks at 3.5 of full scale (take of 2026-11-29), and the recorder writes 16-bit WAV,
 		// which cuts everything above 1: the whole mix a quarter down.
 		text = text.replace('all(x => x.djf(DJ))', 'all(x => x.djf(DJ).postgain(.25))');
+		// The demo's tempo, so the crossfade between the two songs keeps the beat (the maintainer, 2026-11-29).
+		text = text.replace('setcpm(132/4)', 'setcpm(133/4)');
 		writeFileSync(techno, text);
 	}
 }
@@ -512,7 +514,11 @@ async function audioStart() {
 	e.close();
 	return 'not recording';
 }
-async function audioCut() {
+/**
+ * Ends the oldest part that records. `stopSong`: its song stops too, inside its own page, once its sound is in: a
+ * crossfade lets the old song play on under the new one, and only the song in front can be stopped by command.
+ */
+async function audioCut({ stopSong = false } = {}) {
 	const part = timeline()?.audio.find((a) => a.engine);
 	if (!part) return 'nothing recording';
 	const { engine: e } = part;
@@ -522,6 +528,7 @@ async function audioCut() {
 	const file = `${ONE_TAKE ? 'take' : scene.id}-${timeline().audio.indexOf(part)}.wav`;
 	mkdirSync(join(assets, 'audio'), { recursive: true });
 	writeFileSync(join(assets, 'audio', file), await download(e, chunks));
+	if (stopSong) await e.ev(`(() => { for (const w of [window, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentWindow } catch { return null } })]) if (w && w.__strdltnTest) { w.dispatchEvent(new w.MessageEvent('message', { data: { type: 'stop' } })); return true; } return false; })()`);
 	e.close();
 	Object.assign(part, { file, peak, seconds });
 	return `${file}: ${seconds?.toFixed(1)} s, peak ${peak?.toFixed(2)}`;
@@ -637,7 +644,7 @@ async function takeEnd() {
 		frames: new Array(Math.round(seconds * FPS)).fill(''),
 		cursor: track.cursor,
 		zoom: track.zoom,
-		audio: track.audio.filter((a) => a.file).map(({ file, offset, peak }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak })),
+		audio: track.audio.filter((a) => a.file).map(({ file, offset, peak, seconds }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak, seconds })),
 	};
 	writeFileSync(manifestFile, JSON.stringify(manifest));
 	console.log(`[take] ${seconds.toFixed(1)} s, ${manifest.take.audio.length} sound parts`);
@@ -665,7 +672,7 @@ const OPS = {
 	zoom: ({ target, pad }) => zoom(target, pad),
 	toasts: ({ on }) => { toasts = !!on; return tidy(); },
 	scroll: async ({ text, ms }) => { const e = await engine(); const r = await e?.ev(`${HOOK}.scrollTo(${JSON.stringify(text)}, ${ms ?? 1500})`); e?.close(); return r; },
-	audioCut: () => audioCut(),
+	audioCut: ({ stopSong } = {}) => audioCut({ stopSong }),
 	audioResume: () => audioStart(),
 	// A take made by the song's own Record button, laid in the scene's sound where it started (`mark`).
 	audioMark: () => ({ t: now() - (timeline()?.start ?? now()) }),
@@ -673,7 +680,12 @@ const OPS = {
 		const file = `${ONE_TAKE ? 'take' : scene.id}-${timeline().audio.length}.wav`;
 		mkdirSync(join(assets, 'audio'), { recursive: true });
 		cpSync(path, join(assets, 'audio', file));
-		timeline().audio.push({ file, offset });
+		// Its length, from the WAV header, for the crossfades of the composition: a part without one runs to the end.
+		const wav = readFileSync(path);
+		const bytesPerSecond = wav.readUInt32LE(28);
+		const data = wav.indexOf('data', 12);
+		const seconds = data > 0 && bytesPerSecond ? wav.readUInt32LE(data + 4) / bytesPerSecond : undefined;
+		timeline().audio.push({ file, offset, seconds });
 		return file;
 	},
 	/** The wheel over a target, `dy` pixels in `steps` notches, as a hand scrolls a list. */

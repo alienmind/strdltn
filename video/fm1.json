@@ -37,7 +37,7 @@
     },
     {
       "id": "04-engines",
-      "voice": "There are three ways to play one. WASM synths are built for the VIBE FM and run inside the editor, at about one percent CPU. FWSC files are the real FM-1 firmware, run by an emulator, or natively at full speed. And MIDI plays the FM-1 itself.",
+      "voice": "There are three ways to play one. WASM synths are built for the VIBE FM and run inside the editor. They are the kindest to your CPU, so you can add as many as you need with a very low footprint. FWSC files are the real FM-1 firmware, run by an emulator, or natively at full speed. And MIDI plays the FM-1 itself.",
       "screen": "The ? technology guide of the FM-1 category, then the three badges side by side.",
       "steps": [
         "Click ? in the FM-1 category: the guide opens.",
@@ -46,49 +46,58 @@
       "zoom": "The guide, one engine at a time."
     },
     {
-      "id": "05-bassline",
-      "voice": "This is the acid techno example, with its sawtooth bassline swapped for OBERVAVE's deep bass. One line of code loads the firmware, and a program number picks the sound.",
+      "id": "05-code",
+      "voice": "This song plays four synths. One line of code loads a firmware, and a program number picks its sound. Change the number, and the next bar plays the new sound.",
       "screen": "The code: firmware({ obervave, s1vave }), then $bassline: with .s(\"vibefm1:obervave\").progNum(DEEP_BASS).",
       "steps": [
         "Scroll to firmware({...}), then to $bassline:.",
-        "Change progNum(DEEP_BASS) to 16 and back: the bassline changes on the next bar."
+        "Change progNum(DEEP_BASS) to 16 and back: the sound changes on the next bar."
       ],
       "zoom": "firmware({...}), then $bassline:."
     },
     {
-      "id": "06-instances",
-      "voice": "Every part on its own orbit runs its own copy. Here OBERVAVE plays the bassline, an XMOD growl and a pad at once, S1VAVE the stabs, and each copy gets a panel with its screen and knobs.",
-      "screen": "strdltn::Devices: four panels, OBERVAVE three times with different programs and S1VAVE once, their screens live.",
+      "id": "06-synths",
+      "voice": "Run as many synths as your machine can hold. Here OBERVAVE plays the bass, a growl and a pad at the same time, and S1VAVE the stabs. Each one gets its own panel with its screen and knobs. Fold a panel to keep just the knobs.",
+      "screen": "strdltn::Devices: four panels, OBERVAVE three times with different programs and S1VAVE once, their screens live; a knob turned; two panels folded to their knobs and opened again.",
       "steps": [
         "Bring strdltn::Devices to the front.",
-        "Hover over each panel; turn a knob on the acid copy."
+        "Hover over each panel; turn a knob.",
+        "Fold two panels, then open them again."
       ],
-      "zoom": "The Devices panels, one by one."
+      "zoom": "The Devices panels."
     },
     {
       "id": "07-faders",
-      "voice": "They are parts like any other: a strip on the faders, the kick ducking the bass, and the DJ filter over all of it.",
-      "screen": "strdltn::Faders: the bassline strip pumping with the kick; the DJ slider moved down and up.",
+      "voice": "And each synth is a part of the song like any other, with its own fader.",
+      "screen": "strdltn::Faders: the bassline's fader moved down and back up.",
       "steps": [
         "Open strdltn::Faders.",
-        "Drag the DJ slider down and back."
+        "Drag the bassline's fader down and back."
       ],
-      "zoom": "The bassline strip, then the DJ slider."
+      "zoom": "The Faders view."
     },
     {
       "id": "08-shrub",
-      "voice": "SHRUB from Xfer is here too. Its WASM build installs from the Browser and plays right in the editor, screen and all. Got the hardware? SHRUB on the FM-1 plays over MIDI, and a midimap names its knobs, so cutoff in the code is CC 74 on the synth.",
-      "screen": "The Browser on FM-1 Synths, search shrub: a double click installs SHRUB (WASM); a $shrub: line with .s(\"vibefm1:shrub-wasm\") joins the song and plays; its screen in strdltn::Devices; then the SHRUB (FM-1 Hardware) row with its details (CC 74, CC 16-19) and the Editor... button.",
+      "voice": "SHRUB from Xfer is here too. It installs from the Browser and plays right in the editor, screen and all.",
+      "screen": "Search shrub in FM-1 Synths; a double click installs SHRUB (WASM); a $shrub: line joins the song and plays; SHRUB's panel in strdltn::Devices maximized, its screen filling the view.",
       "steps": [
-        "Search shrub in FM-1 Synths; double-click SHRUB (WASM): it installs.",
-        "Add $shrub: n(...).s(\"vibefm1:shrub-wasm\").orbit(6) at the end of the song: it plays.",
-        "strdltn::Devices: SHRUB's screen in its own panel.",
-        "Click SHRUB (FM-1 Hardware): its details show the CC map and Editor...."
+        "Search shrub; double-click SHRUB (WASM): it installs.",
+        "Add $shrub: n(...).s(\"vibefm1:shrub-wasm\") at the end of the song: it plays.",
+        "strdltn::Devices: maximize SHRUB's panel and hold on its screen."
       ],
-      "zoom": "The Browser row, the new line, the SHRUB panel, the details pane."
+      "zoom": "The Browser row, the new line, then SHRUB's screen."
     },
     {
-      "id": "09-flash",
+      "id": "09-hardware",
+      "voice": "And it is not only software. The same song can play external gear over MIDI: SHRUB on a real FM-1, with its knobs mapped, so cutoff in the code turns the knob on the synth.",
+      "screen": "The SHRUB (FM-1 Hardware) row with its details: the CC map (cutoff CC 74, macros CC 16-19) and the Editor... button.",
+      "steps": [
+        "Click SHRUB (FM-1 Hardware): its details show the CC map and Editor...."
+      ],
+      "zoom": "The details pane."
+    },
+    {
+      "id": "10-flash",
       "voice": "And for the brave, an experimental switch flashes firmware to the FM-1 over USB. It is off by default, and at your own risk.",
       "screen": "Settings filtered on strdltn.experimental.fm1Flash; a FWSC row's menu with Flash to FM-1 hardware (experimental)....",
       "steps": [
@@ -98,7 +107,7 @@
       "zoom": "The setting, then the menu entry."
     },
     {
-      "id": "10-close",
+      "id": "11-close",
       "voice": "[str]dltn is free and open source. Bring your FM-1, and come and play.",
       "screen": "End card: the logo, the name, www.alienmind.eu/strdltn and github.com/alienmind/strdltn.",
       "steps": [

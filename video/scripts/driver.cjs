@@ -164,10 +164,19 @@ exports.run = async () => {
 			if (!want(scene.id) || only === 'song') continue;
 			const S = (seconds[scene.id] ?? 6) + (scene.extra ?? 0);
 			// A scene of another song: that song comes to the front first (one take: on camera, between the scenes).
-			if (scene.song) await ctx.switchSong(scene.song, scene.bar);
+			let mark = Date.now();
+			const took = (what) => {
+				say(`${scene.id} ${what}: ${((Date.now() - mark) / 1000).toFixed(1)} s`);
+				mark = Date.now();
+			};
+			if (scene.song) {
+				await ctx.switchSong(scene.song, scene.bar);
+				took('song switch');
+			}
 			const original = ctx.text();
 			try {
 				await scene.before?.(ctx);
+				took('before');
 				await vscode.commands.executeCommand('notifications.clearAll');
 				// One take: no pause between the scenes, the camera is rolling.
 				if (!ONE_TAKE) await sleep(600);
@@ -183,9 +192,13 @@ exports.run = async () => {
 				say(`${scene.id}: ${error?.stack ?? error}`);
 				await rpc('sceneEnd', { id: scene.id }).catch(() => undefined);
 			}
+			mark = Date.now();
 			await scene.after?.(ctx);
+			took('after');
 			await ctx.restore(original);
+			took('restore');
 			await ctx.stage();
+			took('stage');
 		}
 		if (ONE_TAKE) await rpc('takeEnd');
 		await vscode.commands.executeCommand('strdltn.stop');

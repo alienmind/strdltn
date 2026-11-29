@@ -215,6 +215,12 @@ exports.list = [
 					await click(panelTab('Devices'));
 					await zoom({ region: 'panel' }, 0);
 				},
+				// Fold the panel: the screen goes, the knobs stay. Then open it again.
+				async () => {
+					await click({ css: '.panel header .fold', nth: 0 });
+					await sleep(1800);
+					await click({ css: '.panel header .fold', nth: 0 });
+				},
 				async () => {
 					await hover({ css: '.bezel canvas' });
 					await sleep(500);

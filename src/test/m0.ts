@@ -588,6 +588,105 @@ export async function run(): Promise<void> {
 			save();
 		}
 
+		// 2a3g. strdltn::Arrangement (DAW-10): demo.strudel while it plays, then examples/12-video.strudel. The sections
+		// and their names, the lanes and clips the engine sampled, the playhead, and a scene launch in Session mode that
+		// should land on the start of its section at the next bar line. Pictures of both modes.
+		{
+			const results: Record<string, unknown> = {};
+			steps.arrangement = results;
+			const video = vscode.Uri.joinPath(folder, 'examples', '12-video.strudel');
+			try {
+				const sampledFor = (song: string) =>
+					until(() => {
+						const now = api.arrangement();
+						return now.song?.endsWith(song) === true && now.sampled && now.lanes.some((lane) => lane.clips > 0);
+					}, 40000);
+				const summary = () => {
+					const now = api.arrangement();
+					return {
+						song: now.song,
+						sections: now.sections,
+						tracks: now.tracks.length,
+						lanes: now.lanes.length,
+						clips: now.lanes.reduce((sum, lane) => sum + lane.clips, 0),
+						perLane: now.lanes.map((lane) => `${lane.chain}:${lane.clips}`),
+						sampleMs: now.ms,
+					};
+				};
+				const playhead = async () => {
+					const first = (await api.arrangementShow('arrangement'))?.playhead;
+					await sleep(2000);
+					const second = (await api.arrangementShow('arrangement'))?.playhead;
+					return { first, second, moves: first !== undefined && second !== undefined && second !== first };
+				};
+				await api.arrangementShow('arrangement');
+				await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+				results.demoSampled = await sampledFor('demo.strudel');
+				results.demo = summary();
+				results.demoPlayhead = await playhead();
+				results.demoState = api.arrangement().state;
+				await shot('arrangement-demo');
+				await vscode.commands.executeCommand('strdltn.stop');
+
+				await vscode.commands.executeCommand('vscode.openWith', video, EDITOR);
+				await until(() => has('editor', video, 'local samples'), 30000);
+				await vscode.commands.executeCommand('strdltn.play');
+				await until(() => has('editor', video, 'report:'), 30000);
+				// A song that starts brings the Faders view to the front, over this one: back to the Arrangement.
+				await api.arrangementShow('arrangement');
+				await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+				results.videoSampled = await sampledFor('12-video.strudel');
+				results.video = summary();
+				results.videoPlayhead = await playhead();
+				results.videoState = api.arrangement().state;
+				await shot('arrangement');
+
+				// A launch of scene 5 (DROP, from bar 51): queued until the next bar line, then the song plays from the
+				// section's start. `jump.at` is the bar line on the old timeline; the clock after it is in the section.
+				const target = 4;
+				results.session = await api.arrangementShow('session');
+				const clockBefore = api.controls()?.clock?.cycle;
+				api.arrangementMessage({ type: 'launch', section: target });
+				const queued = await until(() => api.arrangement().jumps.some((jump) => jump.state === 'queued' && jump.section === target), 5000);
+				const queuedState = await api.arrangementShow('session');
+				await shot('session');
+				const landed = await until(() => api.arrangement().jumps.some((jump) => jump.state === 'landed' && jump.section === target), 10000);
+				await sleep(1500);
+				const jump = api.arrangement().jumps.find((j) => j.state === 'queued' && j.section === target);
+				const clockAfter = api.controls()?.clock?.cycle;
+				const section = /@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/.exec(api.arrangement().sections[target] ?? '');
+				const start = section ? Number(section[1]) : undefined;
+				const length = section ? Number(section[2]) : undefined;
+				const landedState = await api.arrangementShow('session');
+				results.launch = {
+					clockBefore,
+					queued,
+					queuedScene: queuedState?.queued,
+					jump,
+					// The bar line it waited for is the next one, or the one after when the scheduler had already queried past it.
+					nextBar: jump !== undefined && clockBefore !== undefined && jump.at > clockBefore && jump.at - clockBefore <= 2.5,
+					landed,
+					clockAfter,
+					inSection: clockAfter !== undefined && start !== undefined && length !== undefined && clockAfter >= start && clockAfter < start + length,
+					playingScene: landedState?.playingScene,
+				};
+				await shot('session-landed');
+				await api.arrangementShow('arrangement');
+			} catch (error) {
+				results.error = String(error);
+			} finally {
+				await vscode.commands.executeCommand('strdltn.stop');
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === video.toString());
+				await vscode.window.tabGroups.close(open, true);
+				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+				await sleep(800);
+				// The next steps want the demo playing again. A song that starts brings the Faders view to the front.
+				await vscode.commands.executeCommand('strdltn.play');
+				await sleep(2000);
+			}
+			save();
+		}
+
 		// 2a4. Clicking and typing in the Strudel editor with real input, while a song plays.
 		// Each case says where the click put the cursor, whether the document is the text
 		// we expected, and whether the editor holds the same text as the document. The

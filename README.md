@@ -28,11 +28,11 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 
 - **Controls**: Play, Stop, Record, Render, Undo, Redo, BPM, Back/Forward Browser history,
   search and color filters in a dedicated top pane that stays visible while you browse.
-- **Mixer**: a strip per part of the song you play, with faders, level meters, mute, solo,
+- **Faders**: a strip per part of the song you play, with faders, level meters, mute, solo,
   sidechain cables you drag, and drag-and-drop from the Browser to add new tracks. Every
   change is plain Strudel code.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
-  with one search, colors, tags and drag-to-insert into code or the Mixer. Single-click any
+  with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
 - **Your files**: songs, samples, firmwares and snippets are plain files in a folder, so
   they work with git, search and everything else in your editor.
@@ -66,7 +66,7 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 >
 > See `examples/07-vibefm1-obervave.strudel` and `examples/09-midi-out.strudel`.
 
-![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Mixer with level meters and sidechain cables below](doc/screenshot-overview.png)
+![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](doc/screenshot-overview.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-overview.png
   File: doc/screenshot-overview.png
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
@@ -74,9 +74,9 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   UI State:
     - Left side bar: [str]dltn Browser visible with Controls pane open at top (Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, search box, preview speaker, 7 color dots, Built-in), Library/Contents showing Drums or Sounds with rows and tag chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes/visuals, inline sliders, note outlines active, and knob buttons in the left gutter.
-    - Bottom panel: Mixer tab active showing Master strip first, then song strips (with bass unfolded to show inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain ducking cables.
+    - Bottom panel: Faders tab active showing Master strip first, then song strips (with bass unfolded to show inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain ducking cables.
     - Status bar right: "strdltn: playing".
-  Must show: All three main regions (4-pane Browser, Strudel editor with live visuals, Mixer with meters and cables) clearly legible in one window.
+  Must show: All three main regions (4-pane Browser, Strudel editor with live visuals, Faders with meters and cables) clearly legible in one window.
 -->
 
 It also runs in **GitHub Codespaces**. That gives a second way to use it: keep each
@@ -122,12 +122,12 @@ browser.
 - Ctrl+. stops the song in front. Press it again to stop a song that plays in another
   tab. "strdltn: Stop all" stops every song.
 
-**Mixer and Music Controls**
+**Faders and Music Controls**
 
 - Controls pane at the top of the Browser (always reachable, collapsible): Play, Stop,
   Record, Render, song Undo and Redo, and the BPM of the song. Type a BPM to write
   `setcpm(<bpm>/4)`; double click it to go back to Strudel's default, 120.
-- Drag any sound, synth, drum or FM-1 firmware from the Browser onto the Mixer strip area
+- Drag any sound, synth, drum or FM-1 firmware from the Browser onto the Faders view strip area
   to append a new playable `$name:` strip at the bottom of the song.
 - A mixer in the bottom panel, next to Terminal: one strip per chain of the song in front
   (`$kick:`, `bass:`), side by side as in the Session view of Live.
@@ -151,8 +151,8 @@ browser.
   song plays, green when the chain has `._scope()`, a gray flat line when not. A click
   adds or removes `._scope()`.
 - A song or snippet without `$:` labels shows as one strip named after the file.
-- The Mixer comes to the front when a song starts playing.
-- The window button in the Mixer's title floats it in a window of its own. The dock
+- The Faders view comes to the front when a song starts playing.
+- The window button in the Faders view's title floats it in a window of its own. The dock
   button, or closing that window, puts it back in the panel.
 
 - A level meter behind each strip's gain fader, as in Live: two bars on a 0 to 60 dB scale, and the highest peak
@@ -172,7 +172,7 @@ browser.
 
 **Devices**
 
-- A Devices tab in the bottom panel, next to the Mixer: one panel per firmware that plays
+- A Devices tab in the bottom panel, next to the Faders view: one panel per firmware that plays
   (`s("vibefm1:obervave")`), with the firmware's own screen, its six soft keys F1 to F6
   and its parameters as sliders. The mouse wheel over the screen turns its DATA knob.
 - Fold a panel, fill the view with it, or take it out into a tab of its own.
@@ -218,7 +218,7 @@ browser.
 - Drag and drop any row from the Browser into the Strudel editor or native editor to insert
   a complete playable `$name:` line with an example pattern and gain slider (or bare name
   inside `"..."`), drag an effect function (like `lpf` or `room`) onto an existing chain
-  line to append it, or drop any instrument onto the Mixer to append a new strip.
+  line to append it, or drop any instrument onto the Faders view to append a new strip.
 - A click on a sound never types. Enter, a double click (not on a snippet, which opens its
   file) or the insert button types the code at the cursor. A bank in the Drums tree has a
   button on hover that types `.bank("...")`.
@@ -295,7 +295,7 @@ Experimental, off by default: `strdltn.experimental.fm1Flash` enables direct USB
 flashing of `.fwsc` firmwares onto M-VAVE FM-1 hardware. Use at your own risk; the authors
 take no responsibility for bricked or damaged hardware.
 
-Not there yet: MIDI in Codespaces, MIDI devices in the Mixer, sound across a switch of editor, completion and hover in the code,
+Not there yet: MIDI in Codespaces, MIDI devices in the Faders view, sound across a switch of editor, completion and hover in the code,
 the Marketplace. See `doc/TODO.md`.
 
 ## A closer look
@@ -308,11 +308,11 @@ playing. Hydra visuals work too.
 
 A button in the title bar switches the same file to the native VS Code editor, for
 bigger edits with your own keys and extensions. Press play there and a
-stage opens in the strdltn::Visuals tab of the bottom panel, next to the Mixer, with the visuals of the song. Each is named from your code:
+stage opens in the strdltn::Visuals tab of the bottom panel, next to the Faders view, with the visuals of the song. Each is named from your code:
 the name of the pattern (`$kick:`), the name of a variable, the comment above the line,
-or the code itself. The sliders are faders in the Mixer.
+or the code itself. The sliders are faders in the Faders view.
 
-![The native VS Code editor with the stage below it showing named visuals, and the Mixer in the bottom panel](doc/screenshot-stage.png)
+![The native VS Code editor with the stage below it showing named visuals, and the Faders view in the bottom panel](doc/screenshot-stage.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-stage.png
   File: doc/screenshot-stage.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
@@ -320,8 +320,8 @@ or the code itself. The sliders are faders in the Mixer.
   UI State:
     - Top editor group: native VS Code editor showing Strudel code with syntax highlighting and knob icons in the gutter left of line numbers.
     - Lower editor group: Stage panel showing live named visuals/scopes (each labeled from its chain or comment).
-    - Bottom panel: Mixer visible with live meters and strips.
-  Must show: Native VS Code editor on top, Stage with named scopes underneath, Mixer at the bottom.
+    - Bottom panel: Faders visible with live meters and strips.
+  Must show: Native VS Code editor on top, Stage with named scopes underneath, Faders at the bottom.
 -->
 
 [Hydra](https://hydra.ojack.xyz) works as on strudel.cc: call `initHydra()` and the
@@ -341,25 +341,25 @@ visuals draw behind your code, driven by your pattern.
 Edits made outside the editor, by git or another editor, show up at once, even while the
 song plays.
 
-### The Mixer and Music Controls
+### The Faders view and Music Controls
 
-![The Mixer: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](doc/screenshot-music.png)
+![The Faders view: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](doc/screenshot-music.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-music.png
   File: doc/screenshot-music.png
-  Capture: Cropped Mixer bottom panel (~1440x360).
+  Capture: Cropped Faders bottom panel (~1440x360).
   Workspace / Song: template/demo.strudel playing.
   UI State:
-    - Top bar of the Mixer visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
+    - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with active stereo green meter and peak dB readout.
     - Chain strips side by side (kick, bass unfolded showing inner blue faders, pad, hats, vocals, etc.), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
   Must show: Master strip, unfolded inner blue faders, stereo level meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
 -->
 
-The bottom panel has a tab called Mixer, for the song in front. Each part of the song
+The bottom panel has a tab called Faders, for the song in front. Each part of the song
 (`$kick:`, `bass:`) is a strip with its faders and level meter. M mutes, S solos, a click
 on the gain fader's triangle adds or removes it. Drag from the jack at the foot of a strip
 onto another strip and the first ducks the second (`.duck()`); pull the cable off to stop.
-Drop any instrument from the Browser onto the Mixer strip area to append a new strip.
+Drop any instrument from the Browser onto the Faders view strip area to append a new strip.
 Music Controls (Play, Stop, Record, Render, Undo, Redo, BPM) sit in the top **Controls**
 pane of the Browser. Every change is an edit of the song, so Undo takes it back.
 
@@ -393,7 +393,7 @@ filters remain reachable while Library and Reference auto-fold to give Contents 
 - **Contents / Results.** The Filter button next to the colors opens every tag group; the picked tags stay as pills under the colors and narrow the flat list; rows show their group as
   dim text. Arrow keys move, Enter inserts (or opens a song), Space plays, drag and drop
   inserts a playable `$name:` line into code (or appends an effect onto a chain, or adds a
-  strip in the Mixer).
+  strip in the Faders view).
 - **Reference.** Every function of Strudel with parameters, descriptions and "Insert an
   example", plus "User manual (PDF)" under the list.
 - **Details.** At the bottom of Contents: seven color dots, "Tags..." button, tags,

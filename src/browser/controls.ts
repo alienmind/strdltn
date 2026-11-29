@@ -267,7 +267,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		statusDot.className = `status-dot ${next.recording || next.error ? 'err' : next.playing ? 'play' : 'idle'}`;
 		statusDot.title = next.recording ? 'Recording' : next.error ? 'Error in code' : next.playing ? 'Playing' : 'Stopped';
 		song.textContent = next.song ?? 'No song';
-		song.title = next.song ? `Play, Stop and BPM act on ${next.song}, the song the Mixer shows` : 'Open a .strudel file';
+		song.title = next.song ? `Play, Stop and BPM act on ${next.song}, the song the Faders view shows` : 'Open a .strudel file';
 		showTempo();
 		renderArrangement();
 		renderClock();

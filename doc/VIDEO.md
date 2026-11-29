@@ -86,7 +86,7 @@ have in `scripts/test-vscode.mjs` covers most of it:
 - The window asks for 1920x1080, but the screen limits it: on the maintainer's PC the frames were 1440x900 (16:10) in
   the first capture. `Browser.setWindowBounds` does nothing in VS Code's Electron, which is why. The integration test now sets its window
   to 1920x1200 with Windows' `SetWindowPos` (measured: the pictures are 1904x1192 inside the frame) and grows the bottom panel
-  until the Mixer needs no scrolling (see "Screenshots" in `doc/ARCHITECTURE.md`); a new capture should do both.
+  until the Faders view needs no scrolling (see "Screenshots" in `doc/ARCHITECTURE.md`); a new capture should do both.
   The composition scales them to cover 16:9 and crops a little top and bottom; zooms stay under 2.1x.
 - No mouse pointer shows in a capture: the screencast has none. The first cut needed none (every action went
   through the extension's API). Draft 3 and later show clicks and drags, so the composition draws a cursor along
@@ -105,7 +105,7 @@ going on, and pulls the WAV through DevTools in 1 MB base64 chunks. The composit
 
 Measured on 2026-11-21: the demo's mix peaks at 2.59 times full scale (+8.3 dB). The speakers clip that; the
 recorder scales the take so its peak sits at 0.95 before it writes 16 bits, and says the peak it found. The song's
-levels came down on 2026-11-21: `.duck("2,3,4,5")` played the kick four times (now `"2:3:4:5"`, see "Mixer" in
+levels came down on 2026-11-21: `.duck("2,3,4,5")` played the kick four times (now `"2:3:4:5"`, see "Faders" in
 `doc/ARCHITECTURE.md`), and every fader went to 0.62 of its value. Two takes then peaked at 0.78 and 0.81.
 
 Under the voice the song steps down, as MuseColor's music does: its volume is a function of time, 0.8 in the open
@@ -116,9 +116,9 @@ Status (2026-11-29): both scripts rewritten for what the extension does now (dra
 minutes; it was `video/walkthrough.md` until the maintainer asked for it in the promo's format, to automate it the
 same way). Draft 6 of the walkthrough, the same day, after the maintainer's notes: plain narration (what each feature is
 and does, no jokes or explanations), no Strudel lesson and no song written from scratch; everything is shown on
-`demo.strudel`, and the Mixer, the synths and the Browser come first and in detail. New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
+`demo.strudel`, and the Faders view, the synths and the Browser come first and in detail. New since draft 2: the Welcome screen, drag and drop from the Browser, the Filter popup, track colors, the
 strdltn::Visuals tab, FM-1 Synths with Installed and Available, the Devices knob grid, effects on firmware lines,
-the Reference with the user manual. Gone: the blue fold buttons and the dashed orange cables of the Mixer, the stage
+the Reference with the user manual. Gone: the blue fold buttons and the dashed orange cables of the Faders view, the stage
 under the code. The capture driver has no steps for the new scenes yet; the integration test's window (1920x1200,
 Browser open in the side bar) is the setup to copy.
 
@@ -150,7 +150,7 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
 
 A third video, made on 2026-11-22: `template/sea_of_souls.strudel` played from start to end in one take, picture and
 sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song and Play; then the editor glides to
-the parts of each section, the Mixer unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
+the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
 
 `video/scripts/showcase.mjs` (the runner, outside VS Code) and `video/scripts/showcase-driver.cjs` (inside it) make
@@ -168,7 +168,7 @@ the screencast sends nothing for 0.2 s; Hydra only in the drops and at half reso
 
 ## Walkthrough
 
-A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Mixer, the synths and the Browser in
+A second video, about 9 minutes, on `demo.strudel`: a short intro, then the Faders view, the synths and the Browser in
 detail, then the editor, MIDI, the native editor and its visuals, recording, help, and files. The script is
 `video/walkthrough.json`, in the promo's format plus a `title` per scene and `notes` for the whole take. It is made
 the same way as the promo (one voice file per scene, the capture sized to it); the maintainer may record the voice
@@ -235,7 +235,7 @@ Setup, the same for both, before the first frame:
 2. Warm the caches in a first run: the sample packs, OBERVAVE installed, the hub's pictures loaded. A scene that
    opens on a loading state is unusable.
 3. The window at 1920x1200 with `SetWindowPos` and the Browser open in the side bar, as the integration test does
-   (`scripts/test-vscode.mjs`, `src/test/m0.ts`). The panel at its default height holds the whole Mixer then.
+   (`scripts/test-vscode.mjs`, `src/test/m0.ts`). The panel at its default height holds the whole Faders then.
 4. A loopback MIDI port (loopMIDI) for the knob scenes, driven with `api.midiSend`.
 5. No notifications on screen (`notifications.clearAll` before each scene), no Welcome tab, one theme, zoom level 0.
 
@@ -265,7 +265,7 @@ integration test on 2026-11-29).
 | Voice | Piper `en_US-ryan-high`, the model MuseColor downloaded (`voiceModels` in the config) | Free and offline. The final engine is the maintainer's choice |
 | Name | Not spoken; on the end card only | How "[str]dltn" is pronounced is the maintainer's to say |
 | Song | `demo.strudel` from its DROP | The maintainer's own song, and the energy is there |
-| Scenes | Hook, Browser, Mixer, Devices (OBERVAVE from the VIBE FM SDK), files, end card | The features of the README, and the firmwares |
+| Scenes | Hook, Browser, Faders, Devices (OBERVAVE from the VIBE FM SDK), files, end card | The features of the README, and the firmwares |
 | End card | Logo, "A live coding DAW for Strudel, in VS Code", `github.com/alienmind/strdltn`, the not-official note and the credits | The URL last, as asked |
 | Headless Chrome for Remotion | Copied from MuseColor's `node_modules/.remotion` | Its download host did not answer on 2026-11-21 |
 

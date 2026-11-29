@@ -15,8 +15,8 @@
     {
       "id": "01-intro",
       "title": "Intro",
-      "voice": "(pause) This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel. It adds a mixer, synths, a sound browser, MIDI and recording. Here's a tour, starting with the mixer.",
-      "screen": "demo.strudel at its DROP in the Strudel editor: the code lights up, the Mixer meters move, the visuals run behind the code. A title over it: [str]dltn Live[code].",
+      "voice": "(pause) This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel. It adds a Faders view, synths, a sound browser, MIDI and recording. Here's a tour, starting with the Faders view.",
+      "screen": "demo.strudel at its DROP in the Strudel editor: the code lights up, the Faders view meters move, the visuals run behind the code. A title over it: [str]dltn Live[code].",
       "steps": [
         "Open demo.strudel in the Strudel editor and play it from the DROP (seek with the song bar in the Browser Controls).",
         "Hold on the whole window for a few bars, cursor parked in an empty corner.",
@@ -26,9 +26,9 @@
     },
     {
       "id": "02-mixer",
-      "title": "The Mixer",
-      "voice": "The Mixer reads the song and builds a strip for every labelled part. Nothing to set up. A fader is the gain slider of that part, so moving it changes the number in the code, and undo works as usual. M and S mute and solo, and they're written into the code too. The meters show each part's real level, and the master shows the numbers. Each part has a color. Pick a new one and it's saved in the song. These cables are sidechains. Drag from one strip's jack to another to make one part duck under the other. Pull the cable off to remove it. Expand all opens every strip with all of its sliders. And the whole mixer can float in its own window.",
-      "screen": "The strdltn::Mixer tab with demo.strudel playing: strips, a fader, M and S, meters, a color change, a new sidechain cable, Expand all, the Mixer floating.",
+      "title": "The Faders view",
+      "voice": "The Faders view reads the song and builds a strip for every labelled part. Nothing to set up. A fader is the gain slider of that part, so moving it changes the number in the code, and undo works as usual. M and S mute and solo, and they're written into the code too. The meters show each part's real level, and the master shows the numbers. Each part has a color. Pick a new one and it's saved in the song. These cables are sidechains. Drag from one strip's jack to another to make one part duck under the other. Pull the cable off to remove it. Expand all opens every strip with all of its sliders. And the whole Faders view can float in its own window.",
+      "screen": "The strdltn::Faders tab with demo.strudel playing: strips, a fader, M and S, meters, a color change, a new sidechain cable, Expand all, the Faders view floating.",
       "steps": [
         "Move the cursor along the Master strip, then across the colored strips.",
         "Drag the hh fader down a little; zoom on the gain number in the code changing with it. Ctrl+Z.",
@@ -37,7 +37,7 @@
         "Click the pad strip's color bar, pick another color; zoom on // @color in the code. Ctrl+Z.",
         "Hover the cables under the strips. Drag a new cable from the kick's jack onto the acid strip; zoom on .duck() in the code. Drag it off onto empty space.",
         "Click Expand all; hover the bass's filter sliders. Click Collapse all.",
-        "Click the float button in the panel title: the Mixer opens in its own window. Dock it back."
+        "Click the float button in the panel title: the Faders view opens in its own window. Dock it back."
       ],
       "zoom": "The fader, then the number in the code; the M and S; the cables; the open strips."
     },
@@ -63,8 +63,8 @@
     {
       "id": "04-browser",
       "title": "The Browser",
-      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. Click the song's bar to jump to that point. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Mixer as a new part.",
-      "screen": "The Browser in the side bar: Controls, Library, previews, search, Filter popup, colors, a trimmed sample dragged into the song, a drum dragged into the song, a synth dragged onto the Mixer.",
+      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. Click the song's bar to jump to that point. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Faders view as a new part.",
+      "screen": "The Browser in the side bar: Controls, Library, previews, search, Filter popup, colors, a trimmed sample dragged into the song, a drum dragged into the song, a synth dragged onto the Faders view.",
       "steps": [
         "Hover play, stop, record and render; hover the bar and beat counter.",
         "Tap BPM four times in time (the tempo shown changes); set it back to 133.",
@@ -76,7 +76,7 @@
         "Select a long sample: its waveform in the details. Drag the trim handles, press Play.",
         "Drag Insert trimmed onto a blank line of the song: a new line with .begin().end(). Undo.",
         "Drag a drum row into the song: a new playable line. Undo.",
-        "Drag a synth row onto the Mixer strips: a new strip at the end of the song. Undo."
+        "Drag a synth row onto the Faders view strips: a new strip at the end of the song. Undo."
       ],
       "zoom": "The Controls; the Filter popup; the waveform; the new line in the code."
     },
@@ -99,10 +99,10 @@
       "voice": "To map a MIDI knob, click the knob button and turn a knob on your controller. The mapping is saved in the song, and MIDI Mappings lists them all. MIDI out works too: pick a device in the Library and a part plays it.",
       "screen": "A knob button under a fader: red, a knob turned, green, .knob(74) in the code; MIDI Mappings; the Library's MIDI category.",
       "steps": [
-        "Under a fader in the Mixer, click the small knob button: it turns red.",
+        "Under a fader in the Faders view, click the small knob button: it turns red.",
         "Send CC 74 through the loopback MIDI port (api.midiSend): the button turns green, .knob(74) appears in the code.",
         "Send a sweep on CC 74: the fader and the sound follow.",
-        "Click MIDI Mappings in the Mixer bar; close it.",
+        "Click MIDI Mappings in the Faders view bar; close it.",
         "In the Library, open MIDI; hover a device row. Undo the mapping."
       ],
       "zoom": "The knob button; the code; the fader."
@@ -110,13 +110,13 @@
     {
       "id": "07-visuals",
       "title": "Native editor and visuals",
-      "voice": "Control Alt M opens the same file in the normal VS Code editor. The visuals then play in the Visuals tab, next to the Mixer.",
+      "voice": "Control Alt M opens the same file in the normal VS Code editor. The visuals then play in the Visuals tab, next to the Faders view.",
       "screen": "Ctrl+Alt+M to the native editor; play; the strdltn::Visuals tab with the visuals; Ctrl+Alt+M back.",
       "steps": [
         "Press Ctrl+Alt+M: the native editor.",
         "Play: click the strdltn::Visuals tab in the bottom panel.",
         "Hold on the visuals for a few bars.",
-        "Press Ctrl+Alt+M: back to the Strudel editor; click the strdltn::Mixer tab."
+        "Press Ctrl+Alt+M: back to the Strudel editor; click the strdltn::Faders tab."
       ],
       "zoom": "The Visuals tab."
     },

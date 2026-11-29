@@ -17,7 +17,7 @@ adds a few things on top:
 
 - a searchable library of sounds, snippets, songs, examples and techniques, with your own
   colors and tags;
-- a Mixer with a strip per part of your song, level meters and sidechain cables;
+- the Faders view, with a strip per part of your song, level meters and sidechain cables;
 - MIDI knobs on any slider of your code, with mappings you can list and reset;
 - panels for synth firmwares, each with its own screen and keys;
 - recording and rendering to `.wav` and `.mp3`.
@@ -35,7 +35,7 @@ its authors.
 2. The screen at a glance
 3. The code: two editors
 4. The Library
-5. The Mixer
+5. The Faders view
 6. MIDI knobs on sliders
 7. MIDI devices
 8. The Devices panel
@@ -75,7 +75,7 @@ extension)". The sound comes out of your browser. MIDI works on desktop VS Code 
 
 ## 2. The screen at a glance
 
-![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Mixer with level meters and sidechain cables below](manual/doc-overview.png)
+![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](manual/doc-overview.png)
 <!-- SCREENSHOT SPEC: doc/manual/doc-overview.png
   File: doc/manual/doc-overview.png
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
@@ -83,7 +83,7 @@ extension)". The sound comes out of your browser. MIDI works on desktop VS Code 
   UI State:
     - Left side bar: Browser view showing Controls (open at top: Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, Search, speaker preview toggle, 7 colors, Built-in), Library/Contents showing Drums or Sounds with rows and chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes, inline sliders, highlighted playing notes, and line action buttons in the left gutter.
-    - Bottom panel: Mixer tab showing Master strip first, song strips (bass unfolded with inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain cables.
+    - Bottom panel: Faders tab showing Master strip first, song strips (bass unfolded with inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain cables.
     - Status bar right: "strdltn: playing".
   Must show: Full workspace overview with all three main areas clearly readable.
 -->
@@ -92,7 +92,7 @@ extension)". The sound comes out of your browser. MIDI works on desktop VS Code 
 |---|---|
 | Activity bar, the [str]dltn icon | Opens the side bar with the Browser: Controls, Library, Contents and Reference |
 | Editor area | Your `.strudel` files, in the Strudel editor or the native VS Code editor |
-| Bottom panel, strdltn::Mixer tab | A strip per part of the song in front |
+| Bottom panel, strdltn::Faders tab | A strip per part of the song in front |
 | Bottom panel, strdltn::Devices tab | A panel per firmware synth that plays |
 | Bottom panel, strdltn::Visuals tab | The visuals of a song played from the native editor |
 | Status bar, right | What the song in front does: playing, stopped, error. A click plays or stops |
@@ -152,7 +152,7 @@ The native editor is plain VS Code: your keys, your extensions, and an
 underline under the exact place of an error. Press play there and a **stage** opens below the
 code with the song's visuals and sliders, each named from your code.
 
-![The native VS Code editor with the stage below it showing named visuals, and the Mixer at the bottom](manual/stage.png)
+![The native VS Code editor with the stage below it showing named visuals, and the Faders view at the bottom](manual/stage.png)
 <!-- SCREENSHOT SPEC: doc/manual/stage.png
   File: doc/manual/stage.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale).
@@ -160,8 +160,8 @@ code with the song's visuals and sliders, each named from your code.
   UI State:
     - Upper editor group: native VS Code text editor showing Strudel syntax highlighting and left-margin knob icons.
     - Lower editor group: Stage panel displaying named visuals/scopes (each labeled from its chain or comment).
-    - Bottom panel: Mixer visible with active level meters and strips.
-  Must show: Native VS Code editor on top, Stage with named visuals underneath, Mixer in the bottom panel.
+    - Bottom panel: Faders visible with active level meters and strips.
+  Must show: Native VS Code editor on top, Stage with named visuals underneath, Faders in the bottom panel.
 -->
 
 How a visual or a slider on the stage gets its name, first rule that fits:
@@ -175,7 +175,7 @@ The native editor shows the same three aligned **M / S / C** line action badges 
 line numbers. Hover a badge for one-click **M** (Mute), **S** (Solo) and **C** (MIDI Capture)
 links, or right click a line number for the same actions.
 
-The stage plays in the **strdltn::Visuals** tab of the bottom panel, next to the Mixer and Devices tabs. It keeps playing while another tab is in front. Playing another file in the native editor moves the stage to that file.
+The stage plays in the **strdltn::Visuals** tab of the bottom panel, next to the Faders view and Devices tabs. It keeps playing while another tab is in front. Playing another file in the native editor moves the stage to that file.
 
 ### Playing and stopping
 
@@ -220,7 +220,7 @@ The **Controls** pane at the top of the Browser holds:
 | Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
 | Record (red circle) | Records what you hear (section 9) |
 | Render (arrow down) | Renders the whole song to a file (section 9) |
-| Undo / Redo | Walks the song's edit history (typing, Mixer faders/toggles, cables, inserts, drops) without stealing focus |
+| Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
 | BPM | The tempo. Type a number to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120 |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
@@ -270,7 +270,7 @@ The **Controls** pane at the top of the Browser holds:
 |---|---|
 | Click a sound or synth | Plays a 1-loop preview with smooth 0.5 s fade-out and clean disposal when the speaker button is on (works even with no song open). Never types |
 | Drag into the editor | Inserts a complete playable `$name:` line with an example pattern and `.gain(slider(...))` (inside `"..."`, only the bare name; dragging an effect function like `lpf` or `room` onto an existing chain appends it to that chain; Available FM-1 synths install first) |
-| Drag onto the Mixer | Highlights the Mixer strip area and appends a new playable `$name:` strip at the bottom of the song |
+| Drag onto the Faders view | Highlights the Faders view strip area and appends a new playable `$name:` strip at the bottom of the song |
 | Enter, or double click | Types the code that plays it at the cursor: `s("bd")`, `s("bd").bank("RolandTR909")`, `note("c3").s("sawtooth")`. Inside a string, only the name |
 | Double click a song or a snippet | Opens its file in the Strudel editor |
 | The second insert button of a song | Types the song's code, without its header, at the cursor |
@@ -291,18 +291,18 @@ project. Commit it and they travel with your songs.
 
 "User manual (PDF)", under the Reference, opens this manual.
 
-## 5. The Mixer
+## 5. The Faders view
 
-The Mixer tab in the bottom panel shows the song in front, as the Session view of Ableton
+The Faders view tab in the bottom panel shows the song in front, as the Session view of Ableton
 Live does: one strip per part of the song.
 
-![The Mixer: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](manual/mixer.png)
+![The Faders view: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](manual/mixer.png)
 <!-- SCREENSHOT SPEC: doc/manual/mixer.png
   File: doc/manual/mixer.png
-  Capture: Cropped Mixer bottom panel (~1440x360).
+  Capture: Cropped Faders bottom panel (~1440x360).
   Workspace / Song: template/demo.strudel playing.
   UI State:
-    - Top bar of the Mixer visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
+    - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with stereo green meter and peak dB readout.
     - Chain strips side by side (with bass unfolded to show inner blue faders), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
   Must show: Master strip, unfolded inner blue faders, stereo meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
@@ -310,7 +310,7 @@ Live does: one strip per part of the song.
 
 ### Where the strips come from
 
-The Mixer reads your code. It never needs the song to play.
+The Faders view reads your code. It never needs the song to play.
 
 - **A strip per chain.** A chain is a line that starts with a label: `$kick:`, `bass:`,
   `$:`. A song without labels shows as one strip named after the file.
@@ -356,7 +356,7 @@ The Mixer reads your code. It never needs the song to play.
 ### Sidechain cables
 
 A chain with `.duck("2:3")` turns orbits 2 and 3 down each time it hits: the classic
-pumping of a kick against a bass. The Mixer draws it as an orange dashed cable from the
+pumping of a kick against a bass. The Faders view draws it as an orange dashed cable from the
 kick's jack to every strip on those orbits.
 
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
@@ -376,10 +376,10 @@ In the bar above the strips:
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 
-### Placing the Mixer
+### Placing the Faders view
 
-The window button in the Mixer's title floats it in a window of its own; the dock button,
-or closing that window, puts it back. The Mixer comes to the front when a song starts.
+The window button in the Faders view's title floats it in a window of its own; the dock button,
+or closing that window, puts it back. The Faders view comes to the front when a song starts.
 
 ## 6. MIDI knobs on sliders
 
@@ -388,7 +388,7 @@ Any slider of your song can follow a knob of a MIDI controller. Desktop VS Code 
 ### Mapping a knob
 
 1. Click the **knob button** of a slider: left of its line in either editor, or under its
-   fader in the Mixer.
+   fader in the Faders view.
 2. The button turns **red and blinks**: it is listening. Turn a knob on your controller
    within 10 seconds.
 3. The button turns **green**, and the code gets `.knob(<cc>)` after the slider:
@@ -412,7 +412,7 @@ click a slider in the Strudel editor; right click a line number in the native ed
 ### Unmapping
 
 - A click on a **green** knob button takes that knob off its slider.
-- **Show MIDI Mappings** in the Mixer lists every mapping: the CC, the line and its code,
+- **Show MIDI Mappings** in the Faders view lists every mapping: the CC, the line and its code,
   with a Remove button per row. A CC that moves more than one slider is marked. Esc closes
   it.
 - **Reset MIDI Mappings** removes them all at once.
@@ -428,7 +428,7 @@ slider is at 0.8 and your knob sits at 0.2, turning the knob does nothing until 
 that sits somewhere else. If you drag the slider with the mouse, the knob lets go until it
 passes the new value.
 
-While a knob waits, its fader in the Mixer shows a **dim second handle** where your knob is:
+While a knob waits, its fader in the Faders view shows a **dim second handle** where your knob is:
 a dim triangle beside the meter for a gain, a dim dot on the track for the other faders. It
 moves with your knob and changes nothing. When it reaches the real handle, it disappears and
 the knob takes over. So when a knob seems dead, look at its fader: turn toward the real
@@ -436,7 +436,7 @@ handle until the dim one meets it.
 
 ### What follows a knob
 
-While you turn: the sound, the slider's handle in the editor, and the fader in the Mixer.
+While you turn: the sound, the slider's handle in the editor, and the fader in the Faders view.
 When you stop: the number in the code. Knobs work with the song stopped too; the sound
 follows once you play.
 
@@ -564,19 +564,19 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 
 | Color | Where | Means |
 |---|---|---|
-| Green bars | Mixer meters | The level of a chain or of the mix |
-| Orange peak number | Mixer, above a meter | The level went over 0 dB and clipped. Click to clear |
+| Green bars | Faders meters | The level of a chain or of the mix |
+| Orange peak number | Faders, above a meter | The level went over 0 dB and clipped. Click to clear |
 | Green pump meter | Under M and S | The chain has `._scope()`; grey and flat when it has not |
-| Blue faders | Mixer, inner sliders | Sliders other than the gain: filters, effects, sends |
-| White triangle on a meter | Mixer | The gain fader. Dim when the chain has none: click to add one |
-| Blue M or S | Mixer | The chain is muted or soloed |
-| Blue border | Mixer, a whole strip | That strip is soloed |
-| Dim strip | Mixer | The chain is muted, or no song is in front (Master) |
-| Orange dashed cable | Mixer | A sidechain: the strip at the start ducks the strip at the end |
-| Blue `>` and `<` | Mixer, left column | Unfold and fold every strip |
+| Blue faders | Faders, inner sliders | Sliders other than the gain: filters, effects, sends |
+| White triangle on a meter | Faders | The gain fader. Dim when the chain has none: click to add one |
+| Blue M or S | Faders | The chain is muted or soloed |
+| Blue border | Faders, a whole strip | That strip is soloed |
+| Dim strip | Faders | The chain is muted, or no song is in front (Master) |
+| Orange dashed cable | Faders | A sidechain: the strip at the start ducks the strip at the end |
+| Blue `>` and `<` | Faders, left column | Unfold and fold every strip |
 | Grey knob | Knob buttons | No knob mapped |
 | Red, blinking knob | Knob buttons | Listening: turn a knob now |
-| Green knob | Knob buttons | A knob is mapped; the Mixer's button shows its CC |
+| Green knob | Knob buttons | A knob is mapped; the Faders view's button shows its CC |
 | Seven color dots | Library | Your collections; their names are yours |
 | Red status bar item | Status bar | The code has an error; the song plays what worked last |
 

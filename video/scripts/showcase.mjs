@@ -46,7 +46,7 @@ writeFileSync(
 	}),
 );
 rmSync(out, { recursive: true, force: true });
-mkdirSync(join(out, 'frames'), { recursive: true });
+mkdirSync(out, { recursive: true });
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));
 Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: join(repo, 'music'), SHOWCASE_SONG: SONG });
@@ -58,7 +58,7 @@ const child = spawn(exe, [
 	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'music'),
 ], { env, stdio: 'ignore' });
 
-const shots = [];
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const targets = async () => { try { return await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); } catch { return []; } };
 
@@ -92,39 +92,6 @@ const HOOK = `(() => { for (const w of [window, ...[...document.querySelectorAll
 // The page laid out at W x H whatever the screen allows the window (the maintainer's screen gives 1440x900): a
 // device metrics override, kept on a session that stays open for the whole take.
 let emulation;
-let casting = false;
-let lastFrame = 0;
-async function fullHd() {
-	emulation = await session((await workbench()).webSocketDebuggerUrl, (m) => {
-		if (m.method !== 'Page.screencastFrame') return;
-		void emulation.send('Page.screencastFrameAck', { sessionId: m.params.sessionId });
-		if (casting) keep(Buffer.from(m.params.data, 'base64'), m.params.metadata.timestamp);
-	});
-	await emulation.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-}
-
-/** A picture of the window at time t (seconds, as the screencast's timestamps). */
-function keep(jpeg, t) {
-	const name = `r${String(shots.length).padStart(5, '0')}.jpg`;
-	writeFileSync(join(out, 'frames', name), jpeg);
-	shots.push({ name, t });
-	lastFrame = Date.now() / 1000;
-}
-
-/**
- * The screencast under a device metrics override sends repaints irregularly: in a take on 2026-11-22 none came for
- * 45 s after Play, and none from bar 62 to the end, while the window answered. So when none came for 0.4 s, a
- * screenshot is taken instead, and the take always has a picture at least about three times a second.
- */
-let shooting = false;
-async function watchdog() {
-	if (!casting || shooting || Date.now() / 1000 - lastFrame < 0.2) return;
-	shooting = true;
-	const t = Date.now() / 1000;
-	const shot = await emulation.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 });
-	if (shot.result) keep(Buffer.from(shot.result.data, 'base64'), t);
-	shooting = false;
-}
 
 // The "Click to enable audio" layer, should the editor show it: clicked as the promo's capture does.
 const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
@@ -154,20 +121,29 @@ async function hideScrollbars() {
 
 // The real window at the size of the take, with Windows' SetWindowPos: DevTools' Browser.setWindowBounds does
 // nothing in VS Code's Electron (measured 2026-11-29), and a page laid out larger than its window cut the Faders
-// view at the bottom (the maintainer, 2026-11-29). The layout override of fullHd() then matches the window.
+// view at the bottom (the maintainer, 2026-11-29). The take is the window's client area, grabbed from the screen.
 async function size() {
-	if (process.platform !== 'win32') return;
+	if (process.platform !== 'win32') return null;
 	const script = [
-		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }'`,
+		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public struct PT { public int X, Y; } public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p); }'`,
 		'[W]::SetProcessDPIAware() | Out-Null',
 		`$h = (Get-Process -Id ${child.pid}).MainWindowHandle`,
 		'[W]::ShowWindow($h, 9) | Out-Null',
-		`[W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, ${W + 16}, ${H + 8}, 4)`,
+		// Topmost (-1) for the take: the screen grabber records the desktop, so nothing may cover the window.
+		`[W]::SetWindowPos($h, [IntPtr](-1), 0, 0, ${W + 16}, ${H + 8}, 0x40) | Out-Null`,
+		'[W]::SetForegroundWindow($h) | Out-Null',
+		'Start-Sleep -Milliseconds 500',
+		'$r = New-Object RECT; [W]::GetClientRect($h, [ref]$r) | Out-Null',
+		'$p = New-Object PT; [W]::ClientToScreen($h, [ref]$p) | Out-Null',
+		'"$($p.X) $($p.Y) $($r.R) $($r.B)"',
 	].join('; ');
 	try {
-		execFileSync('powershell', ['-NoProfile', '-Command', script]);
+		const [x, y, w, h] = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\s+/).map(Number);
+		console.log(`[window] client area ${w}x${h} at ${x},${y}`);
+		return { x, y, w, h };
 	} catch (error) {
 		console.log(`[window] not resized: ${error.message}`);
+		return null;
 	}
 }
 
@@ -274,12 +250,50 @@ async function zoom(wb, body) {
 
 let recording = null;
 let audioStart = 0;
+/** Where the window's client area is on the screen, for the grabber. */
+let state_area = null;
 
+/**
+ * The take is the screen itself: ffmpeg's gdigrab records the window's client area at a steady 30 fps, encoded on
+ * the graphics card (NVENC) at a near-lossless quality, so VS Code keeps the processor. The screencast of DevTools,
+ * used before, sends a picture only when the page repaints: under load the take froze for up to 400 ms at a time
+ * (58 freezes of 133 ms or more in a take on 2026-11-29), and its JPEGs at quality 70 were soft.
+ */
+const FFMPEG = (() => {
+	const base = join(video, 'node_modules', '.pnpm');
+	const dir = readdirSync(base).find((d) => d.startsWith('@remotion+compositor-win32-x64'));
+	return dir ? join(base, dir, 'node_modules', '@remotion', dir.replace('@remotion+', '').replace(/@.*$/, ''), 'ffmpeg.exe') : 'ffmpeg';
+})();
+let grabber = null;
 async function startScreencast() {
-	casting = true;
-	lastFrame = Date.now() / 1000;
-	await emulation.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1, maxWidth: W, maxHeight: H });
-	return { send: (method, params) => emulation.send(method, params), close: () => {} };
+	const area = state_area;
+	const take = join(out, 'take.mp4');
+	const args = ['-hide_banner', '-y', '-f', 'gdigrab', '-framerate', String(FPS), '-draw_mouse', '0'];
+	if (area) args.push('-offset_x', String(area.x), '-offset_y', String(area.y), '-video_size', `${area.w}x${area.h}`);
+	args.push('-i', 'desktop', '-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'constqp', '-qp', '18', '-pix_fmt', 'yuv420p', take);
+	grabber = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+	let log = '';
+	const started = new Promise((resolve) => {
+		grabber.stderr.on('data', (chunk) => {
+			log += chunk.toString();
+			// gdigrab stamps its first frame with the wall clock: the time the take's frame 0 shows.
+			const start = /start: ([\d.]+)/.exec(log);
+			if (start) resolve(Number(start[1]));
+		});
+		setTimeout(() => resolve(Date.now() / 1000), 5000);
+	});
+	const startedAt = await started;
+	console.log(`[take] grabbing ${area ? `${area.w}x${area.h}` : 'the desktop'} with ${FFMPEG.split(/[\\/]/).pop()}, frame 0 at ${startedAt.toFixed(3)}`);
+	return {
+		startedAt,
+		stop: () =>
+			new Promise((resolve) => {
+				grabber.on('exit', resolve);
+				grabber.stdin.write('q');
+				setTimeout(() => (grabber.kill(), resolve()), 15000);
+			}),
+		log: () => log,
+	};
 }
 
 /** The engine page that plays the song: the webview whose hook's text is the song's. */
@@ -317,30 +331,13 @@ async function opening() {
 	const wb = await session(target.webSocketDebuggerUrl);
 	await tallPanel(wb);
 	const cast = await startScreencast();
-	const videoStart = Date.now() / 1000;
-	await sleep(1500);
-	// 1. The [str]dltn icon in the activity bar.
-	const icon = await wb.ev(`(() => { const a = [...document.querySelectorAll('.activitybar .action-item a, .activitybar .action-item')].find((e) => /dltn/i.test(e.getAttribute('aria-label') || '')); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-	if (icon) await moveAndClick(wb, icon);
-	await sleep(1500);
-	// 2. Songs, in the Library's categories.
-	const songs = await inWebview(rectOf('.nav-row', 'Songs'), wb);
-	if (songs) await moveAndClick(wb, songs);
-	await sleep(1500);
-	// 3. The demo in the Results: a double click opens it. Once more if the editor did not come.
-	const demo = await inWebview(rectOf('.row .label', SONG.replace(/\.strudel$/, '')), wb);
-	for (let attempt = 0; demo && attempt < 2; attempt++) {
-		await moveAndClick(wb, demo, { double: true });
-		await sleep(4000);
-		if (await engine()) break;
-	}
-	await sleep(1000);
-	// 4. A click into the code: the editor's page may start sound after a click inside it.
+	const videoStart = cast.startedAt;
+	// A short entry (the maintainer, 2026-11-29): the driver opened the song with the Library on screen, so the take
+	// starts on the song, a click into the code (a page starts sound only after a click in it), and Play.
+	await sleep(1200);
 	const code = await inWebview(rectOf('.cm-content'), wb);
-	if (code) await moveAndClick(wb, { x: code.x, y: code.y - 120 });
-	await sleep(800);
-	// 5. Play, in Music Controls at the top of the Library. The engine records from the moment its output exists,
-	// which is after Play; the demo's first bar is silent, so nothing is lost.
+	if (code) await moveAndClick(wb, { x: code.x + 220, y: code.y + 140 });
+	await sleep(700);
 	const play = await inWebview(`(doc) => { const b = [...doc.querySelectorAll('button')].find((b) => /^play/i.test(b.title || '')); return b ? b.getBoundingClientRect() : null; }`, wb);
 	if (play) await moveAndClick(wb, play);
 	const e = await engine();
@@ -352,7 +349,7 @@ async function opening() {
 			console.log('[song]', said);
 		} else await sleep(50);
 	}
-	return { wb, cast, videoStart, found: { icon: !!icon, songs: !!songs, demo: !!demo, code: !!code, play: !!play, engine: !!e, recording: !!recording } };
+	return { wb, cast, videoStart, found: { code: !!code, play: !!play, engine: !!e, recording: !!recording } };
 }
 
 let state;
@@ -361,11 +358,10 @@ try {
 	// Wait for the window, size it, and for the driver to say the stage is set.
 	while (!(await workbench())) await sleep(500);
 	await sleep(2000);
-	await size();
-	await fullHd();
+	state_area = await size();
+	emulation = await session((await workbench()).webSocketDebuggerUrl);
 	const hiding = setInterval(() => void hideScrollbars().then(clickOverlay), 1500);
-	const dog = setInterval(() => void watchdog(), 100);
-	process.on('exit', () => (clearInterval(hiding), clearInterval(dog)));
+	process.on('exit', () => clearInterval(hiding));
 	while (!existsSync(join(signals, 'ready'))) await sleep(200);
 	state = await opening();
 	console.log('[opening]', JSON.stringify(state.found));
@@ -412,10 +408,7 @@ try {
 	console.log('[runner] error:', error?.stack ?? error);
 } finally {
 	const videoEnd = Date.now() / 1000;
-	if (state) {
-		casting = false;
-		await state.cast.send('Page.stopScreencast');
-	}
+	if (state) await state.cast.stop();
 	if (recording) {
 		const { chunks, peak } = await recording.ev(`${HOOK}.record.stop()`);
 		console.log(`[song] peak ${peak.toFixed(3)} of full scale (${(20 * Math.log10(peak)).toFixed(1)} dB), scaled to 0.95`);
@@ -431,28 +424,20 @@ try {
 	}
 	writeFileSync(join(signals, 'collected'), '');
 	if (state) {
-		// The 30 fps grid: each frame shows the last repaint before its time.
-		const frames = [];
-		let k = 0;
-		for (let i = 0; i < Math.round((videoEnd - state.videoStart) * FPS); i++) {
-			const t = state.videoStart + i / FPS;
-			while (k + 1 < shots.length && shots[k + 1].t <= t) k++;
-			frames.push(shots[k]?.name ?? shots[0]?.name);
-		}
-		const dpr = await state.wb.ev('window.devicePixelRatio');
 		writeFileSync(
 			join(out, 'manifest.json'),
 			JSON.stringify({
 				fps: FPS,
-				frames,
+				video: 'take.mp4',
+				durationInFrames: Math.round((videoEnd - state.videoStart) * FPS),
+				frames: [],
 				audioOffset: audioStart - state.videoStart,
-				dpr,
-				window: await state.wb.ev('({ w: window.innerWidth, h: window.innerHeight })'),
+				window: state_area ? { w: state_area.w, h: state_area.h } : await state.wb.ev('({ w: window.innerWidth, h: window.innerHeight })'),
 				cursor: cursorLog.map((c) => ({ ...c, t: c.t - state.videoStart })),
 				zoom: zoomLog.map((z) => ({ ...z, t: z.t - state.videoStart })),
 			}),
 		);
-		console.log(`[take] ${shots.length} repaints, ${frames.length} frames, audio from ${(audioStart - state.videoStart).toFixed(2)} s`);
+		console.log(`[take] ${((videoEnd - state.videoStart) / 60).toFixed(1)} min grabbed to take.mp4, audio from ${(audioStart - state.videoStart).toFixed(2)} s`);
 		state.wb.close();
 	}
 	emulation?.close();

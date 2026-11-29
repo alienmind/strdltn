@@ -1,10 +1,13 @@
 // The showcase: one take of demo.strudel played from start to end in VS Code (video/scripts/showcase.mjs), with
 // its own sound, a drawn cursor for the clicks, and the camera easing between the parts of the window the take
 // asked to show. No voice and no captions: the song is the soundtrack (tmp/RECORDING.md).
-import { AbsoluteFill, Audio, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type ShowcaseProps = {
+  /** The take as a video (screen grab, since 2026-11-29); `frames` is the older picture-per-frame take. */
+  video?: string;
+  durationInFrames?: number;
   frames: string[];
   fps: number;
   audioOffset: number;
@@ -84,7 +87,11 @@ export const Showcase = (props: ShowcaseProps) => {
   return (
     <AbsoluteFill style={{ backgroundColor: '#000', overflow: 'hidden', opacity: fade }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width, height: (props.window.h * width) / props.window.w, transformOrigin: '0 0', transform }}>
-        {file ? <Img src={staticFile(`frames/${file}`)} style={{ width: '100%', height: '100%' }} /> : null}
+        {props.video ? (
+          <OffthreadVideo src={staticFile(props.video)} muted style={{ width: '100%', height: '100%' }} />
+        ) : file ? (
+          <Img src={staticFile(`frames/${file}`)} style={{ width: '100%', height: '100%' }} />
+        ) : null}
         {cursor && cursor.opacity > 0 ? (
           <div style={{ position: 'absolute', left: cursor.x * k, top: cursor.y * k, opacity: cursor.opacity }}>
             {cursor.pulse >= 0 && cursor.pulse < 0.45 ? (

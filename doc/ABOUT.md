@@ -23,7 +23,7 @@ song you play, and your music as plain files in a project.
 <!-- SCREENSHOT SPEC: doc/screenshot-overview.png
   File: doc/screenshot-overview.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: template/demo.strudel open in the Strudel editor and actively playing.
+  Workspace / Song: music/demo.strudel open in the Strudel editor and actively playing.
   UI State:
     - Left side bar: [str]dltn Browser visible with Controls pane open at top (Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, search box, preview speaker, 7 color dots, Built-in), Library/Contents showing Drums or Sounds with rows and tag chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes/visuals, inline sliders, note outlines active, and knob buttons in the left gutter.
@@ -187,7 +187,7 @@ version bump.
 <!-- SCREENSHOT SPEC: doc/screenshot-music.png
   File: doc/screenshot-music.png (shared with README.md).
   Capture: Cropped Faders bottom panel (~1440x360).
-  Workspace / Song: template/demo.strudel playing.
+  Workspace / Song: music/demo.strudel playing.
   UI State:
     - Left utility column visible (blue > and < unfold/fold buttons, Reset MIDI Mappings, Show MIDI Mappings, Show MIDI Routing).
     - Master strip first with active stereo green meter and peak dB readout.
@@ -218,7 +218,7 @@ where it is meanwhile.
 <!-- SCREENSHOT SPEC: doc/screenshot-fm1-synths.png
   File: doc/screenshot-fm1-synths.png (shared with README.md).
   Capture: Cropped Browser side bar (~360px wide, full height) showing Plugins > FM-1 Synths.
-  Workspace / Song: template/ workspace open.
+  Workspace / Song: music/ workspace open.
   UI State:
     - Controls pane open at top; Contents showing Plugins > FM-1 Synths with Runtime chips (Runtime/VIBE WASM, Runtime/FM-1 Emulated, Runtime/Hardware MIDI), rows with color-coded WASM (green), FWSC (orange) and MIDI (purple) badges and VIBE screen thumbnails.
     - SHRUB (FM-1 Hardware) selected with Details showing CC 74 / CC 16-19 and the "Editor..." button.
@@ -229,7 +229,7 @@ where it is meanwhile.
 <!-- SCREENSHOT SPEC: doc/screenshot-devices.png
   File: doc/screenshot-devices.png (shared with README.md).
   Capture: Cropped bottom panel (Devices tab) (~1440x420).
-  Workspace / Song: template/examples/07-vibefm1-obervave.strudel open and playing.
+  Workspace / Song: music/examples/07-vibefm1-obervave.strudel open and playing.
   UI State:
     - Bottom panel switched to Devices showing at least two OBERVAVE panels (orbit 2 bass and orbit 3 pad).
   Must show: Live 480x320 firmware displays, F1 to F6 soft keys underneath, parameter sliders on the right, and fold/maximize/pop-out header buttons.
@@ -253,7 +253,7 @@ for bricked or damaged hardware.
 <!-- SCREENSHOT SPEC: doc/screenshot-browser.png
   File: doc/screenshot-browser.png (shared with README.md).
   Capture: Cropped Browser side bar (~320-360px wide, ~750-900px tall).
-  Workspace / Song: template/ workspace open.
+  Workspace / Song: music/ workspace open.
   UI State:
     - Four stacked pane headers visible inside the Browser view: Controls (open), Library (showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, sound rows and Details pane at bottom), and Reference (collapsed at bottom).
     - Controls pane shows Play, Stop, Record, Render, Undo, Redo, BPM, Back/Forward arrows beside Search and speaker preview toggle, and the 7 color dots + Built-in button.
@@ -324,7 +324,7 @@ One button in the title bar switches a file between two editors:
 <!-- SCREENSHOT SPEC: doc/screenshot-stage.png
   File: doc/screenshot-stage.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: template/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
+  Workspace / Song: music/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
   UI State:
     - Top editor group: native VS Code editor showing Strudel code with syntax highlighting and knob icons in the gutter left of line numbers.
     - Lower editor group: Stage panel showing live named visuals/scopes (each labeled from its chain or comment).
@@ -345,7 +345,7 @@ the visuals draw behind your code, driven by your pattern.
 <!-- SCREENSHOT SPEC: doc/screenshot-hydra.png
   File: doc/screenshot-hydra.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
+  Workspace / Song: music/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
   UI State:
     - Strudel editor focused and playing so Hydra canvas renders vivid geometric/shader shapes behind the code text.
     - Code text legible over the Hydra background; active notes outlined.
@@ -369,7 +369,7 @@ the visuals draw behind your code, driven by your pattern.
 
 1. Open [github.com/alienmind/strdltn](https://github.com/alienmind/strdltn).
 2. Press **Code**, then **Codespaces**, then `...` and **New with options**.
-3. Choose the configuration **[str]dltn Live[code] template (released extension)** and create it.
+3. Choose the configuration **[str]dltn Live[code] music (released extension)** and create it.
 4. Open `demo.strudel`, click in the code and press **Ctrl+Enter**.
 
 The sound comes out of your browser.

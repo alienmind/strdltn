@@ -545,7 +545,7 @@ snippets are written that way. Then that expression is the one chain (`bare`), f
 (`samples`, `setcps`, `initHydra`...). Its strip takes the file's name. M and S are
 disabled on it, since there is no label to write on; G works. A song with at least one
 label has only the labeled chains, as the transpiler plays them. Measured over
-`template/lib/`: every snippet has a strip now; before, 17 of 22 said "no chains".
+`music/lib/`: every snippet has a strip now; before, 17 of 22 said "no chains".
 
 **Shown on play.** When a song goes from stopped to playing, the Mixer comes to the
 front (`Place.reveal`): `view.show(true)` for a view that exists, the floating tab's
@@ -801,13 +801,15 @@ their cached copies and register the packs again from the network. Nothing is do
 again at that moment. A pack comes back the next time a song that loads it is opened or
 edited.
 
-## The template
+## The music folder
 
-`template/` is what a user starts from, and what every test opens.
+The music project of this repo is `music/` (it was `template/` until 2026-11-29, #19: the name says what it holds, and a folder called music binds cleanly to the "Strudel" profile). The songs load their samples from `github:alienmind/strdltn/main/music/samples`, which exists on `main` once the rename is merged; a copy of a song made before then still points at `template/samples`.
+
+`music/` is what a user starts from, and what every test opens.
 
 | Path | Holds |
 |---|---|
-| `demo.strudel` | "Sea of Souls (club mix)" by the maintainer. The test plays it on every run. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn/main/template/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`): the address works only once the files are on `main` |
+| `demo.strudel` | "Sea of Souls (club mix)" by the maintainer. The test plays it on every run. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn/main/music/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`): the address works only once the files are on `main` |
 | `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
 | `lib/` | Snippets by category, one folder each |
 | `samples/` | Local samples |
@@ -833,19 +835,19 @@ on both sides:
 
 | File | Read by | Says |
 |---|---|---|
-| `AGENTS.md` (root) | Canonical entry point for all agents | Routes music requests to `template/AGENTS.md` and extension requests to `CLAUDE.md` |
+| `AGENTS.md` (root) | Canonical entry point for all agents | Routes music requests to `music/AGENTS.md` and extension requests to `CLAUDE.md` |
 | `CLAUDE.md` (root) | Canonical extension working rules (starts with `@AGENTS.md`) | Handover, build/test commands, standing instructions, and doc lifecycle rules |
-| `GEMINI.md`, `.github/copilot-instructions.md`, `.github/instructions/strudel.instructions.md` | Harness-specific shims at repo root | Thin `@` references to `AGENTS.md` (and `template/AGENTS.md` for `**/*.strudel`) with no duplicated rules |
-| `template/AGENTS.md` | Canonical guide in a music project made from the template | Full rules for a song, the folders, and a short guide to Strudel |
-| `template/.agents/skills/strudel-midi/SKILL.md` | Canonical harness-agnostic MIDI skill | How to read MIDI devices/CCs, write MIDI patterns, and map sliders to knobs |
-| `template/CLAUDE.md`, `template/GEMINI.md`, `template/.github/copilot-instructions.md`, `template/.github/instructions/strudel.instructions.md`, `template/.claude/skills/strudel-midi/SKILL.md` | Harness-specific shims in a music project | Thin `@` references to `template/AGENTS.md` or `template/.agents/skills/strudel-midi/SKILL.md` (keeping required YAML frontmatter where a harness needs it) |
+| `GEMINI.md`, `.github/copilot-instructions.md`, `.github/instructions/strudel.instructions.md` | Harness-specific shims at repo root | Thin `@` references to `AGENTS.md` (and `music/AGENTS.md` for `**/*.strudel`) with no duplicated rules |
+| `music/AGENTS.md` | Canonical guide in a music project made from the template | Full rules for a song, the folders, and a short guide to Strudel |
+| `music/.agents/skills/strudel-midi/SKILL.md` | Canonical harness-agnostic MIDI skill | How to read MIDI devices/CCs, write MIDI patterns, and map sliders to knobs |
+| `music/CLAUDE.md`, `music/GEMINI.md`, `music/.github/copilot-instructions.md`, `music/.github/instructions/strudel.instructions.md`, `music/.claude/skills/strudel-midi/SKILL.md` | Harness-specific shims in a music project | Thin `@` references to `music/AGENTS.md` or `music/.agents/skills/strudel-midi/SKILL.md` (keeping required YAML frontmatter where a harness needs it) |
 
 The template needs its own self-contained copy of the shims because a music project made from
 the template has no parent repo above it (seen by the maintainer with Copilot asking permission
 to read the parent folder). Keeping all actual content in `AGENTS.md`, `CLAUDE.md`,
-`template/AGENTS.md`, and `template/.agents/skills/` ensures zero drift across harnesses.
+`music/AGENTS.md`, and `music/.agents/skills/` ensures zero drift across harnesses.
 
-`template/AGENTS.md` says what a request about music means (edit the open song, the
+`music/AGENTS.md` says what a request about music means (edit the open song, the
 smallest change, keep the rest), how a song is written (one `$name:` pattern per part),
 the sounds, the mini-notation and the common effects in tables, and where to look before
 using a function. Its tables only name functions that exist in the pinned version:
@@ -858,8 +860,8 @@ guessing a name:
 
 | File | Made by | From |
 |---|---|---|
-| `template/reference/strudel-functions.md` | `pnpm reference` (`scripts/build-reference.mjs`) | `@strudel/reference` 1.2.2, pinned as a dev dependency: 538 functions with their parameters, 366 of them with examples. 139 KB |
-| `template/reference/strudel-tutorial.md` | `pnpm tutorial` (`scripts/build-tutorial.mjs`) | The workshop and the "learn" pages of strudel.cc, fetched from the Strudel source at commit `f610965f4332`, the tag `@strudel/codemirror@1.3.0`. 25 pages, 100 KB |
+| `music/reference/strudel-functions.md` | `pnpm reference` (`scripts/build-reference.mjs`) | `@strudel/reference` 1.2.2, pinned as a dev dependency: 538 functions with their parameters, 366 of them with examples. 139 KB |
+| `music/reference/strudel-tutorial.md` | `pnpm tutorial` (`scripts/build-tutorial.mjs`) | The workshop and the "learn" pages of strudel.cc, fetched from the Strudel source at commit `f610965f4332`, the tag `@strudel/codemirror@1.3.0`. 25 pages, 100 KB |
 
 Both are AGPL-3.0-or-later, as Strudel and this repo, and say so at the top. Both are
 plain ASCII. The tutorial turns each live code field of the site into a code block and
@@ -1154,7 +1156,7 @@ others under Available. `FirmwareMarket` (`src/extension/market.ts`) keeps the i
 |---|---|
 | `HubCatalog` | Reads `index.json` of the Playground (VIBE `.wasm` builds), `thefirmwarehub.com/catalog.json` (real FM-1 `.fwsc` packages), and configured `strdltn.firmware.repositories` (defaulting to `shrub-audio` with direct `SHRUB (WASM)` at `https://shrub.audio/sim/shrub_sim.wasm` and `SHRUB.fwsc` at `https://shrub.audio/editor/firmware/SHRUB.fwsc`), at most once a day with User-Agent `strdltn/<version> (VS Code extension; +https://github.com/alienmind/strdltn)`, kept in global storage for offline use. `mergeHubFirmwares` joins them so lightweight VIBE `.wasm` wins when both exist and `.fwsc` fills in the rest |
 | `FirmwarePreviews` | Preloads lightweight Hub/SHRUB screen thumbnails for every firmware without downloading its binary: the `card` of the hub's `catalog.json` when it has one (239 of 346 on 2026-11-29), else `img/w160/<id>.webp`, which is a 404 for many `.fwsc` firmwares (a22, abyss, adrift) and left them without a picture; centered in the Browser card; also generates local PNGs for VIBE `.wasm` firmwares via `dist/preview-worker.cjs` and downloads/caches `fm1_web.wasm` (`FM1_EMU_WASM_URL`, MIT, `fm1-emu`) on demand into `firmware/files/` so no firmware or emulator binary is bundled in the universal `.vsix` |
-| Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `<firmware folder>/<id>/<id>.wasm` (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). `template/firmware/` is in `.gitignore` |
+| Install & Batch Download | A double click, Enter, row Install button, Screen popup Install, or batch **Download all (N)** (`strdltn.installAllFirmwares`): `FirmwareLibrary.install` downloads directly in Node (no browser window) and writes `<firmware folder>/<id>/<id>.wasm` (or `<id>.fwsc`, verifying SHA-256 when provided) plus `firmware.json`. Songs play `.wasm` as `vibefm1:<id>` (including `vibefm1:shrub-wasm`, auto-detected via `ss_*` exports in `VibeCore` with ~48 ms boot fast-forward and ~0.4% CPU, upscaling its 240x240 RGB565 `ss_lcd()` into 480x320) or `.fwsc` as `fm1:<id>` (pre-compiled `fm1_web.wasm`, sliced boot budget, real-time overload circuit breaker, NaN clamping, and `pruneFm1()` on eval/stop so a heavy `.fwsc` can never stall or mute Strudel audio) or via native `fm1-live` (`Run Native`). `music/firmware/` is in `.gitignore` |
 | Hardware MIDI profiles & Experimental Flash | `HARDWARE_FM1_PROFILES` (`src/shared/firmware.ts`) lists real FM-1 hardware firmwares played over desktop MIDI: SHRUB (Xfer Records, cutoff CC 74 + macros CC 16-19, `shrub.audio/editor/`) and M-VAVE FM-1 Stock (cutoff CC 2). Inserting or dropping auto-detects a connected FM-1 MIDI output port (`MidiBridge.findOutput`), adds `midimaps(...)` via `midimapLoadEdit`, and inserts `$<id>: note(...).midi('<port>').midimap('<id>')`. Clicking "Editor..." opens the companion editor URL externally. Direct USB-MIDI SysEx hardware flashing (`src/extension/fm1Flasher.ts`) is gated off by default behind `strdltn.experimental.fm1Flash` |
 
 Measured on 2026-11-24 in `pnpm test:quick` (VS Code 1.147, Windows 11): the list had 44 firmwares; all 44
@@ -1318,7 +1320,7 @@ prefix auto-grouping pills (`OSC`, `FLT`, `ENV`, `MOD`, `FX`, `MIX`, `OTHER`, im
 
 **SHRUB (historical note):** The experimental `strdltn.experimental.shrubEditor` iframe panel (`src/extension/shrub.ts`) was removed on 2026-11-26 once SHRUB gained full integration under `Plugins > FM-1 Synths` (`SHRUB (WASM)`, `SHRUB.fwsc` + `Run Native`, and Hardware MIDI profile with external `Editor...` link).
 
-Checked by hand on 2026-11-21 in a development host on Windows, with `template/examples/07-vibefm1-obervave.strudel`
+Checked by hand on 2026-11-21 in a development host on Windows, with `music/examples/07-vibefm1-obervave.strudel`
 playing: OBERVAVE's panels for orbits 2 and 3 in view, each with its own display ("56 DEEP BASS", "44 DARK PAD")
 and its parameter values moving; the panel of orbit 4 is off to the right and was not looked at. Picture: `doc/screenshot-devices.png`. The maintainer's hand test of the same day passed: all three panels, the
 wheel, F3 and F4 (PRG- and PRG+), a parameter slider, fold and unfold. Maximize and take out were then checked in a
@@ -1473,7 +1475,7 @@ In VS Code 1.130.0 on Windows (Electron 42, Chrome 148), with `pnpm test:vscode`
 | A native MIDI module (`@julusian/midi`) in the extension host's runtime | Loads, lists inputs and outputs, sends in 0.05 ms |
 | A 20 ms timer in the extension host's runtime, Windows | Late by 10 ms in the middle, 16 ms at the 95th percentile, 80 ms at worst |
 | Drum machine banks in the Sounds view | 138 |
-| Every file in `template/lib` and `template/examples` plays | 27 files, no error |
+| Every file in `music/lib` and `music/examples` plays | 27 files, no error |
 | A song with `samples('github:eddyflux/crate')`: sounds listed before the first play | Works, 18 sounds |
 | The same pack copied to `.strdltn/cache/` and then answered from there | Works: 367 files, 175 MB |
 
@@ -1510,7 +1512,7 @@ view:
 
 | What | Result |
 |---|---|
-| The Files view on `template/` | 29 files. Top level: `examples`, `lib`, `demo.strudel` |
+| The Files view on `music/` | 29 files. Top level: `examples`, `lib`, `demo.strudel` |
 | A click on the name of a sound, in the Strudel editor and in the native editor with a stage | The sound is played and nothing is typed, both times |
 | Insert a sound while a markdown file has the focus | Nothing is typed |
 | The Snippets view as a tree | Seen in the screenshot: folders, a colored dot and the tags per row, the two buttons on the selected row |
@@ -1559,8 +1561,8 @@ VIBE FM SDK repo (OBERVAVE 3.4, GPL-3.0), on 2026-11-20:
 | `note("c2*4").s("vibefm1:<obervave second>")`, two firmwares, at cps 0.5 | The first sounds in cycle 0, the second in cycle 1. The first only rings out in cycle 1 |
 | `vibefm1:1`, and a preview of variation 1 from the Sounds view | The second firmware plays |
 | `vibefm1:nosuch` | One error, "no such firmware. There are: obervave, second". Nothing starts |
-| `template/examples/07-vibefm1-obervave.strudel`, OBERVAVE from GitHub through `firmware()` | Plays with no error. Three copies on orbits 2, 3, 4. Spectral centroid: bass about 150 Hz, pad 350 Hz, arp 3.6 kHz |
-| `template/examples/08-vibefm1-patterns.strudel`, `.progNum("<35 28 53 2>")` | The lead's centroid per cycle: 2939, 517, 723, 1406 Hz, then the same shape again. The program changes the sound |
+| `music/examples/07-vibefm1-obervave.strudel`, OBERVAVE from GitHub through `firmware()` | Plays with no error. Three copies on orbits 2, 3, 4. Spectral centroid: bass about 150 Hz, pad 350 Hz, arp 3.6 kHz |
+| `music/examples/08-vibefm1-patterns.strudel`, `.progNum("<35 28 53 2>")` | The lead's centroid per cycle: 2939, 517, 723, 1406 Hz, then the same shape again. The program changes the sound |
 | A package `.zip` (the wasm and `firmware.json` in a folder) through `firmware()` | Plays |
 | A file named `.fwsc` through `firmware()` | One error that says it is an FM-1 hardware firmware. Not fetched again |
 | `FirmwareCache` in Node with a stand-in for `vscode.workspace.fs`, OBERVAVE from raw.githubusercontent.com | One download for two requests at once, 846,689 bytes, `.complete` holds the address. A 404 is logged, not thrown |
@@ -1664,8 +1666,8 @@ The extension is not on the Marketplace, so a devcontainer installs the `.vsix` 
 | File | For | Gets the extension from |
 |---|---|---|
 | `.devcontainer/devcontainer.json` | Working on the extension | Builds it from the checkout |
-| `.devcontainer/template/devcontainer.json` | Trying the template from this repo. Opens `template/` | The latest GitHub release |
-| `template/.devcontainer/devcontainer.json` | The template once it is its own repo | The latest GitHub release |
+| `.devcontainer/music/devcontainer.json` | Trying the template from this repo. Opens `music/` | The latest GitHub release |
+| `music/.devcontainer/devcontainer.json` | The template once it is its own repo | The latest GitHub release |
 
 All three install with `code --install-extension` in `postAttachCommand`, because the
 `code` command needs a connected editor. Measured in Codespaces: the command runs there

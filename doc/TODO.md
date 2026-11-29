@@ -36,7 +36,7 @@ No blocking spikes; mostly visual, layout, and ergonomic improvements in the exi
 
 | Order | ID | What | Pointer |
 |---|---|---|---|
-| 1 | 19 | **Rename `template/` to `music/`**: move `template/` -> `music/` and refactor all code, scripts, launch configs, tests, and docs pointing to it (run as its own clean commit once parallel edits settle) | `doc/NEW_FEATURES.md` section 4 |
+| - | - | Batch A is done: `UX-12` and the rename of `template/` to `music/` (#19) shipped on `feat/ui-overhaul` on 2026-11-29 | - |
 
 ### Batch B - Interactive Tools & Browser Power Features (After Batch A)
 
@@ -296,9 +296,9 @@ overlay on every switch. That counts against it.
 local files. A second way to reuse code would be a prelude that evaluates the
 `function` snippets before the song, so that their functions are global.
 
-**Where the template lives.** It is the folder `template/` in this repo for now, so F5
+**Where the template lives.** It is the folder `music/` in this repo for now, so F5
 and the test have something to open. It should become its own GitHub template repo
-before M5. `template/.devcontainer/` is already written for that.
+before M5. `music/.devcontainer/` is already written for that.
 
 ## Publishing
 
@@ -409,7 +409,7 @@ column says, then delete the spike. None of these is started unless it says so.
 | E4 | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | Play `demo.strudel` vs editor engine; compare event times | Timing offset (gates DAW-6) | "Engine" in `doc/ARCHITECTURE.md` |
 | E5 | Does one click in Browser keep its `AudioContext` running across sidebar switches / minimize / 1 hour? | Click once, play from command at those points | Running or suspended (gates DAW-6) | "Starting audio" in `doc/ARCHITECTURE.md` |
 | Q1 | How exact is a tap from a bottom-panel view after host relay to the engine? | Tap on 32 beats of a click, log offset | Offset ms (gates DAW-11) | "Measured" in `doc/ARCHITECTURE.md` |
-| Q2 | Can the parser write back mini-notation while preserving user spaces and comments? | Unit test cases on `template/demo.strudel` and examples | Pass/fail (gates DAW-11) | `src/shared/chains.test.ts` |
+| Q2 | Can the parser write back mini-notation while preserving user spaces and comments? | Unit test cases on `music/demo.strudel` and examples | Pass/fail (gates DAW-11) | `src/shared/chains.test.ts` |
 | W1-W4 | Welcome screen video codec (VP9 `.webm`), bundle size, first-start version state, and VS Code walkthrough integration | Test clip in `pnpm test:vscode` (optional if Welcome uses screenshots first) | Codec + size (gates UX-5 clips) | `doc/NEW_FEATURES.md` section 4 |
 
 Already done (removed from open spikes, answers in `doc/ARCHITECTURE.md` and the drawer):

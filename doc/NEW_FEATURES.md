@@ -91,20 +91,6 @@ alongside a `.strudel` file:
 
 ---
 
-## 4. `template/` -> `music/` (`#19`)
-
-### Rename `template/` to `music/` (`#19` - maintainer 2026-11-26)
-
-- Move `template/` to `music/` (making the repo's music folder self-describing and cleanly
-  bindable to the `"Strudel"` VS Code Profile) and refactor all ~19 referencing files
-  (`.gitignore`, `.vscode/launch.json`, `AGENTS.md`, `CLAUDE.md`, `.github/instructions/strudel.instructions.md`,
-  `README.md`, `doc/*.md`, `scripts/build-reference.mjs`, `scripts/build-tutorial.mjs`,
-  `scripts/smoke/smoke.html`, `src/shared/chains.ts`, `src/shared/chains.test.ts`, and
-  `.strudel` comments). Run as its own clean commit when no parallel edits are touching `src/`
-  or `template/`.
-
----
-
 ## 5. Remaining Firmware Runtime (`UX-6` Runtime)
 
 Firmware Hub discovery, install, batch download, VIBE `.wasm`, `SHRUB (WASM)`, `.fwsc`

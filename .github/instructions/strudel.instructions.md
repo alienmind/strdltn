@@ -3,4 +3,4 @@ applyTo: "**/*.strudel"
 ---
 
 @../../AGENTS.md
-@../../template/AGENTS.md
+@../../music/AGENTS.md

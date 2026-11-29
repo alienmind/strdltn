@@ -49,13 +49,13 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'frames'), { recursive: true });
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));
-Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: join(repo, 'template'), SHOWCASE_SONG: SONG });
+Object.assign(env, { SHOWCASE_SIGNALS: signals, SHOWCASE_WS: join(repo, 'music'), SHOWCASE_SONG: SONG });
 const PORT = 9346;
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'showcase-driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
-	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'template'),
+	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', join(repo, 'music'),
 ], { env, stdio: 'ignore' });
 
 const shots = [];
@@ -275,7 +275,7 @@ async function startScreencast() {
 
 /** The engine page that plays the song: the webview whose hook's text is the song's. */
 async function engine() {
-	const head = readFileSync(join(repo, 'template', SONG), 'utf8').split('\n')[0];
+	const head = readFileSync(join(repo, 'music', SONG), 'utf8').split('\n')[0];
 	for (const t of await webviews()) {
 		const s = await session(t.webSocketDebuggerUrl);
 		const text = await s.ev(`(() => { const h = ${HOOK}; return h ? h.text().split('\\n')[0] : null })()`);

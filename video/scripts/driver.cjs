@@ -38,7 +38,7 @@ async function rpc(op, body = {}) {
 const say = (line) => fs.appendFileSync(path.join(signals, 'driver.log'), `[driver] ${line}\n`);
 
 exports.run = async () => {
-	const api = await vscode.extensions.getExtension('strdltn.strdltn').activate();
+	const api = await vscode.extensions.getExtension('alienmind.strdltn').activate();
 	let song = SONG;
 	let uri = vscode.Uri.file(path.join(ws, song));
 	const doc = () => vscode.workspace.textDocuments.find((d) => d.uri.fsPath === uri.fsPath);

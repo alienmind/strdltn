@@ -6,7 +6,7 @@ from here.
 ## State
 
 **`main` holds everything up through version 0.5.1 (PR #14 merged on 2026-11-26, `5b5fbf0`).**
-The extension is [str]dltn Live[code]: id `strdltn.strdltn`, commands and settings
+The extension is [str]dltn Live[code]: id `alienmind.strdltn`, commands and settings
 `strdltn.*`, cache `.strdltn/`, so it installs beside vstrudel without a clash.
 
 Merged through 0.5.1:
@@ -129,8 +129,8 @@ code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-1
   `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
   on the publisher's page.
 
-Left for the maintainer, in order: create the publisher on marketplace.visualstudio.com/manage
-(its id replaces the placeholder `publisher` in `package.json`); set up trusted publishing for
+Left for the maintainer, in order: the publisher exists (`alienmind`, set in `package.json` on
+2026-11-29, so the extension id is `alienmind.strdltn`); set up trusted publishing for
 `alienmind/strdltn`; say when to switch the workflow to it. Releases stay the maintainer's call.
 
 ## MIDI (remaining)
@@ -306,10 +306,11 @@ Decided: music projects get the extension from the VS Code Marketplace. The pipe
 already has the publish step. It does nothing until the repository has a `VSCE_PAT`
 secret. What is left, in order:
 
-1. The maintainer creates a publisher on the Marketplace and a token for it. Only the
-   maintainer can do this.
-2. Set `publisher` in `package.json` to that publisher id. This changes the extension
-   id, which is `<publisher>.strdltn`. The id is also written in `src/test/m0.ts`.
+1. Done: the publisher is `alienmind` and `package.json` says so (2026-11-29). The extension
+   id is `alienmind.strdltn`, also written in `src/test/m0.ts`, the video drivers and
+   `music/strdltn.code-profile`. 0.6.0 is published by hand from a local build with it; the
+   GitHub release of 0.6.0 still has `strdltn.strdltn`, and 0.6.1 will be the first release with it.
+2. A token for the publisher.
 3. Add the token to the GitHub repository as the secret `VSCE_PAT`.
 4. Tag a release. The pipeline publishes it.
 5. Change the three devcontainer files to install by id

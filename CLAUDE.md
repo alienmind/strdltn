@@ -80,7 +80,7 @@ What to know about the real test:
 - **Strudel comes from upstream npm, pinned.** No fork, no submodule, no patches.
 - **Our name is [str]dltn Live[code], short `strdltn`.** The side bar and the docs say
   [str]dltn Live[code]. Commands, settings and ids use `strdltn` (extension id
-  `strdltn.strdltn`). "Strudel" is only used for the language and for the
+  `alienmind.strdltn`, publisher `alienmind` on the Marketplace). "Strudel" is only used for the language and for the
   upstream editor.
 - **This project and vstrudel must not collide.** The maintainer still runs vstrudel in
   their own VS Code. Never reuse an id, command, setting, view or file name of vstrudel.

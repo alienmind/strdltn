@@ -454,6 +454,11 @@ export async function run(): Promise<void> {
 					results.mixer = { linesBefore: before, linesAfter: await lines() };
 				}
 				await (await vscode.workspace.openTextDocument(uri)).save();
+				// Audio starts only after a click in the page: play once so the runner clicks the overlay.
+				await vscode.commands.executeCommand('strdltn.play');
+				results.playedBeforeRender = await until(() => session('editor', uri)?.started === true, 30000);
+				await vscode.commands.executeCommand('strdltn.stop');
+				await sleep(500);
 				// Render with LIM on: before the fix the render threw (the output was on the limiter) or was audible.
 				await api.browserMessage({ type: 'limiter', on: true });
 				const start = Date.now();
@@ -467,7 +472,12 @@ export async function run(): Promise<void> {
 					await sleep(500);
 				}
 				made.push(...found.map((name) => vscode.Uri.joinPath(folder, name)));
-				results.renderWithLimiter = { files: found, seconds: Math.round((Date.now() - start) / 1000), errors: problems('editor', uri) };
+				results.renderWithLimiter = {
+					files: found,
+					seconds: Math.round((Date.now() - start) / 1000),
+					errors: problems('editor', uri),
+					log: session('editor', uri)?.logs.filter((line) => /render/.test(line)).slice(-4),
+				};
 				await api.browserMessage({ type: 'limiter', on: false });
 			} finally {
 				await vscode.commands.executeCommand('strdltn.stop');
@@ -1002,7 +1012,8 @@ export async function run(): Promise<void> {
 				// The header follows a renamed chain: the panel is kept (same parameters), its name changes.
 				const document = await vscode.workspace.openTextDocument(file);
 				const original = document.getText();
-				const label = /^\$(\w+):(?=.*vibefm1)/m.exec(lf(original))?.[1];
+				// The chain that plays the firmware: its label may be on a line above `.s("vibefm1:...")`.
+				const label = /^\$(\w+):[^$]*?vibefm1/m.exec(lf(original))?.[1];
 				if (label) {
 					const renamed = original.replace(`$${label}:`, '$zzrenamed:');
 					await restore(file, renamed);

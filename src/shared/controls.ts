@@ -101,9 +101,12 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as any;
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const visit = (node: any) => {
+		// `inList`: the node sits in a list. An `arrange()` there is a value that changes over the song (a filter
+		// sweep in a list of values, as `PAD_CUTOFF` in demo.strudel), not the song's sections: the Transport bar
+		// showed the demo as three sections called 300, S2 and 2400 (integration test, 2026-11-29).
+		const visit = (node: any, inList = false) => {
 			if (!node || typeof node !== 'object') return;
-			if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
+			if (!inList && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
 				const found: ArrangementSection[] = [];
 				let cursor = 0;
 				for (const arg of node.arguments ?? []) {
@@ -130,10 +133,11 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 			for (const key in node) {
 				if (key === 'type' || key === 'start' || key === 'end') continue;
 				const value = node[key];
+				const childInList = inList || node.type === 'ArrayExpression';
 				if (Array.isArray(value)) {
-					for (const child of value) if (child && typeof child.type === 'string') visit(child);
+					for (const child of value) if (child && typeof child.type === 'string') visit(child, childInList);
 				} else if (value && typeof value.type === 'string') {
-					visit(value);
+					visit(value, childInList);
 				}
 			}
 		};

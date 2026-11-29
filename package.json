@@ -604,6 +604,8 @@
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",
 		"showcase": "pnpm --dir video run showcase && pnpm --dir video run render:showcase",
+		"promo": "pnpm --dir video run capture && pnpm --dir video run render",
+		"walkthrough": "pnpm --dir video run capture:walkthrough && pnpm --dir video run render:walkthrough",
 		"manual": "node scripts/manual-pdf.mjs",
 		"reference": "node scripts/build-reference.mjs",
 		"tutorial": "node scripts/build-tutorial.mjs",

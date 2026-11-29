@@ -287,7 +287,8 @@ document.addEventListener('keydown', (event) => {
 function draw(): void {
 	closeColorPopover();
 	songName.textContent = song ?? 'No song';
-	resetMappings.disabled = !model?.sliders.some((s) => s.knob !== undefined);
+	// Shown only when there is something to reset: greyed out, it was one more button to read past.
+	resetMappings.hidden = !model?.sliders.some((s) => s.knob !== undefined);
 	saveColorsBtn.disabled = !model?.chains.some((c) => !c.colorExplicit);
 	staleNote.hidden = !error;
 	staleNote.title = error ?? '';

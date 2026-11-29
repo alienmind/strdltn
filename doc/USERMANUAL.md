@@ -372,7 +372,7 @@ In the bar above the strips:
 | Expand all / Collapse all | Unfolds every strip with all its sliders, or folds every strip back to its gain |
 | Save Colors | Writes the automatic track colors into the song as `// @color` comments |
 | MIDI Mappings | A window with every mapped knob (section 6) |
-| Reset MIDI | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Grey when there is none |
+| Reset MIDI | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Only there when a knob is mapped |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 

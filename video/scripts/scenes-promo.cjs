@@ -162,25 +162,21 @@ exports.list = [
 	},
 	{
 		id: '06-visuals',
+		// The switch and the start happen before the scene is recorded: the stage takes a few seconds to start and then
+		// brings the Faders view forward, which flipped the panel back and forth on screen (takes of 2026-11-29). The
+		// scene opens on the native editor with the stage playing in strdltn::Visuals.
 		before: async (ctx) => {
 			await ctx.park(RIGHT_PARK.x, RIGHT_PARK.y);
+			await ctx.cmd('strdltn.toggleMode');
+			await ctx.sleep(1300);
+			await ctx.cmd('strdltn.play');
+			await ctx.sleep(6000);
+			await ctx.cmd('strdltn.visuals.focus');
+			await ctx.sleep(800);
 		},
-		run: async ({ at, S, cmd, sleep, zoom, full, click }) => {
+		run: async ({ at, S, zoom, full, hover }) => {
 			await full();
-			void cmd('strdltn.toggleMode');
-			await sleep(1300);
-			void cmd('strdltn.play');
-			// Play brings the Faders view to the front: wait for that, then the Visuals tab, where the stage plays.
-			await sleep(1800);
-			await click({ in: 'workbench', css: '.part.panel .action-item', text: 'strdltn::Visuals' });
-			// The stage starts a few seconds after Play and then brings the Faders view forward again: Visuals is put
-			// back in front through that (a take on 2026-11-29 showed the Faders view all scene long).
-			void (async () => {
-				for (let i = 0; i < 12; i++) {
-					await sleep(400);
-					await cmd('strdltn.visuals.focus');
-				}
-			})();
+			await hover({ in: 'workbench', css: '.part.panel .action-item', text: 'strdltn::Visuals' });
 			await zoom({ region: 'panel' }, 0);
 			await at(S - 0.3);
 		},

@@ -129,7 +129,10 @@ code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-1
   `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
   on the publisher's page.
 
-Left for the maintainer, in order: the publisher exists (`alienmind`, set in `package.json` on
+Trusted publishing replaces the token (a personal access token did not work for the maintainer,
+2026-11-29): `ci.yml` publishes with `vsce publish --oidc`. Left for the maintainer: the policy on
+the publisher page (owner `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment).
+Before that, from the older notes: the publisher exists (`alienmind`, set in `package.json` on
 2026-11-29, so the extension id is `alienmind.strdltn`); set up trusted publishing for
 `alienmind/strdltn`; say when to switch the workflow to it. Releases stay the maintainer's call.
 

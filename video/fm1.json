@@ -2,14 +2,14 @@
   "title": "[str]dltn - FM-1 features",
   "language": "en",
   "recording": "fm1",
-  "song": "examples/11-fm1-acid-techno.strudel",
+  "song": "examples/11-fm1-synths.strudel",
   "scenes": [
     {
       "id": "01-hook",
       "voice": "This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel. And if you own an FM-1, it is also the place to play its synths.",
-      "screen": "11-fm1-acid-techno.strudel playing: the code lights up, the strdltn::Devices tab below with four firmware panels, their screens moving.",
+      "screen": "11-fm1-synths.strudel playing: the code lights up, the strdltn::Devices tab below with four firmware panels, their screens moving.",
       "steps": [
-        "Open examples/11-fm1-acid-techno.strudel in the Strudel editor and play it.",
+        "Open examples/11-fm1-synths.strudel in the Strudel editor and play it.",
         "Hold on the whole window; the title [str]dltn - FM-1 features fades in (composition)."
       ],
       "zoom": "The whole window, then the Devices tab."

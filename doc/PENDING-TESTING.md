@@ -13,6 +13,6 @@ Everything up to 0.6.0 passed on 2026-11-29.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| F1 | Open `examples/11-fm1-acid-techno.strudel`, Ctrl+Enter | Drums, the OBERVAVE bassline (clearly audible), the XMOD GROWL acid, the pad and a S1VAVE stab play, nothing clips; strdltn::Devices shows four panels; the bassline pumps a little with the kick |
+| F1 | Open `examples/11-fm1-synths.strudel`, Ctrl+Enter | Drums, the OBERVAVE bassline (clearly audible), the XMOD GROWL acid, the pad and a S1VAVE stab play, nothing clips; strdltn::Devices shows four panels; the bassline pumps a little with the kick |
 | F2 | With an FM-1 on SHRUB plugged in, open `examples/12-fm1-shrub-midi.strudel`, Ctrl+Enter | SHRUB plays the bass, its filter opens over 8 bars, the first macro moves. Without an FM-1 the drums play and nothing stops the song |
-| D1 | With `examples/11-fm1-acid-techno.strudel` playing, fold one OBERVAVE panel in strdltn::Devices with its arrow | The screen and F keys go, the knob grid with its search and group pills stays and still turns the sound; unfold brings the screen back |
+| D1 | With `examples/11-fm1-synths.strudel` playing, fold one OBERVAVE panel in strdltn::Devices with its arrow | The screen and F keys go, the knob grid with its search and group pills stays and still turns the sound; unfold brings the screen back |

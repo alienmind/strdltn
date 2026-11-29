@@ -1,5 +1,5 @@
 // The FM-1 video's scenes (video/fm1.json), as driver.cjs plays them: one take (capture.mjs, ONE_TAKE) of
-// examples/11-fm1-acid-techno.strudel, which plays on from the first scene to the last. Each scene's steps are groups
+// examples/11-fm1-synths.strudel, which plays on from the first scene to the last. Each scene's steps are groups
 // spread over the length of its voice, as in the walkthrough. SHRUB is shown through its WASM build from
 // shrub.audio, installed and played on camera: it plays in VS Code with its own screen (measured 2026-11-29, -4 dB at
 // velocity .9), so the video needs no footage of the hardware.
@@ -261,7 +261,7 @@ exports.list = [
 			const { click, hover, zoom, sleep, api, until, say, scroll, codeBox, full } = ctx;
 			// SHRUB's panel is the fifth, off the right edge of the Devices view (the take of 2026-11-29 never showed it):
 			// maximized, its screen fills the view.
-			const shrubPanel = (inner) => ({ css: `section.panel[title^="shrub-wasm"] ${inner}` });
+			const shrubPanel = (inner) => ({ css: `section.panel[title*="shrub" i] ${inner}`, reveal: true });
 			await steps(ctx, [
 				async () => {
 					await zoom({ region: 'sidebar' }, 0);
@@ -289,7 +289,7 @@ exports.list = [
 		},
 		after: async (ctx) => {
 			// Back to the panels side by side.
-			await ctx.click({ css: 'section.panel[title^="shrub-wasm"] .max-button' }).catch(() => undefined);
+			await ctx.click({ css: 'section.panel[title*="shrub" i] .max-button', reveal: true }).catch(() => undefined);
 			await libraryHome(ctx);
 		},
 	},

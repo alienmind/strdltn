@@ -1,0 +1,305 @@
+import * as vscode from 'vscode';
+import {
+	type ActivityReport,
+	type ArrangementMode,
+	type ArrangementTrack,
+	buildLanes,
+	type FromArrangement,
+	type JumpState,
+	type Lane,
+	laneKey,
+	songSections,
+	type ToArrangement,
+} from '../shared/arrangement';
+import { type MixerChain, readChains } from '../shared/chains';
+import { type ClockSnapshot, parseArrangement } from '../shared/controls';
+import { lf } from '../shared/sync';
+import { setPage } from './surface';
+
+export interface ArrangementActions {
+	/** The view is open or closed: the engines sample their parts only while it is open. */
+	want(on: boolean): void;
+	/** Plays the song from cycle `cycle` at once (the existing seek of Music Controls). */
+	seek(document: vscode.TextDocument, cycle: number): void;
+	/** Jumps to a section at the next bar line. False when no engine plays the song. */
+	launch(document: vscode.TextDocument, section: number): boolean;
+	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
+	toggleChain(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
+	isPlaying(document: vscode.TextDocument): boolean;
+	/** Starts the song, as Play in Music Controls does. */
+	play(document: vscode.TextDocument): void;
+}
+
+/** A pause after typing before the chains are read again, as the Faders view waits. */
+const PAUSE = 300;
+
+/**
+ * strdltn::Arrangement in the bottom panel: the song in front as a timeline of its sections with one lane per part, or
+ * as a grid of parts by sections that launches a section on the next bar (Live's Session view). The parts and their
+ * colors come from the text (`readChains`), the sections from `arrange()` (`parseArrangement`), and which part plays
+ * where from the engine, which samples every part's pattern after each evaluation. See "Arrangement view" in
+ * doc/ARCHITECTURE.md.
+ */
+export class ArrangementView implements vscode.WebviewViewProvider {
+	private webview?: vscode.Webview;
+	private view?: vscode.WebviewView;
+	private document?: vscode.TextDocument;
+	private chains: MixerChain[] = [];
+	private stale = false;
+	private timer?: ReturnType<typeof setTimeout>;
+	/** The last sampling of each song, by URI, so a song brought back to the front shows its clips at once. */
+	private readonly reports = new Map<string, ActivityReport>();
+	private readonly clocks = new Map<string, ClockSnapshot>();
+	private mode: ArrangementMode;
+	/** A launch asked for while the song was stopped: it starts, then goes there. */
+	private startAt?: { uri: string; section: number };
+	/** For the integration test. */
+	private lastState?: Extract<FromArrangement, { type: 'state' }>;
+	private readonly jumps: JumpState[] = [];
+	pages = 0;
+
+	constructor(
+		private readonly context: vscode.ExtensionContext,
+		private readonly output: vscode.OutputChannel,
+		private readonly actions: ArrangementActions,
+	) {
+		this.mode = context.workspaceState.get<ArrangementMode>('strdltn.arrangement.mode', 'arrangement');
+		context.subscriptions.push(
+			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
+			vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
+			vscode.window.onDidChangeActiveTextEditor(() => this.follow()),
+			vscode.workspace.onDidChangeTextDocument((event) => {
+				if (event.document !== this.document) return;
+				clearTimeout(this.timer);
+				this.timer = setTimeout(() => this.read(), PAUSE);
+			}),
+			vscode.workspace.onDidCloseTextDocument((document) => {
+				this.reports.delete(document.uri.toString());
+				this.clocks.delete(document.uri.toString());
+				if (document !== this.document) return;
+				this.document = undefined;
+				this.chains = [];
+				this.send();
+			}),
+		);
+		this.follow();
+	}
+
+	resolveWebviewView(view: vscode.WebviewView): void {
+		const webview = view.webview;
+		this.webview = webview;
+		this.view = view;
+		setPage(this.context, webview, 'arrangement');
+		const listener = webview.onDidReceiveMessage((message: FromArrangement) => this.handle(message));
+		this.actions.want(view.visible);
+		const visibility = view.onDidChangeVisibility(() => this.actions.want(view.visible));
+		view.onDidDispose(() => {
+			listener.dispose();
+			visibility.dispose();
+			if (this.webview === webview) this.webview = undefined;
+			if (this.view === view) this.view = undefined;
+			this.actions.want(false);
+		});
+	}
+
+	/** The toolbar button and the command `strdltn.arrangement.toggleMode`. */
+	setMode(mode: ArrangementMode = this.mode === 'arrangement' ? 'session' : 'arrangement'): void {
+		this.mode = mode;
+		void this.context.workspaceState.update('strdltn.arrangement.mode', mode);
+		this.post({ type: 'mode', mode });
+	}
+
+	/** An engine sampled its song after an evaluation. */
+	setActivity(document: vscode.TextDocument, report: ActivityReport): void {
+		this.reports.set(document.uri.toString(), report);
+		this.output.appendLine(`arrangement: ${vscode.workspace.asRelativePath(document.uri)}: ${report.chains.length} parts, ${report.sampled.length} bars sampled in ${report.ms} ms`);
+		if (document === this.document) this.send();
+	}
+
+	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
+		this.clocks.set(document.uri.toString(), clock);
+		if (document === this.document) this.post({ type: 'clock', ...clock });
+	}
+
+	setPlaying(document: vscode.TextDocument, on: boolean): void {
+		const uri = document.uri.toString();
+		if (!on) this.clocks.delete(uri);
+		if (on && this.startAt?.uri === uri) {
+			const section = this.startAt.section;
+			this.startAt = undefined;
+			const start = this.sections()[section]?.start;
+			// The song starts at bar 1: going to the section at once cuts nothing.
+			if (start) this.actions.seek(document, start);
+		}
+		if (document === this.document) this.post({ type: 'playing', on });
+	}
+
+	setJump(document: vscode.TextDocument, jump: JumpState): void {
+		if (document !== this.document) return;
+		this.jumps.push(jump);
+		if (this.jumps.length > 20) this.jumps.shift();
+		this.post({ type: 'jump', ...jump });
+	}
+
+	/** What the view shows, for the integration test. */
+	current(): { song?: string; mode: ArrangementMode; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number } {
+		const report = this.report();
+		const lanes = this.lanes();
+		return {
+			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
+			mode: this.mode,
+			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
+			tracks: this.tracks().map((t) => t.label),
+			lanes: lanes.map((lane) => ({ chain: lane.chain, clips: lane.clips.length })),
+			sampled: !!report,
+			ms: report?.ms,
+			state: this.lastState,
+			jumps: [...this.jumps],
+			pages: this.pages,
+		};
+	}
+
+	/** Shows a mode and returns what the page reports after it has drawn. For the integration test. */
+	async show(mode: ArrangementMode): Promise<Extract<FromArrangement, { type: 'state' }> | undefined> {
+		// A view behind another tab of the panel keeps its object but not its page: it is brought to the front.
+		if (!this.view?.visible) await vscode.commands.executeCommand('strdltn.arrangement.focus');
+		this.setMode(mode);
+		this.lastState = undefined;
+		for (let i = 0; i < 30; i++) {
+			this.send();
+			this.post({ type: 'report' });
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const state = this.lastState as Extract<FromArrangement, { type: 'state' }> | undefined;
+			if (state?.mode === mode) break;
+		}
+		return this.lastState;
+	}
+
+	/** A message as the page would send it. For the integration test. */
+	receive(message: FromArrangement): void {
+		this.handle(message);
+	}
+
+	private handle(message: FromArrangement): void {
+		switch (message.type) {
+			case 'ready': {
+				this.pages++;
+				this.post({ type: 'mode', mode: this.mode });
+				this.send();
+				const document = this.document;
+				if (document) {
+					const playing = this.actions.isPlaying(document);
+					this.post({ type: 'playing', on: playing });
+					const clock = this.clocks.get(document.uri.toString());
+					if (playing && clock) this.post({ type: 'clock', ...clock });
+				}
+				return;
+			}
+			case 'seek':
+				if (this.document) this.actions.seek(this.document, message.cycle);
+				return;
+			case 'launch': {
+				const document = this.document;
+				if (!document) return;
+				if (this.actions.isPlaying(document) && this.actions.launch(document, message.section)) return;
+				this.startAt = { uri: document.uri.toString(), section: message.section };
+				this.actions.play(document);
+				return;
+			}
+			case 'toggle':
+				if (this.document) void this.actions.toggleChain(this.document, message.chain, message.button);
+				return;
+			case 'mode':
+				this.mode = message.mode;
+				void this.context.workspaceState.update('strdltn.arrangement.mode', message.mode);
+				return;
+			case 'state':
+				this.lastState = message;
+				return;
+			case 'log':
+				this.output.appendLine(`arrangement: ${message.message}`);
+				return;
+		}
+	}
+
+	private report(): ActivityReport | undefined {
+		return this.document && this.reports.get(this.document.uri.toString());
+	}
+
+	/** The sections the clips were sampled for, or the text's own before any sampling. */
+	private sections() {
+		const report = this.report();
+		if (report) return report.sections;
+		return songSections(this.document ? parseArrangement(lf(this.document.getText())).sections : undefined);
+	}
+
+	private tracks(): ArrangementTrack[] {
+		return this.chains.map((chain) => ({ label: chain.label, name: chain.name, color: chain.color, muted: chain.muted, solo: chain.solo }));
+	}
+
+	/**
+	 * One lane per chain of the text, matched to the engine's parts by label (`$:` parts by their order, `$#0`, `$#1`), and
+	 * then without mute and solo marks: right after an M click the text says `_$kick` and the last sampling `$kick`.
+	 */
+	private lanes(): Lane[] {
+		const report = this.report();
+		const built = report ? buildLanes(report) : [];
+		let anonymous = 0;
+		return this.chains.map((chain) => {
+			const label = chain.label === '$' ? `$#${anonymous++}` : chain.label;
+			return built.find((lane) => lane.chain === label) ?? built.find((lane) => laneKey(lane.chain) === laneKey(label)) ?? { chain: label, clips: [] };
+		});
+	}
+
+	private follow(): void {
+		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+		const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
+		if (!uri || !uri.path.endsWith('.strudel')) return;
+		if (this.document?.uri.toString() === uri.toString()) return;
+		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+		if (document) return this.use(document);
+		void vscode.workspace.openTextDocument(uri).then(
+			(opened) => this.use(opened),
+			() => undefined,
+		);
+	}
+
+	private use(document: vscode.TextDocument): void {
+		this.document = document;
+		this.chains = [];
+		this.read();
+		const playing = this.actions.isPlaying(document);
+		this.post({ type: 'playing', on: playing });
+		const clock = this.clocks.get(document.uri.toString());
+		if (playing && clock) this.post({ type: 'clock', ...clock });
+	}
+
+	private read(): void {
+		if (!this.document) return;
+		const result = readChains(lf(this.document.getText()));
+		if ('error' in result) this.stale = true;
+		else {
+			this.chains = result.chains;
+			this.stale = false;
+		}
+		this.send();
+	}
+
+	private send(): void {
+		const report = this.report();
+		this.post({
+			type: 'model',
+			song: this.document?.uri.path.split('/').pop(),
+			tracks: this.tracks(),
+			sections: this.sections(),
+			lanes: this.lanes(),
+			sampled: !!report,
+			ms: report?.ms,
+			stale: this.stale || undefined,
+		});
+	}
+
+	private post(message: ToArrangement): void {
+		void this.webview?.postMessage(message);
+	}
+}

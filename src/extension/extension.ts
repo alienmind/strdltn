@@ -4,6 +4,7 @@ import { CATEGORIES } from '../shared/catalog';
 import { chooseInsertEdits, type InsertArgument } from '../shared/context';
 import { DROP_MIME, dropEdits } from '../shared/drop';
 import type { FromWebview, SoundInfo } from '../shared/protocol';
+import type { FromArrangement } from '../shared/arrangement';
 import type { FromMixer } from '../shared/mixer';
 import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
@@ -14,6 +15,7 @@ import { FirmwareScreen } from './screen';
 import { FirmwareMarket } from './market';
 import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type InstalledFirmware, midimapLoadEdit } from '../shared/firmware';
 import { labelEdit } from '../shared/chains';
+import { ArrangementView } from './arrangement';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
 import { MidiBridge } from './midi';
@@ -76,7 +78,7 @@ export interface StrdltnApi {
 	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };
 	/** Runs the Welcome tab's start-up decision as a start outside a test host would; returns whether it opened. */
 	welcomeStartup(): boolean;
-	/** Whether the Faders, Devices and Visuals views are shown now (`strdltn.showPanels`). */
+	/** Whether the Faders, Devices, Arrangement and Visuals views are shown now (`strdltn.showPanels`). */
 	panelsShown(): boolean;
 	/** Handles a message as if the Browser had sent it: a click on a row, a color. */
 	browserMessage(message: FromBrowser): Promise<void>;
@@ -101,6 +103,12 @@ export interface StrdltnApi {
 	firmwareScreen(id: string | undefined): void;
 	/** The firmware copies the Devices view lists, the frames passed on, and what its page reports. */
 	devices(): ReturnType<DevicesView['current']>;
+	/** What strdltn::Arrangement shows: sections, lanes and clips, the last page report, the launches seen. */
+	arrangement(): ReturnType<ArrangementView['current']>;
+	/** Opens strdltn::Arrangement in a mode and returns what its page reports after it has drawn. */
+	arrangementShow(mode: 'arrangement' | 'session'): ReturnType<ArrangementView['show']>;
+	/** Hands a message to the Arrangement's host as if its page had sent it: a scene launch, a seek. */
+	arrangementMessage(message: FromArrangement): void;
 	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
 	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
 	/** Moves a fader of the Mixer, as a drag would. For the test. */
@@ -279,6 +287,27 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	// waits an answer for. A new page asks for frames again.
 	const devices = new DevicesView(context, output, (text) => insertText(text));
 	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
+	/** strdltn::Arrangement is open: the engines sample their parts after each evaluation. */
+	let arrangementOpen = false;
+	const arrangement = new ArrangementView(context, output, {
+		want: (on) => {
+			arrangementOpen = on;
+			for (const session of sessions) session.wantActivity(on);
+		},
+		seek: (document, cycle) => [...sessions].find((s) => s.document === document && s.ready)?.seek(cycle),
+		launch: (document, section) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready && s.started);
+			session?.launch(section);
+			return !!session;
+		},
+		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
+		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
+		play: (document) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready);
+			if (session) return session.play();
+			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand('strdltn.play'));
+		},
+	});
 	const diagnostics = vscode.languages.createDiagnosticCollection('strdltn');
 	// Right side, beside the language of the file: it is about the file in front.
 	const status = vscode.window.createStatusBarItem('strdltn.status', vscode.StatusBarAlignment.Right, 101);
@@ -304,7 +333,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
 		onScopes: (document, scopes) => mixer.setScopes(document, scopes),
-		onClock: (document, clock) => mixer.setClock(document, clock),
+		onClock: (document, clock) => {
+			mixer.setClock(document, clock);
+			arrangement.setClock(document, clock);
+		},
+		onActivity: (document, report) => arrangement.setActivity(document, report),
+		activityWanted: () => arrangementOpen,
+		onJump: (document, jump) => arrangement.setJump(document, jump),
 		limiterEnabled: () => limiterOn,
 		onSliderLive: (document, from, value) => mixer.sliderLive(document, from, value),
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
@@ -338,6 +373,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			// A song that starts brings the Mixer to the front, as the maintainer asked: while
 			// it plays, that is where its levels are.
 			mixer.setPlaying(session.document, session.started);
+			arrangement.setPlaying(session.document, session.started);
 			if (session.started && !playing.has(session)) {
 				playing.add(session);
 				void mixerPlace.reveal();
@@ -393,6 +429,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
 		vscode.window.registerWebviewViewProvider('strdltn.mixer', mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.window.registerWebviewViewProvider('strdltn.devices', devices),
+		// Not kept while hidden: the host holds the mode and the sampling, and a new page gets them on `ready`.
+		vscode.window.registerWebviewViewProvider('strdltn.arrangement', arrangement),
+		vscode.commands.registerCommand('strdltn.arrangement.toggleMode', () => arrangement.setMode()),
 		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
 		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.commands.registerCommand('strdltn.mixer.float', () => mixerPlace.float()),
@@ -585,7 +624,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	 * Strudel file, unless a song still plays in the background. Then it names that song.
 	 */
 	/**
-	 * `strdltn.showPanels`, the `when` of the Faders, Devices and Visuals views (UX-12): shown while a
+	 * `strdltn.showPanels`, the `when` of the Faders, Devices, Arrangement and Visuals views (UX-12): shown while a
 	 * `.strudel` file is in front (Strudel editor or native) or a song plays, hidden on other code, unless
 	 * `strdltn.panels.autoHide` is off. The Strudel editor is a custom editor, so `activeTextEditor` is
 	 * undefined there: the active tab says which file is in front.
@@ -1182,6 +1221,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		browserPreviews: () => [...browser.previews],
 		mixer: () => mixer.current(),
 		devices: () => devices.current(),
+		arrangement: () => arrangement.current(),
+		arrangementShow: (mode) => arrangement.show(mode),
+		arrangementMessage: (message) => arrangement.receive(message),
 		firmware: () => ({
 			installed: firmwareLibrary.all(),
 			hub: market.hub.all().length,

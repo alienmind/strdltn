@@ -13,6 +13,7 @@ import type { ActivityReport } from '../shared/arrangement';
 import type { DeviceInfo, DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
 import type { ClipLaunchView } from '../shared/clipLaunch';
+import type { PageMode } from '../shared/viewHistory';
 
 /** What a session needs from the extension, and what it tells it. */
 export interface SessionHost {
@@ -205,6 +206,14 @@ export class Session {
 	/** Puts the cursor of the Strudel editor at an offset and scrolls to it. */
 	select(offset: number): void {
 		this.post({ type: 'select', offset });
+	}
+
+	/** What the page's viewport shows: the code, the Arrangement or the Session. */
+	viewMode: PageMode = 'strudel';
+
+	showMode(mode: PageMode): void {
+		this.viewMode = mode;
+		this.post({ type: 'viewMode', mode });
 	}
 
 	/** Which slider of this song waits for a CC, for the red knob button. */

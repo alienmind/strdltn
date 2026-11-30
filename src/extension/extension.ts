@@ -15,6 +15,7 @@ import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, midimapL
 import { labelEdit } from '../shared/chains';
 import { ArrangementView } from './arrangement';
 import { Automation } from './automation';
+import { ViewModes } from './viewModes';
 import { ClipEditors } from './clips';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
@@ -507,6 +508,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const lastSession = (mode?: Session['mode']) =>
 		[...sessions].filter((s) => !mode || s.mode === mode).sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
 	const isStrudel = (editor: vscode.TextEditor | undefined): editor is vscode.TextEditor => editor?.document.languageId === 'strudel';
+	const viewModes = new ViewModes({ frontPage: activeEditorSession, pageOf: (uri) => find(uri, 'editor'), toggleEditor: () => toggleMode(), toggleDetail: () => void vscode.commands.executeCommand('strdltn.clip.open') });
+	context.subscriptions.push(viewModes);
 	/**
 	 * The session of the tab in front: the Strudel editor or the stage that is active, or
 	 * the stage of the native editor that is active. Undefined in any other tab.

@@ -260,6 +260,88 @@
 				"command": "strdltn.mixer.dock",
 				"title": "strdltn: Dock the Faders view in the panel",
 				"icon": "$(layout-panel)"
+			},
+			{
+				"command": "strdltn.view.strudel",
+				"title": "strdltn: Show the song as Strudel editor",
+				"icon": {
+					"light": "media/modes/strudel-light.svg",
+					"dark": "media/modes/strudel-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.strudelOn",
+				"title": "strdltn: Strudel editor (shown)",
+				"icon": {
+					"light": "media/modes/strudel-on.svg",
+					"dark": "media/modes/strudel-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.text",
+				"title": "strdltn: Show the song as Text editor",
+				"icon": {
+					"light": "media/modes/text-light.svg",
+					"dark": "media/modes/text-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.textOn",
+				"title": "strdltn: Text editor (shown)",
+				"icon": {
+					"light": "media/modes/text-on.svg",
+					"dark": "media/modes/text-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.arrangement",
+				"title": "strdltn: Show the song as Arrangement",
+				"icon": {
+					"light": "media/modes/arrangement-light.svg",
+					"dark": "media/modes/arrangement-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.arrangementOn",
+				"title": "strdltn: Arrangement (shown)",
+				"icon": {
+					"light": "media/modes/arrangement-on.svg",
+					"dark": "media/modes/arrangement-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.session",
+				"title": "strdltn: Show the song as Session",
+				"icon": {
+					"light": "media/modes/session-light.svg",
+					"dark": "media/modes/session-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.sessionOn",
+				"title": "strdltn: Session (shown)",
+				"icon": {
+					"light": "media/modes/session-on.svg",
+					"dark": "media/modes/session-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.back",
+				"title": "strdltn: Back in the song views",
+				"icon": "$(arrow-left)"
+			},
+			{
+				"command": "strdltn.view.forward",
+				"title": "strdltn: Forward in the song views",
+				"icon": "$(arrow-right)"
+			},
+			{
+				"command": "strdltn.view.toggleArrangementSession",
+				"title": "strdltn: Switch Arrangement and Session"
+			},
+			{
+				"command": "strdltn.view.toggleDetail",
+				"title": "strdltn: Switch the Devices panel between the Rack and the clip editor"
 			}
 		],
 		"menus": {
@@ -283,19 +365,64 @@
 			],
 			"editor/title": [
 				{
-					"command": "strdltn.play",
+					"command": "strdltn.view.back",
 					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
 					"group": "navigation@1"
 				},
 				{
-					"command": "strdltn.stop",
+					"command": "strdltn.view.forward",
 					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
 					"group": "navigation@2"
 				},
 				{
-					"command": "strdltn.toggleMode",
+					"command": "strdltn.view.strudel",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != strudel",
+					"group": "navigation@10"
+				},
+				{
+					"command": "strdltn.view.strudelOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == strudel",
+					"group": "navigation@10"
+				},
+				{
+					"command": "strdltn.view.text",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != text",
+					"group": "navigation@11"
+				},
+				{
+					"command": "strdltn.view.textOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == text",
+					"group": "navigation@11"
+				},
+				{
+					"command": "strdltn.view.arrangement",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement",
+					"group": "navigation@12"
+				},
+				{
+					"command": "strdltn.view.arrangementOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == arrangement",
+					"group": "navigation@12"
+				},
+				{
+					"command": "strdltn.view.session",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != session",
+					"group": "navigation@13"
+				},
+				{
+					"command": "strdltn.view.sessionOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == session",
+					"group": "navigation@13"
+				},
+				{
+					"command": "strdltn.play",
 					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@3"
+					"group": "navigation@20"
+				},
+				{
+					"command": "strdltn.stop",
+					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
+					"group": "navigation@21"
 				},
 				{
 					"command": "strdltn.mixer.dock",
@@ -391,6 +518,22 @@
 				{
 					"command": "strdltn.flashFm1Hardware",
 					"when": "config.strdltn.experimental.fm1Flash"
+				},
+				{
+					"command": "strdltn.view.strudelOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.view.textOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.view.arrangementOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.view.sessionOn",
+					"when": "false"
 				}
 			]
 		},
@@ -465,6 +608,36 @@
 				"command": "strdltn.focusSearch",
 				"key": "ctrl+alt+f",
 				"mac": "cmd+alt+f"
+			},
+			{
+				"key": "tab",
+				"command": "strdltn.view.toggleArrangementSession",
+				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
+			},
+			{
+				"key": "shift+tab",
+				"command": "strdltn.view.toggleDetail",
+				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
+			},
+			{
+				"key": "ctrl+alt+a",
+				"command": "strdltn.view.arrangement",
+				"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel"
+			},
+			{
+				"key": "ctrl+alt+s",
+				"command": "strdltn.view.session",
+				"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel"
+			},
+			{
+				"key": "alt+left",
+				"command": "strdltn.view.back",
+				"when": "activeCustomEditorId == strdltn.editor"
+			},
+			{
+				"key": "alt+right",
+				"command": "strdltn.view.forward",
+				"when": "activeCustomEditorId == strdltn.editor"
 			}
 		],
 		"configuration": {

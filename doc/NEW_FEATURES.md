@@ -451,39 +451,9 @@ $drums: s("<A@4 B@8 B@8>".pickRestart(DRUMS)).bank("RolandTR909")
   case for a selector plus an object of strings; clip names with spaces need quotes; songs written with `part(LIST)` and
   `NAME_IN` stay as they are unless a migration is written. Not yet pasted into strudel.cc.
 
-### Step 6: Scale lock in the piano roll, and the song's scale
+### Step 6: Scale lock in the piano roll, and the song's scale (built)
 
-Asked by the maintainer on 2026-11-30, as Ableton Live's Scale mode in a MIDI clip.
-
-**Scale lock in the piano roll.** A `Scale` button in the piano roll's toolbar, beside Snap. Its choice is the code,
-as everything else:
-
-- Off: the part writes absolute notes, `note("c3 eb3 g3")`. The rows are all twelve notes.
-- On: the part writes degrees of a scale, `n("<-1 0 2 0 1>").scale("g:phrygian")` (or `.scale(SCALE)`, below). The
-  rows are the scale's notes only, labelled `2 bb2` as today's degree rows are; a note dragged up or down moves a
-  degree, and a key or a MIDI note recorded lands on the nearest degree.
-- Turning it on converts the line in one edit: `note(...)` becomes `n(...)` with the degrees and `.scale(...)` is
-  added (the song's scale, or one the user picks in the button's menu). Turning it off converts back to note names.
-  Velocity, chance, lengths and `< >` cycles are kept, as `writeMelody` keeps them today.
-- A note outside the scale: refuse the lock and name the notes, unless upstream writes a sharpened degree. To check in
-  @strudel/tonal 1.2.6 before building: whether `n("2#").scale(...)` plays a sharpened degree. If it does, write the
-  note that way and mark it in the roll (Live draws it on a grey row).
-- The reading exists: `src/shared/pianoroll.ts` reads degree parts (`style: 'degrees'`, `scaleSteps`) and the roll
-  draws them. New: `toDegrees(notes, scale)` and `toNames(notes, scale)`, pure, with tests, and the two edits.
-
-**The song's scale.** One control in Music Controls (the Controls section at the top of the Browser): a root and a
-mode, `G phrygian`. It writes and reads one constant at the top of the song:
-
-    const SCALE = "g:phrygian"
-
-- Parts that should follow it say `.scale(SCALE)`. Changing the control changes the constant: every such part moves
-  at once, parts with absolute notes (`note("c3")`) do not, as the maintainer asked. Plain Strudel: it plays on
-  strudel.cc.
-- A part with its own literal, `.scale("g:phrygian")`, keeps it. The control's menu offers "Make every scale follow
-  the song's scale", which writes `.scale(SCALE)` in place of each literal that equals the old value (one edit).
-- The scale lock above uses `SCALE` when the song has it.
-- Reading: a new `readSongScale(code)` beside `parseArrangement` in `src/shared/controls.ts`; the edits in a new
-  `src/shared/songScale.ts`, with tests.
+Built on 2026-11-30: "Scale lock and the song scale" in `doc/ARCHITECTURE.md`, checks S1 to S8.
 
 ### Order and size
 

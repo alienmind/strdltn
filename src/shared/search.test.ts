@@ -44,7 +44,9 @@ test('every word must match, in the name, the text or a tag', () => {
 	assert.deepEqual(find('#kick'), ['sound:rolandtr909_bd', 'sound:linndrum_bd', 'sound:kick']);
 	assert.deepEqual(find('chords'), ['song:examples/01-chords.strudel']);
 	assert.deepEqual(find('obervave'), ['firmware:obervave']);
-	assert.deepEqual(find('zvenson'), ['firmware:obervave']);
+	// A firmware's author finds it in Plugins only.
+	assert.deepEqual(find('zvenson'), []);
+	assert.deepEqual(find('zvenson', { category: 'plugins' }), ['firmware:obervave']);
 });
 
 test('categories and places', () => {
@@ -147,4 +149,20 @@ test('categories of earlier versions', () => {
 	assert.equal(knownCategory('fm1live'), 'fm1');
 	assert.equal(knownCategory('drums'), 'drums');
 	assert.equal(knownCategory('nonsense'), 'all');
+});
+
+test('outside Plugins a firmware shows only for its exact name; in Plugins it matches fuzzily and by its description', () => {
+	const hub = firmwareItems([], [{ id: 'dark-1', name: 'DARK-1', author: 'Polystellarflow', description: 'dark techno to dark ambient, demonic choirs', url: 'https://example.com/dark1.wasm', order: 1 }]);
+	const all = [...items, ...hub];
+	const search = (query: string, category: 'all' | 'plugins' | 'fm1') => filterItems(all, { query, category, chips: [] }, user).map((item) => item.id);
+	assert.ok(!search('techno', 'all').includes('firmware:dark-1'));
+	assert.ok(!search('demo', 'all').includes('firmware:dark-1'));
+	assert.ok(!search('dark', 'all').includes('firmware:dark-1'));
+	assert.ok(search('dark-1', 'all').includes('firmware:dark-1'));
+	assert.ok(search('Dark 1', 'all').includes('firmware:dark-1'));
+	assert.ok(search('drk1', 'plugins').includes('firmware:dark-1'));
+	assert.ok(search('techno', 'fm1').includes('firmware:dark-1'));
+	assert.ok(!search('zzz', 'plugins').includes('firmware:dark-1'));
+	// Other items still match anywhere in their text.
+	assert.ok(search('acid', 'all').includes('snippet:bass/acid-303') || search('acid', 'all').some((id) => id.includes('acid')));
 });

@@ -1838,6 +1838,17 @@ Checked with a muted probe on 2026-11-30: the four modes switch from the title b
 and Session fill the viewport while the song plays, Text shows the tint. Not checked by the probe: the popup (the
 synthetic double click landed on the part heads), Back and Forward across songs.
 
+### Help under the pointer
+
+Resting the pointer on a function name in either editor shows its help: the call with its parameters
+(`lpf(frequency)`), its other names, what it does, each parameter with its type, and the example of upstream's reference.
+The doc comes from `dist/functions.json` (the build's digest of `@strudel/reference`, the same list as the Browser's
+Functions); a synonym finds its function (`cutoff` shows `lpf`). A name inside a string or a comment shows nothing.
+The pure parts are in `src/shared/functionHelp.ts` (`wordAt`, `inStringOrComment`, `findFunction`, `helpMarkdown`), tests
+beside it. VS Code's text editor has a `HoverProvider` (`src/extension/functionHover.ts`); the Strudel editor has a CodeMirror
+`hoverTooltip` (`src/webview/functionHover.ts`) that asks the host with `functionDoc {id, name}` and keeps each answer for
+the page's life. A question unanswered in 2 s shows nothing.
+
 ### Parts as blocks
 
 `src/shared/partBlocks.ts` gives each part's block: the comment lines right above `$name:` to the last line of its

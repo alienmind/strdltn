@@ -1,0 +1,8 @@
+/* The help card of a function in the Strudel editor, in the colors of VS Code's own hover. */
+.fn-help { max-width: 520px; padding: 6px 10px; font-family: var(--vscode-font-family); font-size: 12px; line-height: 1.45; color: var(--vscode-editorHoverWidget-foreground); background: var(--vscode-editorHoverWidget-background); border: 1px solid var(--vscode-editorHoverWidget-border); }
+.fn-help code, .fn-help pre { font-family: var(--vscode-editor-font-family); }
+.fn-help-call { display: block; margin-bottom: 4px; font-weight: 600; }
+.fn-help-also, .fn-help-label { color: var(--vscode-descriptionForeground); }
+.fn-help-text { white-space: pre-wrap; margin: 4px 0; }
+.fn-help-params { margin: 4px 0; padding-left: 18px; }
+.fn-help-example { margin: 2px 0 0; padding: 4px 6px; white-space: pre-wrap; background: var(--vscode-textCodeBlock-background); }

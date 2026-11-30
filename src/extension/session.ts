@@ -14,6 +14,7 @@ import type { DeviceInfo, DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
 import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { PageMode } from '../shared/viewHistory';
+import type { FunctionDoc } from '../shared/catalog';
 
 /** What a session needs from the extension, and what it tells it. */
 export interface SessionHost {
@@ -39,6 +40,8 @@ export interface SessionHost {
 	onArrangement?(session: Session, message: FromArrangement): void;
 	/** A click in a clip's popup went to the code at this offset. */
 	onViewJump?(session: Session, offset: number): void;
+	/** The reference of a function by its name or a synonym, for the help under the pointer. */
+	functionDoc?(name: string): FunctionDoc | undefined;
 	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
 	onEvaluated?(session: Session, ok: boolean): void;
 	/** The answer to `clipQuery`. */
@@ -511,6 +514,9 @@ export class Session {
 				break;
 			case 'arrangement':
 				this.host.onArrangement?.(this, message.message);
+				break;
+			case 'functionDoc':
+				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });
 				break;
 			case 'viewJump':
 				this.viewMode = 'strudel';

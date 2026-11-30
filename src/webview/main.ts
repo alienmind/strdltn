@@ -35,6 +35,7 @@ import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from 
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { Viewport } from './viewport';
+import { FunctionHelp } from './functionHover';
 import { ClipLauncher } from './clipLauncher';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
@@ -42,6 +43,8 @@ declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; 
 const REPL_ID = 'strdltn';
 const vscode = acquireVsCodeApi();
 const post = (message: FromWebview) => vscode.postMessage(message);
+/** Help on a function under the pointer, asked of the host. */
+const functionHelp = new FunctionHelp(post);
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
 
 const unlockElement = document.getElementById('unlock')!;
@@ -132,7 +135,7 @@ initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message)) return;
+	if (midiMessage(message) || functionHelp.message(message)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -533,7 +536,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mirror.evaluate = () => play();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions()) });
-	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint')]) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension()]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
 

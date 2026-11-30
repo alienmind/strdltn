@@ -136,6 +136,11 @@ export class BrowserView {
 		songs.onDidChange(() => this.rebuild());
 	}
 
+	/** Upstream's reference of every function, for the help under the pointer. */
+	functionDocs(): readonly FunctionDoc[] {
+		return this.functions;
+	}
+
 	async start(): Promise<void> {
 		try {
 			const file = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'functions.json');

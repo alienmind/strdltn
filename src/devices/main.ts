@@ -249,9 +249,7 @@ function build(device: ViewDevice): Panel {
 	const key = id(device);
 	const root = el('section', 'panel');
 	root.title = `${device.id} on orbit ${device.orbit}, played by ${device.song}`;
-
-	const where = whereOf(device);
-	const led = header(root, device.id.toUpperCase(), where, device.color, {
+	const led = header(root, device.id.toUpperCase(), whereOf(device), device.color, {
 		fold: () => {
 			if (page.out.includes(key)) page = { ...page, out: page.out.filter((k) => k !== key) };
 			else if (folded.has(device.key)) folded.delete(device.key);
@@ -265,30 +263,34 @@ function build(device: ViewDevice): Panel {
 		},
 		out: () => post({ type: 'takeOut', engine: device.engine, key: device.key }),
 	});
-
 	const body = root.appendChild(el('div', 'body'));
+	const { canvas, image } = buildScreen(device, body, led);
+	const knobs = device.params.length ? buildParams(device, body.appendChild(el('div', 'params-pane'))) : new Map<number, ParamKnob>();
+	return { device, root, canvas, image, led, knobs, frames: 0, drawing: false };
+}
 
-	// Hardware display bezel + aligned tactile F1-F6 soft keys
+/** The firmware's display in a hardware bezel, and the F1 to F6 soft keys under it. */
+function buildScreen(device: ViewDevice, body: HTMLElement, led: HTMLElement): { canvas: HTMLCanvasElement; image: ImageData } {
 	const screen = body.appendChild(el('div', 'screen'));
-	const bezel = screen.appendChild(el('div', 'bezel'));
-	const canvas = bezel.appendChild(el('canvas'));
+	const canvas = screen.appendChild(el('div', 'bezel')).appendChild(el('canvas'));
 	canvas.width = W;
 	canvas.height = H;
 	canvas.title = "The firmware's display. Scroll wheel turns its DATA encoder.";
-	const image = canvas.getContext('2d')!.createImageData(W, H);
-
+	const context = canvas.getContext('2d');
+	if (!context) throw new Error('no 2d context for the firmware screen');
 	const keys = screen.appendChild(el('div', 'keys'));
 	for (let i = 0; i < 6; i++) {
 		const button = keys.appendChild(el('button', 'key', `F${i + 1}`));
+		const press = (down: 0 | 1) => request(device.engine, { action: 'control', key: device.key, event: BUTTON, id: i, down, value: 0 });
 		button.addEventListener('pointerdown', (e) => {
 			button.setPointerCapture(e.pointerId);
 			button.classList.add('pressed');
 			led.classList.add('active');
-			request(device.engine, { action: 'control', key: device.key, event: BUTTON, id: i, down: 1, value: 0 });
+			press(1);
 		});
 		const up = () => {
 			button.classList.remove('pressed');
-			request(device.engine, { action: 'control', key: device.key, event: BUTTON, id: i, down: 0, value: 0 });
+			press(0);
 		};
 		button.addEventListener('pointerup', up);
 		button.addEventListener('pointercancel', up);
@@ -301,81 +303,60 @@ function build(device: ViewDevice): Panel {
 		},
 		{ passive: false },
 	);
+	return { canvas, image: context.createImageData(W, H) };
+}
 
-	// SVG rotary arc knob grid + parameter search & auto-grouping for large synths
-	const knobs = new Map<number, ParamKnob>();
-	if (device.params.length) {
-		const paramsPane = body.appendChild(el('div', 'params-pane'));
-		let activeGroup: ParamGroupId | 'ALL' = 'ALL';
-		let query = '';
+/** A knob per parameter, with a search and group pills above them when there are many. */
+function buildParams(device: ViewDevice, pane: HTMLElement): Map<number, ParamKnob> {
+	const knobs = new Map<number, ParamKnob>(device.params.map((param) => [param.index, buildKnob(device, param)]));
+	const grid = el('div', 'params');
+	const emptyFilter = el('div', 'params-empty', 'No parameters match.');
+	emptyFilter.hidden = true;
+	const filter = { group: 'ALL' as ParamGroupId | 'ALL', query: '' };
+	const apply = () => {
+		const shown = new Set(filterDeviceParams(device.params, filter.group, filter.query).map((p) => p.index));
+		for (const [index, knob] of knobs) knob.control.root.hidden = !shown.has(index);
+		emptyFilter.hidden = shown.size > 0;
+	};
+	if (device.params.length > GROUP_TOOLBAR_THRESHOLD) paramsToolbar(device, pane.appendChild(el('div', 'params-toolbar')), filter, apply);
+	pane.appendChild(grid);
+	for (const knob of knobs.values()) grid.appendChild(knob.control.root);
+	grid.appendChild(emptyFilter);
+	return knobs;
+}
 
-		const knobCells = new Map<number, HTMLElement>();
-		for (const param of device.params) {
-			const knob = buildKnob(device, param);
-			knobs.set(param.index, knob);
-			knobCells.set(param.index, knob.control.root);
-		}
-
-		const grid = el('div', 'params');
-		const emptyFilter = el('div', 'params-empty', 'No parameters match.');
-		emptyFilter.hidden = true;
-
-		const applyFilter = () => {
-			const visibleParams = filterDeviceParams(device.params, activeGroup, query);
-			const visibleSet = new Set(visibleParams.map((p) => p.index));
-			for (const [idx, cell] of knobCells) {
-				cell.hidden = !visibleSet.has(idx);
-			}
-			emptyFilter.hidden = visibleParams.length > 0;
-		};
-
-		if (device.params.length > GROUP_TOOLBAR_THRESHOLD) {
-			const toolbar = paramsPane.appendChild(el('div', 'params-toolbar'));
-			const searchRow = toolbar.appendChild(el('div', 'params-search'));
-			const searchInput = searchRow.appendChild(el('input'));
-			searchInput.placeholder = `Search ${device.params.length} params...`;
-			searchInput.spellcheck = false;
-			const clearBtn = searchRow.appendChild(el('button', 'params-clear', '\u00d7'));
-			clearBtn.title = 'Clear filter';
-			clearBtn.hidden = true;
-			clearBtn.addEventListener('click', () => {
-				query = '';
-				searchInput.value = '';
-				clearBtn.hidden = true;
-				applyFilter();
-			});
-			searchInput.addEventListener('input', () => {
-				query = searchInput.value;
-				clearBtn.hidden = !query;
-				applyFilter();
-			});
-
-			const groups = paramGroups(device.params);
-			if (groups.length > 1) {
-				const tabs = toolbar.appendChild(el('div', 'param-groups'));
-				const buttons: { id: ParamGroupId | 'ALL'; node: HTMLButtonElement }[] = [];
-				const addTab = (gid: ParamGroupId | 'ALL', label: string) => {
-					const btn = tabs.appendChild(el('button', `pg-pill${gid === 'ALL' ? ' on' : ''}`, label));
-					btn.addEventListener('click', () => {
-						activeGroup = gid;
-						for (const item of buttons) item.node.classList.toggle('on', item.id === activeGroup);
-						applyFilter();
-					});
-					buttons.push({ id: gid, node: btn });
-				};
-				addTab('ALL', `All (${device.params.length})`);
-				for (const g of groups) addTab(g.id, `${g.id} ${g.count}`);
-			}
-		}
-
-		paramsPane.appendChild(grid);
-		for (const param of device.params) {
-			grid.appendChild(knobCells.get(param.index)!);
-		}
-		grid.appendChild(emptyFilter);
-	}
-
-	return { device, root, canvas, image, led, knobs, frames: 0, drawing: false };
+/** The search field and the group pills of a firmware with many parameters. */
+function paramsToolbar(device: ViewDevice, toolbar: HTMLElement, filter: { group: ParamGroupId | 'ALL'; query: string }, apply: () => void): void {
+	const searchRow = toolbar.appendChild(el('div', 'params-search'));
+	const searchInput = searchRow.appendChild(el('input'));
+	searchInput.placeholder = `Search ${device.params.length} params...`;
+	searchInput.spellcheck = false;
+	const clearBtn = searchRow.appendChild(el('button', 'params-clear', '\u00d7'));
+	clearBtn.title = 'Clear filter';
+	clearBtn.hidden = true;
+	const setQuery = (query: string) => {
+		filter.query = query;
+		searchInput.value = query;
+		clearBtn.hidden = !query;
+		apply();
+	};
+	clearBtn.addEventListener('click', () => setQuery(''));
+	searchInput.addEventListener('input', () => setQuery(searchInput.value));
+	const groups = paramGroups(device.params);
+	if (groups.length < 2) return;
+	const tabs = toolbar.appendChild(el('div', 'param-groups'));
+	const pills: { group: ParamGroupId | 'ALL'; node: HTMLButtonElement }[] = [];
+	const addPill = (group: ParamGroupId | 'ALL', label: string) => {
+		const node = tabs.appendChild(el('button', `pg-pill${group === 'ALL' ? ' on' : ''}`, label));
+		node.addEventListener('click', () => {
+			filter.group = group;
+			for (const pill of pills) pill.node.classList.toggle('on', pill.group === group);
+			apply();
+		});
+		pills.push({ group, node });
+	};
+	addPill('ALL', `All (${device.params.length})`);
+	for (const g of groups) addPill(g.id, `${g.id} ${g.count}`);
 }
 
 function format(param: DeviceParam, v: number): string {

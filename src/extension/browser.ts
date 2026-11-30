@@ -76,6 +76,8 @@ export interface BrowserActions {
 	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;
 	/** Stops a song that plays, before its file is deleted. */
 	stopSong?(uri: vscode.Uri): void;
+	/** Plays a stage of the tutorial game: its file in the Strudel editor, with the HUD (src/extension/tutorial.ts). */
+	openTutorial?(id: string): Promise<void>;
 }
 
 const FILTER_KEY = 'strdltn.browserFilter';
@@ -86,7 +88,7 @@ const NO_FILTER: BrowserFilterState = { category: 'all', query: '', chips: [] };
 /**
  * The Browser: three views in the side bar, like the browser of Live. Library (sounds,
  * renders, MIDI ports, songs and snippets, with the one search field, the colors and the
- * Built-in button) and Reference (functions, later the tutorial) pick what is shown;
+ * Built-in button) and Reference (functions and the tutorial's stages) pick what is shown;
  * Results shows it, from both, in one list with chips and a details pane. A tree cannot
  * show colors, chips or a search field, so these replaced the old trees.
  *
@@ -147,6 +149,13 @@ export class BrowserView {
 
 	setSounds(sounds: SoundInfo[]): void {
 		this.sounds = sounds;
+		this.rebuild();
+	}
+
+	/** The stages of the tutorial game, with the stars won, for Reference > Tutorial. */
+	private tutorial: CatalogItem[] = [];
+	setTutorial(items: CatalogItem[]): void {
+		this.tutorial = items;
 		this.rebuild();
 	}
 
@@ -355,7 +364,7 @@ export class BrowserView {
 		// A webview URL is the same for every view of the Browser; without a view yet there are no pictures to show.
 		const webview = [...this.views.values()][0]?.webview;
 		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()])) : {};
-		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem)];
+		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
 		this.pushTimer = setTimeout(() => {
@@ -464,7 +473,7 @@ export class BrowserView {
 			case 'insert': {
 				const item = this.item(message.id);
 				if (!item) return;
-				if (item.kind === 'song' || item.kind === 'render') return this.open(item);
+				if (item.kind === 'song' || item.kind === 'render' || item.kind === 'tutorial') return this.open(item);
 				// An Available firmware is installed first: Enter and a double click do that.
 				if (item.kind === 'firmware' && item.available) return this.actions.install(item.id.slice('firmware:'.length));
 				if (item.kind === 'firmware' && item.runtime === 'hardware') return this.actions.insertHardware(item.id.slice('firmware:'.length));
@@ -760,6 +769,7 @@ export class BrowserView {
 			if (uri) await vscode.commands.executeCommand('vscode.open', uri);
 			return;
 		}
+		if (item.kind === 'tutorial') return this.actions.openTutorial?.(item.id.slice('tutorial:'.length));
 		const uri =
 			item.kind === 'song' ? item.path && this.songs.uri(item.path) : item.kind === 'snippet' ? this.snippets.find(item.id.slice('snippet:'.length))?.uri : undefined;
 		if (uri) await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');

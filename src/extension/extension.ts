@@ -38,6 +38,9 @@ import { saveAudio } from './render';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import { SnippetLibrary } from './snippets';
 import { WelcomeScreen } from './welcome';
+import { TutorialGame, type VerifyOutcome } from './tutorial';
+import { STAGES } from '../shared/levels';
+import type { TutorialAction, TutorialHud } from '../shared/tutorial';
 import { VISUALS_VIEW, VisualsView } from './visuals';
 
 /** `git describe` of the checkout this bundle was built from. Set by scripts/build.mjs. */
@@ -230,6 +233,30 @@ export interface StrdltnApi {
 	firmwareCacheUsage(): Promise<{ files: number; bytes: number }>;
 	/** `strdltn.clearFirmwareCache` without its confirmation: `before`, `after` ({files, bytes}), and the parts `kept`. */
 	firmwareCacheClear(): Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }>;
+	/**
+	 * The tutorial game (#6d). `tutorialOpen` opens stage `id` (`1-1`) as `tutorial/<id>.strudel` in the Strudel editor,
+	 * from its starter when the file is missing or `reset`, and waits until its page is ready: the file's `uri` and `text`.
+	 */
+	tutorialOpen(id: string, reset?: boolean): Promise<{ uri: string; text: string } | undefined>;
+	/**
+	 * Verify of the stage file `uri` without playing it: `stage`, `passed`, `result` (`passed`, `results` of `label`,
+	 * `ok`, `message`, `line`, and `failed`), `points` (on the first pass), `score`, `streak`, `error` (the engine's).
+	 */
+	tutorialVerify(uri: vscode.Uri): Promise<VerifyOutcome | undefined>;
+	/** A HUD button (`hint`, `next`, `retry`, `hardcore`, `sfx`; `verify` as above) on the stage file `uri`; returns `tutorialState(uri)`. */
+	tutorialAction(uri: vscode.Uri, action: TutorialAction): Promise<ReturnType<TutorialGame['state']>>;
+	/** Hardcore on or off for every stage; `parSeconds` replaces every stage's par time (0 gives them back). Starts the clock of the open stage `uri`. */
+	tutorialHardcore(on: boolean, parSeconds?: number, uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
+	/**
+	 * `progress` (what globalState keeps: `score`, `streak`, `bestStreak`, `hardcoreStreak`, `hardcore`, `sfx`, `stages`
+	 * by id with `stars`, `best`, `bestSeconds`, `hardcore`, `passes`), and for a stage file `uri`: `stage`, `attempt`
+	 * (`fails`, `hints`, `passed`, `deadline`, `parSeconds`, `timedOut`), `hud` (what the host sent the page) and `view`
+	 * (what the page drew: `wash` 'fail' | 'pass' | 'none', `message`, `line`, `collapsed`, `secondsLeft`, `sfx`).
+	 * `files`: the stage files of this session.
+	 */
+	tutorialState(uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
+	/** Forgets the progress in globalState and every attempt. The files stay. */
+	tutorialReset(): Promise<void>;
 	previewSounds(): boolean;
 	identity: string;
 }
@@ -281,6 +308,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		stopSong: (uri) => {
 			for (const session of sessions) if (session.document.uri.toString() === uri.toString() && session.started) session.stop();
+		},
+		openTutorial: async (id) => {
+			await tutorial.open(id);
 		},
 	});
 	const market = new FirmwareMarket(context, firmwareLibrary, browser, output);
@@ -488,6 +518,37 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		return session?.ready ? session : undefined;
 	};
 	const midiExport = new MidiExport(output, engineFor);
+	/** Answers of the engines to `tutorialQuery`, by id. */
+	const tutorialAnswers = new Map<number, (answer: Extract<FromWebview, { type: 'tutorialHaps' }>) => void>();
+	let tutorialQueryId = 0;
+	const tutorial = new TutorialGame(context, output, {
+		probe: async (document, cycles) => {
+			const session = await engineFor(document);
+			const id = ++tutorialQueryId;
+			if (!session?.tutorialQuery(id, cycles)) return undefined;
+			// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
+			const answer = await new Promise<Extract<FromWebview, { type: 'tutorialHaps' }> | undefined>((resolve) => {
+				const timer = setTimeout(() => {
+					tutorialAnswers.delete(id);
+					resolve(undefined);
+				}, 20000);
+				tutorialAnswers.set(id, (a) => {
+					clearTimeout(timer);
+					tutorialAnswers.delete(id);
+					resolve(a);
+				});
+			});
+			if (!answer) return undefined;
+			return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
+		},
+		sendHud: (document, hud: TutorialHud | null) => {
+			for (const session of sessions) if (session.document === document && session.mode === 'editor') session.tutorialHud(hud);
+		},
+		itemsChanged: () => browser.setTutorial(tutorial.items()),
+		hasPage: (uri) => [...sessions].some((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString()),
+	});
+	context.subscriptions.push(tutorial);
+	browser.setTutorial(tutorial.items());
 	/** The part under the cursor of the song in front, in either editor. */
 	const openClipAtCursor = () => {
 		const native = vscode.window.activeTextEditor;
@@ -578,6 +639,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onEvaluated: (session) => clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => clipAnswers.get(id)?.(haps),
 		onMidiHaps: (_session, answer) => midiExport.answer(answer),
+		onReady: (session) => {
+			if (session.mode === 'editor') tutorial.pageReady(session.document);
+		},
+		onTutorial: (session, action) => void tutorial.action(session.document, action),
+		onTutorialHaps: (_session, answer) => tutorialAnswers.get(answer.id)?.(answer),
+		onTutorialView: (session, view) => tutorial.viewReported(session.document, view),
+		onTutorialPlace: (place) => tutorial.setPlace(place),
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
 		onPointerEnter: (document, offset) => browser.pointerEntered(() => void dropOntoDocument(document, offset, {})),
 		onWantEmuWasm: () => market.emuWasmFile().catch(() => undefined),
@@ -787,7 +855,27 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return vscode.commands.executeCommand('strdltn.play');
 		}),
 		vscode.commands.registerCommand('strdltn.hotSwap', () => hotSwapAtCursor()),
-		vscode.commands.registerCommand('strdltn.newTrack', (arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
+		vscode.commands.registerCommand('strdltn.tutorial.open', async (arg?: string | { id?: string }) => {
+			let id = typeof arg === 'string' ? arg : arg?.id;
+			if (!id) {
+				const progress = tutorial.state().progress.stages;
+				const pick = await vscode.window.showQuickPick(
+					STAGES.map((s) => ({ label: `${s.chapter}.${s.index} ${s.title}`, description: progress[s.id] ? '*'.repeat(progress[s.id].stars) : '', detail: s.brief, id: s.id })),
+					{ title: 'strdltn: Play a tutorial stage', matchOnDetail: true },
+				);
+				id = pick?.id;
+			}
+			if (id) await tutorial.open(id);
+		}),
+		// Ctrl+Alt+V. In the Strudel editor its page plays the code first, as the HUD's Verify button does.
+		vscode.commands.registerCommand('strdltn.tutorial.verify', async () => {
+			const front = frontEditor();
+			if (front && tutorial.stageOf(front.document)) return front.tutorialVerify();
+			const native = vscode.window.activeTextEditor;
+			if (native && tutorial.stageOf(native.document)) return void (await tutorial.verify(native.document));
+			void vscode.window.showInformationMessage('strdltn: Verify works in a tutorial stage. Run "strdltn: Play a tutorial stage" to start one.');
+		}),
+		vscode.commands.registerCommand('strdltn.newTrack',(arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
 		vscode.commands.registerCommand('strdltn.clearFirmwareCache', () => clearFirmwareCache(true)),
 		vscode.commands.registerCommand('strdltn.showPackCache', showPackCache),
 		vscode.commands.registerCommand('strdltn.clearPackCache', clearPackCache),
@@ -1417,6 +1505,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			switch (action) {
 				case 'playDemo':
 					return playDemoSong();
+				case 'playTutorial':
+					return void (await tutorial.open(tutorial.firstOpen().id));
 				case 'tryFind':
 					return browser.focusSearch();
 				case 'tryMix':
@@ -1632,7 +1722,27 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		firmwareStore: () => ({ reads: [...firmwareStore.reads], writes: [...firmwareStore.writes] }),
 		firmwareCacheUsage: () => market.previews.usage(),
 		firmwareCacheClear: () => clearFirmwareCache(false),
-		previewSounds: () => context.globalState.get('strdltn.previewSounds', true),
+		tutorialOpen: async (id, reset) => {
+			const uri = await tutorial.open(id, { reset });
+			if (!uri) return undefined;
+			for (let i = 0; i < 300 && ![...sessions].some((s) => s.document.uri.toString() === uri.toString() && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+			return { uri: uri.toString(), text: lf((await vscode.workspace.openTextDocument(uri)).getText()) };
+		},
+		tutorialVerify: async (uri) => tutorial.verify(await vscode.workspace.openTextDocument(uri)),
+		tutorialAction: async (uri, action) => {
+			const document = await vscode.workspace.openTextDocument(uri);
+			await tutorial.action(document, action);
+			return tutorial.state(document);
+		},
+		tutorialHardcore: (on, parSeconds, uri) => {
+			const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+			const stage = document && tutorial.stageOf(document);
+			tutorial.setHardcore(on, stage, parSeconds ?? 0);
+			return tutorial.state(document);
+		},
+		tutorialState: (uri) => tutorial.state(uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())),
+		tutorialReset: () => tutorial.resetProgress(),
+		previewSounds:() => context.globalState.get('strdltn.previewSounds', true),
 	};
 }
 

@@ -40,8 +40,8 @@ export type BrowserPage = 'library' | 'reference' | 'results';
 /** The one view of the Browser. */
 export const BROWSER_VIEW = 'strdltn.browser';
 
-/** Which view picks an item: functions in the Reference, everything else in the Library. */
-export const pageOf = (item: CatalogItem): BrowserPage => (item.kind === 'function' ? 'reference' : 'library');
+/** Which view picks an item: functions and tutorial stages in the Reference, everything else in the Library. */
+export const pageOf = (item: CatalogItem): BrowserPage => (item.kind === 'function' || item.kind === 'tutorial' ? 'reference' : 'library');
 
 /** The items a filter starts from: all of them, or those of one view when its "All" row is picked. */
 export const scoped = (items: CatalogItem[], filter: BrowserFilterState): CatalogItem[] =>

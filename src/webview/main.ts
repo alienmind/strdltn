@@ -29,6 +29,7 @@ import { readChains } from '../shared/chains';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
+import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
 
@@ -251,6 +252,15 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'midiQuery':
 			void midiHaps(message.id, message.chains, message.cycles).then(post);
 			break;
+		case 'tutorial':
+			if (mode === 'editor') setTutorialHud(message.hud);
+			break;
+		case 'tutorialQuery':
+			void tutorialHaps(message.id, message.cycles).then(post);
+			break;
+		case 'tutorialVerify':
+			void verifyFromPage();
+			break;
 		case 'activity':
 			activityWanted = message.on;
 			if (activityWanted && activityStale && chainPatterns.size + (mirror?.repl?.scheduler?.pattern ? 1 : 0) > 0) sampleActivitySoon();
@@ -394,6 +404,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onEvalError: (error: Error & { pos?: unknown }) => {
 			log('error', `eval: ${error.message}`);
 			const place = locateError(mirror.code, error);
+			lastEvalError = { message: String(error.message), from: place?.from };
 			showErrorToast(String(error.message), place);
 			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
 		},
@@ -485,6 +496,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mirror.evaluate = () => play();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions()) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(tutorialExtension()) });
+	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
 
 	// A double click on a slider's widget starts MIDI learn for it. Upstream's widget input
@@ -1616,6 +1629,50 @@ async function midiHaps(id: number, chains: string[] | undefined, cycles: number
 		return { type: 'midiHaps', id, cps, parts };
 	} catch (error) {
 		return { type: 'midiHaps', id, cps: Number(scheduler?.cps ?? 0.5), error: String((error as Error)?.message ?? error) };
+	}
+}
+
+/** The error of the last evaluation that failed, and where: the tutorial's Verify says it. */
+let lastEvalError: { message: string; from?: number } | undefined;
+
+/**
+ * The tutorial's Verify: the code as it is now is evaluated (a stopped song stays stopped, a playing one takes the new
+ * code as Ctrl+Enter would), then every hap with an onset of every part in [0, cycles) goes to the host with all the
+ * plain fields of its value, so the checks see effects and banks (src/shared/tutorial.ts).
+ */
+async function tutorialHaps(id: number, cycles: number): Promise<Extract<FromWebview, { type: 'tutorialHaps' }>> {
+	const cpsNow = () => Number(mirror?.repl?.scheduler?.cps ?? 0.5);
+	try {
+		if (!mirror) throw new Error('the editor is not loaded yet');
+		const before = evaluations;
+		lastEvalError = undefined;
+		await mirror.repl.evaluate(mirror.code, false);
+		if (evaluations === before) {
+			// Set by onEvalError during the await; TypeScript does not see that and keeps it undefined.
+			const failed = lastEvalError as { message: string; from?: number } | undefined;
+			return { type: 'tutorialHaps', id, cps: cpsNow(), error: failed?.message ?? 'the code does not evaluate', ...(failed?.from !== undefined ? { errorFrom: failed.from } : {}) };
+		}
+		const cps = cpsNow();
+		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (jumpInner ?? mirror.repl.scheduler?.pattern) ? [['', jumpInner ?? mirror.repl.scheduler.pattern]] : [];
+		const parts: { chain: string; haps: RenderHap[] }[] = [];
+		for (const [chain, pattern] of patterns) {
+			const haps: RenderHap[] = [];
+			for (const hap of pattern.queryArc(0, cycles, { _cps: cps })) {
+				if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= 4000) continue;
+				let value: RenderHap['value'];
+				if (hap.value && typeof hap.value === 'object') {
+					const picked: Record<string, unknown> = {};
+					for (const [key, v] of Object.entries(hap.value)) if (key !== CHAIN_KEY && (typeof v === 'number' || typeof v === 'string')) picked[key] = v;
+					value = picked;
+				} else if (typeof hap.value === 'number' || typeof hap.value === 'string') value = hap.value;
+				else continue;
+				haps.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value });
+			}
+			parts.push({ chain, haps });
+		}
+		return { type: 'tutorialHaps', id, cps, parts };
+	} catch (error) {
+		return { type: 'tutorialHaps', id, cps: cpsNow(), error: String((error as Error)?.message ?? error) };
 	}
 }
 

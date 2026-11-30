@@ -50,6 +50,10 @@ function render(state: ToWelcome): void {
 	playBtn.title = state.hasDemo ? 'Open demo.strudel and start playing' : 'Open a starter .strudel beat and start playing';
 	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
 
+	const tutorialBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Play the tutorial'));
+	tutorialBtn.title = 'A game in short stages, from a first kick to an arrangement: write the code, press Verify, hear it pass';
+	tutorialBtn.addEventListener('click', () => post({ type: 'action', action: 'playTutorial' }));
+
 	const galleryBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Browse Synths Gallery'));
 	galleryBtn.addEventListener('click', () => post({ type: 'action', action: 'tryDevices' }));
 

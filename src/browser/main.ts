@@ -991,7 +991,7 @@ function drawRow(row: Row, index: number): HTMLElement {
 					() => post({ type: 'install', id: item.id }),
 				),
 			);
-		else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
+		else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
 		else actions.appendChild(button('insert', 'Insert at the cursor (Enter)', () => post({ type: 'insert', id: item.id, index: index_ })));
 		// A song's code, without its header, at the cursor, as a snippet's (DAW-PLAN "Insert a song").
 		if (item.kind === 'song') actions.appendChild(button('insert', 'Insert at the cursor: the song\'s code, without its header', () => post({ type: 'insertSong', id: item.id })));
@@ -1379,7 +1379,7 @@ function menuFor(row: Row): MenuEntry[] {
 	const index = row.type === 'variation' ? row.index : undefined;
 	const entries: MenuEntry[] = ['colors', 'separator'];
 	if (item.sound) entries.push({ label: 'Play once', run: () => playRow(row) });
-	if (opens(item)) entries.push({ label: item.kind === 'render' ? 'Play' : 'Open', run: () => post({ type: 'open', id: item.id }) });
+	if (opens(item)) entries.push({ label: item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', run: () => post({ type: 'open', id: item.id }) });
 	else if (item.available) entries.push({ label: 'Install', run: () => post({ type: 'install', id: item.id }) });
 	else entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insert', id: item.id, index }) });
 	if (item.kind === 'song') entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insertSong', id: item.id }) });

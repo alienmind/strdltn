@@ -7,6 +7,7 @@ import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
 import type { SyncUpdate } from './sync';
+import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -135,7 +136,16 @@ export type ToWebview =
 	/** Where the cursor of the Strudel editor is: answered with `cursor`. The sound hot-swap locks there. */
 	| { type: 'askCursor'; id: number }
 	/** The answer to `firmwareStoreRead`: the files a firmware stored before, by name. */
-	| { type: 'firmwareStoreFiles'; id: number; files: Record<string, Uint8Array> };
+	| { type: 'firmwareStoreFiles'; id: number; files: Record<string, Uint8Array> }
+	/** The tutorial HUD of a tutorial file (`tutorial/1-2.strudel`), whole; null takes it away. See src/shared/tutorial.ts. */
+	| { type: 'tutorial'; hud: TutorialHud | null }
+	/**
+	 * Verify of the tutorial: evaluate the code as it is now (without starting a stopped song) and answer `tutorialHaps`
+	 * with every hap of every part in [0, cycles), all fields of their values.
+	 */
+	| { type: 'tutorialQuery'; id: number; cycles: number }
+	/** Ctrl+Alt+V: what the HUD's Verify button does. */
+	| { type: 'tutorialVerify' };
 
 /** One note or hit a part plays, for a clip editor: start and end in cycles of the song, and what it plays. */
 export type { RenderHap };
@@ -234,7 +244,30 @@ export type FromWebview =
 	/** A VIBE firmware starts: the files it stored in an earlier session, from `.strdltn/firmware-store/<firmware>/`. */
 	| { type: 'firmwareStoreRead'; id: number; firmware: string }
 	/** A firmware wrote a file with `vibe_host_store` (`data` null: it deleted it). The host keeps it on disk. */
-	| { type: 'firmwareStore'; firmware: string; name: string; data: Uint8Array | null };
+	| { type: 'firmwareStore'; firmware: string; name: string; data: Uint8Array | null }
+	/** A button of the tutorial HUD. Verify comes after the page has played the code (the click is the gesture audio needs). */
+	| { type: 'tutorial'; action: TutorialAction }
+	/** The answer to `tutorialQuery`: the parts' haps and the tempo, or the evaluation's error and where it is. */
+	| { type: 'tutorialHaps'; id: number; cps: number; parts?: { chain: string; haps: RenderHap[] }[]; error?: string; errorFrom?: number }
+	/** The HUD was moved or folded. */
+	| { type: 'tutorialPlace'; place: HudPlace }
+	/** What the HUD shows after a change, for the integration test: the wash, the message, the marked line. */
+	| { type: 'tutorialView'; view: TutorialView };
+
+/** What the tutorial HUD drew last. */
+export interface TutorialView {
+	seq: number;
+	/** The red wash stays until a Verify passes; the green flash fades by itself. */
+	wash: 'fail' | 'pass' | 'none';
+	message?: string;
+	/** 0-based line the failure marks in the editor. */
+	line?: number;
+	collapsed: boolean;
+	/** Seconds left on the Hardcore bar, when it runs. */
+	secondsLeft?: number;
+	/** The sound effects that played since the page loaded, by name. */
+	sfx: string[];
+}
 
 export interface TextChange {
 	from: number;

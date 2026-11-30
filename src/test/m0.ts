@@ -764,7 +764,8 @@ export async function run(): Promise<void> {
 				results.drumsOpened = await api.clipOpen(file, '$drums');
 				await until(() => (clip('$drums')?.model?.played?.length ?? 0) > 0, 8000);
 				const drums = clip('$drums')?.model?.drums;
-				results.drums = { rows: drums?.rows.map((r) => r.sound), steps: drums?.steps, played: clip('$drums')?.model?.played?.length };
+				// `groups`: every drum part of the song, as the step sequencer shows them together.
+				results.drums = { rows: drums?.rows.map((r) => r.sound), steps: drums?.steps, played: clip('$drums')?.model?.played?.length, groups: clip('$drums')?.model?.groups?.map((g) => g.label) };
 				if (drums) {
 					// The snare on step 15 too, then the kick as an Euclid ring of 3 over 8 turned by 2.
 					await api.clipMessage('$drums', { type: 'drums', drums: toggleStep(drums, 1, 14) });

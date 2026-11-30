@@ -2158,7 +2158,8 @@ asked with `clipAtCursor`); and "Open Clip Editor of this part" in the line-numb
 | Step model | `src/shared/steps.ts` | `readDrums` (rows of hits on 16, 12, 32, 24, 48 or 64 steps), `writeDrums`, `drumEdits`, and the edits of the page: `toggleStep`, `cycleChance`, `setEuclid`, `setSteps`, `ringOf` |
 | Scale lock | `src/shared/scaleLock.ts`, `src/shared/songScale.ts` | See "Scale lock and the song scale" below |
 | Model | `src/shared/clipModel.ts` | `buildClipModel`: the `ClipModel` the page draws, from the source, the string and what the engine played |
-| Host | `src/extension/clips.ts`, `ClipEditors` | One tab per part (found again by label, then without mute and solo marks); asks the engine what the part plays; writes the edits |
+| Clips and scene | `src/shared/drumScene.ts` | `openingClip` (which clip a tab opens on), `playingClip` (the clip at a cycle), `sceneBar` and `drumGroups` (every drum part in one bar of the song). See "Clip tabs and the drum scene" below |
+| Host | `src/extension/clips.ts`, `ClipEditors` | One tab per part (found again by label, then without mute and solo marks); asks the engine what the part plays; writes the edits. What it keeps of a tab is `ClipTab` (`clipTab.ts`); the recording is `ClipRecorder` (`clipRecorder.ts`) |
 | Page | `src/clip/` | `editor.ts`: `mountClipEditor(parent, post)` returns `{ set(message), dispose() }`; it owns the toolbar, the message line and the clip state (`state.ts`), and holds a `PianoRoll` (`roll.ts`: one canvas, keys, ruler, grid, velocity lane), a `StepSequencer` (`steps.ts`: the step grid as DOM, the ring as SVG with three shared knobs) and a `RecordBar` (`record.ts`). No state lives outside that object, so it can be mounted in another view. `main.ts` is the clip tab's page around one editor; the editor's CSS is all under `.clip-editor` (`clip.css`), the page's in `page.css` |
 | Engine | `src/webview/main.ts`, `clipHaps` | Queries the part's pattern of the last good evaluation (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced) for the shown cycles |
 
@@ -2171,11 +2172,41 @@ when the tab opens (`clipQuery {id, chain, from, cycles}`, answered with `clipHa
 as grey outlines: a part with `.fast(2)` or `.add(12)` after its string shows both, with a line in the tab that says
 so. A part that cannot be written (notes built by code as `irand(12)`, `stack(...)`, `chord(...)` symbols, a string our
 reader refuses, drums that change from cycle to cycle) opens read-only and draws what the engine plays, with the
-reason. Before the song was evaluated once there is nothing from the engine, and the tab says to play it.
+reason. Before the song was evaluated once there is nothing from the engine, and the tab says to play it ("Play the song
+to see its notes." on a read-only part, whose grid would otherwise be empty). The engine has a part's pattern only after
+an evaluation, and an evaluation starts the song, so a stopped song that was never played has nothing to show. A
+read-only part gets no line about the calls after its string.
 
 Length: a melody shows its string's period (the cycles before it repeats, up to 16), and the toolbar offers 1, 2, 4
 and 8 bars and that period. Drums show one cycle. The snap of the piano roll starts at the line's own subdivision
 (the smallest of 1/4, 1/8, 1/16, 1/32 that holds every note), or 1/16 for an empty clip.
+
+### Clip tabs and the drum scene
+
+A part in clip form (`const KICK = { Main: ..., Build: ... }` and `"<...>".pickRestart(KICK)`) is edited one clip at a
+time: both editors write only into that clip's string, and the toolbar has a tab per clip (`clipTabs.ts`) and Follow.
+The clip a tab opens on (`openingClip`): the one passed (a double click or Edit notes in the Arrangement or Session),
+else the one whose string or selector run (`Build@8`) holds the cursor of the native editor, else the one playing now
+(the engine's last clock, one bar a cycle, the selector looping at its own length, as `pickRestart` plays it), else the
+first. `strdltn.clip.open` with the cursor inside a clips object opens the part that uses it. A clip tab sends
+`clip {clip}` and turns Follow off; Follow (`follow {on}`) makes the host look at each new bar of the clock and switch
+to the clip that plays (it keeps the last clip in an empty run). The Strudel editor's cursor is not read yet: from
+there the clip comes from the song's position or is the first.
+
+The step sequencer shows every drum part of the song (parts whose clip kind is drums), one group per part with its
+name, color and clip at the left, all in one scene: a bar of the song (`sceneBar`). The bar is the one a double click
+gave or the bar playing when the tab opened, while the selected clip plays there; else a bar of the selected clip where
+it sounds (the cycles of `<~!7 [bd]*4>` before its last are empty) and where the most other drum parts play, the first
+of equals. In `music/demo.strudel` kick Main gets bar 51, beside snare Beat, clap Main, hh Main and hhr Main. Each other
+part shows the clip its selector runs in that bar (counted from the run's first bar, as `pickRestart` restarts),
+"rests here" in an empty run; a plain part shows its string. A clip that changes from cycle to cycle shows that bar's
+cycle read-only; a part built by code shows only the reason. The selected part (the one opened) is tinted in its track
+color. A step, a chance or the ring on another part's row sends `drums {drums, part {label, clip}}`: the host makes that
+part the tab's part (its label and clip) and writes its clip as any edit, one undo step; the tint moves at once on the
+page. The toolbar says the bar shown. Groups are compact (64 px heads, 22 px cells) and the body scrolls in a short panel.
+The piano roll stays one part. Measured with a probe in VS Code 1.148 on a copy of `music/demo.strudel`, 2026-11-30:
+five groups on bar 51, Build on bar 50 with kick and snare read-only and clap resting, a click on the snare's first step
+wrote `Beat` and moved the tint to `$snare`.
 
 ### Writing
 
@@ -2213,6 +2244,7 @@ the string read back still fits it (`hh*8` reads back on 16 steps and is shown o
 | engine | host | `clipHaps {id, haps?}` | Onsets; no `haps` when the engine has no pattern for the part yet |
 | host | page | `model`, `clock`, `playing`, `refused`, `report` | The part's clip (`ClipModel` in `src/shared/clipView.ts`), the scheduler clock for the playhead, play state, a refused write |
 | page | host | `notes`, `drums`, `length`, `state` | An edit, another length, what the page drew (for the integration test: `api.clipOpen`, `api.clipShow`, `api.clips`, `api.clipMessage`) |
+| page | host | `clip {clip}`, `follow {on}`, `drums {drums, part}` | A clip tab, the Follow toggle, a step of another drum part's group (that part becomes the tab's part) |
 | page | host | `scaleLock {scale?, follow?}` | The Scale button: lock to a scale (`follow`: write `.scale(SCALE)`), or unlock without `scale` |
 | Music Controls | host | `songScale {action: 'set', value}`, `songScale {action: 'follow'}` | Write `const SCALE`; make the equal literal scales follow it. `ControlsState.scale` carries `{ value, followable }` back |
 

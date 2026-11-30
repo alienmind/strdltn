@@ -2,6 +2,7 @@
 // roll for a melody part and a step sequencer for a drum part; every edit goes back as the whole new clip, and the host
 // writes it into the song's text. See "Clip editors" in doc/ARCHITECTURE.md.
 import type { ClipKind } from './clip.ts';
+import type { DrumGroup } from './drumScene.ts';
 import type { NoteStyle, PlayedNote, RollNote } from './pianoroll.ts';
 import type { Drums } from './steps.ts';
 
@@ -36,6 +37,14 @@ export interface ClipModel {
 	played?: PlayedNote[];
 	/** The line of the part as it is now, for the tooltip of the title. */
 	line: string;
+	/** A part in clip form: the clip edited and every clip of the part, for the clip tabs of the toolbar. */
+	clip?: string;
+	clips?: string[];
+	/** The clip tab follows the clip playing as the song moves. */
+	follow?: boolean;
+	/** Drums: every drum part of the song in the scene of song bar `scene`, this part's group selected. */
+	groups?: DrumGroup[];
+	scene?: number;
 }
 
 /** What a recording shows in the tab: its phase, the count-in, and the notes or hits heard so far. */
@@ -78,14 +87,18 @@ export type FromClip =
 	| { type: 'ready' }
 	/** The piano roll's notes after a gesture. `velocity`: velocities were changed by hand, write them. */
 	| { type: 'notes'; notes: RollNote[]; velocity: boolean }
-	/** The step sequencer's rows after a gesture. */
-	| { type: 'drums'; drums: Drums }
+	/** The step sequencer's rows after a gesture; `part`: of another drum part's group, which becomes the selected part. */
+	| { type: 'drums'; drums: Drums; part?: { label: string; clip?: string } }
+	/** A clip tab of the toolbar: edit that clip of the part. */
+	| { type: 'clip'; clip: string }
+	/** The Follow toggle of the toolbar. */
+	| { type: 'follow'; on: boolean }
 	/** Another clip length from the toolbar. */
 	| { type: 'length'; cycles: number }
 	/** The Scale button: lock to `scale` (`follow`: as `.scale(SCALE)`, the song's scale), or unlock without one. */
 	| { type: 'scaleLock'; scale?: string; follow?: boolean }
 	/** What the page shows, after it has drawn. For the integration test. */
-	| { type: 'state'; kind: ClipKind; editable: boolean; notes: number; rows: number; steps: number; hits: number; played: number; ghosts: number; playhead?: number; width: number; height: number }
+	| { type: 'state'; kind: ClipKind; editable: boolean; notes: number; rows: number; steps: number; hits: number; groups?: number; clip?: string; played: number; ghosts: number; playhead?: number; width: number; height: number }
 	| { type: 'log'; message: string }
 	/** The Record button: arm (count-in, then record the clip's length) or stop. `snap`: steps a cycle the notes snap to. */
 	| { type: 'record'; on: boolean; overdub: boolean; input: string; snap: number }

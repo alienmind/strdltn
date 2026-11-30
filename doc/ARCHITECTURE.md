@@ -284,7 +284,7 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **`.fwsc` in WebAssembly.** The `strdltn-fm1` worklet (`src/webview/fm1/worklet.ts`) posts `ready` once the package is loaded, but the firmware then boots over many audio blocks, in slices so the audio thread never blocks, for up to `MAX_BOOT_QUANTA` (about 4 s). A MIDI note sent in that time is lost. The worklet posts `playing` with its first audio, and the Browser preview sends its note and starts its 2 s envelope only then; before, it sent the note 50 ms after `ready`, so a firmware that booted in more than 2 s previewed as silence. In a song, a firmware that misses the real-time budget trips the overload guard: the instance is dropped, the next note boots it again, and the log says it once. That is how a heavy firmware sounds once and then not at all. It is the emulation at 240 MHz on the audio thread, not a clash with Strudel's output. Run Native (`fm1-live`) is the way to play those.
 
-**Song Undo and Redo.** Music Controls holds Undo and Redo buttons backed by a per-document `UndoStack` (`src/shared/undo.ts`) in `MixerView`. It tracks all document changes (typing, Mixer toggles, cables, inserts, drops), coalesces rapid small typing edits within 600 ms, syncs with native VS Code undo/redo reasons, applies minimal `diffText` edits without stealing focus from the Browser, and re-evaluates when the song plays and the restored text parses cleanly.
+**Song Undo and Redo.** Music Controls holds Undo and Redo buttons backed by a per-document `UndoStack` (`src/shared/undo.ts`), kept by `SongHistory` (`src/extension/songHistory.ts`) for `MixerView`. It tracks all document changes (typing, Mixer toggles, cables, inserts, drops), coalesces rapid small typing edits within 600 ms, syncs with native VS Code undo/redo reasons, applies minimal `diffText` edits without stealing focus from the Browser, and re-evaluates when the song plays and the restored text parses cleanly.
 
 **Full-Screen Synths Gallery Tab (`UX-10`).** Clicking the pop-out button on **Sounds**, **Plugins**, or **FM-1 Synths** in the Browser tree (or in `.resultbar`), or running `strdltn: Open Synths Gallery`, opens an optional, closable editor-area `WebviewPanel` (`strdltn.synthsGallery`, hosted by `SynthsGallery` in `src/extension/gallery.ts`, page bundle `dist/gallery.js` + `dist/gallery.css`, shared filtering in `src/shared/gallery.ts`). It renders all FM-1 firmwares (Installed and Available) plus built-in Strudel synths, wavetables, and soundfonts in a responsive multi-column card grid with centered 3:2 screen previews (or SVG waveform/piano art for built-in synths), runtime/status badges (`WASM`, `FWSC`, `MIDI`, `EXT`), section pill tabs (`All`, `FM-1 Synths`, `Installed`, `Available`, `Built-in Synths`, `Soundfonts`), dynamic `Runtime/...` / `Repo/...` / `Type/...` filter chips, single-click audio audition (reusing `src/browser/preview.ts` or routing to a playing song engine), **Install** / **Download all**, **Insert**, **Screen**, **Run Native**, **Editor**, and **Repositories...** actions. Closing the tab leaves playback and the sidebar Browser untouched.
 
@@ -1984,6 +1984,8 @@ asked with `clipAtCursor`); and "Open Clip Editor of this part" in the line-numb
 | Euclid | `src/shared/euclid.ts` | Bjorklund's pairing as `@strudel/core` 1.2.6 does it, turned `r` steps to the right (`rotate(b, -r)` upstream); `findEuclid` finds `(k, n, r)` for a row |
 | Piano roll model | `src/shared/pianoroll.ts` | `readMelody` (notes with start, length, pitch, velocity, chance), `writeMelody`, `melodyEdits`; note names as upstream (`c3` is 48, octave 3 by default); the scales upstream knows by name, for degree rows |
 | Step model | `src/shared/steps.ts` | `readDrums` (rows of hits on 16, 12, 32, 24, 48 or 64 steps), `writeDrums`, `drumEdits`, and the edits of the page: `toggleStep`, `cycleChance`, `setEuclid`, `setSteps`, `ringOf` |
+| Scale lock | `src/shared/scaleLock.ts`, `src/shared/songScale.ts` | See "Scale lock and the song scale" below |
+| Model | `src/shared/clipModel.ts` | `buildClipModel`: the `ClipModel` the page draws, from the source, the string and what the engine played |
 | Host | `src/extension/clips.ts`, `ClipEditors` | One tab per part (found again by label, then without mute and solo marks); asks the engine what the part plays; writes the edits |
 | Page | `src/clip/` | `editor.ts`: `mountClipEditor(parent, post)` returns `{ set(message), dispose() }`; it owns the toolbar, the message line and the clip state (`state.ts`), and holds a `PianoRoll` (`roll.ts`: one canvas, keys, ruler, grid, velocity lane), a `StepSequencer` (`steps.ts`: the step grid as DOM, the ring as SVG with three shared knobs) and a `RecordBar` (`record.ts`). No state lives outside that object, so it can be mounted in another view. `main.ts` is the clip tab's page around one editor; the editor's CSS is all under `.clip-editor` (`clip.css`), the page's in `page.css` |
 | Engine | `src/webview/main.ts`, `clipHaps` | Queries the part's pattern of the last good evaluation (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced) for the shown cycles |
@@ -2039,6 +2041,8 @@ the string read back still fits it (`hh*8` reads back on 16 steps and is shown o
 | engine | host | `clipHaps {id, haps?}` | Onsets; no `haps` when the engine has no pattern for the part yet |
 | host | page | `model`, `clock`, `playing`, `refused`, `report` | The part's clip (`ClipModel` in `src/shared/clipView.ts`), the scheduler clock for the playhead, play state, a refused write |
 | page | host | `notes`, `drums`, `length`, `state` | An edit, another length, what the page drew (for the integration test: `api.clipOpen`, `api.clipShow`, `api.clips`, `api.clipMessage`) |
+| page | host | `scaleLock {scale?, follow?}` | The Scale button: lock to a scale (`follow`: write `.scale(SCALE)`), or unlock without `scale` |
+| Music Controls | host | `songScale {action: 'set', value}`, `songScale {action: 'follow'}` | Write `const SCALE`; make the equal literal scales follow it. `ControlsState.scale` carries `{ value, followable }` back |
 
 ### Checked
 
@@ -2052,6 +2056,46 @@ degree rows and the step sequencer draw, a click adds a note, a velocity drag an
 run in VS Code: the integration test (`steps.clips`, pictures `pianoroll`, `pianoroll-edited`, `stepsequencer`) writes
 `zz-clip-test.strudel`, opens both clips, adds a note, toggles a step, sets a ring, and records the lines and that the
 song still plays.
+
+### Scale lock and the song scale
+
+As Live's Scale mode in a MIDI clip, built on 2026-11-30 (0.7.0 redesign step 6). The choice is the code: a part with
+the lock off writes note names, `note("g3 bb3 c4")`, and the roll shows all twelve rows; with the lock on it writes
+degrees, `n("0 2 3").scale("g:phrygian")`, and the roll shows the scale's rows only (labelled `2 bb3`), so a dragged note
+or an arrow key moves one degree and a recorded key lands on the degree at or below it (`midiToDegree`). The Scale
+button sits after Snap: lit, a click writes note names again; dark, it opens a menu with the song scale first and then a
+root and its mode (`src/clip/scaleButton.ts`).
+
+Turning the lock on or off converts the string word by word (`mapNoteWords` in `src/shared/scaleLock.ts`), not through
+the roll's writer, so rests, chords, `@` weights, `!` and `*` counts, `?` chances, Euclid arguments and `< >` cycles stay
+as the user wrote them; only the note words change, the call's name (`note` and `n`) and the `.scale(...)` call. A
+`.scale(...)` the part already had (a part that quantized its note names) is replaced, not doubled. Unlock spells the
+names with flats when the scale has a minor third, sixth or seventh, or a flat root. Unlock is refused while
+`.scaleTranspose()` (or `scaleTrans`, `strans`) follows the string, because it needs the scale. A part whose own notes
+are off (`"~"/*off "..."*/`) is refused until they are on.
+
+A note outside the scale is written as the degree below with a sharp, `2#`. Measured in Node with @strudel/tonal 1.2.6
+on 2026-11-30: `n("0 2# -1 3b").scale("g:phrygian")` plays G3, Cb4 (= B3), F3 and B3, so the mini-notation keeps `2#` as
+a word and tonal adds a semitone per `#` (or `s`) and takes one per `b` (or `f`). The roll reads these words
+(`readDegree`, `RollNote.accidental`), draws such a note in the dim color with its `2#` label, keeps the sharp when the
+note is moved, and writes it back (`degreeToken`).
+
+The song scale is one constant, `const SCALE = "g:phrygian"` at the start of a line (`src/shared/songScale.ts`).
+Parts follow it with `.scale(SCALE)`: plain Strudel, so the song plays on strudel.cc, and changing the constant moves
+every such part while parts with note names or their own literal stay. Music Controls show it as a root and a mode
+(two selects, `src/browser/songScale.ts`); picking a root writes the constant before the first line of code when the
+song has none, and a change replaces only its string. The `...` menu "Make every scale follow the song scale" writes
+`.scale(SCALE)` in place of each `.scale("...")` literal that plays the same scale as the constant (`G3:phrygian` equals
+`g:phrygian`, octave 3 being the default; `G2:phrygian` does not), as one edit. It compares with the constant's value
+now, not the value before a change: the page keeps no history of the control. The scale lock offers the song scale
+first and then writes `.scale(SCALE)`; the host reads a part with `.scale(SCALE)` as having the constant's scale
+(`withSongScale`), so its rows, recording and unlock work as for a literal.
+
+Measured on 2026-11-30: the unit tests (`scaleLock.test.ts`, `songScale.test.ts`, `clipModel.test.ts`) run the locked
+strings through upstream (`upstreamSong`, with the transpiler and tonal) and get the same notes as the note names, also
+through `const SCALE`. A muted probe in VS Code clicked Scale, the song scale, the lit Scale and the `...` menu, and
+the lines changed as above and back. Expected, not tested: how a part that follows `SCALE` sounds an octave off from
+what its author meant (the constant has no octave; a part can add `.trans(-12)`), light themes.
 
 ### Not built
 

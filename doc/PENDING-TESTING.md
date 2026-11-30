@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; T is the tutorial game; W is the central viewport and the part blocks; X is the Rack, the filter curve and stacks): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; S is scale lock and the song scale; T is the tutorial game; W is the central viewport and the part blocks; X is the Rack, the filter curve and stacks): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -132,3 +132,11 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | W6 | Click the text-lines button, then the code-on-a-key button | The tab reopens in VS Code's text editor and back in the Strudel editor (the song stops, as before) |
 | W7 | Click Collapse, then Expand, in both code modes | Every part folds to one line: in the Strudel editor a bar in the part's color with its name and the hidden line count; Expand opens them all |
 | W8 | Look at the lines of each part; set `strdltn.editor.partShading` to `box`, then `off` | A light tint of the part's color behind its lines and its comments above, in both editors; box draws a bar at the left in the text editor; off removes it. Say whether the comments stay readable over the tint, in a dark and a light theme |
+| S1 | New song `zz-scale.strudel`: `$lead: note("g3 bb3 c4 b3").s("sawtooth")`. Open it, Ctrl+Enter, open the piano roll of `$lead` | A Scale button after the Snap buttons, dark. Music Controls show a Scale row: `-`, a mode select (greyed) and `...` |
+| S2 | Click Scale, pick Root G..., then phrygian | One edit: `$lead: n("0 2 3 2#").scale("g:phrygian")`; Scale is lit; the rows are degrees with names (`2 bb3`...); the `2#` note is grey with its label; the sound is the same as before |
+| S3 | Drag a note up one row, press the Up arrow on another, play A, S, D... into a recording | Each moves one degree of the scale, never onto a note outside it; recorded keys land on degrees |
+| S4 | Click the lit Scale button | `note("g3 bb3 c4 b3")` comes back (with your moves of S3 as note names); one Ctrl+Z puts the degrees back |
+| S5 | In Music Controls pick G, then phrygian | `const SCALE = "g:phrygian"` is written before the first line of code; changing the mode changes only that string |
+| S6 | Add `$pad: n("0 2 4").scale("g:phrygian").s("triangle")`; open `...` in the Scale row of Music Controls | "Make every scale follow the song scale (1)"; clicking it writes `.scale(SCALE)` in the pad; picking A minor in the control now moves the pad, not `$lead` with note names |
+| S7 | Open the piano roll of `$lead` (note names), click Scale | The menu starts with "Song scale: G phrygian"; picking it writes `.scale(SCALE)`; the roll's rows follow a change of the control |
+| S8 | Paste the song of S6 into strudel.cc | It plays, the same notes |

@@ -26,6 +26,7 @@ import {
 } from '../shared/arrangement.ts';
 import { addPoint, type AutomationLaneView, type AutomationView, clampValue, movePoint, type Point, removePoint, snapCycle } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
+import { fitCanvas, pixelRatio, roundRect, themeColors } from '../ui/canvas.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 
 const vscode = vscodeApi<FromArrangement>();
@@ -145,22 +146,8 @@ const ctx = canvas.getContext('2d')!;
 /** Everything but the playhead, drawn again only when something changed. */
 const layer = document.createElement('canvas');
 const layerCtx = layer.getContext('2d')!;
-const probes = app.appendChild(el('div', 'probes'));
 const PROBES = ['bg', 'raised', 'fg', 'dim', 'bar', 'beat', 'shade', 'section', 'section-fg', 'play', 'warn', 'focus', 'border', 'rec', 'editor'] as const;
-const probeElements = Object.fromEntries(PROBES.map((name) => [name, probes.appendChild(el('span', `probe-${name}`))])) as Record<(typeof PROBES)[number], HTMLElement>;
-let colors = readColors();
-/** The theme can change while the page is open: the colors are read again now and then. */
-setInterval(() => {
-	const next = readColors();
-	if (JSON.stringify(next) !== JSON.stringify(colors)) {
-		colors = next;
-		invalidate();
-	}
-}, 2000);
-
-function readColors(): Record<(typeof PROBES)[number], string> {
-	return Object.fromEntries(PROBES.map((name) => [name, getComputedStyle(probeElements[name]).color])) as Record<(typeof PROBES)[number], string>;
-}
+const theme = themeColors(PROBES, app, () => invalidate());
 
 const width = () => timeline.clientWidth;
 const height = () => timeline.clientHeight;
@@ -474,16 +461,6 @@ function schedule(): void {
 }
 
 /** Sizes a canvas to its box in device pixels. True when the size changed. */
-function size(target: HTMLCanvasElement, w: number, h: number): boolean {
-	const ratio = devicePixelRatio || 1;
-	const pw = Math.max(1, Math.round(w * ratio));
-	const ph = Math.max(1, Math.round(h * ratio));
-	if (target.width === pw && target.height === ph) return false;
-	target.width = pw;
-	target.height = ph;
-	return true;
-}
-
 function paint(): void {
 	frame = 0;
 	if (mode !== 'arrangement') return;
@@ -501,13 +478,13 @@ function paint(): void {
 			layerDirty = true;
 		}
 	}
-	if (size(canvas, w, h)) layerDirty = true;
+	if (fitCanvas(canvas, w, h)) layerDirty = true;
 	if (layerDirty) {
-		size(layer, w, h);
+		fitCanvas(layer, w, h);
 		drawLayer(w, h);
 		layerDirty = false;
 	}
-	const ratio = devicePixelRatio || 1;
+	const ratio = pixelRatio();
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(layer, 0, 0);
@@ -520,7 +497,7 @@ function paint(): void {
 
 function drawLayer(w: number, h: number): void {
 	const g = layerCtx;
-	const ratio = devicePixelRatio || 1;
+	const ratio = pixelRatio();
 	g.setTransform(ratio, 0, 0, ratio, 0, 0);
 	g.clearRect(0, 0, w, h);
 	const bars = totalBars();
@@ -532,16 +509,16 @@ function drawLayer(w: number, h: number): void {
 	const step = rulerStep(zoom);
 
 	// Lanes background, the alternate shading of bar groups, and the grid.
-	g.fillStyle = colors.bg;
+	g.fillStyle = theme.current.bg;
 	g.fillRect(0, lanesTop, w, lanesBottom - lanesTop);
 	const group = zoom < 12 ? 4 : 1;
-	g.fillStyle = colors.shade;
+	g.fillStyle = theme.current.shade;
 	for (let b = first - (first % group); b < last; b += group) if ((b / group) % 2 === 1) g.fillRect(x0(b), lanesTop, group * zoom, lanesBottom - lanesTop);
 	if (zoom >= 24) {
-		g.fillStyle = colors.beat;
+		g.fillStyle = theme.current.beat;
 		for (let b = first; b < last; b++) for (let beat = 1; beat < 4; beat++) g.fillRect(Math.round(x0(b + beat / 4)), lanesTop, 1, lanesBottom - lanesTop);
 	}
-	g.fillStyle = colors.bar;
+	g.fillStyle = theme.current.bar;
 	const lineEvery = zoom >= 6 ? 1 : 4;
 	for (let b = first - (first % lineEvery); b <= last; b += lineEvery) g.fillRect(Math.round(x0(b)), lanesTop, 1, lanesBottom - lanesTop);
 
@@ -553,7 +530,7 @@ function drawLayer(w: number, h: number): void {
 	tracks.forEach((track, index) => {
 		const top = lanesTop + index * LANE - scrollY;
 		if (top > lanesBottom || top + LANE < lanesTop) return;
-		g.fillStyle = colors.border;
+		g.fillStyle = theme.current.border;
 		g.fillRect(0, top + LANE - 1, w, 1);
 		const lane = lanes[index];
 		if (!lane) return;
@@ -574,31 +551,31 @@ function drawLayer(w: number, h: number): void {
 		drawAutomation(g, lane, top, lh, w);
 	});
 	// A stronger line where each section starts.
-	g.fillStyle = colors.dim;
+	g.fillStyle = theme.current.dim;
 	g.globalAlpha = 0.5;
 	for (const section of sections) g.fillRect(Math.round(x0(section.start)), lanesTop, 1, lanesBottom - lanesTop);
 	g.globalAlpha = 1;
 	g.restore();
 
 	// Ruler: bar numbers, then the sections as blocks with their names.
-	g.fillStyle = colors.raised;
+	g.fillStyle = theme.current.raised;
 	g.fillRect(0, 0, w, RULER);
-	g.fillStyle = colors.border;
+	g.fillStyle = theme.current.border;
 	g.fillRect(0, RULER - 1, w, 1);
 	g.font = `10px ${getComputedStyle(document.body).fontFamily}`;
 	g.textBaseline = 'middle';
 	for (let b = first - (first % step); b < last; b += step) {
 		const x = Math.round(x0(b));
-		g.fillStyle = colors.bar;
+		g.fillStyle = theme.current.bar;
 		g.fillRect(x, NUMBERS - 6, 1, 6);
-		g.fillStyle = colors.dim;
+		g.fillStyle = theme.current.dim;
 		g.fillText(String(b + 1), x + 3, NUMBERS / 2);
 	}
 	sections.forEach((section) => {
 		const x = x0(section.start) + 1;
 		const sw = section.cycles * zoom - 2;
 		if (x > w || x + sw < 0) return;
-		g.fillStyle = colors.section;
+		g.fillStyle = theme.current.section;
 		roundRect(g, x, NUMBERS, Math.max(1, sw), SECTIONS - 2, 3);
 		g.fill();
 		if (sw > 18) {
@@ -606,7 +583,7 @@ function drawLayer(w: number, h: number): void {
 			g.beginPath();
 			g.rect(x, NUMBERS, sw, SECTIONS);
 			g.clip();
-			g.fillStyle = colors['section-fg'];
+			g.fillStyle = theme.current['section-fg'];
 			g.fillText(section.label, Math.max(x, 0) + 4, NUMBERS + (SECTIONS - 2) / 2);
 			g.restore();
 		}
@@ -614,7 +591,7 @@ function drawLayer(w: number, h: number): void {
 
 	// Overview: the whole song, one mark per clip and lane, the part in view outlined.
 	const oy = h - OVERVIEW;
-	g.fillStyle = colors.raised;
+	g.fillStyle = theme.current.raised;
 	g.fillRect(0, oy, w, OVERVIEW);
 	if (bars) {
 		const scale = w / bars;
@@ -622,10 +599,10 @@ function drawLayer(w: number, h: number): void {
 		const pitch = (OVERVIEW - 4) / rows;
 		const rowH = Math.max(1, Math.min(2, pitch));
 		tracks.forEach((track, index) => {
-			g.fillStyle = track.color ?? colors.dim;
+			g.fillStyle = track.color ?? theme.current.dim;
 			for (const clip of lanes[index]?.clips ?? []) g.fillRect(clip.start * scale, oy + 2 + index * pitch, Math.max(1, clip.bars * scale), rowH);
 		});
-		g.strokeStyle = colors.focus;
+		g.strokeStyle = theme.current.focus;
 		g.lineWidth = 1;
 		g.strokeRect(Math.round((scrollX / zoom) * scale) + 0.5, oy + 0.5, Math.max(4, (w / zoom) * scale) - 1, OVERVIEW - 1);
 	}
@@ -637,8 +614,8 @@ function drawLayer(w: number, h: number): void {
  * drawn dashed at half strength, as Live greys an overridden envelope.
  */
 function drawAutomation(g: CanvasRenderingContext2D, lane: AutomationLaneView, top: number, h: number, w: number): void {
-	const color = lane.color ?? colors.dim;
-	g.fillStyle = colors.border;
+	const color = lane.color ?? theme.current.dim;
+	g.fillStyle = theme.current.border;
 	g.fillRect(0, top + h - 1, w, 1);
 	const points = pointsOf(lane);
 	if (!points.length) return;
@@ -676,7 +653,7 @@ function drawAutomation(g: CanvasRenderingContext2D, lane: AutomationLaneView, t
 			const picked = selected?.key === lane.key && selected.index === i;
 			g.beginPath();
 			g.arc(px, y(value), 3, 0, Math.PI * 2);
-			g.fillStyle = picked ? color : colors.editor;
+			g.fillStyle = picked ? color : theme.current.editor;
 			g.fill();
 			g.lineWidth = 1.5;
 			g.strokeStyle = color;
@@ -687,17 +664,17 @@ function drawAutomation(g: CanvasRenderingContext2D, lane: AutomationLaneView, t
 				g.font = `10px ${getComputedStyle(document.body).fontFamily}`;
 				const tw = g.measureText(label).width + 8;
 				const ly = Math.max(top + 1, y(value) - 18);
-				g.fillStyle = colors.raised;
+				g.fillStyle = theme.current.raised;
 				roundRect(g, px - tw / 2, ly, tw, 13, 3);
 				g.fill();
-				g.fillStyle = colors.fg;
+				g.fillStyle = theme.current.fg;
 				g.textBaseline = 'middle';
 				g.fillText(label, px - tw / 2 + 4, ly + 7);
 			}
 		});
 		// The slider's range at the left edge.
 		g.globalAlpha = 0.7;
-		g.fillStyle = colors.dim;
+		g.fillStyle = theme.current.dim;
 		g.font = `9.5px ${getComputedStyle(document.body).fontFamily}`;
 		g.textBaseline = 'top';
 		g.fillText(String(lane.max), 3, top + 2);
@@ -708,12 +685,12 @@ function drawAutomation(g: CanvasRenderingContext2D, lane: AutomationLaneView, t
 }
 
 function drawClip(g: CanvasRenderingContext2D, track: ArrangementTrack, lane: Lane, clip: Lane['clips'][number], x: number, y: number, w: number, h: number): void {
-	const color = track.color ?? colors.dim;
+	const color = track.color ?? theme.current.dim;
 	g.save();
 	roundRect(g, x, y, w, h, 3);
 	g.clip();
 	// The body: the track color at 22% over the lane.
-	g.fillStyle = colors.bg;
+	g.fillStyle = theme.current.bg;
 	g.fillRect(x, y, w, h);
 	g.globalAlpha *= 0.22;
 	g.fillStyle = color;
@@ -757,7 +734,7 @@ function drawClip(g: CanvasRenderingContext2D, track: ArrangementTrack, lane: La
 function drawPlayhead(at: number, w: number, h: number): void {
 	const x = Math.round(at * zoom - scrollX) + 0.5;
 	if (x < 0 || x > w) return;
-	ctx.fillStyle = colors.play;
+	ctx.fillStyle = theme.current.play;
 	ctx.fillRect(x - 0.5, NUMBERS, 1, h - NUMBERS - OVERVIEW);
 	ctx.beginPath();
 	ctx.moveTo(x - 4, NUMBERS - 7);
@@ -767,12 +744,6 @@ function drawPlayhead(at: number, w: number, h: number): void {
 	ctx.fill();
 	const bars = totalBars();
 	if (bars) ctx.fillRect((at / bars) * w, h - OVERVIEW, 1, OVERVIEW);
-}
-
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-	g.beginPath();
-	if (typeof g.roundRect === 'function') g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
-	else g.rect(x, y, w, h);
 }
 
 function updateReadout(position: number | undefined): void {

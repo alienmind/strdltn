@@ -2147,7 +2147,7 @@ launch, the loop of `arrange()`: the heard cycle went back more than 0.05 or for
 33 ms ticks) closes the runs and opens new ones where the clock went, holding the slider's last value. At the stop
 (Record Automation off, or the song stops) each run is thinned to 50 points a second, simplified, and punched into the
 lane (over the run's cycles the take replaces the curve, the last value is held to the run's end, and the old curve goes
-on after it). Then `reduceForCode` simplifies again with a doubling tolerance until the curve has at most `MAX_SEGMENTS`
+on after it). Then `reduceForCode` simplifies again to `CODE_TOLERANCE` = 1% of the range (a hand on a fader wobbles by more), doubling it until the curve has at most `MAX_SEGMENTS`
 = 16 segments, so the line stays readable, and every slider of the take is written as one edit (one undo), on. The song
 is evaluated again where it plays, so the curve is heard at once. A slider whose curve plays when a take touches it is
 turned off first (the override below), so the hand is heard during the take.

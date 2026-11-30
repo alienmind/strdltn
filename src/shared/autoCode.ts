@@ -10,12 +10,15 @@
 // `arrange` calls `.fast()` on each segment, which a bare number does not have and a mini-notation string does.
 //
 // To change the behavior, add a case to autoCode.test.ts first.
-import { cleanPoints, type Point, SIMPLIFY, simplify, sliderKeys, valueAt } from './automation.ts';
+import { cleanPoints, type Point, simplify, sliderKeys, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
 import { markKeys, type Placed, placeMarks, sliderSiteEdits, sortEdits, sourceRange } from './marks.ts';
 
 /** Where a recorded move lands in the code: a sixteenth of a cycle. */
 export const CURVE_GRID = 1 / 16;
+
+/** How far a written curve may stray from the take, as a share of the slider's range: a hand on a fader wobbles by more. */
+export const CODE_TOLERANCE = 0.01;
 
 /** The most segments a recorded curve keeps, so the line stays readable. A curve drawn by hand may have more. */
 export const MAX_SEGMENTS = 16;
@@ -202,11 +205,11 @@ export function autoWriteEdits(code: string, key: string, points: readonly Point
 }
 
 /**
- * The points a recording writes: as few as stay within SIMPLIFY of the take, then fewer until the curve has at most
+ * The points a recording writes: as few as stay within CODE_TOLERANCE of the take, then fewer until the curve has at most
  * MAX_SEGMENTS segments, so the line stays readable.
  */
 export function reduceForCode(points: readonly Point[], range: number, length?: number): Point[] {
-	let tolerance = SIMPLIFY * (range || 1);
+	let tolerance = CODE_TOLERANCE * (range || 1);
 	let out = simplify(cleanPoints(points), tolerance);
 	for (let i = 0; i < 20 && curveSegments(out, length).length > MAX_SEGMENTS; i++) {
 		tolerance *= 2;

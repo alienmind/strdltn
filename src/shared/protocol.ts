@@ -150,7 +150,7 @@ export type ToWebview =
 	 * The Rack's filter curve is shown for the part tagged `chain` (`$lead`, `$#0`): send its spectrum about 20 times a
 	 * second as `spectrum`. Undefined stops it.
 	 */
-	| { type: 'spectrum'; chain?: string };
+	| { type: 'spectrum'; chains?: string[] };
 
 /** One note or hit a part plays, for a clip editor: start and end in cycles of the song, and what it plays. */
 export type { RenderHap };
@@ -261,7 +261,7 @@ export type FromWebview =
 	/** The part's spectrum for the Rack: 64 bands from 20 Hz to 20 kHz, 0 to 255 (`spectrumBins`). */
 	| { type: 'spectrum'; chain: string; bins: number[]; wave?: number[] }
 	/** The cursor of the Strudel editor moved (sent 200 ms after it stops): the Rack follows the part under it. */
-	| { type: 'caret'; offset: number };
+	| { type: 'caret'; offset: number; anchor?: number };
 
 /** What the tutorial HUD drew last. */
 export interface TutorialView {

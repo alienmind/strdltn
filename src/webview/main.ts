@@ -264,7 +264,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void verifyFromPage();
 			break;
 		case 'spectrum':
-			setSpectrum(message.chain);
+			setSpectrum(message.chains ?? []);
 			break;
 		case 'activity':
 			activityWanted = message.on;
@@ -432,17 +432,18 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	});
 	// The Rack of the Devices view follows the part under the cursor. Sent once the cursor rests, not on every key.
 	let caretTimer: ReturnType<typeof setTimeout> | undefined;
-	let caretSent = -1;
+	let caretSent = '';
 	mirror.editor.dispatch({
 		effects: StateEffect.appendConfig.of(
 			EditorView.updateListener.of((update) => {
 				if (!update.selectionSet || mode !== 'editor') return;
 				clearTimeout(caretTimer);
 				caretTimer = setTimeout(() => {
-					const head = mirror.editor.state.selection.main.head;
-					if (head === caretSent) return;
-					caretSent = head;
-					post({ type: 'caret', offset: head });
+					// The anchor too: a selection over several parts shows a Rack for each.
+					const { head, anchor } = mirror.editor.state.selection.main;
+					if (`${head}:${anchor}` === caretSent) return;
+					caretSent = `${head}:${anchor}`;
+					post({ type: 'caret', offset: head, anchor });
 				}, 200);
 			}),
 		),
@@ -2336,34 +2337,39 @@ function readMeters(): Map<string, [number | null, number | null]> {
 // The same frame carries 128 points of the left analyser's wave, for the Rack's scope card. Only while the Rack is
 // shown, about 20 times a second, so about 4 KB a second goes to the host.
 
-let spectrumChain: string | undefined;
+let spectrumChains: string[] = [];
 let spectrumTimer: ReturnType<typeof setInterval> | undefined;
 const SPECTRUM_LEFT = new Uint8Array(1024);
 const SPECTRUM_RIGHT = new Uint8Array(1024);
 /** The left analyser's time-domain samples, for the Rack's scope card. */
 const SCOPE_SAMPLES = new Float32Array(2048);
 
-function setSpectrum(chain: string | undefined): void {
-	spectrumChain = chain;
+function setSpectrum(chains: string[]): void {
+	spectrumChains = chains;
 	clearInterval(spectrumTimer);
 	spectrumTimer = undefined;
-	if (chain === undefined) return;
+	if (!chains.length) return;
 	spectrumTimer = setInterval(() => {
-		const context = strudelWebaudio.getAudioContext();
-		const meter = spectrumChain === undefined ? undefined : meters.get(spectrumChain);
-		let bins: number[];
-		let wave: number[] | undefined;
-		if (!meter || meter.context !== context) bins = new Array(64).fill(0);
-		else {
-			meter.left.getFloatTimeDomainData(SCOPE_SAMPLES);
-			wave = scopeWave(SCOPE_SAMPLES);
-			meter.left.getByteFrequencyData(SPECTRUM_LEFT);
-			meter.right.getByteFrequencyData(SPECTRUM_RIGHT);
-			for (let i = 0; i < SPECTRUM_LEFT.length; i++) if (SPECTRUM_RIGHT[i] > SPECTRUM_LEFT[i]) SPECTRUM_LEFT[i] = SPECTRUM_RIGHT[i];
-			bins = spectrumBins(SPECTRUM_LEFT, context.sampleRate);
-		}
-		post({ type: 'spectrum', chain, bins, ...(wave ? { wave } : {}) });
+		for (const chain of spectrumChains) postSpectrum(chain);
 	}, 50);
+}
+
+/** One frame of a part's spectrum and wave. */
+function postSpectrum(chain: string): void {
+	const context = strudelWebaudio.getAudioContext();
+	const meter = meters.get(chain);
+	let bins: number[];
+	let wave: number[] | undefined;
+	if (!meter || meter.context !== context) bins = new Array(64).fill(0);
+	else {
+		meter.left.getFloatTimeDomainData(SCOPE_SAMPLES);
+		wave = scopeWave(SCOPE_SAMPLES);
+		meter.left.getByteFrequencyData(SPECTRUM_LEFT);
+		meter.right.getByteFrequencyData(SPECTRUM_RIGHT);
+		for (let i = 0; i < SPECTRUM_LEFT.length; i++) if (SPECTRUM_RIGHT[i] > SPECTRUM_LEFT[i]) SPECTRUM_LEFT[i] = SPECTRUM_RIGHT[i];
+		bins = spectrumBins(SPECTRUM_LEFT, context.sampleRate);
+	}
+	post({ type: 'spectrum', chain, bins, ...(wave ? { wave } : {}) });
 }
 
 /** For the firmware host: the input of a chain's meter, where a firmware's node joins in too. */

@@ -3,6 +3,7 @@ import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, type Rack, type RackChange, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits, readRack } from '../shared/rack';
+import { chainsInRanges, MAX_RACKS } from '../shared/selection';
 import { lf, lineColumn } from '../shared/sync';
 
 export interface RackActions {
@@ -13,8 +14,8 @@ export interface RackActions {
 	/** Evaluates the song again where it plays. */
 	evaluate(document: vscode.TextDocument): void;
 	isPlaying(document: vscode.TextDocument): boolean;
-	/** The engines of `document` send the spectrum of the part tagged `label`; every other engine stops. */
-	spectrum(document: vscode.TextDocument | undefined, label: string | undefined): void;
+	/** The engines of `document` send the spectrum of the parts tagged `labels`; every other engine stops. */
+	spectrum(document: vscode.TextDocument | undefined, labels: string[]): void;
 	/** Puts the cursor at an offset of the song. */
 	reveal(document: vscode.TextDocument, offset: number): void;
 	/** To the Devices view's page (not to a device taken out into a tab). */
@@ -32,24 +33,28 @@ export interface RackWrite {
 const PAUSE = 300;
 
 /**
- * The Rack in the Devices view (UX-7, UX-8): the cards of one part of the song the Faders view shows. The part is the
- * one last clicked in the Faders view or under the cursor of either editor; the first part until then. The host reads
+ * The Racks in the Devices view (UX-7, UX-8): the cards of the parts of the song the Faders view shows that are selected:
+ * the one last clicked in the Faders view, or those a cursor or a selection of either editor touches (up to
+ * MAX_RACKS, one Rack under the other); the first part until then. The host reads
  * the cards from the text (`readRack`), writes every change as one WorkspaceEdit, evaluates the song where it plays,
  * and passes the part's spectrum from the engine to the page while the filter curve is shown. See "Rack" in
  * doc/ARCHITECTURE.md.
  */
 export class RackHost {
-	/** The part chosen, by song and name: a name, so a part added above does not change which one it is. */
-	private selection?: { uri: string; name: string; chain: number };
+	/** The parts chosen, by song and name: a name, so a part added above does not change which one it is. */
+	private selections: { uri: string; name: string; chain: number }[] = [];
 	private document?: vscode.TextDocument;
 	private model?: MixerModel;
-	private rack?: Rack;
+	/** The Racks shown, in the order of the song; the first is the one the API and the test read. */
+	private racks: Rack[] = [];
+	/** Parts selected beyond MAX_RACKS, not drawn. */
+	private more = 0;
 	private stale = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	private caretTimer?: ReturnType<typeof setTimeout>;
 	/** The page shows the filter curve and wants the spectrum. */
 	private spectrumOn = false;
-	private spectrumLabel?: string;
+	private spectrumLabels: string[] = [];
 	private spectrumFrames = 0;
 	private lastBins: number[] = [];
 	/** What the page drew last, and the last write. For the integration test. */
@@ -71,10 +76,12 @@ export class RackHost {
 			vscode.window.onDidChangeTextEditorSelection((event) => {
 				if (event.textEditor.document.languageId !== 'strudel') return;
 				const document = event.textEditor.document;
-				const position = event.selections[0]?.active;
-				if (!position) return;
+				const selections = event.selections;
 				clearTimeout(this.caretTimer);
-				this.caretTimer = setTimeout(() => this.selectOffset(document, lf(document.getText(new vscode.Range(new vscode.Position(0, 0), position))).length), 200);
+				this.caretTimer = setTimeout(() => {
+					const offset = (position: vscode.Position) => lf(document.getText(new vscode.Range(new vscode.Position(0, 0), position))).length;
+					this.selectRanges(document, selections.map((s) => ({ from: offset(s.anchor), to: offset(s.active) })));
+				}, 200);
 			}),
 		);
 	}
@@ -84,12 +91,17 @@ export class RackHost {
 		this.timer = setTimeout(() => this.refresh(), wait);
 	}
 
-	/** The part under `offset` of a song (the cursor, a click on a strip's name) becomes the Rack's part. */
+	/** The part under `offset` of a song (a click on a strip's name) becomes the Rack's part. */
 	selectOffset(document: vscode.TextDocument, offset: number): void {
+		this.selectRanges(document, [{ from: offset, to: offset }]);
+	}
+
+	/** The parts that cursors or selections (offsets in the LF text) touch get a Rack each. None touched: no change. */
+	selectRanges(document: vscode.TextDocument, ranges: { from: number; to: number }[]): void {
 		const model = readChains(lf(document.getText()));
 		if ('error' in model) return;
-		const chain = model.chains.findIndex((c) => c.from <= offset && offset <= c.to);
-		if (chain >= 0) this.select(document, chain);
+		const chains = chainsInRanges(model.chains, ranges);
+		if (chains.length) this.choose(document, model, chains);
 	}
 
 	/** Part `chain` (an index, or a name as the strip says it) of a song becomes the Rack's part. */
@@ -97,13 +109,25 @@ export class RackHost {
 		const model = readChains(lf(document.getText()));
 		if ('error' in model) return false;
 		const index = typeof chain === 'number' ? chain : model.chains.findIndex((c) => c.name === chain || c.label === chain);
-		const part = model.chains[index];
-		if (!part) return false;
-		const next = { uri: document.uri.toString(), name: part.name, chain: index };
-		const same = this.selection && this.selection.uri === next.uri && this.selection.name === next.name && this.selection.chain === next.chain;
-		this.selection = next;
-		if (!same) this.refresh();
+		if (!model.chains[index]) return false;
+		this.choose(document, model, [index]);
 		return true;
+	}
+
+	private choose(document: vscode.TextDocument, model: MixerModel, chains: number[]): void {
+		const uri = document.uri.toString();
+		const next = chains.flatMap((chain) => {
+			const part = model.chains[chain];
+			return part ? [{ uri, name: part.name, chain }] : [];
+		});
+		const same = next.length === this.selections.length && next.every((n, i) => n.uri === this.selections[i]?.uri && n.name === this.selections[i]?.name && n.chain === this.selections[i]?.chain);
+		this.selections = next;
+		if (!same) this.refresh();
+	}
+
+	/** The first Rack: the one the API, the test and a click on the name read. */
+	private get rack(): Rack | undefined {
+		return this.racks[0];
 	}
 
 	/** Reads the part again from the text and sends its cards to the page. */
@@ -112,7 +136,8 @@ export class RackHost {
 		const document = this.actions.front();
 		this.document = document;
 		if (!document) {
-			this.rack = this.model = undefined;
+			this.racks = [];
+			this.model = undefined;
 			this.send();
 			return;
 		}
@@ -126,24 +151,37 @@ export class RackHost {
 		}
 		this.stale = false;
 		this.model = model;
-		const chosen = this.selection?.uri === document.uri.toString() ? this.selection : undefined;
-		let chain = chosen ? model.chains.findIndex((c) => c.name === chosen.name) : -1;
-		if (chain < 0 && chosen && chosen.chain < model.chains.length) chain = chosen.chain;
-		if (chain < 0) chain = model.chains.length ? 0 : -1;
-		if (chain >= 0) this.selection = { uri: document.uri.toString(), name: model.chains[chain].name, chain };
-		this.rack = chain >= 0 ? readRack(text, chain) : undefined;
+		const chains = this.resolve(document, model);
+		this.selections = chains.map((chain) => ({ uri: document.uri.toString(), name: model.chains[chain]?.name ?? '', chain }));
+		this.more = Math.max(0, chains.length - MAX_RACKS);
+		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => readRack(text, chain) ?? []);
 		this.send();
 		this.followSpectrum();
 	}
 
-	view(): RackView | undefined {
+	/** The chosen parts found again in the song as it is now: by name, else by place; the first part when none is. */
+	private resolve(document: vscode.TextDocument, model: MixerModel): number[] {
+		const chosen = this.selections.filter((s) => s.uri === document.uri.toString());
+		const found = chosen.flatMap((s) => {
+			const byName = model.chains.findIndex((c) => c.name === s.name);
+			return byName >= 0 ? [byName] : s.chain < model.chains.length ? [s.chain] : [];
+		});
+		const unique = [...new Set(found)].sort((a, b) => a - b);
+		return unique.length ? unique : model.chains.length ? [0] : [];
+	}
+
+	private viewOf(rack: Rack | undefined): RackView | undefined {
 		const document = this.document;
-		if (!document || !this.rack) return undefined;
-		return { ...this.rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), ...(this.stale ? { stale: true } : {}) };
+		if (!document || !rack) return undefined;
+		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), ...(this.stale ? { stale: true } : {}) };
+	}
+
+	view(): RackView | undefined {
+		return this.viewOf(this.rack);
 	}
 
 	private send(): void {
-		this.actions.post({ type: 'rack', rack: this.view() });
+		this.actions.post({ type: 'racks', racks: this.racks.flatMap((rack) => this.viewOf(rack) ?? []), more: this.more });
 	}
 
 	/** A page of the view came: it gets the cards at once. */
@@ -171,17 +209,24 @@ export class RackHost {
 
 	/** The engine sent the spectrum and wave of a part: passed on when it is the Rack's part of the Rack's song. */
 	spectrumFrame(document: vscode.TextDocument, chain: string, bins: number[], wave?: number[]): void {
-		if (!this.spectrumOn || document !== this.document || chain !== this.spectrumLabel) return;
-		this.spectrumFrames++;
-		this.lastBins = bins;
-		this.actions.post({ type: 'spectrum', bins, ...(wave ? { wave } : {}) });
+		const index = this.spectrumLabels.indexOf(chain);
+		const rack = this.racks[index];
+		if (!this.spectrumOn || document !== this.document || !rack) return;
+		if (index === 0) {
+			this.spectrumFrames++;
+			this.lastBins = bins;
+		}
+		this.actions.post({ type: 'spectrum', chain: rack.chain, bins, ...(wave ? { wave } : {}) });
 	}
 
-	/** Asks the engine for the spectrum of the Rack's part while the curve is shown, and for none otherwise. */
+	/** Asks the engine for the spectrum of the Racks' parts while the page shows them, and for none otherwise. */
 	private followSpectrum(): void {
-		const label = this.spectrumOn && this.rack && this.model ? engineLabel(this.model, this.rack.chain) : undefined;
-		this.spectrumLabel = label;
-		this.actions.spectrum(label === undefined ? undefined : this.document, label);
+		const model = this.model;
+		// One label per Rack, in the Racks' order: a frame finds its Rack by the place of its label.
+		const labels = this.spectrumOn && model ? this.racks.map((rack) => engineLabel(model, rack.chain) ?? '') : [];
+		this.spectrumLabels = labels;
+		const wanted = labels.filter((label) => label);
+		this.actions.spectrum(wanted.length ? this.document : undefined, wanted);
 	}
 
 	/** A message of the Rack's page. */
@@ -193,7 +238,8 @@ export class RackHost {
 				this.followSpectrum();
 				return undefined;
 			case 'rackReveal': {
-				const part = this.rack && this.model?.chains[this.rack.chain];
+				const target = this.racks.find((r) => r.chain === message.chain) ?? this.rack;
+				const part = target && this.model?.chains[target.chain];
 				if (document && part) this.actions.reveal(document, part.from);
 				return undefined;
 			}
@@ -201,8 +247,10 @@ export class RackHost {
 				if (message.rack) this.page = message.rack;
 				return undefined;
 		}
-		if (!document || !this.rack) return undefined;
-		const chain = this.rack.chain;
+		const wanted = 'chain' in message ? message.chain : undefined;
+		const target = this.racks.find((r) => r.chain === wanted) ?? this.rack;
+		if (!document || !target) return undefined;
+		const chain = target.chain;
 		const text = lf(document.getText());
 		switch (message.type) {
 			case 'rackKnob':
@@ -262,8 +310,9 @@ export class RackHost {
 	private partText(document: vscode.TextDocument): string | undefined {
 		const text = lf(document.getText());
 		const model = readChains(text);
-		if ('error' in model || !this.selection) return undefined;
-		const part = model.chains.find((c) => c.name === this.selection!.name) ?? model.chains[this.rack?.chain ?? 0];
+		const first = this.selections[0];
+		if ('error' in model || !first) return undefined;
+		const part = model.chains.find((c) => c.name === first.name) ?? model.chains[this.rack?.chain ?? 0];
 		return part && text.slice(part.from, part.to);
 	}
 
@@ -284,6 +333,9 @@ export class RackHost {
 		part?: string;
 		rack?: RackView;
 		page?: RackPageState;
+		/** How many Racks the page shows, and how many selected parts did not fit. */
+		racks: number;
+		more: number;
 		spectrum: { on: boolean; label?: string; frames: number; nonzero: number };
 		lastWrite?: RackWrite;
 	} {
@@ -292,7 +344,9 @@ export class RackHost {
 			part: this.rack?.name,
 			rack: this.view(),
 			page: this.page,
-			spectrum: { on: this.spectrumOn, label: this.spectrumLabel, frames: this.spectrumFrames, nonzero: this.lastBins.filter((v) => v > 0).length },
+			racks: this.racks.length,
+			more: this.more,
+			spectrum: { on: this.spectrumOn, label: this.spectrumLabels[0], frames: this.spectrumFrames, nonzero: this.lastBins.filter((v) => v > 0).length },
 			lastWrite: this.lastWrite,
 		};
 	}

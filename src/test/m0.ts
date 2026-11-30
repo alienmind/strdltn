@@ -709,7 +709,7 @@ export async function run(): Promise<void> {
 			const results: Record<string, unknown> = {};
 			steps.clips = results;
 			const file = vscode.Uri.joinPath(folder, 'zz-clip-test.strudel');
-			const song = ['setcpm(120/4)', '$lead: note("c3 e3 g3 b3").s("sawtooth").lpf(1200).gain(.5)', '$drums: s("bd*4, ~ sd ~ sd")', ''].join('\n');
+			const song = ['setcpm(120/4)', 'const SCALE = "c:major"', '$lead: note("c3 e3 g3 b3").s("sawtooth").lpf(1200).gain(.5)', '$drums: s("bd*4, ~ sd ~ sd")', ''].join('\n');
 			const lineOf = async (label: string) => (await textLf(file)).split('\n').find((line) => line.startsWith(`${label}:`));
 			const clip = (label: string) => api.clips().find((c) => c.label === label);
 			const healthy = () => {
@@ -742,6 +742,18 @@ export async function run(): Promise<void> {
 				results.leadAfter = await api.clipShow('$lead');
 				results.leadHealthy = healthy();
 				await shot('pianoroll-edited');
+
+				// Scale lock: the line to degrees of the song scale (`.scale(SCALE)`), then back to note names.
+				await api.clipMessage('$lead', { type: 'scaleLock', scale: 'c:major', follow: true });
+				await sleep(1500);
+				results.scaleLine = await lineOf('$lead');
+				results.scaleAfter = await api.clipShow('$lead');
+				results.scaleHealthy = healthy();
+				await shot('pianoroll-scale');
+				await api.clipMessage('$lead', { type: 'scaleLock' });
+				await sleep(1000);
+				results.unscaleLine = await lineOf('$lead');
+				results.scaleRefused = clip('$lead')?.refused;
 
 				results.drumsOpened = await api.clipOpen(file, '$drums');
 				await until(() => (clip('$drums')?.model?.played?.length ?? 0) > 0, 8000);

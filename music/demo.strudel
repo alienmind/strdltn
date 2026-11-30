@@ -100,6 +100,7 @@ const VOCALS = {
 }
 
 // A dub delay on a dotted eighth, more of it where there is space
+// @color coral
 $vocals: s("<Count@10 Intro@16 Phrase@16 Build@8 Phrase@16 Breakdown@8 Final@16 Count@10 ~@4>".pickRestart(VOCALS))
   // Width: the right side a 32nd late, half way out
   .juxBy(.5, x => x.late(1/32))
@@ -117,22 +118,26 @@ $vocals: s("<Count@10 Intro@16 Phrase@16 Build@8 Phrase@16 Breakdown@8 Final@16 
 // KICK - 4 on the floor, sidechained into orbits 2 to 5 so they pump. In the BUILD it comes back
 // on its last bar; in the OUTRO it stops after 6 bars.
 const KICK = { Main: "[bd]*4", Build: "<~!7 [bd]*4>", Out: "<[bd]*4!6 ~!4>" }
+// @color orange
 $kick: s("<~@10 Main@32 Build@8 Main@16 ~@8 Main@16 Out@10 ~@4>".pickRestart(KICK)).bank("tr909")
   .gain(KICK_VOL)
 .duck("2:3:4:5:7").duckattack(.2).duckdepth(.8)._scope()
 
 // Snare: backbeat only from bar 6 of the INTRO, and in the BUILD a roll that doubles every 2 bars
 const SNARE = { Intro: "<~!5 [~ sd ~ sd]!11>", Beat: "~ sd ~ sd", Roll: "<[~ sd]*2!2 sd*4!2 sd*8!2 sd*16!2>" }
+// @color amber
 $snare: s("<~@10 Intro@16 Beat@16 Roll@8 Beat@16 ~@8 Beat@16 ~@14>".pickRestart(SNARE)).bank("tr909").room(.2).hpf(BUILD_HPF).gain(SNARE_VOL)
 
 // 909 claps on 2 and 4 in the drops, a little to the right
 const CLAP = { Main: "~ cp ~ cp" }
+// @color yellow
 $clap: s("<~@50 Main@16 ~@8 Main@16 ~@14>".pickRestart(CLAP)).bank("tr909").pan(.6).gain(CLAP_VOL)
 
 // Rolling hats: sixteenths with an accent on every fourth, so they roll and do not
 // hammer (as lib/drums/rolling-hats), drifting slowly between left and right. They come in at
 // bar 6 of the INTRO and stop 2 bars before the end of the OUTRO.
 const HH = { Intro: "<~!5 [hh*16]!11>", Main: "hh*16", Out: "<[hh*16]!8 ~!2>" }
+// @color lime
 $hh: s("<~@10 Intro@16 Main@64 Out@10 ~@4>".pickRestart(HH)).bank("tr909")
   .velocity("[.4 .65 .5 1]*4")
   .pan(sine.slow(2).range(.3, .7)).hpf(BUILD_HPF).gain(HH_VOL)._scope()
@@ -140,6 +145,7 @@ $hh: s("<~@10 Intro@16 Main@64 Out@10 ~@4>".pickRestart(HH)).bank("tr909")
 // Rolling hihat: 9 bars of the COUNTDOWN, its filter opening bar by bar, then from the VERSE on.
 // Accents on the beat; jux(rev) plays it backwards on the right, for width
 const HHR = { Count: "<[hh!16]!9 ~>", Main: "hh!16" }
+// @color green
 $hhr: s("<Count@10 ~@16 Main@64 ~@14>".pickRestart(HHR)).bank("yamaharm50").velocity("[1 .6 .8 .6]*4")
   .lpf(arrange([10, saw.range(800, 8000).slow(10)], [56, "8000"], [8, "3000"], [30, "8000"])/*auto slider(8000, 200, 8000)*/.mul(HATS_OPEN))
   .hpf(BUILD_HPF).jux(rev).gain(HHR_VOL)._scope()
@@ -159,6 +165,7 @@ const BASS = {
   Drop: "<[-13 0 1 13]*4 [-6 7 8 20]*4 [-8 5 6 18]*4 [-7 6 7 19]*4>",
   Out: "<[0*16]!4 ~!6>",
 }
+// @color teal
 $bass: n("<~@10 Intro@16 Verse@16 Build@8 Drop@16 ~@8 Drop@16 Out@10 ~@4>".pickRestart(BASS)).scale("f2:phrygian")._pianoroll()
   // The energy: the filter envelope and the cutoff rise over the INTRO and the VERSE, sweep up in
   // the BUILD, and close in the OUTRO
@@ -171,6 +178,7 @@ $bass: n("<~@10 Intro@16 Verse@16 Build@8 Drop@16 ~@8 Drop@16 Out@10 ~@4>".pickR
 // Acid: a random 303 line above the bass, occasionally an octave up, made repeatable with rib.
 // It is made by code, not written as notes, so it has no clips: the curve on mask brings it in
 // for the VERSE and from the DROP to 2 bars into the OUTRO.
+// @color cyan
 $acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._pianoroll()
   .rib(10,4)
   .mask(arrange([26, "0"], [16, "1"], [8, "0"], [42, "1"], [12, "0"])/*auto slider(1, 0, 1)*/)
@@ -191,6 +199,7 @@ $acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._
 // stereo field twice a bar, and it echoes into a room. In the OUTRO a low-pass closes it down
 // to nothing. The level rides on velocity, so the fader stays the gain.
 const RISER = { Count: "<pulse!9 ~>", Main: "pulse" }
+// @color sky
 $riser: s("<Count@10 Main@90 ~@4>".pickRestart(RISER)).seg(16).dec(.1).fm(time).fmh(time)
   .hpf(arrange([10, saw.range(200, 2000).slow(10)], [32, "200"], [8, saw.range(200, 4000).slow(8)], [16, "200"], [8, "500"], [16, "200"], [10, saw.range(2000, 200).slow(10)], [4, "200"])/*auto slider(200, 200, 4000)*/.mul(RISER_OPEN))
   .lpf(arrange([90, "20000"], [10, saw.range(6000, 50).slow(10)], [4, "50"])/*auto slider(20000, 50, 20000)*/).pan(sine.fast(2))
@@ -210,6 +219,7 @@ const PAD = {
   Drop: "<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>",
   Out: "<[0,2,4]!4 ~!6>",
 }
+// @color blue
 $pad: n("<~@10 Intro@16 Main@24 Drop@16 Main@8 Drop@16 Out@10 ~@4>".pickRestart(PAD)).scale("f3:phrygian")
   .s("supersaw").detune(.6).attack(.5).release(2)
   .when(arrange([23, "0"], [27, "1"], [16, "0"], [8, "1"], [8, "0"], [8, "1"], [14, "0"])/*auto slider(0, 0, 1)*/, x => x.trancegate(1.5, 45, 1).attack(.01).release(.1))
@@ -222,6 +232,7 @@ $pad: n("<~@10 Intro@16 Main@24 Drop@16 Main@8 Drop@16 Out@10 ~@4>".pickRestart(
 // A firmware hears a note's velocity, not its gain: FM_VOL sets the velocity, and is also the
 // gain so that the Mixer shows it as the strip's fader
 const FM = { Drop: "<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>" }
+// @color indigo
 $fm: n("<~@74 Drop@16 ~@14>".pickRestart(FM)).scale("f3:phrygian")
   .s("vibefm1:obervave").progNum(43).gain(FM_VOL).velocity(FM_VOL)
   .orbit(7)._scope()

@@ -97,9 +97,24 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		this.follow();
 	}
 
-	/** True while one of the two views is in front in the panel. */
+	/** The Strudel editors' pages that show the Arrangement or the Session in their viewport, by a key of the page. */
+	private readonly pageSurfaces = new Map<string, (message: ToArrangement) => void>();
+
+	/** True while one of the two views is in front in the panel, or a page's viewport shows the song. */
 	get visible(): boolean {
-		return [...this.views.values()].some((view) => view.visible);
+		return this.pageSurfaces.size > 0 || [...this.views.values()].some((view) => view.visible);
+	}
+
+	/** A page's viewport shows the Arrangement or the Session (`post`), or the code again (undefined). */
+	setPage(key: string, post: ((message: ToArrangement) => void) | undefined): void {
+		if (post) this.pageSurfaces.set(key, post);
+		else this.pageSurfaces.delete(key);
+		this.wantActivity();
+	}
+
+	/** A message of a page's viewport, handled as a view's. */
+	fromPage(message: FromArrangement, mode: ArrangementMode): void {
+		this.handle(message, mode);
 	}
 
 	/** Both views draw from one page script; each is told its layout when its page is ready. */
@@ -354,5 +369,6 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 
 	private post(message: ToArrangement): void {
 		for (const view of this.views.values()) void view.webview.postMessage(message);
+		for (const post of this.pageSurfaces.values()) post(message);
 	}
 }

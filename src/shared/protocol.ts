@@ -1,5 +1,6 @@
-// Messages between the extension host and a webview. Both sides import this file.
-import type { ActivityReport } from './arrangement';
+// Messages between the extension host and a webview. Both sides
+// import this file.
+import type { ActivityReport, FromArrangement, ToArrangement } from './arrangement';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { InsertArgument } from './context';
 import type { FirmwareCacheMap, FirmwareRuntime } from './firmware';
@@ -92,6 +93,8 @@ export type ToWebview =
 	| { type: 'viewMode'; mode: 'strudel' | 'arrangement' | 'session' }
 	/** Collapse or Expand of the title bar: every part of the song folds, or everything unfolds. */
 	| { type: 'foldParts'; fold: boolean }
+	/** A message of strdltn::Arrangement for the Arrangement or Session drawn in this page's viewport. */
+	| { type: 'arrangement'; message: ToArrangement }
 	/**
 	 * A fader of the Mixer moved the slider whose number starts at `from` in the code. The
 	 * sound changes at once and the number in the code follows. `value` is the text to write.
@@ -191,6 +194,10 @@ export interface ScopeFrame {
 
 export type FromWebview =
 	| { type: 'ready' }
+	/** A message of the Arrangement or Session drawn in the viewport, for strdltn::Arrangement's host. */
+	| { type: 'arrangement'; message: FromArrangement }
+	/** A click in a clip's popup moved the viewport to the code at this offset (`\n` line ends): a step of the history. */
+	| { type: 'viewJump'; offset: number }
 	/** The webview's unconfirmed changes, on top of `version`. Dropped by the host when it has moved on. */
 	| { type: 'push'; version: number; updates: SyncUpdate[] }
 	| { type: 'state'; state: EngineState }

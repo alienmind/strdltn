@@ -50,7 +50,7 @@ export interface SessionHost {
 	/** The spectrum of the part the Rack's filter curve shows (64 log bands). */
 	onSpectrum?(session: Session, chain: string, bins: number[], wave?: number[]): void;
 	/** The cursor of the Strudel editor rests at `offset` (of the `\n` text): the Rack follows the part under it. */
-	onCaret?(session: Session, offset: number): void;
+	onCaret?(session: Session, offset: number, anchor: number): void;
 	/** A recording or a render came back: write it next to the song. */
 	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
 	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
@@ -237,13 +237,13 @@ export class Session {
 
 	private activityWanted = false;
 	/** The part whose spectrum the Rack wants, by the label its notes carry. */
-	private spectrumWanted?: string;
+	private spectrumWanted: string[] = [];
 
-	/** The Rack's filter curve is shown for part `chain` (`$lead`, `$#0`): the engine sends its spectrum. Undefined stops it. */
-	spectrum(chain: string | undefined): void {
-		if (this.spectrumWanted === chain) return;
-		this.spectrumWanted = chain;
-		if (this.ready) this.post({ type: 'spectrum', chain });
+	/** The Racks shown are of parts `chains` (`$lead`, `$#0`): the engine sends their spectrum and wave. Empty stops it. */
+	spectrum(chains: string[]): void {
+		if (this.spectrumWanted.join('\n') === chains.join('\n')) return;
+		this.spectrumWanted = [...chains];
+		if (this.ready) this.post({ type: 'spectrum', chains });
 	}
 
 	/** The Arrangement view is open: the engine samples its parts after each evaluation. */
@@ -427,7 +427,7 @@ export class Session {
 				if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
 				this.activityWanted = !!this.host.activityWanted?.();
 				if (this.activityWanted) this.post({ type: 'activity', on: true });
-				if (this.spectrumWanted !== undefined) this.post({ type: 'spectrum', chain: this.spectrumWanted });
+				if (this.spectrumWanted.length) this.post({ type: 'spectrum', chains: this.spectrumWanted });
 				this.ready = true;
 				this.host.onState(this);
 				void this.sendPacks();
@@ -539,7 +539,7 @@ export class Session {
 				this.host.onSpectrum?.(this, message.chain, message.bins, message.wave);
 				break;
 			case 'caret':
-				this.host.onCaret?.(this, message.offset);
+				this.host.onCaret?.(this, message.offset, message.anchor ?? message.offset);
 				break;
 			case 'audio':
 				if (message.kind === 'render') {

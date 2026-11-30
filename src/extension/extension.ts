@@ -245,8 +245,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		moveSlider: (_document, index, value) => mixer.moveSlider(index, value),
 		evaluate: evaluateIfPlaying,
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
-		spectrum: (document, label) => {
-			for (const session of sessions) session.spectrum(session.document === document ? label : undefined);
+		spectrum: (document, labels) => {
+			for (const session of sessions) session.spectrum(session.document === document ? labels : []);
 		},
 		reveal: (document, offset) => void revealOffset(document, offset),
 		post: (message) => devices.postView(message),
@@ -456,7 +456,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onDevices: (session, list) => devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => devices.frame(session, key, px, values),
 		onSpectrum: (session, chain, bins, wave) => rack.spectrumFrame(session.document, chain, bins, wave),
-		onCaret: (session, offset) => rack.selectOffset(session.document, offset),
+		onCaret: (session, offset, anchor) => rack.selectRanges(session.document, [{ from: anchor, to: offset }]),
 		onAudio: async (session, kind, wav, info) => {
 			try {
 				const files = await saveAudio(session.document.uri, kind, wav);

@@ -247,6 +247,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 /* The Rack (UX-7): the selected part's chain, left to right as the sound goes. First in the row of panels. */
+/* One Rack per selected part, one under the other. */
+.racks { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; overflow-y: auto; }
+/* Stacked, a Rack is as tall as its cards; the column scrolls. */
+.racks > .panel.rack { flex: none; }
+.racks > .panel.rack .rack-body { flex: none; }
+.racks-more { font-size: 11px; color: var(--vscode-descriptionForeground); padding: 2px 8px; }
 .panel.rack { min-width: 260px; max-width: none; }
 .panel.rack.stale .rack-body { opacity: .55; }
 .panel.rack.folded .rack-body { display: none; }

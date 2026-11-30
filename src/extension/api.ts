@@ -258,6 +258,8 @@ export interface StrdltnApi {
 	rack(): ReturnType<RackHost['current']>;
 	/** Makes part `part` (index, name or label) of song `song` (a uri string or a vscode.Uri) the Rack's part. */
 	rackSelect(song: string | vscode.Uri, part: number | string): Promise<ReturnType<RackHost['current']>>;
+	/** As a selection from offset `from` to `to` (LF text) in an editor of the song: a Rack for each part it touches. */
+	rackSelectRange(song: string | vscode.Uri, from: number, to: number): Promise<ReturnType<RackHost['current']>>;
 	/** A knob of card `card` (`lowpass`, `p0`) turned to `value`: `move` moves a slider live, `end` (the default) writes. */
 	rackKnob(card: string, param: string, value: number, phase?: 'move' | 'end'): Promise<RackWrite | undefined>;
 	/** Several knobs in one gesture, as the filter curve's node writes cutoff and Q. */
@@ -330,6 +332,12 @@ export interface ApiDeps {
 	statusVisible(): boolean;
 	/** Read when called: it changes after activation. */
 	remembering(): Promise<unknown>;
+}
+
+/** A song by uri string (file:///..., vscode-remote://...), plain path or Uri, open or opened now. */
+async function songDocument(song: string | vscode.Uri): Promise<vscode.TextDocument> {
+	const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? vscode.Uri.parse(song) : vscode.Uri.file(song)) : song;
+	return vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === uri.toString()) ?? (await vscode.workspace.openTextDocument(uri));
 }
 
 export function createApi(d: ApiDeps): StrdltnApi {
@@ -453,10 +461,12 @@ export function createApi(d: ApiDeps): StrdltnApi {
 		mixerPerformanceClear: () => d.mixer.forgetPerformance(),
 		rack: () => d.rack.current(),
 		rackSelect: async (song, part) => {
-			// A uri string (file:///..., vscode-remote://...) or a plain path.
-			const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? vscode.Uri.parse(song) : vscode.Uri.file(song)) : song;
-			const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString()) ?? (await vscode.workspace.openTextDocument(uri));
-			d.rack.select(document, part);
+			d.rack.select(await songDocument(song), part);
+			d.rack.refresh();
+			return d.rack.current();
+		},
+		rackSelectRange: async (song, from, to) => {
+			d.rack.selectRanges(await songDocument(song), [{ from, to }]);
 			d.rack.refresh();
 			return d.rack.current();
 		},

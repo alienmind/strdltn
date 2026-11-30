@@ -13,7 +13,7 @@ import {
 	type ParamGroupId,
 	paramGroups,
 } from '../shared/deviceParams.ts';
-import { RackPanel } from './rack.ts';
+import { RackStack } from './stack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 import { showMenu } from '../ui/menu.ts';
@@ -63,8 +63,8 @@ interface Panel {
 const app = document.getElementById('app')!;
 const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with s("vibefm1:<id>") shows its device here while it plays.'));
 const row = app.appendChild(el('div', 'panels'));
-// The Rack sits first in the row, before the firmware panels: the part's whole chain, of which a firmware is one device.
-const rack = new RackPanel(post, () => report());
+// The Racks sit first in the row, before the firmware panels: each part's whole chain, of which a firmware is one device.
+const rack = new RackStack(post, () => report());
 row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
@@ -126,10 +126,10 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		app.classList.toggle('tab', !!page.only);
 		show();
 	} else if (message.type === 'frame') paint(message);
-	else if (message.type === 'rack') {
-		rack.set(page.only ? undefined : message.rack);
-		empty.hidden = !!message.rack || devices.length > 0;
-	} else if (message.type === 'spectrum') rack.spectrum(message.bins, message.wave);
+	else if (message.type === 'racks') {
+		rack.set(page.only ? [] : message.racks, page.only ? 0 : message.more);
+		empty.hidden = message.racks.length > 0 || devices.length > 0;
+	} else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
 	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
 });
 
@@ -399,7 +399,7 @@ function report(): void {
 			where: p.root.querySelector(':scope > header > .where')?.textContent ?? '',
 			color: p.root.style.getPropertyValue('--track-color') || undefined,
 		})),
-		rack: rack.state(),
+		...rack.state(),
 	});
 }
 

@@ -59,9 +59,9 @@ export type ToDevices =
 	/** A display frame: 480 x 320 RGB565, row by row, and the parameters' values now. */
 	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
 	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
-	| { type: 'rack'; rack?: RackView }
+	| { type: 'racks'; racks: RackView[]; more: number }
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
-	| { type: 'spectrum'; bins: number[]; wave?: number[] }
+	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
 	| { type: 'rackLive'; slider: number; value: number };
 
@@ -100,18 +100,18 @@ export type FromDevices =
 	 * `.vp("<id>", <NAME>)` on it, in one undo step.
 	 */
 	| { type: 'insertSlider'; engine: string; key: string; index: number; value: number }
-	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[]; rack?: RackPageState }
+	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[]; rack?: RackPageState; racks?: number }
 	/** A Rack knob turned (`move`) or let go (`end`). A slider moves live on `move`; a plain number is written on `end`. */
-	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end' }
-	| { type: 'rackPin'; card: string; param: string }
-	| { type: 'rackBypass'; card: string }
+	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end'; chain?: number }
+	| { type: 'rackPin'; card: string; param: string; chain?: number }
+	| { type: 'rackBypass'; card: string; chain?: number }
 	/** The pattern FX cards in their new order, by id. */
-	| { type: 'rackOrder'; order: string[] }
+	| { type: 'rackOrder'; order: string[]; chain?: number }
 	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */
-	| { type: 'rackAdd'; kind: string; values?: Record<string, number> }
-	| { type: 'rackSlope'; slope: FilterSlope }
+	| { type: 'rackAdd'; kind: string; values?: Record<string, number>; chain?: number }
+	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
 	/** The filter curve is shown (or not): the host asks the engine for the part's spectrum. */
 	| { type: 'rackSpectrum'; on: boolean }
 	/** A click on the part's name: the cursor goes there. */
-	| { type: 'rackReveal' }
+	| { type: 'rackReveal'; chain?: number }
 	| { type: 'log'; message: string };

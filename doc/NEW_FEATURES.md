@@ -14,27 +14,11 @@ either reflects the code or writes clean, undoable Strudel code that plays ident
 
 ---
 
-## 3. Browser Upgrades: Hot-Swap, Songs as Files & Tutorial (`UX-4`, `#5`, `#6d`)
+## 3. Interactive Tutorial (`#6d`)
 
-### In-Place Sound Hot-Swap (`UX-4`)
-
-- Ableton `Q`-style workflow: lock the Browser to the `s("...")` or `.bank("...")` token under
-  the cursor (reusing `src/shared/context.ts` + `SyncHost`), then step `Up`/`Down` in the
-  Browser to swap sounds live inside the playing mix. `Enter` keeps, `Esc` reverts in one undo.
-
-### Songs as Files & Custom Places (`#5`)
-
-Make the Browser's Songs category work like the Explorer for `.strudel` files:
-
-- `+` button (`strdltn.newTrack`, `$(add)`) in `view/title` opens `Library > Songs`, creates
-  `New Track.strudel` in the selected folder (or workspace root), opens it, and enters inline
-  rename mode.
-- F2 / context menu inline rename (`WorkspaceEdit.renameFile`, keeping `.strudel`).
-- Right-click menu: Open, Rename... (F2), Reveal in Explorer (`revealInExplorer`), Reveal in
-  File Explorer (`revealFileInOS`), Copy path, Remove (`useTrash: true`, stops song first).
-- Custom user Places folders via `strdltn.browser.folders`.
-- Open questions: Reveal in Explorer vs OS File Explorer vs both; empty header vs starter beat
-  in new track; whether `lib/` snippets share the same create/rename/remove menu.
+The sound hot-swap (`UX-4`) and songs as files with Places (`#5`) are built ("Sound hot-swap" and "Songs as files and
+Places" under "Browser" in `doc/ARCHITECTURE.md`). Left: a new snippet from the Browser (`lib/` has Rename, Delete and
+Reveal, no `+`).
 
 ### Interactive Minigame Reference Tutorial (`#6d` - maintainer 2026-11-26)
 
@@ -93,18 +77,12 @@ alongside a `.strudel` file:
 
 ## 5. Remaining Firmware Runtime (`UX-6` Runtime)
 
-Firmware Hub discovery, install, batch download, VIBE `.wasm`, `SHRUB (WASM)`, `.fwsc`
-(`fm1-emu` and native `fm1-live`), Hardware MIDI profiles, and Devices live screens, hardware
-bezel/soft keys, SVG rotary arc knob grid, parameter search/auto-grouping, and the per-firmware
-effects bus (`lpf`, `hpf`, `pan`, `gain`, `room`, `delay`) are **already shipped** (see `doc/ARCHITECTURE.md`). Only these runtime enhancements remain unbuilt:
+`.vp()`, Insert slider on the Devices knobs, the store in `.strdltn/firmware-store/<id>/`, `.midi("vibefm1:<id>")` and
+"Clear firmware cache" are built ("Firmware runtime" under "Devices" in `doc/ARCHITECTURE.md`). Left:
 
-- **`.vp()` automation, persistent store & `.midi("vibefm1:...")`:** Wire `.vp(id, val)`
-  through `VIBE_EV_PARAM` so sliders in code automate firmware parameters; persist
-  `vibe_host_store` writes in `.strdltn/firmware-store/<id>/`; route `.midi("vibefm1:...")`
-  (CCs + `midimaps`) to running VIBE firmwares; add a "Clear firmware cache" command for
-  global storage; and verify transport sync on a self-sequencing firmware (SLOOP).
-- Decided (maintainer, 2026-11-29): turning a knob in Devices changes the sound only; the code
-  changes only through "Copy `.vp(...)`" or "Insert slider" on the knob's menu.
+- Verify transport sync on a self-sequencing firmware (SLOOP).
+- `.vp()` in a render: the copies of a render are made before their parameter list is known, so it is ignored there.
+- A write of OBERVAVE's own SAVE flow, by hand (manual check B14): the node spike did not reach it.
 
 ---
 
@@ -301,7 +279,7 @@ section writes into the same strings through the same writers (`src/shared/piano
 | Batch | Scope | Effort | Spikes / Dependencies |
 |---|---|---|---|
 | **Batch A (Active: `feat/ui-overhaul`)** | Visual UX/UI Overhaul (`UX-10` Full-Screen Synths Gallery, `UX-5` Welcome Screen with screenshots, `UX-6` Devices SVG Rotary Knobs/Param Search/Bezel) | 2-3 sessions | None (pure visual/ergonomic wins; no deep DAW spikes) |
-| **Batch B (Interactive Tools)** | `UX-4` In-Place Sound Hot-Swap + `#6d` Interactive Minigame Tutorial (`rustlings` for Strudel + Hardcore Mode) + `#5` Songs as Files & Places + `UX-6` Runtime (per-firmware stream FX bus like `djf`, `.vp()`, `vibe_host_store`, `.midi("vibefm1:...")`, cache clear) | 2-3 sessions | Decision 14/19 |
+| **Batch B (Interactive Tools)** | `#6d` Interactive Minigame Tutorial (`rustlings` for Strudel + Hardcore Mode); built: `UX-4` hot-swap, `#5` songs as files and Places, `UX-6` runtime (`.vp()`, store, `.midi("vibefm1:...")`, cache clear) | 1-2 sessions | - |
 | **Batch C1 (Track DSP UI)** | `UX-7` Per-Chain Effect Rack (`src/shared/rack.ts`) + `UX-8` Visual Filter Curve & Live FFT | 3-4 sessions | Existing `chains.ts` & `meterOrbits()` |
 | **Batch C2 (Mixer & DJ)** | `#6b` Mixer Stacks + `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
 | **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |

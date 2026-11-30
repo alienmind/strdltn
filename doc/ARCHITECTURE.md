@@ -289,6 +289,52 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on first install (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself once: `strdltn.welcomeShown` in `globalState` records that it did (before, it opened on every start until the box was ticked). A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
+**Sound hot-swap (`UX-4`, built 2026-11-30).** As the hot-swap of Ableton Live: `strdltn.hotSwap` (Ctrl+Alt+H in either
+editor, or the Hot-swap button beside the search) locks the Browser to the sound under the cursor, and Up and Down put the
+next sound of the same kind into the playing song. The rules are pure, in `src/shared/hotSwap.ts` (`hotSwap.test.ts`):
+`swapTokenAt` finds the token on the part's lines (the line of the cursor and the lines of its chain that start with
+`.`): the word of `s("...")` or `sound("...")` under the cursor (a `:3` after it is kept out of the word), or the name of
+`.bank("...")`; with the cursor elsewhere on the line, the first word of its `s("...")`. `swapCandidates` gives the list,
+by group and then name: on a word, the sounds with the same `Drums/...` tag (every kick; only banked ones when the chain
+has a bank), or for a sound without a drum role the sounds of its category and group (the synths); on a bank, one item
+per bank that has the same short name (the banks with a `bd`). `swapTexts` says what a pick writes: on a chain with a
+bank, the bank's name and the short name (`s("bd*4").bank("RolandTR909")` to the 808's kick writes `rolandtr808`, the
+catalog's lower case, which plays the same); without one, the full name (`rolandtr808_bd`). `swapEdits` gives the edits
+and the token's spans after them, so the next step finds its token without reading the code again. The host's `HotSwap`
+(`src/extension/hotSwap.ts`) keeps the lock: the cursor of the Strudel editor comes with `askCursor` / `cursor`, the
+native editor's from its selection; each step is a WorkspaceEdit of the token only, then the song is evaluated where it
+plays (both editors follow, as for a Mixer button). Steps run one at a time; a token changed by hand ends the lock.
+Enter keeps, Escape writes the original names back. The steps are one group of Music Controls' `UndoStack`
+(`beginGroup` / `endGroup` in `src/shared/undo.ts`): every edit of the group is one undo stop, and an edit back to the
+text where the group began truncates it, so after Escape there is no step left. VS Code's own undo of the document still
+has one stop per WorkspaceEdit: an extension cannot merge or drop them (expected, not measured). The Browser page gets
+`hotSwap {swap}` with the ids in order and the current one: Contents shows only those, a badge "Hot-swap: bd (Enter
+keeps, Esc reverts)" stands where the count is, with keep and revert buttons, and the Browser comes to the front with
+the keys in the list. The page sends `hotSwapStep {delta}`, `hotSwapPick {id}` (a click on a row) and `hotSwapEnd
+{keep}`; a pick in a tree while locked keeps the sound. The list needs the engine's sound list: before a song was played
+once, there may be no kicks to step through.
+
+**Songs as files and Places (`#5`, built 2026-11-30).** The Songs category works like the Explorer for `.strudel`
+files. `strdltn.newTrack` (`+` on the Songs row of the tree, "New track" on the result bar while Songs shows, `$(add)` in
+the Browser's title bar) writes `New Track.strudel` (`New Track 2.strudel` and on, `uniqueTrackName`) into the folder
+picked under Songs (`SongList.folderOf(group)`), else the root of the first workspace folder, with a starter beat
+(`starterTrack`: `// @title`, `setcpm(120/4)`, `$kick: s("bd*4")`; the lead chose a beat over an empty file on
+2026-11-30). It opens in the Strudel editor, the Browser shows its folder, and the page gets `rename {id}` 400 ms later
+(after the items reached it) to start the inline rename. The rename is a field over the row (not inside it: the virtual
+list draws its rows again on each scroll), F2 or Rename... starts it, Enter sends `rename {id, name}`, Escape gives up.
+The host checks the name (`renamedFile`: `.strudel` kept or added, no folder, none of `<>:"|?*`, no trailing dot or
+space) and renames with `WorkspaceEdit.renameFile`, so VS Code moves the open editors (expected, the integration test
+records `editorOnNewName`). The menu of a song or a snippet has Rename... (F2), Reveal in Explorer (`revealInExplorer`),
+Reveal in File Explorer (`revealFileInOS`; the lead chose both), Copy path (the full path; "Copy the relative path" stays
+too) and Delete...: a modal question, the song stopped where it plays, its tabs without unsaved changes closed, then
+`fs.delete` with `useTrash: true`, and a second question to delete for good where there is no trash. Snippets in `lib/`
+get the same menu but no `+`. Places: the setting `strdltn.browser.folders` lists folders, absolute (`D:/Music`,
+`~/strudel`) or relative to the first workspace folder; `SongList` reads each with `readDirectory` (6 folders deep, 2000
+files at most, without `node_modules`, `.strdltn` and `.git` inside it) and lists the songs the workspace search did not
+find, under the Place's name (`placeLabels`: the last folder, with its parent when two clash), with a file watcher of
+its own. A Place inside `.strdltn/` works too, as the workspace search skips that folder. Pure parts in
+`src/shared/songFiles.ts` (`songFiles.test.ts`).
+
 **Heights.** VS Code gives the views of a side bar equal heights unless `initialSize`
 says otherwise, and with four views the Library's categories were cut off under the logo
 (seen in the screenshot of the integration test). `package.json` sets 4, 2 and 6 for
@@ -306,6 +352,8 @@ the sizes it had, until "View: Reset View Locations".
 | `src/shared/history.ts` | Browser Back/Forward history stack over filter, pane fold states, unfolded trees and sections. `history.test.ts` holds the cases |
 | `src/shared/undo.ts` | Per-song Undo/Redo text stack for Music Controls. `undo.test.ts` holds the cases |
 | `src/shared/drop.ts` | Drag-and-drop line generation and placement (`dropLine`, `dropEdit`) for Browser items. `drop.test.ts` holds the cases |
+| `src/shared/hotSwap.ts`, `src/extension/hotSwap.ts` | The sound hot-swap: the token, the list, the edits (pure), and the lock in the host |
+| `src/shared/songFiles.ts` | New track names, the starter, rename checks and Place labels. `songFiles.test.ts` holds the cases |
 | `src/shared/browser.ts` | The messages between the host and the Browser |
 | `src/extension/browser.ts` | `BrowserView`: builds the items, keeps the project file, does what a row asks |
 | `src/extension/snippets.ts`, `src/extension/files.ts` | `SnippetLibrary` and `SongList`: the files under `lib/` and every `.strudel` file |
@@ -327,7 +375,7 @@ stable id that the user data hangs on: `sound:bd`, `firmware:obervave`,
 | Samples | Local samples, the default samples, other pack sounds | Local samples, Default samples, each pack |
 | Plugins > FM-1 Synths | FM-1 synths across three runtimes (`firmwareItems`): VIBE `.wasm` (`WASM` badge), real FM-1 `.fwsc` emulated via `fm1-emu` (`FWSC` badge), and Hardware MIDI profiles like SHRUB and FM-1 Stock (`MIDI` badge), filterable by `Runtime/...` chips. Each row shows a picture of the firmware's screen (or a runtime badge placeholder for `.fwsc`/MIDI) and an "Editor..." button when a companion web editor exists. Plugins is a parent: picking it shows its children's items (`inCategory`) | Installed, Hardware (MIDI), then Available (`groupRank`) |
 | Snippets | The files under `lib/` | The `@category` |
-| Songs | Every `.strudel` file | The folder |
+| Songs | Every `.strudel` file, and the songs of the Places of `strdltn.browser.folders` | The folder, or the Place |
 | Functions | The functions of Strudel | The group from the source file: Effect, Pattern, Signal, Tonal... |
 
 Places say where an item comes from: Current project (local samples, firmwares,
@@ -1472,6 +1520,44 @@ parameters (such as OBERVAVE's 236 parameters), a sticky toolbar above the knob 
 prefix auto-grouping pills (`OSC`, `FLT`, `ENV`, `MOD`, `FX`, `MIX`, `OTHER`, implemented in
 `src/shared/deviceParams.ts` with unit tests in `src/shared/deviceParams.test.ts`).
 
+**Firmware runtime (`UX-6`, built 2026-11-30).**
+
+- **`.vp(id, value)`.** Registered with upstream's `register` when `src/webview/vibe/index.ts` loads, so both arguments
+  are patterns (a slider, `"<20 90>"`). It puts `{ vp: { [id]: value } }` on the hap; `trigger` turns each entry into a
+  `param` event at the note's frame, before the note, so the note sounds with the value. `id` is the parameter's index,
+  its id or its name (`vpParamIndex` in `src/shared/deviceParams.ts`); a name the firmware does not have is said once in
+  the log. The value is in the parameter's own units (OBERVAVE's `a_cutoff` is 0 to 127). Only a `vibefm1` part reads
+  it. A render does not apply `.vp()` yet: its copies are made before their parameter list is known.
+- **Devices knobs and the code.** Decided by the maintainer on 2026-11-29: a turned knob changes the sound only. The
+  code changes through the knob's menu: "Copy `.vp(...)`" copies `.vp("<id>", <value>)`, and "Insert slider" sends
+  `insertSlider {engine, key, index, value}`. The host finds the part that plays the copy (`deviceChain` in
+  `src/shared/vp.ts`: the part that names the firmware on the copy's orbit, else one that names it, else the part on
+  that orbit) and applies `vpSliderEdits` as one WorkspaceEdit: `const <PART>_<ID> = slider(value, min, max[, step])`
+  above the part and above the comments that belong to it (so `// @color` stays on the part), and `.vp("<id>", <NAME>)`
+  at the end of the part, or the part's own `.vp("<id>", ...)` given the constant as its value. Then the song is
+  evaluated where it plays.
+- **The store.** `vibe_host_store` was in memory per copy. Now the worklet gets the files of an earlier session in
+  `processorOptions.store` and posts `store {name, data}` on every write and delete; the page asks the host before a copy
+  starts (`firmwareStoreRead` / `firmwareStoreFiles`, 3 s without an answer means none) and passes writes on
+  (`firmwareStore {firmware, name, data}`). `FirmwareStore` (`src/extension/firmwareStore.ts`) keeps them in
+  `.strdltn/firmware-store/<id>/` of the song's workspace folder, one file per name (`storeFileName`: anything but
+  letters, digits, `.`, `_`, `-` as `%XX`, so no name leaves the folder). `.strdltn/.gitignore` says `*`, so git does
+  not see them. Measured in a node spike on 2026-11-30 with OBERVAVE 3.4: at start it reads 19 names (`plob0`, `plob1`,
+  `settings`, `blob0` to `blob7`, `psnd0` to `psnd7`) and writes nothing while its six soft keys and the encoder are
+  pressed; its strings say it saves on "F5 (TAP): save" then a confirmation, which the spike did not reach. So a write by
+  OBERVAVE itself is not measured; the integration test writes through the engine's own message.
+- **`.midi("vibefm1:<id>")`.** In `src/webview/midi.ts` a port named `vibefm1:<id>` is not a MIDI port: the messages
+  `hapMessages` makes (notes, the CCs of the part's `midimaps`, program changes; sysex is left out) go to `routeMidi`,
+  timed on the audio clock (`targetTime` plus each message's offset), into the copy of that firmware on the hap's orbit,
+  else any copy of it, else a new copy on the hap's orbit. Each copy counts what it got (`midiIn` of `DeviceInfo`, sent
+  again at most twice a second).
+- **Clear firmware cache.** `strdltn.clearFirmwareCache` asks first (modal, with the size), stops fm1-live (its runner
+  is a file of the cache, and Windows keeps a running file), and deletes `files/`, `pictures/`, `native/` and `flash/`
+  of `<globalStorage>/firmware/` (`FirmwarePreviews.clear`). The hub's lists (`repos/`) stay, so FM-1 Synths still lists
+  the firmwares offline; the pictures are asked for again while FM-1 Synths was seen. Firmwares installed in a project and
+  the copies in `.strdltn/cache/firmware/` are not touched.
+- Not built: transport sync on a self-sequencing firmware (SLOOP) is still to verify.
+
 **SHRUB (historical note):** The experimental `strdltn.experimental.shrubEditor` iframe panel (`src/extension/shrub.ts`) was removed on 2026-11-26 once SHRUB gained full integration under `Plugins > FM-1 Synths` (`SHRUB (WASM)`, `SHRUB.fwsc` + `Run Native`, and Hardware MIDI profile with external `Editor...` link).
 
 Checked by hand on 2026-11-21 in a development host on Windows, with `music/examples/07-vibefm1-obervave.strudel`
@@ -2184,6 +2270,7 @@ the runner takes a screenshot with `Page.captureScreenshot` and writes
 ignoring `*` so user workspaces never collide with a project's own `tmp/` folder:
 - `.strdltn/cache/` - remote sample packs (`PackCache`) and cached firmware URLs (`FirmwareCache`).
 - `.strdltn/tmp/` - workspace scratch/temporary artifacts, local model weights, and temporary script/test outputs (`scripts/test-vscode.mjs`, `scripts/manual-pdf.mjs`, `scripts/fetch-fm1-native.mjs`).
+- `.strdltn/firmware-store/<id>/` - what a VIBE firmware stored with `vibe_host_store` (`FirmwareStore`).
 `SongList`, `SnippetLibrary`, and `FirmwareLibrary` all exclude `.strdltn/` via `STRDLTN_EXCLUDE_GLOB`.
 
 The test can also click and type with real input. It drops `<name>.input`: the text the
@@ -2200,6 +2287,19 @@ type while the host edits the file (once, and ten times 20 ms apart), type while
 writes, undo, and click six places of `demo.strudel` while it plays with its visuals.
 Each says where the click put the cursor, whether the document is the text expected,
 whether the editor holds the same, and whether the file kept its line endings.
+
+**API of step 2a3l (Batch B).** Plain data, for the test and for a probe script. `hotSwap(uri?, offset?)` locks (at an
+offset of the `\n` text of a song, or at the cursor as the command does); `hotSwapStep(delta)`, `hotSwapEnd(keep)` and
+`hotSwapState()` each give `{ active, kind, label, word, bank, original: {word, bank}, candidates, index, current,
+line, steps, undoDepth }` (after the end: `active` false, `line` and `undoDepth` of the last song). `newTrack(group?)`
+gives `{ uri, path, id, text }` without the inline rename; `songRename(id, name)` gives `{ uri, path }` or `{ error }`;
+`songDelete(id)` deletes without asking; `songPlaces()` gives `{ label, uri, setting }`. `firmwareParam(id, param)`
+gives `{ key, engine, index, value, midiIn }` of the first copy of a firmware (the value from the last frame: frames come
+while a panel of the Devices view draws the copy); `firmwareInsertSlider(id, param, value)` gives `{ name, line }` or
+`{ error }`; `firmwareStore()` gives `{ reads: {id, files}[], writes: {id, name, bytes}[] }`; `firmwareCacheUsage()`
+gives `{ files, bytes }` and `firmwareCacheClear()` gives `{ before, after, kept }` without the question.
+`browserStage(panes, select, menu)` opens the row's right-click menu when `menu` is true, for the picture of the Songs
+menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writes into the store as a firmware would.
 
 ## Build pipeline
 

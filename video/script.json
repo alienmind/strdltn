@@ -75,7 +75,7 @@
     },
     {
       "id": "08-files",
-      "voice": "Your songs are just files. Git, search, Codespaces: it all just works.",
+      "voice": "Your songs are just files. Git, search, history: it all just works.",
       "screen": "The Explorer with the music folder's songs, samples and snippets; a song open beside it.",
       "steps": [
         "Open the Explorer; hover songs, samples/ and lib/."

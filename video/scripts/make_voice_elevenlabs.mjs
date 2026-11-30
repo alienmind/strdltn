@@ -90,10 +90,15 @@ function wav(pcm) {
 }
 
 /**
- * How a line is said, where it differs from how it is written. The captions show the script as written; the voice
- * says "Strudelton" for [str]dltn (the maintainer, 2026-11-29: the read spelled it out).
+ * How a line is said, where it differs from how it is written. The captions show the script as written,
+ * "[str]dltn Live[code]"; the voice says "Strudelton Livecode" (a voice engine spells the brackets out otherwise).
+ * The full name first: "[str]dltn Live" alone is the same product, and a bare "[str]dltn" is the short name.
  */
-const SAY = [[/\[str\]dltn/g, 'Strudelton']];
+const SAY = [
+	[/\[str\]dltn Live\[code\]/g, 'Strudelton Livecode'],
+	[/\[str\]dltn Live\b/g, 'Strudelton Livecode'],
+	[/\[str\]dltn/g, 'Strudelton'],
+];
 const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text);
 
 /** The line as stretches of speech and pauses, in order. */

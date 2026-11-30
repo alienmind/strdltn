@@ -149,7 +149,7 @@
     {
       "id": "10-end",
       "title": "Files and end",
-      "voice": "Songs, samples and snippets are plain files, so git works, and it all runs in a Codespace too. [str]dltn Live is free and open source. (pause)",
+      "voice": "Songs, samples and snippets are plain files, so git works. [str]dltn Live[code] is free and open source. (pause)",
       "screen": "The Explorer with songs, samples and lib; a sample dropped into samples appears in the Library; the demo's FINAL DROP; the end card.",
       "steps": [
         "Open the Explorer: hover the songs, samples/ and lib/.",

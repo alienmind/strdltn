@@ -29,6 +29,13 @@ through the extension's API, as the other scenes are.
 
 Nothing here needs a paid service.
 
+## Name and topics
+
+The product is written **[str]dltn Live[code]** in captions, titles and end cards, and said **"Strudelton Livecode"**
+by the voice (short form: written [str]dltn, said "Strudelton"). The script holds the written form; the voice script's
+`SAY` table makes the spoken one, so the two never get mixed in a script. Codespaces are not part of any video: they
+are irrelevant to what the videos show.
+
 ## Layout
 
 As in MuseColor: a `video/` folder with its own `package.json` (not part of the extension build, the typecheck or
@@ -422,7 +429,7 @@ integration test on 2026-11-29).
 | Topic | Decision | Why |
 |---|---|---|
 | Voice | Piper `en_US-ryan-high`, the model MuseColor downloaded (`voiceModels` in the config) | Free and offline. The final engine is the maintainer's choice |
-| Name | Not spoken; on the end card only | How "[str]dltn" is pronounced is the maintainer's to say |
+| Name | Written "[str]dltn Live[code]" in captions and cards; spoken "Strudelton Livecode" | The voice script's `SAY` table (video/scripts/make_voice_elevenlabs.mjs) turns the written name into the spoken one |
 | Song | `demo.strudel` from its DROP | The maintainer's own song, and the energy is there |
 | Scenes | Hook, Browser, Faders, Devices (OBERVAVE from the VIBE FM SDK), files, end card | The features of the README, and the firmwares |
 | End card | Logo, "A live coding DAW for Strudel, in VS Code", `github.com/alienmind/strdltn`, the not-official note and the credits | The URL last, as asked |
@@ -436,4 +443,3 @@ integration test on 2026-11-29).
 - The demo's levels (it clips by 8.3 dB), then record the song again.
 - Final voice engine, and its terms for commercial use.
 - A vertical cut.
-- Whether to show a Codespace in the browser too.

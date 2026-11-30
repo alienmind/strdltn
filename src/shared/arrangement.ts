@@ -351,8 +351,6 @@ export type ToArrangement =
 	| ({ type: 'jump' } & JumpState)
 	/** The parts launched by hand from the Session grid, and from when. */
 	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
-	/** Which layout this page is: the timeline (strdltn::Arrangement) or the grid (strdltn::Session). */
-	| { type: 'mode'; mode: ArrangementMode }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' };
 

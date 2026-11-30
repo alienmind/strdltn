@@ -362,13 +362,14 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		if (session) return session.askClipAtCursor();
 		void vscode.window.showInformationMessage('strdltn: put the cursor on a part of a song to open its clip.');
 	};
-	/** strdltn::Arrangement is open: the engines sample their parts after each evaluation. */
+	/** A song tab shows the Arrangement or the Session: the engines sample their parts after each evaluation. */
 	let arrangementOpen = false;
 	const arrangement = new ArrangementView(context, output, {
 		want: (on) => {
 			arrangementOpen = on;
 			for (const session of sessions) session.wantActivity(on);
 		},
+		show: (mode) => viewModes.show(mode),
 		seek: (document, cycle) => [...sessions].find((s) => s.document === document && s.ready)?.seek(cycle),
 		launch: (document, section) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready && s.started);
@@ -451,7 +452,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
 			viewModes.follow();
 		},
-		onArrangement: (session, message) => arrangement.fromPage(message, session.viewMode === 'session' ? 'session' : 'arrangement'),
+		onArrangement: (_session, message) => arrangement.fromPage(message),
 		onViewJump: (session, offset) => viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(browser.functionDocs(), name),
 		onEvaluated: (session) => clips.evaluated(session.document),
@@ -561,8 +562,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.window.registerWebviewViewProvider('strdltn.mixer', mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.window.registerWebviewViewProvider('strdltn.devices', devices),
 		// Not kept while hidden: the host holds the mode and the sampling, and a new page gets them on `ready`.
-		vscode.window.registerWebviewViewProvider('strdltn.arrangement', arrangement),
-		vscode.window.registerWebviewViewProvider('strdltn.session', arrangement),
 		vscode.commands.registerCommand('strdltn.automation.record', () => automation.setArmed(!automation.armed)),
 		vscode.commands.registerCommand('strdltn.automation.reenable', () => {
 			const document = mixer.front();
@@ -599,7 +598,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			const session = await readySession();
 			if (session) transportOn(session, 'render');
 		}),
-		// The Command Palette and the title buttons of the Faders and Arrangement views: the whole song in front.
+		// The Command Palette, the Faders view's title and the song tab's title in Arrangement or Session: the whole song in front.
 		vscode.commands.registerCommand('strdltn.renderMidi', async (arg?: { uri?: vscode.Uri | string; part?: string; cycles?: number }) => {
 			const document = await songForMidi(arg?.uri);
 			if (!document) return void vscode.window.showInformationMessage('strdltn: open a .strudel song to render it to .mid.');
@@ -799,7 +798,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	 * Strudel file, unless a song still plays in the background. Then it names that song.
 	 */
 	/**
-	 * `strdltn.showPanels`, the `when` of the Faders, Devices, Arrangement and Visuals views (UX-12): shown while a
+	 * `strdltn.showPanels`, the `when` of the Faders, Devices and Visuals views (UX-12): shown while a
 	 * `.strudel` file is in front (Strudel editor or native) or a song plays, hidden on other code, unless
 	 * `strdltn.panels.autoHide` is off. The Strudel editor is a custom editor, so `activeTextEditor` is
 	 * undefined there: the active tab says which file is in front.

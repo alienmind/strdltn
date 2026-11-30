@@ -1,4 +1,4 @@
-// The timeline of strdltn::Arrangement: part headers (DOM) beside one canvas with the ruler, the lanes and the overview,
+// The timeline of the song tab's Arrangement mode: part headers (DOM) beside one canvas with the ruler, the lanes and the overview,
 // and the tools that go with it (zoom, follow, snap, re-enable automation). The canvas is redrawn on each animation
 // frame while the song plays, from a second canvas that holds everything but the playhead. Every listener is on an
 // element of the pane, so dispose only has to stop the frame, the resize observer and the theme poll.

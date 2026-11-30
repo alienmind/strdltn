@@ -1,4 +1,4 @@
-// The Session grid of strdltn::Session: parts as columns, scenes (sections) as rows, a scene button per row. A scene
+// The Session grid of the song tab's Session mode: parts as columns, scenes (sections) as rows, a scene button per row. A scene
 // button launches the whole row on the next bar line; a cell launches its part alone (it loops that section or clip,
 // the others go on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) shows in each scene the
 // clip it plays there, and its clips that no scene plays in rows below the scenes (src/shared/sessionGrid.ts): a click

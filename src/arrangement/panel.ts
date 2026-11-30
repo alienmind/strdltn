@@ -1,7 +1,7 @@
-// strdltn::Arrangement: the song in front as a timeline (sections on a bar ruler, one lane per part, a clip where a part
-// plays) or as a Session grid (parts by sections, a launch button per section). The host sends the parts, the sections
-// and the clips the engine sampled; the panel draws them and sends back seeks, launches and M / S clicks. See
-// "Arrangement view" in doc/ARCHITECTURE.md.
+// The Arrangement and the Session of a song tab's viewport: the song as a timeline (sections on a bar ruler, one lane
+// per part, a clip where a part plays) or as a Session grid (parts by sections, a launch button per section). The host
+// sends the parts, the sections and the clips the engine sampled; the panel draws them and sends back seeks, launches
+// and M / S clicks. See "Arrangement view" in doc/ARCHITECTURE.md.
 //
 // The panel mounts into any element and keeps all its state in itself, so a page can hold two. It adds no listener to
 // window or document: the page forwards the host's messages to `handle`.
@@ -71,7 +71,7 @@ export class ArrangementPanel {
 		this.setMode(this.state.mode);
 	}
 
-	/** Strdltn::Arrangement draws the timeline, strdltn::Session the grid. */
+	/** The Arrangement draws the timeline, the Session the grid. */
 	setMode(mode: ArrangementMode): void {
 		this.state.mode = mode;
 		this.pane.root.hidden = mode !== 'arrangement';
@@ -115,8 +115,6 @@ export class ArrangementPanel {
 				else if (state.queued?.section === message.section) state.queued = undefined;
 				if (state.mode === 'session') this.sessionLoop();
 				return;
-			case 'mode':
-				return this.setMode(message.mode);
 			case 'report':
 				// After the next frame, so what is reported has been drawn.
 				requestAnimationFrame(() => requestAnimationFrame(() => this.report()));

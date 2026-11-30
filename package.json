@@ -444,6 +444,11 @@
 					"group": "navigation@1"
 				},
 				{
+					"command": "strdltn.renderMidi",
+					"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/",
+					"group": "navigation@15"
+				},
+				{
 					"command": "strdltn.parts.collapse",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
 					"group": "navigation@15"
@@ -474,11 +479,6 @@
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@1"
-				},
-				{
-					"command": "strdltn.renderMidi",
-					"when": "view == strdltn.arrangement",
-					"group": "navigation@2"
 				},
 				{
 					"command": "strdltn.renderMidi",
@@ -847,16 +847,6 @@
 					"icon": "media/strdltn.svg"
 				},
 				{
-					"id": "strdltn-arrangement",
-					"title": "strdltn::Arrangement",
-					"icon": "media/strdltn.svg"
-				},
-				{
-					"id": "strdltn-session",
-					"title": "strdltn::Session",
-					"icon": "media/strdltn.svg"
-				},
-				{
 					"id": "strdltn-visuals",
 					"title": "strdltn::Visuals",
 					"icon": "media/strdltn.svg"
@@ -883,22 +873,6 @@
 				{
 					"id": "strdltn.devices",
 					"name": "strdltn::Devices",
-					"type": "webview",
-					"when": "strdltn.showPanels"
-				}
-			],
-			"strdltn-arrangement": [
-				{
-					"id": "strdltn.arrangement",
-					"name": "strdltn::Arrangement",
-					"type": "webview",
-					"when": "strdltn.showPanels"
-				}
-			],
-			"strdltn-session": [
-				{
-					"id": "strdltn.session",
-					"name": "strdltn::Session",
 					"type": "webview",
 					"when": "strdltn.showPanels"
 				}

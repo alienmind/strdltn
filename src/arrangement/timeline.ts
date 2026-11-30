@@ -1,4 +1,4 @@
-// The drawing of strdltn::Arrangement's timeline: the ruler with bar numbers and section blocks, a lane per part with
+// The drawing of the Arrangement's timeline: the ruler with bar numbers and section blocks, a lane per part with
 // its clips, the automation lanes, the overview strip and the playhead. One canvas for everything but the playhead,
 // drawn again only when something changed; the page (main.ts) owns the state and hands it over as a `TimelineView`.
 import { type ArrangementTrack, type Lane, rulerStep, songBars, textOn } from '../shared/arrangement.ts';

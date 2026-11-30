@@ -1,6 +1,6 @@
 // Automation of sliders (DAW-9): lanes of breakpoints by cycle, how a take is merged into a lane, and the edits of the
 // Arrangement view. Pure. The song holds the lanes as code (autoCode.ts); the host records
-// (src/extension/automation.ts), the Arrangement view draws and edits (src/arrangement/main.ts). The JSON file of older
+// (src/extension/automation.ts), the Arrangement view draws and edits (src/arrangement/panel.ts). The JSON file of older
 // builds is only read, for its one-time import. See "Automation" in doc/ARCHITECTURE.md.
 import type { MixerModel } from './chains.ts';
 

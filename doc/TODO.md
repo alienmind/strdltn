@@ -85,6 +85,30 @@ it (one function holding 47 locals is not an improvement); replace the color lit
 `browser.css` by tokens when they are next touched; fix the 60 size warnings of `pnpm lint` file by file as files are
 touched; `noUncheckedIndexedAccess` (599 type errors today) after that.
 
+### Plan for 0.7.1 (decided by the maintainer on 2026-11-30)
+
+0.7.0's scope is frozen: what is built goes through the test pass, nothing new is added. 0.7.1 builds the Rack's component
+library out of the ideas of `doc/NEW_FEATURES.md` section 14, in this order. Each is one component named after its method
+(`doc/ARCHITECTURE.md` "Rack", "Adding a component"), with unit tests, a probe screenshot and an X check.
+
+| Order | Component | What | Why first |
+|---|---|---|---|
+| 1 | `begin` (Sampler) | Reuse the Library's waveform (`src/browser/waveform.ts`): its pure part (peaks, `.begin().end()` text) to `src/shared/`, the widget to `src/ui/` with an injected decoder, the Browser unchanged; a Rack card for begin, end, loop, loopBegin, loopEnd, speed, clip, cut with the part's sample and draggable handles that write the code | Reuses a piece that exists; samples are in most songs |
+| 2 | Shared drawings | An envelope curve, a wave picture, a transfer curve and a cycle/beat strip in `src/ui/`, used by the components below | Every later component needs one of them |
+| 3 | `adsr` curve | The envelope drawn above its knobs, corners draggable; the same curve in the filter's `lpenv` | Most-used card |
+| 4 | `sine` (modulated values) | A signal as an argument (`sine.range(...)`, `perlin`, `rand`) drawn as a small LFO with its band on the knob's arc, in place of "modulated"; shared with the Faders' LFO drawer | Today a modulated value is a dead knob |
+| 5 | `chord`, `scale` | The chord of each bar and its voicing on a small keyboard; the scale's notes lit on a keyboard, the song's `SCALE` when followed | Harmony is invisible in the Rack today |
+| 6 | `degradeBy`, `every` | Chance per step (sometimes, often, rarely...) and the cycles where a conditional function applies (every, firstOf, within, chunk) | Elektron-style trig conditions, very Strudel |
+| 7 | `arp`, `off` | Arpeggiator mode as note-order pictures; note echoes drawn offset | Live MIDI effects players know |
+| 8 | `compressor`, `duck` | Transfer curve with threshold and knee; the sidechain pump over a beat | Dynamics are guesswork today |
+| 9 | `shape` (saturator), `crush` | Waveshaping curve of the type (shape, distort, soft, hard, fold...); stair-step for crush and coarse | Live's Saturator and Redux |
+| 10 | `swing`, `fast`, `struct` | Groove grid, repeat/stretch bar, mask row | Rhythm cards |
+| 11 | `delay`, `room` drawings | Echo taps on a beat grid; reverb tail | Upgrade of built cards |
+| 12 | `fmi`, `wt`, `detune`, `penv`, `pan`, `orbit`, `midi` CCs, `_spectrum` | The rest of section 14 | As time allows |
+
+Also for 0.7.1: the leftovers of 0.7.0 in "Left" notes of `doc/ARCHITECTURE.md` (pads in `// @pads`, CC badges in map mode,
+MIDI latency measure, a placeholder panel for firmware parts that have not played), if the maintainer wants them.
+
 ### Batch B - Interactive Tools & Browser Power Features
 
 | ID | What | Pointer |

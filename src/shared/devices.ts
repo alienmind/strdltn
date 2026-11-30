@@ -49,6 +49,8 @@ export interface ViewDevice extends DeviceInfo {
 	color?: string;
 	/** Owning chain name in the song, when matched. */
 	chainName?: string;
+	/** Index of the owning chain in the song's parts (`readChains`), when matched: the Rack of that part shows the panel. */
+	chain?: number;
 }
 
 export type ToDevices =

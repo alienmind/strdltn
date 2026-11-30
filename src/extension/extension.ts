@@ -1,15 +1,8 @@
 import * as vscode from 'vscode';
-import { BROWSER_VIEW, type BrowserFilterState, type FromBrowser } from '../shared/browser';
-import { CATEGORIES } from '../shared/catalog';
+import { BROWSER_VIEW } from '../shared/browser';
 import { chooseInsertEdits, type InsertArgument } from '../shared/context';
 import { DROP_MIME, dropEdits } from '../shared/drop';
 import type { ClipHap, FromWebview, SoundInfo } from '../shared/protocol';
-import type { FromArrangement } from '../shared/arrangement';
-import type { Lfo } from '../shared/lfo';
-import type { FromMixer, MixerViewMode } from '../shared/mixer';
-import type { FromDevices, RackPageState } from '../shared/devices';
-import type { FilterSlope } from '../shared/filterCurve';
-import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
 import { FirmwareCache, FirmwareLibrary } from './firmware';
@@ -18,21 +11,19 @@ import { HotSwap } from './hotSwap';
 import { SynthsGallery } from './gallery';
 import { FirmwareScreen } from './screen';
 import { FirmwareMarket } from './market';
-import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type InstalledFirmware, midimapLoadEdit } from '../shared/firmware';
-import { labelEdit, readChains } from '../shared/chains';
+import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, midimapLoadEdit } from '../shared/firmware';
+import { labelEdit } from '../shared/chains';
 import { ArrangementView } from './arrangement';
 import { Automation } from './automation';
 import { ClipEditors } from './clips';
-import type { FromClip } from '../shared/clipView';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
 import { MidiBridge } from './midi';
-import { MidiExport, type MidiRenderResult } from './midiExport';
+import { MidiExport } from './midiExport';
 import { Fm1Flasher } from './fm1Flasher';
 import { NativeFm1Host } from './nativeFm1';
-import type { MidiPorts } from '../shared/midi';
 import { MixerView } from './mixer';
-import { RackHost, type RackWrite } from './rack';
+import { RackHost } from './rack';
 import { Place } from './surface';
 import { lf, lineColumn } from '../shared/sync';
 import { formatBytes, PackCache, type CacheUsage } from './packs';
@@ -41,269 +32,19 @@ import { saveAudio } from './render';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import { SnippetLibrary } from './snippets';
 import { WelcomeScreen } from './welcome';
-import { TutorialGame, type VerifyOutcome } from './tutorial';
+import { TutorialGame } from './tutorial';
 import { STAGES } from '../shared/levels';
-import type { TutorialAction, TutorialHud } from '../shared/tutorial';
+import type { TutorialHud } from '../shared/tutorial';
 import { VISUALS_VIEW, VisualsView } from './visuals';
+import { createApi, type StrdltnApi } from './api';
+
+export type { StrdltnApi };
 
 /** `git describe` of the checkout this bundle was built from. Set by scripts/build.mjs. */
 declare const __BUILD__: string;
 
 const EDITOR_VIEW_TYPE = 'strdltn.editor';
 
-/** What `activate` returns. Only the integration test in `src/test/` uses it. */
-export interface StrdltnApi {
-	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
-	/** What the status bar item shows, or undefined while it is hidden. */
-	status(): { text: string; tooltip: string } | undefined;
-	/** What the caches of the open workspace folders hold. */
-	packCache(): Promise<CacheUsage>;
-	/** The MIDI ports, and how many events the worker sent and how late. Undefined while no song used MIDI. */
-	midi(): Promise<{ ports?: MidiPorts; stats?: { sent: number; late: { p50: number; max: number } } }>;
-	/** How many sounds the list holds that is kept for the next start. */
-	rememberedSounds(): Promise<number>;
-	sounds(): SoundInfo[];
-	snippets(): string[];
-	/** The songs of the workspace, as paths from the workspace folder. */
-	files(): string[];
-	snippetDetails(): { name: string; folder: string; title: string; category?: string; fields: number; codeStartsWith: string }[];
-	/** How many items each category of the Browser holds. */
-	browserCounts(): Record<string, number>;
-	/** The ids of the items a filter gives, worked out in the host. */
-	browserFind(filter: Partial<BrowserFilterState>): string[];
-	/** The headings of a category in the Browser: the banks of Drums, the folders of Songs. */
-	browserGroups(category: BrowserFilterState['category']): string[];
-	/** Sets what the Browser shows, as a click in a tree would, and returns what it reports back. */
-	browserShow(filter: Partial<BrowserFilterState>, open?: string[]): Promise<unknown>;
-	/** What the Browser's page reported last: the filter, the counts, which panes are open. */
-	browserState(): unknown;
-	/** Opens and folds the Browser's panes and selects a row by item id (`menu`: and opens its right-click menu). For the pictures. */
-	browserStage(panes: Record<string, boolean>, select?: string, menu?: boolean): Promise<unknown>;
-	/** Opens or closes the Browser's Filter popup, and returns what the page reports. */
-	browserFilterPopup(open: boolean): Promise<unknown>;
-	/** Hands a message to the Strudel editor's host as if its page had sent it (a pointer coming in, for the drop relay). */
-	editorMessage(uri: vscode.Uri, message: FromWebview): Promise<boolean>;
-	/** Hands a message to the Mixer's host as if its page had sent it. */
-	mixerMessage(message: FromMixer): void;
-	/** What Music Controls were sent last: tempo, clock, sections, limiter. */
-	controls(): ControlsState | undefined;
-	/** The Welcome tab's auto-open state. */
-	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };
-	/** Runs the Welcome tab's start-up decision as a start outside a test host would; returns whether it opened. */
-	welcomeStartup(): boolean;
-	/** Whether the Faders, Devices, Arrangement and Visuals views are shown now (`strdltn.showPanels`). */
-	panelsShown(): boolean;
-	/** Handles a message as if the Browser had sent it: a click on a row, a color. */
-	browserMessage(message: FromBrowser): Promise<void>;
-	/** The previews the Browser played without the engine. */
-	browserPreviews(): string[];
-	/** The Mixer's model of the song in front. */
-	mixer(): ReturnType<MixerView['current']>;
-	/** The firmwares of the Library's Firmware category, and what the screen popup reports. */
-	firmware(): {
-		installed: InstalledFirmware[];
-		hub: number;
-		hubError?: string;
-		/** The ids under Available, in the Library's order. */
-		available: string[];
-		pictures: string[];
-		picturesMade: string[];
-		picturesFailed: string[];
-		installs: string[];
-		screen: ReturnType<FirmwareScreen['current']>;
-	};
-	/** Opens the screen popup of an installed firmware, as its button in the Library does. */
-	firmwareScreen(id: string | undefined): void;
-	/** The firmware copies the Devices view lists, the frames passed on, and what its page reports. */
-	devices(): ReturnType<DevicesView['current']>;
-	/** What strdltn::Arrangement shows: sections, lanes and clips, the last page report, the launches seen. */
-	arrangement(): ReturnType<ArrangementView['current']>;
-	/** Opens strdltn::Arrangement in a mode and returns what its page reports after it has drawn. */
-	arrangementShow(mode: 'arrangement' | 'session'): ReturnType<ArrangementView['show']>;
-	/** Hands a message to the Arrangement's host as if its page had sent it: a scene launch, a seek. */
-	arrangementMessage(message: FromArrangement): void;
-	/** Opens the clip editor of part `label` of a song, as its gutter button does, and returns what its page reports. */
-	clipOpen(uri: vscode.Uri, label: string, from?: number): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
-	/** Brings the clip tab of `label` to the front and returns what its page reports. */
-	clipShow(label: string): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
-	/** What the open clip tabs show: the model, the line of the part, the writes and the last refusal. */
-	clips(): ReturnType<ClipEditors['current']>;
-	/** Hands a message to a clip tab's host as if its page had sent it (an edit), and waits for the write. */
-	clipMessage(label: string, message: FromClip): Promise<boolean>;
-	clipCloseAll(): void;
-	/**
-	 * Render to .mid without asking: the whole song (`part` undefined) or one part by its engine label (`$lead`, `$#0`),
-	 * `cycles` from the start, replacing a file that is there. Returns where it wrote and what the tracks hold.
-	 */
-	midiRender(uri: vscode.Uri, part: string | undefined, cycles: number): Promise<MidiRenderResult>;
-	/**
-	 * MIDI bytes as if a MIDI input named `port` had sent them (`[0x90, 60, 100]`), through the same path as a real
-	 * input, so a clip recording hears them. Works without the MIDI worker or any hardware.
-	 */
-	midiInject(port: string, bytes: number[]): void;
-	/** Record Automation on or off (toggles without `on`), as its button in Music Controls. */
-	automationRecord(on?: boolean): void;
-	/**
-	 * The automation of a song, after its file was read and every write landed: the file's text, the lanes as the
-	 * Arrangement view gets them, and the echoes of playback (the value the engine took, the cycle it was meant for, the
-	 * value of the lane there, and how far ahead of the engine's clock it arrived).
-	 */
-	automation(uri: vscode.Uri): Promise<ReturnType<Automation['current']>>;
-	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
-	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
-	/** Moves a fader of the Mixer, as a drag would. For the test. */
-	mixerSlider(index: number, value: string): void;
-	/** Floats the Mixer (in a new window when `window`) or docks it. Returns the place and how many pages it has had. */
-	mixerPlace(where: 'float' | 'tab' | 'dock'): Promise<{ floating: boolean; pages: number }>;
-	/** M, S or G of a chain, as a click sends it. */
-	mixerToggle(chain: number, button: 'mute' | 'solo' | 'gain' | 'scope'): Promise<void>;
-	/** The BPM box: a number, or undefined as a double click. */
-	mixerTempo(bpm: number | undefined): Promise<void>;
-	/** A sidechain cable dropped on a strip, or pulled off onto nothing. */
-	mixerCable(from: number, drop: { to: number; move?: number } | { orbit: number }): Promise<void>;
-	/** Puts the editor's cursor on a chain of the Mixer's song. */
-	mixerReveal(chain: number): void;
-	/** Shows ALL, CHAINS or MIDI in the Faders view, and returns what its page reports once it shows it. */
-	mixerView(view: MixerViewMode): ReturnType<MixerView['showView']>;
-	/**
-	 * The MIDI routing of the song in front: `routes` (`chain`, `name`, `port`, `channel`, `line` = the part's text),
-	 * `devices` (`key` = `port#channel`, `port`, `channel`, `chains` by name, `inCode`, `notes` = note ons sent), `lfos`
-	 * (`index`, `chain`, `call`, `shape`, `period`, `min`, `max`, `source`, `text`), `midiAvailable`, `ports`, and
-	 * `page`: what the page drew (`view`, `devices` with `cables`, `midiCables`, `midiNote`, `macros`, `macrosMapped`,
-	 * `snapshots`, `snapshotsFilled`, `lfos`).
-	 */
-	mixerRouting(): ReturnType<MixerView['routingState']>;
-	/** A purple cable from part `chain` dropped on the strip of `to`, or pulled off onto nothing (`to` undefined). */
-	mixerMidiRoute(chain: number, to: { port: string; channel: number } | undefined): Promise<void>;
-	/** `+ device`: a MIDI strip for a port and channel, or (`remove`) one no part uses taken away. */
-	mixerMidiDevice(port: string, channel: number, remove?: boolean): void;
-	/**
-	 * The LFO drawer: `{ slider, chain? }` with an LFO applies it to that slider (where part `chain` uses it, every use
-	 * without one); `{ lfo }` with an LFO changes LFO number `lfo` (`readLfos` order), without one removes it.
-	 */
-	mixerLfo(target: { slider: number; chain?: number } | { lfo: number }, lfo?: Lfo): Promise<void>;
-	/** A macro: `{ map: slider }` adds or takes off a slider (Map mode), `{ value }` turns it (0 to 1), `{ key, min?, max?, remove? }` edits a mapping, `{ name }` renames it. */
-	mixerMacro(macro: number, action: { map: number } | { value: number } | { key: string; min?: number; max?: number; remove?: boolean } | { name: string }): void;
-	/** A snapshot slot: store, recall or clear. */
-	mixerSnapshot(slot: number, action: 'store' | 'recall' | 'clear'): void;
-	/** Morph toward snapshot `slot`, `amount` from 0 to 1. */
-	mixerMorph(slot: number, amount: number): void;
-	/**
-	 * The macros and snapshots of the song in front, once the project file is written: `song` (path), `macros`
-	 * (`name`, `value`, `mappings` of `key`, `min`, `max`), `snapshots` (`values` by slider name, or null), `values`
-	 * (every slider now, by name), `keys` (slider names in index order), `stored` (the song's entry in strdltn.index.json).
-	 */
-	mixerPerformance(): ReturnType<MixerView['performanceState']>;
-	/** Takes the song in front out of strdltn.index.json. */
-	mixerPerformanceClear(): Promise<void>;
-	/** Puts the cursor of the song in front on the first place `text` is written. For the video's capture. */
-	revealText(text: string): Promise<boolean>;
-	/** Sends MIDI bytes to an output now: the video's capture plays a controller through a loopback port. */
-	midiSend(port: string, bytes: number[]): Promise<boolean>;
-	/** The remote sample packs seen so far and whether they are in the cache. */
-	packs(): { source: string; files: number; complete: boolean; note?: string }[];
-	/**
-	 * Sound hot-swap (UX-4). `hotSwap` locks: at `offset` (of the `\n` text) of the song `uri`, or at the cursor of the
-	 * song in front, as `strdltn.hotSwap` does. Every call returns `hotSwapState()`: `active`, `kind` ('sound' | 'bank'),
-	 * `label`, `word`, `bank`, `original` ({word, bank}), `candidates` (count), `index`, `current` (item id), `line`
-	 * (the text of the token's line now), `steps`, `undoDepth` (Undo steps of Music Controls for the song).
-	 */
-	hotSwap(uri?: vscode.Uri, offset?: number): Promise<ReturnType<HotSwap['state']>>;
-	/** Up (-1) or Down (+1), as the keys in the Browser; waits for the edit. */
-	hotSwapStep(delta: number): Promise<ReturnType<HotSwap['state']>>;
-	/** Enter (`keep` true) or Escape. */
-	hotSwapEnd(keep: boolean): Promise<ReturnType<HotSwap['state']>>;
-	hotSwapState(): ReturnType<HotSwap['state']>;
-	/** `strdltn.newTrack` without the inline rename: the new file's `uri`, Browser `path` and item `id`, and its `text`. */
-	newTrack(group?: string): Promise<{ uri: string; path?: string; id?: string; text: string } | undefined>;
-	/** Renames a song or snippet row (`id`, as `song:<path>`) to `name` (`.strudel` added): the new `uri` and `path`, or `error`. */
-	songRename(id: string, name: string): Promise<{ uri: string; path?: string } | { error: string }>;
-	/** Deletes a song or snippet row without asking (to the trash where there is one). */
-	songDelete(id: string): Promise<boolean>;
-	/** The Places of `strdltn.browser.folders` as the Browser found them: `label`, `uri`, `setting`. */
-	songPlaces(): { label: string; uri: string; setting: string }[];
-	/**
-	 * A parameter of the first running copy of firmware `id` (by index, id or name), as the Devices view last got it:
-	 * `key`, `engine`, `index`, `value` (from the last frame; frames come while a panel draws), `midiIn` (MIDI messages
-	 * routed to the copy by `.midi("vibefm1:<id>")`).
-	 */
-	firmwareParam(id: string, param: string | number): ReturnType<DevicesView['param']>;
-	/** "Insert slider" on a knob of that parameter, at `value`: the constant's `name` and the part's `line` after, or `error`. */
-	firmwareInsertSlider(id: string, param: string | number, value: number): Promise<{ name: string; line: string } | { error: string }>;
-	/** What firmwares read from and wrote to `.strdltn/firmware-store/` in this session: `reads` ({id, files}), `writes` ({id, name, bytes}). */
-	firmwareStore(): { reads: { id: string; files: string[] }[]; writes: { id: string; name: string; bytes: number | null }[] };
-	/** What the global firmware cache holds: `files`, `bytes`. */
-	firmwareCacheUsage(): Promise<{ files: number; bytes: number }>;
-	/** `strdltn.clearFirmwareCache` without its confirmation: `before`, `after` ({files, bytes}), and the parts `kept`. */
-	firmwareCacheClear(): Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }>;
-	/**
-	 * The tutorial game (#6d). `tutorialOpen` opens stage `id` (`1-1`) as `tutorial/<id>.strudel` in the Strudel editor,
-	 * from its starter when the file is missing or `reset`, and waits until its page is ready: the file's `uri` and `text`.
-	 */
-	tutorialOpen(id: string, reset?: boolean): Promise<{ uri: string; text: string } | undefined>;
-	/**
-	 * Verify of the stage file `uri` without playing it: `stage`, `passed`, `result` (`passed`, `results` of `label`,
-	 * `ok`, `message`, `line`, and `failed`), `points` (on the first pass), `score`, `streak`, `error` (the engine's).
-	 */
-	tutorialVerify(uri: vscode.Uri): Promise<VerifyOutcome | undefined>;
-	/** A HUD button (`hint`, `next`, `retry`, `hardcore`, `sfx`; `verify` as above) on the stage file `uri`; returns `tutorialState(uri)`. */
-	tutorialAction(uri: vscode.Uri, action: TutorialAction): Promise<ReturnType<TutorialGame['state']>>;
-	/** Hardcore on or off for every stage; `parSeconds` replaces every stage's par time (0 gives them back). Starts the clock of the open stage `uri`. */
-	tutorialHardcore(on: boolean, parSeconds?: number, uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
-	/**
-	 * `progress` (what globalState keeps: `score`, `streak`, `bestStreak`, `hardcoreStreak`, `hardcore`, `sfx`, `stages`
-	 * by id with `stars`, `best`, `bestSeconds`, `hardcore`, `passes`), and for a stage file `uri`: `stage`, `attempt`
-	 * (`fails`, `hints`, `passed`, `deadline`, `parSeconds`, `timedOut`), `hud` (what the host sent the page) and `view`
-	 * (what the page drew: `wash` 'fail' | 'pass' | 'none', `message`, `line`, `collapsed`, `secondsLeft`, `sfx`).
-	 * `files`: the stage files of this session.
-	 */
-	tutorialState(uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
-	/** Forgets the progress in globalState and every attempt. The files stay. */
-	tutorialReset(): Promise<void>;
-	/**
-	 * The Rack of the Devices view (UX-7, UX-8), for the song in front of the Faders view: `song`, `part` (its name),
-	 * `rack` (`chain`, `name`, `cards` with `id`, `kind`, `title`, `section`, `bypassed`, `calls` and `params` of `name`,
-	 * `kind` 'slider' | 'literal' | 'modulated' | 'text' | 'missing', `value`, `slider`, `min`, `max`; `filter`;
-	 * `addable`), `page` (what the page drew: `cards`, `curve` with each band's dB at its cutoff, `spectrumFrames`,
-	 * `spectrumNonzero`), `spectrum` (`on`, `label`, `frames` passed to the page, `nonzero` bands of the last) and
-	 * `lastWrite` (`action`, `line` = the part's text after it, or `refused`).
-	 */
-	rack(): ReturnType<RackHost['current']>;
-	/** Makes part `part` (index, name or label) of song `song` (a uri string or a vscode.Uri) the Rack's part. */
-	rackSelect(song: string | vscode.Uri, part: number | string): Promise<ReturnType<RackHost['current']>>;
-	/** A knob of card `card` (`lowpass`, `p0`) turned to `value`: `move` moves a slider live, `end` (the default) writes. */
-	rackKnob(card: string, param: string, value: number, phase?: 'move' | 'end'): Promise<RackWrite | undefined>;
-	/** Several knobs in one gesture, as the filter curve's node writes cutoff and Q. */
-	rackKnobs(changes: { card: string; param: string; value: number }[], phase?: 'move' | 'end'): Promise<RackWrite | undefined>;
-	rackPin(card: string, param: string): Promise<RackWrite | undefined>;
-	rackBypass(card: string): Promise<RackWrite | undefined>;
-	/** The pattern FX cards in a new order, by id. */
-	rackOrder(order: string[]): Promise<RackWrite | undefined>;
-	/** `+ Add effect` of a kind (`distort`, `rev`); `values` sets the first knobs, as the curve's double click does. */
-	rackAdd(kind: string, values?: Record<string, number>): Promise<RackWrite | undefined>;
-	rackSlope(slope: FilterSlope): Promise<RackWrite | undefined>;
-	/** The filter curve as the host computes it: `spec`, 64 `points` ({freq, db}), `atCutoff` ({type, freq, db}). */
-	rackCurve(): ReturnType<RackHost['curve']>;
-	/** The spectrum on or off, as the page asks for it while the curve is shown. Returns `rack().spectrum`. */
-	rackSpectrum(on: boolean): ReturnType<RackHost['current']>['spectrum'];
-	/** Any message of the Rack's page, as the page sends it. */
-	rackMessage(message: FromDevices): Promise<RackWrite | undefined>;
-	/** What the Rack's page drew last. */
-	rackPage(): RackPageState | undefined;
-	/**
-	 * The `stack(...)` groups of the song in front (#6b): `stacks` (`index`, `chain`, `member`, `from`, `to`,
-	 * `members`), `members` (`index`, `chain`, `parent`, `stack`, `name`, `muted`, `mutable`, `orbit`, `gain`,
-	 * `controls`, `text`) and `page` (the groups the Faders view drew: `name`, `open`, `members` with `name`,
-	 * `muted`, `mutable`, `open`, `faders`, `cables`).
-	 */
-	mixerStacks(): ReturnType<MixerView['stacksState']>;
-	/** M or S of member `member` (`StackMember.index`), as its button sends it. */
-	mixerMember(member: number, button: 'mute' | 'solo'): Promise<void>;
-	/** Unfolds the named stack groups of the Faders view (and members, as `<part>/<member index>`), folds the others. */
-	mixerGroups(open: string[]): Promise<ReturnType<MixerView['stacksState']>>;
-	previewSounds(): boolean;
-	identity: string;
-}
 
 export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const output = vscode.window.createOutputChannel('strdltn');
@@ -1621,224 +1362,41 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	);
 	welcome.maybeShowOnStartup();
 
-	return {
-		sessions: () =>
-			[...sessions].map((s) => ({ mode: s.mode, uri: s.document.uri.toString(), started: s.started, error: s.error, logs: [...s.logs] })),
-		status: () => (statusVisible ? { text: status.text, tooltip: String(status.tooltip ?? '') } : undefined),
-		packCache: () => packs.usage(workspaceUris()),
-		midi: async () => ({ ports: await midi.listPorts(), stats: await midi.stats() }),
-		rememberedSounds: async () => {
-			await remembering;
-			return (await readSounds()).length;
-		},
-		sounds: () => browser.allSounds(),
-		snippets: () => snippets.all().map((snippet) => snippet.name),
-		files: () => songs.all(),
+	return createApi({
+		arrangement,
+		automation,
+		browser,
+		clips,
+		devices,
+		firmwareLibrary,
+		firmwareStore,
+		hotSwap,
+		market,
+		midi,
+		midiExport,
+		mixer,
+		mixerPlace,
+		packs,
+		rack,
+		screen,
+		sessions,
+		snippets,
+		songs,
+		status,
+		tutorial,
+		welcome,
 		identity,
-		snippetDetails: () =>
-			snippets.all().map((s) => ({ name: s.name, folder: s.folder, title: s.title, category: s.category, fields: s.fields.length, codeStartsWith: s.code.slice(0, 40) })),
-		browserCounts: () => Object.fromEntries(CATEGORIES.map(({ id }) => [id, browser.find({ category: id }).length])),
-		browserFind: (filter) => browser.find(filter).map((item) => item.id),
-		browserGroups: (category) => [...new Set(browser.find({ category }).map((item) => item.group))].sort(),
-		browserShow: async (filter) => {
-			await vscode.commands.executeCommand(`${BROWSER_VIEW}.focus`);
-			// A view opened for the first time needs a moment before it takes messages.
-			for (let i = 0; i < 20 && !browser.state(); i++) await new Promise((resolve) => setTimeout(resolve, 250));
-			browser.show({ group: undefined, ...filter });
-			// The webview reports what it shows after it has drawn.
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			return browser.state();
-		},
-		browserMessage: (message) => browser.handle(message),
-		browserState: () => browser.state(),
-		browserStage: async (panes, select, menu) => {
-			browser.stage({ panes, select, menu });
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			return browser.state();
-		},
-		browserFilterPopup: async (open) => {
-			browser.stage({ filterOpen: open });
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			return browser.state();
-		},
-		editorMessage: async (uri, message) => {
-			const session = [...sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString());
-			if (!session) return false;
-			await session.receive(message);
-			return true;
-		},
-		mixerMessage: (message) => mixer.receive(message),
-		controls: () => mixer.lastControls,
-		welcome: () => ({ dismissed: welcome.dismissed, shown: welcome.shown, wouldAutoShow: welcome.wouldAutoShow() }),
-		welcomeStartup: () => welcome.startup(false),
+		context,
+		clearFirmwareCache,
+		frontEditor,
+		hotSwapAtCursor,
+		readSounds,
+		revealOffset,
+		workspaceUris,
 		panelsShown: () => panelsShown,
-		browserPreviews: () => [...browser.previews],
-		mixer: () => mixer.current(),
-		devices: () => devices.current(),
-		arrangement: () => arrangement.current(),
-		arrangementShow: (mode) => arrangement.show(mode),
-		arrangementMessage: (message) => arrangement.receive(message),
-		clipOpen: async (uri, label, from) => {
-			const document = await vscode.workspace.openTextDocument(uri);
-			const model = readChains(lf(document.getText()));
-			if ('error' in model) return undefined;
-			const chain = model.chains.findIndex((c) => c.label === label);
-			if (chain < 0 || !clips.open(document, chain, from)) return undefined;
-			return clips.show(label);
-		},
-		clipShow: (label) => clips.show(label),
-		clips: () => clips.current(),
-		clipMessage: (label, message) => clips.receive(label, message),
-		clipCloseAll: () => clips.closeAll(),
-		midiRender: async (uri, part, cycles) => midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
-		midiInject: (port, bytes) => midi.inject(port, bytes),
-		automationRecord: (on) => automation.setArmed(on ?? !automation.armed),
-		automation: async (uri) => {
-			const document = await vscode.workspace.openTextDocument(uri);
-			await automation.settled(document);
-			return automation.current(document);
-		},
-		firmware: () => ({
-			installed: firmwareLibrary.all(),
-			hub: market.hub.all().length,
-			hubError: market.hub.error,
-			available: market.availableIds(),
-			pictures: Object.keys(market.previews.all()),
-			picturesMade: [...market.previews.made],
-			picturesFailed: [...market.previews.failed],
-			installs: [...market.installed],
-			screen: screen.current(),
-		}),
-		firmwareScreen: (id) => (id ? void screen.show(id) : screen.close()),
-		mixerShow: async (unfold) => {
-			if (!mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
-			return mixer.show(unfold);
-		},
-		mixerSlider: (index, value) => mixer.moveSlider(index, value),
-		mixerToggle: (chain, button) => mixer.toggle(chain, button),
-		mixerTempo: (bpm) => mixer.setTempo(bpm),
-		mixerCable: (from, drop) => mixer.cable(from, drop),
-		mixerReveal: (chain) => mixer.revealChain(chain),
-		mixerView: async (view) => {
-			if (!mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
-			return mixer.showView(view);
-		},
-		mixerRouting: () => mixer.routingState(),
-		mixerMidiRoute: (chain, to) => mixer.edit(to ? { type: 'midiRoute', chain, port: to.port, channel: to.channel } : { type: 'unmidi', chain }),
-		mixerMidiDevice: (port, channel, remove) => mixer.device(port, channel, remove),
-		mixerLfo: (target, lfo) => {
-			if ('slider' in target) return lfo ? mixer.edit({ type: 'lfo', slider: target.slider, chain: target.chain, lfo }) : Promise.resolve();
-			return mixer.edit({ type: 'lfoEdit', index: target.lfo, lfo });
-		},
-		mixerMacro: (macro, action) => {
-			if ('map' in action) mixer.mapMacro(macro, action.map);
-			else if ('value' in action) mixer.turnMacro(macro, action.value);
-			else mixer.editMacro(macro, action);
-		},
-		mixerSnapshot: (slot, action) => mixer.snapshot(slot, action),
-		mixerMorph: (slot, amount) => mixer.morph(slot, amount),
-		mixerPerformance: () => mixer.performanceState(),
-		mixerPerformanceClear: () => mixer.forgetPerformance(),
-		rack: () => rack.current(),
-		rackSelect: async (song, part) => {
-			// A uri string (file:///..., vscode-remote://...) or a plain path.
-			const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? vscode.Uri.parse(song) : vscode.Uri.file(song)) : song;
-			const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString()) ?? (await vscode.workspace.openTextDocument(uri));
-			rack.select(document, part);
-			rack.refresh();
-			return rack.current();
-		},
-		rackKnob: (card, param, value, phase) => rack.handle({ type: 'rackKnob', changes: [{ card, param, value }], phase: phase ?? 'end' }),
-		rackKnobs: (changes, phase) => rack.handle({ type: 'rackKnob', changes, phase: phase ?? 'end' }),
-		rackPin: (card, param) => rack.handle({ type: 'rackPin', card, param }),
-		rackBypass: (card) => rack.handle({ type: 'rackBypass', card }),
-		rackOrder: (order) => rack.handle({ type: 'rackOrder', order }),
-		rackAdd: (kind, values) => rack.handle({ type: 'rackAdd', kind, values }),
-		rackSlope: (slope) => rack.handle({ type: 'rackSlope', slope }),
-		rackCurve: () => rack.curve(),
-		rackSpectrum: (on) => {
-			void rack.handle({ type: 'rackSpectrum', on });
-			return rack.current().spectrum;
-		},
-		rackMessage: (message) => rack.handle(message),
-		rackPage: () => rack.current().page,
-		mixerStacks: () => mixer.stacksState(),
-		mixerMember: (member, button) => mixer.toggleMember(member, button),
-		mixerGroups: async (open) => {
-			await mixer.showGroups(open);
-			return mixer.stacksState();
-		},
-		revealText: async (text) => {
-			const session = frontEditor() ?? [...sessions].find((s) => s.panel.visible);
-			if (!session) return false;
-			const offset = lf(session.document.getText()).indexOf(text);
-			if (offset < 0) return false;
-			await revealOffset(session.document, offset);
-			return true;
-		},
-		midiSend: (port, bytes) => midi.sendNow(port, bytes),
-		mixerPlace: async (where) => {
-			if (where === 'dock') await mixerPlace.dock();
-			else await mixerPlace.float(where === 'float');
-			return { floating: mixerPlace.floating, pages: mixer.pages };
-		},
-		packs: () => packs.list(),
-		hotSwap: async (uri, offset) => {
-			if (uri && offset !== undefined) await hotSwap.start(await vscode.workspace.openTextDocument(uri), offset);
-			else await hotSwapAtCursor();
-			return hotSwap.state();
-		},
-		hotSwapStep: async (delta) => {
-			await hotSwap.step(delta);
-			return hotSwap.state();
-		},
-		hotSwapEnd: async (keep) => {
-			await hotSwap.end(keep);
-			return hotSwap.state();
-		},
-		hotSwapState: () => hotSwap.state(),
-		newTrack: async (group) => {
-			const made = await browser.newTrack(group, false);
-			if (!made) return undefined;
-			return { uri: made.uri.toString(), path: made.path, id: made.id, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(made.uri)) };
-		},
-		songRename: async (id, name) => {
-			const result = await browser.renameFile(id, name);
-			return 'error' in result ? result : { uri: result.uri.toString(), path: result.path };
-		},
-		songDelete: (id) => browser.deleteFile(id, false),
-		songPlaces: () => songs.places().map((place) => ({ label: place.label, uri: place.uri.toString(), setting: place.setting })),
-		firmwareParam: (id, param) => devices.param(id, param),
-		firmwareInsertSlider: async (id, param, value) => {
-			const found = devices.param(id, param);
-			if (!found || found.index < 0) return { error: 'no such device or parameter' };
-			return devices.insertSlider(found.engine, found.key, found.index, value);
-		},
-		firmwareStore: () => ({ reads: [...firmwareStore.reads], writes: [...firmwareStore.writes] }),
-		firmwareCacheUsage: () => market.previews.usage(),
-		firmwareCacheClear: () => clearFirmwareCache(false),
-		tutorialOpen: async (id, reset) => {
-			const uri = await tutorial.open(id, { reset });
-			if (!uri) return undefined;
-			for (let i = 0; i < 300 && ![...sessions].some((s) => s.document.uri.toString() === uri.toString() && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-			return { uri: uri.toString(), text: lf((await vscode.workspace.openTextDocument(uri)).getText()) };
-		},
-		tutorialVerify: async (uri) => tutorial.verify(await vscode.workspace.openTextDocument(uri)),
-		tutorialAction: async (uri, action) => {
-			const document = await vscode.workspace.openTextDocument(uri);
-			await tutorial.action(document, action);
-			return tutorial.state(document);
-		},
-		tutorialHardcore: (on, parSeconds, uri) => {
-			const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
-			const stage = document && tutorial.stageOf(document);
-			tutorial.setHardcore(on, stage, parSeconds ?? 0);
-			return tutorial.state(document);
-		},
-		tutorialState: (uri) => tutorial.state(uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())),
-		tutorialReset: () => tutorial.resetProgress(),
-		previewSounds:() => context.globalState.get('strdltn.previewSounds', true),
-	};
+		statusVisible: () => statusVisible,
+		remembering: () => remembering,
+	});
 }
 
 export function deactivate(): void {}

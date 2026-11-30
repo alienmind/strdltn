@@ -3,7 +3,7 @@
 // once for all of them.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
 import { el } from '../ui/dom.ts';
-import { RackPanel } from './rack.ts';
+import { type CardFolds, RackPanel } from './rack.ts';
 
 export class RackStack {
 	readonly root = el('div', 'racks');
@@ -16,6 +16,7 @@ export class RackStack {
 	constructor(
 		private readonly post: (message: FromDevices) => void,
 		private readonly changed: () => void,
+		private readonly folds: CardFolds,
 	) {
 		this.root.hidden = true;
 	}
@@ -42,6 +43,8 @@ export class RackStack {
 		if (more) this.root.appendChild(this.more);
 		else this.more.remove();
 		this.root.hidden = !views.length;
+		// Several Racks: each one shorter, so they fit on screen together.
+		this.root.classList.toggle('multi', views.length > 1);
 		this.followSpectrum();
 	}
 
@@ -66,7 +69,7 @@ export class RackStack {
 	}
 
 	private add(chain: number): RackPanel {
-		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed);
+		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds);
 		this.panels.set(chain, panel);
 		return panel;
 	}

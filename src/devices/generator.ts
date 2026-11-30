@@ -43,6 +43,7 @@ export function generatorCards(generator: Generator, handlers: GeneratorHandlers
 
 function notesCard(generator: Extract<Generator, { kind: 'melody' }>, handlers: GeneratorHandlers): HTMLElement {
 	const { node, head } = card('Notes', 'notes');
+	node.dataset.card = 'notes';
 	expandButton(head, handlers, 'piano roll');
 	const box = node.appendChild(el('div', 'notes-box'));
 	const canvas = box.appendChild(el('canvas', 'notes-picture'));
@@ -74,6 +75,7 @@ function drawNotes(canvas: HTMLCanvasElement, generator: Extract<Generator, { ki
 
 function drumRackCard(generator: Extract<Generator, { kind: 'drums' }>, handlers: GeneratorHandlers): HTMLElement {
 	const { node, head } = card('Drum Rack', 'drum-rack');
+	node.dataset.card = 'drum-rack';
 	const bank = head.appendChild(el('button', 'tool bank-button', generator.bank ?? 'no drum machine'));
 	bank.title = generator.editable ? 'Pick another drum machine that has these sounds: writes .bank("...")' : 'The part is built by code';
 	bank.disabled = !generator.editable;
@@ -106,6 +108,7 @@ function pad(row: DrumGeneratorRow | undefined, handlers: GeneratorHandlers | un
 
 function euclidCard(row: DrumGeneratorRow, handlers: GeneratorHandlers): HTMLElement {
 	const { node, head } = card('Euclid', 'euclid');
+	node.dataset.card = `euclid-${row.sound}`;
 	expandButton(head, handlers, 'step sequencer and its Euclid ring');
 	const ring = row.euclid;
 	const body = node.appendChild(el('div', 'euclid-body'));

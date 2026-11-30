@@ -37,10 +37,13 @@ const GROUP_TOOLBAR_THRESHOLD = 8;
 interface Saved {
 	/** Panels folded, by `<id>@<orbit>`: the same firmware on the same orbit stays folded in the next song or session. */
 	folded: string[];
+	/** Rack cards folded to a slice, by `<part>/<card>`. */
+	cardsFolded?: string[];
 }
 const saved = (vscode.getState() as Saved | undefined) ?? { folded: [] };
 const folded = new Set(saved.folded);
-const keep = () => vscode.setState({ folded: [...folded] } satisfies Saved);
+const cardsFolded = new Set(saved.cardsFolded ?? []);
+const keep = () => vscode.setState({ folded: [...folded], cardsFolded: [...cardsFolded] } satisfies Saved);
 
 
 /** A firmware parameter's knob. While the hand holds it, a frame's value does not pull it back (`control.held`). */
@@ -65,7 +68,13 @@ const app = document.getElementById('app')!;
 const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with s("vibefm1:<id>") shows its device here while it plays.'));
 const row = app.appendChild(el('div', 'panels'));
 // The Racks sit first in the row, before the firmware panels: each part's whole chain, of which a firmware is one device.
-const rack = new RackStack(post, () => report());
+const rack = new RackStack(post, () => report(), {
+	has: (key) => cardsFolded.has(key),
+	toggle: (key) => {
+		if (!cardsFolded.delete(key)) cardsFolded.add(key);
+		keep();
+	},
+});
 // The clip editor of a part, over the whole view while it is open.
 const clip = new ClipOverlay(app, post);
 row.appendChild(rack.root);

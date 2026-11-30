@@ -24,6 +24,12 @@ const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
 /** A plain number written this long after the last wheel notch: one edit for a burst of notches. */
 const WHEEL_PAUSE = 150;
 
+/** Which cards are folded to a slice, by `<part>/<card>`: view state the page keeps, not code. */
+export interface CardFolds {
+	has(key: string): boolean;
+	toggle(key: string): void;
+}
+
 interface KnobView {
 	card: RackCard;
 	param: RackParam;
@@ -56,6 +62,7 @@ export class RackPanel {
 	constructor(
 		private readonly post: (message: FromDevices) => void,
 		private readonly changed: () => void,
+		private readonly folds: CardFolds,
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
@@ -190,6 +197,7 @@ export class RackPanel {
 			}
 			if (!first) row.appendChild(el('span', 'rack-arrow', '\u2192'));
 			row.appendChild(node);
+			this.foldable(node, `${view.name}/${node.dataset.card ?? node.className}`);
 		};
 		if (view.generator) {
 			const handlers = { expand: () => this.post({ type: 'rackExpand' }), pad: (sound: string) => this.post({ type: 'rackPad', sound }), bank: () => this.post({ type: 'rackBank' }) };
@@ -206,6 +214,28 @@ export class RackPanel {
 		if (!filterPlaced) place(this.filterDevice(view), 'audio');
 		// Every Rack ends on a scope: the part's own `_scope()` card, or an Output card when it has none.
 		if (!this.scope) place(this.outputCard(), 'other');
+	}
+
+	/**
+	 * A card folds to a vertical slice with its name, as a device of Live does: by the arrow in its head or a double
+	 * click on the head. The fold is kept per part and card.
+	 */
+	private foldable(node: HTMLElement, key: string): void {
+		const head = node.querySelector<HTMLElement>(':scope > .card-head');
+		if (!head) return;
+		const fold = el('button', 'card-fold');
+		fold.title = 'Fold to a slice, or unfold (double-click the title does the same)';
+		head.prepend(fold);
+		node.classList.toggle('collapsed', this.folds.has(key));
+		const toggle = () => {
+			this.folds.toggle(key);
+			node.classList.toggle('collapsed', this.folds.has(key));
+		};
+		fold.addEventListener('click', toggle);
+		head.addEventListener('dblclick', (event) => {
+			if ((event.target as HTMLElement).closest('button:not(.card-fold)')) return;
+			toggle();
+		});
 	}
 
 	private outputCard(): HTMLElement {

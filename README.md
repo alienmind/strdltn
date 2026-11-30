@@ -360,15 +360,18 @@ browser.
   `midimaps()` and `defaultmidimap()` name the CCs. The Library's MIDI category lists your
   devices; a click types `.midi('name')` or `midin('name')`. See `examples/09-midi-out.strudel`.
   To see what a controller sends, run "strdltn: Show MIDI messages in the Output": every
-  message in and out shows in Output > strdltn.
+  message in and out shows in Output > strdltn. MIDI support is a native module that the
+  extension does not ship: the first song that uses MIDI, the MIDI menu of a Rack, or
+  "strdltn: Download MIDI support..." offers it, and a warning shows where it comes from (the
+  npm registry) before anything is downloaded. Accept only if you trust that URL.
 - **Line actions (`M` / `S` / `C`)** left of the line numbers in the Strudel editor: click
   `M` to mute a chain, `S` to solo it, or `C` (MIDI Capture) on any `slider(...)` line to
   map a physical MIDI knob, each with hover tooltips. A fourth button on a melody or drum
   part opens its piano roll or step sequencer.
 - **Native FM-1 emulation (`fm1-live`):** click **Run Native** on **SHRUB** (with your own
   `SHRUB.fwsc`) or any `.fwsc` firmware to run it natively at 240 MHz JIT on Windows, macOS
-  (Apple Silicon), and Linux - with platform-specific `.vsix` bundles built in GitHub
-  Actions.
+  (Apple Silicon), and Linux. The extension does not ship `fm1-live`: the first click
+  asks to download it from the fm1-emu GitHub release, with a warning that shows the URL.
 - VS Code's keys in the Strudel editor: Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a
   line, Ctrl+D selects the next match, Ctrl+Shift+L every match. Change them in Keyboard
   Shortcuts under `strdltn.editor.*`.

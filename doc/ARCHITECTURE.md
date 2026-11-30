@@ -71,7 +71,9 @@ extension host (Node, may be remote)          webview (browser)
 | `src/shared/protocol.ts` | Message types and `diffText`, used by both sides. |
 | `src/webview/main.ts` | Creates `StrudelMirror`, syncs text, handles play and stop, fills the stage dock. |
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
-| `src/extension/nativeFm1.ts` | Manages native `fm1-live` JIT binary download/bundling and child-process execution for `.fwsc` firmwares |
+| `src/extension/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native downloads") |
+| `src/extension/download.ts` | `askAndDownload`: the modal warning before any download of a third-party binary, then the download and its check. See "Native downloads" |
+| `src/extension/midiNative.ts`, `midiLoader.ts` | MIDI support on request: the download of `@julusian/midi`'s binary, the command `strdltn.midi.download`, the offer when a song uses MIDI, and the loader the workers use. Pure parts in `src/shared/midiNative.ts` and `tar.ts`, tests beside them |
 | `src/extension/fm1Flasher.ts`, `fm1-flash-worker.ts` | Experimental USB-MIDI SysEx firmware flasher for M-VAVE FM-1 hardware (`strdltn.experimental.fm1Flash`, off by default) |
 | `src/shared/lineActions.ts` | Shared `M` / `S` / `C` line-control model aligned across both the Strudel editor gutter and the native VS Code editor, and the clip button of a melody or drum part |
 | `src/extension/clips.ts`, `src/clip/` | strdltn::Clip, the piano roll and step sequencer tab of one part. Pure logic in `src/shared/clip.ts`, `mini.ts`, `euclid.ts`, `pianoroll.ts`, `steps.ts`. Built as `dist/clip.js`. See "Clip editors" |
@@ -2744,7 +2746,7 @@ the runner takes a screenshot with `Page.captureScreenshot` and writes
 (`src/shared/workspace.ts`, `src/extension/workspace.ts`) with a self-contained `.strdltn/.gitignore`
 ignoring `*` so user workspaces never collide with a project's own `tmp/` folder:
 - `.strdltn/cache/` - remote sample packs (`PackCache`) and cached firmware URLs (`FirmwareCache`).
-- `.strdltn/tmp/` - workspace scratch/temporary artifacts, local model weights, and temporary script/test outputs (`scripts/test-vscode.mjs`, `scripts/manual-pdf.mjs`, `scripts/fetch-fm1-native.mjs`).
+- `.strdltn/tmp/` - workspace scratch/temporary artifacts, local model weights, and temporary script/test outputs (`scripts/test-vscode.mjs`, `scripts/manual-pdf.mjs`).
 - `.strdltn/firmware-store/<id>/` - what a VIBE firmware stored with `vibe_host_store` (`FirmwareStore`).
 `SongList`, `SnippetLibrary`, and `FirmwareLibrary` all exclude `.strdltn/` via `STRDLTN_EXCLUDE_GLOB`.
 
@@ -2782,15 +2784,11 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
 
 - `verify`: matrix across `ubuntu-latest`, `macos-latest` and `windows-latest` running
   `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test:unit`, and `pnpm build`.
-- `package-universal` (`ubuntu-latest`): builds the universal `.vsix` (`strdltn-<version>.vsix`
-  and `strdltn.vsix` for Codespaces/fallback, downloading native `fm1-live` on demand) and
-  renders `strdltn-manual.pdf`.
-- `package-native`: matrix for `win32-x64` (`windows-latest`), `darwin-arm64` (`macos-latest`),
-  `linux-x64` and `linux-arm64` (`ubuntu-latest`). Each runs `scripts/fetch-fm1-native.mjs` to
-  bundle the official `fm1-live` JIT binary into `bin/<target>/` and builds a platform-specific
-  `strdltn-<version>-<target>.vsix`.
+- `package-universal` (`ubuntu-latest`): builds the one `.vsix` for every platform
+  (`strdltn-<version>.vsix`, and a copy as `strdltn.vsix` for the devcontainers) and renders
+  `strdltn-manual.pdf`. The `.vsix` holds no third-party binary ("Native downloads").
 - `release` (on tags `v*`): verifies the tag matches `package.json`, creates a GitHub release
-  with all `.vsix` files and `strdltn-manual.pdf`, and publishes the universal `.vsix` alone to
+  with the `.vsix` files and `strdltn-manual.pdf`, and publishes the `.vsix` to
   the VS Code Marketplace (publisher `alienmind`) with trusted publishing: no secret, the job's
   OIDC token (`id-token: write`) traded by `vsce publish --oidc`, allowed by a policy on the
   publisher for `alienmind/strdltn` and `ci.yml`.
@@ -2952,10 +2950,16 @@ stop -> midiPanic                  -> panic(engine)              -> notes off of
   record from it ("Recording into a clip"). `inject(port, bytes)` puts bytes in at the same place, for the test API.
 - Panic: a stop drops the engine's queued events and sends a note off for each note it
   holds; closing the extension sends CC 123 on every channel of every open port too.
-- Packaging: the worker is its own bundle, `dist/midi-worker.cjs`. The loader of
-  `@julusian/midi` looks for the binaries in `<bundle's folder>/prebuilds`, so the build
-  copies them to `dist/prebuilds/` (2.2 MB, every platform). `pnpm-workspace.yaml` says
-  `false` for its install script, which only checks for them or runs node-gyp.
+- Packaging: the worker is its own bundle, `dist/midi-worker.cjs`, and so is the FM-1 flasher's,
+  `dist/fm1-flash-worker.cjs`. Both bundle the JavaScript of `@julusian/midi` but not its binary:
+  an esbuild plugin in `scripts/build.mjs` swaps the package's `load-native.js` (which looks
+  for `prebuilds/` beside the bundle) for `src/extension/midiLoader.ts`, which `require`s the
+  path in the worker's environment variable `STRDLTN_MIDI_BINARY`. The host sets it when it
+  starts a worker, from the binary the user downloaded ("Native downloads"). Without it the
+  host does not start the worker: `MidiBridge.start()` returns false, the Library and the
+  Rack get `{ outputs: [], inputs: [], missing: true }` once, and every MIDI action offers
+  the download. `pnpm-workspace.yaml` says `false` for the package's install script, which
+  only checks for its prebuilds or runs node-gyp.
 
 Measured end to end on 2026-11-21, in a muted VS Code 1.147 window with a song that sends
 `note("c3*8")` at 120 BPM to loopMIDI, the notes taken back from loopMIDI's input by
@@ -3106,6 +3110,47 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
   instruments (doc/TODO.md, item 1).
 - A knob already in the code should work on the stage too, as the fader does: expected,
   not tested.
+
+## Native downloads
+
+The extension ships no third-party binary. Two native programs are downloaded by the user,
+on request, each after the same modal warning (`askAndDownload` in `src/extension/download.ts`).
+The warning names what it is, its author and license, the exact URL and the folder it goes to,
+and says to accept only if you trust that URL. Its buttons are Download and Cancel; nothing is
+fetched before the click, and the choice is logged to Output > strdltn (`[download] ...`).
+
+| What | From | Checked | Kept in (`globalStorageUri`) | Asked for by |
+|---|---|---|---|---|
+| MIDI support: the `.node` of `@julusian/midi` (Julian Waller and contributors, MIT) for this platform | `https://registry.npmjs.org/@julusian/midi/-/midi-<version>.tgz`, the version bundled in the workers | sha512 against the `integrity` of `pnpm-lock.yaml`, built in | `native/midi-<version>/midi-<platform>-<arch>/node-napi-v7.node` | `strdltn.midi.download`, the Rack's MIDI menu, a song that uses MIDI, knob learn, a recording, FM-1 flashing |
+| `fm1-live` (Joakim Eriksson's fm1-emu, MIT) | The fm1-emu GitHub release `v0.5.1` asset for the platform (`FM1_NATIVE_TARGETS` in `src/shared/nativeFm1.ts`) | Not empty, and the archive holds the binary | `firmware/native/v0.5.1/<platform>-<arch>/` | Run Native |
+
+- The MIDI version and its integrity are read at build time from
+  `node_modules/@julusian/midi/package.json` and `pnpm-lock.yaml` and baked in with esbuild's
+  `define` (`__MIDI_VERSION__`, `__MIDI_INTEGRITY__`), so the URL always matches the bundled
+  JavaScript. The tarball is gunzipped with fflate and read with `readTar` (`src/shared/tar.ts`),
+  which returns regular files only. A platform without a prebuild (`MIDI_PREBUILDS`) is told so.
+  Linux with musl takes `linux-x64-musl` (no `glibcVersionRuntime` in `process.report`).
+- After the download, `MidiNative.onInstalled` makes the bridge list the ports again: MIDI
+  works without a reload.
+- The offer: an information message "MIDI support is not installed..." with the button
+  "Download MIDI support...". A song that uses `.midi(`, `.midiin(`, `.knob(`, `midin(` or
+  `midikeys(` (`songUsesMidi`) shows it once per window when it is opened or plays; a click on a
+  MIDI control (knob learn, a recording, flashing) shows it every time. A remote window
+  (Codespaces) never offers it; the command there says that hardware MIDI needs desktop VS Code.
+- `fm1-live` archives are read in the extension too (fflate's `unzipSync`, or `gunzipSync`
+  and `readTar`), not with the system's `tar`. The setting `strdltn.fm1.nativeBinary` still
+  points at a binary of your own and skips the download.
+- The integration test cannot click a modal: `api.midiInstallForTest()` copies the binary from
+  the repo's `node_modules/@julusian/midi/prebuilds/`, in test and development hosts only (not
+  `ExtensionMode.Production`). A packaged extension has no `node_modules`.
+- `.vscodeignore` leaves out `**/*.node` and `dist/prebuilds/**`. Checked on 2026-11-30 with
+  `vsce ls --no-dependencies`: 84 files, none of them a `.node`, a `prebuilds/` or a `bin/` file.
+- Measured on 2026-11-30 on Windows x64, outside VS Code: the tarball of 3.9.0 (1,024,199 bytes)
+  matched the lockfile's sha512, held 62 files, and its `midi-win32-x64` binary was byte for byte
+  the one in `node_modules`; `dist/midi-worker.cjs` loaded it from `STRDLTN_MIDI_BINARY` and
+  listed the ports, and without the variable it failed with "MIDI support is not installed". The
+  three fm1-live 0.5.1 archives (zip, and two tar.gz) gave their binary through the same code.
+  The modal itself is not yet seen in a window (`doc/PENDING-TESTING.md`, N1 to N7).
 
 ## Release
 

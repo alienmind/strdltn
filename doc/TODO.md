@@ -12,7 +12,7 @@ hold the details.
 |---|---|---|
 | 0.6.1 | Released | The walkthrough and FM-1 videos; see the tag `v0.6.1` |
 | **0.7.0** | **Frozen, in test** (branch `feature/arrangement`, PR #18) | From editor to DAW: the song tab's four modes (Strudel, Text, Arrangement, Session) with Back and Forward, clips per part (`pickRestart`), the Rack (generic cards from upstream's reference plus a component library, MIDI out and in, map mode, firmware panels inside it), clip editors in a popup (piano roll, all-drum-parts step sequencer, clip tabs, scale lock), song data in the song (automation curves, macros, snapshots), part folding and tint, hover help and signature help, native downloads after consent, the demo and the video song in clip form. Nothing new goes in; the test pass is `doc/PENDING-TESTING.md` |
-| 0.7.1 | Planned | The Rack component library in "Plan for 0.7.1" below (the Sampler first, reusing the Library's waveform), the tutorial (to confirm what: see the question in "Decisions waiting for the maintainer"), and the 0.7.0 leftovers the maintainer wants (pads in `// @pads`, CC badges, MIDI latency, a placeholder for firmware parts that have not played) |
+| 0.7.1 | Planned | The Rack component library in "Plan for 0.7.1" below (the Sampler first, reusing the Library's waveform), the guided tutorial (`doc/NEW_FEATURES.md` section 15), and the 0.7.0 leftovers the maintainer wants (pads in `// @pads`, CC badges, MIDI latency, a placeholder for firmware parts that have not played) |
 | 0.8.0 | Planned | DJ: Batch D below (two decks, Sync and nudge, crossfader, isolator EQ, beat-repeat pads, Split-Mono Cue), spikes J1, J2, J4 first; designs in `doc/NEW_FEATURES.md` section 8 |
 | Later | Not scheduled | Ableton Push as a controller ("Ableton Push as a controller" below), engine as one shared engine and as a browser page (DAW-6, DAW-7, spikes E1-E5), sample pack import, wave editor, the rest of the keybindings, publishing on Open VSX (needs the maintainer's token) |
 
@@ -100,7 +100,8 @@ touched; `noUncheckedIndexedAccess` (599 type errors today) after that.
 
 ### Plan for 0.7.1 (decided by the maintainer on 2026-11-30)
 
-Besides the components below: the tutorial (what exactly is a question in "Decisions waiting for the maintainer").
+Besides the components below: the guided tutorial, a tour of Strudel code through our views with callouts that wait
+for the right code or the right click (`doc/NEW_FEATURES.md` section 15). The maintainer asked for it on 2026-11-30.
 
 0.7.0's scope is frozen: what is built goes through the test pass, nothing new is added. 0.7.1 builds the Rack's component
 library out of the ideas of `doc/NEW_FEATURES.md` section 14, in this order. Each is one component named after its method
@@ -219,9 +220,8 @@ it.
 Only genuinely open decisions live here. Decided and shipped items are deleted and recorded in
 `doc/ARCHITECTURE.md` or turned into concrete tasks in `doc/NEW_FEATURES.md`.
 
-- **The tutorial for 0.7.1:** the tutorial game (20 stages, Reference > Tutorial) shipped in 0.7.0. Does 0.7.1 mean new
-  stages for the 0.7.0 features (clips, the Rack, automation, the song tab modes), or the 0.7.0 walkthrough video
-  (`doc/VIDEO.md`, "The 0.7.0 video"), or both?
+- **The tutorial game beside the guided tutorial:** keep the 0.7.0 game (20 code-only stages) as practice after the
+  tour, or fold its stages into the tour. Meanwhile: the tour reuses the game's checks and the game stays.
 - **Firmware parts that have not played:** a grey placeholder panel in Devices, or nothing as now.
 - **Open VSX:** publish there too, for Code OSS and VSCodium (needs an Open VSX token).
 

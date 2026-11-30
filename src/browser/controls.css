@@ -198,10 +198,12 @@
 	height: 100%;
 }
 
+/* A block, not a flex box: text-overflow does not reach the text of a flex container, and a centered flex line that
+   is too long loses both of its ends. A block centers a name that fits and cuts a long one at its end. */
 .arrange-seg {
-	display: flex;
-	align-items: center;
-	justify-content: center;
+	display: block;
+	line-height: 13px;
+	text-align: center;
 	min-width: 0;
 	padding: 0 3px;
 	font-size: 9.5px;

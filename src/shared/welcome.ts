@@ -2,6 +2,8 @@
 
 export type WelcomeAction =
 	| 'playDemo'
+	/** The tutorial game: the first stage not passed yet. */
+	| 'playTutorial'
 	| 'tryFind'
 	| 'tryMix'
 	| 'tryDevices'

@@ -41,6 +41,7 @@ export const ICONS: Record<string, string> = {
 	save: svg('<path d="M3.5 2.5h7l2 2v9h-9z"/><path d="M5.5 2.5v3h4v-3M5.5 13.5v-4h5v4"/>'),
 	swap: svg('<path d="M5 13.5v-11M2.5 5L5 2.5 7.5 5M11 2.5v11M8.5 11l2.5 2.5 2.5-2.5"/>'),
 	add: svg('<path d="M8 3v10M3 8h10"/>'),
+	tutorial: svg('<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3"/><circle cx="8" cy="8" r=".9" fill="currentColor"/>'),
 };
 
 export function icon(name: string): string {

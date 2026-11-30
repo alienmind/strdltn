@@ -122,6 +122,14 @@
 				"title": "strdltn: Hot-swap the sound under the cursor"
 			},
 			{
+				"command": "strdltn.tutorial.open",
+				"title": "strdltn: Play a tutorial stage"
+			},
+			{
+				"command": "strdltn.tutorial.verify",
+				"title": "strdltn: Verify the tutorial stage"
+			},
+			{
 				"command": "strdltn.newTrack",
 				"title": "strdltn: New Track",
 				"icon": "$(add)"
@@ -413,6 +421,12 @@
 				"command": "strdltn.hotSwap",
 				"key": "ctrl+alt+h",
 				"mac": "cmd+alt+h",
+				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel && editorTextFocus"
+			},
+			{
+				"command": "strdltn.tutorial.verify",
+				"key": "ctrl+alt+v",
+				"mac": "cmd+alt+v",
 				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel && editorTextFocus"
 			},
 			{

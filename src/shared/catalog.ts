@@ -7,7 +7,7 @@ import type { SnippetInfo } from './snippet.ts';
 import { firmwareCode, type FirmwareRuntime, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type HubFirmware, type InstalledFirmware } from './firmware.ts';
 import { functionGroup, isPackTag, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
 
-export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware';
+export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'tutorial';
 
 /** The rows of "Library" in the Browser. */
 export const CATEGORIES = [
@@ -28,6 +28,8 @@ export const CATEGORIES = [
 	{ id: 'snippets', label: 'Snippets', icon: 'snippet' },
 	// In the Reference view, not the Library (src/shared/browser.ts, `pageOf`).
 	{ id: 'functions', label: 'Functions', icon: 'function' },
+	// The stages of the tutorial game, also in the Reference (src/extension/tutorial.ts).
+	{ id: 'tutorial', label: 'Tutorial', icon: 'tutorial' },
 ] as const;
 export type CategoryId = (typeof CATEGORIES)[number]['id'];
 /** A category an item can be in: not All, and not a parent like Plugins, which shows its children's items. */
@@ -467,8 +469,8 @@ export function firmwareItems(
 	return [...own, ...hardware, ...hub];
 }
 
-/** Songs and audio open when picked; everything else is typed at the cursor. */
-export const opens = (item: CatalogItem): boolean => item.kind === 'song' || item.kind === 'render';
+/** Songs, audio and tutorial stages open when picked; everything else is typed at the cursor. */
+export const opens = (item: CatalogItem): boolean => item.kind === 'song' || item.kind === 'render' || item.kind === 'tutorial';
 
 /** What the build keeps of `@strudel/reference` for a function. See scripts/build.mjs. */
 export interface FunctionDoc {

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorAction, type EditorSettings, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type ClipHap, type EditorAction, type EditorSettings, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
+import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
 import { findPackSources } from '../shared/packs';
 import type { PackCache } from './packs';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
@@ -68,6 +69,16 @@ export interface SessionHost {
 	onFirmwareStoreRead?(session: Session, firmware: string): Promise<Record<string, Uint8Array>>;
 	/** A firmware wrote a stored file, or deleted it (`data` null). */
 	onFirmwareStore?(session: Session, firmware: string, name: string, data: Uint8Array | null): void;
+	/** The page has its content: a tutorial file gets its HUD now. */
+	onReady?(session: Session): void;
+	/** A button of the tutorial HUD. */
+	onTutorial?(session: Session, action: TutorialAction): void;
+	/** The answer to `tutorialQuery`. */
+	onTutorialHaps?(session: Session, answer: Extract<FromWebview, { type: 'tutorialHaps' }>): void;
+	/** What the tutorial HUD drew. */
+	onTutorialView?(session: Session, view: TutorialView): void;
+	/** The tutorial HUD was moved or folded. */
+	onTutorialPlace?(place: HudPlace): void;
 }
 
 /** The settings `strdltn.editor.*`. An empty font and a size of 0 mean: as the VS Code editor. */
@@ -269,6 +280,23 @@ export class Session {
 		return true;
 	}
 
+	/** Asks for every hap of every part in [0, cycles) after evaluating the code as it is, for the tutorial's Verify. False before the page is ready. */
+	tutorialQuery(id: number, cycles: number): boolean {
+		if (!this.ready) return false;
+		this.post({ type: 'tutorialQuery', id, cycles });
+		return true;
+	}
+
+	/** The tutorial HUD of this page; null takes it away. */
+	tutorialHud(hud: TutorialHud | null): void {
+		if (this.ready) this.post({ type: 'tutorial', hud });
+	}
+
+	/** Ctrl+Alt+V in this tab: the page does what its Verify button does (plays, then asks the host to verify). */
+	tutorialVerify(): void {
+		if (this.ready) this.post({ type: 'tutorialVerify' });
+	}
+
 	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
 	launch(section: number): void {
 		if (this.ready) this.post({ type: 'launch', section });
@@ -394,8 +422,21 @@ export class Session {
 					this.playWhenReady = false;
 					this.post({ type: 'play' });
 				}
+				this.host.onReady?.(this);
 				break;
 			}
+			case 'tutorial':
+				this.host.onTutorial?.(this, message.action);
+				break;
+			case 'tutorialHaps':
+				this.host.onTutorialHaps?.(this, message);
+				break;
+			case 'tutorialView':
+				this.host.onTutorialView?.(this, message.view);
+				break;
+			case 'tutorialPlace':
+				this.host.onTutorialPlace?.(message.place);
+				break;
 			case 'push':
 				this.applyPush(message.version, message.updates);
 				break;

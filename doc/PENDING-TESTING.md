@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; T is the tutorial game): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -86,3 +86,14 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | B14 | On OBERVAVE's screen, save a pattern (F5, then confirm as its screen asks); close VS Code, open it, play the song | `.strdltn/firmware-store/obervave/` holds the saved files; after the reopen the saved pattern is still in OBERVAVE |
 | B15 | Add `$keys: note("<c4 g4>").midi("vibefm1:obervave").orbit(3)` to example 07, Ctrl+Enter | OBERVAVE on orbit 3 plays the two notes; no MIDI port is needed and nothing says a port is missing |
 | B16 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; Delete empties it; FM-1 Synths still lists the firmwares and their pictures come back; an installed firmware still plays |
+| T1 | Open Browser > Reference > Tutorial, then Play (or a double click) on 1.1 First sound | Five chapters, 1 Sounds to 5 Arrange, 20 rows; `tutorial/1-1.strudel` is made in `music/` and opens in the Strudel editor with the HUD at the top right: Chapter 1, Stage 1 / 5, the brief, two checks, Score 0, Streak 0 x1, Listener; a short two-note sound once the page has had a click |
+| T2 | Click Verify without changing the code | The editor turns red and stays red, the TODO line is marked, the HUD says "I do not hear bd yet. Try s("bd").", a low buzz |
+| T3 | Write `s("bd")` under the TODO, press Ctrl+Alt+V | The kick plays, a green flash and a short fanfare over it (quieter than the kick), the red goes away, "Passed: +150 points, no hints" (the failed Verify cost the first-try bonus), Score 150, Streak 1, Next lights up; in the Browser the row shows `**-` |
+| T4 | Next, then Hint twice on 1.2 | 1.2 opens from its starter; each Hint shows one more tip under the message and the count goes down; Hint is greyed out after the second |
+| T5 | Write `s("bd*2")`, Verify | Red, "I hear 2 kicks (bd) per cycle, the stage wants 4. Try bd*4.", the `s("bd*2")` line marked; then `bd*4` passes with +50 points (no first try, two hints) and one star |
+| T6 | On 1.3, click Hardcore | The button turns amber, a bar counts down from 60 s; leave it: in the last 5 s a tick each second and a heartbeat under the last 3; at 0 the editor goes red, "Time is up", Streak goes to 0 |
+| T7 | Retry | The file is the starter again, the red goes, a fresh 60 s run starts; solve it in time: a speed bonus in the points, the row's details say Hardcore |
+| T8 | Click "Sound effects off", Verify a wrong code | No buzz; the red wash still shows; click it again to turn the sounds back on |
+| T9 | Drag the HUD by its title bar to the left, fold it with the arrow, close and reopen the tab | The HUD stays where it was dropped, folded to its title bar; the arrow unfolds it |
+| T10 | Close VS Code, open it, open Reference > Tutorial; Welcome tab (home button of the side bar) > Play the tutorial | The stars, score and streak are kept; Play the tutorial opens the first stage not passed yet |
+| T11 | Open `demo.strudel` | No HUD and no red: the HUD is only in `tutorial/<chapter>-<stage>.strudel` files |

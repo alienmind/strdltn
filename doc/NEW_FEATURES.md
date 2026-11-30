@@ -14,64 +14,11 @@ either reflects the code or writes clean, undoable Strudel code that plays ident
 
 ---
 
-## 3. Interactive Tutorial (`#6d`)
+## 3. Songs as Files, Remainder (`#5`)
 
-The sound hot-swap (`UX-4`) and songs as files with Places (`#5`) are built ("Sound hot-swap" and "Songs as files and
-Places" under "Browser" in `doc/ARCHITECTURE.md`). Left: a new snippet from the Browser (`lib/` has Rename, Delete and
-Reveal, no `+`).
-
-### Interactive Minigame Reference Tutorial (`#6d` - maintainer 2026-11-26)
-
-Upgrade the Reference Tutorial from static Markdown into an **interactive Strudel coding
-minigame - like `rustlings` for Rust, but live and sound-driven for Strudel** - running
-alongside a `.strudel` file:
-
-- **Lesson & level source (`dist/tutorial.json`):** Extend `scripts/build-tutorial.mjs`
-  (which already fetches Strudel's AGPL MDX workshop and learn docs at the pinned commit) and
-  pair it with structured minigame levels (`id`, `chapter`, `title`, `brief`, `starterCode`
-  with comment instructions, `hints[]`, `checks[]`, `solution`, `parSeconds` for Hardcore
-  mode).
-- **Guided `.strudel` workspace file:** Picking a level under **Reference > Tutorial** (or
-  from the Welcome Screen) opens a scratch/lesson `.strudel` file in the Strudel editor with
-  clear inline comment prompts marking where to write or modify code (for example,
-  `// TODO: add a kick drum on every beat using s("bd*4")`). Both reading mode ("Insert at
-  cursor" / "Open as a song" from the Details pane) and interactive minigame mode coexist.
-- **Floating Tutorial Assistant HUD:** A compact, draggable/collapsible floating overlay
-  inside the Strudel editor webview that runs alongside the user like a minigame HUD:
-  - Shows the current stage prompt, progress bar (`Stage 2 / 6`), live **Score**, **Streak /
-    Combo** counter, and **Hardcore Mode** toggle + countdown clock.
-  - Primary **"Verify"** button (plus keyboard shortcut): runs the user's `.strudel` code in
-    the real Strudel engine, inspects syntax/runtime status, AST/source structure, and
-    evaluated pattern haps (e.g. expected sounds, notes, effects, cycle structure, or audio
-    activity), and reports **concrete, actionable feedback** on exactly what passed and what
-    still needs fixing.
-  - Progressive **"Hint"** button (reveals tiered hints at a small score penalty) and
-    **"Next stage"** / **"Retry"** controls.
-- **Immediate visual and audio feedback:**
-  - **Fail state:** Turns the editor screen background **red** (translucent red wash/tint that
-    **stays red until the user fixes the code and passes verification**), plays a short
-    fail/buzz arcade SFX cue, and highlights the specific line or missing requirement in the
-    floating window.
-  - **Pass state:** Clears the red background, flashes a crisp green victory confirmation,
-    plays a synthesized Web Audio success/level-up fanfare alongside the user's playing
-    Strudel pattern, increments score/streak, and unlocks the next stage (letting the user
-    jam before clicking Next).
-- **Minigame progression & persistence (`context.globalState`):**
-  - **Scoring:** Base points per stage + first-try bonus + no-hint bonus + streak combo
-    multiplier (`x1`, `x2`, `x3`...).
-  - **Streaks, ranks & replayability:** Tracks active consecutive-pass streak, best streak,
-    stars/rank per level/chapter, personal best times, and unlockable badges in
-    `context.globalState`.
-  - **Sound effects:** Dedicated Web Audio minigame SFX channel (respecting a mute-SFX
-    toggle) for stage start, verify pass, verify fail, streak milestone, and Hardcore
-    countdown ticks.
-- **Hardcore Mode (time-sensitive arcade mode):**
-  - Toggleable per level or globally in the floating assistant.
-  - Starts a live **countdown timer** (`parSeconds`, scaled by stage complexity) with a visual
-    urgency bar and subtle tick/heartbeat audio cues in the final seconds.
-  - Verifying before time runs out awards a **speed multiplier** and Hardcore completion mark;
-    running out of time turns the background red, breaks the Hardcore streak (or costs a
-    life / forces stage restart), and prompts a fresh timed run.
+The sound hot-swap (`UX-4`), songs as files with Places (`#5`) and the tutorial game (`#6d`) are built ("Sound hot-swap"
+and "Songs as files and Places" under "Browser", and "Tutorial game", in `doc/ARCHITECTURE.md`). Left: a new snippet
+from the Browser (`lib/` has Rename, Delete and Reveal, no `+`).
 
 ---
 
@@ -279,7 +226,7 @@ section writes into the same strings through the same writers (`src/shared/piano
 | Batch | Scope | Effort | Spikes / Dependencies |
 |---|---|---|---|
 | **Batch A (Active: `feat/ui-overhaul`)** | Visual UX/UI Overhaul (`UX-10` Full-Screen Synths Gallery, `UX-5` Welcome Screen with screenshots, `UX-6` Devices SVG Rotary Knobs/Param Search/Bezel) | 2-3 sessions | None (pure visual/ergonomic wins; no deep DAW spikes) |
-| **Batch B (Interactive Tools)** | `#6d` Interactive Minigame Tutorial (`rustlings` for Strudel + Hardcore Mode); built: `UX-4` hot-swap, `#5` songs as files and Places, `UX-6` runtime (`.vp()`, store, `.midi("vibefm1:...")`, cache clear) | 1-2 sessions | - |
+| **Batch B (Interactive Tools)** | Built: `UX-4` hot-swap, `#5` songs as files and Places, `UX-6` runtime (`.vp()`, store, `.midi("vibefm1:...")`, cache clear), `#6d` tutorial game. Left: a new snippet from the Browser, the `UX-6` runtime remainder | - | - |
 | **Batch C1 (Track DSP UI)** | `UX-7` Per-Chain Effect Rack (`src/shared/rack.ts`) + `UX-8` Visual Filter Curve & Live FFT | 3-4 sessions | Existing `chains.ts` & `meterOrbits()` |
 | **Batch C2 (Mixer & DJ)** | `#6b` Mixer Stacks + `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
 | **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |

@@ -267,7 +267,7 @@
 			},
 			{
 				"command": "strdltn.view.strudel",
-				"title": "strdltn: Show the song as Strudel editor",
+				"title": "strdltn: Strudel editor",
 				"icon": {
 					"light": "media/modes/strudel-light.svg",
 					"dark": "media/modes/strudel-dark.svg"
@@ -283,7 +283,7 @@
 			},
 			{
 				"command": "strdltn.view.text",
-				"title": "strdltn: Show the song as Text editor",
+				"title": "strdltn: Text editor",
 				"icon": {
 					"light": "media/modes/text-light.svg",
 					"dark": "media/modes/text-dark.svg"
@@ -299,7 +299,7 @@
 			},
 			{
 				"command": "strdltn.view.arrangement",
-				"title": "strdltn: Show the song as Arrangement",
+				"title": "strdltn: Arrangement",
 				"icon": {
 					"light": "media/modes/arrangement-light.svg",
 					"dark": "media/modes/arrangement-dark.svg"
@@ -315,7 +315,7 @@
 			},
 			{
 				"command": "strdltn.view.session",
-				"title": "strdltn: Show the song as Session",
+				"title": "strdltn: Session",
 				"icon": {
 					"light": "media/modes/session-light.svg",
 					"dark": "media/modes/session-dark.svg"
@@ -349,13 +349,13 @@
 			},
 			{
 				"command": "strdltn.parts.collapse",
-				"title": "strdltn: Collapse every part of the song",
-				"icon": "$(fold)"
+				"title": "strdltn: Collapse all parts",
+				"icon": "$(collapse-all)"
 			},
 			{
 				"command": "strdltn.parts.expand",
-				"title": "strdltn: Expand every part of the song",
-				"icon": "$(unfold)"
+				"title": "strdltn: Expand all parts",
+				"icon": "$(expand-all)"
 			}
 		],
 		"menus": {
@@ -921,7 +921,12 @@
 				"view": "strdltn.sounds",
 				"contents": "Open a .strudel file to load the sound list."
 			}
-		]
+		],
+		"configurationDefaults": {
+			"[strudel]": {
+				"editor.showFoldingControls": "always"
+			}
+		}
 	},
 	"scripts": {
 		"build": "node scripts/build.mjs",

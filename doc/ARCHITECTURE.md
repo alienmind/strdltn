@@ -1846,8 +1846,9 @@ statement, and the `$name:` line, from which a part folds. The Strudel editor (`
 in its track color with its name and how many lines it hides, and tints its lines at 6% of the color. VS Code's text
 editor (`src/extension/partShading.ts`) has a `FoldingRangeProvider` with the same ranges and a whole-line
 decoration per color. Setting `strdltn.editor.partShading`: `tint` (default), `box` (a bar of the color at the left),
-`off`; the Strudel editor uses `tint` for now. Collapse and Expand (`strdltn.parts.collapse`, `.expand`) fold every part
-in the editor in front. Folds are view state; nothing is written to the song. The contrast of comments over the tint
+`off`; the Strudel editor uses `tint` for now. Collapse and Expand (`strdltn.parts.collapse`, `.expand`, the collapse-all and expand-all icons of the
+title bar) fold every part in the editor in front. In the text editor the fold arrows of the parts always show
+(`editor.showFoldingControls: always` for `[strudel]` in `configurationDefaults`), not only on hover. Folds are view state; nothing is written to the song. The contrast of comments over the tint
 was not measured.
 
 ## Arrangement view

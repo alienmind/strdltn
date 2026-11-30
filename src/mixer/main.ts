@@ -15,7 +15,8 @@ import type { MixerRouting, MixerViewMode, ToMixer } from '../shared/mixer.ts';
 import type { MidiDevice } from '../shared/midiRoutes.ts';
 import type { ScopeFrame } from '../shared/protocol.ts';
 import { type CableSpec, CableLayer } from './cables.ts';
-import { el, place, post, showMenu, vscode } from './dom.ts';
+import { el } from '../ui/dom.ts';
+import { place, post, showMenu, vscode } from './dom.ts';
 import { MacroBar, openLfo } from './perform.ts';
 
 interface Saved {

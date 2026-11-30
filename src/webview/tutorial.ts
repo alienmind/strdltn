@@ -6,6 +6,7 @@ import { StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';
 import type { FromWebview, TutorialView } from '../shared/protocol';
 import type { TutorialAction, TutorialHud } from '../shared/tutorial';
+import { el } from '../ui/dom.ts';
 
 export interface TutorialDeps {
 	post(message: FromWebview): void;
@@ -179,13 +180,6 @@ const STYLE = `
 #tut-hud .tut-foot { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; opacity: .75; }
 #tut-hud .tut-foot button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; font: inherit; text-decoration: underline dotted; }
 `;
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 /** The host keeps where the HUD was left: a webview's own storage does not outlive its tab. */
 function savePlace(): void {

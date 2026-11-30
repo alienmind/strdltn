@@ -5,7 +5,8 @@
 import type { ClockSnapshot } from '../shared/controls.ts';
 import { LFO_SHAPES, type Lfo, lfoExpression, lfoValue } from '../shared/lfoShape.ts';
 import type { SongPerformance } from '../shared/macros.ts';
-import { closeMenu, el, place, post, showMenu } from './dom.ts';
+import { el } from '../ui/dom.ts';
+import { closeMenu, place, post, showMenu } from './dom.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 

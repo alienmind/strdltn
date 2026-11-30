@@ -10,13 +10,7 @@ import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts'
 import { bandDb, curvePoints, type FilterBand, type FilterSlope, type FilterSpec, formants, freqToUnit, ghostSpecs, unitToFreq } from '../shared/filterCurve.ts';
 import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rack.ts';
 import { drawKnob, knobSvg } from './knobs.ts';
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
+import { el } from '../ui/dom.ts';
 
 const SECTION_TITLES: Record<RackSection, string> = { pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
 const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);

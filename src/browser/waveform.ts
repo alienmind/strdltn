@@ -2,6 +2,7 @@
 // preview buffer cache, draws peak bars, animates the live playhead, and provides draggable
 // `.begin()` / `.end()` trim handles plus 1-click trimmed code insertion.
 import { currentSamplePlay, decodeSampleUrl, onSamplePlay, playPreview } from './preview.ts';
+import { el } from '../ui/dom.ts';
 
 export interface TrimRange {
 	begin: number;
@@ -18,13 +19,6 @@ export interface WaveformOptions {
 	onDragEnd?: (event: DragEvent) => void;
 	onPlay: (trim: TrimRange) => void;
 }
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 /** Computes `bins` peak amplitudes (0..1) over `[viewStart, viewEnd]` of an AudioBuffer. */
 function samplePeaks(buffer: AudioBuffer, bins: number, viewStart: number, viewEnd: number): Float32Array {

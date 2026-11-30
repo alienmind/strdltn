@@ -15,9 +15,9 @@ import { createControls } from './controls.ts';
 import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
 import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromBrowser>();
 const post = (message: FromBrowser) => vscode.postMessage(message);
 
 /** A sound with more variations than this shows the first ones. The rest still play with `name:n`. */
@@ -115,12 +115,6 @@ let isSplit = false;
 
 const keep = () =>
 	vscode.setState({ sections, headings, chipsOpen: [...chipsOpen], panes, tree: [...tree], history: history.toState(), splitRatio } satisfies Saved);
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 const button = (name: string, title: string, onClick: (event: MouseEvent) => void, className = 'icon-button') => {
 	const b = el('button', className);
 	b.innerHTML = icon(name);

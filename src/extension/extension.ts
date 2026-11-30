@@ -419,6 +419,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onDispose: (session) => {
 			sessions.delete(session);
 			devices.forget(session);
+			if (session.viewMode !== 'strudel') arrangement.setPage(session.document.uri.toString(), undefined);
 			updateStatus();
 		},
 		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
@@ -443,6 +444,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
 		onOpenClip: (document, chain) => void openClip(document, chain),
+		onViewMode: (session, mode) => {
+			arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
+			viewModes.follow();
+		},
+		onArrangement: (session, message) => arrangement.fromPage(message, session.viewMode === 'session' ? 'session' : 'arrangement'),
+		onViewJump: (session, offset) => viewModes.jumped(session.document, offset),
 		onEvaluated: (session) => clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => clipAnswers.get(id)?.(haps),
 		onMidiHaps: (_session, answer) => midiExport.answer(answer),

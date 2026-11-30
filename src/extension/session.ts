@@ -9,7 +9,7 @@ import { type FirmwareCache, scanFirmware } from './firmware';
 import { scanSamples } from './samples';
 import { isMidiMessage, type MidiBridge } from './midi';
 import type { InsertArgument } from '../shared/context';
-import type { ActivityReport } from '../shared/arrangement';
+import type { ActivityReport, FromArrangement, ToArrangement } from '../shared/arrangement';
 import type { DeviceInfo, DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
 import type { ClipLaunchView } from '../shared/clipLaunch';
@@ -33,6 +33,12 @@ export interface SessionHost {
 	onToggleChain?(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	/** The clip button of a part in the gutter: open its piano roll or step sequencer. */
 	onOpenClip?(document: vscode.TextDocument, chain: number): void;
+	/** The viewport of the page shows the code, the Arrangement or the Session. */
+	onViewMode?(session: Session, mode: PageMode): void;
+	/** A message of the Arrangement or Session drawn in the page's viewport. */
+	onArrangement?(session: Session, message: FromArrangement): void;
+	/** A click in a clip's popup went to the code at this offset. */
+	onViewJump?(session: Session, offset: number): void;
 	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
 	onEvaluated?(session: Session, ok: boolean): void;
 	/** The answer to `clipQuery`. */
@@ -220,6 +226,12 @@ export class Session {
 	showMode(mode: PageMode): void {
 		this.viewMode = mode;
 		this.post({ type: 'viewMode', mode });
+		this.host.onViewMode?.(this, mode);
+	}
+
+	/** A message of strdltn::Arrangement's host for the Arrangement or Session in the page's viewport. */
+	arrangement(message: ToArrangement): void {
+		this.post({ type: 'arrangement', message });
 	}
 
 	/** Which slider of this song waits for a CC, for the red knob button. */
@@ -497,6 +509,13 @@ export class Session {
 			case 'toggleChain':
 				void this.host.onToggleChain?.(this.document, message.chain, message.button);
 				break;
+			case 'arrangement':
+				this.host.onArrangement?.(this, message.message);
+				break;
+			case 'viewJump':
+				this.viewMode = 'strudel';
+				this.host.onViewJump?.(this, message.offset);
+				break;
 			case 'openClip':
 				this.host.onOpenClip?.(this.document, message.chain);
 				break;
@@ -711,6 +730,8 @@ export class Session {
 	private html(): string {
 		const webview = this.panel.webview;
 		const script = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js'));
+		// The styles of the pieces the page imports: part folds, the viewport's Arrangement and Session, the clip popup.
+		const styles = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.css'));
 		// What each relaxed rule is for:
 		// - 'unsafe-eval': Strudel evaluates the user's code.
 		// - data: in script-src: superdough loads its AudioWorklets from data: URLs.
@@ -865,6 +886,7 @@ export class Session {
 	#error-toast .err-close { flex: none; width: 20px; height: 20px; border: 0; background: none; color: inherit; opacity: .75; font-size: 15px; line-height: 1; cursor: pointer; }
 	#error-toast .err-close:hover { opacity: 1; }
 </style>
+<link rel="stylesheet" href="${styles}">
 </head>
 <body>
 <div id="editor"></div>

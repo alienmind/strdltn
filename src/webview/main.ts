@@ -35,8 +35,9 @@ import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirm
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
+import { Viewport } from './viewport';
 
-declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
+declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
 
 const REPL_ID = 'strdltn';
 const vscode = acquireVsCodeApi();
@@ -231,6 +232,12 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'foldParts':
 			if (mirror) foldParts(mirror.editor, message.fold);
+			break;
+		case 'viewMode':
+			viewport().show(message.mode);
+			break;
+		case 'arrangement':
+			viewport().handle(message.message);
 			break;
 		case 'seek':
 			seekCycle(message.cycle);
@@ -2072,6 +2079,19 @@ function recorder() {
 
 /** True while renderSong makes a render: firmwares hear that the song plays. */
 let renderingNow = false;
+/** The code, the Arrangement or the Session in this page, made on the first switch away from the code. */
+let songViewport: Viewport | undefined;
+function viewport(): Viewport {
+	const code = document.getElementById('editor')!;
+	songViewport ??= new Viewport({
+		code,
+		host: document.body,
+		post,
+		editor: () => mirror?.editor,
+		state: { get: () => (vscode.getState() as { arrangement?: unknown } | undefined)?.arrangement, set: (value) => vscode.setState({ ...(vscode.getState() as object | undefined), arrangement: value }) },
+	});
+	return songViewport;
+}
 initLimiter(() => renderingNow);
 
 /** One recorder for Record and for the test hook: both tap the same output. */

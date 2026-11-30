@@ -103,8 +103,14 @@ export class ViewModes implements vscode.Disposable {
 	async jump(document: vscode.TextDocument, offset: number): Promise<void> {
 		if (this.mode() !== 'strudel') await this.show('strudel');
 		this.actions.pageOf(document.uri)?.select(offset);
+		this.jumped(document, offset);
+	}
+
+	/** The page went to the code at `offset` by itself (a click in a clip's popup): the place goes into the history. */
+	jumped(document: vscode.TextDocument, offset: number): void {
 		const line = lineColumn(lf(document.getText()), offset).line;
 		this.history = visit(this.history, { uri: document.uri.toString(), mode: 'strudel', line });
+		void vscode.commands.executeCommand('setContext', 'strdltn.viewMode', this.mode() ?? '');
 	}
 
 	private async walk(by: -1 | 1): Promise<void> {

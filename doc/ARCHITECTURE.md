@@ -2027,7 +2027,7 @@ so a gesture is one undo step, then evaluates the song if it plays. `total` is t
 | Delete, Backspace | The picked clip goes (`delete`) |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker (`paste`, read again from the code); the marker moves to the pasted clip's end |
 | Ctrl+D | The picked clip again right after it (`duplicate`) |
-| Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport the popup of its code, whose Edit notes opens the editor on that clip |
+| Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport the popup of its code, whose Edit notes opens the editor on that clip. A clip of a generated part (below) goes to the code instead |
 
 A lane of a part in clip form draws its runs as the code says them (`runLane` in `src/shared/arrangement.ts`), named by
 key, with the preview of what the engine sampled in those bars: it shows before any sampling and changes with the code. A
@@ -2035,6 +2035,24 @@ plain part draws its sampled clips per section as before. A part that cannot be 
 seconds. VS Code resolves the Ctrl+D of the Arrangement, a webview view, to the Strudel editor's select-next-match too
 (measured in a probe: the next Delete removed the word `setcps` from the code); the editor page now does that action only
 while it has the focus and shows the code.
+
+**Generated parts.** A part whose notes are made by code (`$acid: n(irand(2).seg(16))`), which `partForm` reports as
+`other`, is a generated part (the off form and `part(...)` lists are `other` too and count the same). The host marks its
+lane `generated` (`lanes()` in `src/extension/arrangement.ts`) and its clips are read-only. They come from the engine's
+sampling when there is one, one clip per section it plays in, as a plain part's. Before that they come from the code
+(`src/shared/generatedClips.ts`): the bars where the automation curve on its `.mask(...)`, when it plays
+(`/*auto ...*/`, read with `readAutoMarks`), is above 0 anywhere in a segment, widened to whole bars (`curveSpans`), else
+one clip over the whole song. The timeline draws them with a lighter body under diagonal stripes (`hatch` in
+`src/ui/canvas.ts`), and a lock and the name "code" in the title strip. A press, drag, Delete or paste on one writes
+nothing and says why in the toolbar. A double click goes to the code: in the song's viewport the popup of the part's code
+without Edit notes; in the bottom panel the host's `openClip` sees `other` in `partForms` and reveals the part's first
+line (`revealOffset`) in place of the clip editor. The page's viewport then shows the code if it showed the Arrangement or
+the Session (`Viewport.goTo`, which every `select` message of the host goes through). In the Session a generated part's
+column has one striped cell "code" with a lock (`cellOf` kind `code`), lit while the song is inside one of its clips; a
+click says it is read-only, a double click goes to the code. Measured in a probe on 2026-11-30 on `music/demo.strudel`:
+before play the acid lane showed bars 27 to 42 and 51 to 92; after play five clips, one per section from the VERSE and
+from the DROP to 2 bars into the OUTRO; a double click in the bottom panel opened no clip editor and put the cursor on
+`$acid:`.
 
 **The Session.** A part in clip form has one cell per key, in the order of its object (`src/shared/sessionColumn.ts`);
 the grid has as many rows as the most clips or the sections, whichever is more, and rows past the sections have no scene
@@ -2051,8 +2069,9 @@ clip form); F2 or Ctrl+R on a clip renames it through an input box.
 first, so the piano roll, the step sequencer, MIDI recording and the generator cards edit one clip's string as they edit a
 plain part's.
 
-**Older songs.** A part arranged with `part(LIST)` and `NAME_IN` lists (`music/demo.strudel`) plays and draws as before,
-and its lane is read-only to these gestures with the reason. No migration is written.
+**Older songs.** A part arranged with `part(LIST)` and `NAME_IN` lists (the form `music/demo.strudel` had before its clips)
+plays as before, and its lane is drawn and handled as a generated part's, read-only with the reason. No migration is
+written.
 
 Measured in a probe (a VS Code window with the muted kit) on 2026-11-30, on `<A@4 ~@4 B@8>`: a drag of B to bar 5 wrote
 `<A@4 B@8 ~@4>`, a drag of A's right edge `<A@6 B@6 ~@4>`, a double click at bar 14 `<A@6 B@6 ~ C ~@2>`, Ctrl+D on A

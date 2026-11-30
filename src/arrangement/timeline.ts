@@ -4,7 +4,7 @@
 import { type ArrangementTrack, type Lane, rulerStep, songBars, textOn } from '../shared/arrangement.ts';
 import type { AutomationLaneView, Point } from '../shared/automation.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
-import { roundRect } from '../ui/canvas.ts';
+import { hatch, roundRect } from '../ui/canvas.ts';
 import type { ClipSpot } from './state.ts';
 
 /** Heights of the parts of the timeline, in CSS pixels. */
@@ -267,32 +267,67 @@ function drawRange(g: CanvasRenderingContext2D, view: TimelineView, lane: Automa
 	g.fillText(String(lane.min), 3, top + h - 2);
 }
 
-/** A clip: its title strip with the section's name, and a preview of notes by pitch, drum ticks, or hit density. */
+/**
+ * A clip: its title strip with the section's name, and a preview of notes by pitch, drum ticks, or hit density. A clip of
+ * a part made by code is read-only: a lighter body under diagonal stripes, a lock in its title strip, and "code" for a name.
+ */
 function drawClip(g: CanvasRenderingContext2D, view: TimelineView, track: ArrangementTrack, lane: Lane, clip: Lane['clips'][number], box: { x: number; y: number; w: number; h: number }): void {
 	const { x, y, w, h } = box;
 	const color = track.color ?? view.colors.dim ?? '';
+	const locked = !!lane.generated;
 	g.save();
 	roundRect(g, x, y, w, h, 3);
 	g.clip();
-	// The body: the track color at 22% over the lane.
+	// The body: the track color at 22% over the lane (12% under the stripes of a read-only clip).
+	const body = locked ? 0.12 : 0.22;
 	g.fillStyle = view.colors.bg ?? '';
 	g.fillRect(x, y, w, h);
-	g.globalAlpha *= 0.22;
+	g.globalAlpha *= body;
 	g.fillStyle = color;
 	g.fillRect(x, y, w, h);
-	g.globalAlpha /= 0.22;
+	g.globalAlpha /= body;
+	if (locked) {
+		g.globalAlpha *= 0.35;
+		g.strokeStyle = color;
+		g.lineWidth = 1;
+		hatch(g, x, y + TITLE, w, h - TITLE);
+		g.globalAlpha /= 0.35;
+	}
 	g.fillStyle = color;
 	g.fillRect(x, y, w, TITLE);
-	if (w > 24) {
-		g.fillStyle = textOn(track.color);
-		g.font = `600 10px ${view.font}`;
-		g.textBaseline = 'middle';
-		// A clip of a part in clip form is named by its key; a sampled clip by its section.
-		g.fillText(clip.key ?? view.sections[clip.section]?.label ?? '', x + 4, y + TITLE / 2 + 0.5);
-	}
+	if (w > 24) drawClipTitle(g, view, track, locked ? 'code' : (clip.key ?? view.sections[clip.section]?.label ?? ''), { x, y, locked });
 	const bodyH = h - TITLE - 3;
 	if (bodyH >= 6) drawClipBody(g, view, lane, clip, { x, top: y + TITLE + 2, w, h: bodyH }, color);
 	g.restore();
+}
+
+/** The name in a clip's title strip, after a lock when the clip is read-only. A clip in clip form is named by its key. */
+function drawClipTitle(g: CanvasRenderingContext2D, view: TimelineView, track: ArrangementTrack, name: string, at: { x: number; y: number; locked: boolean }): void {
+	const ink = textOn(track.color);
+	let left = at.x + 4;
+	if (at.locked) {
+		drawLock(g, left, at.y + 2, ink);
+		left += 10;
+	}
+	g.fillStyle = ink;
+	g.font = `600 10px ${view.font}`;
+	g.textBaseline = 'middle';
+	g.fillText(name, left, at.y + TITLE / 2 + 0.5);
+}
+
+/** A padlock 7 pixels wide and 8 high: a shackle over a body. */
+function drawLock(g: CanvasRenderingContext2D, x: number, y: number, ink: string): void {
+	g.strokeStyle = ink;
+	g.fillStyle = ink;
+	g.lineWidth = 1.2;
+	g.beginPath();
+	g.arc(x + 3.5, y + 3.5, 2, Math.PI, 0);
+	g.lineTo(x + 5.5, y + 4);
+	g.moveTo(x + 1.5, y + 3.5);
+	g.lineTo(x + 1.5, y + 4);
+	g.stroke();
+	g.fillRect(x, y + 4, 7, 4.5);
+	g.lineWidth = 1;
 }
 
 function drawClipBody(g: CanvasRenderingContext2D, view: TimelineView, lane: Lane, clip: Lane['clips'][number], box: { x: number; top: number; w: number; h: number }, color: string): void {

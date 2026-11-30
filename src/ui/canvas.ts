@@ -47,6 +47,21 @@ export function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: 
 	g.closePath();
 }
 
+/** Diagonal stripes `gap` pixels apart over a rectangle, in the current stroke style: the look of something read-only. */
+export function hatch(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, gap = 6): void {
+	g.save();
+	g.beginPath();
+	g.rect(x, y, w, h);
+	g.clip();
+	g.beginPath();
+	for (let d = -h; d < w; d += gap) {
+		g.moveTo(x + d, y + h);
+		g.lineTo(x + d + h, y);
+	}
+	g.stroke();
+	g.restore();
+}
+
 /** Milliseconds between two looks at the theme: VS Code sends no event to a webview when the theme changes. */
 const THEME_POLL = 2000;
 

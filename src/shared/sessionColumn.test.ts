@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Clip, Lane } from './arrangement.ts';
-import { cellOf, clipColumnState, clipProgress, gridRows } from './sessionColumn.ts';
+import { cellOf, clipColumnState, clipProgress, codeColumnState, gridRows, runProgress } from './sessionColumn.ts';
 
 const clip = (start: number, bars: number, key?: string): Clip => ({ section: 0, start, bars, density: [], notes: [], ticks: [], pitched: false, ...(key ? { key } : {}) });
 const sections = [
@@ -37,4 +37,15 @@ test('progress runs over the clip\'s run, or one bar for a clip launched with no
 	assert.equal(clipProgress(bass, 'A', undefined, 1, sections), 0.25);
 	assert.equal(clipProgress(bass, 'B', { chain: '$bass', at: 2, clip: 'B' }, 3, sections), 0.5);
 	assert.equal(clipProgress(bass, 'C', { chain: '$bass', at: 2, clip: 'C' }, 2.25, sections), 0.25);
+});
+
+test('a part made by code has one read-only cell, which plays while the song is inside one of its clips', () => {
+	const acid: Lane = { chain: '$acid', clips: [clip(2, 4)], generated: true, reason: 'the part is built by code (n), not from one string' };
+	assert.equal(gridRows(sections, [acid]), 2);
+	assert.deepEqual(cellOf(acid, sections, 0), { kind: 'code' });
+	assert.deepEqual(cellOf(acid, sections, 1), { kind: 'empty' });
+	assert.deepEqual(codeColumnState(acid, sections, 3), { playing: 0, launched: false });
+	assert.deepEqual(codeColumnState(acid, sections, 7), { playing: -1, launched: false });
+	assert.deepEqual(codeColumnState(acid, sections, undefined), { playing: -1, launched: false });
+	assert.equal(runProgress(acid, 3, sections), 0.25);
 });

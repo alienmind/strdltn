@@ -48,7 +48,6 @@ declare const __BUILD__: string;
 
 const EDITOR_VIEW_TYPE = 'strdltn.editor';
 
-
 export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const output = vscode.window.createOutputChannel('strdltn');
 	// Says which copy is running: the promoted one in the maintainer's own editor
@@ -344,12 +343,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	});
 	context.subscriptions.push(tutorial);
 	browser.setTutorial(tutorial.items());
-	/** The part under the cursor of the song in front, in either editor. */
 	/** The editor of a part over the Devices view, with the part's Rack under it. */
 	const openClip = (document: vscode.TextDocument, chain: number, from?: number, clip?: string) => {
 		rack.select(document, chain);
 		return clips.open(document, chain, from, clip);
 	};
+	/** The part under the cursor of the song in front, in either editor. */
 	const openClipAtCursor = () => {
 		const native = vscode.window.activeTextEditor;
 		if (native?.document.languageId === 'strudel') {
@@ -381,6 +380,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
 		openClip: (document, chain, bar, clip) => void openClip(document, chain, bar, clip),
+		reveal: (document, offset) => void revealOffset(document, offset),
 		evaluate: evaluateIfPlaying,
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
 		play: (document) => {

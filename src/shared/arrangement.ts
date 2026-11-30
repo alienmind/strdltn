@@ -75,6 +75,11 @@ export interface Lane {
 	 */
 	form?: 'clips' | 'plain';
 	reason?: string;
+	/**
+	 * The part is made by code (src/shared/generatedClips.ts): its clips are drawn read-only, and a double click on one
+	 * goes to the code.
+	 */
+	generated?: boolean;
 	/** The clips of a part in clip form, in the order of its object: the cells of its Session column. */
 	keys?: string[];
 	/** The selector's runs do not add up to the song's length: the bars it has. */
@@ -368,8 +373,11 @@ export type FromArrangement =
 	| { type: 'clipRename'; chain: number; key: string }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' }
-	/** A double click on a clip: open the part's clip editor from bar `bar`, on clip `clip` of a part in clip form. */
-	| { type: 'openClip'; chain: number; bar: number; clip?: string }
+	/**
+	 * A double click on a clip: open the part's clip editor from bar `bar`, on clip `clip` of a part in clip form. A
+	 * generated part's clip (`generated`) has no editor: it goes to the part's code.
+	 */
+	| { type: 'openClip'; chain: number; bar: number; clip?: string; generated?: boolean }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */

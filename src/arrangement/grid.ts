@@ -1,12 +1,12 @@
 // The Session grid of strdltn::Session: parts as columns, sections as rows, a scene button per row. A scene button
 // launches the whole row on the next bar line; a cell launches its part alone (it loops that section, the others go
 // on), as in Live's Session view. A part in clip form (src/shared/partClips.ts) has one cell per clip: a click launches
-// that clip, a double click on an empty cell adds one, F2 or Ctrl+R renames one. The grid is DOM: few cells, each takes
-// focus and a tooltip.
+// that clip, a double click on an empty cell adds one, F2 or Ctrl+R renames one. A part made by code has one read-only
+// cell, whose double click goes to its code. The grid is DOM: few cells, each takes focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
-import { cellOf, clipColumnState, clipProgress, type ColumnState, gridRows, type SessionCell } from '../shared/sessionColumn.ts';
+import { cellOf, clipColumnState, clipProgress, codeColumnState, type ColumnState, gridRows, runProgress, type SessionCell } from '../shared/sessionColumn.ts';
 import { el } from '../ui/dom.ts';
 
 export interface GridSong {
@@ -64,8 +64,8 @@ export class SessionGrid {
 
 	private slot(track: ArrangementTrack, row: number, column: number): HTMLButtonElement {
 		const cell = cellOf(this.song.lanes[column], this.song.sections, row);
-		const filled = cell.kind === 'clip' || (cell.kind === 'section' && cell.filled);
-		const slot = el('button', `slot${filled ? ' filled' : ''}${track.muted ? ' muted' : ''}`);
+		const filled = cell.kind === 'clip' || cell.kind === 'code' || (cell.kind === 'section' && cell.filled);
+		const slot = el('button', `slot${filled ? ' filled' : ''}${cell.kind === 'code' ? ' code' : ''}${track.muted ? ' muted' : ''}`);
 		if (track.color) {
 			slot.style.setProperty('--track-color', track.color);
 			slot.style.setProperty('--slot-text', textOn(track.color));
@@ -73,16 +73,17 @@ export class SessionGrid {
 		const section = this.song.sections[row]?.label ?? '';
 		if (filled) {
 			slot.appendChild(el('span', 'tri'));
-			slot.appendChild(el('span', 'label', cell.kind === 'clip' ? cell.key : section));
+			slot.appendChild(el('span', 'label', cell.kind === 'clip' ? cell.key : cell.kind === 'code' ? 'code' : section));
 		}
 		slot.title = this.cellTitle(track.name, cell, section);
 		slot.addEventListener('click', () => this.launchCell(row, column, cell));
-		slot.addEventListener('dblclick', () => this.addClip(column, cell));
+		slot.addEventListener('dblclick', () => (cell.kind === 'code' ? this.post({ type: 'openClip', chain: column, bar: 0, generated: true }) : this.addClip(column, cell)));
 		slot.addEventListener('keydown', (event) => this.onCellKey(event, row, column, cell));
 		return slot;
 	}
 
 	private cellTitle(name: string, cell: SessionCell, section: string): string {
+		if (cell.kind === 'code') return `${name} is made by code: its clips are read-only. Double click: go to its code`;
 		if (cell.kind === 'clip') return `Clip ${cell.key} of ${name}. Click: it loops from the next bar, the other parts go on; click again to stop it. Double click in the Arrangement edits it; F2 renames it`;
 		if (cell.kind === 'section' && cell.filled) return `${name} in ${section}. Click: ${name} alone loops ${section} from the next bar, the other parts go on; click again to stop it`;
 		if (cell.kind === 'section') return `${name} is silent in ${section}. Click: stop ${name} at the next bar. Double click: a new empty clip`;
@@ -124,6 +125,7 @@ export class SessionGrid {
 	 */
 	private launchCell(row: number, column: number, cell: SessionCell): void {
 		const current = this.launches.get(column);
+		if (cell.kind === 'code') return this.say(`${this.song.tracks[column]?.name ?? 'This part'} is made by code: its clips are read-only. Double click to go to its code`);
 		if (cell.kind === 'clip') {
 			if (current?.clip === cell.key) this.post({ type: 'launchClip', chain: column });
 			else this.post({ type: 'launchClip', chain: column, clip: cell.key });
@@ -204,6 +206,7 @@ export class SessionGrid {
 		const own = this.launches.get(column);
 		const lane = this.song.lanes[column];
 		if (lane?.form === 'clips') return clipColumnState(lane, this.song.sections, own, time.position, time.queued?.section);
+		if (lane?.generated) return codeColumnState(lane, this.song.sections, time.position);
 		if (!own) return { playing: scene, ...(time.queued ? { queued: time.queued.section } : {}), launched: false };
 		if (time.position !== undefined && time.position >= own.at) return { playing: own.section ?? -1, launched: true };
 		return { playing: scene, queued: own.section ?? -2, launched: true };
@@ -215,6 +218,7 @@ export class SessionGrid {
 		const lane = this.song.lanes[column];
 		const key = lane?.form === 'clips' ? lane.keys?.[row] : undefined;
 		if (lane && key !== undefined) return clipProgress(lane, key, own, position, this.song.sections);
+		if (lane?.generated) return runProgress(lane, position, this.song.sections);
 		const section = this.song.sections[row];
 		if (!section) return 0;
 		const into = own && position >= own.at ? (position - own.at) % section.cycles : songPosition(position, this.song.sections) - section.start;

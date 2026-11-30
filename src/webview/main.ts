@@ -221,10 +221,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			if (mirror && mode === 'editor') post({ type: 'knobLearnAt', from: sliderAt(mirror.editor.state.doc.toString(), mirror.editor.state.selection.main.head) });
 			break;
 		case 'select':
-			if (mirror && mode === 'editor') {
-				mirror.editor.dispatch({ selection: { anchor: Math.min(message.offset, mirror.editor.state.doc.length) }, scrollIntoView: true });
-				mirror.editor.focus();
-			}
+			if (mirror && mode === 'editor') viewport().goTo(message.offset);
 			break;
 		case 'sliderValue':
 			moveSlider(message.index, message.from, message.value);

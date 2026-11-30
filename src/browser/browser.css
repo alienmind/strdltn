@@ -435,7 +435,7 @@ svg {
 	padding: 0 2px 4px;
 }
 
-/* The Filter popup under the colorbar: every tag group, on demand (the maintainer, 2026-11-29). */
+/* The Filter popup under the colorbar: every tag group, on demand. */
 .pane-controls > .pane-body {
 	position: relative;
 }

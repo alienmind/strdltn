@@ -761,7 +761,7 @@ export class BrowserView {
 	private async open(item: CatalogItem): Promise<void> {
 		// A render opens in VS Code's own media preview, which plays .wav and .mp3.
 		// A song or a snippet opens in the Strudel editor by name, not by `vscode.open`: the
-		// native editor is never the default (the maintainer, 2026-11-22), and `vscode.open`
+		// native editor is never the default, and `vscode.open`
 		// follows the user's `workbench.editorAssociations`. The header of a snippet shows in
 		// the Strudel editor too, so its tags can still be edited by hand there.
 		if (item.kind === 'render') {

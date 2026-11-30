@@ -583,11 +583,11 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 	await workletLoaded;
 	const module = moduleFor(id);
 	// What the firmware stored in an earlier session, read by it with vibe_host_store. Given before it boots: OBERVAVE
-	// reads its 19 names (settings, patterns, sounds) once at start (measured in a node spike, 2026-11-30).
+	// reads its 19 names (settings, patterns, sounds) once at start (measured in a node spike).
 	const files = (await host.storeFiles?.(id).catch(() => undefined)) ?? {};
 	// The files cross the webview's postMessage, which does not always keep a Uint8Array one: a plain array or an object
 	// keyed by index can arrive, and `.slice()` on those stopped OBERVAVE from loading at all ("bytes.slice is not a
-	// function", integration test of 2026-11-30). Any of those shapes is turned back into bytes.
+	// function", seen in the integration test). Any of those shapes is turned back into bytes.
 	const asBytes = (value: unknown): Uint8Array =>
 		value instanceof Uint8Array
 			? value

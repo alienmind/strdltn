@@ -925,7 +925,7 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 	const foot = strip.appendChild(el('footer'));
 	// The orbit is said in the jack's tooltip, with what the jack does.
 	const orbitText = chain.orbit === undefined ? 'Orbit: not a number we can read here' : `Orbit ${chain.orbit}: room and delay are shared per orbit`;
-	// One jack per strip, as the maintainer asked: the cables this chain sends (its duck)
+	// One jack per strip: the cables this chain sends (its duck)
 	// start here, and the cables that duck it end here. A drag from a jack where a cable
 	// ends pulls that cable off; from a jack with none, or with Alt held, it starts a new one.
 	const ducks = chain.ducks ?? [];
@@ -969,15 +969,15 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 
 /**
  * Every fader has the same rows, so faders, names and knob buttons line up across the
- * strips (the maintainer, 2026-11-22): a top row (the peak of a metered fader, else empty),
+ * strips: a top row (the peak of a metered fader, else empty),
  * the track (it takes the free height of the strip, so plain and metered tracks match), the label, the
  * detail and the value (blank but there on a gain fader, whose value is over the scope), and
  * the knob button.
  */
 /**
  * `chain`: the strip it is drawn in. A slider that other strips use too says so under it
- * ("shared with oh"), and one that nothing uses is dimmed: the maintainer took both for
- * bugs (2026-11-22).
+ * ("shared with oh"), and one that nothing uses is dimmed: without that, both look
+ * like bugs.
  */
 /** Updates the custom recessed sub-control fader fill bar and cap thumb position. */
 function updateSubFaderVisual(input: HTMLInputElement, slider: MixerSlider, value: number): void {
@@ -1155,8 +1155,8 @@ const METER_LANE = 13;
 /** How fast a bar falls when the sound stops, in dB a second, about as Live's. */
 const METER_FALL = 24;
 /**
- * How long the peak number holds its highest value before it follows the level down. Live's holds until a click; the
- * maintainer pulled a gain fader down and read the held number as a meter that did not follow (2026-11-22). A clip
+ * How long the peak number holds its highest value before it follows the level down. Live's holds until a click, but
+ * after a gain fader is pulled down a held number reads as a meter that does not follow. A clip
  * (above 0 dB) still stays orange until a click, so it is not missed.
  */
 const PEAK_HOLD_MS = 3000;
@@ -1245,7 +1245,7 @@ function peakHold(key: string): HTMLElement {
 
 /** The whole mix, as Live's Master track: its meter and peak, no fader. */
 /**
- * The Master strip, first and always there (the maintainer, 2026-11-22): the whole mix as
+ * The Master strip, first and always there: the whole mix as
  * Live's Master track, its meter and peak. The global sliders (in setcps(), or used by no
  * chain) are its inner sliders, folded and unfolded as a chain's own. Dim when no song is
  * shown.
@@ -1384,7 +1384,7 @@ function clickToToggle(input: HTMLInputElement, toggle: () => void, title: strin
 /**
  * The dim second handle of a fader whose knob waits for pickup: it follows the knob and
  * changes nothing; when the knob reaches the slider's value it goes, and the real handle
- * moves from there (the maintainer, 2026-11-22). On a gain fader it is a dim triangle in
+ * moves from there. On a gain fader it is a dim triangle in
  * the meter's lane, on another fader a dim dot on its track.
  */
 function drawGhost(from: number): void {
@@ -1414,7 +1414,7 @@ function drawGhost(from: number): void {
 }
 
 // Last, after every constant of this file exists: the first draw reaches them (MASTER,
-// meterResize). Called from the top, it threw and the page drew no strip at all (seen by
-// the maintainer on 2026-11-22, once the Master strip was drawn before any song).
+// meterResize). Called from the top, it threw and the page drew no strip at all (once
+// the Master strip was drawn before any song).
 post({ type: 'ready' });
 draw();

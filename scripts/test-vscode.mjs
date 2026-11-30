@@ -110,7 +110,7 @@ async function takeRequestedShots(targets) {
 	if (!workbench?.webSocketDebuggerUrl) return;
 	// VS Code puts "[Extension Development Host]" in the title of a window with an extension under
 	// development, and no setting takes it out. The pictures go into the docs and the manual, where
-	// it is noise (decision 11, 2026-11-29), so the text is taken out of the title bar before each
+	// it is noise, so the text is taken out of the title bar before each
 	// picture. Only the picture changes: the window keeps its title.
 	const untitle = `(() => {
 		const walker = document.createTreeWalker(document.querySelector('.part.titlebar') ?? document.body, NodeFilter.SHOW_TEXT);
@@ -285,9 +285,9 @@ async function runInputs(targets) {
 }
 
 // The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
-// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture (the
-// maintainer, 2026-11-29). DevTools' Browser.setWindowBounds, which the video capture used, does
-// nothing in VS Code's Electron (measured 2026-11-29: no bounds came back and the pictures stayed
+// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture.
+// DevTools' Browser.setWindowBounds, which the video capture used, does
+// nothing in VS Code's Electron (measured: no bounds came back and the pictures stayed
 // 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.
 const WINDOW = { width: 1920, height: 1200 };
 let sized = false;

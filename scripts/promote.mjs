@@ -31,7 +31,7 @@ if (!release) console.warn(`warning: this is not the tagged release v${version},
 // A build that is not a release gets a version of its own, inside the package only.
 // A window that already runs 0.0.3 treats another 0.0.3 as the same extension and
 // keeps the view title and icon it registered (seen after a rename of the side panel).
-// package.json is not touched: the maintainer decides when the version changes.
+// package.json is not touched: the version changes only with a release.
 const time = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 const packageVersion = release ? '' : `${version}-dev.${time}`;
 

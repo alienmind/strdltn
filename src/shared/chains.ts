@@ -37,7 +37,7 @@ export interface MixerSlider {
 	chains: number[];
 	/**
 	 * True when nothing uses it: not a chain, not `setcps()`, not `all(...)`. The Master
-	 * shows it dimmed, "not used by any chain"; the maintainer took one for a broken fader.
+	 * shows it dimmed, "not used by any chain"; otherwise it looks like a broken fader.
 	 */
 	unused?: boolean;
 	/** The CC of `.knob(cc)` on the slider call, when a knob is mapped to it. */
@@ -238,8 +238,8 @@ export function tempoEdit(code: string, bpm: number | undefined): { from: number
 }
 
 /**
- * The label a chain gets when its M or S button is clicked, in upstream's own syntax
- * (decision 5 of doc/DAW-PLAN.md): muted `_kick`, soloed `Skick`, both `Skick_`. Upstream
+ * The label a chain gets when its M or S button is clicked, in upstream's own syntax:
+ * muted `_kick`, soloed `Skick`, both `Skick_`. Upstream
  * silences a label that starts or ends with `_` before it looks at the solo, so the last
  * form is muted, as a muted and soloed track of Live is. The button flips one of the two
  * and keeps the other.
@@ -314,14 +314,14 @@ export function gainEdit(code: string, chain: number): { from: number; to: numbe
 			return { from: argument.start, to: argument.end, insert: `slider(${code.slice(argument.start, argument.end)}, 0, ${Math.max(1, level)})` };
 		}
 		// A gain that is not a number (a knob, `.gain(KICK)`, or a pattern) is scaled by the fader, not replaced: a
-		// second `.gain(...)` after it would win, and the knob went silent (the maintainer, 2026-11-22).
+		// second `.gain(...)` after it would win, and the knob went silent.
 		if (argument) {
 			const text = code.slice(argument.start, argument.end);
 			const simple = ['Identifier', 'Literal', 'CallExpression', 'MemberExpression', 'TemplateLiteral'].includes(argument.type);
 			return { from: argument.start, to: argument.end, insert: `${simple ? text : `(${text})`}.mul(slider(1, 0, 1))` };
 		}
 		// An unused constant named after the chain (`KICK` or `KICK_VOL` for kick) is what the
-		// gain was before: use it, rather than a new slider beside it (the maintainer, 2026-11-22).
+		// gain was before: use it, rather than a new slider beside it.
 		const own = model.sliders.find((s) => s.unused && s.constant && sameName(s.constant, target.name));
 		return { from: expression.end, to: expression.end, insert: `.gain(${own?.constant ?? 'slider(1, 0, 1)'})` };
 	}
@@ -862,7 +862,7 @@ function integerOf(node: Node | undefined): number | undefined {
 /**
  * `"2:3"`, `"2,3,4"`, `"2 3"` or `2`. A pattern that changes (`"<2 3>"`) is not a list we can draw.
  * We write `"2:3"`, as upstream documents it. `"2,3,4"` is read too, but it is a stack: the
- * chain plays once per orbit, so the demo's kick sounded four times over (measured 2026-11-21).
+ * chain plays once per orbit, so the demo's kick sounded four times over (measured).
  */
 function orbitList(node: Node | undefined): number[] | undefined {
 	const value = node?.type === 'Literal' ? node.value : undefined;

@@ -3,7 +3,7 @@ import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAc
 import { setPage } from './surface';
 
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
-/** Set the first time the tab opens by itself: it opened on every start before (review of 2026-11-29). */
+/** Set the first time the tab opens by itself: without it the tab opens on every start. */
 const WELCOME_SHOWN_KEY = 'strdltn.welcomeShown';
 
 export interface WelcomeHost {

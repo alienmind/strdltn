@@ -104,7 +104,7 @@ export interface Pickup {
 	/**
 	 * The last values the knob wrote. The slider's value reaches the page through the same
 	 * queue as the next CCs, so during a fast turn the page reads a value the knob wrote a
-	 * few steps ago. Measured on 2026-11-22: without this the knob took the slider and let
+	 * few steps ago. Measured: without this the knob took the slider and let
 	 * go of it four steps later, as if a drag had moved it.
 	 */
 	recent?: number[];
@@ -112,7 +112,7 @@ export interface Pickup {
 
 /**
  * One message of a knob. `slider` is the slider's value now, `position` the knob's, 0 to 1.
- * Pickup, as the maintainer chose (2026-11-22): the knob takes over only once it reaches or
+ * Pickup: the knob takes over only once it reaches or
  * passes the slider's value, so touching a knob that sits elsewhere does not make the sound
  * jump. A slider moved by a drag, a fader or an edit drops the knob again until it catches
  * up once more. Returns the new state and the value to write, if any.

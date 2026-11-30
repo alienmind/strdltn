@@ -480,7 +480,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		text: () => mirror.editor.state.doc.toString(),
 		/**
 		 * Scrolls so the line that holds `text` sits a third of the way down, gliding over `ms` with an ease in and out,
-		 * as a hand on the wheel does. For the showcase video: a reveal jumps (the maintainer, 2026-11-22).
+		 * as a hand on the wheel does. For the showcase video: a reveal jumps.
 		 */
 		scrollTo: (text: string, ms = 1800) =>
 			new Promise<boolean>((done) => {
@@ -516,8 +516,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	// Ctrl+Enter and Alt+Enter in the editor are upstream's keymap, which calls
 	// mirror.evaluate() directly. That path never resumed the AudioContext: upstream only
 	// starts audio on a mouse click in the page. After a reload, Ctrl+Enter without a click
-	// first ran the song with the audio suspended and nothing said why (seen by the
-	// maintainer in 0.2.0). So the method goes through play(), like the play button. A key
+	// first ran the song with the audio suspended and nothing said why (seen in
+	// 0.2.0). So the method goes through play(), like the play button. A key
 	// press is a user gesture for the browser, so resume() is allowed there.
 	evaluateUpstream = mirror.evaluate.bind(mirror);
 	mirror.evaluate = () => play();
@@ -869,7 +869,7 @@ function slashComment() {
 			if (text !== '/' || selection.ranges.every((range) => range.empty)) return false;
 			pending = {
 				selection,
-				// Half a second: the maintainer found a whole second too slow for a plain slash.
+				// Half a second: a whole second was too slow for a plain slash.
 				timer: setTimeout(() => {
 					// Typed once and left: it was a plain slash. Unless the selection moved since.
 					if (pending?.selection.eq(view.state.selection)) typeSlash(view);
@@ -1018,9 +1018,9 @@ function rememberSliders(widgets: any[]): void {
  *
  * What moves at once, on every move: the sound, and the widget's handle in the editor (its
  * range input; the text it keeps is set with the write). Not the code. A knob first wrote
- * the code every 15 ms while it turned, as the maintainer asked for a snappier knob: each
+ * the code every 15 ms while it turned, for a snappier knob: each
  * write is an edit that the editor parses, the host receives and the Mixer reads again, and
- * at 60 a second the knob lagged by seconds (2026-11-22). So the code is written once, 150
+ * at 60 a second the knob lagged by seconds. So the code is written once, 150
  * ms after the last move, and the handle is what follows the hand.
  */
 function moveSlider(index: number, from: number | undefined, value: string): void {
@@ -1046,7 +1046,7 @@ function moveSlider(index: number, from: number | undefined, value: string): voi
 		const doc = mirror.editor.state.doc.toString();
 		// The whole number, also when the position landed inside it. Two knobs on one CC once
 		// wrote at once, the first changed the length of the text before the second, and the
-		// second replaced only the tail of its number: `slider(0.5750.535)` (2026-11-22).
+		// second replaced only the tail of its number: `slider(0.5750.535)`.
 		let start = key.from;
 		while (start > 0 && /[\d.]/.test(doc[start - 1])) start--;
 		if (start > 0 && doc[start - 1] === '-') start--;
@@ -1110,7 +1110,7 @@ window.addEventListener('message', (event: MessageEvent) => {
 });
 /**
  * A knob that has not caught its slider yet: where it is, in the slider's units, so the
- * Mixer draws a dim second handle there (the maintainer, 2026-11-22: without it a knob
+ * Mixer draws a dim second handle there (without it a knob
  * that waits for pickup looks dead). `undefined` once it caught the slider. Sent at most
  * once per slider per frame, by where the slider's number is now.
  */
@@ -1138,8 +1138,8 @@ let listening = false;
 /**
  * Where each CC was last, 0 to 1, across evaluations. A new evaluation starts every knob's
  * pickup over; a knob that sits on its slider's value (it wrote it) and then moves away
- * never crosses that value again, so it never took over. Seen by the maintainer on
- * 2026-11-22: mapping CC 2 re-evaluated the song and CC 1 stopped answering. With its last
+ * never crosses that value again, so it never took over. Seen when
+ * mapping CC 2 re-evaluated the song and CC 1 stopped answering. With its last
  * position known, the first move counts as starting on the value.
  */
 const lastPosition = new Map<number, number>();
@@ -1188,8 +1188,8 @@ function sliderNow(id: string): { from: number; value: number } | undefined {
 let evaluated = false;
 
 /**
- * Knobs before the song was ever played (the maintainer, 2026-11-22: "wire knobs even
- * without playing"). Nothing was evaluated, so no slider has an id or a value; the bindings
+ * Knobs before the song was ever played: they work even
+ * without playing. Nothing was evaluated, so no slider has an id or a value; the bindings
  * are read from the code as it is now, and a knob moves the number in the code and the
  * Mixer's fader. The sound follows once the song plays. Read again when the text changes,
  * which during a turn it does not (the code is written 150 ms after the knob stops); the
@@ -2244,7 +2244,7 @@ async function renderSong(cycles: number): Promise<void> {
 		const scheduler = mirror.repl.scheduler;
 		if (!scheduler.started) throw new Error('the song did not start: see the error in the editor');
 		// Nothing past the song's length plays: stopped at the end, the scheduler had already queued the first notes of
-		// the next round, and they were in the tail (measured with an 8-bar song on 2026-11-22).
+		// the next round, and they were in the tail (measured with an 8-bar song).
 		if (scheduler.pattern?.filterHaps) scheduler.setPattern(scheduler.pattern.filterHaps((hap: any) => (hap.whole?.begin.valueOf() ?? 0) < cycles));
 		const from = Math.max(0, takes.frames() - Math.round(RENDER_PREROLL * rate));
 		const count = Math.round((seconds + RENDER_TAIL + RENDER_PREROLL) * rate);

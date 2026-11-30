@@ -15,7 +15,7 @@ export const CATEGORIES = [
 	{ id: 'sounds', label: 'Sounds', icon: 'keyboard' },
 	{ id: 'drums', label: 'Drums', icon: 'drum' },
 	{ id: 'samples', label: 'Samples', icon: 'sample' },
-	// Plugins, as in Live: one child per kind of plugin, more kinds to come (the maintainer, 2026-11-24).
+	// Plugins, as in Live: one child per kind of plugin, more kinds to come.
 	// FM-1 Synths unifies all FM-1 technologies (VIBE .wasm, real .fwsc, Hardware MIDI) into Installed and Available,
 	// flagged with badges and filterable by Runtime/... and Repo/... tag chips.
 	{ id: 'plugins', label: 'Plugins', icon: 'plugin' },

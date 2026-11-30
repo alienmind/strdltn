@@ -59,7 +59,7 @@ test('the id of a firmware from an address', () => {
 });
 
 test('the snippet of a firmware', () => {
-	// With $:, or only the song's last bare pattern would play (hand test, 2026-11-24).
+	// With $:, or only the song's last bare pattern would play (found in a hand test).
 	assert.deepEqual(firmwareCode('obervave'), { code: '$: note("c2 eb2 g2 bb2").s("vibefm1:obervave")', name: 'vibefm1:obervave' });
 });
 
@@ -92,7 +92,7 @@ test('a quote in an address is escaped', () => {
 	assert.equal(firmwareLoadEdit('', "https://example.com/it's.wasm")?.text, "firmware('https://example.com/it\\'s.wasm')\n");
 });
 
-// Two entries as index.json had them on 2026-11-22, and the kinds of broken ones a lenient reader skips.
+// Two entries as index.json had them when we measured it, and the kinds of broken ones a lenient reader skips.
 const INDEX = [
 	{ id: 'echofield-vibe', file: 'firmware/echofield-vibe.wasm?v=20261114133610', name: 'ECHOFIELD', version: '1.0.0', author: 'PhilipsKnobs', description: 'A granular instrument', license: 'MIT', order: 50, stage: { w: 960, h: 540 } },
 	{ id: 'obervave', file: 'firmware/obervave.wasm?v=20261113121501', name: 'OBERVAVE', version: '3.9', author: 'zvenson', license: 'GPL-3.0', order: 0, cheat: 'firmware/obervave.cheat.html' },

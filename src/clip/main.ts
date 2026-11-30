@@ -12,23 +12,10 @@ import { keyPitch } from '../shared/midiRecord.ts';
 import { degreeToMidi, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
 import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
 import { euclid } from '../shared/euclid.ts';
+import { el, svgEl, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromClip>();
 const post = (message: FromClip) => vscode.postMessage(message);
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
-const SVG = 'http://www.w3.org/2000/svg';
-const svgEl = (tag: string, attrs: Record<string, string | number> = {}) => {
-	const node = document.createElementNS(SVG, tag);
-	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-	return node;
-};
 
 // ---- state ---------------------------------------------------------------------------------------------------------
 

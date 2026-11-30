@@ -26,9 +26,9 @@ import {
 } from '../shared/arrangement.ts';
 import { addPoint, type AutomationLaneView, type AutomationView, clampValue, movePoint, type Point, removePoint, snapCycle } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromArrangement>();
 const post = (message: FromArrangement) => vscode.postMessage(message);
 
 /** Kept by the page for its next start: how far it is zoomed and whether it follows the playhead. */
@@ -41,13 +41,6 @@ interface Saved {
 }
 const saved: Saved = { follow: true, ...((vscode.getState() as Saved | undefined) ?? {}) };
 const keep = () => vscode.setState({ zoom, follow, folded: [...folded], snap } satisfies Saved);
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 // Heights of the parts of the timeline, in CSS pixels.
 const NUMBERS = 20;

@@ -7,9 +7,9 @@ import { chipGroups } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
 import { icon } from '../browser/icons.ts';
 import { playPreview, stopPreview } from '../browser/preview.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: FromGallery): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromGallery>();
 const post = (message: FromGallery) => vscode.postMessage(message);
 
 const TABS: { id: GalleryTab; label: string }[] = [
@@ -30,13 +30,6 @@ let nativeRunning = new Set<string>();
 let flashEnabled = false;
 let previewingId: string | undefined;
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 // ---- layout shell -----------------------------------------------------------------------
 

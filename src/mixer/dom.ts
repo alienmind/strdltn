@@ -1,17 +1,9 @@
-// What every module of the Faders view's page shares: the VS Code API (it can be acquired
-// once per page only), the message to the host, and a short way to make an element.
+// What every module of the Faders view's page shares: the message to the host and the menus.
 import type { FromMixer } from '../shared/mixer.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-export const vscode = acquireVsCodeApi();
+export const vscode = vscodeApi<FromMixer>();
 export const post = (message: FromMixer) => vscode.postMessage(message);
-
-export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 /**
  * A small context menu at the pointer, as the Devices view's knob menu: items with a label

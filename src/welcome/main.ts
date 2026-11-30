@@ -2,17 +2,10 @@
 // with real screenshots, "Play the demo song" hero CTA, "Try it" actions, and persisted opt-out.
 import './welcome.css';
 import { type FromWelcome, type ToWelcome, WELCOME_CARDS } from '../shared/welcome.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: FromWelcome): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromWelcome>();
 const post = (message: FromWelcome) => vscode.postMessage(message);
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 const app = document.getElementById('app')!;
 

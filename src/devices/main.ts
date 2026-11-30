@@ -16,9 +16,9 @@ import {
 } from '../shared/deviceParams.ts';
 import { drawKnob, knobSvg } from './knobs.ts';
 import { RackPanel } from './rack.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromDevices>();
 const post = (message: FromDevices) => vscode.postMessage(message);
 const request = (engine: string, r: DeviceRequest) => post({ type: 'request', engine, ...r });
 
@@ -40,13 +40,6 @@ interface Saved {
 const saved = (vscode.getState() as Saved | undefined) ?? { folded: [] };
 const folded = new Set(saved.folded);
 const keep = () => vscode.setState({ folded: [...folded] } satisfies Saved);
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 
 interface Knob {

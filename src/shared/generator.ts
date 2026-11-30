@@ -1,0 +1,75 @@
+// What a part plays, as the first cards of its Rack show it: the notes of a melody, or the sounds, steps and Euclid
+// rhythms of a drum part, with its drum machine. Read from the code, as the clip editor reads it (clip.ts, pianoroll.ts,
+// steps.ts), and written back the same way.
+import type { CatalogItem } from './catalog.ts';
+import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
+import { readClipSource } from './clip.ts';
+import { readMelody } from './pianoroll.ts';
+import { readDrums, ringOf } from './steps.ts';
+
+export interface DrumGeneratorRow {
+	sound: string;
+	/** One value a step, 0 to 1 (a chance below 1). */
+	hits: number[];
+	/** The row is an Euclid rhythm, `bd(3,8,2)`. */
+	euclid?: { k: number; n: number; r: number };
+}
+
+export type Generator =
+	| { kind: 'melody'; editable: boolean; cycles: number; notes: { start: number; length: number; pitch: number }[] }
+	| { kind: 'drums'; editable: boolean; bank?: string; steps: number; rows: DrumGeneratorRow[] };
+
+/** Cycles of notes the Notes card draws at most. */
+const CARD_CYCLES = 4;
+
+/** What part `chain` plays, when it plays notes or drums a card can show. */
+export function readGenerator(code: string, chain: number): Generator | undefined {
+	const source = readClipSource(code, chain);
+	if (!source) return undefined;
+	if (source.kind === 'melody') {
+		const probe = readMelody(source, 1, 0);
+		const cycles = 'error' in probe ? 1 : Math.min(CARD_CYCLES, probe.period);
+		const melody = readMelody(source, cycles, 0);
+		if ('error' in melody) return { kind: 'melody', editable: false, cycles, notes: [] };
+		return { kind: 'melody', editable: true, cycles, notes: melody.notes.map((n) => ({ start: n.start, length: n.length, pitch: n.pitch })) };
+	}
+	const drums = readDrums(source);
+	const bank = source.bank ? { bank: source.bank } : {};
+	if ('error' in drums) return { kind: 'drums', editable: false, steps: 16, rows: [], ...bank };
+	const rows = drums.rows.map((row, i): DrumGeneratorRow => {
+		const ring = ringOf(drums, i);
+		return { sound: row.sound, hits: row.hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}) };
+	});
+	return { kind: 'drums', editable: true, steps: drums.steps, rows, ...bank };
+}
+
+/** `.bank("<name>")` of part `chain` set to `bank`: in place when the part has one, else at its end. */
+export function bankEdits(code: string, chain: number, bank: string): Edits {
+	let statement;
+	try {
+		statement = chainStatements(code)[chain];
+	} catch {
+		return { refused: 'The code does not parse right now' };
+	}
+	if (!statement) return { refused: 'No such part' };
+	const expression = expressionOf(statement);
+	const quoted = JSON.stringify(bank);
+	const call = spineCall(expression, ['bank']);
+	if (!call) return { edits: [{ from: expression.end, to: expression.end, insert: `.bank(${quoted})` }] };
+	const argument = call.arguments[0];
+	if (argument?.type !== 'Literal' || typeof argument.value !== 'string') return { refused: 'The .bank() of this part is not a plain name' };
+	return { edits: [{ from: argument.start, to: argument.end, insert: quoted }] };
+}
+
+/** The drum machines of the sound list that have every one of `sounds` (`bd`, `hh`), in name order. */
+export function drumMachinesWith(items: readonly CatalogItem[], sounds: readonly string[]): string[] {
+	const wanted = new Set(sounds.map((s) => s.toLowerCase().replace(/:\d+$/, '')));
+	const byBank = new Map<string, Set<string>>();
+	for (const item of items) {
+		if (item.kind !== 'sound' || !item.bank) continue;
+		const have = byBank.get(item.bank) ?? new Set<string>();
+		have.add(item.label.toLowerCase());
+		byBank.set(item.bank, have);
+	}
+	return [...byBank].filter(([, have]) => [...wanted].every((s) => have.has(s))).map(([bank]) => bank).sort((a, b) => a.localeCompare(b));
+}

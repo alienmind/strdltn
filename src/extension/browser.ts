@@ -225,6 +225,23 @@ export class BrowserView {
 		return { dispose: () => this.userListeners.delete(listener) };
 	}
 
+	/** The macros and snapshots of a song as kept in the project file, by its path from the workspace folder. */
+	songEntry(song: string): unknown {
+		return this.user.songs?.[song];
+	}
+
+	/**
+	 * Keeps a song's macros and snapshots in the project file (undefined takes the song out). The Browser owns the file,
+	 * so the Faders view writes through it: two writers would each put back the other's last version.
+	 */
+	async setSongEntry(song: string, entry: object | undefined): Promise<void> {
+		const songs = { ...(this.user.songs ?? {}) };
+		if (entry) songs[song] = entry;
+		else delete songs[song];
+		this.user = { ...this.user, songs };
+		await this.saveUser();
+	}
+
 	/** Current user index snapshot. */
 	userIndex(): UserIndex {
 		return this.user;

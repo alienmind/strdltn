@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import * as vscode from 'vscode';
-import { describeMidi, epochNow, type MidiPorts } from '../shared/midi';
+import { describeMidi, epochNow, type MidiOut, type MidiPorts } from '../shared/midi';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import type { FromMidiWorker, ToMidiWorker } from './midi-worker';
 
@@ -31,6 +31,9 @@ export class MidiBridge implements vscode.Disposable {
 	private readonly inputHeard = new vscode.EventEmitter<{ port: string; bytes: number[]; at: number }>();
 	/** Every message of an open input, whether a song listens or not: the clip editors record from it. */
 	readonly onInput = this.inputHeard.event;
+	private readonly outSent = new vscode.EventEmitter<MidiOut[]>();
+	/** Every event a song sends, before the worker picks its port: the note LEDs of the Faders view's MIDI strips. */
+	readonly onOut = this.outSent.event;
 	private statsWaiting: ((stats: Extract<FromMidiWorker, { type: 'stats' }>) => void)[] = [];
 
 	/** The setting strdltn.midi.debug: every message in and out goes to the Output as text. */
@@ -104,6 +107,7 @@ export class MidiBridge implements vscode.Disposable {
 			case 'midiOut':
 				if (this.debug) for (const e of message.events) this.output.appendLine(`[midi] out -> ${e.port ?? '(first output)'}: ${describeMidi(e.bytes)}`);
 				this.send({ type: 'send', source: id, events: message.events });
+				this.outSent.fire(message.events);
 				break;
 			case 'midiListen':
 				client.listens.add(message.port);

@@ -28,6 +28,7 @@ import { addPoint, type AutomationLaneView, type AutomationView, clampValue, mov
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
 import { fitCanvas, pixelRatio, roundRect, themeColors } from '../ui/canvas.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
+import type { ClipLaunchView } from '../shared/clipLaunch.ts';
 
 const vscode = vscodeApi<FromArrangement>();
 const post = (message: FromArrangement) => vscode.postMessage(message);
@@ -68,6 +69,8 @@ let stale = false;
 let playing = false;
 let clock: { cycle: number; cps: number; at: number } | undefined;
 let queued: { section: number; at: number } | undefined;
+/** The parts launched by hand from the grid, by column. */
+let launches = new Map<number, ClipLaunchView>();
 /** Pixels per bar, and the first pixel shown (horizontal) and the first lane pixel shown (vertical). */
 let zoom = saved.zoom ?? 0;
 let scrollX = 0;
@@ -112,9 +115,6 @@ const followButton = tool(timelineTools, 'Follow', 'Keep the playhead in sight w
 tool(timelineTools, '-', 'Zoom out (-, or Ctrl+wheel)', () => zoomBy(1 / 1.5));
 tool(timelineTools, '+', 'Zoom in (+, or Ctrl+wheel)', () => zoomBy(1.5));
 tool(timelineTools, 'Fit', 'Show the whole song (0)', () => fit(true));
-const modes = toolbar.appendChild(el('span', 'segmented'));
-const arrangementButton = tool(modes, 'Arrangement', 'The song as a timeline of its sections', () => setMode('arrangement', true));
-const sessionButton = tool(modes, 'Session', 'Parts by sections: launch a section on the next bar', () => setMode('session', true));
 
 function setFollow(on: boolean): void {
 	follow = on;
@@ -768,12 +768,27 @@ session.tabIndex = -1;
 const grid = session.appendChild(el('div', 'grid'));
 let sceneButtons: HTMLButtonElement[] = [];
 let slotCells: HTMLButtonElement[][] = [];
-/** The scene playing and the one waiting, as last drawn, to update classes without building the grid again. */
-let shownScene = -2;
-let shownQueued: number | undefined = -2;
 
 function launch(section: number): void {
 	post({ type: 'launch', section });
+}
+
+/**
+ * A cell: as Live's clip launch, the part loops that section from the next bar line and the others go on. The cell
+ * that loops already stops it, and so does an empty cell.
+ */
+function launchCell(row: number, column: number, filled: boolean): void {
+	const current = launches.get(column);
+	if (!filled || current?.section === row) post({ type: 'launchClip', chain: column });
+	else post({ type: 'launchClip', chain: column, section: row });
+}
+
+/** What column `column` plays at `position`, and what waits: its own launch, else the song's section and scene. */
+function columnState(column: number, scene: number, position: number | undefined): { playing: number; queued?: number; launched: boolean } {
+	const own = launches.get(column);
+	if (!own) return { playing: scene, ...(queued ? { queued: queued.section } : {}), launched: false };
+	if (position !== undefined && position >= own.at) return { playing: own.section ?? -1, launched: true };
+	return { playing: scene, queued: own.section ?? -2, launched: true };
 }
 
 function drawSession(): void {
@@ -799,9 +814,9 @@ function drawSession(): void {
 			if (filled) {
 				slot.appendChild(el('span', 'tri'));
 				slot.appendChild(el('span', 'label', section.label));
-				slot.title = `${track.name} plays in ${section.label}. Click: launch ${section.label} on the next bar`;
-			} else slot.title = `${track.name} is silent in ${section.label}`;
-			slot.addEventListener('click', () => launch(row));
+				slot.title = `${track.name} in ${section.label}. Click: ${track.name} alone loops ${section.label} from the next bar, the other parts go on; click again to stop it`;
+			} else slot.title = `${track.name} is silent in ${section.label}. Click: stop ${track.name} at the next bar`;
+			slot.addEventListener('click', () => launchCell(row, column, filled));
 			slot.addEventListener('keydown', (event) => moveFocus(event, row, column));
 			cells.push(slot);
 		});
@@ -827,8 +842,6 @@ function drawSession(): void {
 		s.addEventListener('click', () => post({ type: 'toggle', chain: index, button: 'solo' }));
 	});
 	grid.appendChild(el('div', 'status sticky-right'));
-	shownScene = -2;
-	shownQueued = -2;
 	tickSession();
 }
 
@@ -849,28 +862,26 @@ function tickSession(): void {
 	const position = now();
 	const scene = position === undefined ? -1 : sectionAt(sections, position);
 	if (queued && position !== undefined && position > queued.at + 1) queued = undefined;
-	if (scene !== shownScene || queued?.section !== shownQueued) {
-		sceneButtons.forEach((button, row) => {
-			button.classList.toggle('playing', row === scene);
-			button.classList.toggle('queued', row === queued?.section);
-			slotCells[row]?.forEach((slot) => {
-				slot.classList.toggle('playing', row === scene && slot.classList.contains('filled'));
-				slot.classList.toggle('queued', row === queued?.section && slot.classList.contains('filled'));
-				if (row !== scene) slot.querySelector('.progress')?.remove();
-			});
+	sceneButtons.forEach((button, row) => {
+		button.classList.toggle('playing', row === scene && !launches.size);
+		button.classList.toggle('queued', row === queued?.section);
+	});
+	tracks.forEach((_, column) => {
+		const state = columnState(column, scene, position);
+		slotCells.forEach((cells, row) => {
+			const slot = cells[column];
+			if (!slot) return;
+			const filled = slot.classList.contains('filled');
+			slot.classList.toggle('playing', row === state.playing && filled);
+			slot.classList.toggle('queued', row === state.queued && filled);
+			slot.classList.toggle('launched', row === state.playing && state.launched && filled);
+			if (row !== state.playing || !filled) slot.querySelector('.progress')?.remove();
+			else if (position !== undefined) progressBar(slot, cellProgress(column, row, position));
 		});
-		shownScene = scene;
-		shownQueued = queued?.section;
-	}
-	if (position !== undefined && scene >= 0) {
-		const section = sections[scene];
-		const progress = Math.min(1, Math.max(0, (songPosition(position, sections) - section.start) / section.cycles));
-		for (const slot of slotCells[scene] ?? []) {
-			if (!slot.classList.contains('filled')) continue;
-			const bar = (slot.querySelector('.progress') as HTMLElement | null) ?? slot.appendChild(el('span', 'progress'));
-			bar.style.width = `${progress * 100}%`;
-		}
-	}
+		// A part stopping at the next bar: its column's title blinks.
+		grid.children[column]?.classList.toggle('stopping', state.queued === -2);
+		grid.children[column]?.classList.toggle('stopped', state.launched && state.playing === -1);
+	});
 	sceneButtons.forEach((button, row) => {
 		const count = button.querySelector('.count') as HTMLElement;
 		// Bars and beats until the launch lands, as "1.3": one bar and three beats.
@@ -882,6 +893,20 @@ function tickSession(): void {
 	updateReadout(position);
 }
 
+/** How far into its loop or section the cell that plays is, 0 to 1. */
+function cellProgress(column: number, row: number, position: number): number {
+	const section = sections[row];
+	if (!section) return 0;
+	const own = launches.get(column);
+	const into = own && position >= own.at ? (position - own.at) % section.cycles : songPosition(position, sections) - section.start;
+	return Math.min(1, Math.max(0, into / section.cycles));
+}
+
+function progressBar(slot: HTMLElement, progress: number): void {
+	const bar = (slot.querySelector('.progress') as HTMLElement | null) ?? slot.appendChild(el('span', 'progress'));
+	bar.style.width = `${progress * 100}%`;
+}
+
 function sessionLoop(): void {
 	tickSession();
 	if (mode === 'session' && (playing || queued)) requestAnimationFrame(sessionLoop);
@@ -889,14 +914,12 @@ function sessionLoop(): void {
 
 // ---- modes, messages, reports --------------------------------------------------------------------------------------
 
-function setMode(next: ArrangementMode, byHand = false): void {
+/** The host says which view this page is: strdltn::Arrangement draws the timeline, strdltn::Session the grid. */
+function setMode(next: ArrangementMode): void {
 	mode = next;
 	arrangement.hidden = mode !== 'arrangement';
 	session.hidden = mode !== 'session';
 	timelineTools.hidden = mode !== 'arrangement';
-	arrangementButton.classList.toggle('on', mode === 'arrangement');
-	sessionButton.classList.toggle('on', mode === 'session');
-	if (byHand) post({ type: 'mode', mode });
 	render();
 }
 
@@ -989,6 +1012,13 @@ window.addEventListener('message', (event: MessageEvent<ToArrangement>) => {
 			}
 			if (mode === 'arrangement') schedule();
 			else sessionLoop();
+			return;
+		case 'clipLaunches':
+			launches = new Map(message.launches.flatMap((launch) => {
+				const column = lanes.findIndex((lane) => lane.chain === launch.chain);
+				return column >= 0 ? [[column, launch] as const] : [];
+			}));
+			if (mode === 'session') sessionLoop();
 			return;
 		case 'jump':
 			if (message.state === 'queued') queued = { section: message.section, at: message.at };

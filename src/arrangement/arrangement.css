@@ -168,6 +168,10 @@ button:disabled { cursor: default; opacity: .35; }
 .slot.playing .tri { background: var(--strdltn-play); opacity: 1; }
 .slot .progress { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--strdltn-play); }
 .slot.queued .tri, .scene.queued .tri { background: var(--strdltn-warn); opacity: 1; animation: blink 1s steps(1) infinite; }
+/* A clip launched by hand: its part left the song. Outlined, so it reads apart from the scene that plays. */
+.slot.launched { box-shadow: inset 0 0 0 2px var(--strdltn-play); }
+.title.stopping { animation: blink 1s steps(1) infinite; }
+.title.stopped { opacity: .42; }
 .scene {
 	text-align: left;
 	height: 24px;

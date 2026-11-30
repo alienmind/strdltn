@@ -8,6 +8,7 @@ import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
 import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
+import type { ClipLaunchView } from './clipLaunch';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -122,6 +123,8 @@ export type ToWebview =
 	| { type: 'seek'; cycle: number }
 	/** A scene of the Session grid: jump to the start of section `section` at the next bar line. Answered with `jump`. */
 	| { type: 'launch'; section: number }
+	/** One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). */
+	| { type: 'launchClip'; chain: string; section?: number }
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
 	| { type: 'activity'; on: boolean }
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
@@ -244,6 +247,8 @@ export type FromWebview =
 	 * replaced by another launch, or the song stopped before the bar.
 	 */
 	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped'; section: number; at: number; to: number }
+	/** The parts launched by hand and what each does from when: sent on each launch, and empty when they are cleared. */
+	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
 	/** The answer to `askCursor`: the offset of the main cursor in the code. */
 	| { type: 'cursor'; id: number; offset: number }
 	/** A VIBE firmware starts: the files it stored in an earlier session, from `.strdltn/firmware-store/<firmware>/`. */

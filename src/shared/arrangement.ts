@@ -4,6 +4,7 @@
 // bar a quantized launch lands on. Both sides import it. See "Arrangement view" in doc/ARCHITECTURE.md.
 import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
+import type { ClipLaunchView } from './clipLaunch';
 
 /** At most this many bars of one section are queried. A longer section is sampled at even steps. */
 export const MAX_SAMPLED_BARS = 64;
@@ -308,6 +309,9 @@ export type ToArrangement =
 	| { type: 'clock'; cycle: number; cps: number; at: number }
 	| { type: 'playing'; on: boolean }
 	| ({ type: 'jump' } & JumpState)
+	/** The parts launched by hand from the Session grid, and from when. */
+	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
+	/** Which layout this page is: the timeline (strdltn::Arrangement) or the grid (strdltn::Session). */
 	| { type: 'mode'; mode: ArrangementMode }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' };
@@ -318,11 +322,12 @@ export type FromArrangement =
 	| { type: 'seek'; cycle: number }
 	/** A scene launch: jump to the section at the next bar line. */
 	| { type: 'launch'; section: number }
+	/** One cell of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). */
+	| { type: 'launchClip'; chain: number; section?: number }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' }
 	/** A double click on a clip: open the part's clip editor from bar `bar`. */
 	| { type: 'openClip'; chain: number; bar: number }
-	| { type: 'mode'; mode: ArrangementMode }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */

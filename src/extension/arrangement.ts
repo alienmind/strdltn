@@ -16,6 +16,7 @@ import { type MixerChain, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { lf } from '../shared/sync';
 import { setPage } from './surface';
+import type { ClipLaunchView } from '../shared/clipLaunch';
 
 export interface ArrangementActions {
 	/** The view is open or closed: the engines sample their parts only while it is open. */
@@ -24,6 +25,8 @@ export interface ArrangementActions {
 	seek(document: vscode.TextDocument, cycle: number): void;
 	/** Jumps to a section at the next bar line. False when no engine plays the song. */
 	launch(document: vscode.TextDocument, section: number): boolean;
+	/** Part `chain` (engine label) loops `section` from the next bar line, or stops there. False when the song does not play. */
+	launchClip(document: vscode.TextDocument, chain: string, section: number | undefined): boolean;
 	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
 	toggleChain(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	isPlaying(document: vscode.TextDocument): boolean;
@@ -50,8 +53,8 @@ const PAUSE = 300;
  * doc/ARCHITECTURE.md.
  */
 export class ArrangementView implements vscode.WebviewViewProvider {
-	private webview?: vscode.Webview;
-	private view?: vscode.WebviewView;
+	/** The two views this class feeds, by layout: strdltn::Arrangement (the timeline) and strdltn::Session (the grid). */
+	private readonly views = new Map<ArrangementMode, vscode.WebviewView>();
 	private document?: vscode.TextDocument;
 	private chains: MixerChain[] = [];
 	private stale = false;
@@ -59,12 +62,13 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	/** The last sampling of each song, by URI, so a song brought back to the front shows its clips at once. */
 	private readonly reports = new Map<string, ActivityReport>();
 	private readonly clocks = new Map<string, ClockSnapshot>();
-	private mode: ArrangementMode;
 	/** A launch asked for while the song was stopped: it starts, then goes there. */
 	private startAt?: { uri: string; section: number };
 	/** For the integration test. */
 	private lastState?: Extract<FromArrangement, { type: 'state' }>;
 	private readonly jumps: JumpState[] = [];
+	/** The parts launched by hand from the grid, as the engine reports them. */
+	private launches: ClipLaunchView[] = [];
 	pages = 0;
 
 	constructor(
@@ -72,7 +76,6 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		private readonly output: vscode.OutputChannel,
 		private readonly actions: ArrangementActions,
 	) {
-		this.mode = context.workspaceState.get<ArrangementMode>('strdltn.arrangement.mode', 'arrangement');
 		context.subscriptions.push(
 			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
 			vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
@@ -94,33 +97,37 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		this.follow();
 	}
 
-	/** True while the view's tab is in front in the panel. */
+	/** True while one of the two views is in front in the panel. */
 	get visible(): boolean {
-		return this.view?.visible ?? false;
+		return [...this.views.values()].some((view) => view.visible);
 	}
 
+	/** Both views draw from one page script; each is told its layout when its page is ready. */
 	resolveWebviewView(view: vscode.WebviewView): void {
-		const webview = view.webview;
-		this.webview = webview;
-		this.view = view;
-		setPage(this.context, webview, 'arrangement');
-		const listener = webview.onDidReceiveMessage((message: FromArrangement) => this.handle(message));
-		this.actions.want(view.visible);
-		const visibility = view.onDidChangeVisibility(() => this.actions.want(view.visible));
+		const mode: ArrangementMode = view.viewType === 'strdltn.session' ? 'session' : 'arrangement';
+		this.views.set(mode, view);
+		setPage(this.context, view.webview, 'arrangement');
+		const listener = view.webview.onDidReceiveMessage((message: FromArrangement) => this.handle(message, mode));
+		this.wantActivity();
+		const visibility = view.onDidChangeVisibility(() => this.wantActivity());
 		view.onDidDispose(() => {
 			listener.dispose();
 			visibility.dispose();
-			if (this.webview === webview) this.webview = undefined;
-			if (this.view === view) this.view = undefined;
-			this.actions.want(false);
+			if (this.views.get(mode) === view) this.views.delete(mode);
+			this.wantActivity();
 		});
 	}
 
-	/** The toolbar button and the command `strdltn.arrangement.toggleMode`. */
-	setMode(mode: ArrangementMode = this.mode === 'arrangement' ? 'session' : 'arrangement'): void {
-		this.mode = mode;
-		void this.context.workspaceState.update('strdltn.arrangement.mode', mode);
-		this.post({ type: 'mode', mode });
+	/** The engines sample their parts while either view can be seen. */
+	private wantActivity(): void {
+		this.actions.want(this.visible);
+	}
+
+	/** The engine reported the parts launched by hand. */
+	setClipLaunches(document: vscode.TextDocument, launches: ClipLaunchView[]): void {
+		if (document !== this.document) return;
+		this.launches = launches;
+		this.post({ type: 'clipLaunches', launches });
 	}
 
 	/** An engine sampled its song after an evaluation. */
@@ -153,6 +160,8 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		this.jumps.push(jump);
 		if (this.jumps.length > 20) this.jumps.shift();
 		this.post({ type: 'jump', ...jump });
+		// A scene launch takes every part back to the song.
+		if (jump.state === 'queued') this.launches = [];
 	}
 
 	/** The automation of a song changed: the view draws its lanes again. */
@@ -162,13 +171,13 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	/** What the view shows, for the integration test. */
-	current(): { song?: string; mode: ArrangementMode; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
+	current(): { song?: string; launches: ClipLaunchView[]; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
 		const report = this.report();
 		const lanes = this.lanes();
 		const automation = this.document ? this.actions.automation(this.document) : undefined;
 		return {
 			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
-			mode: this.mode,
+			launches: [...this.launches],
 			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
 			tracks: this.tracks().map((t) => t.label),
 			lanes: lanes.map((lane) => ({ chain: lane.chain, clips: lane.clips.length })),
@@ -186,8 +195,7 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	/** Shows a mode and returns what the page reports after it has drawn. For the integration test. */
 	async show(mode: ArrangementMode): Promise<Extract<FromArrangement, { type: 'state' }> | undefined> {
 		// A view behind another tab of the panel keeps its object but not its page: it is brought to the front.
-		if (!this.view?.visible) await vscode.commands.executeCommand('strdltn.arrangement.focus');
-		this.setMode(mode);
+		if (!this.views.get(mode)?.visible) await vscode.commands.executeCommand(mode === 'session' ? 'strdltn.session.focus' : 'strdltn.arrangement.focus');
 		this.lastState = undefined;
 		for (let i = 0; i < 30; i++) {
 			this.send();
@@ -200,16 +208,17 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	/** A message as the page would send it. For the integration test. */
-	receive(message: FromArrangement): void {
-		this.handle(message);
+	receive(message: FromArrangement, mode: ArrangementMode = 'session'): void {
+		this.handle(message, mode);
 	}
 
-	private handle(message: FromArrangement): void {
+	private handle(message: FromArrangement, mode: ArrangementMode): void {
 		switch (message.type) {
 			case 'ready': {
 				this.pages++;
-				this.post({ type: 'mode', mode: this.mode });
+				void this.views.get(mode)?.webview.postMessage({ type: 'mode', mode } satisfies ToArrangement);
 				this.send();
+				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches });
 				const document = this.document;
 				if (document) {
 					const playing = this.actions.isPlaying(document);
@@ -230,15 +239,13 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 				this.actions.play(document);
 				return;
 			}
+			case 'launchClip':
+				return this.launchClip(message.chain, message.section);
 			case 'toggle':
 				if (this.document) void this.actions.toggleChain(this.document, message.chain, message.button);
 				return;
 			case 'openClip':
 				if (this.document) this.actions.openClip(this.document, message.chain, message.bar);
-				return;
-			case 'mode':
-				this.mode = message.mode;
-				void this.context.workspaceState.update('strdltn.arrangement.mode', message.mode);
 				return;
 			case 'automationPoints':
 				if (this.document) void this.actions.automationPoints(this.document, message.key, message.points);
@@ -256,6 +263,15 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 				this.output.appendLine(`arrangement: ${message.message}`);
 				return;
 		}
+	}
+
+	/** A cell of the grid: the part loops that section from the next bar line, or stops there. */
+	private launchClip(chain: number, section: number | undefined): void {
+		const document = this.document;
+		if (!document) return;
+		const label = this.lanes()[chain]?.chain;
+		if (!label) return;
+		if (!this.actions.launchClip(document, label, section)) void vscode.window.setStatusBarMessage('strdltn: play the song to launch one clip', 3000);
 	}
 
 	private report(): ActivityReport | undefined {
@@ -337,6 +353,6 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	private post(message: ToArrangement): void {
-		void this.webview?.postMessage(message);
+		for (const view of this.views.values()) void view.webview.postMessage(message);
 	}
 }

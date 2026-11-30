@@ -260,11 +260,6 @@
 				"command": "strdltn.mixer.dock",
 				"title": "strdltn: Dock the Faders view in the panel",
 				"icon": "$(layout-panel)"
-			},
-			{
-				"command": "strdltn.arrangement.toggleMode",
-				"title": "strdltn: Switch the Arrangement view between timeline and Session grid",
-				"icon": "$(layout)"
 			}
 		],
 		"menus": {
@@ -327,11 +322,6 @@
 				{
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
-					"group": "navigation@1"
-				},
-				{
-					"command": "strdltn.arrangement.toggleMode",
-					"when": "view == strdltn.arrangement",
 					"group": "navigation@1"
 				},
 				{
@@ -650,6 +640,11 @@
 					"icon": "media/strdltn.svg"
 				},
 				{
+					"id": "strdltn-session",
+					"title": "strdltn::Session",
+					"icon": "media/strdltn.svg"
+				},
+				{
 					"id": "strdltn-visuals",
 					"title": "strdltn::Visuals",
 					"icon": "media/strdltn.svg"
@@ -684,6 +679,14 @@
 				{
 					"id": "strdltn.arrangement",
 					"name": "strdltn::Arrangement",
+					"type": "webview",
+					"when": "strdltn.showPanels"
+				}
+			],
+			"strdltn-session": [
+				{
+					"id": "strdltn.session",
+					"name": "strdltn::Session",
 					"type": "webview",
 					"when": "strdltn.showPanels"
 				}

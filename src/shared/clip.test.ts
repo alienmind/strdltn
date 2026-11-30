@@ -271,3 +271,17 @@ test('toggles a step, sets a ring and a chance', async () => {
 	// All off writes a rest.
 	assert.equal(writeDrums({ steps: 4, rows: [{ sound: 'bd', hits: [0, 0, 0, 0] }], merged: false }), '~');
 });
+
+test('a part in clip form opens one clip: the one asked for, else the first', () => {
+	const code = 'const BASS = { A: "c2 eb2", B: "g2 f2" }\n$bass: note("<A@4 B@4>".pickRestart(BASS)).s("sawtooth")\n$d: s("<X@8>".pickRestart({ X: "bd*4, hh*8" }))\n';
+	const first = readClipSource(code, 0);
+	assert.equal(first?.kind, 'melody');
+	assert.equal(first?.clip, 'A');
+	assert.deepEqual(first?.clips, ['A', 'B']);
+	assert.equal(first?.literal?.text, 'c2 eb2');
+	assert.equal(first?.reason, undefined);
+	const b = readClipSource(code, 0, 'B');
+	assert.equal(b?.literal && code.slice(b.literal.from, b.literal.to), 'g2 f2');
+	assert.equal(readClipSource(code, 1)?.kind, 'drums');
+	assert.equal(readClipSource(code, 1)?.literal?.text, 'bd*4, hh*8');
+});

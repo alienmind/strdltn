@@ -106,3 +106,14 @@ test('parseArrangement skips an automation curve', () => {
 	const code = '$a: s("bd").gain(arrange([1, saw.range(0, 1).slow(1)], [1, "1"], [1, "0"], [1, "1"])/*auto VOL*/)\narrange([8, a], [8, b])';
 	assert.deepEqual(parseArrangement(code).sections.map((s) => s.cycles), [8, 8]);
 });
+
+test('parseArrangement reads the sections of a song in clip form from its selectors', () => {
+	const code = '//   0 INTRO  1 VERSE  2 DROP\nconst B = { A: "c2", B: "g2" }\n$b: note("<A@4 A@8 B@8>".pickRestart(B))\n$d: s("<~@4 A@16>".pickRestart({ A: "bd*4" }))\n';
+	const { lengthCycles, sections } = parseArrangement(code);
+	assert.equal(lengthCycles, 20);
+	assert.deepEqual(sections, [
+		{ label: 'INTRO', start: 0, cycles: 4 },
+		{ label: 'VERSE', start: 4, cycles: 8 },
+		{ label: 'DROP', start: 12, cycles: 8 },
+	]);
+});

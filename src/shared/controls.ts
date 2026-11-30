@@ -1,6 +1,7 @@
 // Music Controls: Play, Stop, Record, Render, Beat-Synced Transport HUD, Arrangement bar,
 // Tap Tempo, BPM drag, and Master Safety Limiter. Both sides import this file.
 import { type AstNode as AnyNode, parseSong } from './ast.ts';
+import { selectorBounds } from './partClips.ts';
 
 export type TransportAction = 'play' | 'stop' | 'record' | 'render' | 'undo' | 'redo';
 
@@ -173,10 +174,28 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		const total = best.reduce((sum, s) => sum + s.cycles, 0);
 		return { lengthCycles: validHeader ?? total, sections: best };
 	}
-	if (validHeader) {
-		return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
-	}
-	return { sections: [] };
+	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
+	const fromSelectors = selectorSections(code);
+	return fromSelectors.length ? { lengthCycles: songLength(fromSelectors), sections: fromSelectors } : { sections: [] };
+}
+
+const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) => sum + s.cycles, 0);
+
+/**
+ * A song whose parts hold several clips each (`"<A@4 B@8>".pickRestart(BASS)`, src/shared/partClips.ts) and no
+ * `arrange()`: a section from each bar where a selector changes run to the next, named from a comment list as above.
+ */
+function selectorSections(code: string): ArrangementSection[] {
+	const found = selectorBounds(code);
+	if (!found) return [];
+	const names = sectionNames(code, found.at);
+	const useNames = names.length === found.bounds.length;
+	let start = 0;
+	return found.bounds.map((end, i) => {
+		const section = { label: useNames ? names[i] : `S${i + 1}`, start, cycles: end - start };
+		start = end;
+		return section;
+	});
 }
 
 /** `[10, 16, 8]`: the numbers of a list of plain positive numbers, or undefined. */

@@ -47,6 +47,8 @@ export interface StrdltnApi {
 	packCache(): Promise<CacheUsage>;
 	/** The MIDI ports, and how many events the worker sent and how late. Undefined while no song used MIDI. */
 	midi(): Promise<{ ports?: MidiPorts; stats?: { sent: number; late: { p50: number; max: number } } }>;
+	/** MIDI support from the repo's node_modules, without the download and its warning. Test and development hosts only. */
+	midiInstallForTest(): boolean;
 	/** How many sounds the list holds that is kept for the next start. */
 	rememberedSounds(): Promise<number>;
 	sounds(): SoundInfo[];
@@ -123,10 +125,7 @@ export interface StrdltnApi {
 	 * `cycles` from the start, replacing a file that is there. Returns where it wrote and what the tracks hold.
 	 */
 	midiRender(uri: vscode.Uri, part: string | undefined, cycles: number): Promise<MidiRenderResult>;
-	/**
-	 * MIDI bytes as if a MIDI input named `port` had sent them (`[0x90, 60, 100]`), through the same path as a real
-	 * input, so a clip recording hears them. Works without the MIDI worker or any hardware.
-	 */
+	/** MIDI bytes as if input `port` had sent them (`[0x90, 60, 100]`), as a real input, so a clip recording hears them. No hardware needed. */
 	midiInject(port: string, bytes: number[]): void;
 	/** Record Automation on or off (toggles without `on`), as its button in Music Controls. */
 	automationRecord(on?: boolean): void;
@@ -385,9 +384,10 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'status' | 'packC
 	};
 }
 
-function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiRender' | 'midiInject' | 'midiSend'> {
+function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiInstallForTest' | 'midiRender' | 'midiInject' | 'midiSend'> {
 	return {
 	midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
+	midiInstallForTest: () => d.context.extensionMode !== vscode.ExtensionMode.Production && d.midi.installForTest(d.context.extensionPath),
 	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
 	midiInject: (port, bytes) => d.midi.inject(port, bytes),
 	midiSend: (port, bytes) => d.midi.sendNow(port, bytes),

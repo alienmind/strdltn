@@ -1,18 +1,19 @@
 // Native desktop FM-1 emulation via Joakim Eriksson's `fm1-live` (MIT, native JIT at 240 MHz).
 // Lets SHRUB (.fwsc) and any other real FM-1 firmware run smoothly in real time without WebAssembly dropouts.
-// @credits Joakim Eriksson (fm1-emu) — https://github.com/joakimeriksson/fm1-emu
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+// The binary is not shipped: the user downloads it on request (ensureBinary).
+// @credits Joakim Eriksson
+import { spawn, type ChildProcess } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
-import { unzipSync } from 'fflate';
+import { gunzipSync, unzipSync } from 'fflate';
 import * as vscode from 'vscode';
 import { SHRUB_FWSC_URL } from '../shared/firmware';
-import { findZipBinaryEntry, FM1_NATIVE_VERSION, isShrubFileName, nativeFm1Args, nativeTargetFor } from '../shared/nativeFm1';
+import { findZipBinaryEntry, FM1_NATIVE_VERSION, isShrubFileName, nativeFm1Args, type NativeFm1Target, nativeTargetFor } from '../shared/nativeFm1';
+import { readTar } from '../shared/tar';
+import { askAndDownload } from './download';
 import type { FirmwareLibrary } from './firmware';
 import type { FirmwareMarket } from './market';
 
-const execFileAsync = promisify(execFile);
 const SHRUB_PATH_KEY = 'strdltn.shrub.fwscPath';
 
 export class NativeFm1Host implements vscode.Disposable {
@@ -160,8 +161,8 @@ export class NativeFm1Host implements vscode.Disposable {
 	}
 
 	/**
-	 * Resolves `fm1-live`: custom setting -> bundled platform `.vsix` binary (`bin/<platform>-<arch>/`) ->
-	 * on-demand cached download from official `fm1-emu` GitHub Releases (`globalStorageUri/firmware/native/`).
+	 * Resolves `fm1-live`: the custom setting, or the copy downloaded earlier into global storage, or a download
+	 * from the official fm1-emu GitHub release after the warning of download.ts. The extension ships no binary.
 	 */
 	private async ensureBinary(): Promise<string | undefined> {
 		const custom = vscode.workspace.getConfiguration('strdltn').get<string>('fm1.nativeBinary', '').trim();
@@ -179,60 +180,23 @@ export class NativeFm1Host implements vscode.Disposable {
 			return undefined;
 		}
 
-		// 1. Platform-specific .vsix bundled binary (packaged by CI for Windows, macOS, Linux).
-		const bundled = join(this.context.extensionPath, 'bin', target.key, target.binary);
-		if (existsSync(bundled)) {
-			if (process.platform !== 'win32') {
-				try {
-					chmodSync(bundled, 0o755);
-				} catch {
-					// Read-only extension folder; CI already marked it executable.
-				}
-			}
-			return bundled;
-		}
-
-		// 2. Cached on-demand binary in globalStorageUri.
 		const cacheDir = join(this.context.globalStorageUri.fsPath, 'firmware', 'native', `v${FM1_NATIVE_VERSION}`, target.key);
 		const cached = join(cacheDir, target.binary);
 		if (existsSync(cached)) return cached;
 
-		// 3. Download and extract from official fm1-emu GitHub Release.
+		const offer = { what: `the native FM-1 emulator (fm1-live ${FM1_NATIVE_VERSION})`, origin: 'Joakim Eriksson (fm1-emu), MIT license', url: target.url, storeDir: cacheDir };
+		const bytes = await askAndDownload(offer, this.output);
+		if (!bytes) return undefined;
 		try {
-			return await vscode.window.withProgress(
-				{ location: vscode.ProgressLocation.Notification, title: `Downloading native FM-1 emulator (fm1-live v${FM1_NATIVE_VERSION})...` },
-				async () => {
-					mkdirSync(cacheDir, { recursive: true });
-					const response = await fetch(target.url, {
-						headers: { 'User-Agent': `strdltn/${this.context.extension.packageJSON.version} (VS Code extension; +https://github.com/alienmind/strdltn)` },
-					});
-					if (!response.ok) throw new Error(`HTTP ${response.status} fetching ${target.asset}`);
-					const bytes = new Uint8Array(await response.arrayBuffer());
-					if (target.archive === 'zip') {
-						const entries = unzipSync(bytes);
-						const match = findZipBinaryEntry(entries, target.binary);
-						if (!match) throw new Error(`${target.binary} not found inside ${target.asset}`);
-						writeFileSync(cached, match[1]);
-					} else {
-						const archivePath = join(cacheDir, target.asset);
-						writeFileSync(archivePath, bytes);
-						await execFileAsync('tar', ['-xzf', archivePath, '-C', cacheDir]);
-						const found = findFileRecursive(cacheDir, target.binary);
-						if (!found) throw new Error(`${target.binary} not found after extracting ${target.asset}`);
-						if (found !== cached) {
-							const data = await vscode.workspace.fs.readFile(vscode.Uri.file(found));
-							writeFileSync(cached, data);
-						}
-						chmodSync(cached, 0o755);
-					}
-					this.output.appendLine(`[fm1-native] downloaded ${target.asset} -> ${cached}`);
-					return cached;
-				},
-			);
+			mkdirSync(cacheDir, { recursive: true });
+			extractBinary(target, bytes, cached);
 		} catch (error) {
-			void vscode.window.showErrorMessage(`strdltn: failed to download fm1-live: ${(error as Error).message}`);
+			this.output.appendLine(`[fm1-native] extracting ${target.asset} failed: ${(error as Error).message}`);
+			void vscode.window.showErrorMessage(`strdltn: fm1-live was not installed: ${(error as Error).message}`);
 			return undefined;
 		}
+		this.output.appendLine(`[fm1-native] downloaded ${target.asset} -> ${cached}`);
+		return cached;
 	}
 
 	dispose(): void {
@@ -241,15 +205,11 @@ export class NativeFm1Host implements vscode.Disposable {
 	}
 }
 
-function findFileRecursive(dir: string, targetName: string): string | undefined {
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = join(dir, entry.name);
-		if (entry.isDirectory()) {
-			const nested = findFileRecursive(full, targetName);
-			if (nested) return nested;
-		} else if (entry.name === targetName) {
-			return full;
-		}
-	}
-	return undefined;
+/** Writes the binary of a downloaded fm1-emu release archive (a zip, or a gzipped tar) to `cached`. */
+function extractBinary(target: NativeFm1Target, bytes: Uint8Array, cached: string): void {
+	const entries = target.archive === 'zip' ? unzipSync(bytes) : Object.fromEntries(readTar(gunzipSync(bytes)));
+	const match = findZipBinaryEntry(entries, target.binary);
+	if (!match) throw new Error(`${target.binary} not found inside ${target.asset}`);
+	writeFileSync(cached, match[1]);
+	if (process.platform !== 'win32') chmodSync(cached, 0o755);
 }

@@ -66,7 +66,7 @@ export class RackHost {
 	/** MIDI out and in of each Rack's part, as the code says. */
 	private midi = new Map<number, { out?: { port: string; channel: number }; in?: string }>();
 	/** The MIDI ports of this machine, for the MIDI button. */
-	private ports: { outputs: string[]; inputs: string[] } = { outputs: [], inputs: [] };
+	private ports: { outputs: string[]; inputs: string[]; missing?: boolean } = { outputs: [], inputs: [] };
 	private stale = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	private caretTimer?: ReturnType<typeof setTimeout>;
@@ -208,8 +208,8 @@ export class RackHost {
 	}
 
 	/** The MIDI ports of this machine changed: the MIDI button offers them. */
-	setMidiPorts(ports: { outputs: string[]; inputs: string[] }): void {
-		this.ports = { outputs: ports.outputs, inputs: ports.inputs };
+	setMidiPorts(ports: { outputs: string[]; inputs: string[]; missing?: boolean }): void {
+		this.ports = { outputs: ports.outputs, inputs: ports.inputs, ...(ports.missing ? { missing: true } : {}) };
 		this.send();
 	}
 
@@ -349,7 +349,7 @@ export class RackHost {
 		vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
 		const cc = await this.actions.captureCC();
 		if (cc === 'noMidi' || cc === undefined) {
-			vscode.window.setStatusBarMessage(`strdltn: ${cc === 'noMidi' ? 'no MIDI here: knobs work on desktop VS Code only' : 'no knob moved: nothing mapped'}`, 5000);
+			vscode.window.setStatusBarMessage(`strdltn: ${cc === 'noMidi' ? 'no MIDI here: knobs need MIDI support, on desktop VS Code' : 'no knob moved: nothing mapped'}`, 5000);
 			this.send();
 			return undefined;
 		}

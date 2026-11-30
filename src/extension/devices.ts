@@ -200,6 +200,15 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	}
 
 	private handle(page: Page, message: FromDevices): void {
+		if (message.type === 'rackMidiDownload') {
+			void vscode.commands.executeCommand('strdltn.midi.download');
+			return;
+		}
+		// Every other message of the Rack goes to its host, which reads and edits the song.
+		if (message.type.startsWith('rack')) {
+			void this.rack?.handle(message);
+			return;
+		}
 		switch (message.type) {
 			case 'ready':
 				this.sendPage(page);
@@ -212,19 +221,6 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			case 'clip':
 			case 'clipClosed':
 				this.clip.fromPage(message);
-				return;
-			case 'rackKnob':
-			case 'rackPin':
-			case 'rackBypass':
-			case 'rackOrder':
-			case 'rackAdd':
-			case 'rackSlope':
-			case 'rackSpectrum':
-			case 'rackReveal':
-			case 'rackExpand':
-			case 'rackPad':
-			case 'rackBank':
-				void this.rack?.handle(message);
 				return;
 			case 'request': {
 				const { type: _type, engine, ...request } = message;

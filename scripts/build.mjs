@@ -1,6 +1,7 @@
 // Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is part of the Devices view), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { context } from 'esbuild';
 
 // A production build writes no source maps. Without this, maps from an earlier
@@ -19,6 +20,21 @@ try {
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
 
+// The extension ships no binary of @julusian/midi: the user downloads it from the npm tarball of this exact
+// version (src/extension/midiNative.ts), checked against the integrity pnpm-lock.yaml records for it.
+const midiVersion = JSON.parse(readFileSync('node_modules/@julusian/midi/package.json', 'utf8')).version;
+const lockEntry = readFileSync('pnpm-lock.yaml', 'utf8').split(`'@julusian/midi@${midiVersion}':`)[1] ?? '';
+const midiIntegrity = /^\s+resolution: \{integrity: (sha512-[^}\s]+)\}/.exec(lockEntry)?.[1];
+if (!midiIntegrity) throw new Error(`no integrity for @julusian/midi@${midiVersion} in pnpm-lock.yaml`);
+
+/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
+const midiLoader = {
+	name: 'midi-loader',
+	setup(build) {
+		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/extension/midiLoader.ts') } : undefined));
+	},
+};
+
 const shared = {
 	bundle: true,
 	sourcemap: !production,
@@ -35,17 +51,17 @@ const builds = [
 		format: 'cjs',
 		target: 'node20',
 		external: ['vscode'],
-		define: { __BUILD__: JSON.stringify(stamp) },
+		define: { __BUILD__: JSON.stringify(stamp), __MIDI_VERSION__: JSON.stringify(midiVersion), __MIDI_INTEGRITY__: JSON.stringify(midiIntegrity) },
 	},
 	{
 		...shared,
-		// The thread that owns the MIDI ports (src/extension/midi.ts). @julusian/midi is bundled; its
-		// loader looks for the native binaries in <this file's folder>/prebuilds, copied below.
+		// The thread that owns the MIDI ports (src/extension/midi.ts). @julusian/midi is bundled without its binary.
 		entryPoints: ['src/extension/midi-worker.ts'],
 		outfile: 'dist/midi-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
 		target: 'node20',
+		plugins: [midiLoader],
 	},
 	{
 		...shared,
@@ -55,6 +71,7 @@ const builds = [
 		platform: 'node',
 		format: 'cjs',
 		target: 'node20',
+		plugins: [midiLoader],
 	},
 	{
 		...shared,
@@ -170,8 +187,6 @@ if (process.argv.includes('--test')) {
 }
 
 await writeFunctions();
-// The prebuilt binaries of @julusian/midi for every platform, 2.2 MB, as the .vsix ships only dist/.
-cpSync('node_modules/@julusian/midi/prebuilds', 'dist/prebuilds', { recursive: true });
 // Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen (UX-5).
 mkdirSync('dist/welcome', { recursive: true });
 for (const [src, dest] of [

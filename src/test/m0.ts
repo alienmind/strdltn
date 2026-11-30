@@ -23,6 +23,9 @@ export async function run(): Promise<void> {
 		const extension = vscode.extensions.getExtension<StrdltnApi>('alienmind.strdltn')!;
 		const api = await extension.activate();
 		result.identity = api.identity;
+		// MIDI support is a download behind a modal warning, which would stop the test: it comes from the repo's
+		// node_modules instead, before any song with MIDI plays.
+		steps.midiInstalledForTest = api.midiInstallForTest();
 		// The side bar shows [str]dltn's Browser, not the Explorer a new window opens with: the pictures
 		// and the video show our views. The focus goes back to the editors.
 		await vscode.commands.executeCommand('strdltn.browser.focus');

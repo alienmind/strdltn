@@ -247,6 +247,10 @@
 				"title": "strdltn: Show MIDI messages in the Output (on or off)"
 			},
 			{
+				"command": "strdltn.midi.download",
+				"title": "strdltn: Download MIDI support..."
+			},
+			{
 				"command": "strdltn.refreshBrowser",
 				"title": "strdltn: Refresh the Browser",
 				"icon": "$(refresh)"

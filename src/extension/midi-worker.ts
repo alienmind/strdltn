@@ -1,7 +1,7 @@
 // The MIDI worker thread of the extension host: owns every MIDI port, keeps the events in a
 // queue ordered by time and sends each one on time. Bundled as dist/midi-worker.cjs; the
-// native module's binaries are copied to dist/prebuilds/ by the build, where the bundled
-// loader of @julusian/midi looks for them.
+// native module's binary is downloaded on request and loaded from the path the host puts in
+// this thread's environment (midiLoader.ts).
 //
 // Measured in spike S5 ("MIDI" in doc/ARCHITECTURE.md): `Atomics.wait` sleeps in steps of
 // Windows' 15.6 ms timer tick, so the worker sleeps to SPIN_MS before an event and spins

@@ -88,6 +88,8 @@ export interface RackMidi {
 	in?: string;
 	outputs: string[];
 	inputs: string[];
+	/** MIDI support is not installed: the menu offers its download. */
+	missing?: boolean;
 }
 
 /** What the Rack's page drew, for the integration test. */
@@ -140,6 +142,8 @@ export type FromDevices =
 	/** The MIDI button: the part's MIDI out (no port: none) and channel, or its MIDI in (no port: off). */
 	| { type: 'rackMidiOut'; port?: string; channel?: number; chain?: number }
 	| { type: 'rackMidiIn'; port?: string; chain?: number }
+	/** The MIDI menu's "Download MIDI support...": the host runs the download, after its warning. */
+	| { type: 'rackMidiDownload' }
 	/** The LED of a generator card: the part's own notes off (kept in a comment) or on. */
 	| { type: 'rackGenerator'; chain?: number }
 	/** Map mode: a knob clicked; the host waits for a CC and maps it. */

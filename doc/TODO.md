@@ -142,6 +142,11 @@ in the parts' colors. Research of 2026-11-30, from Ableton's own documents (not 
   so drawing on it needs one more native module, downloaded with consent like MIDI support, or is left out at first.
 - **Not known yet:** whether Push 3's display is open to outside software as Push 2's is; whether User mode must be
   pressed by hand each time or can be entered by SysEx (the Push 2 manual lists the mode commands).
+- **Prior work in `../m4l-jweb`:** a working Push 3 takeover (pads, buttons, encoders, jog wheel, measured on a Push 3,
+  pad palette from Live's own `colors.pyc`, see its `doc/MAX-FACTS.md` and `doc/PUSH-USECASES.md`). It grabs controls
+  through the Live API from Max for Live, so it needs Live running; strdltn without Live goes through User mode instead.
+  Its control-name tables and palette carry over. `Display` is in the grabbable names, but no code there draws on the
+  screen yet, so a custom Push 3 screen is still unproven.
 - **A first cut:** an 8x8 pad map of the Session (parts as columns, scenes as rows, colors from `// @color`), the
   encoders on the selected part's Rack knobs (the map mode's `.knob(cc)`), play and stop. Everything written as code
   as today: a launch stays performance state, a knob map is `.knob(cc)`.

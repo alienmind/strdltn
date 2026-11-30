@@ -226,6 +226,8 @@ browser.
   (`s("vibefm1:obervave")`), with the firmware's own screen, its six soft keys F1 to F6
   and its parameters as sliders. The mouse wheel over the screen turns its DATA knob.
 - Fold a panel, fill the view with it, or take it out into a tab of its own.
+- The window button in the Devices view's title floats the whole view into an editor tab, to drag beside or under the
+  song or the Faders tab. The dock button, or closing the tab, puts it back in the panel.
 - The Rack, first in the Devices view: the cards of the part clicked in the Faders view or under the cursor, left to
   right as the sound goes. Pattern FX (`.fast()`, `.rev()`, `.euclid()`, `.echo()`...) in the order of the code; drag
   one onto another to change the order. Then the Source (`note`, `s`, `bank`), the audio FX in the engine's own order

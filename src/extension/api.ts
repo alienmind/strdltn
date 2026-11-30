@@ -105,6 +105,8 @@ export interface StrdltnApi {
 	firmwareScreen(id: string | undefined): void;
 	/** The firmware copies the Devices view lists, the frames passed on, and what its page reports. */
 	devices(): ReturnType<DevicesView['current']>;
+	/** Floats the Devices view into an editor tab or docks it, as its title buttons do. */
+	devicesPlace(where: 'float' | 'dock'): Promise<{ floating: boolean; visible: boolean }>;
 	/** What the song tab's Arrangement and Session show: sections, lanes and clips, the last page report, the launches seen. */
 	arrangement(): ReturnType<ArrangementView['current']>;
 	/** Shows the Arrangement or the Session in the song tab in front and returns what its page reports after it has drawn. */
@@ -481,17 +483,14 @@ function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixe
 		await d.mixer.showGroups(open);
 		return d.mixer.stacksState();
 	},
-	mixerPlace: async (where) => {
-		if (where === 'dock') await d.mixerPlace.dock();
-		else await d.mixerPlace.float(where === 'float');
-		return { floating: d.mixerPlace.floating, pages: d.mixer.pages };
-	},
+	mixerPlace: async (where) => (await d.mixerPlace.move(where), { floating: d.mixerPlace.floating, pages: d.mixer.pages }),
 	};
 }
 
-function devicesApi(d: ApiDeps): Pick<StrdltnApi, 'devices'> {
+function devicesApi(d: ApiDeps): Pick<StrdltnApi, 'devices' | 'devicesPlace'> {
 	return {
 	devices: () => d.devices.current(),
+	devicesPlace: async (where) => (await d.devices.place.move(where === 'dock' ? 'dock' : 'tab'), { floating: d.devices.place.floating, visible: d.devices.visible }),
 	};
 }
 

@@ -620,7 +620,9 @@ The **Devices** tab shows a panel per firmware that plays, one per orbit:
 
 A knob here changes the sound only; the code changes when you copy it in. Fold a panel with
 its arrow, fill the view with it, or take it out into a tab of its own. The header follows the
-part's name and color.
+part's name and color. The window button in the Devices view's title floats the whole view into
+an editor tab, which you can drag beside or under the song; the dock button, or closing the tab,
+puts it back in the panel. A part that does not play (muted, or another part soloed) has no panel.
 
 **Effects on a firmware line.** `.lpf()`, `.hpf()`, `.pan()`, `.gain()`, `.room()` and
 `.delay()` on a `vibefm1` or `fm1` line work as on any other sound, and so does the part's

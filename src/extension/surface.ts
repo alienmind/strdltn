@@ -32,13 +32,17 @@ export interface PlaceOptions {
 	title: string;
 	/** A context key, true while floating. The view's `when` hides the docked place with it. */
 	contextKey: string;
+	/** Keep the tab's page while it is hidden. Off for a page that stops its own work while hidden. Default on. */
+	retain?: boolean;
+	/** Where the tab opens. Default: the active editor group. */
+	column?: vscode.ViewColumn;
 }
 
 /**
  * Shows a `Surface` docked, as a webview view, or floating, as an editor tab that VS Code
  * moves into a window of its own. One at a time: the surface has one page. A move makes a
  * new page, so a surface keeps its state on the host side and sends it again on `ready`.
- * See "Dock and float" in doc/DAW-PLAN.md.
+ * See "Dock and float" in doc/ARCHITECTURE.md.
  */
 export class Place implements vscode.WebviewViewProvider {
 	private panel?: vscode.WebviewPanel;
@@ -56,6 +60,11 @@ export class Place implements vscode.WebviewViewProvider {
 		return !!this.panel;
 	}
 
+	/** True while the surface can be seen, docked or floating. */
+	get visible(): boolean {
+		return this.panel?.visible ?? this.view?.visible ?? false;
+	}
+
 	resolveWebviewView(view: vscode.WebviewView): void {
 		this.view = view;
 		view.onDidDispose(() => {
@@ -70,7 +79,7 @@ export class Place implements vscode.WebviewViewProvider {
 	/** Takes the surface out of the panel into an editor tab, and that tab into a new window when `window` is set. */
 	async float(window = true): Promise<void> {
 		if (!this.panel) {
-			const panel = vscode.window.createWebviewPanel(this.options.tabType, this.options.title, vscode.ViewColumn.Active, { retainContextWhenHidden: true });
+			const panel = vscode.window.createWebviewPanel(this.options.tabType, this.options.title, this.options.column ?? vscode.ViewColumn.Active, { retainContextWhenHidden: this.options.retain ?? true });
 			this.panel = panel;
 			this.use(panel.webview);
 			panel.onDidDispose(() => {
@@ -84,6 +93,12 @@ export class Place implements vscode.WebviewViewProvider {
 		}
 		this.panel.reveal();
 		if (window) await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+	}
+
+	/** Docks the surface, or floats it into an editor tab, in a new window for `float`. */
+	async move(where: 'float' | 'tab' | 'dock'): Promise<void> {
+		if (where === 'dock') await this.dock();
+		else await this.float(where === 'float');
 	}
 
 	/**

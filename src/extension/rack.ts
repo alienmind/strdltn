@@ -6,6 +6,7 @@ import { engineLabel, formatRackValue, type Rack, type RackChange, rackAddEdits,
 import { bankEdits, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
+import { rackMapEdits } from '../shared/rackMap';
 import { chainsInRanges, MAX_RACKS } from '../shared/selection';
 import { lf, lineColumn } from '../shared/sync';
 
@@ -29,6 +30,8 @@ export interface RackActions {
 	preview(name: string): void;
 	/** The drum machines of the sound list that have all of `sounds`. */
 	drumMachines(sounds: string[]): string[];
+	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load. */
+	captureCC(): Promise<number | 'noMidi' | undefined>;
 }
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
@@ -318,6 +321,8 @@ export class RackHost {
 				return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
 			case 'rackGenerator':
 				return this.write(document, text, 'generator', generatorToggleEdits(text, chain));
+			case 'rackMap':
+				return this.map(document, chain, message.card, message.param);
 		}
 		return undefined;
 	}
@@ -337,6 +342,19 @@ export class RackHost {
 		}
 		if (!written.length) return phase === 'end' ? (this.lastWrite = { action: 'slider', line: this.partText(document) }) : undefined;
 		return this.write(document, text, `set ${written.map((c) => `${c.card}.${c.param}`).join(',')}`, rackValueEdits(text, chain, written));
+	}
+
+	/** Map mode: waits for a CC (10 s), then pins and maps the knob in one edit. */
+	private async map(document: vscode.TextDocument, chain: number, card: string, param: string): Promise<RackWrite | undefined> {
+		vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
+		const cc = await this.actions.captureCC();
+		if (cc === 'noMidi' || cc === undefined) {
+			vscode.window.setStatusBarMessage(`strdltn: ${cc === 'noMidi' ? 'no MIDI here: knobs work on desktop VS Code only' : 'no knob moved: nothing mapped'}`, 5000);
+			this.send();
+			return undefined;
+		}
+		const text = lf(document.getText());
+		return this.write(document, text, `map ${card}.${param} cc ${cc}`, rackMapEdits(text, chain, card, param, cc));
 	}
 
 	/** The drum machine of a drum part, picked from those that have all its sounds. */

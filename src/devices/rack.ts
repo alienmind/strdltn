@@ -49,6 +49,8 @@ export class RackPanel {
 	private readonly body = this.root.appendChild(el('div', 'rack-body'));
 	private view?: RackView;
 	private folded = false;
+	/** Map mode (the C button): a click on a knob maps it to the next CC instead of turning it. */
+	private mapping = false;
 	private knobs: KnobView[] = [];
 	private filterCards: RackCard[] = [];
 	private curve?: FilterCurve;
@@ -67,6 +69,7 @@ export class RackPanel {
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
+		this.listenForMap();
 		window.addEventListener('pointerup', () => {
 			if (!this.dragging) return;
 			this.dragging = false;
@@ -170,6 +173,7 @@ export class RackPanel {
 			this.followSpectrum();
 		});
 		this.head.appendChild(midiButton(view.midi, (message) => this.post(message)));
+		this.head.appendChild(this.mapButton());
 		this.head.appendChild(el('span', 'swatch'));
 		this.head.appendChild(el('span', 'rack-tag', 'RACK'));
 		const name = this.head.appendChild(el('button', 'name rack-part', view.name || view.song.replace(/\.strudel$/, '')));
@@ -183,6 +187,39 @@ export class RackPanel {
 		const add = this.head.appendChild(el('button', 'tool rack-add', '+ Add effect'));
 		add.title = 'Append an effect to the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
+	}
+
+	private mapButton(): HTMLElement {
+		const button = el('button', `tool rack-map${this.mapping ? ' on' : ''}`, 'C');
+		button.title = this.mapping ? 'Map mode: click a knob, then move a knob of your MIDI controller. Click C or press Escape to end' : 'Map knobs to a MIDI controller';
+		button.addEventListener('click', () => this.setMapping(!this.mapping));
+		return button;
+	}
+
+	private setMapping(on: boolean): void {
+		this.mapping = on;
+		this.root.classList.toggle('mapping', on);
+		this.head.querySelector('.rack-map')?.replaceWith(this.mapButton());
+	}
+
+	/** In map mode a press on a knob is taken before the knob sees it. */
+	private listenForMap(): void {
+		this.body.addEventListener(
+			'pointerdown',
+			(event) => {
+				if (!this.mapping) return;
+				const knob = (event.target as HTMLElement).closest<HTMLElement>('.rack-knob[data-param]');
+				const card = knob?.closest<HTMLElement>('[data-card]')?.dataset.card;
+				if (!knob || !card) return;
+				event.preventDefault();
+				event.stopPropagation();
+				for (const other of this.body.querySelectorAll('.rack-knob.learning')) other.classList.remove('learning');
+				knob.classList.add('learning');
+				this.post({ type: 'rackMap', card, param: knob.dataset.param! });
+			},
+			true,
+		);
+		document.addEventListener('keydown', (event) => event.key === 'Escape' && this.mapping && this.setMapping(false));
 	}
 
 	/** The cards by section, an arrow between each, the filter device where the first filter card would stand. */

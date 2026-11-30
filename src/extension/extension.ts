@@ -239,6 +239,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		openClip: (document, chain) => void openClip(document, chain),
 		preview: (name) => previewSound(name, 0),
 		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
+		captureCC: () => midi.captureCC(10_000),
 	});
 	devices.setRack(rack);
 	context.subscriptions.push(midi.onPorts((ports) => rack.setMidiPorts(ports)));

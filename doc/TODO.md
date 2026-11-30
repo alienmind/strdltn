@@ -119,6 +119,7 @@ library out of the ideas of `doc/NEW_FEATURES.md` section 14, in this order. Eac
 | 9 | `shape` (saturator), `crush` | Waveshaping curve of the type (shape, distort, soft, hard, fold...); stair-step for crush and coarse | Live's Saturator and Redux |
 | 10 | `swing`, `fast`, `struct` | Groove grid, repeat/stretch bar, mask row | Rhythm cards |
 | 11 | `delay`, `room` drawings | Echo taps on a beat grid; reverb tail | Upgrade of built cards |
+| 2b | Step sequencer rows with their own length, rate, direction and swing | Drag on a row's squares to set its last step: the row becomes a polymeter `{bd ~ bd ~ ~}%16` inside the string, so rows of different lengths make polyrhythms; a Rate per row (`%8`, `%16`, `%32`); Direction forward or reverse in place, ping-pong and random and a Swing per row by splitting that row out as `stack("...", "...".rev())` (only when chosen). As in Ableton Live's step sequencer with per-lane Steps, Rate, Dir and Swing | The maintainer loves the step sequencer; polyrhythms in one gesture |
 | 12 | `fmi`, `wt`, `detune`, `penv`, `pan`, `orbit`, `midi` CCs, `_spectrum` | The rest of section 14 | As time allows |
 
 Also for 0.7.1: the leftovers of 0.7.0 in "Left" notes of `doc/ARCHITECTURE.md` (pads in `// @pads`, CC badges in map mode,

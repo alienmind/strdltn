@@ -68,9 +68,20 @@ In this order:
 4. **Publish on Open VSX too** (decided 2026-11-30), so Code - OSS, VSCodium and other editors without the Marketplace
    can install it: a namespace `alienmind` on open-vsx.org, an Open VSX token from the maintainer as a repository
    secret, and `ovsx publish` beside `vsce publish` in `ci.yml`.
-5. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
-   measure, a placeholder panel for firmware parts that have not played (see "Decisions waiting for the maintainer").
-6. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
+5. **A box in Devices for a firmware part that is not running** (decided 2026-11-30): a part that plays a firmware but
+   has no running copy yet (muted, soloed out, before its first note, or not reached by the arrangement) shows a box
+   with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
+   visible so the song's devices are all there; it starts no copy, so it costs no CPU ("Parts that have not played"
+   under "Devices" in `doc/ARCHITECTURE.md`).
+6. **The music template as its own repository** (decided 2026-11-30): `music/` moves to a GitHub template repository
+   and comes back into this repo as a git submodule at `music/`. Files the integration test depends on (`demo.strudel`,
+   the examples it plays, `tutorial/`) get a copy inside the test's own folder, so the test does not change when the
+   template does; the template keeps `demo.strudel` too. To check on the way: the scripts that write
+   `music/reference/` (`pnpm reference`, `pnpm tutorial`), the video drivers, F5's workspace, `music/AGENTS.md` and its
+   skills, `.devcontainer/`, and the CI checkout (`submodules: true`).
+7. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
+   measure.
+8. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
    each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
    then `noUncheckedIndexedAccess` (599 type errors today).
 
@@ -117,11 +128,7 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 ## Decisions waiting for the maintainer
 
-| # | Question | What we do meanwhile |
-|---|---|---|
-| 1 | Firmware parts that have not played yet: a grey placeholder panel in Devices, or nothing? | Nothing, as now |
-| 2 | Where the music template lives: its own GitHub template repo (`music/.devcontainer/` is ready for it) or `music/` here | `music/` in this repo |
-| 3 | Pictures of the drum machines: who draws them, and how true to the device | Not started |
+None right now.
 
 ## Open questions
 
@@ -422,14 +429,6 @@ Spielwerk (an instrument, an effect and a MIDI effect scripted in JavaScript); T
 (Neural Amp Modeler); a vocoder and autotune. It also hosts WebCLAP plugins (CLAP built
 to wasm) with their own windows and automation, which is an option beside WAM for
 "Plugins on Strudel channels" below. And Live Rooms, a shared session.
-
-**Pictures of the drum machines.** The maintainer asked for a hover on each drum machine
-bank that shows the real instrument: a diagram of the device from above, all devices at
-one size. The details pane of the Browser can show an image that ships with the extension. The work is the pictures. There are 134
-banks. A photo by somebody else needs a license that allows it, so the plan is our own
-drawings (SVG), one per device. Open: who draws them, how true to the device they must
-be, and whether a drawing of a commercial product needs anything from its maker. A first
-step is five or six of the best known machines, to see the size and the style.
 
 **Plugins on Strudel channels.** Load an audio plugin with something like
 `.vst("name")` and insert it on that pattern's orbit. In the Strudel editor the call

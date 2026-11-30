@@ -57,3 +57,67 @@ export async function upstreamEvents(text: string, cycles = 1): Promise<string[]
 export function round(x: number): number {
 	return Math.round(x * 1e6) / 1e6;
 }
+
+let songLoaded: Promise<Any> | undefined;
+
+/**
+ * What upstream plays for a whole song, as the engine evaluates it: core, mini, tonal and the transpiler (so `$name:`
+ * parts and `slider(...)` work), each part's haps in [0, cycles), the tempo, or the error. `slider` is a constant here:
+ * its widget needs a page. The parts are taken as `tagChains` in src/webview/main.ts takes them, by wrapping `.p`.
+ */
+export async function upstreamSong(code: string, cycles: number): Promise<{ cps: number; parts: { chain: string; haps: { begin: number; end: number; value: Any }[] }[]; error?: string }> {
+	songLoaded ??= (async () => {
+		const { build } = await import('esbuild');
+		const dir = join(tmpdir(), 'strdltn-upstream-song');
+		mkdirSync(dir, { recursive: true });
+		const stub = join(dir, 'kabelsalat-stub.mjs');
+		writeFileSync(stub, 'export class SalatRepl {}\n');
+		const entry = join(dir, 'entry.mjs');
+		writeFileSync(entry, "export * as mini from '@strudel/mini';\nexport * as core from '@strudel/core';\nexport * as tonal from '@strudel/tonal';\nexport { transpiler } from '@strudel/transpiler';\n");
+		const out = join(dir, `bundle-${process.pid}.mjs`);
+		await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'esm', outfile: out, nodePaths: [join(process.cwd(), 'node_modules')], alias: { '@kabelsalat/web': stub }, logLevel: 'silent' });
+		const { log, warn, error } = console;
+		console.log = console.warn = console.error = () => {};
+		try {
+			const m = await import(pathToFileURL(out).href);
+			await m.core.evalScope(m.core, m.mini, m.tonal, { slider: (value: number) => m.core.pure(value), sliderWithID: (_id: string, value: number) => m.core.pure(value) });
+			return m;
+		} finally {
+			Object.assign(console, { log, warn, error });
+		}
+	})();
+	const { core, transpiler } = await songLoaded;
+	const collected = new Map<string, Any>();
+	let anonymous = 0;
+	let failure: string | undefined;
+	const wrap = () => {
+		const prototype = core.Pattern.prototype;
+		const original = prototype.p;
+		if (original.strdltnTest) return;
+		const wrapped = function (this: Any, id: Any) {
+			collected.set(id === '$' ? `$#${anonymous++}` : String(id), this);
+			return original.call(this, id);
+		};
+		(wrapped as Any).strdltnTest = true;
+		prototype.p = wrapped;
+	};
+	const repl = core.repl({ defaultOutput: () => undefined, getTime: () => 0, transpiler, beforeEval: wrap, onEvalError: (e: Error) => (failure = e.message) });
+	const { log, warn, error } = console;
+	console.log = console.warn = console.error = () => {};
+	let pattern: Any;
+	try {
+		pattern = await repl.evaluate(code, false);
+	} finally {
+		Object.assign(console, { log, warn, error });
+	}
+	const cps = Number(repl.scheduler.cps);
+	if (failure) return { cps, parts: [], error: failure };
+	const patterns: [string, Any][] = collected.size ? [...collected] : pattern ? [['', pattern]] : [];
+	const parts = patterns.map(([chain, p]) => ({
+		chain,
+		haps: (p.queryArc(0, cycles) as Any[])
+			.filter((hap) => hap.hasOnset())
+			.map((hap) => ({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value: hap.value })),
+	}));
+	return { cps, parts };
+}

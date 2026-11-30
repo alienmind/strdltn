@@ -200,6 +200,17 @@ browser.
   (`s("vibefm1:obervave")`), with the firmware's own screen, its six soft keys F1 to F6
   and its parameters as sliders. The mouse wheel over the screen turns its DATA knob.
 - Fold a panel, fill the view with it, or take it out into a tab of its own.
+- A turned knob changes the sound only. Right click a knob for "Copy `.vp(...)`" or for
+  "Insert slider", which writes `const PAD_A_CUTOFF = slider(...)` above the part and
+  `.vp("a_cutoff", PAD_A_CUTOFF)` on it, in one undo step.
+- `.vp("a_cutoff", 64)` sets a firmware parameter from the code at each note, by its id, its
+  name or its number, patterned or on a slider. `.midi("vibefm1:obervave")` sends a part's
+  notes and CCs (with its `midimaps`) to the firmware that runs in the song instead of a
+  MIDI port.
+- What a firmware saves (its patterns, sounds and settings) is kept in
+  `.strdltn/firmware-store/<id>/` of the project and given back when it starts again.
+- "strdltn: Clear firmware cache" deletes the firmwares, pictures and the fm1-live runner
+  downloaded into VS Code's storage, after a confirmation.
 
 ![OBERVAVE playing on two orbits, each with its own live screen, F1-F6 keys and parameter sliders in the Devices tab](doc/screenshot-devices.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-devices.png
@@ -223,6 +234,11 @@ browser.
   so Contents fills the height below Controls.
 - Back and Forward history buttons (`Alt+Left` / `Alt+Right` or mouse side buttons) step
   through previous searches, categories and pane states.
+- Hot-swap a sound while the song plays: put the cursor on a sound of `s("...")` or on
+  `.bank("...")` and press `Ctrl+Alt+H` (or the Hot-swap button beside the search). The
+  Browser lists the sounds of the same kind (every kick, or every bank with a `bd`); Up and
+  Down write the next one into the playing song, Enter keeps it, Escape puts the original
+  back. The swap is one Undo step of Music Controls, and Escape leaves none.
 - Search by name, bank, folder, description or tag. Every word must match. `#kick`
   looks only at tags.
 - Tags come by themselves from the names: Kick, Snare, Hihat... for drums, Bass, Pad,
@@ -294,8 +310,15 @@ browser.
 **Projects**
 
 - Songs, samples and snippets are plain files: git, search and folders work as usual.
-- The Songs of the Browser are every `.strudel` file of your project, by folder, and
-  only those. A click opens one.
+- The Songs of the Browser are every `.strudel` file of your project, by folder. A click
+  opens one.
+- Songs are files there too: `+` on Songs (or "strdltn: New Track") makes
+  `New Track.strudel` with a starter beat in the picked folder, opens it and lets you type
+  its name. F2 or the right-click menu renames a song or a snippet; the menu also has Reveal
+  in Explorer, Reveal in File Explorer, Copy path and Delete (to the trash, after a
+  question, and a song that plays stops first).
+- More folders of songs, outside the project or in it, show as Places under Songs: list them
+  in the setting `strdltn.browser.folders`.
 - MIDI on desktop: Strudel's `.midi()` plays a synth or a drum machine on a MIDI device,
   in time with the sound, and `midin()` and `midikeys()` read a controller or a keyboard.
   `midimaps()` and `defaultmidimap()` name the CCs. The Library's MIDI category lists your
@@ -486,6 +509,7 @@ plays or stops.
 | `strdltn.editor.fontFamily`, `strdltn.editor.fontSize` | Its font. Empty and 0 take the font of your VS Code editor |
 | `strdltn.samplesFolder` | The folder of your own samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
+| `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices, Arrangement and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |
@@ -498,6 +522,8 @@ plays or stops.
 | Ctrl+Enter | Play, or update the playing pattern |
 | Ctrl+. | Stop the song in front. Again: stop the song that plays in another tab |
 | Ctrl+Alt+M | Switch between the Strudel editor and the native editor |
+| Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down in the Browser, Enter keeps, Esc reverts |
+| F2 | In the Browser, on a song or a snippet: rename its file |
 
 On a Mac use Cmd in place of Ctrl.
 

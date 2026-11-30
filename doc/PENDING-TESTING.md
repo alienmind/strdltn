@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, U, X): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -70,3 +70,19 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | M5-10 | Right-click Macro 1 > Map faders..., click the VOL fader of drums and the CUT fader of synth, press Escape; right-click Macro 1 > Edit mappings, Invert CUT, name it BUILDUP | The two faders get a red outline and `M1` while mapping; the popover shows VOL 0 to 1 and CUT 4000 to 200 after Invert; the knob is named BUILDUP |
 | M5-11 | Drag BUILDUP up and down (Shift for fine), with Record Automation armed for one pass | VOL goes up while CUT goes down, the faders and the inline sliders follow, the numbers in the code change; lanes VOL and CUT appear in the Arrangement |
 | M5-12 | Click snapshot 1 (empty), move VOL and CUT by hand, click snapshot 1 again, move them again, drag Morph to 50%; close and reopen VS Code | Slot 1 turns green on store; the click jumps the sliders back; Morph puts each halfway between where they were and slot 1; after the reopen `strdltn.index.json` holds `songs` > `zz-m5.strudel` and the macro and slot are back |
+| B1 | New song `zz-b.strudel`: `setcps(0.5)` and `$kick: s("bd*4").bank("RolandTR909")`. Open it in the Strudel editor, Ctrl+Enter, put the cursor on `bd`, press Ctrl+Alt+H | The Browser comes to the front with only kicks in Contents, the 909's picked, and a badge "Hot-swap: bd (Enter keeps, Esc reverts)" on the result bar; the Hot-swap button beside the search is lit |
+| B2 | Press Down twice, then Up once | Each press changes the bank in the code (`.bank("...")` of another drum machine) and the kick you hear changes on the next beat; the picked row follows |
+| B3 | Press Escape; then in Music Controls look at Undo | The line reads `.bank("RolandTR909")` again; Undo does not step through the swaps |
+| B4 | Ctrl+Alt+H again, Down once, Enter; then press Undo in Music Controls once | The new bank stays after Enter; one Undo puts `RolandTR909` back |
+| B5 | Put the cursor on `RolandTR909` and press Ctrl+Alt+H; also click the Hot-swap button with the cursor on a synth, `note("c3").s("sawtooth")` | On the bank: one row per drum machine that has a `bd`. On the synth: the other synths (square, triangle...) |
+| B6 | In the Library, pick Songs > examples, click `+` on the Songs row | `New Track.strudel` is made in `examples/` with `// @title New Track`, `setcpm(120/4)` and `$kick: s("bd*4")`; it opens in the Strudel editor; in the Browser its name is selected in a field over its row |
+| B7 | Type `zz-night drive`, Enter | The file is `examples/zz-night drive.strudel` now, the editor tab shows the new name and still plays when you press Ctrl+Enter |
+| B8 | Right-click that song in Contents | The menu has Rename... (F2), Reveal in Explorer, Reveal in File Explorer, Copy path, Delete...; Reveal in Explorer selects it in the Explorer, Reveal in File Explorer opens the folder in Windows Explorer, Copy path puts the full path on the clipboard |
+| B9 | Play it, then Delete... and confirm | A question first; the song stops, its tab closes, the file is in the Recycle Bin and leaves the Browser |
+| B10 | Select a snippet under Snippets, press F2, rename it, then right-click it | The file under `lib/` is renamed and keeps its header; the menu has the same file entries; Snippets has no `+` |
+| B11 | Add `"strdltn.browser.folders": ["D:/somewhere/with/songs"]` (any folder with a `.strudel` file, outside `music/`) to the workspace settings | Under Songs a group with the folder's name lists its songs; a click opens one; a new file there shows up by itself; removing the setting takes the group away |
+| B12 | Open `examples/07-vibefm1-obervave.strudel`, add `.vp("a_cutoff", 10)` to `$pad`, Ctrl+Enter, open strdltn::Devices | The pad sounds dark; its OBERVAVE panel's A Cutoff knob shows 10. Change it to `slider(10, 0, 127)` and drag the slider: the knob follows and the pad opens |
+| B13 | In that panel, turn A Resonance, then right-click it > Insert slider | Turning changes the sound only, the code stays; Insert slider adds `const PAD_A_RESONANCE = slider(...)` above `$pad` and `.vp("a_resonance", PAD_A_RESONANCE)` at its end, in one Ctrl+Z; Copy `.vp(...)` copies `.vp("a_resonance", <value>)` |
+| B14 | On OBERVAVE's screen, save a pattern (F5, then confirm as its screen asks); close VS Code, open it, play the song | `.strdltn/firmware-store/obervave/` holds the saved files; after the reopen the saved pattern is still in OBERVAVE |
+| B15 | Add `$keys: note("<c4 g4>").midi("vibefm1:obervave").orbit(3)` to example 07, Ctrl+Enter | OBERVAVE on orbit 3 plays the two notes; no MIDI port is needed and nothing says a port is missing |
+| B16 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; Delete empties it; FM-1 Synths still lists the firmwares and their pictures come back; an installed firmware still plays |

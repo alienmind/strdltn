@@ -1028,36 +1028,18 @@ export async function run(): Promise<void> {
 				await until(() => !!session('editor', file)?.started, 20000);
 				await sleep(2500);
 
-				// The MIDI view: one strip for "strdltn test" channel 2, one purple cable from $synth, and its LED's notes.
-				results.midiView = await api.mixerView('midi');
-				results.routing = api.mixerRouting();
-				await shot('mixer-midi');
-
-				// A cable from $drums onto that strip, onto a strip added for channel 3, then pulled off onto nothing.
-				await api.mixerMidiRoute(0, { port: 'strdltn test', channel: 2 });
-				await sleep(600);
-				results.cableOn = await lineOf('$drums');
-				api.mixerMidiDevice('strdltn test', 3);
-				await api.mixerMidiRoute(0, { port: 'strdltn test', channel: 3 });
-				await sleep(600);
-				results.cableMoved = await lineOf('$drums');
-				await api.mixerMidiRoute(0, undefined);
-				await sleep(600);
-				results.cableOff = await lineOf('$drums');
-				// The strip of channel 3 stays for the session with no part on it.
-				results.devicesAfter = api.mixerRouting().devices;
-
 				// The LFO drawer on CUT where $synth uses it, then Remove LFO.
 				await api.mixerLfo({ slider: 1, chain: 1 }, { shape: 'sine', period: 4, min: 300, max: 3000 });
 				await sleep(1500);
-				results.lfoOn = { line: await lineOf('$synth'), lfos: api.mixerRouting().lfos, healthy: healthy() };
+				results.lfoOn = { line: await lineOf('$synth'), lfos: api.mixerLfos().lfos, healthy: healthy() };
 				await api.mixerLfo({ lfo: 0 });
 				await sleep(1500);
-				results.lfoOff = { line: await lineOf('$synth'), lfos: api.mixerRouting().lfos.length, healthy: healthy() };
+				results.lfoOff = { line: await lineOf('$synth'), lfos: api.mixerLfos().lfos.length, healthy: healthy() };
 
 				// Macro 1 on VOL and on CUT turned the other way, renamed BUILDUP, then turned to a quarter. All of it is
 				// code: the macro is a slider constant, VOL and CUT read it through `.range()` where the parts used them.
-				results.chainsView = (await api.mixerView('chains'))?.view;
+				// The Faders view in front, for the macro bar.
+				await api.mixerShow([]);
 				const index = async (key: string) => (await api.mixerPerformance()).keys.indexOf(key);
 				await api.mixerMacro(0, { map: await index('VOL') });
 				await api.mixerMacro(0, { map: await index('CUT') });
@@ -1099,12 +1081,11 @@ export async function run(): Promise<void> {
 				results.morphed = await values();
 				results.code = (await api.mixerPerformance()).code;
 				results.indexFileMade = !indexBefore && (await vscode.workspace.fs.stat(indexFile).then(() => true, () => false));
-				results.page = api.mixerRouting().page;
+				results.page = api.mixerLfos().page;
 				results.healthy = healthy();
 			} catch (error) {
 				results.error = String(error);
 			} finally {
-				await api.mixerView('chains').catch(() => undefined);
 				await vscode.commands.executeCommand('strdltn.stop');
 				await (await vscode.workspace.openTextDocument(file)).save();
 				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());

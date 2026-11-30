@@ -3,9 +3,7 @@ import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, la
 import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
-import { epochNow, type MidiOut } from '../shared/midi';
-import type { FromMixer, MixerRouting, MixerViewMode, ToMixer } from '../shared/mixer';
-import { deviceKey, midiDevices, type MidiRoute, midiRouteEdits, readMidiRoutes, retuneEdits, unmidiEdits } from '../shared/midiRoutes';
+import type { FromMixer, ToMixer } from '../shared/mixer';
 import { diffText, type ScopeFrame } from '../shared/protocol';
 import { lf, lineColumn } from '../shared/sync';
 import { UndoStack } from '../shared/undo';
@@ -89,19 +87,8 @@ export class MixerView implements Surface {
 	private readonly history = new Map<string, UndoStack>();
 	private applyingHistory = false;
 
-	/** The `.midi(...)` routes and the LFOs of the model, read with it. */
-	private routes: MidiRoute[] = [];
+	/** The LFOs of the model, read with it. */
 	private lfos: LfoInCode[] = [];
-	/**
-	 * Device strips added with `+ device`, or that had a cable once, for the window's session: a strip the code does not
-	 * use yet stays until the window closes, so a cable can be pulled off and plugged back.
-	 */
-	private readonly addedDevices: { port: string; channel: number }[] = [];
-	private midiPorts: string[] = [];
-	/** Desktop VS Code: the extension host runs on the user's machine and reaches its MIDI ports. */
-	private readonly midiAvailable = !vscode.env.remoteName;
-	/** Note ons sent per device strip (`port#channel`) since the window opened. For the integration test. */
-	private readonly midiNotes = new Map<string, number>();
 	/** The last value of each slider moved live, by index, with when: newer than the number in the code for a moment. */
 	private readonly recent = new Map<number, { value: number; at: number }>();
 	/** The macro knobs and snapshot slots, kept in the song. */
@@ -112,8 +99,6 @@ export class MixerView implements Surface {
 		write: (document, text, edits) => this.writeAll(document, text, edits),
 		post: (message) => this.post(message),
 	});
-	/** The view the page shows, as it reported last. */
-	private view?: MixerViewMode;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -376,14 +361,9 @@ export class MixerView implements Surface {
 			case 'pointerEnter':
 				if (this.document && message.onStrips) this.actions.pointerEntered?.(this.document);
 				return;
-			case 'midiRoute':
-			case 'unmidi':
-			case 'midiRetune':
 			case 'lfo':
 			case 'lfoEdit':
 				return void this.editAsync(message);
-			case 'midiDevice':
-				return this.device(message.port, message.channel, message.remove);
 			case 'macro':
 				return this.performance.turnMacro(message.macro, message.value);
 			case 'macroMap':
@@ -396,7 +376,6 @@ export class MixerView implements Surface {
 				return this.performance.morph(message.slot, message.amount);
 			case 'state':
 				this.lastState = message;
-				if (message.view) this.view = message.view;
 				if (message.strips.length) this.unfolded = message.strips.filter((strip) => strip.unfolded).map((strip) => strip.name);
 				return;
 			case 'log':
@@ -574,76 +553,12 @@ export class MixerView implements Surface {
 		if (await applyEdits(document, text, result)) this.actions.evaluate(document);
 	}
 
-	// ---- MIDI routing ------------------------------------------------------------------------
-
-	/** What the MIDI strips and LFO chips are drawn from. */
-	private routing(): MixerRouting {
-		return { routes: this.routes, devices: midiDevices(this.routes, this.addedDevices), lfos: this.lfos, ports: this.midiPorts, midiAvailable: this.midiAvailable };
-	}
-
-	/** The MIDI outputs of this machine changed: `+ device` offers them. */
-	setMidiPorts(outputs: string[]): void {
-		this.midiPorts = outputs;
-		this.send();
-	}
-
-	private remember(port: string, channel: number): void {
-		if (!this.addedDevices.some((d) => d.port === port && d.channel === channel)) this.addedDevices.push({ port, channel });
-	}
-
-	/** `+ device` adds a strip; `remove` takes a strip no part uses away again. */
-	device(port: string, channel: number, remove?: boolean): void {
-		const at = this.addedDevices.findIndex((d) => d.port === port && d.channel === channel);
-		if (remove) {
-			if (at >= 0) this.addedDevices.splice(at, 1);
-		} else if (Number.isInteger(channel) && channel >= 1 && channel <= 16) this.remember(port, channel);
-		this.send();
-	}
-
-	/**
-	 * Notes a song sent. Each note on flashes the LED of its strip when it is heard: the engine sends events about 100 ms
-	 * before they are due (`at`, host clock), and the LED waits for that.
-	 */
-	midiActivity(events: MidiOut[]): void {
-		const due = new Map<number, Set<string>>();
-		for (const event of events) {
-			const [status, , velocity] = event.bytes;
-			if ((status & 0xf0) !== 0x90 || !velocity) continue;
-			const key = deviceKey(event.port === undefined ? '' : String(event.port), (status & 15) + 1);
-			this.midiNotes.set(key, (this.midiNotes.get(key) ?? 0) + 1);
-			const wait = Math.max(0, Math.round(event.at - epochNow()));
-			const group = due.get(wait) ?? new Set<string>();
-			group.add(key);
-			due.set(wait, group);
-		}
-		for (const [wait, keys] of due) setTimeout(() => this.post({ type: 'midiActivity', keys: [...keys] }), wait);
-	}
-
-	/** Cable, LFO and channel edits, read from the text as it is now and written as one undo step. */
-	private async editAsync(message: Extract<FromMixer, { type: 'midiRoute' | 'unmidi' | 'midiRetune' | 'lfo' | 'lfoEdit' }>): Promise<void> {
+	/** An LFO edit, read from the text as it is now and written as one undo step. */
+	private async editAsync(message: Extract<FromMixer, { type: 'lfo' | 'lfoEdit' }>): Promise<void> {
 		const document = this.document;
 		if (!document) return;
 		const text = lf(document.getText());
 		switch (message.type) {
-			case 'midiRoute': {
-				// The strip it came from stays, so the cable can be plugged back.
-				const old = (readMidiRoutes(text) ?? []).find((r) => r.chain === message.chain);
-				if (old?.port !== undefined && old.channel !== undefined) this.remember(old.port, old.channel);
-				this.remember(message.port, message.channel);
-				return this.writeAll(document, text, midiRouteEdits(text, message.chain, message.port, message.channel));
-			}
-			case 'unmidi': {
-				const old = (readMidiRoutes(text) ?? []).find((r) => r.chain === message.chain);
-				if (old?.port !== undefined && old.channel !== undefined) this.remember(old.port, old.channel);
-				return this.writeAll(document, text, unmidiEdits(text, message.chain));
-			}
-			case 'midiRetune': {
-				const at = this.addedDevices.findIndex((d) => d.port === message.port && d.channel === message.from);
-				if (at >= 0) this.addedDevices.splice(at, 1);
-				this.remember(message.port, message.to);
-				await this.writeAll(document, text, retuneEdits(text, message.port, message.from, message.to));
-				return this.send();
-			}
 			case 'lfo':
 				return this.writeAll(document, text, lfoEdits(text, message.slider, message.lfo, message.chain));
 			case 'lfoEdit':
@@ -651,46 +566,22 @@ export class MixerView implements Surface {
 		}
 	}
 
-	/** For the integration test: the routes with their part's line, the strips, the LFOs, and what the page drew. */
-	routingState(): {
-		view?: MixerViewMode;
-		midiAvailable: boolean;
-		ports: string[];
-		routes: { chain: number; name?: string; port?: string; channel?: number; line?: string }[];
-		devices: { key: string; port: string; channel: number; chains: string[]; inCode: boolean; notes: number }[];
+	/** For the integration test: the LFOs with their part and text, and what the page drew. */
+	lfoState(): {
 		lfos: { index: number; chain?: string; call?: string; shape: string; period: number; min: number; max: number; source: string; text: string }[];
-		page?: Pick<Extract<FromMixer, { type: 'state' }>, 'view' | 'devices' | 'midiCables' | 'midiNote' | 'macros' | 'macrosMapped' | 'snapshots' | 'snapshotsFilled' | 'lfos'>;
+		page?: Pick<Extract<FromMixer, { type: 'state' }>, 'macros' | 'macrosMapped' | 'snapshots' | 'snapshotsFilled' | 'lfos'>;
 	} {
 		const text = this.document ? lf(this.document.getText()) : '';
 		const name = (chain: number | undefined) => (chain === undefined ? undefined : this.model?.chains[chain]?.name);
-		const lineOf = (chain: number) => {
-			const part = this.model?.chains[chain];
-			return part && text.slice(part.from, part.to);
-		};
 		const state = this.lastState;
 		return {
-			view: this.view,
-			midiAvailable: this.midiAvailable,
-			ports: this.midiPorts,
-			routes: this.routes.map((r) => ({ ...r, name: name(r.chain), line: lineOf(r.chain) })),
-			devices: midiDevices(this.routes, this.addedDevices).map((d) => ({ key: d.key, port: d.port, channel: d.channel, chains: d.chains.map((c) => name(c) ?? String(c)), inCode: d.inCode, notes: this.midiNotes.get(d.key) ?? 0 })),
 			lfos: this.lfos.map((l) => ({ index: l.index, chain: name(l.chain), call: l.call, shape: l.shape, period: l.period, min: l.min, max: l.max, source: l.source, text: text.slice(l.from, l.to) })),
-			page: state && { view: state.view, devices: state.devices, midiCables: state.midiCables, midiNote: state.midiNote, macros: state.macros, macrosMapped: state.macrosMapped, snapshots: state.snapshots, snapshotsFilled: state.snapshotsFilled, lfos: state.lfos },
+			page: state && { macros: state.macros, macrosMapped: state.macrosMapped, snapshots: state.snapshots, snapshotsFilled: state.snapshotsFilled, lfos: state.lfos },
 		};
-	}
-
-	/** Switches the page to a view and returns what it reports once it shows it. For the integration test. */
-	async showView(view: MixerViewMode): Promise<Extract<FromMixer, { type: 'state' }> | undefined> {
-		for (let i = 0; i < 30; i++) {
-			this.post({ type: 'view', view });
-			await new Promise((resolve) => setTimeout(resolve, 200));
-			if (this.lastState?.view === view) break;
-		}
-		return this.lastState;
 	}
 
 	/** A message as the page would send it, and the edit it makes, awaited. For the integration test. */
-	async edit(message: Extract<FromMixer, { type: 'midiRoute' | 'unmidi' | 'midiRetune' | 'lfo' | 'lfoEdit' }>): Promise<void> {
+	async edit(message: Extract<FromMixer, { type: 'lfo' | 'lfoEdit' }>): Promise<void> {
 		await this.editAsync(message);
 	}
 
@@ -711,7 +602,6 @@ export class MixerView implements Surface {
 	private use(document: vscode.TextDocument): void {
 		this.document = document;
 		this.model = this.error = undefined;
-		this.routes = [];
 		this.lfos = [];
 		this.recent.clear();
 		this.performance.refresh(undefined, true);
@@ -731,7 +621,6 @@ export class MixerView implements Surface {
 			this.model = result;
 			this.error = undefined;
 			const text = lf(this.document.getText());
-			this.routes = readMidiRoutes(text) ?? this.routes;
 			this.lfos = readLfos(text);
 		}
 		this.send();
@@ -739,7 +628,7 @@ export class MixerView implements Surface {
 
 	private send(): void {
 		const song = this.document?.uri.path.split('/').pop();
-		this.post({ type: 'model', song, model: this.model, error: this.error, routing: this.routing() });
+		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos });
 		// The names of the sliders come with the model.
 		this.performance.refresh(this.model);
 		this.sendControls();

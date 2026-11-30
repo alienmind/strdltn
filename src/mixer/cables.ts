@@ -14,8 +14,8 @@ export interface CableSpec {
 	key: string;
 	from: Element;
 	to: Element;
-	/** `drag`, `mididrag`: the cable in the hand, from a jack to the pointer. `midi`: a part's notes to a device strip. */
-	kind: 'sidechain' | 'drag' | 'midi' | 'mididrag';
+	/** `drag`: the cable in the hand, from a jack to the pointer. */
+	kind: 'sidechain' | 'drag';
 	/** Source chain index (for ducking pulse animation when that chain triggers). */
 	fromChain?: number;
 	label?: string;

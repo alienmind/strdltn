@@ -11,47 +11,29 @@ import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } fro
 import { TRACK_PALETTE } from '../shared/colors.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';
 import { DROP_MIME } from '../shared/drop.ts';
-import type { MixerRouting, MixerViewMode, ToMixer } from '../shared/mixer.ts';
-import type { MidiDevice } from '../shared/midiRoutes.ts';
+import type { LfoInCode } from '../shared/lfo.ts';
+import type { ToMixer } from '../shared/mixer.ts';
 import type { ScopeFrame } from '../shared/protocol.ts';
 import { type CableSpec, CableLayer } from './cables.ts';
 import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
-import { closePopover, openPopover, placeUnder } from '../ui/popover.ts';
 import { post, vscode } from './dom.ts';
 import { MacroBar, openLfo } from './perform.ts';
 
 interface Saved {
 	/** Strips unfolded, by name. A name, not an index: a chain added above must not unfold another. */
 	unfolded: string[];
-	/** ALL, CHAINS or MIDI. */
-	view?: MixerViewMode;
 	/** Stack groups unfolded, by the part's name, and member strips unfolded, as `<part>/<member index>`. */
 	groups?: string[];
 }
 const saved = (vscode.getState() as Saved | undefined) ?? { unfolded: [] };
 const unfolded = new Set(saved.unfolded);
 const openGroups = new Set(saved.groups ?? []);
-/** The view starts on CHAINS, as the faders were before the MIDI strips, and is remembered. */
-let view: MixerViewMode = saved.view ?? 'chains';
-const keep = () => vscode.setState({ unfolded: [...unfolded], view, groups: [...openGroups] } satisfies Saved);
+const keep = () => vscode.setState({ unfolded: [...unfolded], groups: [...openGroups] } satisfies Saved);
 
 const app = document.getElementById('app')!;
 app.insertAdjacentHTML('beforeend', jackSymbols());
 const bar = app.appendChild(el('div', 'bar'));
-// [ ALL | CHAINS | MIDI ]: the parts with the MIDI strips at their right, the parts alone, the MIDI routing alone.
-const views = bar.appendChild(el('div', 'views'));
-const viewButtons = (['all', 'chains', 'midi'] as const).map((mode) => {
-	const button = views.appendChild(el('button', 'view', mode.toUpperCase()));
-	button.title = mode === 'all' ? 'The parts, and their MIDI strips at the right' : mode === 'chains' ? 'The parts with their faders' : 'MIDI routing: which part plays which device';
-	button.addEventListener('click', () => setView(mode));
-	return button;
-});
-function setView(mode: MixerViewMode): void {
-	view = mode;
-	keep();
-	draw();
-}
 const songName = bar.appendChild(el('span', 'song'));
 const staleNote = bar.appendChild(el('span', 'stale', 'code does not parse, showing the last good state'));
 bar.appendChild(el('span', 'spacer'));
@@ -141,8 +123,8 @@ let learningFrom: number | undefined;
 const ghosts = new Map<number, number>();
 let model: MixerModel | undefined;
 let error: string | undefined;
-/** The `.midi(...)` routes, the device strips and the LFOs of the song, sent with the model. */
-let routing: MixerRouting | undefined;
+/** The LFOs of the song, sent with the model: a chip each on its part's strip. */
+let lfos: LfoInCode[] = [];
 /** The engine's clock of the song in front: the LFO drawer's playhead. */
 let clock: ClockSnapshot | undefined;
 /**
@@ -179,7 +161,7 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			song = message.song;
 			model = message.model;
 			error = message.error;
-			routing = message.routing;
+			lfos = message.lfos ?? [];
 			if (dragging) drawLater = true;
 			else draw();
 			if (mappings) showMappings(true);
@@ -213,14 +195,8 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 		case 'performance':
 			macroBar.set(message.performance, message.keys, message.morph);
 			break;
-		case 'midiActivity':
-			for (const key of message.keys) flashDevice(key);
-			break;
 		case 'clock':
 			clock = message.clock;
-			break;
-		case 'view':
-			setView(message.view);
 			break;
 		case 'groups':
 			openGroups.clear();
@@ -335,12 +311,8 @@ function draw(): void {
 	staleNote.hidden = !error;
 	staleNote.title = error ?? '';
 	strips.classList.toggle('old', !!error);
-	strips.querySelectorAll('.strip, .group, .empty, .devices-head, .add-device, .midi-note').forEach((node) => node.remove());
+	strips.querySelectorAll('.strip, .group, .empty').forEach((node) => node.remove());
 	updateFoldButton();
-	viewButtons.forEach((button, i) => button.classList.toggle('on', (['all', 'chains', 'midi'] as const)[i] === view));
-	strips.classList.toggle('view-midi', view === 'midi');
-	strips.classList.toggle('view-chains', view === 'chains');
-	macroBar.root.hidden = view === 'midi';
 	// The empty label rows under a meter are there to line it up with the sliders of an unfolded strip.
 	// With every strip folded nothing needs lining up, and the rows only took height from the meters.
 	strips.classList.toggle('any-open', !!model?.chains.some((chain) => unfolded.has(chain.name)) || unfolded.has(MASTER));
@@ -354,29 +326,16 @@ function draw(): void {
 
 	const ducked = new Set(model.ducks.map((duck) => duck.to).filter((to) => to !== undefined));
 	const jacks: { out: Element[]; in: Element[] } = { out: [], in: [] };
-	midiJacks = [];
 	memberJacks = new Map();
 	model.chains.forEach((chain, index) => {
 		const group = (model!.stacks ?? []).find((g) => g.chain === index && g.member === undefined);
-		const { strip, out, input, midi } = chainStrip(model!, group ? ownSliders(model!, chain, index) : chain, index, ducked.has(index));
+		const { strip, out, input } = chainStrip(model!, group ? ownSliders(model!, chain, index) : chain, index, ducked.has(index));
 		jacks.out[index] = out!;
 		jacks.in[index] = input!;
-		if (midi) midiJacks[index] = midi;
 		strips.appendChild(group ? groupBox(model!, chain, index, group, strip) : strip);
 	});
 	outJacks = jacks.out;
-	deviceJacks = new Map();
-	if (view !== 'chains') drawDevices();
-	drawnMidi = (routing?.routes ?? [])
-		.filter((route) => route.port !== undefined && route.channel !== undefined && midiJacks[route.chain] && deviceJacks.has(deviceKeyOf(route.port, route.channel)))
-		.map((route) => ({
-			key: `midi:${model!.chains[route.chain]?.name}>${deviceKeyOf(route.port!, route.channel!)}`,
-			from: midiJacks[route.chain],
-			to: deviceJacks.get(deviceKeyOf(route.port!, route.channel!))!,
-			kind: 'midi',
-			label: `ch ${route.channel}`,
-		}));
-	drawnCables = view === 'midi' ? [] : model.ducks
+	drawnCables = model.ducks
 		.filter((duck) => duck.to !== undefined && jacks.out[duck.from] && jacks.in[duck.to])
 		.map((duck) => ({
 			key: `${cableKey(duck.from, duck.to!, duck.orbit)}${duck.member === undefined ? '' : `/${duck.member}`}`,
@@ -393,150 +352,6 @@ function draw(): void {
 	for (const from of ghosts.keys()) drawGhost(from);
 	macroBar.decorate(strips);
 	report();
-}
-
-// ---- MIDI device strips -----------------------------------------------------------------
-
-const deviceKeyOf = (port: string, channel: number) => `${port}#${channel}`;
-const portLabel = (port: string) => port || 'first output';
-let midiJacks: Element[] = [];
-let deviceJacks = new Map<string, Element>();
-let drawnMidi: CableSpec[] = [];
-
-/** The strips of the MIDI devices, at the right of the parts: one per port and channel, and `+ device` last. */
-function drawDevices(): void {
-	const devices = routing?.devices ?? [];
-	const head = strips.appendChild(el('div', 'devices-head'));
-	head.title = 'MIDI devices: drag the purple jack of a part onto one to send its notes there';
-	if (routing && !routing.midiAvailable) {
-		const note = strips.appendChild(el('div', 'midi-note', 'Hardware MIDI needs desktop VS Code. Here the extension runs on a remote machine and cannot reach your MIDI devices.'));
-		note.title = 'In a Codespace or another remote window, the MIDI bridge runs where the extension host runs, not on your computer.';
-	}
-	for (const device of devices) {
-		const { strip, jack } = deviceStrip(device);
-		strips.appendChild(strip);
-		deviceJacks.set(device.key, jack);
-	}
-	const add = strips.appendChild(el('button', 'add-device', '+ device'));
-	add.title = 'Add a strip for a MIDI output and channel. It stays until the window closes, also when no part uses it yet';
-	add.addEventListener('click', () => openAddDevice(add));
-}
-
-function deviceStrip(device: MidiDevice): { strip: HTMLElement; jack: Element } {
-	const strip = el('section', `strip device${device.inCode ? '' : ' unused'}`);
-	strip.dataset.device = device.key;
-	strip.appendChild(el('span', 'color-bar'));
-	const head = strip.appendChild(el('header'));
-	const led = head.appendChild(el('span', 'activity-led midi-led'));
-	led.dataset.device = device.key;
-	led.title = 'Notes going out to this port and channel';
-	head.appendChild(el('span', 'name', portLabel(device.port))).title = device.port ? `MIDI output ${device.port}` : '.midi() without a port: the first MIDI output (an IAC port first, on a Mac)';
-	const body = strip.appendChild(el('div', 'device-body'));
-	const channel = body.appendChild(el('label', 'channel'));
-	channel.appendChild(el('span', '', 'Channel'));
-	const select = channel.appendChild(el('select'));
-	for (let n = 1; n <= 16; n++) select.appendChild(el('option', '', String(n))).value = String(n);
-	select.value = String(device.channel);
-	select.title = device.chains.length ? 'The MIDI channel. Changing it changes it in every part routed here' : 'The MIDI channel of this strip';
-	select.addEventListener('change', () => post({ type: 'midiRetune', port: device.port, from: device.channel, to: Number(select.value) }));
-	const parts = device.chains.map((c) => model?.chains[c]?.name).filter(Boolean);
-	body.appendChild(el('div', 'note', parts.length ? parts.join(', ') : 'no part yet'));
-	if (!device.inCode) {
-		const remove = body.appendChild(el('button', 'small', 'Remove'));
-		remove.title = 'No part uses this strip: take it away';
-		remove.addEventListener('click', () => post({ type: 'midiDevice', port: device.port, channel: device.channel, remove: true }));
-	}
-	const foot = strip.appendChild(el('footer'));
-	const socket = foot.appendChild(jack(device.chains.length > 0, `MIDI in of ${portLabel(device.port)}, channel ${device.channel}`));
-	socket.classList.add('midi');
-	return { strip, jack: socket };
-}
-
-/** Flashes the LED of a device strip for a note that is heard now. */
-const flashTimers = new Map<string, ReturnType<typeof setTimeout>>();
-function flashDevice(key: string): void {
-	const led = strips.querySelector<HTMLElement>(`.midi-led[data-device="${CSS.escape(key)}"]`);
-	if (!led) return;
-	led.classList.add('lit');
-	clearTimeout(flashTimers.get(key));
-	flashTimers.set(key, setTimeout(() => led.classList.remove('lit'), 90));
-}
-
-function openAddDevice(anchor: HTMLElement): void {
-	const pop = el('div', 'popover add-device-pop');
-	openPopover(pop);
-	pop.appendChild(el('div', 'pop-title', 'Add a MIDI strip'));
-	const portRow = pop.appendChild(el('label', 'lfo-field'));
-	portRow.appendChild(el('span', '', 'Port'));
-	const port = portRow.appendChild(el('input', 'text'));
-	port.setAttribute('list', 'midi-ports');
-	const list = pop.appendChild(el('datalist'));
-	list.id = 'midi-ports';
-	for (const name of routing?.ports ?? []) list.appendChild(el('option')).value = name;
-	port.value = routing?.ports[0] ?? '';
-	port.placeholder = 'the name of a MIDI output';
-	const channelRow = pop.appendChild(el('label', 'lfo-field'));
-	channelRow.appendChild(el('span', '', 'Channel'));
-	const channel = channelRow.appendChild(el('select'));
-	for (let n = 1; n <= 16; n++) channel.appendChild(el('option', '', String(n))).value = String(n);
-	if (!routing?.ports.length) pop.appendChild(el('div', 'note', routing?.midiAvailable === false ? 'No MIDI here: hardware MIDI needs desktop VS Code.' : 'No MIDI output found yet. Type a name: the strip waits for it.'));
-	const actions = pop.appendChild(el('div', 'pop-actions'));
-	actions.appendChild(el('span', 'spacer'));
-	const cancel = actions.appendChild(el('button', 'tool', 'Cancel'));
-	cancel.addEventListener('click', closePopover);
-	const add = actions.appendChild(el('button', 'tool accent', 'Add'));
-	add.addEventListener('click', () => {
-		post({ type: 'midiDevice', port: port.value.trim(), channel: Number(channel.value) });
-		closePopover();
-	});
-	const rect = anchor.getBoundingClientRect();
-	placeUnder(pop, { left: rect.left, bottom: rect.bottom, top: rect.top });
-	port.focus();
-}
-
-// ---- MIDI cable drags -------------------------------------------------------------------
-
-/**
- * The purple cable in the hand, from the midi jack of a part. `pulled`: the part's cable
- * taken off its device strip; dropped on nothing it leaves the code.
- */
-let heldMidi: { chain: number; pulled?: string; ghost: HTMLElement; over?: string } | undefined;
-
-function startMidiDrag(event: PointerEvent, chain: number, pulled?: string): void {
-	if (event.button !== 0 || !model || error) return;
-	event.preventDefault();
-	event.stopPropagation();
-	heldMidi = { chain, pulled, ghost: strips.appendChild(el('div', 'ghost')) };
-	dragging = true;
-	moveMidiDrag(event);
-	window.addEventListener('pointermove', moveMidiDrag);
-	window.addEventListener('pointerup', endMidiDrag, { once: true });
-}
-
-function moveMidiDrag(event: PointerEvent): void {
-	if (!heldMidi) return;
-	const box = strips.getBoundingClientRect();
-	heldMidi.ghost.style.left = `${event.clientX - box.left + strips.scrollLeft}px`;
-	heldMidi.ghost.style.top = `${event.clientY - box.top + strips.scrollTop}px`;
-	const device = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.strip.device[data-device]');
-	heldMidi.over = device?.dataset.device;
-	strips.querySelectorAll('.drop-ok').forEach((node) => node.classList.remove('drop-ok'));
-	if (device && heldMidi.over !== heldMidi.pulled) device.classList.add('drop-ok');
-	drawCables();
-}
-
-function endMidiDrag(): void {
-	window.removeEventListener('pointermove', moveMidiDrag);
-	const done = heldMidi;
-	heldMidi = undefined;
-	done?.ghost.remove();
-	strips.querySelectorAll('.drop-ok').forEach((node) => node.classList.remove('drop-ok'));
-	if (done) {
-		const device = routing?.devices.find((d) => d.key === done.over);
-		if (device && done.over !== done.pulled) post({ type: 'midiRoute', chain: done.chain, port: device.port, channel: device.channel });
-		else if (!done.over && done.pulled) post({ type: 'unmidi', chain: done.chain });
-	}
-	drawCables();
 }
 
 // ---- scopes -----------------------------------------------------------------------------
@@ -650,9 +465,6 @@ function drawCables(): void {
 	const hidden = held?.pulled && cableKey(held.from, held.pulled.to, held.pulled.orbit);
 	const specs = drawnCables.filter((spec) => spec.key !== hidden);
 	if (held && outJacks[held.from]) specs.push({ key: 'drag', from: outJacks[held.from], to: held.ghost, kind: 'drag' });
-	const pulledMidi = heldMidi?.pulled !== undefined && `midi:${model?.chains[heldMidi.chain]?.name}>${heldMidi.pulled}`;
-	specs.push(...drawnMidi.filter((spec) => spec.key !== pulledMidi));
-	if (heldMidi && midiJacks[heldMidi.chain]) specs.push({ key: 'mididrag', from: midiJacks[heldMidi.chain], to: heldMidi.ghost, kind: 'mididrag' });
 	cables.set(specs);
 }
 
@@ -818,7 +630,7 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 	return strip;
 }
 
-function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): { strip: HTMLElement; out?: Element; input?: Element; midi?: Element } {
+function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): { strip: HTMLElement; out?: Element; input?: Element } {
 	const open = unfolded.has(chain.name);
 	const sliders = [chain.gain, ...chain.controls].filter((i) => i !== undefined);
 	const strip = el('section', `strip${open ? ' open' : ''}${chain.muted ? ' muted' : ''}${chain.solo ? ' solo' : ''}`);
@@ -878,10 +690,10 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 	}
 
 	// The LFOs of the part: a chip each, to change or remove it.
-	const lfos = (routing?.lfos ?? []).filter((lfo) => lfo.chain === index);
-	if (lfos.length) {
+	const own = lfos.filter((lfo) => lfo.chain === index);
+	if (own.length) {
 		const row = strip.appendChild(el('div', 'lfos'));
-		for (const lfo of lfos) {
+		for (const lfo of own) {
 			const chip = row.appendChild(el('button', 'lfo-chip', `~ ${lfo.call ?? 'lfo'}`));
 			chip.title = `${lfo.call ?? 'A value'} follows ${lfo.shape} over ${lfo.period} cycles, ${lfo.min} to ${lfo.max} (in place of ${lfo.source}). Click to change or remove it`;
 			chip.addEventListener('click', () => {
@@ -944,27 +756,10 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 	});
 	const out: Element = socket;
 	const input: Element = socket;
-	// The purple MIDI jack, in ALL and MIDI: its cable goes to the device strip of the part's `.midi(...)`.
-	let midi: Element | undefined;
-	if (view !== 'chains') {
-		const route = routing?.routes.find((r) => r.chain === index);
-		const known = route && route.port !== undefined && route.channel !== undefined;
-		const title = route
-			? known
-				? `MIDI out to ${portLabel(route.port!)}, channel ${route.channel}. Drag onto another device strip to move it, onto nothing to take it out of the code`
-				: 'MIDI out: the port or channel is not a plain value we can read, edit it in the code'
-			: 'MIDI out: drag onto a device strip to send this part\'s notes there';
-		midi = foot.appendChild(jack(!!route, title));
-		midi.classList.add('midi');
-		midi.addEventListener('pointerdown', (event) => {
-			if (route && !known) return;
-			startMidiDrag(event as PointerEvent, index, known ? deviceKeyOf(route!.port!, route!.channel!) : undefined);
-		});
-	}
 	const empty = m.ducks.filter((d) => d.from === index && d.to === undefined).map((d) => `orbit ${d.orbit} (empty)`);
 	if (chain.duckUnknown) empty.push('orbits not readable');
 	if (empty.length) foot.appendChild(el('div', 'note', empty.join(', ')));
-	return { strip, out, input, midi };
+	return { strip, out, input };
 }
 
 /**
@@ -1090,16 +885,12 @@ function report(): void {
 		post({
 			type: 'state',
 			// The chains' strips: the master strip is not one of them.
-			strips: [...strips.querySelectorAll<HTMLElement>('.strip:not(.master):not(.device):not(.member)')].map((strip) => ({
+			strips: [...strips.querySelectorAll<HTMLElement>('.strip:not(.master):not(.member)')].map((strip) => ({
 				name: strip.querySelector('.name')?.textContent ?? '',
 				unfolded: strip.classList.contains('open'),
 				faders: strip.querySelectorAll('.fader').length,
 			})),
 			cables: cables.count(),
-			view,
-			devices: [...strips.querySelectorAll<HTMLElement>('.strip.device')].map((strip) => ({ key: strip.dataset.device ?? '', cables: drawnMidi.filter((c) => c.to === deviceJacks.get(strip.dataset.device ?? '')).length })),
-			midiCables: drawnMidi.length,
-			midiNote: !!strips.querySelector('.midi-note'),
 			lfos: strips.querySelectorAll('.lfo-chip').length,
 			groups: [...strips.querySelectorAll<HTMLElement>(':scope > .group')].map((box) => ({
 				name: box.dataset.group ?? '',

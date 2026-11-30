@@ -451,13 +451,6 @@ table.mappings tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
 .ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--vscode-foreground, #ccc); opacity: .35; pointer-events: none; transition: top 40ms linear; }
 .ghost-thumb.lane { left: 0; width: 11px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 
-/* [ ALL | CHAINS | MIDI ]: a segmented control at the left of the toolbar. */
-.views { display: inline-flex; flex: none; border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35)); border-radius: 3px; overflow: hidden; }
-.views .view { height: 20px; padding: 0 7px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; color: var(--vscode-descriptionForeground); }
-.views .view + .view { border-left: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35)); }
-.views .view:hover { color: var(--vscode-foreground); }
-.views .view.on { background: var(--vscode-button-background, #0e639c); color: var(--vscode-button-foreground, #fff); }
-
 /* The Macro bar: 8 macro knobs, Map, 8 snapshot slots and Morph, under the toolbar. */
 .macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); overflow-x: auto; }
 .macro-bar:empty { display: none; }
@@ -488,8 +481,8 @@ table.mappings tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
 .popover .note { text-align: left; }
 .popover input.num { width: 64px; }
 .popover input.text, .popover input.pop-name { width: 180px; }
-.popover input, .popover select, .device-body select { font: inherit; font-size: 11px; color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, rgba(128, 128, 128, .1)); border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, .35)); border-radius: 2px; padding: 1px 4px; }
-.popover .small, .device-body .small { padding: 1px 6px; border: 1px solid var(--vscode-panel-border, #555); border-radius: 2px; font-size: 10.5px; }
+.popover input, .popover select { font: inherit; font-size: 11px; color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, rgba(128, 128, 128, .1)); border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, .35)); border-radius: 2px; padding: 1px 4px; }
+.popover .small { padding: 1px 6px; border: 1px solid var(--vscode-panel-border, #555); border-radius: 2px; font-size: 10.5px; }
 .mapping-table { border-collapse: collapse; }
 .mapping-table th { font-weight: 600; text-align: left; padding: 2px 4px; color: var(--vscode-descriptionForeground); }
 .mapping-table td { padding: 2px 4px; }
@@ -508,34 +501,6 @@ table.mappings tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
 .lfos { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 3px 4px 0; }
 .lfo-chip { padding: 0 6px; height: 16px; border-radius: 999px; font-size: 10px; font-weight: 600; color: var(--track-color, var(--strdltn-solo)); border: 1px solid color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 55%, transparent); background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 10%, transparent); }
 .lfo-chip:hover { background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 25%, transparent); }
-
-/* MIDI: purple jacks, cables and device strips, at the right of the parts. */
-.jack.midi { color: var(--strdltn-midi); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--strdltn-midi) 55%, transparent); }
-.jack.midi.plugged { box-shadow: 0 0 0 2px color-mix(in srgb, var(--strdltn-midi) 65%, transparent); }
-.cable.midi path.cable-wire, .cable.mididrag path.cable-wire { stroke: var(--strdltn-midi); }
-.cable.midi circle, .cable.mididrag circle { fill: var(--strdltn-midi); }
-.cable.midi rect.cable-pill { stroke: color-mix(in srgb, var(--strdltn-midi) 65%, transparent); }
-.cable.midi text { fill: var(--strdltn-midi); }
-.devices-head { width: 2px; margin: 0 4px; border-radius: 1px; background: color-mix(in srgb, var(--strdltn-midi) 45%, var(--vscode-panel-border, #555)); }
-.strip.device { --track-color: var(--strdltn-midi); width: 104px; }
-.strip.device.unused { border-style: dashed; }
-.strip.device .color-bar { cursor: default; }
-.strip.device header .name { text-align: left; }
-.device-body { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; }
-.device-body .channel { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--vscode-descriptionForeground); }
-.add-device { align-self: start; height: 24px; padding: 0 8px; border-radius: 3px; font-size: 11px; color: var(--strdltn-midi); border: 1px dashed color-mix(in srgb, var(--strdltn-midi) 60%, transparent); }
-.add-device:hover { background: color-mix(in srgb, var(--strdltn-midi) 12%, transparent); }
-.midi-note { align-self: start; max-width: 180px; padding: 6px 8px; border-radius: 4px; font-size: 10.5px; color: var(--strdltn-warn); border: 1px solid color-mix(in srgb, var(--strdltn-warn) 45%, transparent); }
-
-/* MIDI view: the parts shrink to their name and their MIDI jack; the Master and the faders go. */
-.strips.view-midi .strip.master,
-.strips.view-midi .strip:not(.device) .body,
-.strips.view-midi .strip:not(.device) .ms,
-.strips.view-midi .strip:not(.device) .scope-box,
-.strips.view-midi .strip:not(.device) .lfos,
-.strips.view-midi .strip:not(.device) footer .jack:not(.midi),
-.strips.view-midi .strip:not(.device) footer .note { display: none; }
-.strips.view-midi .strip.open { width: var(--strip); }
 
 /* A part made of stack(...) (#6b), as a group track: the part's strip and, unfolded, a strip per member inside the
    group's border, in the part's color. A nested stack is a group inside the group. */

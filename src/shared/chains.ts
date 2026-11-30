@@ -94,6 +94,54 @@ export interface DuckCable {
 	/** The chain that is ducked, or undefined for an orbit no chain plays on. */
 	to?: number;
 	orbit: number;
+	/**
+	 * A member of the stack of `to` (`StackMember.index`) when the cable lands on that member and not on the whole group:
+	 * the members play on different orbits and only some are on this one.
+	 */
+	member?: number;
+}
+
+/**
+ * A part made of `stack(a, b, c)`: the Faders view draws it as a group strip with a strip per member inside its
+ * border. A member that is itself a `stack(...)` is a group of its own, nested.
+ */
+export interface StackGroup {
+	index: number;
+	/** The part it is in. */
+	chain: number;
+	/** The member that is this stack, for a nested one. Undefined for the stack the part is made of. */
+	member?: number;
+	/** The `stack(...)` call. */
+	from: number;
+	to: number;
+	/** Its members, by `StackMember.index`, in the order of the code. */
+	members: number[];
+}
+
+export interface StackMember {
+	index: number;
+	chain: number;
+	/** The group it is a member of, by `StackGroup.index`. */
+	parent: number;
+	/** The group this member is, when it is a `stack(...)` itself. */
+	stack?: number;
+	/** "bd" for `s("bd*4")`, as an anonymous part is named; else its place, "2". */
+	name: string;
+	/** The member's expression. */
+	from: number;
+	to: number;
+	/** Its own spine ends with `.hush()`, upstream's way to silence one pattern of a stack. */
+	muted: boolean;
+	/**
+	 * `.hush()` can be written on it: a call, a name, or a double-quoted string (mini-notation). A single-quoted string is
+	 * a plain string in Strudel and has no `.hush()`, so M and S are disabled there.
+	 */
+	mutable: boolean;
+	/** Its `.orbit(n)`, else the one it inherits from the part (1 by default). Undefined when not a literal. */
+	orbit?: number;
+	/** The slider of a `.gain()` inside it, and every other slider used inside it (not inside a nested member). */
+	gain?: number;
+	controls: number[];
 }
 
 export interface MixerModel {
@@ -104,6 +152,9 @@ export interface MixerModel {
 	global: number[];
 	/** The song's `setcpm()` or `setcps()`, when it has one. */
 	tempo?: Tempo;
+	/** The `stack(...)` groups of the parts and their members. Empty when no part is a stack. */
+	stacks: StackGroup[];
+	members: StackMember[];
 }
 
 /**
@@ -514,6 +565,8 @@ export function readChains(code: string): MixerModel | { error: string } {
 
 	// Where each slider is used: in which chain, as the argument of which call.
 	const used = new Set<number>();
+	/** Every place a slider is used and the call it feeds there, for the members of a stack. */
+	const uses: { slider: number; at: number; call?: string }[] = [];
 	const chainOf = (position: number) => chains.findIndex((chain) => chain.from <= position && position < chain.to);
 	walk(program, [], (node, parents) => {
 		const parent = parents[parents.length - 1];
@@ -527,6 +580,7 @@ export function readChains(code: string): MixerModel | { error: string } {
 		for (const index of held) {
 			const slider = sliders[index];
 			used.add(index);
+			uses.push({ slider: index, at: node.start, call });
 			if (!slider.label && call) slider.label = call;
 			if (chain >= 0 && !slider.chains.includes(chain)) {
 				slider.chains.push(chain);
@@ -540,19 +594,155 @@ export function readChains(code: string): MixerModel | { error: string } {
 	for (const slider of sliders) if (!used.has(slider.index)) slider.unused = true;
 	for (const chain of chains) chain.controls.sort((a, b) => a - b);
 
-	// Duck cables: from the chain that ducks to every chain on a ducked orbit.
+	const { stacks, members } = readStacks(chainNodes, uses);
+
+	// Duck cables: from the chain that ducks to every chain on a ducked orbit. A stack whose members set orbits of their
+	// own has no one orbit: the cable lands on the group when every member plays on the ducked orbit, else on the
+	// members that do.
 	const ducks: DuckCable[] = [];
 	chains.forEach((chain, from) => {
 		for (const orbit of chain.ducks ?? []) {
-			const targets = chains.map((other, index) => (other.orbit === orbit && index !== from ? index : -1)).filter((i) => i >= 0);
-			if (!targets.length) ducks.push({ from, orbit });
-			for (const to of targets) ducks.push({ from, to, orbit });
+			const before = ducks.length;
+			chains.forEach((other, to) => {
+				if (to === from) return;
+				if (other.orbit === orbit) return void ducks.push({ from, to, orbit });
+				if (other.orbit !== undefined) return;
+				const group = stacks.find((g) => g.chain === to && g.member === undefined);
+				const leaves = group ? leafMembers(group, stacks, members) : [];
+				if (!leaves.length) return;
+				if (leaves.every((m) => m.orbit === orbit)) return void ducks.push({ from, to, orbit });
+				for (const m of leaves) if (m.orbit === orbit) ducks.push({ from, to, orbit, member: m.index });
+			});
+			if (ducks.length === before) ducks.push({ from, orbit });
 		}
 	});
 
 	const global = sliders.filter((slider) => !slider.chains.length).map((slider) => slider.index);
 	const tempo = findTempo(statements);
-	return { chains, sliders, ducks, global, ...(tempo ? { tempo: { bpm: tempo.bpm, from: tempo.statement.start, to: tempo.statement.end } } : {}) };
+	return { chains, sliders, ducks, global, ...(tempo ? { tempo: { bpm: tempo.bpm, from: tempo.statement.start, to: tempo.statement.end } } : {}), stacks, members };
+}
+
+/** The root of a spine `a.b().c()`: what the calls hang on. */
+function spineRoot(expression: Node): Node {
+	let node = expression;
+	while (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression') node = node.callee.object;
+	return node;
+}
+
+function isStack(node: Node): boolean {
+	return node?.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'stack';
+}
+
+/** The `stack(...)` groups of the parts, nested ones too, and their members, in the order of the code. */
+function readStacks(chainNodes: Node[], uses: { slider: number; at: number; call?: string }[]): { stacks: StackGroup[]; members: StackMember[] } {
+	const stacks: StackGroup[] = [];
+	const members: StackMember[] = [];
+	const group = (chain: number, call: Node, member: number | undefined, orbit: number | undefined): number => {
+		const index = stacks.length;
+		const entry: StackGroup = { index, chain, ...(member === undefined ? {} : { member }), from: call.start, to: call.end, members: [] };
+		stacks.push(entry);
+		(call.arguments as Node[]).forEach((argument, place) => {
+			if (argument.type === 'SpreadElement') return;
+			const own = spineCall(argument, ['orbit', 'o']);
+			const orbitHere = own ? integerOf(own.arguments[0]) : orbit;
+			const at = members.length;
+			const mutable =
+				['CallExpression', 'Identifier', 'MemberExpression'].includes(argument.type) || (argument.type === 'Literal' && typeof argument.value === 'string' && String(argument.raw).startsWith('"'));
+			members.push({
+				index: at,
+				chain,
+				parent: index,
+				name: isStack(spineRoot(argument)) ? `stack ${place + 1}` : (chainInstrument(argument) ?? String(place + 1)),
+				from: argument.start,
+				to: argument.end,
+				muted: !!spineCall(argument, ['hush']),
+				mutable,
+				...(orbitHere === undefined ? {} : { orbit: orbitHere }),
+				controls: [],
+			});
+			entry.members.push(at);
+			const root = spineRoot(argument);
+			if (isStack(root)) members[at].stack = group(chain, root, at, orbitHere);
+		});
+		return index;
+	};
+	chainNodes.forEach((statement, chain) => {
+		const expression = expressionOf(statement);
+		const root = spineRoot(expression);
+		if (!isStack(root)) return;
+		const own = spineCall(expression, ['orbit', 'o']);
+		group(chain, root, undefined, own ? integerOf(own.arguments[0]) : 1);
+	});
+	// Each slider use belongs to the innermost member it is in.
+	for (const use of uses) {
+		let inner: StackMember | undefined;
+		for (const m of members) if (m.from <= use.at && use.at < m.to && (!inner || m.to - m.from < inner.to - inner.from)) inner = m;
+		if (!inner) continue;
+		if (use.call === 'gain' && inner.gain === undefined) inner.gain = use.slider;
+		else if (inner.gain !== use.slider && !inner.controls.includes(use.slider)) inner.controls.push(use.slider);
+	}
+	for (const m of members) m.controls.sort((a, b) => a - b);
+	return { stacks, members };
+}
+
+/** The members of a group that are not stacks themselves, nested ones opened up. */
+export function leafMembers(group: StackGroup, stacks: StackGroup[], members: StackMember[]): StackMember[] {
+	return group.members.flatMap((i) => {
+		const m = members[i];
+		return m.stack === undefined ? [m] : leafMembers(stacks[m.stack], stacks, members);
+	});
+}
+
+/**
+ * M or S of a member of a stack. M writes `.hush()` at the end of the member, or takes its own off. S hushes every
+ * other member of the same stack and unhushes this one; on a member that is soloed so, it unhushes the others again.
+ * One edit list, so one undo.
+ */
+export function memberToggleEdits(code: string, member: number, button: 'mute' | 'solo'): Edits {
+	const model = readChains(code);
+	if ('error' in model) return { refused: 'The code does not parse right now' };
+	const target = model.members[member];
+	if (!target) return { refused: 'No such member' };
+	if (!target.mutable) return { refused: `${target.name} cannot take .hush(): make it a call or a "mini-notation" string` };
+	const nodes = memberNodes(code);
+	const hush = (m: StackMember, on: boolean): { from: number; to: number; insert: string } | undefined => {
+		if (on === m.muted || !m.mutable) return undefined;
+		if (on) return { from: m.to, to: m.to, insert: '.hush()' };
+		const call = spineCall(nodes.get(m.from), ['hush']);
+		return call && { from: call.callee.object.end, to: call.end, insert: '' };
+	};
+	const edits: { from: number; to: number; insert: string }[] = [];
+	if (button === 'mute') {
+		const edit = hush(target, !target.muted);
+		if (edit) edits.push(edit);
+	} else {
+		const siblings = model.stacks[target.parent].members.filter((i) => i !== member).map((i) => model.members[i]);
+		const soloed = !target.muted && siblings.length > 0 && siblings.every((m) => m.muted);
+		for (const m of siblings) {
+			const edit = hush(m, !soloed);
+			if (edit) edits.push(edit);
+		}
+		const own = hush(target, false);
+		if (own) edits.push(own);
+	}
+	return { edits: edits.sort((a, b) => b.from - a.from) };
+}
+
+/** The members' expressions by where they start. */
+function memberNodes(code: string): Map<number, Node> {
+	const out = new Map<number, Node>();
+	const visit = (call: Node) => {
+		for (const argument of call.arguments as Node[]) {
+			out.set(argument.start, argument);
+			const root = spineRoot(argument);
+			if (isStack(root)) visit(root);
+		}
+	};
+	for (const statement of chainStatements(code)) {
+		const root = spineRoot(expressionOf(statement));
+		if (isStack(root)) visit(root);
+	}
+	return out;
 }
 
 /**

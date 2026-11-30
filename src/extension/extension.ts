@@ -7,6 +7,8 @@ import type { ClipHap, FromWebview, SoundInfo } from '../shared/protocol';
 import type { FromArrangement } from '../shared/arrangement';
 import type { Lfo } from '../shared/lfo';
 import type { FromMixer, MixerViewMode } from '../shared/mixer';
+import type { FromDevices, RackPageState } from '../shared/devices';
+import type { FilterSlope } from '../shared/filterCurve';
 import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
@@ -30,6 +32,7 @@ import { Fm1Flasher } from './fm1Flasher';
 import { NativeFm1Host } from './nativeFm1';
 import type { MidiPorts } from '../shared/midi';
 import { MixerView } from './mixer';
+import { RackHost, type RackWrite } from './rack';
 import { Place } from './surface';
 import { lf, lineColumn } from '../shared/sync';
 import { formatBytes, PackCache, type CacheUsage } from './packs';
@@ -257,6 +260,47 @@ export interface StrdltnApi {
 	tutorialState(uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
 	/** Forgets the progress in globalState and every attempt. The files stay. */
 	tutorialReset(): Promise<void>;
+	/**
+	 * The Rack of the Devices view (UX-7, UX-8), for the song in front of the Faders view: `song`, `part` (its name),
+	 * `rack` (`chain`, `name`, `cards` with `id`, `kind`, `title`, `section`, `bypassed`, `calls` and `params` of `name`,
+	 * `kind` 'slider' | 'literal' | 'modulated' | 'text' | 'missing', `value`, `slider`, `min`, `max`; `filter`;
+	 * `addable`), `page` (what the page drew: `cards`, `curve` with each band's dB at its cutoff, `spectrumFrames`,
+	 * `spectrumNonzero`), `spectrum` (`on`, `label`, `frames` passed to the page, `nonzero` bands of the last) and
+	 * `lastWrite` (`action`, `line` = the part's text after it, or `refused`).
+	 */
+	rack(): ReturnType<RackHost['current']>;
+	/** Makes part `part` (index, name or label) of song `song` (a uri string or a vscode.Uri) the Rack's part. */
+	rackSelect(song: string | vscode.Uri, part: number | string): Promise<ReturnType<RackHost['current']>>;
+	/** A knob of card `card` (`lowpass`, `p0`) turned to `value`: `move` moves a slider live, `end` (the default) writes. */
+	rackKnob(card: string, param: string, value: number, phase?: 'move' | 'end'): Promise<RackWrite | undefined>;
+	/** Several knobs in one gesture, as the filter curve's node writes cutoff and Q. */
+	rackKnobs(changes: { card: string; param: string; value: number }[], phase?: 'move' | 'end'): Promise<RackWrite | undefined>;
+	rackPin(card: string, param: string): Promise<RackWrite | undefined>;
+	rackBypass(card: string): Promise<RackWrite | undefined>;
+	/** The pattern FX cards in a new order, by id. */
+	rackOrder(order: string[]): Promise<RackWrite | undefined>;
+	/** `+ Add effect` of a kind (`distort`, `rev`); `values` sets the first knobs, as the curve's double click does. */
+	rackAdd(kind: string, values?: Record<string, number>): Promise<RackWrite | undefined>;
+	rackSlope(slope: FilterSlope): Promise<RackWrite | undefined>;
+	/** The filter curve as the host computes it: `spec`, 64 `points` ({freq, db}), `atCutoff` ({type, freq, db}). */
+	rackCurve(): ReturnType<RackHost['curve']>;
+	/** The spectrum on or off, as the page asks for it while the curve is shown. Returns `rack().spectrum`. */
+	rackSpectrum(on: boolean): ReturnType<RackHost['current']>['spectrum'];
+	/** Any message of the Rack's page, as the page sends it. */
+	rackMessage(message: FromDevices): Promise<RackWrite | undefined>;
+	/** What the Rack's page drew last. */
+	rackPage(): RackPageState | undefined;
+	/**
+	 * The `stack(...)` groups of the song in front (#6b): `stacks` (`index`, `chain`, `member`, `from`, `to`,
+	 * `members`), `members` (`index`, `chain`, `parent`, `stack`, `name`, `muted`, `mutable`, `orbit`, `gain`,
+	 * `controls`, `text`) and `page` (the groups the Faders view drew: `name`, `open`, `members` with `name`,
+	 * `muted`, `mutable`, `open`, `faders`, `cables`).
+	 */
+	mixerStacks(): ReturnType<MixerView['stacksState']>;
+	/** M or S of member `member` (`StackMember.index`), as its button sends it. */
+	mixerMember(member: number, button: 'mute' | 'solo'): Promise<void>;
+	/** Unfolds the named stack groups of the Faders view (and members, as `<part>/<member index>`), folds the others. */
+	mixerGroups(open: string[]): Promise<ReturnType<MixerView['stacksState']>>;
 	previewSounds(): boolean;
 	identity: string;
 }
@@ -404,7 +448,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	});
 	context.subscriptions.push(automation);
 	const mixer = new MixerView(context, output, {
-		reveal: (document, offset) => void revealOffset(document, offset),
+		reveal: (document, offset) => {
+			void revealOffset(document, offset);
+			// A click on a strip's name: the Rack shows that part.
+			rack.selectOffset(document, offset);
+		},
 		moveSlider: (document, index, from, value) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);
 			session?.moveSlider(index, from, value);
@@ -451,6 +499,18 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
 	// waits an answer for. A new page asks for frames again.
 	const devices = new DevicesView(context, output, (text) => insertText(text), evaluateIfPlaying);
+	const rack = new RackHost(context, {
+		front: () => mixer.front(),
+		moveSlider: (_document, index, value) => mixer.moveSlider(index, value),
+		evaluate: evaluateIfPlaying,
+		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
+		spectrum: (document, label) => {
+			for (const session of sessions) session.spectrum(session.document === document ? label : undefined);
+		},
+		reveal: (document, offset) => void revealOffset(document, offset),
+		post: (message) => devices.postView(message),
+	});
+	devices.setRack(rack);
 	const hotSwap = new HotSwap(output, {
 		items: () => browser.all(),
 		evaluate: evaluateIfPlaying,
@@ -629,6 +689,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onJump: (document, jump) => arrangement.setJump(document, jump),
 		limiterEnabled: () => limiterOn,
 		onSliderLive: (document, from, value, echo) => {
+			rack.sliderLive(document, from, value);
 			mixer.sliderLive(document, from, value);
 			automation.sliderLive(document, from, value, echo);
 		},
@@ -653,6 +714,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onFirmwareStore: (session, firmware, name, data) => void firmwareStore.write(session.document.uri, firmware, name, data),
 		onDevices: (session, list) => devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => devices.frame(session, key, px, values),
+		onSpectrum: (session, chain, bins) => rack.spectrumFrame(session.document, chain, bins),
+		onCaret: (session, offset) => rack.selectOffset(session.document, offset),
 		onAudio: async (session, kind, wav, info) => {
 			try {
 				const files = await saveAudio(session.document.uri, kind, wav);
@@ -676,6 +739,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			// A song that starts brings the Mixer to the front, as the maintainer asked: while
 			// it plays, that is where its levels are.
 			mixer.setPlaying(session.document, session.started);
+			rack.playingChanged(session.document);
 			arrangement.setPlaying(session.document, session.started);
 			clips.setPlaying(session.document, session.started);
 			automation.setPlaying(session.document, [...sessions].some((s) => s.document === session.document && s.started));
@@ -1673,6 +1737,35 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		mixerMorph: (slot, amount) => mixer.morph(slot, amount),
 		mixerPerformance: () => mixer.performanceState(),
 		mixerPerformanceClear: () => mixer.forgetPerformance(),
+		rack: () => rack.current(),
+		rackSelect: async (song, part) => {
+			// A uri string (file:///..., vscode-remote://...) or a plain path.
+			const uri = typeof song === 'string' ? (/^[a-z][\w+.-]+:/i.test(song) && !/^[a-z]:[\\/]/i.test(song) ? vscode.Uri.parse(song) : vscode.Uri.file(song)) : song;
+			const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString()) ?? (await vscode.workspace.openTextDocument(uri));
+			rack.select(document, part);
+			rack.refresh();
+			return rack.current();
+		},
+		rackKnob: (card, param, value, phase) => rack.handle({ type: 'rackKnob', changes: [{ card, param, value }], phase: phase ?? 'end' }),
+		rackKnobs: (changes, phase) => rack.handle({ type: 'rackKnob', changes, phase: phase ?? 'end' }),
+		rackPin: (card, param) => rack.handle({ type: 'rackPin', card, param }),
+		rackBypass: (card) => rack.handle({ type: 'rackBypass', card }),
+		rackOrder: (order) => rack.handle({ type: 'rackOrder', order }),
+		rackAdd: (kind, values) => rack.handle({ type: 'rackAdd', kind, values }),
+		rackSlope: (slope) => rack.handle({ type: 'rackSlope', slope }),
+		rackCurve: () => rack.curve(),
+		rackSpectrum: (on) => {
+			void rack.handle({ type: 'rackSpectrum', on });
+			return rack.current().spectrum;
+		},
+		rackMessage: (message) => rack.handle(message),
+		rackPage: () => rack.current().page,
+		mixerStacks: () => mixer.stacksState(),
+		mixerMember: (member, button) => mixer.toggleMember(member, button),
+		mixerGroups: async (open) => {
+			await mixer.showGroups(open);
+			return mixer.stacksState();
+		},
 		revealText: async (text) => {
 			const session = frontEditor() ?? [...sessions].find((s) => s.panel.visible);
 			if (!session) return false;

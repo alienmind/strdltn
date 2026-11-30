@@ -3,6 +3,7 @@ import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
 import { lf, lineColumn } from '../shared/sync';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
+import type { RackHost } from './rack';
 import type { Session } from './session';
 import { setPage } from './surface';
 
@@ -36,6 +37,17 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	private readonly values = new Map<string, number[]>();
 	/** What "Insert slider" wrote last: the constant's name and the part's text after. For the integration test. */
 	lastSlider?: { name: string; line: string } | { error: string };
+	/** The Rack of the selected part, drawn in the view's page (not in a device's tab). */
+	private rack?: RackHost;
+
+	setRack(rack: RackHost): void {
+		this.rack = rack;
+	}
+
+	/** A message for the view's page, not for the tabs that show one device. */
+	postView(message: ToDevices): void {
+		for (const page of this.pages) if (!page.only) void page.webview.postMessage(message);
+	}
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -143,6 +155,7 @@ export class DevicesView implements vscode.WebviewViewProvider {
 
 	private close(page: Page): void {
 		this.pages.delete(page);
+		if (![...this.pages].some((p) => !p.only)) this.rack?.pageGone();
 		for (const [id, owner] of this.owner) {
 			if (owner !== page) continue;
 			this.owner.delete(id);
@@ -173,6 +186,17 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			case 'ready':
 				this.sendPage(page);
 				void page.webview.postMessage({ type: 'devices', devices: this.all() } satisfies ToDevices);
+				if (!page.only) this.rack?.pageReady();
+				return;
+			case 'rackKnob':
+			case 'rackPin':
+			case 'rackBypass':
+			case 'rackOrder':
+			case 'rackAdd':
+			case 'rackSlope':
+			case 'rackSpectrum':
+			case 'rackReveal':
+				void this.rack?.handle(message);
 				return;
 			case 'request': {
 				const { type: _type, engine, ...request } = message;
@@ -201,7 +225,10 @@ export class DevicesView implements vscode.WebviewViewProvider {
 				});
 				return;
 			case 'state':
-				if (!page.only) this.lastState = message;
+				if (!page.only) {
+					this.lastState = message;
+					void this.rack?.handle(message);
+				}
 				return;
 			case 'log':
 				this.output.appendLine(`devices: ${message.message}`);

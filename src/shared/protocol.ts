@@ -145,7 +145,12 @@ export type ToWebview =
 	 */
 	| { type: 'tutorialQuery'; id: number; cycles: number }
 	/** Ctrl+Alt+V: what the HUD's Verify button does. */
-	| { type: 'tutorialVerify' };
+	| { type: 'tutorialVerify' }
+	/**
+	 * The Rack's filter curve is shown for the part tagged `chain` (`$lead`, `$#0`): send its spectrum about 20 times a
+	 * second as `spectrum`. Undefined stops it.
+	 */
+	| { type: 'spectrum'; chain?: string };
 
 /** One note or hit a part plays, for a clip editor: start and end in cycles of the song, and what it plays. */
 export type { RenderHap };
@@ -252,7 +257,11 @@ export type FromWebview =
 	/** The HUD was moved or folded. */
 	| { type: 'tutorialPlace'; place: HudPlace }
 	/** What the HUD shows after a change, for the integration test: the wash, the message, the marked line. */
-	| { type: 'tutorialView'; view: TutorialView };
+	| { type: 'tutorialView'; view: TutorialView }
+	/** The part's spectrum for the Rack: 64 bands from 20 Hz to 20 kHz, 0 to 255 (`spectrumBins`). */
+	| { type: 'spectrum'; chain: string; bins: number[] }
+	/** The cursor of the Strudel editor moved (sent 200 ms after it stops): the Rack follows the part under it. */
+	| { type: 'caret'; offset: number };
 
 /** What the tutorial HUD drew last. */
 export interface TutorialView {

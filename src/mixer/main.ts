@@ -7,7 +7,7 @@
 // the scope boxes and the cables are edits the host carries out. Play, Stop and BPM are
 // in Music Controls, at the top of the Library (src/browser/controls.ts).
 import './mixer.css';
-import type { MixerChain, MixerModel, MixerSlider } from '../shared/chains.ts';
+import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } from '../shared/chains.ts';
 import { TRACK_PALETTE } from '../shared/colors.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';
 import { DROP_MIME } from '../shared/drop.ts';
@@ -23,12 +23,15 @@ interface Saved {
 	unfolded: string[];
 	/** ALL, CHAINS or MIDI. */
 	view?: MixerViewMode;
+	/** Stack groups unfolded, by the part's name, and member strips unfolded, as `<part>/<member index>`. */
+	groups?: string[];
 }
 const saved = (vscode.getState() as Saved | undefined) ?? { unfolded: [] };
 const unfolded = new Set(saved.unfolded);
+const openGroups = new Set(saved.groups ?? []);
 /** The view starts on CHAINS, as the faders were before the MIDI strips, and is remembered. */
 let view: MixerViewMode = saved.view ?? 'chains';
-const keep = () => vscode.setState({ unfolded: [...unfolded], view } satisfies Saved);
+const keep = () => vscode.setState({ unfolded: [...unfolded], view, groups: [...openGroups] } satisfies Saved);
 
 const app = document.getElementById('app')!;
 app.insertAdjacentHTML('beforeend', jackSymbols());
@@ -216,6 +219,12 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 		case 'view':
 			setView(message.view);
 			break;
+		case 'groups':
+			openGroups.clear();
+			message.open.forEach((name) => openGroups.add(name));
+			keep();
+			draw();
+			break;
 		case 'show':
 			unfolded.clear();
 			message.unfold.forEach((name) => unfolded.add(name));
@@ -323,7 +332,7 @@ function draw(): void {
 	staleNote.hidden = !error;
 	staleNote.title = error ?? '';
 	strips.classList.toggle('old', !!error);
-	strips.querySelectorAll('.strip, .empty, .devices-head, .add-device, .midi-note').forEach((node) => node.remove());
+	strips.querySelectorAll('.strip, .group, .empty, .devices-head, .add-device, .midi-note').forEach((node) => node.remove());
 	updateFoldButton();
 	viewButtons.forEach((button, i) => button.classList.toggle('on', (['all', 'chains', 'midi'] as const)[i] === view));
 	strips.classList.toggle('view-midi', view === 'midi');
@@ -343,12 +352,14 @@ function draw(): void {
 	const ducked = new Set(model.ducks.map((duck) => duck.to).filter((to) => to !== undefined));
 	const jacks: { out: Element[]; in: Element[] } = { out: [], in: [] };
 	midiJacks = [];
+	memberJacks = new Map();
 	model.chains.forEach((chain, index) => {
-		const { strip, out, input, midi } = chainStrip(model!, chain, index, ducked.has(index));
+		const group = (model!.stacks ?? []).find((g) => g.chain === index && g.member === undefined);
+		const { strip, out, input, midi } = chainStrip(model!, group ? ownSliders(model!, chain, index) : chain, index, ducked.has(index));
 		jacks.out[index] = out!;
 		jacks.in[index] = input!;
 		if (midi) midiJacks[index] = midi;
-		strips.appendChild(strip);
+		strips.appendChild(group ? groupBox(model!, chain, index, group, strip) : strip);
 	});
 	outJacks = jacks.out;
 	deviceJacks = new Map();
@@ -365,9 +376,10 @@ function draw(): void {
 	drawnCables = view === 'midi' ? [] : model.ducks
 		.filter((duck) => duck.to !== undefined && jacks.out[duck.from] && jacks.in[duck.to])
 		.map((duck) => ({
-			key: cableKey(duck.from, duck.to!, duck.orbit),
+			key: `${cableKey(duck.from, duck.to!, duck.orbit)}${duck.member === undefined ? '' : `/${duck.member}`}`,
 			from: jacks.out[duck.from],
-			to: jacks.in[duck.to!],
+			// A cable to one member of a stack lands on that member's jack while the group is open, else on the group's.
+			to: (duck.member !== undefined && memberJacks.get(duck.member)) || jacks.in[duck.to!],
 			kind: 'sidechain',
 			fromChain: duck.from,
 			label: `orbit ${duck.orbit}`,
@@ -698,6 +710,116 @@ function endDrag(): void {
 }
 
 
+// ---- stack groups (#6b) -----------------------------------------------------------------
+
+/** The jacks of member strips, by `StackMember.index`: a duck cable to one member lands there. */
+let memberJacks = new Map<number, Element>();
+
+/** The sliders a stack's members use are on the member strips: the group strip keeps the part's own, its outer gain. */
+function ownSliders(m: MixerModel, chain: MixerChain, index: number): MixerChain {
+	const inner = new Set(m.members.filter((member) => member.chain === index).flatMap((member) => [member.gain, ...member.controls]).filter((i) => i !== undefined));
+	return { ...chain, gain: chain.gain !== undefined && !inner.has(chain.gain) ? chain.gain : undefined, controls: chain.controls.filter((i) => !inner.has(i)) };
+}
+
+/**
+ * A part made of `stack(...)`, as a group track of Live: the part's strip (name, M, S, the outer gain) and, unfolded,
+ * a strip per member inside the group's border. A member that is a `stack(...)` is a group of its own.
+ */
+function groupBox(m: MixerModel, chain: MixerChain, index: number, group: StackGroup, strip: HTMLElement): HTMLElement {
+	const box = el('div', 'group');
+	box.dataset.group = chain.name;
+	if (chain.color) box.style.setProperty('--track-color', chain.color);
+	const open = openGroups.has(chain.name);
+	box.classList.toggle('open', open);
+	box.appendChild(strip);
+	strip.classList.add('group-strip');
+	const toggle = el('button', 'group-toggle', `${open ? '\u25BE' : '\u25B8'} ${group.members.length} in stack`);
+	toggle.title = open ? 'Fold the group: only the part' : 'Unfold the group: a strip for each pattern of the stack';
+	toggle.addEventListener('click', () => {
+		if (open) openGroups.delete(chain.name);
+		else openGroups.add(chain.name);
+		keep();
+		draw();
+	});
+	strip.insertBefore(toggle, strip.querySelector('.body'));
+	if (open) box.appendChild(membersBox(m, chain, index, group));
+	return box;
+}
+
+function membersBox(m: MixerModel, chain: MixerChain, index: number, group: StackGroup): HTMLElement {
+	const row = el('div', 'group-members');
+	for (const member of group.members.map((i) => m.members[i])) {
+		const strip = memberStrip(m, chain, index, member);
+		if (member.stack === undefined) {
+			row.appendChild(strip);
+			continue;
+		}
+		// A nested stack: its own strip, and its members beside it when unfolded.
+		const nested = el('div', 'group nested');
+		nested.appendChild(strip);
+		const key = `${chain.name}/${member.index}`;
+		const open = openGroups.has(key);
+		nested.classList.toggle('open', open);
+		const toggle = el('button', 'group-toggle', `${open ? '\u25BE' : '\u25B8'} ${m.stacks[member.stack].members.length} in stack`);
+		toggle.addEventListener('click', () => {
+			if (open) openGroups.delete(key);
+			else openGroups.add(key);
+			keep();
+			draw();
+		});
+		strip.insertBefore(toggle, strip.querySelector('.body'));
+		if (open) nested.appendChild(membersBox(m, chain, index, m.stacks[member.stack]));
+		row.appendChild(nested);
+	}
+	return row;
+}
+
+/** The strip of one member: its name, its own faders, M and S that write `.hush()`, and a jack for its cables. */
+function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: StackMember): HTMLElement {
+	const key = `${chain.name}/${member.index}:faders`;
+	const sliders = [member.gain, ...member.controls].filter((i): i is number => i !== undefined);
+	const open = unfolded.has(key);
+	const strip = el('section', `strip member${open ? ' open' : ''}${member.muted ? ' muted' : ''}`);
+	strip.dataset.member = String(member.index);
+	if (chain.color) strip.style.setProperty('--track-color', chain.color);
+	strip.appendChild(el('span', 'color-bar member-bar'));
+	const head = strip.appendChild(el('header'));
+	const fold = head.appendChild(el('button', 'fold', open ? '\u25BE' : '\u25B8'));
+	fold.title = open ? 'Fold: only its gain fader' : 'Unfold: every slider of this pattern';
+	fold.disabled = sliders.length <= (member.gain === undefined ? 0 : 1);
+	fold.addEventListener('click', () => {
+		if (open) unfolded.delete(key);
+		else unfolded.add(key);
+		keep();
+		draw();
+	});
+	const name = head.appendChild(el('button', 'name', member.name));
+	name.title = `A pattern of the stack of ${chain.name}. Click to show the part in the code`;
+	name.addEventListener('click', () => post({ type: 'reveal', chain: index }));
+	const body = strip.appendChild(el('div', 'body'));
+	const faders = body.appendChild(el('div', 'faders'));
+	const shown = open ? sliders : member.gain !== undefined ? [member.gain] : [];
+	for (const i of shown) faders.appendChild(fader(m.sliders[i], index));
+	if (!shown.length) faders.appendChild(el('div', 'member-empty', 'no slider'));
+	const ms = strip.appendChild(el('div', 'ms'));
+	const siblings = m.stacks[member.parent].members.filter((i) => i !== member.index).map((i) => m.members[i]);
+	const soloed = !member.muted && siblings.length > 0 && siblings.every((s) => s.muted);
+	const button = (text: string, on: boolean, which: 'mute' | 'solo', title: string) => {
+		const b = ms.appendChild(el('button', `badge ${which === 'mute' ? 'm' : 's'}${on ? ' on' : ''}`, text));
+		b.title = title;
+		b.disabled = !member.mutable;
+		if (!member.mutable) b.title = 'This pattern cannot take .hush(): a single-quoted string is a plain string. Write it as a call or a "mini-notation" string';
+		b.addEventListener('click', () => post({ type: 'member', member: member.index, button: which }));
+	};
+	button('M', member.muted, 'mute', member.muted ? 'Muted: .hush() at its end. Click to take it off' : 'Mute: writes .hush() at the end of this pattern');
+	button('S', soloed, 'solo', soloed ? 'Solo in the stack: the other patterns are hushed. Click to bring them back' : 'Solo in the stack: writes .hush() on the other patterns');
+	const foot = strip.appendChild(el('footer'));
+	const cabled = m.ducks.some((d) => d.member === member.index);
+	const socket = foot.appendChild(jack(cabled, `Orbit ${member.orbit ?? 'unknown'}${cabled ? ': ducked on this pattern' : ''}`));
+	memberJacks.set(member.index, socket);
+	return strip;
+}
+
 function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): { strip: HTMLElement; out?: Element; input?: Element; midi?: Element } {
 	const open = unfolded.has(chain.name);
 	const sliders = [chain.gain, ...chain.controls].filter((i) => i !== undefined);
@@ -970,7 +1092,7 @@ function report(): void {
 		post({
 			type: 'state',
 			// The chains' strips: the master strip is not one of them.
-			strips: [...strips.querySelectorAll<HTMLElement>('.strip:not(.master):not(.device)')].map((strip) => ({
+			strips: [...strips.querySelectorAll<HTMLElement>('.strip:not(.master):not(.device):not(.member)')].map((strip) => ({
 				name: strip.querySelector('.name')?.textContent ?? '',
 				unfolded: strip.classList.contains('open'),
 				faders: strip.querySelectorAll('.fader').length,
@@ -981,6 +1103,18 @@ function report(): void {
 			midiCables: drawnMidi.length,
 			midiNote: !!strips.querySelector('.midi-note'),
 			lfos: strips.querySelectorAll('.lfo-chip').length,
+			groups: [...strips.querySelectorAll<HTMLElement>(':scope > .group')].map((box) => ({
+				name: box.dataset.group ?? '',
+				open: box.classList.contains('open'),
+				members: [...box.querySelectorAll<HTMLElement>('.strip.member')].map((strip) => ({
+					name: strip.querySelector('.name')?.textContent ?? '',
+					muted: strip.classList.contains('muted'),
+					mutable: !strip.querySelector<HTMLButtonElement>('.badge.m')?.disabled,
+					open: strip.classList.contains('open'),
+					faders: strip.querySelectorAll('.fader').length,
+					cables: drawnCables.filter((c) => c.to === memberJacks.get(Number(strip.dataset.member))).length,
+				})),
+			})),
 			...macroBar.counts(),
 			cableColors: [...cables.svg.querySelectorAll<SVGPathElement>('.cable.sidechain path.cable-wire')].map((path) => getComputedStyle(path).stroke),
 			scrolls: strips.scrollHeight > strips.clientHeight + 1,

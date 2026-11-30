@@ -1,6 +1,8 @@
 // Messages of the Devices view: between the engine (the webview that plays a song), the extension host, and the
 // Devices view in the bottom panel. A firmware runs in the engine's AudioWorklet; the view is another webview, so
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
+import type { FilterSlope } from './filterCurve.ts';
+import type { Rack, RackChange } from './rack.ts';
 
 /** A parameter a firmware declared with vibe_params (vibe_wasm_param_info). */
 export interface DeviceParam {
@@ -55,7 +57,32 @@ export type ToDevices =
 	 */
 	| { type: 'page'; only?: string; out: string[] }
 	/** A display frame: 480 x 320 RGB565, row by row, and the parameters' values now. */
-	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] };
+	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
+	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
+	| { type: 'rack'; rack?: RackView }
+	/** The selected part's spectrum, while the filter curve asked for it: 64 log bands, 0 to 255. */
+	| { type: 'spectrum'; bins: number[] }
+	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
+	| { type: 'rackLive'; slider: number; value: number };
+
+/** What the Rack shows: the part's cards, and the song and whether it plays. */
+export interface RackView extends Rack {
+	song: string;
+	playing: boolean;
+	/** The code does not parse right now: the cards are the last ones that did. */
+	stale?: boolean;
+}
+
+/** What the Rack's page drew, for the integration test. */
+export interface RackPageState {
+	part?: string;
+	cards: { id: string; title: string; bypassed: boolean; knobs: number }[];
+	/** The filter curve is drawn, with its dB at each band's cutoff as the page computed it. */
+	curve?: { bands: { type: string; freq: number; db: number }[]; slope: string };
+	/** Spectrum frames that reached the page, and how many of the last one's bands were not 0. */
+	spectrumFrames: number;
+	spectrumNonzero: number;
+}
 
 export type FromDevices =
 	| { type: 'ready' }
@@ -71,5 +98,18 @@ export type FromDevices =
 	 * `.vp("<id>", <NAME>)` on it, in one undo step.
 	 */
 	| { type: 'insertSlider'; engine: string; key: string; index: number; value: number }
-	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[] }
+	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[]; rack?: RackPageState }
+	/** A Rack knob turned (`move`) or let go (`end`). A slider moves live on `move`; a plain number is written on `end`. */
+	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end' }
+	| { type: 'rackPin'; card: string; param: string }
+	| { type: 'rackBypass'; card: string }
+	/** The pattern FX cards in their new order, by id. */
+	| { type: 'rackOrder'; order: string[] }
+	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */
+	| { type: 'rackAdd'; kind: string; values?: Record<string, number> }
+	| { type: 'rackSlope'; slope: FilterSlope }
+	/** The filter curve is shown (or not): the host asks the engine for the part's spectrum. */
+	| { type: 'rackSpectrum'; on: boolean }
+	/** A click on the part's name: the cursor goes there. */
+	| { type: 'rackReveal' }
 	| { type: 'log'; message: string };

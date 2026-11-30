@@ -47,6 +47,10 @@ export interface SessionHost {
 	onDevices?(session: Session, devices: DeviceInfo[]): void;
 	/** A display frame of one of them. */
 	onFrame?(session: Session, key: string, px: Uint8Array, values: number[]): void;
+	/** The spectrum of the part the Rack's filter curve shows (64 log bands). */
+	onSpectrum?(session: Session, chain: string, bins: number[]): void;
+	/** The cursor of the Strudel editor rests at `offset` (of the `\n` text): the Rack follows the part under it. */
+	onCaret?(session: Session, offset: number): void;
 	/** A recording or a render came back: write it next to the song. */
 	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
 	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
@@ -232,6 +236,15 @@ export class Session {
 	}
 
 	private activityWanted = false;
+	/** The part whose spectrum the Rack wants, by the label its notes carry. */
+	private spectrumWanted?: string;
+
+	/** The Rack's filter curve is shown for part `chain` (`$lead`, `$#0`): the engine sends its spectrum. Undefined stops it. */
+	spectrum(chain: string | undefined): void {
+		if (this.spectrumWanted === chain) return;
+		this.spectrumWanted = chain;
+		if (this.ready) this.post({ type: 'spectrum', chain });
+	}
 
 	/** The Arrangement view is open: the engine samples its parts after each evaluation. */
 	wantActivity(on: boolean): void {
@@ -414,6 +427,7 @@ export class Session {
 				if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
 				this.activityWanted = !!this.host.activityWanted?.();
 				if (this.activityWanted) this.post({ type: 'activity', on: true });
+				if (this.spectrumWanted !== undefined) this.post({ type: 'spectrum', chain: this.spectrumWanted });
 				this.ready = true;
 				this.host.onState(this);
 				void this.sendPacks();
@@ -520,6 +534,12 @@ export class Session {
 				break;
 			case 'frame':
 				this.host.onFrame?.(this, message.key, message.px, message.values);
+				break;
+			case 'spectrum':
+				this.host.onSpectrum?.(this, message.chain, message.bins);
+				break;
+			case 'caret':
+				this.host.onCaret?.(this, message.offset);
 				break;
 			case 'audio':
 				if (message.kind === 'render') {

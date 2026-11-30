@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DEFAULT_BPM, duckEdits, type Edits, gainEdit, labelEdit, type MixerModel, readChains, scopeEdit, tempoEdit, toggledLabel, unduckEdits } from './chains.ts';
+import { DEFAULT_BPM, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, tempoEdit, toggledLabel, unduckEdits } from './chains.ts';
 
 function model(code: string): MixerModel {
 	const result = readChains(code);
@@ -357,4 +357,67 @@ test('anonymous $: chains take the instrument name when no label or comment is d
 			['lead', 'label'],
 		],
 	);
+});
+
+test('a part made of stack() has a group with its members, nested ones too', () => {
+	const song = 'const HH = slider(0.5, 0, 1)\n$grp: stack(s("bd*4").gain(slider(0.9, 0, 1)), s("hh*8").gain(HH).lpf(slider(3000, 200, 8000)), stack(s("cp"), \'x\')).room(.2)\n$lead: note("c3")\n';
+	const model = readChains(song);
+	assert.ok(!('error' in model));
+	assert.equal(model.stacks.length, 2);
+	assert.deepEqual(model.stacks.map((g) => [g.chain, g.member, g.members]), [
+		[0, undefined, [0, 1, 2]],
+		[0, 2, [3, 4]],
+	]);
+	assert.deepEqual(model.members.map((m) => [m.name, m.parent, m.stack, m.mutable, m.orbit]), [
+		['bd', 0, undefined, true, 1],
+		['hh', 0, undefined, true, 1],
+		['stack 3', 0, 1, true, 1],
+		['cp', 1, undefined, true, 1],
+		['2', 1, undefined, false, 1],
+	]);
+	assert.equal(song.slice(model.stacks[0].from, model.stacks[0].to).startsWith('stack(s("bd*4")'), true);
+	// Each member has its own faders: the gain inside it, and the others.
+	assert.deepEqual(model.members.slice(0, 2).map((m) => [m.gain, m.controls]), [
+		[1, []],
+		[0, [2]],
+	]);
+	// A part that is no stack has no group.
+	assert.equal(model.stacks.filter((g) => g.chain === 1).length, 0);
+});
+
+test('M and S of a member write .hush() on it or on the others', () => {
+	const song = '$grp: stack(s("bd*4"), s("hh*8"), s("cp"))\n';
+	const apply = (code: string, result: ReturnType<typeof memberToggleEdits>) => {
+		assert.ok('edits' in result, 'refused' in result ? result.refused : '');
+		let out = code;
+		for (const edit of result.edits) out = out.slice(0, edit.from) + edit.insert + out.slice(edit.to);
+		return out;
+	};
+	const muted = apply(song, memberToggleEdits(song, 1, 'mute'));
+	assert.equal(muted, '$grp: stack(s("bd*4"), s("hh*8").hush(), s("cp"))\n');
+	const model = readChains(muted);
+	assert.ok(!('error' in model));
+	assert.equal(model.members[1].muted, true);
+	assert.equal(apply(muted, memberToggleEdits(muted, 1, 'mute')), song);
+	// Solo: the others hushed, this one unhushed; again: all back.
+	const solo = apply(muted, memberToggleEdits(muted, 1, 'solo'));
+	assert.equal(solo, '$grp: stack(s("bd*4").hush(), s("hh*8"), s("cp").hush())\n');
+	assert.equal(apply(solo, memberToggleEdits(solo, 1, 'solo')), song);
+	assert.ok('refused' in memberToggleEdits("$g: stack('bd', s(\"hh\"))\n", 0, 'mute'));
+});
+
+test('a duck cable lands on the group when every member is on the orbit, else on the members', () => {
+	const together = '$kick: s("bd*4").duck("2")\n$grp: stack(s("hh*8"), s("cp")).orbit(2)\n';
+	const a = readChains(together);
+	assert.ok(!('error' in a));
+	assert.deepEqual(a.ducks, [{ from: 0, to: 1, orbit: 2 }]);
+	const apart = '$kick: s("bd*4").duck("2")\n$grp: stack(s("hh*8").orbit(2), s("cp").orbit(3))\n';
+	const b = readChains(apart);
+	assert.ok(!('error' in b));
+	assert.equal(b.chains[1].orbit, undefined);
+	assert.deepEqual(b.ducks, [{ from: 0, to: 1, orbit: 2, member: 0 }]);
+	const both = '$kick: s("bd*4").duck("2")\n$grp: stack(s("hh*8").orbit(2), s("cp").orbit(2))\n';
+	const c = readChains(both);
+	assert.ok(!('error' in c));
+	assert.deepEqual(c.ducks, [{ from: 0, to: 1, orbit: 2 }]);
 });

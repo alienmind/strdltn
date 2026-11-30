@@ -4,3 +4,4 @@
 .cm-line.part-box { box-shadow: inset 1px 0 0 var(--part-color), inset -1px 0 0 var(--part-color); }
 .cm-line.part-box.part-first { box-shadow: inset 1px 0 0 var(--part-color), inset -1px 0 0 var(--part-color), inset 0 1px 0 var(--part-color); }
 .cm-line.part-box.part-last { box-shadow: inset 1px 0 0 var(--part-color), inset -1px 0 0 var(--part-color), inset 0 -1px 0 var(--part-color); }
+.part-fold-arrow { cursor: pointer; padding: 0 3px; color: var(--vscode-editorGutter-foldingControlForeground, var(--vscode-descriptionForeground)); }

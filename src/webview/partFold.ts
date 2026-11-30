@@ -1,9 +1,9 @@
 // Parts as blocks in the Strudel editor: each part folds from its `$name:` line to its last line, folded to one bar in
 // its track color with its name and how many lines it hides, and the lines of a part are tinted in that color. The
 // blocks come from src/shared/partBlocks.ts. View state only: nothing is written to the song.
-import { codeFolding, foldAll, foldEffect, foldService, unfoldAll } from '@codemirror/language';
+import { codeFolding, foldAll, foldEffect, foldGutter, foldKeymap, foldService, unfoldAll } from '@codemirror/language';
 import { type Extension, RangeSetBuilder, type EditorState } from '@codemirror/state';
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { type PartBlock, partBlocks } from '../shared/partBlocks';
 import './partFold.css';
 
@@ -77,8 +77,20 @@ export function partBlocksExtension(shading: PartShading): Extension {
 			preparePlaceholder: (state, range) => blocksOf(state).find((b) => foldRange(state, b)?.from === range.from),
 			placeholderDOM: placeholder,
 		}),
+		// An arrow in the margin beside each part's first line folds that part alone; Ctrl+Shift+[ and ] do the same at
+		// the cursor, as in VS Code.
+		foldGutter({ markerDOM: foldArrow }),
+		keymap.of(foldKeymap),
 		shadingPlugin(shading),
 	];
+}
+
+function foldArrow(open: boolean): HTMLElement {
+	const arrow = document.createElement('span');
+	arrow.className = 'part-fold-arrow';
+	arrow.textContent = open ? '▾' : '▸';
+	arrow.title = open ? 'Fold this part' : 'Unfold this part';
+	return arrow;
 }
 
 /** Collapse or Expand of the title bar: every part folds, or everything unfolds. */

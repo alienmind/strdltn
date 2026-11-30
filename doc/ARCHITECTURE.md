@@ -74,7 +74,10 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/nativeFm1.ts` | Manages native `fm1-live` JIT binary download/bundling and child-process execution for `.fwsc` firmwares |
 | `src/extension/fm1Flasher.ts`, `fm1-flash-worker.ts` | Experimental USB-MIDI SysEx firmware flasher for M-VAVE FM-1 hardware (`strdltn.experimental.fm1Flash`, off by default) |
 | `src/shared/lineActions.ts` | Shared `M` / `S` / `C` line-control model aligned across both the Strudel editor gutter and the native VS Code editor, and the clip button of a melody or drum part |
-| `src/extension/clips.ts`, `src/clip/main.ts` | strdltn::Clip, the piano roll and step sequencer tab of one part. Pure logic in `src/shared/clip.ts`, `mini.ts`, `euclid.ts`, `pianoroll.ts`, `steps.ts`. Built as `dist/clip.js`. See "Clip editors" |
+| `src/extension/clips.ts`, `src/clip/` | strdltn::Clip, the piano roll and step sequencer tab of one part. Pure logic in `src/shared/clip.ts`, `mini.ts`, `euclid.ts`, `pianoroll.ts`, `steps.ts`. Built as `dist/clip.js`. See "Clip editors" |
+| `src/ui/` | Page pieces shared by every view: `dom.ts`, `knob.ts`, `canvas.ts`, `popover.ts`, `menu.ts`. See "Shared page pieces" |
+| `src/extension/api.ts` | The test API that `activate()` returns (`StrdltnApi`), built by `createApi` from the parts `activate()` hands it. Nothing in the extension calls it |
+| `src/shared/ast.ts` | `parseSong` and the loose `AstNode` type, for every module that reads a song's code as a tree |
 | `src/test/upstream.ts` | Upstream `@strudel/mini` and `@strudel/core` bundled for Node, for unit tests that compare with what upstream plays |
 | `src/shared/firmware.ts` | Finds `firmware(...)` addresses, defines `DEFAULT_FIRMWARE_REPOS` (including `SHRUB (WASM)` and `SHRUB.fwsc`), and hardware MIDI profiles. `firmware.test.ts` holds the cases |
 | `src/webview/vibe/core.ts` | Hosts one VIBE `.wasm` or auto-detected `ss_*` native WASM (e.g. `SHRUB (WASM)`) and renders audio + LCD frames. `core.test.ts` holds the cases |
@@ -902,6 +905,30 @@ integration test: `mixerStacks()` returns `stacks`, `members` (with `text`, the 
 `mixerStacks()`. Unit tests in `chains.test.ts`. Checked in headless Chrome with the built page and a fake host on
 2026-11-30: a group with two members and a nested stack of two, a muted member, and a duck cable to the group. Not yet run
 in VS Code.
+
+## Shared page pieces
+
+Every view's page builds its DOM from the same pieces in `src/ui/`. They hold no song logic (that is in `src/shared/`)
+and were written once on 2026-11-30, when the review of 0.7.0 found eleven copies of the DOM helper and four knobs.
+
+| File | What |
+|---|---|
+| `dom.ts` | `el(tag, class, text)`, `svgEl(tag, attrs)`, and `vscodeApi<Message>()`: VS Code throws on a second `acquireVsCodeApi()` in a page, so every module of a page gets the one object from here |
+| `knob.ts`, `knob.css` | `createKnob(options)`: the rotary knob of the Rack, the firmware panels, the macro bar and the Euclid ring. Drag up or down (Shift for fine), wheel, arrows, Home and End, double click for the default, right click for a menu. `onInput` hears every step (a live slider, a firmware), `onChange` the end of a gesture (a write to the code, one undo step). The arithmetic (log ranges, steps, value lists, the start of the arc of a range around zero, a wheel notch) is `src/shared/knobMath.ts`, with tests |
+| `canvas.ts`, `canvas.css` | `fitCanvas` and `cssContext` (a sharp backing store on a dense screen, drawing in CSS pixels), `roundRect`, and `themeColors(names, host, changed)`: a canvas cannot read CSS variables, so each color is read from a hidden `.probe-<name>` span the page styles, and read again every 2 s because VS Code sends a webview no event on a theme change. `mixColors` and `parseCssColor` are in `src/shared/colors.ts` |
+| `popover.ts` | `openPopover`, `closePopover`, `placeAt`, `placeUnder`: a page has one floating thing at a time; it stays inside the window and closes on a click outside, Escape or the page losing focus |
+| `menu.ts`, `menu.css` | `showMenu(x, y, entries)` and `showMenuUnder(anchor, entries)`: the context menu, as the page's one popover. Entries are actions, headings and separators |
+
+The colors a view uses are tokens of `src/shared/tokens.css` (the neutral greys by strength, the inset shadows, the
+text on an accent, the filter nodes' cyan and amber) or track colors; a literal stays only with a comment that says why
+(the firmware screen's bezel is dark in every theme). The Devices, clip and Arrangement styles use the tokens; the
+Mixer and Browser styles still have literals and get them when they are next touched.
+
+`pnpm lint` (oxlint, `.oxlintrc.json`) checks the rules of "Code standards" in `CLAUDE.md`: no `any` (except in the
+engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty
+block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-11-30 it gave no
+error and 60 such warnings, all in files written before the rules. `noUncheckedIndexedAccess` would add 599 type
+errors and is off.
 
 ## Clicks in the Strudel editor
 
@@ -1851,7 +1878,7 @@ asked with `clipAtCursor`); and "Open Clip Editor of this part" in the line-numb
 | Piano roll model | `src/shared/pianoroll.ts` | `readMelody` (notes with start, length, pitch, velocity, chance), `writeMelody`, `melodyEdits`; note names as upstream (`c3` is 48, octave 3 by default); the scales upstream knows by name, for degree rows |
 | Step model | `src/shared/steps.ts` | `readDrums` (rows of hits on 16, 12, 32, 24, 48 or 64 steps), `writeDrums`, `drumEdits`, and the edits of the page: `toggleStep`, `cycleChance`, `setEuclid`, `setSteps`, `ringOf` |
 | Host | `src/extension/clips.ts`, `ClipEditors` | One tab per part (found again by label, then without mute and solo marks); asks the engine what the part plays; writes the edits |
-| Page | `src/clip/main.ts`, `clip.css` | The piano roll on one canvas (keys, ruler, grid, velocity lane), the step grid as DOM, the ring as SVG with three knobs in the look of the Devices view |
+| Page | `src/clip/` | `editor.ts`: `mountClipEditor(parent, post)` returns `{ set(message), dispose() }`; it owns the toolbar, the message line and the clip state (`state.ts`), and holds a `PianoRoll` (`roll.ts`: one canvas, keys, ruler, grid, velocity lane), a `StepSequencer` (`steps.ts`: the step grid as DOM, the ring as SVG with three shared knobs) and a `RecordBar` (`record.ts`). No state lives outside that object, so it can be mounted in another view. `main.ts` is the clip tab's page around one editor; the editor's CSS is all under `.clip-editor` (`clip.css`), the page's in `page.css` |
 | Engine | `src/webview/main.ts`, `clipHaps` | Queries the part's pattern of the last good evaluation (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced) for the shown cycles |
 
 ### Reading

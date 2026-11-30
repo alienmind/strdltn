@@ -307,49 +307,13 @@ take a name).
 redesign below would copy more (a knob in the Euclid card, a popover for MIDI, a canvas for the scope). So the
 redesign starts with step 0.
 
-### Step 0: Shared view pieces, before any redesign
+### Step 0: Shared view pieces (built)
 
-No behavior changes in this step. `pnpm test:unit` and one `pnpm test:quick` must give the same results before and
-after. One commit per piece, so a regression is found by bisecting.
-
-1. **`src/ui/`**, a new folder for code that runs in a page and is shared by pages:
-   - `dom.ts`: `el()`, `svgEl()`, and `connect<To, From>()` that wraps `acquireVsCodeApi` and returns a typed `post`
-     and `onMessage`. Replace the 11 copies of `el`.
-   - `knob.ts`: ONE knob. `createKnob({ min, max, value, def, log?, step?, values?, live?, onMove, onEnd, menu? })`
-     returns `{ root, set(value), setEnabled(on) }`. It owns the arc drawing (from `src/devices/knobs.ts`), the drag
-     with Shift for fine, the wheel with its 150 ms write pause, the double click for the default and the context
-     menu hook. `toNorm` and `fromNorm` of `src/devices/rack.ts:41-50` move to `src/shared/knobMath.ts` with a unit
-     test. Replace the knobs of the Rack, the firmware panels, the macro bar and the Euclid ring. Step 4's map mode
-     then has one place to add its purple outline and badge.
-   - `canvas.ts`: `fitCanvas(canvas)` (the `devicePixelRatio` set-up), `roundRect`, `themeColors(probes)`.
-   - `popover.ts`: `openPopover(anchor | point, content)` that keeps it inside the window and closes on an outside
-     click or Esc. Replace the 5 placements.
-2. **Tokens.** For every color literal in `devices.css`, `clip.css` and `arrangement.css` (the views the redesign
-   touches): use the token of `src/shared/tokens.css` when one exists, add one when the color is used in two places,
-   leave a literal only with a comment that says why. The cyan and amber of the filter nodes (`--rack-hpf`,
-   `--rack-bpf`) become tokens. `mixer.css` and `browser.css` are done when they are next touched, not now.
-3. **The clip page as a mountable piece.** Turn `src/clip/main.ts` into
-   `mountClipEditor(root, post): { set(message), dispose() }` with its 23 `let` as fields of one object. The clip tab
-   keeps working through it until step 2 removes the tab. This is the first half of step 2, done here because it
-   changes no behavior and can be tested on the tab that exists.
-4. **`extension.ts`.** Do not rewrite it. Take out two things only: the test API (`StrdltnApi` and its body, about a
-   third of the file) into `src/extension/api.ts` as `createApi(deps)`, and the command registrations into
-   `src/extension/commands.ts` as `registerCommands(context, deps)`. `activate()` then wires parts together. The
-   file is CRLF: check `git ls-files --eol` and the diff size before the commit.
-5. **A linter.** Add ESLint (flat config, `typescript-eslint`) as a dev dependency with a small rule set that checks
-   what `CLAUDE.md` now asks: `no-explicit-any` (off for `src/webview/main.ts` and the `vibe`/`fm1` folders until
-   they are typed), `no-empty` for catch blocks, `max-lines-per-function` 60 and `max-lines` 600 as WARNINGS, so the
-   old files report and do not fail. `pnpm lint` in `package.json`, and in CI after `typecheck`. The starter in
-   `.agents/skills/ub-ts/assets/eslint-template/` is a base to read, not to copy blind. No formatter in this step:
-   one would touch every line of the branch and hide the review.
-6. **`noUncheckedIndexedAccess`.** Try it. Count the errors. Under about 100: fix them in this step. Over: write the
-   number in `doc/TODO.md` and leave it off.
-7. Not in this step, written down in `doc/TODO.md` as later work: splitting `src/webview/main.ts` (it belongs to the
-   engine work DAW-6), splitting `src/test/m0.ts` by step, and making the test API consistent.
-
-Naming trap for step 3: `src/extension/session.ts` already exists and is the engine session of a song (`class
-Session`). The Session VIEW must not take that name. Use `src/extension/sessionGrid.ts` and `src/sessiongrid/` for
-the page, and the class `SessionGridView`.
+Built on 2026-11-30: `src/ui/` (DOM, one knob, canvas, popover and menu), the color tokens in the Devices, clip and
+Arrangement styles, the clip page as `mountClipEditor()`, the test API in `src/extension/api.ts`, `src/shared/ast.ts`,
+and `pnpm lint` (oxlint, not ESLint: see the drawer). How it works is "Shared page pieces" in `doc/ARCHITECTURE.md`.
+Left, in `doc/TODO.md`: the command registrations out of `activate()`, split by the view that owns each, the Mixer and
+Browser tokens, and the 60 size warnings of `pnpm lint`. Every later step uses these pieces and adds no copy.
 
 ### Step 1: Rack layout
 
@@ -402,7 +366,7 @@ Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs 
    can call while the tabs still exist, then delete the tab code at the end of the step.
 2. **Euclid card** (drums, only when `ringOf(drums, row).euclid` is true for a row): section `source`, first. Folded:
    the row's name and `3 / 8 / 2` as text, the card's normal height. A fold arrow unfolds it to the ring with its
-   three knobs (the `drawRing()` and `knob()` code of `src/clip/main.ts:774-890`), drawn at the card's height, the
+   three knobs (`StepSequencer.drawRing()` of `src/clip/steps.ts` and `createKnob` of `src/ui/knob.ts`), drawn at the card's height, the
    ring 80 px. One card per Euclid row. Turning a knob calls the existing `setEuclid` path.
 3. **Drum Rack card** (drums): section `source`, after Euclid. Head: LED, "Drum Rack", the bank's name as a button.
    The button opens a list of every drum machine that has the part's sounds (the hot-swap already computes this list:
@@ -416,11 +380,9 @@ Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs 
 4. **Notes card** (melody): section `source`, first. A 120 px mini picture of the notes of bar 1 (`ClipModel` notes as
    rectangles in the track color, no interaction), and Expand.
 5. **Overlay.** Expand draws the editor over the whole Devices page: a `div.rack-editor` that covers the row
-   (`position: absolute; inset: 0`), with a head (part name, the toolbar of today's clip tab, a close button, Esc
-   closes). The page of `src/clip/main.ts` is module-level code bound to `document`. Refactor it into
-   `export function mountClipEditor(root: HTMLElement, post: (m: FromClip) => void): { set(m: ToClip): void; dispose(): void }`
-   and import it into the Devices bundle. Keep `src/clip/` as the folder of that module; delete its `index.html`
-   entry and its webview panel. The step sequencer is "the same, smaller": cap the cell size at 22 px and center it.
+   (`position: absolute; inset: 0`), with a close button (Esc closes). The editor is `mountClipEditor(parent, post)`
+   of `src/clip/editor.ts` (built in step 0): import it into the Devices bundle and mount it in the overlay. Then
+   delete the clip tab's page (`src/clip/main.ts`, `page.css`), its build entry and its webview panel. The step sequencer is "the same, smaller": cap the cell size at 22 px and center it.
    The piano roll takes the full panel. The Devices panel is short: on Expand, if the panel is under 260 px high, run
    `workbench.action.toggleMaximizedPanel` once and undo it on close (to test: whether the command is reliable from a
    view; if not, drop this and let the user size the panel).
@@ -582,9 +544,75 @@ Not in this step: clips with their own notes per section (a double click that ed
 roll), a loop brace, fades, clip names and colors, and time signature changes. This step replaces the bullet "Editing
 that writes the song" of section 9.
 
+### Step 6: Scale lock in the piano roll, and the song's scale
+
+Asked by the maintainer on 2026-11-30, as Ableton Live's Scale mode in a MIDI clip.
+
+**Scale lock in the piano roll.** A `Scale` button in the piano roll's toolbar, beside Snap. Its choice is the code,
+as everything else:
+
+- Off: the part writes absolute notes, `note("c3 eb3 g3")`. The rows are all twelve notes.
+- On: the part writes degrees of a scale, `n("<-1 0 2 0 1>").scale("g:phrygian")` (or `.scale(SCALE)`, below). The
+  rows are the scale's notes only, labelled `2 bb2` as today's degree rows are; a note dragged up or down moves a
+  degree, and a key or a MIDI note recorded lands on the nearest degree.
+- Turning it on converts the line in one edit: `note(...)` becomes `n(...)` with the degrees and `.scale(...)` is
+  added (the song's scale, or one the user picks in the button's menu). Turning it off converts back to note names.
+  Velocity, chance, lengths and `< >` cycles are kept, as `writeMelody` keeps them today.
+- A note outside the scale: refuse the lock and name the notes, unless upstream writes a sharpened degree. To check in
+  @strudel/tonal 1.2.6 before building: whether `n("2#").scale(...)` plays a sharpened degree. If it does, write the
+  note that way and mark it in the roll (Live draws it on a grey row).
+- The reading exists: `src/shared/pianoroll.ts` reads degree parts (`style: 'degrees'`, `scaleSteps`) and the roll
+  draws them. New: `toDegrees(notes, scale)` and `toNames(notes, scale)`, pure, with tests, and the two edits.
+
+**The song's scale.** One control in Music Controls (the Controls section at the top of the Browser): a root and a
+mode, `G phrygian`. It writes and reads one constant at the top of the song:
+
+    const SCALE = "g:phrygian"
+
+- Parts that should follow it say `.scale(SCALE)`. Changing the control changes the constant: every such part moves
+  at once, parts with absolute notes (`note("c3")`) do not, as the maintainer asked. Plain Strudel: it plays on
+  strudel.cc.
+- A part with its own literal, `.scale("g:phrygian")`, keeps it. The control's menu offers "Make every scale follow
+  the song's scale", which writes `.scale(SCALE)` in place of each literal that equals the old value (one edit).
+- The scale lock above uses `SCALE` when the song has it.
+- Reading: a new `readSongScale(code)` beside `parseArrangement` in `src/shared/controls.ts`; the edits in a new
+  `src/shared/songScale.ts`, with tests.
+
+### Step 7: Parts in the code as foldable, colored blocks
+
+Asked by the maintainer on 2026-11-30: the code of one part should fold and unfold as a group of Session view does,
+folded to one bar in the part's color, and the lines of a part should be told apart by a subtle background in the
+part's color (screenshot of `$bass` over four lines, 2026-11-30).
+
+**What a part's block is.** From the comment lines just above `$name:` (they describe the part) to the last line of
+its expression. `src/shared/chains.ts` already finds each part's `from` and `to`; the block adds the comment lines
+above. Pure, in `src/shared/chains.ts`, with tests.
+
+**Folding.**
+
+- Strudel editor (CodeMirror 6): a `foldService` that returns each part's block, so a part folds from its first line.
+  The folded placeholder is a bar in the track color with the part's name, its M and S, and the number of lines
+  (`placeholderDOM` of `codeFolding()`). The fold arrow sits in the gutter after M, S, C and the clip button.
+- Native editor: a `FoldingRangeProvider` for the `strudel` language with the same blocks. VS Code draws its own
+  folded line; the color comes from the decoration below.
+- Commands: "Fold all parts" and "Unfold all parts", and the Faders view's fold arrow on a strip folds the part in
+  the editor too.
+- Folds are view state, not code: VS Code keeps them per editor. Nothing is written to the song.
+
+**Background.** Each line of a part gets its track color at a low strength behind the text: about 6% over the
+editor's background, so the syntax colors keep their contrast. The code's `// @color` stays the source of the color.
+
+- Strudel editor: a `Decoration.line` with `background: color-mix(in srgb, <track color> 6%, transparent)` on every
+  line of the block, and the 3 px bar in the gutter that exists today.
+- Native editor: one `TextEditorDecorationType` per palette color (16), `isWholeLine`, with the same mix.
+- A setting `strdltn.editor.partShading`: `tint` (default), `box` (a 1 px border around the block instead of the tint,
+  the maintainer's second idea), `off`.
+- To measure before calling it done: the contrast of the theme's comment color over the tinted background in the
+  default dark and light themes (the WCAG ratio should stay above 4.5).
+
 ### Order and size
 
-Build in the order 0, 1, 2, 3, 4, 5 (step 5: expected two sessions): each step leaves the extension working, steps 1 to 4 use the shared pieces of
+Build in the order 1, 2, 3, 4, 5, then 6 and 7 (each expected one to two sessions; 6 and 7 do not depend on 1 to 5 and can come first if the maintainer wants them sooner): each step leaves the extension working, steps 1 to 4 use the shared pieces of
 step 0 (expected: one to two sessions), and step 2 depends on the card layout of step 1. A rough size, expected and not measured: step 1 one session, step 2 two (the clip page refactor is the bulk),
 step 3 one to two (the per-part launch is the risk), step 4 two. After each step: `pnpm typecheck`,
 `pnpm test:unit`, `pnpm build`, a muted probe of the changed view with a screenshot, the docs, one commit per piece.

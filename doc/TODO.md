@@ -61,19 +61,25 @@ language of the Faders and Devices views).
 ### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
 
 PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
-questions and the risks, is `doc/NEW_FEATURES.md` section 13. Nothing of it is built: start at step 0. The same section holds the
-review of the branch that step 0 answers.
+questions and the risks, is `doc/NEW_FEATURES.md` section 13. Step 0 (shared view pieces) is built; start at step 1. The same
+section holds the review of the branch that step 0 answered.
 
 | Step | What | State |
 |---|---|---|
-| 0 | Shared view pieces with no change of behavior: `src/ui/` (one knob, DOM, canvas and popover helpers), color tokens in the three views, the clip page as a mountable piece, the test API and the commands out of `activate()`, ESLint | Next |
-| 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Not started |
+| 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Next |
 | 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Not started |
 | 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Not started |
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |
 | 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
+| 6 | Scale lock in the piano roll (`n("...").scale(...)` in place of `note(...)`) and the song's scale as `const SCALE` in Music Controls | Not started |
+| 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it | Not started |
 
 Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
+
+Left from step 0 (built on 2026-11-30): move the command registrations out of `activate()`, each to the view that owns
+it (one function holding 47 locals is not an improvement); replace the color literals of `mixer.css` and
+`browser.css` by tokens when they are next touched; fix the 60 size warnings of `pnpm lint` file by file as files are
+touched; `noUncheckedIndexedAccess` (599 type errors today) after that.
 
 ### Batch B - Interactive Tools & Browser Power Features
 

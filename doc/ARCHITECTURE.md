@@ -257,6 +257,11 @@ text, category, group, scope, color, built-in, chips) and stores it per workspac
 host; a filter the host sets (a command, the integration test) comes with `show`, and the page then shows Contents
 alone and unfolds the tree to it, as a click would. Colors, tags and saved searches come from the one user file.
 
+**How a search matches** (`matchesQuery` in `src/shared/search.ts`). Every word must be in an item's name, text or a tag.
+A firmware is different: outside Plugins only its exact name finds it (`dark-1`, `DARK 1`), so a hub firmware whose long
+description says "techno" or "demonic" does not crowd a search for sounds and snippets. In Plugins and FM-1 Synths its
+name matches fuzzily (`drk1` finds DARK-1) and its description, author and tags match as for any item.
+
 **Built-in.** Places (project, packs, built in) is gone. The maintainer sees where an
 item comes from as one more condition, so the Library has one button under the colors
 that goes round three states: everything, only what comes with Strudel ("Built-in"),

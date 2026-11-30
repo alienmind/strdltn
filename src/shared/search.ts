@@ -36,7 +36,30 @@ function tagHas(tag: string, term: string): boolean {
 	return tag.slice(tag.lastIndexOf('/') + 1).toLowerCase().includes(term);
 }
 
-export function matchesQuery(item: CatalogItem, query: ReturnType<typeof parseQuery>, tags: string[]): boolean {
+/** A name as a search compares it: lower case, letters and digits only. `DARK-1` and `dark 1` are the same. */
+const bare = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The letters of `term` in the name in order, with others between: `drk1` finds `DARK-1`. */
+function fuzzyName(label: string, term: string): boolean {
+	const name = bare(label);
+	let at = 0;
+	for (const letter of bare(term)) {
+		at = name.indexOf(letter, at) + 1;
+		if (!at) return false;
+	}
+	return true;
+}
+
+/**
+ * Where a search is made decides how a firmware matches. Outside Plugins only its exact name finds it (`dark-1`), so a
+ * firmware whose long description says "techno" does not crowd a search for sounds and snippets. In Plugins the search
+ * is about firmware: the name fuzzily, and its description, tags and author as for any item.
+ */
+export function matchesQuery(item: CatalogItem, query: ReturnType<typeof parseQuery>, tags: string[], inPlugins = false): boolean {
+	if (item.kind === 'firmware' && query.words.length) {
+		if (!inPlugins) return !query.tags.length && bare(query.words.join('')) === bare(item.label);
+		if (query.words.every((term) => fuzzyName(item.label, term))) return query.tags.every((term) => tags.some((tag) => tagHas(tag, term)));
+	}
 	for (const term of query.tags) if (!tags.some((tag) => tagHas(tag, term))) return false;
 	for (const term of query.words) {
 		if (item.label.toLowerCase().includes(term)) continue;
@@ -71,7 +94,7 @@ export function filterItems(items: CatalogItem[], filter: Filter, user: UserInde
 		if (filter.color && !colorsOf(item, user).includes(filter.color)) return false;
 		const tags = tagsOf(item, user);
 		if (filter.chips.length && !matchesChips(tags, filter.chips)) return false;
-		return matchesQuery(item, query, tags);
+		return matchesQuery(item, query, tags, filter.category === 'plugins' || filter.category === 'fm1');
 	});
 }
 

@@ -6,7 +6,7 @@ import { CATEGORIES } from '../shared/catalog';
 import type { FromWebview, SoundInfo } from '../shared/protocol';
 import type { FromArrangement } from '../shared/arrangement';
 import type { Lfo } from '../shared/lfo';
-import type { FromMixer, MixerViewMode } from '../shared/mixer';
+import type { FromMixer } from '../shared/mixer';
 import type { FromDevices, RackPageState } from '../shared/devices';
 import type { FilterSlope } from '../shared/filterCurve';
 import type { ControlsState } from '../shared/controls';
@@ -150,20 +150,11 @@ export interface StrdltnApi {
 	mixerCable(from: number, drop: { to: number; move?: number } | { orbit: number }): Promise<void>;
 	/** Puts the editor's cursor on a chain of the Mixer's song. */
 	mixerReveal(chain: number): void;
-	/** Shows ALL, CHAINS or MIDI in the Faders view, and returns what its page reports once it shows it. */
-	mixerView(view: MixerViewMode): ReturnType<MixerView['showView']>;
 	/**
-	 * The MIDI routing of the song in front: `routes` (`chain`, `name`, `port`, `channel`, `line` = the part's text),
-	 * `devices` (`key` = `port#channel`, `port`, `channel`, `chains` by name, `inCode`, `notes` = note ons sent), `lfos`
-	 * (`index`, `chain`, `call`, `shape`, `period`, `min`, `max`, `source`, `text`), `midiAvailable`, `ports`, and
-	 * `page`: what the page drew (`view`, `devices` with `cables`, `midiCables`, `midiNote`, `macros`, `macrosMapped`,
-	 * `snapshots`, `snapshotsFilled`, `lfos`).
+	 * The LFOs of the song in front: `lfos` (`index`, `chain`, `call`, `shape`, `period`, `min`, `max`, `source`,
+	 * `text`), and `page`: what the Faders page drew (`macros`, `macrosMapped`, `snapshots`, `snapshotsFilled`, `lfos`).
 	 */
-	mixerRouting(): ReturnType<MixerView['routingState']>;
-	/** A purple cable from part `chain` dropped on the strip of `to`, or pulled off onto nothing (`to` undefined). */
-	mixerMidiRoute(chain: number, to: { port: string; channel: number } | undefined): Promise<void>;
-	/** `+ device`: a MIDI strip for a port and channel, or (`remove`) one no part uses taken away. */
-	mixerMidiDevice(port: string, channel: number, remove?: boolean): void;
+	mixerLfos(): ReturnType<MixerView['lfoState']>;
 	/**
 	 * The LFO drawer: `{ slider, chain? }` with an LFO applies it to that slider (where part `chain` uses it, every use
 	 * without one); `{ lfo }` with an LFO changes LFO number `lfo` (`readLfos` order), without one removes it.
@@ -458,7 +449,7 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	};
 }
 
-function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerView' | 'mixerRouting' | 'mixerMidiRoute' | 'mixerMidiDevice' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
+function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerLfos' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
 	return {
 	mixerMessage: (message) => d.mixer.receive(message),
 	mixer: () => d.mixer.current(),
@@ -471,13 +462,7 @@ function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixe
 	mixerTempo: (bpm) => d.mixer.setTempo(bpm),
 	mixerCable: (from, drop) => d.mixer.cable(from, drop),
 	mixerReveal: (chain) => d.mixer.revealChain(chain),
-	mixerView: async (view) => {
-		if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
-		return d.mixer.showView(view);
-	},
-	mixerRouting: () => d.mixer.routingState(),
-	mixerMidiRoute: (chain, to) => d.mixer.edit(to ? { type: 'midiRoute', chain, port: to.port, channel: to.channel } : { type: 'unmidi', chain }),
-	mixerMidiDevice: (port, channel, remove) => d.mixer.device(port, channel, remove),
+	mixerLfos: () => d.mixer.lfoState(),
 	mixerLfo: (target, lfo) => {
 		if ('slider' in target) return lfo ? d.mixer.edit({ type: 'lfo', slider: target.slider, chain: target.chain, lfo }) : Promise.resolve();
 		return d.mixer.edit({ type: 'lfoEdit', index: target.lfo, lfo });

@@ -9,7 +9,6 @@ import { LENGTHS, melodyEdits, type PlayedNote, readMelody, readScale, type Roll
 import type { ClipHap } from '../shared/protocol';
 import { drumEdits, drumsOnGrid, readDrums, setSteps } from '../shared/steps';
 import { lf, lineColumn } from '../shared/sync';
-import { setPage } from './surface';
 
 export interface ClipActions {
 	/** What the engine of the song plays of part `label` (`$#0` for the first `$:`), or undefined when no engine has it. */
@@ -23,6 +22,20 @@ export interface ClipActions {
 	listen(input: string): Promise<string[] | undefined>;
 	/** Render to .mid of one part (its engine label). */
 	renderMidi(document: vscode.TextDocument, label: string): void;
+	/** A place to draw the editor of a part, closing the one that was open: the overlay of the Devices view. */
+	surface(title: string): ClipSurface;
+}
+
+/** Where a clip editor is drawn and how it talks to its page. */
+export interface ClipSurface {
+	post(message: ToClip): void;
+	/** Brings it to the front. */
+	reveal(): void;
+	readonly visible: boolean;
+	onMessage(listener: (message: FromClip) => void): void;
+	/** The editor went: closed by hand, or another part's editor took its place. */
+	onClose(listener: () => void): void;
+	close(): void;
 }
 
 /**
@@ -49,9 +62,9 @@ interface Recording {
 	last?: string;
 }
 
-/** One open tab: a part of a song. */
+/** The open editor: a part of a song. */
 interface ClipTab {
-	panel: vscode.WebviewPanel;
+	surface: ClipSurface;
 	document: vscode.TextDocument;
 	/** The part's label when the tab opened; found again without its mute and solo marks (`laneKey`). */
 	label: string;
@@ -88,7 +101,7 @@ export class ClipEditors {
 	private writing: Promise<unknown> = Promise.resolve();
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
+		context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly actions: ClipActions,
 	) {
@@ -106,7 +119,7 @@ export class ClipEditors {
 				);
 			}),
 			vscode.workspace.onDidCloseTextDocument((document) => {
-				for (const tab of [...this.tabs]) if (tab.document === document) tab.panel.dispose();
+				for (const tab of [...this.tabs]) if (tab.document === document) tab.surface.close();
 			}),
 		);
 	}
@@ -126,16 +139,15 @@ export class ClipEditors {
 				existing.from = from;
 				void this.refresh(existing);
 			}
-			existing.panel.reveal(vscode.ViewColumn.Beside, true);
+			existing.surface.reveal();
 			return true;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.clip', `strdltn::Clip ${source.label || source.name}`, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }, { enableScripts: true, retainContextWhenHidden: true });
-		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
-		const tab: ClipTab = { panel, document, label: source.label, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
+		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
+		const surface = this.actions.surface(source.label || source.name);
+		const tab: ClipTab = { surface, document, label: source.label, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
 		this.tabs.add(tab);
-		setPage(this.context, panel.webview, 'clip');
-		panel.webview.onDidReceiveMessage((message: FromClip) => this.handle(tab, message));
-		panel.onDidDispose(() => {
+		surface.onMessage((message) => void this.handle(tab, message));
+		surface.onClose(() => {
 			this.stopRecording(tab);
 			this.tabs.delete(tab);
 		});
@@ -205,7 +217,7 @@ export class ClipEditors {
 			const text = lf(tab.document.getText());
 			const found = this.find(tab, text);
 			const model = found ? this.model(tab, text, found.chain, found.source) : undefined;
-			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.panel.visible, record: this.recordView(tab) };
+			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recordView(tab) };
 		});
 	}
 
@@ -213,7 +225,7 @@ export class ClipEditors {
 	async show(label: string): Promise<Extract<FromClip, { type: 'state' }> | undefined> {
 		const tab = [...this.tabs].find((t) => laneKey(t.label) === laneKey(label));
 		if (!tab) return undefined;
-		tab.panel.reveal(undefined, true);
+		tab.surface.reveal();
 		tab.state = undefined;
 		for (let i = 0; i < 30 && !tab.state; i++) {
 			this.post(tab, { type: 'report' });
@@ -232,7 +244,7 @@ export class ClipEditors {
 	}
 
 	closeAll(): void {
-		for (const tab of [...this.tabs]) tab.panel.dispose();
+		for (const tab of [...this.tabs]) tab.surface.close();
 	}
 
 	// ---- recording -------------------------------------------------------------------------------------------------
@@ -557,10 +569,9 @@ export class ClipEditors {
 		const text = lf(tab.document.getText());
 		const found = this.find(tab, text);
 		if (!found) {
-			tab.panel.title = `strdltn::Clip ${tab.label} (gone)`;
+			this.post(tab, { type: 'refused', reason: `${tab.label} is gone from the code` });
 			return;
 		}
-		tab.panel.title = `strdltn::Clip ${found.source.label || found.source.name}`;
 		this.post(tab, { type: 'model', model: this.model(tab, text, found.chain, found.source) });
 	}
 
@@ -616,7 +627,7 @@ export class ClipEditors {
 	}
 
 	private post(tab: ClipTab, message: ToClip): void {
-		void tab.panel.webview.postMessage(message);
+		tab.surface.post(message);
 	}
 }
 

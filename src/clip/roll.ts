@@ -9,7 +9,9 @@ import { type ClipHost, clipPosition, toolButton } from './state.ts';
 
 const KEYS = 56;
 const RULER = 20;
-const VEL = 64;
+/** The velocity lane: 64 px, less in a short panel so the notes keep most of the height. */
+const VEL_MAX = 64;
+const VEL_MIN = 28;
 const BLACK = new Set([1, 3, 6, 8, 10]);
 const CHANCES = [1, 0.75, 0.5, 0.25];
 
@@ -119,7 +121,10 @@ export class PianoRoll {
 		return Math.max(1, this.root.clientWidth - KEYS);
 	}
 	private gridH(): number {
-		return Math.max(1, this.root.clientHeight - RULER - VEL);
+		return Math.max(1, this.root.clientHeight - RULER - this.velH());
+	}
+	private velH(): number {
+		return Math.round(Math.max(VEL_MIN, Math.min(VEL_MAX, this.root.clientHeight * 0.22)));
 	}
 	private visibleRows(): number {
 		return Math.max(1, Math.floor(this.gridH() / this.rowH));
@@ -399,7 +404,7 @@ export class PianoRoll {
 		const colors = this.host.colors();
 		const gridBottom = RULER + this.gridH();
 		const top = gridBottom + 1;
-		const laneH = VEL - 10;
+		const laneH = this.velH() - 10;
 		g.fillStyle = colors.border;
 		g.fillRect(0, gridBottom, w, 1);
 		g.fillStyle = colors.dim;
@@ -567,7 +572,7 @@ export class PianoRoll {
 		const drag = this.drag;
 		if (drag?.kind !== 'velocity') return;
 		const top = RULER + this.gridH() + 5;
-		const v = Math.round(Math.max(0.05, Math.min(1, 1 - (y - top) / (VEL - 10))) * 100) / 100;
+		const v = Math.round(Math.max(0.05, Math.min(1, 1 - (y - top) / (this.velH() - 10))) * 100) / 100;
 		for (const i of drag.indices) {
 			const n = this.notes[i];
 			if (n) this.notes[i] = { ...n, velocity: v };

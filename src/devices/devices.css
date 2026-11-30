@@ -12,7 +12,7 @@ html, body {
 	background: transparent;
 	user-select: none;
 }
-#app { height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; height: 100%; display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 [hidden] { display: none !important; }
 
@@ -370,3 +370,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	border: 1px solid var(--strdltn-neutral-soft);
 	--scope-axis: var(--strdltn-neutral-soft);
 }
+
+/* The clip editor over the whole view, as Live's clip view takes the bottom area. */
+.clip-overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	background: var(--vscode-editor-background);
+}
+.clip-overlay-close { position: absolute; top: 6px; right: 8px; z-index: 1; height: 20px; padding: 0 8px; border-radius: 3px; font-size: 11px; background: var(--strdltn-neutral-faint); }
+.clip-overlay .clip-editor .bar { padding-right: 70px; }
+.clip-overlay-close:hover { background: var(--strdltn-neutral-hover); }
+.clip-overlay-body { flex: 1; min-height: 0; }

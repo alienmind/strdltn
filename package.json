@@ -152,11 +152,11 @@
 			},
 			{
 				"command": "strdltn.clip.open",
-				"title": "strdltn: Open Clip Editor (piano roll or step sequencer) of the part at the cursor"
+				"title": "strdltn: Edit notes in Devices (piano roll or step sequencer) of the part at the cursor"
 			},
 			{
 				"command": "strdltn.clip.openLine",
-				"title": "strdltn: Open Clip Editor of this part"
+				"title": "strdltn: Edit notes of this part in Devices"
 			},
 			{
 				"command": "strdltn.editor.find",

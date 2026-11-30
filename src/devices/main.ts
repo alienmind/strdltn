@@ -13,6 +13,7 @@ import {
 	type ParamGroupId,
 	paramGroups,
 } from '../shared/deviceParams.ts';
+import { ClipOverlay } from './clipOverlay.ts';
 import { RackStack } from './stack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
@@ -65,6 +66,8 @@ const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with
 const row = app.appendChild(el('div', 'panels'));
 // The Racks sit first in the row, before the firmware panels: each part's whole chain, of which a firmware is one device.
 const rack = new RackStack(post, () => report());
+// The clip editor of a part, over the whole view while it is open.
+const clip = new ClipOverlay(app, post);
 row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
@@ -130,6 +133,9 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		rack.set(page.only ? [] : message.racks, page.only ? 0 : message.more);
 		empty.hidden = message.racks.length > 0 || devices.length > 0;
 	} else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
+	else if (message.type === 'clipOpen') clip.show(message.title);
+	else if (message.type === 'clip') clip.set(message.message);
+	else if (message.type === 'clipClose') clip.close(false);
 	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
 });
 

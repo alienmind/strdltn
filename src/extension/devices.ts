@@ -6,6 +6,7 @@ import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
 import { setPage } from './surface';
+import { ClipSlot } from './clipSlot';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
 interface Page {
@@ -39,6 +40,12 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	lastSlider?: { name: string; line: string } | { error: string };
 	/** The Rack of the selected part, drawn in the view's page (not in a device's tab). */
 	private rack?: RackHost;
+	/** The clip editor drawn over the Racks. */
+	readonly clip = new ClipSlot(
+		(message) => this.postView(message),
+		() => this.visible,
+		() => void vscode.commands.executeCommand('strdltn.devices.focus'),
+	);
 
 	setRack(rack: RackHost): void {
 		this.rack = rack;
@@ -197,7 +204,14 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			case 'ready':
 				this.sendPage(page);
 				void page.webview.postMessage({ type: 'devices', devices: this.all() } satisfies ToDevices);
-				if (!page.only) this.rack?.pageReady();
+				if (!page.only) {
+					this.rack?.pageReady();
+					this.clip.pageReady();
+				}
+				return;
+			case 'clip':
+			case 'clipClosed':
+				this.clip.fromPage(message);
 				return;
 			case 'rackKnob':
 			case 'rackPin':

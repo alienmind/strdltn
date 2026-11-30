@@ -112,3 +112,27 @@ export function buildColorEdit(
 	}
 	return { from: lineStart, to: lineStart, insert: `${indent}// @color ${token}\n` };
 }
+
+/**
+ * A computed CSS color as red, green, blue (0 to 255) and alpha (0 to 1): `#rrggbb`, `rgb(...)`, `rgba(...)`, or
+ * `color(srgb r g b)`, which is what the browser gives for a computed `color-mix()`. Anything else reads as grey.
+ */
+export function parseCssColor(color: string): [number, number, number, number] {
+	const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
+	if (hex) return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16), 1];
+	const numbers = (color.match(/[\d.]+/g) ?? []).map(Number);
+	if (color.startsWith('color(')) {
+		const [r = 0.5, g = 0.5, b = 0.5, a = 1] = numbers;
+		return [r * 255, g * 255, b * 255, a];
+	}
+	const [r = 128, g = 128, b = 128, a = 1] = numbers;
+	return [r, g, b, a];
+}
+
+/** `a` laid over `b` by `amount` (0 to 1), as `color-mix(in srgb, a amount, b)`. A canvas cannot use `color-mix` itself. */
+export function mixColors(a: string, b: string, amount: number): string {
+	const x = parseCssColor(a);
+	const y = parseCssColor(b);
+	const channel = (i: 0 | 1 | 2) => Math.round(x[i] * amount + y[i] * (1 - amount));
+	return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
+}

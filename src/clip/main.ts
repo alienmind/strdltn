@@ -14,6 +14,8 @@ import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_C
 import { euclid } from '../shared/euclid.ts';
 import { el, svgEl, vscodeApi } from '../ui/dom.ts';
 import { createKnob } from '../ui/knob.ts';
+import { cssContext, fitCanvas, roundRect, themeColors } from '../ui/canvas.ts';
+import { mixColors } from '../shared/colors.ts';
 
 const vscode = vscodeApi<FromClip>();
 const post = (message: FromClip) => vscode.postMessage(message);
@@ -69,41 +71,8 @@ const recTools = bar.appendChild(el('div', 'toolbar rec-tools'));
 const readout = bar.appendChild(el('span', 'readout tabular'));
 const message = app.appendChild(el('div', 'message'));
 const body = app.appendChild(el('div', 'body'));
-const probes = app.appendChild(el('div', 'probes'));
 const PROBES = ['bg', 'fg', 'dim', 'bar', 'beat', 'sub', 'shade', 'play', 'solo', 'midi', 'rec', 'keyWhite', 'keyBlack', 'border', 'ghost'] as const;
-const probeEls = Object.fromEntries(PROBES.map((name) => [name, probes.appendChild(el('span', `probe-${name}`))])) as Record<(typeof PROBES)[number], HTMLElement>;
-let colors = readColors();
-setInterval(() => {
-	const next = readColors();
-	if (JSON.stringify(next) !== JSON.stringify(colors)) {
-		colors = next;
-		draw();
-	}
-}, 2000);
-
-function readColors(): Record<(typeof PROBES)[number], string> {
-	return Object.fromEntries(PROBES.map((name) => [name, getComputedStyle(probeEls[name]).color])) as Record<(typeof PROBES)[number], string>;
-}
-
-/** `rgb(...)`, `#rrggbb`, or `color(srgb r g b)` (what a computed `color-mix` gives, 0 to 1) as numbers 0 to 255. */
-function rgb(color: string): [number, number, number, number] {
-	const hex = /^#([0-9a-f]{6})$/i.exec(color);
-	if (hex) return [parseInt(hex[1].slice(0, 2), 16), parseInt(hex[1].slice(2, 4), 16), parseInt(hex[1].slice(4, 6), 16), 1];
-	if (color.startsWith('color(')) {
-		const [r = 0.5, g = 0.5, b = 0.5, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
-		return [r * 255, g * 255, b * 255, a];
-	}
-	const parts = (color.match(/[\d.]+/g) ?? ['128', '128', '128']).map(Number);
-	return [parts[0] ?? 128, parts[1] ?? 128, parts[2] ?? 128, parts[3] ?? 1];
-}
-
-/** `a` over `b` by `t` (0 to 1): the track color mixed into the surface by velocity, as the brief's `color-mix`. */
-function mix(a: string, b: string, t: number): string {
-	const x = rgb(a);
-	const y = rgb(b);
-	const c = (i: number) => Math.round(x[i] * t + y[i] * (1 - t));
-	return `rgb(${c(0)}, ${c(1)}, ${c(2)})`;
-}
+const theme = themeColors(PROBES, app, () => draw());
 
 const track = () => model?.color ?? '#3794ff';
 /** A canvas does not read CSS variables: the theme's font, as the page has it. */
@@ -322,22 +291,12 @@ function noteAt(x: number, y: number, list: number[]): number | undefined {
 	return undefined;
 }
 
-function size(target: HTMLCanvasElement, w: number, h: number): void {
-	const dpr = window.devicePixelRatio || 1;
-	if (target.width !== Math.round(w * dpr) || target.height !== Math.round(h * dpr)) {
-		target.width = Math.round(w * dpr);
-		target.height = Math.round(h * dpr);
-		target.style.width = `${w}px`;
-		target.style.height = `${h}px`;
-	}
-	target.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
 function drawRoll(): void {
 	if (!model?.melody) return;
 	const w = W();
 	const h = H();
-	size(canvas, w, h);
+	fitCanvas(canvas, w, h, true);
+	cssContext(canvas);
 	const g = ctx;
 	g.clearRect(0, 0, w, h);
 	const list = rows();
@@ -353,7 +312,7 @@ function drawRoll(): void {
 	const cycles = model.cycles;
 	const gridBottom = RULER + gridH();
 	// Rows.
-	g.fillStyle = colors.bg;
+	g.fillStyle = theme.current.bg;
 	g.fillRect(KEYS, RULER, w - KEYS, gridH());
 	list.forEach((value, index) => {
 		const y = RULER + (index - scrollRow) * rowH;
@@ -361,12 +320,12 @@ function drawRoll(): void {
 		const pc = degrees() ? 0 : ((value % 12) + 12) % 12;
 		const out = degrees() ? false : BLACK.has(pc);
 		if (out) {
-			g.fillStyle = colors.shade;
+			g.fillStyle = theme.current.shade;
 			g.fillRect(KEYS, y, w - KEYS, rowH);
 		}
 		const root = degrees() ? model!.scaleSteps && ((value % model!.scaleSteps.steps.length) + model!.scaleSteps.steps.length) % model!.scaleSteps.steps.length === 0 : pc === 0;
 		if (root) {
-			g.fillStyle = colors.bar;
+			g.fillStyle = theme.current.bar;
 			g.fillRect(KEYS, y + rowH - 1, w - KEYS, 1);
 		}
 	});
@@ -377,11 +336,11 @@ function drawRoll(): void {
 		const isBar = Math.abs(t - Math.round(t)) < 1e-9;
 		const isBeat = Math.abs(t * 4 - Math.round(t * 4)) < 1e-9;
 		if (!isBar && !isBeat && gridW() / (cycles * snap) < 6) continue;
-		g.fillStyle = isBar ? colors.bar : isBeat ? colors.beat : colors.sub;
+		g.fillStyle = isBar ? theme.current.bar : isBeat ? theme.current.beat : theme.current.sub;
 		g.fillRect(x, RULER, 1, gridH());
 	}
 	// Ghosts: what the engine plays that the string does not hold.
-	g.strokeStyle = colors.ghost;
+	g.strokeStyle = theme.current.ghost;
 	g.lineWidth = 1;
 	for (const p of ghosts()) {
 		const y = yOfRow(p.row, list);
@@ -398,14 +357,14 @@ function drawRoll(): void {
 		if (y === undefined) return;
 		const x = xOf(n.start);
 		const nw = Math.max(3, xOf(n.start + n.length) - x - 1);
-		g.fillStyle = mix(track(), colors.bg, 0.35 + 0.65 * Math.max(0, Math.min(1, n.velocity)));
+		g.fillStyle = mixColors(track(), theme.current.bg, 0.35 + 0.65 * Math.max(0, Math.min(1, n.velocity)));
 		roundRect(g, x + 0.5, y + 1, nw, rowH - 2, 2);
 		g.fill();
-		g.strokeStyle = selected.has(i) ? colors.solo : mix('#000000', track(), 0.35);
+		g.strokeStyle = selected.has(i) ? theme.current.solo : mixColors('#000000', track(), 0.35);
 		g.lineWidth = selected.has(i) ? 1.5 : 1;
 		g.stroke();
 		if (n.chance < 1) {
-			g.fillStyle = colors.fg;
+			g.fillStyle = theme.current.fg;
 			g.beginPath();
 			g.moveTo(x + 1, y + 1);
 			g.lineTo(x + 5, y + 1);
@@ -423,10 +382,10 @@ function drawRoll(): void {
 		const y = yOfRow(Math.round(n.pitch), list);
 		if (y === undefined) continue;
 		const x = xOf(n.start);
-		g.fillStyle = mix(colors.midi, colors.bg, 0.4 + 0.6 * n.velocity);
+		g.fillStyle = mixColors(theme.current.midi, theme.current.bg, 0.4 + 0.6 * n.velocity);
 		roundRect(g, x + 0.5, y + 1, Math.max(3, xOf(n.start + n.length) - x - 1), rowH - 2, 2);
 		g.fill();
-		g.strokeStyle = colors.rec;
+		g.strokeStyle = theme.current.rec;
 		g.lineWidth = 1.5;
 		g.stroke();
 	}
@@ -437,13 +396,13 @@ function drawRoll(): void {
 		if (y + rowH < RULER || y > gridBottom) return;
 		const pc = ((value % 12) + 12) % 12;
 		const black = !degrees() && BLACK.has(pc);
-		g.fillStyle = colors.keyWhite;
+		g.fillStyle = theme.current.keyWhite;
 		g.fillRect(0, y, KEYS - 1, rowH);
 		if (black) {
-			g.fillStyle = colors.keyBlack;
+			g.fillStyle = theme.current.keyBlack;
 			g.fillRect(0, y, 34, rowH);
 		}
-		g.fillStyle = colors.border;
+		g.fillStyle = theme.current.border;
 		g.fillRect(0, y + rowH - 1, KEYS - 1, 1);
 		if (notes.some((n) => Math.round(n.pitch) === value)) {
 			g.fillStyle = track();
@@ -451,17 +410,17 @@ function drawRoll(): void {
 		}
 		const label = degrees() || pc === 0 || fold;
 		if (label && rowH >= 9) {
-			g.fillStyle = black ? colors.keyWhite : colors.keyBlack;
+			g.fillStyle = black ? theme.current.keyWhite : theme.current.keyBlack;
 			g.font = `9.5px ${FONT}`;
 			g.fillText(rowLabel(value), black ? 37 : 3, y + rowH - 3);
 		}
 	});
-	g.fillStyle = colors.bg;
+	g.fillStyle = theme.current.bg;
 	g.fillRect(0, gridBottom, w, h - gridBottom);
 	// Ruler.
-	g.fillStyle = colors.shade;
+	g.fillStyle = theme.current.shade;
 	g.fillRect(0, 0, w, RULER);
-	g.fillStyle = colors.fg;
+	g.fillStyle = theme.current.fg;
 	g.font = `10px ${FONT}`;
 	for (let b = 0; b < cycles; b++) {
 		const x = Math.round(xOf(b));
@@ -471,9 +430,9 @@ function drawRoll(): void {
 	}
 	// Velocity lane.
 	const top = gridBottom + 1;
-	g.fillStyle = colors.border;
+	g.fillStyle = theme.current.border;
 	g.fillRect(0, gridBottom, w, 1);
-	g.fillStyle = colors.dim;
+	g.fillStyle = theme.current.dim;
 	g.font = `10px ${FONT}`;
 	g.fillText('Velocity', 6, top + 14);
 	const laneH = VEL - 10;
@@ -481,14 +440,14 @@ function drawRoll(): void {
 		const x = Math.round(xOf(n.start)) + 0.5;
 		const v = Math.max(0, Math.min(1, n.velocity));
 		const y = top + 4 + laneH * (1 - v);
-		const color = mix(track(), colors.bg, 0.35 + 0.65 * v);
+		const color = mixColors(track(), theme.current.bg, 0.35 + 0.65 * v);
 		g.strokeStyle = color;
 		g.lineWidth = 1;
 		g.beginPath();
 		g.moveTo(x, top + 4 + laneH);
 		g.lineTo(x, y);
 		g.stroke();
-		g.fillStyle = selected.has(i) ? colors.solo : color;
+		g.fillStyle = selected.has(i) ? theme.current.solo : color;
 		g.beginPath();
 		g.arc(x, y, 2.5, 0, Math.PI * 2);
 		g.fill();
@@ -497,29 +456,19 @@ function drawRoll(): void {
 	const position = clipPosition();
 	if (position !== undefined) {
 		const x = Math.round(xOf(position)) + 0.5;
-		g.strokeStyle = colors.play;
+		g.strokeStyle = theme.current.play;
 		g.lineWidth = 1;
 		g.beginPath();
 		g.moveTo(x, 0);
 		g.lineTo(x, h);
 		g.stroke();
-		g.fillStyle = colors.play;
+		g.fillStyle = theme.current.play;
 		g.beginPath();
 		g.moveTo(x - 4, 0);
 		g.lineTo(x + 4, 0);
 		g.lineTo(x, 7);
 		g.fill();
 	}
-}
-
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-	g.beginPath();
-	g.moveTo(x + r, y);
-	g.arcTo(x + w, y, x + w, y + h, r);
-	g.arcTo(x + w, y + h, x, y + h, r);
-	g.arcTo(x, y + h, x, y, r);
-	g.arcTo(x, y, x + w, y, r);
-	g.closePath();
 }
 
 type Drag =

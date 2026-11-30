@@ -136,7 +136,6 @@ button:disabled { cursor: default; }
 }
 
 /* Colors the canvas reads (a computed color is a plain rgb()). */
-.probes { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
 .probe-bg { color: var(--strdltn-surface-recessed); }
 .probe-fg { color: var(--vscode-foreground); }
 .probe-dim { color: var(--vscode-descriptionForeground); }

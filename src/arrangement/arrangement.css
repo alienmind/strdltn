@@ -104,7 +104,6 @@ button:disabled { cursor: default; opacity: .35; }
 .timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* Colors the canvas reads with getComputedStyle: one hidden element per color, so theme variables and color-mix resolve. */
-.probes { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
 .probe-bg { color: var(--strdltn-surface-recessed); }
 .probe-raised { color: var(--strdltn-surface-raised); }
 .probe-fg { color: var(--vscode-foreground); }

@@ -9,6 +9,7 @@
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
 import { bandDb, curvePoints, type FilterBand, type FilterSlope, type FilterSpec, formants, freqToUnit, ghostSpecs, unitToFreq } from '../shared/filterCurve.ts';
 import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rack.ts';
+import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 
@@ -440,13 +441,10 @@ export class RackPanel {
 	private drawCurve(): void {
 		const canvas = this.canvas;
 		if (!canvas?.isConnected) return;
-		const ratio = devicePixelRatio || 1;
 		const width = Math.max(1, canvas.clientWidth);
 		const height = Math.max(1, canvas.clientHeight);
-		canvas.width = width * ratio;
-		canvas.height = height * ratio;
-		const g = canvas.getContext('2d')!;
-		g.setTransform(ratio, 0, 0, ratio, 0, 0);
+		fitCanvas(canvas, width, height);
+		const g = cssContext(canvas);
 		g.clearRect(0, 0, width, height);
 		const style = getComputedStyle(canvas);
 		const color = style.color;

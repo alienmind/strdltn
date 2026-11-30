@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildColorEdit, findColorComment, nextUnusedColor, resolveTrackColor, TRACK_PALETTE } from './colors.ts';
+import { buildColorEdit, findColorComment, mixColors, nextUnusedColor, parseCssColor, resolveTrackColor, TRACK_PALETTE } from './colors.ts';
 import { colorEdit, assignMissingColorEdits, readChains } from './chains.ts';
 
 test('resolveTrackColor resolves palette names and hex codes', () => {
@@ -72,4 +72,16 @@ test('assignMissingColorEdits writes // @color only for chains missing an explic
 	assert.equal(out, '// @color sky\n$kick: s("bd*4")\n// @color coral\n$bass: note("c2").s("sawtooth")\n');
 	assert.equal(nextUnusedColor(['#ff6b6b']).name, 'orange');
 	assert.equal(buildColorEdit(code, code.indexOf('$kick'), 'sky'), undefined);
+});
+
+test('a computed CSS color reads in every form the browser gives', () => {
+	assert.deepEqual(parseCssColor('#ff8000'), [255, 128, 0, 1]);
+	assert.deepEqual(parseCssColor('rgba(10, 20, 30, 0.5)'), [10, 20, 30, 0.5]);
+	assert.deepEqual(parseCssColor('color(srgb 1 0 0.5)'), [255, 0, 127.5, 1]);
+	assert.deepEqual(parseCssColor('transparent'), [128, 128, 128, 1]);
+});
+
+test('a mix lays one color over another', () => {
+	assert.equal(mixColors('#ffffff', '#000000', 0.25), 'rgb(64, 64, 64)');
+	assert.equal(mixColors('rgb(255, 0, 0)', 'rgb(0, 0, 255)', 1), 'rgb(255, 0, 0)');
 });

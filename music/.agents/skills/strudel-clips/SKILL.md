@@ -47,8 +47,31 @@ $drums: s("<~@4 B@16>".pickRestart(DRUMS)).bank("RolandTR909")
 - Keep the rest of the song as it is. To add a section, add a run to every part's
   selector, with `~@n` for the parts that rest.
 
+## What is not a note
+
+Settings that change by section (a filter sweep, an echo, a gate) are not clips. Write them as
+an automation curve in place of the value, with the slider it stands for in a comment:
+
+```
+.lpf(arrange([10, "200"], [16, saw.range(200, 300).slow(16)], [78, "600"])/*auto slider(600, 200, 2500)*/)
+```
+
+- Each `[bars, value]` holds a value in double quotes for that many bars, or ramps with
+  `saw.range(from, to).slow(bars)` (the same number of bars). The bars add up to the song's length.
+- The Arrangement shows each curve as an automation lane. It stays on the timeline when clips
+  move, as automation does in Live.
+- A setting shared by many parts can be one constant: `const BUILD_HPF = arrange(...)/*auto BUILD_SWEEP*/`
+  with `const BUILD_SWEEP = slider(...)` declared above it.
+
+A part whose notes are made by code (`n(irand(8).seg(16))`, a `stack`, a function) has no clips.
+Bring it in and out with a curve on `.mask(arrange([26, "0"], [16, "1"], ...)/*auto slider(1, 0, 1)*/)`.
+The Arrangement shows it as read-only clips.
+
+`demo.strudel` is written this way from start to end: read it as the example.
+
 ## Older songs
 
-Some songs (`demo.strudel`) arrange with `const BARS = [...]`, `part(LIST)` and lists like
-`KICK_IN`. They play as they are; do not convert them unless the user asks. The views show
-them but do not edit their clips.
+Some songs arrange with `const BARS = [...]`, a `part(LIST)` helper and lists like `KICK_IN`.
+They play as they are; the views show them but do not edit their clips. To make one editable,
+rewrite it as above (a clip per variation, a curve per changing setting) and check that it
+plays the same.

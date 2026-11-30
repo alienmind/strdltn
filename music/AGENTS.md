@@ -116,7 +116,9 @@ $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
 
 `A@4` plays clip A for 4 bars, `~@4` is 4 bars of silence; every part's runs add up to
 the song's length. The selector must be one `"<...>"`: a bare `"B".pickRestart(BASS)`
-plays only the first bar of a long clip. Read `.agents/skills/strudel-clips/SKILL.md`
+plays only the first bar of a long clip. Settings that change by section (a filter sweep,
+an echo) are automation curves, `arrange([bars, value], ...)/*auto slider(...)*/`, in place of
+the value. `demo.strudel` is written this way. Read `.agents/skills/strudel-clips/SKILL.md`
 before writing song structure.
 
 ## Where to look

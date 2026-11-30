@@ -515,6 +515,34 @@ editor's background, so the syntax colors keep their contrast. The code's `// @c
 - To measure before calling it done: the contrast of the theme's comment color over the tinted background in the
   default dark and light themes (the WCAG ratio should stay above 4.5).
 
+### Step 8: Song data back into the code
+
+The golden rule (`CLAUDE.md`, "Standing instructions"): the code is the song. An audit of the branch found song data
+kept outside it. Each goes back into the song as standard Strudel, or as a comment where Strudel has no form.
+
+| Today | Where | As code |
+|---|---|---|
+| Automation lanes | `<song>.arrangement.json` (`src/extension/automation.ts`) | `arrange()` with one segment per stretch of the curve, in place of the slider, marked as the LFO drawer marks its curves: `.gain(arrange([4, saw.range(0.2, 0.8).slow(4)], [12, "0.8"])/*auto VOL*/)`. `arrange` plays each segment's own first N cycles over its N bars (read in @strudel/core 1.2.6 `pattern.mjs`), so `saw.range(a, b).slow(n)` is one linear ramp and a plain value holds. The curve lasts the song's length, so it loops with it |
+| Macros | `strdltn.index.json` > `songs` | a slider constant per macro, `const BUILDUP = slider(0, 0, 1)`, and each slider it moves written as `BUILDUP.range(min, max)` where the slider was, with `// @macro BUILDUP` above the constant naming the sliders it took (so Remove can put them back) |
+| Snapshots and morph | `strdltn.index.json` > `songs` | `// @snapshot 1 VOL=0.5 CUT=1200` lines at the top of the song; a recall writes those numbers into the sliders (one edit); morph writes the numbers between |
+| MIDI device strips added by hand | the Mixer's memory | goes with step 4 (the Faders view's MIDI mode is removed) |
+
+Recording automation: the sound follows the hand live as today; when Record stops, the lane is written once (one edit),
+its moves reduced to a few segments (the point reduction of `src/shared/automation.ts`, capped so the line stays
+readable). A hand on the fader while the curve plays is Live's override: the slider goes back in place of the curve,
+one edit, and Re-enable writes the curve again. The Arrangement's lanes read the curves from the code and write each
+breakpoint edit back into it. `<song>.arrangement.json` is no longer read or written; an existing file is offered as
+a one-time import into the song, then left alone.
+
+Outside the song, and staying there because they are not the song: view state (Rack card folds, timeline zoom and
+follow, open panels, the Browser's layout), the Library's user index (colors, tags and saved searches of sounds and
+snippets, `strdltn.index.json` without `songs`), caches (packs, previews, the sound list, firmware downloads), exports
+(`.mid`, `.wav`, `.mp3`), tutorial progress, clip launches of the Session grid (performance state, never saved), and a
+firmware's own saved files (`.strdltn/firmware-store/`, the device's memory as on the hardware). Two to decide with the
+maintainer: the master limiter switch (a global setting that changes what the song sounds like here and not on
+strudel.cc), and the `register('knob', ...)` and planned `register('midiin', ...)` lines, which are real code that
+does nothing outside strdltn.
+
 ### Order and size
 
 Build in the order 1, 2, 3, 4, 5, then 6 and 7 (each expected one to two sessions; 6 and 7 do not depend on 1 to 5 and can come first if the maintainer wants them sooner): each step leaves the extension working, steps 1 to 4 use the shared pieces of

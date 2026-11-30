@@ -1,0 +1,50 @@
+/* The context menu of src/ui/menu.ts, in the colors of VS Code's own menus. */
+.menu {
+	position: fixed;
+	z-index: 30;
+	display: flex;
+	flex-direction: column;
+	min-width: 160px;
+	max-height: 70vh;
+	padding: 4px;
+	overflow-y: auto;
+	border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+	border-radius: 5px;
+	color: var(--vscode-menu-foreground, var(--vscode-foreground));
+	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, #252526));
+	box-shadow: 0 6px 20px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.45));
+}
+.menu-item {
+	padding: 4px 8px;
+	border: 0;
+	border-radius: 3px;
+	font: inherit;
+	font-size: 11.5px;
+	text-align: left;
+	white-space: nowrap;
+	color: inherit;
+	background: none;
+	cursor: pointer;
+}
+.menu-item:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+	color: var(--vscode-menu-selectionForeground, inherit);
+	background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+	outline: none;
+}
+.menu-sep {
+	height: 1px;
+	margin: 3px 4px;
+	background: var(--vscode-menu-separatorBackground, rgba(128, 128, 128, 0.25));
+}
+.menu-head {
+	padding: 4px 8px 2px;
+	font-size: 10px;
+	font-weight: 700;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}

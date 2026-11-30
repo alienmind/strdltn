@@ -16,6 +16,7 @@ import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
 import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
+import { placeAt } from '../ui/popover.ts';
 
 const vscode = vscodeApi<FromBrowser>();
 const post = (message: FromBrowser) => vscode.postMessage(message);
@@ -1492,9 +1493,7 @@ function openMenu(event: MouseEvent, entries: MenuEntry[]): void {
 			});
 		}
 	}
-	const box = menu.getBoundingClientRect();
-	menu.style.left = `${Math.min(event.clientX, window.innerWidth - box.width - 4)}px`;
-	menu.style.top = `${Math.min(event.clientY, window.innerHeight - box.height - 4)}px`;
+	placeAt(menu, event.clientX, event.clientY);
 }
 
 function closeMenu(): void {

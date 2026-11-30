@@ -214,38 +214,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 
-/* Right-click context menu for knobs */
-.knob-menu {
-	position: fixed;
-	z-index: 9999;
-	min-width: 170px;
-	padding: 4px;
-	border-radius: 5px;
-	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, #252526));
-	color: var(--vscode-menu-foreground, var(--vscode-foreground));
-	border: 1px solid var(--vscode-menu-border, rgba(128, 128, 128, 0.35));
-	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-.knob-menu-item {
-	text-align: left;
-	padding: 4px 8px;
-	border-radius: 3px;
-	font-size: 11.5px;
-	white-space: nowrap;
-}
-.knob-menu-item:hover {
-	background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
-	color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
-}
-.knob-menu-sep {
-	height: 1px;
-	margin: 2px 4px;
-	background: var(--vscode-menu-separatorBackground, rgba(128, 128, 128, 0.25));
-}
-
 /* Header buttons on the right; the note shows on a panel that is in a tab. */
 .panel header .gap { flex: 1; }
 .panel header .note { display: none; color: var(--vscode-descriptionForeground); font-size: 11px; }
@@ -345,8 +313,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.rack-add-pop { max-height: 70vh; overflow-y: auto; }
-.rack-add-head { padding: 4px 8px 2px; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
 
 /* The filter curve (UX-8): the response of the part's filters over its spectrum, with a node per filter. */
 .filter-device { min-width: 300px; }

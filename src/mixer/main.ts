@@ -16,7 +16,9 @@ import type { MidiDevice } from '../shared/midiRoutes.ts';
 import type { ScopeFrame } from '../shared/protocol.ts';
 import { type CableSpec, CableLayer } from './cables.ts';
 import { el } from '../ui/dom.ts';
-import { place, post, showMenu, vscode } from './dom.ts';
+import { showMenu } from '../ui/menu.ts';
+import { closePopover, openPopover, placeUnder } from '../ui/popover.ts';
+import { post, vscode } from './dom.ts';
 import { MacroBar, openLfo } from './perform.ts';
 
 interface Saved {
@@ -460,11 +462,9 @@ function flashDevice(key: string): void {
 	flashTimers.set(key, setTimeout(() => led.classList.remove('lit'), 90));
 }
 
-let addPopover: HTMLElement | undefined;
 function openAddDevice(anchor: HTMLElement): void {
-	addPopover?.remove();
-	const pop = document.body.appendChild(el('div', 'popover add-device-pop'));
-	addPopover = pop;
+	const pop = el('div', 'popover add-device-pop');
+	openPopover(pop);
 	pop.appendChild(el('div', 'pop-title', 'Add a MIDI strip'));
 	const portRow = pop.appendChild(el('label', 'lfo-field'));
 	portRow.appendChild(el('span', '', 'Port'));
@@ -483,19 +483,16 @@ function openAddDevice(anchor: HTMLElement): void {
 	const actions = pop.appendChild(el('div', 'pop-actions'));
 	actions.appendChild(el('span', 'spacer'));
 	const cancel = actions.appendChild(el('button', 'tool', 'Cancel'));
-	cancel.addEventListener('click', () => pop.remove());
+	cancel.addEventListener('click', closePopover);
 	const add = actions.appendChild(el('button', 'tool accent', 'Add'));
 	add.addEventListener('click', () => {
 		post({ type: 'midiDevice', port: port.value.trim(), channel: Number(channel.value) });
-		pop.remove();
+		closePopover();
 	});
 	const rect = anchor.getBoundingClientRect();
-	place(pop, { left: rect.left, bottom: rect.bottom, top: rect.top });
+	placeUnder(pop, { left: rect.left, bottom: rect.bottom, top: rect.top });
 	port.focus();
 }
-document.addEventListener('pointerdown', (event) => {
-	if (addPopover?.isConnected && !addPopover.contains(event.target as Node)) addPopover.remove();
-});
 
 // ---- MIDI cable drags -------------------------------------------------------------------
 

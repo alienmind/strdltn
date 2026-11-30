@@ -7,7 +7,9 @@ import { LFO_SHAPES, type Lfo, lfoExpression, lfoValue } from '../shared/lfoShap
 import type { SongPerformance } from '../shared/macros.ts';
 import { el } from '../ui/dom.ts';
 import { createKnob } from '../ui/knob.ts';
-import { closeMenu, place, post, showMenu } from './dom.ts';
+import { showMenu } from '../ui/menu.ts';
+import { closePopover, isOpen, openPopover, placeUnder } from '../ui/popover.ts';
+import { post } from './dom.ts';
 
 /** What the Macro bar needs from the rest of the page. */
 export interface MacroHost {
@@ -29,7 +31,6 @@ export class MacroBar {
 	/** A knob or the morph control is held: a new state from the host waits, so the control is not drawn away. */
 	private held = false;
 	private later = false;
-	private popover?: HTMLElement;
 
 	constructor(private readonly host: MacroHost) {
 		// In Map mode a click on a fader adds its slider to the macro, and does not move it.
@@ -68,11 +69,7 @@ export class MacroBar {
 		});
 		document.addEventListener('keydown', (event) => {
 			if (event.key !== 'Escape') return;
-			this.closePopover();
 			if (this.mapping !== undefined) this.setMapping(undefined);
-		});
-		document.addEventListener('pointerdown', (event) => {
-			if (this.popover && !this.popover.contains(event.target as Node)) this.closePopover();
 		});
 	}
 
@@ -117,11 +114,6 @@ export class MacroBar {
 		this.mapping = macro;
 		this.draw();
 		this.host.changed();
-	}
-
-	private closePopover(): void {
-		this.popover?.remove();
-		this.popover = undefined;
 	}
 
 	private draw(): void {
@@ -243,12 +235,11 @@ export class MacroBar {
 
 	/** The mappings of a macro: each slider's range (min above max turns it the other way), and its name. */
 	private editMappings(i: number, at: { left: number; bottom: number }, focus?: string): void {
-		closeMenu();
-		this.closePopover();
+		closePopover();
 		const macro = this.performance?.macros[i];
 		if (!macro) return;
-		const pop = document.body.appendChild(el('div', 'popover macro-edit'));
-		this.popover = pop;
+		const pop = el('div', 'popover macro-edit');
+		openPopover(pop);
 		const head = pop.appendChild(el('div', 'pop-head'));
 		const name = head.appendChild(el('input', 'pop-name'));
 		name.value = macro.name;
@@ -285,7 +276,7 @@ export class MacroBar {
 				row.remove();
 			});
 		}
-		place(pop, at);
+		placeUnder(pop, at);
 	}
 }
 
@@ -295,15 +286,8 @@ let drawer: HTMLElement | undefined;
 let drawerFrame = 0;
 
 export function closeLfo(): void {
-	cancelAnimationFrame(drawerFrame);
-	drawer?.remove();
-	drawer = undefined;
+	if (isOpen(drawer)) closePopover();
 }
-
-document.addEventListener('pointerdown', (event) => {
-	if (drawer && !drawer.contains(event.target as Node) && !(event.target as Element).closest?.('.menu')) closeLfo();
-});
-document.addEventListener('keydown', (event) => event.key === 'Escape' && closeLfo());
 
 /** The song's cycle now, from the last clock of the engine; undefined while it does not play. */
 export type ClockReader = () => ClockSnapshot | undefined;
@@ -324,11 +308,13 @@ export interface LfoTarget {
  * turn and a playhead on the song's clock. Apply writes it in place of the slider.
  */
 export function openLfo(target: LfoTarget, at: { left: number; bottom: number; top?: number }, clock: ClockReader): void {
-	closeMenu();
-	closeLfo();
 	const lfo: Lfo = { ...target.initial };
-	const pop = document.body.appendChild(el('div', 'popover lfo'));
+	const pop = el('div', 'popover lfo');
 	drawer = pop;
+	openPopover(pop, () => {
+		cancelAnimationFrame(drawerFrame);
+		drawer = undefined;
+	});
 	pop.appendChild(el('div', 'pop-title', `LFO on ${target.title}`));
 	const shapes = pop.appendChild(el('div', 'shapes'));
 	const shapeButtons = LFO_SHAPES.map((shape) => {
@@ -391,7 +377,7 @@ export function openLfo(target: LfoTarget, at: { left: number; bottom: number; t
 		drawerFrame = requestAnimationFrame(frame);
 	}
 	update();
-	place(pop, at);
+	placeUnder(pop, at);
 	frame();
 }
 

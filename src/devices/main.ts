@@ -16,6 +16,7 @@ import {
 import { RackPanel } from './rack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
+import { showMenu } from '../ui/menu.ts';
 
 const vscode = vscodeApi<FromDevices>();
 const post = (message: FromDevices) => vscode.postMessage(message);
@@ -73,49 +74,18 @@ let page: { only?: string; out: string[] } = { out: [] };
 /** The panel that fills the view, by `<engine>/<key>`. */
 let maximized: string | undefined;
 
-// ---- lightweight knob context menu ------------------------------------------------------
-
-let activeMenu: HTMLElement | undefined;
-function closeMenu(): void {
-	activeMenu?.remove();
-	activeMenu = undefined;
-}
-window.addEventListener('pointerdown', (e) => {
-	if (activeMenu && !activeMenu.contains(e.target as Node)) closeMenu();
-});
-window.addEventListener('keydown', (e) => {
-	if (e.key === 'Escape') closeMenu();
-});
-window.addEventListener('blur', closeMenu);
+// ---- knob context menu -------------------------------------------------------------------
 
 function openKnobMenu(event: MouseEvent, knob: ParamKnob, device: { engine: string; key: string }, onReset: () => void): void {
-	event.preventDefault();
-	closeMenu();
-	const menu = document.body.appendChild(el('div', 'knob-menu'));
 	const vp = formatVpSnippet(knob.param, knob.control.value);
-
-	const addItem = (label: string, run: () => void) => {
-		const btn = menu.appendChild(el('button', 'knob-menu-item', label));
-		btn.addEventListener('click', () => {
-			closeMenu();
-			run();
-		});
-	};
-	addItem(`Copy ${vp}`, () => post({ type: 'copyText', text: vp }));
-	// The code changes only through these two: a turned knob changes the sound only (the maintainer, 2026-11-29).
-	// Insert slider writes `const <NAME> = slider(...)` above the part that plays this device and `.vp("<id>", <NAME>)` on it.
-	addItem('Insert slider', () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.control.value }));
-	menu.appendChild(el('div', 'knob-menu-sep'));
-	addItem(`Reset to default (${format(knob.param, knob.param.def)})`, onReset);
-
-	menu.style.left = '0px';
-	menu.style.top = '0px';
-	const rect = menu.getBoundingClientRect();
-	const x = Math.min(event.clientX, Math.max(4, window.innerWidth - rect.width - 6));
-	const y = Math.min(event.clientY, Math.max(4, window.innerHeight - rect.height - 6));
-	menu.style.left = `${x}px`;
-	menu.style.top = `${y}px`;
-	activeMenu = menu;
+	showMenu(event.clientX, event.clientY, [
+		{ label: `Copy ${vp}`, run: () => post({ type: 'copyText', text: vp }) },
+		// The code changes only through these two: a turned knob changes the sound only (the maintainer, 2026-11-29).
+		// Insert slider writes `const <NAME> = slider(...)` above the part that plays this device and `.vp("<id>", <NAME>)` on it.
+		{ label: 'Insert slider', run: () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.control.value }) },
+		'separator',
+		{ label: `Reset to default (${format(knob.param, knob.param.def)})`, run: onReset },
+	]);
 }
 
 /** A knob of a firmware parameter. Each step of a turn goes to the firmware at once; the code does not change. */

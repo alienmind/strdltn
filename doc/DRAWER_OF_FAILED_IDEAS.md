@@ -380,3 +380,13 @@ TypeScript 7.0.2, the native compiler, whose package has no JS API (`require('ty
 undefined, measured). We use oxlint (`pnpm lint`), which parses TypeScript itself and has the rules we need:
 `no-explicit-any`, `no-empty`, `max-lines-per-function`, `max-lines`. Its rules need no type information; that is
 the only thing ESLint would add.
+
+## MIDI devices as strips with cables in the Faders view
+
+Built in 0.7.0 step 5 and dropped on 2026-11-30 in the maintainer's review. A switch `[ ALL | CHAINS | MIDI ]` in the
+Faders view's toolbar showed a strip per MIDI port and channel the song plays to, with a note LED, a channel select and
+a purple input jack; dragging a part's purple jack onto a strip wrote `.midi('Port').midichan(n)`, and `+ device` added
+a strip for a port no part used yet. It worked, but MIDI belongs to the part being made: which port and channel a part
+plays is set on that part, in the Devices view's Rack, as in Ableton Live. The Faders view is for levels, and a second
+mode there was one more thing to read past. The pure logic (`src/shared/midiRoutes.ts`: `readMidiRoutes`,
+`midiRouteEdits`, `unmidiEdits`, `retuneEdits`, `midiDevices`) stays for the Rack's MIDI button.

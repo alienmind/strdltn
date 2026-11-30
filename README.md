@@ -51,9 +51,7 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   stop, it is written into the song as an `arrange()` curve in place of the slider, so it plays
   on strudel.cc too, and it shows as an editable curve under the parts in the Arrangement. Move a
   slider by hand and its curve steps aside (into a comment) until you click Re-enable.
-- **MIDI routing, LFOs and macros in the Faders view**: switch it to MIDI to see a strip per MIDI
-  port and channel the song plays to, with a note LED, and drag a part's purple jack onto a strip
-  to write `.midi('Port').midichan(n)` (pull the cable off to take it out). Right-click a fader for
+- **LFOs and macros in the Faders view**: right-click a fader for
   Modulate (LFO): pick a wave, its rate and range, and it replaces the slider with
   `sine.slow(4).range(...)`. Eight macro knobs each turn several sliders at once (a macro is a
   slider in the song that the others read through `.range()`), and eight snapshots store every

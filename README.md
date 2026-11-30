@@ -47,16 +47,17 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   the computer keyboard, A to K) into the part, snapped to the grid, replacing or overdubbing.
   Render to `.mid` writes the song or one part as a MIDI file for any DAW.
 - **Automation**: arm Record Automation (the empty red circle in Music Controls) and every move
-  of a slider while the song plays (in the code, on a fader, on a MIDI knob) is recorded. It plays
-  back on its own, shows as an editable curve under the parts in the Arrangement, and is kept in
-  `<song>.arrangement.json` beside the song, which stays plain Strudel. Move a slider by hand and
-  its lane steps aside until you click Re-enable.
+  of a slider while the song plays (in the code, on a fader, on a MIDI knob) is recorded. When you
+  stop, it is written into the song as an `arrange()` curve in place of the slider, so it plays
+  on strudel.cc too, and it shows as an editable curve under the parts in the Arrangement. Move a
+  slider by hand and its curve steps aside (into a comment) until you click Re-enable.
 - **MIDI routing, LFOs and macros in the Faders view**: switch it to MIDI to see a strip per MIDI
   port and channel the song plays to, with a note LED, and drag a part's purple jack onto a strip
   to write `.midi('Port').midichan(n)` (pull the cable off to take it out). Right-click a fader for
   Modulate (LFO): pick a wave, its rate and range, and it replaces the slider with
-  `sine.slow(4).range(...)`. Eight macro knobs each turn several sliders at once, and eight
-  snapshots store every slider of the song to recall or morph toward.
+  `sine.slow(4).range(...)`. Eight macro knobs each turn several sliders at once (a macro is a
+  slider in the song that the others read through `.range()`), and eight snapshots store every
+  slider of the song, as `// @snapshot` lines, to recall or morph toward.
 - **Effect rack and filter curve**: the Devices view shows a Rack for the part you clicked in the
   Faders view or put the cursor on: its pattern effects (fast, rev, euclid...) in code order, to
   drag into a new order, then the sound, then its audio effects in the order the engine plays

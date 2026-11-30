@@ -205,7 +205,8 @@ here is built. The piano roll itself stays as it is: the maintainer likes it.
 
 ### What the code looks like today
 
-Read these before a step. Line numbers are of commit `c4afd78`.
+Read these before a step. Line numbers are of commit `c4afd78`. Read "Code standards" in `CLAUDE.md` first: every step
+follows it, and a new knob, popover or canvas helper comes from `src/ui/` (step 0), never from a copy.
 
 | Part | Where | What to know |
 |---|---|---|
@@ -224,6 +225,90 @@ Read these before a step. Line numbers are of commit `c4afd78`.
 | MIDI input | `src/extension/midi.ts` (`midiListen`), protocol `midiIn` with raw bytes | Used by recording into a clip |
 | Scope data | `ScopeFrame` in `src/shared/protocol.ts:176` | Carries `level` and `peak` only. NO wave form. The waves of the Faders strips are drawn from the level history |
 | One-shot sound | Protocol `preview` (`src/shared/protocol.ts:85`), sent by `src/extension/session.ts:194` | Plays a sound by name in the engine. To check: whether it takes a bank |
+
+### Review of the branch (2026-11-30)
+
+The maintainer asked for a review of what the branch added (104 files of `src`, 26343 lines added against `main`),
+for standards, reuse and structure. Read by search and by sampling, not line by line. What is good and what is not:
+
+**Good.** The logic of every new feature is a pure module in `src/shared/` with unit tests (44 test files for 56
+modules, 354 tests; `steps.ts`, `pianoroll.ts` and `euclid.ts` are covered through `clip.test.ts`, `midiRecord.test.ts`
+and `mini.test.ts`). The messages between host and pages are typed unions. Comments say why. Only 13
+`@ts-ignore`/`eslint-disable` lines and 3 TODO markers in the whole of `src`.
+
+**Not good: the pages do not share anything.** Each view was written as if it were the only one.
+
+| Finding | Count | Where |
+|---|---|---|
+| `el()` DOM helper written again | 11 copies | `src/arrangement/main.ts`, `browser/main.ts`, `browser/waveform.ts`, `clip/main.ts`, `devices/main.ts`, `devices/rack.ts`, `gallery/main.ts`, `mixer/dom.ts`, `screen/main.ts`, `webview/tutorial.ts`, `welcome/main.ts` |
+| Rotary knob written again | 4 | `src/devices/knobs.ts` (`knobSvg`, `drawKnob`, the only shared one, used by 2 files), `src/mixer/perform.ts:23` (its own `knobSvg`), `src/clip/main.ts:814` (`knob()` with its own `arc()`), and the drag, wheel, double-click and Shift logic repeated in `src/devices/rack.ts:317-356` and `src/devices/main.ts` |
+| Canvas helpers written again | 2 each | `roundRect`, `readColors` with `PROBES`, `size(target, w, h)` in `src/arrangement/main.ts` and `src/clip/main.ts`; `devicePixelRatio` set-up in 6 files |
+| Popover placed inside the window | 5 | `src/devices/rack.ts` (2), `src/mixer/dom.ts` (2), `src/browser/main.ts` |
+| `acquireVsCodeApi` + `post` set-up | 9 | every page |
+| Color literals in views | 250+ hex and `rgba()` in the CSS files, 10 hex strings in view code | `src/devices/devices.css` has 57 literals and 8 uses of a `--strdltn` token; `mixer.css` 94 and 61 |
+| Module-level `let` state | 23, 29, 22, 42 | `src/clip/main.ts`, `src/arrangement/main.ts`, `src/mixer/main.ts`, `src/webview/main.ts`. This is why the clip editor cannot be mounted inside the Devices view without a rewrite (step 2) |
+
+**Not good: three files hold too much.**
+
+| File | Lines | Problem |
+|---|---|---|
+| `src/extension/extension.ts` | 1844 | `activate()` is ONE function of 1536 lines (308 to 1844) with 44 `registerCommand` calls and the whole test API inside it. Nothing in it can be tested alone |
+| `src/webview/main.ts` | 2366 | The engine page: editor, gutter, scheduler hooks, meters, spectrum, scene launch, clip sampling, MIDI, tutorial hooks in one module with 42 `let` and 31 `any` |
+| `src/test/m0.ts` | 2103 | Every step of the integration test in one file |
+
+**Smaller.** `tsconfig.json` is strict but has no `noUncheckedIndexedAccess`. There is no linter and no formatter, so
+nothing checks any of this. `src/shared/gmDrums.ts` and `src/shared/lfoShape.ts` have no test. 12 places drop an
+error without a word. The test API is inconsistent (the handover lists it: `tutorialOpen` returns a string where
+`tutorialVerify` wants a `vscode.Uri`, a firmware id where the others take a copy key, a chain index where the others
+take a name).
+
+**Verdict.** The domain layer is sound and can be trusted. The view layer works but was built by copying, and the
+redesign below would copy more (a knob in the Euclid card, a popover for MIDI, a canvas for the scope). So the
+redesign starts with step 0.
+
+### Step 0: Shared view pieces, before any redesign
+
+No behavior changes in this step. `pnpm test:unit` and one `pnpm test:quick` must give the same results before and
+after. One commit per piece, so a regression is found by bisecting.
+
+1. **`src/ui/`**, a new folder for code that runs in a page and is shared by pages:
+   - `dom.ts`: `el()`, `svgEl()`, and `connect<To, From>()` that wraps `acquireVsCodeApi` and returns a typed `post`
+     and `onMessage`. Replace the 11 copies of `el`.
+   - `knob.ts`: ONE knob. `createKnob({ min, max, value, def, log?, step?, values?, live?, onMove, onEnd, menu? })`
+     returns `{ root, set(value), setEnabled(on) }`. It owns the arc drawing (from `src/devices/knobs.ts`), the drag
+     with Shift for fine, the wheel with its 150 ms write pause, the double click for the default and the context
+     menu hook. `toNorm` and `fromNorm` of `src/devices/rack.ts:41-50` move to `src/shared/knobMath.ts` with a unit
+     test. Replace the knobs of the Rack, the firmware panels, the macro bar and the Euclid ring. Step 4's map mode
+     then has one place to add its purple outline and badge.
+   - `canvas.ts`: `fitCanvas(canvas)` (the `devicePixelRatio` set-up), `roundRect`, `themeColors(probes)`.
+   - `popover.ts`: `openPopover(anchor | point, content)` that keeps it inside the window and closes on an outside
+     click or Esc. Replace the 5 placements.
+2. **Tokens.** For every color literal in `devices.css`, `clip.css` and `arrangement.css` (the views the redesign
+   touches): use the token of `src/shared/tokens.css` when one exists, add one when the color is used in two places,
+   leave a literal only with a comment that says why. The cyan and amber of the filter nodes (`--rack-hpf`,
+   `--rack-bpf`) become tokens. `mixer.css` and `browser.css` are done when they are next touched, not now.
+3. **The clip page as a mountable piece.** Turn `src/clip/main.ts` into
+   `mountClipEditor(root, post): { set(message), dispose() }` with its 23 `let` as fields of one object. The clip tab
+   keeps working through it until step 2 removes the tab. This is the first half of step 2, done here because it
+   changes no behavior and can be tested on the tab that exists.
+4. **`extension.ts`.** Do not rewrite it. Take out two things only: the test API (`StrdltnApi` and its body, about a
+   third of the file) into `src/extension/api.ts` as `createApi(deps)`, and the command registrations into
+   `src/extension/commands.ts` as `registerCommands(context, deps)`. `activate()` then wires parts together. The
+   file is CRLF: check `git ls-files --eol` and the diff size before the commit.
+5. **A linter.** Add ESLint (flat config, `typescript-eslint`) as a dev dependency with a small rule set that checks
+   what `CLAUDE.md` now asks: `no-explicit-any` (off for `src/webview/main.ts` and the `vibe`/`fm1` folders until
+   they are typed), `no-empty` for catch blocks, `max-lines-per-function` 60 and `max-lines` 600 as WARNINGS, so the
+   old files report and do not fail. `pnpm lint` in `package.json`, and in CI after `typecheck`. The starter in
+   `.agents/skills/ub-ts/assets/eslint-template/` is a base to read, not to copy blind. No formatter in this step:
+   one would touch every line of the branch and hide the review.
+6. **`noUncheckedIndexedAccess`.** Try it. Count the errors. Under about 100: fix them in this step. Over: write the
+   number in `doc/TODO.md` and leave it off.
+7. Not in this step, written down in `doc/TODO.md` as later work: splitting `src/webview/main.ts` (it belongs to the
+   engine work DAW-6), splitting `src/test/m0.ts` by step, and making the test API consistent.
+
+Naming trap for step 3: `src/extension/session.ts` already exists and is the engine session of a song (`class
+Session`). The Session VIEW must not take that name. Use `src/extension/sessionGrid.ts` and `src/sessiongrid/` for
+the page, and the class `SessionGridView`.
 
 ### Step 1: Rack layout
 
@@ -394,8 +479,8 @@ Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs 
 
 ### Order and size
 
-Build in the order 1, 2, 3, 4: each step leaves the extension working, and step 2 depends on the card layout of
-step 1. A rough size, expected and not measured: step 1 one session, step 2 two (the clip page refactor is the bulk),
+Build in the order 0, 1, 2, 3, 4: each step leaves the extension working, steps 1 to 4 use the shared pieces of
+step 0 (expected: one to two sessions), and step 2 depends on the card layout of step 1. A rough size, expected and not measured: step 1 one session, step 2 two (the clip page refactor is the bulk),
 step 3 one to two (the per-part launch is the risk), step 4 two. After each step: `pnpm typecheck`,
 `pnpm test:unit`, `pnpm build`, a muted probe of the changed view with a screenshot, the docs, one commit per piece.
 The full `pnpm test:vscode` runs once at the end.

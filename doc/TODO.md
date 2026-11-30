@@ -61,11 +61,13 @@ language of the Faders and Devices views).
 ### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
 
 PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
-questions and the risks, is `doc/NEW_FEATURES.md` section 13. Nothing of it is built: start at step 1.
+questions and the risks, is `doc/NEW_FEATURES.md` section 13. Nothing of it is built: start at step 0. The same section holds the
+review of the branch that step 0 answers.
 
 | Step | What | State |
 |---|---|---|
-| 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Next |
+| 0 | Shared view pieces with no change of behavior: `src/ui/` (one knob, DOM, canvas and popover helpers), color tokens in the three views, the clip page as a mountable piece, the test API and the commands out of `activate()`, ESLint | Next |
+| 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Not started |
 | 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Not started |
 | 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Not started |
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |

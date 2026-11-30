@@ -16,19 +16,19 @@ import {
 	type FromArrangement,
 	type Lane,
 	playsIn,
-	rulerStep,
 	sectionAt,
 	songBars,
 	songPosition,
-	textOn,
 	type ToArrangement,
 	zoomAround,
 } from '../shared/arrangement.ts';
 import { addPoint, type AutomationLaneView, type AutomationView, clampValue, movePoint, type Point, removePoint, snapCycle } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
-import { fitCanvas, pixelRatio, roundRect, themeColors } from '../ui/canvas.ts';
+import { fitCanvas, pixelRatio, themeColors } from '../ui/canvas.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
+import { SessionGrid } from './grid.ts';
+import { drawLayer, drawPlayhead, HIT, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
 
 const vscode = vscodeApi<FromArrangement>();
 const post = (message: FromArrangement) => vscode.postMessage(message);
@@ -44,18 +44,9 @@ interface Saved {
 const saved: Saved = { follow: true, ...((vscode.getState() as Saved | undefined) ?? {}) };
 const keep = () => vscode.setState({ zoom, follow, folded: [...folded], snap } satisfies Saved);
 
-// Heights of the parts of the timeline, in CSS pixels.
-const NUMBERS = 20;
-const SECTIONS = 16;
-const RULER = NUMBERS + SECTIONS;
-const OVERVIEW = 14;
-const LANE = 40;
-const TITLE = 12;
 /** An automation lane, open and folded (name and LED in one row, the curve thin). */
 const AUTO = 48;
 const AUTO_FOLDED = 20;
-/** How near (CSS pixels) a pointer has to be to a breakpoint to take it. */
-const HIT = 6;
 
 // ---- state ---------------------------------------------------------------------------------------------------------
 
@@ -481,7 +472,8 @@ function paint(): void {
 	if (fitCanvas(canvas, w, h)) layerDirty = true;
 	if (layerDirty) {
 		fitCanvas(layer, w, h);
-		drawLayer(w, h);
+		layerCtx.setTransform(pixelRatio(), 0, 0, pixelRatio(), 0, 0);
+		drawLayer(layerCtx, timelineView(), w, h);
 		layerDirty = false;
 	}
 	const ratio = pixelRatio();
@@ -489,261 +481,31 @@ function paint(): void {
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(layer, 0, 0);
 	ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-	if (at !== undefined) drawPlayhead(at, w, h);
+	if (at !== undefined) drawPlayhead(ctx, timelineView(), at, w, h);
 	headInner.style.transform = `translateY(${-scrollY}px)`;
 	updateReadout(position);
 	if (playing) schedule();
 }
 
-function drawLayer(w: number, h: number): void {
-	const g = layerCtx;
-	const ratio = pixelRatio();
-	g.setTransform(ratio, 0, 0, ratio, 0, 0);
-	g.clearRect(0, 0, w, h);
-	const bars = totalBars();
-	const lanesTop = RULER;
-	const lanesBottom = h - OVERVIEW;
-	const x0 = (bar: number) => bar * zoom - scrollX;
-	const first = Math.max(0, Math.floor(scrollX / zoom));
-	const last = Math.min(bars, Math.ceil((scrollX + w) / zoom));
-	const step = rulerStep(zoom);
-
-	// Lanes background, the alternate shading of bar groups, and the grid.
-	g.fillStyle = theme.current.bg;
-	g.fillRect(0, lanesTop, w, lanesBottom - lanesTop);
-	const group = zoom < 12 ? 4 : 1;
-	g.fillStyle = theme.current.shade;
-	for (let b = first - (first % group); b < last; b += group) if ((b / group) % 2 === 1) g.fillRect(x0(b), lanesTop, group * zoom, lanesBottom - lanesTop);
-	if (zoom >= 24) {
-		g.fillStyle = theme.current.beat;
-		for (let b = first; b < last; b++) for (let beat = 1; beat < 4; beat++) g.fillRect(Math.round(x0(b + beat / 4)), lanesTop, 1, lanesBottom - lanesTop);
-	}
-	g.fillStyle = theme.current.bar;
-	const lineEvery = zoom >= 6 ? 1 : 4;
-	for (let b = first - (first % lineEvery); b <= last; b += lineEvery) g.fillRect(Math.round(x0(b)), lanesTop, 1, lanesBottom - lanesTop);
-
-	// Lane separators and clips, clipped to the lane area.
-	g.save();
-	g.beginPath();
-	g.rect(0, lanesTop, w, lanesBottom - lanesTop);
-	g.clip();
-	tracks.forEach((track, index) => {
-		const top = lanesTop + index * LANE - scrollY;
-		if (top > lanesBottom || top + LANE < lanesTop) return;
-		g.fillStyle = theme.current.border;
-		g.fillRect(0, top + LANE - 1, w, 1);
-		const lane = lanes[index];
-		if (!lane) return;
-		g.globalAlpha = track.muted ? 0.42 : 1;
-		for (const clip of lane.clips) {
-			const x = x0(clip.start);
-			const cw = clip.bars * zoom;
-			if (x > w || x + cw < 0) continue;
-			drawClip(g, track, lane, clip, x, top + 1, Math.max(1, cw - 1), LANE - 3);
-		}
-		g.globalAlpha = 1;
-	});
-	const tops = autoTops();
-	automation.lanes.forEach((lane, i) => {
-		const top = lanesTop + tops[i] - scrollY;
-		const lh = autoHeight(lane);
-		if (top > lanesBottom || top + lh < lanesTop) return;
-		drawAutomation(g, lane, top, lh, w);
-	});
-	// A stronger line where each section starts.
-	g.fillStyle = theme.current.dim;
-	g.globalAlpha = 0.5;
-	for (const section of sections) g.fillRect(Math.round(x0(section.start)), lanesTop, 1, lanesBottom - lanesTop);
-	g.globalAlpha = 1;
-	g.restore();
-
-	// Ruler: bar numbers, then the sections as blocks with their names.
-	g.fillStyle = theme.current.raised;
-	g.fillRect(0, 0, w, RULER);
-	g.fillStyle = theme.current.border;
-	g.fillRect(0, RULER - 1, w, 1);
-	g.font = `10px ${getComputedStyle(document.body).fontFamily}`;
-	g.textBaseline = 'middle';
-	for (let b = first - (first % step); b < last; b += step) {
-		const x = Math.round(x0(b));
-		g.fillStyle = theme.current.bar;
-		g.fillRect(x, NUMBERS - 6, 1, 6);
-		g.fillStyle = theme.current.dim;
-		g.fillText(String(b + 1), x + 3, NUMBERS / 2);
-	}
-	sections.forEach((section) => {
-		const x = x0(section.start) + 1;
-		const sw = section.cycles * zoom - 2;
-		if (x > w || x + sw < 0) return;
-		g.fillStyle = theme.current.section;
-		roundRect(g, x, NUMBERS, Math.max(1, sw), SECTIONS - 2, 3);
-		g.fill();
-		if (sw > 18) {
-			g.save();
-			g.beginPath();
-			g.rect(x, NUMBERS, sw, SECTIONS);
-			g.clip();
-			g.fillStyle = theme.current['section-fg'];
-			g.fillText(section.label, Math.max(x, 0) + 4, NUMBERS + (SECTIONS - 2) / 2);
-			g.restore();
-		}
-	});
-
-	// Overview: the whole song, one mark per clip and lane, the part in view outlined.
-	const oy = h - OVERVIEW;
-	g.fillStyle = theme.current.raised;
-	g.fillRect(0, oy, w, OVERVIEW);
-	if (bars) {
-		const scale = w / bars;
-		const rows = Math.max(1, tracks.length);
-		const pitch = (OVERVIEW - 4) / rows;
-		const rowH = Math.max(1, Math.min(2, pitch));
-		tracks.forEach((track, index) => {
-			g.fillStyle = track.color ?? theme.current.dim;
-			for (const clip of lanes[index]?.clips ?? []) g.fillRect(clip.start * scale, oy + 2 + index * pitch, Math.max(1, clip.bars * scale), rowH);
-		});
-		g.strokeStyle = theme.current.focus;
-		g.lineWidth = 1;
-		g.strokeRect(Math.round((scrollX / zoom) * scale) + 0.5, oy + 0.5, Math.max(4, (w / zoom) * scale) - 1, OVERVIEW - 1);
-	}
-}
-
-/**
- * One automation lane: the area under the curve at 18% of the part's color, the line, and the breakpoints as small
- * caps in the look of the Devices view's knobs (editor background, a ring in the part's color). A lane that is off is
- * drawn dashed at half strength, as Live greys an overridden envelope.
- */
-function drawAutomation(g: CanvasRenderingContext2D, lane: AutomationLaneView, top: number, h: number, w: number): void {
-	const color = lane.color ?? theme.current.dim;
-	g.fillStyle = theme.current.border;
-	g.fillRect(0, top + h - 1, w, 1);
-	const points = pointsOf(lane);
-	if (!points.length) return;
-	const open = !folded.has(lane.key);
-	const x = (cycle: number) => cycle * zoom - scrollX;
-	const y = (value: number) => (open ? valueY(lane, top, h, value) : top + 3 + (1 - (value - lane.min) / (lane.max - lane.min || 1)) * (h - 8));
-	const left = Math.min(0, x(points[0][0]));
-	const right = Math.max(w, x(points[points.length - 1][0]));
-	const path = new Path2D();
-	path.moveTo(left, y(points[0][1]));
-	for (const [cycle, value] of points) path.lineTo(x(cycle), y(value));
-	path.lineTo(right, y(points[points.length - 1][1]));
-	g.save();
-	g.globalAlpha = lane.on && lane.known ? 1 : 0.5;
-	if (open) {
-		const area = new Path2D(path);
-		area.lineTo(right, top + h - 1);
-		area.lineTo(left, top + h - 1);
-		area.closePath();
-		g.globalAlpha *= 0.18;
-		g.fillStyle = color;
-		g.fill(area);
-		g.globalAlpha /= 0.18;
-	}
-	g.strokeStyle = color;
-	g.lineWidth = open ? 1.5 : 1;
-	g.lineJoin = 'round';
-	if (!lane.on) g.setLineDash([4, 3]);
-	g.stroke(path);
-	g.setLineDash([]);
-	if (open) {
-		points.forEach(([cycle, value], i) => {
-			const px = x(cycle);
-			if (px < -HIT || px > w + HIT) return;
-			const picked = selected?.key === lane.key && selected.index === i;
-			g.beginPath();
-			g.arc(px, y(value), 3, 0, Math.PI * 2);
-			g.fillStyle = picked ? color : theme.current.editor;
-			g.fill();
-			g.lineWidth = 1.5;
-			g.strokeStyle = color;
-			g.stroke();
-			if (picked) {
-				// The value in a pill above the point, as the peak hold of the Faders view.
-				const label = String(Math.round(value * 1000) / 1000);
-				g.font = `10px ${getComputedStyle(document.body).fontFamily}`;
-				const tw = g.measureText(label).width + 8;
-				const ly = Math.max(top + 1, y(value) - 18);
-				g.fillStyle = theme.current.raised;
-				roundRect(g, px - tw / 2, ly, tw, 13, 3);
-				g.fill();
-				g.fillStyle = theme.current.fg;
-				g.textBaseline = 'middle';
-				g.fillText(label, px - tw / 2 + 4, ly + 7);
-			}
-		});
-		// The slider's range at the left edge.
-		g.globalAlpha = 0.7;
-		g.fillStyle = theme.current.dim;
-		g.font = `9.5px ${getComputedStyle(document.body).fontFamily}`;
-		g.textBaseline = 'top';
-		g.fillText(String(lane.max), 3, top + 2);
-		g.textBaseline = 'bottom';
-		g.fillText(String(lane.min), 3, top + h - 2);
-	}
-	g.restore();
-}
-
-function drawClip(g: CanvasRenderingContext2D, track: ArrangementTrack, lane: Lane, clip: Lane['clips'][number], x: number, y: number, w: number, h: number): void {
-	const color = track.color ?? theme.current.dim;
-	g.save();
-	roundRect(g, x, y, w, h, 3);
-	g.clip();
-	// The body: the track color at 22% over the lane.
-	g.fillStyle = theme.current.bg;
-	g.fillRect(x, y, w, h);
-	g.globalAlpha *= 0.22;
-	g.fillStyle = color;
-	g.fillRect(x, y, w, h);
-	g.globalAlpha /= 0.22;
-	// The title strip, with the section's name.
-	g.fillStyle = color;
-	g.fillRect(x, y, w, TITLE);
-	if (w > 24) {
-		g.fillStyle = textOn(track.color);
-		g.font = `600 10px ${getComputedStyle(document.body).fontFamily}`;
-		g.textBaseline = 'middle';
-		g.fillText(sections[clip.section]?.label ?? '', x + 4, y + TITLE / 2 + 0.5);
-	}
-	// The preview: notes by pitch for a pitched part, ticks for drums, and the hit density of each bar under them.
-	const top = y + TITLE + 2;
-	const bodyH = h - TITLE - 3;
-	if (bodyH >= 6) {
-		const prev = g.globalAlpha;
-		g.globalAlpha = prev * 0.85;
-		g.fillStyle = color;
-		if (clip.pitched && lane.low !== undefined && lane.high !== undefined) {
-			const range = Math.max(1, lane.high - lane.low);
-			const noteW = Math.max(1.5, Math.min(6, zoom / 16));
-			for (const n of clip.notes) g.fillRect(x + n.x * w, top + (1 - (n.p - lane.low) / range) * (bodyH - 2), noteW, 2);
-		}
-		if (clip.ticks.length && zoom >= 16) {
-			for (const t of clip.ticks) g.fillRect(x + t * w, top + 2, 1.5, bodyH - 4);
-		} else if (!clip.pitched) {
-			const barW = clip.bars ? w / clip.bars : w;
-			clip.density.forEach((d, i) => {
-				const dh = Math.max(1, d * (bodyH - 2));
-				g.fillRect(x + i * barW + 1, top + bodyH - dh, Math.max(1, barW - 2), dh);
-			});
-		}
-		g.globalAlpha = prev;
-	}
-	g.restore();
-}
-
-function drawPlayhead(at: number, w: number, h: number): void {
-	const x = Math.round(at * zoom - scrollX) + 0.5;
-	if (x < 0 || x > w) return;
-	ctx.fillStyle = theme.current.play;
-	ctx.fillRect(x - 0.5, NUMBERS, 1, h - NUMBERS - OVERVIEW);
-	ctx.beginPath();
-	ctx.moveTo(x - 4, NUMBERS - 7);
-	ctx.lineTo(x + 4, NUMBERS - 7);
-	ctx.lineTo(x, NUMBERS);
-	ctx.closePath();
-	ctx.fill();
-	const bars = totalBars();
-	if (bars) ctx.fillRect((at / bars) * w, h - OVERVIEW, 1, OVERVIEW);
+/** What the timeline draws, at this moment. */
+function timelineView(): TimelineView {
+	return {
+		zoom,
+		scrollX,
+		scrollY,
+		tracks,
+		sections,
+		lanes,
+		automation: automation.lanes,
+		autoTops: autoTops(),
+		autoHeight,
+		pointsOf,
+		valueY,
+		folded,
+		...(selected ? { selected } : {}),
+		colors: theme.current,
+		font: getComputedStyle(document.body).fontFamily,
+	};
 }
 
 function updateReadout(position: number | undefined): void {
@@ -761,155 +523,20 @@ new ResizeObserver(() => {
 	invalidate();
 }).observe(timeline);
 
-// ---- session mode: DOM grid ----------------------------------------------------------------------------------------
+// ---- session mode: the grid (grid.ts) ------------------------------------------------------------------------------
 
-const session = app.appendChild(el('div', 'session'));
-session.tabIndex = -1;
-const grid = session.appendChild(el('div', 'grid'));
-let sceneButtons: HTMLButtonElement[] = [];
-let slotCells: HTMLButtonElement[][] = [];
+const sessionGrid = new SessionGrid(post);
+const session = app.appendChild(sessionGrid.root);
+const gridTime = () => ({ position: now(), launches, ...(queued ? { queued } : {}) });
 
-function launch(section: number): void {
-	post({ type: 'launch', section });
-}
-
-/**
- * A cell: as Live's clip launch, the part loops that section from the next bar line and the others go on. The cell
- * that loops already stops it, and so does an empty cell.
- */
-function launchCell(row: number, column: number, filled: boolean): void {
-	const current = launches.get(column);
-	if (!filled || current?.section === row) post({ type: 'launchClip', chain: column });
-	else post({ type: 'launchClip', chain: column, section: row });
-}
-
-/** What column `column` plays at `position`, and what waits: its own launch, else the song's section and scene. */
-function columnState(column: number, scene: number, position: number | undefined): { playing: number; queued?: number; launched: boolean } {
-	const own = launches.get(column);
-	if (!own) return { playing: scene, ...(queued ? { queued: queued.section } : {}), launched: false };
-	if (position !== undefined && position >= own.at) return { playing: own.section ?? -1, launched: true };
-	return { playing: scene, queued: own.section ?? -2, launched: true };
-}
-
-function drawSession(): void {
-	grid.replaceChildren();
-	grid.style.gridTemplateColumns = `${tracks.map(() => 'var(--col)').join(' ')} var(--scenes)`;
-	tracks.forEach((track) => {
-		const title = grid.appendChild(el('div', `title${track.muted ? ' muted' : ''}`, track.name || '(song)'));
-		title.title = track.label;
-		if (track.color) title.style.setProperty('--track-color', track.color);
-	});
-	grid.appendChild(el('div', 'title scenes-title sticky-right', 'Scenes'));
-	slotCells = [];
-	sceneButtons = [];
-	sections.forEach((section, row) => {
-		const cells: HTMLButtonElement[] = [];
-		tracks.forEach((track, column) => {
-			const filled = playsIn(lanes[column], row);
-			const slot = grid.appendChild(el('button', `slot${filled ? ' filled' : ''}${track.muted ? ' muted' : ''}`)) as HTMLButtonElement;
-			if (track.color) {
-				slot.style.setProperty('--track-color', track.color);
-				slot.style.setProperty('--slot-text', textOn(track.color));
-			}
-			if (filled) {
-				slot.appendChild(el('span', 'tri'));
-				slot.appendChild(el('span', 'label', section.label));
-				slot.title = `${track.name} in ${section.label}. Click: ${track.name} alone loops ${section.label} from the next bar, the other parts go on; click again to stop it`;
-			} else slot.title = `${track.name} is silent in ${section.label}. Click: stop ${track.name} at the next bar`;
-			slot.addEventListener('click', () => launchCell(row, column, filled));
-			slot.addEventListener('keydown', (event) => moveFocus(event, row, column));
-			cells.push(slot);
-		});
-		slotCells.push(cells);
-		const scene = grid.appendChild(el('button', 'scene sticky-right')) as HTMLButtonElement;
-		scene.appendChild(el('span', 'tri'));
-		scene.appendChild(el('span', 'num', String(row + 1)));
-		scene.appendChild(el('span', 'label', section.label));
-		scene.appendChild(el('span', 'count'));
-		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next bar`;
-		scene.addEventListener('click', () => launch(row));
-		scene.addEventListener('keydown', (event) => moveFocus(event, row, tracks.length));
-		sceneButtons.push(scene);
-	});
-	tracks.forEach((track, index) => {
-		const status = grid.appendChild(el('div', 'status'));
-		if (!track.label) return;
-		const m = status.appendChild(el('button', `badge m${track.muted ? ' on' : ''}`, 'M'));
-		m.title = 'Mute: the label gets a _';
-		m.addEventListener('click', () => post({ type: 'toggle', chain: index, button: 'mute' }));
-		const s = status.appendChild(el('button', `badge s${track.solo ? ' on' : ''}`, 'S'));
-		s.title = 'Solo: the label gets an S';
-		s.addEventListener('click', () => post({ type: 'toggle', chain: index, button: 'solo' }));
-	});
-	grid.appendChild(el('div', 'status sticky-right'));
-	tickSession();
-}
-
-/** Arrows move between slots and scene buttons, Enter launches (a button does that by itself). */
-function moveFocus(event: KeyboardEvent, row: number, column: number): void {
-	const moves: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-	const move = moves[event.key];
-	if (!move) return;
-	event.preventDefault();
-	const r = Math.min(sections.length - 1, Math.max(0, row + move[0]));
-	const c = Math.min(tracks.length, Math.max(0, column + move[1]));
-	(c === tracks.length ? sceneButtons[r] : slotCells[r]?.[c])?.focus();
-}
-
-/** The playing scene, the queued one with its countdown, and the progress of the playing slots. Each frame while playing. */
-function tickSession(): void {
+/** Each frame while the song plays: the grid's playing cells, countdowns and progress. */
+function sessionLoop(): void {
 	if (mode !== 'session') return;
 	const position = now();
-	const scene = position === undefined ? -1 : sectionAt(sections, position);
 	if (queued && position !== undefined && position > queued.at + 1) queued = undefined;
-	sceneButtons.forEach((button, row) => {
-		button.classList.toggle('playing', row === scene && !launches.size);
-		button.classList.toggle('queued', row === queued?.section);
-	});
-	tracks.forEach((_, column) => {
-		const state = columnState(column, scene, position);
-		slotCells.forEach((cells, row) => {
-			const slot = cells[column];
-			if (!slot) return;
-			const filled = slot.classList.contains('filled');
-			slot.classList.toggle('playing', row === state.playing && filled);
-			slot.classList.toggle('queued', row === state.queued && filled);
-			slot.classList.toggle('launched', row === state.playing && state.launched && filled);
-			if (row !== state.playing || !filled) slot.querySelector('.progress')?.remove();
-			else if (position !== undefined) progressBar(slot, cellProgress(column, row, position));
-		});
-		// A part stopping at the next bar: its column's title blinks.
-		grid.children[column]?.classList.toggle('stopping', state.queued === -2);
-		grid.children[column]?.classList.toggle('stopped', state.launched && state.playing === -1);
-	});
-	sceneButtons.forEach((button, row) => {
-		const count = button.querySelector('.count') as HTMLElement;
-		// Bars and beats until the launch lands, as "1.3": one bar and three beats.
-		if (row === queued?.section && position !== undefined) {
-			const left = Math.max(0, queued.at - position);
-			count.textContent = `${Math.floor(left)}.${Math.min(3, Math.floor((left % 1) * 4))}`;
-		} else count.textContent = '';
-	});
+	sessionGrid.tick(gridTime());
 	updateReadout(position);
-}
-
-/** How far into its loop or section the cell that plays is, 0 to 1. */
-function cellProgress(column: number, row: number, position: number): number {
-	const section = sections[row];
-	if (!section) return 0;
-	const own = launches.get(column);
-	const into = own && position >= own.at ? (position - own.at) % section.cycles : songPosition(position, sections) - section.start;
-	return Math.min(1, Math.max(0, into / section.cycles));
-}
-
-function progressBar(slot: HTMLElement, progress: number): void {
-	const bar = (slot.querySelector('.progress') as HTMLElement | null) ?? slot.appendChild(el('span', 'progress'));
-	bar.style.width = `${progress * 100}%`;
-}
-
-function sessionLoop(): void {
-	tickSession();
-	if (mode === 'session' && (playing || queued)) requestAnimationFrame(sessionLoop);
+	if (playing || queued) requestAnimationFrame(sessionLoop);
 }
 
 // ---- modes, messages, reports --------------------------------------------------------------------------------------
@@ -940,7 +567,7 @@ function render(): void {
 		drawHeads();
 		invalidate();
 	} else {
-		drawSession();
+		sessionGrid.draw({ tracks, sections, lanes }, gridTime());
 		sessionLoop();
 	}
 }

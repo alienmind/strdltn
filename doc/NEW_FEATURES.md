@@ -176,3 +176,58 @@ section writes into the same strings through the same writers (`src/shared/piano
 | **Batch C2 (Mixer & DJ)** | Built: `#6b` stacks. Left: `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
 | **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
 | **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Spikes E1-E5 |
+
+## 13. Devices as the place where a part is made (maintainer's review of 0.7.0 on 2026-11-30)
+
+The maintainer tested 0.7.0 and found the views split in the wrong place: the Rack shows how a part sounds, and a
+separate strdltn::Clip tab shows what it plays. Ableton Live shows both in one device chain. This section is the
+agreed redesign. It is built on `feature/arrangement`, inside 0.7.0, in the steps below. Nothing here is built yet
+unless a step says so.
+
+### Step 1: Rack layout
+
+- Every card of the Rack has the same height. The filter card is no taller than the others.
+- A card with a picture (the filter curve) has its knobs on the left and the picture on the right.
+- A knob that is dragged moves the curve at once, also when the value is a plain number that is only written on
+  mouse-up.
+- The `_scope` card draws the part's live wave form while the song plays (today it says "no knobs").
+- A selection that covers several parts shows one Rack per part, one under the other.
+
+### Step 2: Note generators as the first cards
+
+The strdltn::Clip tabs and the fourth gutter button's own tab go. What they did moves into the first cards of the Rack:
+
+- **Euclid** card, only when the part has a Euclid pattern (`bd(3,8,2)`): folded it shows hits, steps and rotate as
+  text; unfolded it shows the ring and its three knobs.
+- **Drum Rack** card for a drum part: the bank's name (a click lists every drum machine of the sample library and
+  writes `.bank("...")`), and a 4 by 4 grid of pads, one per sound of the part, that plays the sound on a click. The
+  model is the Drum Rack of `../m4l-gugelhupf` (`src/app/drums-sampler`, the maintainer's own code, AGPL-3.0 like this
+  repo). Expand opens the step sequencer.
+- **Notes** card for a melody part: a small picture of the notes. Expand opens the piano roll.
+- Expand draws the step sequencer or the piano roll over the whole Devices panel, with a close button that goes back to
+  the Rack. Not an editor tab. The drawing code of `src/clip/` is reused.
+- The fourth gutter button and a double click on a clip open the Devices tab on that part with the editor expanded.
+- Rec, Overdub, the MIDI input select and Render .mid move to the expanded editor's toolbar.
+
+### Step 3: Arrangement and Session as two tabs
+
+- strdltn::Arrangement keeps the timeline. The Arrangement / Session switch goes.
+- The grid becomes its own panel tab, strdltn::Session.
+- A click on one cell of the grid starts or stops that clip on the next bar line, the other parts go on. This is
+  performance state like automation: the engine keeps "this part plays section N" or "this part is stopped" per part,
+  and the code is not written. A scene button still launches a whole row and clears the per-part state.
+
+### Step 4: MIDI in the Rack
+
+- The `ALL | CHAINS | MIDI` switch, the MIDI device strips and the purple cables leave the Faders view.
+- A **MIDI** button at the left of each Rack opens two choices:
+  - **MIDI out**: a port and a channel, written as `.midi('Port').midichan(n)`. The audio FX cards after it are dimmed,
+    because a part sent to MIDI makes no sound of its own. They are not commented out: Strudel ignores them already.
+  - **MIDI in**: an input port. The part's sound is played from that keyboard (or pads, on the Drum Rack card) while
+    the song plays, and Rec records what is played into the part. Open question: the maintainer asked for the part's
+    own notes to be commented out while MIDI in is on. Expected, not tested: muting the pattern in the engine for that
+    part does the same without touching the code.
+- A global **C** (map controller) button in the Devices toolbar, like the C of the code lines. While it is on, a click
+  on a knob and then a move of a hardware knob maps them; a click on a pad and then a hit on a hardware pad maps the
+  note. A knob on a plain number becomes `slider(v, min, max).knob(cc)` in the code, as Pin as slider does today. Pad
+  notes are kept per song in `strdltn.index.json` beside the macros.

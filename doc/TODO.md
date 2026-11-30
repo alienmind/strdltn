@@ -58,6 +58,19 @@ language of the Faders and Devices views).
 | 7 | UX-7, UX-8, 6b | Built: the Rack in the Devices view (cards of the selected part in the engine's order, knobs on sliders live and on numbers on mouse-up, Pin as slider, bypass as a `/* comment */`, reorder of pattern FX, `+ Add effect`), the filter curve with the part's live spectrum and draggable nodes, and `stack()` parts as group strips with member strips, M and S as `.hush()` ("Rack" under "Devices", "Stacks" under "Mixer" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.rack`) and the manual checks X1-X14. Left: the LFO drawer from a Rack knob (`doc/NEW_FEATURES.md` section 10) |
 | later | DAW-6, DAW-7, 10, 11, 14 | Engine architecture (spikes E1-E5 first), sample pack import, wave editor, the rest of the keybindings |
 
+### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
+
+PR #18 stays open until this is built and tested again. Design: `doc/NEW_FEATURES.md` section 13.
+
+| Step | What | State |
+|---|---|---|
+| 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Next |
+| 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Not started |
+| 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Not started |
+| 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |
+
+Waiting for the maintainer: keep or drop Play and Stop in the editor title bar now that Music Controls has them.
+
 ### Batch B - Interactive Tools & Browser Power Features
 
 | ID | What | Pointer |

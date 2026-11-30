@@ -996,7 +996,7 @@ export async function run(): Promise<void> {
 		// undefined) but still pass the bridge and light the strip's LED. Through the API, as the page sends it: the MIDI
 		// view's strips and cables, a cable dropped and pulled off (the line after each), an LFO applied and removed (the
 		// line after each, and that the song still plays), a macro on both sliders turned, a snapshot stored, the sliders
-		// moved, recalled, and a morph at 50%. The song's entry in strdltn.index.json is taken out again at the end.
+		// moved, recalled, and a morph at 50%, each read back from the song's code. strdltn.index.json must not appear.
 		{
 			const results: Record<string, unknown> = {};
 			steps.macros = results;
@@ -1055,47 +1055,55 @@ export async function run(): Promise<void> {
 				await sleep(1500);
 				results.lfoOff = { line: await lineOf('$synth'), lfos: api.mixerRouting().lfos.length, healthy: healthy() };
 
-				// Macro 1 on VOL and on CUT turned the other way, then turned to a quarter: VOL 0.25, CUT 4000 - 3800 / 4 = 3050.
+				// Macro 1 on VOL and on CUT turned the other way, renamed BUILDUP, then turned to a quarter. All of it is
+				// code: the macro is a slider constant, VOL and CUT read it through `.range()` where the parts used them.
 				results.chainsView = (await api.mixerView('chains'))?.view;
-				api.mixerMacro(0, { map: 0 });
-				api.mixerMacro(0, { map: 1 });
-				api.mixerMacro(0, { key: 'CUT', min: 4000, max: 200 });
-				api.mixerMacro(0, { name: 'BUILDUP' });
-				api.mixerMacro(0, { value: 0.25 });
+				const index = async (key: string) => (await api.mixerPerformance()).keys.indexOf(key);
+				await api.mixerMacro(0, { map: await index('VOL') });
+				await api.mixerMacro(0, { map: await index('CUT') });
+				await api.mixerMacro(0, { key: 'CUT', min: 4000, max: 200 });
+				await api.mixerMacro(0, { name: 'BUILDUP' });
+				await sleep(800);
+				await api.mixerMacro(0, { value: 0.25 });
 				await sleep(1200);
 				const turned = await api.mixerPerformance();
-				results.macro = { values: turned.values, macro: turned.macros[0], lines: (await textLf(file)).split('\n').slice(1, 3) };
+				results.macro = { macro: turned.macros[0], buildup: turned.values.BUILDUP, code: turned.code, healthy: healthy() };
 				results.macroBar = (await api.mixerShow([]))?.macros;
 				await shot('mixer-macros');
+				// The mappings off: VOL and CUT come back where they were.
+				await api.mixerMacro(0, { key: 'VOL', remove: true });
+				await api.mixerMacro(0, { key: 'CUT', remove: true });
+				await sleep(600);
+				results.unmapped = { drums: await lineOf('$drums'), synth: await lineOf('$synth'), mappings: (await api.mixerPerformance()).macros[0].mappings.length };
 
-				// Snapshot 1 with VOL 0.2 and CUT 800; the sliders moved; recalled; moved again; morph 50%: VOL 0.5, CUT 1900.
-				api.mixerSlider(0, '0.2');
-				api.mixerSlider(1, '800');
+				// Snapshot 1 with VOL 0.2 and CUT 800 as a `// @snapshot` line; the sliders moved; recalled; moved again;
+				// morph 50%: VOL 0.5, CUT 1900.
+				const vol = await index('VOL');
+				const cut = await index('CUT');
+				api.mixerSlider(vol, '0.2');
+				api.mixerSlider(cut, '800');
 				await sleep(800);
-				api.mixerSnapshot(0, 'store');
-				api.mixerSlider(0, '0.8');
-				api.mixerSlider(1, '3000');
+				await api.mixerSnapshot(0, 'store');
+				api.mixerSlider(vol, '0.8');
+				api.mixerSlider(cut, '3000');
 				await sleep(800);
 				results.beforeRecall = await values();
-				api.mixerSnapshot(0, 'recall');
+				await api.mixerSnapshot(0, 'recall');
 				await sleep(1000);
-				results.recalled = { values: await values(), lines: (await textLf(file)).split('\n').slice(1, 3) };
-				api.mixerSlider(0, '0.8');
-				api.mixerSlider(1, '3000');
+				results.recalled = await values();
+				api.mixerSlider(vol, '0.8');
+				api.mixerSlider(cut, '3000');
 				await sleep(800);
 				api.mixerMorph(0, 0.5);
 				await sleep(1000);
-				results.morphed = { values: await values(), lines: (await textLf(file)).split('\n').slice(1, 3) };
-				const stored = await api.mixerPerformance();
-				results.stored = stored.stored;
+				results.morphed = await values();
+				results.code = (await api.mixerPerformance()).code;
+				results.indexFileMade = !indexBefore && (await vscode.workspace.fs.stat(indexFile).then(() => true, () => false));
 				results.page = api.mixerRouting().page;
 				results.healthy = healthy();
 			} catch (error) {
 				results.error = String(error);
 			} finally {
-				await api.mixerPerformanceClear().catch(() => undefined);
-				results.storedAfterClear = (await api.mixerPerformance().catch(() => undefined))?.stored ?? null;
-				if (!indexBefore) await vscode.workspace.fs.delete(indexFile).then(undefined, () => undefined);
 				await api.mixerView('chains').catch(() => undefined);
 				await vscode.commands.executeCommand('strdltn.stop');
 				await (await vscode.workspace.openTextDocument(file)).save();

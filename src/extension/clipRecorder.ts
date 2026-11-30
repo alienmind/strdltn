@@ -1,0 +1,227 @@
+// The recording into the open clip editor: armed, a bar of count-in, then the clip's length, from a MIDI input or the
+// keys of the computer; what was heard is written into the clip at the end. See "Recording into a clip" in
+// doc/ARCHITECTURE.md.
+import type * as vscode from 'vscode';
+import type { ClipSource } from '../shared/clip';
+import type { FromClip, RecordView, ToClip } from '../shared/clipView';
+import { drumRowFor, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take } from '../shared/midiRecord';
+import { readMelody, readScale, type RollNote } from '../shared/pianoroll';
+import type { Drums } from '../shared/steps';
+import { lf } from '../shared/sync';
+import type { ClipActions } from './clips';
+import { type ClipTab, RECORD_LATENCY } from './clipTab';
+
+/** What the recorder needs of the clip editors. */
+export interface RecorderHost {
+	readonly output: vscode.OutputChannel;
+	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'listen'>;
+	tabs(): Iterable<ClipTab>;
+	/** The tab's part in the text now. */
+	find(tab: ClipTab, text: string): { chain: number; source: ClipSource } | undefined;
+	cyclesOf(tab: ClipTab, source: ClipSource): number;
+	/** The drums the tab shows now. */
+	drums(tab: ClipTab): Drums | undefined;
+	/** Writes an edit after the writes before it. */
+	write(tab: ClipTab, message: Extract<FromClip, { type: 'notes' | 'drums' }>): Promise<unknown>;
+	post(tab: ClipTab, message: ToClip): void;
+}
+
+export class ClipRecorder {
+	constructor(private readonly host: RecorderHost) {}
+
+	inputs: string[] = [];
+
+	/** The MIDI inputs of the machine changed: the tabs' input lists follow. */
+	setInputs(inputs: string[]): void {
+		this.inputs = inputs;
+		for (const tab of this.host.tabs()) this.sendRecord(tab);
+	}
+
+	/**
+	 * A message from a MIDI input, from a port or injected by the test API (the same path through the MIDI bridge): a
+	 * note on or off for every recording that takes this input. Any channel.
+	 */
+	midiIn(port: string, bytes: number[], at: number): void {
+		const kind = bytes[0] & 0xf0;
+		if (kind !== 0x90 && kind !== 0x80) return;
+		const on = kind === 0x90 && (bytes[2] ?? 0) > 0;
+		for (const tab of this.host.tabs()) {
+			const rec = tab.recording;
+			if (!rec || rec.input === 'keys' || (rec.input !== 'all' && rec.input !== port)) continue;
+			this.take(tab, bytes[1] ?? 0, on ? (bytes[2] ?? 0) : 0, on, at);
+		}
+	}
+
+	/** The song's cycle as heard at `at` (epoch ms), from the engine's last clock; undefined while the song does not play. */
+	private heard(tab: ClipTab, at: number): number | undefined {
+		const clock = tab.clock;
+		if (!clock || !this.host.actions.isPlaying(tab.document)) return undefined;
+		return clock.cycle + ((at - clock.at) / 1000) * clock.cps - RECORD_LATENCY * clock.cps;
+	}
+
+	async arm(tab: ClipTab, message: Extract<FromClip, { type: 'record' }>): Promise<void> {
+		if (!message.on) {
+			if (tab.recording?.phase === 'recording') return this.finishRecording(tab);
+			if (tab.recording) tab.result = 'recording cancelled';
+			this.stopRecording(tab);
+			return this.sendRecord(tab);
+		}
+		if (tab.recording) return;
+		tab.overdub = message.overdub;
+		tab.input = message.input;
+		tab.result = undefined;
+		tab.recording = { overdub: message.overdub, input: message.input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
+		this.sendRecord(tab);
+		if (message.input !== 'keys') {
+			const inputs = await this.host.actions.listen(message.input);
+			if (inputs) this.setInputs(inputs);
+		}
+		if (!this.host.actions.isPlaying(tab.document)) this.host.actions.play(tab.document);
+		this.tick(tab);
+	}
+
+	/** About 20 times a second while armed: the count-in, the end of the recording, and what the tab shows. */
+	private tick(tab: ClipTab): void {
+		const rec = tab.recording;
+		if (!rec) return;
+		const now = this.heard(tab, Date.now());
+		if (now === undefined) return;
+		if (rec.start === undefined) {
+			const { countIn, start } = recordStart(now);
+			rec.countIn = countIn;
+			rec.start = start;
+			rec.end = start + this.recordCycles(tab);
+			this.host.output.appendLine(`clip: ${tab.label}: count-in from cycle ${countIn}, recording from ${start} to ${rec.end}`);
+		}
+		rec.phase = now < rec.countIn! ? 'waiting' : now < rec.start ? 'countIn' : 'recording';
+		if (now >= rec.end!) return void this.finishRecording(tab);
+		const view = this.recordView(tab);
+		const key = JSON.stringify({ ...view, now: undefined, progress: view.progress === undefined ? undefined : Math.round(view.progress * 64) });
+		if (key !== rec.last) {
+			rec.last = key;
+			this.host.post(tab, { type: 'record', view });
+		}
+	}
+
+	/** The cycles a recording takes: the clip's length, one cycle for drums. */
+	private recordCycles(tab: ClipTab): number {
+		const found = this.host.find(tab, lf(tab.document.getText()));
+		return found ? this.host.cyclesOf(tab, found.source) : 1;
+	}
+
+	/** A note on or off, from a MIDI input or a key of the tab. A second note on of a held pitch ends the first. */
+	take(tab: ClipTab, pitch: number, velocity: number, on: boolean, at: number): void {
+		const rec = tab.recording;
+		const cycle = this.heard(tab, at);
+		if (!rec || cycle === undefined) return;
+		const held = rec.held.get(pitch);
+		if (held && held.off === undefined) held.off = cycle;
+		rec.held.delete(pitch);
+		if (on) {
+			const take: Take = { on: cycle, pitch, velocity };
+			rec.held.set(pitch, take);
+			rec.takes.push(take);
+		}
+		this.tick(tab);
+	}
+
+	/** The recorded notes on the clip's grid, in the rows of the piano roll (degrees under a scale). */
+	private recordedNotes(tab: ClipTab, end: number): RollNote[] | { error: string } {
+		const rec = tab.recording;
+		const found = this.host.find(tab, lf(tab.document.getText()));
+		if (!rec || !found || rec.start === undefined) return [];
+		const cycles = this.host.cyclesOf(tab, found.source);
+		const notes = quantizeTakes(rec.takes, { from: tab.from, cycles, snap: rec.snap, start: rec.start, end: Math.max(rec.start, end) });
+		if (found.source.call !== 'n') return notes;
+		// superdough 1.3.0 plays a synth from `note` or `freq` only, so `n` without a scale is a sample number.
+		if (!found.source.scale) return { error: '`n(...)` without `.scale(...)` holds no pitch, so a recording is not written: use `note(...)` or add a scale' };
+		const scale = readScale(found.source.scale);
+		if (!scale || found.source.scalePattern) return { error: `the scale "${found.source.scale}" is not one we can name, so the notes cannot be written as degrees` };
+		return notes.map((n) => ({ ...n, pitch: midiToDegree(n.pitch, scale) }));
+	}
+
+	recordView(tab: ClipTab): RecordView {
+		const rec = tab.recording;
+		const base: RecordView = { phase: 'off', overdub: tab.overdub, input: tab.input, inputs: this.inputs, notes: [], hits: [], octave: tab.octave, ...(tab.result ? { result: tab.result } : {}) };
+		if (!rec) return base;
+		const view: RecordView = { ...base, phase: rec.phase, overdub: rec.overdub, input: rec.input };
+		const now = this.heard(tab, Date.now());
+		if (rec.start === undefined || rec.end === undefined || now === undefined) return view;
+		view.now = Math.round(now * 1000) / 1000;
+		view.start = rec.start;
+		view.end = rec.end;
+		if (rec.phase !== 'recording') view.beats = Math.max(1, Math.ceil((rec.start - now) * 4 - 1e-9));
+		else view.progress = Math.max(0, Math.min(1, (now - rec.start) / (rec.end - rec.start)));
+		const found = this.host.find(tab, lf(tab.document.getText()));
+		if (found?.source.kind === 'drums') {
+			const drums = this.host.drums(tab);
+			const sounds = drums?.rows.map((r) => r.sound) ?? [];
+			const steps = drums?.steps ?? 16;
+			for (const take of rec.takes) {
+				const row = drumRowFor(take.pitch, sounds);
+				if (row === undefined || take.on < rec.start - 0.5 / steps) continue;
+				const step = Math.round((Math.max(rec.start, take.on) - tab.from) * steps);
+				view.hits.push({ row, step: ((step % steps) + steps) % steps });
+			}
+		} else {
+			const notes = this.recordedNotes(tab, now);
+			if (Array.isArray(notes)) view.notes = notes;
+		}
+		return view;
+	}
+
+	stopRecording(tab: ClipTab): void {
+		if (!tab.recording) return;
+		clearInterval(tab.recording.timer);
+		tab.recording = undefined;
+	}
+
+	/** The end of a recording (its length, the Record button, the song stopped): what was heard goes into the line. */
+	async finishRecording(tab: ClipTab): Promise<void> {
+		const rec = tab.recording;
+		if (!rec) return;
+		this.stopRecording(tab);
+		const now = this.heard(tab, Date.now()) ?? rec.end ?? 0;
+		const end = Math.min(rec.end ?? 0, now);
+		const found = this.host.find(tab, lf(tab.document.getText()));
+		let message: Extract<FromClip, { type: 'notes' | 'drums' }> | undefined;
+		let result = 'nothing heard';
+		if (rec.start === undefined || end <= rec.start - 0.5 / rec.snap) result = 'stopped before the recording started';
+		else if (found?.source.kind === 'drums') {
+			const drums = this.host.drums(tab);
+			if (drums) {
+				const next = recordDrums(drums, rec.takes, { from: tab.from, start: rec.start, end }, rec.overdub);
+				const hits = rec.takes.filter((t) => drumRowFor(t.pitch, drums.rows.map((r) => r.sound)) !== undefined).length;
+				if (next !== drums) {
+					message = { type: 'drums', drums: next };
+					result = `${hits} hit${hits === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;
+				} else if (rec.takes.length) result = 'no note matched a row (C1 = the first row, or the GM drum note of a row)';
+			}
+		} else if (found) {
+			tab.recording = rec;
+			const recorded = this.recordedNotes(tab, end);
+			tab.recording = undefined;
+			if (!Array.isArray(recorded)) result = recorded.error;
+			else if (recorded.length) {
+				const cycles = this.host.cyclesOf(tab, found.source);
+				const melody = readMelody(found.source, cycles, tab.from);
+				const existing = 'error' in melody ? [] : melody.notes;
+				const notes = mergeNotes(existing, recorded, rec.overdub);
+				const velocity = !('error' in melody) && melody.velocityWritable && recordedVelocity(rec.overdub ? notes : recorded, found.source.velocity?.kind === 'string');
+				message = { type: 'notes', notes, velocity };
+				result = `${recorded.length} note${recorded.length === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;
+			}
+		}
+		tab.result = result;
+		this.host.output.appendLine(`clip: ${tab.label}: recording ended: ${result}`);
+		if (message) {
+			await this.host.write(tab, message);
+			if (tab.refused) tab.result = `not written: ${tab.refused}`;
+		}
+		this.sendRecord(tab);
+	}
+
+	sendRecord(tab: ClipTab): void {
+		this.host.post(tab, { type: 'record', view: this.recordView(tab) });
+	}
+}

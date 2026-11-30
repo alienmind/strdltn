@@ -3,6 +3,7 @@
 // See "Clip editors" in doc/ARCHITECTURE.md.
 import type { ClipSource } from './clip.ts';
 import type { ClipModel } from './clipView.ts';
+import type { DrumGroup } from './drumScene.ts';
 import { LENGTHS, type PlayedNote, readMelody, readScale } from './pianoroll.ts';
 import { readSongScale, SONG_SCALE } from './songScale.ts';
 import { drumsOnGrid, readDrums, setSteps } from './steps.ts';
@@ -22,13 +23,19 @@ export interface ClipModelInput {
 	rows: string[];
 	/** The step count chosen in the toolbar. */
 	steps?: number;
+	/** The clip tab follows the playing clip. */
+	follow?: boolean;
+	/** Drums: every drum part in the scene of song bar `scene`. */
+	groups?: DrumGroup[];
+	scene?: number;
 }
 
 /** The model, and the drum rows the editor shows now (to keep for the next model). */
 export function buildClipModel(input: ClipModelInput): { model: ClipModel; rows: string[] } {
 	const { source, text, cycles } = input;
 	const notices: string[] = [];
-	if (source.transforms.length) notices.push(`after the string: ${source.transforms.map((t) => `.${t}()`).join(' ')}. The grid edits the string; grey notes are what plays besides`);
+	// A read-only part edits no string: what plays after it is no news.
+	if (source.transforms.length && !source.reason) notices.push(`after the string: ${source.transforms.map((t) => `.${t}()`).join(' ')}. The grid edits the string; grey notes are what plays besides`);
 	const scaleSteps = readScale(source.scale);
 	if (source.call === 'n' && source.scale && !scaleSteps) notices.push(`scale "${source.scale}" is not one we can name: rows show degrees only`);
 	if (source.scalePattern) notices.push('the scale changes (a pattern): rows show degrees only');
@@ -51,6 +58,8 @@ export function buildClipModel(input: ClipModelInput): { model: ClipModel; rows:
 		lengths: [...new Set([...LENGTHS, cycles])].sort((a, b) => a - b),
 		...(input.played ? { played: input.played } : {}),
 		line: input.span ? text.slice(input.span.from, input.span.to) : '',
+		...(source.clips ? { clip: source.clip, clips: source.clips, follow: !!input.follow } : {}),
+		...(input.groups ? { groups: input.groups, scene: input.scene ?? 0 } : {}),
 	};
 	if (source.kind === 'melody') return { model: melodyModel(base, input), rows: input.rows };
 	return drumsModel(base, input);

@@ -1,6 +1,9 @@
-// The step sequencer of a drum part: one row per sound, a step grid, and an Euclid ring for the selected row. DOM and
-// SVG: few cells, and each takes focus and a tooltip. Every change sends the whole new grid to the host, which writes it
-// into the song as one undoable edit.
+// The step sequencer of the drum parts: every drum part of the song as a group of rows (one per sound), each showing
+// the clip it plays in one scene, the part the editor was opened on highlighted, and an Euclid ring for the selected
+// row. DOM and SVG: few cells, and each takes focus and a tooltip. Every change sends the whole new grid of that part
+// to the host, which writes it into the song as one undoable edit; a step of another part makes that part the selected
+// one.
+import type { DrumGroup } from '../shared/drumScene.ts';
 import { euclid } from '../shared/euclid.ts';
 import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
 import { el, svgEl } from '../ui/dom.ts';
@@ -10,6 +13,14 @@ import { type ClipHost, clipPosition, toolButton } from './state.ts';
 const RING = 160;
 const R = 64;
 
+/** A group as drawn: its cells by row, for the playhead and the recording's hits. */
+interface Drawn {
+	steps: number;
+	cells: HTMLElement[][];
+	leds: HTMLElement[];
+	hits: number[][];
+}
+
 export class StepSequencer {
 	readonly root = el('div', 'seq');
 	private readonly grid = this.root.appendChild(el('div', 'grid'));
@@ -18,9 +29,13 @@ export class StepSequencer {
 	private readonly knobs = this.ringPanel.appendChild(el('div', 'knobs'));
 	private readonly ringPill = this.ringPanel.appendChild(el('span', 'pill', 'Euclid'));
 	private needle: SVGLineElement | undefined;
+	/** The selected part's drums, as the last gesture left them. */
 	private drums: Drums | undefined;
-	private selectedRow = 0;
-	private cells: HTMLElement[][] = [];
+	private groups: DrumGroup[] = [];
+	/** The group of the selected part, and the row of the Euclid ring (in any group). */
+	private current = 0;
+	private ring = { group: 0, row: 0 };
+	private drawn: Drawn[] = [];
 	private lastStep = -1;
 
 	constructor(private readonly host: ClipHost) {}
@@ -29,103 +44,160 @@ export class StepSequencer {
 		return this.drums?.steps ?? 16;
 	}
 
-	/** For the test report: rows, steps and the hits of the grid. */
-	counts(): { rows: number; steps: number; hits: number } {
+	/** For the test report: the selected part's rows, steps and hits, and the groups shown. */
+	counts(): { rows: number; steps: number; hits: number; groups: number } {
 		const drums = this.drums;
-		return { rows: drums?.rows.length ?? 0, steps: drums?.steps ?? 0, hits: drums?.rows.reduce((n, r) => n + r.hits.filter((h) => h > 0).length, 0) ?? 0 };
+		return { rows: drums?.rows.length ?? 0, steps: drums?.steps ?? 0, hits: drums?.rows.reduce((n, r) => n + r.hits.filter((h) => h > 0).length, 0) ?? 0, groups: this.groups.length };
 	}
 
 	setModel(): void {
-		const drums = this.host.state.model?.drums;
-		if (!drums) return;
+		const model = this.host.state.model;
+		const drums = model?.drums;
+		if (!model || !drums) return;
+		const before = this.groups[this.current]?.label;
 		this.drums = drums;
-		this.selectedRow = Math.min(this.selectedRow, Math.max(0, drums.rows.length - 1));
+		this.groups = model.groups?.length ? model.groups : [{ chain: -1, label: model.label, name: model.name, color: model.color, bank: model.bank, drums, editable: model.editable, selected: true }];
+		this.current = Math.max(0, this.groups.findIndex((g) => g.selected));
+		// A read-only clip (one that changes from cycle to cycle) shows the scene's cycle, as the other groups do.
+		const own = this.groups[this.current].drums;
+		if (!model.editable && own) this.drums = own;
+		if (this.groups[this.current].label !== before) this.ring = { group: this.current, row: 0 };
+		this.ring.group = Math.min(this.ring.group, this.groups.length - 1);
+		this.ring.row = Math.min(this.ring.row, Math.max(0, (this.drumsOf(this.ring.group)?.rows.length ?? 1) - 1));
 	}
 
-	/** The toolbar's part for drums: the steps a bar. */
+	private drumsOf(group: number): Drums | undefined {
+		return group === this.current ? this.drums : this.groups[group]?.drums;
+	}
+
+	private editable(group: number): boolean {
+		return group === this.current ? !!this.host.state.model?.editable : !!this.groups[group]?.editable;
+	}
+
+	/** The toolbar's part for drums: the steps a bar of the selected part. */
 	tools(): HTMLElement[] {
 		const drums = this.drums;
 		const model = this.host.state.model;
 		if (!drums || !model) return [];
-		return [el('span', 'label', 'Steps'), ...STEP_COUNTS.map((count) => toolButton(String(count), `${count} steps a bar`, count === drums.steps, () => this.commit(setSteps(drums, count)), !model.editable))];
+		const scene = model.scene === undefined || this.groups.length < 2 ? [] : [el('span', 'label scene', `Bar ${model.scene + 1}`)];
+		scene.forEach((label) => (label.title = 'The scene shown: what every drum part plays in this bar of the song'));
+		return [...scene, el('span', 'label', 'Steps'), ...STEP_COUNTS.map((count) => toolButton(String(count), `${count} steps a bar`, count === drums.steps, () => this.commit(this.current, setSteps(drums, count)), !model.editable))];
 	}
 
 	draw(): void {
-		const model = this.host.state.model;
-		const drums = this.drums;
-		if (!model || !drums) return;
+		if (!this.host.state.model || !this.drums) return;
 		this.grid.replaceChildren();
-		this.grid.style.setProperty('--cell', drums.steps > 16 ? '18px' : '22px');
-		this.cells = drums.rows.map((row, r) => this.drawRow(drums, row, r));
-		if (!drums.rows.length) this.grid.appendChild(el('div', 'empty', 'No sounds to show.'));
+		this.drawn = this.groups.map((group, g) => this.drawGroup(group, g));
 		this.markHits();
 		this.drawRing();
 		this.lastStep = -1;
 	}
 
-	private drawRow(drums: Drums, row: Drums['rows'][number], r: number): HTMLElement[] {
-		const model = this.host.state.model;
-		const editable = !!model?.editable;
-		const bank = model?.bank;
-		const line = this.grid.appendChild(el('div', `row${r === this.selectedRow ? ' selected' : ''}`));
+	/** A part: its name and color at the left, its rows at the right; the selected part's group is highlighted. */
+	private drawGroup(group: DrumGroup, g: number): Drawn {
+		const box = this.grid.appendChild(el('div', `part${g === this.current ? ' selected' : ''}`));
+		box.dataset.label = group.label;
+		if (group.color) box.style.setProperty('--track-color', group.color);
+		const head = box.appendChild(el('div', 'part-head'));
+		head.append(el('span', 'part-name', group.label || group.name));
+		if (group.clip) head.append(el('span', 'part-clip', group.clip));
+		head.title = `${group.label || group.name}${group.clip ? `, clip ${group.clip}` : ''}${group.bank ? ` (${group.bank})` : ''}${group.note ? `: ${group.note}` : ''}`;
+		const rows = box.appendChild(el('div', 'part-rows'));
+		const drums = this.drumsOf(g);
+		const drawn: Drawn = { steps: drums?.steps ?? 16, cells: [], leds: [], hits: [] };
+		if (!drums?.rows.length) {
+			rows.appendChild(el('div', 'empty', group.note ?? 'No sounds to show.'));
+			return drawn;
+		}
+		rows.style.setProperty('--cell', drums.steps > 16 ? '18px' : '22px');
+		drums.rows.forEach((row, r) => {
+			const line = this.drawRow(rows, g, drums, row, r);
+			drawn.cells.push(line.cells);
+			drawn.leds.push(line.led);
+			drawn.hits.push(row.hits);
+		});
+		return drawn;
+	}
+
+	private drawRow(parent: HTMLElement, g: number, drums: Drums, row: Drums['rows'][number], r: number): { cells: HTMLElement[]; led: HTMLElement } {
+		const editable = this.editable(g);
+		const line = parent.appendChild(el('div', `row${g === this.ring.group && r === this.ring.row ? ' selected' : ''}`));
 		const head = line.appendChild(el('button', 'head'));
-		head.appendChild(el('span', 'led'));
+		const led = head.appendChild(el('span', 'led'));
 		head.appendChild(el('span', 'sound', row.sound));
-		if (bank) head.appendChild(el('span', 'bank', bank));
-		head.title = `${row.sound}${bank ? ` (${bank})` : ''}: select for the Euclid ring`;
+		head.title = `${row.sound}: select for the Euclid ring`;
 		head.addEventListener('click', () => {
-			this.selectedRow = r;
+			this.ring = { group: g, row: r };
 			this.draw();
 		});
 		const strip = line.appendChild(el('div', 'cells'));
-		return row.hits.map((h, s) => {
+		const cells = row.hits.map((h, s) => {
 			const cell = strip.appendChild(el('button', 'cell'));
 			if (s % 4 === 0 && s) cell.classList.add('group');
 			if (s % Math.max(1, drums.steps / 4) === 0) cell.classList.add('beat');
 			if (h > 0) cell.classList.add('on');
 			if (h > 0 && h < 1) cell.classList.add('chance');
 			cell.style.setProperty('--v', String(h));
+			cell.dataset.step = String(s);
 			cell.title = `${row.sound} step ${s + 1}${h > 0 ? (h < 1 ? `: plays ${Math.round(h * 100)}% of the time` : ': on') : ''}${editable ? '. Click: on/off, right-click: chance' : ''}`;
 			cell.disabled = !editable;
-			cell.addEventListener('click', () => this.commit(toggleStep(drums, r, s)));
+			cell.addEventListener('click', () => this.commit(g, toggleStep(drums, r, s)));
 			cell.addEventListener('contextmenu', (event) => {
 				event.preventDefault();
-				if (editable) this.commit(cycleChance(drums, r, s));
+				if (editable) this.commit(g, cycleChance(drums, r, s));
 			});
 			return cell;
 		});
+		return { cells, led };
 	}
 
-	/** Steps the recording heard, outlined in the grid. */
+	/** Steps the recording heard, outlined in the selected part's grid. */
 	markHits(): void {
-		for (const row of this.cells) for (const cell of row) cell.classList.remove('rec');
-		for (const hit of this.host.state.record.hits) this.cells[hit.row]?.[hit.step]?.classList.add('rec');
+		for (const drawn of this.drawn) for (const row of drawn.cells) for (const cell of row) cell.classList.remove('rec');
+		const cells = this.drawn[this.current]?.cells ?? [];
+		for (const hit of this.host.state.record.hits) cells[hit.row]?.[hit.step]?.classList.add('rec');
 	}
 
-	private commit(next: Drums): void {
-		this.drums = next;
+	/** A gesture on group `g`: the selected part's grid, or another part, which becomes the selected one. */
+	private commit(g: number, next: Drums): void {
 		this.host.state.refused = undefined;
+		const group = this.groups[g];
+		if (g !== this.current && group) {
+			this.groups = this.groups.map((other, i) => ({ ...other, selected: i === g, ...(i === g ? { drums: next } : {}) }));
+			this.current = g;
+			this.ring = { group: g, row: this.ring.group === g ? this.ring.row : 0 };
+			this.drums = next;
+			this.host.refreshBar();
+			this.draw();
+			this.host.post({ type: 'drums', drums: next, part: { label: group.label, ...(group.clip ? { clip: group.clip } : {}) } });
+			return;
+		}
+		this.drums = next;
 		this.host.refreshBar();
 		this.draw();
 		this.host.post({ type: 'drums', drums: next });
 	}
 
-	/** The selected row as dots on a circle, its hits joined by a polygon, and knobs for hits, steps and rotate. */
+	/** The ring's row as dots on a circle, its hits joined by a polygon, and knobs for hits, steps and rotate. */
 	private drawRing(): void {
 		this.ringSvg.replaceChildren();
 		this.knobs.replaceChildren();
-		const drums = this.drums;
-		const row = drums?.rows[this.selectedRow];
+		const { group: g, row: r } = this.ring;
+		const drums = this.drumsOf(g);
+		const row = drums?.rows[r];
+		const color = this.groups[g]?.color;
+		if (color) this.ringPanel.style.setProperty('--track-color', color);
+		else this.ringPanel.style.removeProperty('--track-color');
 		if (!drums || !row) return;
-		const ring = ringOf(drums, this.selectedRow);
+		const ring = ringOf(drums, r);
 		this.ringPill.classList.toggle('on', ring.euclid);
 		this.ringPill.title = ring.euclid ? `Written as ${row.sound}(${ring.k},${ring.n}${ring.r ? `,${ring.r}` : ''})` : 'Plain steps: turn a knob to make it an Euclid rhythm';
 		// A row that is no Euclid rhythm shows its own hits on the whole grid; the knobs then start from its hit count.
 		const plain = !ring.euclid && ring.n === drums.steps && ring.r === 0;
 		this.drawRingShape(plain ? row.hits.map((h) => h > 0) : euclid(ring.k, ring.n, ring.r));
-		const editable = !!this.host.state.model?.editable;
+		const editable = this.editable(g);
 		const sizes = ringSizes(drums.steps);
-		const write = (k: number, n: number, r: number) => this.commit(setEuclid(drums, this.selectedRow, k, n, r));
+		const write = (k: number, n: number, rot: number) => this.commit(g, setEuclid(drums, r, k, n, rot));
 		this.knobs.append(
 			ringKnob('hits', ring.k, range(0, ring.n), (v) => write(v, ring.n, ring.r), editable),
 			// Only step counts that divide the grid: `bd(5,12)` cannot be drawn on 16 steps.
@@ -150,26 +222,25 @@ export class StepSequencer {
 		this.needle.style.display = 'none';
 	}
 
-	/** The current step lights its column, and the ring's needle points at it. */
+	/** The current step lights its column in every group, and the ring's needle points at it. */
 	tick(): void {
-		const drums = this.drums;
-		if (!drums) return;
+		if (!this.drums) return;
 		const position = clipPosition(this.host.state);
-		const stepNow = position === undefined ? -1 : Math.floor(position * drums.steps + 1e-9);
 		if (this.needle) {
 			this.needle.style.display = position === undefined ? 'none' : '';
 			if (position !== undefined) this.needle.setAttribute('transform', `rotate(${position * 360} ${RING / 2} ${RING / 2})`);
 		}
-		if (stepNow === this.lastStep) return;
-		for (const row of this.cells) {
-			row[this.lastStep]?.classList.remove('now');
-			row[stepNow]?.classList.add('now');
+		// Steps of 64ths, so groups of 16 and 32 steps move together.
+		const now = position === undefined ? -1 : Math.floor(position * 64 + 1e-9);
+		if (now === this.lastStep) return;
+		for (const drawn of this.drawn) {
+			const step = now < 0 ? -1 : Math.floor((now * drawn.steps) / 64);
+			drawn.cells.forEach((cells, r) => {
+				cells.forEach((cell, s) => cell.classList.toggle('now', s === step));
+				drawn.leds[r]?.classList.toggle('lit', step >= 0 && (drawn.hits[r]?.[step] ?? 0) > 0);
+			});
 		}
-		drums.rows.forEach((row, r) => {
-			const led = this.grid.children[r]?.querySelector('.led');
-			led?.classList.toggle('lit', stepNow >= 0 && (row.hits[stepNow] ?? 0) > 0);
-		});
-		this.lastStep = stepNow;
+		this.lastStep = now;
 	}
 }
 

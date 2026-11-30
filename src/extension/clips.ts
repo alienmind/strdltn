@@ -5,13 +5,17 @@ import { type ClipSource, readClipSource, type TextEdit } from '../shared/clip';
 import { buildClipModel } from '../shared/clipModel';
 import type { ClipModel, FromClip, RecordView, ToClip } from '../shared/clipView';
 import { type ClockSnapshot } from '../shared/controls';
-import { drumRowFor, KEY_VELOCITY, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take } from '../shared/midiRecord';
-import { melodyEdits, type PlayedNote, readMelody, readScale, type RollNote } from '../shared/pianoroll';
+import { clipEntryAt, drumChains, drumGroups, openingClip, playingClip, sceneBar } from '../shared/drumScene';
+import { KEY_VELOCITY } from '../shared/midiRecord';
+import { partForms } from '../shared/partClips';
+import { melodyEdits, readMelody } from '../shared/pianoroll';
 import type { ClipHap } from '../shared/protocol';
 import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
 import { withSongScale } from '../shared/songScale';
 import { drumEdits } from '../shared/steps';
 import { lf } from '../shared/sync';
+import { ClipRecorder } from './clipRecorder';
+import type { ClipSurface, ClipTab } from './clipTab';
 import { applyEdits } from './textEdits';
 
 export interface ClipActions {
@@ -30,69 +34,7 @@ export interface ClipActions {
 	surface(title: string): ClipSurface;
 }
 
-/** Where a clip editor is drawn and how it talks to its page. */
-export interface ClipSurface {
-	post(message: ToClip): void;
-	/** Brings it to the front. */
-	reveal(): void;
-	readonly visible: boolean;
-	onMessage(listener: (message: FromClip) => void): void;
-	/** The editor went: closed by hand, or another part's editor took its place. */
-	onClose(listener: () => void): void;
-	close(): void;
-}
-
-/**
- * Seconds from the scheduler's clock to the speakers: the cyclist plays a hap `latency` (0.1 s) after its cycle comes
- * up, and the audio output adds its own. A player plays along with what is heard, so a note is placed this much
- * earlier. Expected from reading @strudel/core 1.2.6's cyclist, not measured by ear.
- */
-const RECORD_LATENCY = 0.12;
-
-/** A recording of a tab: armed, counting in, or recording. Song cycles throughout, as heard. */
-interface Recording {
-	overdub: boolean;
-	input: string;
-	snap: number;
-	phase: RecordView['phase'];
-	countIn?: number;
-	start?: number;
-	end?: number;
-	takes: Take[];
-	/** Notes held now, by pitch. */
-	held: Map<number, Take>;
-	timer: ReturnType<typeof setInterval>;
-	/** What the tab was sent last, so a tick sends only a change. */
-	last?: string;
-}
-
-/** The open editor: a part of a song. */
-interface ClipTab {
-	surface: ClipSurface;
-	document: vscode.TextDocument;
-	/** The part's label when the tab opened; found again without its mute and solo marks (`laneKey`). */
-	label: string;
-	/** A part in clip form (src/shared/partClips.ts): the clip the tab edits. */
-	clip?: string;
-	from: number;
-	cycles?: number;
-	played?: PlayedNote[];
-	/** Rows the step sequencer showed, kept while the tab is open: a row whose last hit was clicked off stays. */
-	rows: string[];
-	/** The step count chosen in the toolbar: the string read back is shown on it while its hits fit. */
-	steps?: number;
-	state?: Extract<FromClip, { type: 'state' }>;
-	refused?: string;
-	writes: number;
-	clock?: ClockSnapshot;
-	recording?: Recording;
-	/** Overdub and the input chosen in the toolbar, kept between recordings; the octave of the computer keyboard. */
-	overdub: boolean;
-	input: string;
-	octave: number;
-	/** How the last recording ended, for the toolbar. */
-	result?: string;
-}
+export type { ClipSurface } from './clipTab';
 
 /**
  * strdltn::Clip, an editor tab beside the song for one part: a piano roll for a melody, a step sequencer with an Euclid
@@ -102,15 +44,30 @@ interface ClipTab {
  */
 export class ClipEditors {
 	private readonly tabs = new Set<ClipTab>();
+	/** The model each tab was sent last, as JSON. */
+	private readonly sent = new WeakMap<ClipTab, string>();
 	private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+	/** The last clock of each song's engine, by URI. */
+	private readonly clocks = new Map<string, ClockSnapshot>();
 	/** One write at a time per song: each reads the text the last one left. */
 	private writing: Promise<unknown> = Promise.resolve();
+	private readonly recorder: ClipRecorder;
 
 	constructor(
 		context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly actions: ClipActions,
 	) {
+		this.recorder = new ClipRecorder({
+			output,
+			actions,
+			tabs: () => this.tabs,
+			find: (tab, text) => this.find(tab, text),
+			cyclesOf: (tab, source) => this.cyclesOf(tab, source),
+			drums: (tab) => this.drumsNow(tab),
+			write: (tab, message) => this.queue(() => this.write(tab, message)),
+			post: (tab, message) => this.post(tab, message),
+		});
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (!event.contentChanges.length) return;
@@ -136,7 +93,10 @@ export class ClipEditors {
 	 */
 	open(document: vscode.TextDocument, chain: number, from = 0, clip?: string): boolean {
 		const text = lf(document.getText());
-		const source = readClipSource(text, chain, clip);
+		const source = readClipSource(text, chain, this.openingClip(document, text, chain, clip));
+		// A clip asked for by a double click shows the scene of its bar; else the bar playing now, if any.
+		const now = this.cycleNow(document);
+		const scene = clip !== undefined ? from : now === undefined ? undefined : Math.floor(now);
 		if (!source) {
 			void vscode.window.showInformationMessage('strdltn: this part plays no notes or drums a clip editor can show.');
 			return false;
@@ -147,6 +107,7 @@ export class ClipEditors {
 			if (from !== existing.from || source.clip !== existing.clip) {
 				existing.from = from;
 				existing.clip = source.clip;
+				existing.scene = scene;
 				void this.refresh(existing);
 			}
 			existing.surface.reveal();
@@ -154,22 +115,41 @@ export class ClipEditors {
 		}
 		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
 		const surface = this.actions.surface(source.label || source.name);
-		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
+		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
 		this.tabs.add(tab);
 		surface.onMessage((message) => void this.handle(tab, message));
 		surface.onClose(() => {
-			this.stopRecording(tab);
+			this.recorder.stopRecording(tab);
 			this.tabs.delete(tab);
 		});
 		return true;
 	}
 
-	/** The part under an offset of the text: the chain whose statement holds it. */
+	/** The part under an offset of the text: the chain whose statement holds it, or whose clips object does. */
 	chainAt(document: vscode.TextDocument, offset: number): number | undefined {
-		const model = readChains(lf(document.getText()));
+		const text = lf(document.getText());
+		const model = readChains(text);
 		if ('error' in model) return undefined;
 		const index = model.chains.findIndex((c) => c.from <= offset && offset <= c.to);
-		return index < 0 ? undefined : index;
+		if (index >= 0) return index;
+		const owner = partForms(text).findIndex((f) => f.form === 'clips' && clipEntryAt(f.clips, offset) !== undefined);
+		return owner < 0 ? undefined : owner;
+	}
+
+	/** The clip a tab opens on (src/shared/drumScene.ts `openingClip`), with the native editor's cursor when it is in this song. */
+	private openingClip(document: vscode.TextDocument, text: string, chain: number, asked: string | undefined): string | undefined {
+		const form = partForms(text)[chain];
+		if (form?.form !== 'clips') return asked;
+		const editor = vscode.window.activeTextEditor;
+		const cursor = !asked && editor?.document === document ? lf(document.getText(new vscode.Range(new vscode.Position(0, 0), editor.selection.active))).length : undefined;
+		return openingClip(form.clips, { asked, cursor, cycle: this.cycleNow(document) });
+	}
+
+	/** The song's cycle now, from the last clock of the engine; undefined while it does not play. */
+	private cycleNow(document: vscode.TextDocument): number | undefined {
+		const clock = this.clocks.get(document.uri.toString());
+		if (!clock || !this.actions.isPlaying(document)) return undefined;
+		return clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps;
 	}
 
 	/** An evaluation of the song ended: ask again what each of its parts plays. */
@@ -178,47 +158,56 @@ export class ClipEditors {
 	}
 
 	setClock(document: vscode.TextDocument, clock: ClockSnapshot): void {
+		this.clocks.set(document.uri.toString(), clock);
 		for (const tab of this.tabs) {
 			if (tab.document !== document) continue;
 			tab.clock = clock;
 			this.post(tab, { type: 'clock', ...clock });
+			if (tab.follow) this.follow(tab, clock.cycle);
 		}
 	}
 
+	/** Follow: at each new bar the tab takes the clip playing, and the step sequencer that bar's scene. */
+	private follow(tab: ClipTab, cycle: number): void {
+		const bar = Math.floor(cycle);
+		if (bar === tab.followBar) return;
+		tab.followBar = bar;
+		const text = lf(tab.document.getText());
+		const found = this.find(tab, text);
+		const form = found && partForms(text)[found.chain];
+		if (!found || form?.form !== 'clips') return;
+		const key = playingClip(form.clips, bar);
+		tab.scene = bar;
+		if (key && key !== tab.clip) {
+			tab.clip = key;
+			tab.rows = [];
+			void this.refresh(tab);
+		} else if (found.source.kind === 'drums') this.send(tab, true);
+	}
+
 	setPlaying(document: vscode.TextDocument, on: boolean): void {
+		if (!on) this.clocks.delete(document.uri.toString());
 		for (const tab of this.tabs) {
 			if (tab.document !== document) continue;
 			if (!on) {
 				// The song stopped: what was recorded so far is written. An arm that had not started waits for the next play.
-				if (tab.recording?.phase === 'recording') void this.finishRecording(tab);
+				if (tab.recording?.phase === 'recording') void this.recorder.finishRecording(tab);
 				else if (tab.recording) Object.assign(tab.recording, { phase: 'waiting', countIn: undefined, start: undefined, end: undefined, takes: [], last: undefined });
 				tab.clock = undefined;
+				tab.followBar = undefined;
 			}
 			this.post(tab, { type: 'playing', on });
 		}
 	}
 
-	private inputs: string[] = [];
-
 	/** The MIDI inputs of the machine changed: the tabs' input lists follow. */
 	setInputs(inputs: string[]): void {
-		this.inputs = inputs;
-		for (const tab of this.tabs) this.sendRecord(tab);
+		this.recorder.setInputs(inputs);
 	}
 
-	/**
-	 * A message from a MIDI input, from a port or injected by the test API (the same path through the MIDI bridge): a
-	 * note on or off for every recording that takes this input. Any channel.
-	 */
+	/** A message from a MIDI input, from a port or injected by the test API: a note for every recording that takes it. */
 	midiIn(port: string, bytes: number[], at: number): void {
-		const kind = bytes[0] & 0xf0;
-		if (kind !== 0x90 && kind !== 0x80) return;
-		const on = kind === 0x90 && (bytes[2] ?? 0) > 0;
-		for (const tab of this.tabs) {
-			const rec = tab.recording;
-			if (!rec || rec.input === 'keys' || (rec.input !== 'all' && rec.input !== port)) continue;
-			this.take(tab, bytes[1] ?? 0, on ? (bytes[2] ?? 0) : 0, on, at);
-		}
+		this.recorder.midiIn(port, bytes, at);
 	}
 
 	/** What the tabs show, for the integration test. */
@@ -227,7 +216,7 @@ export class ClipEditors {
 			const text = lf(tab.document.getText());
 			const found = this.find(tab, text);
 			const model = found ? this.model(tab, text, found.chain, found.source) : undefined;
-			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recordView(tab) };
+			return { label: tab.label, song: vscode.workspace.asRelativePath(tab.document.uri), line: model?.line, model, state: tab.state, refused: tab.refused, writes: tab.writes, visible: tab.surface.visible, record: this.recorder.recordView(tab) };
 		});
 	}
 
@@ -257,190 +246,19 @@ export class ClipEditors {
 		for (const tab of [...this.tabs]) tab.surface.close();
 	}
 
-	// ---- recording -------------------------------------------------------------------------------------------------
-
-	/** The song's cycle as heard at `at` (epoch ms), from the engine's last clock; undefined while the song does not play. */
-	private heard(tab: ClipTab, at: number): number | undefined {
-		const clock = tab.clock;
-		if (!clock || !this.actions.isPlaying(tab.document)) return undefined;
-		return clock.cycle + ((at - clock.at) / 1000) * clock.cps - RECORD_LATENCY * clock.cps;
-	}
-
-	private async arm(tab: ClipTab, message: Extract<FromClip, { type: 'record' }>): Promise<void> {
-		if (!message.on) {
-			if (tab.recording?.phase === 'recording') return this.finishRecording(tab);
-			if (tab.recording) tab.result = 'recording cancelled';
-			this.stopRecording(tab);
-			return this.sendRecord(tab);
-		}
-		if (tab.recording) return;
-		tab.overdub = message.overdub;
-		tab.input = message.input;
-		tab.result = undefined;
-		tab.recording = { overdub: message.overdub, input: message.input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
-		this.sendRecord(tab);
-		if (message.input !== 'keys') {
-			const inputs = await this.actions.listen(message.input);
-			if (inputs) this.setInputs(inputs);
-		}
-		if (!this.actions.isPlaying(tab.document)) this.actions.play(tab.document);
-		this.tick(tab);
-	}
-
-	/** About 20 times a second while armed: the count-in, the end of the recording, and what the tab shows. */
-	private tick(tab: ClipTab): void {
-		const rec = tab.recording;
-		if (!rec) return;
-		const now = this.heard(tab, Date.now());
-		if (now === undefined) return;
-		if (rec.start === undefined) {
-			const { countIn, start } = recordStart(now);
-			rec.countIn = countIn;
-			rec.start = start;
-			rec.end = start + this.recordCycles(tab);
-			this.output.appendLine(`clip: ${tab.label}: count-in from cycle ${countIn}, recording from ${start} to ${rec.end}`);
-		}
-		rec.phase = now < rec.countIn! ? 'waiting' : now < rec.start ? 'countIn' : 'recording';
-		if (now >= rec.end!) return void this.finishRecording(tab);
-		const view = this.recordView(tab);
-		const key = JSON.stringify({ ...view, now: undefined, progress: view.progress === undefined ? undefined : Math.round(view.progress * 64) });
-		if (key !== rec.last) {
-			rec.last = key;
-			this.post(tab, { type: 'record', view });
-		}
-	}
-
-	/** The cycles a recording takes: the clip's length, one cycle for drums. */
-	private recordCycles(tab: ClipTab): number {
-		const found = this.find(tab, lf(tab.document.getText()));
-		return found ? this.cyclesOf(tab, found.source) : 1;
-	}
-
-	/** A note on or off, from a MIDI input or a key of the tab. A second note on of a held pitch ends the first. */
-	private take(tab: ClipTab, pitch: number, velocity: number, on: boolean, at: number): void {
-		const rec = tab.recording;
-		const cycle = this.heard(tab, at);
-		if (!rec || cycle === undefined) return;
-		const held = rec.held.get(pitch);
-		if (held && held.off === undefined) held.off = cycle;
-		rec.held.delete(pitch);
-		if (on) {
-			const take: Take = { on: cycle, pitch, velocity };
-			rec.held.set(pitch, take);
-			rec.takes.push(take);
-		}
-		this.tick(tab);
-	}
-
-	/** The recorded notes on the clip's grid, in the rows of the piano roll (degrees under a scale). */
-	private recordedNotes(tab: ClipTab, end: number): RollNote[] | { error: string } {
-		const rec = tab.recording;
-		const found = this.find(tab, lf(tab.document.getText()));
-		if (!rec || !found || rec.start === undefined) return [];
-		const cycles = this.cyclesOf(tab, found.source);
-		const notes = quantizeTakes(rec.takes, { from: tab.from, cycles, snap: rec.snap, start: rec.start, end: Math.max(rec.start, end) });
-		if (found.source.call !== 'n') return notes;
-		// superdough 1.3.0 plays a synth from `note` or `freq` only, so `n` without a scale is a sample number.
-		if (!found.source.scale) return { error: '`n(...)` without `.scale(...)` holds no pitch, so a recording is not written: use `note(...)` or add a scale' };
-		const scale = readScale(found.source.scale);
-		if (!scale || found.source.scalePattern) return { error: `the scale "${found.source.scale}" is not one we can name, so the notes cannot be written as degrees` };
-		return notes.map((n) => ({ ...n, pitch: midiToDegree(n.pitch, scale) }));
-	}
-
-	private recordView(tab: ClipTab): RecordView {
-		const rec = tab.recording;
-		const base: RecordView = { phase: 'off', overdub: tab.overdub, input: tab.input, inputs: this.inputs, notes: [], hits: [], octave: tab.octave, ...(tab.result ? { result: tab.result } : {}) };
-		if (!rec) return base;
-		const view: RecordView = { ...base, phase: rec.phase, overdub: rec.overdub, input: rec.input };
-		const now = this.heard(tab, Date.now());
-		if (rec.start === undefined || rec.end === undefined || now === undefined) return view;
-		view.now = Math.round(now * 1000) / 1000;
-		view.start = rec.start;
-		view.end = rec.end;
-		if (rec.phase !== 'recording') view.beats = Math.max(1, Math.ceil((rec.start - now) * 4 - 1e-9));
-		else view.progress = Math.max(0, Math.min(1, (now - rec.start) / (rec.end - rec.start)));
-		const found = this.find(tab, lf(tab.document.getText()));
-		if (found?.source.kind === 'drums') {
-			const drums = this.drumsNow(tab);
-			const sounds = drums?.rows.map((r) => r.sound) ?? [];
-			const steps = drums?.steps ?? 16;
-			for (const take of rec.takes) {
-				const row = drumRowFor(take.pitch, sounds);
-				if (row === undefined || take.on < rec.start - 0.5 / steps) continue;
-				const step = Math.round((Math.max(rec.start, take.on) - tab.from) * steps);
-				view.hits.push({ row, step: ((step % steps) + steps) % steps });
-			}
-		} else {
-			const notes = this.recordedNotes(tab, now);
-			if (Array.isArray(notes)) view.notes = notes;
-		}
-		return view;
-	}
-
 	/** The drums the tab shows now: the string's rows, with the rows the tab keeps and its step count. */
 	private drumsNow(tab: ClipTab) {
 		const text = lf(tab.document.getText());
 		const found = this.find(tab, text);
 		if (!found) return undefined;
-		const drums = this.model(tab, text, found.chain, found.source).drums;
+		const drums = this.model(tab, text, found.chain, found.source, false).drums;
 		return drums && found.source.kind === 'drums' ? drums : undefined;
 	}
 
-	private stopRecording(tab: ClipTab): void {
-		if (!tab.recording) return;
-		clearInterval(tab.recording.timer);
-		tab.recording = undefined;
-	}
-
-	/** The end of a recording (its length, the Record button, the song stopped): what was heard goes into the line. */
-	private async finishRecording(tab: ClipTab): Promise<void> {
-		const rec = tab.recording;
-		if (!rec) return;
-		this.stopRecording(tab);
-		const now = this.heard(tab, Date.now()) ?? rec.end ?? 0;
-		const end = Math.min(rec.end ?? 0, now);
-		const found = this.find(tab, lf(tab.document.getText()));
-		let message: Extract<FromClip, { type: 'notes' | 'drums' }> | undefined;
-		let result = 'nothing heard';
-		if (rec.start === undefined || end <= rec.start - 0.5 / rec.snap) result = 'stopped before the recording started';
-		else if (found?.source.kind === 'drums') {
-			const drums = this.drumsNow(tab);
-			if (drums) {
-				const next = recordDrums(drums, rec.takes, { from: tab.from, start: rec.start, end }, rec.overdub);
-				const hits = rec.takes.filter((t) => drumRowFor(t.pitch, drums.rows.map((r) => r.sound)) !== undefined).length;
-				if (next !== drums) {
-					message = { type: 'drums', drums: next };
-					result = `${hits} hit${hits === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;
-				} else if (rec.takes.length) result = 'no note matched a row (C1 = the first row, or the GM drum note of a row)';
-			}
-		} else if (found) {
-			tab.recording = rec;
-			const recorded = this.recordedNotes(tab, end);
-			tab.recording = undefined;
-			if (!Array.isArray(recorded)) result = recorded.error;
-			else if (recorded.length) {
-				const cycles = this.cyclesOf(tab, found.source);
-				const melody = readMelody(found.source, cycles, tab.from);
-				const existing = 'error' in melody ? [] : melody.notes;
-				const notes = mergeNotes(existing, recorded, rec.overdub);
-				const velocity = !('error' in melody) && melody.velocityWritable && recordedVelocity(rec.overdub ? notes : recorded, found.source.velocity?.kind === 'string');
-				message = { type: 'notes', notes, velocity };
-				result = `${recorded.length} note${recorded.length === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;
-			}
-		}
-		tab.result = result;
-		this.output.appendLine(`clip: ${tab.label}: recording ended: ${result}`);
-		if (message) {
-			const write = message;
-			this.writing = this.writing.then(() => this.write(tab, write)).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
-			await this.writing;
-			if (tab.refused) tab.result = `not written: ${tab.refused}`;
-		}
-		this.sendRecord(tab);
-	}
-
-	private sendRecord(tab: ClipTab): void {
-		this.post(tab, { type: 'record', view: this.recordView(tab) });
+	/** Runs `job` after the writes before it, so each reads the text the last one left. */
+	private queue(job: () => Promise<void>): Promise<unknown> {
+		this.writing = this.writing.then(job).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
+		return this.writing;
 	}
 
 	private async handle(tab: ClipTab, message: FromClip): Promise<void> {
@@ -448,10 +266,10 @@ export class ClipEditors {
 			case 'ready':
 				await this.refresh(tab);
 				if (this.actions.isPlaying(tab.document)) this.post(tab, { type: 'playing', on: true });
-				this.sendRecord(tab);
+				this.recorder.sendRecord(tab);
 				return;
 			case 'record':
-				return this.arm(tab, message);
+				return this.recorder.arm(tab, message);
 			case 'recordOptions':
 				tab.overdub = message.overdub;
 				tab.input = message.input;
@@ -460,12 +278,12 @@ export class ClipEditors {
 					if (tab.recording.input !== message.input && message.input !== 'keys') void this.actions.listen(message.input);
 					tab.recording.input = message.input;
 				}
-				return this.sendRecord(tab);
+				return this.recorder.sendRecord(tab);
 			case 'key':
-				return this.take(tab, message.pitch, message.on ? KEY_VELOCITY : 0, message.on, Date.now());
+				return this.recorder.take(tab, message.pitch, message.on ? KEY_VELOCITY : 0, message.on, Date.now());
 			case 'octave':
 				tab.octave = message.octave;
-				return this.sendRecord(tab);
+				return this.recorder.sendRecord(tab);
 			case 'renderMidi': {
 				const text = lf(tab.document.getText());
 				const model = readChains(text);
@@ -477,11 +295,22 @@ export class ClipEditors {
 				tab.cycles = message.cycles;
 				await this.refresh(tab);
 				return;
-			case 'notes':
+			case 'clip':
+				tab.clip = message.clip;
+				tab.follow = false;
+				tab.rows = [];
+				return this.refresh(tab);
+			case 'follow':
+				tab.follow = message.on;
+				tab.followBar = undefined;
+				if (message.on && tab.clock) this.follow(tab, tab.clock.cycle);
+				return this.send(tab);
 			case 'drums':
+				if (message.part && laneKey(message.part.label) !== laneKey(tab.label)) return this.select(tab, message);
+			// falls through: an edit of the selected part
+			case 'notes':
 			case 'scaleLock':
-				this.writing = this.writing.then(() => (message.type === 'scaleLock' ? this.scaleLock(tab, message) : this.write(tab, message))).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
-				await this.writing;
+				await this.queue(() => (message.type === 'scaleLock' ? this.scaleLock(tab, message) : this.write(tab, message)));
 				return;
 			case 'state':
 				tab.state = message;
@@ -490,6 +319,14 @@ export class ClipEditors {
 				this.output.appendLine(`clip: ${message.message}`);
 				return;
 		}
+	}
+
+	/** A step of another drum part's group: that part becomes the tab's part, then its clip is written. */
+	private async select(tab: ClipTab, message: Extract<FromClip, { type: 'drums' }>): Promise<void> {
+		const part = message.part!;
+		Object.assign(tab, { label: part.label, clip: part.clip, rows: [], steps: undefined, cycles: undefined, played: undefined, refused: undefined });
+		await this.queue(() => this.write(tab, message));
+		await this.refresh(tab);
 	}
 
 	private async write(tab: ClipTab, message: Extract<FromClip, { type: 'notes' | 'drums' }>): Promise<void> {
@@ -583,21 +420,33 @@ export class ClipEditors {
 		this.send(tab);
 	}
 
-	private send(tab: ClipTab): void {
+	/** Sends the model; `changed`: only when it differs from the last one sent (a bar of Follow). */
+	private send(tab: ClipTab, changed = false): void {
 		const text = lf(tab.document.getText());
 		const found = this.find(tab, text);
 		if (!found) {
 			this.post(tab, { type: 'refused', reason: `${tab.label} is gone from the code` });
 			return;
 		}
-		this.post(tab, { type: 'model', model: this.model(tab, text, found.chain, found.source) });
+		const model = this.model(tab, text, found.chain, found.source);
+		const key = JSON.stringify(model);
+		if (changed && key === this.sent.get(tab)) return;
+		this.sent.set(tab, key);
+		this.post(tab, { type: 'model', model });
 	}
 
-	private model(tab: ClipTab, text: string, chain: number, source: ClipSource): ClipModel {
+	/** The drum parts of the song in the scene of the tab's clip (src/shared/drumScene.ts). */
+	private scene(tab: ClipTab, text: string, chain: number, source: ClipSource): Pick<ClipModel, 'groups' | 'scene'> {
+		const bar = sceneBar(partForms(text), drumChains(text), chain, source.clip, tab.scene);
+		tab.scene = bar;
+		return { groups: drumGroups(text, { chain, clip: source.clip }, bar), scene: bar };
+	}
+
+	private model(tab: ClipTab, text: string, chain: number, source: ClipSource, withGroups = true): ClipModel {
 		const chains = readChains(text);
 		const span = 'error' in chains ? undefined : chains.chains[chain];
 		const song = tab.document.uri.path.split('/').pop() ?? '';
-		const built = buildClipModel({ song, text, source, span, from: tab.from, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps });
+		const built = buildClipModel({ song, text, source, span, from: tab.from, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps, follow: tab.follow, ...(withGroups && source.kind === 'drums' ? this.scene(tab, text, chain, source) : {}) });
 		tab.rows = built.rows;
 		return built.model;
 	}

@@ -5,6 +5,7 @@
 import type { FromClip, ToClip } from '../shared/clipView.ts';
 import { themeColors } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { clipTabs } from './clipTabs.ts';
 import { RecordBar } from './record.ts';
 import { PianoRoll } from './roll.ts';
 import { type ClipColors, type ClipHost, clipPosition, newClipState, PROBES } from './state.ts';
@@ -113,11 +114,16 @@ class ClipEditorView implements ClipEditor {
 		this.title.textContent = model.label || model.name;
 		this.title.title = model.line;
 		this.song.textContent = `${model.song}${model.bank ? `  ${model.bank}` : ''}${model.scale ? `  ${model.scale}` : ''}`;
-		this.tools.replaceChildren(...(model.kind === 'melody' ? this.roll.tools() : this.seq.tools()));
+		this.tools.replaceChildren(...clipTabs(model, this.post), ...(model.kind === 'melody' ? this.roll.tools() : this.seq.tools()));
 		const lines: string[] = [];
 		if (refused) lines.push(`Not written: ${refused}`);
-		if (model.reason) lines.push(`Read-only: ${model.reason}. The grid shows what the engine plays.`);
+		// A drum clip that changes from cycle to cycle is drawn from its string, at the bar of the scene.
+		const fromString = !!model.groups?.find((g) => g.selected)?.drums;
+		if (model.reason) lines.push(`Read-only: ${model.reason}. ${fromString ? 'The grid shows its bar of the scene.' : 'The grid shows what the engine plays.'}`);
 		if (!model.reason && !model.played) lines.push('Play the song once to see what the engine plays beside the string.');
+		// Otherwise a read-only grid draws only what the engine played: without an evaluation of the song it is empty.
+		if (model.reason && !fromString && !model.played) lines.push('Play the song to see its notes.');
+		else if (model.reason && !fromString && !model.played?.length) lines.push('The engine plays nothing in these bars.');
 		lines.push(...model.notices.map((n) => n.charAt(0).toUpperCase() + n.slice(1) + '.'));
 		this.message.replaceChildren(...lines.map((line, i) => el('div', i === 0 && (refused || model.reason) ? 'warn' : '', line)));
 		this.message.hidden = !lines.length;
@@ -170,6 +176,7 @@ class ClipEditorView implements ClipEditor {
 			editable: !!model?.editable,
 			notes: this.roll.noteCount,
 			...this.seq.counts(),
+			...(model.clip ? { clip: model.clip } : {}),
 			played: model?.played?.length ?? 0,
 			ghosts: model?.kind === 'melody' ? this.roll.ghostCount : 0,
 			...(position === undefined ? {} : { playhead: Math.round(position * 1000) / 1000 }),

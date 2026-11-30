@@ -1440,6 +1440,17 @@ export async function run(): Promise<void> {
 				}
 				await shot('rack');
 
+				// Every Rack ends on a live scope, and a selection over both parts shows a Rack for each (step 1 of the
+				// redesign of 2026-11-30). Then back to $lead alone for the writes.
+				results.scope = { drawn: await until(() => (api.rackPage()?.scopeFrames ?? 0) > 0, 6000), frames: api.rackPage()?.scopeFrames };
+				const whole = await textLf(file);
+				const both = await api.rackSelectRange(file.toString(), whole.indexOf('$lead'), whole.indexOf('$grp') + 4);
+				await until(() => api.devices().state?.racks === 2, 5000);
+				results.stacked = { host: both.racks, page: api.devices().state?.racks };
+				await shot('rack-stacked');
+				await api.rackSelect(file.toString(), '$lead');
+				await until(() => api.devices().state?.racks === 1, 5000);
+
 				// The writes, each one edit, each heard where it plays.
 				results.knob = await step(api.rackKnob('lowpass', 'lpf', 1200));
 				results.pin = await step(api.rackPin('lowpass', 'lpq'));

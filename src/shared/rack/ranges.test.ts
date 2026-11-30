@@ -9,6 +9,7 @@ test('the reference words give a range', () => {
 	assert.deepEqual(rangeFromDoc(param('between 1 (for drastic reduction in bit-depth) to 16 (for barely no reduction).')), { min: 1, max: 16 });
 	assert.deepEqual(rangeFromDoc(param('sustain level (0 to 1)')), { min: 0, max: 1 });
 	assert.deepEqual(rangeFromDoc(param('Position in the wavetable from 0 to 1')), { min: 0, max: 1 });
+	assert.deepEqual(rangeFromDoc(param('MIDI program number (0-127)')), { min: 0, max: 127 });
 	// A frequency turns on a log scale from 20 Hz, also when the words say 0.
 	assert.deepEqual(rangeFromDoc(param('audible between 0 and 20000', 'frequency')), { min: 20, max: 20000, log: true, step: 1 });
 	assert.deepEqual(rangeFromDoc(param('in Hz')), { min: 20, max: 20000, log: true, step: 1 });

@@ -88,6 +88,8 @@ export type ToWebview =
 	| { type: 'insert'; text: string; bare?: string; argument?: InsertArgument; bank?: string }
 	/** Puts the cursor at an offset of the code, from a click on a strip of the Mixer. */
 	| { type: 'select'; offset: number }
+	/** The song's central viewport: the code, the Arrangement or the Session (src/shared/viewHistory.ts). */
+	| { type: 'viewMode'; mode: 'strudel' | 'arrangement' | 'session' }
 	/**
 	 * A fader of the Mixer moved the slider whose number starts at `from` in the code. The
 	 * sound changes at once and the number in the code follows. `value` is the text to write.

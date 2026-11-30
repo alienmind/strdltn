@@ -474,7 +474,8 @@ above. Pure, in `src/shared/chains.ts`, with tests.
 - Native editor: a `FoldingRangeProvider` for the `strudel` language with the same blocks. VS Code draws its own
   folded line; the color comes from the decoration below.
 - Commands: "Fold all parts" and "Unfold all parts", and the Faders view's fold arrow on a strip folds the part in
-  the editor too.
+  the editor too. Both are buttons in the song's title bar beside the four modes of step 9 (Collapse and Expand, shown in
+  the two code modes), asked by the maintainer on 2026-11-30.
 - Folds are view state, not code: VS Code keeps them per editor. Nothing is written to the song.
 
 **Background.** Each line of a part gets its track color at a low strength behind the text: about 6% over the

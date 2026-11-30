@@ -5,7 +5,7 @@
 // by our rules: picking something shows Contents alone below Controls, at full height. One view, because VS Code gives
 // an extension no way to fold one of its views (measured in 1.147). See "Browser" in doc/ARCHITECTURE.md.
 import './browser.css';
-import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
+import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, type HotSwapState, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
 import { CATEGORIES, type CatalogItem, COLOR_COUNT, colorsOf, emptyUserIndex, inCategory, opens, parentOf, PLACES, type SavedSearch, soundCode, tagsOf, type UserIndex } from '../shared/catalog.ts';
 import { DROP_MIME, dropLine } from '../shared/drop.ts';
 import { BrowserHistory, type BrowserHistoryState, type BrowserSnapshot, describeSnapshot } from '../shared/history.ts';
@@ -247,6 +247,13 @@ const backButton = navButtons.appendChild(button('back', 'Back (Alt+Left)', () =
 const forwardButton = navButtons.appendChild(button('forward', 'Forward (Alt+Right)', () => goForward(), 'nav-button'));
 let nativeRunning = new Set<string>();
 let flashEnabled = false;
+/** A sound hot-swap is locked (UX-4): Contents shows its list, the keys step through it. Set by the host. */
+let swap: HotSwapState | undefined;
+/** The row whose name is being typed over (F2, Rename..., a new track), and the field over it. */
+let renaming: string | undefined;
+let renameBox: HTMLInputElement | undefined;
+// The hot-swap button: locks the Browser to the sound under the cursor of the song (Ctrl+Alt+H in the editor).
+const swapButton = searchbar.insertBefore(button('swap', 'Hot-swap the sound under the cursor (Ctrl+Alt+H): Up and Down swap it in the playing song, Enter keeps, Esc reverts', () => post({ type: 'hotSwap' })), navButtons);
 // The colors and the Built-in button, right under the search: they filter like it does.
 const colorbar = controlsPane.body.appendChild(el('div', 'colorbar'));
 // The tags picked in the Filter popup, as pills under the colors: only these stay on screen
@@ -439,7 +446,13 @@ document.addEventListener('keydown', (event) => {
 			goForward();
 		}
 	}
-	if (event.key === 'Escape') closePopups();
+	if (event.key === 'Escape') {
+		if (swap && !renaming) {
+			event.preventDefault();
+			post({ type: 'hotSwapEnd', keep: false });
+		}
+		closePopups();
+	}
 });
 document.addEventListener('mouseup', (event) => {
 	if (event.button === 3) {
@@ -483,6 +496,8 @@ function setQuery(query: string): void {
 
 /** A change made in this view. The host keeps it across reloads. */
 function setFilter(change: Partial<BrowserFilterState>, options?: { replace?: boolean }): void {
+	// Another pick while locked: the sound stays what it is now, as Enter would keep it.
+	if (swap) post({ type: 'hotSwapEnd', keep: true });
 	filter = { ...filter, ...change };
 	headings = {};
 	record(options);
@@ -502,7 +517,8 @@ function update(): void {
 	drawNav();
 	drawActiveTags();
 	const shown = drawChips();
-	results = filterItems(scoped(items, filter), filter, user);
+	results = swap ? swap.ids.flatMap((id) => items.find((item) => item.id === id) ?? []) : filterItems(scoped(items, filter), filter, user);
+	swapButton.classList.toggle('on', !!swap);
 	drawPanes();
 	buildRows();
 	drawResultbar();
@@ -630,6 +646,15 @@ function drawTree(body: HTMLElement, of: BrowserPage): void {
 			);
 			row.insertBefore(galleryBtn, row.lastChild);
 		}
+		if (category.id === 'songs') {
+			const add = el('button', 'info-btn repos-btn', '+');
+			add.title = 'New track (strdltn: New Track): a song with a starter beat, in the folder picked under Songs';
+			add.addEventListener('click', (event) => {
+				event.stopPropagation();
+				post({ type: 'newTrack', group: filter.category === 'songs' ? filter.group : undefined });
+			});
+			row.insertBefore(add, row.lastChild);
+		}
 		if (category.id === 'plugins' || category.id === 'fm1') {
 			if (category.id === 'plugins') {
 				const reposBtn = el('button', 'info-btn repos-btn', '+');
@@ -745,6 +770,14 @@ function toggleChip(tag: string, add: boolean): void {
 
 function drawResultbar(): void {
 	resultbar.replaceChildren();
+	if (swap) {
+		const badge = resultbar.appendChild(el('span', 'swap-badge', `Hot-swap: ${swap.label} (Enter keeps, Esc reverts)`));
+		badge.title = swap.kind === 'bank' ? 'Up and Down put the next bank with the same sound in the song' : 'Up and Down put the next sound of the same kind in the song';
+		resultbar.appendChild(el('span', 'summary', `${results.length} ${swap.kind === 'bank' ? 'banks' : 'sounds'}`));
+		resultbar.appendChild(button('insert', 'Keep this sound (Enter)', () => post({ type: 'hotSwapEnd', keep: true })));
+		resultbar.appendChild(button('close', 'Put the original back (Esc)', () => post({ type: 'hotSwapEnd', keep: false })));
+		return;
+	}
 	const scopes: Record<BrowserPage, string> = { library: 'Library', reference: 'Reference', results: '' };
 	const category = filter.category !== 'all' ? CATEGORIES.find((c) => c.id === filter.category)?.label : filter.scope ? scopes[filter.scope] : '';
 	const noun = filter.query.trim() ? (results.length === 1 ? 'result' : 'results') : results.length === 1 ? 'item' : 'items';
@@ -771,6 +804,12 @@ function drawResultbar(): void {
 		const clearCrumb = crumb.appendChild(el('button', 'crumb-clear', '\u00d7'));
 		clearCrumb.title = 'Clear category/group filter';
 		clearCrumb.addEventListener('click', () => setFilter({ category: 'all', scope: undefined, group: undefined }));
+	}
+	if (filter.category === 'songs') {
+		const add = resultbar.appendChild(el('button', 'elsewhere new-track'));
+		add.innerHTML = `${icon('add')}<span>New track</span>`;
+		add.title = `A new track${filter.group && filter.group !== '.' ? ` in ${filter.group}` : ''}, with a starter beat (strdltn: New Track)`;
+		add.addEventListener('click', () => post({ type: 'newTrack', group: filter.group }));
 	}
 	if (filter.category === 'sounds' || filter.category === 'fm1' || filter.category === 'plugins') {
 		const galleryBtn = resultbar.appendChild(el('button', 'elsewhere gallery-open'));
@@ -801,7 +840,8 @@ function drawResultbar(): void {
  * (the maintainer, 2026-11-25).
  */
 function buildRows(): void {
-	const groups = groupItems(results, filter.category === 'all');
+	// The hot-swap's list keeps the host's order: Up and Down step through it as the host does.
+	const groups = swap ? [{ items: results }] : groupItems(results, filter.category === 'all');
 	rows = [];
 	for (const group of groups) {
 		for (const item of group.items) {
@@ -862,6 +902,7 @@ function drawRows(): void {
 		return;
 	}
 	for (let index = first; index < last; index++) spacer.appendChild(drawRow(rows[index], index));
+	placeRename();
 }
 
 /** What an empty Results says. An empty FM-1 Synths says how a firmware gets there. */
@@ -1184,6 +1225,10 @@ function moveCursor(index: number, extend: boolean): void {
 function onRowClick(index: number, event: MouseEvent): void {
 	resultsBox.focus();
 	const row = rows[index];
+	if (swap && row.type !== 'heading') {
+		select(index, false, false);
+		return post({ type: 'hotSwapPick', id: row.item.id });
+	}
 	if (row.type === 'heading' && !event.ctrlKey && !event.shiftKey) {
 		cursor = index;
 		return toggleHeading(row);
@@ -1214,6 +1259,8 @@ function playRow(row: Row): void {
  * 2026-11-22, item 12 of doc/TODO.md).
  */
 function openRow(row: Row | undefined): void {
+	// A double click in the hot-swap's list keeps that sound (the first click picked it), as Enter does.
+	if (swap) return post({ type: 'hotSwapEnd', keep: true });
 	if (row?.type !== 'heading' && row?.item.kind === 'snippet') return post({ type: 'open', id: row.item.id });
 	activate(row);
 }
@@ -1253,6 +1300,20 @@ function selectedItems(): CatalogItem[] {
 
 function onResultsKey(event: KeyboardEvent): void {
 	const row = rows[cursor];
+	if (swap) {
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			return post({ type: 'hotSwapStep', delta: event.key === 'ArrowDown' ? 1 : -1 });
+		}
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			return post({ type: 'hotSwapEnd', keep: true });
+		}
+	}
+	if (event.key === 'F2' && row && row.type === 'item' && renamable(row.item)) {
+		event.preventDefault();
+		return startRename(row.item.id);
+	}
 	switch (event.key) {
 		case 'ArrowDown':
 			event.preventDefault();
@@ -1333,9 +1394,77 @@ function menuFor(row: Row): MenuEntry[] {
 		entries.push({ label: 'Flash to FM-1 hardware (experimental)...', run: () => post({ type: 'flashHardware', id: item.id }) });
 	}
 	if (item.kind === 'firmware' && item.editorUrl) entries.push({ label: 'Open synth editor', run: () => post({ type: 'openEditor', id: item.id }) });
-	entries.push({ label: opens(item) ? 'Copy the path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name', run: () => post({ type: 'copy', id: item.id, index }) });
+	if (renamable(item)) {
+		// The Explorer's menu for a song or a snippet file: decided by the lead on 2026-11-30 (both Reveal entries).
+		entries.push(
+			'separator',
+			{ label: 'Rename... (F2)', run: () => startRename(item.id) },
+			{ label: 'Reveal in Explorer', run: () => post({ type: 'reveal', id: item.id, os: false }) },
+			{ label: 'Reveal in File Explorer', run: () => post({ type: 'reveal', id: item.id, os: true }) },
+			{ label: 'Copy path', run: () => post({ type: 'copyPath', id: item.id }) },
+			{ label: 'Delete...', run: () => post({ type: 'delete', id: item.id }) },
+			'separator',
+		);
+	}
+	entries.push({ label: opens(item) ? 'Copy the relative path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name', run: () => post({ type: 'copy', id: item.id, index }) });
 	entries.push('separator', { label: 'Edit tags...', run: () => editTags() });
 	return entries;
+}
+
+/** Songs and snippets are files: they rename, delete and reveal as in the Explorer (#5). */
+function renamable(item: CatalogItem): boolean {
+	return item.kind === 'song' || item.kind === 'snippet';
+}
+
+/**
+ * The inline rename: a field over the row's name, with the name without `.strudel` selected. Enter renames, Escape or
+ * a click away gives up. Over the row and not inside it: the rows are drawn again on every scroll, and the field would go
+ * with them.
+ */
+function startRename(id: string): void {
+	const index = rows.findIndex((row) => row.type === 'item' && row.item.id === id);
+	renaming = id;
+	if (index < 0) return; // Placed when the row comes (a new track's items are on their way).
+	moveCursor(index, false);
+	const item = (rows[index] as Extract<Row, { type: 'item' }>).item;
+	renameBox?.remove();
+	const input = (renameBox = resultsBox.appendChild(el('input', 'rename-box')));
+	input.type = 'text';
+	input.spellcheck = false;
+	input.value = item.kind === 'snippet' ? item.id.slice('snippet:'.length).split('/').pop()! : item.label;
+	let done = false;
+	const finish = (keep: boolean) => {
+		if (done) return;
+		done = true;
+		const name = input.value.trim();
+		input.remove();
+		if (renameBox === input) renameBox = undefined;
+		renaming = undefined;
+		resultsBox.focus();
+		if (keep && name && name !== item.label) post({ type: 'rename', id, name });
+	};
+	input.addEventListener('keydown', (event) => {
+		event.stopPropagation();
+		if (event.key === 'Enter') finish(true);
+		else if (event.key === 'Escape') finish(false);
+	});
+	input.addEventListener('blur', () => finish(true));
+	placeRename();
+	input.focus();
+	input.select();
+}
+
+/** Keeps the rename field over its row as the list scrolls; starts one that waited for its row. */
+function placeRename(): void {
+	if (!renaming) return;
+	const index = rows.findIndex((row) => row.type === 'item' && row.item.id === renaming);
+	if (!renameBox) {
+		if (index >= 0) startRename(renaming);
+		return;
+	}
+	if (index < 0) return;
+	// The list is the positioned box that scrolls: a top in its content scrolls with the rows.
+	renameBox.style.top = `${tops[index] ?? 0}px`;
 }
 
 function openMenu(event: MouseEvent, entries: MenuEntry[]): void {
@@ -1547,8 +1676,35 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			update();
 			const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
 			if (index >= 0) moveCursor(index, false);
+			// The right-click menu of that row, where a right click would open it: for the pictures.
+			if (index >= 0 && message.menu) {
+				const box = resultsBox.getBoundingClientRect();
+				const y = box.top + (tops[index] ?? 0) - resultsBox.scrollTop + rowHeight() / 2;
+				openMenu(new MouseEvent('contextmenu', { clientX: box.left + 60, clientY: y }), menuFor(rows[index]));
+			}
 			return;
 		}
+		case 'hotSwap': {
+			swap = message.swap;
+			if (swap) {
+				closePopups();
+				panes.contents = true;
+				showContents();
+			}
+			update();
+			if (swap) {
+				const index = rows.findIndex((row) => row.type !== 'heading' && row.item.id === swap!.current);
+				if (index >= 0) moveCursor(index, false);
+				else {
+					selection.clear();
+					drawRows();
+				}
+				resultsBox.focus();
+			}
+			return;
+		}
+		case 'rename':
+			return startRename(message.id);
 		case 'filter':
 			filter = message.filter;
 			searchbarSync();

@@ -3,9 +3,11 @@
 // value like any other and can change per step: `s("vibefm1:<obervave sloop>")`. A number picks by position, as
 // `bd:3` does for samples. A firmware is a whole synth, often with its own sequencer, so it runs as one
 // AudioWorkletNode per firmware and orbit, and each hap only sends it notes.
+import { register } from '@strudel/core';
 import * as strudelWebaudio from '@strudel/webaudio';
 import { createStreamBus, type OrbitLike, type StreamBus } from '../streamBus';
 import { unzipSync } from 'fflate';
+import { vpParamIndex } from '../../shared/deviceParams';
 import type { DeviceInfo, DeviceParam, DeviceRequest } from '../../shared/devices';
 import { type FirmwareCacheMap, firmwareIdFromUrl } from '../../shared/firmware';
 import type { FirmwareInfo } from '../../shared/protocol';
@@ -22,6 +24,10 @@ export interface VibeHost {
 	frame(key: string, px: Uint8Array, values: number[]): void;
 	/** The level meter of the chain a note comes from, for the Mixer. */
 	meter?(value: any): AudioNode | undefined;
+	/** The files a firmware stored in an earlier session (`.strdltn/firmware-store/<id>/` of the workspace). */
+	storeFiles?(id: string): Promise<Record<string, Uint8Array>>;
+	/** A firmware wrote a stored file, or deleted it (`data` null). */
+	store?(id: string, name: string, data: Uint8Array | null): void;
 }
 
 interface Instance {
@@ -40,6 +46,8 @@ interface Instance {
 	programs: Map<number, number>;
 	/** The chain meters this copy already feeds. */
 	metered?: Set<AudioNode>;
+	/** MIDI messages from `.midi("vibefm1:<id>")`, for the Devices view's list. */
+	midiIn: number;
 }
 
 /** The instrument's name in a song. */
@@ -275,7 +283,72 @@ export function resetFirmware(): void {
 
 /** Tells the host which copies run. */
 function announce(): void {
-	host.devices([...running.values()].map(({ key, id, orbit, params }) => ({ key, id, orbit, params })));
+	clearTimeout(announceTimer);
+	announceTimer = undefined;
+	host.devices([...running.values()].map(({ key, id, orbit, params, midiIn }) => ({ key, id, orbit, params, ...(midiIn ? { midiIn } : {}) })));
+}
+
+let announceTimer: ReturnType<typeof setTimeout> | undefined;
+/** The list again soon, for a count that changed: at most twice a second, not once per note. */
+function announceSoon(): void {
+	announceTimer ??= setTimeout(announce, 500);
+}
+
+/**
+ * `.vp(id, value)`: a firmware parameter at each hap, so code (and a slider in it) moves a knob of the firmware. `id`
+ * is the parameter's index, id or name. Patterned like any control: `.vp("a_cutoff", "<20 90>")`. Only a `vibefm1`
+ * part reads it; on another sound it does nothing. Registered on load, so every song has it.
+ */
+register('vp', (id: unknown, value: unknown, pat: any) =>
+	pat.withValue((v: any) => {
+		const base = v !== null && typeof v === 'object' ? v : { value: v };
+		return { ...base, vp: { ...(base.vp ?? {}), [String(id)]: value } };
+	}),
+);
+
+/** The param events of a hap's `.vp(...)`, at the note's frame. A name the firmware does not have is said once. */
+function paramEvents(instance: Instance, value: any, frame: number): VibeEvent[] {
+	const vp = value?.vp;
+	if (!vp || typeof vp !== 'object') return [];
+	const events: VibeEvent[] = [];
+	for (const [id, raw] of Object.entries(vp)) {
+		const index = vpParamIndex(instance.params, /^\d+$/.test(id) ? Number(id) : id);
+		const number = Number(raw);
+		if (index < 0 || !Number.isFinite(number)) {
+			const said = `vp:${instance.id}:${id}`;
+			if (!reported.has(said)) {
+				reported.add(said);
+				host.log('warn', `${INSTRUMENT}:${instance.id}: .vp("${id}", ${String(raw)}): ${index < 0 ? 'no such parameter' : 'not a number'}`);
+			}
+			continue;
+		}
+		events.push({ frame, kind: 'param', index, value: number });
+	}
+	return events;
+}
+
+/**
+ * `.midi("vibefm1:<id>")`: the part's MIDI (notes, CCs of its midimap, program changes) goes to the running copy of
+ * that firmware instead of a hardware port. The copy on the hap's orbit, else any copy of that firmware, else a new
+ * one on the hap's orbit (a firmware starts with its first note, as `s("vibefm1:<id>")` starts it). `at` is the audio
+ * time of each message.
+ */
+export async function routeMidi(name: string, orbit: number, messages: { bytes: number[]; at: number }[]): Promise<void> {
+	const id = resolve(name);
+	if (!id || !messages.length) return;
+	let instance = running.get(`${id}@${orbit}`) ?? [...running.values()].find((i) => i.id === id);
+	instance ??= await instanceFor(id, orbit);
+	if (!instance) return;
+	const rate = context().sampleRate;
+	const events: VibeEvent[] = messages
+		// Channel messages only: a firmware takes no sysex through vibe_wasm_event.
+		.filter((m) => m.bytes.length >= 2 && m.bytes[0] >= 0x80 && m.bytes[0] < 0xf0)
+		.map((m) => ({ frame: Math.round(m.at * rate), kind: 'midi', status: m.bytes[0], d1: m.bytes[1] ?? 0, d2: m.bytes[2] ?? 0 }));
+	if (!events.length) return;
+	sendClock(instance);
+	instance.post({ t: 'events', events });
+	instance.midiIn += events.length;
+	announceSoon();
 }
 
 /**
@@ -332,6 +405,8 @@ async function trigger(t: number, value: any): Promise<undefined> {
 	// A firmware that just loaded should not play the first notes late: drop what is already more than a block past.
 	if (t < ac.currentTime - 128 / rate) return undefined;
 	const events = noteEvents(t, value, rate, instance.programs);
+	// `.vp(...)` lands with the note, before it in the queue: the note sounds with the new value.
+	events.unshift(...paramEvents(instance, value, Math.round(t * rate)));
 	// The firmware's sound joins its orbit here, not through superdough's notes, so its chain's meter is fed here. Two
 	// chains on one copy both see the whole copy.
 	// The note sets the line's effects on the stream at its own time.
@@ -507,11 +582,15 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 	workletLoaded ??= ac.audioWorklet.addModule(WORKLET_URL);
 	await workletLoaded;
 	const module = moduleFor(id);
+	// What the firmware stored in an earlier session, read by it with vibe_host_store. Given before it boots: OBERVAVE
+	// reads its 19 names (settings, patterns, sounds) once at start (measured in a node spike, 2026-11-30).
+	const files = (await host.storeFiles?.(id).catch(() => undefined)) ?? {};
+	const store = Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, bytes.slice().buffer as ArrayBuffer]));
 	const node = new AudioWorkletNode(ac, 'strdltn-vibe', {
 		numberOfInputs: 0,
 		numberOfOutputs: 1,
 		outputChannelCount: [2],
-		processorOptions: { module: await module },
+		processorOptions: { module: await module, store },
 	});
 	const key = `${id}@${orbit}`;
 	let params: DeviceParam[] = [];
@@ -526,6 +605,7 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 				params = m.params;
 				resolve(true);
 			} else if (m.t === 'log') host.log('info', `[${id}] ${m.text}`);
+			else if (m.t === 'store') host.store?.(id, m.name, m.data ? new Uint8Array(m.data) : null);
 			else if (m.t === 'crash') {
 				host.log('error', `firmware ${id} stopped: ${m.error}`);
 				node.disconnect();
@@ -538,7 +618,7 @@ async function start(id: string, orbit: number): Promise<Instance | undefined> {
 	});
 	if (!(await ready)) return undefined;
 	node.connect(bus.input);
-	const instance: Instance = { key, id, orbit, params, node, bus, post: (message) => node.port.postMessage(message), programs: new Map() };
+	const instance: Instance = { key, id, orbit, params, node, bus, post: (message) => node.port.postMessage(message), programs: new Map(), midiIn: 0 };
 	running.set(key, instance);
 	announce();
 	// Started by the first note of a song that already plays: its sequencer has to know.

@@ -39,6 +39,8 @@ export const ICONS: Record<string, string> = {
 	// Pop-out grid: open Full-Screen Synths Gallery tab.
 	gallery: svg('<rect x="2" y="2" width="4.5" height="4.5" rx=".8"/><rect x="2" y="9.5" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="9.5" width="4.5" height="4.5" rx=".8"/><path d="M9.5 2h4.5v4.5M14 2l-4.5 4.5"/>'),
 	save: svg('<path d="M3.5 2.5h7l2 2v9h-9z"/><path d="M5.5 2.5v3h4v-3M5.5 13.5v-4h5v4"/>'),
+	swap: svg('<path d="M5 13.5v-11M2.5 5L5 2.5 7.5 5M11 2.5v11M8.5 11l2.5 2.5 2.5-2.5"/>'),
+	add: svg('<path d="M8 3v10M3 8h10"/>'),
 };
 
 export function icon(name: string): string {

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { InsertArgument } from '../shared/context';
-import type { BrowserFilterState, BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
+import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
 import {
 	type CatalogItem,
 	type FunctionDoc,
@@ -22,6 +22,7 @@ import { availableFirmware, firmwareCode, HARDWARE_FM1_PROFILES, type HubFirmwar
 import type { SoundInfo } from '../shared/protocol';
 import { filterItems } from '../shared/search';
 import { parseSnippet, setSnippetTags } from '../shared/snippet';
+import { NEW_TRACK, renamedFile, starterTrack, uniqueTrackName } from '../shared/songFiles';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
 import type { ControlsState, FromControls } from '../shared/controls';
@@ -71,6 +72,10 @@ export interface BrowserActions {
 	wantFirmware(): void;
 	/** Opens the optional Full-Screen Synths Gallery editor tab (UX-10). */
 	openGallery?(tab?: GalleryTab): void;
+	/** The hot-swap: lock at the cursor of the song in front, step, pick, end (src/extension/hotSwap.ts). */
+	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;
+	/** Stops a song that plays, before its file is deleted. */
+	stopSong?(uri: vscode.Uri): void;
 }
 
 const FILTER_KEY = 'strdltn.browserFilter';
@@ -597,11 +602,151 @@ export class BrowserView {
 				return void vscode.env.openExternal(vscode.Uri.parse(MANUAL_URL));
 			case 'openGallery':
 				return this.actions.openGallery?.(message.tab);
+			case 'hotSwap':
+			case 'hotSwapStep':
+			case 'hotSwapPick':
+			case 'hotSwapEnd':
+				return this.actions.hotSwap?.(message);
+			case 'newTrack':
+				return void (await this.newTrack(message.group));
+			case 'rename': {
+				const result = await this.renameFile(message.id, message.name);
+				if ('error' in result) void vscode.window.showErrorMessage(`strdltn: ${result.error}`);
+				return;
+			}
+			case 'delete':
+				return void (await this.deleteFile(message.id, true));
+			case 'reveal': {
+				const uri = this.fileOf(message.id);
+				if (uri) await vscode.commands.executeCommand(message.os ? 'revealFileInOS' : 'revealInExplorer', uri);
+				return;
+			}
+			case 'copyPath': {
+				const uri = this.fileOf(message.id);
+				if (uri) await vscode.env.clipboard.writeText(uri.scheme === 'file' ? uri.fsPath : uri.toString());
+				return;
+			}
 			case 'log':
 				this.output.appendLine(`browser: ${message.message}`);
 				if (message.message.startsWith('preview:')) this.previews.push(message.message);
 				return;
 		}
+	}
+
+	/** The hot-swap is locked or ended: Contents shows its list, and the Browser comes to the front with the keys in it. */
+	async setHotSwap(swap: HotSwapState | undefined): Promise<void> {
+		if (swap && !this.hotSwapShown) await vscode.commands.executeCommand('strdltn.browser.focus').then(undefined, () => undefined);
+		this.hotSwapShown = !!swap;
+		this.post({ type: 'hotSwap', swap }, 'library');
+	}
+
+	private hotSwapShown = false;
+
+	/** The file of a song or snippet row. */
+	fileOf(id: string): vscode.Uri | undefined {
+		const item = this.item(id);
+		if (item?.kind === 'song' && item.path) return this.songs.uri(item.path);
+		if (id.startsWith('snippet:')) return this.snippets.find(id.slice('snippet:'.length))?.uri;
+		return undefined;
+	}
+
+	/**
+	 * `+` of Songs (`strdltn.newTrack`): `New Track.strudel` (or `New Track 2.strudel`...) with a starter beat, in the
+	 * folder of `group` (the one picked in the Songs tree), else the workspace root. It opens in the Strudel editor, and
+	 * the Browser shows it in Songs with its name ready to be typed over. Undefined without a folder to write in.
+	 */
+	async newTrack(group?: string, rename = true): Promise<{ uri: vscode.Uri; path?: string; id?: string } | undefined> {
+		const picked = group ?? (this.filter.category === 'songs' ? this.filter.group : undefined);
+		const folder = this.songs.folderOf(picked);
+		if (!folder) {
+			void vscode.window.showInformationMessage('strdltn: open a folder first: a new track is a file in it.');
+			return undefined;
+		}
+		let taken: string[] = [];
+		try {
+			taken = (await vscode.workspace.fs.readDirectory(folder)).map(([name]) => name);
+		} catch {
+			await vscode.workspace.fs.createDirectory(folder);
+		}
+		const name = uniqueTrackName(taken);
+		const uri = vscode.Uri.joinPath(folder, name);
+		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(starterTrack(name.slice(0, -'.strudel'.length) || NEW_TRACK)));
+		await this.songs.refresh();
+		this.rebuild();
+		const path = this.songs.pathOf(uri);
+		const id = path && `song:${path}`;
+		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
+		if (path) {
+			const cut = path.lastIndexOf('/');
+			this.show({ category: 'songs', group: cut >= 0 ? path.slice(0, cut) : '.', query: '', chips: [] });
+			if (rename && id) {
+				await vscode.commands.executeCommand('strdltn.browser.focus').then(undefined, () => undefined);
+				// After the items reach the page (they go 150 ms after a rebuild), or the row is not there yet.
+				setTimeout(() => this.post({ type: 'rename', id }, 'library'), 400);
+			}
+		}
+		this.output.appendLine(`browser: new track ${vscode.workspace.asRelativePath(uri)}`);
+		return { uri, path, id };
+	}
+
+	/**
+	 * Renames a song or snippet file (F2 in the Browser): `typed` with `.strudel` kept, in the same folder. A
+	 * WorkspaceEdit.renameFile, so VS Code moves open editors with it.
+	 */
+	async renameFile(id: string, typed: string): Promise<{ uri: vscode.Uri; path?: string } | { error: string }> {
+		const uri = this.fileOf(id);
+		if (!uri) return { error: 'that row is not a song or a snippet file.' };
+		const result = renamedFile(typed);
+		if ('error' in result) return result;
+		const target = vscode.Uri.joinPath(uri, '..', result.name);
+		if (target.toString() === uri.toString()) return { uri, path: this.songs.pathOf(uri) };
+		// Windows does not tell names apart by case: renaming "a" to "A" is a rename, not a clash.
+		const caseOnly = target.path.toLowerCase() === uri.path.toLowerCase();
+		const exists = await vscode.workspace.fs.stat(target).then(
+			() => true,
+			() => false,
+		);
+		if (!caseOnly && exists) return { error: `${result.name} is there already.` };
+		const edit = new vscode.WorkspaceEdit();
+		edit.renameFile(uri, target, { overwrite: false });
+		if (!(await vscode.workspace.applyEdit(edit))) return { error: `VS Code did not rename ${uri.path.split('/').pop()}.` };
+		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
+		this.rebuild();
+		this.output.appendLine(`browser: renamed ${vscode.workspace.asRelativePath(uri)} to ${result.name}`);
+		return { uri: target, path: this.songs.pathOf(target) };
+	}
+
+	/**
+	 * Deletes a song or snippet file: asks first (unless `ask` is false, for the integration test), stops the song when
+	 * it plays, closes its tabs that have no unsaved changes, and moves the file to the trash. Where there is no trash
+	 * (a remote), it asks again before deleting for good.
+	 */
+	async deleteFile(id: string, ask: boolean): Promise<boolean> {
+		const uri = this.fileOf(id);
+		if (!uri) return false;
+		const name = uri.path.split('/').pop();
+		if (ask) {
+			const answer = await vscode.window.showWarningMessage(`Delete ${name}?`, { modal: true, detail: 'It moves to the trash. A song that plays stops first.' }, 'Move to Trash');
+			if (answer !== 'Move to Trash') return false;
+		}
+		this.actions.stopSong?.(uri);
+		const tabs = vscode.window.tabGroups.all
+			.flatMap((group) => group.tabs)
+			.filter((tab) => (tab.input as { uri?: vscode.Uri } | undefined)?.uri?.toString() === uri.toString() && !tab.isDirty);
+		if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
+		try {
+			await vscode.workspace.fs.delete(uri, { useTrash: true });
+		} catch (error) {
+			if (ask) {
+				const answer = await vscode.window.showWarningMessage(`${name} could not go to the trash (${(error as Error).message}). Delete it for good?`, { modal: true }, 'Delete');
+				if (answer !== 'Delete') return false;
+			}
+			await vscode.workspace.fs.delete(uri, { useTrash: false });
+		}
+		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
+		this.rebuild();
+		this.output.appendLine(`browser: deleted ${vscode.workspace.asRelativePath(uri)}`);
+		return true;
 	}
 
 	private async open(item: CatalogItem): Promise<void> {

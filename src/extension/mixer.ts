@@ -220,6 +220,22 @@ export class MixerView implements Surface {
 		this.actions.transport(this.document, message.action);
 	}
 
+	/**
+	 * A sound hot-swap starts or ends: its steps make one stop of the Undo of Music Controls, and a swap that ends where
+	 * it began (Escape) leaves none (UndoStack.beginGroup).
+	 */
+	undoGroup(document: vscode.TextDocument, on: boolean): void {
+		const stack = this.stackOf(document);
+		if (on) stack.beginGroup();
+		else stack.endGroup();
+		this.sendControls();
+	}
+
+	/** How many Undo steps Music Controls hold for a song. For the integration test. */
+	undoDepth(document: vscode.TextDocument): number {
+		return this.history.get(document.uri.toString())?.depth() ?? 0;
+	}
+
 	private stackOf(document: vscode.TextDocument): UndoStack {
 		const key = document.uri.toString();
 		let stack = this.history.get(key);

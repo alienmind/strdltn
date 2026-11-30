@@ -64,6 +64,10 @@ export interface SessionHost {
 	activityWanted?(): boolean;
 	/** Initial Master safety limiter state sent when a webview becomes ready. */
 	limiterEnabled?(): boolean;
+	/** A VIBE firmware starts in this engine: the files it stored before (`.strdltn/firmware-store/<firmware>/`). */
+	onFirmwareStoreRead?(session: Session, firmware: string): Promise<Record<string, Uint8Array>>;
+	/** A firmware wrote a stored file, or deleted it (`data` null). */
+	onFirmwareStore?(session: Session, firmware: string, name: string, data: Uint8Array | null): void;
 }
 
 /** The settings `strdltn.editor.*`. An empty font and a size of 0 mean: as the VS Code editor. */
@@ -223,6 +227,27 @@ export class Session {
 		if (this.activityWanted === on) return;
 		this.activityWanted = on;
 		if (this.ready) this.post({ type: 'activity', on });
+	}
+
+	private cursorAsks = 0;
+	private readonly cursorWaiters = new Map<number, (offset: number) => void>();
+
+	/** Where the cursor of the Strudel editor is, as an offset of the text with `\n` line endings. Undefined before the page is ready or without an answer in 2 s. */
+	askCursor(): Promise<number | undefined> {
+		if (!this.ready) return Promise.resolve(undefined);
+		const id = ++this.cursorAsks;
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				this.cursorWaiters.delete(id);
+				resolve(undefined);
+			}, 2000);
+			this.cursorWaiters.set(id, (offset) => {
+				clearTimeout(timer);
+				this.cursorWaiters.delete(id);
+				resolve(offset);
+			});
+			this.post({ type: 'askCursor', id });
+		});
 	}
 
 	/** Asks the page for the part under its cursor; it answers `openClip`. */
@@ -417,6 +442,17 @@ export class Session {
 			}
 			case 'sounds':
 				this.host.onSounds(message.sounds);
+				break;
+			case 'cursor':
+				this.cursorWaiters.get(message.id)?.(message.offset);
+				break;
+			case 'firmwareStoreRead': {
+				const files = (await this.host.onFirmwareStoreRead?.(this, message.firmware).catch(() => undefined)) ?? {};
+				this.post({ type: 'firmwareStoreFiles', id: message.id, files });
+				break;
+			}
+			case 'firmwareStore':
+				this.host.onFirmwareStore?.(this, message.firmware, message.name, message.data);
 				break;
 			case 'scopes':
 				this.host.onScopes?.(this.document, message.scopes);

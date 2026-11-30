@@ -9,6 +9,7 @@ import { getControlName, getCps, getIsStarted, getPattern, getTime, getTriggerFu
 import { getAudioContext } from '@strudel/webaudio';
 import { ClockOffset, epochNow, findPort, hapMessages, type KnobOptions, knobOptions, MIDI_DEFAULTS, unifyMap, type MidiConfig, type MidiMap, type MidiOut, type MidiPorts } from '../shared/midi';
 import type { FromWebview, ToWebview } from '../shared/protocol';
+import { routeMidi } from './vibe';
 
 let post: (message: FromWebview) => void = () => undefined;
 let log: (level: 'info' | 'warn' | 'error', message: string) => void = () => undefined;
@@ -140,8 +141,14 @@ function nameOf(value: unknown): unknown {
 			const durationMs = (hap.duration.valueOf() / cps) * 1000;
 			const cycleStart = hap.whole?.begin.valueOf() === 0;
 			const messages = hapMessages(value, config, durationMs, maps, (n) => noteToMidi(n), cycleStart);
-			const at = hostTime(targetTime) + config.latencyMs;
 			const port = value.midiport ?? config.midiport;
+			// `.midi("vibefm1:<id>")`: a VIBE firmware of this engine takes the MIDI, on the audio clock it plays on.
+			const firmware = typeof port === 'string' ? /^vibefm1:(.+)$/i.exec(port.trim())?.[1] : undefined;
+			if (firmware) {
+				if (!muted) void routeMidi(firmware, Number(value.orbit ?? 1), messages.map((m) => ({ bytes: m.bytes, at: targetTime + m.offset / 1000 })));
+				return;
+			}
+			const at = hostTime(targetTime) + config.latencyMs;
 			queue(messages.map((m) => ({ port, bytes: m.bytes, at: at + m.offset })));
 		} catch (error) {
 			sayOnce(`[midi] ${(error as Error).message}`);

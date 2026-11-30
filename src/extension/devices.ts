@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
-import { lf } from '../shared/sync';
+import { lf, lineColumn } from '../shared/sync';
+import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { Session } from './session';
 import { setPage } from './surface';
 
@@ -31,11 +32,17 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	/** Frames passed on, and what the view's page last reported. For the integration test. */
 	private frames = 0;
 	private lastState?: Extract<FromDevices, { type: 'state' }>;
+	/** The parameter values of the last frame of each copy, by `<engine>/<key>`. For the integration test. */
+	private readonly values = new Map<string, number[]>();
+	/** What "Insert slider" wrote last: the constant's name and the part's text after. For the integration test. */
+	lastSlider?: { name: string; line: string } | { error: string };
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly onInsert?: (text: string) => Promise<void>,
+		/** Evaluates a song again where it plays: an inserted slider is heard at once. */
+		private readonly evaluate?: (document: vscode.TextDocument) => void,
 	) {
 		// The owning chain (its name and color in the header) is matched when the list is sent. A chain
 		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
@@ -73,9 +80,52 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	frame(session: Session, key: string, px: Uint8Array, values: number[]): void {
 		const engine = this.engineId(session);
 		const page = this.owner.get(`${engine}/${key}`);
+		this.values.set(`${engine}/${key}`, values);
 		if (!page) return;
 		this.frames++;
 		void page.webview.postMessage({ type: 'frame', engine, key, px, values } satisfies ToDevices);
+	}
+
+	/**
+	 * A parameter of the first copy of firmware `id`, by index, id or name: its value in the last frame (frames come only
+	 * while a panel of the view draws the copy). For the integration test.
+	 */
+	param(id: string, param: string | number): { key: string; engine: string; index: number; value?: number; midiIn?: number } | undefined {
+		const device = this.all().find((d) => d.id === id.toLowerCase());
+		if (!device) return undefined;
+		const index = typeof param === 'number' ? param : (device.params.find((p) => p.id === param || p.name.toLowerCase() === String(param).toLowerCase())?.index ?? -1);
+		return { key: device.key, engine: device.engine, index, value: this.values.get(`${device.engine}/${device.key}`)?.[index], midiIn: device.midiIn };
+	}
+
+	/**
+	 * "Insert slider" on a knob: `const <NAME> = slider(...)` above the part that plays the copy and `.vp("<id>", <NAME>)`
+	 * on it, one WorkspaceEdit (one undo step), then the song is evaluated again where it plays. The code changes only
+	 * here and in "Copy .vp(...)": a turned knob changes the sound only (the maintainer, 2026-11-29).
+	 */
+	async insertSlider(engine: string, key: string, index: number, value: number): Promise<{ name: string; line: string } | { error: string }> {
+		const session = this.session(engine);
+		const device = this.lists.get(session!)?.find((d) => d.key === key);
+		const param = device?.params.find((p) => p.index === index);
+		if (!session || !device || !param) return (this.lastSlider = { error: 'no such device or parameter' });
+		const document = session.document;
+		const text = lf(document.getText());
+		const parsed = readChains(text);
+		if ('error' in parsed) return (this.lastSlider = { error: `the song does not parse: ${parsed.error}` });
+		const chain = deviceChain(text, parsed.chains, device);
+		const result = chain >= 0 ? vpSliderEdits(text, chain, param, value) : undefined;
+		if (!result) return (this.lastSlider = { error: `no part plays ${device.id} on orbit ${device.orbit}` });
+		const edit = new vscode.WorkspaceEdit();
+		const eol = document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+		for (const e of result.edits) {
+			const from = lineColumn(text, e.from);
+			const to = lineColumn(text, e.to);
+			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), e.insert.replace(/\n/g, eol));
+		}
+		if (!(await vscode.workspace.applyEdit(edit))) return (this.lastSlider = { error: 'VS Code did not take the edit' });
+		this.evaluate?.(document);
+		const after = lf(document.getText()).split('\n');
+		const line = after.find((l) => l.includes(`.vp("${param.id}", ${result.name})`)) ?? '';
+		return (this.lastSlider = { name: result.name, line });
 	}
 
 	/** What the view shows, for the integration test. */
@@ -145,6 +195,11 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			case 'insertText':
 				void this.onInsert?.(message.text);
 				return;
+			case 'insertSlider':
+				void this.insertSlider(message.engine, message.key, message.index, message.value).then((result) => {
+					if ('error' in result) void vscode.window.showInformationMessage(`strdltn: Insert slider: ${result.error}.`);
+				});
+				return;
 			case 'state':
 				if (!page.only) this.lastState = message;
 				return;
@@ -173,11 +228,7 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			const chains = 'error' in parsed ? [] : parsed.chains;
 			return list.map((device) => {
 				// Match owning chain by explicit firmware reference (`vibefm1:<id>` / `fm1:<id>`) + orbit, or orbit fallback.
-				const needle = device.id.toLowerCase();
-				const owner =
-					chains.find((c) => (c.orbit ?? 1) === device.orbit && text.slice(c.from, c.to).toLowerCase().includes(needle)) ??
-					chains.find((c) => text.slice(c.from, c.to).toLowerCase().includes(needle)) ??
-					chains.find((c) => (c.orbit ?? 1) === device.orbit);
+				const owner = chains[deviceChain(text, chains, device)];
 				return { ...device, engine, song, ...(owner?.color ? { color: owner.color, chainName: owner.name } : {}) };
 			});
 		});

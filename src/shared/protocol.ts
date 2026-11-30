@@ -131,7 +131,11 @@ export type ToWebview =
 	 * Render to .mid: every hap with an onset that the parts `chains` (labels as `clipQuery` takes them; every part when
 	 * undefined) play in [0, cycles). Answered with `midiHaps`. A song not evaluated yet is evaluated without playing.
 	 */
-	| { type: 'midiQuery'; id: number; chains?: string[]; cycles: number };
+	| { type: 'midiQuery'; id: number; chains?: string[]; cycles: number }
+	/** Where the cursor of the Strudel editor is: answered with `cursor`. The sound hot-swap locks there. */
+	| { type: 'askCursor'; id: number }
+	/** The answer to `firmwareStoreRead`: the files a firmware stored before, by name. */
+	| { type: 'firmwareStoreFiles'; id: number; files: Record<string, Uint8Array> };
 
 /** One note or hit a part plays, for a clip editor: start and end in cycles of the song, and what it plays. */
 export type { RenderHap };
@@ -224,7 +228,13 @@ export type FromWebview =
 	 * A launch of section `section`: `queued` waits for bar `at`, `landed` jumped there to cycle `to`, `dropped` was
 	 * replaced by another launch, or the song stopped before the bar.
 	 */
-	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped'; section: number; at: number; to: number };
+	| { type: 'jump'; state: 'queued' | 'landed' | 'dropped'; section: number; at: number; to: number }
+	/** The answer to `askCursor`: the offset of the main cursor in the code. */
+	| { type: 'cursor'; id: number; offset: number }
+	/** A VIBE firmware starts: the files it stored in an earlier session, from `.strdltn/firmware-store/<firmware>/`. */
+	| { type: 'firmwareStoreRead'; id: number; firmware: string }
+	/** A firmware wrote a file with `vibe_host_store` (`data` null: it deleted it). The host keeps it on disk. */
+	| { type: 'firmwareStore'; firmware: string; name: string; data: Uint8Array | null };
 
 export interface TextChange {
 	from: number;

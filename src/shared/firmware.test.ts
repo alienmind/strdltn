@@ -239,3 +239,13 @@ test('parseHubCatalog takes the hub card as the picture of a .fwsc firmware', ()
 	assert.equal(a22.imageUrl, 'https://thefirmwarehub.com/fw/cards/a22-f6d7e2ac.w640.webp');
 	assert.equal(plain.imageUrl, undefined);
 });
+
+test('a stored name becomes a safe file name and back', async () => {
+	const { storeFileName, storeNameOf } = await import('./firmware.ts');
+	assert.equal(storeFileName('psnd3'), 'psnd3');
+	assert.equal(storeFileName('../x'), '..%2Fx');
+	assert.equal(storeFileName('..'), '%2E%2E');
+	assert.equal(storeFileName('a b'), 'a%20b');
+	for (const name of ['settings', '../x', '..', 'a b', 'ü']) assert.equal(storeNameOf(storeFileName(name)), name);
+	assert.equal(storeNameOf('a b'), undefined);
+});

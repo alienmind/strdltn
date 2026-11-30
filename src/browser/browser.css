@@ -1597,3 +1597,50 @@ svg {
 	width: 12px;
 	height: 12px;
 }
+/* The badge of a locked sound hot-swap (UX-4), where the result count is otherwise. */
+.resultbar .swap-badge {
+	flex: none;
+	max-width: 70%;
+	padding: 0 6px;
+	height: 17px;
+	line-height: 17px;
+	border-radius: 9px;
+	background: var(--vscode-statusBarItem-warningBackground, #b58900);
+	color: var(--vscode-statusBarItem-warningForeground, #fff);
+	font-size: 10.5px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.searchbar .icon-button.on {
+	color: var(--vscode-statusBarItem-warningBackground, #b58900);
+}
+
+.resultbar .new-track {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.resultbar .new-track svg {
+	width: 12px;
+	height: 12px;
+}
+
+/* The inline rename of a song or snippet, over its row. */
+.rename-box {
+	position: absolute;
+	left: 40px;
+	right: 6px;
+	height: calc(var(--row) - 2px);
+	margin-top: 1px;
+	z-index: 5;
+	padding: 0 4px;
+	border: 1px solid var(--vscode-focusBorder);
+	background: var(--vscode-input-background);
+	color: var(--vscode-input-foreground);
+	font: inherit;
+	outline: none;
+}

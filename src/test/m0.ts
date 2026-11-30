@@ -1007,6 +1007,9 @@ export async function run(): Promise<void> {
 			const results: Record<string, unknown> = {};
 			steps.macros = results;
 			const file = vscode.Uri.joinPath(folder, 'zz-macro-test.strudel');
+			// The project file this step writes into; taken away again at the end when the workspace had none before.
+			const indexFile = vscode.Uri.joinPath(folder, 'strdltn.index.json');
+			const indexBefore = await vscode.workspace.fs.stat(indexFile).then(() => true, () => false);
 			const song = [
 				'setcps(0.5)',
 				'const VOL = slider(0.5, 0, 1)',
@@ -1098,6 +1101,7 @@ export async function run(): Promise<void> {
 			} finally {
 				await api.mixerPerformanceClear().catch(() => undefined);
 				results.storedAfterClear = (await api.mixerPerformance().catch(() => undefined))?.stored ?? null;
+				if (!indexBefore) await vscode.workspace.fs.delete(indexFile).then(undefined, () => undefined);
 				await api.mixerView('chains').catch(() => undefined);
 				await vscode.commands.executeCommand('strdltn.stop');
 				await (await vscode.workspace.openTextDocument(file)).save();

@@ -60,8 +60,8 @@ export type ToDevices =
 	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
 	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
 	| { type: 'rack'; rack?: RackView }
-	/** The selected part's spectrum, while the filter curve asked for it: 64 log bands, 0 to 255. */
-	| { type: 'spectrum'; bins: number[] }
+	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
+	| { type: 'spectrum'; bins: number[]; wave?: number[] }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
 	| { type: 'rackLive'; slider: number; value: number };
 
@@ -82,6 +82,8 @@ export interface RackPageState {
 	/** Spectrum frames that reached the page, and how many of the last one's bands were not 0. */
 	spectrumFrames: number;
 	spectrumNonzero: number;
+	/** Wave frames the Rack's scope card drew. */
+	scopeFrames: number;
 }
 
 export type FromDevices =

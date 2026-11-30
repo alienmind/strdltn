@@ -455,7 +455,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onFirmwareStore: (session, firmware, name, data) => void firmwareStore.write(session.document.uri, firmware, name, data),
 		onDevices: (session, list) => devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => devices.frame(session, key, px, values),
-		onSpectrum: (session, chain, bins) => rack.spectrumFrame(session.document, chain, bins),
+		onSpectrum: (session, chain, bins, wave) => rack.spectrumFrame(session.document, chain, bins, wave),
 		onCaret: (session, offset) => rack.selectOffset(session.document, offset),
 		onAudio: async (session, kind, wav, info) => {
 			try {

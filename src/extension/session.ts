@@ -48,7 +48,7 @@ export interface SessionHost {
 	/** A display frame of one of them. */
 	onFrame?(session: Session, key: string, px: Uint8Array, values: number[]): void;
 	/** The spectrum of the part the Rack's filter curve shows (64 log bands). */
-	onSpectrum?(session: Session, chain: string, bins: number[]): void;
+	onSpectrum?(session: Session, chain: string, bins: number[], wave?: number[]): void;
 	/** The cursor of the Strudel editor rests at `offset` (of the `\n` text): the Rack follows the part under it. */
 	onCaret?(session: Session, offset: number): void;
 	/** A recording or a render came back: write it next to the song. */
@@ -536,7 +536,7 @@ export class Session {
 				this.host.onFrame?.(this, message.key, message.px, message.values);
 				break;
 			case 'spectrum':
-				this.host.onSpectrum?.(this, message.chain, message.bins);
+				this.host.onSpectrum?.(this, message.chain, message.bins, message.wave);
 				break;
 			case 'caret':
 				this.host.onCaret?.(this, message.offset);

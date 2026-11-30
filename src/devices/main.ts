@@ -129,7 +129,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 	else if (message.type === 'rack') {
 		rack.set(page.only ? undefined : message.rack);
 		empty.hidden = !!message.rack || devices.length > 0;
-	} else if (message.type === 'spectrum') rack.spectrum(message.bins);
+	} else if (message.type === 'spectrum') rack.spectrum(message.bins, message.wave);
 	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
 });
 

@@ -12,7 +12,9 @@ import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rac
 import { el } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 import { closeMenu, type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
+import { isScopeCall } from '../shared/scope.ts';
 import { FilterCurve } from './curve.ts';
+import { ScopeView } from './scope.ts';
 
 const SECTION_TITLES: Record<RackSection, string> = { pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
 const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
@@ -40,6 +42,7 @@ export class RackPanel {
 	private knobs: KnobView[] = [];
 	private filterCards: RackCard[] = [];
 	private curve?: FilterCurve;
+	private scope?: ScopeView;
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
 	private dragging = false;
@@ -92,8 +95,9 @@ export class RackPanel {
 		}
 	}
 
-	spectrum(bins: number[]): void {
+	spectrum(bins: number[], wave?: number[]): void {
 		this.curve?.setBins(bins);
+		this.scope?.setWave(wave ?? []);
 		this.spectrumFrames++;
 		if (this.spectrumFrames === 1 || this.spectrumFrames % 40 === 0) this.changed();
 	}
@@ -111,14 +115,16 @@ export class RackPanel {
 			...(curve ? { curve } : {}),
 			spectrumFrames: this.spectrumFrames,
 			spectrumNonzero: this.curve?.loudBins ?? 0,
+			scopeFrames: this.scope?.frames ?? 0,
 		};
 	}
 
 	private followSpectrum(): void {
-		const want = !!this.curve && !this.folded && !this.root.hidden && !document.hidden;
+		// The scope card is in every Rack, so the frames are wanted whenever the Rack can be seen.
+		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden;
 		if (want === this.spectrumWanted) return;
 		this.spectrumWanted = want;
-		if (!want) this.curve?.setBins([]);
+		if (!want) this.spectrum([], []);
 		this.post({ type: 'rackSpectrum', on: want });
 	}
 
@@ -132,6 +138,8 @@ export class RackPanel {
 		this.filterCards = [];
 		this.curve?.dispose();
 		this.curve = undefined;
+		this.scope?.dispose();
+		this.scope = undefined;
 		if (!view) return;
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
@@ -189,6 +197,21 @@ export class RackPanel {
 			place(this.card(card), card.section);
 		}
 		if (!filterPlaced) place(this.filterDevice(view), 'audio');
+		// Every Rack ends on a scope: the part's own `_scope()` card, or an Output card when it has none.
+		if (!this.scope) place(this.outputCard(), 'other');
+	}
+
+	private outputCard(): HTMLElement {
+		const node = el('div', 'rack-card output');
+		node.dataset.card = 'output';
+		node.appendChild(el('div', 'card-head')).appendChild(el('span', 'title', 'Output'));
+		node.appendChild(this.newScope().root);
+		return node;
+	}
+
+	private newScope(): ScopeView {
+		this.scope = new ScopeView();
+		return this.scope;
 	}
 
 	private card(card: RackCard): HTMLElement {
@@ -201,6 +224,11 @@ export class RackPanel {
 			power.addEventListener('click', () => this.post({ type: 'rackBypass', card: card.id }));
 		}
 		head.appendChild(el('span', 'title', card.title));
+		if (isScopeCall(card.kind) && !this.scope) {
+			node.classList.add('output');
+			node.appendChild(this.newScope().root);
+			return node;
+		}
 		const knobs = node.appendChild(el('div', 'card-knobs'));
 		for (const param of card.params) knobs.appendChild(this.knob(card, param));
 		if (!card.params.length) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));

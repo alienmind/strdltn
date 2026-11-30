@@ -27,6 +27,7 @@ import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../s
 import { type LineAction, lineActionMap } from '../shared/lineActions';
 import { readChains } from '../shared/chains';
 import { spectrumBins } from '../shared/filterCurve';
+import { scopeWave } from '../shared/scope';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
@@ -2332,12 +2333,15 @@ function readMeters(): Map<string, [number | null, number | null]> {
 //
 // The filter curve of the Rack draws the selected part's spectrum under it. It reads the two analysers of that part's
 // meter (fftSize 2048, so 1024 bins), the louder of the two per bin, cut into 64 log bands: no new node in the graph.
-// Only while the curve is shown, about 20 times a second, so about 1.3 KB a second goes to the host.
+// The same frame carries 128 points of the left analyser's wave, for the Rack's scope card. Only while the Rack is
+// shown, about 20 times a second, so about 4 KB a second goes to the host.
 
 let spectrumChain: string | undefined;
 let spectrumTimer: ReturnType<typeof setInterval> | undefined;
 const SPECTRUM_LEFT = new Uint8Array(1024);
 const SPECTRUM_RIGHT = new Uint8Array(1024);
+/** The left analyser's time-domain samples, for the Rack's scope card. */
+const SCOPE_SAMPLES = new Float32Array(2048);
 
 function setSpectrum(chain: string | undefined): void {
 	spectrumChain = chain;
@@ -2348,14 +2352,17 @@ function setSpectrum(chain: string | undefined): void {
 		const context = strudelWebaudio.getAudioContext();
 		const meter = spectrumChain === undefined ? undefined : meters.get(spectrumChain);
 		let bins: number[];
+		let wave: number[] | undefined;
 		if (!meter || meter.context !== context) bins = new Array(64).fill(0);
 		else {
+			meter.left.getFloatTimeDomainData(SCOPE_SAMPLES);
+			wave = scopeWave(SCOPE_SAMPLES);
 			meter.left.getByteFrequencyData(SPECTRUM_LEFT);
 			meter.right.getByteFrequencyData(SPECTRUM_RIGHT);
 			for (let i = 0; i < SPECTRUM_LEFT.length; i++) if (SPECTRUM_RIGHT[i] > SPECTRUM_LEFT[i]) SPECTRUM_LEFT[i] = SPECTRUM_RIGHT[i];
 			bins = spectrumBins(SPECTRUM_LEFT, context.sampleRate);
 		}
-		post({ type: 'spectrum', chain, bins });
+		post({ type: 'spectrum', chain, bins, ...(wave ? { wave } : {}) });
 	}, 50);
 }
 

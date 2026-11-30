@@ -269,7 +269,7 @@ The **Controls** pane at the top of the Browser holds:
 | Render (arrow down) | Renders the whole song to a file (section 9) |
 | Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
 | BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
-| LIM | A limiter on the master: on, the mix cannot clip at the speakers |
+| LIM | A speaker guard: a limiter on what this machine plays, so the mix cannot clip at the speakers. It is not part of the song: strudel.cc, Record and Render do not hear it |
 | Song bar | The length of the song (from `// @length` or `arrange(...)`), with its sections. A click jumps there while it plays |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |

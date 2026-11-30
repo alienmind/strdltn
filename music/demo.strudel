@@ -2,7 +2,6 @@
 // @by AlienMind & ElaDark (voices)
 // @license CC BY-NC-SA 4.0
 // @credits Switch Angel for acid and the trance gate
-// @length 104
 // @details Demo song, strudel cover of Sea of Souls - The Malfunctioning Collective (my side projec!)
 // Spotify: https://open.spotify.com/intl-es/album/7tTw8oiSCbyZWc0EPxJyui?si=YJn3dLUiTIaxqu_W8ObAcg
 // This track serves to showcase several techniques
@@ -24,11 +23,15 @@ typeof firmware !== 'undefined' && firmware('https://raw.githubusercontent.com/V
 
 // The sections and their length in bars:
 //   0 COUNTDOWN  1 INTRO  2 VERSE  3 BUILD  4 DROP  5 BREAKDOWN  6 FINAL DROP  7 OUTRO  8 END
-// The END is 4 bars of silence before the song starts again
-const BARS = [10, 16, 16, 8, 16, 8, 16, 10, 4]
-
-// One entry per section, in the order above. A section past the end of a list is silent
-const part = (list) => arrange(...BARS.map((bars, i) => [bars, i < list.length ? reify(list[i]) : silence]))
+// COUNTDOWN 10, INTRO 16, VERSE 16, BUILD 8, DROP 16, BREAKDOWN 8, FINAL DROP 16, OUTRO 10, END 4 = 104 bars.
+// The END is 4 bars of silence before the song starts again.
+//
+// Each part keeps its clips in an object of named patterns, and one selector says which clip plays
+// for how many bars: "<Main@16 ~@8>" plays clip Main for 16 bars, then rests 8. pickRestart starts a
+// clip from its beginning at every run and loops it while the run lasts. The Arrangement and the
+// Session of [str]dltn Live[code] draw and edit these. What changes over the song without being
+// notes (filter sweeps, echoes, the trance gate) are automation curves: arrange([bars, value], ...),
+// a value held or a ramp saw.range(from, to) over its bars, with the slider it replaces in the comment.
 
 // One beat in seconds, for delays in time with the song: BEAT * .75 is a dotted eighth
 const BEAT = 60 / 133
@@ -43,23 +46,9 @@ register('trancegate', (density, seed, length, x) => {
   return x.struct(rand.mul(density).round().seg(16).rib(seed, length)).clip(.7)
 })
 
-// Sections & variations
-const KICK_IN   = [0, 1, 1, "<0!7 1>", 1, 0, 1, "<1!6 0!4>"]
-const SNARE_IN  = [0, "<0!5 1!11>", 1, 1, 1, 0, 1, 0]
-const HH_IN     = [0, "<0!5 1!11>", 1, 1, 1, 1, 1, "<1!8 0!2>"]
-const HHR_IN    = ["<1!9 0>", 0, 1, 1, 1, 1, 1, 0]
-const BASS_IN   = [0, "<0 1!15>", 1, 1, 1, 0, 1, "<1!4 0!6>"]
-const ACID_IN   = [0, 0, 1, 0, 1, 1, 1, "<1!2 0!8>"]
-const VOCALS_IN = [1, 1, 1, 1, 1, 1, 1, 1]
-const CLAP_IN   = [0, 0, 0, 0, 1, 0, 1, 0]
-// The pad: from bar 10 of the INTRO to the start of the OUTRO
-const PAD_IN    = [0, "<0!9 1!7>", 1, 1, 1, 1, 1, "<1!4 0!6>"]
-// The pad's trance gate: from bar 14 of the INTRO, once its filter is fully open, through the
-// VERSE and the BUILD on one held chord; then the BREAKDOWN and the second half of the FINAL DROP
-const PAD_GATE  = [0, "<0!13 1!3>", 1, 1, 0, 1, "<0!8 1!8>", 0]
-const RISER_IN  = ["<1!9 0>", 1, 1, 1, 1, 1, 1, 1]
-// The BUILD thins the band out over its last 4 bars; the DROP opens it again
-const BUILD_HPF = [20, 20, 20, "<20!4 150 400 900 1800>", 20, 20, 20, 20]
+// The BUILD thins the band out over its last 4 bars: a high-pass shared by most parts
+const BUILD_SWEEP = slider(20, 20, 2000)
+const BUILD_HPF = arrange([46, "20"], [1, "150"], [1, "400"], [1, "900"], [1, "1800"], [54, "20"])/*auto BUILD_SWEEP*/
 
 
 //    ___         _           _
@@ -67,8 +56,8 @@ const BUILD_HPF = [20, 20, 20, "<20!4 150 400 900 1800>", 20, 20, 20, 20]
 //  | (__/ _ \ ' \  _| '_/ _ \ (_-<
 //   \___\___/_||_\__|_| \___/_/__/
 
-// The level of each part, one fader per part in the Mixer. The arrangement brings parts
-// in and out; these set how loud.
+// The level of each part, one fader per part in the Mixer. The clips bring parts in and out;
+// these set how loud.
 const KICK_VOL=slider(0.31,0,1)
 const SNARE_VOL=slider(0.248,0,1)
 const HH_VOL=slider(0.161,0,1)
@@ -97,66 +86,27 @@ const PAD_SPACE=slider(.8,0,1)        // pad: its room
 //   \ V / _ \/ _/ _` | (_-<
 //    \_/\___/\__\__,_|_/__/
 
-// The counter for the countdowns, the singer in between
-const VOCALS = ["numbers", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "sos-vocals", "numbers"]
-
-const VOCALS_PATTERN = [
-  // COUNTDOWN: a bar of silence, then one number a bar, 8 down to 0
-  "<~ 8 7 6 5 4 3 2 1 0>",
-  // INTRO: a bar of rest, then the phrase every other bar
-  "<~ 0 ~ 1 ~ 2 ~ [3 4] ~ 5 ~ 6 ~ 7 ~ 8>",
-  // VERSE: the phrase, every other bar
-  "<<0 1 2 [3 4] 5 6 7 8 9 10> ~>",
-  // BUILD: the first word, stuttering faster every 2 bars
-  "<0*2 0*2 0*4 0*4 0*8 0*8 0*16 ~>",
-  // DROP: the phrase
-  "<<0 1 2 [3 4] 5 6 7 8 9 10> ~>",
-  // BREAKDOWN: slower, with space
-  "<<0 ~ 2 ~> ~>",
-  // FINAL DROP: the phrase, every bar
-  "<0 1 2 [3 4] 5 6 7 8 9 10>",
-  // OUTRO: the countdown again
-  "<~ 8 7 6 5 4 3 2 1 0>",
-]
+// The counter for the countdowns, the singer in between. Count: a bar of silence, then one
+// number a bar, 8 down to 0. Intro: a bar of rest, then the phrase every other bar. Phrase: the
+// phrase, every other bar. Build: the first word, stuttering faster every 2 bars. Breakdown:
+// slower, with space. Final: the phrase, every bar.
+const VOCALS = {
+  Count: "<~ numbers:8 numbers:7 numbers:6 numbers:5 numbers:4 numbers:3 numbers:2 numbers:1 numbers:0>",
+  Intro: "<~ sos-vocals:0 ~ sos-vocals:1 ~ sos-vocals:2 ~ [sos-vocals:3 sos-vocals:4] ~ sos-vocals:5 ~ sos-vocals:6 ~ sos-vocals:7 ~ sos-vocals:8>",
+  Phrase: "<<sos-vocals:0 sos-vocals:1 sos-vocals:2 [sos-vocals:3 sos-vocals:4] sos-vocals:5 sos-vocals:6 sos-vocals:7 sos-vocals:8 sos-vocals:9 sos-vocals:10> ~>",
+  Build: "<sos-vocals:0*2 sos-vocals:0*2 sos-vocals:0*4 sos-vocals:0*4 sos-vocals:0*8 sos-vocals:0*8 sos-vocals:0*16 ~>",
+  Breakdown: "<<sos-vocals:0 ~ sos-vocals:2 ~> ~>",
+  Final: "<sos-vocals:0 sos-vocals:1 sos-vocals:2 [sos-vocals:3 sos-vocals:4] sos-vocals:5 sos-vocals:6 sos-vocals:7 sos-vocals:8 sos-vocals:9 sos-vocals:10>",
+}
 
 // A dub delay on a dotted eighth, more of it where there is space
-const VOCALS_DELAY = [.2, .3, .3, .5, .25, .6, .25, .5]
-
-$vocals: n(part(VOCALS_PATTERN)).s(part(VOCALS))
-  .mask(part(VOCALS_IN))
+$vocals: s("<Count@10 Intro@16 Phrase@16 Build@8 Phrase@16 Breakdown@8 Final@16 Count@10 ~@4>".pickRestart(VOCALS))
   // Width: the right side a 32nd late, half way out
   .juxBy(.5, x => x.late(1/32))
-  .delay(part(VOCALS_DELAY).mul(VOCALS_ECHO)).delaytime(BEAT * .75).delayfeedback(.45)
-  .room(.3).hpf(part(BUILD_HPF))
+  .delay(arrange([10, "0.2"], [32, "0.3"], [8, "0.5"], [16, "0.25"], [8, "0.6"], [16, "0.25"], [14, "0.5"])/*auto slider(0.3, 0, 1)*/.mul(VOCALS_ECHO)).delaytime(BEAT * .75).delayfeedback(.45)
+  .room(.3).hpf(BUILD_HPF)
   .orbit(6)
   .gain(VOCALS_VOL)._pianoroll()._scope()
-
-
-//   __  __     _         _
-//  |  \/  |___| |___  __| |_  _
-//  | |\/| / -_) / _ \/ _` | || |
-//  |_|  |_\___|_\___/\__,_|\_, |
-//                          |__/
-
-// Added to the bass line: the drops move through a progression
-const CHORD_PROGRESSION = ["0", "0", "0", "0", "<0 7 5 6>", "0", "<0 7 5 6>", "0"]
-
-const BASSLINE_PATTERN = [
-  "0*16",                 // COUNTDOWN (silent)
-  "0*16",                 // INTRO
-  "<[-13 0 -13 1]>*4",    // VERSE
-  "0*16",                 // BUILD: one note, the filter does the work
-  "<[-13 0 1 13]>*4",     // DROP
-  "0*16",                 // BREAKDOWN (silent)
-  "<[-13 0 1 13]>*4",     // FINAL DROP
-  "0*16",                 // OUTRO
-]
-
-// The energy: the bass filter's cutoff and envelope per section. Sweeps rise over the
-// whole section; isaw falls, to close the filter at the end.
-const BASS_CUTOFF = [200, saw.slow(16).range(200, 300), saw.slow(16).range(250, 450), saw.slow(8).range(300, 2500), 600, 200, 900, isaw.slow(10).range(200, 900)]
-const BASS_ENERGY = [1, saw.slow(16).range(1, 2), saw.slow(16).range(2, 3), 3, 4, 1, 4, isaw.slow(10).range(1, 4)]
-const ACID_ENERGY = [1, 1, 2, 1, 3, 1, 4, 2]
 
 
 //   ___
@@ -164,51 +114,71 @@ const ACID_ENERGY = [1, 1, 2, 1, 3, 1, 4, 2]
 //  | |) | '_| || | '  \(_-<
 //  |___/|_|  \_,_|_|_|_/__/
 
-// KICK - 4 on the floor, sidechained into orbits 2 to 5 so they pump
-$kick: s("[bd]*4").bank("tr909")
-  .mask(part(KICK_IN))
+// KICK - 4 on the floor, sidechained into orbits 2 to 5 so they pump. In the BUILD it comes back
+// on its last bar; in the OUTRO it stops after 6 bars.
+const KICK = { Main: "[bd]*4", Build: "<~!7 [bd]*4>", Out: "<[bd]*4!6 ~!4>" }
+$kick: s("<~@10 Main@32 Build@8 Main@16 ~@8 Main@16 Out@10 ~@4>".pickRestart(KICK)).bank("tr909")
   .gain(KICK_VOL)
 .duck("2:3:4:5:7").duckattack(.2).duckdepth(.8)._scope()
 
 // Snare: backbeat only from bar 6 of the INTRO, and in the BUILD a roll that doubles every 2 bars
-const SNARE_PATTERN = ["~", "~ sd ~ sd", "~ sd ~ sd", "<[~ sd]*2!2 sd*4!2 sd*8!2 sd*16!2>", "~ sd ~ sd", "~", "~ sd ~ sd", "~"]
-$snare: s(part(SNARE_PATTERN)).bank("tr909").mask(part(SNARE_IN)).room(.2).hpf(part(BUILD_HPF)).gain(SNARE_VOL)
+const SNARE = { Intro: "<~!5 [~ sd ~ sd]!11>", Beat: "~ sd ~ sd", Roll: "<[~ sd]*2!2 sd*4!2 sd*8!2 sd*16!2>" }
+$snare: s("<~@10 Intro@16 Beat@16 Roll@8 Beat@16 ~@8 Beat@16 ~@14>".pickRestart(SNARE)).bank("tr909").room(.2).hpf(BUILD_HPF).gain(SNARE_VOL)
 
 // 909 claps on 2 and 4 in the drops, a little to the right
-$clap: s("~ cp ~ cp").bank("tr909").mask(part(CLAP_IN)).pan(.6).gain(CLAP_VOL)
+const CLAP = { Main: "~ cp ~ cp" }
+$clap: s("<~@50 Main@16 ~@8 Main@16 ~@14>".pickRestart(CLAP)).bank("tr909").pan(.6).gain(CLAP_VOL)
 
 // Rolling hats: sixteenths with an accent on every fourth, so they roll and do not
-// hammer (as lib/drums/rolling-hats), drifting slowly between left and right
-$hh: s("hh*16").bank("tr909").mask(part(HH_IN))
+// hammer (as lib/drums/rolling-hats), drifting slowly between left and right. They come in at
+// bar 6 of the INTRO and stop 2 bars before the end of the OUTRO.
+const HH = { Intro: "<~!5 [hh*16]!11>", Main: "hh*16", Out: "<[hh*16]!8 ~!2>" }
+$hh: s("<~@10 Intro@16 Main@64 Out@10 ~@4>".pickRestart(HH)).bank("tr909")
   .velocity("[.4 .65 .5 1]*4")
-  .pan(sine.slow(2).range(.3, .7)).hpf(part(BUILD_HPF)).gain(HH_VOL)._scope()
+  .pan(sine.slow(2).range(.3, .7)).hpf(BUILD_HPF).gain(HH_VOL)._scope()
 
-// Rolling hihat. In the COUNTDOWN its filter opens bar by bar
-const HHR_CUTOFF = [saw.slow(10).range(800, 8000), 8000, 8000, 8000, 8000, 3000, 8000, 8000]
+// Rolling hihat: 9 bars of the COUNTDOWN, its filter opening bar by bar, then from the VERSE on.
 // Accents on the beat; jux(rev) plays it backwards on the right, for width
-$hhr: s("hh!16").bank("yamaharm50").mask(part(HHR_IN)).velocity("[1 .6 .8 .6]*4")
-  .lpf(part(HHR_CUTOFF).mul(HATS_OPEN)).hpf(part(BUILD_HPF)).jux(rev).gain(HHR_VOL)._scope()
+const HHR = { Count: "<[hh!16]!9 ~>", Main: "hh!16" }
+$hhr: s("<Count@10 ~@16 Main@64 ~@14>".pickRestart(HHR)).bank("yamaharm50").velocity("[1 .6 .8 .6]*4")
+  .lpf(arrange([10, saw.range(800, 8000).slow(10)], [56, "8000"], [8, "3000"], [30, "8000"])/*auto slider(8000, 200, 8000)*/.mul(HATS_OPEN))
+  .hpf(BUILD_HPF).jux(rev).gain(HHR_VOL)._scope()
 
 //   ___             _ _
 //  | _ ) __ _ _____| (_)_ _  ___
 //  | _ \/ _` (_-<_-< | | ' \/ -_)
 //  |___/\__,_/__/__/_|_|_||_\___|
 
-// A tb303 whose filter follows the arrangement
-$bass: n(part(BASSLINE_PATTERN).add(part(CHORD_PROGRESSION))).scale("f2:phrygian")._pianoroll()
-  .mask(part(BASS_IN))
-  .acid(part(BASS_ENERGY).mul(BASS_SQUELCH)).lpf(part(BASS_CUTOFF).mul(BASS_CUTOFF_MUL)).hpf(part(BUILD_HPF)).gain(BASS_VOL)
+// A tb303 whose filter follows the arrangement. Degrees of F phrygian. Intro: one note, from
+// bar 2. Build: one note, the filter does the work. Drop: the progression of the drops (+0, +7,
+// +5, +6 a bar). Out: 4 bars, then silence.
+const BASS = {
+  Intro: "<~ [0*16]!15>",
+  Verse: "[-13 0 -13 1]*4",
+  Build: "0*16",
+  Drop: "<[-13 0 1 13]*4 [-6 7 8 20]*4 [-8 5 6 18]*4 [-7 6 7 19]*4>",
+  Out: "<[0*16]!4 ~!6>",
+}
+$bass: n("<~@10 Intro@16 Verse@16 Build@8 Drop@16 ~@8 Drop@16 Out@10 ~@4>".pickRestart(BASS)).scale("f2:phrygian")._pianoroll()
+  // The energy: the filter envelope and the cutoff rise over the INTRO and the VERSE, sweep up in
+  // the BUILD, and close in the OUTRO
+  .acid(arrange([10, "1"], [16, saw.range(1, 2).slow(16)], [16, saw.range(2, 3).slow(16)], [8, "3"], [16, "4"], [8, "1"], [16, "4"], [10, saw.range(4, 1).slow(10)], [4, "1"])/*auto slider(1, 1, 4)*/.mul(BASS_SQUELCH))
+  .lpf(arrange([10, "200"], [16, saw.range(200, 300).slow(16)], [16, saw.range(250, 450).slow(16)], [8, saw.range(300, 2500).slow(8)], [16, "600"], [8, "200"], [16, "900"], [10, saw.range(900, 200).slow(10)], [4, "200"])/*auto slider(600, 200, 2500)*/.mul(BASS_CUTOFF_MUL))
+  .hpf(BUILD_HPF).gain(BASS_VOL)
   // Pumps with the kick
   .orbit(2)._scope()
 
-// Acid: a random 303 line above the bass, occasionally an octave up, made repeatable with rib
+// Acid: a random 303 line above the bass, occasionally an octave up, made repeatable with rib.
+// It is made by code, not written as notes, so it has no clips: the curve on mask brings it in
+// for the VERSE and from the DROP to 2 bars into the OUTRO.
 $acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._pianoroll()
   .rib(10,4)
-  .mask(part(ACID_IN))
+  .mask(arrange([26, "0"], [16, "1"], [8, "0"], [42, "1"], [12, "0"])/*auto slider(1, 0, 1)*/)
   .dist(ACID_DRIVE).distvol(.3)
   // The cutoff and the resonance drift a little, slowly and at random, so the line breathes
-  .s("sawtooth").lpf(perlin.slow(4).range(150, 380)).lpenv(part(ACID_ENERGY))
-  .lpq(perlin.slow(8).early(3).range(10, 15)).hpf(part(BUILD_HPF)).gain(ACID_VOL)
+  .s("sawtooth").lpf(perlin.slow(4).range(150, 380))
+  .lpenv(arrange([26, "1"], [16, "2"], [8, "1"], [16, "3"], [8, "1"], [16, "4"], [14, "2"])/*auto slider(2, 1, 4)*/)
+  .lpq(perlin.slow(8).early(3).range(10, 15)).hpf(BUILD_HPF).gain(ACID_VOL)
   .orbit(3)._scope()
 
 
@@ -217,41 +187,42 @@ $acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._
 //  | _| >  <
 //  |_| /_/\_\
 
-// Riser: rises through the COUNTDOWN and the BUILD. Its high-pass climbs with it, it
-// circles the stereo field twice a bar, and it echoes into a room.
-const RISER_GAIN = [saw.slow(10).range(0, .35), 0, 0, saw.slow(8).range(0, .5), 0, .1, 0, isaw.slow(10).range(0, .3)]
-const RISER_HPF  = [saw.slow(10).range(200, 2000), 200, 200, saw.slow(8).range(200, 4000), 200, 500, 200, isaw.slow(10).range(200, 2000)]
-// In the OUTRO a low-pass closes it down to nothing
-const RISER_LPF  = [20000, 20000, 20000, 20000, 20000, 20000, 20000, isaw.slow(10).range(50, 6000)]
-$riser: s("pulse").seg(16).dec(.1).fm(time).fmh(time)
-  .mask(part(RISER_IN))
-  .hpf(part(RISER_HPF).mul(RISER_OPEN)).lpf(part(RISER_LPF)).pan(sine.fast(2))
+// Riser: rises through the COUNTDOWN and the BUILD. Its high-pass climbs with it, it circles the
+// stereo field twice a bar, and it echoes into a room. In the OUTRO a low-pass closes it down
+// to nothing. The level rides on velocity, so the fader stays the gain.
+const RISER = { Count: "<pulse!9 ~>", Main: "pulse" }
+$riser: s("<Count@10 Main@90 ~@4>".pickRestart(RISER)).seg(16).dec(.1).fm(time).fmh(time)
+  .hpf(arrange([10, saw.range(200, 2000).slow(10)], [32, "200"], [8, saw.range(200, 4000).slow(8)], [16, "200"], [8, "500"], [16, "200"], [10, saw.range(2000, 200).slow(10)], [4, "200"])/*auto slider(200, 200, 4000)*/.mul(RISER_OPEN))
+  .lpf(arrange([90, "20000"], [10, saw.range(6000, 50).slow(10)], [4, "50"])/*auto slider(20000, 50, 20000)*/).pan(sine.fast(2))
   .delay(.4).delaytime(BEAT * .5).delayfeedback(.5).room(.5)
   .orbit(4)
-  // The arrangement's level rides on velocity, so the fader stays the gain
-  .velocity(part(RISER_GAIN))
+  .velocity(arrange([10, saw.range(0, 0.35).slow(10)], [32, "0"], [8, saw.range(0, 0.5).slow(8)], [16, "0"], [8, "0.1"], [16, "0"], [10, saw.range(0.3, 0).slow(10)], [4, "0"])/*auto slider(0, 0, 0.5)*/)
   .gain(RISER_VOL)._scope()
 
-// Pad: a wide supersaw on the progression of the drops, its filter opening with the
-// energy, through a large room. It pumps with the kick (orbit 5).
-// INTRO: the pad comes in at bar 10 on one chord, its filter opens over 4 bars and stays open
-const PAD_CUTOFF = [600, arrange([9, "300"], [4, saw.slow(4).range(300, 2400)], [3, "2400"]), 2400, 2400, 1200, 700, 1800, isaw.slow(10).range(300, 1200)]
-// The end of the DROP: a high-pass rises over its last 4 bars, out into the BREAKDOWN
-const PAD_HPF = [20, 20, 20, "<20!4 150 400 900 1800>", arrange([12, "20"], [4, saw.slow(4).range(20, 2000)]), 20, 20, 20]
-$pad: n(part(CHORD_PROGRESSION).add("[0,2,4]")).scale("f3:phrygian")
-  .mask(part(PAD_IN))
+// Pad: a wide supersaw on the progression of the drops, through a large room. It pumps with the
+// kick (orbit 5). It comes in at bar 10 of the INTRO on one chord. Its filter opens over 4 bars
+// there and follows the energy; the trance gate chops it from bar 14 of the INTRO through the
+// BUILD, in the BREAKDOWN and in the second half of the FINAL DROP; a high-pass rises over the
+// last 4 bars of the DROP, out into the BREAKDOWN.
+const PAD = {
+  Intro: "<~!9 [0,2,4]!7>",
+  Main: "[0,2,4]",
+  Drop: "<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>",
+  Out: "<[0,2,4]!4 ~!6>",
+}
+$pad: n("<~@10 Intro@16 Main@24 Drop@16 Main@8 Drop@16 Out@10 ~@4>".pickRestart(PAD)).scale("f3:phrygian")
   .s("supersaw").detune(.6).attack(.5).release(2)
-  .when(part(PAD_GATE), x => x.trancegate(1.5, 45, 1).attack(.01).release(.1))
-  .lpf(part(PAD_CUTOFF).mul(PAD_OPEN)).hpf(part(PAD_HPF)).room(PAD_SPACE)
+  .when(arrange([23, "0"], [27, "1"], [16, "0"], [8, "1"], [8, "0"], [8, "1"], [14, "0"])/*auto slider(0, 0, 1)*/, x => x.trancegate(1.5, 45, 1).attack(.01).release(.1))
+  .lpf(arrange([10, "600"], [9, "300"], [4, saw.range(300, 2400).slow(4)], [27, "2400"], [16, "1200"], [8, "700"], [16, "1800"], [10, saw.range(1200, 300).slow(10)], [4, "300"])/*auto slider(1200, 300, 2400)*/.mul(PAD_OPEN))
+  .hpf(arrange([46, "20"], [1, "150"], [1, "400"], [1, "900"], [1, "1800"], [12, "20"], [4, saw.range(20, 2000).slow(4)], [38, "20"])/*auto slider(20, 20, 2000)*/).room(PAD_SPACE)
   .orbit(5)
   .gain(PAD_VOL)._scope()
 
 // OBERVAVE doubles the pad's chords in the FINAL DROP, on its own orbit, pumping with the kick.
 // A firmware hears a note's velocity, not its gain: FM_VOL sets the velocity, and is also the
 // gain so that the Mixer shows it as the strip's fader
-const FM_IN = [0, 0, 0, 0, 0, 0, 1, 0]
-$fm: n(part(CHORD_PROGRESSION).add("[0,2,4]")).scale("f3:phrygian")
-  .mask(part(FM_IN))
+const FM = { Drop: "<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>" }
+$fm: n("<~@74 Drop@16 ~@14>".pickRestart(FM)).scale("f3:phrygian")
   .s("vibefm1:obervave").progNum(43).gain(FM_VOL).velocity(FM_VOL)
   .orbit(7)._scope()
 

@@ -220,12 +220,15 @@ function received(port: string, bytes: number[]): void {
 	} else if (kind === 0x90 && b > 0) keyListeners[port]?.(a, b);
 }
 
-async function openInput(given: string | number | undefined): Promise<string> {
+/** `waitFor`: a name not connected now is listened to anyway (a keyboard plugged in later plays), with a warning. */
+async function openInput(given: string | number | undefined, waitFor = false): Promise<string> {
 	const input = nameOf(given) as string | number | undefined;
 	if (input === undefined && isPattern(given)) throw new Error(`[midi] an input cannot be a pattern. Pass the device name in single quotes, for example midin('${ports?.inputs[0] ?? 'IAC Driver Bus 1'}')`);
 	const list = await portList();
-	const name = findPort(list.inputs, input);
-	if (!name) throw new Error(`[midi] MIDI device "${input ?? ''}" not found. Connected: ${list.inputs.map((n) => `'${n}'`).join(' | ') || 'none'}`);
+	const name = findPort(list.inputs, input) ?? (waitFor && typeof input === 'string' ? input : undefined);
+	const missing = `[midi] MIDI device "${input ?? ''}" not found. Connected: ${list.inputs.map((n) => `'${n}'`).join(' | ') || 'none'}`;
+	if (!name) throw new Error(missing);
+	if (!list.inputs.includes(name)) log('warn', `${missing}. Listening for it anyway.`);
 	post({ type: 'midiListen', port: name });
 	return name;
 }
@@ -275,8 +278,12 @@ function triggerKeys(name: string, cps: number, now: number, latencyCycles: numb
  * each `noteLength` cycles long (superdough needs the length when a note starts).
  * @example const kb = await midikeys('KeyStep'); kb().s("tri")
  */
-export async function midikeys(input?: string | number): Promise<(noteLength?: unknown) => unknown> {
-	const name = await openInput(input);
+export function midikeys(input?: string | number): Promise<(noteLength?: unknown) => unknown> {
+	return openKeys(input, false);
+}
+
+async function openKeys(input: string | number | undefined, waitFor: boolean): Promise<(noteLength?: unknown) => unknown> {
+	const name = await openInput(input, waitFor);
 	keyHaps[name] ??= [];
 	keyListeners[name] = (note, velocity) => {
 		if (!getIsStarted()) return;
@@ -325,7 +332,7 @@ export function withMidiIn<T extends { output: string }>(transpile: (code: strin
 async function strdltnKeys(port: string, call: string, rows: string[]): Promise<unknown> {
 	let keys: (noteLength?: unknown) => unknown;
 	try {
-		keys = await midikeys(port);
+		keys = await openKeys(port, true);
 	} catch (error) {
 		log('warn', `[midi] .midiin('${port}'): ${(error as Error).message}. The part plays nothing from it.`);
 		return silence;

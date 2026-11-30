@@ -727,10 +727,10 @@ acid, riser and pad on orbits 2 to 5. `src/shared/chains.test.ts` holds that tab
 
 ### MIDI routing
 
-The Faders view has no view switch and no MIDI strips: it is for levels. Which part plays which MIDI port and channel is
-to be set in the Devices view's Rack, on the part being made, as in Ableton Live (not built yet, `doc/NEW_FEATURES.md`
-section 13, step 4). The device strips with purple cables that 0.7.0 step 5 built in the Faders view are in the drawer
-of failed ideas.
+The Faders view has no view switch and no MIDI strips: it is for levels. Which part plays which MIDI port and channel,
+and which keyboard plays a part, is set on the part being made, by the MIDI button at the left of its Rack's head (see
+"MIDI in the Rack" under "Devices"). The device strips with purple cables that 0.7.0 step 5 built in the Faders view
+are in the drawer of failed ideas.
 
 The pure logic stays for the Rack: `src/shared/midiRoutes.ts` has `readMidiRoutes` (part, port, channel),
 `midiDevices`, `midiRouteEdits`, `unmidiEdits`, `retuneEdits` and `quotePort`, tested in `midiRoutes.test.ts`. A
@@ -1677,6 +1677,44 @@ code holds `*/`, the Source, Duck and Orbit. An LFO's `/*lfo VOL*/` is not calls
 **Add effect.** `+ Add effect` lists the audio and send cards the part does not have and the common pattern FX, and appends
 the card's defaults at the end of the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`,
 `.rev()`).
+
+### MIDI in the Rack
+
+The MIDI button at the left of each Rack's head (`src/devices/midiButton.ts`) opens a menu with the ports of this
+machine (`MidiBridge.onPorts` -> `RackHost.setMidiPorts`; empty in a remote window, which says hardware MIDI needs
+desktop VS Code). It is lit in `--strdltn-midi` when the part sends or takes MIDI. Every choice is one edit, one undo.
+
+- **Out**: None or a port, then a channel of 1 to 16. Written with `midiRouteEdits` and `unmidiEdits` of
+  `src/shared/midiRoutes.ts`: `.midi('Port').midichan(n)`. While a part has an out route its audio effects and sends are
+  dimmed and the head says "sent to MIDI: the audio effects make no sound". They are not commented out. Expected from
+  upstream's `.midi()` (it sends the hap and plays no sound for it), not checked by ear.
+- **In**: Off or a port. Written with `midiInEdits` of `src/shared/midiIn.ts` as two separate facts, each visible in the
+  song: `.midiin('Port')` at the end of the part, with `register('midiin', (port, pat) => pat)` under a
+  `// [str]dltn:` comment written once at the top (on strudel.cc the call does nothing), and the part's own notes off,
+  kept in a comment: `note("~"/*off "c3 e3 g3 b3"*/)`. Choosing an input turns the notes off in the same edit; Off turns
+  them on again; changing the port leaves them as they are.
+
+The generator cards (Notes, Drum Rack) have the LED every card has. Off writes `"~"/*off "..."*/` in place of the
+string (`generatorToggleEdits`), and the card is dimmed. `readClipSource` (`src/shared/clip.ts`) reads the kept string
+as the part's `literal` with `off` set, so the Notes card, the piano roll, the step sequencer and recording show and
+write the kept notes: an edit goes inside the comment and the part stays silent until the LED is on again.
+
+The engine plays an input this way (`src/webview/midi.ts`, `withMidiIn` around upstream's transpiler). The transpiler
+writes a generator's string as `m('<text>', <offset of the literal>)`; `midiInTranspiled` finds the generator call of
+each part with `.midiin` by that offset and puts `(await strdltnKeys('Port', 'note', rows))` in its place (notes off), or
+`stack(<the call>, ...)` (notes on). The source text is not touched, so the offsets, and with them the ids of the
+sliders, stay as they are. `strdltnKeys` is our port of upstream's `midikeys()` over the host bridge: a note on arrives as
+`midiIn` from the host, becomes a hap at now plus 0.01 cycles, and is triggered at once through the scheduler's
+pattern and trigger, as upstream does. `note` gets the MIDI note, `n` the same number as `n`, and a drum part
+(`s`, `sound`) the sound of its row for that note (`drumRowFor`: the General MIDI drum, else rows from C1), else the
+General MIDI name. A port that is not connected is listened to anyway with a warning in the song's log, so a keyboard
+plugged in later plays and a song does not fail without it. Upstream's own `midikeys()` (@strudel/midi 1.3.0) needs
+WebMIDI, which a VS Code webview does not have, and is a top-level `await`, so it is not the form we write.
+
+The time from a key to the sound through the host bridge is not measured yet. Finger drumming needs under about 20 ms.
+
+Messages from the page: `rackMidiOut {port?, channel?}`, `rackMidiIn {port?}`, `rackGenerator`; the `RackView` carries
+`midi {out?, in?, outputs, inputs}` and `generator.off`.
 
 ### Scope card
 

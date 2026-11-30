@@ -36,6 +36,7 @@ import { TutorialGame } from './tutorial';
 import { STAGES } from '../shared/levels';
 import type { TutorialHud } from '../shared/tutorial';
 import { VISUALS_VIEW, VisualsView } from './visuals';
+import { drumMachinesWith } from '../shared/generator';
 import { createApi, type StrdltnApi } from './api';
 
 export type { StrdltnApi };
@@ -250,6 +251,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		reveal: (document, offset) => void revealOffset(document, offset),
 		post: (message) => devices.postView(message),
+		openClip: (document, chain) => void openClip(document, chain),
+		preview: (name) => previewSound(name, 0),
+		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
 	});
 	devices.setRack(rack);
 	const hotSwap = new HotSwap(output, {

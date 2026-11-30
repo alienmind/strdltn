@@ -4,6 +4,7 @@
 import type { FilterSlope } from './filterCurve.ts';
 import type { Rack, RackChange } from './rack.ts';
 import type { FromClip, ToClip } from './clipView.ts';
+import type { Generator } from './generator.ts';
 
 /** A parameter a firmware declared with vibe_params (vibe_wasm_param_info). */
 export interface DeviceParam {
@@ -76,6 +77,8 @@ export interface RackView extends Rack {
 	playing: boolean;
 	/** The code does not parse right now: the cards are the last ones that did. */
 	stale?: boolean;
+	/** What the part plays, for the first cards: its notes, or its drum rows and drum machine. */
+	generator?: Generator;
 }
 
 /** What the Rack's page drew, for the integration test. */
@@ -119,6 +122,12 @@ export type FromDevices =
 	| { type: 'rackSpectrum'; on: boolean }
 	/** A click on the part's name: the cursor goes there. */
 	| { type: 'rackReveal'; chain?: number }
+	/** A generator card's Expand: the part's piano roll or step sequencer over the view. */
+	| { type: 'rackExpand'; chain?: number }
+	/** A pad of the Drum Rack card: the sound once. */
+	| { type: 'rackPad'; sound: string; chain?: number }
+	/** The drum machine button of the Drum Rack card: pick another. */
+	| { type: 'rackBank'; chain?: number }
 	/** A message of the clip editor drawn in the view, or its close button. */
 	| { type: 'clip'; message: FromClip }
 	| { type: 'clipClosed' }

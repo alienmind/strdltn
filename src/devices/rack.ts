@@ -14,9 +14,12 @@ import { createKnob, type Knob } from '../ui/knob.ts';
 import { closeMenu, type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
 import { isScopeCall } from '../shared/scope.ts';
 import { FilterCurve } from './curve.ts';
+import { generatorCards } from './generator.ts';
 import { ScopeView } from './scope.ts';
 
-const SECTION_TITLES: Record<RackSection, string> = { pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
+/** The sections of the Rack, left to right; `notes` holds the generator cards, what the part plays. */
+type Section = RackSection | 'notes';
+const SECTION_TITLES: Record<Section, string> = { notes: 'Notes', pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
 const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
 /** A plain number written this long after the last wheel notch: one edit for a burst of notches. */
 const WHEEL_PAUSE = 150;
@@ -174,9 +177,9 @@ export class RackPanel {
 	private drawCards(view: RackView): void {
 		const cards = view.cards.filter((c) => !FILTER_KINDS.has(c.kind));
 		this.filterCards = view.cards.filter((c) => FILTER_KINDS.has(c.kind));
-		let section: RackSection | undefined;
+		let section: Section | undefined;
 		let row: HTMLElement | undefined;
-		const place = (node: HTMLElement, at: RackSection) => {
+		const place = (node: HTMLElement, at: Section) => {
 			const first = !row;
 			if (at !== section || !row) {
 				section = at;
@@ -188,6 +191,10 @@ export class RackPanel {
 			if (!first) row.appendChild(el('span', 'rack-arrow', '\u2192'));
 			row.appendChild(node);
 		};
+		if (view.generator) {
+			const handlers = { expand: () => this.post({ type: 'rackExpand' }), pad: (sound: string) => this.post({ type: 'rackPad', sound }), bank: () => this.post({ type: 'rackBank' }) };
+			for (const node of generatorCards(view.generator, handlers)) place(node, 'notes');
+		}
 		let filterPlaced = !this.filterCards.length;
 		for (const card of cards) {
 			if (!filterPlaced && ((card.section === 'audio' && card.order > 13) || card.section === 'send' || card.section === 'other')) {

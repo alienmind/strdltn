@@ -3,6 +3,7 @@ import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, type Rack, type RackChange, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits, readRack } from '../shared/rack';
+import { bankEdits, type Generator, readGenerator } from '../shared/generator';
 import { chainsInRanges, MAX_RACKS } from '../shared/selection';
 import { lf, lineColumn } from '../shared/sync';
 
@@ -20,6 +21,12 @@ export interface RackActions {
 	reveal(document: vscode.TextDocument, offset: number): void;
 	/** To the Devices view's page (not to a device taken out into a tab). */
 	post(message: ToDevices): void;
+	/** The piano roll or step sequencer of a part, over the Devices view. */
+	openClip(document: vscode.TextDocument, chain: number): void;
+	/** Plays a sound once, by its name in the sound list (`RolandTR909_bd`, `bd`). */
+	preview(name: string): void;
+	/** The drum machines of the sound list that have all of `sounds`. */
+	drumMachines(sounds: string[]): string[];
 }
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
@@ -49,6 +56,8 @@ export class RackHost {
 	private racks: Rack[] = [];
 	/** Parts selected beyond MAX_RACKS, not drawn. */
 	private more = 0;
+	/** What each shown part plays, by chain, for its first cards. */
+	private generators = new Map<number, Generator>();
 	private stale = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	private caretTimer?: ReturnType<typeof setTimeout>;
@@ -155,6 +164,10 @@ export class RackHost {
 		this.selections = chains.map((chain) => ({ uri: document.uri.toString(), name: model.chains[chain]?.name ?? '', chain }));
 		this.more = Math.max(0, chains.length - MAX_RACKS);
 		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => readRack(text, chain) ?? []);
+		this.generators = new Map(this.racks.flatMap((rack) => {
+			const generator = readGenerator(text, rack.chain);
+			return generator ? [[rack.chain, generator] as const] : [];
+		}));
 		this.send();
 		this.followSpectrum();
 	}
@@ -173,7 +186,8 @@ export class RackHost {
 	private viewOf(rack: Rack | undefined): RackView | undefined {
 		const document = this.document;
 		if (!document || !rack) return undefined;
-		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), ...(this.stale ? { stale: true } : {}) };
+		const generator = this.generators.get(rack.chain);
+		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}) };
 	}
 
 	view(): RackView | undefined {
@@ -265,6 +279,16 @@ export class RackHost {
 				return this.write(document, text, `add ${message.kind}`, rackAddEdits(text, chain, message.kind, message.values));
 			case 'rackSlope':
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope));
+			case 'rackExpand':
+				this.actions.openClip(document, chain);
+				return undefined;
+			case 'rackPad': {
+				const generator = this.generators.get(chain);
+				this.actions.preview(generator?.kind === 'drums' && generator.bank ? `${generator.bank}_${message.sound}` : message.sound);
+				return undefined;
+			}
+			case 'rackBank':
+				return this.pickBank(document, chain);
 		}
 		return undefined;
 	}
@@ -284,6 +308,24 @@ export class RackHost {
 		}
 		if (!written.length) return phase === 'end' ? (this.lastWrite = { action: 'slider', line: this.partText(document) }) : undefined;
 		return this.write(document, text, `set ${written.map((c) => `${c.card}.${c.param}`).join(',')}`, rackValueEdits(text, chain, written));
+	}
+
+	/** The drum machine of a drum part, picked from those that have all its sounds. */
+	private async pickBank(document: vscode.TextDocument, chain: number): Promise<RackWrite | undefined> {
+		const generator = this.generators.get(chain);
+		if (generator?.kind !== 'drums') return undefined;
+		const machines = this.actions.drumMachines(generator.rows.map((r) => r.sound));
+		if (!machines.length) {
+			void vscode.window.showInformationMessage(`strdltn: no drum machine in the sound list has all of ${generator.rows.map((r) => r.sound).join(', ')}.`);
+			return undefined;
+		}
+		const picked = await vscode.window.showQuickPick(
+			machines.map((label) => ({ label, ...(label === generator.bank ? { description: 'now' } : {}) })),
+			{ placeHolder: `Drum machine for ${generator.rows.map((r) => r.sound).join(', ')}` },
+		);
+		if (!picked || picked.label === generator.bank) return undefined;
+		const text = lf(document.getText());
+		return this.write(document, text, `bank ${picked.label}`, bankEdits(text, chain, picked.label));
 	}
 
 	/** One WorkspaceEdit, one undo step; then the song plays the change where it plays. */

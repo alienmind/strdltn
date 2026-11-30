@@ -77,7 +77,7 @@ export class RackStack {
 			else this.wanting.delete(chain);
 			return this.followSpectrum();
 		}
-		if (message.type === 'rackKnob' || message.type === 'rackPin' || message.type === 'rackBypass' || message.type === 'rackOrder' || message.type === 'rackAdd' || message.type === 'rackSlope' || message.type === 'rackReveal') {
+		if (message.type === 'rackKnob' || message.type === 'rackPin' || message.type === 'rackBypass' || message.type === 'rackOrder' || message.type === 'rackAdd' || message.type === 'rackSlope' || message.type === 'rackReveal' || message.type === 'rackExpand' || message.type === 'rackPad' || message.type === 'rackBank') {
 			return this.post({ ...message, chain });
 		}
 		this.post(message);

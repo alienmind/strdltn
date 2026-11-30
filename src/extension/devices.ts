@@ -221,6 +221,9 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			case 'rackSlope':
 			case 'rackSpectrum':
 			case 'rackReveal':
+			case 'rackExpand':
+			case 'rackPad':
+			case 'rackBank':
 				void this.rack?.handle(message);
 				return;
 			case 'request': {

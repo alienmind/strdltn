@@ -342,223 +342,286 @@ async function songDocument(song: string | vscode.Uri): Promise<vscode.TextDocum
 
 export function createApi(d: ApiDeps): StrdltnApi {
 	return {
-		sessions: () =>
-			[...d.sessions].map((s) => ({ mode: s.mode, uri: s.document.uri.toString(), started: s.started, error: s.error, logs: [...s.logs] })),
-		status: () => (d.statusVisible() ? { text: d.status.text, tooltip: String(d.status.tooltip ?? '') } : undefined),
-		packCache: () => d.packs.usage(d.workspaceUris()),
-		midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
-		rememberedSounds: async () => {
-			await d.remembering();
-			return (await d.readSounds()).length;
-		},
-		sounds: () => d.browser.allSounds(),
-		snippets: () => d.snippets.all().map((snippet) => snippet.name),
-		files: () => d.songs.all(),
-		identity: d.identity,
-		snippetDetails: () =>
-			d.snippets.all().map((s) => ({ name: s.name, folder: s.folder, title: s.title, category: s.category, fields: s.fields.length, codeStartsWith: s.code.slice(0, 40) })),
-		browserCounts: () => Object.fromEntries(CATEGORIES.map(({ id }) => [id, d.browser.find({ category: id }).length])),
-		browserFind: (filter) => d.browser.find(filter).map((item) => item.id),
-		browserGroups: (category) => [...new Set(d.browser.find({ category }).map((item) => item.group))].sort(),
-		browserShow: async (filter) => {
-			await vscode.commands.executeCommand(`${BROWSER_VIEW}.focus`);
-			// A view opened for the first time needs a moment before it takes messages.
-			for (let i = 0; i < 20 && !d.browser.state(); i++) await new Promise((resolve) => setTimeout(resolve, 250));
-			d.browser.show({ group: undefined, ...filter });
-			// The webview reports what it shows after it has drawn.
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			return d.browser.state();
-		},
-		browserMessage: (message) => d.browser.handle(message),
-		browserState: () => d.browser.state(),
-		browserStage: async (panes, select, menu) => {
-			d.browser.stage({ panes, select, menu });
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			return d.browser.state();
-		},
-		browserFilterPopup: async (open) => {
-			d.browser.stage({ filterOpen: open });
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			return d.browser.state();
-		},
-		editorMessage: async (uri, message) => {
-			const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString());
-			if (!session) return false;
-			await session.receive(message);
-			return true;
-		},
-		mixerMessage: (message) => d.mixer.receive(message),
-		controls: () => d.mixer.lastControls,
-		welcome: () => ({ dismissed: d.welcome.dismissed, shown: d.welcome.shown, wouldAutoShow: d.welcome.wouldAutoShow() }),
-		welcomeStartup: () => d.welcome.startup(false),
-		panelsShown: () => d.panelsShown(),
-		browserPreviews: () => [...d.browser.previews],
-		mixer: () => d.mixer.current(),
-		devices: () => d.devices.current(),
-		arrangement: () => d.arrangement.current(),
-		arrangementShow: (mode) => d.arrangement.show(mode),
-		arrangementMessage: (message) => d.arrangement.receive(message),
-		clipOpen: async (uri, label, from) => {
-			const document = await vscode.workspace.openTextDocument(uri);
-			const model = readChains(lf(document.getText()));
-			if ('error' in model) return undefined;
-			const chain = model.chains.findIndex((c) => c.label === label);
-			if (chain < 0 || !d.clips.open(document, chain, from)) return undefined;
-			return d.clips.show(label);
-		},
-		clipShow: (label) => d.clips.show(label),
-		clips: () => d.clips.current(),
-		clipMessage: (label, message) => d.clips.receive(label, message),
-		clipCloseAll: () => d.clips.closeAll(),
-		midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
-		midiInject: (port, bytes) => d.midi.inject(port, bytes),
-		automationRecord: (on) => d.automation.setArmed(on ?? !d.automation.armed),
-		automation: async (uri) => {
-			const document = await vscode.workspace.openTextDocument(uri);
-			await d.automation.settled(document);
-			return d.automation.current(document);
-		},
-		firmware: () => ({
-			installed: d.firmwareLibrary.all(),
-			hub: d.market.hub.all().length,
-			hubError: d.market.hub.error,
-			available: d.market.availableIds(),
-			pictures: Object.keys(d.market.previews.all()),
-			picturesMade: [...d.market.previews.made],
-			picturesFailed: [...d.market.previews.failed],
-			installs: [...d.market.installed],
-			screen: d.screen.current(),
-		}),
-		firmwareScreen: (id) => (id ? void d.screen.show(id) : d.screen.close()),
-		mixerShow: async (unfold) => {
-			if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
-			return d.mixer.show(unfold);
-		},
-		mixerSlider: (index, value) => d.mixer.moveSlider(index, value),
-		mixerToggle: (chain, button) => d.mixer.toggle(chain, button),
-		mixerTempo: (bpm) => d.mixer.setTempo(bpm),
-		mixerCable: (from, drop) => d.mixer.cable(from, drop),
-		mixerReveal: (chain) => d.mixer.revealChain(chain),
-		mixerView: async (view) => {
-			if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
-			return d.mixer.showView(view);
-		},
-		mixerRouting: () => d.mixer.routingState(),
-		mixerMidiRoute: (chain, to) => d.mixer.edit(to ? { type: 'midiRoute', chain, port: to.port, channel: to.channel } : { type: 'unmidi', chain }),
-		mixerMidiDevice: (port, channel, remove) => d.mixer.device(port, channel, remove),
-		mixerLfo: (target, lfo) => {
-			if ('slider' in target) return lfo ? d.mixer.edit({ type: 'lfo', slider: target.slider, chain: target.chain, lfo }) : Promise.resolve();
-			return d.mixer.edit({ type: 'lfoEdit', index: target.lfo, lfo });
-		},
-		mixerMacro: (macro, action) => {
-			if ('map' in action) d.mixer.mapMacro(macro, action.map);
-			else if ('value' in action) d.mixer.turnMacro(macro, action.value);
-			else d.mixer.editMacro(macro, action);
-		},
-		mixerSnapshot: (slot, action) => d.mixer.snapshot(slot, action),
-		mixerMorph: (slot, amount) => d.mixer.morph(slot, amount),
-		mixerPerformance: () => d.mixer.performanceState(),
-		mixerPerformanceClear: () => d.mixer.forgetPerformance(),
-		rack: () => d.rack.current(),
-		rackSelect: async (song, part) => {
-			d.rack.select(await songDocument(song), part);
-			d.rack.refresh();
-			return d.rack.current();
-		},
-		rackSelectRange: async (song, from, to) => {
-			d.rack.selectRanges(await songDocument(song), [{ from, to }]);
-			d.rack.refresh();
-			return d.rack.current();
-		},
-		rackKnob: (card, param, value, phase) => d.rack.handle({ type: 'rackKnob', changes: [{ card, param, value }], phase: phase ?? 'end' }),
-		rackKnobs: (changes, phase) => d.rack.handle({ type: 'rackKnob', changes, phase: phase ?? 'end' }),
-		rackPin: (card, param) => d.rack.handle({ type: 'rackPin', card, param }),
-		rackBypass: (card) => d.rack.handle({ type: 'rackBypass', card }),
-		rackOrder: (order) => d.rack.handle({ type: 'rackOrder', order }),
-		rackAdd: (kind, values) => d.rack.handle({ type: 'rackAdd', kind, values }),
-		rackSlope: (slope) => d.rack.handle({ type: 'rackSlope', slope }),
-		rackCurve: () => d.rack.curve(),
-		rackSpectrum: (on) => {
-			void d.rack.handle({ type: 'rackSpectrum', on });
-			return d.rack.current().spectrum;
-		},
-		rackMessage: (message) => d.rack.handle(message),
-		rackPage: () => d.rack.current().page,
-		mixerStacks: () => d.mixer.stacksState(),
-		mixerMember: (member, button) => d.mixer.toggleMember(member, button),
-		mixerGroups: async (open) => {
-			await d.mixer.showGroups(open);
-			return d.mixer.stacksState();
-		},
-		revealText: async (text) => {
-			const session = d.frontEditor() ?? [...d.sessions].find((s) => s.panel.visible);
-			if (!session) return false;
-			const offset = lf(session.document.getText()).indexOf(text);
-			if (offset < 0) return false;
-			await d.revealOffset(session.document, offset);
-			return true;
-		},
-		midiSend: (port, bytes) => d.midi.sendNow(port, bytes),
-		mixerPlace: async (where) => {
-			if (where === 'dock') await d.mixerPlace.dock();
-			else await d.mixerPlace.float(where === 'float');
-			return { floating: d.mixerPlace.floating, pages: d.mixer.pages };
-		},
-		packs: () => d.packs.list(),
-		hotSwap: async (uri, offset) => {
-			if (uri && offset !== undefined) await d.hotSwap.start(await vscode.workspace.openTextDocument(uri), offset);
-			else await d.hotSwapAtCursor();
-			return d.hotSwap.state();
-		},
-		hotSwapStep: async (delta) => {
-			await d.hotSwap.step(delta);
-			return d.hotSwap.state();
-		},
-		hotSwapEnd: async (keep) => {
-			await d.hotSwap.end(keep);
-			return d.hotSwap.state();
-		},
-		hotSwapState: () => d.hotSwap.state(),
-		newTrack: async (group) => {
-			const made = await d.browser.newTrack(group, false);
-			if (!made) return undefined;
-			return { uri: made.uri.toString(), path: made.path, id: made.id, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(made.uri)) };
-		},
-		songRename: async (id, name) => {
-			const result = await d.browser.renameFile(id, name);
-			return 'error' in result ? result : { uri: result.uri.toString(), path: result.path };
-		},
-		songDelete: (id) => d.browser.deleteFile(id, false),
-		songPlaces: () => d.songs.places().map((place) => ({ label: place.label, uri: place.uri.toString(), setting: place.setting })),
-		firmwareParam: (id, param) => d.devices.param(id, param),
-		firmwareInsertSlider: async (id, param, value) => {
-			const found = d.devices.param(id, param);
-			if (!found || found.index < 0) return { error: 'no such device or parameter' };
-			return d.devices.insertSlider(found.engine, found.key, found.index, value);
-		},
-		firmwareStore: () => ({ reads: [...d.firmwareStore.reads], writes: [...d.firmwareStore.writes] }),
-		firmwareCacheUsage: () => d.market.previews.usage(),
-		firmwareCacheClear: () => d.clearFirmwareCache(false),
-		tutorialOpen: async (id, reset) => {
-			const uri = await d.tutorial.open(id, { reset });
-			if (!uri) return undefined;
-			for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.uri.toString() === uri.toString() && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-			return { uri: uri.toString(), text: lf((await vscode.workspace.openTextDocument(uri)).getText()) };
-		},
-		tutorialVerify: async (uri) => d.tutorial.verify(await vscode.workspace.openTextDocument(uri)),
-		tutorialAction: async (uri, action) => {
-			const document = await vscode.workspace.openTextDocument(uri);
-			await d.tutorial.action(document, action);
-			return d.tutorial.state(document);
-		},
-		tutorialHardcore: (on, parSeconds, uri) => {
-			const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
-			const stage = document && d.tutorial.stageOf(document);
-			d.tutorial.setHardcore(on, stage, parSeconds ?? 0);
-			return d.tutorial.state(document);
-		},
-		tutorialState: (uri) => d.tutorial.state(uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())),
-		tutorialReset: () => d.tutorial.resetProgress(),
-		previewSounds:() => d.context.globalState.get('strdltn.previewSounds', true),
+		...sessionApi(d),
+		...midiApi(d),
+		...browserApi(d),
+		...mixerApi(d),
+		...devicesApi(d),
+		...arrangementApi(d),
+		...clipApi(d),
+		...firmwareApi(d),
+		...rackApi(d),
+		...tutorialApi(d),
 	};
 }
+
+// One function per area, so each stays short and reads alone.
+
+function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'status' | 'packCache' | 'rememberedSounds' | 'sounds' | 'snippets' | 'files' | 'identity' | 'snippetDetails' | 'editorMessage' | 'controls' | 'welcome' | 'welcomeStartup' | 'panelsShown' | 'revealText' | 'packs' | 'previewSounds'> {
+	return {
+	sessions: () =>
+		[...d.sessions].map((s) => ({ mode: s.mode, uri: s.document.uri.toString(), started: s.started, error: s.error, logs: [...s.logs] })),
+	status: () => (d.statusVisible() ? { text: d.status.text, tooltip: String(d.status.tooltip ?? '') } : undefined),
+	packCache: () => d.packs.usage(d.workspaceUris()),
+	rememberedSounds: async () => {
+		await d.remembering();
+		return (await d.readSounds()).length;
+	},
+	sounds: () => d.browser.allSounds(),
+	snippets: () => d.snippets.all().map((snippet) => snippet.name),
+	files: () => d.songs.all(),
+	identity: d.identity,
+	snippetDetails: () =>
+		d.snippets.all().map((s) => ({ name: s.name, folder: s.folder, title: s.title, category: s.category, fields: s.fields.length, codeStartsWith: s.code.slice(0, 40) })),
+	editorMessage: async (uri, message) => {
+		const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString());
+		if (!session) return false;
+		await session.receive(message);
+		return true;
+	},
+	controls: () => d.mixer.lastControls,
+	welcome: () => ({ dismissed: d.welcome.dismissed, shown: d.welcome.shown, wouldAutoShow: d.welcome.wouldAutoShow() }),
+	welcomeStartup: () => d.welcome.startup(false),
+	panelsShown: () => d.panelsShown(),
+	revealText: async (text) => {
+		const session = d.frontEditor() ?? [...d.sessions].find((s) => s.panel.visible);
+		if (!session) return false;
+		const offset = lf(session.document.getText()).indexOf(text);
+		if (offset < 0) return false;
+		await d.revealOffset(session.document, offset);
+		return true;
+	},
+	packs: () => d.packs.list(),
+	previewSounds:() => d.context.globalState.get('strdltn.previewSounds', true),
+	};
+}
+
+function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiRender' | 'midiInject' | 'midiSend'> {
+	return {
+	midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
+	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
+	midiInject: (port, bytes) => d.midi.inject(port, bytes),
+	midiSend: (port, bytes) => d.midi.sendNow(port, bytes),
+	};
+}
+
+function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind' | 'browserGroups' | 'browserShow' | 'browserMessage' | 'browserState' | 'browserStage' | 'browserFilterPopup' | 'browserPreviews' | 'hotSwap' | 'hotSwapStep' | 'hotSwapEnd' | 'hotSwapState' | 'newTrack' | 'songRename' | 'songDelete' | 'songPlaces'> {
+	return {
+	browserCounts: () => Object.fromEntries(CATEGORIES.map(({ id }) => [id, d.browser.find({ category: id }).length])),
+	browserFind: (filter) => d.browser.find(filter).map((item) => item.id),
+	browserGroups: (category) => [...new Set(d.browser.find({ category }).map((item) => item.group))].sort(),
+	browserShow: async (filter) => {
+		await vscode.commands.executeCommand(`${BROWSER_VIEW}.focus`);
+		// A view opened for the first time needs a moment before it takes messages.
+		for (let i = 0; i < 20 && !d.browser.state(); i++) await new Promise((resolve) => setTimeout(resolve, 250));
+		d.browser.show({ group: undefined, ...filter });
+		// The webview reports what it shows after it has drawn.
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		return d.browser.state();
+	},
+	browserMessage: (message) => d.browser.handle(message),
+	browserState: () => d.browser.state(),
+	browserStage: async (panes, select, menu) => {
+		d.browser.stage({ panes, select, menu });
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		return d.browser.state();
+	},
+	browserFilterPopup: async (open) => {
+		d.browser.stage({ filterOpen: open });
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		return d.browser.state();
+	},
+	browserPreviews: () => [...d.browser.previews],
+	hotSwap: async (uri, offset) => {
+		if (uri && offset !== undefined) await d.hotSwap.start(await vscode.workspace.openTextDocument(uri), offset);
+		else await d.hotSwapAtCursor();
+		return d.hotSwap.state();
+	},
+	hotSwapStep: async (delta) => {
+		await d.hotSwap.step(delta);
+		return d.hotSwap.state();
+	},
+	hotSwapEnd: async (keep) => {
+		await d.hotSwap.end(keep);
+		return d.hotSwap.state();
+	},
+	hotSwapState: () => d.hotSwap.state(),
+	newTrack: async (group) => {
+		const made = await d.browser.newTrack(group, false);
+		if (!made) return undefined;
+		return { uri: made.uri.toString(), path: made.path, id: made.id, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(made.uri)) };
+	},
+	songRename: async (id, name) => {
+		const result = await d.browser.renameFile(id, name);
+		return 'error' in result ? result : { uri: result.uri.toString(), path: result.path };
+	},
+	songDelete: (id) => d.browser.deleteFile(id, false),
+	songPlaces: () => d.songs.places().map((place) => ({ label: place.label, uri: place.uri.toString(), setting: place.setting })),
+	};
+}
+
+function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerView' | 'mixerRouting' | 'mixerMidiRoute' | 'mixerMidiDevice' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerPerformanceClear' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
+	return {
+	mixerMessage: (message) => d.mixer.receive(message),
+	mixer: () => d.mixer.current(),
+	mixerShow: async (unfold) => {
+		if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
+		return d.mixer.show(unfold);
+	},
+	mixerSlider: (index, value) => d.mixer.moveSlider(index, value),
+	mixerToggle: (chain, button) => d.mixer.toggle(chain, button),
+	mixerTempo: (bpm) => d.mixer.setTempo(bpm),
+	mixerCable: (from, drop) => d.mixer.cable(from, drop),
+	mixerReveal: (chain) => d.mixer.revealChain(chain),
+	mixerView: async (view) => {
+		if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
+		return d.mixer.showView(view);
+	},
+	mixerRouting: () => d.mixer.routingState(),
+	mixerMidiRoute: (chain, to) => d.mixer.edit(to ? { type: 'midiRoute', chain, port: to.port, channel: to.channel } : { type: 'unmidi', chain }),
+	mixerMidiDevice: (port, channel, remove) => d.mixer.device(port, channel, remove),
+	mixerLfo: (target, lfo) => {
+		if ('slider' in target) return lfo ? d.mixer.edit({ type: 'lfo', slider: target.slider, chain: target.chain, lfo }) : Promise.resolve();
+		return d.mixer.edit({ type: 'lfoEdit', index: target.lfo, lfo });
+	},
+	mixerMacro: (macro, action) => {
+		if ('map' in action) d.mixer.mapMacro(macro, action.map);
+		else if ('value' in action) d.mixer.turnMacro(macro, action.value);
+		else d.mixer.editMacro(macro, action);
+	},
+	mixerSnapshot: (slot, action) => d.mixer.snapshot(slot, action),
+	mixerMorph: (slot, amount) => d.mixer.morph(slot, amount),
+	mixerPerformance: () => d.mixer.performanceState(),
+	mixerPerformanceClear: () => d.mixer.forgetPerformance(),
+	mixerStacks: () => d.mixer.stacksState(),
+	mixerMember: (member, button) => d.mixer.toggleMember(member, button),
+	mixerGroups: async (open) => {
+		await d.mixer.showGroups(open);
+		return d.mixer.stacksState();
+	},
+	mixerPlace: async (where) => {
+		if (where === 'dock') await d.mixerPlace.dock();
+		else await d.mixerPlace.float(where === 'float');
+		return { floating: d.mixerPlace.floating, pages: d.mixer.pages };
+	},
+	};
+}
+
+function devicesApi(d: ApiDeps): Pick<StrdltnApi, 'devices'> {
+	return {
+	devices: () => d.devices.current(),
+	};
+}
+
+function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangementShow' | 'arrangementMessage' | 'automationRecord' | 'automation'> {
+	return {
+	arrangement: () => d.arrangement.current(),
+	arrangementShow: (mode) => d.arrangement.show(mode),
+	arrangementMessage: (message) => d.arrangement.receive(message),
+	automationRecord: (on) => d.automation.setArmed(on ?? !d.automation.armed),
+	automation: async (uri) => {
+		const document = await vscode.workspace.openTextDocument(uri);
+		await d.automation.settled(document);
+		return d.automation.current(document);
+	},
+	};
+}
+
+function clipApi(d: ApiDeps): Pick<StrdltnApi, 'clipOpen' | 'clipShow' | 'clips' | 'clipMessage' | 'clipCloseAll'> {
+	return {
+	clipOpen: async (uri, label, from) => {
+		const document = await vscode.workspace.openTextDocument(uri);
+		const model = readChains(lf(document.getText()));
+		if ('error' in model) return undefined;
+		const chain = model.chains.findIndex((c) => c.label === label);
+		if (chain < 0 || !d.clips.open(document, chain, from)) return undefined;
+		return d.clips.show(label);
+	},
+	clipShow: (label) => d.clips.show(label),
+	clips: () => d.clips.current(),
+	clipMessage: (label, message) => d.clips.receive(label, message),
+	clipCloseAll: () => d.clips.closeAll(),
+	};
+}
+
+function firmwareApi(d: ApiDeps): Pick<StrdltnApi, 'firmware' | 'firmwareScreen' | 'firmwareParam' | 'firmwareInsertSlider' | 'firmwareStore' | 'firmwareCacheUsage' | 'firmwareCacheClear'> {
+	return {
+	firmware: () => ({
+		installed: d.firmwareLibrary.all(),
+		hub: d.market.hub.all().length,
+		hubError: d.market.hub.error,
+		available: d.market.availableIds(),
+		pictures: Object.keys(d.market.previews.all()),
+		picturesMade: [...d.market.previews.made],
+		picturesFailed: [...d.market.previews.failed],
+		installs: [...d.market.installed],
+		screen: d.screen.current(),
+	}),
+	firmwareScreen: (id) => (id ? void d.screen.show(id) : d.screen.close()),
+	firmwareParam: (id, param) => d.devices.param(id, param),
+	firmwareInsertSlider: async (id, param, value) => {
+		const found = d.devices.param(id, param);
+		if (!found || found.index < 0) return { error: 'no such device or parameter' };
+		return d.devices.insertSlider(found.engine, found.key, found.index, value);
+	},
+	firmwareStore: () => ({ reads: [...d.firmwareStore.reads], writes: [...d.firmwareStore.writes] }),
+	firmwareCacheUsage: () => d.market.previews.usage(),
+	firmwareCacheClear: () => d.clearFirmwareCache(false),
+	};
+}
+
+function rackApi(d: ApiDeps): Pick<StrdltnApi, 'rack' | 'rackSelect' | 'rackSelectRange' | 'rackKnob' | 'rackKnobs' | 'rackPin' | 'rackBypass' | 'rackOrder' | 'rackAdd' | 'rackSlope' | 'rackCurve' | 'rackSpectrum' | 'rackMessage' | 'rackPage'> {
+	return {
+	rack: () => d.rack.current(),
+	rackSelect: async (song, part) => {
+		d.rack.select(await songDocument(song), part);
+		d.rack.refresh();
+		return d.rack.current();
+	},
+	rackSelectRange: async (song, from, to) => {
+		d.rack.selectRanges(await songDocument(song), [{ from, to }]);
+		d.rack.refresh();
+		return d.rack.current();
+	},
+	rackKnob: (card, param, value, phase) => d.rack.handle({ type: 'rackKnob', changes: [{ card, param, value }], phase: phase ?? 'end' }),
+	rackKnobs: (changes, phase) => d.rack.handle({ type: 'rackKnob', changes, phase: phase ?? 'end' }),
+	rackPin: (card, param) => d.rack.handle({ type: 'rackPin', card, param }),
+	rackBypass: (card) => d.rack.handle({ type: 'rackBypass', card }),
+	rackOrder: (order) => d.rack.handle({ type: 'rackOrder', order }),
+	rackAdd: (kind, values) => d.rack.handle({ type: 'rackAdd', kind, values }),
+	rackSlope: (slope) => d.rack.handle({ type: 'rackSlope', slope }),
+	rackCurve: () => d.rack.curve(),
+	rackSpectrum: (on) => {
+		void d.rack.handle({ type: 'rackSpectrum', on });
+		return d.rack.current().spectrum;
+	},
+	rackMessage: (message) => d.rack.handle(message),
+	rackPage: () => d.rack.current().page,
+	};
+}
+
+function tutorialApi(d: ApiDeps): Pick<StrdltnApi, 'tutorialOpen' | 'tutorialVerify' | 'tutorialAction' | 'tutorialHardcore' | 'tutorialState' | 'tutorialReset'> {
+	return {
+	tutorialOpen: async (id, reset) => {
+		const uri = await d.tutorial.open(id, { reset });
+		if (!uri) return undefined;
+		for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.uri.toString() === uri.toString() && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+		return { uri: uri.toString(), text: lf((await vscode.workspace.openTextDocument(uri)).getText()) };
+	},
+	tutorialVerify: async (uri) => d.tutorial.verify(await vscode.workspace.openTextDocument(uri)),
+	tutorialAction: async (uri, action) => {
+		const document = await vscode.workspace.openTextDocument(uri);
+		await d.tutorial.action(document, action);
+		return d.tutorial.state(document);
+	},
+	tutorialHardcore: (on, parSeconds, uri) => {
+		const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+		const stage = document && d.tutorial.stageOf(document);
+		d.tutorial.setHardcore(on, stage, parSeconds ?? 0);
+		return d.tutorial.state(document);
+	},
+	tutorialState: (uri) => d.tutorial.state(uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())),
+	tutorialReset: () => d.tutorial.resetProgress(),
+	};
+}
+

@@ -104,7 +104,7 @@ const head = [
 	'',
 ];
 
-const out = join(resolve(import.meta.dirname, '..'), 'music', 'reference', 'strudel-tutorial.md');
+const out = join(resolve(import.meta.dirname, '..'), 'strdltn-template', 'reference', 'strudel-tutorial.md');
 mkdirSync(join(out, '..'), { recursive: true });
 writeFileSync(out, `${head.join('\n')}\n${sections.join('\n\n')}\n`);
 console.log(`${out}: ${sections.length} pages`);

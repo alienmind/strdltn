@@ -79,7 +79,7 @@ for (const doc of docs) {
 	for (const example of doc.examples ?? []) lines.push('```', ascii(example), '```', '');
 }
 
-const folder = join(root, 'music', 'reference');
+const folder = join(root, 'strdltn-template', 'reference');
 mkdirSync(folder, { recursive: true });
 const out = join(folder, 'strudel-functions.md');
 writeFileSync(out, `${lines.join('\n').replace(/\n{3,}/g, '\n\n')}\n`);

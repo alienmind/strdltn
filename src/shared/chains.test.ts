@@ -22,7 +22,7 @@ function strips(m: MixerModel) {
 }
 
 test('demo.strudel gives the table of the plan', () => {
-	const m = model(readFileSync(new URL('../../music/demo.strudel', import.meta.url), 'utf8'));
+	const m = model(readFileSync(new URL('../test/workspace/demo.strudel', import.meta.url), 'utf8'));
 	assert.deepEqual(strips(m), [
 		{ name: 'vocals', gain: 'gain (VOCALS_VOL)', controls: ['delay (VOCALS_ECHO)'], orbit: 6 },
 		{ name: 'kick', gain: 'gain (KICK_VOL)', controls: [], orbit: 1 },

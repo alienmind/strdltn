@@ -2,10 +2,10 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"name": "Run strdltn on music/",
+			"name": "Run strdltn on strdltn-template/",
 			"type": "extensionHost",
 			"request": "launch",
-			"args": ["--extensionDevelopmentPath=${workspaceFolder}", "${workspaceFolder}/music"],
+			"args": ["--extensionDevelopmentPath=${workspaceFolder}", "${workspaceFolder}/strdltn-template"],
 			"outFiles": ["${workspaceFolder}/dist/**/*.cjs"],
 			"preLaunchTask": "build"
 		}

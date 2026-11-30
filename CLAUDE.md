@@ -46,9 +46,9 @@ maintainer", "Open questions" with the spikes, and the known gaps. Background fo
 | `pnpm build`, `pnpm typecheck`, `pnpm lint` | After every change. `pnpm lint` (oxlint, `.oxlintrc.json`) fails on `any`, an empty block or a correctness error, and warns on a function over 60 lines or a file over 600: a warning in a file you touch is yours to fix |
 | `pnpm test:unit` | Fast. After every change |
 | `pnpm test:quick` | The integration test without the long parts, silent, about 5 minutes. Not during the work: see below |
-| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of `music/`, and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
+| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
 | `pnpm promote` | Installs a build into the maintainer's own VS Code. Only on request |
-| `pnpm reference`, `pnpm tutorial` | Write `music/reference/` again from upstream. After a Strudel update |
+| `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream. After a Strudel update |
 
 When the integration test runs: only when a pull request is about to be opened or
 finished for the maintainer to merge, as the last check, and then once. Not after each
@@ -63,8 +63,8 @@ What to know about the real test:
   there.
 - It writes screenshots to `.strdltn/tmp/shots/`. Look at them: they are how we see the UI.
 - It records, it does not assert. Read the JSON.
-- `music/demo.strudel` is the maintainer's own song and the subject of the test. Do
-  not replace it with another one.
+- `demo.strudel` is the maintainer's own song and the subject of the test. Do not replace it
+  with another one. The test plays the copy in `src/test/workspace/`; the template keeps its own.
 
 ### Code standards
 
@@ -154,7 +154,7 @@ Rules of our own, from the review of 0.7.0 (`doc/NEW_FEATURES.md` section 13, "R
   branch name, so the file carries cleanly across merges and the maintainer can batch many
   feature branches into a single manual test pass.
 - **Stay harness-agnostic.** Canonical AI assistant rules live in `AGENTS.md` and `CLAUDE.md`
-  (and `music/AGENTS.md` + `music/.agents/skills/` for music projects). Any
+  (and `strdltn-template/AGENTS.md` + `strdltn-template/.agents/skills/` for music projects). Any
   harness-specific file (`GEMINI.md`, `.github/copilot-instructions.md`,
   `.github/instructions/*.instructions.md`, `.claude/skills/*`) must stay a thin `@`
   reference with no duplicated rules.

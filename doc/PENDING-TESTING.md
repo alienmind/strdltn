@@ -5,7 +5,8 @@ Agents update this file in place as features change - adding new checks, revisin
 removing superseded checks, and deleting items once the maintainer confirms they passed -
 so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, C, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; C is clips of a part in the Arrangement and the Session; N is native downloads; S is scale lock and the song scale; G is the diagnostics report; T is the tutorial game; W is the central viewport and the part blocks; X is the Rack, the filter curve and stacks): report results by that id.
 
-Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
+Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `strdltn-template/` (the template
+submodule; run `git submodule update --init` once after pulling).
 
 ## Checks
 
@@ -93,13 +94,13 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | B8 | Right-click that song in Contents | The menu has Rename... (F2), Reveal in Explorer, Reveal in File Explorer, Copy path, Delete...; Reveal in Explorer selects it in the Explorer, Reveal in File Explorer opens the folder in Windows Explorer, Copy path puts the full path on the clipboard |
 | B9 | Play it, then Delete... and confirm | A question first; the song stops, its tab closes, the file is in the Recycle Bin and leaves the Browser |
 | B10 | Select a snippet under Snippets, press F2, rename it, then right-click it | The file under `lib/` is renamed and keeps its header; the menu has the same file entries; Snippets has no `+` |
-| B11 | Add `"strdltn.browser.folders": ["D:/somewhere/with/songs"]` (any folder with a `.strudel` file, outside `music/`) to the workspace settings | Under Songs a group with the folder's name lists its songs; a click opens one; a new file there shows up by itself; removing the setting takes the group away |
+| B11 | Add `"strdltn.browser.folders": ["D:/somewhere/with/songs"]` (any folder with a `.strudel` file, outside `strdltn-template/`) to the workspace settings | Under Songs a group with the folder's name lists its songs; a click opens one; a new file there shows up by itself; removing the setting takes the group away |
 | B12 | Open `examples/07-vibefm1-obervave.strudel`, add `.vp("a_cutoff", 10)` to `$pad`, Ctrl+Enter, open strdltn::Devices | The pad sounds dark; its OBERVAVE panel's A Cutoff knob shows 10. Change it to `slider(10, 0, 127)` and drag the slider: the knob follows and the pad opens |
 | B13 | In that panel, turn A Resonance, then right-click it > Insert slider | Turning changes the sound only, the code stays; Insert slider adds `const PAD_A_RESONANCE = slider(...)` above `$pad` and `.vp("a_resonance", PAD_A_RESONANCE)` at its end, in one Ctrl+Z; Copy `.vp(...)` copies `.vp("a_resonance", <value>)` |
 | B14 | On OBERVAVE's screen, save a pattern (F5, then confirm as its screen asks); close VS Code, open it, play the song | `.strdltn/firmware-store/obervave/` holds the saved files; after the reopen the saved pattern is still in OBERVAVE |
 | B15 | Add `$keys: note("<c4 g4>").midi("vibefm1:obervave").orbit(3)` to example 07, Ctrl+Enter | OBERVAVE on orbit 3 plays the two notes; no MIDI port is needed and nothing says a port is missing |
 | B16 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; Delete empties it; FM-1 Synths still lists the firmwares and their pictures come back; an installed firmware still plays |
-| T1 | Open Browser > Reference > Tutorial, then Play (or a double click) on 1.1 First sound | Five chapters, 1 Sounds to 5 Arrange, 20 rows; `tutorial/1-1.strudel` is made in `music/` and opens in the Strudel editor with the HUD at the top right: Chapter 1, Stage 1 / 5, the brief, two checks, Score 0, Streak 0 x1, Listener; a short two-note sound once the page has had a click |
+| T1 | Open Browser > Reference > Tutorial, then Play (or a double click) on 1.1 First sound | Five chapters, 1 Sounds to 5 Arrange, 20 rows; `tutorial/1-1.strudel` is made in `strdltn-template/` and opens in the Strudel editor with the HUD at the top right: Chapter 1, Stage 1 / 5, the brief, two checks, Score 0, Streak 0 x1, Listener; a short two-note sound once the page has had a click |
 | T2 | Click Verify without changing the code | The editor turns red and stays red, the TODO line is marked, the HUD says "I do not hear bd yet. Try s("bd").", a low buzz |
 | T3 | Write `s("bd")` under the TODO, press Ctrl+Alt+V | The kick plays, a green flash and a short fanfare over it (quieter than the kick), the red goes away, "Passed: +150 points, no hints" (the failed Verify cost the first-try bonus), Score 150, Streak 1, Next lights up; in the Browser the row shows `**-` |
 | T4 | Next, then Hint twice on 1.2 | 1.2 opens from its starter; each Hint shows one more tip under the message and the count goes down; Hint is greyed out after the second |

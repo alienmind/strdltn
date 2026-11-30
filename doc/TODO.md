@@ -33,6 +33,9 @@ From editor to DAW. Built, waiting for the manual test pass:
   the tutorial game (20 code-only stages).
 - MIDI support and fm1-live downloaded only after a consent dialog; one universal `.vsix`.
 - "strdltn: Diagnostics" for bug reports.
+- The music template in its own repository, `alienmind/strdltn-template`, held here as the submodule
+  `strdltn-template/`; the tests play their own copy in `src/test/workspace/` ("The music template" in
+  `doc/ARCHITECTURE.md`).
 
 Nothing new goes in. A request that comes up during the test goes to 0.7.1 or later.
 
@@ -73,15 +76,9 @@ In this order:
    with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
    visible so the song's devices are all there; it starts no copy, so it costs no CPU ("Parts that have not played"
    under "Devices" in `doc/ARCHITECTURE.md`).
-6. **The music template as its own repository** (decided 2026-11-30): `music/` moves to a GitHub template repository
-   and comes back into this repo as a git submodule at `music/`. Files the integration test depends on (`demo.strudel`,
-   the examples it plays, `tutorial/`) get a copy inside the test's own folder, so the test does not change when the
-   template does; the template keeps `demo.strudel` too. To check on the way: the scripts that write
-   `music/reference/` (`pnpm reference`, `pnpm tutorial`), the video drivers, F5's workspace, `music/AGENTS.md` and its
-   skills, `.devcontainer/`, and the CI checkout (`submodules: true`).
-7. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
+6. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
    measure.
-8. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
+7. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
    each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
    then `noUncheckedIndexedAccess` (599 type errors today).
 

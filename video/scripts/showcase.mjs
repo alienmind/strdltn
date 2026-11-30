@@ -17,7 +17,7 @@ import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
-// A copy of music/ with every song as committed (workspace.mjs): the take neither plays nor writes the maintainer's edits.
+// A copy of the template with every song as committed (workspace.mjs): the take neither plays nor writes the maintainer's edits.
 const ws = stableCopy(repo, 'showcase');
 const out = join(repo, 'tmp', 'showcase');
 const FPS = 30;

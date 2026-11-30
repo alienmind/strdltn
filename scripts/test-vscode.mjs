@@ -62,7 +62,8 @@ const args = [
 	'--skip-release-notes',
 	'--disable-updates',
 	...process.argv.slice(2).filter((argument) => argument !== '--quick'),
-	join(root, 'music'),
+	// The test's own copy of the template, so a change to the template does not change what the test plays.
+	join(root, 'src', 'test', 'workspace'),
 ];
 
 // A webview only starts audio after a real click inside it (measured, see

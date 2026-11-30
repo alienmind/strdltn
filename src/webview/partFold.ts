@@ -88,7 +88,7 @@ export function partBlocksExtension(shading: PartShading): Extension {
 function foldArrow(open: boolean): HTMLElement {
 	const arrow = document.createElement('span');
 	arrow.className = 'part-fold-arrow';
-	arrow.textContent = open ? '▾' : '▸';
+	arrow.textContent = open ? '\u25be' : '\u25b8';
 	arrow.title = open ? 'Fold this part' : 'Unfold this part';
 	return arrow;
 }

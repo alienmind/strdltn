@@ -1,6 +1,7 @@
 // Music Controls: Play, Stop, Record, Render, Beat-Synced Transport HUD, Arrangement bar,
 // Tap Tempo, BPM drag, and Master Safety Limiter. Both sides import this file.
 import { type AstNode as AnyNode, parseSong } from './ast.ts';
+import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
 
 export type TransportAction = 'play' | 'stop' | 'record' | 'render' | 'undo' | 'redo';
@@ -50,6 +51,8 @@ export interface ControlsState {
 	limiter?: boolean;
 	/** Record Automation is armed; a lane of the song was turned off by a move by hand (Re-enable lights). */
 	automation?: { armed: boolean; overridden: boolean };
+	/** The song's scale, `const SCALE = "..."`, and how many literal scales equal it. */
+	scale?: SongScaleView;
 }
 
 export type FromControls =
@@ -62,7 +65,10 @@ export type FromControls =
 	/** Seek the playing song's scheduler to `cycle`. */
 	| { type: 'seek'; cycle: number }
 	/** Record Automation on or off; Re-enable Automation of the song in front. */
-	| { type: 'automation'; action: 'record' | 'reenable' };
+	| { type: 'automation'; action: 'record' | 'reenable' }
+	/** The scale control: `set` writes `const SCALE = "<value>"`; `follow` writes `.scale(SCALE)` for each equal literal. */
+	| { type: 'songScale'; action: 'set'; value: string }
+	| { type: 'songScale'; action: 'follow' };
 
 /** Converts a 0-based cycle number into 1-based `{ bar, beat }` (4 beats per cycle). */
 export function cycleToBarBeat(cycle: number): { bar: number; beat: number } {

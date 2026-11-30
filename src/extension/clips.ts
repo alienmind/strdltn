@@ -2,13 +2,17 @@ import * as vscode from 'vscode';
 import { laneKey } from '../shared/arrangement';
 import { type MixerChain, readChains } from '../shared/chains';
 import { type ClipSource, readClipSource, type TextEdit } from '../shared/clip';
+import { buildClipModel } from '../shared/clipModel';
 import type { ClipModel, FromClip, RecordView, ToClip } from '../shared/clipView';
 import { type ClockSnapshot } from '../shared/controls';
 import { drumRowFor, KEY_VELOCITY, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take } from '../shared/midiRecord';
-import { LENGTHS, melodyEdits, type PlayedNote, readMelody, readScale, type RollNote } from '../shared/pianoroll';
+import { melodyEdits, type PlayedNote, readMelody, readScale, type RollNote } from '../shared/pianoroll';
 import type { ClipHap } from '../shared/protocol';
-import { drumEdits, drumsOnGrid, readDrums, setSteps } from '../shared/steps';
-import { lf, lineColumn } from '../shared/sync';
+import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
+import { withSongScale } from '../shared/songScale';
+import { drumEdits } from '../shared/steps';
+import { lf } from '../shared/sync';
+import { applyEdits } from './textEdits';
 
 export interface ClipActions {
 	/** What the engine of the song plays of part `label` (`$#0` for the first `$:`), or undefined when no engine has it. */
@@ -469,7 +473,8 @@ export class ClipEditors {
 				return;
 			case 'notes':
 			case 'drums':
-				this.writing = this.writing.then(() => this.write(tab, message)).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
+			case 'scaleLock':
+				this.writing = this.writing.then(() => (message.type === 'scaleLock' ? this.scaleLock(tab, message) : this.write(tab, message))).catch((error) => this.output.appendLine(`clip: ${(error as Error).message}`));
 				await this.writing;
 				return;
 			case 'state':
@@ -482,8 +487,7 @@ export class ClipEditors {
 	}
 
 	private async write(tab: ClipTab, message: Extract<FromClip, { type: 'notes' | 'drums' }>): Promise<void> {
-		const document = tab.document;
-		const text = lf(document.getText());
+		const text = lf(tab.document.getText());
 		const found = this.find(tab, text);
 		if (!found) return this.refuse(tab, 'the part is gone from the code');
 		const { source } = found;
@@ -498,21 +502,28 @@ export class ClipEditors {
 			tab.steps = message.drums.steps;
 			result = drumEdits(text, source, message.drums);
 		}
+		return this.apply(tab, text, result);
+	}
+
+	/** The Scale button: the part's string converted to degrees of a scale, or back to note names. */
+	private async scaleLock(tab: ClipTab, message: Extract<FromClip, { type: 'scaleLock' }>): Promise<void> {
+		const text = lf(tab.document.getText());
+		const found = this.find(tab, text);
+		if (!found) return this.refuse(tab, 'the part is gone from the code');
+		const result = message.scale ? scaleLockEdits(text, found.source, { name: message.scale, follow: !!message.follow }) : scaleUnlockEdits(text, found.source);
+		return this.apply(tab, text, result);
+	}
+
+	/** Edits made on `text` as one undo step, then an evaluation and a new model. */
+	private async apply(tab: ClipTab, text: string, result: { edits: TextEdit[] } | { refused: string }): Promise<void> {
 		if ('refused' in result) return this.refuse(tab, result.refused);
 		// The same text again (a step count that loses nothing) is no edit: no undo step, no evaluation.
 		const changes = result.edits.filter((e) => text.slice(e.from, e.to) !== e.insert);
 		tab.refused = undefined;
 		if (!changes.length) return this.send(tab);
-		const edit = new vscode.WorkspaceEdit();
-		for (const change of changes) {
-			const from = lineColumn(text, change.from);
-			const to = lineColumn(text, change.to);
-			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
-		}
-		if (!(await vscode.workspace.applyEdit(edit))) return this.refuse(tab, 'VS Code did not take the edit');
+		if (!(await applyEdits(tab.document, text, { edits: changes }))) return this.refuse(tab, 'VS Code did not take the edit');
 		tab.writes++;
-		tab.refused = undefined;
-		this.actions.evaluate(document);
+		this.actions.evaluate(tab.document);
 		this.send(tab);
 	}
 
@@ -530,8 +541,9 @@ export class ClipEditors {
 		let index = model.chains.findIndex((c) => c.label === tab.label);
 		if (index < 0) index = model.chains.findIndex((c) => laneKey(c.label) === laneKey(tab.label));
 		if (index < 0) return undefined;
-		const source = readClipSource(text, index);
-		if (!source) return undefined;
+		const read = readClipSource(text, index);
+		if (!read) return undefined;
+		const source = withSongScale(text, read);
 		// A part renamed `$kick` -> `_$kick` by its M button keeps its tab.
 		tab.label = source.label;
 		return { chain: index, source };
@@ -576,54 +588,12 @@ export class ClipEditors {
 	}
 
 	private model(tab: ClipTab, text: string, chain: number, source: ClipSource): ClipModel {
-		const model = readChains(text);
-		const info: MixerChain | undefined = 'error' in model ? undefined : model.chains[chain];
-		const cycles = this.cyclesOf(tab, source);
-		const notices: string[] = [];
-		if (source.transforms.length) notices.push(`after the string: ${source.transforms.map((t) => `.${t}()`).join(' ')}. The grid edits the string; grey notes are what plays besides`);
-		const scaleSteps = readScale(source.scale);
-		if (source.call === 'n' && source.scale && !scaleSteps) notices.push(`scale "${source.scale}" is not one we can name: rows show degrees only`);
-		if (source.scalePattern) notices.push('the scale changes (a pattern): rows show degrees only');
-		const base: ClipModel = {
-			song: tab.document.uri.path.split('/').pop() ?? '',
-			label: source.label,
-			name: source.name,
-			color: source.color,
-			kind: source.kind,
-			editable: false,
-			notices,
-			...(source.bank ? { bank: source.bank } : {}),
-			...(source.scale ? { scale: source.scale } : {}),
-			...(scaleSteps ? { scaleSteps } : {}),
-			from: tab.from,
-			cycles,
-			lengths: [...new Set([...LENGTHS, cycles])].sort((a, b) => a - b),
-			...(tab.played ? { played: tab.played } : {}),
-			line: info ? text.slice(info.from, info.to) : '',
-		};
-		if (source.kind === 'melody') {
-			const melody = readMelody(source, cycles, tab.from);
-			if ('error' in melody) {
-				return { ...base, reason: melody.error, melody: { notes: playedNotes(tab.played), style: 'names', flats: false, velocityWritable: false, grid: 16 } };
-			}
-			if (!melody.velocityWritable) notices.push('the velocity is set by code: the lane is not written');
-			return { ...base, editable: true, melody: { notes: melody.notes, style: melody.style, flats: melody.flats, velocityWritable: melody.velocityWritable, grid: melody.grid } };
-		}
-		let drums = readDrums(source);
-		if (!('error' in drums) && tab.steps && tab.steps !== drums.steps) {
-			// `hh*8` reads back on 16 steps; shown on the 8 the user chose while no hit is lost.
-			const count = (d: { rows: { hits: number[] }[] }) => d.rows.reduce((n, r) => n + r.hits.filter((h) => h > 0).length, 0);
-			const moved = setSteps(drums, tab.steps);
-			if (count(moved) === count(drums)) drums = moved;
-		}
-		if ('error' in drums) {
-			const grid = drumsOnGrid((tab.played ?? []).filter((p) => p.sound && p.start >= 0 && p.start < 1).map((p) => ({ begin: p.start, value: p.sound!, chance: 1 })));
-			return { ...base, reason: drums.error, drums: 'error' in grid ? { steps: 16, rows: [], merged: false } : { ...grid, merged: false } };
-		}
-		// Rows the tab showed before stay, empty, so a row cleared by hand can be filled again.
-		for (const sound of tab.rows) if (!drums.rows.some((r) => r.sound === sound)) drums.rows.push({ sound, hits: new Array(drums.steps).fill(0) });
-		tab.rows = drums.rows.map((r) => r.sound);
-		return { ...base, editable: true, drums };
+		const chains = readChains(text);
+		const span = 'error' in chains ? undefined : chains.chains[chain];
+		const song = tab.document.uri.path.split('/').pop() ?? '';
+		const built = buildClipModel({ song, text, source, span, from: tab.from, cycles: this.cyclesOf(tab, source), played: tab.played, rows: tab.rows, steps: tab.steps });
+		tab.rows = built.rows;
+		return built.model;
 	}
 
 	private post(tab: ClipTab, message: ToClip): void {
@@ -638,9 +608,4 @@ export function engineLabel(chains: MixerChain[], index: number): string {
 	if (chain.bare) return '';
 	if (chain.label !== '$') return chain.label;
 	return `$#${chains.slice(0, index).filter((c) => c.label === '$').length}`;
-}
-
-/** What the engine plays, as notes of a read-only piano roll. */
-function playedNotes(played: PlayedNote[] | undefined) {
-	return (played ?? []).filter((p) => p.pitch !== undefined).map((p) => ({ start: p.start, length: p.length, pitch: Math.round(p.pitch!), velocity: p.velocity ?? 1, chance: 1 }));
 }

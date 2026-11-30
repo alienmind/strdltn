@@ -2,7 +2,12 @@ import * as vscode from 'vscode';
 import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
 import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
-import type { FromMixer, ToMixer } from '../shared/mixer';
+import { sliderKeys } from '../shared/automation';
+import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
+import { editMapping, emptyPerformance, macroMoves, morphValues, readPerformance, sameValues, type SliderRange, type SongPerformance, sliderText, toggleMapping, writePerformance } from '../shared/macros';
+import { epochNow, type MidiOut } from '../shared/midi';
+import type { FromMixer, MixerRouting, MixerViewMode, ToMixer } from '../shared/mixer';
+import { deviceKey, midiDevices, type MidiRoute, midiRouteEdits, readMidiRoutes, retuneEdits, unmidiEdits } from '../shared/midiRoutes';
 import { diffText, type ScopeFrame } from '../shared/protocol';
 import { lf, lineColumn } from '../shared/sync';
 import { UndoStack } from '../shared/undo';
@@ -43,7 +48,17 @@ export interface MixerActions {
 	automation?(document: vscode.TextDocument | undefined, action: 'record' | 'reenable'): void;
 	/** What the automation buttons of Music Controls show for a song. */
 	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
+	/** A song's macros and snapshots as the project file (`strdltn.index.json`) holds them, by its path. */
+	songEntry?(song: string): unknown;
+	/** Keeps them there; undefined takes the song out of the file. */
+	setSongEntry?(song: string, entry: object | undefined): Promise<void>;
 }
+
+/** How long after the last change the macros and snapshots are written to the project file: a turning knob changes it every frame. */
+const SAVE_PAUSE = 400;
+
+/** A live value of a slider is trusted over the number in the code this long: the code is written 150 ms after a move. */
+const LIVE_FOR = 3000;
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
 const WRITE_PAUSE = 150;
@@ -81,6 +96,30 @@ export class MixerView implements Surface {
 	/** Per-document undo/redo stacks for the Undo and Redo buttons of Music Controls. */
 	private readonly history = new Map<string, UndoStack>();
 	private applyingHistory = false;
+
+	/** The `.midi(...)` routes and the LFOs of the model, read with it. */
+	private routes: MidiRoute[] = [];
+	private lfos: LfoInCode[] = [];
+	/**
+	 * Device strips added with `+ device`, or that had a cable once, for the window's session: a strip the code does not
+	 * use yet stays until the window closes, so a cable can be pulled off and plugged back.
+	 */
+	private readonly addedDevices: { port: string; channel: number }[] = [];
+	private midiPorts: string[] = [];
+	/** Desktop VS Code: the extension host runs on the user's machine and reaches its MIDI ports. */
+	private readonly midiAvailable = !vscode.env.remoteName;
+	/** Note ons sent per device strip (`port#channel`) since the window opened. For the integration test. */
+	private readonly midiNotes = new Map<string, number>();
+	/** The macros and snapshots of the song in front. */
+	private performance: SongPerformance = emptyPerformance();
+	private saveTimer?: ReturnType<typeof setTimeout>;
+	private saving?: Promise<void>;
+	/** The last value of each slider moved live, by index, with when: newer than the number in the code for a moment. */
+	private readonly recent = new Map<number, { value: number; at: number }>();
+	/** Where the morph started and what it wrote last, so a drag of the control stays linear. */
+	private morphState?: { slot: number; base: Record<string, number>; wrote: Record<string, number>; amount: number };
+	/** The view the page shows, as it reported last. */
+	private view?: MixerViewMode;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -225,6 +264,7 @@ export class MixerView implements Surface {
 		if (document !== this.document) return;
 		this.clock = clock;
 		this.sendControls();
+		this.post({ type: 'clock', clock });
 	}
 
 	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
@@ -324,8 +364,27 @@ export class MixerView implements Surface {
 			case 'pointerEnter':
 				if (this.document && message.onStrips) this.actions.pointerEntered?.(this.document);
 				return;
+			case 'midiRoute':
+			case 'unmidi':
+			case 'midiRetune':
+			case 'lfo':
+			case 'lfoEdit':
+				return void this.editAsync(message);
+			case 'midiDevice':
+				return this.device(message.port, message.channel, message.remove);
+			case 'macro':
+				return this.turnMacro(message.macro, message.value);
+			case 'macroMap':
+				return this.mapMacro(message.macro, message.slider);
+			case 'macroEdit':
+				return this.editMacro(message.macro, message);
+			case 'snapshot':
+				return this.snapshot(message.slot, message.action);
+			case 'morph':
+				return this.morph(message.slot, message.amount);
 			case 'state':
 				this.lastState = message;
+				if (message.view) this.view = message.view;
 				if (message.strips.length) this.unfolded = message.strips.filter((strip) => strip.unfolded).map((strip) => strip.name);
 				return;
 			case 'log':
@@ -348,10 +407,13 @@ export class MixerView implements Surface {
 		if (!document) return;
 		const now = readChains(lf(document.getText()));
 		const slider = 'error' in now ? undefined : now.sliders[index];
+		this.recent.set(index, { value: Number(value), at: Date.now() });
 		if (this.actions.moveSlider(document, index, slider?.from, value)) return;
 		if (!slider) return;
-		clearTimeout(this.writeTimer);
-		this.writeTimer = setTimeout(() => {
+		// One timer per slider: a macro moves several at once, and one shared timer wrote only the last of them.
+		clearTimeout(this.writeTimers.get(index));
+		this.writeTimers.set(index, setTimeout(() => {
+			this.writeTimers.delete(index);
 			const text = lf(document.getText());
 			const fresh = readChains(text);
 			const target = 'error' in fresh ? undefined : fresh.sliders[index];
@@ -361,9 +423,9 @@ export class MixerView implements Surface {
 			const edit = new vscode.WorkspaceEdit();
 			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), value);
 			void vscode.workspace.applyEdit(edit);
-		}, WRITE_PAUSE);
+		}, WRITE_PAUSE));
 	}
-	private writeTimer?: ReturnType<typeof setTimeout>;
+	private readonly writeTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 	/**
 	 * M or S clicked: the label of the chain gets or loses `_` or `S` (decision 5 of
@@ -403,7 +465,10 @@ export class MixerView implements Surface {
 	 * this the fader waited until the knob stopped (seen by the maintainer on 2026-11-22).
 	 */
 	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
-		if (document === this.document) this.post({ type: 'sliderLive', from, value });
+		if (document !== this.document) return;
+		const slider = this.model?.sliders.find((s) => s.from === from);
+		if (slider) this.recent.set(slider.index, { value, at: Date.now() });
+		this.post({ type: 'sliderLive', from, value });
 	}
 
 	/** Where a knob that waits for pickup is: a dim second handle on its fader. */
@@ -439,7 +504,10 @@ export class MixerView implements Surface {
 	setPlaying(document: vscode.TextDocument, on: boolean): void {
 		if (document !== this.document) return;
 		this.playing = on;
-		if (!on) this.clock = undefined;
+		if (!on) {
+			this.clock = undefined;
+			this.post({ type: 'clock' });
+		}
 		this.post({ type: 'playing', on });
 		this.sendControls();
 	}
@@ -474,6 +542,289 @@ export class MixerView implements Surface {
 		if (await vscode.workspace.applyEdit(edit)) this.actions.evaluate(document);
 	}
 
+	// ---- MIDI routing ------------------------------------------------------------------------
+
+	/** What the MIDI strips and LFO chips are drawn from. */
+	private routing(): MixerRouting {
+		return { routes: this.routes, devices: midiDevices(this.routes, this.addedDevices), lfos: this.lfos, ports: this.midiPorts, midiAvailable: this.midiAvailable };
+	}
+
+	/** The MIDI outputs of this machine changed: `+ device` offers them. */
+	setMidiPorts(outputs: string[]): void {
+		this.midiPorts = outputs;
+		this.send();
+	}
+
+	private remember(port: string, channel: number): void {
+		if (!this.addedDevices.some((d) => d.port === port && d.channel === channel)) this.addedDevices.push({ port, channel });
+	}
+
+	/** `+ device` adds a strip; `remove` takes a strip no part uses away again. */
+	device(port: string, channel: number, remove?: boolean): void {
+		const at = this.addedDevices.findIndex((d) => d.port === port && d.channel === channel);
+		if (remove) {
+			if (at >= 0) this.addedDevices.splice(at, 1);
+		} else if (Number.isInteger(channel) && channel >= 1 && channel <= 16) this.remember(port, channel);
+		this.send();
+	}
+
+	/**
+	 * Notes a song sent. Each note on flashes the LED of its strip when it is heard: the engine sends events about 100 ms
+	 * before they are due (`at`, host clock), and the LED waits for that.
+	 */
+	midiActivity(events: MidiOut[]): void {
+		const due = new Map<number, Set<string>>();
+		for (const event of events) {
+			const [status, , velocity] = event.bytes;
+			if ((status & 0xf0) !== 0x90 || !velocity) continue;
+			const key = deviceKey(event.port === undefined ? '' : String(event.port), (status & 15) + 1);
+			this.midiNotes.set(key, (this.midiNotes.get(key) ?? 0) + 1);
+			const wait = Math.max(0, Math.round(event.at - epochNow()));
+			const group = due.get(wait) ?? new Set<string>();
+			group.add(key);
+			due.set(wait, group);
+		}
+		for (const [wait, keys] of due) setTimeout(() => this.post({ type: 'midiActivity', keys: [...keys] }), wait);
+	}
+
+	/** Cable, LFO and channel edits, read from the text as it is now and written as one undo step. */
+	private async editAsync(message: Extract<FromMixer, { type: 'midiRoute' | 'unmidi' | 'midiRetune' | 'lfo' | 'lfoEdit' }>): Promise<void> {
+		const document = this.document;
+		if (!document) return;
+		const text = lf(document.getText());
+		switch (message.type) {
+			case 'midiRoute': {
+				// The strip it came from stays, so the cable can be plugged back.
+				const old = (readMidiRoutes(text) ?? []).find((r) => r.chain === message.chain);
+				if (old?.port !== undefined && old.channel !== undefined) this.remember(old.port, old.channel);
+				this.remember(message.port, message.channel);
+				return this.writeAll(document, text, midiRouteEdits(text, message.chain, message.port, message.channel));
+			}
+			case 'unmidi': {
+				const old = (readMidiRoutes(text) ?? []).find((r) => r.chain === message.chain);
+				if (old?.port !== undefined && old.channel !== undefined) this.remember(old.port, old.channel);
+				return this.writeAll(document, text, unmidiEdits(text, message.chain));
+			}
+			case 'midiRetune': {
+				const at = this.addedDevices.findIndex((d) => d.port === message.port && d.channel === message.from);
+				if (at >= 0) this.addedDevices.splice(at, 1);
+				this.remember(message.port, message.to);
+				await this.writeAll(document, text, retuneEdits(text, message.port, message.from, message.to));
+				return this.send();
+			}
+			case 'lfo':
+				return this.writeAll(document, text, lfoEdits(text, message.slider, message.lfo, message.chain));
+			case 'lfoEdit':
+				return this.writeAll(document, text, message.lfo ? lfoUpdateEdits(text, message.index, message.lfo) : lfoRemoveEdits(text, message.index));
+		}
+	}
+
+	/** For the integration test: the routes with their part's line, the strips, the LFOs, and what the page drew. */
+	routingState(): {
+		view?: MixerViewMode;
+		midiAvailable: boolean;
+		ports: string[];
+		routes: { chain: number; name?: string; port?: string; channel?: number; line?: string }[];
+		devices: { key: string; port: string; channel: number; chains: string[]; inCode: boolean; notes: number }[];
+		lfos: { index: number; chain?: string; call?: string; shape: string; period: number; min: number; max: number; source: string; text: string }[];
+		page?: Pick<Extract<FromMixer, { type: 'state' }>, 'view' | 'devices' | 'midiCables' | 'midiNote' | 'macros' | 'macrosMapped' | 'snapshots' | 'snapshotsFilled' | 'lfos'>;
+	} {
+		const text = this.document ? lf(this.document.getText()) : '';
+		const name = (chain: number | undefined) => (chain === undefined ? undefined : this.model?.chains[chain]?.name);
+		const lineOf = (chain: number) => {
+			const part = this.model?.chains[chain];
+			return part && text.slice(part.from, part.to);
+		};
+		const state = this.lastState;
+		return {
+			view: this.view,
+			midiAvailable: this.midiAvailable,
+			ports: this.midiPorts,
+			routes: this.routes.map((r) => ({ ...r, name: name(r.chain), line: lineOf(r.chain) })),
+			devices: midiDevices(this.routes, this.addedDevices).map((d) => ({ key: d.key, port: d.port, channel: d.channel, chains: d.chains.map((c) => name(c) ?? String(c)), inCode: d.inCode, notes: this.midiNotes.get(d.key) ?? 0 })),
+			lfos: this.lfos.map((l) => ({ index: l.index, chain: name(l.chain), call: l.call, shape: l.shape, period: l.period, min: l.min, max: l.max, source: l.source, text: text.slice(l.from, l.to) })),
+			page: state && { view: state.view, devices: state.devices, midiCables: state.midiCables, midiNote: state.midiNote, macros: state.macros, macrosMapped: state.macrosMapped, snapshots: state.snapshots, snapshotsFilled: state.snapshotsFilled, lfos: state.lfos },
+		};
+	}
+
+	/** Switches the page to a view and returns what it reports once it shows it. For the integration test. */
+	async showView(view: MixerViewMode): Promise<Extract<FromMixer, { type: 'state' }> | undefined> {
+		for (let i = 0; i < 30; i++) {
+			this.post({ type: 'view', view });
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			if (this.lastState?.view === view) break;
+		}
+		return this.lastState;
+	}
+
+	/** A message as the page would send it, and the edit it makes, awaited. For the integration test. */
+	async edit(message: Extract<FromMixer, { type: 'midiRoute' | 'unmidi' | 'midiRetune' | 'lfo' | 'lfoEdit' }>): Promise<void> {
+		await this.editAsync(message);
+	}
+
+	// ---- macros and snapshots ----------------------------------------------------------------
+
+	private songPath(): string | undefined {
+		return this.document && vscode.workspace.asRelativePath(this.document.uri, false);
+	}
+
+	private loadPerformance(): void {
+		const song = this.songPath();
+		this.performance = readPerformance(song ? this.actions.songEntry?.(song) : undefined);
+		this.sendPerformance();
+	}
+
+	/** The project file changed (git, a hand edit, our own write): read the song's entry again, unless a write waits. */
+	reloadPerformance(): void {
+		if (this.saveTimer) return;
+		this.loadPerformance();
+	}
+
+	private sendPerformance(): void {
+		const model = this.model;
+		const morph = this.morphState && { slot: this.morphState.slot, amount: this.morphState.amount };
+		this.post({ type: 'performance', performance: this.performance, keys: model ? sliderKeys(model) : [], morph });
+	}
+
+	private scheduleSave(): void {
+		const song = this.songPath();
+		if (!song) return;
+		clearTimeout(this.saveTimer);
+		this.saveTimer = setTimeout(() => {
+			this.saveTimer = undefined;
+			this.saving = this.actions.setSongEntry?.(song, writePerformance(this.performance));
+		}, SAVE_PAUSE);
+	}
+
+	/** Every slider of the song as it is now: its name, range and index, read from the text. */
+	private sliderRanges(): (SliderRange & { index: number })[] {
+		if (!this.document) return [];
+		const model = readChains(lf(this.document.getText()));
+		if ('error' in model) return [];
+		const keys = sliderKeys(model);
+		return model.sliders.map((s, i) => ({ key: keys[i], min: s.min, max: s.max, step: s.step, index: s.index }));
+	}
+
+	/** The value of every slider by name: a live move of the last moments, else the number in the code. */
+	currentValues(): Record<string, number> {
+		if (!this.document) return {};
+		const model = readChains(lf(this.document.getText()));
+		if ('error' in model) return {};
+		const keys = sliderKeys(model);
+		const now = Date.now();
+		return Object.fromEntries(
+			model.sliders.map((s, i) => {
+				const live = this.recent.get(s.index);
+				return [keys[i], live && now - live.at < LIVE_FOR ? live.value : s.value];
+			}),
+		);
+	}
+
+	/** Moves sliders by name through the path of a fader, so the engine, the inline sliders and automation recording see them. */
+	private moveByKey(moves: { key: string; value: string }[]): void {
+		const ranges = this.sliderRanges();
+		for (const move of moves) {
+			const slider = ranges.find((r) => r.key === move.key);
+			if (slider) this.moveSlider(slider.index, move.value);
+		}
+	}
+
+	turnMacro(macro: number, value: number): void {
+		const target = this.performance.macros[macro];
+		if (!target || !Number.isFinite(value)) return;
+		target.value = Math.max(0, Math.min(1, value));
+		this.moveByKey(macroMoves(target, target.value, this.sliderRanges()));
+		this.scheduleSave();
+	}
+
+	mapMacro(macro: number, slider: number): void {
+		const target = this.performance.macros[macro];
+		const range = this.sliderRanges().find((r) => r.index === slider);
+		if (!target || !range) return;
+		this.performance.macros[macro] = toggleMapping(target, range);
+		this.scheduleSave();
+		this.sendPerformance();
+	}
+
+	editMacro(macro: number, change: { key?: string; min?: number; max?: number; remove?: boolean; name?: string }): void {
+		const target = this.performance.macros[macro];
+		if (!target) return;
+		let next = change.key === undefined ? target : editMapping(target, change.key, change);
+		if (change.name !== undefined) next = { ...next, name: change.name.trim() || `Macro ${macro + 1}` };
+		this.performance.macros[macro] = next;
+		this.scheduleSave();
+		this.sendPerformance();
+	}
+
+	snapshot(slot: number, action: 'store' | 'recall' | 'clear'): void {
+		if (slot < 0 || slot >= this.performance.snapshots.length) return;
+		if (action === 'store') this.performance.snapshots[slot] = { values: this.currentValues() };
+		else if (action === 'clear') this.performance.snapshots[slot] = null;
+		else {
+			const snapshot = this.performance.snapshots[slot];
+			if (!snapshot) return;
+			const ranges = this.sliderRanges();
+			this.moveByKey(Object.entries(snapshot.values).flatMap(([key, value]) => {
+				const range = ranges.find((r) => r.key === key);
+				return range ? [{ key, value: sliderText(value, range) }] : [];
+			}));
+		}
+		this.morphState = undefined;
+		if (action !== 'recall') this.scheduleSave();
+		this.sendPerformance();
+	}
+
+	/**
+	 * Morph toward snapshot `slot`. It starts from the sliders as they are, and keeps that start while the control is
+	 * dragged; when something else moved a slider since its last step, it starts again from there.
+	 */
+	morph(slot: number, amount: number): void {
+		const snapshot = this.performance.snapshots[slot];
+		if (!snapshot || !Number.isFinite(amount)) return;
+		const now = this.currentValues();
+		const state = this.morphState;
+		if (!state || state.slot !== slot || !sameValues(now, state.wrote, 1e-4)) this.morphState = { slot, base: now, wrote: now, amount: 0 };
+		const morph = this.morphState!;
+		const ranges = this.sliderRanges();
+		const moves = Object.entries(morphValues(morph.base, snapshot, amount)).flatMap(([key, value]) => {
+			const range = ranges.find((r) => r.key === key);
+			return range ? [{ key, value: sliderText(value, range) }] : [];
+		});
+		this.moveByKey(moves);
+		morph.wrote = { ...morph.wrote, ...Object.fromEntries(moves.map((m) => [m.key, Number(m.value)])) };
+		morph.amount = Math.max(0, Math.min(1, amount));
+	}
+
+	/** For the integration test: the song's macros and snapshots, the slider values by name, and the entry as written. */
+	async performanceState(): Promise<{ song?: string; macros: SongPerformance['macros']; snapshots: SongPerformance['snapshots']; values: Record<string, number>; keys: string[]; stored: unknown }> {
+		await this.settled();
+		const song = this.songPath();
+		return {
+			song,
+			macros: this.performance.macros,
+			snapshots: this.performance.snapshots,
+			values: this.currentValues(),
+			keys: this.sliderRanges().map((r) => r.key),
+			stored: song ? this.actions.songEntry?.(song) : undefined,
+		};
+	}
+
+	/** Waits for a write of the project file that waits or runs. */
+	private async settled(): Promise<void> {
+		for (let i = 0; i < 20 && this.saveTimer; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+		await this.saving;
+	}
+
+	/** Takes the song in front out of the project file. For the integration test, which cleans up after itself. */
+	async forgetPerformance(): Promise<void> {
+		await this.settled();
+		const song = this.songPath();
+		this.performance = emptyPerformance();
+		this.morphState = undefined;
+		if (song) await this.actions.setSongEntry?.(song, undefined);
+		this.sendPerformance();
+	}
+
 	/** Finds the song of the active tab. Anything that is not a song keeps the last one. */
 	private follow(): void {
 		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
@@ -491,6 +842,11 @@ export class MixerView implements Surface {
 	private use(document: vscode.TextDocument): void {
 		this.document = document;
 		this.model = this.error = undefined;
+		this.routes = [];
+		this.lfos = [];
+		this.recent.clear();
+		this.morphState = undefined;
+		this.loadPerformance();
 		this.playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: this.playing });
 		this.read();
@@ -506,13 +862,18 @@ export class MixerView implements Surface {
 		} else {
 			this.model = result;
 			this.error = undefined;
+			const text = lf(this.document.getText());
+			this.routes = readMidiRoutes(text) ?? this.routes;
+			this.lfos = readLfos(text);
 		}
 		this.send();
 	}
 
 	private send(): void {
 		const song = this.document?.uri.path.split('/').pop();
-		this.post({ type: 'model', song, model: this.model, error: this.error });
+		this.post({ type: 'model', song, model: this.model, error: this.error, routing: this.routing() });
+		// The names of the sliders come with the model.
+		this.sendPerformance();
 		this.sendControls();
 	}
 

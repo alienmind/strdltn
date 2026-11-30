@@ -5,7 +5,8 @@ import { chooseInsertEdits, type InsertArgument } from '../shared/context';
 import { DROP_MIME, dropEdits } from '../shared/drop';
 import type { ClipHap, FromWebview, SoundInfo } from '../shared/protocol';
 import type { FromArrangement } from '../shared/arrangement';
-import type { FromMixer } from '../shared/mixer';
+import type { Lfo } from '../shared/lfo';
+import type { FromMixer, MixerViewMode } from '../shared/mixer';
 import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
@@ -154,6 +155,39 @@ export interface StrdltnApi {
 	mixerCable(from: number, drop: { to: number; move?: number } | { orbit: number }): Promise<void>;
 	/** Puts the editor's cursor on a chain of the Mixer's song. */
 	mixerReveal(chain: number): void;
+	/** Shows ALL, CHAINS or MIDI in the Faders view, and returns what its page reports once it shows it. */
+	mixerView(view: MixerViewMode): ReturnType<MixerView['showView']>;
+	/**
+	 * The MIDI routing of the song in front: `routes` (`chain`, `name`, `port`, `channel`, `line` = the part's text),
+	 * `devices` (`key` = `port#channel`, `port`, `channel`, `chains` by name, `inCode`, `notes` = note ons sent), `lfos`
+	 * (`index`, `chain`, `call`, `shape`, `period`, `min`, `max`, `source`, `text`), `midiAvailable`, `ports`, and
+	 * `page`: what the page drew (`view`, `devices` with `cables`, `midiCables`, `midiNote`, `macros`, `macrosMapped`,
+	 * `snapshots`, `snapshotsFilled`, `lfos`).
+	 */
+	mixerRouting(): ReturnType<MixerView['routingState']>;
+	/** A purple cable from part `chain` dropped on the strip of `to`, or pulled off onto nothing (`to` undefined). */
+	mixerMidiRoute(chain: number, to: { port: string; channel: number } | undefined): Promise<void>;
+	/** `+ device`: a MIDI strip for a port and channel, or (`remove`) one no part uses taken away. */
+	mixerMidiDevice(port: string, channel: number, remove?: boolean): void;
+	/**
+	 * The LFO drawer: `{ slider, chain? }` with an LFO applies it to that slider (where part `chain` uses it, every use
+	 * without one); `{ lfo }` with an LFO changes LFO number `lfo` (`readLfos` order), without one removes it.
+	 */
+	mixerLfo(target: { slider: number; chain?: number } | { lfo: number }, lfo?: Lfo): Promise<void>;
+	/** A macro: `{ map: slider }` adds or takes off a slider (Map mode), `{ value }` turns it (0 to 1), `{ key, min?, max?, remove? }` edits a mapping, `{ name }` renames it. */
+	mixerMacro(macro: number, action: { map: number } | { value: number } | { key: string; min?: number; max?: number; remove?: boolean } | { name: string }): void;
+	/** A snapshot slot: store, recall or clear. */
+	mixerSnapshot(slot: number, action: 'store' | 'recall' | 'clear'): void;
+	/** Morph toward snapshot `slot`, `amount` from 0 to 1. */
+	mixerMorph(slot: number, amount: number): void;
+	/**
+	 * The macros and snapshots of the song in front, once the project file is written: `song` (path), `macros`
+	 * (`name`, `value`, `mappings` of `key`, `min`, `max`), `snapshots` (`values` by slider name, or null), `values`
+	 * (every slider now, by name), `keys` (slider names in index order), `stored` (the song's entry in strdltn.index.json).
+	 */
+	mixerPerformance(): ReturnType<MixerView['performanceState']>;
+	/** Takes the song in front out of strdltn.index.json. */
+	mixerPerformanceClear(): Promise<void>;
 	/** Puts the cursor of the song in front on the first place `text` is written. For the video's capture. */
 	revealText(text: string): Promise<boolean>;
 	/** Sends MIDI bytes to an output now: the video's capture plays a controller through a loopback port. */
@@ -327,7 +361,15 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			else if (document) void automation.reenable(document);
 		},
 		automationState: (document) => ({ armed: automation.armed, overridden: !!document && automation.view(document).overridden }),
+		songEntry: (song) => browser.songEntry(song),
+		setSongEntry: (song, entry) => browser.setSongEntry(song, entry),
 	});
+	// The MIDI strips of the Faders view: the outputs for `+ device`, the notes for their LEDs, the macros from the project file.
+	context.subscriptions.push(
+		midi.onPorts((ports) => mixer.setMidiPorts(ports.outputs)),
+		midi.onOut((events) => mixer.midiActivity(events)),
+		browser.onDidChangeUser(() => mixer.reloadPerformance()),
+	);
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
 	// waits an answer for. A new page asks for frames again.
@@ -1419,6 +1461,26 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		mixerTempo: (bpm) => mixer.setTempo(bpm),
 		mixerCable: (from, drop) => mixer.cable(from, drop),
 		mixerReveal: (chain) => mixer.revealChain(chain),
+		mixerView: async (view) => {
+			if (!mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
+			return mixer.showView(view);
+		},
+		mixerRouting: () => mixer.routingState(),
+		mixerMidiRoute: (chain, to) => mixer.edit(to ? { type: 'midiRoute', chain, port: to.port, channel: to.channel } : { type: 'unmidi', chain }),
+		mixerMidiDevice: (port, channel, remove) => mixer.device(port, channel, remove),
+		mixerLfo: (target, lfo) => {
+			if ('slider' in target) return lfo ? mixer.edit({ type: 'lfo', slider: target.slider, chain: target.chain, lfo }) : Promise.resolve();
+			return mixer.edit({ type: 'lfoEdit', index: target.lfo, lfo });
+		},
+		mixerMacro: (macro, action) => {
+			if ('map' in action) mixer.mapMacro(macro, action.map);
+			else if ('value' in action) mixer.turnMacro(macro, action.value);
+			else mixer.editMacro(macro, action);
+		},
+		mixerSnapshot: (slot, action) => mixer.snapshot(slot, action),
+		mixerMorph: (slot, amount) => mixer.morph(slot, amount),
+		mixerPerformance: () => mixer.performanceState(),
+		mixerPerformanceClear: () => mixer.forgetPerformance(),
 		revealText: async (text) => {
 			const session = frontEditor() ?? [...sessions].find((s) => s.panel.visible);
 			if (!session) return false;

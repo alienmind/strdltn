@@ -71,9 +71,10 @@ review of the branch that step 0 answers.
 | 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Not started |
 | 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Not started |
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |
+| 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
 
-Waiting for the maintainer: the three open questions at the top of that section (Play and Stop in the editor title
-bar, how MIDI in silences a part's own notes, MIDI device strips in the Faders view).
+Waiting for the maintainer: a yes to "Disabling part of a line" in that section (how a part that takes MIDI in is
+written in the code). Only step 4 needs it.
 
 ### Batch B - Interactive Tools & Browser Power Features
 

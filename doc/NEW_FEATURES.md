@@ -103,9 +103,8 @@ The read-only view is built: strdltn::Arrangement with its timeline and Session 
 sampled by the engine, playhead, seek, quantized scene launch, M and S ("Arrangement view" in `doc/ARCHITECTURE.md`).
 What is left:
 
-- **Editing that writes the song:** drag a clip edge to change a section's bar count (writes `arrange()` or the `BARS`
-  list), move or Alt-copy a clip, delete a range (inserts a mute/unmute pair), loop brace, time selection, range
-  copy/paste. One undo step per gesture, as `setColor`.
+- **Editing that writes the song:** designed in section 13, step 5 (select, draw, copy, paste, move, resize, delete).
+  Left after it: a loop brace and clips with their own notes per section.
 - **`*.arrangement.json` custom editor** with code evaluation marks and deck lanes, after `DAW-9` records them (the
   slider lanes are drawn and edited in strdltn::Arrangement); **Export to plain Strudel** via `arrange([bars, part])`
   and value patterns (Spike A3).
@@ -193,15 +192,57 @@ here is built. The piano roll itself stays as it is: the maintainer likes it.
 | Release | Inside 0.7.0, same branch |
 | Drum Rack source | `../m4l-gugelhupf/src/app/drums-midi/DrumRack.tsx` (243 lines, React). The maintainer's own code, AGPL-3.0-or-later like this repo, so it may be ported. This repo has no React: port it to plain DOM as the other views |
 
-### Open questions for the maintainer
+### Answers of the maintainer on 2026-11-30
 
-1. Play and Stop in the editor title bar: keep or drop, now that Music Controls has them. Our advice: keep them. They
-   are the only transport on screen while the side bar shows the Explorer.
-2. MIDI in: the maintainer asked that the part's own notes are commented out while a part takes MIDI in. Our advice:
-   mute the pattern in the engine for that part and leave the code alone (expected to work, not tested). A comment
-   written by a toggle makes an undo step and a dirty file for something that is not a change of the song.
-3. Without the MIDI mode, does the Faders view still draw a strip per MIDI device in ALL? Our advice: no. The switch
-   goes whole and the Faders view shows chains only.
+1. Play and Stop stay in the editor title bar.
+2. A part that takes MIDI in is NOT muted in the engine. The code is the source of truth, always: what the Rack shows
+   must be written in the song, and the song must still play on strudel.cc. The way to write it is "Disabling part of
+   a line" below. It waits for the maintainer's yes before step 4.
+3. The Faders view draws no MIDI device strips. The switch goes whole.
+4. The alignment rule of `ub-quality` stays off. The existing lines are not realigned.
+
+### Disabling part of a line (proposal, waits for the maintainer)
+
+The song already stores view state as code in three ways, and each one plays on strudel.cc:
+
+| What | Written as | Read by |
+|---|---|---|
+| A bypassed effect card | `/* .delay(.4).delaytime(.25) */` in place of the calls | `src/shared/rack.ts` |
+| An LFO in place of a slider | `sine.slow(4).range(200, 4000)/*lfo CUT*/`: the new value, then a comment that keeps the old one | `src/shared/lfo.ts` |
+| A MIDI knob on a slider | `.knob(74)`, with `register('knob', (cc, pat) => pat)` written once at the top: real code that does nothing elsewhere | `src/shared/knob.ts` |
+
+MIDI in uses the same two ideas and adds no new one. It is two separate facts in the code:
+
+1. **The generator card has a bypass LED, as every card has.** Its calls cannot go into a comment whole, because the
+   rest of the part hangs on `note(...)`. So the argument is replaced by a rest and the comment keeps the original,
+   the way the LFO does:
+
+       $lead: note("~"/*off "c3 e3 g3 b3"*/).s("sawtooth").lpf(800)
+
+   On strudel.cc this is a silent part with its sound chain whole. In the Rack the Notes card is dim, its picture and
+   the piano roll show the kept notes as ghosts, and the LED writes the string back exactly as it was. A recording
+   into the part writes into the kept string. The same works for `s("~"/*off "bd*4, hh*8"*/)` on a drum part, and it
+   is useful without MIDI: it silences what a part plays and keeps its sound for the keyboard, the pads or later.
+2. **MIDI in is a call, the mirror of `.midi('Port')` for MIDI out:**
+
+       register('midiin', (port, pat) => pat)
+       $lead: note("~"/*off "c3 e3 g3 b3"*/).s("sawtooth").lpf(800).midiin('Keystation')
+
+   The `register` line is written once at the top, as the `knob` one is. On strudel.cc `.midiin()` does nothing. Here
+   the engine plays the notes of that input through the part's chain. The MIDI popover's In select writes and removes
+   the call; choosing an input also turns the generator's LED off in the same edit (one undo), and the user can turn
+   it back on to play over the pattern.
+
+Why two facts and not one: "the part listens to a keyboard" and "the part's own notes are off" are different things a
+player wants apart (play along with the pattern, or replace it). Each is one visible piece of code, each has one
+control in the Rack, and reading the song back gives the same Rack, with no line made twice.
+
+To check before building: whether upstream Strudel has its own note input by now (`midin()` is for CCs and throws
+without a device, see the comment in `src/shared/knob.ts`). If it has one that does not throw, use its name and its
+arguments in place of `midiin`. Not checked: `@strudel/midi` is not installed here.
+
+MIDI out needs nothing new. `.midi('Port').midichan(n)` is the code, and the audio FX after it are dimmed in the Rack
+because Strudel does not use them for that part (to confirm with one played test). They are not commented out.
 
 ### What the code looks like today
 
@@ -454,22 +495,21 @@ Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs 
      with `midiRouteEdits`, `retuneEdits`, `unmidiEdits`, and `.midi("vibefm1:<id>")` targets are listed too. While a
      part has an out route its Audio FX and Sends cards are dimmed with one line "sent to MIDI: these make no sound".
      They are not commented out: Strudel ignores them already for a `.midi()` part (to confirm with one played test).
-   - **In**: input port select and `Off`. While on: the engine listens (`midiListen`), plays each note on with the
-     part's sound chain (the pattern of the part with its note replaced by the played note, one hap, through the same
-     path the song uses so the FX apply), and the part's own pattern is silenced (open question 2). The choice is
-     kept per song in `strdltn.index.json` under `songs`, beside the macros, because it is not code. On the Drum
-     Rack card the notes go through the pad map to sounds.
-     This is the "monitoring" that `doc/NEW_FEATURES.md` section 10 lists as not built. Latency through the host
-     bridge is not measured: measure it (note in to sound out) and write the number in `doc/ARCHITECTURE.md` before
-     calling it playable. Finger drumming needs under about 20 ms.
+   - **In**: input port select and `Off`. It writes `.midiin('Port')` and bypasses the generator card, as "Disabling
+     part of a line" above says. Nothing is kept outside the code. On the Drum Rack card the notes go through the pad
+     map to sounds.
+     This is the "monitoring" that section 10 lists as not built. Latency through the host bridge is not measured:
+     measure it (note in to sound out) and write the number in `doc/ARCHITECTURE.md` before calling it playable.
+     Finger drumming needs under about 20 ms.
 3. **Map mode.** A `C` button in the Devices toolbar (and the same in the Faders toolbar), styled as the C of the code
    lines. While on, every mappable control gets a purple outline and its mapped CC or note as a badge.
    - Click a Rack knob, then move a hardware knob: on a slider it calls the existing `knobEdits` (writes `.knob(cc)`).
      On a plain number it first pins it (`rackPin`, which writes `slider(v, min, max)`) and then maps it, as ONE edit.
      Click a mapped control and press Delete: `unmapKnobEdit`.
-   - Click a Drum Rack pad, then hit a hardware pad: the note is stored in the song's entry of `strdltn.index.json`
-     (`pads: { bd: 36, sd: 40 }`), read by MIDI in and by recording (`src/shared/midiRecord.ts` uses the GM map
-     today).
+   - Click a Drum Rack pad, then hit a hardware pad: the note is written in the song, as the color is: a comment
+     `// @pads bd:36 sd:40` above the part, read by MIDI in and by recording (`src/shared/midiRecord.ts` uses the GM
+     map today). Not in `strdltn.index.json`: the code is the source of truth. Only pads that differ from the GM map
+     are written.
    - The 10 s learn timeout of `src/extension/knobs.ts` stays per control; the mode itself stays on until C or Esc.
    - Faders, macro knobs and firmware knobs (`src/devices/main.ts`) follow the same rule later; start with the Rack.
 4. Tests: unit tests for "pin and map as one edit" in `src/shared/rack.test.ts`. Integration: the test already feeds
@@ -477,9 +517,74 @@ Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs 
 5. Manual checks: delete M5-2 to M5-7, rewrite M5-1 (no switch). Add checks for the MIDI popover (out, in), the dimmed
    FX, map a knob, map a pad, play a part from a keyboard.
 
+### Step 5: Editing clips in the Arrangement as in Live
+
+Asked by the maintainer on 2026-11-30: select a clip, copy, paste, double click to draw a new clip, "all of that
+should work same as Ableton Live". The view is read-only today. The clips it draws are what the engine heard per bar;
+that stays, so after an edit and its evaluation the picture is again what plays.
+
+**What a clip is in the code.** The maintainer's songs (`music/demo.strudel`, `music/examples/12-video.strudel`)
+already hold an arrangement as plain Strudel, and the editing writes that form and nothing else:
+
+    const BARS = [10, 16, 16, 8]                                     // the sections' lengths
+    const part = (list) => arrange(...BARS.map((bars, i) => [bars, i < list.length ? reify(list[i]) : silence]))
+    const KICK_IN = [0, 1, 1, "<0!7 1>"]                             // one entry per section: off, on, or bar by bar
+    $kick: s("bd*4").mask(part(KICK_IN))
+
+- A clip of part P is a run of bars where P's gate list (`KICK_IN`) is on. An entry is `0`, `1`, or a mini-notation
+  string with one step per bar of the section (`"<0!7 1>"`: off for 7 bars, on for 1).
+- What a clip holds is every other per-section list the part uses through `part(...)` (`SNARE_PATTERN[i]`,
+  `BUILD_HPF[i]`, `BASS_CUTOFF[i]`): the entries of that section.
+
+**Gestures, as in Live's Arrangement, and what each writes.** One undo step per gesture.
+
+| Gesture | In Live | Writes |
+|---|---|---|
+| Click a clip | Selects it | Nothing |
+| Shift+click, drag over empty lane | Adds to the selection, selects a time range | Nothing. A range snaps to bars, or to sections with Snap on |
+| Click an empty place | Sets the insert marker | Nothing |
+| Double click an empty place | Makes an empty clip one grid cell long | The gate on for that section (Snap on) or for the bars of the grid cell (`0` becomes `"<0!4 1!4>"`) |
+| Delete, Backspace | Deletes the clips or the range | The gate off for those bars |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker | Paste sets the gate and copies the section's entries of the part's other lists. Onto the same part only: another part's lists mean another sound, so a paste there is refused with one line that says why |
+| Ctrl+D | Duplicates after the selection | The same as copy and paste at the clip's end |
+| Drag a clip, Ctrl+drag | Moves, copies | Cut and paste, copy and paste |
+| Drag a clip's edge | Makes it longer or shorter | The gate's bars |
+| Drag a section's edge in the ruler | - | The section's number in `BARS` |
+| Double click a clip | Opens it in the clip view | Opens the part's editor in Devices (step 2) at that bar |
+| Ctrl+Z | Undo | The song's own undo: every gesture is one edit of the document |
+
+**Songs written another way.**
+
+- A part without a gate: the first edit of its lane asks once, "Make this part arrangeable?", and writes `NAME_IN`
+  filled with `1` and `.mask(part(NAME_IN))` at the end of the part. A song without `BARS` and `part` gets them
+  first, from its sections, or one section of the song's length (`// @length`) when it has none.
+- A part that calls `arrange([4, a], [8, b])` itself, or anything the reader does not know: its lane stays read-only
+  and says why on hover, as a clip of a part built by code does today.
+
+**How to build it.**
+
+1. `src/shared/arrangeEdit.ts`, pure, with unit tests written first: `readGates(code)` (the `BARS` list, each part's
+   gate list and its other lists, with their positions), `gateBars(entry, bars)` and `writeGate(bars[])` (the
+   shortest of `0`, `1`, `"<0!7 1>"`), and one function per gesture that returns text edits or `{ refused: reason }`,
+   the shape `drumEdits` and `melodyEdits` have. `parseArrangement` in `src/shared/controls.ts` already finds
+   `BARS`: reuse it, do not parse twice.
+2. Page (`src/arrangement/main.ts`): a selection model (clips, range, insert marker), drawn on the existing canvas;
+   keys only while the view has the focus. Use `src/ui/` of step 0 for anything new.
+3. Host (`src/extension/arrangement.ts`): one message `{ type: 'arrange'; gesture }`, applied as one `WorkspaceEdit`,
+   then an evaluation if the song plays.
+4. The clipboard is the page's own (a clip is not text). Copy also puts the entries on the system clipboard as text,
+   so a paste into the code gives something readable.
+5. Tests: the unit tests of step 1; in `src/test/m0.ts` a draw, a copy and paste and a delete on a copy of
+   `music/examples/12-video.strudel`, each read back from the document and from the clips the engine reports.
+6. Manual checks A12 to A19, one per row of the table.
+
+Not in this step: clips with their own notes per section (a double click that edits `SNARE_PATTERN[3]` in the piano
+roll), a loop brace, fades, clip names and colors, and time signature changes. This step replaces the bullet "Editing
+that writes the song" of section 9.
+
 ### Order and size
 
-Build in the order 0, 1, 2, 3, 4: each step leaves the extension working, steps 1 to 4 use the shared pieces of
+Build in the order 0, 1, 2, 3, 4, 5 (step 5: expected two sessions): each step leaves the extension working, steps 1 to 4 use the shared pieces of
 step 0 (expected: one to two sessions), and step 2 depends on the card layout of step 1. A rough size, expected and not measured: step 1 one session, step 2 two (the clip page refactor is the bulk),
 step 3 one to two (the per-part launch is the risk), step 4 two. After each step: `pnpm typecheck`,
 `pnpm test:unit`, `pnpm build`, a muted probe of the changed view with a screenshot, the docs, one commit per piece.

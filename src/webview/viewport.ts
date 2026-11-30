@@ -1,6 +1,6 @@
 // The central viewport of the Strudel editor's page: the code, the Arrangement or the Session (step 9 of the redesign).
-// The Arrangement and the Session are the same `ArrangementPanel` the bottom-panel views mount, fed by the host through
-// this page's channel. A double click on a clip opens the popup of its code (clipPopup.ts) in place of the clip editor.
+// The Arrangement and the Session are one `ArrangementPanel` (src/arrangement/panel.ts), fed by the host through this
+// page's channel. A double click on a clip opens the popup of its code (clipPopup.ts) in place of the clip editor.
 import type { EditorView } from '@codemirror/view';
 import { ArrangementPanel } from '../arrangement/panel';
 import type { FromArrangement, ToArrangement } from '../shared/arrangement';

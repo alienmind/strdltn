@@ -80,7 +80,7 @@ export interface StrdltnApi {
 	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };
 	/** Runs the Welcome tab's start-up decision as a start outside a test host would; returns whether it opened. */
 	welcomeStartup(): boolean;
-	/** Whether the Faders, Devices, Arrangement and Visuals views are shown now (`strdltn.showPanels`). */
+	/** Whether the Faders, Devices and Visuals views are shown now (`strdltn.showPanels`). */
 	panelsShown(): boolean;
 	/** Handles a message as if the Browser had sent it: a click on a row, a color. */
 	browserMessage(message: FromBrowser): Promise<void>;
@@ -105,9 +105,9 @@ export interface StrdltnApi {
 	firmwareScreen(id: string | undefined): void;
 	/** The firmware copies the Devices view lists, the frames passed on, and what its page reports. */
 	devices(): ReturnType<DevicesView['current']>;
-	/** What strdltn::Arrangement shows: sections, lanes and clips, the last page report, the launches seen. */
+	/** What the song tab's Arrangement and Session show: sections, lanes and clips, the last page report, the launches seen. */
 	arrangement(): ReturnType<ArrangementView['current']>;
-	/** Opens strdltn::Arrangement in a mode and returns what its page reports after it has drawn. */
+	/** Shows the Arrangement or the Session in the song tab in front and returns what its page reports after it has drawn. */
 	arrangementShow(mode: 'arrangement' | 'session'): ReturnType<ArrangementView['show']>;
 	/** Hands a message to the Arrangement's host as if its page had sent it: a scene launch, a seek. */
 	arrangementMessage(message: FromArrangement): void;

@@ -595,9 +595,10 @@ export async function run(): Promise<void> {
 			save();
 		}
 
-		// 2a3g. strdltn::Arrangement (DAW-10): demo.strudel while it plays, then examples/12-video.strudel. The sections
-		// and their names, the lanes and clips the engine sampled, the playhead, and a scene launch in Session mode that
-		// should land on the start of its section at the next bar line. Pictures of both modes.
+		// 2a3g. The song tab's Arrangement and Session modes (DAW-10): demo.strudel while it plays, then
+		// examples/12-video.strudel. The sections and their names, the lanes and clips the engine sampled, the playhead, and
+		// a scene launch in Session mode that should land on the start of its section at the next bar line. Pictures of
+		// both modes.
 		{
 			const results: Record<string, unknown> = {};
 			steps.arrangement = results;
@@ -639,7 +640,7 @@ export async function run(): Promise<void> {
 				await until(() => has('editor', video, 'local samples'), 30000);
 				await vscode.commands.executeCommand('strdltn.play');
 				await until(() => has('editor', video, 'report:'), 30000);
-				// A song that starts brings the Faders view to the front, over this one: back to the Arrangement.
+				// The new tab opens on the code: its viewport goes to the Arrangement.
 				await api.arrangementShow('arrangement');
 				await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 				results.videoSampled = await sampledFor('12-video.strudel');
@@ -699,7 +700,8 @@ export async function run(): Promise<void> {
 				await vscode.window.tabGroups.close(open, true);
 				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 				await sleep(800);
-				// The next steps want the demo playing again. A song that starts brings the Faders view to the front.
+				// The next steps want the demo's code in its tab, and the demo playing again.
+				await vscode.commands.executeCommand('strdltn.view.strudel');
 				await vscode.commands.executeCommand('strdltn.play');
 				await sleep(2000);
 			}

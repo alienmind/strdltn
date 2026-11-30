@@ -17,7 +17,6 @@ import type { AutomationView, Point } from '../shared/automation';
 import { type MixerChain, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { lf } from '../shared/sync';
-import { setPage } from './surface';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, clipGesture, singleEdit, soloClipCode } from '../shared/clipEdit';
 import { generatedClips } from '../shared/generatedClips';
@@ -25,8 +24,10 @@ import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { applyEdits } from './textEdits';
 
 export interface ArrangementActions {
-	/** The view is open or closed: the engines sample their parts only while it is open. */
+	/** A song tab shows the Arrangement or the Session, or none does: the engines sample their parts only while one does. */
 	want(on: boolean): void;
+	/** The song in front shows `mode` in its tab's viewport. */
+	show(mode: ArrangementMode): Promise<void>;
 	/** Plays the song from cycle `cycle` at once (the existing seek of Music Controls). */
 	seek(document: vscode.TextDocument, cycle: number): void;
 	/** Jumps to a section at the next bar line. False when no engine plays the song. */
@@ -56,15 +57,13 @@ export interface ArrangementActions {
 const PAUSE = 300;
 
 /**
- * strdltn::Arrangement in the bottom panel: the song in front as a timeline of its sections with one lane per part, or
- * as a grid of parts by sections that launches a section on the next bar (Live's Session view). The parts and their
- * colors come from the text (`readChains`), the sections from `arrange()` (`parseArrangement`), and which part plays
- * where from the engine, which samples every part's pattern after each evaluation. See "Arrangement view" in
- * doc/ARCHITECTURE.md.
+ * The host of the Arrangement and the Session that a song tab shows in its viewport: the song in front as a timeline of
+ * its sections with one lane per part, or as a grid of parts by sections that launches a section on the next bar (Live's
+ * Session view). The parts and their colors come from the text (`readChains`), the sections from `arrange()`
+ * (`parseArrangement`), and which part plays where from the engine, which samples every part's pattern after each
+ * evaluation. See "Arrangement view" in doc/ARCHITECTURE.md.
  */
-export class ArrangementView implements vscode.WebviewViewProvider {
-	/** The two views this class feeds, by layout: strdltn::Arrangement (the timeline) and strdltn::Session (the grid). */
-	private readonly views = new Map<ArrangementMode, vscode.WebviewView>();
+export class ArrangementView {
 	private document?: vscode.TextDocument;
 	private chains: MixerChain[] = [];
 	private stale = false;
@@ -82,7 +81,7 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	pages = 0;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
+		context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly actions: ArrangementActions,
 	) {
@@ -110,9 +109,9 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	/** The Strudel editors' pages that show the Arrangement or the Session in their viewport, by a key of the page. */
 	private readonly pageSurfaces = new Map<string, (message: ToArrangement) => void>();
 
-	/** True while one of the two views is in front in the panel, or a page's viewport shows the song. */
+	/** True while a page's viewport shows the Arrangement or the Session. */
 	get visible(): boolean {
-		return this.pageSurfaces.size > 0 || [...this.views.values()].some((view) => view.visible);
+		return this.pageSurfaces.size > 0;
 	}
 
 	/** A page's viewport shows the Arrangement or the Session (`post`), or the code again (undefined). */
@@ -122,28 +121,12 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		this.wantActivity();
 	}
 
-	/** A message of a page's viewport, handled as a view's. */
-	fromPage(message: FromArrangement, mode: ArrangementMode): void {
-		this.handle(message, mode);
+	/** A message of a page's viewport. */
+	fromPage(message: FromArrangement): void {
+		this.handle(message);
 	}
 
-	/** Both views draw from one page script; each is told its layout when its page is ready. */
-	resolveWebviewView(view: vscode.WebviewView): void {
-		const mode: ArrangementMode = view.viewType === 'strdltn.session' ? 'session' : 'arrangement';
-		this.views.set(mode, view);
-		setPage(this.context, view.webview, 'arrangement');
-		const listener = view.webview.onDidReceiveMessage((message: FromArrangement) => this.handle(message, mode));
-		this.wantActivity();
-		const visibility = view.onDidChangeVisibility(() => this.wantActivity());
-		view.onDidDispose(() => {
-			listener.dispose();
-			visibility.dispose();
-			if (this.views.get(mode) === view) this.views.delete(mode);
-			this.wantActivity();
-		});
-	}
-
-	/** The engines sample their parts while either view can be seen. */
+	/** The engines sample their parts while a page shows the Arrangement or the Session. */
 	private wantActivity(): void {
 		this.actions.want(this.visible);
 	}
@@ -217,10 +200,9 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		};
 	}
 
-	/** Shows a mode and returns what the page reports after it has drawn. For the integration test. */
+	/** Shows a mode in the song tab in front and returns what its page reports after it has drawn. For the integration test. */
 	async show(mode: ArrangementMode): Promise<Extract<FromArrangement, { type: 'state' }> | undefined> {
-		// A view behind another tab of the panel keeps its object but not its page: it is brought to the front.
-		if (!this.views.get(mode)?.visible) await vscode.commands.executeCommand(mode === 'session' ? 'strdltn.session.focus' : 'strdltn.arrangement.focus');
+		await this.actions.show(mode);
 		this.lastState = undefined;
 		for (let i = 0; i < 30; i++) {
 			this.send();
@@ -233,15 +215,14 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	/** A message as the page would send it. For the integration test. */
-	receive(message: FromArrangement, mode: ArrangementMode = 'session'): void {
-		this.handle(message, mode);
+	receive(message: FromArrangement): void {
+		this.handle(message);
 	}
 
-	private handle(message: FromArrangement, mode: ArrangementMode): void {
+	private handle(message: FromArrangement): void {
 		switch (message.type) {
 			case 'ready': {
 				this.pages++;
-				void this.views.get(mode)?.webview.postMessage({ type: 'mode', mode } satisfies ToArrangement);
 				this.send();
 				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches });
 				const document = this.document;
@@ -449,7 +430,6 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	private post(message: ToArrangement): void {
-		for (const view of this.views.values()) void view.webview.postMessage(message);
 		for (const post of this.pageSurfaces.values()) post(message);
 	}
 }

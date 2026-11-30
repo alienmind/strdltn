@@ -78,7 +78,7 @@ export interface SessionHost {
 	onClipLaunches?(document: vscode.TextDocument, launches: ClipLaunchView[]): void;
 	/** A launch of a section: queued, landed on its bar, or dropped. */
 	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
-	/** Whether the Arrangement view is open, sent when a webview becomes ready. */
+	/** Whether a song tab shows the Arrangement or the Session, sent when a webview becomes ready. */
 	activityWanted?(): boolean;
 	/** Initial Master safety limiter state sent when a webview becomes ready. */
 	limiterEnabled?(): boolean;
@@ -232,7 +232,7 @@ export class Session {
 		this.host.onViewMode?.(this, mode);
 	}
 
-	/** A message of strdltn::Arrangement's host for the Arrangement or Session in the page's viewport. */
+	/** A message of the Arrangement's host for the Arrangement or Session in the page's viewport. */
 	arrangement(message: ToArrangement): void {
 		this.post({ type: 'arrangement', message });
 	}
@@ -279,7 +279,7 @@ export class Session {
 		if (this.ready) this.post({ type: 'spectrum', chains });
 	}
 
-	/** The Arrangement view is open: the engine samples its parts after each evaluation. */
+	/** A song tab shows the Arrangement or the Session: the engine samples its parts after each evaluation. */
 	wantActivity(on: boolean): void {
 		if (this.activityWanted === on) return;
 		this.activityWanted = on;

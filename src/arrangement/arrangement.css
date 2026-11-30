@@ -1,6 +1,6 @@
 /* The Arrangement view: the song's timeline and its Session grid. Colors are VS Code theme variables, our tokens and
    the fixed track palette, so it fits any theme. The look follows the Faders view (mixer.css). Every rule is under
-   .arrangement-panel, so the panel can sit in a page with other views; the page of the view itself is page.css. */
+   .arrangement-panel, so the panel sits in the Strudel editor's page beside the code (src/webview/viewport.ts). */
 @import '../shared/tokens.css';
 
 .arrangement-panel {

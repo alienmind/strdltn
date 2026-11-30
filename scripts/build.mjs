@@ -120,15 +120,6 @@ const builds = [
 	},
 	{
 		...shared,
-		// The Arrangement view in the bottom panel: the song's timeline and its Session grid. Its CSS lands in dist/arrangement.css.
-		entryPoints: ['src/arrangement/main.ts'],
-		outfile: 'dist/arrangement.js',
-		platform: 'browser',
-		format: 'iife',
-		target: 'es2022',
-	},
-	{
-		...shared,
 		// The firmware screen popup, opened from the Firmware category of the Library. Its CSS lands in dist/screen.css.
 		entryPoints: ['src/screen/main.ts'],
 		outfile: 'dist/screen.js',

@@ -996,6 +996,121 @@ export async function run(): Promise<void> {
 			save();
 		}
 
+		// 2a3k. MIDI strips, LFO drawer, macros and snapshots (DAW-5, DAW-11 LFO, UX-9) on a small song with two sliders
+		// and a part that sends MIDI to "strdltn test", a port no machine has, so its notes go nowhere (`findPort` gives
+		// undefined) but still pass the bridge and light the strip's LED. Through the API, as the page sends it: the MIDI
+		// view's strips and cables, a cable dropped and pulled off (the line after each), an LFO applied and removed (the
+		// line after each, and that the song still plays), a macro on both sliders turned, a snapshot stored, the sliders
+		// moved, recalled, and a morph at 50%. The song's entry in strdltn.index.json is taken out again at the end.
+		{
+			const results: Record<string, unknown> = {};
+			steps.macros = results;
+			const file = vscode.Uri.joinPath(folder, 'zz-macro-test.strudel');
+			const song = [
+				'setcps(0.5)',
+				'const VOL = slider(0.5, 0, 1)',
+				'const CUT = slider(1200, 200, 4000)',
+				'$drums: s("bd*4, hh*8").gain(VOL)',
+				'$synth: note("c3 e3 g3 b3").s("sawtooth").lpf(CUT).gain(.4).midi("strdltn test").midichan(2)',
+				'',
+			].join('\n');
+			const lineOf = async (label: string) => (await textLf(file)).split('\n').find((line) => line.startsWith(`${label}:`));
+			const healthy = () => {
+				const s = session('editor', file);
+				return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
+			};
+			const values = async () => (await api.mixerPerformance()).values;
+			try {
+				await vscode.commands.executeCommand('strdltn.stop');
+				await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
+				await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+				await until(() => has('editor', file, 'local samples'), 30000);
+				await until(() => api.mixer().song?.endsWith('zz-macro-test.strudel') === true && api.mixer().model?.chains.length === 2, 5000);
+				await vscode.commands.executeCommand('strdltn.play');
+				await until(() => !!session('editor', file)?.started, 20000);
+				await sleep(2500);
+
+				// The MIDI view: one strip for "strdltn test" channel 2, one purple cable from $synth, and its LED's notes.
+				results.midiView = await api.mixerView('midi');
+				results.routing = api.mixerRouting();
+				await shot('mixer-midi');
+
+				// A cable from $drums onto that strip, onto a strip added for channel 3, then pulled off onto nothing.
+				await api.mixerMidiRoute(0, { port: 'strdltn test', channel: 2 });
+				await sleep(600);
+				results.cableOn = await lineOf('$drums');
+				api.mixerMidiDevice('strdltn test', 3);
+				await api.mixerMidiRoute(0, { port: 'strdltn test', channel: 3 });
+				await sleep(600);
+				results.cableMoved = await lineOf('$drums');
+				await api.mixerMidiRoute(0, undefined);
+				await sleep(600);
+				results.cableOff = await lineOf('$drums');
+				// The strip of channel 3 stays for the session with no part on it.
+				results.devicesAfter = api.mixerRouting().devices;
+
+				// The LFO drawer on CUT where $synth uses it, then Remove LFO.
+				await api.mixerLfo({ slider: 1, chain: 1 }, { shape: 'sine', period: 4, min: 300, max: 3000 });
+				await sleep(1500);
+				results.lfoOn = { line: await lineOf('$synth'), lfos: api.mixerRouting().lfos, healthy: healthy() };
+				await api.mixerLfo({ lfo: 0 });
+				await sleep(1500);
+				results.lfoOff = { line: await lineOf('$synth'), lfos: api.mixerRouting().lfos.length, healthy: healthy() };
+
+				// Macro 1 on VOL and on CUT turned the other way, then turned to a quarter: VOL 0.25, CUT 4000 - 3800 / 4 = 3050.
+				results.chainsView = (await api.mixerView('chains'))?.view;
+				api.mixerMacro(0, { map: 0 });
+				api.mixerMacro(0, { map: 1 });
+				api.mixerMacro(0, { key: 'CUT', min: 4000, max: 200 });
+				api.mixerMacro(0, { name: 'BUILDUP' });
+				api.mixerMacro(0, { value: 0.25 });
+				await sleep(1200);
+				const turned = await api.mixerPerformance();
+				results.macro = { values: turned.values, macro: turned.macros[0], lines: (await textLf(file)).split('\n').slice(1, 3) };
+				results.macroBar = (await api.mixerShow([]))?.macros;
+				await shot('mixer-macros');
+
+				// Snapshot 1 with VOL 0.2 and CUT 800; the sliders moved; recalled; moved again; morph 50%: VOL 0.5, CUT 1900.
+				api.mixerSlider(0, '0.2');
+				api.mixerSlider(1, '800');
+				await sleep(800);
+				api.mixerSnapshot(0, 'store');
+				api.mixerSlider(0, '0.8');
+				api.mixerSlider(1, '3000');
+				await sleep(800);
+				results.beforeRecall = await values();
+				api.mixerSnapshot(0, 'recall');
+				await sleep(1000);
+				results.recalled = { values: await values(), lines: (await textLf(file)).split('\n').slice(1, 3) };
+				api.mixerSlider(0, '0.8');
+				api.mixerSlider(1, '3000');
+				await sleep(800);
+				api.mixerMorph(0, 0.5);
+				await sleep(1000);
+				results.morphed = { values: await values(), lines: (await textLf(file)).split('\n').slice(1, 3) };
+				const stored = await api.mixerPerformance();
+				results.stored = stored.stored;
+				results.page = api.mixerRouting().page;
+				results.healthy = healthy();
+			} catch (error) {
+				results.error = String(error);
+			} finally {
+				await api.mixerPerformanceClear().catch(() => undefined);
+				results.storedAfterClear = (await api.mixerPerformance().catch(() => undefined))?.stored ?? null;
+				await api.mixerView('chains').catch(() => undefined);
+				await vscode.commands.executeCommand('strdltn.stop');
+				await (await vscode.workspace.openTextDocument(file)).save();
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
+				await vscode.window.tabGroups.close(open, true);
+				await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
+				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+				await sleep(800);
+				await vscode.commands.executeCommand('strdltn.play');
+				await sleep(2000);
+			}
+			save();
+		}
+
 		// 2a4. Clicking and typing in the Strudel editor with real input, while a song plays.
 		// Each case says where the click put the cursor, whether the document is the text
 		// we expected, and whether the editor holds the same text as the document. The

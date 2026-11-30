@@ -41,7 +41,8 @@ What that means for you:
 - **A few things work only here.** MIDI hardware, the FM-1 synths and knobs on sliders need
   [str]dltn. In strudel.cc they do nothing, and the rest of the song plays as before.
 - **Outside the song.** Some things are not part of any song and are kept elsewhere: how the
-  views are laid out, the colors and tags of your Library, and downloaded sounds.
+  views are laid out, the colors and tags of your Library, downloaded sounds, and the master
+  limiter, a guard for your speakers that strudel.cc does not have.
 
 This manual walks through everything you can see and do, one part of the screen at a
 time. It does not teach Strudel itself: for that, the Reference in the side bar holds every

@@ -538,9 +538,10 @@ Outside the song, and staying there because they are not the song: view state (R
 follow, open panels, the Browser's layout), the Library's user index (colors, tags and saved searches of sounds and
 snippets, `strdltn.index.json` without `songs`), caches (packs, previews, the sound list, firmware downloads), exports
 (`.mid`, `.wav`, `.mp3`), tutorial progress, clip launches of the Session grid (performance state, never saved), and a
-firmware's own saved files (`.strdltn/firmware-store/`, the device's memory as on the hardware). Two to decide with the
-maintainer: the master limiter switch (a global setting that changes what the song sounds like here and not on
-strudel.cc). The `register('knob', ...)` and planned `register('midiin', ...)` lines stay (agreed): real code that does
+firmware's own saved files (`.strdltn/firmware-store/`, the device's memory as on the hardware). The master limiter
+stays outside the song (agreed): Strudel has no limiter on the summed mix (`compressor` in superdough 1.3.0 is per
+note), so it is a listening guard for the speakers, off by default; its tooltip and the manual must say it is not part
+of the song. The `register('knob', ...)` and planned `register('midiin', ...)` lines stay (agreed): real code that does
 nothing outside strdltn, each under a comment that starts `// [str]dltn:` and says what it is for.
 
 ### Order and size

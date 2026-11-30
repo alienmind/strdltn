@@ -865,6 +865,44 @@ out of the file. The integration test (`steps.macros`, pictures `mixer-midi` and
 curve and playhead, an LFO chip, Map mode with the outlined faders, and the messages of Apply, a map click and the
 snapshot slots.
 
+### Stacks
+
+Built for 0.7.0 step 7 (`#6b`). A part made of `stack(a, b, c)` is drawn as a group, as a group track of Live: the part's
+strip and, after a click on "3 in stack" under its name, a strip per member inside a border in the part's color. The
+part's strip keeps what is the part's own: its name, M and S (its label, as for any part), its scope, its jack and its
+outer gain, the `.gain()` on the stack's spine; a slider used inside a member is on that member's strip. A member strip
+has its name (`chainInstrument`: "bd" for `s("bd*4")`, else its place), its gain fader and, unfolded, its other sliders,
+M and S, and a jack. A member that is a `stack(...)` itself is a group inside the group, folded on its own. Which groups
+and members are unfolded is kept in the webview state (`groups`, by the part's name and `<part>/<member index>`).
+
+`readChains` gives `stacks` (`StackGroup`: `index`, `chain`, `member` for a nested one, `from`/`to` of the `stack(...)`
+call, `members`) and `members` (`StackMember`: `index`, `chain`, `parent` = its group, `stack` when it is one, `name`,
+`from`/`to`, `muted`, `mutable`, `orbit`, `gain`, `controls`). A stack is found at the root of a part's spine and,
+recursively, at the root of a member's; a `stack()` inside an argument of another call is not a group. Each slider use
+belongs to the innermost member it is in, and the call it feeds says whether it is that member's gain. The chain list and
+its indexes do not change, so the rest of the extension sees the part as before.
+
+M and S of a member write upstream's own way to silence one pattern of a stack, `.hush()` (`Pattern.prototype.hush`
+returns `silence` in @strudel/core 1.2.6, whose own example is `stack(s("bd").hush(), s("hh*3"))`): M puts `.hush()` at
+the end of the member or takes its own off; S hushes every other member of the same stack and unhushes this one, and on
+a member soloed that way it unhushes the others (`memberToggleEdits`, one edit list, one undo). A member is "muted" when
+its spine has `.hush()`. M and S are disabled on a member that cannot take `.hush()`: a single-quoted string is a plain
+string in Strudel; a call, a name and a double-quoted string (mini-notation) can.
+
+Duck cables: a member's orbit is its own spine `.orbit(n)`, else the part's spine orbit, else 1. A part whose members set
+orbits of their own has no single orbit (`chain.orbit` undefined, as before). A cable to such a part lands on the group
+when every member that is not a stack plays on the ducked orbit, else one cable per member on that orbit
+(`DuckCable.member`); the page draws it to the member's jack while the group is open, to the group's jack while folded.
+Dropping a cable on a member strip is not built: a drop targets parts.
+
+Messages: `member {member, button}` from the page, `groups {open}` to it (for the test), and `groups` in the page's
+`state` report (`name`, `open`, `members` with `name`, `muted`, `mutable`, `open`, `faders`, `cables`). API for the
+integration test: `mixerStacks()` returns `stacks`, `members` (with `text`, the member's code) and `page`;
+`mixerMember(member, 'mute' | 'solo')` clicks M or S; `mixerGroups(open)` unfolds groups by name and returns
+`mixerStacks()`. Unit tests in `chains.test.ts`. Checked in headless Chrome with the built page and a fake host on
+2026-11-30: a group with two members and a nested stack of two, a muted member, and a duck cable to the group. Not yet run
+in VS Code.
+
 ## Clicks in the Strudel editor
 
 The canvases of `._scope()` and `._pianoroll()` are block widgets of CodeMirror. A
@@ -1568,6 +1606,135 @@ development host with clicks sent through DevTools, from screenshots: one panel 
 whole screen while the view's panel says "in a tab" and the other panels keep drawing. The integration
 test records the copies, the frames that reached the view and a picture while `07-vibefm1-obervave.strudel` plays
 (`steps.devices`, `tmp/shots/devices.png`). Not checked: a Codespace.
+
+### Rack
+
+Built for 0.7.0 step 7 (`UX-7`). The Rack is the first panel of the Devices view: the cards of one part of the song the
+Faders view shows, left to right as the sound goes through them, with an arrow between. The part is the one last clicked
+in the Faders view (its name), or under the cursor of the Strudel editor (the page sends `caret` 200 ms after the cursor
+rests) or of the native editor (`onDidChangeTextEditorSelection`); the first part until then. It is kept by name, so a
+part added above does not change it. A click on the part's name in the Rack puts the cursor there. A device taken out
+into a tab has no Rack.
+
+| Part | File | What |
+|---|---|---|
+| Pure logic | `src/shared/rack.ts` | `readRack`, `rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `engineLabel`. Tests in `rack.test.ts` |
+| Curve math | `src/shared/filterCurve.ts` | `rbjDb`, `bandQ`, `ladderDb`, `responseDb`, `curvePoints`, `ghostSpecs`, `formants`, `spectrumBins`. Tests in `filterCurve.test.ts` |
+| Host | `src/extension/rack.ts` | `RackHost`: the selection, the reads, the writes (one `WorkspaceEdit`, then the song is evaluated where it plays), the spectrum |
+| Page | `src/devices/rack.ts` | `RackPanel`: the cards, the knobs, the filter curve. `src/devices/knobs.ts` is the knob both the Rack and the firmware panels draw |
+
+**Cards.** The calls of the part's spine (`a.b().c()`, not the calls inside an argument) are grouped by a table of
+superdough 1.3.0's controls and their aliases (`registerControl` in @strudel/core 1.2.6 controls.mjs): `lpf`, `cutoff`,
+`ctf` and `lp` are the Low-pass's Freq, `lpq` and `resonance` its Q. Sections, left to right:
+
+- **Pattern FX**, one card per call, in the order of the code: `fast`, `slow`, `ply`, `rev`, `jux`, `struct`, `mask`,
+  `euclid`, `degradeBy`, `swingBy`, `echo`, `off`, `rib`, `iter`, `every`, `sometimes` and the rest of `PATTERN_FX`. Their
+  order changes what plays. A card dragged onto another moves its call there (`rackOrderEdits`: the calls swap places,
+  everything between them stays).
+- **Source**: what the spine hangs on (`note("c3 e3")`, `stack(...)`) and `s`, `n`, `note`, `bank`, `scale`... as text; then
+  **Amp** (attack, decay, sustain, release, gain, velocity), which superdough applies at the source.
+- **Audio FX** in superdough's order, whatever order the code writes them in (the loop over `FX` in superdough.mjs):
+  Low-pass, High-pass, Band-pass, Slope (`ftype`), Vowel, Coarse, Crush, Shape, Distort, Tremolo, Compressor, Pan,
+  Phaser, Postgain. The filter cards and the slope are one Filter device with the curve (below).
+- **Sends**: Delay (`delay`, `delaytime`, `delayfeedback`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`),
+  DJ filter, Duck, Orbit.
+- **Other**: any call the table does not know (`_scope`, `color`, `midi`), as a card without knobs.
+
+The same control twice: the later call wins in superdough, so the knob shows it. A card shows the first three knobs of
+its group even when the code does not write them yet (Freq, Q and Env of a filter; Mix, Time and Feedback of a Delay); a
+turn writes the call right after the card's last one.
+
+**Knobs.** A knob's value is one of:
+
+| Kind | What | A turn |
+|---|---|---|
+| `slider` | `slider(...)` in the call, or a `const` that holds one slider | Moves live on every step through the path of a fader (`MixerView.moveSlider`): the engine changes the sound, the inline slider and the fader follow, the number is written 150 ms later |
+| `literal` | A number, or a string that is one number (`"800"`) | Changes nothing while held; on mouse-up (or 150 ms after the last wheel notch) the number is written in place, in its quotes for a string, as one edit, and the song is evaluated where it plays. Right-click: Pin as slider writes `slider(value, min, max)` with the knob's range |
+| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and says `~ modulated` |
+| `text` | A name: `s`, `vowel`, `ftype`, `duck` | Shown as code, edited in the code |
+| `missing` | The card has no such call yet | Written on mouse-up, after the card's last call |
+
+A frequency knob turns on a log scale. Numbers are rounded to the knob's step, or a thousandth of its range
+(`formatRackValue`). A knob follows a slider moved elsewhere (`rackLive` from the host's `onSliderLive`).
+
+**Bypass.** The power LED of a card puts its calls in a block comment where the first of them was, and keeps the calls
+between them where they are: `.dist(2).room(.3).distvol(.3)` becomes `/* .dist(2).distvol(.3) */.room(.3)`. A comment
+inside a part, or after its last call up to the next statement, whose text is calls (`/^\s*\.name(/`) is parsed as a spine
+and read back as bypassed cards (`distort~0`), so the state lives in the code and plays the same on strudel.cc. A click on
+a bypassed card's LED puts its calls back where the comment was. One edit each way, so one undo. Refused: a card whose
+code holds `*/`, the Source, Duck and Orbit. An LFO's `/*lfo VOL*/` is not calls, so it is not a card.
+
+**Add effect.** `+ Add effect` lists the audio and send cards the part does not have and the common pattern FX, and appends
+the card's defaults at the end of the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`,
+`.rev()`).
+
+### Filter curve
+
+Built for 0.7.0 step 7 (`UX-8`). The Filter device of the Rack draws, on a log axis from 20 Hz to 20 kHz and a dB axis
+from +24 to -48, the response of the part's filters in series, over the part's live spectrum.
+
+**The response** is computed, not measured. Read in superdough 1.3.0's source (`createFilter` in helpers.mjs, the filter
+part of superdough.mjs): `.lpf`, `.hpf` and `.bpf` are each one `BiquadFilterNode` with `Q` set to `lpq`, `hpq` or `bpq`
+as written (1 when not written), and `.ftype('24db')` puts a second identical node after it. The Web Audio spec reads `Q`
+of a lowpass and a highpass in dB (alpha = sin(w0) / (2 * 10^(Q/20))) and of a bandpass as a plain Q, with the RBJ
+cookbook's coefficients, so `rbjDb` is the cookbook and `bandQ` turns Strudel's number into the cookbook's Q: a lowpass is
+`lpq` dB loud at its cutoff (1 dB with the default). The unit tests check the cookbook's -3.01 dB at the cutoff for Q
+0.707, 12 dB an octave, -6.02 dB for 24dB, a 0 dB bandpass peak. `.ftype('ladder')` runs superdough's `ladder-processor`
+worklet for all three filters, which is a lowpass whatever the type (so an `.hpf()` with ladder plays as a lowpass); the
+curve draws it as an analog 4-pole ladder with superdough's feedback (`min(8, q * 0.13)`) and makeup gain, and the card
+says it is approximate. Not measured against the engine's output.
+
+Dashed curves ("ghosts") show where a cutoff moves: a modulated cutoff with `.range(a, b)` or a mini-notation string of
+numbers draws at each of them (at most four) and the solid curve at their geometric middle; an envelope (`lpenv`) draws
+the cutoff it opens to, `2^|env|` times the cutoff, as superdough's envelope does with `fanchor` 0. `.vowel("a")` marks
+the first three formants of superdough's `vowelFormant` table (F1 to F3).
+
+**Nodes.** One per filter: high-pass cyan, band-pass amber, low-pass in the track color (the palette's cyan `#39c5cf` and
+amber `#e5a00d`, set as CSS variables on the canvas). X is the frequency, Y the Q from 0 to 24. A drag moves both; a
+slider moves live, numbers are written on mouse-up as one edit of both (`rackKnob` with two changes). The wheel on a
+node changes Q by 0.25. A modulated cutoff draws a hollow node that does not move sideways. A double click where there is
+no node adds the missing filter nearest to where it was clicked (a high-pass near 100 Hz, a band-pass near 1 kHz, a
+low-pass near 5 kHz) at the frequency clicked. The pills 12dB, 24dB and Ladder write `.ftype('...')` in place or at the
+end, in single quotes: a plain string, not mini-notation.
+
+**The spectrum.** `meterOrbits()` in `src/webview/main.ts` already gives each part a meter of two `AnalyserNode`s
+(fftSize 2048) after its notes (see "Level meters"). While the curve can be seen (the Rack unfolded, the page shown), the
+page sends `rackSpectrum {on}`; the host asks the engines of the song (`spectrum {chain}`, the part's engine label
+`$lead` or `$#n`, `engineLabel`) and every other engine to stop. The engine reads `getByteFrequencyData` of both
+analysers every 50 ms, keeps the louder per bin, cuts the 1024 bins into 64 log bands from 20 Hz to 20 kHz (the loudest
+bin of each, `spectrumBins`), and posts `spectrum {chain, bins}`; the host passes the bands of the Rack's part to the
+page, which draws them as bars under the curve. No node is added to the audio graph. A page that goes away (the view
+hidden: it keeps no page) or a fold stops it. Expected about 1.3 KB a second; not measured.
+
+**Messages.**
+
+| From | To | Message | What |
+|---|---|---|---|
+| host | Devices page | `rack {rack?}` | The `RackView`: `Rack` with `song`, `playing`, `stale` |
+| host | Devices page | `spectrum {bins}`, `rackLive {slider, value}` | The part's bands; a slider moved elsewhere |
+| Devices page | host | `rackKnob {changes, phase}`, `rackPin {card, param}`, `rackBypass {card}`, `rackOrder {order}`, `rackAdd {kind, values?}`, `rackSlope {slope}`, `rackSpectrum {on}`, `rackReveal` | What the hand did |
+| Devices page | host | `state {..., rack}` | What it drew: `part`, `cards` (`id`, `title`, `bypassed`, `knobs`), `curve` (each band's dB at its cutoff), `spectrumFrames`, `spectrumNonzero` |
+| host | engine | `spectrum {chain?}` | Send that part's spectrum, or stop |
+| engine | host | `spectrum {chain, bins}`, `caret {offset}` | The bands; where the cursor rests |
+
+**API for the integration test** (`StrdltnApi`, plain data, usable from a plain extensionTestsPath script):
+`rack()` returns `song`, `part`, `rack` (the `RackView`: `chain`, `name`, `label`, `color`, `cards` with `id`, `kind`,
+`title`, `section`, `order`, `bypassed`, `calls`, `params` of `name`, `call`, `label`, `kind`, `value`, `slider`, `min`,
+`max`, `text`; `filter`; `addable`), `page` (the page's report), `spectrum` (`on`, `label`, `frames` passed to the page,
+`nonzero` bands of the last) and `lastWrite` (`action`, `line` = the part's text after it, or `refused`).
+`rackSelect(song, part)` takes the song as a uri string or a `vscode.Uri` and the part as an index, a name or a label,
+and returns `rack()`. `rackKnob(card, param, value, phase?)` (`end` by default), `rackKnobs(changes, phase?)`,
+`rackPin(card, param)`, `rackBypass(card)`, `rackOrder(ids)`, `rackAdd(kind, values?)`, `rackSlope(slope)` and
+`rackMessage(message)` do what the page's messages do and return the write (`action`, `line` or `refused`).
+`rackCurve()` returns `spec`, 64 `points` (`freq`, `db`) and `atCutoff` (`type`, `freq`, `db`); `rackSpectrum(on)`
+turns the spectrum on or off as the page does; `rackPage()` is the page's last report. The integration test
+(`steps.rack`, pictures `rack`, `rack-curve` and `mixer-stack`) does all of it on `zz-rack-test.strudel` and deletes it.
+Not yet run. Checked in headless Chrome with the built page and a fake host on 2026-11-30: the sections and arrows,
+a bypassed Distort read back from its comment, the Filter device with a low-pass and a high-pass node, vowel formants
+and spectrum bars, and the messages the page sends.
+
+Not built: the LFO drawer from a Rack knob; dragging a card from one part to another; editing `s`, `note` or `vowel`
+from the card (they are shown as code).
 
 ## Arrangement view
 

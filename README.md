@@ -51,6 +51,14 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   Modulate (LFO): pick a wave, its rate and range, and it replaces the slider with
   `sine.slow(4).range(...)`. Eight macro knobs each turn several sliders at once, and eight
   snapshots store every slider of the song to recall or morph toward.
+- **Effect rack and filter curve**: the Devices view shows a Rack for the part you clicked in the
+  Faders view or put the cursor on: its pattern effects (fast, rev, euclid...) in code order, to
+  drag into a new order, then the sound, then its audio effects in the order the engine plays
+  them, then delay and reverb. Each card has knobs, a power LED that bypasses it as a
+  `/* comment */`, and `+ Add effect` appends one. The filters draw as one curve over the part's
+  live spectrum, with a node per filter to drag.
+- **Stacks in the Faders view**: a part made of `stack(a, b, c)` is a group strip that unfolds into
+  a strip per pattern, each with its own faders and an M and S that write `.hush()`.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
@@ -180,6 +188,10 @@ browser.
 - The window button in the Faders view's title floats it in a window of its own. The dock
   button, or closing that window, puts it back in the panel.
 
+- A part made of `stack(...)` shows as a group: the part's strip with its outer gain, and under "3 in stack" a strip
+  per pattern of the stack inside the group's border (a nested stack is a group inside it). A pattern's M writes
+  `.hush()` at its end, its S hushes the other patterns of the stack; a duck cable lands on the pattern when only
+  some patterns play on the ducked orbit.
 - A level meter behind each strip's gain fader, as in Live: two bars on a 0 to 60 dB scale, and the highest peak
   above them, orange when it went over 0 dB. A click starts the peak again. A Master strip, first, meters the whole mix; unfold it for the global sliders (in
   `setcps()`, or used by no chain).
@@ -205,6 +217,20 @@ browser.
   (`s("vibefm1:obervave")`), with the firmware's own screen, its six soft keys F1 to F6
   and its parameters as sliders. The mouse wheel over the screen turns its DATA knob.
 - Fold a panel, fill the view with it, or take it out into a tab of its own.
+- The Rack, first in the Devices view: the cards of the part clicked in the Faders view or under the cursor, left to
+  right as the sound goes. Pattern FX (`.fast()`, `.rev()`, `.euclid()`, `.echo()`...) in the order of the code; drag
+  one onto another to change the order. Then the Source (`note`, `s`, `bank`), the audio FX in the engine's own order
+  (filters, vowel, coarse, crush, shape, distort, tremolo, compressor, pan, phaser, postgain) and the sends (delay,
+  reverb, DJ filter, duck). Related calls are one card: `.delay(.4).delaytime(.25).delayfeedback(.4)` is a Delay with
+  three knobs.
+- A knob on a `slider(...)` moves the sound at once. A knob on a plain number writes it when you let go; right click
+  for Pin as slider. A value that is a pattern or a signal shows `~ modulated` and stays as it is. The power LED of a
+  card bypasses it by putting its calls in a `/* comment */`, so the song still plays on strudel.cc; one undo
+  each. `+ Add effect` appends an effect with its default values.
+- The filter cards share one curve from 20 Hz to 20 kHz: the response of the part's low-pass, high-pass and band-pass
+  over its live spectrum, dashed where a pattern or an envelope moves the cutoff, and the formants of a `.vowel()`.
+  Drag a node (left and right is the frequency, up and down the Q), the wheel on a node for fine Q, a double click
+  where there is no filter adds one there; 12dB, 24dB and Ladder write `.ftype(...)`.
 - A turned knob changes the sound only. Right click a knob for "Copy `.vp(...)`" or for
   "Insert slider", which writes `const PAD_A_CUTOFF = slider(...)` above the part and
   `.vp("a_cutoff", PAD_A_CUTOFF)` on it, in one undo step.

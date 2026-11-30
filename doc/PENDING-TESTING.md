@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; T is the tutorial game): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; T is the tutorial game; X is the Rack, the filter curve and stacks): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -97,3 +97,17 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | T9 | Drag the HUD by its title bar to the left, fold it with the arrow, close and reopen the tab | The HUD stays where it was dropped, folded to its title bar; the arrow unfolds it |
 | T10 | Close VS Code, open it, open Reference > Tutorial; Welcome tab (home button of the side bar) > Play the tutorial | The stars, score and streak are kept; Play the tutorial opens the first stage not passed yet |
 | T11 | Open `demo.strudel` | No HUD and no red: the HUD is only in `tutorial/<chapter>-<stage>.strudel` files |
+| X1 | New song `zz-rack.strudel` with `$lead: note("c3 e3 g3 b3").s("sawtooth").fast(2).lpf(800).lpq(4).room(.3).delay(.4).delaytime(.25)` and `$grp: stack(s("bd*4"), s("hh*8"))`, Ctrl+Enter, open strdltn::Devices | A RACK panel first, for lead: fast, then Source (`note(...)`, `"sawtooth"`), then a Filter card with a curve and the Low-pass knobs, then Delay and Reverb, arrows between; bars of the spectrum move under the curve |
+| X2 | Click the name grp in the Faders view; then put the cursor on the `$lead` line (in the Strudel editor and in the native editor) | The Rack shows grp (Source `stack (2)`), then lead again |
+| X3 | Turn Freq of Low-pass up and let go | The sound does not change while turning; on release `lpf(800)` becomes the new number and the song plays it; one Ctrl+Z puts 800 back |
+| X4 | Right-click Q > Pin as slider, then turn Q | `lpq(4)` becomes `lpq(slider(4, 0, 30))`; now turning changes the sound at once and the inline slider in the code moves with it |
+| X5 | Click the LED of Delay, then click it again | `.delay(.4).delaytime(.25)` goes into `/* ... */`, the echo stops and the card dims; the second click brings the calls back; each is one Ctrl+Z |
+| X6 | + Add effect > rev; then drag the rev card onto fast | `.rev()` at the end of the part; after the drag `.rev()` stands where `.fast(2)` was and `.fast(2)` at the end |
+| X7 | Change `lpf(800)` in the code to `lpf(sine.range(300, 3000))` | The Freq knob says `~ modulated` and does not turn; the curve has dashed copies at 300 and 3000 Hz and a hollow node |
+| X8 | Undo back to `lpf(800)`; drag the curve's node left, right, up and down; then the wheel on it | The curve follows the hand; on release lpf and Q are written in one edit; the wheel changes Q in small steps, written once it stops |
+| X9 | Double-click the curve near 100 Hz; click 24dB; click Ladder | `.hpf(<freq>).hpq(1)` is added and a cyan node shows; `.ftype('24db')` is written and the slopes get steeper; Ladder writes `.ftype('ladder')` and the card says its curve is approximate |
+| X10 | Add `.vowel("a")` to `$lead` | A Vowel card, and three dotted lines F1, F2, F3 on the curve at about 660, 1120 and 2750 Hz |
+| X11 | Stop the song; play it, fold the Rack and unfold it; switch to the Faders tab and back | Stopped, the bars go flat; folded, no curve; unfolded or back on the tab while playing, the bars move again |
+| X12 | In the Faders view, look at grp, then click "2 in stack" on it | A border in grp's color around its strip; unfolded, strips bd and hh inside the border, each with M and S |
+| X13 | Click M on hh, M again; S on bd, S again | `s("hh*8").hush()` and the hats stop, then back; S on bd writes `.hush()` on hh only, S again takes it off; the song plays each change at once |
+| X14 | Add `$kick2: s("bd").duck("2")`, change grp to `stack(s("bd*4").orbit(2), s("hh*8").orbit(3))` | The duck cable from kick2 ends on the bd strip while grp is unfolded, on grp folded; with both on `.orbit(2)` it ends on grp |

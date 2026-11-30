@@ -246,6 +246,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		preview: (name) => previewSound(name, 0),
 		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
 		captureCC: () => midi.captureCC(10_000),
+		signatures: () => browser.functionDocs(),
 	});
 	devices.setRack(rack);
 	context.subscriptions.push(midi.onPorts((ports) => rack.setMidiPorts(ports)));
@@ -1338,7 +1339,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	context.subscriptions.push(welcome);
 
 	// Last, when everything they use exists.
-	void Promise.all([snippets.refresh(), songs.refresh()]).then(() => browser.start());
+	void Promise.all([snippets.refresh(), songs.refresh()]).then(() => browser.start()).then(() => rack.refresh());
 	void recallSounds();
 	updateStatus();
 	updatePanels();

@@ -4,7 +4,7 @@ import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from '../shared/rack/edits';
 import { readRack } from '../shared/rack/read';
-import type { Rack, RackChange } from '../shared/rack/types';
+import type { Rack, RackChange, Signature } from '../shared/rack/types';
 import { bankEdits, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
@@ -34,6 +34,11 @@ export interface RackActions {
 	drumMachines(sounds: string[]): string[];
 	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load. */
 	captureCC(): Promise<number | 'noMidi' | undefined>;
+	/**
+	 * Upstream's reference of every function (`dist/functions.json`): the Rack gives a call it has no component for a
+	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
+	 */
+	signatures(): readonly Signature[];
 }
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
@@ -174,7 +179,7 @@ export class RackHost {
 		const chains = this.resolve(document, model);
 		this.selections = chains.map((chain) => ({ uri: document.uri.toString(), name: model.chains[chain]?.name ?? '', chain }));
 		this.more = Math.max(0, chains.length - MAX_RACKS);
-		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => readRack(text, chain) ?? []);
+		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => readRack(text, chain, this.actions.signatures()) ?? []);
 		this.generators = new Map(this.racks.flatMap((rack) => {
 			const generator = readGenerator(text, rack.chain);
 			return generator ? [[rack.chain, generator] as const] : [];
@@ -295,15 +300,15 @@ export class RackHost {
 			case 'rackKnob':
 				return this.knob(document, text, chain, message.changes, message.phase);
 			case 'rackPin':
-				return this.write(document, text, `pin ${message.card}.${message.param}`, rackPinEdits(text, chain, message.card, message.param));
+				return this.write(document, text, `pin ${message.card}.${message.param}`, rackPinEdits(text, chain, message.card, message.param, this.actions.signatures()));
 			case 'rackBypass':
-				return this.write(document, text, `bypass ${message.card}`, rackBypassEdits(text, chain, message.card));
+				return this.write(document, text, `bypass ${message.card}`, rackBypassEdits(text, chain, message.card, this.actions.signatures()));
 			case 'rackOrder':
-				return this.write(document, text, `order ${message.order.join(',')}`, rackOrderEdits(text, chain, message.order));
+				return this.write(document, text, `order ${message.order.join(',')}`, rackOrderEdits(text, chain, message.order, this.actions.signatures()));
 			case 'rackAdd':
-				return this.write(document, text, `add ${message.kind}`, rackAddEdits(text, chain, message.kind, message.values));
+				return this.write(document, text, `add ${message.kind}`, rackAddEdits(text, chain, message.kind, message.values, this.actions.signatures()));
 			case 'rackSlope':
-				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope));
+				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
 			case 'rackExpand':
 				this.actions.openClip(document, chain);
 				return undefined;
@@ -334,7 +339,7 @@ export class RackHost {
 	 * to let go, then all the knobs of the gesture are one edit (the filter curve's node moves cutoff and Q at once).
 	 */
 	private async knob(document: vscode.TextDocument, text: string, chain: number, changes: RackChange[], phase: 'move' | 'end'): Promise<RackWrite | undefined> {
-		const rack = readRack(text, chain);
+		const rack = readRack(text, chain, this.actions.signatures());
 		if (!rack) return undefined;
 		const written: RackChange[] = [];
 		for (const change of changes) {
@@ -343,7 +348,7 @@ export class RackHost {
 			else if (phase === 'end') written.push(change);
 		}
 		if (!written.length) return phase === 'end' ? (this.lastWrite = { action: 'slider', line: this.partText(document) }) : undefined;
-		return this.write(document, text, `set ${written.map((c) => `${c.card}.${c.param}`).join(',')}`, rackValueEdits(text, chain, written));
+		return this.write(document, text, `set ${written.map((c) => `${c.card}.${c.param}`).join(',')}`, rackValueEdits(text, chain, written, this.actions.signatures()));
 	}
 
 	/** Map mode: waits for a CC (10 s), then pins and maps the knob in one edit. */
@@ -356,7 +361,7 @@ export class RackHost {
 			return undefined;
 		}
 		const text = lf(document.getText());
-		return this.write(document, text, `map ${card}.${param} cc ${cc}`, rackMapEdits(text, chain, card, param, cc));
+		return this.write(document, text, `map ${card}.${param} cc ${cc}`, rackMapEdits(text, chain, card, param, cc, this.actions.signatures()));
 	}
 
 	/** The drum machine of a drum part, picked from those that have all its sounds. */

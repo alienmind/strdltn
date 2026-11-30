@@ -4,7 +4,8 @@
 // canvas's CSS (`.filter-curve` in devices.css), so it follows the theme.
 import type { FromDevices } from '../shared/devices.ts';
 import { bandDb, curvePoints, type FilterBand, type FilterSpec, formants, freqToUnit, ghostSpecs, unitToFreq } from '../shared/filterCurve.ts';
-import type { RackCard, RackChange, RackParam } from '../shared/rack.ts';
+import { FILTER_BANDS } from '../shared/rack/components/lpf.ts';
+import type { RackCard, RackChange, RackParam } from '../shared/rack/types.ts';
 import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 
@@ -44,6 +45,9 @@ function nodeParams(card: RackCard): { f?: RackParam; q?: RackParam } {
 	const editable = (p?: RackParam) => (p && (p.kind === 'slider' || p.kind === 'literal' || p.kind === 'missing') ? p : undefined);
 	return { f: editable(card.params.find((p) => FREQ_PARAM.test(p.name))), q: editable(card.params.find((p) => Q_PARAM.test(p.name))) };
 }
+
+/** The card kind of a band type: `lpf` for a lowpass. */
+const kindOf = (type: FilterBand['type']) => FILTER_BANDS.find((b) => b.type === type)?.kind;
 
 const clampQ = (band: FilterBand, q: number) => Math.max(band.type === 'bandpass' ? 0.1 : 0, Math.min(Q_MAX, q));
 
@@ -94,7 +98,7 @@ export class FilterCurve {
 
 	/** A filter's frequency or Q changed (a knob in the hand, a slider elsewhere): its band follows. True if it moved. */
 	moveBand(card: RackCard, param: RackParam, value: number): boolean {
-		const band = this.spec?.bands.find((b) => b.type === card.kind);
+		const band = this.spec?.bands.find((b) => kindOf(b.type) === card.kind);
 		if (!band) return false;
 		if (FREQ_PARAM.test(param.name)) band.freq = value;
 		else if (Q_PARAM.test(param.name)) band.q = value;
@@ -113,7 +117,7 @@ export class FilterCurve {
 	/** The node of each band: x the frequency, y the Q. */
 	private nodes(width: number, height: number): CurveNode[] {
 		return (this.spec?.bands ?? []).flatMap((band) => {
-			const card = this.cards.find((c) => c.kind === band.type && !c.bypassed);
+			const card = this.cards.find((c) => c.kind === kindOf(band.type) && !c.bypassed);
 			return card ? [{ band, card, x: freqToUnit(band.freq) * width, y: height - (Math.max(0, Math.min(Q_MAX, band.q)) / Q_MAX) * height }] : [];
 		});
 	}
@@ -171,12 +175,11 @@ export class FilterCurve {
 		if (this.hit(event)) return;
 		const p = this.local(event);
 		const freq = Math.round(unitToFreq(p.x / p.width));
-		const home = { highpass: 100, bandpass: 1000, lowpass: 5000 } as const;
-		const missing = (['highpass', 'bandpass', 'lowpass'] as const).filter((kind) => !this.cards.some((c) => c.kind === kind && !c.bypassed));
-		const kind = missing.sort((a, b) => Math.abs(Math.log(freq / home[a])) - Math.abs(Math.log(freq / home[b])))[0];
-		if (!kind) return;
-		const name = kind === 'highpass' ? 'hpf' : kind === 'bandpass' ? 'bpf' : 'lpf';
-		this.host.post({ type: 'rackAdd', kind, values: { [name]: freq } });
+		const home: Record<string, number> = { hpf: 100, bpf: 1000, lpf: 5000 };
+		const missing = FILTER_BANDS.filter((band) => !this.cards.some((c) => c.kind === band.kind && !c.bypassed));
+		const band = missing.sort((a, b) => Math.abs(Math.log(freq / home[a.kind])) - Math.abs(Math.log(freq / home[b.kind])))[0];
+		if (!band) return;
+		this.host.post({ type: 'rackAdd', kind: band.kind, values: { [band.freq]: freq } });
 	}
 
 	// ---- drawing --------------------------------------------------------------------------------------------------------

@@ -1510,8 +1510,8 @@ export async function run(): Promise<void> {
 				await until(() => api.devices().state?.racks === 1, 5000);
 
 				// The writes, each one edit, each heard where it plays.
-				results.knob = await step(api.rackKnob('lowpass', 'lpf', 1200));
-				results.pin = await step(api.rackPin('lowpass', 'lpq'));
+				results.knob = await step(api.rackKnob('lpf', 'lpf', 1200));
+				results.pin = await step(api.rackPin('lpf', 'lpq'));
 				results.bypassOn = await step(api.rackBypass('delay'));
 				results.bypassOff = await step(api.rackBypass('delay~0'));
 				results.add = await step(api.rackAdd('rev'));

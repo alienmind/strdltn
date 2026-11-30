@@ -126,3 +126,10 @@ test('a recording is reduced to at most MAX_SEGMENTS segments', () => {
 	const line: Point[] = Array.from({ length: 50 }, (_, i) => [i / 10, i / 50]);
 	assert.equal(reduceForCode(line, 1).length, 2);
 });
+
+test('a hand drag up and down, a little uneven, is written as a few ramps', () => {
+	const up: Point[] = Array.from({ length: 21 }, (_, i) => [1 + i / 20 + (i % 3) * 0.004, Math.round((0.1 + (0.8 * i) / 20) * 100) / 100]);
+	const down: Point[] = Array.from({ length: 10 }, (_, i) => [2.05 + i / 20, Math.round((0.9 - (0.6 * (i + 1)) / 10) * 100) / 100]);
+	const segments = curveSegments(reduceForCode([...up, ...down], 1, 8), 8);
+	assert.ok(segments.length <= 5, curveExpression(segments));
+});

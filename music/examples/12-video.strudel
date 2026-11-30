@@ -170,10 +170,15 @@ $hhr: s("<Count@10 ~@16 Main@80 ~@40 Main@40 ~@16>".pickRestart(HHR)).bank("yama
   .lpf(arrange([10, saw.range(800, 8000).slow(10)], [88, "8000"], [8, "3000"], [96, "8000"])/*auto slider(8000, 200, 8000)*/.mul(HATS_OPEN))
   .hpf(BUILD_HPF).jux(rev).gain(HHR_VOL)._scope()
 
-// The melodic techno's percussion: rimshots and a cowbell, 808, in the MELODIC section
-const PERC = { Main: "rim(3,8), cb(5,16,2)" }
+// The melodic techno's percussion: rimshots, 808, in the MELODIC section
+const PERC = { Main: "rim(3,8)" }
 // @color teal
 $perc: s("<~@106 Main@40 ~@56>".pickRestart(PERC)).bank("RolandTR808").gain(PERC_VOL)
+
+// A ghost kick under the rimshots, on the off-beat Euclid the cowbell had, quiet
+const GHOST = { Main: "bd(5,16,2)" }
+// @color lime
+$ghost: s("<~@106 Main@40 ~@56>".pickRestart(GHOST)).bank("RolandTR808").velocity(.35).gain(PERC_VOL)
 
 //   ___             _ _
 //  | _ ) __ _ _____| (_)_ _  ___

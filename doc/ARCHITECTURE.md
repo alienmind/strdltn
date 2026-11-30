@@ -1678,35 +1678,76 @@ sideways. Every Rack ends on a scope (below).
 
 | Part | File | What |
 |---|---|---|
-| Pure logic | `src/shared/rack.ts`, `rackKinds.ts` | `readRack`, `rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `engineLabel`. Tests in `rack.test.ts`. `rackKinds.ts` holds the tables: the device groups, the Source calls, the pattern FX and what Add effect writes |
+| Model | `src/shared/rack/` | `read.ts` (`readRack`), `edits.ts` (`rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `formatRackValue`, `engineLabel`), `spine.ts` (the calls of a part and of a bypass comment), `params.ts` (a knob or a text per argument), `ranges.ts` (`KNOWN`, `rangeFromDoc`, `argSpec`), `calls.ts` (Source calls, pattern FX, placed controls, what Add writes for a pattern FX), `components/` (one declaration per component), `types.ts`. Tests in `rack.test.ts`, `generic.test.ts`, `ranges.test.ts` |
 | Curve math | `src/shared/filterCurve.ts` | `rbjDb`, `bandQ`, `ladderDb`, `responseDb`, `curvePoints`, `ghostSpecs`, `formants`, `spectrumBins`. Tests in `filterCurve.test.ts` |
 | Host | `src/extension/rack.ts` | `RackHost`: the selected parts, the reads, the writes (one `WorkspaceEdit` on the part the message names by `chain`, then the song is evaluated where it plays), the spectrum of every shown part |
-| Page | `src/devices/stack.ts`, `rack.ts`, `curve.ts`, `scope.ts` | `RackStack`: one `RackPanel` per part, adds the part's `chain` to its messages, asks for the spectrum once for all. `RackPanel`: the cards and their knobs (`src/ui/knob.ts`). `FilterCurve`: the curve, its nodes and gestures. `ScopeView`: the wave |
+| Page | `src/devices/stack.ts`, `rack.ts`, `components/`, `curve.ts`, `scope.ts` | `RackStack`: one `RackPanel` per part, adds the part's `chain` to its messages, asks for the spectrum once for all. `RackPanel`: the head, the sections and arrows, folds, map mode, Add effect. `components/`: one file per component, `generic.ts` for every other card (knobs from `src/ui/knob.ts`), `context.ts` (`RackDrawing`, what one drawing lends its components). `FilterCurve`: the curve, its nodes and gestures. `ScopeView`: the wave |
 
-**Cards.** The calls of the part's spine (`a.b().c()`, not the calls inside an argument) are grouped by a table of
-superdough 1.3.0's controls and their aliases (`registerControl` in @strudel/core 1.2.6 controls.mjs): `lpf`, `cutoff`,
-`ctf` and `lp` are the Low-pass's Freq, `lpq` and `resonance` its Q. Sections, left to right:
+**Cards.** `readRack(code, chain, signatures)` reads the calls of the part's spine (`a.b().c()`, not the calls inside
+an argument) and makes a card of each, in this order of questions:
 
-- **Pattern FX**, one card per call, in the order of the code: `fast`, `slow`, `ply`, `rev`, `jux`, `struct`, `mask`,
-  `euclid`, `degradeBy`, `swingBy`, `echo`, `off`, `rib`, `iter`, `every`, `sometimes` and the rest of `PATTERN_FX`. Their
-  order changes what plays. A card dragged onto another moves its call there (`rackOrderEdits`: the calls swap places,
-  everything between them stays).
+1. A Source call (`SOURCE` in `calls.ts`): a card of its own.
+2. A pattern FX (`PATTERN_FX`), or a documented function of upstream's `pattern.mjs`, `signal.mjs`, `euclid.mjs` or
+   `pick.mjs` that no component claims: a pattern card of its own (`p0`, `p1`...).
+3. A call a component claims (`claimOf` in `components/index.ts`): the component's card, which gathers all its calls
+   (`.delay(.4).delaytime(.375)` is one Delay card with two knobs).
+4. A placed control (`PLACES`: `coarse`, `crush`, `pan`, `postgain`, `djf`, `orbit`): a card of its own in superdough's
+   order, id and kind the control's name.
+5. Anything else: a generic card in Other (`o0`, `o1`...).
+
+Every card that is not a component's is a generic card: titled by the call as the code writes it, with a control per
+argument (below). Sections, left to right:
+
+- **Pattern FX**, one card per call, in the order of the code. Their order changes what plays. A card dragged onto another
+  moves its call there (`rackOrderEdits`: the calls swap places, everything between them stays).
 - **Source**: what the spine hangs on (`note("c3 e3")`, `chord(...)`, `stack(...)`), titled by its call, then one card per
   call of `SOURCE` (`s`, `n`, `note`, `bank`, `scale`, `voicing`, `chord`, `arp`, `octave`...) in the order of the
-  code (ids `src0`, `src1`...), each with its value as text or a knob; then **Amp Envelope** (attack, decay, sustain,
-  release, gain, velocity), which superdough applies at the source. A firmware's panel stands after the card that names
-  it (see "In the Rack" under Devices).
+  code (ids `src0`, `src1`...), each with its value as text or a knob (none for a call without an argument, `.voicing()`);
+  then **Amp Envelope** (the `adsr` component: attack, decay, sustain, release, gain, velocity), which superdough applies
+  at the source. A firmware's panel stands after the card that names it (see "In the Rack" under Devices).
 - **Audio FX** in superdough's order, whatever order the code writes them in (the loop over `FX` in superdough.mjs):
-  Low-pass, High-pass, Band-pass, Slope (`ftype`), Vowel, Coarse, Crush, Shape, Distort, Tremolo, Compressor, Pan,
-  Phaser, Postgain. The filter cards and the slope are one Filter device with the curve (below).
-- **Sends**: Delay (`delay`, `delaytime`, `delayfeedback`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`),
-  DJ filter, Duck, Orbit.
-- **Other**: any call the table does not know (`color`, `midi`), as a card without knobs. A scope call (`scope`, `_scope`,
-  `tscope`, `isScopeCall` in `src/shared/scope.ts`) is the scope card; a part without one gets an Output card.
+  Low-pass, High-pass, Band-pass, Slope (`ftype`), Vowel, coarse, crush, Shape, Distort, Tremolo, Compressor, pan,
+  Phaser, postgain. The filter cards and the slope are one Filter device with the curve (below).
+- **Sends**: Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`,
+  `roomdim`, `ir`), djf, Duck, orbit.
+- **Other**: MIDI out (`.midi('Port').midichan(n)`), and every call that has no place above, documented or not (`speed`,
+  `fmi`, `color`, a function the song `register`s). A scope call (`scope`, `_scope`, `tscope`, `isScopeCall` in
+  `src/shared/scope.ts`) is the scope card; a part without one gets an Output card.
 
-The same control twice: the later call wins in superdough, so the knob shows it. A card shows the first three knobs of
-its group even when the code does not write them yet (Freq, Q and Env of a filter; Mix, Time and Feedback of a Delay); a
-turn writes the call right after the card's last one.
+The same control twice: the later call wins in superdough, so the knob shows it. A component's card shows its first three
+knobs even when the code does not write them yet (Freq, Q and Env of a filter; Mix, Time and Feedback of a Delay); a turn
+writes the call right after the card's last one.
+
+**Generic cards and the reference.** The host passes upstream's reference to every read and write (`signatures()` of
+`RackActions`, `browser.functionDocs()`: the `dist/functions.json` the build writes from `@strudel/reference`, as for
+"Help under the pointer"). Every read and write of one gesture takes the same list, so a card id means one card; the host
+reads the Racks again once the list has loaded. For a generic card each argument the code writes is:
+
+- left out when it is a function (`x => x.add(12)`) or the reference types it `function`;
+- a knob when the reference types it with `number` (a pattern or a signal there is `modulated`), or, undocumented, when
+  the code writes a plain number;
+- a text otherwise: a name, mini-notation, an object, or an undocumented argument that is not a plain number (`jux(rev)`
+  shows `rev`).
+
+A knob is labelled by the reference's name for the argument (`brightness` of `fmi`), else `arg 1`, `arg 2`. When the
+reference declares a number after the last argument written and every argument written is a plain number, one more knob
+stands for it as `missing`; a turn writes `, <value>` before the closing parenthesis (`.wobble(2)` becomes
+`.wobble(2, 0.4)`). Only then: `adsr` declares four arguments and takes them as one `"a:d:s:r"`, so a missing knob
+after a pattern would write nonsense. A call the reference does not know (a `register`ed function, a typo) gets the same
+card from its raw arguments. A synonym the reference gives a claimed call goes to its component (`cutoff` of `lpf`), also
+one this repo has never listed. So a function upstream adds, or a synonym it gives, shows with its controls without a line
+here. Measured with the probe of 2026-11-30 below.
+
+**Ranges.** What a knob turns between (`argSpec` in `ranges.ts`):
+
+1. `KNOWN`, the table of the calls we know, by argument: superdough's controls with their labels (`Freq`, `Q`, `Mix`), the
+   pattern FX (`euclid`: Pulses, Steps), the Source numbers (`n`, `octave`).
+2. The reference's words for the argument (`rangeFromDoc`): `between 0 and 1`, `between 1 (...) to 16`, `from 0 to 1`,
+   `(0 to 1)`, `(0-127)` give the range; `Hz`, `frequency` or `cutoff` make it a log knob from 20 Hz (also when the words
+   say 0); `seconds` 0 to 2; `number of`, `steps`, `pulses`, `times` whole numbers.
+3. Else 0 to 1, or to twice the value written.
+
+The range always grows to hold the value written. A knob on a `slider(...)` takes the slider's own range.
 
 **Knobs.** A knob's value is one of:
 
@@ -1715,8 +1756,8 @@ turn writes the call right after the card's last one.
 | `slider` | `slider(...)` in the call, or a `const` that holds one slider | Moves live on every step through the path of a fader (`MixerView.moveSlider`): the engine changes the sound, the inline slider and the fader follow, the number is written 150 ms later |
 | `literal` | A number, or a string that is one number (`"800"`) | Changes nothing while held; on mouse-up (or 150 ms after the last wheel notch) the number is written in place, in its quotes for a string, as one edit, and the song is evaluated where it plays. Right-click: Pin as slider writes `slider(value, min, max)` with the knob's range |
 | `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and says `~ modulated` |
-| `text` | A name: `s`, `vowel`, `ftype`, `duck` | Shown as code, edited in the code |
-| `missing` | The card has no such call yet | Written on mouse-up, after the card's last call |
+| `text` | A name or mini-notation: `s`, `vowel`, `ftype`, `duck`, a string argument of a generic card | Shown as code, edited in the code |
+| `missing` | The card has no such call yet, or its call no such argument | Written on mouse-up, after the card's last call, or as the call's next argument |
 
 A frequency knob turns on a log scale. Numbers are rounded to the knob's step, or a thousandth of its range
 (`formatRackValue`). A knob follows a slider moved elsewhere (`rackLive` from the host's `onSliderLive`).
@@ -1728,13 +1769,60 @@ and read back as bypassed cards (`distort~0`), so the state lives in the code an
 a bypassed card's LED puts its calls back where the comment was. One edit each way, so one undo. Refused: a card whose
 code holds `*/`, the Source, Duck and Orbit. An LFO's `/*lfo VOL*/` is not calls, so it is not a card.
 
-**Add effect.** `+ Add effect` lists the audio and send cards the part does not have and the common pattern FX, and appends
-the card's defaults at the end of the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`,
-`.rev()`).
+**Add effect.** `+ Add effect` lists the component cards and placed controls the part does not have, in superdough's order,
+then the common pattern FX (`PATTERN_ADD`), then, under Other, the documented controls of one number whose range the
+reference says in words (`saysRange`: `wt`, `begin`, `leslie`, `progNum`...). It appends the card's defaults at the end of
+the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`, `.rev()`; a documented control at the
+low end of its range, `.leslie(0)`). With the reference loaded, a call it does not document is not offered, so a function
+upstream drops leaves the menu.
+
+**Component library.** A component is named after the method it stands for and has up to two files of that name:
+
+| Component | Model: `src/shared/rack/components/` claims | Page: `src/devices/components/` draws |
+|---|---|---|
+| `lpf` | `lpf`, `hpf`, `bpf` with their Q and envelope (`lpq`, `lpenv`, `lpattack`...), `ftype`, `vowel`, and aliases (`cutoff`, `resonance`, `hcutoff`, `bandf`...); `filterOf` gives the curve's spec | The Filter device: the cards of kinds `lpf`, `hpf`, `bpf`, `ftype` as one device with the slope pills, the band knobs and the curve, where the first of them stands |
+| `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope | - |
+| `shape`, `distort`, `tremolo`, `compressor`, `phaser` | Their calls and aliases (`dist`, `distvol`, `disttype`; `phaserdepth`, `ph`...) | - |
+| `delay`, `room` | Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`) | - |
+| `duck` | `duck`, `duckdepth`, `duckattack`, `duckonset` (not bypassable) | - |
+| `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
+| `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |
+| `s` | - | The Drum Rack card of a drum part (pads, drum machine, Expand to the step sequencer), and the firmware panel's place after an `s` card that names `fm1:` |
+| `euclid` | - | An Euclid card per drum row that is an Euclid rhythm (`bd(3,8)`, `.euclid(3, 8)`) |
+| `_scope` | - | The scope card of `_scope`, `scope`, `tscope`; the Output card of a Rack without one |
+
+The model's file declares a `RackComponentSpec` (`types.ts`): `method`, and its `cards`, each with a `kind` (the card's
+id), `title`, `section`, `order` (superdough's), the `calls` it claims in the order of its knobs, `aliases`, the `add`
+text and `bypassable: false` where a bypass makes no sense. The knobs' ranges are the calls' entries in `KNOWN`; a call
+missing there gets one from the reference. The page's file exports a `RackComponent` (`src/devices/components/types.ts`):
+`method`, `claims` (the card kinds it draws), and any of `draw(card, ctx)` (the nodes in a claimed card's place, none to
+leave it to an earlier card's node), `generator(generator, ctx)` (cards before the chain, from what the part plays) and
+`head(ctx)` (a button of the Rack's head). `ctx` is the `RackDrawing` of this drawing: `card()` draws a card the generic
+way, `onMove` hears a knob in the hand or a slider moved elsewhere, `onSpectrum` gets the part's spectrum and wave,
+`onDispose` and `onReport` (the page's state for the integration test), `hold`, `wheel`, `instrumentAfter`. A redraw
+disposes the drawing, so nothing of an old card keeps listening. A card no page component claims is drawn by
+`generic.ts`.
+
+**Adding a component.**
+
+1. Write `src/shared/rack/components/<method>.ts` with its `RackComponentSpec`, and put it in `COMPONENTS` of
+   `components/index.ts` (superdough's order: it is also the order of Add effect).
+2. Give each claimed call its knob in `KNOWN` of `ranges.ts`, or let the reference give it.
+3. Add a case to `generic.test.ts` (each component claims its calls is checked for every component already).
+4. Only when the card needs its own look: `src/devices/components/<method>.ts` exporting a `RackComponent` that claims the
+   card kinds, in `COMPONENTS` of that folder's `index.ts`.
+
+**Checked** on 2026-11-30 with a muted probe of the built extension (desktop VS Code, a private copy of the probe kit):
+X1's lead (fast, note, s, the Filter device with Low-pass and the curve, Delay, Reverb, Output with the wave) and grp
+as before; a clap `s("~ cp").bank("RolandTR909").room(.3)` (Drum Rack with the cp pad, `s`, `bank`, Reverb, Output);
+a part `.coarse(4).crush(8).speed(2).fmi(3).phaser(2).zoom(0, .5)` (generic cards `zoom` with two knobs in Pattern FX,
+`coarse` and `crush` in Audio FX before Phaser, `speed` and `fmi` with one knob each in Other; a turn of `speed` wrote
+`.speed(3)`, Depth of Phaser wrote `.phaserdepth(0.5)`); `$pad` of `07-vibefm1-obervave.strudel` (OBERVAVE's panel
+after the `s` card, Amp Envelope, orbit, `progNum` as a modulated knob since `DARK_PAD` is a constant).
 
 ### MIDI in the Rack
 
-The MIDI button at the left of each Rack's head (`src/devices/midiButton.ts`) opens a menu with the ports of this
+The MIDI button at the left of each Rack's head (the `midi` component, `src/devices/components/midi.ts`) opens a menu with the ports of this
 machine (`MidiBridge.onPorts` -> `RackHost.setMidiPorts`; empty in a remote window, which says hardware MIDI needs
 desktop VS Code). It is lit in `--strdltn-midi` when the part sends or takes MIDI. Every choice is one edit, one undo.
 

@@ -233,7 +233,8 @@ browser.
   one onto another to change the order. Then the Source (`note`, `s`, `bank`), the audio FX in the engine's own order
   (filters, vowel, coarse, crush, shape, distort, tremolo, compressor, pan, phaser, postgain) and the sends (delay,
   reverb, DJ filter, duck). Related calls are one card: `.delay(.4).delaytime(.25).delayfeedback(.4)` is a Delay with
-  three knobs.
+  three knobs. Any other call is a card titled by its name, with a knob or a text for each argument as Strudel's own
+  reference describes it, so a function a new Strudel adds shows up with its knobs.
 - A knob on a `slider(...)` moves the sound at once. A knob on a plain number writes it when you let go; right click
   for Pin as slider. A value that is a pattern or a signal shows `~ modulated` and stays as it is. The power LED of a
   card bypasses it by putting its calls in a `/* comment */`, so the song still plays on strudel.cc; one undo

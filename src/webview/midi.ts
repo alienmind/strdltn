@@ -1,13 +1,16 @@
 // MIDI for songs, under upstream's names: `.midi()`, `midin()`, `midikeys()`, `midimaps()`
-// and `defaultmidimap()`. Upstream's `@strudel/midi` needs WebMIDI, which a webview may
+// and `defaultmidimap()`, and our `.midiin('Port')` on a part. Upstream's `@strudel/midi` needs WebMIDI, which a webview may
 // not use, so these do what it does with the device calls replaced by messages to the
 // extension host (src/extension/midi.ts). A note leaves here when the scheduler triggers
 // it, about 100 ms before it sounds, with the host time it is due; the host's worker
 // sends it then. Pure rules are in src/shared/midi.ts.
 // @credits Strudel contributors
-import { getControlName, getCps, getIsStarted, getPattern, getTime, getTriggerFunc, Hap, isPattern, noteToMidi, Pattern, ref, reify, TimeSpan } from '@strudel/core';
+import { getControlName, getCps, getIsStarted, getPattern, getTime, getTriggerFunc, Hap, isPattern, noteToMidi, Pattern, ref, reify, silence, TimeSpan } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { ClockOffset, epochNow, findPort, hapMessages, type KnobOptions, knobOptions, MIDI_DEFAULTS, unifyMap, type MidiConfig, type MidiMap, type MidiOut, type MidiPorts } from '../shared/midi';
+import { GM_DRUMS } from '../shared/gmDrums';
+import { midiInTranspiled } from '../shared/midiIn';
+import { drumRowFor } from '../shared/midiRecord';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import { routeMidi } from './vibe';
 
@@ -33,7 +36,7 @@ export function initMidi(postMessage: (message: FromWebview) => void, logLine: t
 }
 
 /** The scope of a song: these replace nothing upstream, as `@strudel/midi` is not loaded. */
-export const midiScope = { midin, midikeys, midimaps, defaultmidimap };
+export const midiScope = { midin, midikeys, midimaps, defaultmidimap, strdltnKeys };
 
 /** A message of the host for MIDI. False when it is not one. */
 export function midiMessage(message: ToWebview): boolean {
@@ -301,4 +304,46 @@ export async function midikeys(input?: string | number): Promise<(noteLength?: u
 			return haps;
 		});
 	};
+}
+
+/** The name the transpiled song calls `strdltnKeys` by (midiInTranspiled in src/shared/midiIn.ts). */
+const KEYS = 'strdltnKeys';
+
+/** Upstream's transpiler, then the parts with `.midiin('Port')` made to play that input. */
+export function withMidiIn<T extends { output: string }>(transpile: (code: string, options?: unknown) => T): (code: string, options?: unknown) => T {
+	return (code, options) => {
+		const result = transpile(code, options);
+		return code.includes('.midiin(') ? { ...result, output: midiInTranspiled(code, result.output, KEYS) } : result;
+	};
+}
+
+/**
+ * The notes played on `port` as the generator `call` of a part gives them: `note` and `n` as the MIDI note, `s` and
+ * `sound` as the drum sound of the part's row for that note (`drumRowFor`), else its General MIDI name. An input that is
+ * not there plays nothing and says so, so a song with a keyboard unplugged still plays.
+ */
+async function strdltnKeys(port: string, call: string, rows: string[]): Promise<unknown> {
+	let keys: (noteLength?: unknown) => unknown;
+	try {
+		keys = await midikeys(port);
+	} catch (error) {
+		log('warn', `[midi] .midiin('${port}'): ${(error as Error).message}. The part plays nothing from it.`);
+		return silence;
+	}
+	// @strudel/core has no types.
+	const pattern = keys() as any;
+	if (call === 'note' || call === 'n') return call === 'n' ? pattern.fmap((v: KeyValue) => ({ n: v.note, velocity: v.velocity, midikey: v.midikey })) : pattern;
+	return pattern
+		.fmap((v: KeyValue) => {
+			const row = drumRowFor(v.note, rows);
+			const gm = Object.entries(GM_DRUMS).find(([, note]) => note === v.note)?.[0];
+			return { s: row === undefined ? gm : rows[row], velocity: v.velocity, midikey: v.midikey };
+		})
+		.filterValues((v: { s?: string }) => v.s !== undefined);
+}
+
+interface KeyValue {
+	note: number;
+	velocity: number;
+	midikey: string;
 }

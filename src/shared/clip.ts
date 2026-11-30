@@ -41,6 +41,20 @@ export interface ClipSource {
 	bank?: string;
 	/** Calls after the string that move notes in time or pitch (`fast`, `mask`, `add`): the grid shows the string. */
 	transforms: string[];
+	/**
+	 * The part's own notes are off: `note("~"/*off "c3 e3"*\/)`. `literal` is then the kept string inside the comment, so
+	 * the editors show and write it; `from` and `to` span the rest and its comment, what turning them on replaces.
+	 */
+	off?: { from: number; to: number };
+}
+
+/** `"~"/*off "c3 e3"*\/` as the argument of a generator: the span of both and the kept string. */
+function offGenerator(code: string, node: Node | undefined): { from: number; to: number; kept: Literal } | undefined {
+	if (node?.type !== 'Literal' || node.value !== '~') return undefined;
+	const match = /^\/\*off "([^"\\]*)"\*\//.exec(code.slice(node.end, node.end + 4000));
+	if (!match) return undefined;
+	const keptFrom = node.end + '/*off "'.length;
+	return { from: node.start, to: node.end + match[0].length, kept: { from: keptFrom, to: keptFrom + match[1].length, text: match[1] } };
 }
 
 /** Calls that change when or what plays after the string, so the string alone is not what is heard. */
@@ -154,7 +168,7 @@ function kindOf(code: string, expression: Node): ClipKind | undefined {
 	if (calls) {
 		const names = new Set(calls.map((c) => c.name));
 		const sound = calls.find((c) => c.name === 's' || c.name === 'sound');
-		const soundText = literalOf(code, sound?.args[0])?.text;
+		const soundText = (offGenerator(code, sound?.args[0])?.kept ?? literalOf(code, sound?.args[0]))?.text;
 		const drumSound = names.has('bank') || (soundText !== undefined && drumWords(soundText));
 		const head = calls[0].name;
 		if ((head === 's' || head === 'sound') && drumSound) return 'drums';
@@ -224,6 +238,8 @@ export function readClipSource(code: string, chain: number): ClipSource | undefi
 		return { ...base, ...extra, reason: chord ? 'chord symbols (chord(...)) are not written as notes' : 'no note or sound string to write' };
 	}
 	const call = target.name as ClipSource['call'];
+	const off = offGenerator(code, target.args[0]);
+	if (off) return { ...base, ...extra, call, literal: off.kept, off: { from: off.from, to: off.to }, callEnd: target.node.end };
 	const literal = literalOf(code, target.args[0]);
 	if (!literal) return { ...base, ...extra, call, callEnd: target.node.end, reason: `the ${call}s come from ${whatIs(target.args[0])}, not from a string` };
 	return { ...base, ...extra, call, literal, callEnd: target.node.end };

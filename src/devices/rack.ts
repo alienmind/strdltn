@@ -55,6 +55,8 @@ export class RackPanel {
 	private filterCards: RackCard[] = [];
 	private curve?: FilterCurve;
 	private scope?: ScopeView;
+	/** Right after the Source card: the page puts the firmware panel that this part plays here. */
+	private instrument?: HTMLElement;
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
 	private dragging = false;
@@ -133,6 +135,14 @@ export class RackPanel {
 		};
 	}
 
+	/**
+	 * The place for the instrument of this Rack's part when it is of `song` and drawn. A redraw empties it, and
+	 * `changed` follows so the page puts its panel back.
+	 */
+	slot(song: string): HTMLElement | undefined {
+		return this.view?.song === song && !this.root.hidden ? this.instrument : undefined;
+	}
+
 	private followSpectrum(): void {
 		// The scope card is in every Rack, so the frames are wanted whenever the Rack can be seen.
 		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden;
@@ -154,6 +164,7 @@ export class RackPanel {
 		this.curve = undefined;
 		this.scope?.dispose();
 		this.scope = undefined;
+		this.instrument = undefined;
 		if (!view) return;
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
@@ -171,6 +182,8 @@ export class RackPanel {
 			this.folded = !this.folded;
 			this.root.classList.toggle('folded', this.folded);
 			this.followSpectrum();
+			// A firmware panel inside stops or starts drawing with the Rack.
+			this.changed();
 		});
 		this.head.appendChild(midiButton(view.midi, (message) => this.post(message)));
 		this.head.appendChild(this.mapButton());
@@ -250,13 +263,21 @@ export class RackPanel {
 			};
 			for (const node of generatorCards(view.generator, handlers)) place(node, 'notes');
 		}
+		// The firmware's panel goes right after the card that names it (`.s("vibefm1:<id>")`), else after the part's root.
+		const instrumentCard = cards.find((c) => c.section === 'source' && c.params.some((p) => /fm1:/i.test(p.text ?? ''))) ?? cards.find((c) => c.id === 'source');
 		let filterPlaced = !this.filterCards.length;
 		for (const card of cards) {
 			if (!filterPlaced && ((card.section === 'audio' && card.order > 13) || card.section === 'send' || card.section === 'other')) {
 				place(this.filterDevice(view), 'audio');
 				filterPlaced = true;
 			}
-			place(this.card(card), card.section);
+			const node = this.card(card);
+			place(node, card.section);
+			if (card === instrumentCard) {
+				this.instrument = el('div', 'rack-instrument');
+				this.instrument.appendChild(el('span', 'rack-arrow', '\u2192'));
+				node.after(this.instrument);
+			}
 		}
 		if (!filterPlaced) place(this.filterDevice(view), 'audio');
 		// Every Rack ends on a scope: the part's own `_scope()` card, or an Output card when it has none.

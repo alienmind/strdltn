@@ -17,7 +17,7 @@ test('cards go pattern FX, source, audio FX in superdough order, then sends', ()
 	const rack = readRack(lead, 0)!;
 	assert.deepEqual(
 		rack.cards.map((c) => c.id),
-		['p0', 'source', 'lowpass', 'delay', 'room'],
+		['p0', 'source', 'src0', 'lowpass', 'delay', 'room'],
 	);
 	assert.equal(rack.name, 'lead');
 	const lowpass = rack.cards.find((c) => c.kind === 'lowpass')!;
@@ -39,6 +39,18 @@ test('cards go pattern FX, source, audio FX in superdough order, then sends', ()
 	const backwards = readRack('$a: s("bd").room(.5).delay(.2).crush(4).lpf(500)\n', 0)!;
 	assert.deepEqual(backwards.cards.map((c) => c.kind), ['source', 'lowpass', 'crush', 'delay', 'room']);
 	assert.deepEqual(rack.filter, { bands: [{ type: 'lowpass', freq: 800, q: 4 }], slope: '12db' });
+});
+
+test('each call of the Source is its own card, in the order of the code, before the Amp Envelope', () => {
+	const pad = '$pad: chord(CHORDS).voicing().slow(2).s("vibefm1:obervave").octave(3).release(.4).attack(.1)\n';
+	const rack = readRack(pad, 0)!;
+	assert.deepEqual(
+		rack.cards.map((c) => [c.id, c.title]),
+		[['p0', 'slow'], ['source', 'chord'], ['src0', 'voicing'], ['src1', 's'], ['src2', 'octave'], ['amp', 'Amp Envelope']],
+	);
+	assert.equal(rack.cards.find((c) => c.kind === 's')!.params[0].text, '"vibefm1:obervave"');
+	assert.ok(rack.cards.filter((c) => c.section === 'source' && c.kind !== 'amp').every((c) => !c.bypassable));
+	assert.equal(apply(pad, rackValueEdits(pad, 0, [{ card: 'src2', param: 'octave', value: 4 }])), pad.replace('.octave(3)', '.octave(4)'));
 });
 
 test('aliases and related calls make one card; the later of two calls wins', () => {

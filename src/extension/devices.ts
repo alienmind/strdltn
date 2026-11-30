@@ -279,8 +279,9 @@ export class DevicesView implements vscode.WebviewViewProvider {
 			const chains = 'error' in parsed ? [] : parsed.chains;
 			return list.map((device) => {
 				// Match owning chain by explicit firmware reference (`vibefm1:<id>` / `fm1:<id>`) + orbit, or orbit fallback.
-				const owner = chains[deviceChain(text, chains, device)];
-				return { ...device, engine, song, ...(owner?.color ? { color: owner.color, chainName: owner.name } : {}) };
+				const chain = deviceChain(text, chains, device);
+				const owner = chains[chain];
+				return { ...device, engine, song, ...(owner ? { chain } : {}), ...(owner?.color ? { color: owner.color, chainName: owner.name } : {}) };
 			});
 		});
 	}

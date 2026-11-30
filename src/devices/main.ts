@@ -67,8 +67,9 @@ interface Panel {
 const app = document.getElementById('app')!;
 const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with s("vibefm1:<id>") shows its device here while it plays.'));
 const row = app.appendChild(el('div', 'panels'));
-// The Racks sit first in the row, before the firmware panels: each part's whole chain, of which a firmware is one device.
-const rack = new RackStack(post, () => report(), {
+// The Racks sit first in the row: each part's whole chain. A firmware is one device of it, so its panel goes inside the
+// Rack of the part that plays it, and only the panels of parts without a Rack shown follow in the row.
+const rack = new RackStack(post, () => refresh(), {
 	has: (key) => cardsFolded.has(key),
 	toggle: (key) => {
 		if (!cardsFolded.delete(key)) cardsFolded.add(key);
@@ -159,11 +160,26 @@ function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden) return false;
 	if (page.only) return page.only === key;
+	if (panel.root.closest('.panel.rack.folded')) return false;
 	if (page.out.includes(key) || folded.has(panel.device.key)) return false;
 	return !maximized || maximized === key;
 }
 
+/**
+ * Each panel goes in the Rack of the part that plays it while that Rack is drawn, else in the row after the Racks. A
+ * maximized panel stays in the row, which is what fills the view. The node moves; it is not built again.
+ */
+function place(): void {
+	for (const [key, panel] of panels) {
+		const { song, chain } = panel.device;
+		const inRack = !page.only && maximized !== key && chain !== undefined ? rack.slot(song, chain) : undefined;
+		const host = inRack ?? row;
+		if (panel.root.parentElement !== host) host.appendChild(panel.root);
+	}
+}
+
 function refresh(): void {
+	place();
 	for (const [key, panel] of panels) {
 		panel.root.classList.toggle('folded', !page.only && folded.has(panel.device.key));
 		panel.root.classList.toggle('out', !page.only && page.out.includes(key));
@@ -193,9 +209,7 @@ function show(): void {
 			continue;
 		}
 		known?.root.remove();
-		const panel = build(device);
-		panels.set(key, panel);
-		row.appendChild(panel.root);
+		panels.set(key, build(device));
 	}
 	empty.hidden = list.length > 0 || rack.shown();
 	refresh();
@@ -411,7 +425,7 @@ function report(): void {
 			key: p.device.key,
 			open: visible(p),
 			frames: p.frames,
-			where: p.root.querySelector(':scope > header > .where')?.textContent ?? '',
+			where: `${p.root.closest('.panel.rack') ? 'rack: ' : ''}${p.root.querySelector(':scope > header > .where')?.textContent ?? ''}`,
 			color: p.root.style.getPropertyValue('--track-color') || undefined,
 		})),
 		...rack.state(),

@@ -48,6 +48,11 @@ export class RackStack {
 		this.followSpectrum();
 	}
 
+	/** Where the instrument of the part `chain` of `song` goes in its Rack, when that Rack is drawn. */
+	slot(song: string, chain: number): HTMLElement | undefined {
+		return this.panels.get(chain)?.slot(song);
+	}
+
 	spectrum(chain: number, bins: number[], wave?: number[]): void {
 		this.panels.get(chain)?.spectrum(bins, wave);
 	}

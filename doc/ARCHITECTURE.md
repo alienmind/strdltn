@@ -1539,7 +1539,8 @@ The Devices view is a tab of the bottom panel beside the Mixer (`strdltn.devices
 them. A panel has the firmware's own display, six soft keys F1 to F6 under it, and the parameters the firmware
 declared (`vibe_wasm_param_info`) as sliders beside it. Built on 2026-11-21 on `feat/devices`.
 
-The firmware runs in the AudioWorklet of the engine that plays the song; the view is another webview. So:
+A panel sits inside the Rack of the part that plays it (below) while that Rack is shown, else in the row after the
+Racks. The firmware runs in the AudioWorklet of the engine that plays the song; the view is another webview. So:
 
 | From | To | Message | What |
 |---|---|---|---|
@@ -1563,6 +1564,20 @@ engine; only its picture moves. The host keeps, per copy, the page that asked to
 `DevicesView`): frames go only there, and a `draw off` or a `painted` from another page is ignored, so one frame
 stays in flight per copy wherever it is shown. In the view, a panel that is in a tab says so; unfolding it brings
 the picture back to the view, and the tab stops getting frames. A tab whose copy ends closes itself.
+
+**In the Rack.** A firmware is the instrument of the part that plays it, so its panel is a device of that part's Rack:
+right after the Source card that names it (`.s("vibefm1:<id>")`, any text with `fm1:`), else after the part's root
+card. The host sends each device with `chain`, the index of its part in `readChains` (`deviceChain`, as for Insert
+slider), and the page asks `RackStack.slot(song, chain)` for the place the Rack drew (`.rack-instrument`). `place()`
+in `src/devices/main.ts` moves the panel's node there, or back to the row when the part has no Rack shown or the panel
+is maximized; it runs on every `refresh()`, which the Racks call after each redraw (a redraw empties the place). The
+node is moved, never built again, so the canvas, the knobs and the frame in flight carry on. A folded Rack stops the
+screen as a folded panel does. In the Rack the panel is one card height (`--rack-card-h`): the screen scales to the
+body, the soft keys stand in a 2 x 3 column beside it, and the knobs run in one row that scrolls sideways; search and
+group pills are left to the panel in the row, maximized or in a tab. The page's state report says `where: "rack: ..."`
+for a panel inside a Rack. Checked on 2026-11-30 with a muted probe of `11-fm1-synths.strudel`: OBERVAVE inside the
+Rack of `acid` after its `s` card, a knob dragged, F1 clicked and the fold kept the frames right (stopped while
+folded); with `kick` selected the panel was back in the row at full size.
 
 **Hardware bezel, rotary arc knobs, and parameter search (`UX-6` UI).** The 480x320 display sits inside a recessed
 dark hardware bezel (`.bezel`) with tactile aligned F1-F6 soft keys underneath and an activity LED in the panel
@@ -1640,7 +1655,7 @@ sideways. Every Rack ends on a scope (below).
 
 | Part | File | What |
 |---|---|---|
-| Pure logic | `src/shared/rack.ts` | `readRack`, `rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `engineLabel`. Tests in `rack.test.ts` |
+| Pure logic | `src/shared/rack.ts`, `rackKinds.ts` | `readRack`, `rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `engineLabel`. Tests in `rack.test.ts`. `rackKinds.ts` holds the tables: the device groups, the Source calls, the pattern FX and what Add effect writes |
 | Curve math | `src/shared/filterCurve.ts` | `rbjDb`, `bandQ`, `ladderDb`, `responseDb`, `curvePoints`, `ghostSpecs`, `formants`, `spectrumBins`. Tests in `filterCurve.test.ts` |
 | Host | `src/extension/rack.ts` | `RackHost`: the selected parts, the reads, the writes (one `WorkspaceEdit` on the part the message names by `chain`, then the song is evaluated where it plays), the spectrum of every shown part |
 | Page | `src/devices/stack.ts`, `rack.ts`, `curve.ts`, `scope.ts` | `RackStack`: one `RackPanel` per part, adds the part's `chain` to its messages, asks for the spectrum once for all. `RackPanel`: the cards and their knobs (`src/ui/knob.ts`). `FilterCurve`: the curve, its nodes and gestures. `ScopeView`: the wave |
@@ -1653,8 +1668,11 @@ superdough 1.3.0's controls and their aliases (`registerControl` in @strudel/cor
   `euclid`, `degradeBy`, `swingBy`, `echo`, `off`, `rib`, `iter`, `every`, `sometimes` and the rest of `PATTERN_FX`. Their
   order changes what plays. A card dragged onto another moves its call there (`rackOrderEdits`: the calls swap places,
   everything between them stays).
-- **Source**: what the spine hangs on (`note("c3 e3")`, `stack(...)`) and `s`, `n`, `note`, `bank`, `scale`... as text; then
-  **Amp Envelope** (attack, decay, sustain, release, gain, velocity), which superdough applies at the source.
+- **Source**: what the spine hangs on (`note("c3 e3")`, `chord(...)`, `stack(...)`), titled by its call, then one card per
+  call of `SOURCE` (`s`, `n`, `note`, `bank`, `scale`, `voicing`, `chord`, `arp`, `octave`...) in the order of the
+  code (ids `src0`, `src1`...), each with its value as text or a knob; then **Amp Envelope** (attack, decay, sustain,
+  release, gain, velocity), which superdough applies at the source. A firmware's panel stands after the card that names
+  it (see "In the Rack" under Devices).
 - **Audio FX** in superdough's order, whatever order the code writes them in (the loop over `FX` in superdough.mjs):
   Low-pass, High-pass, Band-pass, Slope (`ftype`), Vowel, Coarse, Crush, Shape, Distort, Tremolo, Compressor, Pan,
   Phaser, Postgain. The filter cards and the slope are one Filter device with the curve (below).

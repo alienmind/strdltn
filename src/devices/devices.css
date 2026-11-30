@@ -426,6 +426,25 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .racks.multi .knob-cell { padding: 1px; gap: 0; }
 .racks.multi .pad-note { display: none; }
 
+/* The firmware panel of a part, inside its Rack after the card that names it: one card height, as every device of the
+   Rack. The screen scales to the body's height, the soft keys stand in a narrow column beside it, and the knobs run in
+   one row that scrolls sideways. Search and group pills need the room of the panel in the row, maximized or in a tab.
+   Without a panel the place takes no room. */
+.rack-instrument { flex: none; display: flex; align-items: stretch; gap: 2px; }
+.rack-instrument:not(:has(> .panel)) { display: none; }
+.rack-instrument > .rack-arrow { align-self: center; }
+.rack-instrument > .panel { height: var(--rack-card-h); border-top-width: 2px; border-radius: 5px; }
+.rack-instrument > .panel > header { padding: 1px 6px; gap: 4px; font-size: 11px; }
+.rack-instrument .body { gap: 6px; padding: 3px 4px; }
+.rack-instrument .screen { flex-direction: row; gap: 3px; }
+.rack-instrument .bezel { padding: 2px; border-radius: 4px; }
+.rack-instrument .screen canvas { max-height: none; }
+.rack-instrument .keys { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; gap: 2px; padding: 0; }
+.rack-instrument .key { padding: 0 4px; font-size: 9px; }
+.rack-instrument .params-pane { width: 300px; }
+.rack-instrument .params-toolbar { display: none; }
+.rack-instrument .params { overflow-x: auto; overflow-y: hidden; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 56px; gap: 0 2px; padding: 0 2px; }
+
 /* MIDI button of a Rack: lit in the MIDI color when the part sends or takes MIDI. */
 .rack-midi.on { color: var(--strdltn-midi); border-color: var(--strdltn-midi); box-shadow: 0 0 4px var(--strdltn-midi); }
 /* A part sent to MIDI plays no sound: its audio effects and sends are dimmed, not taken out. */

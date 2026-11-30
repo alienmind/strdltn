@@ -1825,7 +1825,16 @@ tells each page its layout (`mode`). The timeline's drawing is `src/arrangement/
 | Sampling | `src/webview/main.ts`, `sampleActivity` | Queries each part's evaluated pattern, bar by bar, in the engine page |
 | Pure logic | `src/shared/arrangement.ts` | Which bars to sample, what a hap counts for, the clips, the timeline geometry, the bar a launch lands on, and the messages of the view. Tests in `src/shared/arrangement.test.ts` |
 | Host | `src/extension/arrangement.ts`, `ArrangementView` | Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click), routes seeks, launches and M/S |
-| Page | `src/arrangement/main.ts`, `arrangement.css` | One canvas for ruler, lanes and overview, redrawn from a second canvas that holds everything but the playhead; DOM for headers and the Session grid |
+| Panel | `src/arrangement/panel.ts`, `ArrangementPanel` | The toolbar, the mode and the host's messages (`handle`); the timeline is `pane.ts` (`TimelinePane`), the editing of automation points `editing.ts`, the state and the lane geometry `state.ts`. One canvas for ruler, lanes and overview, redrawn from a second canvas that holds everything but the playhead; DOM for headers and the Session grid |
+| Page | `src/arrangement/main.ts`, `page.css` | A thin entry: one `ArrangementPanel` on `#app`, the window's `message` events forwarded to it, the webview's `getState`/`setState` as its store |
+
+The panel is a class that mounts into any element: `new ArrangementPanel({ root, post, state, mode })`. All its state is
+in its fields (`newArrangementState`), so a page can hold two. It adds no listener to `window` or `document`; `dispose()`
+stops its animation frames, its `ResizeObserver` and the theme poll of `themeColors`, and takes its element out. The
+saved view state (zoom, follow, snap, folded lanes) is read back through `readArrangementSaved`
+(`src/shared/arrangementSaved.ts`), which checks what it gets. Every rule of `arrangement.css` is under
+`.arrangement-panel`, and the page's `html`/`body` rules are in `page.css`, so the panel can sit in another page, the
+Strudel editor's webview for one, without restyling it.
 
 ### Sampling
 
@@ -2103,7 +2112,7 @@ no side file.
 | In-place marks | `src/shared/marks.ts` | What the LFO drawer, automation and macros share: `placeMarks` (the part and the call of a mark, none inside a string), `sliderSiteEdits` (where a slider is used), `markKeys`, `sourceRange`, `sortEdits`. Tests through `lfo.test.ts`, `autoCode.test.ts`, `macroCode.test.ts` |
 | Points | `src/shared/automation.ts` | `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, the edits of the lanes, and `parseAutomation` for the import of an old file. Tests in `automation.test.ts` |
 | Host | `src/extension/automation.ts`, `Automation` | Arming, takes, override, the edits of the lanes, the import |
-| View | `src/arrangement/main.ts`, `drawAutomation` | The lanes under the parts, their heads (name, LED, fold), the editing gestures |
+| View | `src/arrangement/pane.ts`, `editing.ts`, `timeline.ts` `drawAutomation` | The lanes under the parts, their heads (name, LED, fold), the editing gestures |
 | Music Controls | `src/browser/controls.ts` | Record Automation (empty red circle beside Record, lit while armed) and Re-enable (circular arrow, lit amber when a lane is off) |
 
 ### The code

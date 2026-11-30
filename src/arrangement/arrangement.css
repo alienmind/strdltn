@@ -1,223 +1,222 @@
 /* The Arrangement view: the song's timeline and its Session grid. Colors are VS Code theme variables, our tokens and
-   the fixed track palette, so it fits any theme. The look follows the Faders view (mixer.css). */
+   the fixed track palette, so it fits any theme. The look follows the Faders view (mixer.css). Every rule is under
+   .arrangement-panel, so the panel can sit in a page with other views; the page of the view itself is page.css. */
 @import '../shared/tokens.css';
 
-:root {
+.arrangement-panel {
 	--head: 132px;
 	--lane: 40px;
 	--col: 96px;
 	--scenes: 132px;
-}
-* { box-sizing: border-box; }
-html, body {
-	margin: 0;
-	padding: 0;
+	display: flex;
+	flex-direction: column;
 	height: 100%;
-	overflow: hidden;
+	box-sizing: border-box;
 	color: var(--vscode-foreground);
 	font-family: var(--vscode-font-family);
 	font-size: var(--vscode-font-size, 13px);
-	background: transparent;
 	user-select: none;
-}
-#app { display: flex; flex-direction: column; height: 100%; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-button:disabled { cursor: default; opacity: .35; }
-[hidden] { display: none !important; }
 
-.bar {
-	flex: none;
-	display: flex;
-	gap: 8px;
-	align-items: center;
-	padding: 4px 10px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
-	background: var(--strdltn-surface-raised);
-}
-.bar .song { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar .note { color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar .note.warn { color: var(--strdltn-warn); }
-.bar .spacer { flex: 1; min-width: 8px; }
-.bar .readout { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
-.toolbar { display: flex; align-items: center; gap: 4px; flex: none; }
-.tool {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	height: 22px;
-	padding: 0 7px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	border-radius: 3px;
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
-	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
-	font-size: 11px;
-	white-space: nowrap;
-}
-.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
-.tool.on, .tool.accent {
-	background: var(--vscode-button-background, #0e639c);
-	color: var(--vscode-button-foreground, #fff);
-	border-color: transparent;
-}
-/* Two buttons that read as one switch. */
-.segmented { display: inline-flex; }
-.segmented .tool:first-child { border-radius: 3px 0 0 3px; }
-.segmented .tool:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
+	*, *::before, *::after { box-sizing: border-box; }
+	button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+	button:disabled { cursor: default; opacity: .35; }
+	[hidden] { display: none !important; }
 
-.badge {
-	width: 22px;
-	height: 18px;
-	line-height: 16px;
-	text-align: center;
-	font-size: 10px;
-	font-weight: 700;
-	border-radius: 3px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	background: var(--strdltn-neutral-faint);
-	color: var(--vscode-descriptionForeground);
-	flex: none;
-}
-.badge:hover { border-color: var(--vscode-focusBorder, #3794ff); color: var(--vscode-foreground); }
-.badge.m.on { background: var(--strdltn-mute); color: var(--strdltn-on-mute); border-color: var(--strdltn-mute); }
-.badge.s.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); border-color: var(--strdltn-solo); }
+	.bar {
+		flex: none;
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		padding: 4px 10px;
+		border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		background: var(--strdltn-surface-raised);
+	}
+	.bar .song { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.bar .note { color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.bar .note.warn { color: var(--strdltn-warn); }
+	.bar .spacer { flex: 1; min-width: 8px; }
+	.bar .readout { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+	.toolbar { display: flex; align-items: center; gap: 4px; flex: none; }
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 22px;
+		padding: 0 7px;
+		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		border-radius: 3px;
+		background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
+		color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+		font-size: 11px;
+		white-space: nowrap;
+	}
+	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
+	.tool.on, .tool.accent {
+		background: var(--vscode-button-background, #0e639c);
+		color: var(--vscode-button-foreground, #fff);
+		border-color: transparent;
+	}
+	/* Two buttons that read as one switch. */
+	.segmented { display: inline-flex; }
+	.segmented .tool:first-child { border-radius: 3px 0 0 3px; }
+	.segmented .tool:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
 
-.empty { padding: 16px; color: var(--vscode-descriptionForeground); font-size: 12px; }
+	.badge {
+		width: 22px;
+		height: 18px;
+		line-height: 16px;
+		text-align: center;
+		font-size: 10px;
+		font-weight: 700;
+		border-radius: 3px;
+		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		background: var(--strdltn-neutral-faint);
+		color: var(--vscode-descriptionForeground);
+		flex: none;
+	}
+	.badge:hover { border-color: var(--vscode-focusBorder, #3794ff); color: var(--vscode-foreground); }
+	.badge.m.on { background: var(--strdltn-mute); color: var(--strdltn-on-mute); border-color: var(--strdltn-mute); }
+	.badge.s.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); border-color: var(--strdltn-solo); }
 
-/* ---- Arrangement: headers on the left (DOM), ruler, lanes and overview on one canvas ---- */
-.arrangement { flex: 1; min-height: 0; display: flex; outline: none; }
-.heads { flex: none; width: var(--head); display: flex; flex-direction: column; border-right: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); }
-.corner { flex: none; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); font-size: 10px; color: var(--vscode-descriptionForeground); display: flex; align-items: flex-end; padding: 0 8px 3px; }
-.head-list { flex: 1; min-height: 0; overflow: hidden; position: relative; }
-.head-inner { position: absolute; left: 0; right: 0; top: 0; }
-.head {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	height: var(--lane);
-	padding: 0 6px 0 7px;
-	border-left: 3px solid var(--track-color, var(--vscode-descriptionForeground));
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
-}
-.head.muted .name { opacity: .42; }
-.head .name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.timeline { flex: 1; min-width: 0; position: relative; cursor: default; }
-.timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+	.empty { padding: 16px; color: var(--vscode-descriptionForeground); font-size: 12px; }
 
-/* Colors the canvas reads with getComputedStyle: one hidden element per color, so theme variables and color-mix resolve. */
-.probe-bg { color: var(--strdltn-surface-recessed); }
-.probe-raised { color: var(--strdltn-surface-raised); }
-.probe-fg { color: var(--vscode-foreground); }
-.probe-dim { color: var(--vscode-descriptionForeground); }
-.probe-bar { color: color-mix(in srgb, var(--vscode-foreground) 22%, transparent); }
-.probe-beat { color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
-.probe-shade { color: color-mix(in srgb, var(--vscode-foreground) 3%, transparent); }
-.probe-section { color: var(--vscode-badge-background, #4d4d4d); }
-.probe-section-fg { color: var(--vscode-badge-foreground, #fff); }
-.probe-play { color: var(--strdltn-play); }
-.probe-warn { color: var(--strdltn-warn); }
-.probe-focus { color: var(--vscode-focusBorder, #3794ff); }
-.probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+	/* ---- Arrangement: headers on the left (DOM), ruler, lanes and overview on one canvas ---- */
+	.arrangement { flex: 1; min-height: 0; display: flex; outline: none; }
+	.heads { flex: none; width: var(--head); display: flex; flex-direction: column; border-right: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); }
+	.corner { flex: none; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); font-size: 10px; color: var(--vscode-descriptionForeground); display: flex; align-items: flex-end; padding: 0 8px 3px; }
+	.head-list { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+	.head-inner { position: absolute; left: 0; right: 0; top: 0; }
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		height: var(--lane);
+		padding: 0 6px 0 7px;
+		border-left: 3px solid var(--track-color, var(--vscode-descriptionForeground));
+		border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+	}
+	.head.muted .name { opacity: .42; }
+	.head .name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.timeline { flex: 1; min-width: 0; position: relative; cursor: default; }
+	.timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* ---- Session grid: DOM, so slots take focus ---- */
-.session { flex: 1; min-height: 0; overflow: auto; outline: none; }
-.grid { display: grid; gap: 1px; padding: 0 0 6px; width: max-content; min-width: 100%; }
-.grid > * { min-width: 0; }
-.title {
-	position: sticky;
-	top: 0;
-	z-index: 2;
-	height: 26px;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding: 4px 6px 0;
-	background: var(--strdltn-surface-raised);
-	border-top: 4px solid var(--track-color, var(--vscode-descriptionForeground));
-	font-size: 12px;
-	font-weight: 600;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.title.muted { opacity: .42; }
-.title.scenes-title { border-top-color: transparent; color: var(--vscode-descriptionForeground); font-size: 11px; }
-.sticky-right { position: sticky; right: 0; z-index: 1; background: var(--strdltn-surface-recessed); }
-.title.sticky-right { z-index: 3; }
-.slot {
-	position: relative;
-	height: 24px;
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	padding: 0 6px;
-	border-radius: 3px;
-	background: var(--strdltn-surface-recessed);
-	font-size: 11px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	text-align: left;
-}
-.slot.filled { background: color-mix(in srgb, var(--track-color, #888) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
-.slot.filled.muted { opacity: .42; }
-.slot:not(.filled)::before { content: ''; margin: 0 auto; width: 8px; height: 8px; background: currentColor; opacity: .35; border-radius: 1px; }
-.slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
-.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, #3794ff); }
-.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, #3794ff); }
-.slot.playing { filter: brightness(1.15); }
-.slot.playing .tri { background: var(--strdltn-play); opacity: 1; }
-.slot .progress { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--strdltn-play); }
-.slot.queued .tri, .scene.queued .tri { background: var(--strdltn-warn); opacity: 1; animation: blink 1s steps(1) infinite; }
-/* A clip launched by hand: its part left the song. Outlined, so it reads apart from the scene that plays. */
-.slot.launched { box-shadow: inset 0 0 0 2px var(--strdltn-play); }
-.title.stopping { animation: blink 1s steps(1) infinite; }
-.title.stopped { opacity: .42; }
-.scene {
-	text-align: left;
-	height: 24px;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 0 6px;
-	border-radius: 3px;
-	border-left: 3px solid transparent;
-	background: var(--strdltn-surface-raised);
-	font-size: 11px;
-	white-space: nowrap;
-	overflow: hidden;
-}
-.scene .tri { flex: none; width: 9px; height: 11px; background: var(--vscode-badge-background, #4d4d4d); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.scene .num { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
-.scene .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.scene .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
-.scene.playing { border-left-color: var(--strdltn-play); }
-.scene.playing .tri { background: var(--strdltn-play); }
-.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
-@keyframes blink { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) {
-	.slot.queued .tri, .scene.queued .tri { animation: none; }
+	/* Colors the canvas reads with getComputedStyle: one hidden element per color, so theme variables and color-mix resolve. */
+	.probe-bg { color: var(--strdltn-surface-recessed); }
+	.probe-raised { color: var(--strdltn-surface-raised); }
+	.probe-fg { color: var(--vscode-foreground); }
+	.probe-dim { color: var(--vscode-descriptionForeground); }
+	.probe-bar { color: color-mix(in srgb, var(--vscode-foreground) 22%, transparent); }
+	.probe-beat { color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
+	.probe-shade { color: color-mix(in srgb, var(--vscode-foreground) 3%, transparent); }
+	.probe-section { color: var(--vscode-badge-background, #4d4d4d); }
+	.probe-section-fg { color: var(--vscode-badge-foreground, #fff); }
+	.probe-play { color: var(--strdltn-play); }
+	.probe-warn { color: var(--strdltn-warn); }
+	.probe-focus { color: var(--vscode-focusBorder, #3794ff); }
+	.probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+
+	/* ---- Session grid: DOM, so slots take focus ---- */
+	.session { flex: 1; min-height: 0; overflow: auto; outline: none; }
+	.grid { display: grid; gap: 1px; padding: 0 0 6px; width: max-content; min-width: 100%; }
+	.grid > * { min-width: 0; }
+	.title {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		height: 26px;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 4px 6px 0;
+		background: var(--strdltn-surface-raised);
+		border-top: 4px solid var(--track-color, var(--vscode-descriptionForeground));
+		font-size: 12px;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.title.muted { opacity: .42; }
+	.title.scenes-title { border-top-color: transparent; color: var(--vscode-descriptionForeground); font-size: 11px; }
+	.sticky-right { position: sticky; right: 0; z-index: 1; background: var(--strdltn-surface-recessed); }
+	.title.sticky-right { z-index: 3; }
+	.slot {
+		position: relative;
+		height: 24px;
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 0 6px;
+		border-radius: 3px;
+		background: var(--strdltn-surface-recessed);
+		font-size: 11px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-align: left;
+	}
+	.slot.filled { background: color-mix(in srgb, var(--track-color, #888) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
+	.slot.filled.muted { opacity: .42; }
+	.slot:not(.filled)::before { content: ''; margin: 0 auto; width: 8px; height: 8px; background: currentColor; opacity: .35; border-radius: 1px; }
+	.slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
+	.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, #3794ff); }
+	.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, #3794ff); }
+	.slot.playing { filter: brightness(1.15); }
+	.slot.playing .tri { background: var(--strdltn-play); opacity: 1; }
+	.slot .progress { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--strdltn-play); }
+	.slot.queued .tri, .scene.queued .tri { background: var(--strdltn-warn); opacity: 1; animation: arrangement-blink 1s steps(1) infinite; }
+	/* A clip launched by hand: its part left the song. Outlined, so it reads apart from the scene that plays. */
+	.slot.launched { box-shadow: inset 0 0 0 2px var(--strdltn-play); }
+	.title.stopping { animation: arrangement-blink 1s steps(1) infinite; }
+	.title.stopped { opacity: .42; }
+	.scene {
+		text-align: left;
+		height: 24px;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 0 6px;
+		border-radius: 3px;
+		border-left: 3px solid transparent;
+		background: var(--strdltn-surface-raised);
+		font-size: 11px;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	.scene .tri { flex: none; width: 9px; height: 11px; background: var(--vscode-badge-background, #4d4d4d); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+	.scene .num { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+	.scene .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+	.scene .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
+	.scene.playing { border-left-color: var(--strdltn-play); }
+	.scene.playing .tri { background: var(--strdltn-play); }
+	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }
+	@media (prefers-reduced-motion: reduce) {
+		.slot.queued .tri, .scene.queued .tri { animation: none; }
+	}
+
+	/* ---- Automation lanes under the parts (DAW-9) ---- */
+	.head.auto {
+		padding-left: 12px;
+		border-left-width: 3px;
+		border-left-style: solid;
+		gap: 3px;
+	}
+	.head.auto .name { font-size: 11px; font-weight: 500; font-family: var(--vscode-editor-font-family, monospace); }
+	.head.auto .fold { width: 14px; flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); }
+	/* The lane's LED: red while it plays, grey when a move by hand turned it off. A click switches it. */
+	.head.auto .led {
+		width: 10px;
+		height: 10px;
+		flex: none;
+		border-radius: 50%;
+		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		background: var(--strdltn-neutral-medium);
+	}
+	.head.auto .led.on { background: var(--strdltn-rec); border-color: var(--strdltn-rec); box-shadow: 0 0 4px var(--strdltn-rec); }
+	.tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }
+	.tool.armed { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
+	.probe-rec { color: var(--strdltn-rec); }
+	.probe-editor { color: var(--vscode-editor-background, #1e1e1e); }
 }
 
-/* ---- Automation lanes under the parts (DAW-9) ---- */
-.head.auto {
-	padding-left: 12px;
-	border-left-width: 3px;
-	border-left-style: solid;
-	gap: 3px;
-}
-.head.auto .name { font-size: 11px; font-weight: 500; font-family: var(--vscode-editor-font-family, monospace); }
-.head.auto .fold { width: 14px; flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); }
-/* The lane's LED: red while it plays, grey when a move by hand turned it off. A click switches it. */
-.head.auto .led {
-	width: 10px;
-	height: 10px;
-	flex: none;
-	border-radius: 50%;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	background: var(--strdltn-neutral-medium);
-}
-.head.auto .led.on { background: var(--strdltn-rec); border-color: var(--strdltn-rec); box-shadow: 0 0 4px var(--strdltn-rec); }
-.tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }
-.tool.armed { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
-.probe-rec { color: var(--strdltn-rec); }
-.probe-editor { color: var(--vscode-editor-background, #1e1e1e); }
+@keyframes arrangement-blink { 50% { opacity: .25; } }

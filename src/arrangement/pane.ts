@@ -1,0 +1,378 @@
+// The timeline of strdltn::Arrangement: part headers (DOM) beside one canvas with the ruler, the lanes and the overview,
+// and the tools that go with it (zoom, follow, snap, re-enable automation). The canvas is redrawn on each animation
+// frame while the song plays, from a second canvas that holds everything but the playhead. Every listener is on an
+// element of the pane, so dispose only has to stop the frame, the resize observer and the theme poll.
+import { clampScroll, clampZoom, fitZoom, songBars, songPosition, zoomAround } from '../shared/arrangement.ts';
+import type { AutomationLaneView } from '../shared/automation.ts';
+import { fitCanvas, pixelRatio, themeColors } from '../ui/canvas.ts';
+import { el } from '../ui/dom.ts';
+import { AutomationEditor } from './editing.ts';
+import { autoAt, autoHeight, autoTops, contentHeight, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
+import { drawLayer, drawPlayhead, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
+
+const PROBES = ['bg', 'raised', 'fg', 'dim', 'bar', 'beat', 'shade', 'section', 'section-fg', 'play', 'warn', 'focus', 'border', 'rec', 'editor'] as const;
+
+export class TimelinePane {
+	/** The pane's tools, for the panel's toolbar. */
+	readonly tools = el('span', 'toolbar');
+	readonly root = el('div', 'arrangement');
+	private readonly reenableButton: HTMLButtonElement;
+	private readonly snapButton: HTMLButtonElement;
+	private readonly followButton: HTMLButtonElement;
+	private readonly headInner: HTMLElement;
+	private readonly timeline: HTMLElement;
+	private readonly canvas = el('canvas');
+	private readonly ctx: CanvasRenderingContext2D;
+	/** Everything but the playhead, drawn again only when something changed. */
+	private readonly layer = el('canvas');
+	private readonly layerCtx: CanvasRenderingContext2D;
+	private readonly theme: { readonly current: Record<(typeof PROBES)[number], string>; stop(): void };
+	private readonly editor: AutomationEditor;
+	private readonly resize: ResizeObserver;
+	private overviewDrag = false;
+	private layerDirty = true;
+	private frame = 0;
+
+	constructor(
+		private readonly host: PaneHost,
+		/** The panel's element: it holds the color probes and gives the canvas its font. */
+		private readonly panel: HTMLElement,
+	) {
+		const tool = (text: string, title: string, onClick: () => void) => {
+			const button = this.tools.appendChild(el('button', 'tool', text));
+			button.title = title;
+			button.addEventListener('click', onClick);
+			return button;
+		};
+		this.reenableButton = tool('Re-enable', 'Re-enable automation: a slider moved by hand turned its lane off. Click to let every lane play again', () => host.post({ type: 'automationReenable' }));
+		this.reenableButton.disabled = true;
+		this.snapButton = tool('Snap', 'Snap automation breakpoints to the grid: a beat when beats show, else a bar', () => this.setSnap(!host.state.snap));
+		this.followButton = tool('Follow', 'Keep the playhead in sight while the song plays (F)', () => this.setFollow(!host.state.follow));
+		tool('-', 'Zoom out (-, or Ctrl+wheel)', () => this.zoomBy(1 / 1.5));
+		tool('+', 'Zoom in (+, or Ctrl+wheel)', () => this.zoomBy(1.5));
+		tool('Fit', 'Show the whole song (0)', () => this.fit(true));
+
+		this.root.tabIndex = 0;
+		const heads = this.root.appendChild(el('div', 'heads'));
+		heads.appendChild(el('div', 'corner', 'Bars')).style.height = `${RULER}px`;
+		this.headInner = heads.appendChild(el('div', 'head-list')).appendChild(el('div', 'head-inner'));
+		this.timeline = this.root.appendChild(el('div', 'timeline'));
+		this.timeline.appendChild(this.canvas);
+		this.ctx = context(this.canvas);
+		this.layerCtx = context(this.layer);
+		this.theme = themeColors(PROBES, panel, () => this.invalidate());
+		this.editor = new AutomationEditor(host, this.timeline, this.root, () => this.invalidate());
+		this.listen();
+		this.resize = new ResizeObserver(() => {
+			if (!host.state.zoomedByHand) this.fit();
+			this.invalidate();
+		});
+		this.resize.observe(this.timeline);
+		this.setFollow(host.state.follow);
+		this.setSnap(host.state.snap);
+	}
+
+	get width(): number {
+		return this.timeline.clientWidth;
+	}
+
+	get height(): number {
+		return this.timeline.clientHeight;
+	}
+
+	/** True while the Re-enable button can be clicked: a slider moved by hand turned a lane off. */
+	get reenable(): boolean {
+		return !this.reenableButton.disabled;
+	}
+
+	/** A drag of a breakpoint is in progress: its copy of the points stays until mouse-up. */
+	get dragging(): boolean {
+		return this.editor.dragging;
+	}
+
+	/** The headers and the canvas again, after the song or the automation changed. */
+	render(): void {
+		const overridden = this.host.state.automation.overridden;
+		this.reenableButton.disabled = !overridden;
+		this.reenableButton.classList.toggle('lit', overridden);
+		if (this.host.state.mode !== 'arrangement') return;
+		this.drawHeads();
+		this.invalidate();
+	}
+
+	invalidate(): void {
+		this.layerDirty = true;
+		this.schedule();
+	}
+
+	schedule(): void {
+		if (!this.frame) this.frame = requestAnimationFrame(() => this.paint());
+	}
+
+	dispose(): void {
+		cancelAnimationFrame(this.frame);
+		this.frame = -1;
+		this.resize.disconnect();
+		this.theme.stop();
+	}
+
+	private setFollow(on: boolean): void {
+		this.host.state.follow = on;
+		this.followButton.classList.toggle('on', on);
+		this.host.keep();
+		this.invalidate();
+	}
+
+	private setSnap(on: boolean): void {
+		this.host.state.snap = on;
+		this.snapButton.classList.toggle('on', on);
+		this.host.keep();
+	}
+
+	private fit(byHand = false): void {
+		const state = this.host.state;
+		state.zoom = fitZoom(this.width - 8, songBars(state.sections));
+		state.scrollX = 0;
+		if (byHand) state.zoomedByHand = false;
+		this.host.keep();
+		this.invalidate();
+	}
+
+	private zoomBy(factor: number, anchor = this.width / 2): void {
+		const state = this.host.state;
+		const next = clampZoom(state.zoom * factor);
+		state.scrollX = clampScroll(zoomAround(state.scrollX, state.zoom, next, anchor), next, songBars(state.sections), this.width);
+		state.zoom = next;
+		state.zoomedByHand = true;
+		this.host.keep();
+		this.invalidate();
+	}
+
+	private scrollBy(dx: number, dy: number): void {
+		const state = this.host.state;
+		state.scrollX = clampScroll(state.scrollX + dx, state.zoom, songBars(state.sections), this.width);
+		const maxY = Math.max(0, contentHeight(state) - Math.max(0, this.height - RULER - OVERVIEW));
+		state.scrollY = Math.min(maxY, Math.max(0, state.scrollY + dy));
+		this.invalidate();
+	}
+
+	private overviewTo(x: number): void {
+		const state = this.host.state;
+		const bars = songBars(state.sections);
+		if (!bars) return;
+		const scale = this.width / bars;
+		const visible = this.width / state.zoom;
+		state.scrollX = clampScroll((x / scale - visible / 2) * state.zoom, state.zoom, bars, this.width);
+		this.invalidate();
+	}
+
+	private listen(): void {
+		const timeline = this.timeline;
+		timeline.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+		timeline.addEventListener('pointerdown', (event) => this.onPointerDown(event));
+		timeline.addEventListener('pointermove', (event) => {
+			if (this.overviewDrag) this.overviewTo(event.clientX - timeline.getBoundingClientRect().left);
+			else if (this.editor.dragging) this.editor.move(event);
+			else this.editor.hover(event, this.height);
+		});
+		timeline.addEventListener('pointerup', () => {
+			this.overviewDrag = false;
+			this.editor.end();
+		});
+		timeline.addEventListener('pointercancel', () => this.editor.end());
+		timeline.addEventListener('dblclick', (event) => this.onDoubleClick(event));
+		this.root.addEventListener('keydown', (event) => this.onKey(event));
+	}
+
+	private onWheel(event: WheelEvent): void {
+		event.preventDefault();
+		const x = event.clientX - this.timeline.getBoundingClientRect().left;
+		if (event.ctrlKey || event.metaKey) return this.zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15, x);
+		if (event.shiftKey) return this.scrollBy(event.deltaY + event.deltaX, 0);
+		this.scrollBy(event.deltaX, event.deltaY);
+	}
+
+	/** A click on the ruler plays from that bar; on a section, from its start. On the overview, scrolls there. */
+	private onPointerDown(event: PointerEvent): void {
+		const state = this.host.state;
+		const rect = this.timeline.getBoundingClientRect();
+		const x = event.clientX - rect.left;
+		const y = event.clientY - rect.top;
+		if (y < NUMBERS) {
+			const target = Math.max(0, Math.floor((x + state.scrollX) / state.zoom));
+			if (target < songBars(state.sections)) this.host.post({ type: 'seek', cycle: target });
+			return;
+		}
+		if (y < RULER) {
+			const at = (x + state.scrollX) / state.zoom;
+			const section = state.sections.find((s) => at >= s.start && at < s.start + s.cycles);
+			if (section) this.host.post({ type: 'seek', cycle: section.start });
+			return;
+		}
+		if (y >= this.height - OVERVIEW) {
+			this.overviewDrag = true;
+			this.timeline.setPointerCapture(event.pointerId);
+			this.overviewTo(x);
+			return;
+		}
+		const hit = autoAt(state, y, this.height);
+		if (hit && state.zoom && !state.folded.has(hit.lane.key) && event.button === 0) this.editor.start(event, hit, x, y);
+	}
+
+	private onDoubleClick(event: MouseEvent): void {
+		const state = this.host.state;
+		const rect = this.timeline.getBoundingClientRect();
+		const x = event.clientX - rect.left;
+		const y = event.clientY - rect.top;
+		if (y < RULER) return this.fit(true);
+		if (y >= this.height - OVERVIEW) return;
+		const hit = autoAt(state, y, this.height);
+		if (hit) return this.editor.removeAt(hit, x, y);
+		// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar.
+		const index = Math.floor((y - RULER + state.scrollY) / LANE);
+		const at = (x + state.scrollX) / state.zoom;
+		const clip = state.lanes[index]?.clips.find((c) => at >= c.start && at < c.start + c.bars);
+		if (clip && state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start });
+	}
+
+	private onKey(event: KeyboardEvent): void {
+		const state = this.host.state;
+		const key = event.key;
+		if (key === '+' || key === '=') this.zoomBy(1.5);
+		else if (key === '-') this.zoomBy(1 / 1.5);
+		else if (key === '0') this.fit(true);
+		else if (key === 'f' || key === 'F') this.setFollow(!state.follow);
+		else if (key === 'ArrowRight') this.scrollBy(state.zoom * 4, 0);
+		else if (key === 'ArrowLeft') this.scrollBy(-state.zoom * 4, 0);
+		else if (key === 'Home') this.scrollBy(-Infinity, 0);
+		else if (key === 'Delete' || key === 'Backspace') {
+			if (!this.editor.removeSelected()) return;
+		} else if (key === 'a' || key === 'A') this.foldAll();
+		else return;
+		event.preventDefault();
+	}
+
+	/** Shows or folds every automation lane. */
+	private foldAll(): void {
+		const state = this.host.state;
+		const all = state.automation.lanes.every((lane) => state.folded.has(lane.key));
+		for (const lane of state.automation.lanes) {
+			if (all) state.folded.delete(lane.key);
+			else state.folded.add(lane.key);
+		}
+		this.host.keep();
+		this.render();
+	}
+
+	private toggleFold(lane: AutomationLaneView): void {
+		const folded = this.host.state.folded;
+		if (folded.has(lane.key)) folded.delete(lane.key);
+		else folded.add(lane.key);
+		this.host.keep();
+		this.render();
+	}
+
+	private drawHeads(): void {
+		this.headInner.replaceChildren();
+		this.host.state.tracks.forEach((track, index) => {
+			const head = this.headInner.appendChild(el('div', `head${track.muted ? ' muted' : ''}`));
+			head.style.height = `${LANE}px`;
+			if (track.color) head.style.setProperty('--track-color', track.color);
+			const name = head.appendChild(el('span', 'name', track.name || '(song)'));
+			name.title = track.label || 'The song has no labels: its last expression plays';
+			if (!track.label) return;
+			const m = head.appendChild(el('button', `badge m${track.muted ? ' on' : ''}`, 'M'));
+			m.title = 'Mute: the label gets a _';
+			m.addEventListener('click', () => this.host.post({ type: 'toggle', chain: index, button: 'mute' }));
+			const s = head.appendChild(el('button', `badge s${track.solo ? ' on' : ''}`, 'S'));
+			s.title = 'Solo: the label gets an S';
+			s.addEventListener('click', () => this.host.post({ type: 'toggle', chain: index, button: 'solo' }));
+		});
+		for (const lane of this.host.state.automation.lanes) this.headInner.appendChild(this.automationHead(lane));
+	}
+
+	private automationHead(lane: AutomationLaneView): HTMLElement {
+		const folded = this.host.state.folded.has(lane.key);
+		const head = el('div', 'head auto');
+		head.style.height = `${autoHeight(this.host.state, lane)}px`;
+		head.style.setProperty('--track-color', lane.color ?? 'var(--vscode-descriptionForeground)');
+		const fold = head.appendChild(el('button', 'fold', folded ? '▸' : '▾'));
+		fold.title = folded ? 'Show the lane (A: every lane)' : 'Fold the lane (A: every lane)';
+		fold.addEventListener('click', () => this.toggleFold(lane));
+		const name = head.appendChild(el('span', 'name', lane.key));
+		name.title = `Automation of ${lane.key}, ${lane.points.length} points, written in the song as an arrange() curve. Click empty space to add a point, drag to move (Shift: fine), double click or Delete to remove`;
+		const led = head.appendChild(el('button', `led${lane.on ? ' on' : ''}`));
+		led.title = lane.on ? 'The curve plays. Click to turn it off: the slider comes back and the curve waits in a comment' : 'Off: the slider was moved by hand, or turned off here. Click to let the curve play';
+		led.addEventListener('click', () => this.host.post({ type: 'automationOn', key: lane.key, on: !lane.on }));
+		return head;
+	}
+
+	private paint(): void {
+		if (this.frame === -1) return;
+		this.frame = 0;
+		const state = this.host.state;
+		if (state.mode !== 'arrangement') return;
+		const w = this.width;
+		const h = this.height;
+		if (!w || !h) return;
+		if (!state.zoom) this.fit();
+		const position = songNow(state);
+		const at = position === undefined ? undefined : songPosition(position, state.sections);
+		this.followPlayhead(at, w);
+		if (fitCanvas(this.canvas, w, h)) this.layerDirty = true;
+		if (this.layerDirty) {
+			fitCanvas(this.layer, w, h);
+			this.layerCtx.setTransform(pixelRatio(), 0, 0, pixelRatio(), 0, 0);
+			drawLayer(this.layerCtx, this.view(), w, h);
+			this.layerDirty = false;
+		}
+		const ratio = pixelRatio();
+		const ctx = this.ctx;
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+		ctx.drawImage(this.layer, 0, 0);
+		ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+		if (at !== undefined) drawPlayhead(ctx, this.view(), at, w, h);
+		this.headInner.style.transform = `translateY(${-state.scrollY}px)`;
+		this.host.readout(position);
+		if (state.playing) this.schedule();
+	}
+
+	/** Follow: when the playhead leaves the right part of the view, the view pages on so it is at a tenth from the left. */
+	private followPlayhead(at: number | undefined, w: number): void {
+		const state = this.host.state;
+		if (!state.follow || at === undefined || !state.zoom) return;
+		const x = at * state.zoom - state.scrollX;
+		if (x <= w * 0.9 && x >= 0) return;
+		state.scrollX = clampScroll(at * state.zoom - w * 0.1, state.zoom, songBars(state.sections), w);
+		this.layerDirty = true;
+	}
+
+	/** What the timeline draws, at this moment. */
+	private view(): TimelineView {
+		const state = this.host.state;
+		return {
+			zoom: state.zoom,
+			scrollX: state.scrollX,
+			scrollY: state.scrollY,
+			tracks: state.tracks,
+			sections: state.sections,
+			lanes: state.lanes,
+			automation: state.automation.lanes,
+			autoTops: autoTops(state),
+			autoHeight: (lane) => autoHeight(state, lane),
+			pointsOf: (lane) => pointsOf(state, lane),
+			valueY,
+			folded: state.folded,
+			...(state.selected ? { selected: state.selected } : {}),
+			colors: this.theme.current,
+			font: getComputedStyle(this.panel).fontFamily,
+		};
+	}
+}
+
+function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+	const g = canvas.getContext('2d');
+	if (!g) throw new Error('no 2d context');
+	return g;
+}

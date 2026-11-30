@@ -2,6 +2,7 @@
 // Devices view in the bottom panel. A firmware runs in the engine's AudioWorklet; the view is another webview, so
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
 import type { FilterSlope } from './filterCurve.ts';
+import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
 
@@ -74,8 +75,10 @@ export interface RackView extends Rack {
 	playing: boolean;
 	/** The code does not parse right now: the cards are the last ones that did. */
 	stale?: boolean;
-	/** What the part plays, for the first cards: its notes, or its drum rows and drum machine. */
+	/** What a melody part plays, for its Notes card. */
 	generator?: Generator;
+	/** A drum part's Sequence and Drum Rack, which stand for its `s` and `bank` cards. */
+	drums?: DrumPart;
 	/** The part's MIDI out and in as the code says, and the ports of this machine, for the MIDI button. */
 	midi?: RackMidi;
 }
@@ -136,6 +139,10 @@ export type FromDevices =
 	| { type: 'rackPad'; sound: string; chain?: number }
 	/** The drum machine button of the Drum Rack card: pick another. */
 	| { type: 'rackBank'; chain?: number }
+	/** A cell clicked or a ring turned in the Sequence card, on the clip it shows. */
+	| { type: 'rackStep'; change: SequenceChange; clip?: string; chain?: number }
+	/** A clip tab of the Sequence card: show that clip (undefined: the one playing). */
+	| { type: 'rackClip'; clip?: string; chain?: number }
 	/** The MIDI button: the part's MIDI out (no port: none) and channel, or its MIDI in (no port: off). */
 	| { type: 'rackMidiOut'; port?: string; channel?: number; chain?: number }
 	| { type: 'rackMidiIn'; port?: string; chain?: number }

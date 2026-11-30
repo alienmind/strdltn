@@ -226,10 +226,12 @@ export class RackPanel {
 			row.appendChild(node);
 			this.foldable(node, `${view.name}/${node.dataset.card ?? node.className}`);
 		};
-		const generator = view.generator;
-		if (generator) for (const component of COMPONENTS) for (const node of component.generator?.(generator, drawing) ?? []) place(node, 'notes');
+		for (const component of COMPONENTS) for (const node of component.lead?.(drawing) ?? []) place(node, 'notes');
+		// A drum part's `s` and `bank` cards are its Sequence and Drum Rack, drawn above.
+		const claimed = new Set(view.drums?.claims ?? []);
 		let root: HTMLElement | undefined;
 		for (const card of view.cards) {
+			if (claimed.has(card.id)) continue;
 			const component = componentOf(card.kind);
 			const nodes = component?.draw ? component.draw(card, drawing) : [drawing.card(card)];
 			for (const node of nodes) place(node, card.section);

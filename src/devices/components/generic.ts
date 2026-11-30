@@ -8,6 +8,7 @@ import type { RackCard, RackParam } from '../../shared/rack/types.ts';
 import { el } from '../../ui/dom.ts';
 import { createKnob, type Knob } from '../../ui/knob.ts';
 import { showMenu } from '../../ui/menu.ts';
+import { callsLine } from './generatorCard.ts';
 
 /** What a generic card needs of its Rack. */
 export interface GenericHost {
@@ -36,6 +37,7 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 		power.addEventListener('click', () => host.post({ type: 'rackBypass', card: card.id }));
 	}
 	head.appendChild(el('span', 'title', card.title));
+	callsLine(node, card.resolves);
 	const knobs = node.appendChild(el('div', 'card-knobs'));
 	for (const param of card.params) knobs.appendChild(param.kind === 'text' ? textCell(param) : knob(card, param, host));
 	if (!card.params.length) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));

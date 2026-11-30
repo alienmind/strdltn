@@ -42,5 +42,5 @@ function drawNotes(canvas: HTMLCanvasElement, generator: Melody): void {
 export const note: RackComponent = {
 	method: 'note',
 	claims: [],
-	generator: (generator, ctx) => (generator.kind === 'melody' ? [notesCard(generator, ctx)] : []),
+	lead: (ctx) => (ctx.view.generator?.kind === 'melody' ? [notesCard(ctx.view.generator, ctx)] : []),
 };

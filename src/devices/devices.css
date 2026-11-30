@@ -388,10 +388,30 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pad.empty { background: var(--strdltn-surface-recessed); }
 .pad-sound { font-size: 9.5px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pad-note { font-size: 8px; line-height: 1; color: var(--vscode-descriptionForeground); }
-.rack-card.euclid { width: 110px; }
-.euclid-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 11px; }
-.euclid-sound { font-weight: 600; }
-.euclid-numbers { color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+/* The calls a card of several stands for, under its title. */
+.card-calls { flex: none; height: 12px; font-size: 9.5px; line-height: 12px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.filter-bands .card-calls { display: none; }
+/* The Sequence card of a drum part: its string as a step grid, one row per sound. */
+.rack-card.sequence { width: 280px; }
+.seq-clips { display: flex; gap: 2px; overflow: hidden; }
+.seq-clips .pg-pill { padding: 0 4px; font-size: 9.5px; }
+.seq-text { display: none; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seq-grid { flex: 1; min-height: 0; display: grid; gap: 2px; }
+.seq-row { display: flex; align-items: stretch; gap: 3px; min-height: 0; }
+.seq-sound { flex: none; width: 46px; display: flex; align-items: center; gap: 2px; font-size: 9.5px; font-weight: 600; overflow: hidden; white-space: nowrap; }
+.seq-ring { flex: none; width: 14px; height: 14px; cursor: ns-resize; }
+.seq-ring circle { fill: var(--strdltn-neutral-soft); }
+.seq-ring circle.on { fill: var(--track-color, var(--strdltn-solo)); }
+.seq-cells { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.seq-cell { min-width: 0; padding: 0; border-radius: 1px; background: var(--strdltn-neutral-faint); }
+.seq-cell.beat { background: var(--strdltn-neutral-soft); }
+.seq-cell.on { background: var(--track-color, var(--strdltn-solo)); }
+.seq-cell:hover:not(:disabled) { outline: 1px solid var(--vscode-focusBorder); }
+/* Folded, the Sequence shows its string on one line instead of a slice. */
+.rack-card.sequence.collapsed { width: auto !important; max-width: 240px; padding: 3px 6px; }
+.rack-card.sequence.collapsed > .card-head { flex-direction: row; height: 18px; }
+.rack-card.sequence.collapsed > .card-head .title { writing-mode: horizontal-tb; transform: none; }
+.rack-card.sequence.collapsed > .seq-text { display: block; }
 
 /* A card folded to a slice: its name upright, as a folded device of Live. */
 .card-fold { flex: none; width: 12px; padding: 0; font-size: 9px; opacity: .6; }

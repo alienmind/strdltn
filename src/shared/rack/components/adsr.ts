@@ -12,6 +12,8 @@ export const adsr: RackComponentSpec = {
 			calls: ['attack', 'decay', 'sustain', 'release', 'gain', 'velocity'],
 			aliases: { att: 'attack', dec: 'decay', sus: 'sustain', rel: 'release', vel: 'velocity' },
 			add: '.attack(.01).release(.2)',
+			// The four envelope knobs always: a call not written shows its default and is written when turned.
+			shown: 4,
 		},
 	],
 };

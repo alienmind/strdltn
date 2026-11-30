@@ -78,6 +78,8 @@ export interface RackCard {
 	comment?: { from: number; to: number };
 	/** Bypass, reorder and Pin are offered: not for the Source, a duck or an orbit. */
 	bypassable: boolean;
+	/** A component's card: the calls it stands for as the code writes them, in code order, once each. */
+	resolves?: string[];
 }
 
 export interface RackAddable {
@@ -112,6 +114,8 @@ export interface ComponentCard {
 	/** The calls `+ Add effect` appends. */
 	add?: string;
 	bypassable?: false;
+	/** How many of the first `calls` show a knob before the code writes them (3 when not said). */
+	shown?: number;
 }
 
 /**

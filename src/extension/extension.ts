@@ -247,6 +247,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
 		captureCC: () => midi.captureCC(10_000),
 		signatures: () => browser.functionDocs(),
+		playingClip: (document, chain) => clips.playingClip(document, chain),
 	});
 	devices.setRack(rack);
 	context.subscriptions.push(midi.onPorts((ports) => rack.setMidiPorts(ports)));
@@ -404,6 +405,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onScopes: (document, scopes) => mixer.setScopes(document, scopes),
 		onClock: (document, clock) => {
 			clips.setClock(document, clock);
+			rack.clockTick(document, clock.cycle);
 			mixer.setClock(document, clock);
 			arrangement.setClock(document, clock);
 			automation.setClock(document, clock);

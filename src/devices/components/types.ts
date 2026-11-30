@@ -1,6 +1,5 @@
 // The page side of the Rack's component library: what a component is, and what its Rack lends it while it draws.
 import type { FromDevices, RackPageState, RackView } from '../../shared/devices.ts';
-import type { Generator } from '../../shared/generator.ts';
 import type { RackCard, RackChange, RackParam } from '../../shared/rack/types.ts';
 
 /** What a component gets from the Rack it draws in: the generic pieces, and hooks into this drawing's life. */
@@ -27,7 +26,8 @@ export interface RackContext {
 
 /**
  * A component of the Rack's page, in a file named after the method it stands for (`lpf.ts`). It draws the cards of
- * the kinds it claims, the cards of what the part plays (its generator), or a button of the Rack's head. A card no
+ * the kinds it claims, the cards that lead the chain (what the part plays: Notes, Sequence, Drum Rack), or a button of
+ * the Rack's head. A card no
  * component claims is drawn by generic.ts. The model's side (which calls make one card) is src/shared/rack/components/.
  */
 export interface RackComponent {
@@ -36,8 +36,8 @@ export interface RackComponent {
 	readonly claims: readonly string[];
 	/** The nodes for a claimed card, in its place; none to leave the place to an earlier card's node. */
 	draw?(card: RackCard, ctx: RackContext): HTMLElement[];
-	/** Cards before the chain, from what the part plays. */
-	generator?(generator: Generator, ctx: RackContext): HTMLElement[];
+	/** Cards before the chain, from what the part plays (`view.generator`, `view.drums`). */
+	lead?(ctx: RackContext): HTMLElement[];
 	/** A button of the Rack's head. */
 	head?(ctx: RackContext): HTMLElement;
 }

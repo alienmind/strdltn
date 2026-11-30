@@ -3,6 +3,7 @@ import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from '../shared/rack/edits';
+import { type DrumPart, readDrumPart, sequenceEdits } from '../shared/rack/drums';
 import { readRack } from '../shared/rack/read';
 import type { Rack, RackChange, Signature } from '../shared/rack/types';
 import { bankEdits, type Generator, readGenerator } from '../shared/generator';
@@ -39,6 +40,8 @@ export interface RackActions {
 	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
 	 */
 	signatures(): readonly Signature[];
+	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
+	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
 }
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
@@ -68,8 +71,14 @@ export class RackHost {
 	private racks: Rack[] = [];
 	/** Parts selected beyond MAX_RACKS, not drawn. */
 	private more = 0;
-	/** What each shown part plays, by chain, for its first cards. */
+	/** What each shown melody part plays, by chain, for its Notes card. */
 	private generators = new Map<number, Generator>();
+	/** The Sequence and Drum Rack of each shown drum part, by chain. */
+	private drums = new Map<number, DrumPart>();
+	/** A clip tab clicked in a Sequence card, by song and part name: shown in place of the clip playing. */
+	private clipChoice = new Map<string, string>();
+	/** The song bar of the last clock, so a Sequence in clip form follows the clip playing bar by bar. */
+	private bar?: number;
 	/** MIDI out and in of each Rack's part, as the code says. */
 	private midi = new Map<number, { out?: { port: string; channel: number }; in?: string }>();
 	/** The MIDI ports of this machine, for the MIDI button. */
@@ -182,7 +191,12 @@ export class RackHost {
 		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => readRack(text, chain, this.actions.signatures()) ?? []);
 		this.generators = new Map(this.racks.flatMap((rack) => {
 			const generator = readGenerator(text, rack.chain);
-			return generator ? [[rack.chain, generator] as const] : [];
+			return generator?.kind === 'melody' ? [[rack.chain, generator] as const] : [];
+		}));
+		this.drums = new Map(this.racks.flatMap((rack) => {
+			const clip = this.clipChoice.get(this.clipKey(document, rack.name)) ?? this.actions.playingClip(document, rack.chain);
+			const drums = readDrumPart(text, rack, clip);
+			return drums ? [[rack.chain, drums] as const] : [];
 		}));
 		const routes = readMidiRoutes(text) ?? [];
 		this.midi = new Map(this.racks.map((rack) => {
@@ -210,8 +224,22 @@ export class RackHost {
 		const document = this.document;
 		if (!document || !rack) return undefined;
 		const generator = this.generators.get(rack.chain);
+		const drums = this.drums.get(rack.chain);
 		const midi = { ...this.midi.get(rack.chain), ...this.ports };
-		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}) };
+		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}) };
+	}
+
+	private clipKey(document: vscode.TextDocument, part: string): string {
+		return `${document.uri.toString()}#${part}`;
+	}
+
+	/** The song's clock: at each new bar a Sequence in clip form that follows the song reads the clip playing again. */
+	clockTick(document: vscode.TextDocument, cycle: number): void {
+		const bar = Math.floor(cycle);
+		if (document !== this.document || bar === this.bar) return;
+		this.bar = bar;
+		const following = this.racks.some((rack) => this.drums.get(rack.chain)?.sequence.clips && !this.clipChoice.has(this.clipKey(document, rack.name)));
+		if (following) this.refresh();
 	}
 
 	/** The MIDI ports of this machine changed: the MIDI button offers them. */
@@ -312,13 +340,11 @@ export class RackHost {
 			case 'rackExpand':
 				this.actions.openClip(document, chain);
 				return undefined;
-			case 'rackPad': {
-				const generator = this.generators.get(chain);
-				this.actions.preview(generator?.kind === 'drums' && generator.bank ? `${generator.bank}_${message.sound}` : message.sound);
-				return undefined;
-			}
+			case 'rackPad':
+			case 'rackStep':
+			case 'rackClip':
 			case 'rackBank':
-				return this.pickBank(document, chain);
+				return this.drumMessage(document, text, target, message);
 			case 'rackMidiOut': {
 				if (message.port === undefined) return this.write(document, text, 'midi out none', unmidiEdits(text, chain));
 				const channel = message.channel ?? this.midi.get(chain)?.out?.channel ?? 1;
@@ -332,6 +358,29 @@ export class RackHost {
 				return this.map(document, chain, message.card, message.param);
 		}
 		return undefined;
+	}
+
+	/** A message of a drum part's Sequence or Drum Rack card. */
+	private async drumMessage(document: vscode.TextDocument, text: string, target: Rack, message: Extract<FromDevices, { type: 'rackPad' | 'rackStep' | 'rackClip' | 'rackBank' }>): Promise<RackWrite | undefined> {
+		const chain = target.chain;
+		switch (message.type) {
+			case 'rackPad': {
+				const bank = this.drums.get(chain)?.drumRack.bank;
+				this.actions.preview(bank ? `${bank}_${message.sound}` : message.sound);
+				return undefined;
+			}
+			case 'rackStep':
+				return this.write(document, text, `step ${JSON.stringify(message.change)}`, sequenceEdits(text, chain, message.clip, message.change));
+			case 'rackClip': {
+				const key = this.clipKey(document, target.name);
+				if (message.clip === undefined) this.clipChoice.delete(key);
+				else this.clipChoice.set(key, message.clip);
+				this.refresh();
+				return undefined;
+			}
+			case 'rackBank':
+				return this.pickBank(document, chain);
+		}
 	}
 
 	/**
@@ -366,18 +415,18 @@ export class RackHost {
 
 	/** The drum machine of a drum part, picked from those that have all its sounds. */
 	private async pickBank(document: vscode.TextDocument, chain: number): Promise<RackWrite | undefined> {
-		const generator = this.generators.get(chain);
-		if (generator?.kind !== 'drums') return undefined;
-		const machines = this.actions.drumMachines(generator.rows.map((r) => r.sound));
+		const drumRack = this.drums.get(chain)?.drumRack;
+		if (!drumRack) return undefined;
+		const machines = this.actions.drumMachines(drumRack.sounds);
 		if (!machines.length) {
-			void vscode.window.showInformationMessage(`strdltn: no drum machine in the sound list has all of ${generator.rows.map((r) => r.sound).join(', ')}.`);
+			void vscode.window.showInformationMessage(`strdltn: no drum machine in the sound list has all of ${drumRack.sounds.join(', ')}.`);
 			return undefined;
 		}
 		const picked = await vscode.window.showQuickPick(
-			machines.map((label) => ({ label, ...(label === generator.bank ? { description: 'now' } : {}) })),
-			{ placeHolder: `Drum machine for ${generator.rows.map((r) => r.sound).join(', ')}` },
+			machines.map((label) => ({ label, ...(label === drumRack.bank ? { description: 'now' } : {}) })),
+			{ placeHolder: `Drum machine for ${drumRack.sounds.join(', ')}` },
 		);
-		if (!picked || picked.label === generator.bank) return undefined;
+		if (!picked || picked.label === drumRack.bank) return undefined;
 		const text = lf(document.getText());
 		return this.write(document, text, `bank ${picked.label}`, bankEdits(text, chain, picked.label));
 	}

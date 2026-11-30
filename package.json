@@ -610,7 +610,7 @@
 				"command": "strdltn.editor.selectNextMatch",
 				"key": "ctrl+d",
 				"mac": "cmd+d",
-				"when": "activeCustomEditorId == strdltn.editor && !focusedView && strdltn.viewMode != arrangement && strdltn.viewMode != session"
+				"when": "activeCustomEditorId == strdltn.editor"
 			},
 			{
 				"command": "strdltn.editor.selectAllMatches",

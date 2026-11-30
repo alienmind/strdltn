@@ -193,7 +193,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			insert(message.text, message.bare, message.argument, message.bank);
 			break;
 		case 'editorAction':
-			if (mirror && mode === 'editor') {
+			// VS Code resolves Ctrl+D of the Arrangement (a view, or this page's viewport) to select-next-match here too:
+			// the code would take the focus and the next Delete would remove the selected word.
+			if (mirror && mode === 'editor' && viewport().mode === 'strudel' && (document.hasFocus() || !message.action.startsWith('select'))) {
 				mirror.editor.focus();
 				// openSearchPanel adds the search extension when the editor has none: upstream
 				// leaves search() out of its setup.

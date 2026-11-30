@@ -181,53 +181,230 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 The maintainer tested 0.7.0 and found the views split in the wrong place: the Rack shows how a part sounds, and a
 separate strdltn::Clip tab shows what it plays. Ableton Live shows both in one device chain. This section is the
-agreed redesign. It is built on `feature/arrangement`, inside 0.7.0, in the steps below. Nothing here is built yet
-unless a step says so.
+agreed redesign. It is built on `feature/arrangement`, inside 0.7.0 (PR #18 stays open), in the steps below. Nothing
+here is built. The piano roll itself stays as it is: the maintainer likes it.
+
+### Decisions taken on 2026-11-30
+
+| Question | Answer |
+|---|---|
+| Names of the two song views | Ableton's: the timeline stays strdltn::Arrangement, the grid becomes its own tab strdltn::Session. No mode switch |
+| Where the piano roll and step sequencer live | In the Devices view. A small card in the Rack, and Expand draws the editor over the whole Devices panel. No editor tabs |
+| Release | Inside 0.7.0, same branch |
+| Drum Rack source | `../m4l-gugelhupf/src/app/drums-midi/DrumRack.tsx` (243 lines, React). The maintainer's own code, AGPL-3.0-or-later like this repo, so it may be ported. This repo has no React: port it to plain DOM as the other views |
+
+### Open questions for the maintainer
+
+1. Play and Stop in the editor title bar: keep or drop, now that Music Controls has them. Our advice: keep them. They
+   are the only transport on screen while the side bar shows the Explorer.
+2. MIDI in: the maintainer asked that the part's own notes are commented out while a part takes MIDI in. Our advice:
+   mute the pattern in the engine for that part and leave the code alone (expected to work, not tested). A comment
+   written by a toggle makes an undo step and a dirty file for something that is not a change of the song.
+3. Without the MIDI mode, does the Faders view still draw a strip per MIDI device in ALL? Our advice: no. The switch
+   goes whole and the Faders view shows chains only.
+
+### What the code looks like today
+
+Read these before a step. Line numbers are of commit `c4afd78`.
+
+| Part | Where | What to know |
+|---|---|---|
+| Rack page | `src/devices/rack.ts` (class `RackPanel`, 665 lines), `src/devices/devices.css` from line 352 | One instance, made in `src/devices/main.ts:79`. `draw()` builds sections and cards, `filterDevice()` builds the curve with the band cards under it, `knob()` holds the drag logic. A knob of kind `slider` posts `rackKnob` with phase `move` while dragged, a `literal` posts only `end` |
+| Rack model | `src/shared/rack.ts` (`GROUPS`, `RackCard`, `RackParam`, `RackSection`), `src/shared/devices.ts` (`RackView`, messages `rack`, `spectrum`, `rackLive`, `rackKnob`, `rackPin`, `rackBypass`, `rackOrder`, `rackAdd`, `rackSlope`, `rackSpectrum`, `rackReveal`) | Pure, with unit tests. A card of an unknown call lands in section `other` |
+| Rack host | `src/extension/rack.ts` (class `RackHost`) | Keeps ONE `selection` `{ uri, name, chain }`. `selectOffset()` follows the cursor of both editors with a 200 ms timer, `select()` a click in the Faders view. `followSpectrum()` asks the engine for one chain's spectrum |
+| Spectrum | `src/webview/main.ts:2331-2360` | A 100 ms timer reads the two `AnalyserNode`s of the chain's meter (`meters`, made at line 2250) and posts `{ type: 'spectrum', chain, bins }`. One chain at a time (`spectrumChain`) |
+| Clip host | `src/extension/clips.ts` (class `ClipEditors`, 635 lines) | Opens a `WebviewPanel` per part, builds the `ClipModel`, writes edits (`melodyEdits`, `drumEdits`), runs recording (`src/shared/midiRecord.ts`) |
+| Clip page | `src/clip/main.ts` (1020 lines, module-level state, no classes), `src/clip/clip.css` | `drawRoll()` piano roll, `drawSeq()` step grid, `drawRing()` and `knob()` Euclid ring, `drawBar()` toolbar, `drawRecord()` |
+| Clip model | `src/shared/clipView.ts` (`ClipModel`, `ToClip`, `FromClip`), `clip.ts` (`readClipSource`, `clipKinds`), `steps.ts` (`readDrums`, `ringOf`, `setEuclid`, `toggleStep`), `pianoroll.ts`, `euclid.ts` | Pure, with unit tests. Keep as they are |
+| Clip entry points | Gutter button posts `openClip` (`src/webview/main.ts:246` and `:1420`), commands `strdltn.clip.open` and `strdltn.clip.openLine` (`src/extension/extension.ts:811`), a double click on a clip in the Arrangement (`openClip` action, `extension.ts:638`) | All end in `clips.open(document, chain, bar)` |
+| Arrangement | `src/extension/arrangement.ts` (one `WebviewViewProvider`, `mode` kept in `workspaceState`), `src/arrangement/main.ts` (canvas timeline to line 799, DOM grid `drawSession()` from line 800), `src/shared/arrangement.ts` (`ArrangementMode`, `launchBar`, `launchTarget`) | One view id `strdltn.arrangement`, command `strdltn.arrangement.toggleMode` |
+| Scene launch | `src/webview/main.ts:1700-1775` (`launchSection`, `pendingJump`, `jumpPattern`) | The scheduler's `pattern` property is replaced by a getter that answers `queryArc` across the bar line with `inner.early(offset)`. It moves the WHOLE song. Per-part patterns exist as `chainPatterns` (a `Map` of chain name to pattern, used at lines 1531 and 1582) |
+| MIDI in the Faders view | `src/mixer/main.ts:41` (`viewButtons`), `:337-376`, `:448`, `:538`, `:960`; `src/mixer/cables.ts` (kind `midi`); `src/extension/mixer.ts:385`, `:637-707`; `src/shared/midiRoutes.ts` (`readMidiRoutes`, `midiRouteEdits`, `unmidiEdits`, `retuneEdits`, `midiDevices`) | `src/shared/midiRoutes.ts` stays: the Rack will call the same edits |
+| MIDI learn | `src/extension/knobs.ts` (learn with a 10 s timeout, the C button of the code lines), `src/shared/knob.ts` (`knobEdits` writes `.knob(cc)` on a `slider(...)`) | Works on sliders only |
+| MIDI input | `src/extension/midi.ts` (`midiListen`), protocol `midiIn` with raw bytes | Used by recording into a clip |
+| Scope data | `ScopeFrame` in `src/shared/protocol.ts:176` | Carries `level` and `peak` only. NO wave form. The waves of the Faders strips are drawn from the level history |
+| One-shot sound | Protocol `preview` (`src/shared/protocol.ts:85`), sent by `src/extension/session.ts:194` | Plays a sound by name in the engine. To check: whether it takes a bank |
 
 ### Step 1: Rack layout
 
-- Every card of the Rack has the same height. The filter card is no taller than the others.
-- A card with a picture (the filter curve) has its knobs on the left and the picture on the right.
-- A knob that is dragged moves the curve at once, also when the value is a plain number that is only written on
-  mouse-up.
-- The `_scope` card draws the part's live wave form while the song plays (today it says "no knobs").
-- A selection that covers several parts shows one Rack per part, one under the other.
+Goal: every card the same height, a smaller filter with its knobs on the left, a curve that follows the hand, a live
+scope, and one Rack per selected part.
+
+1. **Equal height.** In `devices.css`, `.rack-row` gets `align-items: stretch` (it is `flex-start`) and `.rack-card` a
+   fixed `height` from one custom property, `--rack-card-h` (start with 104px: head 16, knob 44, name 12, value 12,
+   padding). `.card-knobs` gets `flex: 1; align-items: center`. A card with more knobs than fit grows sideways, never
+   down.
+2. **Filter card.** In `filterDevice()` build one row: band knob groups on the left, the canvas on the right. The band
+   cards lose their own border and head and become a labelled group (LED, "Low-pass", its knobs), stacked sideways.
+   The slope pills stay in the head. The canvas becomes `width: 180px; height: 100%` (it is 300 by 120). The note
+   "Ladder: the curve is approximate" moves to the canvas `title` and a `~` after the Ladder pill, so it takes no row.
+   By default show only Freq, Q and Env of a band. The rest (Attack, Decay, Sustain, Release of the filter envelope)
+   hide behind a small `...` button on the group, shown when one of them is in the code.
+3. **Curve follows a knob.** In `showValue()` (or in the knob's `move`), when `FILTER_KINDS.has(knob.card.kind)`, write
+   the value into `this.spec.bands` the way `live()` does at lines 122-130, then `drawCurve()`. Today only sliders do
+   this, through the round trip by the host. A plain number then moves the curve while dragged and is still written on
+   mouse-up. The sound of a plain number still changes only on release: say so in the knob's `title` (it does).
+4. **Live scope.** Add wave form data to the spectrum path, do not add a second timer. Protocol
+   `{ type: 'spectrum'; chain; bins; wave?: number[] }`: 128 points of `getFloatTimeDomainData` of the left analyser,
+   rounded to 3 decimals. `src/shared/devices.ts` message `spectrum` gets the same field. In the Rack every part gets
+   an **Output** card as its last card, in section `other`: a 120 px wide canvas that draws the wave in the track
+   color, flat when stopped. When the part has `._scope()` or `.scope()`, that call's card IS this card (title
+   `_scope`), with a bypass LED. `followSpectrum()` on the page must then ask for the spectrum whenever the Rack is
+   shown, not only when a filter curve exists (`want` at line 157 tests `!!this.canvas`).
+   Measure before keeping: the cost of 10 frames a second of 64 + 128 numbers through two `postMessage` hops while a
+   song plays. If it shows in the audio, drop to 64 points.
+5. **One Rack per selected part.** `RackHost.selection` becomes a list. The native editor: every part that a selection
+   of `event.selections` touches (line 70-77 reads only `selections[0].active`). The Strudel editor: its page already
+   posts `caret`; add the selection's `from` and `to` to that message and map both ends to chains. A click on a name
+   in the Faders view selects one; Ctrl+click adds one. Messages: `{ type: 'rack'; rack }` becomes
+   `{ type: 'racks'; racks: RackView[] }`, and every `rack*` message from the page gets a `chain: number` field. The
+   page keeps a `Map<number, RackPanel>` and stacks them in a column (`.racks { display: flex; flex-direction:
+   column }`) before the firmware panels. Spectrum: `spectrumChain` in the engine becomes a set, one message per
+   chain per tick. Cap at 4 Racks drawn, with a note "n more parts selected".
+6. Tests: unit tests for the selection-to-chains mapping (put it in `src/shared/rack.ts` as a pure function
+   `chainsInRange(model, from, to)`). In `src/test/m0.ts` step `rack`: assert `state().cards` heights are equal, the
+   scope card reports frames, and a two-part selection reports two Racks. `RackPageState` needs `racks: [...]`.
+7. Manual checks to add: X15 equal heights and knob-left filter, X16 the curve follows a plain-number knob, X17 the
+   scope moves, X18 two parts selected. Revise X1 and X8 (the curve's place) and X11 (the bars and the scope).
 
 ### Step 2: Note generators as the first cards
 
-The strdltn::Clip tabs and the fourth gutter button's own tab go. What they did moves into the first cards of the Rack:
+Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs go.
 
-- **Euclid** card, only when the part has a Euclid pattern (`bd(3,8,2)`): folded it shows hits, steps and rotate as
-  text; unfolded it shows the ring and its three knobs.
-- **Drum Rack** card for a drum part: the bank's name (a click lists every drum machine of the sample library and
-  writes `.bank("...")`), and a 4 by 4 grid of pads, one per sound of the part, that plays the sound on a click. The
-  model is the Drum Rack of `../m4l-gugelhupf` (`src/app/drums-sampler`, the maintainer's own code, AGPL-3.0 like this
-  repo). Expand opens the step sequencer.
-- **Notes** card for a melody part: a small picture of the notes. Expand opens the piano roll.
-- Expand draws the step sequencer or the piano roll over the whole Devices panel, with a close button that goes back to
-  the Rack. Not an editor tab. The drawing code of `src/clip/` is reused.
-- The fourth gutter button and a double click on a clip open the Devices tab on that part with the editor expanded.
-- Rec, Overdub, the MIDI input select and Render .mid move to the expanded editor's toolbar.
+1. **Model.** `RackView` gets `generator?: { kind: 'melody' | 'drums'; clip: ClipModel }`, filled by the host with the
+   code that `ClipEditors` uses today to build a `ClipModel`. Move that builder out of `clips.ts` into a function both
+   can call while the tabs still exist, then delete the tab code at the end of the step.
+2. **Euclid card** (drums, only when `ringOf(drums, row).euclid` is true for a row): section `source`, first. Folded:
+   the row's name and `3 / 8 / 2` as text, the card's normal height. A fold arrow unfolds it to the ring with its
+   three knobs (the `drawRing()` and `knob()` code of `src/clip/main.ts:774-890`), drawn at the card's height, the
+   ring 80 px. One card per Euclid row. Turning a knob calls the existing `setEuclid` path.
+3. **Drum Rack card** (drums): section `source`, after Euclid. Head: LED, "Drum Rack", the bank's name as a button.
+   The button opens a list of every drum machine that has the part's sounds (the hot-swap already computes this list:
+   `src/extension/hotSwap.ts`, "one row per drum machine that has a `bd`") and writes `.bank("...")` as one edit.
+   Body: a 4 by 4 pad grid, bottom-up as Live draws it, one pad per sound of the part (`Drums.rows`), empty pads dim.
+   A pad shows the sound's word and, small, its mapped MIDI note (default from `src/shared/gmDrums.ts`: bd 36, sd 38).
+   A click on a pad plays the sound once through `preview` (check that it takes the bank; add `bank` to the message
+   if not) and selects that row. Port the pad layout, the note names (`padNoteName`: MIDI 36 is C1) and the "one pad,
+   one word" rule from `DrumRack.tsx`. Leave out its word palette and scroll stripe for now.
+   An **Expand** button in the head opens the step sequencer overlay.
+4. **Notes card** (melody): section `source`, first. A 120 px mini picture of the notes of bar 1 (`ClipModel` notes as
+   rectangles in the track color, no interaction), and Expand.
+5. **Overlay.** Expand draws the editor over the whole Devices page: a `div.rack-editor` that covers the row
+   (`position: absolute; inset: 0`), with a head (part name, the toolbar of today's clip tab, a close button, Esc
+   closes). The page of `src/clip/main.ts` is module-level code bound to `document`. Refactor it into
+   `export function mountClipEditor(root: HTMLElement, post: (m: FromClip) => void): { set(m: ToClip): void; dispose(): void }`
+   and import it into the Devices bundle. Keep `src/clip/` as the folder of that module; delete its `index.html`
+   entry and its webview panel. The step sequencer is "the same, smaller": cap the cell size at 22 px and center it.
+   The piano roll takes the full panel. The Devices panel is short: on Expand, if the panel is under 260 px high, run
+   `workbench.action.toggleMaximizedPanel` once and undo it on close (to test: whether the command is reliable from a
+   view; if not, drop this and let the user size the panel).
+6. **Host.** `ClipEditors` loses its `WebviewPanel` code and becomes the editor behind the Rack: the Devices view
+   forwards `FromClip` messages (wrap them: `{ type: 'rackClip'; chain; message: FromClip }`) to it, and it posts
+   `ToClip` back through the Devices view. Recording (`Rec`, Overdub, the MIDI input select) and Render .mid move to
+   the overlay's toolbar unchanged.
+7. **Entry points.** The fourth gutter button, `strdltn.clip.open`, `strdltn.clip.openLine` and a double click on a
+   clip now: select the part in the Rack, focus `strdltn.devices`, and expand the editor (at that clip's bar). Keep
+   the command ids. Rename their titles from "Open Clip Editor" to "Edit notes in Devices".
+8. **API and tests.** `clipShow`, `clipState` and the other clip calls of `StrdltnApi` keep their names and return the
+   same shapes, read from the Devices page, so `steps.clips` and `steps.midiClips` of `src/test/m0.ts` change little.
+   Check `activeWebviewPanelId` uses of the clip tab in `package.json` and remove them.
+9. Manual checks: rewrite P1 to P13 and R4, R6 to R10 for the new place (same gestures, "in the Devices tab" for "in
+   the clip tab"). Add checks for the bank list, a pad click, and the Euclid card's fold.
+10. Docs: "Clip editors" in `doc/ARCHITECTURE.md` is rewritten as part of "Rack". Add an entry to
+    `doc/DRAWER_OF_FAILED_IDEAS.md`: "A tab per clip beside the song", with the maintainer's reason (two places for
+    one part; Live has one chain).
 
 ### Step 3: Arrangement and Session as two tabs
 
-- strdltn::Arrangement keeps the timeline. The Arrangement / Session switch goes.
-- The grid becomes its own panel tab, strdltn::Session.
-- A click on one cell of the grid starts or stops that clip on the next bar line, the other parts go on. This is
-  performance state like automation: the engine keeps "this part plays section N" or "this part is stopped" per part,
-  and the code is not written. A scene button still launches a whole row and clears the per-part state.
+1. **Two views.** `package.json`: a new view container `strdltn-session` with view `strdltn.session`, name
+   `strdltn::Session`, the same `when` as the others. Remove the command `strdltn.arrangement.toggleMode`, its two
+   menu entries and the Session button of the Arrangement toolbar (`src/arrangement/main.ts:123`).
+   Add `strdltn.session` to whatever lists the panel views (`strdltn.showPanels`, `strdltn.panels.autoHide`, README).
+2. **Page split.** Move `drawSession()`, `tickSession()`, `sessionLoop()`, `moveFocus()` and the grid's CSS into
+   `src/session/main.ts` and `src/session/session.css`. What both pages need (`readColors`, `roundRect`, the clip
+   sampling model) goes to `src/shared/` or a small `src/arrangement/common.ts`. Add the bundle to
+   `scripts/build.mjs`.
+3. **Host split.** One class that feeds both pages is simpler than two: `ArrangementView` keeps the model and gets a
+   second `WebviewViewProvider` face for the Session page. `mode` and its `workspaceState` key go. `actions.want()`
+   is true while either view is visible. API: `arrangementShow(mode)` stays for the test and focuses the right view.
+4. **One clip.** New behavior, the part that needs care.
+   - A click on a filled cell (part P, section S): P plays section S from the next bar line, the other parts go on. A
+     click on the cell that plays: P stops at the next bar line. A scene button launches the row as today and clears
+     every per-part state. An empty cell of a part that plays: stops it (Live's stop button).
+   - Engine (`src/webview/main.ts`): keep `clipState: Map<chain, { at: number; to?: number }>` (`to` undefined means
+     stopped). It can only work when the song has per-part patterns (`chainPatterns.size > 0`, a song of `$name:`
+     parts). The scene launch wraps the scheduler's one pattern. A clip launch must wrap ONE part: build the stack
+     the scheduler plays from the wrapped parts, the same `queryArc` trick as `jumpPattern()` per part (`before` from
+     the part as it was, `after` from `part.early(to - at)` or silence).
+     To find out first, as a spike: where the scheduler's pattern is put together from the `$name:` parts, and
+     whether replacing it with a stack of wrapped parts keeps mute, solo, the meters and the level reports right
+     (they read `chainPatterns`). If it cannot be done cleanly, record why in the drawer and stop the step here.
+   - A section of S bars loops in the cell: `to` is the section's start and the part wraps at its length
+     (`inner.early(offset)` of a pattern restricted to the section: `.ribbon(start, length)`. To check that `ribbon`
+     exists in @strudel/core 1.2.6). Without the loop the part would walk on into the next section, which is not
+     what a clip does.
+   - State is performance state, as automation playback is: nothing is written to the code. An evaluation keeps it
+     (the wrap is applied again after each evaluation). Stop clears it.
+   - Protocol: to the engine `{ type: 'launchClip'; chain: string; section?: number }`; from it
+     `{ type: 'clipJump'; chain; state: 'queued' | 'landed' | 'stopped'; section?; at }`. The grid shows a queued cell
+     blinking amber and a playing cell with the green bar, as scenes do.
+5. **Staying in the view.** Fixed in `4416544`: a song that starts no longer brings the Faders tab to the front while
+   the Arrangement or Devices tab is visible. Add `session.visible` to that test (`src/extension/extension.ts`, in
+   `onState`).
+6. Tests: unit tests for the per-part target math beside `launchTarget` in `src/shared/arrangement.ts`. Integration:
+   `steps.arrangement` gets a clip launch on `music/examples/12-video.strudel` and reads `clipJump`.
+7. Manual checks: rewrite A5 to A8 for the Session tab, add A9 (one clip starts on the bar, the others go on), A10 (the
+   same cell stops it), A11 (a scene clears them).
 
-### Step 4: MIDI in the Rack
+### Step 4: MIDI in the Rack, and mapping a controller
 
-- The `ALL | CHAINS | MIDI` switch, the MIDI device strips and the purple cables leave the Faders view.
-- A **MIDI** button at the left of each Rack opens two choices:
-  - **MIDI out**: a port and a channel, written as `.midi('Port').midichan(n)`. The audio FX cards after it are dimmed,
-    because a part sent to MIDI makes no sound of its own. They are not commented out: Strudel ignores them already.
-  - **MIDI in**: an input port. The part's sound is played from that keyboard (or pads, on the Drum Rack card) while
-    the song plays, and Rec records what is played into the part. Open question: the maintainer asked for the part's
-    own notes to be commented out while MIDI in is on. Expected, not tested: muting the pattern in the engine for that
-    part does the same without touching the code.
-- A global **C** (map controller) button in the Devices toolbar, like the C of the code lines. While it is on, a click
-  on a knob and then a move of a hardware knob maps them; a click on a pad and then a hit on a hardware pad maps the
-  note. A knob on a plain number becomes `slider(v, min, max).knob(cc)` in the code, as Pin as slider does today. Pad
-  notes are kept per song in `strdltn.index.json` beside the macros.
+1. **Remove from the Faders view.** The `ALL | CHAINS | MIDI` switch, the device strips, `+ device`, the MIDI jacks and
+   the purple cables (`src/mixer/main.ts`, `cables.ts` kind `midi`, `mixer.css` `.view-midi`), the messages
+   `midiRoute`, `unmidi`, `midiRetune` of `FromMixer`, the API `mixerMidiRoute` and its part of `steps.macros`. The
+   `mixerView` state key goes. Record it in the drawer: "MIDI devices as strips with cables in the Faders view".
+   Keep `src/shared/midiRoutes.ts` and its tests.
+2. **MIDI button.** At the left of each Rack's head, a button `MIDI`, lit purple (`--strdltn-midi`) when the part has a
+   route. It opens a popover with two rows:
+   - **Out**: port select (the list `midiPorts` the host already has) and channel 1 to 16, `None` removes. It writes
+     with `midiRouteEdits`, `retuneEdits`, `unmidiEdits`, and `.midi("vibefm1:<id>")` targets are listed too. While a
+     part has an out route its Audio FX and Sends cards are dimmed with one line "sent to MIDI: these make no sound".
+     They are not commented out: Strudel ignores them already for a `.midi()` part (to confirm with one played test).
+   - **In**: input port select and `Off`. While on: the engine listens (`midiListen`), plays each note on with the
+     part's sound chain (the pattern of the part with its note replaced by the played note, one hap, through the same
+     path the song uses so the FX apply), and the part's own pattern is silenced (open question 2). The choice is
+     kept per song in `strdltn.index.json` under `songs`, beside the macros, because it is not code. On the Drum
+     Rack card the notes go through the pad map to sounds.
+     This is the "monitoring" that `doc/NEW_FEATURES.md` section 10 lists as not built. Latency through the host
+     bridge is not measured: measure it (note in to sound out) and write the number in `doc/ARCHITECTURE.md` before
+     calling it playable. Finger drumming needs under about 20 ms.
+3. **Map mode.** A `C` button in the Devices toolbar (and the same in the Faders toolbar), styled as the C of the code
+   lines. While on, every mappable control gets a purple outline and its mapped CC or note as a badge.
+   - Click a Rack knob, then move a hardware knob: on a slider it calls the existing `knobEdits` (writes `.knob(cc)`).
+     On a plain number it first pins it (`rackPin`, which writes `slider(v, min, max)`) and then maps it, as ONE edit.
+     Click a mapped control and press Delete: `unmapKnobEdit`.
+   - Click a Drum Rack pad, then hit a hardware pad: the note is stored in the song's entry of `strdltn.index.json`
+     (`pads: { bd: 36, sd: 40 }`), read by MIDI in and by recording (`src/shared/midiRecord.ts` uses the GM map
+     today).
+   - The 10 s learn timeout of `src/extension/knobs.ts` stays per control; the mode itself stays on until C or Esc.
+   - Faders, macro knobs and firmware knobs (`src/devices/main.ts`) follow the same rule later; start with the Rack.
+4. Tests: unit tests for "pin and map as one edit" in `src/shared/rack.test.ts`. Integration: the test already feeds
+   fake MIDI in for recording; reuse it for a map and for one monitored note.
+5. Manual checks: delete M5-2 to M5-7, rewrite M5-1 (no switch). Add checks for the MIDI popover (out, in), the dimmed
+   FX, map a knob, map a pad, play a part from a keyboard.
+
+### Order and size
+
+Build in the order 1, 2, 3, 4: each step leaves the extension working, and step 2 depends on the card layout of
+step 1. A rough size, expected and not measured: step 1 one session, step 2 two (the clip page refactor is the bulk),
+step 3 one to two (the per-part launch is the risk), step 4 two. After each step: `pnpm typecheck`,
+`pnpm test:unit`, `pnpm build`, a muted probe of the changed view with a screenshot, the docs, one commit per piece.
+The full `pnpm test:vscode` runs once at the end.
+
+### Risks
+
+- Per-part launch may not fit how the scheduler builds its pattern. It has a spike and a way out (step 3, point 4).
+- MIDI in latency through the host bridge may be too high to play.
+- The Devices panel is short for a piano roll. The overlay with a maximized panel is the answer; if the maintainer
+  finds it cramped, the fallback is the editor tab kept for the piano roll only (the third choice of 2026-11-30).
+- Wave form frames add message traffic while a song plays.
+- Light and high-contrast themes are still unchecked for every new card.

@@ -45,19 +45,15 @@ import type { TutorialHud } from '../shared/tutorial';
 import { VISUALS_VIEW, VisualsView } from './visuals';
 import { drumMachinesWith } from '../shared/generator';
 import { createApi, type StrdltnApi } from './api';
+import { identityOf, registerDiagnostics } from './diagnostics';
 
 export type { StrdltnApi };
-
-/** `git describe` of the checkout this bundle was built from. Set by scripts/build.mjs. */
-declare const __BUILD__: string;
 
 const EDITOR_VIEW_TYPE = 'strdltn.editor';
 
 export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const output = vscode.window.createOutputChannel('strdltn');
-	// Says which copy is running: the promoted one in the maintainer's own editor
-	// (extensionMode Production) or the work in progress in a development host.
-	const identity = `strdltn ${context.extension.packageJSON.version} (build ${__BUILD__}, ${vscode.ExtensionMode[context.extensionMode].toLowerCase()})`;
+	const identity = identityOf(context);
 	output.appendLine(identity);
 	const sessions = new Set<Session>();
 	const packs = new PackCache(output);
@@ -757,6 +753,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			}
 		}),
 		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(identity)),
+		registerDiagnostics(identity, output, midi, () => sessions),
 	);
 
 	watchFolders();

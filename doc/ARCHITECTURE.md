@@ -3300,6 +3300,16 @@ To see which copy a window runs: the first line of Output > `strdltn`, or the co
 "strdltn: Show version and build". It shows the version, the `git describe` of the
 build, and `production` or `development`.
 
+For a bug report from a tester: "strdltn: Diagnostics" (`src/extension/diagnostics.ts`). It writes one block to
+Output > `strdltn` and copies it: the identity, `vscode.version` and `env.appName` ("Code - OSS" for a build from
+source), the Electron, Chrome and Node versions, the OS, a Flatpak or Snap sandbox (`FLATPAK_ID`, `SNAP_NAME`), MIDI,
+and per open song whether its page loaded, the AudioContext state and whether it waits for a click. Each loaded page
+answers a `diagnose` message with its own lines through its log (`src/webview/diagnose.ts`): user agent, AudioContext
+state, sample rate and latencies, AudioWorklet, `navigator.userActivation.hasBeenActive`, visibility, sounds loaded. The
+host waits 1 s for them; the formatting is `src/shared/diagnostics.ts`. A Play sent to a page that has not loaded logs
+`play waits for the page to load`, so a page that never loads leaves a trace. Made for "Play does nothing" on Linux
+Code - OSS, where the cause is not known yet.
+
 For fast work on the work in progress: `pnpm watch`, press F5 once, and use "Developer:
 Reload Window" in the development host after a change.
 

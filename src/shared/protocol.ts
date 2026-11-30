@@ -87,6 +87,8 @@ export type ToWebview =
 	| { type: 'firmwareCache'; map: FirmwareCacheMap }
 	| { type: 'packs'; packs: PackInfo[] }
 	| { type: 'play' }
+	/** `strdltn: Diagnostics`: the page logs its browser and audio state (src/webview/diagnose.ts). */
+	| { type: 'diagnose' }
 	| { type: 'stop' }
 	| { type: 'preview'; name: string; index: number }
 	/** `bare` replaces `text` when the cursor is inside a string: the name alone, not a call. `bank` adds/updates `.bank("...")` when inserting inside `s("...")`. */

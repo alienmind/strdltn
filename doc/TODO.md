@@ -97,7 +97,7 @@ touched; `noUncheckedIndexedAccess` (599 type errors today) after that.
 | DAW-11 | **Advanced Sequencing (Phase 11), remainder**: the piano roll, step sequencer and Euclid ring are built (strdltn::Clip), and the LFO drawer on the faders (0.7.0 step 5); left: recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum velocity, Visual Breakbeat Slicer, chords/arp, groove, echo, the LFO drawer from the editor's inline slider and the Devices knobs | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
 | DAW-9 | **Performance & Automation Recording (Phase 9), remainder**: slider automation is built (0.7.0 step 4, in the song since step 8); left: code snapshots, mute/solo and deck controls, count-in, curve shapes and draw mode | Spike A1 for code snapshots. `doc/NEW_FEATURES.md` section 9 |
 | 17, 18 | **MIDI clips, remainder**: Render to `.mid` and recording into a clip are built (0.7.0 step 3); left: CCs in the file, monitoring a keyboard while recording, a metronome in the count-in, loop recording and takes as variations | `doc/NEW_FEATURES.md` section 10 |
-| DAW-5 | **MIDI in Mixer (Phase 5), remainder**: the device strips, purple cables and view switch are built (0.7.0 step 5); left: the Codespaces note in the Library's MIDI category, MIDI learn on M and S | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
+| DAW-5 | **MIDI in Mixer (Phase 5), remainder**: MIDI routing moved from the Faders view to the MIDI button of the Rack (redesign step 4); left: the Codespaces note in the Library's MIDI category, MIDI learn on M and S | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
 | DAW-6 | **One Shared Engine in the Browser (Phase 6)**: shared `AudioContext` in Browser + Web Worker scheduler (audio across editor switches, unlocks Stage dock/float) | Spikes E1, E2, E4, E5 first. `doc/NEW_FEATURES.md` section 11 |
 | DAW-7 | **Engine as a Browser Page (Phase 7)**: local/forwarded browser engine over WebSocket for Codespaces WebMIDI | Spike E3 first. `doc/NEW_FEATURES.md` section 11 |
 | 10 | **Import sample packs from file system**: drag OS files/folders, `patchbay` classification rules | Not designed. See "Importing sample packs" below |
@@ -185,9 +185,9 @@ shipped and documented in `doc/ARCHITECTURE.md`. What remains:
 
 1. **Codespaces notice in Library:** in a Codespace the MIDI category is empty and should show
    a clear note that hardware MIDI requires desktop VS Code (or `DAW-7` Browser Page Engine).
-2. **MIDI learn on mute and solo (`DAW-5`):** a knob or pad of a controller on M and S of a part. The MIDI strips,
-   purple cables and the `[ ALL | CHAINS | MIDI ]` switch of the Faders view are built ("MIDI routing" in
-   `doc/ARCHITECTURE.md`); the Faders view already says there that hardware MIDI needs desktop VS Code.
+2. **MIDI learn on mute and solo (`DAW-5`):** a knob or pad of a controller on M and S of a part. MIDI out and in
+   are set by the Rack's MIDI button ("MIDI in the Rack" in `doc/ARCHITECTURE.md`), whose menu says that hardware
+   MIDI needs desktop VS Code.
 3. **Demo `midin` lines:** optional preset/example with `midin` lines for the maintainer's MPK mini 3.
 4. **Sidebar MIDI mappings:** configure controller CCs and synth maps in the UI without hand-written
    setup code (`midimaps`, `defaultmidimap`, `midin`).

@@ -6,48 +6,8 @@ import type { ClockSnapshot } from '../shared/controls.ts';
 import { LFO_SHAPES, type Lfo, lfoExpression, lfoValue } from '../shared/lfoShape.ts';
 import type { SongPerformance } from '../shared/macros.ts';
 import { el } from '../ui/dom.ts';
+import { createKnob } from '../ui/knob.ts';
 import { closeMenu, place, post, showMenu } from './dom.ts';
-
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** The arc of a knob from the 7 o'clock end, 270 degrees in all, as the knobs of the Devices view. */
-function arc(r: number, share: number): string {
-	const start = (135 * Math.PI) / 180;
-	const end = start + (270 * Math.PI * Math.max(0.0001, Math.min(1, share))) / 180;
-	const x0 = r * Math.cos(start);
-	const y0 = r * Math.sin(start);
-	const x1 = r * Math.cos(end);
-	const y1 = r * Math.sin(end);
-	return `M ${x0} ${y0} A ${r} ${r} 0 ${end - start > Math.PI ? 1 : 0} 1 ${x1} ${y1}`;
-}
-
-function knobSvg(): { svg: SVGSVGElement; set(share: number): void } {
-	const svg = document.createElementNS(SVG, 'svg');
-	svg.setAttribute('viewBox', '-16 -16 32 32');
-	svg.setAttribute('width', '30');
-	svg.setAttribute('height', '30');
-	const track = svg.appendChild(document.createElementNS(SVG, 'path'));
-	track.classList.add('knob-track');
-	track.setAttribute('d', arc(12, 1));
-	const value = svg.appendChild(document.createElementNS(SVG, 'path'));
-	value.classList.add('knob-arc');
-	const cap = svg.appendChild(document.createElementNS(SVG, 'circle'));
-	cap.classList.add('knob-cap');
-	cap.setAttribute('r', '8');
-	const mark = svg.appendChild(document.createElementNS(SVG, 'line'));
-	mark.classList.add('knob-mark');
-	return {
-		svg,
-		set(share: number) {
-			value.setAttribute('d', arc(12, share));
-			const angle = ((135 + 270 * share) * Math.PI) / 180;
-			mark.setAttribute('x1', String(Math.cos(angle) * 3));
-			mark.setAttribute('y1', String(Math.sin(angle) * 3));
-			mark.setAttribute('x2', String(Math.cos(angle) * 7.5));
-			mark.setAttribute('y2', String(Math.sin(angle) * 7.5));
-		},
-	};
-}
 
 /** What the Macro bar needs from the rest of the page. */
 export interface MacroHost {
@@ -227,57 +187,58 @@ export class MacroBar {
 	}
 
 	private macroKnob(macro: SongPerformance['macros'][number], i: number): HTMLElement {
-		const box = el('div', `macro${macro.mappings.length ? ' used' : ''}${this.mapping === i ? ' chosen' : ''}`);
-		box.dataset.macro = String(i);
-		const knob = knobSvg();
-		knob.set(macro.value);
-		box.appendChild(knob.svg);
-		box.appendChild(el('span', 'macro-name', macro.name));
-		box.appendChild(el('span', 'macro-value tabular', macro.mappings.length ? `${Math.round(macro.value * 100)}` : '-'));
-		box.title = macro.mappings.length
-			? `${macro.name}: moves ${macro.mappings.map((m) => m.key).join(', ')}. Drag up or down (Shift: fine). Right-click to edit`
-			: `${macro.name}: no slider yet. Click Map, then click faders`;
-		let drag: { y: number; value: number; moved: boolean } | undefined;
 		let frame = 0;
 		let next = macro.value;
-		box.addEventListener('pointerdown', (event) => {
-			if (event.button !== 0) return;
-			if (this.mapping !== undefined) return this.setMapping(i);
-			box.setPointerCapture(event.pointerId);
-			drag = { y: event.clientY, value: macro.value, moved: false };
-			this.held = true;
-		});
-		box.addEventListener('pointermove', (event) => {
-			if (!drag) return;
-			const dy = drag.y - event.clientY;
-			if (Math.abs(dy) > 2) drag.moved = true;
-			next = Math.max(0, Math.min(1, drag.value + dy / (event.shiftKey ? 1500 : 150)));
-			macro.value = next;
-			knob.set(next);
-			box.querySelector('.macro-value')!.textContent = macro.mappings.length ? `${Math.round(next * 100)}` : '-';
-			if (!frame)
-				frame = requestAnimationFrame(() => {
-					frame = 0;
-					post({ type: 'macro', macro: i, value: next });
-				});
-		});
-		box.addEventListener('pointerup', () => (drag = undefined));
-		box.addEventListener('dblclick', () => post({ type: 'macro', macro: i, value: 0 }));
-		box.addEventListener('contextmenu', (event) => {
-			event.preventDefault();
-			showMenu(event.clientX, event.clientY, [
-				{ label: 'Map faders...', run: () => this.setMapping(i) },
-				{ label: 'Edit mappings and name...', run: () => this.editMappings(i, { left: event.clientX, bottom: event.clientY }) },
-				{
-					label: 'Clear mappings',
-					run: () => {
-						for (const m of macro.mappings) post({ type: 'macroEdit', macro: i, key: m.key, remove: true });
+		const knob = createKnob({
+			label: macro.name,
+			className: `macro${macro.mappings.length ? ' used' : ''}${this.mapping === i ? ' chosen' : ''}`,
+			title: macro.mappings.length
+				? `${macro.name}: moves ${macro.mappings.map((m) => m.key).join(', ')}. Drag up or down (Shift: fine). Right-click to edit`
+				: `${macro.name}: no slider yet. Click Map, then click faders`,
+			min: 0,
+			max: 1,
+			value: macro.value,
+			def: 0,
+			size: 30,
+			format: (value) => (macro.mappings.length ? `${Math.round(value * 100)}` : '-'),
+			// The host moves the sliders: one message per frame is enough, however fast the hand moves.
+			onInput: (value) => {
+				next = value;
+				macro.value = value;
+				if (!frame)
+					frame = requestAnimationFrame(() => {
+						frame = 0;
+						post({ type: 'macro', macro: i, value: next });
+					});
+			},
+			onHold: (held) => {
+				if (held) this.held = true;
+			},
+			onMenu: (event) =>
+				showMenu(event.clientX, event.clientY, [
+					{ label: 'Map faders...', run: () => this.setMapping(i) },
+					{ label: 'Edit mappings and name...', run: () => this.editMappings(i, { left: event.clientX, bottom: event.clientY }) },
+					{
+						label: 'Clear mappings',
+						run: () => {
+							for (const m of macro.mappings) post({ type: 'macroEdit', macro: i, key: m.key, remove: true });
+						},
+						disabled: !macro.mappings.length,
 					},
-					disabled: !macro.mappings.length,
-				},
-			]);
+				]),
 		});
-		return box;
+		knob.root.dataset.macro = String(i);
+		// In Map mode a click on a macro chooses it instead of turning it.
+		knob.root.addEventListener(
+			'pointerdown',
+			(event) => {
+				if (event.button !== 0 || this.mapping === undefined) return;
+				event.stopPropagation();
+				this.setMapping(i);
+			},
+			{ capture: true },
+		);
+		return knob.root;
 	}
 
 	/** The mappings of a macro: each slider's range (min above max turns it the other way), and its name. */

@@ -128,16 +128,6 @@ button:disabled { cursor: default; }
 .ring-tick { stroke: var(--vscode-foreground); stroke-width: 2; }
 .ring-needle { stroke: var(--strdltn-play); stroke-width: 1.5; stroke-linecap: round; }
 .knobs { display: flex; gap: 6px; }
-.knob-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 44px; cursor: ns-resize; outline: none; }
-.knob-cell.disabled { opacity: .45; cursor: default; }
-.knob-cell:focus-visible .knob-cap { stroke: var(--vscode-focusBorder); }
-.knob-svg { display: block; overflow: visible; }
-.knob-track { fill: none; stroke: rgba(128, 128, 128, .24); stroke-width: 3.2; stroke-linecap: round; }
-.knob-arc { fill: none; stroke: var(--track-color, var(--vscode-focusBorder)); stroke-width: 3.4; stroke-linecap: round; }
-.knob-cap { fill: var(--vscode-editor-background, #1e1e1e); stroke: rgba(128, 128, 128, .42); stroke-width: 1.2; }
-.knob-cell.dragging .knob-cap { stroke: var(--track-color); }
-.kname { font-size: 10px; color: var(--vscode-descriptionForeground); }
-.kvalue { font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; }
 .pill { font-size: 10px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(128, 128, 128, .35); color: var(--vscode-descriptionForeground); }
 .pill.on { background: var(--track-color); color: #fff; border-color: transparent; }
 

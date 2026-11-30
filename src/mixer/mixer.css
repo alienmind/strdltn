@@ -462,16 +462,9 @@ table.mappings tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
 .macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); overflow-x: auto; }
 .macro-bar:empty { display: none; }
 .macros { display: flex; gap: 4px; }
-.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 4px; cursor: ns-resize; --track-color: var(--vscode-descriptionForeground); touch-action: none; }
-.macro.used { --track-color: var(--strdltn-solo); }
-.macro.chosen { outline: 2px solid var(--strdltn-rec); outline-offset: -1px; }
-.macro svg { display: block; }
-.macro .knob-track { fill: none; stroke: rgba(128, 128, 128, .24); stroke-width: 3.2; stroke-linecap: round; }
-.macro .knob-arc { fill: none; stroke: var(--track-color); stroke-width: 3.4; stroke-linecap: round; }
-.macro .knob-cap { fill: var(--vscode-editor-background, #1e1e1e); stroke: rgba(128, 128, 128, .35); }
-.macro .knob-mark { stroke: var(--vscode-foreground); stroke-width: 1.6; stroke-linecap: round; }
-.macro-name { max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-.macro-value { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--vscode-descriptionForeground); }
+.knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 4px; cursor: ns-resize; --track-color: var(--vscode-descriptionForeground); touch-action: none; }
+.knob-cell.macro.used { --track-color: var(--strdltn-solo); }
+.knob-cell.macro.chosen { outline: 2px solid var(--strdltn-rec); outline-offset: -1px; }
 .tool.map.on { background: var(--strdltn-rec); color: #fff; border-color: transparent; }
 .bar-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); margin-right: 2px; }
 .slots { display: flex; align-items: center; gap: 3px; }

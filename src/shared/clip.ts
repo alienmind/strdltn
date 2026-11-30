@@ -5,8 +5,8 @@
 // in doc/ARCHITECTURE.md.
 //
 // Parsed with acorn, with the options of upstream's transpiler, as src/shared/chains.ts does.
-import { parse } from 'acorn';
 import { readChains, walk } from './chains.ts';
+import { type AstNode as Node, parseSong } from './ast.ts';
 
 export type ClipKind = 'melody' | 'drums';
 
@@ -68,9 +68,6 @@ export function isDrumWord(word: string): boolean {
 	const tail = base.split('_').pop() ?? '';
 	return DRUM_WORDS.has(tail);
 }
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any;
 
 interface SpineCall {
 	name: string;
@@ -146,7 +143,7 @@ export function clipKinds(code: string, model: ReturnType<typeof readChains> = r
 
 function parseCode(code: string): Node | undefined {
 	try {
-		return parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' });
+		return parseSong(code);
 	} catch {
 		return undefined;
 	}

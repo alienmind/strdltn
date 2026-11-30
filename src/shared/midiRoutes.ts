@@ -9,9 +9,7 @@
 //
 // To change the behavior, add a case to midiRoutes.test.ts first.
 import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any;
+import type { AstNode as Node } from './ast.ts';
 
 export interface MidiRoute {
 	/** The part, by its index in `readChains`. */

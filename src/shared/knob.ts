@@ -4,8 +4,8 @@
 // sound, so it plays on strudel.cc too, without knobs. Here the page reads the bindings
 // from the code and moves the slider. Both sides of the rules are in this file, with
 // tests in knob.test.ts.
-import { parse } from 'acorn';
 import { numberOf, walk } from './chains.ts';
+import { type AstNode as Node, parseSong } from './ast.ts';
 
 /** A slider with a knob on it, as written in the code. */
 export interface KnobBinding {
@@ -28,11 +28,9 @@ export const KNOB_SNIPPET =
 
 export const hasKnobSnippet = (code: string): boolean => /register\(\s*['"]knob['"]/.test(code);
 
-type Node = any;
-
 function program(code: string): Node | undefined {
 	try {
-		return parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' });
+		return parseSong(code);
 	} catch {
 		return undefined;
 	}

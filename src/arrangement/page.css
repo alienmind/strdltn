@@ -1,0 +1,10 @@
+/* The page of the Arrangement views: the panel fills the webview. The panel's own rules are in arrangement.css, all
+   under .arrangement-panel, so a page that embeds the panel keeps its own body styles. */
+html, body {
+	margin: 0;
+	padding: 0;
+	height: 100%;
+	overflow: hidden;
+	background: transparent;
+}
+#app { height: 100%; }

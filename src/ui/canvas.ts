@@ -53,13 +53,14 @@ const THEME_POLL = 2000;
 /**
  * The colors a canvas needs, read from CSS. Each name gets a hidden `<span class="probe-<name>">` in `host`, and the
  * page's stylesheet gives that class a `color` (a theme variable or a token). `changed` runs when the theme changes.
+ * `stop` ends the polling, for a view that is taken out of its page.
  */
-export function themeColors<const Name extends string>(names: readonly Name[], host: HTMLElement, changed: () => void): { readonly current: Record<Name, string> } {
+export function themeColors<const Name extends string>(names: readonly Name[], host: HTMLElement, changed: () => void): { readonly current: Record<Name, string>; stop(): void } {
 	const box = host.appendChild(el('div', 'probes'));
 	const spans = names.map((name) => [name, box.appendChild(el('span', `probe-${name}`))] as const);
 	const read = () => Object.fromEntries(spans.map(([name, span]) => [name, getComputedStyle(span).color])) as Record<Name, string>;
-	const state = { current: read() };
-	setInterval(() => {
+	const state = { current: read(), stop: () => clearInterval(timer) };
+	const timer = setInterval(() => {
 		const next = read();
 		if (JSON.stringify(next) === JSON.stringify(state.current)) return;
 		state.current = next;

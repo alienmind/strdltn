@@ -334,9 +334,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .filter-bands { display: flex; gap: 2px; }
 .filter-bands .rack-card { height: auto; gap: 0; padding: 0 2px; border-width: 0 0 0 2px; border-radius: 0; background: none; box-shadow: none; }
 .filter-bands .card-head { font-size: 10px; font-weight: 500; color: var(--vscode-descriptionForeground); }
-.filter-bands .band.highpass { border-color: var(--strdltn-hpf); }
-.filter-bands .band.bandpass { border-color: var(--strdltn-bpf); }
-.filter-bands .band.lowpass { border-color: var(--track-color, var(--strdltn-solo)); }
+.filter-bands .band.hpf { border-color: var(--strdltn-hpf); }
+.filter-bands .band.bpf { border-color: var(--strdltn-bpf); }
+.filter-bands .band.lpf { border-color: var(--track-color, var(--strdltn-solo)); }
 .curve-box { position: relative; width: 180px; flex: none; }
 .filter-curve {
 	position: absolute;

@@ -6,10 +6,11 @@
 import { type Edits, readChains } from './chains.ts';
 import { hasKnobSnippet, KNOB_SNIPPET, knobEdits, snippetPlace } from './knob.ts';
 import { sortEdits } from './marks.ts';
-import { rackPinEdits, readRack } from './rack.ts';
+import { rackPinEdits } from './rack/edits.ts';
+import { readRack, type Signatures } from './rack/read.ts';
 
-export function rackMapEdits(code: string, chain: number, cardId: string, name: string, cc: number): Edits {
-	const rack = readRack(code, chain);
+export function rackMapEdits(code: string, chain: number, cardId: string, name: string, cc: number, signatures: Signatures = []): Edits {
+	const rack = readRack(code, chain, signatures);
 	const param = rack?.cards.find((c) => c.id === cardId)?.params.find((p) => p.name === name);
 	if (!rack || !param) return { refused: `No ${name} on ${cardId}` };
 	if (param.kind === 'slider' && param.slider !== undefined) {
@@ -18,7 +19,7 @@ export function rackMapEdits(code: string, chain: number, cardId: string, name: 
 		const edits = from === undefined ? undefined : knobEdits(code, from, cc);
 		return edits ? { edits } : { refused: 'The slider was not found in the code' };
 	}
-	const pin = rackPinEdits(code, chain, cardId, name);
+	const pin = rackPinEdits(code, chain, cardId, name, signatures);
 	if ('refused' in pin) return pin;
 	const edits = pin.edits.map((edit) => ({ ...edit, insert: edit.insert.replace(/(slider\([^()]*\))(\)?)$/, `$1.knob(${cc})$2`) }));
 	if (!hasKnobSnippet(code)) edits.push({ from: snippetPlace(code), to: snippetPlace(code), insert: KNOB_SNIPPET });

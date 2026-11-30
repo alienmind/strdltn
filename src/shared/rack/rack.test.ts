@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Edits } from './chains.ts';
-import { readChains } from './chains.ts';
-import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits, readRack } from './rack.ts';
+import type { Edits } from '../chains.ts';
+import { readChains } from '../chains.ts';
+import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from './edits.ts';
+import { readRack } from './read.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -17,10 +18,10 @@ test('cards go pattern FX, source, audio FX in superdough order, then sends', ()
 	const rack = readRack(lead, 0)!;
 	assert.deepEqual(
 		rack.cards.map((c) => c.id),
-		['p0', 'source', 'src0', 'lowpass', 'delay', 'room'],
+		['p0', 'source', 'src0', 'lpf', 'delay', 'room'],
 	);
 	assert.equal(rack.name, 'lead');
-	const lowpass = rack.cards.find((c) => c.kind === 'lowpass')!;
+	const lowpass = rack.cards.find((c) => c.kind === 'lpf')!;
 	assert.deepEqual(
 		lowpass.params.map((p) => [p.name, p.kind, p.value]),
 		[
@@ -37,7 +38,7 @@ test('cards go pattern FX, source, audio FX in superdough order, then sends', ()
 	]);
 	// Code order does not matter for audio FX: written backwards, the same order.
 	const backwards = readRack('$a: s("bd").room(.5).delay(.2).crush(4).lpf(500)\n', 0)!;
-	assert.deepEqual(backwards.cards.map((c) => c.kind), ['source', 'lowpass', 'crush', 'delay', 'room']);
+	assert.deepEqual(backwards.cards.map((c) => c.kind), ['source', 'lpf', 'crush', 'delay', 'room']);
 	assert.deepEqual(rack.filter, { bands: [{ type: 'lowpass', freq: 800, q: 4 }], slope: '12db' });
 });
 
@@ -46,10 +47,10 @@ test('each call of the Source is its own card, in the order of the code, before 
 	const rack = readRack(pad, 0)!;
 	assert.deepEqual(
 		rack.cards.map((c) => [c.id, c.title]),
-		[['p0', 'slow'], ['source', 'chord'], ['src0', 'voicing'], ['src1', 's'], ['src2', 'octave'], ['amp', 'Amp Envelope']],
+		[['p0', 'slow'], ['source', 'chord'], ['src0', 'voicing'], ['src1', 's'], ['src2', 'octave'], ['adsr', 'Amp Envelope']],
 	);
 	assert.equal(rack.cards.find((c) => c.kind === 's')!.params[0].text, '"vibefm1:obervave"');
-	assert.ok(rack.cards.filter((c) => c.section === 'source' && c.kind !== 'amp').every((c) => !c.bypassable));
+	assert.ok(rack.cards.filter((c) => c.section === 'source' && c.kind !== 'adsr').every((c) => !c.bypassable));
 	assert.equal(apply(pad, rackValueEdits(pad, 0, [{ card: 'src2', param: 'octave', value: 4 }])), pad.replace('.octave(3)', '.octave(4)'));
 });
 
@@ -60,7 +61,7 @@ test('aliases and related calls make one card; the later of two calls wins', () 
 		['dist', 'dist', 2],
 		['distvol', 'distvol', 0.3],
 	]);
-	const lowpass = rack.cards.find((c) => c.kind === 'lowpass')!;
+	const lowpass = rack.cards.find((c) => c.kind === 'lpf')!;
 	assert.equal(lowpass.calls.length, 3);
 	assert.equal(lowpass.params.find((p) => p.name === 'lpf')?.value, 900);
 	assert.equal(lowpass.params.find((p) => p.name === 'lpq')?.call, 'resonance');
@@ -72,13 +73,13 @@ test('sliders, constants and modulated values', () => {
 	const model = readChains(song);
 	assert.ok(!('error' in model));
 	const rack = readRack(song, 0)!;
-	const lp = rack.cards.find((c) => c.kind === 'lowpass')!;
+	const lp = rack.cards.find((c) => c.kind === 'lpf')!;
 	assert.deepEqual(lp.params.slice(0, 2).map((p) => [p.kind, p.slider, p.value, p.min, p.max]), [
 		['slider', 0, 1200, 200, 4000],
 		['slider', 1, 3, 0, 20],
 	]);
 	assert.equal(rack.cards.find((c) => c.kind === 'room')!.params[0].kind, 'modulated');
-	const hp = rack.cards.find((c) => c.kind === 'highpass')!.params[0];
+	const hp = rack.cards.find((c) => c.kind === 'hpf')!.params[0];
 	assert.equal(hp.kind, 'modulated');
 	// The curve draws a modulated cutoff between its values, with a ghost at each.
 	const band = rack.filter!.bands.find((b) => b.type === 'highpass')!;
@@ -87,29 +88,29 @@ test('sliders, constants and modulated values', () => {
 	assert.equal(Math.round(band.freq), 200);
 	// A modulated value is refused, a slider's number is written in its call.
 	assert.ok('refused' in rackValueEdits(song, 0, [{ card: 'room', param: 'room', value: 0.2 }]));
-	assert.equal(apply(song, rackValueEdits(song, 0, [{ card: 'lowpass', param: 'lpq', value: 5 }])), song.replace('slider(3, 0, 20)', 'slider(5, 0, 20)'));
+	assert.equal(apply(song, rackValueEdits(song, 0, [{ card: 'lpf', param: 'lpq', value: 5 }])), song.replace('slider(3, 0, 20)', 'slider(5, 0, 20)'));
 	// An envelope puts a ghost where it opens the filter to.
 	assert.deepEqual(readRack('$a: s("saw").lpf(500).lpenv(2)\n', 0)!.filter!.bands[0].ghosts, [2000]);
 });
 
 test('a knob on a literal writes the number, in its quotes, or adds the call', () => {
-	assert.equal(apply(lead, rackValueEdits(lead, 0, [{ card: 'lowpass', param: 'lpf', value: 1234.4 }])), lead.replace('lpf(800)', 'lpf(1234)'));
+	assert.equal(apply(lead, rackValueEdits(lead, 0, [{ card: 'lpf', param: 'lpf', value: 1234.4 }])), lead.replace('lpf(800)', 'lpf(1234)'));
 	assert.equal(apply(lead, rackValueEdits(lead, 0, [{ card: 'delay', param: 'delayfeedback', value: 0.5 }])), lead.replace('.delaytime(.25)', '.delaytime(.25).delayfeedback(0.5)'));
 	const quoted = '$a: s("bd").lpf("800")\n';
-	assert.equal(apply(quoted, rackValueEdits(quoted, 0, [{ card: 'lowpass', param: 'lpf', value: 600 }])), '$a: s("bd").lpf("600")\n');
+	assert.equal(apply(quoted, rackValueEdits(quoted, 0, [{ card: 'lpf', param: 'lpf', value: 600 }])), '$a: s("bd").lpf("600")\n');
 	// The filter curve's drag writes cutoff and Q as one edit.
-	assert.equal(apply(lead, rackValueEdits(lead, 0, [{ card: 'lowpass', param: 'lpf', value: 2000 }, { card: 'lowpass', param: 'lpq', value: 8 }])), lead.replace('lpf(800).lpq(4)', 'lpf(2000).lpq(8)'));
+	assert.equal(apply(lead, rackValueEdits(lead, 0, [{ card: 'lpf', param: 'lpf', value: 2000 }, { card: 'lpf', param: 'lpq', value: 8 }])), lead.replace('lpf(800).lpq(4)', 'lpf(2000).lpq(8)'));
 	assert.equal(formatRackValue({ min: 0, max: 1 }, 0.30000000004), '0.3');
 	assert.equal(formatRackValue({ min: 20, max: 20000, step: 1 }, 799.6), '800');
 });
 
 test('Pin as slider turns a literal into a slider, a missing knob into a call with one', () => {
-	assert.equal(apply(lead, rackPinEdits(lead, 0, 'lowpass', 'lpf')), lead.replace('lpf(800)', 'lpf(slider(800, 20, 20000, 1))'));
+	assert.equal(apply(lead, rackPinEdits(lead, 0, 'lpf', 'lpf')), lead.replace('lpf(800)', 'lpf(slider(800, 20, 20000, 1))'));
 	assert.equal(apply(lead, rackPinEdits(lead, 0, 'delay', 'delay')), lead.replace('delay(.4)', 'delay(slider(0.4, 0, 1))'));
 	assert.equal(apply(lead, rackPinEdits(lead, 0, 'delay', 'delayfeedback')), lead.replace('.delaytime(.25)', '.delaytime(.25).delayfeedback(slider(0.4, 0, 0.98))'));
-	const pinned = apply(lead, rackPinEdits(lead, 0, 'lowpass', 'lpq'));
+	const pinned = apply(lead, rackPinEdits(lead, 0, 'lpf', 'lpq'));
 	const rack = readRack(pinned, 0)!;
-	assert.equal(rack.cards.find((c) => c.kind === 'lowpass')!.params[1].kind, 'slider');
+	assert.equal(rack.cards.find((c) => c.kind === 'lpf')!.params[1].kind, 'slider');
 });
 
 test('bypass wraps the card in a block comment and back, and the comment reads as a bypassed card', () => {
@@ -154,12 +155,12 @@ test('a reorder of pattern FX moves their calls and leaves the rest', () => {
 
 test('Add effect appends the card with its defaults, once for audio FX', () => {
 	assert.equal(apply(lead, rackAddEdits(lead, 0, 'distort')), lead.replace('.delaytime(.25)', '.delaytime(.25).dist(2).distvol(.4)'));
-	assert.ok('refused' in rackAddEdits(lead, 0, 'lowpass'));
-	assert.equal(apply(lead, rackAddEdits(lead, 0, 'highpass', { hpf: 90.4 })), lead.replace('.delaytime(.25)', '.delaytime(.25).hpf(90).hpq(1)'));
+	assert.ok('refused' in rackAddEdits(lead, 0, 'lpf'));
+	assert.equal(apply(lead, rackAddEdits(lead, 0, 'hpf', { hpf: 90.4 })), lead.replace('.delaytime(.25)', '.delaytime(.25).hpf(90).hpq(1)'));
 	assert.equal(apply(lead, rackAddEdits(lead, 0, 'rev')), lead.replace('.delaytime(.25)', '.delaytime(.25).rev()'));
 	const rack = readRack(lead, 0)!;
-	assert.ok(!rack.addable.some((a) => a.kind === 'lowpass'));
-	assert.ok(rack.addable.some((a) => a.kind === 'highpass'));
+	assert.ok(!rack.addable.some((a) => a.kind === 'lpf'));
+	assert.ok(rack.addable.some((a) => a.kind === 'hpf'));
 });
 
 test('the slope pill writes ftype in place or at the end', () => {

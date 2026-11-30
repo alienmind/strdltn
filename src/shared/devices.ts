@@ -2,7 +2,7 @@
 // Devices view in the bottom panel. A firmware runs in the engine's AudioWorklet; the view is another webview, so
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
 import type { FilterSlope } from './filterCurve.ts';
-import type { Rack, RackChange } from './rack.ts';
+import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
 
 /** A parameter a firmware declared with vibe_params (vibe_wasm_param_info). */

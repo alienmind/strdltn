@@ -8,7 +8,7 @@
 // curve can be seen.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
 import type { FilterSlope } from '../shared/filterCurve.ts';
-import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rack.ts';
+import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rack/types.ts';
 import { el } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 import { closeMenu, type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
@@ -21,7 +21,7 @@ import { ScopeView } from './scope.ts';
 /** The sections of the Rack, left to right; `notes` holds the generator cards, what the part plays. */
 type Section = RackSection | 'notes';
 const SECTION_TITLES: Record<Section, string> = { notes: 'Notes', pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
-const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
+const FILTER_KINDS = new Set(['lpf', 'hpf', 'bpf', 'ftype']);
 /** A plain number written this long after the last wheel notch: one edit for a burst of notches. */
 const WHEEL_PAUSE = 150;
 

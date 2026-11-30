@@ -18,7 +18,7 @@ export const VISUALS_VIEW = 'strdltn.visuals';
 /**
  * strdltn::Visuals, in the panel next to the Mixer and Devices: the stage of the native
  * editor (its visuals, widgets and engine) plays here. It used to open as an editor tab in a
- * group split off under the code, which the maintainer found out of place (2026-11-29). One
+ * group split off under the code, which was out of place. One
  * view, so one stage at a time: the stage of another file takes the view over, and the one
  * before stops.
  */

@@ -115,7 +115,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		}
 		// `inList`: the node sits in a list. An `arrange()` there is a value that changes over the song (a filter
 		// sweep in a list of values, as `PAD_CUTOFF` in demo.strudel), not the song's sections: the Transport bar
-		// showed the demo as three sections called 300, S2 and 2400 (integration test, 2026-11-29).
+		// showed the demo as three sections called 300, S2 and 2400 (seen in the integration test).
 		const visit = (node: AnyNode, inList = false) => {
 			if (!node || typeof node !== 'object') return;
 			if (!inList && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {

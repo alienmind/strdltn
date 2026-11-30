@@ -16,7 +16,7 @@ export function uniqueTrackName(taken: Iterable<string>, base = NEW_TRACK): stri
 
 /**
  * A new track plays something at once: a header the Browser reads (`@title`), a tempo and one kick. An empty file
- * would play silence and say nothing about how a song is written (decided by the lead on 2026-11-30).
+ * would play silence and say nothing about how a song is written.
  */
 export function starterTrack(title: string): string {
 	return [`// @title ${title}`, '// @by', '', 'setcpm(120/4)', '', '$kick: s("bd*4")', ''].join('\n');

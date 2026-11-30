@@ -23,7 +23,7 @@ export async function run(): Promise<void> {
 		const api = await extension.activate();
 		result.identity = api.identity;
 		// The side bar shows [str]dltn's Browser, not the Explorer a new window opens with: the pictures
-		// and the video show our views (the maintainer, 2026-11-29). The focus goes back to the editors.
+		// and the video show our views. The focus goes back to the editors.
 		await vscode.commands.executeCommand('strdltn.browser.focus');
 		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 		const folder = vscode.workspace.workspaceFolders![0].uri;
@@ -157,7 +157,7 @@ export async function run(): Promise<void> {
 				const typed = ' and more words typed slowly here';
 				const fromHost = '// a line from the host\n';
 				// VS Code may refuse the edit while the document moves under it (`applyEdit` gives
-				// false, seen once in 8 runs on 2026-11-21); then only the typed text is expected.
+				// false, seen once in 8 runs); then only the typed text is expected.
 				let hostEditTaken = false;
 				cases.typingWhileTheHostEdits = await typingCase(
 					uri,
@@ -202,7 +202,7 @@ export async function run(): Promise<void> {
 				const vol = (await textLf(uri)).indexOf('VOL =');
 				cases.undo = await typingCase(uri, [{ click: vol }, { type: 'zz' }, { wait: 300 }, { key: 'z', ctrl: true }], (before) => before);
 				// Clicks in demo.strudel while it plays with its full page visuals (Hydra, scopes,
-				// the piano roll), the closest to how the maintainer works. Nothing is typed: only
+				// the piano roll), the closest to real use. Nothing is typed: only
 				// where the cursor goes.
 				if (eol !== '\n') return cases;
 				const demoNow = await text(demo);
@@ -524,7 +524,7 @@ export async function run(): Promise<void> {
 			save();
 		}
 
-		// 2a3e. The line's effects reach a firmware's stream (decision 14, src/webview/streamBus.ts). Before the bus,
+		// 2a3e. The line's effects reach a firmware's stream (src/webview/streamBus.ts). Before the bus,
 		// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on OBERVAVE's pad in example 07 (a held chord, so
 		// it is loud all the time; the bass is sparse and ducked) must silence its meter while the rest plays. The
 		// loudest reading over 3 s of every meter is recorded, to tell a missing meter from silence.
@@ -676,7 +676,7 @@ export async function run(): Promise<void> {
 				await shot('session-landed');
 
 				// One cell: the first part loops scene 1 from the next bar, the others follow the song; the same cell stops
-				// it; a scene launch clears the launches (step 3 of the redesign of 2026-11-30).
+				// it; a scene launch clears the launches.
 				api.arrangementMessage({ type: 'launchClip', chain: 0, section: 1 });
 				const launched = await until(() => api.arrangement().launches.some((l) => l.section === 1), 5000);
 				const launchedState = await api.arrangementShow('session');
@@ -1452,8 +1452,8 @@ export async function run(): Promise<void> {
 				}
 				await shot('rack');
 
-				// Every Rack ends on a live scope, and a selection over both parts shows a Rack for each (step 1 of the
-				// redesign of 2026-11-30). Then back to $lead alone for the writes.
+				// Every Rack ends on a live scope, and a selection over both parts shows a Rack for each.
+				// Then back to $lead alone for the writes.
 				results.scope = { drawn: await until(() => (api.rackPage()?.scopeFrames ?? 0) > 0, 6000), frames: api.rackPage()?.scopeFrames };
 				const whole = await textLf(file);
 				const both = await api.rackSelectRange(file.toString(), whole.indexOf('$lead'), whole.indexOf('$grp') + 4);
@@ -1505,8 +1505,8 @@ export async function run(): Promise<void> {
 
 		// 2a4. Clicking and typing in the Strudel editor with real input, while a song plays.
 		// Each case says where the click put the cursor, whether the document is the text
-		// we expected, and whether the editor holds the same text as the document. The
-		// maintainer saw text corrupted and clicks that did not move the cursor.
+		// we expected, and whether the editor holds the same text as the document. Text
+		// was seen corrupted, and clicks that did not move the cursor.
 		steps.typing = await typingCases('\n');
 		steps.typingCrlf = await typingCases('\r\n');
 		save();
@@ -1548,7 +1548,7 @@ export async function run(): Promise<void> {
 		steps.browserAll = await api.browserShow({ ...everything, category: 'all' });
 		await sleep(800);
 		await shot('browser');
-		// A group picked in the Library tree: Contents shows that subset alone (the maintainer, 2026-11-25).
+		// A group picked in the Library tree: Contents shows that subset alone.
 		steps.browserSongs = await api.browserShow({ ...everything, category: 'songs', group: 'examples' });
 		await sleep(800);
 		await shot('files-view');
@@ -1818,7 +1818,7 @@ export async function run(): Promise<void> {
 
 		// 7a. A song that loads a pack from GitHub: its sounds are listed before it has
 		// played, and the pack is copied into the cache of the workspace.
-		// A song of our own that loads someone's pack (the examples by other people were removed on 2026-11-29).
+		// A song of our own that loads someone's pack (the examples by other people were removed).
 		const coastline = vscode.Uri.joinPath(folder, 'zz-pack-crate.strudel');
 		if (!quick) {
 		await vscode.workspace.fs.writeFile(coastline, new TextEncoder().encode(`samples('github:eddyflux/crate')

@@ -2,7 +2,7 @@
 // (github.com/joakimeriksson/fm1-emu, MIT). Built on its own into dist/fm1-worklet.js.
 // @credits Joakim Eriksson (fm1-emu)
 //
-// Real-time audio thread safety rules (measured 2026-11-26):
+// Real-time audio thread safety rules (measured):
 // - Never run a 500ms blocking boot slice inside process() on Chromium's audio thread: slice boot across quanta.
 // - Always sanitize outputs (no NaN/Infinity into superdough's summingNode/filters/reverb).
 // - Trip an automatic overload circuit breaker if a heavy firmware (like SHRUB at 0.76x real time) repeatedly

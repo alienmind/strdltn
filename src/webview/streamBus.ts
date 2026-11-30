@@ -1,4 +1,4 @@
-// The effects of a line on a firmware's sound (decision 14, 2026-11-29). A firmware plays one
+// The effects of a line on a firmware's sound. A firmware plays one
 // continuous stream per id and orbit, not a voice per note, so superdough's per-note chain never
 // sees it: `.lpf()`, `.room()` or `.gain()` on a `vibefm1` or `fm1` line did nothing. Each copy
 // gets one persistent chain instead, as superdough's `djf` is one per orbit:

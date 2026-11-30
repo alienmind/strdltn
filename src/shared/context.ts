@@ -238,7 +238,7 @@ export function insideString(code: string, position: number): boolean {
 
 /**
  * An argument form of an insert: inside the empty parentheses of one of `calls`, `.midi(|)`, the click types `text`
- * (`'M-VAVE FM-1'`) and not the whole call, which gave `.midi(.midi('M-VAVE FM-1'))` (the maintainer, 2026-11-22).
+ * (`'M-VAVE FM-1'`) and not the whole call, which gave `.midi(.midi('M-VAVE FM-1'))`.
  */
 export interface InsertArgument {
 	calls: string[];

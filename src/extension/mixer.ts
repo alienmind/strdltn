@@ -446,8 +446,8 @@ export class MixerView implements Surface {
 	private readonly writeTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 	/**
-	 * M or S clicked: the label of the chain gets or loses `_` or `S` (decision 5 of
-	 * doc/DAW-PLAN.md). G clicked: the chain gets or loses its `.gain(slider(...))`. Read from the text as it is now, written into the document, which
+	 * M or S clicked: the label of the chain gets or loses `_` or `S`, in upstream's
+	 * own syntax. G clicked: the chain gets or loses its `.gain(slider(...))`. Read from the text as it is now, written into the document, which
 	 * the editor follows like any edit from outside. A song that plays is evaluated again
 	 * at once, as Live mutes at once.
 	 */
@@ -508,7 +508,7 @@ export class MixerView implements Surface {
 	/**
 	 * A slider moved live (a drag in the editor, a knob). The model is read again only 300 ms
 	 * after the last change of the text, and a turning knob writes every 150 ms, so without
-	 * this the fader waited until the knob stopped (seen by the maintainer on 2026-11-22).
+	 * this the fader waited until the knob stopped.
 	 */
 	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
 		if (document !== this.document) return;

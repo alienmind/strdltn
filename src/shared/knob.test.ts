@@ -85,7 +85,7 @@ test('pickup: a slider moved by something else drops the knob until it catches u
 });
 
 test('pickup: a slider value that lags behind the knob does not make it let go', () => {
-	// The page reads the slider a few steps late during a fast turn (2026-11-22).
+	// The page reads the slider a few steps late during a fast turn.
 	let state: Pickup = { engaged: false };
 	const written: number[] = [];
 	for (let cc = 109; cc <= 127; cc++) {

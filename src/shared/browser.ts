@@ -32,7 +32,7 @@ export interface BrowserPanes {
 
 /**
  * Where an item is picked: the Library tree or the Reference tree. Both are panes of the one Browser view
- * (`strdltn.browser`), under Controls and around Contents. They were three views of their own until 2026-11-25; see
+ * (`strdltn.browser`), under Controls and around Contents. They were once three views of their own; see
  * "Three views of the Browser" in the drawer of failed ideas. `results` is the Contents pane, where the old Results
  * view stood; the host still names it so.
  */

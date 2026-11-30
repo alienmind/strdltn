@@ -65,7 +65,7 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	) {
 		// The owning chain (its name and color in the header) is matched when the list is sent. A chain
 		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
-		// name (integration test, 2026-11-29): the list goes again a moment after the song's text changes.
+		// name: the list goes again a moment after the song's text changes.
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (!event.contentChanges.length || ![...this.lists.keys()].some((session) => session.document === event.document)) return;
@@ -130,7 +130,7 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	/**
 	 * "Insert slider" on a knob: `const <NAME> = slider(...)` above the part that plays the copy and `.vp("<id>", <NAME>)`
 	 * on it, one WorkspaceEdit (one undo step), then the song is evaluated again where it plays. The code changes only
-	 * here and in "Copy .vp(...)": a turned knob changes the sound only (the maintainer, 2026-11-29).
+	 * here and in "Copy .vp(...)": a turned knob changes the sound only.
 	 */
 	async insertSlider(engine: string, key: string, index: number, value: number): Promise<{ name: string; line: string } | { error: string }> {
 		const session = this.session(engine);

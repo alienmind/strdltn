@@ -120,7 +120,7 @@ function sayOnce(message: string): void {
 function nameOf(value: unknown): unknown {
 	if (!isPattern(value)) return value;
 	// Mini-notation reads `a:b` as a list: "vibefm1:obervave" comes as ['vibefm1', 'obervave'] and is joined back with
-	// the colon (integration test of 2026-11-30: the documented `.midi("vibefm1:obervave")` was refused).
+	// the colon (without it the integration test saw the documented `.midi("vibefm1:obervave")` was refused).
 	const plain = (w: unknown) => typeof w === 'string' || typeof w === 'number';
 	const words = (value as any).firstCycle().map((hap: any) => (Array.isArray(hap.value) && hap.value.every(plain) ? hap.value.join(':') : hap.value));
 	return words.length && words.every(plain) ? words.join(' ') : undefined;
@@ -198,7 +198,7 @@ export function onControlChange(listener: (cc: number, value: number) => void): 
 
 /**
  * Listens to every MIDI input, for knobs: a song maps a knob by its CC alone, whatever
- * controller sends it (the maintainer, 2026-11-22). Rejects off desktop or with no host.
+ * controller sends it. Rejects off desktop or with no host.
  */
 export async function listenEverywhere(): Promise<number> {
 	const list = await portList();

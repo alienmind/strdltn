@@ -92,7 +92,7 @@ function openKnobMenu(event: MouseEvent, knob: ParamKnob, device: { engine: stri
 	const vp = formatVpSnippet(knob.param, knob.control.value);
 	showMenu(event.clientX, event.clientY, [
 		{ label: `Copy ${vp}`, run: () => post({ type: 'copyText', text: vp }) },
-		// The code changes only through these two: a turned knob changes the sound only (the maintainer, 2026-11-29).
+		// The code changes only through these two: a turned knob changes the sound only.
 		// Insert slider writes `const <NAME> = slider(...)` above the part that plays this device and `.vp("<id>", <NAME>)` on it.
 		{ label: 'Insert slider', run: () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.control.value }) },
 		'separator',

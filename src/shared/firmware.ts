@@ -119,7 +119,7 @@ const NOTES = 'c2 eb2 g2 bb2';
 /**
  * What insert at the cursor types for a firmware: a line that plays it, and the bare name for inside a string.
  * The line starts with `$:`: without it, only the last bare pattern of a song plays, so a second instrument would be
- * silent (found in the hand test, 2026-11-24). No `.progNum()`: what a program number means differs per firmware, and a
+ * silent (found in a hand test). No `.progNum()`: what a program number means differs per firmware, and a
  * program change reloads a sound.
  */
 export function firmwareCode(id: string, runtime: FirmwareRuntime = 'vibe'): { code: string; name: string } {
@@ -351,7 +351,7 @@ export function parseRepoPayload(repo: FirmwareRepo, json?: unknown): HubFirmwar
 }
 
 /**
- * Reads the Playground's `index.json` (fields measured on 2026-11-22, ARCHITECTURE "The hub's catalogs"). Leniently:
+ * Reads the Playground's `index.json` (fields as measured, ARCHITECTURE "The hub's catalogs"). Leniently:
  * an entry without an id or a `.wasm` is left out, and unknown fields are ignored.
  */
 export function parseHubIndex(json: unknown, base = HUB_INDEX, repo = 'The Firmware Hub'): HubFirmware[] {
@@ -418,7 +418,7 @@ export function parseHubCatalog(json: unknown, base = HUB_CATALOG, repo = 'The F
 		const cheat = text(e.cheat);
 		const editor = text(e.editor);
 		// The picture the hub shows. The address guessed from the id (`img/w160/<id>.webp`) is a 404 for
-		// many firmwares (a22, abyss, adrift on 2026-11-29), and their rows stayed without a picture.
+		// many firmwares (a22, abyss, adrift), and their rows stayed without a picture.
 		const card = text(e.card);
 		let imageUrl: string | undefined;
 		try {

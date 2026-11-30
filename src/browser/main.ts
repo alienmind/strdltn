@@ -109,7 +109,7 @@ const record = (options?: { replace?: boolean }) => {
 const DEFAULT_SPLIT_RATIO = 0.42;
 /** Below this sidebar width (px), collapse two-column split back to stacked accordion. */
 // Two columns only where both can show names: at 280 px a 300 px side bar (VS Code's
-// default) split, and the Library cut every name to "So..." and "Dr..." (UX review, 2026-11-29).
+// default) split, and the Library cut every name to "So..." and "Dr...".
 const SPLIT_MIN_WIDTH = 440;
 let splitRatio = typeof saved?.splitRatio === 'number' ? Math.max(0.25, Math.min(0.65, saved.splitRatio)) : DEFAULT_SPLIT_RATIO;
 let isSplit = false;
@@ -252,7 +252,7 @@ const swapButton = searchbar.insertBefore(button('swap', 'Hot-swap the sound und
 // The colors and the Built-in button, right under the search: they filter like it does.
 const colorbar = controlsPane.body.appendChild(el('div', 'colorbar'));
 // The tags picked in the Filter popup, as pills under the colors: only these stay on screen
-// (the maintainer, 2026-11-29: every tag group over Results was too much).
+// (every tag group over Results was too much).
 const activeTags = controlsPane.body.appendChild(el('div', 'active-tags'));
 // The Filter popup: every tag group of what the other filters leave. Opened from the colorbar.
 const filterPop = controlsPane.body.appendChild(el('div', 'filter-pop'));
@@ -278,14 +278,13 @@ resultsBox.tabIndex = 0;
 const spacer = resultsBox.appendChild(el('div', 'spacer'));
 const details = contentsPane.body.appendChild(el('div', 'details'));
 const referenceNav = referencePane.body.appendChild(el('div', 'nav'));
-// The user manual of the latest release, under the Reference: it is reference too (the maintainer,
-// 2026-11-29; it sat at the foot of the Library before).
+// The user manual of the latest release, under the Reference: it is reference too.
 const manual = referencePane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
 manual.title = 'Opens the user manual of the latest release in your browser';
 manual.addEventListener('click', () => post({ type: 'openManual' }));
 
 /**
- * The fold rules the maintainer asked for (2026-11-25 and 2026-11-26). Controls stays open unless folded by its own
+ * The fold rules. Controls stays open unless folded by its own
  * header. Opening Reference folds Library and Contents so Reference gets the height.
  */
 function togglePane(id: Pane): void {
@@ -831,8 +830,7 @@ function drawResultbar(): void {
 }
 
 /**
- * Contents: a flat list, in the order of the groups the trees show, with no headings: the groups are in the trees now
- * (the maintainer, 2026-11-25).
+ * Contents: a flat list, in the order of the groups the trees show, with no headings: the groups are in the trees.
  */
 function buildRows(): void {
 	// The hot-swap's list keeps the host's order: Up and Down step through it as the host does.
@@ -1010,7 +1008,7 @@ function drawRow(row: Row, index: number): HTMLElement {
 		if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
 		else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
 		// Colors and tags have their own button: a right click or the keys 1 to 7 were the
-		// only ways in, and the maintainer found no way to put a sound in a collection.
+		// only ways in, and there was no visible way to put a sound in a collection.
 		actions.appendChild(
 			button('tag', 'Colors and tags', (event) => {
 				if (!selection.has(key)) select(index, false, false);
@@ -1250,8 +1248,7 @@ function playRow(row: Row): void {
 
 /**
  * A double click: a song or a snippet opens its file, anything else is what Enter does.
- * Enter still types a snippet, so the keyboard keeps a way to insert one (the maintainer,
- * 2026-11-22, item 12 of doc/TODO.md).
+ * Enter still types a snippet, so the keyboard keeps a way to insert one.
  */
 function openRow(row: Row | undefined): void {
 	// A double click in the hot-swap's list keeps that sound (the first click picked it), as Enter does.
@@ -1390,7 +1387,7 @@ function menuFor(row: Row): MenuEntry[] {
 	}
 	if (item.kind === 'firmware' && item.editorUrl) entries.push({ label: 'Open synth editor', run: () => post({ type: 'openEditor', id: item.id }) });
 	if (renamable(item)) {
-		// The Explorer's menu for a song or a snippet file: decided by the lead on 2026-11-30 (both Reveal entries).
+		// The Explorer's menu for a song or a snippet file, with both Reveal entries.
 		entries.push(
 			'separator',
 			{ label: 'Rename... (F2)', run: () => startRename(item.id) },

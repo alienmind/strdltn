@@ -105,6 +105,9 @@ export interface RackPageState {
 	scopeFrames: number;
 }
 
+/** The three states of a firmware panel's fold arrow, in the order it goes through them. */
+export type PanelFold = 'open' | 'knobs' | 'slice';
+
 export type FromDevices =
 	| { type: 'ready' }
 	| ({ type: 'request'; engine: string } & DeviceRequest)
@@ -119,7 +122,8 @@ export type FromDevices =
 	 * `.vp("<id>", <NAME>)` on it, in one undo step.
 	 */
 	| { type: 'insertSlider'; engine: string; key: string; index: number; value: number }
-	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[]; rack?: RackPageState; racks?: number }
+	/** `open`: the screen draws. `fold`: the panel open (screen and knobs), its knobs only, or a slice with its name. */
+	| { type: 'state'; panels: { key: string; open: boolean; fold: PanelFold; frames: number; where: string; color?: string }[]; rack?: RackPageState; racks?: number }
 	/** A Rack knob turned (`move`) or let go (`end`). A slider moves live on `move`; a plain number is written on `end`. */
 	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end'; chain?: number }
 	| { type: 'rackPin'; card: string; param: string; chain?: number }

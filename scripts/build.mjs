@@ -1,4 +1,4 @@
-// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is part of the Devices view), the firmware screen popup, and the firmware worklet (browser).
+// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is a popup of the editor's webview), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

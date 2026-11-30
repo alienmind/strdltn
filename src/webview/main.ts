@@ -25,7 +25,6 @@ import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, t
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
-import { readChains } from '../shared/chains';
 import { spectrumBins } from '../shared/filterCurve';
 import { scopeWave } from '../shared/scope';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
@@ -256,15 +255,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'firmwareStoreFiles':
 			storeWaiters.get(message.id)?.(message.files);
 			break;
-		case 'clipAtCursor': {
-			if (!mirror || mode !== 'editor') break;
-			const model = readChains(mirror.editor.state.doc.toString());
-			const head = mirror.editor.state.selection.main.head;
-			const chain = 'error' in model ? -1 : model.chains.findIndex((c) => c.from <= head && head <= c.to);
-			if (chain >= 0) post({ type: 'openClip', chain });
-			else log('info', 'clip: the cursor is not in a part');
+		case 'clipEditorOpen':
+		case 'clipEditor':
+		case 'clipEditorClose':
+			if (mode === 'editor') viewport().clipEditor(message);
 			break;
-		}
 		case 'clipQuery':
 			post(clipHaps(message.id, message.chain, message.from, message.cycles));
 			break;
@@ -1397,7 +1392,7 @@ function lineActions() {
 			lineMarkerChange: (update) => update.docChanged || update.transactions.some((t) => t.effects.some((e) => e.is(learningEffect))),
 			initialSpacer: () => new LineActionsMarker({ chain: 0, sliderFrom: 0, clip: 'melody' }),
 			domEventHandlers: {
-				mousedown(_view, _line, event) {
+				mousedown(view, _line, event) {
 					const target = (event.target as HTMLElement | null)?.closest('.strdltn-act') as HTMLElement | null;
 					if (!target) return false;
 					if (target.classList.contains('strdltn-act-m') && target.dataset.chain !== undefined) {
@@ -1413,7 +1408,7 @@ function lineActions() {
 						return true;
 					}
 					if (target.classList.contains('strdltn-act-e') && target.dataset.chain !== undefined) {
-						post({ type: 'openClip', chain: Number(target.dataset.chain) });
+						post({ type: 'openClip', chain: Number(target.dataset.chain), cursor: view.state.selection.main.head });
 						return true;
 					}
 					return false;

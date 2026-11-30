@@ -61,15 +61,15 @@
 
 	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
 	.seq { flex: 1; min-width: 0; display: flex; gap: 16px; padding: 10px; overflow: auto; align-items: flex-start; }
-	.grid { display: flex; flex-direction: column; gap: 4px; --cell: 22px; }
+	.grid { display: flex; flex-direction: column; gap: 4px; --cell: 30px; }
 	/* A drum part of the song: its name and clip at the left, its rows at the right. The selected part is tinted. */
 	.part { display: flex; gap: 6px; padding: 3px 4px; border-left: 3px solid color-mix(in srgb, var(--track-color, var(--vscode-focusBorder)) 45%, transparent); border-radius: 4px; }
 	.part.selected { border-left-color: var(--track-color, var(--vscode-focusBorder)); background: color-mix(in srgb, var(--track-color, var(--vscode-focusBorder)) 14%, transparent); }
-	.part-head { width: 64px; flex: none; display: flex; flex-direction: column; gap: 1px; padding-top: 3px; font-size: 11px; overflow: hidden; }
+	.part-head { width: 84px; flex: none; display: flex; flex-direction: column; gap: 1px; padding-top: 3px; font-size: 11px; overflow: hidden; }
 	.part-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.part.selected .part-name { color: var(--track-color, inherit); }
 	.part-clip { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.part-rows { display: flex; flex-direction: column; gap: 3px; min-width: 0; --cell: 22px; }
+	.part-rows { display: flex; flex-direction: column; gap: 3px; min-width: 0; --cell: 30px; }
 	.part .empty { padding-top: 3px; }
 	.clip-tabs { display: inline-flex; gap: 2px; }
 	.row { display: flex; align-items: center; gap: 8px; }

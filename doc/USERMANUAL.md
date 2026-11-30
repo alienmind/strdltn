@@ -462,8 +462,9 @@ several clips, as a column of Live's Session view does:
 `A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. In the Arrangement, click a clip to pick it, drag it to move it
 (Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
 and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
-turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to edit its notes. In the
-Session a part in this form has a cell per clip: click it to play that clip from the next bar, double-click an empty
+turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to see its code; Edit notes
+there opens its piano roll or step sequencer in a large popup over the song (Escape closes it). In the Session
+a part in this form has a cell per clip: click it to play that clip from the next bar, double-click an empty
 cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not
 edited here: the toolbar says why.
 

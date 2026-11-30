@@ -1,13 +1,16 @@
 // The central viewport of the Strudel editor's page: the code, the Arrangement or the Session (step 9 of the redesign).
 // The Arrangement and the Session are one `ArrangementPanel` (src/arrangement/panel.ts), fed by the host through this
-// page's channel. A double click on a clip opens the popup of its code (clipPopup.ts) in place of the clip editor.
+// page's channel. A double click on a clip opens the popup of its code (clipPopup.ts); the clip editor of a part opens
+// over all of them (clipEditorPopup.ts).
 import type { EditorView } from '@codemirror/view';
 import { ArrangementPanel } from '../arrangement/panel';
 import type { FromArrangement, ToArrangement } from '../shared/arrangement';
+import type { ToClipPopup } from '../shared/clipView';
 import { readChains } from '../shared/chains';
 import type { FromWebview } from '../shared/protocol';
 import type { PageMode } from '../shared/viewHistory';
 import { el } from '../ui/dom';
+import { ClipEditorPopup } from './clipEditorPopup';
 import { ClipPopup } from './clipPopup';
 
 export interface ViewportOptions {
@@ -26,11 +29,13 @@ export class Viewport {
 	private panel?: ArrangementPanel;
 	private readonly box = el('div', 'viewport-song');
 	private readonly popup: ClipPopup;
+	private readonly editorPopup: ClipEditorPopup;
 
 	constructor(private readonly options: ViewportOptions) {
 		this.box.hidden = true;
 		options.host.appendChild(this.box);
 		this.popup = new ClipPopup(options.host);
+		this.editorPopup = new ClipEditorPopup(options.host, options.post);
 	}
 
 	show(mode: PageMode): void {
@@ -53,6 +58,11 @@ export class Viewport {
 	/** A message of the host for the Arrangement. */
 	handle(message: ToArrangement): void {
 		this.panel?.handle(message);
+	}
+
+	/** A message of the host for the clip editor popup. It stays open while the viewport changes mode. */
+	clipEditor(message: ToClipPopup): void {
+		this.editorPopup.handle(message);
 	}
 
 	/** The code at `offset`, shown in place of the Arrangement or the Session when one of them shows. */

@@ -709,7 +709,7 @@ export async function run(): Promise<void> {
 		}
 
 		// 2a3h. Clip editors (DAW-11): a small song with a melody part and a drum part. The piano roll and the step
-		// sequencer open through the API as their gutter buttons open them, an edit goes in through each as their page
+		// sequencer open through the API as their gutter buttons open them (a popup over the song tab), an edit goes in through each as their page
 		// sends it, and we record the line after each write, that the song still plays without an error, and pictures.
 		{
 			const results: Record<string, unknown> = {};
@@ -735,7 +735,7 @@ export async function run(): Promise<void> {
 				// The tab asks the engine what the part plays; the answer comes with the next model.
 				await until(() => (clip('$lead')?.model?.played?.length ?? 0) > 0, 8000);
 				const lead = clip('$lead');
-				results.lead = { editable: lead?.model?.editable, reason: lead?.model?.reason, notes: lead?.model?.melody?.notes.length, played: lead?.model?.played?.length, cycles: lead?.model?.cycles };
+				results.lead = { visible: lead?.visible, editable: lead?.model?.editable, reason: lead?.model?.reason, notes: lead?.model?.melody?.notes.length, played: lead?.model?.played?.length, cycles: lead?.model?.cycles };
 				await shot('pianoroll');
 				// Shorten b3 to an eighth and add d4 after it: "c3 e3 g3 b3" becomes "c3@2 e3@2 g3@2 b3 d4".
 				const notes = (lead?.model?.melody?.notes ?? []).map((n) => (n.pitch === 59 ? { ...n, length: 0.125 } : n));

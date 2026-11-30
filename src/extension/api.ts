@@ -22,6 +22,7 @@ import { readChains } from '../shared/chains';
 import type { ArrangementView } from './arrangement';
 import type { Automation } from './automation';
 import type { ClipEditors } from './clips';
+import type { ClipOpener } from './clipOpener';
 import type { FromClip } from '../shared/clipView';
 import type { DevicesView } from './devices';
 import type { MidiBridge } from './midi';
@@ -290,6 +291,7 @@ export interface ApiDeps {
 	automation: Automation;
 	browser: BrowserView;
 	clips: ClipEditors;
+	clipOpener: ClipOpener;
 	devices: DevicesView;
 	firmwareLibrary: FirmwareLibrary;
 	firmwareStore: FirmwareStore;
@@ -515,7 +517,7 @@ function clipApi(d: ApiDeps): Pick<StrdltnApi, 'clipOpen' | 'clipShow' | 'clips'
 		const model = readChains(lf(document.getText()));
 		if ('error' in model) return undefined;
 		const chain = model.chains.findIndex((c) => c.label === label);
-		if (chain < 0 || !d.clips.open(document, chain, from)) return undefined;
+		if (chain < 0 || !(await d.clipOpener.open(document, chain, { from }))) return undefined;
 		return d.clips.show(label);
 	},
 	clipShow: (label) => d.clips.show(label),

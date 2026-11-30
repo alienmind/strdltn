@@ -16,7 +16,7 @@ export interface ClipPopupOptions {
 	title: string;
 	/** A click in the code: the offset clicked. */
 	go(offset: number): void;
-	/** The piano roll or step sequencer of the clip, in the Devices panel. */
+	/** The piano roll or step sequencer of the clip, in a popup over the viewport. */
 	editNotes?(): void;
 }
 
@@ -39,7 +39,7 @@ export class ClipPopup {
 		head.appendChild(el('span', 'gap'));
 		if (options.editNotes) {
 			const notes = head.appendChild(el('button', 'tool', 'Edit notes'));
-			notes.title = 'Open the piano roll or step sequencer of this part in the Devices panel';
+			notes.title = 'Open the piano roll or step sequencer of this part';
 			notes.addEventListener('click', () => {
 				this.close();
 				options.editNotes!();

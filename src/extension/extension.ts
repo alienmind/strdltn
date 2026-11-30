@@ -20,6 +20,9 @@ import { PartShading } from './partShading';
 import { registerFunctionHover } from './functionHover';
 import { findFunction } from '../shared/functionHelp';
 import { ClipEditors } from './clips';
+import { ClipOpener } from './clipOpener';
+import { ClipSlot } from './clipSlot';
+import { Answers } from '../shared/answers';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
 import { createMidi } from './midiNative';
@@ -239,7 +242,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		reveal: (document, offset) => void revealOffset(document, offset),
 		post: (message) => devices.postView(message),
-		openClip: (document, chain) => void openClip(document, chain),
+		openClip: (document, chain) => void clipOpener.open(document, chain),
 		preview: (name) => previewSound(name, 0),
 		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
 		captureCC: () => midi.captureCC(10_000),
@@ -268,24 +271,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	};
 	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
 	/** Answers of the engines to `clipQuery`, by id. */
-	const clipAnswers = new Map<number, (haps: ClipHap[] | undefined) => void>();
-	let clipQueryId = 0;
+	const clipAnswers = new Answers<ClipHap[]>();
+	/** The clip editor's popup over a song's viewport. */
+	const clipSlot = new ClipSlot();
 	const clips = new ClipEditors(context, output, {
 		query: (document, label, from, cycles) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);
-			const id = ++clipQueryId;
-			if (!session?.clipQuery(id, label, from, cycles)) return Promise.resolve(undefined);
-			return new Promise((resolve) => {
-				const timer = setTimeout(() => {
-					clipAnswers.delete(id);
-					resolve(undefined);
-				}, 3000);
-				clipAnswers.set(id, (haps) => {
-					clearTimeout(timer);
-					clipAnswers.delete(id);
-					resolve(haps);
-				});
-			});
+			return clipAnswers.ask((id) => !!session?.clipQuery(id, label, from, cycles), 3000);
 		},
 		evaluate: evaluateIfPlaying,
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
@@ -296,7 +288,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		listen: (input) => midi.listenInputs(input),
 		renderMidi: (document, label) => void midiExport.render(document, { part: label }),
-		surface: (title) => devices.clip.open(title),
+		surface: (document, title) => {
+			const page = find(document.uri, 'editor');
+			return page && clipSlot.open(page, title);
+		},
+		selected: (document, chain) => rack.select(document, chain),
 	});
 	// Recording into a clip hears every open input, and the clip tabs list the inputs.
 	context.subscriptions.push(
@@ -315,25 +311,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	};
 	const midiExport = new MidiExport(output, engineFor);
 	/** Answers of the engines to `tutorialQuery`, by id. */
-	const tutorialAnswers = new Map<number, (answer: Extract<FromWebview, { type: 'tutorialHaps' }>) => void>();
-	let tutorialQueryId = 0;
+	const tutorialAnswers = new Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>();
 	const tutorial = new TutorialGame(context, output, {
 		probe: async (document, cycles) => {
 			const session = await engineFor(document);
-			const id = ++tutorialQueryId;
-			if (!session?.tutorialQuery(id, cycles)) return undefined;
 			// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
-			const answer = await new Promise<Extract<FromWebview, { type: 'tutorialHaps' }> | undefined>((resolve) => {
-				const timer = setTimeout(() => {
-					tutorialAnswers.delete(id);
-					resolve(undefined);
-				}, 20000);
-				tutorialAnswers.set(id, (a) => {
-					clearTimeout(timer);
-					tutorialAnswers.delete(id);
-					resolve(a);
-				});
-			});
+			const answer = await tutorialAnswers.ask((id) => !!session?.tutorialQuery(id, cycles), 20000);
 			if (!answer) return undefined;
 			return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
 		},
@@ -345,23 +328,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	});
 	context.subscriptions.push(tutorial);
 	browser.setTutorial(tutorial.items());
-	/** The editor of a part over the Devices view, with the part's Rack under it. */
-	const openClip = (document: vscode.TextDocument, chain: number, from?: number, clip?: string) => {
-		rack.select(document, chain);
-		return clips.open(document, chain, from, clip);
-	};
-	/** The part under the cursor of the song in front, in either editor. */
-	const openClipAtCursor = () => {
-		const native = vscode.window.activeTextEditor;
-		if (native?.document.languageId === 'strudel') {
-			const text = native.document.getText(new vscode.Range(new vscode.Position(0, 0), native.selection.active));
-			const chain = clips.chainAt(native.document, lf(text).length);
-			if (chain !== undefined) return void openClip(native.document, chain);
-		}
-		const session = [...sessions].find((s) => s.panel.active && s.mode === 'editor');
-		if (session) return session.askClipAtCursor();
-		void vscode.window.showInformationMessage('strdltn: put the cursor on a part of a song to open its clip.');
-	};
+	const clipOpener = new ClipOpener(clips, {
+		pageOf: (document) => find(document.uri, 'editor'),
+		frontPage: () => activeEditorSession(),
+		showStrudel: (document) => showStrudel(document),
+		selectRack: (document, chain) => rack.select(document, chain),
+	});
 	/** A song tab shows the Arrangement or the Session: the engines sample their parts after each evaluation. */
 	let arrangementOpen = false;
 	const arrangement = new ArrangementView(context, output, {
@@ -382,7 +354,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return !!session;
 		},
 		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
-		openClip: (document, chain, bar, clip) => void openClip(document, chain, bar, clip),
+		openClip: (document, chain, bar, clip) => void clipOpener.open(document, chain, { from: bar, clip }),
 		reveal: (document, offset) => void revealOffset(document, offset),
 		evaluate: evaluateIfPlaying,
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
@@ -423,6 +395,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onDispose: (session) => {
 			sessions.delete(session);
 			devices.forget(session);
+			clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') arrangement.setPage(session.document.uri.toString(), undefined);
 			updateStatus();
 		},
@@ -447,7 +420,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
-		onOpenClip: (document, chain) => void openClip(document, chain),
+		onOpenClip: (document, chain, cursor) => void clipOpener.open(document, chain, { cursor }),
+		onClipEditor: (session, message) => clipSlot.fromPage(session, message),
 		onViewMode: (session, mode) => {
 			arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
 			viewModes.follow();
@@ -456,13 +430,14 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onViewJump: (session, offset) => viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(browser.functionDocs(), name),
 		onEvaluated: (session) => clips.evaluated(session.document),
-		onClipHaps: (_session, id, haps) => clipAnswers.get(id)?.(haps),
+		onClipHaps: (_session, id, haps) => clipAnswers.answer(id, haps),
 		onMidiHaps: (_session, answer) => midiExport.answer(answer),
 		onReady: (session) => {
 			if (session.mode === 'editor') tutorial.pageReady(session.document);
+			clipSlot.pageReady(session);
 		},
 		onTutorial: (session, action) => void tutorial.action(session.document, action),
-		onTutorialHaps: (_session, answer) => tutorialAnswers.get(answer.id)?.(answer),
+		onTutorialHaps: (_session, answer) => tutorialAnswers.answer(answer.id, answer),
 		onTutorialView: (session, view) => tutorial.viewReported(session.document, view),
 		onTutorialPlace: (place) => tutorial.setPlace(place),
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
@@ -567,16 +542,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			const document = mixer.front();
 			if (document) return automation.reenable(document);
 		}),
-		vscode.commands.registerCommand('strdltn.clip.open', openClipAtCursor),
-		vscode.commands.registerCommand('strdltn.clip.openLine', async (arg?: { lineNumber: number; uri: vscode.Uri }) => {
-			if (!arg?.uri) return openClipAtCursor();
-			const document = await vscode.workspace.openTextDocument(arg.uri);
-			const line = document.lineAt(arg.lineNumber - 1);
-			const offset = lf(document.getText(new vscode.Range(new vscode.Position(0, 0), new vscode.Position(line.lineNumber, line.firstNonWhitespaceCharacterIndex)))).length;
-			const chain = clips.chainAt(document, offset);
-			if (chain === undefined) return void vscode.window.showInformationMessage('strdltn: this line is not part of a melody or drum part.');
-			openClip(document, chain);
-		}),
+		...clipOpener.commands(),
 		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
 		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.commands.registerCommand('strdltn.mixer.float', () => mixerPlace.float()),
@@ -1246,6 +1212,12 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		return session;
 	}
 
+	/** The song in its Strudel editor: VS Code's text editor of it in front is switched in place, else the song opens. */
+	async function showStrudel(document: vscode.TextDocument): Promise<void> {
+		if (vscode.window.activeTextEditor?.document === document) return toggleMode();
+		await vscode.commands.executeCommand('vscode.openWith', document.uri, EDITOR_VIEW_TYPE);
+	}
+
 	async function toggleMode(): Promise<void> {
 		const strudel = activeEditorSession();
 		const native = vscode.window.activeTextEditor;
@@ -1385,6 +1357,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		automation,
 		browser,
 		clips,
+		clipOpener,
 		devices,
 		firmwareLibrary,
 		firmwareStore,

@@ -35,7 +35,8 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   clip where it plays; and a Session tab, a grid that launches a whole section on the next bar, or one
   part alone (it loops that section while the others go on), without changing the code.
 - **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
-  on its clip in the Arrangement) opens it in a tab. Draw, move and stretch notes and set their
+  on its clip in the Arrangement, or Expand on its first card in the Rack) opens it over the Devices
+  view, one part at a time. Draw, move and stretch notes and set their
   velocity, or toggle steps, set a chance and turn an Euclid ring. Each edit is written back
   into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 - **MIDI clips**: Record in a clip tab plays a bar of count-in, then records a MIDI keyboard (or

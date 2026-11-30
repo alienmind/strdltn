@@ -221,14 +221,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			else if (document) void automation.reenable(document);
 		},
 		automationState: (document) => ({ armed: automation.armed, overridden: !!document && automation.view(document).overridden }),
-		songEntry: (song) => browser.songEntry(song),
-		setSongEntry: (song, entry) => browser.setSongEntry(song, entry),
 	});
 	// The MIDI strips of the Faders view: the outputs for `+ device`, the notes for their LEDs, the macros from the project file.
 	context.subscriptions.push(
 		midi.onPorts((ports) => mixer.setMidiPorts(ports.outputs)),
 		midi.onOut((events) => mixer.midiActivity(events)),
-		browser.onDidChangeUser(() => mixer.reloadPerformance()),
 	);
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it

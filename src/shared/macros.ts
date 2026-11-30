@@ -1,12 +1,9 @@
-// Macro knobs and slider snapshots of the Faders view (UX-9). See "Macros and snapshots"
-// under "Mixer" in doc/ARCHITECTURE.md.
-//
-// A macro turns several sliders of the song at once, each over a range of its own (min
-// above max turns it the other way). A snapshot keeps the value of every slider; recall
-// jumps there, morph goes part of the way. Both are kept per song in `strdltn.index.json`
-// beside the Browser's colors and tags; the numbers that play stay in the code's
-// `slider(...)` calls. Sliders are named as automation lanes are (`sliderKeys`): the
-// constant, else `part.call`, never a place in the text, so a mapping survives edits.
+// Macro knobs and slider snapshots of the Faders view (UX-9): the model the page draws, and the arithmetic of
+// morph. A macro turns several sliders of the song at once, each over a range of its own (min above max turns it the
+// other way). A snapshot keeps the value of every slider; recall jumps there, morph goes part of the way. Both are
+// kept in the song (macroCode.ts). Sliders are named as automation lanes are (`sliderKeys`): the constant, else
+// `part.call`, never a place in the text, so a mapping survives edits. See "Macros and snapshots" under "Mixer" in
+// doc/ARCHITECTURE.md.
 //
 // To change the behavior, add a case to macros.test.ts first.
 
@@ -60,51 +57,6 @@ export function emptyPerformance(): SongPerformance {
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
-/** Reads a song's entry leniently: a hand-edited entry with a missing part still works. */
-export function readPerformance(json: unknown): SongPerformance {
-	const out = emptyPerformance();
-	if (!json || typeof json !== 'object') return out;
-	const data = json as { macros?: unknown; snapshots?: unknown };
-	if (Array.isArray(data.macros)) {
-		data.macros.slice(0, MACRO_COUNT).forEach((raw, i) => {
-			if (!raw || typeof raw !== 'object') return;
-			const m = raw as Partial<Macro>;
-			out.macros[i] = {
-				name: typeof m.name === 'string' && m.name ? m.name : defaultName(i),
-				value: finite(m.value) ? clamp01(m.value) : 0,
-				mappings: Array.isArray(m.mappings) ? m.mappings.filter((p): p is MacroMapping => !!p && typeof p.key === 'string' && finite(p.min) && finite(p.max)).map(({ key, min, max }) => ({ key, min, max })) : [],
-			};
-		});
-	}
-	if (Array.isArray(data.snapshots)) {
-		data.snapshots.slice(0, SNAPSHOT_COUNT).forEach((raw, i) => {
-			const values = (raw as Snapshot | null)?.values;
-			if (!values || typeof values !== 'object') return;
-			const clean = Object.fromEntries(Object.entries(values).filter(([, v]) => finite(v)));
-			if (Object.keys(clean).length) out.snapshots[i] = { values: clean };
-		});
-	}
-	return out;
-}
-
-/**
- * The entry as it is written: macros with nothing on them and empty slots at the end are
- * left out, and undefined for a song with nothing, so the file stays small and diffs well.
- */
-export function writePerformance(performance: SongPerformance): { macros?: Macro[]; snapshots?: (Snapshot | null)[] } | undefined {
-	const used = (m: Macro, i: number) => m.mappings.length > 0 || m.name !== defaultName(i);
-	let lastMacro = -1;
-	performance.macros.forEach((m, i) => used(m, i) && (lastMacro = i));
-	let lastSlot = -1;
-	performance.snapshots.forEach((s, i) => s && (lastSlot = i));
-	if (lastMacro < 0 && lastSlot < 0) return undefined;
-	const sorted = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).sort(([a], [b]) => a.localeCompare(b)));
-	return {
-		...(lastMacro >= 0 ? { macros: performance.macros.slice(0, lastMacro + 1).map(({ name, value, mappings }) => ({ name, value: round(value, 4), mappings })) } : {}),
-		...(lastSlot >= 0 ? { snapshots: performance.snapshots.slice(0, lastSlot + 1).map((s) => (s ? { values: sorted(s.values) } : null)) } : {}),
-	};
-}
-
 const round = (n: number, decimals: number) => Number(n.toFixed(decimals));
 
 /** The decimals a slider's number is written with: its step, or a thousandth of its range, as the Faders view writes. */
@@ -118,39 +70,6 @@ export function sliderText(value: number, slider: { min: number; max: number; st
 	const lo = Math.min(slider.min, slider.max);
 	const hi = Math.max(slider.min, slider.max);
 	return String(round(Math.max(lo, Math.min(hi, value)), decimalsOf(slider)));
-}
-
-/** Where one mapping puts its slider for a macro at `amount` (0 to 1). */
-export function mappedValue(mapping: MacroMapping, amount: number): number {
-	return mapping.min + (mapping.max - mapping.min) * clamp01(amount);
-}
-
-/** The moves a macro at `amount` makes: one per mapping whose slider the song still has. */
-export function macroMoves(macro: Macro, amount: number, sliders: SliderRange[]): { key: string; value: string }[] {
-	const moves: { key: string; value: string }[] = [];
-	for (const mapping of macro.mappings) {
-		const slider = sliders.find((s) => s.key === mapping.key);
-		if (slider) moves.push({ key: mapping.key, value: sliderText(mappedValue(mapping, amount), slider) });
-	}
-	return moves;
-}
-
-/**
- * A slider added to a macro in Map mode, over its whole range; clicked again, it leaves.
- * Returns a new macro.
- */
-export function toggleMapping(macro: Macro, slider: SliderRange): Macro {
-	if (macro.mappings.some((m) => m.key === slider.key)) return { ...macro, mappings: macro.mappings.filter((m) => m.key !== slider.key) };
-	return { ...macro, mappings: [...macro.mappings, { key: slider.key, min: slider.min, max: slider.max }] };
-}
-
-/** A new range for one mapping, or the mapping out (`remove`). */
-export function editMapping(macro: Macro, key: string, change: { min?: number; max?: number; remove?: boolean }): Macro {
-	if (change.remove) return { ...macro, mappings: macro.mappings.filter((m) => m.key !== key) };
-	return {
-		...macro,
-		mappings: macro.mappings.map((m) => (m.key === key ? { key, min: finite(change.min) ? change.min : m.min, max: finite(change.max) ? change.max : m.max } : m)),
-	};
 }
 
 /**

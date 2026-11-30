@@ -2,9 +2,7 @@ import * as vscode from 'vscode';
 import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
 import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
-import { sliderKeys } from '../shared/automation';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
-import { editMapping, emptyPerformance, macroMoves, morphValues, readPerformance, sameValues, type SliderRange, type SongPerformance, sliderText, toggleMapping, writePerformance } from '../shared/macros';
 import { epochNow, type MidiOut } from '../shared/midi';
 import type { FromMixer, MixerRouting, MixerViewMode, ToMixer } from '../shared/mixer';
 import { deviceKey, midiDevices, type MidiRoute, midiRouteEdits, readMidiRoutes, retuneEdits, unmidiEdits } from '../shared/midiRoutes';
@@ -12,6 +10,7 @@ import { diffText, type ScopeFrame } from '../shared/protocol';
 import { lf, lineColumn } from '../shared/sync';
 import { UndoStack } from '../shared/undo';
 import { setPage, type Surface } from './surface';
+import { Performance } from './performance';
 import { applyEdits } from './textEdits';
 
 export interface MixerActions {
@@ -49,17 +48,9 @@ export interface MixerActions {
 	automation?(document: vscode.TextDocument | undefined, action: 'record' | 'reenable'): void;
 	/** What the automation buttons of Music Controls show for a song. */
 	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
-	/** A song's macros and snapshots as the project file (`strdltn.index.json`) holds them, by its path. */
-	songEntry?(song: string): unknown;
-	/** Keeps them there; undefined takes the song out of the file. */
-	setSongEntry?(song: string, entry: object | undefined): Promise<void>;
 }
 
-/** How long after the last change the macros and snapshots are written to the project file: a turning knob changes it every frame. */
-const SAVE_PAUSE = 400;
 
-/** A live value of a slider is trusted over the number in the code this long: the code is written 150 ms after a move. */
-const LIVE_FOR = 3000;
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
 const WRITE_PAUSE = 150;
@@ -111,14 +102,16 @@ export class MixerView implements Surface {
 	private readonly midiAvailable = !vscode.env.remoteName;
 	/** Note ons sent per device strip (`port#channel`) since the window opened. For the integration test. */
 	private readonly midiNotes = new Map<string, number>();
-	/** The macros and snapshots of the song in front. */
-	private performance: SongPerformance = emptyPerformance();
-	private saveTimer?: ReturnType<typeof setTimeout>;
-	private saving?: Promise<void>;
 	/** The last value of each slider moved live, by index, with when: newer than the number in the code for a moment. */
 	private readonly recent = new Map<number, { value: number; at: number }>();
-	/** Where the morph started and what it wrote last, so a drag of the control stays linear. */
-	private morphState?: { slot: number; base: Record<string, number>; wrote: Record<string, number>; amount: number };
+	/** The macro knobs and snapshot slots, kept in the song. */
+	readonly performance = new Performance({
+		document: () => this.document,
+		moveSlider: (index, value) => this.moveSlider(index, value),
+		live: (index) => this.recent.get(index),
+		write: (document, text, edits) => this.writeAll(document, text, edits),
+		post: (message) => this.post(message),
+	});
 	/** The view the page shows, as it reported last. */
 	private view?: MixerViewMode;
 
@@ -392,15 +385,15 @@ export class MixerView implements Surface {
 			case 'midiDevice':
 				return this.device(message.port, message.channel, message.remove);
 			case 'macro':
-				return this.turnMacro(message.macro, message.value);
+				return this.performance.turnMacro(message.macro, message.value);
 			case 'macroMap':
-				return this.mapMacro(message.macro, message.slider);
+				return void this.performance.mapMacro(message.macro, message.slider);
 			case 'macroEdit':
-				return this.editMacro(message.macro, message);
+				return void this.performance.editMacro(message.macro, message);
 			case 'snapshot':
-				return this.snapshot(message.slot, message.action);
+				return void this.performance.snapshot(message.slot, message.action);
 			case 'morph':
-				return this.morph(message.slot, message.amount);
+				return this.performance.morph(message.slot, message.amount);
 			case 'state':
 				this.lastState = message;
 				if (message.view) this.view = message.view;
@@ -701,169 +694,6 @@ export class MixerView implements Surface {
 		await this.editAsync(message);
 	}
 
-	// ---- macros and snapshots ----------------------------------------------------------------
-
-	private songPath(): string | undefined {
-		return this.document && vscode.workspace.asRelativePath(this.document.uri, false);
-	}
-
-	private loadPerformance(): void {
-		const song = this.songPath();
-		this.performance = readPerformance(song ? this.actions.songEntry?.(song) : undefined);
-		this.sendPerformance();
-	}
-
-	/** The project file changed (git, a hand edit, our own write): read the song's entry again, unless a write waits. */
-	reloadPerformance(): void {
-		if (this.saveTimer) return;
-		this.loadPerformance();
-	}
-
-	private sendPerformance(): void {
-		const model = this.model;
-		const morph = this.morphState && { slot: this.morphState.slot, amount: this.morphState.amount };
-		this.post({ type: 'performance', performance: this.performance, keys: model ? sliderKeys(model) : [], morph });
-	}
-
-	private scheduleSave(): void {
-		const song = this.songPath();
-		if (!song) return;
-		clearTimeout(this.saveTimer);
-		this.saveTimer = setTimeout(() => {
-			this.saveTimer = undefined;
-			this.saving = this.actions.setSongEntry?.(song, writePerformance(this.performance));
-		}, SAVE_PAUSE);
-	}
-
-	/** Every slider of the song as it is now: its name, range and index, read from the text. */
-	private sliderRanges(): (SliderRange & { index: number })[] {
-		if (!this.document) return [];
-		const model = readChains(lf(this.document.getText()));
-		if ('error' in model) return [];
-		const keys = sliderKeys(model);
-		return model.sliders.map((s, i) => ({ key: keys[i], min: s.min, max: s.max, step: s.step, index: s.index }));
-	}
-
-	/** The value of every slider by name: a live move of the last moments, else the number in the code. */
-	currentValues(): Record<string, number> {
-		if (!this.document) return {};
-		const model = readChains(lf(this.document.getText()));
-		if ('error' in model) return {};
-		const keys = sliderKeys(model);
-		const now = Date.now();
-		return Object.fromEntries(
-			model.sliders.map((s, i) => {
-				const live = this.recent.get(s.index);
-				return [keys[i], live && now - live.at < LIVE_FOR ? live.value : s.value];
-			}),
-		);
-	}
-
-	/** Moves sliders by name through the path of a fader, so the engine, the inline sliders and automation recording see them. */
-	private moveByKey(moves: { key: string; value: string }[]): void {
-		const ranges = this.sliderRanges();
-		for (const move of moves) {
-			const slider = ranges.find((r) => r.key === move.key);
-			if (slider) this.moveSlider(slider.index, move.value);
-		}
-	}
-
-	turnMacro(macro: number, value: number): void {
-		const target = this.performance.macros[macro];
-		if (!target || !Number.isFinite(value)) return;
-		target.value = Math.max(0, Math.min(1, value));
-		this.moveByKey(macroMoves(target, target.value, this.sliderRanges()));
-		this.scheduleSave();
-	}
-
-	mapMacro(macro: number, slider: number): void {
-		const target = this.performance.macros[macro];
-		const range = this.sliderRanges().find((r) => r.index === slider);
-		if (!target || !range) return;
-		this.performance.macros[macro] = toggleMapping(target, range);
-		this.scheduleSave();
-		this.sendPerformance();
-	}
-
-	editMacro(macro: number, change: { key?: string; min?: number; max?: number; remove?: boolean; name?: string }): void {
-		const target = this.performance.macros[macro];
-		if (!target) return;
-		let next = change.key === undefined ? target : editMapping(target, change.key, change);
-		if (change.name !== undefined) next = { ...next, name: change.name.trim() || `Macro ${macro + 1}` };
-		this.performance.macros[macro] = next;
-		this.scheduleSave();
-		this.sendPerformance();
-	}
-
-	snapshot(slot: number, action: 'store' | 'recall' | 'clear'): void {
-		if (slot < 0 || slot >= this.performance.snapshots.length) return;
-		if (action === 'store') this.performance.snapshots[slot] = { values: this.currentValues() };
-		else if (action === 'clear') this.performance.snapshots[slot] = null;
-		else {
-			const snapshot = this.performance.snapshots[slot];
-			if (!snapshot) return;
-			const ranges = this.sliderRanges();
-			this.moveByKey(Object.entries(snapshot.values).flatMap(([key, value]) => {
-				const range = ranges.find((r) => r.key === key);
-				return range ? [{ key, value: sliderText(value, range) }] : [];
-			}));
-		}
-		this.morphState = undefined;
-		if (action !== 'recall') this.scheduleSave();
-		this.sendPerformance();
-	}
-
-	/**
-	 * Morph toward snapshot `slot`. It starts from the sliders as they are, and keeps that start while the control is
-	 * dragged; when something else moved a slider since its last step, it starts again from there.
-	 */
-	morph(slot: number, amount: number): void {
-		const snapshot = this.performance.snapshots[slot];
-		if (!snapshot || !Number.isFinite(amount)) return;
-		const now = this.currentValues();
-		const state = this.morphState;
-		if (!state || state.slot !== slot || !sameValues(now, state.wrote, 1e-4)) this.morphState = { slot, base: now, wrote: now, amount: 0 };
-		const morph = this.morphState!;
-		const ranges = this.sliderRanges();
-		const moves = Object.entries(morphValues(morph.base, snapshot, amount)).flatMap(([key, value]) => {
-			const range = ranges.find((r) => r.key === key);
-			return range ? [{ key, value: sliderText(value, range) }] : [];
-		});
-		this.moveByKey(moves);
-		morph.wrote = { ...morph.wrote, ...Object.fromEntries(moves.map((m) => [m.key, Number(m.value)])) };
-		morph.amount = Math.max(0, Math.min(1, amount));
-	}
-
-	/** For the integration test: the song's macros and snapshots, the slider values by name, and the entry as written. */
-	async performanceState(): Promise<{ song?: string; macros: SongPerformance['macros']; snapshots: SongPerformance['snapshots']; values: Record<string, number>; keys: string[]; stored: unknown }> {
-		await this.settled();
-		const song = this.songPath();
-		return {
-			song,
-			macros: this.performance.macros,
-			snapshots: this.performance.snapshots,
-			values: this.currentValues(),
-			keys: this.sliderRanges().map((r) => r.key),
-			stored: song ? this.actions.songEntry?.(song) : undefined,
-		};
-	}
-
-	/** Waits for a write of the project file that waits or runs. */
-	private async settled(): Promise<void> {
-		for (let i = 0; i < 20 && this.saveTimer; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-		await this.saving;
-	}
-
-	/** Takes the song in front out of the project file. For the integration test, which cleans up after itself. */
-	async forgetPerformance(): Promise<void> {
-		await this.settled();
-		const song = this.songPath();
-		this.performance = emptyPerformance();
-		this.morphState = undefined;
-		if (song) await this.actions.setSongEntry?.(song, undefined);
-		this.sendPerformance();
-	}
-
 	/** Finds the song of the active tab. Anything that is not a song keeps the last one. */
 	private follow(): void {
 		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
@@ -884,8 +714,7 @@ export class MixerView implements Surface {
 		this.routes = [];
 		this.lfos = [];
 		this.recent.clear();
-		this.morphState = undefined;
-		this.loadPerformance();
+		this.performance.refresh(undefined, true);
 		this.playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: this.playing });
 		this.read();
@@ -912,7 +741,7 @@ export class MixerView implements Surface {
 		const song = this.document?.uri.path.split('/').pop();
 		this.post({ type: 'model', song, model: this.model, error: this.error, routing: this.routing() });
 		// The names of the sliders come with the model.
-		this.sendPerformance();
+		this.performance.refresh(this.model);
 		this.sendControls();
 	}
 

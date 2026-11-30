@@ -169,20 +169,18 @@ export interface StrdltnApi {
 	 * without one); `{ lfo }` with an LFO changes LFO number `lfo` (`readLfos` order), without one removes it.
 	 */
 	mixerLfo(target: { slider: number; chain?: number } | { lfo: number }, lfo?: Lfo): Promise<void>;
-	/** A macro: `{ map: slider }` adds or takes off a slider (Map mode), `{ value }` turns it (0 to 1), `{ key, min?, max?, remove? }` edits a mapping, `{ name }` renames it. */
-	mixerMacro(macro: number, action: { map: number } | { value: number } | { key: string; min?: number; max?: number; remove?: boolean } | { name: string }): void;
-	/** A snapshot slot: store, recall or clear. */
-	mixerSnapshot(slot: number, action: 'store' | 'recall' | 'clear'): void;
+	/** A macro: `{ map: slider }` maps a slider (Map mode), `{ value }` turns it (0 to 1), `{ key, min?, max?, remove? }` edits a mapping, `{ name }` renames it. Resolves when the code is written. */
+	mixerMacro(macro: number, action: { map: number } | { value: number } | { key: string; min?: number; max?: number; remove?: boolean } | { name: string }): Promise<void>;
+	/** A snapshot slot: store, recall or clear. Resolves when the code is written. */
+	mixerSnapshot(slot: number, action: 'store' | 'recall' | 'clear'): Promise<void>;
 	/** Morph toward snapshot `slot`, `amount` from 0 to 1. */
 	mixerMorph(slot: number, amount: number): void;
 	/**
-	 * The macros and snapshots of the song in front, once the project file is written: `song` (path), `macros`
-	 * (`name`, `value`, `mappings` of `key`, `min`, `max`), `snapshots` (`values` by slider name, or null), `values`
-	 * (every slider now, by name), `keys` (slider names in index order), `stored` (the song's entry in strdltn.index.json).
+	 * The macros and snapshots of the song in front, as read from its code: `macros` (`name`, `value`, `mappings` of
+	 * `key`, `min`, `max`), `snapshots` (`values` by slider name, or null), `values` (every slider now, by name), `keys`
+	 * (slider names in index order), `code` (the lines that hold them).
 	 */
-	mixerPerformance(): ReturnType<MixerView['performanceState']>;
-	/** Takes the song in front out of strdltn.index.json. */
-	mixerPerformanceClear(): Promise<void>;
+	mixerPerformance(): ReturnType<MixerView['performance']['state']>;
 	/** Puts the cursor of the song in front on the first place `text` is written. For the video's capture. */
 	revealText(text: string): Promise<boolean>;
 	/** Sends MIDI bytes to an output now: the video's capture plays a controller through a loopback port. */
@@ -460,7 +458,7 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	};
 }
 
-function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerView' | 'mixerRouting' | 'mixerMidiRoute' | 'mixerMidiDevice' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerPerformanceClear' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
+function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerView' | 'mixerRouting' | 'mixerMidiRoute' | 'mixerMidiDevice' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
 	return {
 	mixerMessage: (message) => d.mixer.receive(message),
 	mixer: () => d.mixer.current(),
@@ -484,15 +482,14 @@ function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixe
 		if ('slider' in target) return lfo ? d.mixer.edit({ type: 'lfo', slider: target.slider, chain: target.chain, lfo }) : Promise.resolve();
 		return d.mixer.edit({ type: 'lfoEdit', index: target.lfo, lfo });
 	},
-	mixerMacro: (macro, action) => {
-		if ('map' in action) d.mixer.mapMacro(macro, action.map);
-		else if ('value' in action) d.mixer.turnMacro(macro, action.value);
-		else d.mixer.editMacro(macro, action);
+	mixerMacro: async (macro, action) => {
+		if ('map' in action) return d.mixer.performance.mapMacro(macro, action.map);
+		if ('value' in action) return d.mixer.performance.turnMacro(macro, action.value);
+		return d.mixer.performance.editMacro(macro, action);
 	},
-	mixerSnapshot: (slot, action) => d.mixer.snapshot(slot, action),
-	mixerMorph: (slot, amount) => d.mixer.morph(slot, amount),
-	mixerPerformance: () => d.mixer.performanceState(),
-	mixerPerformanceClear: () => d.mixer.forgetPerformance(),
+	mixerSnapshot: (slot, action) => d.mixer.performance.snapshot(slot, action),
+	mixerMorph: (slot, amount) => d.mixer.performance.morph(slot, amount),
+	mixerPerformance: () => d.mixer.performance.state(),
 	mixerStacks: () => d.mixer.stacksState(),
 	mixerMember: (member, button) => d.mixer.toggleMember(member, button),
 	mixerGroups: async (open) => {

@@ -61,7 +61,7 @@ language of the Faders and Devices views).
 ### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
 
 PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
-questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 to 9 are built, all for 0.7.0. The same
+questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 to 10 are built, all for 0.7.0. The same
 section holds the review of the branch that step 0 answered.
 
 | Step | What | State |
@@ -75,6 +75,7 @@ section holds the review of the branch that step 0 answered.
 | 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it; Collapse and Expand in the title bar | Built on 2026-11-30 ("Parts as blocks" in `doc/ARCHITECTURE.md`), waits for W7 and W8. Left: the Faders view's fold arrow folding the code, the setting in the Strudel editor, the contrast measure |
 | 8 | Song data back into the code (the golden rule): automation as `arrange()` curves in place of the slider, macros as slider constants with `.range()`, snapshots as `// @snapshot` comments; no `<song>.arrangement.json`, no `songs` in `strdltn.index.json` | Built on 2026-11-30 ("Automation" and "Macros and snapshots" in `doc/ARCHITECTURE.md`), waits for U1 to U10 and M5-10 to M5-12. MIDI device strips added by hand go with step 4 |
 | 9 | The song's central viewport: Strudel, Text, Arrangement and Session as modes of the song's tab, buttons in its title bar, Back and Forward, Live's keys, a popup of a clip's code on a double click | Built on 2026-11-30 ("Central viewport" in `doc/ARCHITECTURE.md`), waits for W1 to W6 |
+| 10 | The strdltn::Arrangement and strdltn::Session tabs of the bottom panel go: they duplicated the song tab's modes. Render .mid moves to the song tab's title bar in those modes | Built on 2026-11-30, waits for A1, A5, A7, R5 |
 
 Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
 

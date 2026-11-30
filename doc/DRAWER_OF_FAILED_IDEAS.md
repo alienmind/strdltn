@@ -390,3 +390,12 @@ a strip for a port no part used yet. It worked, but MIDI belongs to the part bei
 plays is set on that part, in the Devices view's Rack, as in Ableton Live. The Faders view is for levels, and a second
 mode there was one more thing to read past. The pure logic (`src/shared/midiRoutes.ts`: `readMidiRoutes`,
 `midiRouteEdits`, `unmidiEdits`, `retuneEdits`, `midiDevices`) stays for the Rack's MIDI button.
+
+## Arrangement and Session as bottom-panel views
+
+Tried, shipped on `feature/arrangement` and removed on 2026-11-30. strdltn::Arrangement and strdltn::Session were two
+webview views in the bottom panel, fed by `ArrangementView` as a `WebviewViewProvider` and drawn by their own page
+(`src/arrangement/main.ts`). Once the song's tab got Arrangement and Session as modes of its central viewport, the same
+`ArrangementPanel` showed the same song twice, in two places that both had to be kept in step, with one more pair of
+tabs to read past in the panel. The song tab's modes replaced them; the export button for Render .mid moved to the song
+tab's title bar in those modes.

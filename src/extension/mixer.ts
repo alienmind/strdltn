@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
-import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
+import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, unduckEdits } from '../shared/chains';
+import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
-import { followSongScaleEdits, songScaleEdits, songScaleView } from '../shared/songScale';
+import { songScaleView } from '../shared/songScale';
 import { lf, lineColumn } from '../shared/sync';
 import { SongHistory } from './songHistory';
 import { setPage, type Surface } from './surface';
@@ -175,14 +176,13 @@ export class MixerView implements Surface {
 	 * `actions.controls`.
 	 */
 	control(message: FromControls): void {
-		if (message.type === 'tempo') return void this.setTempo(message.bpm);
+		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'limiter') {
 			this.actions.setLimiter?.(message.on);
 			this.sendControls();
 			return;
 		}
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
-		if (message.type === 'songScale') return void this.setSongScale(message);
 		if (message.type === 'seek') {
 			if (this.document) this.actions.seek?.(this.document, message.cycle);
 			return;
@@ -269,8 +269,7 @@ export class MixerView implements Surface {
 			canUndo: stack?.canUndo() ?? false,
 			canRedo: stack?.canRedo() ?? false,
 			clock: this.playing ? this.clock : undefined,
-			lengthCycles: arrangement.lengthCycles,
-			sections: arrangement.sections,
+			...arrangement,
 			limiter: this.actions.limiterEnabled?.() ?? false,
 			automation: this.actions.automationState?.(this.document),
 			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),
@@ -437,19 +436,16 @@ export class MixerView implements Surface {
 	}
 
 	/** The BPM box: `setcpm(<bpm>/4)` written, or taken out for Strudel's default. Heard at once when playing. */
-	/** The scale control of Music Controls: the song's `SCALE` constant, or every equal literal scale made to follow it. */
-	private async setSongScale(message: Extract<FromControls, { type: 'songScale' }>): Promise<void> {
-		const document = this.document;
-		if (!document) return;
-		const text = lf(document.getText());
-		await this.writeAll(document, text, message.action === 'set' ? songScaleEdits(text, message.value) : followSongScaleEdits(text));
+	async setTempo(bpm: number | undefined): Promise<void> {
+		await this.editSong({ type: 'tempo', bpm });
 	}
 
-	async setTempo(bpm: number | undefined): Promise<void> {
+	/** The BPM box, the scale control or the Bars field of Music Controls, read from the text as it is now. */
+	private async editSong(message: SongControl): Promise<void> {
 		const document = this.document;
 		if (!document) return;
 		const text = lf(document.getText());
-		await this.write(document, text, tempoEdit(text, bpm));
+		await this.writeAll(document, text, controlEdits(text, message));
 	}
 
 	/**

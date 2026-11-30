@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cycleToBarBeat, parseArrangement, sectionNames, tapTempoBpm } from './controls.ts';
+import { ARRANGED_LENGTH, cycleToBarBeat, parseArrangement, sectionNames, tapTempoBpm } from './controls.ts';
 
 test('cycleToBarBeat converts cycles to 1-based bar and 4/4 beat', () => {
 	assert.deepEqual(cycleToBarBeat(0), { bar: 1, beat: 1 });
@@ -35,6 +35,7 @@ test('parseArrangement reads arrange() sections and // @length headers', () => {
 			{ label: 'drop', start: 8, cycles: 16 },
 			{ label: 'silence', start: 24, cycles: 4 },
 		],
+		lengthFixed: ARRANGED_LENGTH,
 	});
 
 	const lengthOnly = '// @length 32\n$kick: s("bd*4")\n';
@@ -79,6 +80,7 @@ test('parseArrangement reads bar counts spread into arrange() and names them fro
 			{ label: 'FINAL DROP', start: 42, cycles: 4 },
 			{ label: 'END', start: 46, cycles: 4 },
 		],
+		lengthFixed: ARRANGED_LENGTH,
 	});
 });
 

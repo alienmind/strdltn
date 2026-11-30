@@ -47,6 +47,8 @@ export interface ControlsState {
 	lengthCycles?: number;
 	/** Arrangement sections parsed from `arrange([bars, expr], ...)` or a single bar span from `// @length`. */
 	sections?: ArrangementSection[];
+	/** Why the Bars field cannot set the length: the song's `arrange()` says it. Undefined when the field may write it. */
+	lengthFixed?: string;
 	/** Whether the Master output safety limiter (`DynamicsCompressorNode`) is enabled. */
 	limiter?: boolean;
 	/** Record Automation is armed; a lane of the song was turned off by a move by hand (Re-enable lights). */
@@ -68,7 +70,18 @@ export type FromControls =
 	| { type: 'automation'; action: 'record' | 'reenable' }
 	/** The scale control: `set` writes `const SCALE = "<value>"`; `follow` writes `.scale(SCALE)` for each equal literal. */
 	| { type: 'songScale'; action: 'set'; value: string }
-	| { type: 'songScale'; action: 'follow' };
+	| { type: 'songScale'; action: 'follow' }
+	/** The Bars field: the song made `bars` long (songLength.ts). */
+	| { type: 'length'; bars: number };
+
+/** `// @length 96`, the header line that gives a song without `arrange()` its length in bars. */
+export const LENGTH_HEADER = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m;
+
+/** The longest song the Bars field writes, so a slip of the keyboard does not write a selector of a million bars. */
+export const MAX_SONG_LENGTH = 9999;
+
+/** What the Bars field says when the song's `arrange()` sets the length. */
+export const ARRANGED_LENGTH = 'The length is set by the arrangement in the code (arrange() and its bar counts): change it there';
 
 /** Converts a 0-based cycle number into 1-based `{ bar, beat }` (4 beats per cycle). */
 export function cycleToBarBeat(cycle: number): { bar: number; beat: number } {
@@ -102,8 +115,8 @@ export function tapTempoBpm(taps: number[]): number | undefined {
  * Extracts total length and clickable sections from `arrange([cycles, part], ...)` and/or
  * `// @length <cycles>` in a Strudel song.
  */
-export function parseArrangement(code: string): { lengthCycles?: number; sections: ArrangementSection[] } {
-	const lengthMatch = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m.exec(code);
+export function parseArrangement(code: string): { lengthCycles?: number; sections: ArrangementSection[]; lengthFixed?: string } {
+	const lengthMatch = LENGTH_HEADER.exec(code);
 	const headerLength = lengthMatch ? Number(lengthMatch[1]) : undefined;
 	const validHeader = headerLength !== undefined && Number.isFinite(headerLength) && headerLength > 0 ? headerLength : undefined;
 
@@ -178,7 +191,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 
 	if (best.length) {
 		const total = best.reduce((sum, s) => sum + s.cycles, 0);
-		return { lengthCycles: validHeader ?? total, sections: best };
+		return { lengthCycles: validHeader ?? total, sections: best, lengthFixed: ARRANGED_LENGTH };
 	}
 	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
 	const fromSelectors = selectorSections(code);

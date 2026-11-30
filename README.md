@@ -169,6 +169,7 @@ browser.
 - Controls pane at the top of the Browser (always reachable, collapsible): Play, Stop,
   Record, Render, song Undo and Redo, and the BPM of the song. Type a BPM to write
   `setcpm(<bpm>/4)`; double click it to go back to Strudel's default, 120.
+  Bars sets the song's length: every part's clips and the automation curves end there.
 - Drag any sound, synth, drum or FM-1 firmware from the Browser onto the Faders view strip area
   to append a new playable `$name:` strip at the bottom of the song.
 - A mixer in the bottom panel, next to Terminal: one strip per chain of the song in front

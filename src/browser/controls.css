@@ -1,0 +1,368 @@
+/* Music Controls at the top of the Library: the transport, the bar.beat readout, Bars, BPM, the song and its sections. */
+.controls {
+	/* The transport pill and the bar.beat readout below it are one height, so the two rows line up. */
+	--controls-row: 28px;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	padding: 6px 8px 4px;
+}
+
+.controls-transport {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 5px;
+}
+
+.transport-pill {
+	box-sizing: border-box;
+	height: var(--controls-row);
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 2px 3px;
+	border-radius: 6px;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
+	box-shadow: var(--strdltn-inset-deep);
+}
+
+.transport-utils {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.controls-hud {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 5px;
+	width: 100%;
+	min-height: var(--controls-row);
+}
+
+.beat-hud {
+	box-sizing: border-box;
+	height: var(--controls-row);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 7px;
+	border-radius: 6px;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
+	box-shadow: var(--strdltn-inset-deep);
+}
+
+.beat-hud .bar-beat {
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 14px;
+	line-height: 1;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.04em;
+	color: var(--vscode-descriptionForeground);
+}
+
+.beat-hud.active .bar-beat {
+	color: var(--vscode-foreground);
+}
+
+.beat-dots {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.beat-dot {
+	display: block;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--strdltn-neutral-hover);
+	transition: background 60ms linear, box-shadow 60ms linear;
+}
+
+.beat-dot.lit {
+	background: var(--strdltn-solo);
+	box-shadow: 0 0 5px var(--strdltn-solo);
+}
+
+.beat-dot.downbeat.lit {
+	background: var(--strdltn-play);
+	box-shadow: 0 0 6px var(--strdltn-play);
+}
+
+/* The Bars field: the song's length, greyed when arrange() in the code sets it. */
+.song-length {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.song-length input {
+	box-sizing: border-box;
+	width: 48px;
+	height: 22px;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-variant-numeric: tabular-nums;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--vscode-input-foreground);
+	background: var(--vscode-input-background);
+	border: 1px solid var(--vscode-input-border, var(--strdltn-neutral-medium));
+	border-radius: 3px;
+	padding: 1px 2px 1px 4px;
+	text-align: right;
+}
+
+.song-length input:focus {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: -1px;
+}
+
+.song-length.fixed input {
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.7;
+}
+
+.controls-status {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+}
+
+.status-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	flex: none;
+	background: var(--strdltn-neutral-strong);
+}
+
+.status-dot.play {
+	background: var(--strdltn-play);
+	box-shadow: 0 0 5px var(--strdltn-play);
+}
+
+.status-dot.err {
+	background: var(--strdltn-rec);
+	box-shadow: 0 0 5px var(--strdltn-rec);
+}
+
+.controls .song {
+	font-weight: 600;
+	font-size: 11px;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.arrange-bar {
+	position: relative;
+	height: 15px;
+	border-radius: 3px;
+	overflow: hidden;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
+	cursor: pointer;
+}
+
+.arrange-progress {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 0%;
+	background: color-mix(in srgb, var(--strdltn-play) 28%, transparent);
+	border-right: 1.5px solid var(--strdltn-play);
+	pointer-events: none;
+}
+
+.arrange-sections {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	height: 100%;
+}
+
+.arrange-seg {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	padding: 0 3px;
+	font-size: 9.5px;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.arrange-seg + .arrange-seg {
+	border-left: 1px solid var(--strdltn-neutral-soft);
+}
+
+.arrange-seg:hover {
+	color: var(--vscode-foreground);
+	background: var(--strdltn-neutral-faint);
+}
+
+/* Play green, Stop a red square, fixed colors across themes. */
+.controls button {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 22px;
+	border-radius: 4px;
+	border: 1px solid transparent;
+}
+
+.transport-utils button {
+	border-color: var(--vscode-panel-border, var(--strdltn-neutral-hover));
+}
+
+.controls button.lim-btn {
+	width: auto;
+	padding: 0 5px;
+	font-size: 9.5px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: var(--vscode-descriptionForeground);
+}
+
+.controls button.lim-btn.on {
+	background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent);
+	border-color: var(--strdltn-mute);
+	color: var(--strdltn-mute);
+}
+
+.controls button:hover:not(:disabled) {
+	background: var(--vscode-toolbar-hoverBackground, var(--strdltn-neutral-soft));
+}
+
+.controls button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.controls .play {
+	color: var(--strdltn-play);
+}
+
+.controls .play.on {
+	background: color-mix(in srgb, var(--strdltn-play) 25%, transparent);
+	border-color: var(--strdltn-play);
+}
+
+.controls .stop {
+	color: var(--strdltn-rec);
+}
+
+.controls .record {
+	color: var(--strdltn-rec);
+}
+
+.controls .record.on {
+	background: color-mix(in srgb, var(--strdltn-rec) 25%, transparent);
+	border-color: var(--strdltn-rec);
+	animation: recording 1s steps(2) infinite;
+}
+
+/* Armed automation stays lit, as Live's Automation Arm: it records only while the song plays and a slider moves. */
+.controls .record.automation.on {
+	animation: none;
+}
+
+.controls .reenable.lit {
+	color: var(--strdltn-mute);
+	border-color: var(--strdltn-mute);
+	background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent);
+}
+
+@keyframes recording {
+	50% {
+		background: transparent;
+	}
+}
+
+.controls .render.busy {
+	animation: rendering 1.2s ease-in-out infinite;
+}
+
+@keyframes rendering {
+	50% {
+		opacity: .35;
+	}
+}
+
+.bpm {
+	margin-left: auto;
+	display: inline-flex;
+	gap: 3px;
+	align-items: center;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--vscode-descriptionForeground);
+}
+
+.controls button.tap-btn {
+	width: auto;
+	height: 20px;
+	padding: 0 5px;
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	border-radius: 3px;
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
+	color: var(--vscode-descriptionForeground);
+}
+
+.controls button.tap-btn:hover {
+	color: var(--vscode-foreground);
+	border-color: var(--vscode-focusBorder, var(--strdltn-solo));
+}
+
+.controls button.tap-btn.tap-flash {
+	background: var(--vscode-focusBorder, var(--strdltn-solo));
+	color: var(--strdltn-on-accent);
+	border-color: var(--vscode-focusBorder, var(--strdltn-solo));
+}
+
+.bpm input {
+	box-sizing: border-box;
+	width: 46px;
+	height: 22px;
+	font: inherit;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-variant-numeric: tabular-nums;
+	font-size: 12px;
+	color: var(--vscode-input-foreground);
+	background: var(--vscode-input-background);
+	border: 1px solid var(--vscode-input-border, var(--strdltn-neutral-medium));
+	border-radius: 3px;
+	padding: 1px 4px;
+	text-align: right;
+	cursor: ns-resize;
+}
+
+.bpm input:focus {
+	cursor: text;
+}
+
+.bpm input.default {
+	color: var(--vscode-descriptionForeground);
+	font-style: italic;
+}

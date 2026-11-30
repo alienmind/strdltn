@@ -1636,19 +1636,24 @@ test records the copies, the frames that reached the view and a picture while `0
 
 ### Rack
 
-Built for 0.7.0 step 7 (`UX-7`). The Rack is the first panel of the Devices view: the cards of one part of the song the
-Faders view shows, left to right as the sound goes through them, with an arrow between. The part is the one last clicked
-in the Faders view (its name), or under the cursor of the Strudel editor (the page sends `caret` 200 ms after the cursor
-rests) or of the native editor (`onDidChangeTextEditorSelection`); the first part until then. It is kept by name, so a
-part added above does not change it. A click on the part's name in the Rack puts the cursor there. A device taken out
-into a tab has no Rack.
+Built for 0.7.0 step 7 (`UX-7`), laid out again in step 1 of the redesign of 2026-11-30. The Racks are the first column
+of the Devices view: for each selected part of the song the Faders view shows, its cards left to right as the sound goes
+through them, with an arrow between, and the Racks one under the other (the column scrolls). The parts are the one last
+clicked in the Faders view (its name), or every part a cursor or a selection touches in the Strudel editor (the page
+sends `caret` with the selection's head and anchor 200 ms after it rests) or in the native editor (every selection of
+`onDidChangeTextEditorSelection`), mapped by `chainsInRanges` (`src/shared/selection.ts`); up to `MAX_RACKS` (4), with a
+line for the rest; the first part until then. They are kept by name, so a part added above does not change them. A
+click on a part's name in its Rack puts the cursor there. A device taken out into a tab has no Rack.
+
+Every card has one height (`--rack-card-h`, 118 px), as the devices of a track in Live: a card with more knobs grows
+sideways. Every Rack ends on a scope (below).
 
 | Part | File | What |
 |---|---|---|
 | Pure logic | `src/shared/rack.ts` | `readRack`, `rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `engineLabel`. Tests in `rack.test.ts` |
 | Curve math | `src/shared/filterCurve.ts` | `rbjDb`, `bandQ`, `ladderDb`, `responseDb`, `curvePoints`, `ghostSpecs`, `formants`, `spectrumBins`. Tests in `filterCurve.test.ts` |
-| Host | `src/extension/rack.ts` | `RackHost`: the selection, the reads, the writes (one `WorkspaceEdit`, then the song is evaluated where it plays), the spectrum |
-| Page | `src/devices/rack.ts` | `RackPanel`: the cards, the knobs, the filter curve. `src/devices/knobs.ts` is the knob both the Rack and the firmware panels draw |
+| Host | `src/extension/rack.ts` | `RackHost`: the selected parts, the reads, the writes (one `WorkspaceEdit` on the part the message names by `chain`, then the song is evaluated where it plays), the spectrum of every shown part |
+| Page | `src/devices/stack.ts`, `rack.ts`, `curve.ts`, `scope.ts` | `RackStack`: one `RackPanel` per part, adds the part's `chain` to its messages, asks for the spectrum once for all. `RackPanel`: the cards and their knobs (`src/ui/knob.ts`). `FilterCurve`: the curve, its nodes and gestures. `ScopeView`: the wave |
 
 **Cards.** The calls of the part's spine (`a.b().c()`, not the calls inside an argument) are grouped by a table of
 superdough 1.3.0's controls and their aliases (`registerControl` in @strudel/core 1.2.6 controls.mjs): `lpf`, `cutoff`,
@@ -1665,7 +1670,8 @@ superdough 1.3.0's controls and their aliases (`registerControl` in @strudel/cor
   Phaser, Postgain. The filter cards and the slope are one Filter device with the curve (below).
 - **Sends**: Delay (`delay`, `delaytime`, `delayfeedback`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`),
   DJ filter, Duck, Orbit.
-- **Other**: any call the table does not know (`_scope`, `color`, `midi`), as a card without knobs.
+- **Other**: any call the table does not know (`color`, `midi`), as a card without knobs. A scope call (`scope`, `_scope`,
+  `tscope`, `isScopeCall` in `src/shared/scope.ts`) is the scope card; a part without one gets an Output card.
 
 The same control twice: the later call wins in superdough, so the knob shows it. A card shows the first three knobs of
 its group even when the code does not write them yet (Freq, Q and Env of a filter; Mix, Time and Feedback of a Delay); a
@@ -1695,10 +1701,22 @@ code holds `*/`, the Source, Duck and Orbit. An LFO's `/*lfo VOL*/` is not calls
 the card's defaults at the end of the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`,
 `.rev()`).
 
+### Scope card
+
+The last card of every Rack draws the part's wave form live in the track color, flat while the song is stopped. It is
+the part's own `._scope()` card when it has one, else an Output card. The engine adds 128 points of the left analyser
+of the part's meter (`getFloatTimeDomainData`, 2048 samples, about 46 ms at 44.1 kHz; `scopeWave` keeps the largest
+sample of each stretch with its sign) to the spectrum frame it already sends, so there is no second timer: about 20
+frames a second per shown part, about 4 KB a second. The frames are asked for whenever a Rack can be seen, not only
+when it has a filter. Expected, not measured: the cost of these messages next to the audio of a busy song.
+
 ### Filter curve
 
 Built for 0.7.0 step 7 (`UX-8`). The Filter device of the Rack draws, on a log axis from 20 Hz to 20 kHz and a dB axis
 from +24 to -48, the response of the part's filters in series, over the part's live spectrum.
+The band knobs stand on the left of the curve (180 px wide, the card's height), as an EQ Eight of Live; a knob in the
+hand moves its band on the curve at once, also on a plain number that is only written on release (`moveBand` of
+`src/devices/curve.ts`).
 
 **The response** is computed, not measured. Read in superdough 1.3.0's source (`createFilter` in helpers.mjs, the filter
 part of superdough.mjs): `.lpf`, `.hpf` and `.bpf` are each one `BiquadFilterNode` with `Q` set to `lpq`, `hpq` or `bpq`
@@ -1717,7 +1735,7 @@ the cutoff it opens to, `2^|env|` times the cutoff, as superdough's envelope doe
 the first three formants of superdough's `vowelFormant` table (F1 to F3).
 
 **Nodes.** One per filter: high-pass cyan, band-pass amber, low-pass in the track color (the palette's cyan `#39c5cf` and
-amber `#e5a00d`, set as CSS variables on the canvas). X is the frequency, Y the Q from 0 to 24. A drag moves both; a
+amber `#e5a00d`, the tokens `--strdltn-hpf` and `--strdltn-bpf`). X is the frequency, Y the Q from 0 to 24. A drag moves both; a
 slider moves live, numbers are written on mouse-up as one edit of both (`rackKnob` with two changes). The wheel on a
 node changes Q by 0.25. A modulated cutoff draws a hollow node that does not move sideways. A double click where there is
 no node adds the missing filter nearest to where it was clicked (a high-pass near 100 Hz, a band-pass near 1 kHz, a

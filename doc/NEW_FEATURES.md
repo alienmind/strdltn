@@ -315,47 +315,13 @@ and `pnpm lint` (oxlint, not ESLint: see the drawer). How it works is "Shared pa
 Left, in `doc/TODO.md`: the command registrations out of `activate()`, split by the view that owns each, the Mixer and
 Browser tokens, and the 60 size warnings of `pnpm lint`. Every later step uses these pieces and adds no copy.
 
-### Step 1: Rack layout
+### Step 1: Rack layout (built)
 
-Goal: every card the same height, a smaller filter with its knobs on the left, a curve that follows the hand, a live
-scope, and one Rack per selected part.
-
-1. **Equal height.** In `devices.css`, `.rack-row` gets `align-items: stretch` (it is `flex-start`) and `.rack-card` a
-   fixed `height` from one custom property, `--rack-card-h` (start with 104px: head 16, knob 44, name 12, value 12,
-   padding). `.card-knobs` gets `flex: 1; align-items: center`. A card with more knobs than fit grows sideways, never
-   down.
-2. **Filter card.** In `filterDevice()` build one row: band knob groups on the left, the canvas on the right. The band
-   cards lose their own border and head and become a labelled group (LED, "Low-pass", its knobs), stacked sideways.
-   The slope pills stay in the head. The canvas becomes `width: 180px; height: 100%` (it is 300 by 120). The note
-   "Ladder: the curve is approximate" moves to the canvas `title` and a `~` after the Ladder pill, so it takes no row.
-   By default show only Freq, Q and Env of a band. The rest (Attack, Decay, Sustain, Release of the filter envelope)
-   hide behind a small `...` button on the group, shown when one of them is in the code.
-3. **Curve follows a knob.** In `showValue()` (or in the knob's `move`), when `FILTER_KINDS.has(knob.card.kind)`, write
-   the value into `this.spec.bands` the way `live()` does at lines 122-130, then `drawCurve()`. Today only sliders do
-   this, through the round trip by the host. A plain number then moves the curve while dragged and is still written on
-   mouse-up. The sound of a plain number still changes only on release: say so in the knob's `title` (it does).
-4. **Live scope.** Add wave form data to the spectrum path, do not add a second timer. Protocol
-   `{ type: 'spectrum'; chain; bins; wave?: number[] }`: 128 points of `getFloatTimeDomainData` of the left analyser,
-   rounded to 3 decimals. `src/shared/devices.ts` message `spectrum` gets the same field. In the Rack every part gets
-   an **Output** card as its last card, in section `other`: a 120 px wide canvas that draws the wave in the track
-   color, flat when stopped. When the part has `._scope()` or `.scope()`, that call's card IS this card (title
-   `_scope`), with a bypass LED. `followSpectrum()` on the page must then ask for the spectrum whenever the Rack is
-   shown, not only when a filter curve exists (`want` at line 157 tests `!!this.canvas`).
-   Measure before keeping: the cost of 10 frames a second of 64 + 128 numbers through two `postMessage` hops while a
-   song plays. If it shows in the audio, drop to 64 points.
-5. **One Rack per selected part.** `RackHost.selection` becomes a list. The native editor: every part that a selection
-   of `event.selections` touches (line 70-77 reads only `selections[0].active`). The Strudel editor: its page already
-   posts `caret`; add the selection's `from` and `to` to that message and map both ends to chains. A click on a name
-   in the Faders view selects one; Ctrl+click adds one. Messages: `{ type: 'rack'; rack }` becomes
-   `{ type: 'racks'; racks: RackView[] }`, and every `rack*` message from the page gets a `chain: number` field. The
-   page keeps a `Map<number, RackPanel>` and stacks them in a column (`.racks { display: flex; flex-direction:
-   column }`) before the firmware panels. Spectrum: `spectrumChain` in the engine becomes a set, one message per
-   chain per tick. Cap at 4 Racks drawn, with a note "n more parts selected".
-6. Tests: unit tests for the selection-to-chains mapping (put it in `src/shared/rack.ts` as a pure function
-   `chainsInRange(model, from, to)`). In `src/test/m0.ts` step `rack`: assert `state().cards` heights are equal, the
-   scope card reports frames, and a two-part selection reports two Racks. `RackPageState` needs `racks: [...]`.
-7. Manual checks to add: X15 equal heights and knob-left filter, X16 the curve follows a plain-number knob, X17 the
-   scope moves, X18 two parts selected. Revise X1 and X8 (the curve's place) and X11 (the bars and the scope).
+Built on 2026-11-30: one card height, the filter's knobs left of a 180 px curve that follows a knob in the hand, a live
+scope as the last card of every Rack, and a Rack per selected part (up to four). How it works is "Rack", "Scope card"
+and "Filter curve" in `doc/ARCHITECTURE.md`; the checks are X1, X3, X11 and X16 to X18. Left: Ctrl+click on a strip's
+name in the Faders view to add a part (today a click selects one), and a measure of what the scope frames cost next to
+the audio of a busy song.
 
 ### Step 2: Note generators as the first cards
 

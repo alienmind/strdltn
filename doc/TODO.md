@@ -22,7 +22,7 @@ Merged through 0.5.1:
   4-pane Browser (Controls, Back/Forward history, Undo/Redo, single-click previews, full
   drag-to-insert), and aligned `M / S / C` line controls in both editors.
 
-**Released: 0.6.0** (PR #15 merged, tag `v0.6.0`, the three videos on its release). **In flight: `feat/videos`**, version 0.6.1, in a pull request for the maintainer to merge; then tag `v0.6.1` and put the walkthrough and FM-1 videos (recorded 2026-11-29, see `doc/VIDEO.md`) on its release. Known glitch: the Hydra background in strdltn::Visuals stops short of the right edge of a wide panel.
+**Released: 0.6.1** (tag `v0.6.1`, the walkthrough and FM-1 videos on its release). **In flight: `feature/arrangement`**, version 0.7.0: Batch B and Batch C without DJ (the plan below), in a pull request for the maintainer to merge after his manual test pass (`doc/PENDING-TESTING.md`).
 Focus for this batch: **low-hanging fruits and the visual UX/UI overhaul** (Batch A below)
 without going deep into DAW/engine features yet. Detailed pending specs live in
 `doc/NEW_FEATURES.md` (shrink it and consolidate into `doc/ARCHITECTURE.md` as each item

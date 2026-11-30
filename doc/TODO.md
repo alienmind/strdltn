@@ -60,7 +60,8 @@ language of the Faders and Devices views).
 
 ### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
 
-PR #18 stays open until this is built and tested again. Design: `doc/NEW_FEATURES.md` section 13.
+PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
+questions and the risks, is `doc/NEW_FEATURES.md` section 13. Nothing of it is built: start at step 1.
 
 | Step | What | State |
 |---|---|---|
@@ -69,7 +70,8 @@ PR #18 stays open until this is built and tested again. Design: `doc/NEW_FEATURE
 | 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Not started |
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |
 
-Waiting for the maintainer: keep or drop Play and Stop in the editor title bar now that Music Controls has them.
+Waiting for the maintainer: the three open questions at the top of that section (Play and Stop in the editor title
+bar, how MIDI in silences a part's own notes, MIDI device strips in the Faders view).
 
 ### Batch B - Interactive Tools & Browser Power Features
 

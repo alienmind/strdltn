@@ -1632,7 +1632,7 @@ superdough 1.3.0's controls and their aliases (`registerControl` in @strudel/cor
   order changes what plays. A card dragged onto another moves its call there (`rackOrderEdits`: the calls swap places,
   everything between them stays).
 - **Source**: what the spine hangs on (`note("c3 e3")`, `stack(...)`) and `s`, `n`, `note`, `bank`, `scale`... as text; then
-  **Amp** (attack, decay, sustain, release, gain, velocity), which superdough applies at the source.
+  **Amp Envelope** (attack, decay, sustain, release, gain, velocity), which superdough applies at the source.
 - **Audio FX** in superdough's order, whatever order the code writes them in (the loop over `FX` in superdough.mjs):
   Low-pass, High-pass, Band-pass, Slope (`ftype`), Vowel, Coarse, Crush, Shape, Distort, Tremolo, Compressor, Pan,
   Phaser, Postgain. The filter cards and the slope are one Filter device with the curve (below).

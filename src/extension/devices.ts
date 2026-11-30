@@ -70,9 +70,20 @@ export class DevicesView implements vscode.WebviewViewProvider {
 
 	private textTimer?: ReturnType<typeof setTimeout>;
 
+	private view?: vscode.WebviewView;
+
+	/** True while the view's tab is in front in the panel. */
+	get visible(): boolean {
+		return this.view?.visible ?? false;
+	}
+
 	resolveWebviewView(view: vscode.WebviewView): void {
+		this.view = view;
 		const page = this.open(view.webview);
-		view.onDidDispose(() => this.close(page));
+		view.onDidDispose(() => {
+			if (this.view === view) this.view = undefined;
+			this.close(page);
+		});
 	}
 
 	/** An engine reported its copies. */

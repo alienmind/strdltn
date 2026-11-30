@@ -197,11 +197,11 @@ here is built. The piano roll itself stays as it is: the maintainer likes it.
 1. Play and Stop stay in the editor title bar.
 2. A part that takes MIDI in is NOT muted in the engine. The code is the source of truth, always: what the Rack shows
    must be written in the song, and the song must still play on strudel.cc. The way to write it is "Disabling part of
-   a line" below. It waits for the maintainer's yes before step 4.
+   a line" below, agreed by the maintainer on 2026-11-30.
 3. The Faders view draws no MIDI device strips. The switch goes whole.
 4. The alignment rule of `ub-quality` stays off. The existing lines are not realigned.
 
-### Disabling part of a line (proposal, waits for the maintainer)
+### Disabling part of a line (agreed on 2026-11-30)
 
 The song already stores view state as code in three ways, and each one plays on strudel.cc:
 

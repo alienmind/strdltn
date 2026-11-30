@@ -73,8 +73,7 @@ review of the branch that step 0 answers.
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |
 | 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
 
-Waiting for the maintainer: a yes to "Disabling part of a line" in that section (how a part that takes MIDI in is
-written in the code). Only step 4 needs it.
+Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
 
 ### Batch B - Interactive Tools & Browser Power Features
 

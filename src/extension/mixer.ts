@@ -12,6 +12,7 @@ import { diffText, type ScopeFrame } from '../shared/protocol';
 import { lf, lineColumn } from '../shared/sync';
 import { UndoStack } from '../shared/undo';
 import { setPage, type Surface } from './surface';
+import { applyEdits } from './textEdits';
 
 export interface MixerActions {
 	/** Puts the cursor at an offset of a song, in whichever editor shows it. */
@@ -577,15 +578,7 @@ export class MixerView implements Surface {
 	 * All offsets are of `text`, as it was read. A refused cable says why in the status bar.
 	 */
 	private async writeAll(document: vscode.TextDocument, text: string, result: Edits): Promise<void> {
-		if ('refused' in result) return void vscode.window.setStatusBarMessage(`strdltn: ${result.refused}`, 5000);
-		if (!result.edits.length) return;
-		const edit = new vscode.WorkspaceEdit();
-		for (const change of result.edits) {
-			const from = lineColumn(text, change.from);
-			const to = lineColumn(text, change.to);
-			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
-		}
-		if (await vscode.workspace.applyEdit(edit)) this.actions.evaluate(document);
+		if (await applyEdits(document, text, result)) this.actions.evaluate(document);
 	}
 
 	// ---- MIDI routing ------------------------------------------------------------------------

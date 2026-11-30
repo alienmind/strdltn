@@ -521,7 +521,7 @@ function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangeme
 	automationRecord: (on) => d.automation.setArmed(on ?? !d.automation.armed),
 	automation: async (uri) => {
 		const document = await vscode.workspace.openTextDocument(uri);
-		await d.automation.settled(document);
+		await d.automation.settled();
 		return d.automation.current(document);
 	},
 	};

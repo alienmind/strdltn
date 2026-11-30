@@ -181,7 +181,7 @@ function drawAutomation(g: CanvasRenderingContext2D, view: TimelineView, lane: A
 	for (const [cycle, value] of points) path.lineTo(x(cycle), y(value));
 	path.lineTo(right, y(lastPoint[1]));
 	g.save();
-	g.globalAlpha = lane.on && lane.known ? 1 : 0.5;
+	g.globalAlpha = lane.on ? 1 : 0.5;
 	if (open) {
 		const area = new Path2D(path);
 		area.lineTo(right, top + h - 1);

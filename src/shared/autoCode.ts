@@ -1,0 +1,216 @@
+// Automation lanes written in the song, in place of the slider they move, as the LFO drawer writes its curves
+// (marks.ts):
+//
+//   .gain(arrange([4, saw.range(0.2, 0.8).slow(4)], [12, "0.8"])/*auto VOL*/)      on: the curve plays
+//   .gain(VOL/*auto off arrange([4, saw.range(0.2, 0.8).slow(4)], [12, "0.8"])*/)  off: the slider plays, the curve waits
+//
+// `arrange` plays each segment's own first N cycles over its N cycles (@strudel/core 1.2.6 `pattern.mjs`), so
+// `saw.range(a, b).slow(n)` is one straight ramp from a to b and a quoted number holds. Measured with fractional
+// lengths too. The segments add up to the song's length, so the curve loops with the song. A number is quoted because
+// `arrange` calls `.fast()` on each segment, which a bare number does not have and a mini-notation string does.
+//
+// To change the behavior, add a case to autoCode.test.ts first.
+import { cleanPoints, type Point, SIMPLIFY, simplify, sliderKeys, valueAt } from './automation.ts';
+import { type Edits, readChains } from './chains.ts';
+import { markKeys, type Placed, placeMarks, sliderSiteEdits, sortEdits, sourceRange } from './marks.ts';
+
+/** Where a recorded move lands in the code: a sixteenth of a cycle. */
+export const CURVE_GRID = 1 / 16;
+
+/** The most segments a recorded curve keeps, so the line stays readable. A curve drawn by hand may have more. */
+export const MAX_SEGMENTS = 16;
+
+/** A stretch of a curve: `cycles` long, from `from` to `to` in a straight line, or a hold when the two are equal. */
+export interface Segment {
+	cycles: number;
+	from: number;
+	to: number;
+}
+
+const round = (n: number, decimals = 4) => Math.round(n * 10 ** decimals) / 10 ** decimals || 0;
+const text = (n: number) => String(round(n));
+
+/**
+ * The segments of a curve: a hold before the first point, a ramp or a hold between two points, a step where two points
+ * share a cycle, and a hold after the last to `length`. Points past `length` are cut there. Cycles go to CURVE_GRID.
+ */
+export function curveSegments(points: readonly Point[], length?: number): Segment[] {
+	let clean = cleanPoints(points.map(([c, v]): Point => [Math.round(c / CURVE_GRID) * CURVE_GRID, v]));
+	if (!clean.length) return [];
+	if (length && length > 0) {
+		const inside = clean.filter((p) => p[0] < length);
+		const end = valueAt(clean, length)!;
+		clean = cleanPoints([...(inside.length ? inside : [[0, clean[0][1]] as Point]), [length, end]]);
+	}
+	const segments: Segment[] = [];
+	const push = (cycles: number, from: number, to: number) => {
+		if (!(cycles > 0)) return;
+		const last = segments[segments.length - 1];
+		if (last && last.from === last.to && from === to && last.to === from) last.cycles = round(last.cycles + cycles);
+		else segments.push({ cycles: round(cycles), from: round(from), to: round(to) });
+	};
+	if (clean[0][0] > 0) push(clean[0][0], clean[0][1], clean[0][1]);
+	for (let i = 0; i + 1 < clean.length; i++) push(clean[i + 1][0] - clean[i][0], clean[i][1], clean[i + 1][1]);
+	const last = clean[clean.length - 1];
+	const end = length && length > 0 ? length : Math.max(1, Math.ceil(last[0]));
+	if (end > last[0]) push(end - last[0], last[1], last[1]);
+	return segments;
+}
+
+/** The breakpoints of the segments, from cycle 0, without the points a straight line passes through. */
+export function segmentPoints(segments: readonly Segment[]): Point[] {
+	const points: Point[] = [];
+	let at = 0;
+	for (const segment of segments) {
+		points.push([round(at), segment.from]);
+		at += segment.cycles;
+		points.push([round(at), segment.to]);
+	}
+	return simplify(cleanPoints(points), 0);
+}
+
+/** `arrange([4, saw.range(0.2, 0.8).slow(4)], [12, "0.8"])`. */
+export function curveExpression(segments: readonly Segment[]): string {
+	const parts = segments.map((s) => `[${text(s.cycles)}, ${s.from === s.to ? `"${text(s.from)}"` : `saw.range(${text(s.from)}, ${text(s.to)}).slow(${text(s.cycles)})`}]`);
+	return `arrange(${parts.join(', ')})`;
+}
+
+const NUMBER = String.raw`\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*`;
+const CURVE = String.raw`arrange\((?:\s*\[[^\[\]]*\]\s*,?)*\s*\)`;
+const HOLD = new RegExp(String.raw`^\[${NUMBER},\s*"${NUMBER}"\s*\]$`);
+const RAMP = new RegExp(String.raw`^\[${NUMBER},\s*saw\.range\(${NUMBER},${NUMBER}\)(?:\.slow\(${NUMBER}\))?\s*\]$`);
+
+/** The segments of `arrange(...)` as curveExpression writes it. Undefined when a segment is in another form. */
+export function parseCurve(curve: string): Segment[] | undefined {
+	const inner = curve.trim().replace(/^arrange\(/, '').replace(/\)$/, '');
+	const items = inner.match(/\[[^[\]]*\]/g) ?? [];
+	const segments: Segment[] = [];
+	for (const item of items) {
+		const hold = item.match(HOLD);
+		if (hold) {
+			const value = Number(hold[2]);
+			segments.push({ cycles: Number(hold[1]), from: value, to: value });
+			continue;
+		}
+		const ramp = item.match(RAMP);
+		const cycles = Number(ramp?.[1]);
+		const slow = ramp?.[4] === undefined ? 1 : Number(ramp[4]);
+		// A saw slowed to another length than its segment is not one ramp.
+		if (!ramp || Math.abs(slow - cycles) > 1e-6) return undefined;
+		segments.push({ cycles, from: Number(ramp[2]), to: Number(ramp[3]) });
+	}
+	return segments.length && segments.every((s) => s.cycles > 0 && Number.isFinite(s.from) && Number.isFinite(s.to)) ? segments : undefined;
+}
+
+export interface AutoMark extends Placed {
+	/** The written curve or source and its comment. */
+	from: number;
+	to: number;
+	/** What it replaced: a constant's name or the slider call as written. */
+	source: string;
+	/** True when the curve plays, false when the slider plays and the curve waits in the comment. */
+	on: boolean;
+	segments: Segment[];
+	/** The lane's name (markKeys). */
+	key: string;
+}
+
+const SOURCE = String.raw`slider\([^()]*\)(?:\.knob\(\s*\d+\s*\))?|\b[A-Za-z_$][\w$]*`;
+const ON = new RegExp(String.raw`(${CURVE})\/\*auto (?!off )([\s\S]*?)\*\/`, 'g');
+const OFF = new RegExp(String.raw`(${SOURCE})\/\*auto off (${CURVE})\s*\*\/`, 'g');
+
+/** Every automation mark in the song, in the order of the code. A mark whose curve does not read is left out. */
+export function readAutoMarks(code: string): AutoMark[] {
+	const found: Omit<AutoMark, 'key'>[] = [];
+	for (const match of code.matchAll(ON)) {
+		const segments = parseCurve(match[1]);
+		if (segments) found.push({ from: match.index!, to: match.index! + match[0].length, source: match[2].trim(), on: true, segments });
+	}
+	for (const match of code.matchAll(OFF)) {
+		const segments = parseCurve(match[2]);
+		if (segments) found.push({ from: match.index!, to: match.index! + match[0].length, source: match[1].trim(), on: false, segments });
+	}
+	found.sort((a, b) => a.from - b.from);
+	const placed = placeMarks(code, found);
+	const model = readChains(code);
+	const keys = markKeys(placed, 'error' in model ? undefined : model);
+	return placed.map((mark, i) => ({ ...mark, key: keys[i] }));
+}
+
+/** One lane: the marks of one slider, read from the first. */
+export interface AutoLane {
+	key: string;
+	on: boolean;
+	points: Point[];
+	min: number;
+	max: number;
+	step?: number;
+	/** The first part it is in, by index. */
+	chain?: number;
+}
+
+/** The lanes of the song, by name. A lane on in one place and off in another counts as off. */
+export function readAutoLanes(code: string): AutoLane[] {
+	const marks = readAutoMarks(code);
+	const model = readChains(code);
+	const lanes = new Map<string, AutoLane>();
+	for (const mark of marks) {
+		const lane = lanes.get(mark.key);
+		if (lane) {
+			lane.on &&= mark.on;
+			continue;
+		}
+		const points = segmentPoints(mark.segments);
+		const values = points.map((p) => p[1]);
+		const range = sourceRange(mark.source, 'error' in model ? undefined : model);
+		lanes.set(mark.key, {
+			key: mark.key,
+			on: mark.on,
+			points,
+			min: range?.min ?? Math.min(0, ...values),
+			max: range?.max ?? Math.max(1, ...values),
+			...(range?.step !== undefined ? { step: range.step } : {}),
+			...(mark.chain !== undefined ? { chain: mark.chain } : {}),
+		});
+	}
+	return [...lanes.values()];
+}
+
+/**
+ * Writes lane `key`: its curve on or off at every mark of the slider, or, when the song has no mark of it yet, in place
+ * of the slider of that name (an inline one where it is, a constant where the parts use it). No points: the slider goes
+ * back where the marks were. `length` is the song's length in cycles, when it has one.
+ */
+export function autoWriteEdits(code: string, key: string, points: readonly Point[], options: { on: boolean; length?: number }): Edits {
+	const marks = readAutoMarks(code).filter((mark) => mark.key === key);
+	const segments = curveSegments(points, options.length);
+	const write = (source: string) => {
+		if (!segments.length) return source;
+		const curve = curveExpression(segments);
+		return options.on ? `${curve}/*auto ${source}*/` : `${source}/*auto off ${curve}*/`;
+	};
+	if (marks.length) {
+		const edits = sortEdits(marks.map((mark) => ({ from: mark.from, to: mark.to, insert: write(mark.source) })));
+		return edits ? { edits } : { refused: 'Two automation marks overlap' };
+	}
+	if (!segments.length) return { edits: [] };
+	const model = readChains(code);
+	if ('error' in model) return { refused: 'The code does not parse right now' };
+	const index = sliderKeys(model).indexOf(key);
+	if (index < 0) return { refused: `The song has no slider ${key}` };
+	return sliderSiteEdits(code, index, write);
+}
+
+/**
+ * The points a recording writes: as few as stay within SIMPLIFY of the take, then fewer until the curve has at most
+ * MAX_SEGMENTS segments, so the line stays readable.
+ */
+export function reduceForCode(points: readonly Point[], range: number, length?: number): Point[] {
+	let tolerance = SIMPLIFY * (range || 1);
+	let out = simplify(cleanPoints(points), tolerance);
+	for (let i = 0; i < 20 && curveSegments(out, length).length > MAX_SEGMENTS; i++) {
+		tolerance *= 2;
+		out = simplify(out, tolerance);
+	}
+	return out;
+}

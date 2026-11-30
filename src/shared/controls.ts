@@ -118,7 +118,9 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 		// showed the demo as three sections called 300, S2 and 2400 (seen in the integration test).
 		const visit = (node: AnyNode, inList = false) => {
 			if (!node || typeof node !== 'object') return;
-			if (!inList && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
+			// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
+			const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
+			if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
 				const found: ArrangementSection[] = [];
 				let cursor = 0;
 				const spread = spreadBars(node, numberLists);

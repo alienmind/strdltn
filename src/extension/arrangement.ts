@@ -193,7 +193,7 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	/** What the view shows, for the integration test. */
-	current(): { song?: string; launches: ClipLaunchView[]; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
+	current(): { song?: string; launches: ClipLaunchView[]; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number; keys?: string[]; runs?: string[] }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
 		const report = this.report();
 		const lanes = this.lanes();
 		const automation = this.document ? this.actions.automation(this.document) : undefined;
@@ -202,7 +202,7 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 			launches: [...this.launches],
 			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
 			tracks: this.tracks().map((t) => t.label),
-			lanes: lanes.map((lane) => ({ chain: lane.chain, clips: lane.clips.length })),
+			lanes: lanes.map((lane) => ({ chain: lane.chain, clips: lane.clips.length, ...(lane.keys ? { keys: lane.keys, runs: lane.clips.map((c) => `${c.key}@${c.start}+${c.bars}`) } : {}) })),
 			sampled: !!report,
 			ms: report?.ms,
 			state: this.lastState,

@@ -6,10 +6,11 @@
 // The panel mounts into any element and keeps all its state in itself, so a page can hold two. It adds no listener to
 // window or document: the page forwards the host's messages to `handle`.
 import './arrangement.css';
-import { type ArrangementMode, type FromArrangement, playsIn, sectionAt, songBars, songPosition, type ToArrangement } from '../shared/arrangement.ts';
+import { type ArrangementMode, type FromArrangement, type Lane, sectionAt, songBars, songPosition, type ToArrangement } from '../shared/arrangement.ts';
 import { readArrangementSaved } from '../shared/arrangementSaved.ts';
 import type { AutomationView } from '../shared/automation.ts';
-import { cycleToBarBeat } from '../shared/controls.ts';
+import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
+import { cellOf, gridRows } from '../shared/sessionColumn.ts';
 import { el } from '../ui/dom.ts';
 import { SessionGrid } from './grid.ts';
 import { TimelinePane } from './pane.ts';
@@ -37,6 +38,9 @@ export class ArrangementPanel {
 	private readonly pane: TimelinePane;
 	private readonly grid: SessionGrid;
 	private sessionFrame = 0;
+	/** A line for a moment in the toolbar: why a gesture was not done. */
+	private said: string | undefined;
+	private sayTimer: ReturnType<typeof setTimeout> | undefined;
 	private disposed = false;
 
 	constructor(options: ArrangementPanelOptions) {
@@ -57,11 +61,12 @@ export class ArrangementPanel {
 			post: (message) => this.post(message),
 			keep: () => this.keep(),
 			readout: (position) => this.updateReadout(position),
+			say: (text) => this.say(text),
 		};
 		this.pane = new TimelinePane(host, this.element);
 		toolbar.appendChild(this.pane.tools);
 		this.element.appendChild(this.pane.root);
-		this.grid = new SessionGrid(this.post);
+		this.grid = new SessionGrid(this.post, (text) => this.say(text));
 		this.element.appendChild(this.grid.root);
 		this.setMode(this.state.mode);
 	}
@@ -123,6 +128,7 @@ export class ArrangementPanel {
 	dispose(): void {
 		this.disposed = true;
 		cancelAnimationFrame(this.sessionFrame);
+		clearTimeout(this.sayTimer);
 		this.pane.dispose();
 		this.element.remove();
 	}
@@ -137,6 +143,8 @@ export class ArrangementPanel {
 		state.lanes = message.lanes;
 		state.sampled = message.sampled;
 		state.stale = !!message.stale;
+		// The clips as written now: a dragged clip's outline gives way to the clip itself.
+		if (!this.pane.draggingClip) state.ghost = undefined;
 		if (message.automation) this.setAutomation(message.automation);
 		if (songChanged) {
 			state.scrollY = 0;
@@ -155,6 +163,16 @@ export class ArrangementPanel {
 		if (pick && !next.lanes.find((lane) => lane.key === pick.key)?.points[pick.index]) state.selected = undefined;
 	}
 
+	private say(text: string): void {
+		this.said = text;
+		clearTimeout(this.sayTimer);
+		this.sayTimer = setTimeout(() => {
+			this.said = undefined;
+			this.render();
+		}, 5000);
+		this.render();
+	}
+
 	private keep(): void {
 		const { zoom, follow, folded, snap } = this.state;
 		this.store.set({ zoom, follow, folded: [...folded], snap });
@@ -164,8 +182,8 @@ export class ArrangementPanel {
 		const state = this.state;
 		this.songName.textContent = state.song ?? 'No song';
 		this.songName.title = state.song ?? '';
-		this.note.classList.toggle('warn', state.stale);
-		this.note.textContent = state.stale ? 'code does not parse, showing the last good state' : !state.song ? 'Open a .strudel file' : !state.sampled ? 'Play the song to see where each part plays' : '';
+		this.note.classList.toggle('warn', state.stale || !!this.said);
+		this.note.textContent = this.said ?? (state.stale ? 'code does not parse, showing the last good state' : !state.song ? 'Open a .strudel file' : !state.sampled ? 'Play the song to see where each part plays' : '');
 		this.pane.render();
 		if (state.mode === 'session') {
 			this.grid.draw({ tracks: state.tracks, sections: state.sections, lanes: state.lanes }, this.gridTime());
@@ -214,7 +232,7 @@ export class ArrangementPanel {
 			sections: sections.map((s) => s.label),
 			lanes: lanes.length,
 			clips: lanes.reduce((sum, lane) => sum + lane.clips.length, 0),
-			cells: sections.reduce((sum, _, row) => sum + lanes.filter((lane) => playsIn(lane, row)).length, 0),
+			cells: filledCells(sections, lanes),
 			playhead: position === undefined ? undefined : Math.round(songPosition(position, sections) * 100) / 100,
 			playingScene: position === undefined ? -1 : sectionAt(sections, position),
 			queued: queued?.section,
@@ -225,4 +243,16 @@ export class ArrangementPanel {
 			height: timeline ? this.pane.height : this.grid.root.clientHeight,
 		});
 	}
+}
+
+/** The filled cells of the Session grid: the sections a part plays in, and the clips of the parts in clip form. */
+function filledCells(sections: ArrangementSection[], lanes: Lane[]): number {
+	let count = 0;
+	for (let row = 0; row < gridRows(sections, lanes); row++) {
+		for (const lane of lanes) {
+			const cell = cellOf(lane, sections, row);
+			if (cell.kind === 'clip' || (cell.kind === 'section' && cell.filled)) count++;
+		}
+	}
+	return count;
 }

@@ -40,6 +40,21 @@ export interface ArrangementState {
 	/** The breakpoint picked last (Delete removes it), and the lane being dragged, drawn from this copy until mouse-up. */
 	selected: { key: string; index: number } | undefined;
 	editing: { key: string; points: Point[] } | undefined;
+	/** The clip picked last in a part lane (lane = part index), what Delete, Ctrl+C, Ctrl+X and Ctrl+D act on. */
+	clipPick: ClipSpot | undefined;
+	/** The insert marker: where Ctrl+V pastes. */
+	marker: { lane: number; bar: number } | undefined;
+	/** Where a clip being dragged would land, drawn until the host's next model. */
+	ghost: ClipSpot | undefined;
+	/** The clip copied last: its part and its bars, read again from the code when it is pasted. */
+	clipboard: ClipSpot | undefined;
+}
+
+/** A clip of a part lane: the lane (the part's index) and its bars. */
+export interface ClipSpot {
+	lane: number;
+	start: number;
+	bars: number;
 }
 
 export function newArrangementState(mode: ArrangementMode, saved: ArrangementSaved): ArrangementState {
@@ -65,6 +80,10 @@ export function newArrangementState(mode: ArrangementMode, saved: ArrangementSav
 		folded: new Set(saved.folded),
 		selected: undefined,
 		editing: undefined,
+		clipPick: undefined,
+		marker: undefined,
+		ghost: undefined,
+		clipboard: undefined,
 	};
 }
 
@@ -76,6 +95,8 @@ export interface PaneHost {
 	keep(): void;
 	/** Shows the song's position in the toolbar. */
 	readout(position: number | undefined): void;
+	/** Shows a line in the toolbar for a moment: why a gesture was not done. */
+	say(text: string): void;
 }
 
 /** The song's position in cycles now, from the last clock and its tempo. */

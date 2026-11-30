@@ -6,6 +6,7 @@ import { clampScroll, clampZoom, fitZoom, songBars, songPosition, zoomAround } f
 import type { AutomationLaneView } from '../shared/automation.ts';
 import { fitCanvas, pixelRatio, themeColors } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { ClipEditor } from './clipEditing.ts';
 import { AutomationEditor } from './editing.ts';
 import { autoAt, autoHeight, autoTops, contentHeight, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
 import { drawLayer, drawPlayhead, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
@@ -28,6 +29,7 @@ export class TimelinePane {
 	private readonly layerCtx: CanvasRenderingContext2D;
 	private readonly theme: { readonly current: Record<(typeof PROBES)[number], string>; stop(): void };
 	private readonly editor: AutomationEditor;
+	private readonly clips: ClipEditor;
 	private readonly resize: ResizeObserver;
 	private overviewDrag = false;
 	private layerDirty = true;
@@ -62,6 +64,7 @@ export class TimelinePane {
 		this.layerCtx = context(this.layer);
 		this.theme = themeColors(PROBES, panel, () => this.invalidate());
 		this.editor = new AutomationEditor(host, this.timeline, this.root, () => this.invalidate());
+		this.clips = new ClipEditor(host, this.timeline, this.root, () => this.invalidate());
 		this.listen();
 		this.resize = new ResizeObserver(() => {
 			if (!host.state.zoomedByHand) this.fit();
@@ -88,6 +91,11 @@ export class TimelinePane {
 	/** A drag of a breakpoint is in progress: its copy of the points stays until mouse-up. */
 	get dragging(): boolean {
 		return this.editor.dragging;
+	}
+
+	/** A clip of a part lane is being dragged. */
+	get draggingClip(): boolean {
+		return this.clips.dragging;
 	}
 
 	/** The headers and the canvas again, after the song or the automation changed. */
@@ -173,11 +181,16 @@ export class TimelinePane {
 		timeline.addEventListener('pointermove', (event) => {
 			if (this.overviewDrag) this.overviewTo(event.clientX - timeline.getBoundingClientRect().left);
 			else if (this.editor.dragging) this.editor.move(event);
-			else this.editor.hover(event, this.height);
+			else if (this.clips.dragging) this.clips.move(event);
+			else {
+				this.editor.hover(event, this.height);
+				this.clips.hover(event);
+			}
 		});
-		timeline.addEventListener('pointerup', () => {
+		timeline.addEventListener('pointerup', (event) => {
 			this.overviewDrag = false;
 			this.editor.end();
+			this.clips.end(event);
 		});
 		timeline.addEventListener('pointercancel', () => this.editor.end());
 		timeline.addEventListener('dblclick', (event) => this.onDoubleClick(event));
@@ -216,7 +229,12 @@ export class TimelinePane {
 			return;
 		}
 		const hit = autoAt(state, y, this.height);
-		if (hit && state.zoom && !state.folded.has(hit.lane.key) && event.button === 0) this.editor.start(event, hit, x, y);
+		if (hit && state.zoom && !state.folded.has(hit.lane.key) && event.button === 0) {
+			state.clipPick = undefined;
+			return this.editor.start(event, hit, x, y);
+		}
+		const lane = hit ? undefined : this.clips.laneAt(y);
+		if (lane !== undefined && state.zoom) this.clips.start(event, lane, x);
 	}
 
 	private onDoubleClick(event: MouseEvent): void {
@@ -228,16 +246,20 @@ export class TimelinePane {
 		if (y >= this.height - OVERVIEW) return;
 		const hit = autoAt(state, y, this.height);
 		if (hit) return this.editor.removeAt(hit, x, y);
-		// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar.
-		const index = Math.floor((y - RULER + state.scrollY) / LANE);
+		// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar; on empty
+		// space of a part lane it draws an empty clip there.
+		const index = this.clips.laneAt(y);
+		if (index === undefined) return;
 		const at = (x + state.scrollX) / state.zoom;
 		const clip = state.lanes[index]?.clips.find((c) => at >= c.start && at < c.start + c.bars);
-		if (clip && state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start, ...(clip.key ? { clip: clip.key } : {}) });
+		if (!clip) return this.clips.draw(index, x);
+		if (state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start, ...(clip.key ? { clip: clip.key } : {}) });
 	}
 
 	private onKey(event: KeyboardEvent): void {
 		const state = this.host.state;
 		const key = event.key;
+		if (this.clips.key(event)) return event.preventDefault();
 		if (key === '+' || key === '=') this.zoomBy(1.5);
 		else if (key === '-') this.zoomBy(1 / 1.5);
 		else if (key === '0') this.fit(true);
@@ -365,6 +387,7 @@ export class TimelinePane {
 			valueY,
 			folded: state.folded,
 			...(state.selected ? { selected: state.selected } : {}),
+			clipMarks: { pick: state.clipPick, ghost: state.ghost, marker: state.marker },
 			colors: this.theme.current,
 			font: getComputedStyle(this.panel).fontFamily,
 		};

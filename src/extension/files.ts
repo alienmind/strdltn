@@ -1,3 +1,4 @@
+import { gitIgnored } from './ignored';
 import * as vscode from 'vscode';
 import { songOfAudio } from '../shared/render';
 import { placeLabels } from '../shared/songFiles';
@@ -43,7 +44,9 @@ export class SongList implements vscode.Disposable {
 
 	async refresh(): Promise<void> {
 		const folders = vscode.workspace.workspaceFolders ?? [];
-		const found = await vscode.workspace.findFiles('**/*.strudel', EXCLUDE);
+		// Songs and audio in a folder the project's .gitignore leaves out (tmp/, dist/) are scratch, not listed.
+		const ignored = await gitIgnored();
+		const found = (await vscode.workspace.findFiles('**/*.strudel', EXCLUDE)).filter((uri) => !ignored(uri));
 		// With several workspace folders the path starts with the folder's name, as in the Explorer.
 		const songs = found.map((uri) => ({ path: vscode.workspace.asRelativePath(uri, folders.length > 1), uri }));
 		const known = new Set(songs.map((song) => song.uri.toString()));
@@ -58,7 +61,7 @@ export class SongList implements vscode.Disposable {
 		}
 		this.songs = songs.sort((a, b) => a.path.localeCompare(b.path));
 		const paths = new Set(this.songs.map((song) => song.path));
-		const sounds = await vscode.workspace.findFiles('**/*.{wav,mp3,WAV,MP3}', EXCLUDE);
+		const sounds = (await vscode.workspace.findFiles('**/*.{wav,mp3,WAV,MP3}', EXCLUDE)).filter((uri) => !ignored(uri));
 		this.audio = sounds
 			.map((uri) => {
 				const path = vscode.workspace.asRelativePath(uri, folders.length > 1);

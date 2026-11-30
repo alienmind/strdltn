@@ -1,3 +1,4 @@
+import { gitIgnored } from './ignored';
 import * as vscode from 'vscode';
 import { parseSnippet, type SnippetInfo } from '../shared/snippet';
 import { STRDLTN_EXCLUDE_GLOB } from '../shared/workspace';
@@ -22,7 +23,8 @@ export class SnippetLibrary {
 
 	async refresh(): Promise<void> {
 		const folder = SnippetLibrary.folderName();
-		const files = await vscode.workspace.findFiles(`**/${folder}/**/*.strudel`, STRDLTN_EXCLUDE_GLOB);
+		const ignored = await gitIgnored();
+		const files = (await vscode.workspace.findFiles(`**/${folder}/**/*.strudel`, STRDLTN_EXCLUDE_GLOB)).filter((uri) => !ignored(uri));
 		const marker = `/${folder}/`;
 		const snippets = await Promise.all(
 			files.map(async (uri) => {

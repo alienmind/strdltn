@@ -345,40 +345,17 @@ or stop), without writing the code. How it works: "Arrangement view" and "One cl
 `doc/ARCHITECTURE.md`; checks A5 to A11. Left: a launch quantization chooser (always one bar now), a "back to the
 song" for one part without a scene launch, and clip launches recorded by Record Automation.
 
-### Step 4: MIDI in the Rack, and mapping a controller
+### Step 4: MIDI in the Rack (built, with what is left)
 
-1. **Remove from the Faders view.** The `ALL | CHAINS | MIDI` switch, the device strips, `+ device`, the MIDI jacks and
-   the purple cables (`src/mixer/main.ts`, `cables.ts` kind `midi`, `mixer.css` `.view-midi`), the messages
-   `midiRoute`, `unmidi`, `midiRetune` of `FromMixer`, the API `mixerMidiRoute` and its part of `steps.macros`. The
-   `mixerView` state key goes. Record it in the drawer: "MIDI devices as strips with cables in the Faders view".
-   Keep `src/shared/midiRoutes.ts` and its tests.
-2. **MIDI button.** At the left of each Rack's head, a button `MIDI`, lit purple (`--strdltn-midi`) when the part has a
-   route. It opens a popover with two rows:
-   - **Out**: port select (the list `midiPorts` the host already has) and channel 1 to 16, `None` removes. It writes
-     with `midiRouteEdits`, `retuneEdits`, `unmidiEdits`, and `.midi("vibefm1:<id>")` targets are listed too. While a
-     part has an out route its Audio FX and Sends cards are dimmed with one line "sent to MIDI: these make no sound".
-     They are not commented out: Strudel ignores them already for a `.midi()` part (to confirm with one played test).
-   - **In**: input port select and `Off`. It writes `.midiin('Port')` and bypasses the generator card, as "Disabling
-     part of a line" above says. Nothing is kept outside the code. On the Drum Rack card the notes go through the pad
-     map to sounds.
-     This is the "monitoring" that section 10 lists as not built. Latency through the host bridge is not measured:
-     measure it (note in to sound out) and write the number in `doc/ARCHITECTURE.md` before calling it playable.
-     Finger drumming needs under about 20 ms.
-3. **Map mode.** A `C` button in the Devices toolbar (and the same in the Faders toolbar), styled as the C of the code
-   lines. While on, every mappable control gets a purple outline and its mapped CC or note as a badge.
-   - Click a Rack knob, then move a hardware knob: on a slider it calls the existing `knobEdits` (writes `.knob(cc)`).
-     On a plain number it first pins it (`rackPin`, which writes `slider(v, min, max)`) and then maps it, as ONE edit.
-     Click a mapped control and press Delete: `unmapKnobEdit`.
-   - Click a Drum Rack pad, then hit a hardware pad: the note is written in the song, as the color is: a comment
-     `// @pads bd:36 sd:40` above the part, read by MIDI in and by recording (`src/shared/midiRecord.ts` uses the GM
-     map today). Not in `strdltn.index.json`: the code is the source of truth. Only pads that differ from the GM map
-     are written.
-   - The 10 s learn timeout of `src/extension/knobs.ts` stays per control; the mode itself stays on until C or Esc.
-   - Faders, macro knobs and firmware knobs (`src/devices/main.ts`) follow the same rule later; start with the Rack.
-4. Tests: unit tests for "pin and map as one edit" in `src/shared/rack.test.ts`. Integration: the test already feeds
-   fake MIDI in for recording; reuse it for a map and for one monitored note.
-5. Manual checks: delete M5-2 to M5-7, rewrite M5-1 (no switch). Add checks for the MIDI popover (out, in), the dimmed
-   FX, map a knob, map a pad, play a part from a keyboard.
+Built: the Faders view's MIDI mode is gone (drawer), the MIDI button of the Rack sets MIDI out and in, the generator LED,
+`.midiin('Port')` played by the engine, and map mode for Rack knobs ("MIDI in the Rack" in `doc/ARCHITECTURE.md`). Left:
+
+- **Pads:** map mode on a Drum Rack pad writes `// @pads bd:36 sd:40` above the part (only pads that differ from the
+  General MIDI map), read by MIDI in and by recording (`src/shared/midiRecord.ts` uses the GM map today).
+- **Badges:** the mapped CC as a badge on a knob in map mode; Delete on a mapped knob takes the knob off (`unmapKnobEdit`).
+- **More controls:** the same map mode on faders, macro knobs and firmware knobs; a C button in the Devices toolbar.
+- **Latency:** measure a key to its sound through the host bridge and write the number in `doc/ARCHITECTURE.md`.
+- **Integration test:** a map with fake MIDI in and one monitored note (`midiInject`).
 
 ### Step 5: Editing clips in the Arrangement as in Live
 
@@ -510,6 +487,57 @@ editor's background, so the syntax colors keep their contrast. The code's `// @c
   the maintainer's second idea), `off`.
 - To measure before calling it done: the contrast of the theme's comment color over the tinted background in the
   default dark and light themes (the WCAG ratio should stay above 4.5).
+
+### Step 9: The song's central viewport (asked by the maintainer on 2026-11-30)
+
+In Ableton Live the main viewport is the Arrangement or the Session; here it is also the code. The song's editor tab
+gets four modes, switched by buttons in its title bar, with a history to go back and forward, and Live's keys.
+
+| Mode | What the viewport shows | Button |
+|---|---|---|
+| Strudel | The Strudel editor (CodeMirror, the engine page), as today | An icon that reads as code text on a key, replacing the two-arrows icon of `strdltn.toggleMode` |
+| Text | VS Code's own text editor on the `.strudel` file, as today | The same family, plain lines of text |
+| Arrangement | The timeline of strdltn::Arrangement, full size | Live's horizontal lines (the `---` of Live's Arrangement button) |
+| Session | The grid of strdltn::Session, full size | Live's vertical bars (`|||`) |
+
+Decisions (maintainer, 2026-11-30): these four, the piano roll and step sequencer stay in the Devices panel (Live's Clip
+View at the bottom); built next, before steps 6, 7 and 5.
+
+How, in VS Code:
+
+1. **One page for three modes.** Strudel, Arrangement and Session are drawn by the engine's page (`src/webview/main.ts`
+   and the Strudel editor's webview), so the sound, the engine and the click that unlocked audio stay while the mode
+   changes. Text mode is VS Code's text editor: switching to or from it reopens the tab with the other editor, as
+   `strdltn.toggleMode` does today (the engine keeps playing as it does now when the mode toggles).
+2. **The Arrangement and Session as pieces.** `src/arrangement/main.ts` holds its state in module-level `let`s (665
+   lines). It becomes a class `ArrangementPanel` that owns its state and takes a `post` function, mounted by the
+   bottom-panel views (as now) and by the engine page. `ArrangementView` (host) sends the same messages to every
+   surface that shows the song; the engine page's surface goes through the session's webview channel, wrapped as
+   `{ type: 'arrangement', message }`. The bottom-panel views stay, for code and timeline side by side.
+3. **Title bar buttons.** `editor/title` contributions in the `navigation` group, in this order: Back, Forward, then
+   Strudel, Text, Arrangement, Session, then Play and Stop. Our own SVG icons in `media/` (light and dark), drawn in the
+   style of codicons. The button of the mode in front has a second, filled icon, picked with a context key
+   `strdltn.viewMode` (`strudel | text | arrangement | session`) in the `when` clauses, since a title button has no
+   pressed state of its own.
+4. **Keys, as in Live.** Tab switches Arrangement and Session while either is in front (in code Tab indents, so not
+   there); Ctrl+Alt+M stays the switch between Strudel and Text (in Live it shows the Mixer; ours came first, and the
+   Faders view has its own keys); Ctrl+Alt+A Arrangement and Ctrl+Alt+S Session from any mode (to check against VS
+   Code's defaults before choosing); Shift+Tab toggles the Devices panel between the Rack and the piano roll, as Live's
+   Shift+Tab toggles Device and Clip View; Alt+Left and Alt+Right go back and forward in the viewport's history. In the
+   Arrangement: Space plays and stops, Home goes to the start, Ctrl+Up and Ctrl+Down zoom, as Live does.
+5. **History.** Back and Forward walk a list of places: a mode plus, in code, the line and selection, in the
+   Arrangement, the scroll and zoom. A place is added on a mode change and on a jump (a click on a clip's code, a
+   reveal from the Faders view or the Rack), not on every cursor move. Kept per song for the window, view state outside
+   the song.
+6. **A double click on a clip** in the Arrangement or the Session opens a popup over the viewport with the part's code:
+   read-only CodeMirror with the Strudel highlighting and line numbers of the main editor, the clip's lines marked, the
+   section's bar range in its title. A click in the popup goes to Strudel mode at that line (a history step); Escape or
+   a click outside closes it. The piano roll of the clip moves to a button in the popup ("Edit notes"), so the double
+   click does not lose it.
+
+Risks: the engine page grows (it is 2400 lines and may not grow): the mode switch, the popup and the mount go in new
+files, and a piece of the page moves out first. Two surfaces of the Arrangement must not both ask the engine for
+samples twice. Tab in a webview is focus navigation for accessibility: only take it in the Arrangement and Session.
 
 ### Order and size
 

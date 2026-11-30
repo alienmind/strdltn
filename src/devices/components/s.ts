@@ -29,7 +29,7 @@ function ring(row: SequenceRow, index: number, sequence: Sequence, send: (change
 	for (let i = 0; i < n; i++) {
 		const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
 		const on = (row.hits[i * every] ?? 0) > 0;
-		svg.appendChild(svgEl('circle', { cx: 8 + Math.cos(angle) * 6, cy: 8 + Math.sin(angle) * 6, r: 1.4, class: on ? 'on' : '' }));
+		svg.appendChild(svgEl('circle', { cx: 8 + Math.cos(angle) * 6, cy: 8 + Math.sin(angle) * 6, r: 1.8, class: on ? 'on' : '' }));
 	}
 	const title = svgEl('title');
 	title.textContent = `${row.sound}(${k},${n}${r ? `,${r}` : ''}): ${k} hits over ${n} steps${sequence.editable ? '. Wheel: one hit more or less' : ''}`;

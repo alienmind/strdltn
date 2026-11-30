@@ -30,6 +30,12 @@ export function hoverHelp(target: HTMLElement, build: () => HTMLElement | undefi
 			card.style.left = `${Math.max(4, Math.min(box.left, window.innerWidth - card.offsetWidth - 4))}px`;
 			card.style.top = `${below ? box.bottom + 4 : Math.max(4, box.top - card.offsetHeight - 4)}px`;
 			current.card = card;
+			// A redraw takes the target away without a pointerleave: the card goes with it.
+			const watch = setInterval(() => {
+				if (target.isConnected && current.card === card) return;
+				clearInterval(watch);
+				if (current.card === card) hide();
+			}, 300);
 		}, DELAY);
 	});
 	target.addEventListener('pointerleave', () => {

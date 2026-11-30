@@ -157,9 +157,10 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	}
 
 	/** What the view shows, for the integration test. */
-	current(): { song?: string; mode: ArrangementMode; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number } {
+	current(): { song?: string; mode: ArrangementMode; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
 		const report = this.report();
 		const lanes = this.lanes();
+		const automation = this.document ? this.actions.automation(this.document) : undefined;
 		return {
 			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
 			mode: this.mode,
@@ -171,6 +172,9 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 			state: this.lastState,
 			jumps: [...this.jumps],
 			pages: this.pages,
+			// From the host, so they are there while the view is closed; the page's own count is in `state`.
+			automationLanes: automation?.lanes.length ?? 0,
+			automationPoints: automation?.lanes.reduce((sum, lane) => sum + lane.points.length, 0) ?? 0,
 		};
 	}
 

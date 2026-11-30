@@ -465,13 +465,27 @@ export class Automation implements vscode.Disposable {
 		};
 	}
 
-	/** For the integration test: the file's text and what playback sent and heard back. */
-	current(document: vscode.TextDocument): { file?: string; path: string; view: AutomationView; echoes: AutomationEcho[]; overrides: number; takes: number; recording: boolean } {
+	/**
+	 * For the integration test: the file's text ('' when there is no file), the lanes with their point counts, the
+	 * view as the Arrangement gets it, and what playback sent and heard back.
+	 */
+	current(document: vscode.TextDocument): {
+		path: string;
+		text: string;
+		lanes: { key: string; points: number; on: boolean; known: boolean }[];
+		view: AutomationView;
+		echoes: AutomationEcho[];
+		overrides: number;
+		takes: number;
+		recording: boolean;
+	} {
 		const song = this.song(document);
+		const view = this.view(document);
 		return {
-			file: song.text,
 			path: vscode.workspace.asRelativePath(song.uri),
-			view: this.view(document),
+			text: song.text ?? '',
+			lanes: view.lanes.map((lane) => ({ key: lane.key, points: lane.points.length, on: lane.on, known: lane.known })),
+			view,
 			echoes: [...this.echoes],
 			overrides: this.overrides,
 			takes: this.takes,

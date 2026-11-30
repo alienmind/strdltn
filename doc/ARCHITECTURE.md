@@ -1730,8 +1730,10 @@ drag, select and Delete send the right lanes, and the heads, the LED and Re-enab
 | Arrangement | host | `automationPoints {key, points}`, `automationOn {key, on}`, `automationReenable` | An edit (no points: the lane goes), the LED, Re-enable |
 
 API for the integration test, usable from a plain extensionTestsPath script: `automationRecord(on?)` arms as the button
-does; `automation(uri)` waits for the file to be read and every write to land, and returns the file's text, its path,
-the lanes as the view gets them, the echoes of playback, and the count of overrides and takes. A move by hand is
+does; `automation(uri)` waits for the file to be read and every write to land, and returns `path`, `text` (the file,
+'' when there is none), `lanes` (`{key, points, on, known}`, points as a count), `view` (the lanes as the Arrangement
+gets them), `echoes` of playback, and the counts of overrides and takes. `arrangement()` gives `automationLanes` and
+`automationPoints` from the host, also while the view is closed. A move by hand is
 `mixerSlider(index, value)`, the path of the Faders view; the view's report (`arrangementShow`) counts `automationLanes`,
 `automationPoints` and whether Re-enable is lit. The integration test (`steps.automation`, picture `automation-lane`)
 records a sweep of `VOL` in `zz-auto-test.strudel`, plays it back from where it started, and records the echoes against

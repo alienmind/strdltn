@@ -7,15 +7,12 @@
 // Parsed with acorn, with the options of upstream's transpiler, as src/shared/chains.ts does.
 import { readChains, walk } from './chains.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
+import { type Literal, literalOf, spine } from './callSpine.ts';
+import { partForm, selectorClipTexts } from './partClips.ts';
+
+export type { Literal } from './callSpine.ts';
 
 export type ClipKind = 'melody' | 'drums';
-
-/** A string literal in the code: where its text starts and ends (inside the quotes), and the text. */
-export interface Literal {
-	from: number;
-	to: number;
-	text: string;
-}
 
 export interface ClipSource {
 	kind: ClipKind;
@@ -28,6 +25,9 @@ export interface ClipSource {
 	call?: 'note' | 'n' | 's' | 'sound';
 	/** The string of that call. Undefined (read-only) when its argument is not a plain string. */
 	literal?: Literal;
+	/** A part in clip form (partClips.ts): the clip whose string `literal` is, and every clip of the part. */
+	clip?: string;
+	clips?: string[];
 	/** Why the clip cannot be written, when it cannot. */
 	reason?: string;
 	/** Where `.velocity("...")` goes when it is new: after the clip's call. */
@@ -85,45 +85,6 @@ export function isDrumWord(word: string): boolean {
 	return DRUM_WORDS.has(tail);
 }
 
-interface SpineCall {
-	name: string;
-	node: Node;
-	args: Node[];
-}
-
-/** `note("c").s("saw").lpf(800)` as its calls from the first: note, s, lpf. Undefined when it does not start with a call. */
-function spine(expression: Node): SpineCall[] | undefined {
-	const calls: SpineCall[] = [];
-	let node = expression;
-	for (;;) {
-		if (node?.type !== 'CallExpression') return undefined;
-		const callee = node.callee;
-		if (callee.type === 'Identifier') {
-			calls.unshift({ name: callee.name, node, args: node.arguments });
-			return calls;
-		}
-		if (callee.type !== 'MemberExpression' || callee.computed) return undefined;
-		calls.unshift({ name: callee.property.name, node, args: node.arguments });
-		node = callee.object;
-	}
-}
-
-/** A plain string: "..." or '...', or a template without `${}`. Undefined for anything else. */
-function literalOf(code: string, node: Node | undefined): Literal | undefined {
-	if (!node) return undefined;
-	if (node.type === 'Literal' && typeof node.value === 'string') {
-		const text = code.slice(node.start + 1, node.end - 1);
-		if (text.includes('\\')) return undefined;
-		return { from: node.start + 1, to: node.end - 1, text };
-	}
-	if (node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis.length === 1) {
-		const text = code.slice(node.start + 1, node.end - 1);
-		if (text.includes('\\')) return undefined;
-		return { from: node.start + 1, to: node.end - 1, text };
-	}
-	return undefined;
-}
-
 /** What a non-string argument is, for the reason: `irand`, `rib`, "an array", "a name". */
 function whatIs(node: Node | undefined): string {
 	if (!node) return 'nothing';
@@ -153,7 +114,7 @@ export function clipKinds(code: string, model: ReturnType<typeof readChains> = r
 	return model.chains.map((chain) => {
 		const statement = (program.body as Node[]).find((s) => s.start === chain.from);
 		const expression = statement && expressionOf(statement);
-		return expression ? kindOf(code, expression) : undefined;
+		return expression ? kindOf(code, expression, program) : undefined;
 	});
 }
 
@@ -165,12 +126,12 @@ function parseCode(code: string): Node | undefined {
 	}
 }
 
-function kindOf(code: string, expression: Node): ClipKind | undefined {
+function kindOf(code: string, expression: Node, program: Node): ClipKind | undefined {
 	const calls = spine(expression);
 	if (calls) {
 		const names = new Set(calls.map((c) => c.name));
 		const sound = calls.find((c) => c.name === 's' || c.name === 'sound');
-		const soundText = (offGenerator(code, sound?.args[0])?.kept ?? literalOf(code, sound?.args[0]))?.text;
+		const soundText = (offGenerator(code, sound?.args[0])?.kept ?? literalOf(code, sound?.args[0]))?.text ?? selectorClipTexts(code, program, sound?.args[0])?.join(' ');
 		const drumSound = names.has('bank') || (soundText !== undefined && drumWords(soundText));
 		const head = calls[0].name;
 		if ((head === 's' || head === 'sound') && drumSound) return 'drums';
@@ -201,8 +162,11 @@ function drumWords(text: string): boolean {
 	return words.length > 0 && words.every(isDrumWord);
 }
 
-/** Where the clip of chain `chain` is in the code, and whether it can be written. Undefined for a part that is neither kind. */
-export function readClipSource(code: string, chain: number): ClipSource | undefined {
+/**
+ * Where the clip of chain `chain` is in the code, and whether it can be written. Undefined for a part that is neither kind.
+ * A part in clip form (partClips.ts) gives clip `clip`, or its first.
+ */
+export function readClipSource(code: string, chain: number, clip?: string): ClipSource | undefined {
 	const model = readChains(code);
 	if ('error' in model) return undefined;
 	const info = model.chains[chain];
@@ -211,7 +175,7 @@ export function readClipSource(code: string, chain: number): ClipSource | undefi
 	const statement = (program.body as Node[]).find((s) => s.start === info.from);
 	const expression = statement && expressionOf(statement);
 	if (!expression) return undefined;
-	const kind = kindOf(code, expression);
+	const kind = kindOf(code, expression, program);
 	if (!kind) return undefined;
 	const base: ClipSource = { kind, chain, label: info.label, name: info.name, color: info.color, transforms: [] };
 	const calls = spine(expression);
@@ -245,9 +209,21 @@ export function readClipSource(code: string, chain: number): ClipSource | undefi
 	const call = target.name as ClipSource['call'];
 	const off = offGenerator(code, target.args[0]);
 	if (off) return { ...base, ...extra, call, literal: off.kept, off: { from: off.from, to: off.to }, callEnd: target.node.end };
+	if (selectorClipTexts(code, program, target.args[0])) return clipOfPart(code, clip, { ...base, ...extra, call, callEnd: target.node.end });
 	const literal = literalOf(code, target.args[0]);
 	if (!literal) return { ...base, ...extra, call, callEnd: target.node.end, reason: `the ${call}s come from ${whatIs(target.args[0])}, not from a string` };
 	return { ...base, ...extra, call, literal, callEnd: target.node.end };
+}
+
+/** Clip `clip` (or the first) of a part in clip form: its string is what the editors show and write. */
+function clipOfPart(code: string, clip: string | undefined, source: ClipSource): ClipSource {
+	const form = partForm(code, source.chain);
+	if (form.form !== 'clips') return { ...source, reason: form.form === 'other' ? form.reason : 'the part is not in clip form' };
+	const entries = form.clips.clips;
+	const entry = entries.find((e) => e.key === clip) ?? entries[0];
+	if (!entry) return { ...source, reason: 'the part has no clips' };
+	const named: ClipSource = { ...source, clip: entry.key, clips: entries.map((e) => e.key) };
+	return entry.literal ? { ...named, literal: entry.literal } : { ...named, reason: `clip ${entry.key} is not a plain string` };
 }
 
 /** One text edit, offsets into the code. */

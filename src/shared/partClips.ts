@@ -1,0 +1,304 @@
+// The clips of a part, as a column of Live's Session view holds them: an object of named strings, and one selector
+// string that says which clip plays for how many bars:
+//
+//     const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
+//     $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
+//
+// A key of the object is a clip (a cell of the Session grid). A run `X@n` of the selector is a clip of n bars in the
+// Arrangement, `~@n` an empty run. `pickRestart` starts the clip from its own beginning at every run and loops it while
+// the run lasts (measured with @strudel/core 1.2.6). The selector must be one `<...>` alternation: a bare `"A"` restarts
+// every bar, so only the first bar of a longer clip would play. This file reads that form; clipEdit.ts writes it. See
+// "Clips of a part" in doc/ARCHITECTURE.md.
+import { type AstNode as Node, parseSong } from './ast.ts';
+import { type Literal, miniOf, spine } from './callSpine.ts';
+import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+
+/** A run of the selector: `key` for `X@n`, none for `~@n`. */
+export interface Run {
+	key?: string;
+	bars: number;
+}
+
+/** A run with the bar it starts on (0 is the song's first bar). */
+export interface PlacedRun extends Run {
+	start: number;
+}
+
+export interface ClipEntry {
+	key: string;
+	/** The key as written, quotes included when it is quoted. */
+	keyFrom: number;
+	keyTo: number;
+	/** The clip's string. Undefined when the value is not a plain string in double quotes or backticks. */
+	literal?: Literal;
+}
+
+/** Where a new entry of the object goes: `before + 'KEY: "..."' + after` inserted at `at`. */
+export interface EntrySpot {
+	at: number;
+	before: string;
+	after: string;
+}
+
+export type GeneratorCall = 'note' | 'n' | 's' | 'sound';
+
+export interface PartClips {
+	chain: number;
+	call: GeneratorCall;
+	/** The selector's text, inside its quotes. */
+	selector: Literal;
+	runs: PlacedRun[];
+	/** The bars of all runs together: one pass of the selector. */
+	total: number;
+	clips: ClipEntry[];
+	add: EntrySpot;
+	/** The name of the object, when it is a `const` of the song. */
+	name?: string;
+}
+
+export type PartForm =
+	/** In clip form: the runs and the clips can be edited. */
+	| { form: 'clips'; clips: PartClips }
+	/** One plain string, `note("c2 eb2")`: its first edit turns it into clip form. */
+	| { form: 'plain'; call: GeneratorCall; literal: Literal; arg: { from: number; to: number }; insertAt: number; name: string }
+	| { form: 'other'; reason: string };
+
+const GENERATORS: readonly string[] = ['note', 'n', 's', 'sound'];
+/** A key Strudel's mini-notation reads as one word: a letter, then letters and digits. A digit first would be an index. */
+export const CLIP_KEY = /^[A-Za-z][A-Za-z0-9]*$/;
+const TOKEN = /^(~|[A-Za-z][A-Za-z0-9]*)(?:@(\d+))?$/;
+
+/** `<A@4 ~@2 B>` as its runs, or undefined when it is not one alternation of keys with whole bar counts. */
+export function parseRuns(text: string): Run[] | undefined {
+	const inner = /^\s*<([^<>[\]{}]*)>\s*$/.exec(text)?.[1];
+	if (inner === undefined) return undefined;
+	const runs: Run[] = [];
+	for (const token of inner.trim().split(/\s+/).filter(Boolean)) {
+		const match = TOKEN.exec(token);
+		const bars = match ? Number(match[2] ?? 1) : 0;
+		if (!match || bars < 1) return undefined;
+		runs.push(match[1] === '~' ? { bars } : { key: match[1], bars });
+	}
+	return runs.length ? runs : undefined;
+}
+
+/** The runs with the bar each starts on. */
+export function placeRuns(runs: readonly Run[]): PlacedRun[] {
+	let start = 0;
+	return runs.map((run) => {
+		const placed = { ...run, start };
+		start += run.bars;
+		return placed;
+	});
+}
+
+/** The selector for `runs`: neighbouring empty runs merge, a run of one bar has no `@1`. */
+export function writeRuns(runs: readonly Run[]): string {
+	const merged: Run[] = [];
+	for (const run of runs) {
+		if (run.bars <= 0) continue;
+		const last = merged.at(-1);
+		if (last && !last.key && !run.key) last.bars += run.bars;
+		else merged.push({ ...run });
+	}
+	if (!merged.length) merged.push({ bars: 1 });
+	return `<${merged.map((run) => `${run.key ?? '~'}${run.bars === 1 ? '' : `@${run.bars}`}`).join(' ')}>`;
+}
+
+/** The runs cut or padded with an empty run to `total` bars, so every part's selector has the song's length. */
+export function fitRuns(runs: readonly Run[], total: number): Run[] {
+	const out: Run[] = [];
+	let at = 0;
+	for (const run of runs) {
+		if (at >= total) break;
+		const bars = Math.min(run.bars, total - at);
+		out.push({ ...run, bars });
+		at += bars;
+	}
+	if (at < total) out.push({ bars: total - at });
+	return out;
+}
+
+/**
+ * Bars `start` to `start + bars` set to `key` (empty when none), over whatever was there, as a clip dropped in Live's
+ * Arrangement replaces what it covers. A run cut in two keeps its key on both sides; the right side then starts its clip
+ * from the beginning, as `pickRestart` restarts at every run.
+ */
+export function overwrite(runs: readonly Run[], start: number, bars: number, key: string | undefined, total: number): Run[] {
+	const from = Math.max(0, Math.min(total, start));
+	const to = Math.max(from, Math.min(total, start + bars));
+	const out: Run[] = [];
+	let placed = false;
+	const place = () => {
+		if (!placed && to > from) out.push(key ? { key, bars: to - from } : { bars: to - from });
+		placed = true;
+	};
+	for (const run of placeRuns(fitRuns(runs, total))) {
+		const end = run.start + run.bars;
+		if (end <= from) out.push(strip(run));
+		else if (run.start >= to) {
+			place();
+			out.push(strip(run));
+		} else {
+			if (run.start < from) out.push({ ...strip(run), bars: from - run.start });
+			place();
+			if (end > to) out.push({ ...strip(run), bars: end - to });
+		}
+	}
+	place();
+	return fitRuns(out, total);
+}
+
+function strip(run: PlacedRun): Run {
+	return run.key ? { key: run.key, bars: run.bars } : { bars: run.bars };
+}
+
+/** The run that holds bar `bar`. */
+export function runAt(runs: readonly PlacedRun[], bar: number): PlacedRun | undefined {
+	return runs.find((run) => bar >= run.start && bar < run.start + run.bars);
+}
+
+/** The first key of the form `A`, `B`... `Z`, `A2`... that `taken` does not have. */
+export function nextKey(taken: readonly string[]): string {
+	for (let round = 1; ; round++) {
+		for (let c = 0; c < 26; c++) {
+			const key = String.fromCharCode(65 + c) + (round > 1 ? round : '');
+			if (!taken.includes(key)) return key;
+		}
+	}
+}
+
+/** What part `chain` is: in clip form, one plain string that can become one, or something the editing leaves alone. */
+export function partForm(code: string, chain: number): PartForm {
+	let program: Node;
+	let statement: Node | undefined;
+	try {
+		program = parseSong(code);
+		statement = chainStatements(code)[chain];
+	} catch {
+		return { form: 'other', reason: 'the code does not parse right now' };
+	}
+	if (!statement) return { form: 'other', reason: 'no such part' };
+	const expression = expressionOf(statement);
+	if (arrangedByLists(expression)) return { form: 'other', reason: 'the part is arranged with part(...) lists: edit them in the code' };
+	const calls = spine(expression);
+	const head = calls?.[0];
+	if (!head || !GENERATORS.includes(head.name)) return { form: 'other', reason: `the part is built by code (${head?.name ?? 'not a chain of calls'}), not from one string` };
+	const call = head.name as GeneratorCall;
+	const arg = head.args[0];
+	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
+	const literal = miniOf(code, arg);
+	if (!literal || /^\s*~\s*$/.test(literal.text)) return { form: 'other', reason: `the ${call}s are not one plain string` };
+	const model = readChains(code);
+	const name = 'error' in model ? 'part' : (model.chains[chain]?.name ?? 'part');
+	return { form: 'plain', call, literal, arg: { from: arg.start, to: arg.end }, insertAt: commentsAbove(code, statement.start), name };
+}
+
+/** The strings of the clips a `"<...>".pickRestart(X)` argument chooses from, or undefined for any other argument. */
+export function selectorClipTexts(code: string, program: Node, node: Node | undefined): string[] | undefined {
+	if (!isSelectorCall(node)) return undefined;
+	const lookup = node.arguments[0];
+	const object = lookup?.type === 'Identifier' ? constObject(program, lookup.name)?.node : lookup?.type === 'ObjectExpression' ? lookup : undefined;
+	const entries = object && entriesOf(code, object);
+	return entries?.flatMap((entry: ClipEntry) => (entry.literal ? [entry.literal.text] : []));
+}
+
+/** `"<...>".pickRestart(X)`. */
+function isSelectorCall(node: Node | undefined): boolean {
+	return node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.name === 'pickRestart';
+}
+
+/** The part calls `part(...)`, the per-section lists of the older arrangement form (music/demo.strudel). */
+function arrangedByLists(expression: Node): boolean {
+	let found = false;
+	walk(expression, [], (node) => {
+		if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'part') found = true;
+	});
+	return found;
+}
+
+function clipsForm(code: string, program: Node, chain: number, call: GeneratorCall, selectorCall: Node): PartForm {
+	const selector = miniOf(code, selectorCall.callee.object);
+	const runs = selector && parseRuns(selector.text);
+	if (!selector || !runs) return { form: 'other', reason: 'the selector of pickRestart is not one <...> list of clips and bar counts' };
+	const lookup = selectorCall.arguments[0];
+	const found: { node: Node; name?: string } | undefined = lookup?.type === 'Identifier' ? constObject(program, lookup.name) : lookup?.type === 'ObjectExpression' ? { node: lookup } : undefined;
+	if (!found) return { form: 'other', reason: 'the clips of pickRestart are not an object of strings in the song' };
+	const clips = entriesOf(code, found.node);
+	if (!clips) return { form: 'other', reason: 'a key of the clips is not a plain name' };
+	const placed = placeRuns(runs);
+	const total = runs.reduce((sum, run) => sum + run.bars, 0);
+	return { form: 'clips', clips: { chain, call, selector, runs: placed, total, clips, add: entrySpot(code, found.node), ...(found.name ? { name: found.name } : {}) } };
+}
+
+/** `const NAME = { ... }` at the top level of the song. */
+function constObject(program: Node, name: string): { node: Node; name: string } | undefined {
+	for (const statement of program.body ?? []) {
+		if (statement.type !== 'VariableDeclaration') continue;
+		for (const declarator of statement.declarations ?? []) {
+			if (declarator.id?.type === 'Identifier' && declarator.id.name === name && declarator.init?.type === 'ObjectExpression') return { node: declarator.init, name };
+		}
+	}
+	return undefined;
+}
+
+function entriesOf(code: string, object: Node): ClipEntry[] | undefined {
+	const entries: ClipEntry[] = [];
+	for (const property of object.properties ?? []) {
+		if (property.type !== 'Property' || property.computed || property.kind !== 'init') return undefined;
+		const keyNode = property.key;
+		const key = keyNode.type === 'Identifier' ? keyNode.name : keyNode.type === 'Literal' ? String(keyNode.value) : undefined;
+		if (key === undefined) return undefined;
+		const literal = miniOf(code, property.value);
+		entries.push({ key, keyFrom: keyNode.start, keyTo: keyNode.end, ...(literal ? { literal } : {}) });
+	}
+	return entries;
+}
+
+/** Where a new entry goes: after the last one, on its own line when the object spans lines. */
+function entrySpot(code: string, object: Node): EntrySpot {
+	const last = object.properties?.at(-1);
+	if (!last) return { at: object.start + 1, before: ' ', after: ' ' };
+	const tail = code.slice(last.end, object.end - 1);
+	const comma = /^\s*,/.exec(tail);
+	const multiline = code.slice(object.start, object.end).includes('\n');
+	const lineStart = code.lastIndexOf('\n', last.start) + 1;
+	const indent = /^[ \t]*/.exec(code.slice(lineStart))?.[0] ?? '';
+	if (comma) return { at: last.end + comma[0].length, before: multiline ? `\n${indent}` : ' ', after: ',' };
+	return { at: last.end, before: multiline ? `,\n${indent}` : ', ', after: '' };
+}
+
+/** The start of the line of `offset`, moved up over the comment lines right above it (`// @color`, a part's notes). */
+export function commentsAbove(code: string, offset: number): number {
+	let at = code.lastIndexOf('\n', offset - 1) + 1;
+	while (at > 0) {
+		const previous = code.lastIndexOf('\n', at - 2) + 1;
+		if (!/^\s*\/\//.test(code.slice(previous, at - 1))) break;
+		at = previous;
+	}
+	return at;
+}
+
+/**
+ * Where the clip-form selectors of a song change from one run to the next, for a song with no `arrange()` and no
+ * `// @length`: the bar numbers, the song's length last, and where the first selector is written.
+ */
+export function selectorBounds(code: string): { bounds: number[]; at: number } | undefined {
+	let program: Node;
+	try {
+		program = parseSong(code);
+	} catch {
+		return undefined;
+	}
+	const bounds = new Set<number>();
+	let at: number | undefined;
+	walk(program, [], (node) => {
+		if (!isSelectorCall(node)) return;
+		const runs = parseRuns(miniOf(code, node.callee.object)?.text ?? '');
+		if (!runs) return;
+		at ??= node.start;
+		for (const run of placeRuns(runs)) bounds.add(run.start + run.bars);
+	});
+	if (at === undefined) return undefined;
+	return { bounds: [...bounds].sort((a, b) => a - b), at };
+}

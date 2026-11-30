@@ -12,6 +12,7 @@ import type { InsertArgument } from '../shared/context';
 import type { ActivityReport } from '../shared/arrangement';
 import type { DeviceInfo, DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
+import type { ClipLaunchView } from '../shared/clipLaunch';
 
 /** What a session needs from the extension, and what it tells it. */
 export interface SessionHost {
@@ -63,6 +64,8 @@ export interface SessionHost {
 	onClock?(document: vscode.TextDocument, clock: { cycle: number; cps: number; at: number }): void;
 	/** What each part plays in each bar, after an evaluation, for the Arrangement view. */
 	onActivity?(document: vscode.TextDocument, report: ActivityReport): void;
+	/** The parts launched by hand from the Session grid changed. */
+	onClipLaunches?(document: vscode.TextDocument, launches: ClipLaunchView[]): void;
 	/** A launch of a section: queued, landed on its bar, or dropped. */
 	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
 	/** Whether the Arrangement view is open, sent when a webview becomes ready. */
@@ -310,6 +313,11 @@ export class Session {
 		if (this.ready) this.post({ type: 'tutorialVerify' });
 	}
 
+	/** Part `chain` (its engine label) loops `section` from the next bar line, or stops there: a cell of the Session grid. */
+	launchClip(chain: string, section: number | undefined): void {
+		if (this.ready) this.post({ type: 'launchClip', chain, ...(section === undefined ? {} : { section }) });
+	}
+
 	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
 	launch(section: number): void {
 		if (this.ready) this.post({ type: 'launch', section });
@@ -517,6 +525,9 @@ export class Session {
 				break;
 			case 'activity':
 				this.host.onActivity?.(this.document, message.report);
+				break;
+			case 'clipLaunches':
+				this.host.onClipLaunches?.(this.document, message.launches);
 				break;
 			case 'jump': {
 				const { type: _type, ...jump } = message;

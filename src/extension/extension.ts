@@ -385,6 +385,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			session?.launch(section);
 			return !!session;
 		},
+		launchClip: (document, chain, section) => {
+			const session = [...sessions].find((s) => s.document === document && s.ready && s.started);
+			session?.launchClip(chain, section);
+			return !!session;
+		},
 		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
 		openClip: (document, chain, bar) => void openClip(document, chain, bar),
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
@@ -438,6 +443,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onActivity: (document, report) => arrangement.setActivity(document, report),
 		activityWanted: () => arrangementOpen,
 		onJump: (document, jump) => arrangement.setJump(document, jump),
+		onClipLaunches: (document, launches) => arrangement.setClipLaunches(document, launches),
 		limiterEnabled: () => limiterOn,
 		onSliderLive: (document, from, value, echo) => {
 			rack.sliderLive(document, from, value);
@@ -553,7 +559,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.window.registerWebviewViewProvider('strdltn.devices', devices),
 		// Not kept while hidden: the host holds the mode and the sampling, and a new page gets them on `ready`.
 		vscode.window.registerWebviewViewProvider('strdltn.arrangement', arrangement),
-		vscode.commands.registerCommand('strdltn.arrangement.toggleMode', () => arrangement.setMode()),
+		vscode.window.registerWebviewViewProvider('strdltn.session', arrangement),
 		vscode.commands.registerCommand('strdltn.automation.record', () => automation.setArmed(!automation.armed)),
 		vscode.commands.registerCommand('strdltn.automation.reenable', () => {
 			const document = mixer.front();

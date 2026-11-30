@@ -232,7 +232,7 @@ export class TimelinePane {
 		const index = Math.floor((y - RULER + state.scrollY) / LANE);
 		const at = (x + state.scrollX) / state.zoom;
 		const clip = state.lanes[index]?.clips.find((c) => at >= c.start && at < c.start + c.bars);
-		if (clip && state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start });
+		if (clip && state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start, ...(clip.key ? { clip: clip.key } : {}) });
 	}
 
 	private onKey(event: KeyboardEvent): void {

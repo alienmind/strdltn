@@ -56,12 +56,12 @@ export class Viewport {
 	}
 
 	private fromPanel(message: FromArrangement): void {
-		if (message.type === 'openClip') return this.openClip(message.chain, message.bar);
+		if (message.type === 'openClip') return this.openClip(message.chain, message.bar, message.clip);
 		this.options.post({ type: 'arrangement', message });
 	}
 
 	/** The popup of a clip's code; a click in it goes to that place of the code. */
-	private openClip(chain: number, bar: number): void {
+	private openClip(chain: number, bar: number, clip: string | undefined): void {
 		const editor = this.options.editor();
 		if (!editor) return;
 		const model = readChains(editor.state.doc.toString());
@@ -71,13 +71,13 @@ export class Viewport {
 			state: editor.state,
 			from: part.from,
 			to: part.to,
-			title: `${part.name}, from bar ${bar + 1}: click to go to the code`,
+			title: `${part.name}${clip ? `, clip ${clip}` : ''}, from bar ${bar + 1}: click to go to the code`,
 			go: (offset) => {
 				this.show('strudel');
 				editor.dispatch({ selection: { anchor: offset }, scrollIntoView: true });
 				this.options.post({ type: 'viewJump', offset });
 			},
-			editNotes: () => this.options.post({ type: 'arrangement', message: { type: 'openClip', chain, bar } }),
+			editNotes: () => this.options.post({ type: 'arrangement', message: { type: 'openClip', chain, bar, ...(clip ? { clip } : {}) } }),
 		});
 	}
 }

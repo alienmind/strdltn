@@ -4,6 +4,8 @@ import {
 	type ArrangementMode,
 	type ArrangementTrack,
 	buildLanes,
+	runLane,
+	songBars,
 	type FromArrangement,
 	type JumpState,
 	type Lane,
@@ -16,7 +18,10 @@ import { type MixerChain, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { lf } from '../shared/sync';
 import { setPage } from './surface';
-import type { ClipLaunchView } from '../shared/clipLaunch';
+import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
+import { type ClipGesture, clipGesture, singleEdit, soloClipCode } from '../shared/clipEdit';
+import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
+import { applyEdits } from './textEdits';
 
 export interface ArrangementActions {
 	/** The view is open or closed: the engines sample their parts only while it is open. */
@@ -25,13 +30,15 @@ export interface ArrangementActions {
 	seek(document: vscode.TextDocument, cycle: number): void;
 	/** Jumps to a section at the next bar line. False when no engine plays the song. */
 	launch(document: vscode.TextDocument, section: number): boolean;
-	/** Part `chain` (engine label) loops `section` from the next bar line, or stops there. False when the song does not play. */
-	launchClip(document: vscode.TextDocument, chain: string, section: number | undefined): boolean;
+	/** A part (its engine label) loops a section or a clip from the next bar line, or stops there. False when the song does not play. */
+	launchClip(document: vscode.TextDocument, launch: ClipLaunch): boolean;
 	/** M or S of a chain, the same edit as the gutter's and the Faders view's. */
 	toggleChain(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	isPlaying(document: vscode.TextDocument): boolean;
-	/** A double click on a clip: its part's clip editor, from the clip's first bar. */
-	openClip(document: vscode.TextDocument, chain: number, bar: number): void;
+	/** A double click on a clip: its part's clip editor, from the clip's first bar, on clip `clip` of a part in clip form. */
+	openClip(document: vscode.TextDocument, chain: number, bar: number, clip?: string): void;
+	/** Evaluates the song again if it plays, so an edit of its clips is heard. */
+	evaluate(document: vscode.TextDocument): void;
 	/** Starts the song, as Play in Music Controls does. */
 	play(document: vscode.TextDocument): void;
 	/** The song's automation lanes, as the view draws them. */
@@ -255,12 +262,18 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 				return;
 			}
 			case 'launchClip':
-				return this.launchClip(message.chain, message.section);
+				return this.launchClip(message.chain, message.section, message.clip);
+			case 'clipEdit':
+				void this.clipEdit(message.chain, message.gesture);
+				return;
+			case 'clipRename':
+				void this.renameClip(message.chain, message.key);
+				return;
 			case 'toggle':
 				if (this.document) void this.actions.toggleChain(this.document, message.chain, message.button);
 				return;
 			case 'openClip':
-				if (this.document) this.actions.openClip(this.document, message.chain, message.bar);
+				if (this.document) this.actions.openClip(this.document, message.chain, message.bar, message.clip);
 				return;
 			case 'automationPoints':
 				if (this.document) void this.actions.automationPoints(this.document, message.key, message.points);
@@ -280,13 +293,47 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		}
 	}
 
-	/** A cell of the grid: the part loops that section from the next bar line, or stops there. */
-	private launchClip(chain: number, section: number | undefined): void {
+	/**
+	 * A cell of the grid: the part loops that section from the next bar line, or stops there. A clip of a part in clip form
+	 * loops its first run in the song, or, with none, plays from code of its own that the engine evaluates.
+	 */
+	private launchClip(chain: number, section: number | undefined, clip: string | undefined): void {
 		const document = this.document;
 		if (!document) return;
 		const label = this.lanes()[chain]?.chain;
 		if (!label) return;
-		if (!this.actions.launchClip(document, label, section)) void vscode.window.setStatusBarMessage('strdltn: play the song to launch one clip', 3000);
+		let launch: ClipLaunch = { chain: label, ...(section === undefined ? {} : { section }) };
+		if (clip !== undefined) {
+			const text = lf(document.getText());
+			const form = partForm(text, chain);
+			const run = form.form === 'clips' ? form.clips.runs.find((r) => r.key === clip) : undefined;
+			const solo = run ? undefined : soloClipCode(text, chain, clip);
+			if (!run && !solo) return;
+			launch = { chain: label, clip, ...(run ? { span: { start: run.start, length: run.bars } } : { solo }) };
+		}
+		if (!this.actions.launchClip(document, launch)) void vscode.window.setStatusBarMessage('strdltn: play the song to launch one clip', 3000);
+	}
+
+	/** A gesture on the clips of a part: the new song as one edit (one undo step), then heard if it plays. */
+	private async clipEdit(chain: number, gesture: ClipGesture): Promise<void> {
+		const document = this.document;
+		if (!document) return;
+		const text = lf(document.getText());
+		const result = clipGesture(text, chain, gesture, songBars(songSections(parseArrangement(text).sections)));
+		if (!('refused' in result) && result.code === text) return;
+		this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
+		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };
+		if (await applyEdits(document, text, edits)) this.actions.evaluate(document);
+	}
+
+	/** Ctrl+R or F2 on a clip: its new name, asked in an input box. */
+	private async renameClip(chain: number, key: string): Promise<void> {
+		const name = await vscode.window.showInputBox({
+			title: `Rename clip ${key}`,
+			value: key,
+			validateInput: (value) => (CLIP_KEY.test(value) ? undefined : 'A letter, then letters and digits, no spaces'),
+		});
+		if (name && name !== key) await this.clipEdit(chain, { op: 'rename', key, to: name });
 	}
 
 	private report(): ActivityReport | undefined {
@@ -311,10 +358,21 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	private lanes(): Lane[] {
 		const report = this.report();
 		const built = report ? buildLanes(report) : [];
+		const forms = partForms(this.document ? lf(this.document.getText()) : '');
+		const sections = this.sections();
 		let anonymous = 0;
-		return this.chains.map((chain) => {
+		return this.chains.map((chain, index) => {
 			const label = chain.label === '$' ? `$#${anonymous++}` : chain.label;
-			return built.find((lane) => lane.chain === label) ?? built.find((lane) => laneKey(lane.chain) === laneKey(label)) ?? { chain: label, clips: [] };
+			const match = <T extends { chain: string }>(list: T[]) => list.find((lane) => lane.chain === label) ?? list.find((lane) => laneKey(lane.chain) === laneKey(label));
+			const form = forms[index];
+			if (form?.form === 'clips') {
+				// A part in clip form draws its runs as the code says them, before and between samplings.
+				const { runs, clips, total } = form.clips;
+				const lane = runLane(label, runs, sections, report?.sampled ?? [], report && match(report.chains));
+				return { ...lane, form: 'clips', keys: clips.map((c) => c.key), ...(total !== songBars(sections) ? { mismatch: total } : {}) };
+			}
+			const lane = match(built) ?? { chain: label, clips: [] };
+			return form?.form === 'plain' ? { ...lane, form: 'plain' } : { ...lane, reason: form?.reason ?? 'the code does not parse right now' };
 		});
 	}
 

@@ -5,6 +5,8 @@
 import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
+import type { ClipGesture } from './clipEdit.ts';
+import type { PlacedRun } from './partClips.ts';
 
 /** At most this many bars of one section are queried. A longer section is sampled at even steps. */
 export const MAX_SAMPLED_BARS = 64;
@@ -60,11 +62,23 @@ export interface Clip {
 	/** Hits without a pitch (drums), x from 0 to 1 over the clip. */
 	ticks: number[];
 	pitched: boolean;
+	/** A part in clip form: the clip (a key of its object) this run of the selector plays. */
+	key?: string;
 }
 
 export interface Lane {
 	chain: string;
 	clips: Clip[];
+	/**
+	 * How the part's clips are edited: `clips`, the clip form of src/shared/partClips.ts, whose runs are the clips drawn;
+	 * `plain`, one string that its first edit turns into clip form. Without it the lane is read-only for `reason`.
+	 */
+	form?: 'clips' | 'plain';
+	reason?: string;
+	/** The clips of a part in clip form, in the order of its object: the cells of its Session column. */
+	keys?: string[];
+	/** The selector's runs do not add up to the song's length: the bars it has. */
+	mismatch?: number;
 	/** The lowest and highest pitch of the lane's notes, for the preview's vertical scale. */
 	low?: number;
 	high?: number;
@@ -153,6 +167,37 @@ export function barCounts(sections: ArrangementSection[], sampled: number[], act
 	return { counts, hits };
 }
 
+/** What a part plays in bars `start` to `stop`, as a clip with its preview; `low` and `high` widen to its pitches. */
+function spanClip(counts: number[], hits: (Hit[] | undefined)[], peak: number, span: { section: number; start: number; stop: number }, range: { low: number; high: number }): Clip {
+	const { start, stop } = span;
+	const length = Math.max(1, stop - start);
+	const notes: { x: number; p: number }[] = [];
+	const ticks: number[] = [];
+	for (let b = start; b < stop; b++) {
+		for (const hit of hits[b] ?? []) {
+			const x = (b - start + hit.t) / length;
+			if (hit.p === undefined) {
+				ticks.push(x);
+				continue;
+			}
+			notes.push({ x, p: hit.p });
+			range.low = Math.min(range.low, hit.p);
+			range.high = Math.max(range.high, hit.p);
+		}
+	}
+	const stride = Math.ceil(notes.length / MAX_CLIP_NOTES);
+	const tickStride = Math.ceil(ticks.length / MAX_CLIP_NOTES);
+	return {
+		section: span.section,
+		start,
+		bars: stop - start,
+		density: counts.slice(start, stop).map((count) => count / peak),
+		notes: stride > 1 ? notes.filter((_, i) => i % stride === 0) : notes,
+		ticks: tickStride > 1 ? ticks.filter((_, i) => i % tickStride === 0) : ticks,
+		pitched: notes.length > 0,
+	};
+}
+
 /**
  * The lanes and their clips: one clip per section a part plays in, from its first playing bar of the section to its
  * last. A clip holds its rests, as a clip in Live does: a singer every other bar is one clip, not twenty (12-video's
@@ -164,8 +209,7 @@ export function buildLanes(report: ActivityReport): Lane[] {
 		const { counts, hits } = barCounts(sections, sampled, activity);
 		const peak = Math.max(1, ...counts);
 		const clips: Clip[] = [];
-		let low = Infinity;
-		let high = -Infinity;
+		const range = { low: Infinity, high: -Infinity };
 		sections.forEach((section, index) => {
 			const first = Math.floor(section.start);
 			const end = Math.min(counts.length, Math.ceil(section.start + section.cycles));
@@ -174,35 +218,26 @@ export function buildLanes(report: ActivityReport): Lane[] {
 			if (start >= end) return;
 			let stop = end;
 			while (!counts[stop - 1]) stop--;
-			const length = stop - start;
-			const notes: { x: number; p: number }[] = [];
-			const ticks: number[] = [];
-			for (let b = start; b < stop; b++) {
-				for (const hit of hits[b] ?? []) {
-					const x = (b - start + hit.t) / length;
-					if (hit.p === undefined) {
-						ticks.push(x);
-						continue;
-					}
-					notes.push({ x, p: hit.p });
-					low = Math.min(low, hit.p);
-					high = Math.max(high, hit.p);
-				}
-			}
-			const stride = Math.ceil(notes.length / MAX_CLIP_NOTES);
-			const tickStride = Math.ceil(ticks.length / MAX_CLIP_NOTES);
-			clips.push({
-				section: index,
-				start,
-				bars: length,
-				density: counts.slice(start, stop).map((count) => count / peak),
-				notes: stride > 1 ? notes.filter((_, i) => i % stride === 0) : notes,
-				ticks: tickStride > 1 ? ticks.filter((_, i) => i % tickStride === 0) : ticks,
-				pitched: notes.length > 0,
-			});
+			clips.push(spanClip(counts, hits, peak, { section: index, start, stop }, range));
 		});
-		return { chain: activity.chain, clips, ...(low <= high ? { low, high } : {}) };
+		return { chain: activity.chain, clips, ...(range.low <= range.high ? { low: range.low, high: range.high } : {}) };
 	});
+}
+
+/**
+ * The lane of a part in clip form: one clip per run of its selector that plays a clip, exactly as long as the run,
+ * with the preview of what the engine sampled there (none before a sampling).
+ */
+export function runLane(chain: string, runs: readonly PlacedRun[], sections: ArrangementSection[], sampled: number[], activity: ChainActivity | undefined): Lane {
+	const { counts, hits } = activity ? barCounts(sections, sampled, activity) : { counts: [], hits: [] };
+	const peak = Math.max(1, ...counts);
+	const range = { low: Infinity, high: -Infinity };
+	const clips = runs.flatMap((run) => {
+		if (!run.key) return [];
+		const section = Math.max(0, sections.findIndex((s) => run.start >= s.start && run.start < s.start + s.cycles));
+		return [{ ...spanClip(counts, hits, peak, { section, start: run.start, stop: run.start + run.bars }, range), key: run.key }];
+	});
+	return { chain, clips, ...(range.low <= range.high ? { low: range.low, high: range.high } : {}) };
 }
 
 /** Whether a lane plays anywhere in a section: a filled cell of the Session grid. */
@@ -322,12 +357,19 @@ export type FromArrangement =
 	| { type: 'seek'; cycle: number }
 	/** A scene launch: jump to the section at the next bar line. */
 	| { type: 'launch'; section: number }
-	/** One cell of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). */
-	| { type: 'launchClip'; chain: number; section?: number }
+	/**
+	 * One cell of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). A
+	 * part in clip form launches its clip `clip` instead.
+	 */
+	| { type: 'launchClip'; chain: number; section?: number; clip?: string }
+	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. */
+	| { type: 'clipEdit'; chain: number; gesture: ClipGesture }
+	/** Ctrl+R or F2 on a clip: the host asks for its new name. */
+	| { type: 'clipRename'; chain: number; key: string }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' }
-	/** A double click on a clip: open the part's clip editor from bar `bar`. */
-	| { type: 'openClip'; chain: number; bar: number }
+	/** A double click on a clip: open the part's clip editor from bar `bar`, on clip `clip` of a part in clip form. */
+	| { type: 'openClip'; chain: number; bar: number; clip?: string }
 	/** A lane after an edit of its breakpoints (sent on mouse-up). No points: the lane is taken out. */
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */

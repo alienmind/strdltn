@@ -38,3 +38,11 @@ test('a new launch replaces what was to come and keeps what plays now', () => {
 	assert.equal(modeAt(segments, 5).kind, 'loop');
 	assert.equal(modeAt(segments, 3).kind, 'song');
 });
+
+test('an alt segment plays its own pattern from its own start', () => {
+	const segments: ClipSegment[] = [{ from: 6, mode: { kind: 'alt', id: 3 } }];
+	assert.deepEqual(clipPieces(segments, 5.5, 6.5), [
+		{ begin: 5.5, end: 6, offset: 0 },
+		{ begin: 6, end: 6.5, offset: -6, alt: 3 },
+	]);
+});

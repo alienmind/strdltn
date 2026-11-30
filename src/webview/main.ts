@@ -28,7 +28,6 @@ import { type LineAction, lineActionMap } from '../shared/lineActions';
 import { readChains } from '../shared/chains';
 import { spectrumBins } from '../shared/filterCurve';
 import { scopeWave } from '../shared/scope';
-import { type ClipLaunchView, type ClipMode, type ClipSegment, clipPieces, launchSegment } from '../shared/clipLaunch';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
@@ -36,6 +35,7 @@ import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from 
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { Viewport } from './viewport';
+import { ClipLauncher } from './clipLauncher';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
 
@@ -246,7 +246,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			launchSection(message.section);
 			break;
 		case 'launchClip':
-			launchClip(message.chain, message.section);
+			void clipLauncher.launch(message);
 			break;
 		case 'askCursor':
 			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });
@@ -1461,11 +1461,15 @@ function tagChains(): void {
 		const label = typeof id === 'string' ? (id === '$' ? `$#${anonymous++}` : id) : String(id);
 		// Kept before upstream drops a muted part (`_$kick` plays silence): the Arrangement shows its clips, dimmed.
 		collecting.set(label, this);
-		const tagged = this.withValue((value: unknown) => (value && typeof value === 'object' ? { ...(value as object), [CHAIN_KEY]: label } : value));
-		return original.call(launchable(label, tagged), id);
+		return original.call(clipLauncher.wrap(label, labelNotes(label, this)), id);
 	};
 	(wrapped as any).strdltnWrapped = true;
 	prototype.p = wrapped;
+}
+
+/** The pattern with its notes carrying the part's label, as `CHAIN_KEY`. */
+function labelNotes(label: string, pattern: any): any {
+	return pattern.withValue((value: unknown) => (value && typeof value === 'object' ? { ...(value as object), [CHAIN_KEY]: label } : value));
 }
 
 /** A note on its way to superdough: its chain's level jumps by its gain when it sounds. */
@@ -1711,7 +1715,7 @@ function launchSection(section: number): void {
 	if (pendingJump) post({ type: 'jump', state: 'dropped', ...pendingJump });
 	pendingJump = undefined;
 	// A scene launches the whole row: every part follows the song again.
-	clearClipLaunches();
+	clipLauncher.clear();
 	const at = launchBar(Number(scheduler.now()), Number(scheduler.lastEnd));
 	// The sections of the code that plays: the last evaluation went well, or there would be nothing to launch.
 	const to = launchTarget(songSections(parseArrangement(String(mirror?.code ?? '')).sections), section, at);
@@ -1721,55 +1725,18 @@ function launchSection(section: number): void {
 	post({ type: 'jump', state: 'queued', ...pendingJump });
 }
 
-// ---- one clip of the Session grid -------------------------------------------------------
-//
-// A click on a cell of the Session grid launches one part: from the next bar line it loops that section, or stops, and
-// the other parts go on (Live's clip launch). The song is not written. Each part's pattern, as `.p` gets it at an
-// evaluation, is wrapped by `launchable`, which reads the part's segments when it is queried: a launch needs no
-// evaluation, and an evaluation keeps the launches. A stop of the song and a scene launch clear them.
-
-/** Per part, by the label its notes carry: the segments of its launches. */
-const clipStates = new Map<string, ClipSegment[]>();
-const clipViews = new Map<string, ClipLaunchView>();
-
-/** Part `label`'s pattern, answering each query from its launch segments (the song itself while it has none). */
-function launchable(label: string, inner: any): any {
-	const { Pattern, TimeSpan, Fraction } = strudelCore as any;
-	return new Pattern((state: any) => {
-		const segments = clipStates.get(label);
-		if (!segments?.length) return inner.query(state);
-		return clipPieces(segments, Number(state.span.begin), Number(state.span.end)).flatMap((piece) => {
-			if (piece.offset === undefined) return [];
-			// `early(offset)` plays at cycle c what the part plays at c + offset.
-			const source = piece.offset ? inner.early(piece.offset) : inner;
-			return source.query(state.setSpan(new TimeSpan(Fraction(piece.begin), Fraction(piece.end))));
-		});
-	});
-}
-
-/** Part `chain` loops section `section` from the next bar line, or stops there when no section is given. */
-function launchClip(chain: string, section: number | undefined): void {
-	const scheduler = mirror?.repl?.scheduler;
-	if (!scheduler?.started) return;
-	const now = Number(scheduler.now());
-	const at = launchBar(now, Number(scheduler.lastEnd));
-	const target = section === undefined ? undefined : songSections(parseArrangement(String(mirror?.code ?? '')).sections)[section];
-	const mode: ClipMode = target ? { kind: 'loop', start: target.start, length: target.cycles } : { kind: 'stop' };
-	clipStates.set(chain, launchSegment(clipStates.get(chain) ?? [], at, mode, now));
-	clipViews.set(chain, { chain, at, ...(target ? { section } : {}) });
-	post({ type: 'clipLaunches', launches: [...clipViews.values()] });
-}
-
-function clearClipLaunches(): void {
-	if (!clipStates.size) return;
-	clipStates.clear();
-	clipViews.clear();
-	post({ type: 'clipLaunches', launches: [] });
-}
+/** One clip of the Session grid: a part loops a section or a clip from the next bar line, or stops (clipLauncher.ts). */
+const clipLauncher = new ClipLauncher({
+	scheduler: () => mirror?.repl?.scheduler,
+	code: () => String(mirror?.code ?? ''),
+	post,
+	tag: (label, pattern) => labelNotes(label, pattern),
+	log: (message) => log('warn', message),
+});
 
 /** A stop drops the launch that waits: the next play starts from bar 1, as it always does. */
 function dropLaunch(): void {
-	clearClipLaunches();
+	clipLauncher.clear();
 	if (!pendingJump) return;
 	post({ type: 'jump', state: 'dropped', ...pendingJump });
 	pendingJump = undefined;

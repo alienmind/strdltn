@@ -115,7 +115,7 @@ const text = (label: string): ParamSpec => ({ label, min: 0, max: 1, def: 0, tex
 const GROUPS: Group[] = [
 	{
 		kind: 'amp',
-		title: 'Amp',
+		title: 'Amp Envelope',
 		section: 'source',
 		order: 1,
 		params: { attack: time('Attack', 0.001), decay: time('Decay', 0.1), sustain: unit('Sustain', 1), release: time('Release', 0.01, 4), gain: { label: 'Gain', min: 0, max: 2, def: 1 }, velocity: unit('Velocity', 1) },

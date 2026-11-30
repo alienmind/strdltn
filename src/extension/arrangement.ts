@@ -94,6 +94,11 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 		this.follow();
 	}
 
+	/** True while the view's tab is in front in the panel. */
+	get visible(): boolean {
+		return this.view?.visible ?? false;
+	}
+
 	resolveWebviewView(view: vscode.WebviewView): void {
 		const webview = view.webview;
 		this.webview = webview;

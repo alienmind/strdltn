@@ -737,7 +737,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		onState: (session) => {
 			// A song that starts brings the Mixer to the front, as the maintainer asked: while
-			// it plays, that is where its levels are.
+			// it plays, that is where its levels are. Not when the Arrangement or the Devices
+			// tab is in front: a scene launched from a stopped song starts it, and the view the
+			// click was in must stay (reported on 2026-11-30).
 			mixer.setPlaying(session.document, session.started);
 			rack.playingChanged(session.document);
 			arrangement.setPlaying(session.document, session.started);
@@ -745,7 +747,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			automation.setPlaying(session.document, [...sessions].some((s) => s.document === session.document && s.started));
 			if (session.started && !playing.has(session)) {
 				playing.add(session);
-				void mixerPlace.reveal();
+				if (!arrangement.visible && !devices.visible) void mixerPlace.reveal();
 			} else if (!session.started) playing.delete(session);
 			updateStatus();
 			updatePanels();

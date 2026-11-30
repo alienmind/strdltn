@@ -184,7 +184,7 @@ browser.
   song plays, green when the chain has `._scope()`, a gray flat line when not. A click
   adds or removes `._scope()`.
 - A song or snippet without `$:` labels shows as one strip named after the file.
-- The Faders view comes to the front when a song starts playing.
+- The Faders view comes to the front when a song starts playing, unless the Arrangement or the Devices tab is in front.
 - The window button in the Faders view's title floats it in a window of its own. The dock
   button, or closing that window, puts it back in the panel.
 

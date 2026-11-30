@@ -43,8 +43,8 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   resize, copy, paste, duplicate and delete them in the Arrangement as in Live, and launch any of them from
   its Session cell.
 - **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
-  on its clip in the Arrangement, or Expand on its first card in the Rack) opens it over the Devices
-  view, one part at a time. Draw, move and stretch notes and set their
+  on its clip in the Arrangement, or Expand on its first card in the Rack) opens it in a large popup
+  over the song, one part at a time, while the Devices view keeps the part's Rack. Draw, move and stretch notes and set their
   velocity, or toggle steps, set a chance and turn an Euclid ring. Each edit is written back
   into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 - **MIDI clips**: Record in the piano roll or step sequencer plays a bar of count-in, then records a MIDI keyboard (or

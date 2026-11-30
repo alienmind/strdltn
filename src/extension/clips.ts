@@ -30,15 +30,17 @@ export interface ClipActions {
 	listen(input: string): Promise<string[] | undefined>;
 	/** Render to .mid of one part (its engine label). */
 	renderMidi(document: vscode.TextDocument, label: string): void;
-	/** A place to draw the editor of a part, closing the one that was open: the overlay of the Devices view. */
-	surface(title: string): ClipSurface;
+	/** A place to draw the editor of a part, closing the one that was open: the popup over the song's viewport. Undefined without a page. */
+	surface(document: vscode.TextDocument, title: string): ClipSurface | undefined;
+	/** Another drum part's group was clicked in the step sequencer, so that part is edited now: the Rack follows. */
+	selected(document: vscode.TextDocument, chain: number): void;
 }
 
 export type { ClipSurface } from './clipTab';
 
 /**
- * strdltn::Clip, an editor tab beside the song for one part: a piano roll for a melody, a step sequencer with an Euclid
- * ring for drums. The tab reads the part's string from the text (src/shared/clip.ts) and what the engine plays of the
+ * The clip editor of one part, in a popup over the song's viewport: a piano roll for a melody, a step sequencer with an
+ * Euclid ring for drums. The editor reads the part's string from the text (src/shared/clip.ts) and what the engine plays of the
  * part (`clipQuery`), and every gesture comes back as the whole new clip, written into the string as one undoable
  * edit. See "Clip editors" in doc/ARCHITECTURE.md.
  */
@@ -88,12 +90,12 @@ export class ClipEditors {
 	}
 
 	/**
-	 * Opens the clip of chain `chain` (an index of `readChains`), or brings its tab to the front. `from`: the first cycle
-	 * shown. `clip`: which clip of a part in clip form, else its first.
+	 * Opens the clip of chain `chain` (an index of `readChains`), or brings its editor to the front. `from`: the first
+	 * cycle shown. `clip`: which clip of a part in clip form; else the one `cursor` (an offset of the text) is in.
 	 */
-	open(document: vscode.TextDocument, chain: number, from = 0, clip?: string): boolean {
+	open(document: vscode.TextDocument, chain: number, { from = 0, clip, cursor }: { from?: number; clip?: string; cursor?: number } = {}): boolean {
 		const text = lf(document.getText());
-		const source = readClipSource(text, chain, this.openingClip(document, text, chain, clip));
+		const source = readClipSource(text, chain, this.openingClip(document, text, chain, clip, cursor));
 		// A clip asked for by a double click shows the scene of its bar; else the bar playing now, if any.
 		const now = this.cycleNow(document);
 		const scene = clip !== undefined ? from : now === undefined ? undefined : Math.floor(now);
@@ -114,7 +116,8 @@ export class ClipEditors {
 			return true;
 		}
 		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
-		const surface = this.actions.surface(source.label || source.name);
+		const surface = this.actions.surface(document, source.label || source.name);
+		if (!surface) return false;
 		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
 		this.tabs.add(tab);
 		surface.onMessage((message) => void this.handle(tab, message));
@@ -136,12 +139,10 @@ export class ClipEditors {
 		return owner < 0 ? undefined : owner;
 	}
 
-	/** The clip a tab opens on (src/shared/drumScene.ts `openingClip`), with the native editor's cursor when it is in this song. */
-	private openingClip(document: vscode.TextDocument, text: string, chain: number, asked: string | undefined): string | undefined {
+	/** The clip an editor opens on (src/shared/drumScene.ts `openingClip`), with the cursor of either editor. */
+	private openingClip(document: vscode.TextDocument, text: string, chain: number, asked: string | undefined, cursor: number | undefined): string | undefined {
 		const form = partForms(text)[chain];
 		if (form?.form !== 'clips') return asked;
-		const editor = vscode.window.activeTextEditor;
-		const cursor = !asked && editor?.document === document ? lf(document.getText(new vscode.Range(new vscode.Position(0, 0), editor.selection.active))).length : undefined;
 		return openingClip(form.clips, { asked, cursor, cycle: this.cycleNow(document) });
 	}
 
@@ -325,6 +326,8 @@ export class ClipEditors {
 	private async select(tab: ClipTab, message: Extract<FromClip, { type: 'drums' }>): Promise<void> {
 		const part = message.part!;
 		Object.assign(tab, { label: part.label, clip: part.clip, rows: [], steps: undefined, cycles: undefined, played: undefined, refused: undefined });
+		const found = this.find(tab, lf(tab.document.getText()));
+		if (found) this.actions.selected(tab.document, found.chain);
 		await this.queue(() => this.write(tab, message));
 		await this.refresh(tab);
 	}

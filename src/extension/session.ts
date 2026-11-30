@@ -15,6 +15,8 @@ import type { SessionSurface } from './visuals';
 import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { PageMode } from '../shared/viewHistory';
 import type { FunctionDoc } from '../shared/catalog';
+import { Answers } from '../shared/answers';
+import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
 
 /** What a session needs from the extension, and what it tells it. */
 export interface SessionHost {
@@ -32,8 +34,10 @@ export interface SessionHost {
 	onKnobLearn?(document: vscode.TextDocument, from: number | undefined, toggle?: boolean): Promise<void>;
 	/** M or S line action clicked in the code editor gutter. */
 	onToggleChain?(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
-	/** The clip button of a part in the gutter: open its piano roll or step sequencer. */
-	onOpenClip?(document: vscode.TextDocument, chain: number): void;
+	/** The clip button of a part in the gutter: open its piano roll or step sequencer; `cursor` of the page picks the clip. */
+	onOpenClip?(document: vscode.TextDocument, chain: number, cursor?: number): void;
+	/** A message of the clip editor popup over the page's viewport. */
+	onClipEditor?(session: Session, message: FromClipPopup): void;
 	/** The viewport of the page shows the code, the Arrangement or the Session. */
 	onViewMode?(session: Session, mode: PageMode): void;
 	/** A message of the Arrangement or Session drawn in the page's viewport. */
@@ -286,30 +290,19 @@ export class Session {
 		if (this.ready) this.post({ type: 'activity', on });
 	}
 
-	private cursorAsks = 0;
-	private readonly cursorWaiters = new Map<number, (offset: number) => void>();
+	private readonly cursors = new Answers<number>();
 
 	/** Where the cursor of the Strudel editor is, as an offset of the text with `\n` line endings. Undefined before the page is ready or without an answer in 2 s. */
 	askCursor(): Promise<number | undefined> {
-		if (!this.ready) return Promise.resolve(undefined);
-		const id = ++this.cursorAsks;
-		return new Promise((resolve) => {
-			const timer = setTimeout(() => {
-				this.cursorWaiters.delete(id);
-				resolve(undefined);
-			}, 2000);
-			this.cursorWaiters.set(id, (offset) => {
-				clearTimeout(timer);
-				this.cursorWaiters.delete(id);
-				resolve(offset);
-			});
-			this.post({ type: 'askCursor', id });
-		});
+		return this.cursors.ask((id) => {
+			if (this.ready) this.post({ type: 'askCursor', id });
+			return this.ready;
+		}, 2000);
 	}
 
-	/** Asks the page for the part under its cursor; it answers `openClip`. */
-	askClipAtCursor(): void {
-		if (this.ready) this.post({ type: 'clipAtCursor' });
+	/** The clip editor popup over the page's viewport (src/extension/clipSlot.ts). */
+	clipEditor(message: ToClipPopup): void {
+		this.post(message);
 	}
 
 	/** Asks what part `chain` (its label) plays from cycle `from` for `cycles` cycles. Answered with `clipHaps`. False before the page is ready. */
@@ -523,7 +516,11 @@ export class Session {
 				this.host.onViewJump?.(this, message.offset);
 				break;
 			case 'openClip':
-				this.host.onOpenClip?.(this.document, message.chain);
+				this.host.onOpenClip?.(this.document, message.chain, message.cursor);
+				break;
+			case 'clipEditor':
+			case 'clipEditorClosed':
+				this.host.onClipEditor?.(this, message);
 				break;
 			case 'dropItem':
 				void this.host.onDrop?.(this.document, message.offset, message);
@@ -547,7 +544,7 @@ export class Session {
 				this.host.onSounds(message.sounds);
 				break;
 			case 'cursor':
-				this.cursorWaiters.get(message.id)?.(message.offset);
+				this.cursors.answer(message.id, message.offset);
 				break;
 			case 'firmwareStoreRead': {
 				const files = (await this.host.onFirmwareStoreRead?.(this, message.firmware).catch(() => undefined)) ?? {};

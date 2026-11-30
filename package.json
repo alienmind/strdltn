@@ -152,11 +152,11 @@
 			},
 			{
 				"command": "strdltn.clip.open",
-				"title": "strdltn: Edit notes in Devices (piano roll or step sequencer) of the part at the cursor"
+				"title": "strdltn: Edit notes (piano roll or step sequencer) of the part at the cursor"
 			},
 			{
 				"command": "strdltn.clip.openLine",
-				"title": "strdltn: Edit notes of this part in Devices"
+				"title": "strdltn: Edit notes of this part"
 			},
 			{
 				"command": "strdltn.editor.find",
@@ -355,7 +355,7 @@
 			},
 			{
 				"command": "strdltn.view.toggleDetail",
-				"title": "strdltn: Switch the Devices panel between the Rack and the clip editor"
+				"title": "strdltn: Open the clip editor of the part at the cursor over the song"
 			},
 			{
 				"command": "strdltn.parts.collapse",

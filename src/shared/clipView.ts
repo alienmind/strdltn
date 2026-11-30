@@ -110,3 +110,9 @@ export type FromClip =
 	| { type: 'octave'; octave: number }
 	/** "Render .mid" of the toolbar: this part to a MIDI file. */
 	| { type: 'renderMidi' };
+
+/** The host to the Strudel editor's page that draws the clip editor popup over its viewport (src/webview/clipEditorPopup.ts). */
+export type ToClipPopup = { type: 'clipEditorOpen'; title: string } | { type: 'clipEditor'; message: ToClip } | { type: 'clipEditorClose' };
+
+/** That page to the host: a message of the editor, or the popup closed by hand (Close, Escape, a click outside). */
+export type FromClipPopup = { type: 'clipEditor'; message: FromClip } | { type: 'clipEditorClosed' };

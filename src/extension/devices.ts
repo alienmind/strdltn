@@ -6,7 +6,6 @@ import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
 import { Place, setPage, type Surface } from './surface';
-import { ClipSlot } from './clipSlot';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
 interface Page {
@@ -46,12 +45,6 @@ export class DevicesView implements Surface {
 	 * any split. The page is not kept while hidden, as docked: a hidden page draws nothing.
 	 */
 	readonly place = new Place(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', retain: false, column: vscode.ViewColumn.Beside });
-	/** The clip editor drawn over the Racks. */
-	readonly clip = new ClipSlot(
-		(message) => this.postView(message),
-		() => this.visible,
-		() => void (this.place.floating ? this.place.reveal() : vscode.commands.executeCommand('strdltn.devices.focus')),
-	);
 
 	setRack(rack: RackHost): void {
 		this.rack = rack;
@@ -217,14 +210,7 @@ export class DevicesView implements Surface {
 			case 'ready':
 				this.sendPage(page);
 				void page.webview.postMessage({ type: 'devices', devices: this.all() } satisfies ToDevices);
-				if (!page.only) {
-					this.rack?.pageReady();
-					this.clip.pageReady();
-				}
-				return;
-			case 'clip':
-			case 'clipClosed':
-				this.clip.fromPage(message);
+				if (!page.only) this.rack?.pageReady();
 				return;
 			case 'request': {
 				const { type: _type, engine, ...request } = message;

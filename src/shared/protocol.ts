@@ -11,6 +11,7 @@ import type { PackInfo } from './packs';
 import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
+import type { FromClipPopup, ToClipPopup } from './clipView';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -141,8 +142,8 @@ export type ToWebview =
 	| { type: 'activity'; on: boolean }
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
 	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }
-	/** The command "Open Clip Editor": the page answers `openClip` with the part under its cursor. */
-	| { type: 'clipAtCursor' }
+	/** The clip editor popup over the viewport: open it on a part (`title`), a message for it, or take it away. */
+	| ToClipPopup
 	/**
 	 * Render to .mid: every hap with an onset that the parts `chains` (labels as `clipQuery` takes them; every part when
 	 * undefined) play in [0, cycles). Answered with `midiHaps`. A song not evaluated yet is evaluated without playing.
@@ -241,8 +242,10 @@ export type FromWebview =
 	| { type: 'sliderLive'; from: number; value: number }
 	/** MIDI learn for the slider whose number starts at `from` (undefined: no slider there). The host does the learn. */
 	| { type: 'knobLearnAt'; from?: number; toggle?: boolean }
-	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. */
-	| { type: 'openClip'; chain: number }
+	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. `cursor`: the page's cursor, which picks the clip. */
+	| { type: 'openClip'; chain: number; cursor?: number }
+	/** A message of the clip editor popup, or its Close. */
+	| FromClipPopup
 	/** The answer to `clipQuery`; no `haps` when the engine has no pattern for the part (not evaluated yet). */
 	| { type: 'clipHaps'; id: number; haps?: ClipHap[]; error?: string }
 	/** The answer to `midiQuery`: the song's cps and each part's haps; `error` when the song does not evaluate. */

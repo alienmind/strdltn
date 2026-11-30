@@ -373,20 +373,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	--scope-axis: var(--strdltn-neutral-soft);
 }
 
-/* The clip editor over the whole view, as Live's clip view takes the bottom area. */
-.clip-overlay {
-	position: absolute;
-	inset: 0;
-	z-index: 20;
-	display: flex;
-	flex-direction: column;
-	background: var(--vscode-editor-background);
-}
-.clip-overlay-close { position: absolute; top: 6px; right: 8px; z-index: 1; height: 20px; padding: 0 8px; border-radius: 3px; font-size: 11px; background: var(--strdltn-neutral-faint); }
-.clip-overlay .clip-editor .bar { padding-right: 70px; }
-.clip-overlay-close:hover { background: var(--strdltn-neutral-hover); }
-.clip-overlay-body { flex: 1; min-height: 0; }
-
 /* The generator cards: what the part plays, first in its Rack. */
 .card-head .gap { flex: 1; }
 .card-expand, .bank-button { height: 18px; padding: 0 6px; border-radius: 3px; font-size: 10px; font-weight: 500; background: var(--strdltn-neutral-faint); }

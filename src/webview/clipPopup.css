@@ -11,3 +11,10 @@
 .viewport-song { position: fixed; inset: 0; z-index: 30; display: flex; background: var(--vscode-editor-background); }
 .viewport-song[hidden] { display: none; }
 .viewport-song > .arrangement-panel { flex: 1; min-width: 0; }
+/* The clip editor popup: most of the tab, so the piano roll has room and the drum groups get taller cells. */
+.clip-editor-popup { z-index: 45; }
+.clip-editor-box { position: relative; width: calc(100% - 48px); height: calc(100% - 48px); max-height: none; }
+.clip-editor-body { flex: 1; min-height: 0; }
+.clip-editor-close { position: absolute; top: 6px; right: 8px; z-index: 1; height: 20px; padding: 0 8px; border: 0; border-radius: 3px; font: inherit; font-size: 11px; color: inherit; cursor: pointer; background: var(--strdltn-neutral-faint); }
+.clip-editor-close:hover { background: var(--strdltn-neutral-hover); }
+.clip-editor-popup .clip-editor .bar { padding-right: 70px; }

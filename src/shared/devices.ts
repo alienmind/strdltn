@@ -3,7 +3,6 @@
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
 import type { FilterSlope } from './filterCurve.ts';
 import type { Rack, RackChange } from './rack.ts';
-import type { FromClip, ToClip } from './clipView.ts';
 import type { Generator } from './generator.ts';
 
 /** A parameter a firmware declared with vibe_params (vibe_wasm_param_info). */
@@ -64,10 +63,6 @@ export type ToDevices =
 	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
 	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
 	| { type: 'racks'; racks: RackView[]; more: number }
-	/** The clip editor of a part opens over the Racks (one at a time), gets a message for it, or closes. */
-	| { type: 'clipOpen'; title: string }
-	| { type: 'clip'; message: ToClip }
-	| { type: 'clipClose' }
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
@@ -150,7 +145,4 @@ export type FromDevices =
 	| { type: 'rackGenerator'; chain?: number }
 	/** Map mode: a knob clicked; the host waits for a CC and maps it. */
 	| { type: 'rackMap'; card: string; param: string; chain?: number }
-	/** A message of the clip editor drawn in the view, or its close button. */
-	| { type: 'clip'; message: FromClip }
-	| { type: 'clipClosed' }
 	| { type: 'log'; message: string };

@@ -104,6 +104,21 @@ The text inside `"..."` is a rhythm of one cycle.
 | `._scope()`, `._pianoroll()` | A scope or a piano roll under that pattern |
 | `samples('github:user/repo')` | Loads a sample pack. The extension keeps a copy |
 
+### Sections and variations
+
+A part with several variations (an intro, a verse, a drop) keeps them as clips: an object
+of named strings, and one selector that says which plays for how many bars.
+
+```
+const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
+$bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
+```
+
+`A@4` plays clip A for 4 bars, `~@4` is 4 bars of silence; every part's runs add up to
+the song's length. The selector must be one `"<...>"`: a bare `"B".pickRestart(BASS)`
+plays only the first bar of a long clip. Read `.agents/skills/strudel-clips/SKILL.md`
+before writing song structure.
+
 ## Where to look
 
 In this order, before writing new code:

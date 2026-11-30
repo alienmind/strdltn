@@ -61,7 +61,7 @@ language of the Faders and Devices views).
 ### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
 
 PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
-questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 to 4 and 8 are built. All of 5 to 7 go into 0.7.0 (maintainer, 2026-11-30), after step 9, the central viewport. The same
+questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 to 9 are built, all for 0.7.0. The same
 section holds the review of the branch that step 0 answered.
 
 | Step | What | State |

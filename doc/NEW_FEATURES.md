@@ -102,8 +102,8 @@ The read-only view is built: strdltn::Arrangement with its timeline and Session 
 sampled by the engine, playhead, seek, quantized scene launch, M and S ("Arrangement view" in `doc/ARCHITECTURE.md`).
 What is left:
 
-- **Editing that writes the song:** designed in section 13, step 5 (select, draw, copy, paste, move, resize, delete).
-  Left after it: a loop brace and clips with their own notes per section.
+- **Editing that writes the song:** built for clips in clip form (section 13, step 5). Left: a loop brace, a selection
+  of several clips or a time range, and a drag of a section's edge.
 - **Session grid extras:** scenes from `pick()` / `mask()` or recorded snapshots when a song has no `arrange()`; a
   launch quantization chooser (1 beat, 1 bar, 2 bars, 4 bars, none; now always 1 bar); Stop All; a double click on a
   slot that opens its section in the timeline; drag a slot to another row (rewrites `arrange()`).
@@ -357,99 +357,13 @@ Built: the Faders view's MIDI mode is gone (drawer), the MIDI button of the Rack
 - **Latency:** measure a key to its sound through the host bridge and write the number in `doc/ARCHITECTURE.md`.
 - **Integration test:** a map with fake MIDI in and one monitored note (`midiInject`).
 
-### Step 5: Editing clips in the Arrangement as in Live
+### Step 5: Clips in the Arrangement and the Session as in Live (built)
 
-Asked by the maintainer on 2026-11-30: select a clip, copy, paste, double click to draw a new clip, "all of that
-should work same as Ableton Live". The view is read-only today. The clips it draws are what the engine heard per bar;
-that stays, so after an edit and its evaluation the picture is again what plays.
-
-**What a clip is in the code.** The maintainer's songs (`music/demo.strudel`, `music/examples/12-video.strudel`)
-already hold an arrangement as plain Strudel, and the editing writes that form and nothing else:
-
-    const BARS = [10, 16, 16, 8]                                     // the sections' lengths
-    const part = (list) => arrange(...BARS.map((bars, i) => [bars, i < list.length ? reify(list[i]) : silence]))
-    const KICK_IN = [0, 1, 1, "<0!7 1>"]                             // one entry per section: off, on, or bar by bar
-    $kick: s("bd*4").mask(part(KICK_IN))
-
-- A clip of part P is a run of bars where P's gate list (`KICK_IN`) is on. An entry is `0`, `1`, or a mini-notation
-  string with one step per bar of the section (`"<0!7 1>"`: off for 7 bars, on for 1).
-- What a clip holds is every other per-section list the part uses through `part(...)` (`SNARE_PATTERN[i]`,
-  `BUILD_HPF[i]`, `BASS_CUTOFF[i]`): the entries of that section.
-
-**Gestures, as in Live's Arrangement, and what each writes.** One undo step per gesture.
-
-| Gesture | In Live | Writes |
-|---|---|---|
-| Click a clip | Selects it | Nothing |
-| Shift+click, drag over empty lane | Adds to the selection, selects a time range | Nothing. A range snaps to bars, or to sections with Snap on |
-| Click an empty place | Sets the insert marker | Nothing |
-| Double click an empty place | Makes an empty clip one grid cell long | The gate on for that section (Snap on) or for the bars of the grid cell (`0` becomes `"<0!4 1!4>"`) |
-| Delete, Backspace | Deletes the clips or the range | The gate off for those bars |
-| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker | Paste sets the gate and copies the section's entries of the part's other lists. Onto the same part only: another part's lists mean another sound, so a paste there is refused with one line that says why |
-| Ctrl+D | Duplicates after the selection | The same as copy and paste at the clip's end |
-| Drag a clip, Ctrl+drag | Moves, copies | Cut and paste, copy and paste |
-| Drag a clip's edge | Makes it longer or shorter | The gate's bars |
-| Drag a section's edge in the ruler | - | The section's number in `BARS` |
-| Double click a clip | Opens it in the clip view | Opens the part's editor in Devices (step 2) at that bar |
-| Ctrl+Z | Undo | The song's own undo: every gesture is one edit of the document |
-
-**Songs written another way.**
-
-- A part without a gate: the first edit of its lane asks once, "Make this part arrangeable?", and writes `NAME_IN`
-  filled with `1` and `.mask(part(NAME_IN))` at the end of the part. A song without `BARS` and `part` gets them
-  first, from its sections, or one section of the song's length (`// @length`) when it has none.
-- A part that calls `arrange([4, a], [8, b])` itself, or anything the reader does not know: its lane stays read-only
-  and says why on hover, as a clip of a part built by code does today.
-
-**How to build it.**
-
-1. `src/shared/arrangeEdit.ts`, pure, with unit tests written first: `readGates(code)` (the `BARS` list, each part's
-   gate list and its other lists, with their positions), `gateBars(entry, bars)` and `writeGate(bars[])` (the
-   shortest of `0`, `1`, `"<0!7 1>"`), and one function per gesture that returns text edits or `{ refused: reason }`,
-   the shape `drumEdits` and `melodyEdits` have. `parseArrangement` in `src/shared/controls.ts` already finds
-   `BARS`: reuse it, do not parse twice.
-2. Page (`src/arrangement/main.ts`): a selection model (clips, range, insert marker), drawn on the existing canvas;
-   keys only while the view has the focus. Use `src/ui/` of step 0 for anything new.
-3. Host (`src/extension/arrangement.ts`): one message `{ type: 'arrange'; gesture }`, applied as one `WorkspaceEdit`,
-   then an evaluation if the song plays.
-4. The clipboard is the page's own (a clip is not text). Copy also puts the entries on the system clipboard as text,
-   so a paste into the code gives something readable.
-5. Tests: the unit tests of step 1; in `src/test/m0.ts` a draw, a copy and paste and a delete on a copy of
-   `music/examples/12-video.strudel`, each read back from the document and from the clips the engine reports.
-6. Manual checks A12 to A19, one per row of the table.
-
-Not in this step: clips with their own notes per section (a double click that edits `SNARE_PATTERN[3]` in the piano
-roll), a loop brace, fades, clip names and colors, and time signature changes. This step replaces the bullet "Editing
-that writes the song" of section 9.
-
-### Step 5, part 2: several clips per part (asked by the maintainer on 2026-11-30)
-
-In Live a Session column is one device chain with several clips stacked in it. A research pass on 2026-11-30 (reading
-`music/reference/strudel-functions.md`, `music/demo.strudel`, `@strudel/core` 1.2.6 `pick.mjs` and `pattern.mjs`, and
-querying patterns in node) recommends writing the clips of a part as an object of named strings and choosing them with
-one weighted alternation and `pickRestart`, all upstream Strudel:
-
-```js
-// INTRO 4, VERSE 8, DROP 8 = 20 bars
-const BASS  = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
-const DRUMS = { A: "bd*4", B: "bd*4, ~ sd, hh*8" }
-$bass:  note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth").lpf(600)
-$drums: s("<A@4 B@8 B@8>".pickRestart(DRUMS)).bank("RolandTR909")
-```
-
-- A key of the object is a clip (a Session cell of the part); one `X@n` run of the selector is an Arrangement clip of n
-  bars; `~@n` is an empty run. Each clip is one plain string, so the piano roll reads and writes it as today.
-- Measured in node: `pickRestart` starts each run at the clip's own beginning on every pass and loops the clip while the
-  run lasts, as Live does. `pick` keeps absolute time (a 3-bar clip entering at bar 2 starts in its middle);
-  `pickReset` only lines up the position in the cycle; `inhabit` and `squeeze` change the clip's tempo. A selector from
-  `arrange()` or a bare `"B"` restarts every bar (only the first bar of a long clip plays): the selector must be a
-  `<...@n>` string. A `slider()` or a signal as the selector plays nothing (`resetJoin` drops continuous haps).
-- Session launches stay performance state, as now; launching a clip with no run in the selector is expected to need a
-  copy of the part with the selector replaced by `"<X@1024>"` in the engine only (not tested).
-- Risks: the runs must add up to the song's length (the editor checks the sum); `parseArrangement` must read sections
-  from the selectors as well as from `BARS`/`part()`; `src/shared/clip.ts` treats `pick` as a transform today and needs a
-  case for a selector plus an object of strings; clip names with spaces need quotes; songs written with `part(LIST)` and
-  `NAME_IN` stay as they are unless a migration is written. Not yet pasted into strudel.cc.
+Built on 2026-11-30 with several clips per part: an object of named strings chosen by one `"<A@4 B@8>".pickRestart(X)`
+selector ("Clips of a part" under "Arrangement view" in `doc/ARCHITECTURE.md`), checks C1 to C13. Left: a selection of
+several clips or a time range, a drag of a section's edge in the ruler, the copied clip as text on the system clipboard,
+a migration of songs written with `part(LIST)` and `NAME_IN` (they stay read-only to the gestures), and a run cut in
+two that goes on from the middle of its clip (`pickRestart` starts it again).
 
 ### Step 6: Scale lock in the piano roll, and the song's scale (built)
 

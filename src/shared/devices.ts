@@ -142,6 +142,8 @@ export type FromDevices =
 	| { type: 'rackMidiIn'; port?: string; chain?: number }
 	/** The LED of a generator card: the part's own notes off (kept in a comment) or on. */
 	| { type: 'rackGenerator'; chain?: number }
+	/** Map mode: a knob clicked; the host waits for a CC and maps it. */
+	| { type: 'rackMap'; card: string; param: string; chain?: number }
 	/** A message of the clip editor drawn in the view, or its close button. */
 	| { type: 'clip'; message: FromClip }
 	| { type: 'clipClosed' }

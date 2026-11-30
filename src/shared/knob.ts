@@ -90,7 +90,7 @@ export function knobEdits(code: string, from: number, cc: number): { from: numbe
 }
 
 /** After the comments that open the file (the header), so `// @title` and the like stay first. */
-function snippetPlace(code: string): number {
+export function snippetPlace(code: string): number {
 	let at = 0;
 	for (const line of code.split('\n')) {
 		if (!/^\s*\/\//.test(line)) break;

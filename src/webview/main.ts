@@ -22,7 +22,7 @@ import { DROP_MIME } from '../shared/drop';
 import { githubBase, hasOwnBases, isRemote, packFiles, type PackInfo } from '../shared/packs';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
-import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted } from './midi';
+import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
 import { readChains } from '../shared/chains';
@@ -338,7 +338,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}
 		},
 		getTime: () => strudelWebaudio.getAudioContext().currentTime,
-		transpiler,
+		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],
 		// We own the page background. With bgFill the editor would paint over the canvas.

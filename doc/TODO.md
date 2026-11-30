@@ -53,7 +53,7 @@ language of the Faders and Devices views).
 | 2 | DAW-11 | Built: strdltn::Clip, a piano roll for melody parts and a step sequencer with an Euclid ring for drum parts, writing mini-notation ("Clip editors" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.clips`) and the manual checks P1-P13. Left: recording, drum pads, per-step drum velocity (`doc/NEW_FEATURES.md` section 10) |
 | 3 | 17, 18 | Built: Render to `.mid` of a song or one part, and recording MIDI (or the computer keyboard) into a clip with a count-in, replace or overdub ("MIDI clips" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.midiClips`) and the manual checks R1-R10. Left: CCs in the file, monitoring, metronome, loop recording (`doc/NEW_FEATURES.md` section 10) |
 | 4 | DAW-9 | Built: Record Automation of sliders into `<song>.arrangement.json`, playback at about 30 Hz without writing the code, override by hand and Re-enable, editable lanes in strdltn::Arrangement ("Automation" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.automation`) and the manual checks U1-U10. Left: code snapshots and mute/solo in the same file, count-in, curved segments, draw mode, export to plain Strudel (`doc/NEW_FEATURES.md` section 9) |
-| 5 | DAW-5, UX-9 | MIDI strips and cables in the Faders view; LFO drawer; macro knobs and slider snapshots |
+| 5 | DAW-5, UX-9 | Built: `[ ALL \| CHAINS \| MIDI ]` in the Faders view, MIDI device strips with a note LED and purple cables that write `.midi('Port').midichan(n)`, the LFO drawer on a fader's right-click, 8 macro knobs and 8 slider snapshots with Morph kept in `strdltn.index.json` ("MIDI routing", "LFO drawer", "Macros and snapshots" under "Mixer" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.macros`) and the manual checks M5-1 to M5-12. Left: the LFO drawer from the editor's inline slider and the Devices knobs, the Codespaces note in the Library, MIDI learn on M and S |
 | 6 | UX-4, 5, UX-6, 6d | Batch B: sound hot-swap, songs as files, firmware `.vp()` and store, the tutorial game |
 | 7 | UX-7, UX-8, 6b | Effect rack, filter curve with spectrum, stacks in the Faders view |
 | later | DAW-6, DAW-7, 10, 11, 14 | Engine architecture (spikes E1-E5 first), sample pack import, wave editor, the rest of the keybindings |
@@ -72,11 +72,10 @@ language of the Faders and Devices views).
 | ID | What | State / Pointer |
 |---|---|---|
 | DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10), remainder**: the read-only view is built ("Arrangement view" in `doc/ARCHITECTURE.md`); left: editing clips and sections from the view, `*.arrangement.json` lanes, export to `arrange()`, launch quantization chooser | `doc/NEW_FEATURES.md` section 9 |
-| DAW-11 | **Advanced Sequencing (Phase 11), remainder**: the piano roll, step sequencer and Euclid ring are built (strdltn::Clip); left: recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum velocity, Visual Breakbeat Slicer, chords/arp, groove, echo, Visual LFO Drawer | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
+| DAW-11 | **Advanced Sequencing (Phase 11), remainder**: the piano roll, step sequencer and Euclid ring are built (strdltn::Clip), and the LFO drawer on the faders (0.7.0 step 5); left: recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum velocity, Visual Breakbeat Slicer, chords/arp, groove, echo, the LFO drawer from the editor's inline slider and the Devices knobs | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
 | DAW-9 | **Performance & Automation Recording (Phase 9), remainder**: slider automation is built (0.7.0 step 4); left: code snapshots, mute/solo and deck controls in the same file, count-in, curve shapes and draw mode, export to plain Strudel | Spike A1 for code snapshots. `doc/NEW_FEATURES.md` section 9 |
 | 17, 18 | **MIDI clips, remainder**: Render to `.mid` and recording into a clip are built (0.7.0 step 3); left: CCs in the file, monitoring a keyboard while recording, a metronome in the count-in, loop recording and takes as variations | `doc/NEW_FEATURES.md` section 10 |
-| DAW-5 | **MIDI in Mixer (Phase 5 remainder)**: MIDI device strips, purple MIDI routing cables, `[ ALL \| CHAINS \| MIDI ]` view switch, Codespaces MIDI hint | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
-| UX-9 | **Global Performance Macro Rack & Morphable Scene Snapshots**: 8-knob macro bar + 8 recallable/morphable slider snapshots in `strdltn.index.json` | `doc/NEW_FEATURES.md` section 10 |
+| DAW-5 | **MIDI in Mixer (Phase 5), remainder**: the device strips, purple cables and view switch are built (0.7.0 step 5); left: the Codespaces note in the Library's MIDI category, MIDI learn on M and S | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
 | UX-7 | **Ableton-Style Per-Chain Effect Rack (`src/shared/rack.ts`)**: logical Device Cards in true `superdough` DSP order + reorderable Pattern FX; `/* ... */` bypass LED; `+ Add Effect`; `Pin as Slider` | `doc/NEW_FEATURES.md` section 6 |
 | UX-8 | **Visual Filter Curve + Live Per-Chain FFT Spectrum**: 64-bin log FFT on existing `meterOrbits()` `AnalyserNode` + analytical RBJ biquad curve + draggable HPF/BPF/LPF nodes | `doc/NEW_FEATURES.md` section 6 |
 | 6b | **Stacks in the Mixer**: `stack(...)` foldable group strips | `doc/NEW_FEATURES.md` section 7 |
@@ -167,8 +166,9 @@ shipped and documented in `doc/ARCHITECTURE.md`. What remains:
 
 1. **Codespaces notice in Library:** in a Codespace the MIDI category is empty and should show
    a clear note that hardware MIDI requires desktop VS Code (or `DAW-7` Browser Page Engine).
-2. **MIDI routing in the Mixer (`DAW-5`):** MIDI device strips, purple MIDI cables, `[ ALL | CHAINS | MIDI ]`
-   view switch, and MIDI learn on mute/solo (`doc/NEW_FEATURES.md` section 7).
+2. **MIDI learn on mute and solo (`DAW-5`):** a knob or pad of a controller on M and S of a part. The MIDI strips,
+   purple cables and the `[ ALL | CHAINS | MIDI ]` switch of the Faders view are built ("MIDI routing" in
+   `doc/ARCHITECTURE.md`); the Faders view already says there that hardware MIDI needs desktop VS Code.
 3. **Demo `midin` lines:** optional preset/example with `midin` lines for the maintainer's MPK mini 3.
 4. **Sidebar MIDI mappings:** configure controller CCs and synth maps in the UI without hand-written
    setup code (`midimaps`, `defaultmidimap`, `midin`).

@@ -156,7 +156,7 @@ Flagship Rack device using 100% pure standard Strudel filter calls:
 
 ---
 
-## 7. Mixer Stacks (`#6b`) & MIDI Routing in Mixer (`DAW-5`)
+## 7. Mixer Stacks (`#6b`) & MIDI in the Library (`DAW-5`)
 
 ### Stacks in the Mixer (`#6b`)
 
@@ -166,17 +166,14 @@ Flagship Rack device using 100% pure standard Strudel filter calls:
 - `readChains()` adds `parent` on member chains and a list of stack ranges. Duck cables land on
   the stack jack when every member shares the ducked orbit, else on individual members.
 
-### MIDI Routing in the Mixer (`DAW-5` - Phase 5 remainder)
+### MIDI in the Library (`DAW-5` - Phase 5 remainder)
 
-- Top Mixer view switch `[ ALL | CHAINS | MIDI ]` (starts on `CHAINS`; unlocks "Show MIDI
-  Routing" in Mixer toolbar).
-- **MIDI device strips** (in `MIDI` and on the right of `ALL`): name, MIDI port, channel 1-16,
-  purple input jack, note activity LED, `+ device` button to add strips (multiple channels per
-  port allowed).
-- **Purple solid MIDI cables** (`--vscode-charts-purple`): drag from a chain's `midi` jack onto
-  a device strip to write `.midi("Port", { midichannel: 2 })`; pull off to remove.
+The MIDI strips, purple cables and the view switch of the Faders view are built ("MIDI routing" in
+`doc/ARCHITECTURE.md`). Left:
+
 - In Codespaces, the Browser's MIDI category shows an explicit note that hardware MIDI requires
-  desktop VS Code (or Phase 7 browser engine).
+  desktop VS Code (or Phase 7 browser engine), as the Faders view's MIDI view already does.
+- MIDI learn on M and S of a strip.
 
 ---
 
@@ -251,7 +248,7 @@ What is left:
 
 ---
 
-## 10. Advanced Sequencing, Melody/Drum Line Actions, MIDI Clips & Macros (`DAW-11`, `UX-9`, `#17`, `#18`)
+## 10. Advanced Sequencing, Melody/Drum Line Actions & MIDI Clips (`DAW-11`, `#17`, `#18`)
 
 The piano roll and the step sequencer with its Euclid ring are built (strdltn::Clip, "Clip editors" in
 `doc/ARCHITECTURE.md`), and so are recording into them and Render to `.mid` ("MIDI clips" there). What is left of this
@@ -266,14 +263,9 @@ section writes into the same strings through the same writers (`src/shared/piano
 - **Additional Phase 11 generators:** Chords/Arp (`chord(...).voicing().arp(...)`), Groove
   (`.swingBy()` / `.nudge()`), Chance (`.degradeBy()`), Note Repeat (`.ply()` / `"hh*8"`),
   Echo (`.echo()`).
-- **Visual LFO & Parameter Modulation Drawer:** Right-click any Mixer fader or Rack knob ->
-  **"Modulate (LFO)..."**: waveform picker (`sine`, `tri`, `saw`, `isaw`, `square`, `perlin`,
-  `rand`), rate, and min/max with live cycle-synced curve preview writing
-  `.lpf(sine.slow(4).range(200, 2000))`.
-- **Global Performance Macro Rack & Morphable Scene Snapshots (`UX-9`):** 8-knob Macro bar
-  mapping one knob to multiple sliders with custom/inverted ranges (e.g. a single "BUILDUP"
-  macro), plus 8 recallable/morphable slider snapshots stored in `strdltn.index.json` while
-  keeping live numbers in code `slider(...)` calls.
+- **LFO drawer, remainder:** the drawer is built on the faders of the Faders view ("LFO drawer" in
+  `doc/ARCHITECTURE.md`); left: "Modulate (LFO)..." on the inline slider in the Strudel editor and on the knobs of the
+  Devices view (and of the Rack of `UX-7`), writing the same `/*lfo ...*/` form.
 - **MIDI clips, remainder (`#17`, `#18`):** CCs in a `.mid` file; monitoring a MIDI keyboard through the part while
   recording; a metronome click in the count-in; loop recording and takes as variations (`< >`).
 
@@ -311,6 +303,6 @@ section writes into the same strings through the same writers (`src/shared/piano
 | **Batch A (Active: `feat/ui-overhaul`)** | Visual UX/UI Overhaul (`UX-10` Full-Screen Synths Gallery, `UX-5` Welcome Screen with screenshots, `UX-6` Devices SVG Rotary Knobs/Param Search/Bezel) | 2-3 sessions | None (pure visual/ergonomic wins; no deep DAW spikes) |
 | **Batch B (Interactive Tools)** | `UX-4` In-Place Sound Hot-Swap + `#6d` Interactive Minigame Tutorial (`rustlings` for Strudel + Hardcore Mode) + `#5` Songs as Files & Places + `UX-6` Runtime (per-firmware stream FX bus like `djf`, `.vp()`, `vibe_host_store`, `.midi("vibefm1:...")`, cache clear) | 2-3 sessions | Decision 14/19 |
 | **Batch C1 (Track DSP UI)** | `UX-7` Per-Chain Effect Rack (`src/shared/rack.ts`) + `UX-8` Visual Filter Curve & Live FFT | 3-4 sessions | Existing `chains.ts` & `meterOrbits()` |
-| **Batch C2 (Mixer MIDI & DJ)** | `#6b` Mixer Stacks + `DAW-5` Mixer MIDI strips/cables + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
-| **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer/LFO + `UX-9` Macros + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
+| **Batch C2 (Mixer & DJ)** | `#6b` Mixer Stacks + `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
+| **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
 | **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Spikes E1-E5 |

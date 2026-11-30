@@ -115,6 +115,11 @@ export interface UserIndex {
 	/** Per item id. Colors are 1 to 7. Tags are `Group/Tag`. */
 	items: Record<string, { colors?: number[]; tags?: string[] }>;
 	searches: SavedSearch[];
+	/**
+	 * The macros and snapshots of the Faders view per song, by the song's path from the workspace folder
+	 * (`readPerformance` in src/shared/macros.ts reads an entry). Left out of the file while empty.
+	 */
+	songs?: Record<string, unknown>;
 }
 
 /** A search kept as a row under Collections, like "Add Label" in Live. */
@@ -149,6 +154,7 @@ export function readUserIndex(json: unknown): UserIndex {
 		colorNames: base.colorNames.map((name, i) => (typeof names[i] === 'string' && names[i] ? names[i] : name)),
 		items: data.items && typeof data.items === 'object' ? data.items : {},
 		searches: Array.isArray(data.searches) ? data.searches.filter((s) => s && typeof s.name === 'string').map((s) => ({ ...s, category: knownCategory(s.category) })) : [],
+		...(data.songs && typeof data.songs === 'object' && !Array.isArray(data.songs) ? { songs: data.songs } : {}),
 	};
 }
 
@@ -160,7 +166,12 @@ export function writeUserIndex(index: UserIndex): string {
 			.sort(([a], [b]) => a.localeCompare(b))
 			.map(([id, value]) => [id, { ...(value.colors?.length ? { colors: [...value.colors].sort() } : {}), ...(value.tags?.length ? { tags: [...value.tags].sort() } : {}) }]),
 	);
-	return `${JSON.stringify({ version: 1, colorNames: index.colorNames, items, searches: index.searches }, null, '\t')}\n`;
+	const songs = Object.fromEntries(
+		Object.entries(index.songs ?? {})
+			.filter(([, value]) => value && typeof value === 'object' && Object.keys(value).length)
+			.sort(([a], [b]) => a.localeCompare(b)),
+	);
+	return `${JSON.stringify({ version: 1, colorNames: index.colorNames, items, searches: index.searches, ...(Object.keys(songs).length ? { songs } : {}) }, null, '\t')}\n`;
 }
 
 /** Which Library category a sound belongs to. */

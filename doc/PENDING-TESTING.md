@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; T is the tutorial game; X is the Rack, the filter curve and stacks): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, T, U, X; B is Batch B: hot-swap, songs as files, the firmware runtime; T is the tutorial game; W is the central viewport and the part blocks; X is the Rack, the filter curve and stacks): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -124,3 +124,11 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | X28 | MIDI in Off | `.midiin(...)` goes and the part's notes play again, one Ctrl+Z puts both back |
 | X29 | Click C in the Rack's head, click the Freq knob of the filter, move a knob of your controller within 10 s | The knobs get a purple outline, the clicked one blinks; the line gets `lpf(slider(800, 20, 20000, 1).knob(74))` (the CC you moved) in one edit, with the `register('knob', ...)` line once; the controller knob moves the filter. Escape or C ends map mode |
 | X30 | Paste a song with `.midiin('...')` and a part off into strudel.cc | It plays: the part with `.midiin` is silent, nothing fails |
+| W1 | Open a song with parts in the Strudel editor and look at the title bar | Back, Forward, then four buttons: code on a key (lit amber), text lines, three horizontal lines, three vertical bars; then Collapse, Expand and Play. No two-arrows button |
+| W2 | Click the horizontal lines, then the vertical bars, while the song plays | The Arrangement, then the Session fill the editor area; the sound does not stop; the clicked button is lit |
+| W3 | In the Arrangement, press Tab; press Tab again; press Ctrl+Alt+S, Ctrl+Alt+A | Tab swaps Arrangement and Session; the keys show each. Say if Ctrl+Alt+A or S does something else on your machine |
+| W4 | Double-click a clip in the Arrangement | A popup with the part's code, highlighted, with line numbers, the part marked; Escape closes it; a click in it goes to the code at that place; Edit notes opens the piano roll in Devices |
+| W5 | After W4, press Alt+Left, then Alt+Right (or the arrows of the title bar) | Back shows the Arrangement again, Forward the code at that line |
+| W6 | Click the text-lines button, then the code-on-a-key button | The tab reopens in VS Code's text editor and back in the Strudel editor (the song stops, as before) |
+| W7 | Click Collapse, then Expand, in both code modes | Every part folds to one line: in the Strudel editor a bar in the part's color with its name and the hidden line count; Expand opens them all |
+| W8 | Look at the lines of each part; set `strdltn.editor.partShading` to `box`, then `off` | A light tint of the part's color behind its lines and its comments above, in both editors; box draws a bar at the left in the text editor; off removes it. Say whether the comments stay readable over the tint, in a dark and a light theme |

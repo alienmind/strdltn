@@ -399,3 +399,10 @@ webview views in the bottom panel, fed by `ArrangementView` as a `WebviewViewPro
 `ArrangementPanel` showed the same song twice, in two places that both had to be kept in step, with one more pair of
 tabs to read past in the panel. The song tab's modes replaced them; the export button for Render .mid moved to the song
 tab's title bar in those modes.
+
+## Pictures of the drum machines
+
+Designed, never started. A hover on each drum machine bank in the Browser (134 banks, RolandTR909, LinnDrum...) would
+show a drawing of the machine seen from above, all at one size. Photos by others need a license, so it meant our own SVG
+drawing per device, and possibly a question to each maker about drawing their product. Dropped by the maintainer on
+2026-11-30: a lot of drawing work for a hover that adds little to making music.

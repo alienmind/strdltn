@@ -257,6 +257,11 @@ text, category, group, scope, color, built-in, chips) and stores it per workspac
 host; a filter the host sets (a command, the integration test) comes with `show`, and the page then shows Contents
 alone and unfolds the tree to it, as a click would. Colors, tags and saved searches come from the one user file.
 
+**What is listed.** Songs, audio and snippets in a folder that a `.gitignore` of the workspace leaves out (`tmp/`, `dist/`)
+are scratch and not listed (`src/extension/ignored.ts` with the pure matcher `src/shared/gitignore.ts`: comments, `!`,
+folder rules, anchors, `*`, `?`, `**`; every `.gitignore` for its own folder). Firmware is not filtered: installed
+firmware lives in the ignored `firmware/` folder on purpose.
+
 **How a search matches** (`matchesQuery` in `src/shared/search.ts`). Every word must be in an item's name, text or a tag.
 A firmware is different: outside Plugins only its exact name finds it (`dark-1`, `DARK 1`), so a hub firmware whose long
 description says "techno" or "demonic" does not crowd a search for sounds and snippets. In Plugins and FM-1 Synths its

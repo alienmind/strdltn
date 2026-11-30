@@ -1581,9 +1581,16 @@ Racks. The firmware runs in the AudioWorklet of the engine that plays the song; 
 
 The view's page is not kept while hidden (no `retainContextWhenHidden`): a hidden page draws nothing.
 
-**Fold, maximize, take out.** A panel folds with its arrow; the fold is kept per `<id>@<orbit>`, so the same
-firmware on the same orbit stays folded in the next song. Folded hides the screen and its F keys and stops its frames;
-the knobs stay, as they fit the panel's height (a firmware without parameters folds to its header). Maximize (the diagonal arrow) hides the other panels and
+**Fold, maximize, take out.** A panel's arrow goes through three states, kept per `<id>@<orbit>` (`folded` and
+`sliced` in the page's saved state), so the same firmware on the same orbit stays so in the next song: open (screen and
+knobs) -> knobs only (the screen and its F keys hidden, frames stopped; a firmware without parameters shows its header)
+-> a slice 28 px wide with its name upright over its track color, as a folded card, so the panels to its right move
+left (frames stopped) -> open. The page's report gives each panel's `fold` (`open`, `knobs`, `slice`) beside `open`
+(the screen draws) and `frames`. The knobs stand on a regular grid (`.params`: `repeat(auto-fill, minmax(60px, 1fr))`,
+each cell `min-width: 0`, a label too long cut with "..." and whole in its tooltip with the id), 8 px left and right of
+the columns; with the screen hidden the grid reaches the panel's right edge, so its scrollbar is the edge. A cell must
+not get `overflow: hidden`: the rows of the scrolling grid then collapse to nothing (seen in the probe of 2026-11-30).
+The knobs are `src/ui/knob.ts` at its 42 px, the size of the Rack's. Maximize (the diagonal arrow) hides the other panels and
 gives the screen the room of the view; the screen keeps its 3:2 with `object-fit: contain`. Take out (the arrow up
 right) opens an editor tab `strdltn.deviceTab` with the same page for that one device. The firmware stays in the
 engine; only its picture moves. The host keeps, per copy, the page that asked to draw it last (`owner` in
@@ -1685,7 +1692,8 @@ sends `caret` with the selection's head and anchor 200 ms after it rests) or in 
 line for the rest; the first part until then. They are kept by name, so a part added above does not change them. A
 click on a part's name in its Rack puts the cursor there. A device taken out into a tab has no Rack.
 
-Every card has one height (`--rack-card-h`, 118 px), as the devices of a track in Live: a card with more knobs grows
+The arrow in a Rack's head folds it sideways to a slice 28 px wide, the part's name upright over its color, so the
+panels to its right move left; folded, its spectrum and its firmware's screen stop. Every card has one height (`--rack-card-h`, 118 px), as the devices of a track in Live: a card with more knobs grows
 sideways. Every Rack ends on a scope (below).
 
 | Part | File | What |
@@ -1726,9 +1734,42 @@ argument (below). Sections, left to right:
   `fmi`, `color`, a function the song `register`s). A scope call (`scope`, `_scope`, `tscope`, `isScopeCall` in
   `src/shared/scope.ts`) is the scope card; a part without one gets an Output card.
 
-The same control twice: the later call wins in superdough, so the knob shows it. A component's card shows its first three
-knobs even when the code does not write them yet (Freq, Q and Env of a filter; Mix, Time and Feedback of a Delay); a turn
+The same control twice: the later call wins in superdough, so the knob shows it. A component's card shows its first
+`shown` knobs (3 when not said) even when the code does not write them yet (Freq, Q and Env of a filter; Mix, Time and
+Feedback of a Delay; Attack, Decay, Sustain and Release of the Amp Envelope, then Gain and Velocity when written); a turn
 writes the call right after the card's last one.
+
+A component may claim several calls; the card lists them: a line under its title with the calls the code writes for it,
+in code order, once each (`resolves`, from `resolvedCalls` in `calls.ts`: "attack, decay, gain"), cut with "..." and
+whole in its tooltip. The Filter device lists the calls of all its bands (the band cards inside do not repeat it), the
+Sequence its `s`, the Drum Rack its `bank`. A generic card has none: its title is the function.
+
+**Drum parts.** `s("~ cp").bank("RolandTR909")` says "this rhythm of these sounds on this drum machine", so a drum part
+(`readClipSource` says drums) does not show its `s` and `bank` as two text cards. `readDrumPart`
+(`src/shared/rack/drums.ts`) gives the host a `DrumPart`: the ids of the cards it stands for (`claims`: the `s` or
+`sound` card, the root card when the chain starts with `s(...)`, the `bank` card), the Sequence (the string, its rows
+by `readDrums` of steps.ts, an Euclid row with its ring by `ringOf`, editable or the reason it is not) and the Drum Rack
+(the bank, the sounds). The page draws them first, Sequence then Drum Rack, and skips the claimed cards in the chain.
+The Sequence card (the `s` component) shows the string as a grid, a row per sound and a cell per step (a beat every 4);
+a click on a cell sends `rackStep {change: {row, step}, clip?}` and the wheel on an Euclid row's ring
+`rackStep {change: {row, euclid: {k, n, r}}}`; the host writes `sequenceEdits` (`toggleStep` or `setEuclid`, then
+`drumEdits`, as the step sequencer writes). Folded (its card arrow) it shows the string on one line instead of a slice.
+A part in clip form shows one clip: the one a tab picked (`rackClip {clip}`, kept per song and part), else the one playing
+(`ClipEditors.playingClip`, `openingClip` of drumScene.ts at the song's cycle); `RackHost.clockTick` reads it again at
+each new bar while a shown Sequence follows the song. A click on the lit tab follows again. A drum part built by code
+(`stack(...)`) shows the Sequence read-only with the reason. Expand opens the step sequencer popup as before. The Drum
+Rack card (the `bank` component) has the machine button (`rackBank`, `bankEdits`) and a pad per sound (`rackPad`, its
+General MIDI note shown). A melody keeps its `s` card as its sound, and its Notes card first. The separate Euclid cards
+are gone: an Euclid row's ring is in the Sequence.
+
+**Help over a title.** The pointer resting about 600 ms on a card's title shows what the card does, from upstream's
+reference: `cardHelp` (`src/shared/rack/help.ts`) gives a card of one call that function's help, a card of several the
+component's `summary` line and the help of each call it covers (once per function), and a call the reference does not
+know "No reference for <name>" with its call as written. The host adds `help` to each card it sends (and to the Sequence
+and Drum Rack, `withDrumHelp`). The page draws it with `fillFunction` of `src/ui/functionCard.ts`, the renderer the
+Strudel editor's hover uses, in VS Code's hover colors (`src/ui/functionCard.css`), through `hoverHelp`
+(`src/ui/hoverHelp.ts`): one card on the page, gone when the pointer leaves, presses, or the Rack redraws. Over a title
+only: a knob keeps its own tooltip.
 
 **Generic cards and the reference.** The host passes upstream's reference to every read and write (`signatures()` of
 `RackActions`, `browser.functionDocs()`: the `dist/functions.json` the build writes from `@strudel/reference`, as for
@@ -1793,22 +1834,24 @@ upstream drops leaves the menu.
 | Component | Model: `src/shared/rack/components/` claims | Page: `src/devices/components/` draws |
 |---|---|---|
 | `lpf` | `lpf`, `hpf`, `bpf` with their Q and envelope (`lpq`, `lpenv`, `lpattack`...), `ftype`, `vowel`, and aliases (`cutoff`, `resonance`, `hcutoff`, `bandf`...); `filterOf` gives the curve's spec | The Filter device: the cards of kinds `lpf`, `hpf`, `bpf`, `ftype` as one device with the slope pills, the band knobs and the curve, where the first of them stands |
-| `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope | - |
+| `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope, its four envelope knobs always (`shown: 4`) | - |
 | `shape`, `distort`, `tremolo`, `compressor`, `phaser` | Their calls and aliases (`dist`, `distvol`, `disttype`; `phaserdepth`, `ph`...) | - |
 | `delay`, `room` | Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`) | - |
 | `duck` | `duck`, `duckdepth`, `duckattack`, `duckonset` (not bypassable) | - |
 | `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
 | `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |
-| `s` | - | The Drum Rack card of a drum part (pads, drum machine, Expand to the step sequencer), and the firmware panel's place after an `s` card that names `fm1:` |
-| `euclid` | - | An Euclid card per drum row that is an Euclid rhythm (`bd(3,8)`, `.euclid(3, 8)`) |
+| `s` | A drum part's `s` or `sound` (`readDrumPart` of `drums.ts`) | The Sequence card of a drum part (the grid with Euclid rings, clip tabs, Expand to the step sequencer); a melody's `s` card, and the firmware panel's place after one that names `fm1:` |
+| `bank` | A drum part's `bank` (`drums.ts`) | The Drum Rack card: the drum machine button and a pad per sound |
 | `_scope` | - | The scope card of `_scope`, `scope`, `tscope`; the Output card of a Rack without one |
 
 The model's file declares a `RackComponentSpec` (`types.ts`): `method`, and its `cards`, each with a `kind` (the card's
 id), `title`, `section`, `order` (superdough's), the `calls` it claims in the order of its knobs, `aliases`, the `add`
-text and `bypassable: false` where a bypass makes no sense. The knobs' ranges are the calls' entries in `KNOWN`; a call
+text, `bypassable: false` where a bypass makes no sense, the `summary` line of its help and `shown` (how many knobs show
+before the code writes them). The knobs' ranges are the calls' entries in `KNOWN`; a call
 missing there gets one from the reference. The page's file exports a `RackComponent` (`src/devices/components/types.ts`):
 `method`, `claims` (the card kinds it draws), and any of `draw(card, ctx)` (the nodes in a claimed card's place, none to
-leave it to an earlier card's node), `generator(generator, ctx)` (cards before the chain, from what the part plays) and
+leave it to an earlier card's node), `lead(ctx)` (cards before the chain, from what the part plays: `view.generator` of a
+melody, `view.drums` of a drum part) and
 `head(ctx)` (a button of the Rack's head). `ctx` is the `RackDrawing` of this drawing: `card()` draws a card the generic
 way, `onMove` hears a knob in the hand or a slider moved elsewhere, `onSpectrum` gets the part's spectrum and wave,
 `onDispose` and `onReport` (the page's state for the integration test), `hold`, `wheel`, `instrumentAfter`. A redraw
@@ -1826,7 +1869,8 @@ disposes the drawing, so nothing of an old card keeps listening. A card no page 
 
 **Checked** on 2026-11-30 with a muted probe of the built extension (desktop VS Code, a private copy of the probe kit):
 X1's lead (fast, note, s, the Filter device with Low-pass and the curve, Delay, Reverb, Output with the wave) and grp
-as before; a clap `s("~ cp").bank("RolandTR909").room(.3)` (Drum Rack with the cp pad, `s`, `bank`, Reverb, Output);
+as before; a clap `s("~ cp").bank("RolandTR909").room(.3)` (Sequence with the cp row, Drum Rack with the cp pad, Reverb,
+Output: no `s` or `bank` card);
 a part `.coarse(4).crush(8).speed(2).fmi(3).phaser(2).zoom(0, .5)` (generic cards `zoom` with two knobs in Pattern FX,
 `coarse` and `crush` in Audio FX before Phaser, `speed` and `fmi` with one knob each in Other; a turn of `speed` wrote
 `.speed(3)`, Depth of Phaser wrote `.phaserdepth(0.5)`); `$pad` of `07-vibefm1-obervave.strudel` (OBERVAVE's panel
@@ -1848,7 +1892,7 @@ desktop VS Code). It is lit in `--strdltn-midi` when the part sends or takes MID
   kept in a comment: `note("~"/*off "c3 e3 g3 b3"*/)`. Choosing an input turns the notes off in the same edit; Off turns
   them on again; changing the port leaves them as they are.
 
-The generator cards (Notes, Drum Rack) have the LED every card has. Off writes `"~"/*off "..."*/` in place of the
+The generator cards (Notes, Sequence) have the LED every card has. Off writes `"~"/*off "..."*/` in place of the
 string (`generatorToggleEdits`), and the card is dimmed. `readClipSource` (`src/shared/clip.ts`) reads the kept string
 as the part's `literal` with `off` set, so the Notes card, the piano roll, the step sequencer and recording show and
 write the kept notes: an edit goes inside the comment and the part stays silent until the LED is on again.

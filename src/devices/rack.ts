@@ -12,6 +12,7 @@ import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rac
 import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
+import { closeMenu, type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
 
 const SECTION_TITLES: Record<RackSection, string> = { pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
 const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
@@ -53,7 +54,6 @@ export class RackPanel {
 	private later?: RackView;
 	private wheelTimer?: ReturnType<typeof setTimeout>;
 	private pending: RackChange[] = [];
-	private popover?: HTMLElement;
 	private readonly resize = new ResizeObserver(() => this.drawCurve());
 
 	constructor(
@@ -62,9 +62,6 @@ export class RackPanel {
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
-		document.addEventListener('pointerdown', (event) => {
-			if (this.popover && !this.popover.contains(event.target as Node)) this.closePopover();
-		});
 		window.addEventListener('pointerup', () => {
 			if (!this.dragging) return;
 			this.dragging = false;
@@ -88,7 +85,7 @@ export class RackPanel {
 		}
 		this.view = view;
 		this.root.hidden = !view;
-		this.closePopover();
+		closeMenu();
 		this.draw();
 		this.followSpectrum();
 		this.changed();
@@ -299,7 +296,7 @@ export class RackPanel {
 				if (held) this.dragging = true;
 			},
 			onMenu: (event) =>
-				this.menu(event.clientX, event.clientY, [
+				showMenu(event.clientX, event.clientY, [
 					...(param.kind !== 'slider' ? [{ label: 'Pin as slider', run: () => this.post({ type: 'rackPin', card: card.id, param: param.name }) }] : []),
 					{
 						label: `Reset to default (${param.def})`,
@@ -550,50 +547,20 @@ export class RackPanel {
 		}
 	}
 
-	// ---- popovers ----------------------------------------------------------------------
-
-	private closePopover(): void {
-		this.popover?.remove();
-		this.popover = undefined;
-	}
-
-	private menu(x: number, y: number, items: { label: string; run: () => void }[]): void {
-		this.closePopover();
-		const menu = document.body.appendChild(el('div', 'knob-menu'));
-		this.popover = menu;
-		for (const item of items) {
-			const button = menu.appendChild(el('button', 'knob-menu-item', item.label));
-			button.addEventListener('click', () => {
-				this.closePopover();
-				item.run();
-			});
-		}
-		const box = menu.getBoundingClientRect();
-		menu.style.left = `${Math.max(4, Math.min(window.innerWidth - box.width - 6, x))}px`;
-		menu.style.top = `${Math.max(4, Math.min(window.innerHeight - box.height - 6, y))}px`;
-	}
+	// ---- menus -------------------------------------------------------------------------
 
 	private openAdd(anchor: HTMLElement): void {
 		const view = this.view;
 		if (!view) return;
-		this.closePopover();
-		const pop = document.body.appendChild(el('div', 'knob-menu rack-add-pop'));
-		this.popover = pop;
+		const entries: MenuEntry[] = [];
 		let section: RackSection | undefined;
 		for (const item of view.addable) {
 			if (item.section !== section) {
 				section = item.section;
-				pop.appendChild(el('div', 'rack-add-head', SECTION_TITLES[section]));
+				entries.push({ heading: SECTION_TITLES[section] });
 			}
-			const button = pop.appendChild(el('button', 'knob-menu-item', item.title));
-			button.addEventListener('click', () => {
-				this.closePopover();
-				this.post({ type: 'rackAdd', kind: item.kind });
-			});
+			entries.push({ label: item.title, run: () => this.post({ type: 'rackAdd', kind: item.kind }) });
 		}
-		const rect = anchor.getBoundingClientRect();
-		const box = pop.getBoundingClientRect();
-		pop.style.left = `${Math.max(4, Math.min(window.innerWidth - box.width - 6, rect.right - box.width))}px`;
-		pop.style.top = `${Math.max(4, Math.min(window.innerHeight - box.height - 6, rect.bottom + 4))}px`;
+		showMenuUnder(anchor.getBoundingClientRect(), entries, 'end');
 	}
 }

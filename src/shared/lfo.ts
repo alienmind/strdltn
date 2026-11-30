@@ -13,14 +13,11 @@
 // a comment is nothing to the transpiler.
 //
 // To change the behavior, add a case to lfo.test.ts first.
-import { parse } from 'acorn';
 import { chainStatements, type Edits, isReference, isSliderCall, readChains, walk } from './chains.ts';
 import { LFO_SHAPES, type Lfo, type LfoShape, lfoExpression } from './lfoShape.ts';
+import { type AstNode as Node, parseSong } from './ast.ts';
 
 export { LFO_SHAPES, type Lfo, type LfoShape, lfoExpression, lfoValue, shapeAt } from './lfoShape.ts';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any;
 
 export interface LfoInCode extends Lfo {
 	/** Its place in the order of the code: what an edit or Remove names. */
@@ -61,7 +58,7 @@ export function readLfos(code: string): LfoInCode[] {
 	// The part and the call of each, from the tree. A comment inside a string is not an LFO.
 	let program: Node;
 	try {
-		program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+		program = parseSong(code);
 	} catch {
 		return found;
 	}
@@ -97,7 +94,7 @@ export function lfoEdits(code: string, slider: number, lfo: Lfo, chain?: number)
 	if ('error' in model) return { refused: 'The code does not parse right now' };
 	const target = model.sliders[slider];
 	if (!target) return { refused: 'No such slider' };
-	const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+	const program = parseSong(code);
 	const expression = lfoExpression(lfo);
 	if (target.constant) {
 		const statement = chain === undefined ? undefined : chainStatements(code)[chain];

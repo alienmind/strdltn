@@ -12,6 +12,7 @@
 import { type Comment, parse } from 'acorn';
 import { chainStatements, type Edits, expressionOf, type MixerModel, numberOf, readChains } from './chains.ts';
 import type { FilterBand, FilterSlope, FilterSpec, FilterType } from './filterCurve.ts';
+import { type AstNode as Node, SONG_PARSE } from './ast.ts';
 
 export type RackSection = 'pattern' | 'source' | 'audio' | 'send' | 'other';
 
@@ -297,11 +298,6 @@ const PATTERN_ADD: Record<string, string> = {
 
 // ---- reading ---------------------------------------------------------------------------
 
-// The tree is read loosely, as in chains.ts.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any;
-
-const OPTIONS = { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' } as const;
 
 interface SpineItem {
 	name: string;
@@ -331,7 +327,7 @@ function commentCalls(code: string, comment: { start: number; end: number; value
 	if (!/^\s*\.[A-Za-z_$][\w$]*\s*\(/.test(inner)) return undefined;
 	const source = `x${inner}`;
 	try {
-		const program = parse(source, OPTIONS) as unknown as Node;
+		const program = parse(source, SONG_PARSE) as unknown as Node;
 		const statement = program.body?.[0];
 		if (program.body.length !== 1 || statement?.type !== 'ExpressionStatement') return undefined;
 		const { root, items } = spineOf(source, statement.expression, comment.start + 2 - 1, index);
@@ -389,7 +385,7 @@ export function readRack(code: string, chain: number): Rack | undefined {
 	const comments: Comment[] = [];
 	let program: Node;
 	try {
-		program = parse(code, { ...OPTIONS, onComment: comments }) as unknown as Node;
+		program = parse(code, { ...SONG_PARSE, onComment: comments }) as unknown as Node;
 	} catch {
 		return undefined;
 	}

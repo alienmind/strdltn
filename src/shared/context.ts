@@ -8,7 +8,7 @@
 //
 // To change the behavior, edit the rules here and add a case to context.test.ts.
 
-import { parse } from 'acorn';
+import { type AstNode, parseSong } from './ast.ts';
 
 /** Which rule produced a label. Shown as a tooltip in the stage. */
 export type LabelRule = 'pattern label' | 'variable' | 'property' | 'call' | 'comment' | 'code';
@@ -309,14 +309,10 @@ function bankCallEdit(code: string, position: number, bank: string): InsertEdit 
 	const quoted = `"${bank}"`;
 	// Try AST walk first so multiline chains (`s("bd")\n  .gain(0.8)\n  .bank("RolandTR808")`) are handled accurately.
 	try {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as any;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		let foundCall: any;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		let foundParents: any[] = [];
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const visit = (node: any, parents: any[]) => {
+		const program = parseSong(code);
+		let foundCall: AstNode;
+		let foundParents: AstNode[] = [];
+		const visit = (node: AstNode, parents: AstNode[]) => {
 			if (!node || typeof node !== 'object') return;
 			if (node.type === 'CallExpression' && node.start <= position && position <= node.end) {
 				const callee = node.callee;

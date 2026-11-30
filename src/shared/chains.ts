@@ -13,9 +13,9 @@
 // index of a slider here is its index there.
 //
 // To change the behavior, add a case to chains.test.ts first.
-import { parse } from 'acorn';
 import { buildColorEdit, findColorComment, nextUnusedColor } from './colors.ts';
 import { sliderLabel, visualLabel } from './context.ts';
+import { type AstNode as Node, parseSong } from './ast.ts';
 
 export interface MixerSlider {
 	/** Its place among the sliders of the song, in the order of the code. */
@@ -208,7 +208,7 @@ function arithmetic(node: Node | undefined): number | undefined {
 export function tempoEdit(code: string, bpm: number | undefined): { from: number; to: number; insert: string } | undefined {
 	let program: Node;
 	try {
-		program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+		program = parseSong(code);
 	} catch {
 		return undefined;
 	}
@@ -434,7 +434,7 @@ export function unduckEdits(code: string, from: number, orbit: number): Edits {
 
 /** The labeled statements that are chains, in the order of the code, as `readChains` finds them. */
 export function chainStatements(code: string): Node[] {
-	const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+	const program = parseSong(code);
 	return findChains((program.body as Node[]) ?? []);
 }
 
@@ -467,7 +467,7 @@ export function expressionOf(statement: Node): Node {
 export function readChains(code: string): MixerModel | { error: string } {
 	let program: Node;
 	try {
-		program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+		program = parseSong(code);
 	} catch (error) {
 		return { error: (error as Error).message };
 	}
@@ -553,7 +553,10 @@ export function readChains(code: string): MixerModel | { error: string } {
 			const own: number[] = [];
 			walk(declarator.init, [], (node) => {
 				const index = sliderAt.get(node);
-				if (index !== undefined) held.add(index), own.push(index);
+				if (index !== undefined) {
+					held.add(index);
+					own.push(index);
+				}
 				if (node.type === 'Identifier') constants.get(node.name)?.forEach((i) => held.add(i));
 			});
 			if (!held.size) continue;
@@ -918,10 +921,6 @@ function feedingCall(node: Node, parents: Node[]): string | undefined {
 }
 
 // ---- a walker for acorn's tree --------------------------------------------------------
-
-// The tree is read loosely: acorn's own types would need a type guard at every step.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any;
 
 /** Calls `visit` for every node in the order of the code, with the nodes above it. */
 export function walk(node: Node, parents: Node[], visit: (node: Node, parents: Node[]) => void): void {

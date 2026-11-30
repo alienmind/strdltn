@@ -1,6 +1,6 @@
 // Music Controls: Play, Stop, Record, Render, Beat-Synced Transport HUD, Arrangement bar,
 // Tap Tempo, BPM drag, and Master Safety Limiter. Both sides import this file.
-import { parse } from 'acorn';
+import { type AstNode as AnyNode, parseSong } from './ast.ts';
 
 export type TransportAction = 'play' | 'stop' | 'record' | 'render' | 'undo' | 'redo';
 
@@ -102,8 +102,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 
 	let best: ArrangementSection[] = [];
 	try {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as any;
+		const program = parseSong(code);
 		// Top-level lists of plain numbers by name: `const BARS = [10, 16, 16, 8]`, the bar counts our songs spread
 		// into `arrange(...BARS.map((bars, i) => [bars, ...]))` (music/demo.strudel).
 		const numberLists = new Map<string, { values: number[]; at: number }>();
@@ -114,11 +113,10 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 				if (declarator.id?.type === 'Identifier' && values) numberLists.set(declarator.id.name, { values, at: statement.start });
 			}
 		}
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		// `inList`: the node sits in a list. An `arrange()` there is a value that changes over the song (a filter
 		// sweep in a list of values, as `PAD_CUTOFF` in demo.strudel), not the song's sections: the Transport bar
 		// showed the demo as three sections called 300, S2 and 2400 (integration test, 2026-11-29).
-		const visit = (node: any, inList = false) => {
+		const visit = (node: AnyNode, inList = false) => {
 			if (!node || typeof node !== 'object') return;
 			if (!inList && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
 				const found: ArrangementSection[] = [];
@@ -178,9 +176,6 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 	}
 	return { sections: [] };
 }
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyNode = any;
 
 /** `[10, 16, 8]`: the numbers of a list of plain positive numbers, or undefined. */
 function numberList(node: AnyNode): number[] | undefined {

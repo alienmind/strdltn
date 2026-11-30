@@ -62,7 +62,7 @@ test('a song arranged with arrange() is left to its code, and a length must be a
 });
 
 test('demo.strudel: its own length writes nothing, a longer one pads every part', () => {
-	const demo = readFileSync(new URL('../../music/demo.strudel', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+	const demo = readFileSync(new URL('../test/workspace/demo.strudel', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 	const length = parseArrangement(demo).lengthCycles ?? 0;
 	assert.deepEqual(songLengthEdits(demo, length), { edits: [] });
 	const longer = lengthen(demo, length + 8);

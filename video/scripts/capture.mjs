@@ -13,7 +13,7 @@
 // what must be seen (a click, a drag, a zoom) by files in a signal folder, and puts the song back after each scene.
 //
 // The window is real and 1920x1200 (SetWindowPos), the page laid out at the same size (a device metrics override),
-// muted (--mute-audio: the graph still runs). The workspace is a copy of music/ under tmp/<recording>/ws, so the
+// muted (--mute-audio: the graph still runs). The workspace is a copy of the template (strdltn-template/) under tmp/<recording>/ws, so the
 // maintainer's songs are never written, and the profile is kept in tmp/video-profile so the sample packs, the
 // firmwares and the hub's pictures stay warm from one run to the next.
 // Writes tmp/<recording>/captures/<scene>/*.jpg, captures/manifest.json, audio/<scene>-<n>.wav, song/demo.wav.
@@ -48,10 +48,10 @@ const sceneSeconds = Object.fromEntries(script.scenes.map((s) => [s.id, Math.rou
 mkdirSync(assets, { recursive: true });
 cpSync(join(repo, 'doc', 'logo.jpg'), join(assets, 'logo.jpg'));
 
-// The workspace: a fresh copy of music/ for each run, its pack cache kept. Outside tmp/<recording>, which is the
+// The workspace: a fresh copy of the template for each run, its pack cache kept. Outside tmp/<recording>, which is the
 // composition's public folder and is copied whole for each render.
 const ws = stableCopy(repo, RECORDING);
-// Hydra off in the copy (never in music/): drawn behind the code in every scene, it hid the code, and the maintainer
+// Hydra off in the copy (never in the template): drawn behind the code in every scene, it hid the code, and the maintainer
 // wants it at most briefly (2026-11-29). The block from `await initHydra` to its `.out()` becomes comments.
 {
 	const demo = join(ws, 'demo.strudel');

@@ -112,7 +112,7 @@ Built on 2026-11-29 for draft 4 of the promo and draft 6 of the walkthrough; the
 
 How it runs:
 
-- The workspace is a fresh copy of `music/` in `tmp/<recording>/ws` (its `.strdltn` pack cache kept), so the
+- The workspace is a fresh copy of `strdltn-template/` in `tmp/<recording>/ws` (its `.strdltn` pack cache kept), so the
   maintainer's songs are never written; Record writes its takes there. The profile is kept in `tmp/video-profile`,
   so packs, firmwares and the hub's pictures stay warm between runs. The window has its own debugging port (9347)
   and the runner ends it by its process id, never another VS Code.
@@ -174,7 +174,7 @@ In this order. Each step fixes the input of the next.
 The capture differs from MuseColor's: the subject is a VS Code window, not a web page in Chrome. What we already
 have in `scripts/test-vscode.mjs` covers most of it:
 
-- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`music/`, or a
+- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`strdltn-template/`, or a
   copy set up for the video). Settings for a clean window: no welcome tab, no chat, a fixed zoom level, one theme.
 - The window size set through DevTools (`Browser.setWindowBounds`). Capture at 1920x1080 or larger, so a zoom up
   to about 1.5x stays sharp.
@@ -253,7 +253,7 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
 
 ## Showcase
 
-A third video, made on 2026-11-22: `music/sea_of_souls.strudel` (the demo without its comments; removed since, the showcase now plays `demo.strudel`) played from start to end in one take, picture and
+A third video, made on 2026-11-22: `strdltn-template/sea_of_souls.strudel` (the demo without its comments; removed since, the showcase now plays `demo.strudel`) played from start to end in one take, picture and
 sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song and Play; then the editor glides to
 the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
@@ -270,7 +270,7 @@ and the poster. Retaken on 2026-11-29 with 0.6.0 (`pnpm showcase`, one runner): 
 0.748 (-2.5 dB); the master is 111 MB, the 1280x800 web copy 18 MB, now the asset `strdltn-showcase.mp4` of the
 release v0.6.0, and the poster a 1280x800 frame at 2:30. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
-one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`, a file removed since); a screenshot when
+one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `strdltn-template/sea_of_souls.strudel`, a file removed since); a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 
@@ -293,7 +293,7 @@ click in the code and Play. The title bar loses its "[Extension Development Host
 All three are assets of the release v0.6.0, captured with the screen grab (`gdigrab`, 30 fps, x264) with the screen
 unlocked: `strdltn-showcase.mp4` (3 min 15 s, 1280x800, 17 MB), `strdltn-promo.mp4` (1 min 5 s, 1280x720, 9 MB) and
 `strdltn-walkthrough.mp4` (4 min 41 s, 1280x720, 32 MB). Voices from ElevenLabs, kept in `tmp/<recording>/voice/`
-with their per-line cache, so a retake of the picture spends no credits. The capture plays a copy of `music/` with the
+with their per-line cache, so a retake of the picture spends no credits. The capture plays a copy of `strdltn-template/` with the
 demo's Hydra block commented out (it hid the code); the Visuals scenes start the native editor's stage before they
 record, because the stage brings the Faders view forward a few seconds after Play. Known flaws: the per-line scopes in
 the editor are flat, because the song's last line `all(x=>x.fft(4).scope(...))` sends every note to analyser 1 (see
@@ -307,7 +307,7 @@ the first attempts.
 
 A second video, about 6 minutes: a short intro, then the Faders view, the synths and the Browser in detail, then the
 editor, MIDI, the native editor and its visuals, recording, help, and files. Its song is
-`music/examples/12-video.strudel`, made for it: Sea of Souls (the demo) with the acid techno and the melodic techno
+`strdltn-template/examples/12-video.strudel`, made for it: Sea of Souls (the demo) with the acid techno and the melodic techno
 examples as two more sections of one arrangement, so the long video does not sit on one sound. Everything is in F
 phrygian at 133 BPM: the acid techno's bass moves from C to F, and the melodic techno's `Dm7 Bbmaj7 F C` becomes
 `Fm7 Dbmaj7 Ab Ebm`, the same i VI III VII. The DJ filter (`djf`) sweeps each hand-off over 4 bars. The take plays it
@@ -322,11 +322,11 @@ show it).
 
 ### Workspace of a take
 
-Every recording (promo, walkthrough, FM-1, showcase) plays a fresh copy of `music/` in `tmp/video-ws/<name>`
-(`video/scripts/workspace.mjs`), never `music/` itself. In the copy, every file git has is put back as committed:
-the maintainer's edits in `music/` are performances and work in progress, and they stay there, out of every take. A
+Every recording (promo, walkthrough, FM-1, showcase) plays a fresh copy of `strdltn-template/` in `tmp/video-ws/<name>`
+(`video/scripts/workspace.mjs`), never `strdltn-template/` itself. In the copy, every file git has is put back as committed:
+the maintainer's edits in `strdltn-template/` are performances and work in progress, and they stay there, out of every take. A
 file git does not have yet is copied as it is. We added this after the FM-1 take of 2026-11-29 came out silent: an
-uncommitted solo and a fader at 0 in example 11 had gone into it. The showcase used to open `music/` directly.
+uncommitted solo and a fader at 0 in example 11 had gone into it. The showcase used to open `strdltn-template/` directly.
 
 ### One take
 
@@ -400,7 +400,7 @@ walkthrough: one take (see "One take"), the ElevenLabs voice, captions, and the 
 `Fm1` (`video/src/Walkthrough.tsx` without chapter titles). `pnpm fm1` records and renders it into `tmp/fm1/out/fm1.mp4`;
 the voice first: `node video/scripts/make_voice_elevenlabs.mjs fm1`. Not recorded yet.
 
-Two songs, both in `music/examples/`:
+Two songs, both in `strdltn-template/examples/`:
 
 | Song | What it shows |
 |---|---|
@@ -435,7 +435,7 @@ Two takes, made the same way, one after the other.
 
 Setup, the same for both, before the first frame:
 
-1. A copy of `music/` as the workspace (the capture writes to songs; the template stays as it is).
+1. A copy of `strdltn-template/` as the workspace (the capture writes to songs; the template stays as it is).
 2. Warm the caches in a first run: the sample packs, OBERVAVE installed, the hub's pictures loaded. A scene that
    opens on a loading state is unusable.
 3. The window at 1920x1200 with `SetWindowPos` and the Browser open in the side bar, as the integration test does
@@ -455,7 +455,7 @@ integration test on 2026-11-29).
 
 ## Licences
 
-- **Our song.** `music/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
+- **Our song.** `strdltn-template/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
   licences: check those the song uses before publishing.
 - **Firmware.** OBERVAVE is GPL-3.0 (zvenson). Showing it running is fine; credit it in the description.
 - **Voice.** Each text-to-speech voice has its own terms. Check the exact voice for commercial use.

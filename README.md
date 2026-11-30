@@ -113,7 +113,7 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 <!-- SCREENSHOT SPEC: doc/screenshot-overview.png
   File: doc/screenshot-overview.png
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: music/demo.strudel open in the Strudel editor and actively playing.
+  Workspace / Song: strdltn-template/demo.strudel open in the Strudel editor and actively playing.
   UI State:
     - Left side bar: [str]dltn Browser visible with Controls pane open at top (Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, search box, preview speaker, 7 color dots, Built-in), Library/Contents showing Drums or Sounds with rows and tag chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes/visuals, inline sliders, note outlines active, and knob buttons in the left gutter.
@@ -124,8 +124,9 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 
 It also runs in **GitHub Codespaces**. That gives a second way to use it: keep each
 music project as a repository and open it in a browser from any machine, with nothing
-installed. Fork this repository, open your fork in a Codespace, and start from the
-`music/` folder.
+installed. Start from the template repository
+[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template): "Use this template", then open it in a
+Codespace.
 
 Free and open source, AGPL-3.0-or-later like Strudel.
 
@@ -261,7 +262,7 @@ browser.
 <!-- SCREENSHOT SPEC: doc/screenshot-devices.png
   File: doc/screenshot-devices.png
   Capture: Cropped bottom panel (Devices tab) or full window showing Devices prominently (~1440x420 or half-size crop).
-  Workspace / Song: music/examples/07-vibefm1-obervave.strudel open and playing.
+  Workspace / Song: strdltn-template/examples/07-vibefm1-obervave.strudel open and playing.
   UI State:
     - Bottom panel switched to the Devices tab.
     - At least two OBERVAVE device panels side by side (orbit 2 bass and orbit 3 pad, e.g. "56 DEEP BASS" and "44 DARK PAD").
@@ -318,7 +319,7 @@ browser.
 <!-- SCREENSHOT SPEC: doc/screenshot-fm1-synths.png
   File: doc/screenshot-fm1-synths.png
   Capture: Cropped Browser side bar (~360px wide, full height) showing Plugins > FM-1 Synths.
-  Workspace / Song: music/ workspace open (at least one installed firmware or default hub catalog loaded).
+  Workspace / Song: strdltn-template/ workspace open (at least one installed firmware or default hub catalog loaded).
   UI State:
     - Controls pane open at top.
     - Library folded after clicking Plugins > FM-1 Synths (or showing FM-1 Synths > Installed, Hardware (MIDI), Available).
@@ -413,7 +414,7 @@ or the code itself. The sliders are faders in the Faders view.
 <!-- SCREENSHOT SPEC: doc/screenshot-stage.png
   File: doc/screenshot-stage.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: music/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
+  Workspace / Song: strdltn-template/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
   UI State:
     - Top editor group: native VS Code editor showing Strudel code with syntax highlighting and knob icons in the gutter left of line numbers.
     - Lower editor group: Stage panel showing live named visuals/scopes (each labeled from its chain or comment).
@@ -428,7 +429,7 @@ visuals draw behind your code, driven by your pattern.
 <!-- SCREENSHOT SPEC: doc/screenshot-hydra.png
   File: doc/screenshot-hydra.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: music/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
+  Workspace / Song: strdltn-template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
   UI State:
     - Strudel editor focused and playing so Hydra canvas renders vivid geometric/shader shapes behind the code text.
     - Code text legible over the Hydra background; active notes outlined.
@@ -444,7 +445,7 @@ song plays.
 <!-- SCREENSHOT SPEC: doc/screenshot-music.png
   File: doc/screenshot-music.png
   Capture: Cropped Faders bottom panel (~1440x360).
-  Workspace / Song: music/demo.strudel playing.
+  Workspace / Song: strdltn-template/demo.strudel playing.
   UI State:
     - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
     - Master strip first with active stereo green meter and peak dB readout.
@@ -466,7 +467,7 @@ pane of the Browser. Every change is an edit of the song, so Undo takes it back.
 <!-- SCREENSHOT SPEC: doc/screenshot-browser.png
   File: doc/screenshot-browser.png
   Capture: Cropped Browser side bar (~320-360px wide, ~750-900px tall).
-  Workspace / Song: music/ workspace open.
+  Workspace / Song: strdltn-template/ workspace open.
   UI State:
     - Four stacked pane headers visible inside the Browser view: Controls (open), Library (showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, sound rows and Details pane at bottom), and Reference (collapsed at bottom).
     - Controls pane clearly shows: Music Controls row (Play, Stop, Record, Render, Undo, Redo, BPM), Back/Forward arrows beside the Search box and speaker preview toggle, and the row of 7 color dots + Built-in toggle button.
@@ -582,9 +583,10 @@ On a Mac use Cmd in place of Ctrl.
 The first time you press play from a button or from the native editor, the page may ask
 for one click ("Click to enable audio"). Browsers do not start sound without a click.
 
-## The music folder
+## The music template
 
-`music/` is a starting point for a music project:
+[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template) is a starting point for a music project
+(in this repo it is the submodule `strdltn-template/`):
 
 | Folder | Holds |
 |---|---|
@@ -599,11 +601,12 @@ for one click ("Click to enable audio"). Browsers do not start sound without a c
 You need Node 24 and pnpm.
 
 ```
+git submodule update --init
 pnpm install
 pnpm build
 ```
 
-Then press F5 in VS Code. A second window opens on the `music/` folder with the
+Then press F5 in VS Code. A second window opens on the `strdltn-template/` folder with the
 extension loaded.
 
 | Command | Does |
@@ -614,7 +617,7 @@ extension loaded.
 | `pnpm smoke` | Serve the editor in a plain browser, muted, to test without VS Code |
 | `pnpm test:quick` | The integration test for a small change: silent, about 75 seconds |
 | `pnpm test:vscode` | The full integration test inside a real VS Code. Plays sound, about ten minutes |
-| `pnpm reference`, `pnpm tutorial` | Write `music/reference/` again from upstream |
+| `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream |
 | `pnpm package` | Build a `.vsix` |
 | `pnpm promote` | Build a release copy into `.bin/` and install it in your own VS Code |
 

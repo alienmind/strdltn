@@ -216,7 +216,7 @@ function isSelectorCall(node: Node | undefined): boolean {
 	return node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.name === 'pickRestart';
 }
 
-/** The part calls `part(...)`, the per-section lists of the older arrangement form (music/demo.strudel). */
+/** The part calls `part(...)`, the per-section lists of the older arrangement form (the template's demo.strudel). */
 function arrangedByLists(expression: Node): boolean {
 	let found = false;
 	walk(expression, [], (node) => {

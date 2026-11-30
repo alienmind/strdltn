@@ -5,5 +5,7 @@
 	// One command, on attach: installing needs a connected editor. It downloads the
 	// .vsix only when it is not there yet, and keeps it in the home folder.
 	"postAttachCommand": "bash -c 'f=$HOME/.strdltn.vsix; [ -f $f ] || curl -fsSL -o $f https://github.com/alienmind/strdltn/releases/latest/download/strdltn.vsix; code --install-extension $f --force'",
-	"workspaceFolder": "/workspaces/strdltn/music"
+	// The template is the strdltn-template submodule; a Codespace does not always check submodules out.
+	"postCreateCommand": "git submodule update --init strdltn-template",
+	"workspaceFolder": "/workspaces/strdltn/strdltn-template"
 }

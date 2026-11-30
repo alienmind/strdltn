@@ -10,7 +10,7 @@
 setCps(133/60/4)
 
 // The vocals, from this project on GitHub, so the song also plays when pasted into strudel.cc
-samples('github:alienmind/strdltn/main/music/samples')
+samples('github:alienmind/strdltn-template/main/samples')
 
 // OBERVAVE, a VIBE FM firmware from The Firmware Hub, for the FINAL DROP. strudel.cc has no
 // firmware(), so there the line does nothing and that part stays silent

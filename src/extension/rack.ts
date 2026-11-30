@@ -4,6 +4,8 @@ import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, type Rack, type RackChange, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits, readRack } from '../shared/rack';
 import { bankEdits, type Generator, readGenerator } from '../shared/generator';
+import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
+import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
 import { chainsInRanges, MAX_RACKS } from '../shared/selection';
 import { lf, lineColumn } from '../shared/sync';
 
@@ -58,6 +60,10 @@ export class RackHost {
 	private more = 0;
 	/** What each shown part plays, by chain, for its first cards. */
 	private generators = new Map<number, Generator>();
+	/** MIDI out and in of each Rack's part, as the code says. */
+	private midi = new Map<number, { out?: { port: string; channel: number }; in?: string }>();
+	/** The MIDI ports of this machine, for the MIDI button. */
+	private ports: { outputs: string[]; inputs: string[] } = { outputs: [], inputs: [] };
 	private stale = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	private caretTimer?: ReturnType<typeof setTimeout>;
@@ -168,6 +174,13 @@ export class RackHost {
 			const generator = readGenerator(text, rack.chain);
 			return generator ? [[rack.chain, generator] as const] : [];
 		}));
+		const routes = readMidiRoutes(text) ?? [];
+		this.midi = new Map(this.racks.map((rack) => {
+			const route = routes.find((r) => r.chain === rack.chain);
+			const out = route?.port !== undefined ? { port: route.port, channel: route.channel ?? 1 } : undefined;
+			const input = readMidiIn(text, rack.chain);
+			return [rack.chain, { ...(out ? { out } : {}), ...(input !== undefined ? { in: input } : {}) }] as const;
+		}));
 		this.send();
 		this.followSpectrum();
 	}
@@ -187,7 +200,14 @@ export class RackHost {
 		const document = this.document;
 		if (!document || !rack) return undefined;
 		const generator = this.generators.get(rack.chain);
-		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}) };
+		const midi = { ...this.midi.get(rack.chain), ...this.ports };
+		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}) };
+	}
+
+	/** The MIDI ports of this machine changed: the MIDI button offers them. */
+	setMidiPorts(ports: { outputs: string[]; inputs: string[] }): void {
+		this.ports = { outputs: ports.outputs, inputs: ports.inputs };
+		this.send();
 	}
 
 	view(): RackView | undefined {
@@ -289,6 +309,15 @@ export class RackHost {
 			}
 			case 'rackBank':
 				return this.pickBank(document, chain);
+			case 'rackMidiOut': {
+				if (message.port === undefined) return this.write(document, text, 'midi out none', unmidiEdits(text, chain));
+				const channel = message.channel ?? this.midi.get(chain)?.out?.channel ?? 1;
+				return this.write(document, text, `midi out ${message.port} ${channel}`, midiRouteEdits(text, chain, message.port, channel));
+			}
+			case 'rackMidiIn':
+				return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
+			case 'rackGenerator':
+				return this.write(document, text, 'generator', generatorToggleEdits(text, chain));
 		}
 		return undefined;
 	}

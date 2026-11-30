@@ -241,6 +241,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
 	});
 	devices.setRack(rack);
+	context.subscriptions.push(midi.onPorts((ports) => rack.setMidiPorts(ports)));
 	const hotSwap = new HotSwap(output, {
 		items: () => browser.all(),
 		evaluate: evaluateIfPlaying,

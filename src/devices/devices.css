@@ -425,3 +425,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .racks.multi .knob-svg { width: 30px; height: 30px; }
 .racks.multi .knob-cell { padding: 1px; gap: 0; }
 .racks.multi .pad-note { display: none; }
+
+/* MIDI button of a Rack: lit in the MIDI color when the part sends or takes MIDI. */
+.rack-midi.on { color: var(--strdltn-midi); border-color: var(--strdltn-midi); box-shadow: 0 0 4px var(--strdltn-midi); }
+/* A part sent to MIDI plays no sound: its audio effects and sends are dimmed, not taken out. */
+.rack.midi-out .rack-section.audio, .rack.midi-out .rack-section.send { opacity: .45; }

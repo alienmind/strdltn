@@ -36,6 +36,40 @@ by the voice (short form: written [str]dltn, said "Strudelton"). The script hold
 `SAY` table makes the spoken one, so the two never get mixed in a script. Codespaces are not part of any video: they
 are irrelevant to what the videos show.
 
+## The 0.7.0 video: from editor to DAW (plan)
+
+Asked by the maintainer on 2026-11-30. The next video run uses this storyline in place of the walkthrough's: what 0.7.0
+added to turn the IDE into a DAW. Not scripted yet; this is the plan to script from.
+
+**The idea of every scene.** Do one thing in a visual view (Arrangement, Session, Rack, piano roll, faders), the way a
+Live user would, then zoom into the code and show the lines that changed: the code is the song, and the picture and the
+code are one thing. The zoom is the payoff of each scene. The voice says what we see, in plain words. It may name the
+Strudel idea now and then ("that is an arrange curve", "each clip is a string, picked with pickRestart") and never
+explains it: no syntax lessons, no jargon beyond the name.
+
+**Form.** About 2:30 to 3:00. One song made from almost nothing to a full track, so the scenes build on each other.
+Captions write [str]dltn Live[code]; the voice says "Strudelton Livecode" ("Name and topics" above). No Codespaces.
+Desktop VS Code, dark theme, the central viewport large.
+
+| # | On screen (visual) | Zoom into the code | Voice, roughly |
+|---|---|---|---|
+| 1 | The song tab's title bar: Strudel, Text, Arrangement, Session buttons; click through them, Tab between Arrangement and Session | The code view is the same song | "One song, four ways to look at it. And the code is always the song." |
+| 2 | Session view: a part with two clips, launch clip B on the next bar | `const BASS = { A: ..., B: ... }` and `"<A@4 B@8>".pickRestart(BASS)` | "Clips are just named strings. The arrangement picks them." |
+| 3 | Arrangement: draw a clip, drag it, stretch it, duplicate it | The selector string's runs change as the hand moves | "Drag it, and the code follows." |
+| 4 | Double click a clip: the code popup; click it, land in the code at that line; Back returns | (the popup itself is the zoom) | "Every clip knows where it lives in the code." |
+| 5 | Devices: the Rack of a part, turn the filter knob, drag a node on the filter curve, bypass a card | `.lpf(...)` numbers change, a card goes into a `/* comment */` | "A device chain, like Live's. Written as code." |
+| 6 | Piano roll over the Devices view: draw notes; Scale lock to the song scale | `note("...")` becomes `n("0 2 4").scale(SCALE)` | "Lock it to the song's scale." |
+| 7 | MIDI button on the Rack: pick a keyboard, play; the part's own notes turn off | `.midiin('Keyboard')` and `note("~"/*off "..."*/)` | "Play it from a keyboard. Its own notes wait in a comment." |
+| 8 | Record Automation: ride a fader while it plays; stop; the lane in the Arrangement; move a point | `.gain(arrange([...])/*auto VOL*/)` | "Automation becomes a curve in the code. It plays anywhere." |
+| 9 | Faders view: a macro knob turning two parameters; store a snapshot and morph to it | `const BUILDUP = slider(...)`, `BUILDUP.range(...)`, `// @snapshot 1 ...` | "Macros and snapshots, kept in the song." |
+| 10 | Collapse: every part folds to a colored bar; Expand | The tinted blocks in the code | "A long song stays readable." |
+| 11 | End: paste the song into strudel.cc and it plays | The whole file, no side files | "No hidden files. The code is the song." End card. |
+
+**Capture.** Uses the scripted capture of "Capture pipeline": each scene is a take with real mouse gestures on the
+webviews, then a cut to a zoomed crop of the editor at the changed lines (a highlight on the diff, held about 2 s).
+To decide before scripting: whether the zoom is a crop in Remotion or a second capture with the editor at a larger
+font; whether scene 7 uses a real keyboard or the computer keyboard; whether scene 11 shows the browser.
+
 ## Layout
 
 As in MuseColor: a `video/` folder with its own `package.json` (not part of the extension build, the typecheck or

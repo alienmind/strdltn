@@ -73,7 +73,7 @@ section holds the review of the branch that step 0 answered.
 | 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
 | 6 | Scale lock in the piano roll (`n("...").scale(...)` in place of `note(...)`) and the song's scale as `const SCALE` in Music Controls | Not started |
 | 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it | Not started |
-| 8 | Song data back into the code (the golden rule): automation as `arrange()` curves in place of the slider, macros as slider constants with `.range()`, snapshots as `// @snapshot` comments; no `<song>.arrangement.json`, no `songs` in `strdltn.index.json` | Next, before step 4 |
+| 8 | Song data back into the code (the golden rule): automation as `arrange()` curves in place of the slider, macros as slider constants with `.range()`, snapshots as `// @snapshot` comments; no `<song>.arrangement.json`, no `songs` in `strdltn.index.json` | Next, before step 4; must land before the release: the user manual and the README now say a song has no hidden files |
 
 Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
 

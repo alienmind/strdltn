@@ -15,6 +15,10 @@ However it is much more than that, as it turns your editor in a DAW on top of St
 the real Strudel, the same editor and the same sound engine as strudel.cc, and adds
 features that you would expect of a DAW, but that play nice with the code on screen.
 
+> **Your code is the song.** [str]dltn respects Strudel code as the one source of truth and only
+> adds comfort on top. Every fader, knob, note or effect you touch is written into your song as
+> ordinary Strudel, with no hidden files: copy the song into strudel.cc and it plays there.
+
 > **[UNOFFICIAL NOTE]** [str]dltn Live[code] is an independent project. It is neither an
 > official project nor a component of Strudel, and it is not endorsed or supported by the
 > Strudel authors. It is an independent, AGPL-3.0-or-later derivative work that uses

@@ -540,8 +540,8 @@ snippets, `strdltn.index.json` without `songs`), caches (packs, previews, the so
 (`.mid`, `.wav`, `.mp3`), tutorial progress, clip launches of the Session grid (performance state, never saved), and a
 firmware's own saved files (`.strdltn/firmware-store/`, the device's memory as on the hardware). Two to decide with the
 maintainer: the master limiter switch (a global setting that changes what the song sounds like here and not on
-strudel.cc), and the `register('knob', ...)` and planned `register('midiin', ...)` lines, which are real code that
-does nothing outside strdltn.
+strudel.cc). The `register('knob', ...)` and planned `register('midiin', ...)` lines stay (agreed): real code that does
+nothing outside strdltn, each under a comment that starts `// [str]dltn:` and says what it is for.
 
 ### Order and size
 

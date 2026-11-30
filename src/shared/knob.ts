@@ -24,7 +24,10 @@ export interface KnobBinding {
  * there is none, so a song with it fails on a machine without a controller.
  */
 export const KNOB_SNIPPET =
-	"// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n";
+	"// [str]dltn: .knob(cc) on a slider lets a MIDI knob on that CC move it. Outside strdltn the line below does nothing.\nregister('knob', (cc, pat) => pat)\n";
+
+/** The snippet as earlier versions wrote it: still recognised, so taking the knobs out of an older song removes it too. */
+const OLDER_SNIPPETS = ["// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n"];
 
 export const hasKnobSnippet = (code: string): boolean => /register\(\s*['"]knob['"]/.test(code);
 
@@ -80,7 +83,10 @@ export function knobEdits(code: string, from: number, cc: number): { from: numbe
 		edit = old ? { from: old.start, to: old.end, insert: String(cc) } : { from: node.end, to: node.end, insert: `.knob(${cc})` };
 	});
 	if (!edit) return undefined;
-	return hasKnobSnippet(code) ? [edit] : [{ from: snippetPlace(code), to: snippetPlace(code), insert: KNOB_SNIPPET }, edit];
+	if (!hasKnobSnippet(code)) return [{ from: snippetPlace(code), to: snippetPlace(code), insert: KNOB_SNIPPET }, edit];
+	// A song written by an earlier version gets the snippet as it is written now, in the same edit.
+	const older = OLDER_SNIPPETS.map((text) => ({ text, at: code.indexOf(text) })).find((o) => o.at >= 0);
+	return older ? [{ from: older.at, to: older.at + older.text.length, insert: KNOB_SNIPPET }, edit] : [edit];
 }
 
 /** After the comments that open the file (the header), so `// @title` and the like stay first. */
@@ -169,8 +175,10 @@ export function removeKnobEdits(code: string): { from: number; to: number; inser
 		const call = knobCallOf(node, parents);
 		if (call) edits.push({ from: node.end, to: call.end, insert: '' });
 	});
-	const snippet = code.indexOf(KNOB_SNIPPET);
-	if (snippet >= 0) edits.push({ from: snippet, to: snippet + KNOB_SNIPPET.length, insert: '' });
+	for (const text of [KNOB_SNIPPET, ...OLDER_SNIPPETS]) {
+		const at = code.indexOf(text);
+		if (at >= 0) edits.push({ from: at, to: at + text.length, insert: '' });
+	}
 	return edits.sort((a, b) => a.from - b.from);
 }
 

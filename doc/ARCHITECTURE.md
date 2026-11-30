@@ -2906,7 +2906,9 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
 `src/webview/main.ts` ("Sliders on knobs").
 
 - The song defines `knob` itself, with a snippet that MIDI learn puts after the header
-  the first time: `register('knob', (cc, pat) => pat)`. It returns the pattern as it is,
+  the first time: `register('knob', (cc, pat) => pat)`, under a comment that starts `// [str]dltn:` so a reader
+  knows where it comes from (a song with the older comment gets the new one at its next knob mapping). It returns the
+  pattern as it is,
   so the song is standard Strudel and plays on strudel.cc, where the knob does nothing.
   This is less than the first design (the knob would change the sound on strudel.cc too):
   that needed `midin()`, and upstream's `midin()` without a name takes the first input

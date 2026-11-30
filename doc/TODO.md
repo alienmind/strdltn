@@ -11,6 +11,9 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   in full twice on 2026-11-30, clean. Next: the maintainer's manual test pass (`doc/PENDING-TESTING.md`), fixes, then
   the maintainer merges and releases.
 - **After that:** 0.7.1 on a new branch.
+- **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
+  `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
+  `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
 
 ## 0.7.0 - in test, frozen
 
@@ -62,9 +65,12 @@ In this order:
    step: the row becomes a polymeter `{bd ~ bd ~ ~}%16`, so rows of different lengths make polyrhythms. Rate per row
    (`%8`, `%16`, `%32`); reverse in place; ping-pong, random and swing split the row out as its own pattern. As Ableton
    Live's per-lane Steps, Rate, Dir and Swing.
-4. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
+4. **Publish on Open VSX too** (decided 2026-11-30), so Code - OSS, VSCodium and other editors without the Marketplace
+   can install it: a namespace `alienmind` on open-vsx.org, an Open VSX token from the maintainer as a repository
+   secret, and `ovsx publish` beside `vsce publish` in `ci.yml`.
+5. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
    measure, a placeholder panel for firmware parts that have not played (see "Decisions waiting for the maintainer").
-5. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
+6. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
    each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
    then `noUncheckedIndexedAccess` (599 type errors today).
 
@@ -99,7 +105,6 @@ Split-Mono Cue is the way around it.
 - **Import sample packs** from the file system ("Importing sample packs" below).
 - **Wave editor** on AudioMass ("Wave editor" below).
 - **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
-- **Local model** for completion and smart features ("Local model" below).
 - **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
   history.
 - **Ideas** ("Noted for later" at the end).
@@ -109,11 +114,8 @@ Split-Mono Cue is the way around it.
 | # | Question | What we do meanwhile |
 |---|---|---|
 | 1 | Firmware parts that have not played yet: a grey placeholder panel in Devices, or nothing? | Nothing, as now |
-| 2 | Publish on Open VSX too, for Code OSS and VSCodium? Needs an Open VSX token | Marketplace only |
-| 3 | Marketplace trusted publishing: add the policy on the publisher page (owner `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with `vsce publish --oidc` | No automatic publish |
-| 4 | Local model: which of the eight uses matter most ("Local model" below) | Nothing built |
-| 5 | Where the music template lives: its own GitHub template repo (`music/.devcontainer/` is ready for it) or `music/` here | `music/` in this repo |
-| 6 | Pictures of the drum machines: who draws them, and how true to the device | Not started |
+| 2 | Where the music template lives: its own GitHub template repo (`music/.devcontainer/` is ready for it) or `music/` here | `music/` in this repo |
+| 3 | Pictures of the drum machines: who draws them, and how true to the device | Not started |
 
 ## Open questions
 
@@ -155,10 +157,6 @@ the spike. None is started.
 | E4 | Later | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | `demo.strudel` against the editor's engine | "Engine" in `doc/ARCHITECTURE.md` |
 | E5 | Later | Does one click in the Browser keep its `AudioContext` running across side bar switches, minimize, one hour? | Click once, play from a command at those points | "Starting audio" in `doc/ARCHITECTURE.md` |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
-| S1 | Later | How fast does a small model run in the webview, on the GPU and the CPU? | transformers.js through `pnpm test:vscode`, WebGPU and WebAssembly; Gemma 3 270M, 1B, then a code model | "Local model" below |
-| S2 | Later | Can model weights be served from `.strdltn/tmp/models/` through `asWebviewUri`? | With S1 | "Local model" below |
-| S3 | Later | Does a completion extension with a local server complete `.strudel` files? | llama.cpp or Ollama plus `llama.vscode` or Continue | "Local model" below |
-| S4 | Later | Do local reference files change what stock completion offers? | Copilot on, a rare function, with and without the file open | "Local model" below |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |
 | W1-W4 | Later | Welcome screen video: codec (VP9 `.webm`), size, first-start state, VS Code walkthrough | A test clip in `pnpm test:vscode` | `doc/NEW_FEATURES.md` section 4 |
 
@@ -235,9 +233,9 @@ code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-1
   on the publisher's page.
 
 `ci.yml` publishes with `vsce publish --oidc` (trusted publishing; a personal access token did not work for the
-maintainer). Left: the policy on the publisher page (decision 3), then a tagged release publishes. After the first
+maintainer). Left: the policy on the publisher page ("Now"), then a tagged release publishes. After the first
 release on the Marketplace, the three devcontainer files install by id (`customizations.vscode.extensions`) and drop
-the `.vsix` download. Open VSX is decision 2.
+the `.vsix` download. Open VSX comes in 0.7.1.
 
 ## Ableton Push
 
@@ -406,172 +404,6 @@ keys. Not designed, not measured. What we know and what we expect:
   still reaches VS Code. Ctrl+H (replace), Ctrl+D (select the next match) and
   Ctrl+Shift+L (select every match) are built the same way as Ctrl+F, waiting for the
   hand test.
-
-## Local model
-
-Planned, not started. No code until the maintainer says so. The goal: completion and
-the smart features below from a model that runs on the user's own machine, with no
-network, and that also works when the project is opened in a container.
-
-### What the maintainer decided
-
-Said on 2026-11-20. These are settled, do not ask again.
-
-- The plan below is wanted. It moved from "noted for later" to planned.
-- Model files are cached under `.strdltn/tmp/models/` of the workspace (unified under `.strdltn/` on 2026-11-26), which git ignores.
-- The size of the model is whatever the maintainer's machine runs well. That machine is
-  an Intel Core Ultra 7 258V (8 cores) with an Intel Arc 140V built-in GPU and 31.5 GB
-  of memory. The GPU has no memory of its own, it shares the system's.
-- There should be a fallback to the CPU, so that it also works in Codespaces.
-- The maintainer wants to open the project in a container on this machine and work with
-  no network, with completion and the smart features still working.
-- A second extension may be recommended in the workspace to give completion from a
-  local model.
-
-Not decided yet, the maintainer was asked and has not answered: which of the eight uses
-below matter most, and the open points at the end of this section.
-
-### Where the model runs
-
-Two places are possible, and they are good at different things.
-
-| | In the webview | A local server (llama.cpp, Ollama) |
-|---|---|---|
-| Uses the Intel GPU | Yes, through WebGPU. Measured: the webview gets a hardware adapter | Not by default. Ollama does not use an Intel GPU. llama.cpp can with a Vulkan or SYCL build |
-| Falls back to the CPU | Yes, the same runtime runs as WebAssembly | Yes |
-| Codespaces | Works: the webview runs in the user's browser, on the user's GPU or CPU | Runs on the Codespace's few CPU cores. Slow |
-| A container on this machine | Works, the webview is outside the container | Works. The server runs on the host or in a second container |
-| Other extensions can use it | No | Yes. This is what a third-party completion extension needs |
-| Our own features can use it | Yes | Yes, from the extension host |
-
-Proposal: our own features use the webview, because one runtime covers the GPU, the CPU
-and Codespaces. A local server is only added for the third-party completion extension
-(see "Completion from another extension"). Our code talks to "a model" through one small
-interface, so the place can change.
-
-Runtime to try first in the webview: transformers.js (ONNX Runtime Web), which has both
-WebGPU and WebAssembly. WebLLM is the alternative, faster on a GPU but with no CPU
-fallback. To be confirmed by the spike, this is from knowledge and not measured.
-
-### Which model
-
-Two jobs need two kinds of model:
-
-- **Completion while typing** needs a model trained to fill in the middle of code.
-  General Gemma models are not. Candidates: CodeGemma 2B (the Gemma family's code
-  model), Qwen2.5-Coder 0.5B, 1.5B and 3B.
-- **Everything else** (explain, write from a description, name things) is chat. A
-  general Gemma works: Gemma 3 270M and 1B to start, 4B if the machine keeps up.
-
-Size is decided by measuring, not by guessing. The spike runs each candidate in the
-webview on this machine and records tokens per second on WebGPU and on WebAssembly, the
-time to first token, and the memory used. Proposed bar: completion needs 20 tokens per
-second or more to feel like typing. Expected, not measured: 1B to 2B models pass on this
-GPU, 4B is usable for chat, and on the CPU only the smallest ones pass.
-
-The weights are downloaded once by the extension host into `.strdltn/tmp/models/` and
-given to the webview through `asWebviewUri`, the way the pack cache works. That keeps
-them out of the browser's own storage, which a webview does not keep reliably.
-
-### What it is used for
-
-In the order we would build them:
-
-1. **Smart insert, without a model.** A key opens a quick pick with fuzzy search over
-   everything the panels know: sound names, banks, snippets, functions. Most of the
-   value, no download, the same in both editors. Proposed key: Alt+I ("insert"). It is
-   free in VS Code, does not depend on the keyboard layout, and is not a character of
-   the language. `/` is the divide sign and is used in mini-notation, Ctrl+Space is VS
-   Code's completion, Ctrl+I its inline chat. A typed trigger as a second way in: `,,`
-   and then the text.
-2. **Search by meaning.** A small embedding model finds a snippet from its description
-   ("a bass that pumps with the kick") and a function from what it does.
-3. **Completion while typing**, from our own `InlineCompletionItemProvider`. It gives
-   the model what a general tool cannot know: the sound names that exist, the snippets
-   of the project, the reference of the functions near the cursor. It works in the
-   native editor through the VS Code API and needs a bridge for the Strudel editor.
-4. **Explain the selection**: what this pattern does, in words.
-5. **A pattern from a description**: "four on the floor with an off beat hat" becomes
-   code, built from the project's own snippets where one fits.
-6. **A variation** of the selected pattern.
-7. **Better names in the stage** when the rules in `context.ts` fall back to showing
-   code.
-8. **Headers for snippets**: propose `@title`, `@category`, `@details` and `@tags` for a
-   file that has none.
-
-### Completion from another extension
-
-A quick way to get completion in the native editor before we build our own: recommend
-an extension that turns a local model into inline completion, in
-`.vscode/extensions.json` and in the devcontainer. Candidates: `llama.vscode` (from the
-llama.cpp project) and Continue. Both talk to a local server, so this path needs one.
-The names and their settings are from knowledge and have to be checked.
-
-What it will not do: it only works in the native editor, not in the Strudel editor,
-which is a webview. It knows nothing about our sounds and snippets. And `.strudel` is a
-language it has never heard of, so it may need to be told to treat it as JavaScript.
-
-### Strudel's documentation as local examples
-
-The idea: put every function of Strudel into the workspace as a small `.strudel` file
-with its description and examples, so that completion has more to learn from.
-
-What we expect, not measured:
-
-- Stock inline completion (GitHub Copilot) reads the file being edited and a few open or
-  related tabs. It does not read the whole workspace. Files on disk that are not open
-  help it little. VS Code's own word suggestions only use open documents.
-- It helps a great deal everywhere else: an agent or a chat searches the workspace and
-  finds them, our own completion and search by meaning can use them as their source, and
-  the help panel can show them.
-
-So the files are worth making, as the source for our own features more than for stock
-completion. The data exists: `@strudel/reference` has every function with its
-parameters and examples. The tutorial pages of the Strudel site can be converted later.
-
-Open: where the files live. In the template (`reference/`), they are part of every
-project and every tool sees them. Generated into `tmp/`, they stay out of git, but
-agents and search tools often skip ignored folders.
-
-### Working without a network
-
-Possible, with these pieces. None of it is tested.
-
-| Piece | Today | Needed |
-|---|---|---|
-| The extension | Installed from a `.vsix` | Nothing |
-| Our own model | Not built | Weights in `.strdltn/tmp/models/`, fetched once |
-| The model server for another extension | Not set up | llama.cpp or Ollama on the host, reached from the container as `host.docker.internal`, or a second container with the weights in a volume |
-| The completion extension itself | Installed from the Marketplace | Installed once while online, or its `.vsix` kept in the image |
-| Default sounds | Maps from the network at every start, audio on first play | Kept in the cache like remote packs |
-| Hydra | Loaded from unpkg.com | Bundled |
-| Soundfonts | From the network on first use | Kept in the cache |
-
-A container on this machine does not change where our model runs: the webview stays
-outside the container, on the real GPU. Docker is installed here. Ollama is not.
-
-### Open points
-
-- Runtime in the webview: transformers.js or WebLLM. The spike decides.
-- Which model for each job, by the measurements above.
-- The license of the weights. Gemma has its own terms of use, which are not an open
-  source license. We download weights, we do not ship them, but the terms still apply to
-  the user.
-- How to tell a good completion from a bad one. A small set of Strudel lines with the
-  end cut off, scored by whether the result evaluates.
-- Whether the weights in `.strdltn/tmp/models/` are shared between projects or downloaded for each one.
-
-### Order of work
-
-1. Spike: one small model in the webview on this machine, WebGPU and WebAssembly,
-   numbers written into `doc/ARCHITECTURE.md`.
-2. Smart insert without a model (use 1).
-3. The reference as local examples.
-4. Search by meaning (use 2).
-5. Our own completion (use 3).
-6. The chat features (uses 4 to 8).
-7. The recommended completion extension and the offline container, as its own piece of
-   work, since it needs a server.
 
 ## Noted for later
 

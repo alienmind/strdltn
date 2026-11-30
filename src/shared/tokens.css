@@ -9,6 +9,22 @@
 	--strdltn-midi: var(--vscode-charts-purple, #b180d7);
 	--strdltn-surface-raised: color-mix(in srgb, var(--vscode-editor-foreground, #ffffff) 4%, var(--vscode-sideBar-background, rgba(128, 128, 128, 0.08)));
 	--strdltn-surface-recessed: color-mix(in srgb, #000000 32%, var(--vscode-editor-background, #1e1e1e));
+	/* Neutral grey that reads on dark and light themes alike, by strength: fills, lines, hover, borders, dim marks. */
+	--strdltn-neutral-faint: rgba(128, 128, 128, 0.12);
+	--strdltn-neutral-soft: rgba(128, 128, 128, 0.25);
+	--strdltn-neutral-hover: rgba(128, 128, 128, 0.3);
+	--strdltn-neutral-medium: rgba(128, 128, 128, 0.35);
+	--strdltn-neutral-strong: rgba(128, 128, 128, 0.5);
+	/* A recessed well (a card, a canvas) and a deeper one. */
+	--strdltn-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+	--strdltn-inset-deep: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+	--strdltn-raised-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+	/* Text on a filled accent (a track color, Rec, Solo) and on the amber of Mute. */
+	--strdltn-on-accent: #ffffff;
+	--strdltn-on-mute: #111111;
+	/* The filter curve's high-pass and band-pass nodes: the palette's cyan and amber (src/shared/colors.ts). */
+	--strdltn-hpf: #39c5cf;
+	--strdltn-bpf: #e5a00d;
 }
 
 .tabular,

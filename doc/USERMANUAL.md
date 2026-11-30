@@ -511,6 +511,12 @@ follows once you play.
 
 ## 7. MIDI devices
 
+- **Install MIDI support first.** MIDI support is a native module, `@julusian/midi` (MIT), that
+  the extension does not ship. The first song that uses MIDI shows a message with **Download MIDI
+  support...**; the MIDI menu of a Rack and the command **strdltn: Download MIDI support...** offer
+  it too. A warning then shows what will be downloaded, the URL on the npm registry and the
+  folder it goes to. Accept only if you trust that URL. MIDI works at once, without a reload.
+  In a Codespace there is no MIDI: it needs desktop VS Code.
 - **Play a synth or a drum machine:** `.midi('name')` sends the notes of a pattern to a MIDI
   device, in time with the sound. See `examples/09-midi-out.strudel`.
 - **Read a controller:** `const cc = await midin('MPK mini 3')`, then `cc(74)` is a pattern
@@ -542,7 +548,9 @@ a progress notification you can cancel:
   from **The Firmware Hub**, local `.fwsc` files in `firmware/`, plus any custom repository
   URLs in `strdltn.firmware.repositories`). Click **Run Native** to launch `fm1-live`
   natively at 240 MHz JIT on Windows, macOS, or Linux (recommended for SHRUB, using your own
-  `SHRUB.fwsc` with persistent flash saves), or emulate lighter `.fwsc` synths directly
+  `SHRUB.fwsc` with persistent flash saves). The extension does not ship `fm1-live`: the first
+  click shows a warning with the URL of its GitHub release, and downloads it only if you accept.
+  Or emulate lighter `.fwsc` synths directly
   inside Strudel (`s("fm1:<id>")` via `fm1-emu`).
 - **`EXT` (External repositories):** external repositories such as `shrub.audio` (listing
   **SHRUB**) link directly to their official download page when clicked.
@@ -706,7 +714,7 @@ On a Mac, Cmd in place of Ctrl.
 | A dim slider on the Master says "not used" | No chain uses it: the chain probably has its own slider in `.gain(...)` |
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
-| MIDI device not found | The Library's MIDI category lists the exact names; MIDI is desktop only |
+| MIDI device not found | Run "strdltn: Download MIDI support..." if you have not. The Library's MIDI category lists the exact names; MIDI is desktop only |
 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),
 not to the Strudel project.

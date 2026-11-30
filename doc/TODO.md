@@ -70,11 +70,11 @@ section holds the review of the branch that step 0 answered.
 | 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Built on 2026-11-30 (left: the ring inside the Euclid card), waits for X19 to X23 and the P checks |
 | 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Built on 2026-11-30, waits for A5 to A11 |
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, C button to map knobs | Built on 2026-11-30, waits for X24 to X30. Left: pads (`// @pads`), CC badges, map mode on faders and firmware knobs, the latency measure (`doc/NEW_FEATURES.md` step 4) |
-| 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
+| 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete; several clips per part as an object of strings chosen by `"<A@4 B@8>".pickRestart(X)`, one Session cell per clip | Built on 2026-11-30 ("Clips of a part" in `doc/ARCHITECTURE.md`), waits for C1 to C13 and the integration test (`steps.partClips`). Left: a selection of several clips or a time range, a section's edge in the ruler, songs with `part(LIST)` stay read-only to the gestures (`doc/NEW_FEATURES.md` step 5) |
 | 6 | Scale lock in the piano roll (`n("...").scale(...)` in place of `note(...)`) and the song's scale as `const SCALE` in Music Controls | Built on 2026-11-30 ("Scale lock and the song scale" in `doc/ARCHITECTURE.md`), waits for S1 to S8. Left: a scale picked by key from the notes, the octave of a part that follows `SCALE` |
 | 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it; Collapse and Expand in the title bar | Built on 2026-11-30 ("Parts as blocks" in `doc/ARCHITECTURE.md`), waits for W7 and W8. Left: the Faders view's fold arrow folding the code, the setting in the Strudel editor, the contrast measure |
 | 8 | Song data back into the code (the golden rule): automation as `arrange()` curves in place of the slider, macros as slider constants with `.range()`, snapshots as `// @snapshot` comments; no `<song>.arrangement.json`, no `songs` in `strdltn.index.json` | Built on 2026-11-30 ("Automation" and "Macros and snapshots" in `doc/ARCHITECTURE.md`), waits for U1 to U10 and M5-10 to M5-12. MIDI device strips added by hand go with step 4 |
-| 9 | The song's central viewport: Strudel, Text, Arrangement and Session as modes of the song's tab, buttons in its title bar, Back and Forward, Live's keys, a popup of a clip's code on a double click | Built on 2026-11-30 ("Central viewport" in `doc/ARCHITECTURE.md`), waits for W1 to W6. Next: 5 (several clips per part, `doc/NEW_FEATURES.md` step 5) |
+| 9 | The song's central viewport: Strudel, Text, Arrangement and Session as modes of the song's tab, buttons in its title bar, Back and Forward, Live's keys, a popup of a clip's code on a double click | Built on 2026-11-30 ("Central viewport" in `doc/ARCHITECTURE.md`), waits for W1 to W6 |
 
 Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
 
@@ -191,6 +191,10 @@ shipped and documented in `doc/ARCHITECTURE.md`. What remains:
 3. **Demo `midin` lines:** optional preset/example with `midin` lines for the maintainer's MPK mini 3.
 4. **Sidebar MIDI mappings:** configure controller CCs and synth maps in the UI without hand-written
    setup code (`midimaps`, `defaultmidimap`, `midin`).
+5. **Download MIDI support from the Library:** MIDI support and `fm1-live` are downloads behind a
+   warning since 2026-11-30 ("Native downloads" in `doc/ARCHITECTURE.md`, checks N1 to N7). The
+   Rack's MIDI menu, the command and a song that uses MIDI offer the download; the Library's MIDI
+   category only shows no ports until it is installed, and could offer it too.
 
 ## Importing sample packs
 

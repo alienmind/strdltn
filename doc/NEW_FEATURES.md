@@ -33,65 +33,9 @@ from the Browser (`lib/` has Rename, Delete and Reveal, no `+`).
 
 ---
 
-## 6. Per-Chain Effect Rack (`UX-7`) & Visual Filter Curve (`UX-8`)
+## 7. MIDI in the Library (`DAW-5` - Phase 5 remainder)
 
-### Key `superdough@1.3.0` DSP Facts
-
-- Per-hap audio FX execute in a **fixed DSP signal order** regardless of code order:
-  `Source -> LPF -> HPF -> BPF -> Vowel -> Coarse -> Crush -> Shape -> Distort -> Tremolo -> Compressor -> Pan -> Phaser -> Postgain -> Orbit Bus (Delay, Room, DJF, Ducking)`.
-- **Pattern transformers** (`.fast()`, `.slow()`, `.euclid()`, `.struct()`, `.mask()`, `.jux()`,
-  `.rev()`, `.echo()`, `.ply()`, `.rib()`, `.swingBy()`, `.degradeBy()`) ARE genuinely
-  order-dependent.
-- Native filter/tone capabilities: serial per-hap **LPF** (`.lpf/.lpq`), **HPF** (`.hpf/.hpq`),
-  **BPF** (`.bpf/.bpq`), slope/model (`.ftype('12db' | '24db' | 'ladder')`), filter envelopes
-  (`lpenv/hpenv/bpenv`), filter LFOs (`lprate/lpdepth`), **Vowel** (`.vowel()`), and orbit
-  **DJF** (`.djf()`). No native peaking/lowshelf/highshelf/notch parametric bands exist in
-  `superdough@1.3.0`.
-
-### Ableton-Style Per-Chain Effect Rack (`UX-7`)
-
-Left-to-right track chain (**Pattern FX -> Source/Instrument -> Audio FX -> Orbit Sends**) in
-the bottom `Devices` panel, synced to the selected Mixer strip / cursor chain:
-
-1. **AST Spine Parser (`src/shared/rack.ts`, extending `chains.ts`):** Groups related calls into
-   logical Device Cards (`.delay(.4).delaytime(.375).delayfeedback(.45)` -> one **Delay** card
-   with Mix, Time, Feedback knobs). Pattern FX sit left of Source and are drag-reorderable;
-   Audio FX snap into true `superdough` DSP order with `->` arrows.
-2. **Code sync:** Existing `slider(...)` drives `moveSlider()` at 60 fps with zero stutter;
-   numeric literals update on mouse-up (150 ms debounced + re-eval) with a 1-click **"Pin as
-   Slider"** button; modulated expressions badge `~ Modulated` without clobbering them.
-3. **`strudel.cc`-safe bypass LED:** Clicking a card's power LED wraps/unwraps its method calls
-   in an inline block comment (`/* .dist(2).distvol(.3) */`) in one undo step.
-4. **`+ Add Effect` popover:** Appends defaults or slider-backed calls onto the chain spine.
-
-### Visual Filter Curve + Live Chain FFT Spectrum (`UX-8`)
-
-Flagship Rack device using 100% pure standard Strudel filter calls:
-
-1. **Free live per-chain FFT spectrum:** `meterOrbits()` in `src/webview/main.ts` already taps
-   every chain into its own `AnalyserNode` (`fftSize = 2048`). Read `getByteFrequencyData()` on
-   the single selected chain, downsample to 64 log-spaced bins (20 Hz - 20 kHz), and send
-   `Uint8Array(64)` at 20 fps (~1.2 KB/s) - zero extra WebAudio nodes.
-2. **Analytical response curve:** Log 20 Hz - 20 kHz grid showing combined RBJ biquad response
-   of `.hpf/.hpq`, `.bpf/.bpq`, `.lpf/.lpq`, and `.ftype()`, plus dashed ghost curve for
-   `.lpenv` / modulated cutoffs and formant markers (`F1, F2, F3`) for `.vowel()`.
-3. **Tactile controls:** 3 color-coded draggable nodes (HPF cyan, BPF amber, LPF orange/track
-   color; X = log freq, Y = Q, wheel = fine Q), double-click empty canvas to add nearest band,
-   slope pill (`12dB` / `24dB` / `Ladder`), and **"Pin as Sliders"**.
-
----
-
-## 7. Mixer Stacks (`#6b`) & MIDI in the Library (`DAW-5`)
-
-### Stacks in the Mixer (`#6b`)
-
-- A chain made of `stack(a, b, c)` renders as a foldable group strip (like Live's Group Track /
-  Instrument Rack): folded shows name, M, S, and outer gain; unfolded shows member strips inside
-  its border, each foldable on its own. Nested `stack()` calls nest.
-- `readChains()` adds `parent` on member chains and a list of stack ranges. Duck cables land on
-  the stack jack when every member shares the ducked orbit, else on individual members.
-
-### MIDI in the Library (`DAW-5` - Phase 5 remainder)
+The stacks in the Faders view (`#6b`) are built ("Stacks" under "Mixer" in `doc/ARCHITECTURE.md`).
 
 The MIDI strips, purple cables and the view switch of the Faders view are built ("MIDI routing" in
 `doc/ARCHITECTURE.md`). Left:
@@ -190,7 +134,8 @@ section writes into the same strings through the same writers (`src/shared/piano
   Echo (`.echo()`).
 - **LFO drawer, remainder:** the drawer is built on the faders of the Faders view ("LFO drawer" in
   `doc/ARCHITECTURE.md`); left: "Modulate (LFO)..." on the inline slider in the Strudel editor and on the knobs of the
-  Devices view (and of the Rack of `UX-7`), writing the same `/*lfo ...*/` form.
+  Devices view and of its Rack, writing the same `/*lfo ...*/` form. A Rack knob on a slider could open the same
+  drawer for that slider.
 - **MIDI clips, remainder (`#17`, `#18`):** CCs in a `.mid` file; monitoring a MIDI keyboard through the part while
   recording; a metronome click in the count-in; loop recording and takes as variations (`< >`).
 
@@ -227,7 +172,7 @@ section writes into the same strings through the same writers (`src/shared/piano
 |---|---|---|---|
 | **Batch A (Active: `feat/ui-overhaul`)** | Visual UX/UI Overhaul (`UX-10` Full-Screen Synths Gallery, `UX-5` Welcome Screen with screenshots, `UX-6` Devices SVG Rotary Knobs/Param Search/Bezel) | 2-3 sessions | None (pure visual/ergonomic wins; no deep DAW spikes) |
 | **Batch B (Interactive Tools)** | Built: `UX-4` hot-swap, `#5` songs as files and Places, `UX-6` runtime (`.vp()`, store, `.midi("vibefm1:...")`, cache clear), `#6d` tutorial game. Left: a new snippet from the Browser, the `UX-6` runtime remainder | - | - |
-| **Batch C1 (Track DSP UI)** | `UX-7` Per-Chain Effect Rack (`src/shared/rack.ts`) + `UX-8` Visual Filter Curve & Live FFT | 3-4 sessions | Existing `chains.ts` & `meterOrbits()` |
-| **Batch C2 (Mixer & DJ)** | `#6b` Mixer Stacks + `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
+| **Batch C1 (Track DSP UI)** | Built: `UX-7` Rack and `UX-8` filter curve with spectrum (0.7.0 step 7) | - | - |
+| **Batch C2 (Mixer & DJ)** | Built: `#6b` stacks. Left: `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
 | **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
 | **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Spikes E1-E5 |

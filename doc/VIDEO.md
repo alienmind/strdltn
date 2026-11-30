@@ -253,7 +253,7 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
 
 ## Showcase
 
-A third video, made on 2026-11-22: `music/sea_of_souls.strudel` played from start to end in one take, picture and
+A third video, made on 2026-11-22: `music/sea_of_souls.strudel` (the demo without its comments; removed since, the showcase now plays `demo.strudel`) played from start to end in one take, picture and
 sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song and Play; then the editor glides to
 the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
@@ -270,7 +270,7 @@ and the poster. Retaken on 2026-11-29 with 0.6.0 (`pnpm showcase`, one runner): 
 0.748 (-2.5 dB); the master is 111 MB, the 1280x800 web copy 18 MB, now the asset `strdltn-showcase.mp4` of the
 release v0.6.0, and the poster a 1280x800 frame at 2:30. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
-one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`); a screenshot when
+one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`, a file removed since); a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 

@@ -21,10 +21,8 @@ function strips(m: MixerModel) {
 	}));
 }
 
-// sea_of_souls.strudel is the demo without its explanatory comments: the same Mixer.
-for (const song of ['demo.strudel', 'sea_of_souls.strudel'])
-test(`${song} gives the table of the plan`, () => {
-	const m = model(readFileSync(new URL(`../../music/${song}`, import.meta.url), 'utf8'));
+test('demo.strudel gives the table of the plan', () => {
+	const m = model(readFileSync(new URL('../../music/demo.strudel', import.meta.url), 'utf8'));
 	assert.deepEqual(strips(m), [
 		{ name: 'vocals', gain: 'gain (VOCALS_VOL)', controls: ['delay (VOCALS_ECHO)'], orbit: 6 },
 		{ name: 'kick', gain: 'gain (KICK_VOL)', controls: [], orbit: 1 },
@@ -49,9 +47,11 @@ test(`${song} gives the table of the plan`, () => {
 			['kick', 'fm', 7],
 		],
 	);
-	assert.equal(m.sliders.length, 19);
-	assert.deepEqual(m.global, []);
-	assert.equal(m.sliders[0].detail, 'kick vol');
+	// BUILD_SWEEP, the slider the BUILD's high-pass curve replaces, comes first and no part reads it while the curve plays.
+	assert.equal(m.sliders.length, 20);
+	assert.deepEqual(m.global, [0]);
+	assert.equal(m.sliders[0].constant, 'BUILD_SWEEP');
+	assert.equal(m.sliders[1].detail, 'kick vol');
 });
 
 test('a slider that scales a curve names the call the curve feeds', () => {

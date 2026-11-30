@@ -8,7 +8,7 @@ const path = require('path');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const signals = process.env.SHOWCASE_SIGNALS;
-const SONG = process.env.SHOWCASE_SONG || 'sea_of_souls.strudel';
+const SONG = process.env.SHOWCASE_SONG || 'demo.strudel';
 // One bar of the demo: 133 BPM, four beats.
 const BAR = (60 / 133) * 4 * 1000;
 // The loopback port the knobs come through: loopMIDI on the maintainer's PC.
@@ -117,9 +117,9 @@ exports.run = async () => {
 		await at(16);
 		await zoom('full');
 		await at(19);
-		await scroll('const PAD_CUTOFF');
+		await scroll('.lpf(arrange([10, "600"]');
 		show(['pad']);
-		await zoom('line', 'const PAD_CUTOFF');
+		await zoom('line', '.lpf(arrange([10, "600"]');
 
 		await at(25);
 		await zoom('full');

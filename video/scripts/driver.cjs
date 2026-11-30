@@ -20,7 +20,7 @@ const ONE_TAKE = process.env.CAP_ONE_TAKE === '1';
 const CROSSFADE = 4 * ((60 / 133) * 4) * 1000;
 // One bar of the demo: 133 BPM, four beats.
 const BAR = (60 / 133) * 4;
-// The demo's sections, in bars (BARS in demo.strudel).
+// The demo's sections, in bars (the runs of its clip selectors in demo.strudel).
 const SECTIONS = { COUNTDOWN: 0, INTRO: 10, VERSE: 26, BUILD: 42, DROP: 50, BREAKDOWN: 66, 'FINAL DROP': 74, OUTRO: 90 };
 // The loopback port the knobs come through: loopMIDI on the maintainer's PC.
 const MIDI_PORT = 'loopMIDI Port';

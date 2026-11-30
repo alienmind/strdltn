@@ -169,12 +169,12 @@ export class RackHost {
 		if (slider) this.actions.post({ type: 'rackLive', slider: slider.index, value });
 	}
 
-	/** The engine sent the spectrum of a part: passed on when it is the Rack's part of the Rack's song. */
-	spectrumFrame(document: vscode.TextDocument, chain: string, bins: number[]): void {
+	/** The engine sent the spectrum and wave of a part: passed on when it is the Rack's part of the Rack's song. */
+	spectrumFrame(document: vscode.TextDocument, chain: string, bins: number[], wave?: number[]): void {
 		if (!this.spectrumOn || document !== this.document || chain !== this.spectrumLabel) return;
 		this.spectrumFrames++;
 		this.lastBins = bins;
-		this.actions.post({ type: 'spectrum', bins });
+		this.actions.post({ type: 'spectrum', bins, ...(wave ? { wave } : {}) });
 	}
 
 	/** Asks the engine for the spectrum of the Rack's part while the curve is shown, and for none otherwise. */

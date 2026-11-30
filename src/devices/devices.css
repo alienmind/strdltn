@@ -348,3 +348,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	--rack-hpf: var(--strdltn-hpf);
 	--rack-bpf: var(--strdltn-bpf);
 }
+
+/* The scope card: the part's wave in the track color, the last card of every Rack. */
+.rack-card.output { min-width: 132px; }
+.scope-box { position: relative; flex: 1; min-height: 0; }
+.scope-wave {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: 3px;
+	color: var(--track-color, var(--strdltn-solo));
+	background: var(--strdltn-surface-recessed);
+	box-shadow: var(--strdltn-inset-deep);
+	border: 1px solid var(--strdltn-neutral-soft);
+	--scope-axis: var(--strdltn-neutral-soft);
+}

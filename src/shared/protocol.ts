@@ -259,7 +259,7 @@ export type FromWebview =
 	/** What the HUD shows after a change, for the integration test: the wash, the message, the marked line. */
 	| { type: 'tutorialView'; view: TutorialView }
 	/** The part's spectrum for the Rack: 64 bands from 20 Hz to 20 kHz, 0 to 255 (`spectrumBins`). */
-	| { type: 'spectrum'; chain: string; bins: number[] }
+	| { type: 'spectrum'; chain: string; bins: number[]; wave?: number[] }
 	/** The cursor of the Strudel editor moved (sent 200 ms after it stops): the Rack follows the part under it. */
 	| { type: 'caret'; offset: number };
 

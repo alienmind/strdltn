@@ -15,9 +15,10 @@ export interface DrumGeneratorRow {
 	euclid?: { k: number; n: number; r: number };
 }
 
+/** `off`: the part's own notes are off, kept in a comment (`"~"/*off "..."*\/`); the card shows them dim. */
 export type Generator =
-	| { kind: 'melody'; editable: boolean; cycles: number; notes: { start: number; length: number; pitch: number }[] }
-	| { kind: 'drums'; editable: boolean; bank?: string; steps: number; rows: DrumGeneratorRow[] };
+	| { kind: 'melody'; editable: boolean; off?: boolean; cycles: number; notes: { start: number; length: number; pitch: number }[] }
+	| { kind: 'drums'; editable: boolean; off?: boolean; bank?: string; steps: number; rows: DrumGeneratorRow[] };
 
 /** Cycles of notes the Notes card draws at most. */
 const CARD_CYCLES = 4;
@@ -26,21 +27,22 @@ const CARD_CYCLES = 4;
 export function readGenerator(code: string, chain: number): Generator | undefined {
 	const source = readClipSource(code, chain);
 	if (!source) return undefined;
+	const off = source.off ? { off: true } : {};
 	if (source.kind === 'melody') {
 		const probe = readMelody(source, 1, 0);
 		const cycles = 'error' in probe ? 1 : Math.min(CARD_CYCLES, probe.period);
 		const melody = readMelody(source, cycles, 0);
-		if ('error' in melody) return { kind: 'melody', editable: false, cycles, notes: [] };
-		return { kind: 'melody', editable: true, cycles, notes: melody.notes.map((n) => ({ start: n.start, length: n.length, pitch: n.pitch })) };
+		if ('error' in melody) return { kind: 'melody', editable: false, cycles, notes: [], ...off };
+		return { kind: 'melody', editable: true, ...off, cycles, notes: melody.notes.map((n) => ({ start: n.start, length: n.length, pitch: n.pitch })) };
 	}
 	const drums = readDrums(source);
 	const bank = source.bank ? { bank: source.bank } : {};
-	if ('error' in drums) return { kind: 'drums', editable: false, steps: 16, rows: [], ...bank };
+	if ('error' in drums) return { kind: 'drums', editable: false, steps: 16, rows: [], ...bank, ...off };
 	const rows = drums.rows.map((row, i): DrumGeneratorRow => {
 		const ring = ringOf(drums, i);
 		return { sound: row.sound, hits: row.hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}) };
 	});
-	return { kind: 'drums', editable: true, steps: drums.steps, rows, ...bank };
+	return { kind: 'drums', editable: true, steps: drums.steps, rows, ...bank, ...off };
 }
 
 /** `.bank("<name>")` of part `chain` set to `bank`: in place when the part has one, else at its end. */

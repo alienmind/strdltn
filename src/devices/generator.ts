@@ -10,6 +10,8 @@ export interface GeneratorHandlers {
 	expand(): void;
 	pad(sound: string): void;
 	bank(): void;
+	/** The LED: the part's own notes off (kept in a comment) or on. */
+	power(): void;
 }
 
 /** Pads of the Drum Rack card: 4 by 4, as Live shows one page of its Drum Rack. */
@@ -21,9 +23,17 @@ function padNote(midi: number): string {
 	return `${PITCH_CLASSES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 2}`;
 }
 
-function card(title: string, className: string): { node: HTMLElement; head: HTMLElement } {
-	const node = el('div', `rack-card generator ${className}`);
+function card(title: string, className: string, generator?: Generator, handlers?: GeneratorHandlers): { node: HTMLElement; head: HTMLElement } {
+	const off = !!generator?.off;
+	const node = el('div', `rack-card generator ${className}${off ? ' bypassed' : ''}`);
 	const head = node.appendChild(el('div', 'card-head'));
+	if (generator?.editable && handlers) {
+		const power = head.appendChild(el('button', `power${off ? '' : ' on'}`));
+		power.title = off
+			? 'Off: the part plays none of its own notes, they wait in a comment ("~"/*off "..."*/). Click to play them again'
+			: 'On. Click to turn the part\'s own notes off: they wait in a comment, the sound stays for a keyboard';
+		power.addEventListener('click', () => handlers.power());
+	}
 	head.appendChild(el('span', 'title', title));
 	return { node, head };
 }
@@ -42,7 +52,7 @@ export function generatorCards(generator: Generator, handlers: GeneratorHandlers
 }
 
 function notesCard(generator: Extract<Generator, { kind: 'melody' }>, handlers: GeneratorHandlers): HTMLElement {
-	const { node, head } = card('Notes', 'notes');
+	const { node, head } = card('Notes', 'notes', generator, handlers);
 	node.dataset.card = 'notes';
 	expandButton(head, handlers, 'piano roll');
 	const box = node.appendChild(el('div', 'notes-box'));
@@ -74,7 +84,7 @@ function drawNotes(canvas: HTMLCanvasElement, generator: Extract<Generator, { ki
 }
 
 function drumRackCard(generator: Extract<Generator, { kind: 'drums' }>, handlers: GeneratorHandlers): HTMLElement {
-	const { node, head } = card('Drum Rack', 'drum-rack');
+	const { node, head } = card('Drum Rack', 'drum-rack', generator, handlers);
 	node.dataset.card = 'drum-rack';
 	const bank = head.appendChild(el('button', 'tool bank-button', generator.bank ?? 'no drum machine'));
 	bank.title = generator.editable ? 'Pick another drum machine that has these sounds: writes .bank("...")' : 'The part is built by code';

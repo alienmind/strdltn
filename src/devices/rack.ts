@@ -15,6 +15,7 @@ import { closeMenu, type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.t
 import { isScopeCall } from '../shared/scope.ts';
 import { FilterCurve } from './curve.ts';
 import { generatorCards } from './generator.ts';
+import { midiButton } from './midiButton.ts';
 import { ScopeView } from './scope.ts';
 
 /** The sections of the Rack, left to right; `notes` holds the generator cards, what the part plays. */
@@ -155,6 +156,7 @@ export class RackPanel {
 		else this.root.style.removeProperty('--track-color');
 		this.root.classList.toggle('folded', this.folded);
 		this.root.classList.toggle('stale', !!view.stale);
+		this.root.classList.toggle('midi-out', !!view.midi?.out);
 		this.drawHead(view);
 		this.drawCards(view);
 	}
@@ -167,6 +169,7 @@ export class RackPanel {
 			this.root.classList.toggle('folded', this.folded);
 			this.followSpectrum();
 		});
+		this.head.appendChild(midiButton(view.midi, (message) => this.post(message)));
 		this.head.appendChild(el('span', 'swatch'));
 		this.head.appendChild(el('span', 'rack-tag', 'RACK'));
 		const name = this.head.appendChild(el('button', 'name rack-part', view.name || view.song.replace(/\.strudel$/, '')));
@@ -175,6 +178,8 @@ export class RackPanel {
 		this.head.appendChild(el('span', 'where', `${view.song}${view.playing ? '' : ' - stopped: knobs on plain numbers are heard on the next play'}`));
 		this.head.appendChild(el('span', 'gap'));
 		if (view.stale) this.head.appendChild(el('span', 'note', 'code does not parse, showing the last good state'));
+		// Strudel sends a `.midi()` part's notes out and plays no sound for it: its audio effects do nothing.
+		if (view.midi?.out) this.head.appendChild(el('span', 'note', 'sent to MIDI: the audio effects make no sound'));
 		const add = this.head.appendChild(el('button', 'tool rack-add', '+ Add effect'));
 		add.title = 'Append an effect to the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
@@ -200,7 +205,12 @@ export class RackPanel {
 			this.foldable(node, `${view.name}/${node.dataset.card ?? node.className}`);
 		};
 		if (view.generator) {
-			const handlers = { expand: () => this.post({ type: 'rackExpand' }), pad: (sound: string) => this.post({ type: 'rackPad', sound }), bank: () => this.post({ type: 'rackBank' }) };
+			const handlers = {
+				expand: () => this.post({ type: 'rackExpand' }),
+				pad: (sound: string) => this.post({ type: 'rackPad', sound }),
+				bank: () => this.post({ type: 'rackBank' }),
+				power: () => this.post({ type: 'rackGenerator' }),
+			};
 			for (const node of generatorCards(view.generator, handlers)) place(node, 'notes');
 		}
 		let filterPlaced = !this.filterCards.length;

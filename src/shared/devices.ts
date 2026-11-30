@@ -79,6 +79,15 @@ export interface RackView extends Rack {
 	stale?: boolean;
 	/** What the part plays, for the first cards: its notes, or its drum rows and drum machine. */
 	generator?: Generator;
+	/** The part's MIDI out and in as the code says, and the ports of this machine, for the MIDI button. */
+	midi?: RackMidi;
+}
+
+export interface RackMidi {
+	out?: { port: string; channel: number };
+	in?: string;
+	outputs: string[];
+	inputs: string[];
 }
 
 /** What the Rack's page drew, for the integration test. */
@@ -128,6 +137,11 @@ export type FromDevices =
 	| { type: 'rackPad'; sound: string; chain?: number }
 	/** The drum machine button of the Drum Rack card: pick another. */
 	| { type: 'rackBank'; chain?: number }
+	/** The MIDI button: the part's MIDI out (no port: none) and channel, or its MIDI in (no port: off). */
+	| { type: 'rackMidiOut'; port?: string; channel?: number; chain?: number }
+	| { type: 'rackMidiIn'; port?: string; chain?: number }
+	/** The LED of a generator card: the part's own notes off (kept in a comment) or on. */
+	| { type: 'rackGenerator'; chain?: number }
 	/** A message of the clip editor drawn in the view, or its close button. */
 	| { type: 'clip'; message: FromClip }
 	| { type: 'clipClosed' }

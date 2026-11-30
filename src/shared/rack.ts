@@ -351,14 +351,14 @@ function paramOf(code: string, model: MixerModel, name: string, call: string | u
 	const to = arg.end + shift;
 	const at = { from, to, text: code.slice(from, to) };
 	if (spec.text) return { ...base, ...at, kind: 'text' };
-	// A slider, inline or through a constant that holds one. Not in a comment: a bypassed slider does not move anything.
+	// A slider (with or without its `.knob(cc)`), inline or through a constant that holds one. Not in a comment: a
+	// bypassed slider does not move anything.
 	if (!shift) {
+		const node = arg.type === 'CallExpression' && arg.callee.property?.name === 'knob' ? arg.callee.object : arg;
 		const slider =
-			arg.type === 'CallExpression' && arg.callee.type === 'Identifier' && arg.callee.name === 'slider'
-				? model.sliders.find((s) => s.from === arg.arguments[0]?.start)
-				: arg.type === 'Identifier'
-					? model.sliders.find((s) => s.constant === arg.name)
-					: undefined;
+			node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'slider'
+				? model.sliders.find((s) => s.from === node.arguments[0]?.start)
+				: node.type === 'Identifier' ? model.sliders.find((s) => s.constant === node.name) : undefined;
 		if (slider) return { ...base, ...at, kind: 'slider', slider: slider.index, value: slider.value, min: slider.min, max: slider.max, ...(slider.step ? { step: slider.step } : {}) };
 	}
 	const value = literalNumber(arg);

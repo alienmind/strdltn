@@ -505,6 +505,14 @@ checks.
   `// @color`, fold bars), clips and the song (Arrangement, Session, `pickRestart`), automation and macros (curves,
   sliders, snapshots).
 
+### The game as practice
+
+The tutorial game of 0.7.0 stays, as practice that can be played at any time. A section of the tour unlocks the
+matching chapter of the game; an unlocked chapter can be practiced again freely, as often as wanted, with its score
+and stars as today. Decided by the maintainer on 2026-11-30. The game's chapters (Sounds, Drums, Notes, Effects,
+Arrange) are mapped to the tour's sections, and a section with no chapter yet gets one. Today every stage is open;
+the lock is new, and the progress in `globalState` gains the sections done.
+
 ### How it could be built
 
 - **Steps as data** in `src/shared/`, like `levels.ts`: `{ id, target, say, watch, starter?, until }`, where `target` names

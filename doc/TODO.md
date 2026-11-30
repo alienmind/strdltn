@@ -220,8 +220,6 @@ it.
 Only genuinely open decisions live here. Decided and shipped items are deleted and recorded in
 `doc/ARCHITECTURE.md` or turned into concrete tasks in `doc/NEW_FEATURES.md`.
 
-- **The tutorial game beside the guided tutorial:** keep the 0.7.0 game (20 code-only stages) as practice after the
-  tour, or fold its stages into the tour. Meanwhile: the tour reuses the game's checks and the game stays.
 - **Firmware parts that have not played:** a grey placeholder panel in Devices, or nothing as now.
 - **Open VSX:** publish there too, for Code OSS and VSCodium (needs an Open VSX token).
 

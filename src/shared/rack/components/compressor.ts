@@ -7,6 +7,7 @@ export const compressor: RackComponentSpec = {
 		{
 			kind: 'compressor',
 			title: 'Compressor',
+			summary: 'Compressor: turns the loud parts down, by threshold, ratio, knee, attack and release.',
 			section: 'audio',
 			order: 20,
 			calls: ['compressor', 'compressorRatio', 'compressorKnee', 'compressorAttack', 'compressorRelease'],

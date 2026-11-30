@@ -3,9 +3,11 @@ import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from '../shared/rack/edits';
-import { type DrumPart, readDrumPart, sequenceEdits } from '../shared/rack/drums';
+import type { FunctionDoc } from '../shared/catalog';
+import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
+import { cardHelp } from '../shared/rack/help';
 import { readRack } from '../shared/rack/read';
-import type { Rack, RackChange, Signature } from '../shared/rack/types';
+import type { Rack, RackChange } from '../shared/rack/types';
 import { bankEdits, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
@@ -39,7 +41,7 @@ export interface RackActions {
 	 * Upstream's reference of every function (`dist/functions.json`): the Rack gives a call it has no component for a
 	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
 	 */
-	signatures(): readonly Signature[];
+	signatures(): readonly FunctionDoc[];
 	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
 	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
 }
@@ -188,7 +190,11 @@ export class RackHost {
 		const chains = this.resolve(document, model);
 		this.selections = chains.map((chain) => ({ uri: document.uri.toString(), name: model.chains[chain]?.name ?? '', chain }));
 		this.more = Math.max(0, chains.length - MAX_RACKS);
-		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => readRack(text, chain, this.actions.signatures()) ?? []);
+		// Each card with its help from the reference, for the hover over its title.
+		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => {
+			const rack = readRack(text, chain, this.actions.signatures());
+			return rack ? [{ ...rack, cards: rack.cards.map((card) => ({ ...card, help: cardHelp(text, card, this.actions.signatures()) })) }] : [];
+		});
 		this.generators = new Map(this.racks.flatMap((rack) => {
 			const generator = readGenerator(text, rack.chain);
 			return generator?.kind === 'melody' ? [[rack.chain, generator] as const] : [];
@@ -196,7 +202,7 @@ export class RackHost {
 		this.drums = new Map(this.racks.flatMap((rack) => {
 			const clip = this.clipChoice.get(this.clipKey(document, rack.name)) ?? this.actions.playingClip(document, rack.chain);
 			const drums = readDrumPart(text, rack, clip);
-			return drums ? [[rack.chain, drums] as const] : [];
+			return drums ? [[rack.chain, withDrumHelp(drums, this.actions.signatures())] as const] : [];
 		}));
 		const routes = readMidiRoutes(text) ?? [];
 		this.midi = new Map(this.racks.map((rack) => {

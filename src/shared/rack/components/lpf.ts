@@ -13,6 +13,7 @@ export const lpf: RackComponentSpec = {
 		{
 			kind: 'lpf',
 			title: 'Low-pass',
+			summary: 'Low-pass filter: lets the lows through and cuts above the cutoff, with its resonance and envelope.',
 			section: 'audio',
 			order: 10,
 			calls: ['lpf', 'lpq', ...env('lp')],
@@ -22,6 +23,7 @@ export const lpf: RackComponentSpec = {
 		{
 			kind: 'hpf',
 			title: 'High-pass',
+			summary: 'High-pass filter: lets the highs through and cuts below the cutoff, with its resonance and envelope.',
 			section: 'audio',
 			order: 11,
 			calls: ['hpf', 'hpq', ...env('hp')],
@@ -31,14 +33,15 @@ export const lpf: RackComponentSpec = {
 		{
 			kind: 'bpf',
 			title: 'Band-pass',
+			summary: 'Band-pass filter: keeps a band around the cutoff, with its Q and envelope.',
 			section: 'audio',
 			order: 12,
 			calls: ['bpf', 'bpq', ...env('bp')],
 			aliases: { bandf: 'bpf', bp: 'bpf', bandq: 'bpq', ...envAliases('bp') },
 			add: '.bpf(1000).bpq(2)',
 		},
-		{ kind: 'ftype', title: 'Slope', section: 'audio', order: 13, calls: ['ftype'], add: ".ftype('24db')" },
-		{ kind: 'vowel', title: 'Vowel', section: 'audio', order: 14, calls: ['vowel'], add: '.vowel("a")' },
+		{ kind: 'ftype', title: 'Slope', summary: 'Slope of the filters: 12 dB, 24 dB or the ladder.', section: 'audio', order: 13, calls: ['ftype'], add: ".ftype('24db')" },
+		{ kind: 'vowel', title: 'Vowel', summary: 'Vowel: a formant filter that makes the sound speak a vowel.', section: 'audio', order: 14, calls: ['vowel'], add: '.vowel("a")' },
 	],
 };
 

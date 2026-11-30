@@ -7,6 +7,7 @@ export const tremolo: RackComponentSpec = {
 		{
 			kind: 'tremolo',
 			title: 'Tremolo',
+			summary: 'Tremolo: moves the volume up and down, by rate, depth, skew, phase and shape.',
 			section: 'audio',
 			order: 19,
 			calls: ['tremolo', 'tremolosync', 'tremolodepth', 'tremoloskew', 'tremolophase', 'tremoloshape'],

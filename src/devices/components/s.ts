@@ -6,6 +6,7 @@
 import type { DrumPart, SequenceChange, SequenceRow } from '../../shared/rack/drums.ts';
 import { el, svgEl } from '../../ui/dom.ts';
 import { callsLine, expandButton, generatorCard } from './generatorCard.ts';
+import { titleHelp } from './help.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 type Sequence = DrumPart['sequence'];
@@ -71,6 +72,7 @@ function sequenceCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	clipTabs(head, sequence, ctx);
 	expandButton(head, ctx, 'step sequencer');
 	callsLine(node, [sequence.call]);
+	titleHelp(head, [sequence.help]);
 	// The folded card shows the string itself (devices.css).
 	const text = node.appendChild(el('div', 'seq-text', sequence.text ?? ''));
 	text.title = sequence.text ?? '';

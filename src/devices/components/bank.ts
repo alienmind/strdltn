@@ -5,6 +5,7 @@ import { drumBase, GM_DRUM_DEFAULT, GM_DRUMS } from '../../shared/gmDrums.ts';
 import type { DrumPart } from '../../shared/rack/drums.ts';
 import { el } from '../../ui/dom.ts';
 import { callsLine, generatorCard } from './generatorCard.ts';
+import { titleHelp } from './help.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 /** Pads of the Drum Rack card: 4 by 4, as Live shows one page of its Drum Rack. */
@@ -39,6 +40,7 @@ function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	button.disabled = !sounds.length;
 	button.addEventListener('click', () => ctx.post({ type: 'rackBank' }));
 	callsLine(node, bank ? ['bank'] : []);
+	titleHelp(head, [drums.drumRack.help]);
 	const pads = node.appendChild(el('div', 'pads'));
 	// Bottom-up, four to a row, as Live lays out its pads: the first sound at the bottom left.
 	for (let row = 3; row >= 0; row--) for (let column = 0; column < 4; column++) pads.appendChild(pad(sounds[row * 4 + column], ctx));

@@ -8,7 +8,9 @@
 import type { Edits } from '../chains.ts';
 import { readClipSource } from '../clip.ts';
 import { drumEdits, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
-import type { Rack } from './types.ts';
+import { callsHelp } from './help.ts';
+import type { FunctionDoc } from '../catalog.ts';
+import type { CardHelp, Rack } from './types.ts';
 
 export interface SequenceRow {
 	sound: string;
@@ -34,8 +36,9 @@ export interface DrumPart {
 		clips?: string[];
 		/** The part's own notes are off, kept in a comment. */
 		off?: boolean;
+		help?: CardHelp;
 	};
-	drumRack: { bank?: string; sounds: string[] };
+	drumRack: { bank?: string; sounds: string[]; help?: CardHelp };
 	/** The ids of the chain's cards the pair stands for: the `s` (or `sound`) and `bank` cards. */
 	claims: string[];
 }
@@ -79,4 +82,11 @@ export function sequenceEdits(code: string, chain: number, clip: string | undefi
 	if (!drums.rows[change.row]) return { refused: 'No such row' };
 	const next: Drums = 'step' in change ? toggleStep(drums, change.row, change.step) : setEuclid(drums, change.row, change.euclid.k, change.euclid.n, change.euclid.r);
 	return drumEdits(code, source, next);
+}
+
+/** The help over the Sequence and Drum Rack titles: what each does, and the reference of `s` (or `sound`) and `bank`. */
+export function withDrumHelp(drums: DrumPart, docsOf: readonly FunctionDoc[]): DrumPart {
+	const sequence = callsHelp([drums.sequence.call], docsOf, (name) => name, 'Sequence: the rhythm of the part, one row per sound and one cell per step of its string. A click on a cell writes the string.');
+	const drumRack = callsHelp(['bank'], docsOf, (name) => name, 'Drum Rack: the drum machine the sounds come from, and a pad per sound. A pad plays its sound.');
+	return { ...drums, sequence: { ...drums.sequence, help: sequence }, drumRack: { ...drums.drumRack, help: drumRack } };
 }

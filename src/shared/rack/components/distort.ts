@@ -7,6 +7,7 @@ export const distort: RackComponentSpec = {
 		{
 			kind: 'distort',
 			title: 'Distort',
+			summary: 'Distort: drives the sound into distortion, with its volume and type.',
 			section: 'audio',
 			order: 18,
 			calls: ['dist', 'distvol', 'disttype'],

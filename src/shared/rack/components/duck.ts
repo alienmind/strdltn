@@ -7,6 +7,7 @@ export const duck: RackComponentSpec = {
 		{
 			kind: 'duck',
 			title: 'Duck',
+			summary: 'Duck: turns other orbits down while this part plays (a sidechain), by depth, attack and onset.',
 			section: 'send',
 			order: 33,
 			calls: ['duck', 'duckdepth', 'duckattack', 'duckonset'],

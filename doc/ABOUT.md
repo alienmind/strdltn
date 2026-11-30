@@ -53,6 +53,19 @@ Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Co
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
 
+> **Version 0.7.0**: the song as a timeline. A new **strdltn::Arrangement** tab shows the
+> song's sections as Ableton Live does, one lane per part with its clips, and a **Session** grid
+> launches a section on the next bar. Double-click a clip, or the new button beside a part, and
+> a **piano roll** or a **step sequencer** with a Euclid ring opens; what you draw is written
+> back into the code as mini-notation. Record a MIDI keyboard into a part, render a song to a
+> `.mid` file, and record **slider automation** that plays back and shows as lanes you can
+> edit. The Faders view routes parts to MIDI devices with purple cables, puts an **LFO** on any
+> fader, and has eight **macro** knobs with snapshots and a morph. Devices has an **effect
+> rack** per part and a **filter curve** over the live spectrum; `stack()` parts fold into
+> groups. Also: swap a sound live with Ctrl+Alt+H, create and rename songs in the Browser,
+> drive firmware knobs from code with `.vp()`, and a **tutorial game** that checks what your
+> code plays.
+
 > **Version 0.6.1**: maintenance. The extension is now `alienmind.strdltn` on the VS Code
 > Marketplace. A folded device panel keeps its knobs and hides only the screen. New examples:
 > four FM-1 synths at once in one song, SHRUB on a real FM-1 over MIDI, and the video's song, Sea

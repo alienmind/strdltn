@@ -1875,9 +1875,13 @@ quantization chooser (always one bar), lane height resizing. These stay in `doc/
 
 ## Clip editors
 
-strdltn::Clip is an editor tab beside the song (`createWebviewPanel` of type `strdltn.clip`, `ViewColumn.Beside`,
-`retainContextWhenHidden`), one per part of a song, titled `strdltn::Clip $bass`. A melody part gets a piano roll, a drum
-part a step sequencer with an Euclid ring. Built for 0.7.0 step 2 (`DAW-11`) on `feature/arrangement`. The code stays the
+The clip editor of a part is drawn over the Devices view, one at a time as Live's clip view, with the part's Rack under
+it; Close or Escape goes back to the Racks. (Until 2026-11-30 it was an editor tab per part, strdltn::Clip; the
+maintainer's review moved it into Devices.) The host (`ClipEditors`) talks to a `ClipSurface`; the Devices view gives
+the one surface there is (`ClipSlot` in `src/extension/clipSlot.ts`, messages `clipOpen`, `clip`, `clipClose` to the
+page, `clip` and `clipClosed` back), and the page mounts `mountClipEditor` in a `ClipOverlay`. A melody part gets a piano
+roll, a drum part a step sequencer with an Euclid ring. In a short bottom panel the velocity lane shrinks (28 to 64 px,
+22% of the height) so the notes keep most of it. Built for 0.7.0 step 2 (`DAW-11`) on `feature/arrangement`. The code stays the
 song: every edit is written into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 
 Ways in: a fourth button in the line actions of the Strudel editor, after M / S / C, on the first line of a melody part

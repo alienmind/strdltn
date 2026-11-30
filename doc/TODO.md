@@ -61,14 +61,14 @@ language of the Faders and Devices views).
 ### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
 
 PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
-questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 and 1 are built; start at step 2. The same
+questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 to 2 are built; start at step 3. The same
 section holds the review of the branch that step 0 answered.
 
 | Step | What | State |
 |---|---|---|
 | 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Built on 2026-11-30, waits for X1, X3, X11, X15 to X18 |
-| 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Next |
-| 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Not started |
+| 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand over the Devices panel; the strdltn::Clip tabs go | Built on 2026-11-30 (left: the ring inside the Euclid card), waits for X19 to X23 and the P checks |
+| 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Next |
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, global C button to map knobs and pads | Not started |
 | 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
 | 6 | Scale lock in the piano roll (`n("...").scale(...)` in place of `note(...)`) and the song's scale as `const SCALE` in Music Controls | Not started |

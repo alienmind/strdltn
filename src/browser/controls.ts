@@ -84,7 +84,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	const limiter = utils.appendChild(document.createElement('button'));
 	limiter.className = 'lim-btn';
 	limiter.textContent = 'LIM';
-	limiter.title = 'Master output safety limiter (DynamicsCompressorNode): prevents harsh clipping during live sets';
+	limiter.title = 'Speaker guard: a limiter on the summed output of this machine, so a loud mistake does not hurt the speakers. Not part of the song: strudel.cc and a render do not hear it';
 	limiter.addEventListener('click', () => post({ type: 'limiter', on: !state.limiter }));
 
 	// Row 2: Live BAR / BEAT HUD + 4-dot beat LEDs on left, centered BPM with Tap Tempo + vertical drag.
@@ -279,8 +279,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		redo.disabled = !next.canRedo;
 		limiter.classList.toggle('on', !!next.limiter);
 		limiter.title = next.limiter
-			? 'Master safety limiter is ON (DynamicsCompressorNode). Click to bypass'
-			: 'Master safety limiter is OFF. Click to enable brickwall limiting on Master output';
+			? 'Speaker guard ON: a limiter on the output of this machine, not part of the song (strudel.cc and a render do not hear it). Click to turn it off'
+			: 'Speaker guard OFF. Click to put a limiter on the output of this machine. It is not part of the song: strudel.cc and a render do not hear it';
 		statusDot.className = `status-dot ${next.recording || next.error ? 'err' : next.playing ? 'play' : 'idle'}`;
 		statusDot.title = next.recording ? 'Recording' : next.error ? 'Error in code' : next.playing ? 'Playing' : 'Stopped';
 		song.textContent = next.song ?? 'No song';

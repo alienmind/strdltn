@@ -323,50 +323,23 @@ and "Filter curve" in `doc/ARCHITECTURE.md`; the checks are X1, X3, X11 and X16 
 name in the Faders view to add a part (today a click selects one), and a measure of what the scope frames cost next to
 the audio of a busy song.
 
-### Step 2: Note generators as the first cards
+### Step 2: Note generators as the first cards (built, with what is left)
 
-Goal: what a part plays is the first device of its Rack. The strdltn::Clip tabs go.
+Built on 2026-11-30: a Notes section first in every Rack, with a Notes card (a picture of the notes) for a melody, and
+an Euclid card per Euclid row plus a Drum Rack card (the drum machine as a button that lists the machines having every
+sound of the part and writes `.bank("...")`, a 4 by 4 pad grid bottom-up as Live, a click plays the pad) for drums.
+Expand, the fourth gutter button, the commands and a double click on a clip open the part's piano roll or step
+sequencer over the Devices view (`ClipSlot`, `ClipOverlay`, `mountClipEditor`), one at a time, with the part's Rack;
+the strdltn::Clip tab, its page and its bundle are gone. Cards fold to a slice and the Racks are compact when several
+are shown (the maintainer's notes of 2026-11-30). How it works: "Rack" and "Clip editors" in `doc/ARCHITECTURE.md`.
 
-1. **Model.** `RackView` gets `generator?: { kind: 'melody' | 'drums'; clip: ClipModel }`, filled by the host with the
-   code that `ClipEditors` uses today to build a `ClipModel`. Move that builder out of `clips.ts` into a function both
-   can call while the tabs still exist, then delete the tab code at the end of the step.
-2. **Euclid card** (drums, only when `ringOf(drums, row).euclid` is true for a row): section `source`, first. Folded:
-   the row's name and `3 / 8 / 2` as text, the card's normal height. A fold arrow unfolds it to the ring with its
-   three knobs (`StepSequencer.drawRing()` of `src/clip/steps.ts` and `createKnob` of `src/ui/knob.ts`), drawn at the card's height, the
-   ring 80 px. One card per Euclid row. Turning a knob calls the existing `setEuclid` path.
-3. **Drum Rack card** (drums): section `source`, after Euclid. Head: LED, "Drum Rack", the bank's name as a button.
-   The button opens a list of every drum machine that has the part's sounds (the hot-swap already computes this list:
-   `src/extension/hotSwap.ts`, "one row per drum machine that has a `bd`") and writes `.bank("...")` as one edit.
-   Body: a 4 by 4 pad grid, bottom-up as Live draws it, one pad per sound of the part (`Drums.rows`), empty pads dim.
-   A pad shows the sound's word and, small, its mapped MIDI note (default from `src/shared/gmDrums.ts`: bd 36, sd 38).
-   A click on a pad plays the sound once through `preview` (check that it takes the bank; add `bank` to the message
-   if not) and selects that row. Port the pad layout, the note names (`padNoteName`: MIDI 36 is C1) and the "one pad,
-   one word" rule from `DrumRack.tsx`. Leave out its word palette and scroll stripe for now.
-   An **Expand** button in the head opens the step sequencer overlay.
-4. **Notes card** (melody): section `source`, first. A 120 px mini picture of the notes of bar 1 (`ClipModel` notes as
-   rectangles in the track color, no interaction), and Expand.
-5. **Overlay.** Expand draws the editor over the whole Devices page: a `div.rack-editor` that covers the row
-   (`position: absolute; inset: 0`), with a close button (Esc closes). The editor is `mountClipEditor(parent, post)`
-   of `src/clip/editor.ts` (built in step 0): import it into the Devices bundle and mount it in the overlay. Then
-   delete the clip tab's page (`src/clip/main.ts`, `page.css`), its build entry and its webview panel. The step sequencer is "the same, smaller": cap the cell size at 22 px and center it.
-   The piano roll takes the full panel. The Devices panel is short: on Expand, if the panel is under 260 px high, run
-   `workbench.action.toggleMaximizedPanel` once and undo it on close (to test: whether the command is reliable from a
-   view; if not, drop this and let the user size the panel).
-6. **Host.** `ClipEditors` loses its `WebviewPanel` code and becomes the editor behind the Rack: the Devices view
-   forwards `FromClip` messages (wrap them: `{ type: 'rackClip'; chain; message: FromClip }`) to it, and it posts
-   `ToClip` back through the Devices view. Recording (`Rec`, Overdub, the MIDI input select) and Render .mid move to
-   the overlay's toolbar unchanged.
-7. **Entry points.** The fourth gutter button, `strdltn.clip.open`, `strdltn.clip.openLine` and a double click on a
-   clip now: select the part in the Rack, focus `strdltn.devices`, and expand the editor (at that clip's bar). Keep
-   the command ids. Rename their titles from "Open Clip Editor" to "Edit notes in Devices".
-8. **API and tests.** `clipShow`, `clipState` and the other clip calls of `StrdltnApi` keep their names and return the
-   same shapes, read from the Devices page, so `steps.clips` and `steps.midiClips` of `src/test/m0.ts` change little.
-   Check `activeWebviewPanelId` uses of the clip tab in `package.json` and remove them.
-9. Manual checks: rewrite P1 to P13 and R4, R6 to R10 for the new place (same gestures, "in the Devices tab" for "in
-   the clip tab"). Add checks for the bank list, a pad click, and the Euclid card's fold.
-10. Docs: "Clip editors" in `doc/ARCHITECTURE.md` is rewritten as part of "Rack". Add an entry to
-    `doc/DRAWER_OF_FAILED_IDEAS.md`: "A tab per clip beside the song", with the maintainer's reason (two places for
-    one part; Live has one chain).
+Left:
+
+- The Euclid card unfolds only into the step sequencer; the ring and its three knobs inside the card are not built.
+- Pads take no MIDI note yet (step 4's map mode writes `// @pads`).
+- The drum machine list reads the Browser's sound list, so a machine whose samples are not listed yet is missing.
+- The piano roll in a short bottom panel has few rows; maximizing the panel was not used because it hides the editor
+  and slows the engine page's timers (measured in step 1's probes).
 
 ### Step 3: Arrangement and Session as two tabs
 

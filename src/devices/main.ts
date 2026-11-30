@@ -10,7 +10,6 @@ import type { DeviceParam, DeviceRequest, FromDevices, ToDevices, ViewDevice } f
 import {
 	clampParamValue,
 	filterDeviceParams,
-	formatVpSliderSnippet,
 	formatVpSnippet,
 	type ParamGroupId,
 	paramGroups,
@@ -108,12 +107,11 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('blur', closeMenu);
 
-function openKnobMenu(event: MouseEvent, knob: Knob, onReset: () => void): void {
+function openKnobMenu(event: MouseEvent, knob: Knob, device: { engine: string; key: string }, onReset: () => void): void {
 	event.preventDefault();
 	closeMenu();
 	const menu = document.body.appendChild(el('div', 'knob-menu'));
 	const vp = formatVpSnippet(knob.param, knob.current);
-	const vpSlider = formatVpSliderSnippet(knob.param, knob.current);
 
 	const addItem = (label: string, run: () => void) => {
 		const btn = menu.appendChild(el('button', 'knob-menu-item', label));
@@ -123,7 +121,9 @@ function openKnobMenu(event: MouseEvent, knob: Knob, onReset: () => void): void 
 		});
 	};
 	addItem(`Copy ${vp}`, () => post({ type: 'copyText', text: vp }));
-	addItem('Insert slider at cursor', () => post({ type: 'insertText', text: vpSlider }));
+	// The code changes only through these two: a turned knob changes the sound only (the maintainer, 2026-11-29).
+	// Insert slider writes `const <NAME> = slider(...)` above the part that plays this device and `.vp("<id>", <NAME>)` on it.
+	addItem('Insert slider', () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.current }));
 	menu.appendChild(el('div', 'knob-menu-sep'));
 	addItem(`Reset to default (${format(knob.param, knob.param.def)})`, onReset);
 
@@ -277,7 +277,7 @@ function buildKnob(device: ViewDevice, param: DeviceParam): Knob {
 		}
 	});
 
-	cell.addEventListener('contextmenu', (e) => openKnobMenu(e, knob, () => commit(param.def)));
+	cell.addEventListener('contextmenu', (e) => openKnobMenu(e, knob, device, () => commit(param.def)));
 
 	return knob;
 }

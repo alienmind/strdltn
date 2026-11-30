@@ -93,12 +93,29 @@ export function formatVpSnippet(param: Pick<DeviceParam, 'id' | 'min' | 'max' | 
 	return `.vp("${param.id}", ${roundNumber(v)})`;
 }
 
-/** Formats a `.vp("<id>", slider(<value>, <min>, <max>[, <step>]))` snippet for editor insert. */
-export function formatVpSliderSnippet(param: Pick<DeviceParam, 'id' | 'min' | 'max' | 'steps'>, value: number): string {
+/** `slider(<value>, <min>, <max>[, <step>])` for a parameter: its range, and its step when it has steps. */
+export function vpSliderCall(param: Pick<DeviceParam, 'min' | 'max' | 'steps'>, value: number): string {
 	const v = clampParamValue(param, value);
 	const lo = Math.min(param.min, param.max);
 	const hi = Math.max(param.min, param.max);
 	const step = param.steps > 1 && hi > lo ? (hi - lo) / (param.steps - 1) : undefined;
 	const args = [roundNumber(v), roundNumber(lo), roundNumber(hi), ...(step !== undefined ? [roundNumber(step)] : [])];
-	return `.vp("${param.id}", slider(${args.join(', ')}))`;
+	return `slider(${args.join(', ')})`;
+}
+
+/** Formats a `.vp("<id>", slider(<value>, <min>, <max>[, <step>]))` snippet for editor insert. */
+export function formatVpSliderSnippet(param: Pick<DeviceParam, 'id' | 'min' | 'max' | 'steps'>, value: number): string {
+	return `.vp("${param.id}", ${vpSliderCall(param, value)})`;
+}
+
+/**
+ * The parameter `.vp(id, value)` names: a number is its index, a text its id, else its name (case does not matter).
+ * -1 when the firmware has no such parameter.
+ */
+export function vpParamIndex(params: readonly Pick<DeviceParam, 'index' | 'id' | 'name'>[], id: unknown): number {
+	if (typeof id === 'number') return Number.isInteger(id) && params.some((p) => p.index === id) ? id : -1;
+	if (typeof id !== 'string') return -1;
+	const key = id.trim().toLowerCase();
+	if (/^\d+$/.test(key)) return vpParamIndex(params, Number(key));
+	return (params.find((p) => p.id.toLowerCase() === key) ?? params.find((p) => p.name.toLowerCase() === key))?.index ?? -1;
 }

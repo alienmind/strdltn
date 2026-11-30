@@ -11,6 +11,8 @@ import type { ControlsState } from '../shared/controls';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
 import { FirmwareCache, FirmwareLibrary } from './firmware';
+import { FirmwareStore } from './firmwareStore';
+import { HotSwap } from './hotSwap';
 import { SynthsGallery } from './gallery';
 import { FirmwareScreen } from './screen';
 import { FirmwareMarket } from './market';
@@ -69,8 +71,8 @@ export interface StrdltnApi {
 	browserShow(filter: Partial<BrowserFilterState>, open?: string[]): Promise<unknown>;
 	/** What the Browser's page reported last: the filter, the counts, which panes are open. */
 	browserState(): unknown;
-	/** Opens and folds the Browser's panes and selects a row by item id. For the pictures of the manual. */
-	browserStage(panes: Record<string, boolean>, select?: string): Promise<unknown>;
+	/** Opens and folds the Browser's panes and selects a row by item id (`menu`: and opens its right-click menu). For the pictures. */
+	browserStage(panes: Record<string, boolean>, select?: string, menu?: boolean): Promise<unknown>;
 	/** Opens or closes the Browser's Filter popup, and returns what the page reports. */
 	browserFilterPopup(open: boolean): Promise<unknown>;
 	/** Hands a message to the Strudel editor's host as if its page had sent it (a pointer coming in, for the drop relay). */
@@ -194,6 +196,40 @@ export interface StrdltnApi {
 	midiSend(port: string, bytes: number[]): Promise<boolean>;
 	/** The remote sample packs seen so far and whether they are in the cache. */
 	packs(): { source: string; files: number; complete: boolean; note?: string }[];
+	/**
+	 * Sound hot-swap (UX-4). `hotSwap` locks: at `offset` (of the `\n` text) of the song `uri`, or at the cursor of the
+	 * song in front, as `strdltn.hotSwap` does. Every call returns `hotSwapState()`: `active`, `kind` ('sound' | 'bank'),
+	 * `label`, `word`, `bank`, `original` ({word, bank}), `candidates` (count), `index`, `current` (item id), `line`
+	 * (the text of the token's line now), `steps`, `undoDepth` (Undo steps of Music Controls for the song).
+	 */
+	hotSwap(uri?: vscode.Uri, offset?: number): Promise<ReturnType<HotSwap['state']>>;
+	/** Up (-1) or Down (+1), as the keys in the Browser; waits for the edit. */
+	hotSwapStep(delta: number): Promise<ReturnType<HotSwap['state']>>;
+	/** Enter (`keep` true) or Escape. */
+	hotSwapEnd(keep: boolean): Promise<ReturnType<HotSwap['state']>>;
+	hotSwapState(): ReturnType<HotSwap['state']>;
+	/** `strdltn.newTrack` without the inline rename: the new file's `uri`, Browser `path` and item `id`, and its `text`. */
+	newTrack(group?: string): Promise<{ uri: string; path?: string; id?: string; text: string } | undefined>;
+	/** Renames a song or snippet row (`id`, as `song:<path>`) to `name` (`.strudel` added): the new `uri` and `path`, or `error`. */
+	songRename(id: string, name: string): Promise<{ uri: string; path?: string } | { error: string }>;
+	/** Deletes a song or snippet row without asking (to the trash where there is one). */
+	songDelete(id: string): Promise<boolean>;
+	/** The Places of `strdltn.browser.folders` as the Browser found them: `label`, `uri`, `setting`. */
+	songPlaces(): { label: string; uri: string; setting: string }[];
+	/**
+	 * A parameter of the first running copy of firmware `id` (by index, id or name), as the Devices view last got it:
+	 * `key`, `engine`, `index`, `value` (from the last frame; frames come while a panel draws), `midiIn` (MIDI messages
+	 * routed to the copy by `.midi("vibefm1:<id>")`).
+	 */
+	firmwareParam(id: string, param: string | number): ReturnType<DevicesView['param']>;
+	/** "Insert slider" on a knob of that parameter, at `value`: the constant's `name` and the part's `line` after, or `error`. */
+	firmwareInsertSlider(id: string, param: string | number, value: number): Promise<{ name: string; line: string } | { error: string }>;
+	/** What firmwares read from and wrote to `.strdltn/firmware-store/` in this session: `reads` ({id, files}), `writes` ({id, name, bytes}). */
+	firmwareStore(): { reads: { id: string; files: string[] }[]; writes: { id: string; name: string; bytes: number | null }[] };
+	/** What the global firmware cache holds: `files`, `bytes`. */
+	firmwareCacheUsage(): Promise<{ files: number; bytes: number }>;
+	/** `strdltn.clearFirmwareCache` without its confirmation: `before`, `after` ({files, bytes}), and the parts `kept`. */
+	firmwareCacheClear(): Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }>;
 	previewSounds(): boolean;
 	identity: string;
 }
@@ -214,6 +250,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const snippets = new SnippetLibrary();
 	const visuals = new VisualsView();
 	const songs = new SongList();
+	context.subscriptions.push(songs);
+	const firmwareStore = new FirmwareStore(output);
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
 		playing: () => [...sessions].some((s) => s.started),
@@ -235,6 +273,15 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		previewMidi: (portHint, durationMs) => midi.previewNote(portHint, durationMs),
 		wantFirmware: () => market.want(),
 		openGallery: (tab) => gallery.open(tab),
+		hotSwap: async (message) => {
+			if (message.type === 'hotSwap') return void (await hotSwapAtCursor());
+			if (message.type === 'hotSwapStep') return hotSwap.step(message.delta);
+			if (message.type === 'hotSwapPick') return hotSwap.pick(message.id);
+			return hotSwap.end(message.keep);
+		},
+		stopSong: (uri) => {
+			for (const session of sessions) if (session.document.uri.toString() === uri.toString() && session.started) session.stop();
+		},
 	});
 	const market = new FirmwareMarket(context, firmwareLibrary, browser, output);
 	context.subscriptions.push(market);
@@ -373,7 +420,27 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
 	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
 	// waits an answer for. A new page asks for frames again.
-	const devices = new DevicesView(context, output, (text) => insertText(text));
+	const devices = new DevicesView(context, output, (text) => insertText(text), evaluateIfPlaying);
+	const hotSwap = new HotSwap(output, {
+		items: () => browser.all(),
+		evaluate: evaluateIfPlaying,
+		undoGroup: (document, on) => mixer.undoGroup(document, on),
+		undoDepth: (document) => mixer.undoDepth(document),
+		show: (view) => void browser.setHotSwap(view),
+	});
+	/** Locks the hot-swap at the cursor of the song the user works in, picked as an insert picks it. */
+	const hotSwapAtCursor = async (): Promise<boolean> => {
+		const native = vscode.window.activeTextEditor;
+		const strudel = activeEditorSession() ?? (isStrudel(native) ? undefined : lastSession('editor'));
+		if (strudel) {
+			const offset = await strudel.askCursor();
+			if (offset !== undefined) return hotSwap.start(strudel.document, offset);
+		}
+		const editor = isStrudel(native) ? native : vscode.window.visibleTextEditors.find(isStrudel);
+		if (editor) return hotSwap.start(editor.document, lf(editor.document.getText(new vscode.Range(new vscode.Position(0, 0), editor.selection.active))).length);
+		void vscode.window.showInformationMessage('strdltn: open a .strudel song and put the cursor on a sound to hot-swap it.');
+		return false;
+	};
 	const mixerPlace = new Place(mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
 	/** Answers of the engines to `clipQuery`, by id. */
 	const clipAnswers = new Map<number, (haps: ClipHap[] | undefined) => void>();
@@ -514,6 +581,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onDrop: (document, offset, info) => dropOntoDocument(document, offset, info),
 		onPointerEnter: (document, offset) => browser.pointerEntered(() => void dropOntoDocument(document, offset, {})),
 		onWantEmuWasm: () => market.emuWasmFile().catch(() => undefined),
+		onFirmwareStoreRead: (session, firmware) => firmwareStore.read(session.document.uri, firmware),
+		onFirmwareStore: (session, firmware, name, data) => void firmwareStore.write(session.document.uri, firmware, name, data),
 		onDevices: (session, list) => devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => devices.frame(session, key, px, values),
 		onAudio: async (session, kind, wav, info) => {
@@ -717,6 +786,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			if (session?.started) return session.stop();
 			return vscode.commands.executeCommand('strdltn.play');
 		}),
+		vscode.commands.registerCommand('strdltn.hotSwap', () => hotSwapAtCursor()),
+		vscode.commands.registerCommand('strdltn.newTrack', (arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
+		vscode.commands.registerCommand('strdltn.clearFirmwareCache', () => clearFirmwareCache(true)),
 		vscode.commands.registerCommand('strdltn.showPackCache', showPackCache),
 		vscode.commands.registerCommand('strdltn.clearPackCache', clearPackCache),
 		vscode.commands.registerCommand('strdltn.openStage', () => stageForActiveTextEditor()),
@@ -936,6 +1008,36 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		if (answer !== 'Delete') return;
 		await packs.clear(workspaceUris());
 		void vscode.window.showInformationMessage(`Sample pack cache deleted: ${formatBytes(usage.bytes)}.`);
+	}
+
+	/**
+	 * Empties the global firmware cache (the hub downloads, the pictures, the fm1-live runner, the flash files) after a
+	 * confirmation. Firmwares installed in a project and the copies of `.strdltn/cache/firmware/` stay. fm1-live stops
+	 * first, so its runner can be deleted on Windows.
+	 */
+	async function clearFirmwareCache(ask: boolean): Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }> {
+		const before = await market.previews.usage();
+		if (!before.files) {
+			if (ask) void vscode.window.showInformationMessage('The firmware cache is empty.');
+			return { before, after: before, kept: [] };
+		}
+		if (ask) {
+			const answer = await vscode.window.showWarningMessage(
+				'Delete the firmware cache?',
+				{
+					modal: true,
+					detail: `${formatBytes(before.bytes)} in ${before.files} files: firmwares downloaded from the repositories, their pictures, the fm1-live runner and the flash files, in the extension's global storage. Firmwares installed in a project (firmware/) and the copies in .strdltn/cache/firmware/ stay. What is deleted is downloaded again when it is needed.`,
+				},
+				'Delete',
+			);
+			if (answer !== 'Delete') return { before, after: before, kept: [] };
+		}
+		nativeFm1.stopAll();
+		const { kept } = await market.clearCache();
+		const after = await market.previews.usage();
+		output.appendLine(`firmware cache: ${formatBytes(before.bytes)} deleted${kept.length ? `, kept ${kept.join(', ')}` : ''}`);
+		if (ask) void vscode.window.showInformationMessage(`Firmware cache deleted: ${formatBytes(before.bytes - after.bytes)}.${kept.length ? ` Not deleted: ${kept.join(', ')}.` : ''}`);
+		return { before, after, kept };
 	}
 
 	/** Converts a VS Code line/character position into a `\n`-normalized character offset. */
@@ -1393,8 +1495,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		browserMessage: (message) => browser.handle(message),
 		browserState: () => browser.state(),
-		browserStage: async (panes, select) => {
-			browser.stage({ panes, select });
+		browserStage: async (panes, select, menu) => {
+			browser.stage({ panes, select, menu });
 			await new Promise((resolve) => setTimeout(resolve, 600));
 			return browser.state();
 		},
@@ -1496,6 +1598,40 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return { floating: mixerPlace.floating, pages: mixer.pages };
 		},
 		packs: () => packs.list(),
+		hotSwap: async (uri, offset) => {
+			if (uri && offset !== undefined) await hotSwap.start(await vscode.workspace.openTextDocument(uri), offset);
+			else await hotSwapAtCursor();
+			return hotSwap.state();
+		},
+		hotSwapStep: async (delta) => {
+			await hotSwap.step(delta);
+			return hotSwap.state();
+		},
+		hotSwapEnd: async (keep) => {
+			await hotSwap.end(keep);
+			return hotSwap.state();
+		},
+		hotSwapState: () => hotSwap.state(),
+		newTrack: async (group) => {
+			const made = await browser.newTrack(group, false);
+			if (!made) return undefined;
+			return { uri: made.uri.toString(), path: made.path, id: made.id, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(made.uri)) };
+		},
+		songRename: async (id, name) => {
+			const result = await browser.renameFile(id, name);
+			return 'error' in result ? result : { uri: result.uri.toString(), path: result.path };
+		},
+		songDelete: (id) => browser.deleteFile(id, false),
+		songPlaces: () => songs.places().map((place) => ({ label: place.label, uri: place.uri.toString(), setting: place.setting })),
+		firmwareParam: (id, param) => devices.param(id, param),
+		firmwareInsertSlider: async (id, param, value) => {
+			const found = devices.param(id, param);
+			if (!found || found.index < 0) return { error: 'no such device or parameter' };
+			return devices.insertSlider(found.engine, found.key, found.index, value);
+		},
+		firmwareStore: () => ({ reads: [...firmwareStore.reads], writes: [...firmwareStore.writes] }),
+		firmwareCacheUsage: () => market.previews.usage(),
+		firmwareCacheClear: () => clearFirmwareCache(false),
 		previewSounds: () => context.globalState.get('strdltn.previewSounds', true),
 	};
 }

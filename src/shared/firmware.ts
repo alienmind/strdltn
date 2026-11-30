@@ -507,3 +507,23 @@ export function firmwareLoadEdit(text: string, url: string): { offset: number; t
 	if (offset > text.length) return { offset: text.length, text: `\n${line}` };
 	return { offset, text: line };
 }
+
+/**
+ * The file on disk for a name a firmware stores with `vibe_host_store` (`settings`, `psnd3`): the name with every
+ * character but letters, digits, `.`, `_` and `-` written as `%XX`, so no name can reach outside its folder
+ * (`..`, `/`). A name that is only dots is encoded whole.
+ */
+export function storeFileName(name: string): string {
+	const encoded = [...new TextEncoder().encode(name)].map((byte) => (/[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`)).join('');
+	return /^\.+$/.test(encoded) ? encoded.replace(/\./g, '%2E') : encoded;
+}
+
+/** The stored name of a file `storeFileName` wrote, or undefined for a file it would not write. */
+export function storeNameOf(file: string): string | undefined {
+	try {
+		const name = decodeURIComponent(file);
+		return storeFileName(name) === file ? name : undefined;
+	} catch {
+		return undefined;
+	}
+}

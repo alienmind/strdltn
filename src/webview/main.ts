@@ -93,6 +93,26 @@ function requestEmuWasm(): Promise<string | undefined> {
 	});
 }
 
+/** Answers of the host to `firmwareStoreRead`, by id. */
+const storeWaiters = new Map<number, (files: Record<string, Uint8Array>) => void>();
+let storeAsks = 0;
+/** The files a firmware stored before. Without an answer in 3 s (no workspace folder), it starts with none. */
+function readFirmwareStore(firmware: string): Promise<Record<string, Uint8Array>> {
+	const id = ++storeAsks;
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => {
+			storeWaiters.delete(id);
+			resolve({});
+		}, 3000);
+		storeWaiters.set(id, (files) => {
+			clearTimeout(timer);
+			storeWaiters.delete(id);
+			resolve(files);
+		});
+		post({ type: 'firmwareStoreRead', id, firmware });
+	});
+}
+
 window.addEventListener('error', (event) => log('error', `${event.message} (${event.filename}:${event.lineno})`));
 window.addEventListener('unhandledrejection', (event) => log('error', `unhandled rejection: ${event.reason?.message ?? event.reason}`));
 // Upstream reports everything (sample loading, eval errors) through this event.
@@ -210,6 +230,12 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'launch':
 			launchSection(message.section);
 			break;
+		case 'askCursor':
+			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });
+			break;
+		case 'firmwareStoreFiles':
+			storeWaiters.get(message.id)?.(message.files);
+			break;
 		case 'clipAtCursor': {
 			if (!mirror || mode !== 'editor') break;
 			const model = readChains(mirror.editor.state.doc.toString());
@@ -271,6 +297,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		devices: (devices) => post({ type: 'devices', devices }),
 		meter: meterInput,
 		frame: (key, px, values) => post({ type: 'frame', key, px, values }),
+		storeFiles: readFirmwareStore,
+		store: (firmware, name, data) => post({ type: 'firmwareStore', firmware, name, data }),
 	});
 	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput, cps: () => mirror?.repl?.scheduler?.cps ?? 0.5 });
 

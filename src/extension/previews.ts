@@ -255,6 +255,56 @@ export class FirmwarePreviews implements vscode.Disposable {
 		});
 	}
 
+	/** The parts of the global firmware cache that `clear` empties: downloads, pictures, the fm1-live runner, flash files. */
+	static readonly CACHE_PARTS = ['files', 'pictures', 'native', 'flash'];
+
+	/** How much the global firmware cache holds: files and bytes, over CACHE_PARTS. */
+	async usage(): Promise<{ files: number; bytes: number }> {
+		const total = { files: 0, bytes: 0 };
+		const walk = async (folder: vscode.Uri): Promise<void> => {
+			let entries: [string, vscode.FileType][] = [];
+			try {
+				entries = await vscode.workspace.fs.readDirectory(folder);
+			} catch {
+				return;
+			}
+			for (const [name, type] of entries) {
+				const uri = vscode.Uri.joinPath(folder, name);
+				if (type & vscode.FileType.Directory) await walk(uri);
+				else {
+					total.files++;
+					total.bytes += (await vscode.workspace.fs.stat(uri).then((s) => s.size, () => 0)) ?? 0;
+				}
+			}
+		};
+		for (const part of FirmwarePreviews.CACHE_PARTS) await walk(vscode.Uri.joinPath(this.root, part));
+		return total;
+	}
+
+	/**
+	 * Empties the global firmware cache: the hub downloads, the pictures, the fm1-live runner and the flash files. The
+	 * hub's lists (`repos/`) stay, so FM-1 Synths still lists the firmwares offline; everything else comes again when it
+	 * is needed. A part that cannot go (the runner while fm1-live runs, on Windows) is named in `kept`.
+	 */
+	async clear(): Promise<{ kept: string[] }> {
+		const kept: string[] = [];
+		for (const part of FirmwarePreviews.CACHE_PARTS) {
+			const uri = vscode.Uri.joinPath(this.root, part);
+			if (!(await exists(uri))) continue;
+			try {
+				await vscode.workspace.fs.delete(uri, { recursive: true, useTrash: false });
+			} catch (error) {
+				kept.push(`${part} (${(error as Error).message})`);
+			}
+		}
+		this.images.clear();
+		this.queued.clear();
+		this.keyItems.clear();
+		this.downloads.clear();
+		this.changed.fire();
+		return { kept };
+	}
+
 	dispose(): void {
 		clearTimeout(this.timer);
 		this.changed.dispose();

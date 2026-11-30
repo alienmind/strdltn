@@ -114,6 +114,19 @@
 				"title": "strdltn: Clear sample pack cache"
 			},
 			{
+				"command": "strdltn.clearFirmwareCache",
+				"title": "strdltn: Clear firmware cache"
+			},
+			{
+				"command": "strdltn.hotSwap",
+				"title": "strdltn: Hot-swap the sound under the cursor"
+			},
+			{
+				"command": "strdltn.newTrack",
+				"title": "strdltn: New Track",
+				"icon": "$(add)"
+			},
+			{
 				"command": "strdltn.knobLearn",
 				"title": "strdltn: Map a MIDI knob to the slider at the cursor"
 			},
@@ -299,6 +312,11 @@
 					"group": "navigation@2"
 				},
 				{
+					"command": "strdltn.newTrack",
+					"when": "view == strdltn.browser",
+					"group": "navigation@0"
+				},
+				{
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@1"
@@ -390,6 +408,12 @@
 				"key": "ctrl+.",
 				"mac": "cmd+.",
 				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel"
+			},
+			{
+				"command": "strdltn.hotSwap",
+				"key": "ctrl+alt+h",
+				"mac": "cmd+alt+h",
+				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel && editorTextFocus"
 			},
 			{
 				"command": "strdltn.knobLearn",
@@ -503,6 +527,14 @@
 					"type": "string",
 					"default": "lib",
 					"description": "Workspace folder that holds reusable Strudel snippets."
+				},
+				"strdltn.browser.folders": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"description": "More folders whose .strudel songs show in the Browser's Songs category, each as a Place under its folder name. A path is relative to the first workspace folder, or absolute (D:/Music/strudel, ~/strudel)."
 				},
 				"strdltn.editor.theme": {
 					"type": "string",

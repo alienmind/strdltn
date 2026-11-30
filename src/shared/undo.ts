@@ -24,6 +24,8 @@ export class UndoStack {
 	private entries: string[] = [];
 	private index = -1;
 	private lastEditAt = 0;
+	/** Where a group of edits started (a hot-swap): every edit until `endGroup` is one stop, and back to here is none. */
+	private group?: number;
 	private readonly limit: number;
 	private readonly coalesceMs: number;
 
@@ -59,6 +61,21 @@ export class UndoStack {
 			return true;
 		}
 		const now = options?.now ?? Date.now();
+		if (this.group !== undefined && !options?.reason) {
+			// Back to where the group started: the group leaves nothing behind.
+			if (text === this.entries[this.group]) {
+				this.entries.splice(this.group + 1);
+				this.index = this.group;
+				return true;
+			}
+			if (this.index === this.group) {
+				this.entries.splice(this.index + 1);
+				this.entries.push(text);
+				this.index = this.entries.length - 1;
+			} else this.entries[this.index] = text;
+			this.lastEditAt = 0;
+			return true;
+		}
 		if (
 			this.index > 0 &&
 			this.index === this.entries.length - 1 &&
@@ -77,6 +94,21 @@ export class UndoStack {
 		this.index = this.entries.length - 1;
 		this.lastEditAt = now;
 		return true;
+	}
+
+	/** Starts a group: the edits until `endGroup` make one undo stop, and an edit back to the text now makes none. */
+	beginGroup(): void {
+		if (this.entries.length) this.group = this.index;
+	}
+
+	endGroup(): void {
+		this.group = undefined;
+		this.lastEditAt = 0;
+	}
+
+	/** How many undo steps there are. For the integration test. */
+	depth(): number {
+		return Math.max(0, this.index);
 	}
 
 	canUndo(): boolean {

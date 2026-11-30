@@ -66,7 +66,22 @@ export type ToBrowser =
 	/** The filter changed in another view, or by a command. `open` opens headings in Results, for the integration test. */
 	| { type: 'filter'; filter: BrowserFilterState; show?: boolean }
 	/** For the pictures of the manual: opens and folds panes, and selects one row so the details show it. */
-	| { type: 'stage'; panes?: Partial<BrowserPanes>; select?: string; filterOpen?: boolean };
+	| { type: 'stage'; panes?: Partial<BrowserPanes>; select?: string; filterOpen?: boolean; menu?: boolean }
+	/**
+	 * A sound hot-swap is locked (`swap`) or ended (undefined). Contents shows `ids` in that order with `current` picked,
+	 * under a badge with the name the swap started from; Up and Down step, Enter keeps, Escape reverts.
+	 */
+	| { type: 'hotSwap'; swap?: HotSwapState }
+	/** Starts the inline rename of a row (a new track starts in it). */
+	| { type: 'rename'; id: string };
+
+/** What the Browser shows while a sound hot-swap is locked. */
+export interface HotSwapState {
+	kind: 'sound' | 'bank';
+	label: string;
+	ids: string[];
+	current?: string;
+}
 
 export type FromBrowser =
 	| { type: 'ready' }
@@ -116,4 +131,22 @@ export type FromBrowser =
 	/** "User manual (PDF)": the PDF of the latest release, in the user's browser. */
 	| { type: 'openManual' }
 	/** Expands Synths / FM-1 Synths into the full-screen editor-area Synths Gallery tab (UX-10). */
-	| { type: 'openGallery'; tab?: GalleryTab };
+	| { type: 'openGallery'; tab?: GalleryTab }
+	/** The Hot-swap button: lock to the sound under the cursor of the song in front (`strdltn.hotSwap`). */
+	| { type: 'hotSwap' }
+	/** Up (-1) or Down (+1) while a hot-swap is locked. */
+	| { type: 'hotSwapStep'; delta: number }
+	/** A click on a row of the hot-swap list. */
+	| { type: 'hotSwapPick'; id: string }
+	/** Enter keeps the sound, Escape puts the original back. */
+	| { type: 'hotSwapEnd'; keep: boolean }
+	/** `+` of Songs: a new track in the folder `group` of Songs (the workspace root without one). */
+	| { type: 'newTrack'; group?: string }
+	/** The inline rename of a song or snippet row was confirmed. `name` is what was typed; `.strudel` is added. */
+	| { type: 'rename'; id: string; name: string }
+	/** Delete of a song or snippet: asks first, stops the song if it plays, moves the file to the trash. */
+	| { type: 'delete'; id: string }
+	/** Reveal a song or snippet in VS Code's Explorer, or (`os`) in the system's file manager. */
+	| { type: 'reveal'; id: string; os: boolean }
+	/** Copies the full path of a song or snippet file. */
+	| { type: 'copyPath'; id: string };

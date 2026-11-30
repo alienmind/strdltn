@@ -22,6 +22,8 @@ export interface DeviceInfo {
 	id: string;
 	orbit: number;
 	params: DeviceParam[];
+	/** MIDI messages that reached this copy from `.midi("vibefm1:<id>")`, counted since it started. */
+	midiIn?: number;
 }
 
 /** What the view asks of a device. Routed to the engine that runs it. */
@@ -64,5 +66,10 @@ export type FromDevices =
 	| { type: 'copyText'; text: string }
 	/** Inserts a `.vp(id, slider(...))` snippet into the active editor from a knob context menu. */
 	| { type: 'insertText'; text: string }
+	/**
+	 * "Insert slider" on a knob: `const <NAME> = slider(...)` above the part that plays the device, and
+	 * `.vp("<id>", <NAME>)` on it, in one undo step.
+	 */
+	| { type: 'insertSlider'; engine: string; key: string; index: number; value: number }
 	| { type: 'state'; panels: { key: string; open: boolean; frames: number; where: string; color?: string }[] }
 	| { type: 'log'; message: string };

@@ -340,9 +340,9 @@ export class Session {
 		if (this.ready) this.post({ type: 'tutorialVerify' });
 	}
 
-	/** Part `chain` (its engine label) loops `section` from the next bar line, or stops there: a cell of the Session grid. */
-	launchClip(chain: string, section: number | undefined): void {
-		if (this.ready) this.post({ type: 'launchClip', chain, ...(section === undefined ? {} : { section }) });
+	/** A cell of the Session grid: a part (its engine label) loops a section or a clip from the next bar line, or stops there. */
+	launchClip(launch: Omit<Extract<ToWebview, { type: 'launchClip' }>, 'type'>): void {
+		if (this.ready) this.post({ type: 'launchClip', ...launch });
 	}
 
 	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */

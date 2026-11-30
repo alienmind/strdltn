@@ -9,7 +9,7 @@ import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
 import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
-import type { ClipLaunchView } from './clipLaunch';
+import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -128,8 +128,12 @@ export type ToWebview =
 	| { type: 'seek'; cycle: number }
 	/** A scene of the Session grid: jump to the start of section `section` at the next bar line. Answered with `jump`. */
 	| { type: 'launch'; section: number }
-	/** One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). */
-	| { type: 'launchClip'; chain: string; section?: number }
+	/**
+	 * One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (nothing given).
+	 * A clip `clip` of a part in clip form loops its run `span` of the song, or plays from `solo`, code evaluated beside
+	 * the song when the clip has no run.
+	 */
+	| ({ type: 'launchClip' } & ClipLaunch)
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
 	| { type: 'activity'; on: boolean }
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */

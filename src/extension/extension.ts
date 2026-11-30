@@ -346,9 +346,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	browser.setTutorial(tutorial.items());
 	/** The part under the cursor of the song in front, in either editor. */
 	/** The editor of a part over the Devices view, with the part's Rack under it. */
-	const openClip = (document: vscode.TextDocument, chain: number, from?: number) => {
+	const openClip = (document: vscode.TextDocument, chain: number, from?: number, clip?: string) => {
 		rack.select(document, chain);
-		return clips.open(document, chain, from);
+		return clips.open(document, chain, from, clip);
 	};
 	const openClipAtCursor = () => {
 		const native = vscode.window.activeTextEditor;
@@ -374,13 +374,14 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			session?.launch(section);
 			return !!session;
 		},
-		launchClip: (document, chain, section) => {
+		launchClip: (document, launch) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready && s.started);
-			session?.launchClip(chain, section);
+			session?.launchClip(launch);
 			return !!session;
 		},
 		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
-		openClip: (document, chain, bar) => void openClip(document, chain, bar),
+		openClip: (document, chain, bar, clip) => void openClip(document, chain, bar, clip),
+		evaluate: evaluateIfPlaying,
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
 		play: (document) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);

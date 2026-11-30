@@ -3,7 +3,11 @@
 // is not written. The engine keeps, per part, a timeline of segments and answers each query of the part's pattern
 // from it (src/webview/main.ts, `launchable`). The time arithmetic is here, without Strudel, so it can be tested.
 
-export type ClipMode = { kind: 'song' } | { kind: 'stop' } | { kind: 'loop'; start: number; length: number };
+/**
+ * `alt`: another pattern of the part plays from the segment's start, from its own cycle 0 (a clip of a part in clip form
+ * that has no run in the song, src/shared/clipEdit.ts `soloClipCode`); the engine keeps the pattern by `id`.
+ */
+export type ClipMode = { kind: 'song' } | { kind: 'stop' } | { kind: 'loop'; start: number; length: number } | { kind: 'alt'; id: number };
 
 /** From cycle `from` on (until the next segment), the part plays as `mode` says. */
 export interface ClipSegment {
@@ -11,11 +15,15 @@ export interface ClipSegment {
 	mode: ClipMode;
 }
 
-/** A stretch of a query: silent when `offset` is undefined, else the part's pattern played `offset` cycles early. */
+/**
+ * A stretch of a query: silent when `offset` is undefined, else the part's pattern played `offset` cycles early, or the
+ * pattern `alt` of an `alt` segment.
+ */
 export interface ClipPiece {
 	begin: number;
 	end: number;
 	offset?: number;
+	alt?: number;
 }
 
 /**
@@ -34,6 +42,7 @@ export function clipPieces(segments: readonly ClipSegment[], begin: number, end:
 		const mode = segment.mode;
 		if (mode.kind === 'song') pieces.push({ begin: from, end: to, offset: 0 });
 		else if (mode.kind === 'stop') pieces.push({ begin: from, end: to });
+		else if (mode.kind === 'alt') pieces.push({ begin: from, end: to, offset: -segment.from, alt: mode.id });
 		else pieces.push(...loopPieces(segment.from, mode, from, to));
 	});
 	return pieces;
@@ -66,10 +75,25 @@ export interface ClipLaunchView {
 	chain: string;
 	at: number;
 	section?: number;
+	/** A part in clip form: the clip launched. */
+	clip?: string;
 }
 
 /** What a part does at cycle `t`: the mode of the segment that holds it, `song` before any. */
 export function modeAt(segments: readonly ClipSegment[], t: number): ClipMode {
 	const segment = segments.findLast((s) => s.from <= t);
 	return segment ? segment.mode : { kind: 'song' };
+}
+
+/**
+ * A launch of one cell of the Session grid, as the host sends it to the engine: part `chain` (its engine label) loops
+ * section `section`, or a clip `clip` of a part in clip form loops its run `span` of the song or plays from `solo`, code
+ * evaluated beside the song when the clip has no run. Nothing given: the part stops at the next bar line.
+ */
+export interface ClipLaunch {
+	chain: string;
+	section?: number;
+	clip?: string;
+	span?: { start: number; length: number };
+	solo?: string;
 }

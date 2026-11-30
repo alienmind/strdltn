@@ -72,6 +72,8 @@ interface ClipTab {
 	document: vscode.TextDocument;
 	/** The part's label when the tab opened; found again without its mute and solo marks (`laneKey`). */
 	label: string;
+	/** A part in clip form (src/shared/partClips.ts): the clip the tab edits. */
+	clip?: string;
 	from: number;
 	cycles?: number;
 	played?: PlayedNote[];
@@ -128,10 +130,13 @@ export class ClipEditors {
 		);
 	}
 
-	/** Opens the clip of chain `chain` (an index of `readChains`), or brings its tab to the front. `from`: the first cycle shown. */
-	open(document: vscode.TextDocument, chain: number, from = 0): boolean {
+	/**
+	 * Opens the clip of chain `chain` (an index of `readChains`), or brings its tab to the front. `from`: the first cycle
+	 * shown. `clip`: which clip of a part in clip form, else its first.
+	 */
+	open(document: vscode.TextDocument, chain: number, from = 0, clip?: string): boolean {
 		const text = lf(document.getText());
-		const source = readClipSource(text, chain);
+		const source = readClipSource(text, chain, clip);
 		if (!source) {
 			void vscode.window.showInformationMessage('strdltn: this part plays no notes or drums a clip editor can show.');
 			return false;
@@ -139,8 +144,9 @@ export class ClipEditors {
 		const key = laneKey(source.label);
 		const existing = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === key);
 		if (existing) {
-			if (from !== existing.from) {
+			if (from !== existing.from || source.clip !== existing.clip) {
 				existing.from = from;
+				existing.clip = source.clip;
 				void this.refresh(existing);
 			}
 			existing.surface.reveal();
@@ -148,7 +154,7 @@ export class ClipEditors {
 		}
 		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
 		const surface = this.actions.surface(source.label || source.name);
-		const tab: ClipTab = { surface, document, label: source.label, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
+		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
 		this.tabs.add(tab);
 		surface.onMessage((message) => void this.handle(tab, message));
 		surface.onClose(() => {
@@ -541,7 +547,7 @@ export class ClipEditors {
 		let index = model.chains.findIndex((c) => c.label === tab.label);
 		if (index < 0) index = model.chains.findIndex((c) => laneKey(c.label) === laneKey(tab.label));
 		if (index < 0) return undefined;
-		const read = readClipSource(text, index);
+		const read = readClipSource(text, index, tab.clip);
 		if (!read) return undefined;
 		const source = withSongScale(text, read);
 		// A part renamed `$kick` -> `_$kick` by its M button keeps its tab.

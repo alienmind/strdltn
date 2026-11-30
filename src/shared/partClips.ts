@@ -170,15 +170,24 @@ export function nextKey(taken: readonly string[]): string {
 
 /** What part `chain` is: in clip form, one plain string that can become one, or something the editing leaves alone. */
 export function partForm(code: string, chain: number): PartForm {
+	return partForms(code)[chain] ?? { form: 'other', reason: 'no such part, or the code does not parse right now' };
+}
+
+/** `partForm` of every part, reading the code once: empty when it does not parse. */
+export function partForms(code: string): PartForm[] {
 	let program: Node;
-	let statement: Node | undefined;
+	let statements: Node[];
 	try {
 		program = parseSong(code);
-		statement = chainStatements(code)[chain];
+		statements = chainStatements(code);
 	} catch {
-		return { form: 'other', reason: 'the code does not parse right now' };
+		return [];
 	}
-	if (!statement) return { form: 'other', reason: 'no such part' };
+	const model = readChains(code);
+	return statements.map((statement, chain) => formOf(code, program, statement, chain, 'error' in model ? 'part' : (model.chains[chain]?.name ?? 'part')));
+}
+
+function formOf(code: string, program: Node, statement: Node, chain: number, name: string): PartForm {
 	const expression = expressionOf(statement);
 	if (arrangedByLists(expression)) return { form: 'other', reason: 'the part is arranged with part(...) lists: edit them in the code' };
 	const calls = spine(expression);
@@ -188,9 +197,7 @@ export function partForm(code: string, chain: number): PartForm {
 	const arg = head.args[0];
 	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
 	const literal = miniOf(code, arg);
-	if (!literal || /^\s*~\s*$/.test(literal.text)) return { form: 'other', reason: `the ${call}s are not one plain string` };
-	const model = readChains(code);
-	const name = 'error' in model ? 'part' : (model.chains[chain]?.name ?? 'part');
+	if (!literal || /^s*~s*$/.test(literal.text)) return { form: 'other', reason: `the ${call}s are not one plain string` };
 	return { form: 'plain', call, literal, arg: { from: arg.start, to: arg.end }, insertAt: commentsAbove(code, statement.start), name };
 }
 

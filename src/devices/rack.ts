@@ -4,23 +4,18 @@
 //
 // A knob on a slider moves the sound at once (`move` on each step, the host sends it the way of a fader). A knob on a
 // plain number changes only the code, when the hand lets go (`end`), as one edit. A modulated value shows a badge and
-// does not turn. The filter curve draws the analytical response of the part's filters (src/shared/filterCurve.ts) over
-// the part's live spectrum, which the engine sends only while the curve can be seen.
+// does not turn. The filter curve (curve.ts) draws over the part's live spectrum, which the engine sends only while the
+// curve can be seen.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
-import { bandDb, curvePoints, type FilterBand, type FilterSlope, type FilterSpec, formants, freqToUnit, ghostSpecs, unitToFreq } from '../shared/filterCurve.ts';
+import type { FilterSlope } from '../shared/filterCurve.ts';
 import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rack.ts';
-import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 import { closeMenu, type MenuEntry, showMenu, showMenuUnder } from '../ui/menu.ts';
+import { FilterCurve } from './curve.ts';
 
 const SECTION_TITLES: Record<RackSection, string> = { pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
 const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
-/** The Q axis of the curve's nodes, bottom to top. */
-const Q_MAX = 24;
-/** The dB axis of the curve. */
-const DB_TOP = 24;
-const DB_BOTTOM = -48;
 /** A plain number written this long after the last wheel notch: one edit for a burst of notches. */
 const WHEEL_PAUSE = 150;
 
@@ -43,18 +38,14 @@ export class RackPanel {
 	private view?: RackView;
 	private folded = false;
 	private knobs: KnobView[] = [];
-	private canvas?: HTMLCanvasElement;
 	private filterCards: RackCard[] = [];
-	/** The filter spec as the hand drags it: the code's until a node moves. */
-	private spec?: FilterSpec;
-	private bins: number[] = [];
+	private curve?: FilterCurve;
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
 	private dragging = false;
 	private later?: RackView;
 	private wheelTimer?: ReturnType<typeof setTimeout>;
 	private pending: RackChange[] = [];
-	private readonly resize = new ResizeObserver(() => this.drawCurve());
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
@@ -95,22 +86,15 @@ export class RackPanel {
 	live(slider: number, value: number): void {
 		if (this.dragging) return;
 		for (const knob of this.knobs) if (knob.param.slider === slider) knob.control.set(value);
-		let moved = false;
 		for (const card of this.filterCards) {
 			const param = card.params.find((p) => p.slider === slider);
-			const band = this.spec?.bands.find((b) => b.type === card.kind);
-			if (!param || !band) continue;
-			if (param.name.endsWith('f')) band.freq = value;
-			else if (param.name.endsWith('q')) band.q = value;
-			moved = true;
+			if (param) this.curve?.moveBand(card, param, value);
 		}
-		if (moved) this.drawCurve();
 	}
 
 	spectrum(bins: number[]): void {
-		this.bins = bins;
+		this.curve?.setBins(bins);
 		this.spectrumFrames++;
-		this.drawCurve();
 		if (this.spectrumFrames === 1 || this.spectrumFrames % 40 === 0) this.changed();
 	}
 
@@ -120,21 +104,21 @@ export class RackPanel {
 	}
 
 	state(): RackPageState {
-		const spec = this.spec;
+		const curve = this.curve?.state();
 		return {
 			part: this.view?.name,
 			cards: (this.view?.cards ?? []).map((c) => ({ id: c.id, title: c.title, bypassed: c.bypassed, knobs: this.knobs.filter((k) => k.card.id === c.id).length })),
-			...(spec && this.canvas ? { curve: { bands: spec.bands.map((b) => ({ type: b.type, freq: b.freq, db: Math.round(bandDb(b, spec.slope, b.freq) * 100) / 100 })), slope: spec.slope } } : {}),
+			...(curve ? { curve } : {}),
 			spectrumFrames: this.spectrumFrames,
-			spectrumNonzero: this.bins.filter((v) => v > 0).length,
+			spectrumNonzero: this.curve?.loudBins ?? 0,
 		};
 	}
 
 	private followSpectrum(): void {
-		const want = !!this.canvas && !this.folded && !this.root.hidden && !document.hidden;
+		const want = !!this.curve && !this.folded && !this.root.hidden && !document.hidden;
 		if (want === this.spectrumWanted) return;
 		this.spectrumWanted = want;
-		if (!want) this.bins = [];
+		if (!want) this.curve?.setBins([]);
 		this.post({ type: 'rackSpectrum', on: want });
 	}
 
@@ -146,14 +130,18 @@ export class RackPanel {
 		this.body.replaceChildren();
 		this.knobs = [];
 		this.filterCards = [];
-		this.canvas = undefined;
-		this.resize.disconnect();
+		this.curve?.dispose();
+		this.curve = undefined;
 		if (!view) return;
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
 		this.root.classList.toggle('folded', this.folded);
 		this.root.classList.toggle('stale', !!view.stale);
+		this.drawHead(view);
+		this.drawCards(view);
+	}
 
+	private drawHead(view: RackView): void {
 		const fold = this.head.appendChild(el('button', 'fold'));
 		fold.title = 'Fold or unfold the Rack';
 		fold.addEventListener('click', () => {
@@ -172,40 +160,35 @@ export class RackPanel {
 		const add = this.head.appendChild(el('button', 'tool rack-add', '+ Add effect'));
 		add.title = 'Append an effect to the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
+	}
 
+	/** The cards by section, an arrow between each, the filter device where the first filter card would stand. */
+	private drawCards(view: RackView): void {
 		const cards = view.cards.filter((c) => !FILTER_KINDS.has(c.kind));
 		this.filterCards = view.cards.filter((c) => FILTER_KINDS.has(c.kind));
-		this.spec = view.filter && { ...view.filter, bands: view.filter.bands.map((b) => ({ ...b })) };
 		let section: RackSection | undefined;
-		let group: HTMLElement | undefined;
-		let first = true;
+		let row: HTMLElement | undefined;
 		const place = (node: HTMLElement, at: RackSection) => {
-			if (at !== section) {
+			const first = !row;
+			if (at !== section || !row) {
 				section = at;
-				group = this.body.appendChild(el('div', `rack-section ${at}`));
+				const group = this.body.appendChild(el('div', `rack-section ${at}`));
 				group.dataset.section = at;
 				group.appendChild(el('div', 'rack-label', SECTION_TITLES[at]));
-				group.appendChild(el('div', 'rack-row'));
+				row = group.appendChild(el('div', 'rack-row'));
 			}
-			const rowEl = group!.lastElementChild as HTMLElement;
-			if (!first) rowEl.appendChild(el('span', 'rack-arrow', '→'));
-			first = false;
-			rowEl.appendChild(node);
+			if (!first) row.appendChild(el('span', 'rack-arrow', '\u2192'));
+			row.appendChild(node);
 		};
-		// The filter device stands where the first filter card would, in the audio section.
-		let filterPlaced = false;
+		let filterPlaced = !this.filterCards.length;
 		for (const card of cards) {
-			if (!filterPlaced && this.filterCards.length && card.section === 'audio' && card.order > 13) {
-				place(this.filterDevice(), 'audio');
-				filterPlaced = true;
-			}
-			if (!filterPlaced && this.filterCards.length && (card.section === 'send' || card.section === 'other')) {
-				place(this.filterDevice(), 'audio');
+			if (!filterPlaced && ((card.section === 'audio' && card.order > 13) || card.section === 'send' || card.section === 'other')) {
+				place(this.filterDevice(view), 'audio');
 				filterPlaced = true;
 			}
 			place(this.card(card), card.section);
 		}
-		if (!filterPlaced && this.filterCards.length) place(this.filterDevice(), 'audio');
+		if (!filterPlaced) place(this.filterDevice(view), 'audio');
 	}
 
 	private card(card: RackCard): HTMLElement {
@@ -290,7 +273,11 @@ export class RackPanel {
 			size: 42,
 			enabled,
 			format: (value) => (param.kind === 'modulated' ? '~ modulated' : shown(value, param)),
-			onInput: (value) => param.kind === 'slider' && send(value, 'move'),
+			onInput: (value) => {
+				if (param.kind === 'slider') send(value, 'move');
+				// A plain number is written on release, but the curve follows the hand now.
+				this.curve?.moveBand(card, param, value);
+			},
 			onChange: (value) => send(value, 'end'),
 			onHold: (held) => {
 				if (held) this.dragging = true;
@@ -325,226 +312,33 @@ export class RackPanel {
 
 	// ---- the filter device ----------------------------------------------------------------
 
-	private filterDevice(): HTMLElement {
+	private filterDevice(view: RackView): HTMLElement {
 		const node = el('div', 'rack-card filter-device');
 		node.dataset.card = 'filter';
 		const head = node.appendChild(el('div', 'card-head'));
 		head.appendChild(el('span', 'title', 'Filter'));
-		const slope = this.spec?.slope ?? '12db';
+		const slope = view.filter?.slope ?? '12db';
 		const pills = head.appendChild(el('span', 'slope-pills'));
 		for (const [value, label] of [['12db', '12dB'], ['24db', '24dB'], ['ladder', 'Ladder']] as [FilterSlope, string][]) {
 			const pill = pills.appendChild(el('button', `pg-pill${slope === value ? ' on' : ''}`, label));
 			pill.title = value === 'ladder' ? ".ftype('ladder'): superdough's ladder worklet. The curve of a ladder is an approximation" : `.ftype('${value}')`;
 			pill.addEventListener('click', () => this.post({ type: 'rackSlope', slope: value }));
 		}
-		const canvas = node.appendChild(el('canvas', 'filter-curve'));
-		canvas.title = 'Drag a node: left and right is the frequency, up and down the Q. Wheel on a node: fine Q. Double-click where there is no filter: add the nearest missing one';
-		this.canvas = canvas;
-		this.curveEvents(canvas);
-		this.resize.observe(canvas);
-		if (slope === 'ladder') node.appendChild(el('div', 'card-note', 'Ladder: the curve is approximate'));
-		const knobs = node.appendChild(el('div', 'filter-bands'));
+		// The knobs on the left, the curve on the right, as an EQ Eight of Live.
+		const body = node.appendChild(el('div', 'filter-body'));
+		const knobs = body.appendChild(el('div', 'filter-bands'));
 		for (const card of this.filterCards) {
 			if (card.kind === 'ftype' && !card.bypassed) continue;
-			const band = knobs.appendChild(this.card(card));
-			band.classList.add('band', card.kind);
+			knobs.appendChild(this.card(card)).classList.add('band', card.kind);
 		}
-		requestAnimationFrame(() => this.drawCurve());
+		const spec = view.filter && { ...view.filter, bands: view.filter.bands.map((b) => ({ ...b })) };
+		this.curve = new FilterCurve(this.filterCards, spec, {
+			post: (message) => this.post(message),
+			hold: () => (this.dragging = true),
+			wheel: (change) => this.wheel(change),
+		});
+		body.appendChild(this.curve.root);
 		return node;
-	}
-
-	/** The node of each band on the canvas: x the frequency, y the Q. */
-	private nodes(width: number, height: number): { band: FilterBand; card: RackCard; x: number; y: number }[] {
-		return (this.spec?.bands ?? []).flatMap((band) => {
-			const card = this.filterCards.find((c) => c.kind === band.type && !c.bypassed);
-			if (!card) return [];
-			return [{ band, card, x: freqToUnit(band.freq) * width, y: height - (Math.max(0, Math.min(Q_MAX, band.q)) / Q_MAX) * height }];
-		});
-	}
-
-	private curveEvents(canvas: HTMLCanvasElement): void {
-		const at = (event: MouseEvent) => {
-			const box = canvas.getBoundingClientRect();
-			return { x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height };
-		};
-		const hit = (event: MouseEvent) => {
-			const p = at(event);
-			return this.nodes(p.width, p.height).find((n) => Math.hypot(n.x - p.x, n.y - p.y) < 10);
-		};
-		const params = (card: RackCard) => {
-			const f = card.params.find((p) => /^(lpf|hpf|bpf)$/.test(p.name));
-			const q = card.params.find((p) => /^(lpq|hpq|bpq)$/.test(p.name));
-			const editable = (p?: RackParam) => !!p && (p.kind === 'slider' || p.kind === 'literal' || p.kind === 'missing');
-			return { f: editable(f) ? f : undefined, q: editable(q) ? q : undefined };
-		};
-		canvas.addEventListener('pointerdown', (event) => {
-			const node = hit(event);
-			if (!node || event.button !== 0) return;
-			event.preventDefault();
-			canvas.setPointerCapture(event.pointerId);
-			this.dragging = true;
-			const { f, q } = params(node.card);
-			const changes = (): RackChange[] => [
-				...(f ? [{ card: node.card.id, param: f.name, value: Math.round(node.band.freq) }] : []),
-				...(q ? [{ card: node.card.id, param: q.name, value: Math.round(node.band.q * 100) / 100 }] : []),
-			];
-			const move = (ev: PointerEvent) => {
-				const p = at(ev);
-				if (f) node.band.freq = unitToFreq(p.x / p.width);
-				if (q) node.band.q = Math.max(node.band.type === 'bandpass' ? 0.1 : 0, Math.min(Q_MAX, ((p.height - p.y) / p.height) * Q_MAX));
-				this.drawCurve();
-				const live = changes().filter((c) => node.card.params.find((p2) => p2.name === c.param)?.kind === 'slider');
-				if (live.length) this.post({ type: 'rackKnob', changes: live, phase: 'move' });
-			};
-			const end = () => {
-				canvas.removeEventListener('pointermove', move);
-				canvas.removeEventListener('pointerup', end);
-				canvas.removeEventListener('pointercancel', end);
-				const all = changes();
-				if (all.length) this.post({ type: 'rackKnob', changes: all, phase: 'end' });
-			};
-			canvas.addEventListener('pointermove', move);
-			canvas.addEventListener('pointerup', end);
-			canvas.addEventListener('pointercancel', end);
-		});
-		canvas.addEventListener(
-			'wheel',
-			(event) => {
-				const node = hit(event);
-				const { q } = node ? params(node.card) : { q: undefined };
-				if (!node || !q) return;
-				event.preventDefault();
-				node.band.q = Math.max(node.band.type === 'bandpass' ? 0.1 : 0, Math.min(Q_MAX, node.band.q + (event.deltaY < 0 ? 0.25 : -0.25)));
-				this.drawCurve();
-				if (q.kind === 'slider') this.post({ type: 'rackKnob', changes: [{ card: node.card.id, param: q.name, value: node.band.q }], phase: 'move' });
-				this.wheel({ card: node.card.id, param: q.name, value: Math.round(node.band.q * 100) / 100 });
-			},
-			{ passive: false },
-		);
-		canvas.addEventListener('dblclick', (event) => {
-			if (hit(event)) return;
-			const p = at(event);
-			const freq = Math.round(unitToFreq(p.x / p.width));
-			const missing = (['highpass', 'bandpass', 'lowpass'] as const).filter((kind) => !this.filterCards.some((c) => c.kind === kind && !c.bypassed));
-			if (!missing.length) return;
-			// The nearest missing filter: a high-pass lives low, a low-pass high, a band-pass in the middle.
-			const home: Record<string, number> = { highpass: 100, bandpass: 1000, lowpass: 5000 };
-			const kind = missing.sort((a, b) => Math.abs(Math.log(freq / home[a])) - Math.abs(Math.log(freq / home[b])))[0];
-			const name = kind === 'highpass' ? 'hpf' : kind === 'bandpass' ? 'bpf' : 'lpf';
-			this.post({ type: 'rackAdd', kind, values: { [name]: freq } });
-		});
-	}
-
-	private drawCurve(): void {
-		const canvas = this.canvas;
-		if (!canvas?.isConnected) return;
-		const width = Math.max(1, canvas.clientWidth);
-		const height = Math.max(1, canvas.clientHeight);
-		fitCanvas(canvas, width, height);
-		const g = cssContext(canvas);
-		g.clearRect(0, 0, width, height);
-		const style = getComputedStyle(canvas);
-		const color = style.color;
-		const grid = style.getPropertyValue('--curve-grid').trim() || 'rgba(128,128,128,.25)';
-		const label = style.getPropertyValue('--curve-label').trim() || 'rgba(128,128,128,.8)';
-		const yOf = (db: number) => ((DB_TOP - Math.max(DB_BOTTOM, Math.min(DB_TOP, db))) / (DB_TOP - DB_BOTTOM)) * height;
-		// Grid: decades and the 0 dB line.
-		g.font = '9px var(--vscode-font-family, sans-serif)';
-		g.lineWidth = 1;
-		for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
-			const x = Math.round(freqToUnit(f) * width) + 0.5;
-			g.strokeStyle = grid;
-			g.beginPath();
-			g.moveTo(x, 0);
-			g.lineTo(x, height);
-			g.stroke();
-			if ([100, 1000, 10000].includes(f)) {
-				g.fillStyle = label;
-				g.fillText(f >= 1000 ? `${f / 1000}k` : String(f), x + 2, height - 3);
-			}
-		}
-		for (const db of [12, 0, -12, -24, -36]) {
-			const y = Math.round(yOf(db)) + 0.5;
-			g.strokeStyle = grid;
-			g.globalAlpha = db === 0 ? 1 : 0.5;
-			g.beginPath();
-			g.moveTo(0, y);
-			g.lineTo(width, y);
-			g.stroke();
-			g.globalAlpha = 1;
-		}
-		// The part's spectrum, as bars under the curve.
-		if (this.bins.length) {
-			g.fillStyle = color;
-			g.globalAlpha = 0.22;
-			const w = width / this.bins.length;
-			this.bins.forEach((v, i) => {
-				const h = (v / 255) * height;
-				g.fillRect(i * w, height - h, Math.max(1, w - 1), h);
-			});
-			g.globalAlpha = 1;
-		}
-		const spec = this.spec;
-		if (!spec) return;
-		// Vowel formants.
-		const marks = formants(spec.vowel);
-		if (marks) {
-			g.strokeStyle = label;
-			g.setLineDash([2, 3]);
-			marks.forEach((f, i) => {
-				const x = freqToUnit(f) * width;
-				g.beginPath();
-				g.moveTo(x, 0);
-				g.lineTo(x, height);
-				g.stroke();
-				g.fillStyle = label;
-				g.fillText(`F${i + 1}`, x + 2, 10);
-			});
-			g.setLineDash([]);
-		}
-		const path = (s: FilterSpec) => {
-			const points = curvePoints(s, Math.max(64, Math.round(width / 2)));
-			g.beginPath();
-			points.forEach((p, i) => {
-				const x = freqToUnit(p.freq) * width;
-				const y = yOf(p.db);
-				if (i) g.lineTo(x, y);
-				else g.moveTo(x, y);
-			});
-		};
-		g.strokeStyle = color;
-		g.lineWidth = 1;
-		g.setLineDash([4, 3]);
-		for (const ghost of ghostSpecs(spec)) {
-			path(ghost);
-			g.stroke();
-		}
-		g.setLineDash([]);
-		if (spec.bands.length) {
-			g.lineWidth = 2;
-			path(spec);
-			g.stroke();
-		}
-		// The nodes: high-pass cyan, band-pass amber, low-pass the track color.
-		const tint: Record<string, string> = {
-			highpass: style.getPropertyValue('--rack-hpf').trim() || color,
-			bandpass: style.getPropertyValue('--rack-bpf').trim() || color,
-			lowpass: color,
-		};
-		for (const node of this.nodes(width, height)) {
-			g.beginPath();
-			g.arc(node.x, node.y, 5, 0, Math.PI * 2);
-			g.fillStyle = tint[node.band.type];
-			g.strokeStyle = style.getPropertyValue('--curve-cap').trim() || '#000';
-			g.lineWidth = 1.5;
-			if (node.band.modulated) {
-				g.strokeStyle = tint[node.band.type];
-				g.stroke();
-			} else {
-				g.fill();
-				g.stroke();
-			}
-		}
 	}
 
 	// ---- menus -------------------------------------------------------------------------

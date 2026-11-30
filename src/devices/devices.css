@@ -266,13 +266,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack-body { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 10px; padding: 6px 8px 8px; overflow: auto; }
 .rack-section { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .rack-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--vscode-descriptionForeground); }
-.rack-row { display: flex; align-items: flex-start; gap: 4px; }
+.rack-row { display: flex; align-items: stretch; gap: 4px; }
 .rack-arrow { align-self: center; color: var(--vscode-descriptionForeground); opacity: .7; font-size: 12px; }
+/* Every card of the Rack has one height, as the devices of a track in Live: a card with more knobs grows sideways. */
+.panel.rack { --rack-card-h: 118px; }
 .rack-card {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+	height: var(--rack-card-h);
 	min-width: 64px;
 	padding: 3px 4px 4px;
 	border-radius: 5px;
@@ -287,7 +290,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack-card.bypassed .knob-arc { stroke: var(--strdltn-neutral-strong); }
 .card-head { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .card-head .title { overflow: hidden; text-overflow: ellipsis; }
-.card-knobs { display: flex; flex-wrap: nowrap; gap: 0; }
+.card-knobs { flex: 1; display: flex; flex-wrap: nowrap; align-items: center; gap: 0; }
 .card-note { font-size: 10px; color: var(--vscode-descriptionForeground); padding: 2px; }
 /* The power LED: lit in the track color while the card plays, dark when its calls are in a comment. */
 .power {
@@ -315,13 +318,24 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	white-space: nowrap;
 }
 
-/* The filter curve (UX-8): the response of the part's filters over its spectrum, with a node per filter. */
-.filter-device { min-width: 300px; }
+/* The filter curve (UX-8): the response of the part's filters over its spectrum, with a node per filter. The band
+   knobs sit on the left of the curve, inside the card's one height. */
+.filter-device { min-width: 0; }
 .slope-pills { display: flex; gap: 3px; margin-left: auto; }
+.filter-body { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.filter-bands { display: flex; gap: 2px; }
+.filter-bands .rack-card { height: auto; gap: 0; padding: 0 2px; border-width: 0 0 0 2px; border-radius: 0; background: none; box-shadow: none; }
+.filter-bands .card-head { font-size: 10px; font-weight: 500; color: var(--vscode-descriptionForeground); }
+.filter-bands .band.highpass { border-color: var(--strdltn-hpf); }
+.filter-bands .band.bandpass { border-color: var(--strdltn-bpf); }
+.filter-bands .band.lowpass { border-color: var(--track-color, var(--strdltn-solo)); }
+.curve-box { position: relative; width: 180px; flex: none; }
 .filter-curve {
+	position: absolute;
+	inset: 0;
 	display: block;
-	width: 300px;
-	height: 120px;
+	width: 100%;
+	height: 100%;
 	border-radius: 3px;
 	color: var(--track-color, var(--strdltn-solo));
 	background: var(--strdltn-surface-recessed);
@@ -334,8 +348,3 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	--rack-hpf: var(--strdltn-hpf);
 	--rack-bpf: var(--strdltn-bpf);
 }
-.filter-bands { display: flex; gap: 4px; flex-wrap: wrap; }
-.filter-bands .rack-card { box-shadow: none; }
-.filter-bands .band.highpass { border-color: color-mix(in srgb, var(--strdltn-hpf) 55%, transparent); }
-.filter-bands .band.bandpass { border-color: color-mix(in srgb, var(--strdltn-bpf) 55%, transparent); }
-.filter-bands .band.lowpass { border-color: color-mix(in srgb, var(--track-color, #3794ff) 55%, transparent); }

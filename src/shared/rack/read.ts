@@ -15,7 +15,7 @@ import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, SOURCE, SOURCE_T
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
 import { filterOf } from './components/lpf.ts';
 import { argParams, paramOf } from './params.ts';
-import { argSpec, KNOWN, rangeFromDoc, text } from './ranges.ts';
+import { argSpec, KNOWN, saysRange, text } from './ranges.ts';
 import { type Bypassed, bypassedOf, type SpineItem, spineOf } from './spine.ts';
 import type { ComponentCard, ParamSpec, Rack, RackAddable, RackCall, RackCard, RackParam, RackSection, Signature } from './types.ts';
 
@@ -128,7 +128,8 @@ class CardReader {
 
 	private source(item: SpineItem, base: Pick<RackCard, 'bypassed' | 'calls'>): void {
 		const spec = SOURCE_TEXT.has(item.name) ? text(item.name) : { ...knobSpec(item.name, this.docs), label: item.name };
-		const params = [paramOf(this.code, this.model, item.name, item.name, spec, item.args[0], item.shift)];
+		// `.voicing()` takes nothing: no control.
+		const params = item.args[0] ? [paramOf(this.code, this.model, item.name, item.name, spec, item.args[0], item.shift)] : [];
 		this.cards.push({ id: `src${this.count.source++}`, kind: item.name, title: item.name, section: 'source', order: 0, ...base, params, bypassable: false });
 	}
 
@@ -177,7 +178,7 @@ function addMissingKnobs(code: string, model: MixerModel, cards: RackCard[]): vo
 
 /**
  * What `+ Add effect` offers: the component cards and placed controls the part does not have, in superdough's order,
- * then the pattern FX, then the documented controls of one number whose range the reference says. With the reference
+ * then the pattern FX, then the documented controls of one number whose range the reference says in words. With the reference
  * loaded, a function it does not document is not offered.
  */
 function addableOf(cards: RackCard[], signatures: Signatures, docs: Map<string, Signature>): RackAddable[] {
@@ -198,6 +199,6 @@ function addableOf(cards: RackCard[], signatures: Signatures, docs: Map<string, 
 /** A documented control of one number, with a range the reference says, that nothing here places already. */
 function offered(s: Signature, docs: Map<string, Signature>): boolean {
 	const param = s.params?.length === 1 ? s.params[0] : undefined;
-	if (s.file !== 'controls.mjs' || !param || !/\bnumber\b/.test(param.type) || !rangeFromDoc(param)) return false;
+	if (s.file !== 'controls.mjs' || !param || !/\bnumber\b/.test(param.type) || !saysRange(param)) return false;
 	return docs.get(s.name) === s && !claimOf(s.name, s) && !PLACES[s.name] && !SOURCE.has(s.name) && !(s.synonyms ?? []).some((n) => SOURCE.has(n));
 }

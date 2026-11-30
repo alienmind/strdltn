@@ -137,11 +137,16 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	scramble: [whole('Pieces', 1, 16, 4)],
 };
 
-/** `between 0 and 1`, `between 1 (for drastic ...) to 16`, `from 0 to 1`, `(0 to 1)`. */
-const BETWEEN = /(?:between|from|\()\s*(-?\d*\.?\d+)\s*(?:\([^)]*\)\s*)?(?:and|to)\s+(-?\d*\.?\d+)/i;
+/** `between 0 and 1`, `between 1 (for drastic ...) to 16`, `from 0 to 1`, `(0 to 1)`, `(0-127)`. */
+const BETWEEN = /(?:between|from|\()\s*(-?\d*\.?\d+)\s*(?:\([^)]*\)\s*)?(?:and|to|-)\s*(-?\d*\.?\d+)/i;
 const HERTZ = /\bhz\b|hertz|frequency|cutoff/i;
 const SECONDS = /\bseconds?\b/i;
 const WHOLE = /number of|how many|\btimes\b|\bsteps\b|\bpulses\b|\bsegments\b|\bindex\b/i;
+
+/** The reference gives the range in words (`between 0 and 1`): what `+ Add effect` asks of a control it offers. */
+export function saysRange(param: Pick<SignatureParam, 'description'>): boolean {
+	return BETWEEN.test(param.description);
+}
 
 /** What the reference's words say of an argument's range, when they say anything we can read. */
 export function rangeFromDoc(param: Pick<SignatureParam, 'name' | 'description'>): Omit<ParamSpec, 'label' | 'def'> | undefined {

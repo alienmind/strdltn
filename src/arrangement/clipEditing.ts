@@ -2,7 +2,8 @@
 // on empty space), a drag moves it (Ctrl: a copy), a drag of its edge makes it longer or shorter, a double click on empty
 // space draws an empty clip of one bar, Delete removes it, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and
 // duplicate. Everything snaps to bars. Each gesture is one `clipEdit` message, written by the host as one edit
-// (src/shared/clipEdit.ts). A part that is not one string or in clip form refuses, with the reason in the toolbar.
+// (src/shared/clipEdit.ts). A part that is not one string or in clip form refuses, with the reason in the toolbar; a
+// press on a clip of a part made by code says it at once, since its clips are drawn but read-only.
 import type { Clip, Lane } from '../shared/arrangement.ts';
 import { songBars } from '../shared/arrangement.ts';
 import type { ClipGesture } from '../shared/clipEdit.ts';
@@ -59,7 +60,7 @@ export class ClipEditor {
 		const spot = { lane, start: clip.start, bars: clip.bars };
 		state.clipPick = spot;
 		state.marker = { lane, bar: clip.start + clip.bars };
-		if (event.button === 0 && this.editable(lane, false)) {
+		if (event.button === 0 && this.editable(lane, !!this.host.state.lanes[lane]?.generated)) {
 			this.drag = { spot, kind: this.edgeOf(clip, x), x0: x, moved: false };
 			this.surface.setPointerCapture(event.pointerId);
 		}
@@ -167,7 +168,8 @@ export class ClipEditor {
 	private editable(lane: number, say = true): boolean {
 		const target: Lane | undefined = this.host.state.lanes[lane];
 		if (target?.form) return true;
-		if (say) this.host.say(`${this.host.state.tracks[lane]?.name ?? 'This part'}: ${target?.reason ?? 'its clips cannot be edited'}`);
+		const why = target?.reason ?? 'its clips cannot be edited';
+		if (say) this.host.say(`${this.host.state.tracks[lane]?.name ?? 'This part'}: ${why}${target?.generated ? '. Its clips are read-only: double click one to go to the code' : ''}`);
 		return false;
 	}
 

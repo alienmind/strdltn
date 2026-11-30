@@ -246,14 +246,15 @@ export class TimelinePane {
 		if (y >= this.height - OVERVIEW) return;
 		const hit = autoAt(state, y, this.height);
 		if (hit) return this.editor.removeAt(hit, x, y);
-		// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar; on empty
-		// space of a part lane it draws an empty clip there.
+		// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar (the code, for a
+		// part made by code); on empty space of a part lane it draws an empty clip there.
 		const index = this.clips.laneAt(y);
 		if (index === undefined) return;
 		const at = (x + state.scrollX) / state.zoom;
-		const clip = state.lanes[index]?.clips.find((c) => at >= c.start && at < c.start + c.bars);
+		const lane = state.lanes[index];
+		const clip = lane?.clips.find((c) => at >= c.start && at < c.start + c.bars);
 		if (!clip) return this.clips.draw(index, x);
-		if (state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start, ...(clip.key ? { clip: clip.key } : {}) });
+		if (state.tracks[index]) this.host.post({ type: 'openClip', chain: index, bar: clip.start, ...(clip.key ? { clip: clip.key } : {}), ...(lane?.generated ? { generated: true } : {}) });
 	}
 
 	private onKey(event: KeyboardEvent): void {

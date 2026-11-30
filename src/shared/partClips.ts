@@ -197,7 +197,8 @@ function formOf(code: string, program: Node, statement: Node, chain: number, nam
 	const arg = head.args[0];
 	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
 	const literal = miniOf(code, arg);
-	if (!literal || /^s*~s*$/.test(literal.text)) return { form: 'other', reason: `the ${call}s are not one plain string` };
+	if (!literal) return { form: 'other', reason: `its ${call}(...) is made by code, not written as one string` };
+	if (/^\s*~\s*$/.test(literal.text)) return { form: 'other', reason: `the ${call}s are not one plain string` };
 	return { form: 'plain', call, literal, arg: { from: arg.start, to: arg.end }, insertAt: commentsAbove(code, statement.start), name };
 }
 

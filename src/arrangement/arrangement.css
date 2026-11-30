@@ -157,6 +157,14 @@
 	}
 	.slot.filled { background: color-mix(in srgb, var(--track-color, #888) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
 	.slot.filled.muted { opacity: .42; }
+	/* The one cell of a part made by code: read-only, so striped like its clips in the timeline, with a lock for the play mark. */
+	.slot.filled.code {
+		background:
+			repeating-linear-gradient(135deg, color-mix(in srgb, var(--track-color, #888) 45%, transparent) 0 1px, transparent 1px 6px),
+			color-mix(in srgb, var(--track-color, #888) 22%, var(--strdltn-surface-raised));
+		color: var(--vscode-foreground);
+	}
+	.slot.code .tri { height: 9px; clip-path: path(evenodd, 'M1.5 4V2.5a2.5 2.5 0 0 1 5 0V4H8v5H0V4zM3 4h2V2.5a1 1 0 0 0-2 0z'); }
 	.slot:not(.filled)::before { content: ''; margin: 0 auto; width: 8px; height: 8px; background: currentColor; opacity: .35; border-radius: 1px; }
 	.slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
 	.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, #3794ff); }

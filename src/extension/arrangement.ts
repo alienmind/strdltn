@@ -20,6 +20,7 @@ import { lf } from '../shared/sync';
 import { setPage } from './surface';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, clipGesture, singleEdit, soloClipCode } from '../shared/clipEdit';
+import { generatedClips } from '../shared/generatedClips';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { applyEdits } from './textEdits';
 
@@ -37,6 +38,8 @@ export interface ArrangementActions {
 	isPlaying(document: vscode.TextDocument): boolean;
 	/** A double click on a clip: its part's clip editor, from the clip's first bar, on clip `clip` of a part in clip form. */
 	openClip(document: vscode.TextDocument, chain: number, bar: number, clip?: string): void;
+	/** Shows the code at `offset` in the song's editor: a double click on a clip of a part made by code. */
+	reveal(document: vscode.TextDocument, offset: number): void;
 	/** Evaluates the song again if it plays, so an edit of its clips is heard. */
 	evaluate(document: vscode.TextDocument): void;
 	/** Starts the song, as Play in Music Controls does. */
@@ -273,8 +276,7 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 				if (this.document) void this.actions.toggleChain(this.document, message.chain, message.button);
 				return;
 			case 'openClip':
-				if (this.document) this.actions.openClip(this.document, message.chain, message.bar, message.clip);
-				return;
+				return this.openClip(message.chain, message.bar, message.clip);
 			case 'automationPoints':
 				if (this.document) void this.actions.automationPoints(this.document, message.key, message.points);
 				return;
@@ -312,6 +314,20 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 			launch = { chain: label, clip, ...(run ? { span: { start: run.start, length: run.bars } } : { solo }) };
 		}
 		if (!this.actions.launchClip(document, launch)) void vscode.window.setStatusBarMessage('strdltn: play the song to launch one clip', 3000);
+	}
+
+	/**
+	 * A double click on a clip: the part's clip editor on it, or, for a part made by code, which no clip editor can edit,
+	 * the part's code.
+	 */
+	private openClip(chain: number, bar: number, clip: string | undefined): void {
+		const document = this.document;
+		if (!document) return;
+		const text = lf(document.getText());
+		if (partForms(text)[chain]?.form !== 'other') return this.actions.openClip(document, chain, bar, clip);
+		const model = readChains(text);
+		const part = 'error' in model ? undefined : model.chains[chain];
+		if (part) this.actions.reveal(document, part.from);
 	}
 
 	/** A gesture on the clips of a part: the new song as one edit (one undo step), then heard if it plays. */
@@ -358,7 +374,8 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 	private lanes(): Lane[] {
 		const report = this.report();
 		const built = report ? buildLanes(report) : [];
-		const forms = partForms(this.document ? lf(this.document.getText()) : '');
+		const text = this.document ? lf(this.document.getText()) : '';
+		const forms = partForms(text);
 		const sections = this.sections();
 		let anonymous = 0;
 		return this.chains.map((chain, index) => {
@@ -371,8 +388,14 @@ export class ArrangementView implements vscode.WebviewViewProvider {
 				const lane = runLane(label, runs, sections, report?.sampled ?? [], report && match(report.chains));
 				return { ...lane, form: 'clips', keys: clips.map((c) => c.key), ...(total !== songBars(sections) ? { mismatch: total } : {}) };
 			}
-			const lane = match(built) ?? { chain: label, clips: [] };
-			return form?.form === 'plain' ? { ...lane, form: 'plain' } : { ...lane, reason: form?.reason ?? 'the code does not parse right now' };
+			const sampled = match(built);
+			if (form?.form === 'other') {
+				// A generated part: where the engine heard it, else where its code says it plays.
+				const clips = sampled ? sampled.clips : generatedClips(text, index, sections, songBars(sections));
+				return { ...(sampled ?? {}), chain: label, clips, generated: true, reason: form.reason };
+			}
+			const lane = sampled ?? { chain: label, clips: [] };
+			return form?.form === 'plain' ? { ...lane, form: 'plain' } : { ...lane, reason: 'the code does not parse right now' };
 		});
 	}
 

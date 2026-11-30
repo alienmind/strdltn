@@ -251,7 +251,7 @@ function filledCells(sections: ArrangementSection[], lanes: Lane[]): number {
 	for (let row = 0; row < gridRows(sections, lanes); row++) {
 		for (const lane of lanes) {
 			const cell = cellOf(lane, sections, row);
-			if (cell.kind === 'clip' || (cell.kind === 'section' && cell.filled)) count++;
+			if (cell.kind === 'clip' || cell.kind === 'code' || (cell.kind === 'section' && cell.filled)) count++;
 		}
 	}
 	return count;

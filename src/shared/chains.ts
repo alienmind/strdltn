@@ -300,7 +300,7 @@ export function gainEdit(code: string, chain: number): { from: number; to: numbe
 export type Edits = { edits: { from: number; to: number; insert: string }[] } | { refused: string };
 
 /** The last call of a method on the chain's own spine, `a.b().c()`: the one that counts. */
-function spineCall(expression: Node, names: string[]): Node | undefined {
+export function spineCall(expression: Node, names: string[]): Node | undefined {
 	for (let node = expression; node?.type === 'CallExpression' && node.callee.type === 'MemberExpression'; node = node.callee.object) {
 		if (names.includes(node.callee.property?.name)) return node;
 	}
@@ -382,7 +382,7 @@ export function unduckEdits(code: string, from: number, orbit: number): Edits {
 }
 
 /** The labeled statements that are chains, in the order of the code, as `readChains` finds them. */
-function chainStatements(code: string): Node[] {
+export function chainStatements(code: string): Node[] {
 	const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
 	return findChains((program.body as Node[]) ?? []);
 }
@@ -408,7 +408,7 @@ function findChains(statements: Node[]): Node[] {
 	return [];
 }
 
-function expressionOf(statement: Node): Node {
+export function expressionOf(statement: Node): Node {
 	return (statement.type === 'LabeledStatement' ? statement.body.expression : statement.expression) as Node;
 }
 
@@ -685,12 +685,12 @@ export function numberOf(node: Node | undefined): number | undefined {
 	return undefined;
 }
 
-function isSliderCall(node: Node): boolean {
+export function isSliderCall(node: Node): boolean {
 	return node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'slider' && node.arguments.length > 0;
 }
 
 /** An identifier that reads a variable, not the name of a property or a declaration. */
-function isReference(node: Node, parent: Node | undefined): boolean {
+export function isReference(node: Node, parent: Node | undefined): boolean {
 	if (!parent) return true;
 	if (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) return false;
 	if (parent.type === 'Property' && parent.key === node && !parent.computed && parent.value !== node) return false;

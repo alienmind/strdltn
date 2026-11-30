@@ -87,6 +87,10 @@ test('the project file: lenient on read, small on write', () => {
 	const written = JSON.parse(writeUserIndex(read));
 	assert.deepEqual(written.items, { b: { colors: [1, 3] } });
 	assert.deepEqual(readUserIndex('nonsense').items, {});
+	// No `songs` while no song has macros or snapshots; empty entries are left out.
+	assert.equal('songs' in written, false);
+	const songs = JSON.parse(writeUserIndex(readUserIndex({ songs: { 'b.strudel': { macros: [] }, 'a.strudel': {}, c: [] } })));
+	assert.deepEqual(Object.keys(songs.songs), ['b.strudel']);
 });
 
 test('chips of the items in view, without a group that says nothing', () => {

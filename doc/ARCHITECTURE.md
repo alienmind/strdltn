@@ -1783,11 +1783,13 @@ from the card (they are shown as code).
 
 ## Arrangement view
 
-strdltn::Arrangement is a tab of the bottom panel (`strdltn.arrangement`, in its own container `strdltn-arrangement`,
-`when: strdltn.showPanels`), built for 0.7.0 step 1 (`DAW-10`) on `feature/arrangement`. It shows the song in front
-(the same rule as the Faders view: the `.strudel` file of the active tab, kept while the focus is elsewhere) in two
-modes, switched by the toolbar of the page or by `strdltn.arrangement.toggleMode` (the layout button in the view's
-title). The mode is kept in the workspace state.
+strdltn::Arrangement (`strdltn.arrangement`, container `strdltn-arrangement`) and strdltn::Session
+(`strdltn.session`, container `strdltn-session`) are two tabs of the bottom panel, `when: strdltn.showPanels`, built
+for 0.7.0 step 1 (`DAW-10`) and split into two tabs in step 3 of the redesign of 2026-11-30 (there was a mode switch
+before). They show the song in front (the same rule as the Faders view: the `.strudel` file of the active tab, kept
+while the focus is elsewhere). One host class (`ArrangementView`) feeds both, and one page script draws either: the host
+tells each page its layout (`mode`). The timeline's drawing is `src/arrangement/timeline.ts`, the grid
+`src/arrangement/grid.ts`.
 
 - **Arrangement**: a bar ruler with the sections under it, one lane per part (`$name:`) with a header on the left
   (name, track color as a 3px border, M and S), and a clip where a part plays. Each clip has a title strip in the
@@ -1865,6 +1867,19 @@ scheduler is moved as `seekCycle` moves it (`lastBegin`, `lastEnd`, `num_ticks_s
 (`launchTarget`), so the bar counter does not jump back to bar 1 on a song that already looped. An evaluation while a
 launch waits keeps it: `setPattern` writes through the property's setter. Expected from reading the cyclist, not
 measured by ear: the integration test records the bar it waited for, that it landed, and the clock after it.
+
+**One clip.** A click on a cell of the grid launches its part alone, as Live's clip launch: from the next bar line
+(`launchBar`) the part loops that section and the other parts go on; a click on the cell that loops, or on an empty
+cell, stops the part at the next bar line. Nothing is written to the code: it is performance state, as automation
+playback is. Each part's pattern, as upstream's `.p(label)` gets it at an evaluation, is wrapped by `launchable` in
+`src/webview/main.ts`: a `Pattern` whose query reads the part's launch segments (`clipStates`, by label) when it is
+queried and plays, piece by piece, the part as the song has it, nothing, or the part `early(offset)` so that cycle `t`
+plays the section at `start + ((t - from) mod length)` (`clipPieces` in `src/shared/clipLaunch.ts`, with tests). A
+launch therefore needs no evaluation, and an evaluation keeps the launches. A Stop of the song and a scene launch clear
+them (a scene takes every part back to the song). The engine reports the launches (`clipLaunches`) and the grid draws a
+launched cell outlined in green, a queued one blinking, and the title of a part that stops blinking, then dim.
+Measured in a muted test window on 2026-11-30: a part silent in section A, launched to B while A played, read
+-15.6 dBFS on its meter while the kick went on; its stop read silence; a scene launch cleared the launches.
 
 ### Not built
 

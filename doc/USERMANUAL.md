@@ -427,7 +427,7 @@ pump meters are hidden, and below that the strips scroll.
 ### Placing the Faders view
 
 The window button in the Faders view's title floats it in a window of its own; the dock button,
-or closing that window, puts it back. The Faders view comes to the front when a song starts, unless the Arrangement or the Devices tab is in front.
+or closing that window, puts it back. The Faders view comes to the front when a song starts, unless the Arrangement, Session or Devices tab is in front.
 
 ## 6. MIDI knobs on sliders
 

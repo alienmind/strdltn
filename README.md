@@ -31,8 +31,9 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 - **Faders**: a strip per part of the song you play, with faders, level meters, mute, solo,
   sidechain cables you drag, and drag-and-drop from the Browser to add new tracks. Every
   change is plain Strudel code.
-- **Arrangement**: the song's `arrange()` sections on a timeline, a lane per part with a clip
-  where it plays, and a Session grid that launches a section on the next bar.
+- **Arrangement and Session**: the song's `arrange()` sections on a timeline, a lane per part with a
+  clip where it plays; and a Session tab, a grid that launches a whole section on the next bar, or one
+  part alone (it loops that section while the others go on), without changing the code.
 - **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
   on its clip in the Arrangement) opens it in a tab. Draw, move and stretch notes and set their
   velocity, or toggle steps, set a chance and turn an Euclid ring. Each edit is written back
@@ -184,7 +185,7 @@ browser.
   song plays, green when the chain has `._scope()`, a gray flat line when not. A click
   adds or removes `._scope()`.
 - A song or snippet without `$:` labels shows as one strip named after the file.
-- The Faders view comes to the front when a song starts playing, unless the Arrangement or the Devices tab is in front.
+- The Faders view comes to the front when a song starts playing, unless the Arrangement, Session or Devices tab is in front.
 - The window button in the Faders view's title floats it in a window of its own. The dock
   button, or closing that window, puts it back in the panel.
 
@@ -543,7 +544,7 @@ plays or stops.
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
-| `strdltn.panels.autoHide` | Hide the Faders, Devices, Arrangement and Visuals tabs while other code is in front and no song plays. Default on |
+| `strdltn.panels.autoHide` | Hide the Faders, Devices, Arrangement, Session and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |
 | `strdltn.experimental.fm1Flash` | Experimental (off by default, USE AT YOUR OWN RISK): enable USB-MIDI SysEx flashing of `.fwsc` firmwares to M-VAVE FM-1 hardware. No responsibility for damaged hardware |
 

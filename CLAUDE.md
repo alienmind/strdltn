@@ -116,6 +116,12 @@ Rules of our own, from the review of 0.7.0 (`doc/NEW_FEATURES.md` section 13, "R
 
 ### Standing instructions from the maintainer
 
+- **Golden rule: the code is the song.** Every feature produces standard Strudel code that
+  plays on strudel.cc, and the code is the only source of truth for the song. Use Strudel's
+  own primitives (`arrange`, `slider`, signals, `.range`) before inventing a format. When
+  something has no Strudel form, it goes in a comment in the song (`// @color`, `/*lfo X*/`),
+  never in a side file. View state (folds, zoom, which tab) may live outside the song.
+
 - **Releases are the maintainer's call.** Do not change the version, tag, publish or
   promote unless told to. Collect work on a feature branch.
 - **Commit and push on the feature branch without asking.** `main` gets the work through

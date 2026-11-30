@@ -24,6 +24,25 @@ adds a few things on top:
 - the visuals of a song in their own tab when you use the native editor;
 - recording and rendering to `.wav` and `.mp3`.
 
+> **Your code is the song.** [str]dltn Live[code] respects Strudel code as the one source of
+> truth. It only adds comfort on top. Whatever you do on screen, it does by writing ordinary
+> Strudel into your song, the same code you could type by hand. Copy a song into strudel.cc
+> and it plays there.
+
+What that means for you:
+
+- **Every change is in the code.** A fader, a mute, a note drawn in the piano roll, an effect
+  added in the Rack: each one writes the code, and Ctrl+Z takes it back.
+- **No hidden files.** Nothing about a song lives beside it. Send someone the `.strudel` file
+  and they have all of it.
+- **Comments for the rest.** Where Strudel has no word for something, a comment holds it:
+  `// @color red` for a part's color, or a line that starts with `// [str]dltn:` to say what
+  the next line is for. Strudel skips comments.
+- **A few things work only here.** MIDI hardware, the FM-1 synths and knobs on sliders need
+  [str]dltn. In strudel.cc they do nothing, and the rest of the song plays as before.
+- **Outside the song.** Some things are not part of any song and are kept elsewhere: how the
+  views are laid out, the colors and tags of your Library, and downloaded sounds.
+
 This manual walks through everything you can see and do, one part of the screen at a
 time. It does not teach Strudel itself: for that, the Reference in the side bar holds every
 function, and strudel.cc has the workshop.
@@ -445,9 +464,10 @@ Any slider of your song can follow a knob of a MIDI controller. Desktop VS Code 
 const CUTOFF = slider(800, 200, 4000).knob(74)
 ```
 
-The first time, this line goes in at the top of the song too:
+The first time, these two lines go in at the top of the song too:
 
 ```
+// [str]dltn: .knob(cc) on a slider lets a MIDI knob on that CC move it. Outside strdltn the line below does nothing.
 register('knob', (cc, pat) => pat)
 ```
 

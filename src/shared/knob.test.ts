@@ -112,3 +112,23 @@ test('the slider under the cursor, the inner one when two are nested', () => {
 	assert.equal(sliderAt(code, code.indexOf('slider(800')), code.indexOf('800'));
 	assert.equal(sliderAt(code, 2), undefined);
 });
+
+test('the knobs come out of a song written by an earlier version, its snippet line too', () => {
+	const older = "// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n";
+	const code = `${older}$: s("bd").gain(slider(0.3).knob(1))`;
+	let out = code;
+	for (const e of [...removeKnobEdits(code)].sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.insert + out.slice(e.to);
+	assert.equal(out, '$: s("bd").gain(slider(0.3))');
+});
+
+test('the snippet says where it comes from', () => {
+	assert.ok(KNOB_SNIPPET.startsWith('// [str]dltn:'));
+});
+
+test('mapping a knob in a song with the older snippet line writes the new one in the same edit', () => {
+	const older = "// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n";
+	const code = `${older}$: s("bd").gain(slider(0.3))`;
+	let out = code;
+	for (const e of [...knobEdits(code, code.indexOf('0.3'), 5)!].sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.insert + out.slice(e.to);
+	assert.equal(out, `${KNOB_SNIPPET}$: s("bd").gain(slider(0.3).knob(5))`);
+});

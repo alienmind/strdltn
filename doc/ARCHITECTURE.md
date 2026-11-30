@@ -1796,6 +1796,52 @@ and spectrum bars, and the messages the page sends.
 Not built: the LFO drawer from a Rack knob; dragging a card from one part to another; editing `s`, `note` or `vowel`
 from the card (they are shown as code).
 
+## Central viewport
+
+Built on 2026-11-30 (redesign step 9). The song's editor tab has four modes, as Ableton Live's main viewport has two:
+Strudel (the Strudel editor), Text (VS Code's text editor), Arrangement and Session. Buttons in the tab's title bar, in
+this order: Back, Forward, Strudel, Text, Arrangement (Live's horizontal lines), Session (Live's vertical bars), then
+Collapse and Expand in the two code modes, then Play. Our own SVG icons in `media/modes/` (light, dark, and a lit one
+in amber); the button of the mode in front is a second command (`strdltn.view.<mode>On`) with the lit icon, picked by
+the context key `strdltn.viewMode`, since a title button has no pressed state. The old two-arrows button of
+`strdltn.toggleMode` left the bar; Ctrl+Alt+M still switches Strudel and Text.
+
+| Part | File | What |
+|---|---|---|
+| Modes and history | `src/shared/viewHistory.ts` | `ViewMode`, `visit`, `step`, `otherSongView`; up to 50 places, a new place drops what was ahead. Tests in `viewHistory.test.ts` |
+| Host | `src/extension/viewModes.ts`, `ViewModes` | The commands, the context key, Back and Forward, `jump`/`jumped` for a click on a clip's code |
+| Page | `src/webview/viewport.ts`, `Viewport` | Hides the code and mounts `ArrangementPanel` (the same class as the bottom-panel views) in the Strudel editor's page |
+| Popup | `src/webview/clipPopup.ts` | A second CodeMirror `EditorView` on the editor's own state, made read-only, so it has the editor's highlighting, line numbers and theme |
+
+Strudel, Arrangement and Session are drawn by the engine's page, so the sound and the unlocked audio stay while the mode
+changes; Text reopens the tab in VS Code's editor (`toggleMode`), which stops the song as before. The host's
+`ArrangementView` sends its messages to every surface: the two bottom-panel views and each page whose viewport shows
+the song (`setPage`, through the session's channel as `{ type: 'arrangement', message }`). A double click on a clip
+in the viewport opens the popup of the part's code, marked from its first to its last character, titled with the bar;
+a click in it goes to the Strudel mode at that place (`viewJump`, a step of the history); Edit notes opens the piano
+roll in the Devices panel as before. The page loads `dist/webview.css` now (the styles of the pieces it imports).
+
+Keys: Tab switches Arrangement and Session while either is in front; Shift+Tab opens the clip editor in the Devices
+panel (Live's Device and Clip View); Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and
+Alt+Right go back and forward while the Strudel editor's page is in front (VS Code's own Go Back keeps them elsewhere).
+Ctrl+Alt+A and Ctrl+Alt+S were not checked against every keymap.
+
+Checked with a muted probe on 2026-11-30: the four modes switch from the title bar, the lit button follows, Arrangement
+and Session fill the viewport while the song plays, Text shows the tint. Not checked by the probe: the popup (the
+synthetic double click landed on the part heads), Back and Forward across songs.
+
+### Parts as blocks
+
+`src/shared/partBlocks.ts` gives each part's block: the comment lines right above `$name:` to the last line of its
+statement, and the `$name:` line, from which a part folds. The Strudel editor (`src/webview/partFold.ts`, with
+`@codemirror/language` 6.13.1 pinned, the version `@strudel/codemirror` uses, so one instance) folds a part to a bar
+in its track color with its name and how many lines it hides, and tints its lines at 6% of the color. VS Code's text
+editor (`src/extension/partShading.ts`) has a `FoldingRangeProvider` with the same ranges and a whole-line
+decoration per color. Setting `strdltn.editor.partShading`: `tint` (default), `box` (a bar of the color at the left),
+`off`; the Strudel editor uses `tint` for now. Collapse and Expand (`strdltn.parts.collapse`, `.expand`) fold every part
+in the editor in front. Folds are view state; nothing is written to the song. The contrast of comments over the tint
+was not measured.
+
 ## Arrangement view
 
 strdltn::Arrangement (`strdltn.arrangement`, container `strdltn-arrangement`) and strdltn::Session

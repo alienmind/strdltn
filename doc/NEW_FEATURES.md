@@ -422,6 +422,35 @@ Not in this step: clips with their own notes per section (a double click that ed
 roll), a loop brace, fades, clip names and colors, and time signature changes. This step replaces the bullet "Editing
 that writes the song" of section 9.
 
+### Step 5, part 2: several clips per part (asked by the maintainer on 2026-11-30)
+
+In Live a Session column is one device chain with several clips stacked in it. A research pass on 2026-11-30 (reading
+`music/reference/strudel-functions.md`, `music/demo.strudel`, `@strudel/core` 1.2.6 `pick.mjs` and `pattern.mjs`, and
+querying patterns in node) recommends writing the clips of a part as an object of named strings and choosing them with
+one weighted alternation and `pickRestart`, all upstream Strudel:
+
+```js
+// INTRO 4, VERSE 8, DROP 8 = 20 bars
+const BASS  = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
+const DRUMS = { A: "bd*4", B: "bd*4, ~ sd, hh*8" }
+$bass:  note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth").lpf(600)
+$drums: s("<A@4 B@8 B@8>".pickRestart(DRUMS)).bank("RolandTR909")
+```
+
+- A key of the object is a clip (a Session cell of the part); one `X@n` run of the selector is an Arrangement clip of n
+  bars; `~@n` is an empty run. Each clip is one plain string, so the piano roll reads and writes it as today.
+- Measured in node: `pickRestart` starts each run at the clip's own beginning on every pass and loops the clip while the
+  run lasts, as Live does. `pick` keeps absolute time (a 3-bar clip entering at bar 2 starts in its middle);
+  `pickReset` only lines up the position in the cycle; `inhabit` and `squeeze` change the clip's tempo. A selector from
+  `arrange()` or a bare `"B"` restarts every bar (only the first bar of a long clip plays): the selector must be a
+  `<...@n>` string. A `slider()` or a signal as the selector plays nothing (`resetJoin` drops continuous haps).
+- Session launches stay performance state, as now; launching a clip with no run in the selector is expected to need a
+  copy of the part with the selector replaced by `"<X@1024>"` in the engine only (not tested).
+- Risks: the runs must add up to the song's length (the editor checks the sum); `parseArrangement` must read sections
+  from the selectors as well as from `BARS`/`part()`; `src/shared/clip.ts` treats `pick` as a transform today and needs a
+  case for a selector plus an object of strings; clip names with spaces need quotes; songs written with `part(LIST)` and
+  `NAME_IN` stay as they are unless a migration is written. Not yet pasted into strudel.cc.
+
 ### Step 6: Scale lock in the piano roll, and the song's scale
 
 Asked by the maintainer on 2026-11-30, as Ableton Live's Scale mode in a MIDI clip.
@@ -455,90 +484,6 @@ mode, `G phrygian`. It writes and reads one constant at the top of the song:
 - The scale lock above uses `SCALE` when the song has it.
 - Reading: a new `readSongScale(code)` beside `parseArrangement` in `src/shared/controls.ts`; the edits in a new
   `src/shared/songScale.ts`, with tests.
-
-### Step 7: Parts in the code as foldable, colored blocks
-
-Asked by the maintainer on 2026-11-30: the code of one part should fold and unfold as a group of Session view does,
-folded to one bar in the part's color, and the lines of a part should be told apart by a subtle background in the
-part's color (screenshot of `$bass` over four lines, 2026-11-30).
-
-**What a part's block is.** From the comment lines just above `$name:` (they describe the part) to the last line of
-its expression. `src/shared/chains.ts` already finds each part's `from` and `to`; the block adds the comment lines
-above. Pure, in `src/shared/chains.ts`, with tests.
-
-**Folding.**
-
-- Strudel editor (CodeMirror 6): a `foldService` that returns each part's block, so a part folds from its first line.
-  The folded placeholder is a bar in the track color with the part's name, its M and S, and the number of lines
-  (`placeholderDOM` of `codeFolding()`). The fold arrow sits in the gutter after M, S, C and the clip button.
-- Native editor: a `FoldingRangeProvider` for the `strudel` language with the same blocks. VS Code draws its own
-  folded line; the color comes from the decoration below.
-- Commands: "Fold all parts" and "Unfold all parts", and the Faders view's fold arrow on a strip folds the part in
-  the editor too. Both are buttons in the song's title bar beside the four modes of step 9 (Collapse and Expand, shown in
-  the two code modes), asked by the maintainer on 2026-11-30.
-- Folds are view state, not code: VS Code keeps them per editor. Nothing is written to the song.
-
-**Background.** Each line of a part gets its track color at a low strength behind the text: about 6% over the
-editor's background, so the syntax colors keep their contrast. The code's `// @color` stays the source of the color.
-
-- Strudel editor: a `Decoration.line` with `background: color-mix(in srgb, <track color> 6%, transparent)` on every
-  line of the block, and the 3 px bar in the gutter that exists today.
-- Native editor: one `TextEditorDecorationType` per palette color (16), `isWholeLine`, with the same mix.
-- A setting `strdltn.editor.partShading`: `tint` (default), `box` (a 1 px border around the block instead of the tint,
-  the maintainer's second idea), `off`.
-- To measure before calling it done: the contrast of the theme's comment color over the tinted background in the
-  default dark and light themes (the WCAG ratio should stay above 4.5).
-
-### Step 9: The song's central viewport (asked by the maintainer on 2026-11-30)
-
-In Ableton Live the main viewport is the Arrangement or the Session; here it is also the code. The song's editor tab
-gets four modes, switched by buttons in its title bar, with a history to go back and forward, and Live's keys.
-
-| Mode | What the viewport shows | Button |
-|---|---|---|
-| Strudel | The Strudel editor (CodeMirror, the engine page), as today | An icon that reads as code text on a key, replacing the two-arrows icon of `strdltn.toggleMode` |
-| Text | VS Code's own text editor on the `.strudel` file, as today | The same family, plain lines of text |
-| Arrangement | The timeline of strdltn::Arrangement, full size | Live's horizontal lines (the `---` of Live's Arrangement button) |
-| Session | The grid of strdltn::Session, full size | Live's vertical bars (`|||`) |
-
-Decisions (maintainer, 2026-11-30): these four, the piano roll and step sequencer stay in the Devices panel (Live's Clip
-View at the bottom); built next, before steps 6, 7 and 5.
-
-How, in VS Code:
-
-1. **One page for three modes.** Strudel, Arrangement and Session are drawn by the engine's page (`src/webview/main.ts`
-   and the Strudel editor's webview), so the sound, the engine and the click that unlocked audio stay while the mode
-   changes. Text mode is VS Code's text editor: switching to or from it reopens the tab with the other editor, as
-   `strdltn.toggleMode` does today (the engine keeps playing as it does now when the mode toggles).
-2. **The Arrangement and Session as pieces.** `src/arrangement/main.ts` holds its state in module-level `let`s (665
-   lines). It becomes a class `ArrangementPanel` that owns its state and takes a `post` function, mounted by the
-   bottom-panel views (as now) and by the engine page. `ArrangementView` (host) sends the same messages to every
-   surface that shows the song; the engine page's surface goes through the session's webview channel, wrapped as
-   `{ type: 'arrangement', message }`. The bottom-panel views stay, for code and timeline side by side.
-3. **Title bar buttons.** `editor/title` contributions in the `navigation` group, in this order: Back, Forward, then
-   Strudel, Text, Arrangement, Session, then Play and Stop. Our own SVG icons in `media/` (light and dark), drawn in the
-   style of codicons. The button of the mode in front has a second, filled icon, picked with a context key
-   `strdltn.viewMode` (`strudel | text | arrangement | session`) in the `when` clauses, since a title button has no
-   pressed state of its own.
-4. **Keys, as in Live.** Tab switches Arrangement and Session while either is in front (in code Tab indents, so not
-   there); Ctrl+Alt+M stays the switch between Strudel and Text (in Live it shows the Mixer; ours came first, and the
-   Faders view has its own keys); Ctrl+Alt+A Arrangement and Ctrl+Alt+S Session from any mode (to check against VS
-   Code's defaults before choosing); Shift+Tab toggles the Devices panel between the Rack and the piano roll, as Live's
-   Shift+Tab toggles Device and Clip View; Alt+Left and Alt+Right go back and forward in the viewport's history. In the
-   Arrangement: Space plays and stops, Home goes to the start, Ctrl+Up and Ctrl+Down zoom, as Live does.
-5. **History.** Back and Forward walk a list of places: a mode plus, in code, the line and selection, in the
-   Arrangement, the scroll and zoom. A place is added on a mode change and on a jump (a click on a clip's code, a
-   reveal from the Faders view or the Rack), not on every cursor move. Kept per song for the window, view state outside
-   the song.
-6. **A double click on a clip** in the Arrangement or the Session opens a popup over the viewport with the part's code:
-   read-only CodeMirror with the Strudel highlighting and line numbers of the main editor, the clip's lines marked, the
-   section's bar range in its title. A click in the popup goes to Strudel mode at that line (a history step); Escape or
-   a click outside closes it. The piano roll of the clip moves to a button in the popup ("Edit notes"), so the double
-   click does not lose it.
-
-Risks: the engine page grows (it is 2400 lines and may not grow): the mode switch, the popup and the mount go in new
-files, and a piece of the page moves out first. Two surfaces of the Arrangement must not both ask the engine for
-samples twice. Tab in a webview is focus navigation for accessibility: only take it in the Arrangement and Session.
 
 ### Order and size
 

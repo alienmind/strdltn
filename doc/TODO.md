@@ -72,9 +72,9 @@ section holds the review of the branch that step 0 answered.
 | 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, C button to map knobs | Built on 2026-11-30, waits for X24 to X30. Left: pads (`// @pads`), CC badges, map mode on faders and firmware knobs, the latency measure (`doc/NEW_FEATURES.md` step 4) |
 | 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete, written to the `BARS` and `NAME_IN` lists of the song | Not started |
 | 6 | Scale lock in the piano roll (`n("...").scale(...)` in place of `note(...)`) and the song's scale as `const SCALE` in Music Controls | Not started |
-| 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it | Not started |
+| 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it; Collapse and Expand in the title bar | Built on 2026-11-30 ("Parts as blocks" in `doc/ARCHITECTURE.md`), waits for W7 and W8. Left: the Faders view's fold arrow folding the code, the setting in the Strudel editor, the contrast measure |
 | 8 | Song data back into the code (the golden rule): automation as `arrange()` curves in place of the slider, macros as slider constants with `.range()`, snapshots as `// @snapshot` comments; no `<song>.arrangement.json`, no `songs` in `strdltn.index.json` | Built on 2026-11-30 ("Automation" and "Macros and snapshots" in `doc/ARCHITECTURE.md`), waits for U1 to U10 and M5-10 to M5-12. MIDI device strips added by hand go with step 4 |
-| 9 | The song's central viewport: Strudel, Text, Arrangement and Session as modes of the song's tab, buttons in its title bar, Back and Forward, Live's keys, a popup of a clip's code on a double click | Next (maintainer, 2026-11-30), then 6, 7, 5 |
+| 9 | The song's central viewport: Strudel, Text, Arrangement and Session as modes of the song's tab, buttons in its title bar, Back and Forward, Live's keys, a popup of a clip's code on a double click | Built on 2026-11-30 ("Central viewport" in `doc/ARCHITECTURE.md`), waits for W1 to W6. Next: 6, then 5 (several clips per part, `doc/NEW_FEATURES.md` step 5) |
 
 Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
 

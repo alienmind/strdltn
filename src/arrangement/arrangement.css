@@ -73,13 +73,13 @@ button:disabled { cursor: default; opacity: .35; }
 	font-weight: 700;
 	border-radius: 3px;
 	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	background: rgba(128, 128, 128, .1);
+	background: var(--strdltn-neutral-faint);
 	color: var(--vscode-descriptionForeground);
 	flex: none;
 }
 .badge:hover { border-color: var(--vscode-focusBorder, #3794ff); color: var(--vscode-foreground); }
-.badge.m.on { background: var(--strdltn-mute); color: #111; border-color: var(--strdltn-mute); }
-.badge.s.on { background: var(--strdltn-solo); color: #fff; border-color: var(--strdltn-solo); }
+.badge.m.on { background: var(--strdltn-mute); color: var(--strdltn-on-mute); border-color: var(--strdltn-mute); }
+.badge.s.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); border-color: var(--strdltn-solo); }
 
 .empty { padding: 16px; color: var(--vscode-descriptionForeground); font-size: 12px; }
 
@@ -158,7 +158,7 @@ button:disabled { cursor: default; opacity: .35; }
 	text-overflow: ellipsis;
 	text-align: left;
 }
-.slot.filled { background: color-mix(in srgb, var(--track-color, #888) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, #fff); }
+.slot.filled { background: color-mix(in srgb, var(--track-color, #888) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
 .slot.filled.muted { opacity: .42; }
 .slot:not(.filled)::before { content: ''; margin: 0 auto; width: 8px; height: 8px; background: currentColor; opacity: .35; border-radius: 1px; }
 .slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
@@ -211,7 +211,7 @@ button:disabled { cursor: default; opacity: .35; }
 	flex: none;
 	border-radius: 50%;
 	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	background: rgba(128, 128, 128, .35);
+	background: var(--strdltn-neutral-medium);
 }
 .head.auto .led.on { background: var(--strdltn-rec); border-color: var(--strdltn-rec); box-shadow: 0 0 4px var(--strdltn-rec); }
 .tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }

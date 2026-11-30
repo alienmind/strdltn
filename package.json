@@ -820,6 +820,11 @@
 					"minimum": 0,
 					"description": "Font size of the Strudel editor in pixels. 0: the size of the VS Code editor (editor.fontSize)."
 				},
+				"strdltn.editor.autocomplete": {
+					"type": "boolean",
+					"default": true,
+					"description": "Offer the names of Strudel's functions, with their help, while typing in the Strudel editor. This is strudel.cc's own completion."
+				},
 				"strdltn.remoteSamples.cache": {
 					"type": "boolean",
 					"default": true,

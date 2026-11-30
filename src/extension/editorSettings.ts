@@ -1,0 +1,14 @@
+import * as vscode from 'vscode';
+import type { EditorSettings } from '../shared/protocol';
+
+/** The settings `strdltn.editor.*` for the Strudel editor. An empty font and a size of 0 mean: as the VS Code editor. */
+export function editorSettings(): EditorSettings {
+	const ours = vscode.workspace.getConfiguration('strdltn.editor');
+	const editor = vscode.workspace.getConfiguration('editor');
+	return {
+		theme: ours.get('theme', 'strudelTheme'),
+		fontFamily: ours.get('fontFamily', '') || editor.get('fontFamily', 'monospace'),
+		fontSize: ours.get('fontSize', 0) || editor.get('fontSize', 14),
+		autocomplete: ours.get('autocomplete', true),
+	};
+}

@@ -17,7 +17,7 @@ import { ArrangementView } from './arrangement';
 import { Automation } from './automation';
 import { ViewModes } from './viewModes';
 import { PartShading } from './partShading';
-import { registerFunctionHover } from './functionHover';
+import { registerFunctionHelp } from './functionHelp';
 import { findFunction } from '../shared/functionHelp';
 import { ClipEditors } from './clips';
 import { ClipOpener } from './clipOpener';
@@ -500,7 +500,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		[...sessions].filter((s) => !mode || s.mode === mode).sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
 	const isStrudel = (editor: vscode.TextEditor | undefined): editor is vscode.TextEditor => editor?.document.languageId === 'strudel';
 	const viewModes = new ViewModes({ frontPage: activeEditorSession, pageOf: (uri) => find(uri, 'editor'), toggleEditor: () => toggleMode(), toggleDetail: () => void vscode.commands.executeCommand('strdltn.clip.open') });
-	context.subscriptions.push(registerFunctionHover(() => browser.functionDocs()));
+	context.subscriptions.push(registerFunctionHelp(() => browser.functionDocs()));
 	context.subscriptions.push(viewModes, new PartShading({ foldInPage: (fold) => !!activeEditorSession()?.foldParts(fold) }));
 	/**
 	 * The session of the tab in front: the Strudel editor or the stage that is active, or

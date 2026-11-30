@@ -59,6 +59,8 @@ export interface EditorSettings {
 	fontFamily: string;
 	/** In pixels. */
 	fontSize: number;
+	/** Upstream's completion list while typing (`strdltn.editor.autocomplete`). */
+	autocomplete: boolean;
 }
 
 /** What a webview is doing, for the status bar. */

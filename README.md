@@ -382,6 +382,8 @@ browser.
 - VS Code's keys in the Strudel editor: Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a
   line, Ctrl+D selects the next match, Ctrl+Shift+L every match. Change them in Keyboard
   Shortcuts under `strdltn.editor.*`.
+- Help while typing, in both editors: the signature of the call you are in with the current
+  argument in bold, and the function names to complete, from Strudel's reference.
 - A template to start from, with a demo song, examples and a library of snippets.
 - Runs in GitHub Codespaces: fork, open, play.
 
@@ -389,8 +391,7 @@ Experimental, off by default: `strdltn.experimental.fm1Flash` enables direct USB
 flashing of `.fwsc` firmwares onto M-VAVE FM-1 hardware. Use at your own risk; the authors
 take no responsibility for bricked or damaged hardware.
 
-Not there yet: MIDI in Codespaces, sound across a switch of editor, completion and hover in the code,
-the Marketplace. See `doc/TODO.md`.
+Not there yet: MIDI in Codespaces, sound across a switch of editor, the Marketplace. See `doc/TODO.md`.
 
 ## A closer look
 
@@ -554,6 +555,7 @@ plays or stops.
 |---|---|
 | `strdltn.editor.theme` | The color theme of the Strudel editor, one of the themes of strudel.cc |
 | `strdltn.editor.fontFamily`, `strdltn.editor.fontSize` | Its font. Empty and 0 take the font of your VS Code editor |
+| `strdltn.editor.autocomplete` | The list of names while typing in the Strudel editor. Default on |
 | `strdltn.samplesFolder` | The folder of your own samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |

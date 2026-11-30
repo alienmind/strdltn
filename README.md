@@ -54,6 +54,11 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
+- **Tutorial game**: 20 short stages in 5 chapters, from a first kick to an arrangement. Each
+  stage is a `.strudel` file with comments that say what to write; Verify (Ctrl+Alt+V) plays it
+  and checks it in the real engine, says what is still wrong ("I hear 2 kicks per cycle, the stage
+  wants 4"), and keeps a score with streaks, stars and ranks. Hardcore mode puts a clock on each
+  stage. Play it from Reference > Tutorial in the Browser or from the Welcome tab.
 - **Your files**: songs, samples, firmwares and snippets are plain files in a folder, so
   they work with git, search and everything else in your editor.
 
@@ -443,7 +448,8 @@ filters remain reachable while Library and Reference auto-fold to give Contents 
   inserts a playable `$name:` line into code (or appends an effect onto a chain, or adds a
   strip in the Faders view).
 - **Reference.** Every function of Strudel with parameters, descriptions and "Insert an
-  example", plus "User manual (PDF)" under the list.
+  example", plus "User manual (PDF)" under the list. Tutorial lists the stages of the tutorial
+  game by chapter with the stars you won; Play opens one.
 - **Details.** At the bottom of Contents: seven color dots, "Tags..." button, tags,
   description, code/parameters, and FM-1 Screen / Editor buttons.
 
@@ -523,6 +529,7 @@ plays or stops.
 | Ctrl+. | Stop the song in front. Again: stop the song that plays in another tab |
 | Ctrl+Alt+M | Switch between the Strudel editor and the native editor |
 | Ctrl+Alt+H | Hot-swap the sound under the cursor: Up and Down in the Browser, Enter keeps, Esc reverts |
+| Ctrl+Alt+V | In a tutorial stage: play it and check it (Verify) |
 | F2 | In the Browser, on a song or a snippet: rename its file |
 
 On a Mac use Cmd in place of Ctrl.

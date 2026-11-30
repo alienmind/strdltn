@@ -223,7 +223,7 @@ the side bar is webviews only now. The plan it comes from is phase 1 of `doc/DAW
 | Controls | Open by default, collapsible by its header, never auto-folded: Music Controls (Play, Stop, Record, Render, Undo, Redo, BPM, song); Back and Forward history buttons beside the search field and the preview toggle; one row with the seven colors and the Built-in button |
 | Library | Collections with the saved searches, when there are any; the Library tree: All, Sounds, Drums, Samples, Plugins (with FM-1 Synths under it), Render, MIDI, Songs, Snippets; the link to the manual |
 | Contents | What the trees pick, as a flat list: the result bar, the rows and the details pane. Its header says Results while a search is typed, else Contents, with the number of rows |
-| Reference | The Reference tree: All, Functions, later Tutorial (`doc/NEW_FEATURES.md` section 3) |
+| Reference | The Reference tree: All, Functions, Tutorial (the stages of the tutorial game, "Tutorial game") |
 
 Each pane has a header drawn as VS Code draws the sections of a side bar, and folds by it. The rules, asked by the
 maintainer: Controls stays open at the top so transport, history, search and quick filters remain reachable after a
@@ -1975,6 +1975,148 @@ the lane, the lead, that the code was not written, the override and Re-enable. N
 A count-in before a take; punch-in over a chosen bar range (a lane is replaced from the first move to the stop); curved
 segments (Alt-drag), draw mode, a time selection, lane height; recording code snapshots, mute/solo and deck controls;
 export of a lane to plain Strudel. In `doc/NEW_FEATURES.md` section 9.
+
+## Tutorial game
+
+The tutorial game (`#6d`, built 2026-11-30) is a game in short stages, in the spirit of `rustlings` for Rust: a stage
+is a `.strudel` file with comments that say what to write, a HUD in the Strudel editor checks the code against the
+real engine, says what is wrong in plain words, and keeps a score. The reading tutorial
+(`music/reference/strudel-tutorial.md`, from `pnpm tutorial`) stays as it is. The levels are our own text: nothing of
+upstream's AGPL docs is copied into them.
+
+### Parts
+
+| File | What |
+|---|---|
+| `src/shared/levels.ts` | The levels: 5 chapters (Sounds, Drums, Notes, Effects, Arrange), 20 stages. Each has `id` (`1-2`), `chapter`, `index`, `title`, `brief`, `starterCode` (a header with the brief as comments and `// TODO:` lines), `hints[]` (tiered: the last nearly gives the answer), `checks[]`, `solution`, `parSeconds`. Bundled into `dist/extension.cjs` |
+| `src/shared/tutorial.ts` | The check language, the scoring, the progress shape and the HUD message. Pure: the unit tests run it in Node, the host runs it on what the engine played |
+| `src/extension/tutorial.ts` | `TutorialGame`: the stage files, the attempts, the Hardcore timers, Verify, the progress in `globalState`, the rows of Reference > Tutorial |
+| `src/webview/tutorial.ts` | The HUD in the Strudel editor's page: draws what the host sends, the red wash, the green flash, the marked line, the countdown and the sounds |
+
+### Stage files
+
+A stage is `tutorial/<chapter>-<stage>.strudel` in the first workspace folder (`tutorial/1-2.strudel`), made from its
+starter when it is missing. The file is kept, so the work shows next time; Retry writes the starter back (through the
+open document, so both editors follow). A file is a stage when its path matches `stageIdOfPath` and it is inside a
+workspace folder; the page of any other file never gets a HUD. Stages open from Reference > Tutorial in the Browser
+(category `tutorial`, a group per chapter, one row per stage with its stars as `***` or `**-` in the detail; Play, Enter
+or a double click open it), from `strdltn.tutorial.open` (a quick pick without an argument), and from "Play the
+tutorial" on the Welcome tab (the first stage not passed yet).
+
+### Checks
+
+A check is data, so a level is data. Every failure says what it heard and what the stage wants, and the line it is about
+when it knows one (else the line of the first `// TODO`):
+
+| Kind | Reads | Fails with, for example |
+|---|---|---|
+| `evaluates` | The engine's evaluation | "The code stops with an error: Unexpected token (2:13)", on the error's line |
+| `calls {name, min?}` | The code without comments: `name(` or `.name(` | "I do not see scale() in the code yet." |
+| `mini {feature}` | The strings of the code: `multiply` (`*2`), `rest` (`~`), `group` (`[a b]`), `alternate` (`<a b>`), `euclid` (`(3,8)`), `chord` (`[a,b]`) | "No string in the code has a star yet, as in bd*4." |
+| `sound {sound}` | The haps: `s` without the sample number | "I do not hear bd yet." |
+| `onsets {sound?, count, cycles?}` | Onsets per cycle, in every checked cycle or in the ones named | "I hear 2 kicks (bd) per cycle, the stage wants 4. Try bd*4." |
+| `notes {min, pitchClasses?, below?}` | Distinct pitches (`note` as a number or a name, `freq`) | "e3, b3 are outside the scale.", "the highest is eb4, the stage wants all below c3" |
+| `chord {min}` | Pitches with the same onset | "I hear single notes, no chord yet." |
+| `effect {name, min?, max?, sound?}` | A control in the haps; `lpf` is `cutoff`, `hpf` is `hcutoff` (@strudel/core 1.2.6 `controls.mjs`) | ".lpf() is 3000, the stage wants at most 2000." |
+| `bank {bank?}` | `bank` in the haps, any case | "I hear the bank RolandTR909, the stage wants RolandTR808." |
+| `parts {min}` | Named parts (`$kick:`) that sound; `$:` and muted `_$` parts do not count | "I hear 1 named part, the stage wants 2." |
+| `varies {sound?}` | Whether the checked cycles differ | "Every cycle sounds the same over 4 cycles." |
+| `tempo {bpm}` | The engine's cps after the evaluation, times 240 | "The song runs at 100 BPM, the stage wants 130." |
+
+The pattern checks read the first 4 cycles (`cycles` of a stage changes that). A check's `tip` ends its failure message.
+
+### Verify
+
+Verify (the HUD's button, Ctrl+Alt+V, `strdltn.tutorial.verify`) in the Strudel editor first plays the code as
+Ctrl+Enter does, so the user hears what is checked (the click is the gesture the audio needs), then sends
+`tutorial {action: 'verify'}`. The host asks the engine with `tutorialQuery {id, cycles}`: the page evaluates the code
+as it is now (`repl.evaluate(code, false)`: a stopped song stays stopped, a playing one takes the new code) and answers
+`tutorialHaps {id, cps, parts, error?, errorFrom?}`, every hap with an onset of every part (by the labels of
+`tagChains`) with every plain field of its value. `midiQuery` keeps only the MIDI fields; the checks need the effects
+and the bank. Ctrl+Alt+V in the native editor, and the API, verify without playing. The engine of the file is found or
+opened as Render to .mid finds it (`engineFor`).
+
+The unit tests run the same checks on upstream Strudel in Node (`upstreamSong` in `src/test/upstream.ts`: core, mini,
+tonal and the transpiler bundled once, `slider` as a constant, the parts taken by wrapping `.p` in `beforeEval`): every
+solution passes its checks, every starter runs and fails one, and the solution written under the starter's header passes
+too. Measured in headless Chrome on the built page with a scratch harness (2026-11-30): the starter of 1.2 gives four
+`{s: 'bd'}` haps and fails, the solution passes, a syntax error comes back with its offset, and the HUD draws the fail,
+pass and countdown states.
+
+### Score and progress
+
+| Rule | Value |
+|---|---|
+| Base | 100 points a pass |
+| First try (no failed Verify in this attempt) | +50 |
+| No hint | +50 |
+| Hint | -25 each, at the pass; a pass is worth at least 10 |
+| Hardcore speed bonus | 100 times the share of the par time left |
+| Combo | The total times x1, x2 from a streak of 2, x3 from 4, x4 from 6 |
+| Stars | 1 for a pass, +1 first try, +1 no hint; the best is kept |
+
+The streak counts stages passed in a row. A failed Verify costs the first-try bonus, not the streak; a Hardcore timeout
+breaks the streak and the Hardcore streak, and so does a Retry after a failed Verify or a hint. Passes at 3, 5, 10, 15
+and 20 in a row play the longer fanfare. Ranks by score: Listener, Beat maker (500), Groover (1500), Producer (3000),
+Live coder (6000). `globalState` keeps `strdltn.tutorial` (`readProgress` makes a stored value whole: `score`,
+`streak`, `bestStreak`, `hardcoreStreak`, `hardcore`, `sfx`, `stages` by id with `stars`, `best`, `bestSeconds`,
+`hardcore`, `passes`) and `strdltn.tutorialHud` (where the HUD was left and whether it is folded, as a webview's own
+storage does not outlive its tab). The attempts (fails, hints, the deadline) live in the host only, so a reload of the
+window starts a fresh attempt.
+
+### Hardcore
+
+The Hardcore button turns the mode on for every stage. An attempt that starts with it on gets a deadline of
+`parSeconds`. The host's timer decides the timeout, not the page, so it works without the page in front. The page draws
+the bar from `endsAt` (corrected by the host's clock in `now`), a tick each second of the last five and a heartbeat in
+the last three. At zero the wash turns red, "Time is up", and the streaks break; Retry starts a fresh timed run. A pass
+after the timeout still counts, without the speed bonus and the Hardcore mark. A stage whose tab was closed when its
+time ran out loses the attempt without a penalty.
+
+### HUD
+
+`ToWebview tutorial {hud}` carries the whole HUD (`TutorialHud`: the stage, score, streak, multiplier, rank, stars, the
+hints shown, Hardcore, the last result with each check's state, the next stage, `seq` and `event`, `now`, `place`). The
+page draws it top right (dragged by its title bar, folded by its arrow), plays the sound of an event once per `seq`, and
+reports `tutorialView {seq, wash, message, line, collapsed, secondsLeft, sfx}` after every draw. A failure puts a
+translucent red wash over the editor that stays until a Verify passes (or Retry), and marks the line with a line
+decoration (a `StateField` added with `appendConfig`). A pass flashes green and plays the fanfare. The sounds are
+oscillators on the engine's own `AudioContext`, straight to its destination, with peaks of 0.03 to 0.16, so the song
+stays in front (their level against a song was not measured); "Sound effects off" mutes them. The page sends
+`tutorial {action}` for `hint`, `retry`, `next`, `hardcore` and `sfx`, and `tutorialPlace {place}` after a drag or a
+fold.
+
+### Messages
+
+| From | To | Message | What |
+|---|---|---|---|
+| host | engine | `tutorial {hud}` | The HUD of a stage file, whole |
+| host | engine | `tutorialQuery {id, cycles}` | Evaluate now and send every part's haps |
+| host | engine | `tutorialVerify` | Ctrl+Alt+V: do what the Verify button does |
+| engine | host | `tutorialHaps {id, cps, parts?, error?, errorFrom?}` | The answer |
+| engine | host | `tutorial {action}` | A button: `verify` (after playing), `hint`, `next`, `retry`, `hardcore`, `sfx` |
+| engine | host | `tutorialView {view}` | What the HUD drew |
+| engine | host | `tutorialPlace {place}` | The HUD moved or folded |
+
+API for the integration test, plain data, usable from a plain extensionTestsPath script:
+
+| Call | Returns |
+|---|---|
+| `tutorialOpen(id, reset?)` | Opens `tutorial/<id>.strudel` (from the starter when missing or `reset`), waits for its page: `{uri, text}` |
+| `tutorialVerify(uri)` | Verify without playing: `{stage, passed, result: {passed, results: [{label, ok, message?, line?}], failed?}, points? (first pass only), score, streak, error?}` |
+| `tutorialAction(uri, action)` | A button (`hint`, `next`, `retry`, `hardcore`, `sfx`, `verify`); returns `tutorialState(uri)` |
+| `tutorialHardcore(on, parSeconds?, uri?)` | Hardcore on or off; `parSeconds` replaces every par time (0 or none gives them back); starts the clock of stage `uri` |
+| `tutorialState(uri?)` | `{progress, stage?, attempt?, hud?, view?, files}`: `attempt` has `fails`, `hints`, `passed`, `deadline`, `parSeconds`, `timedOut`; `view` is what the page drew (`wash` is `fail`, `pass` or `none`) |
+| `tutorialReset()` | Forgets the progress and the attempts; the files stay |
+
+The integration test (`steps.tutorial`, pictures `tutorial-fail`, `tutorial-pass`, `tutorial-timeout`) opens 1.1,
+verifies the starter, writes the solution, verifies again, opens 1.2 with Next, takes a hint, runs Hardcore with a par of
+1 s to the timeout, passes late, and deletes the files and the progress after. Not yet run.
+
+### Not built
+
+Badges; lives in Hardcore; a Hardcore switch per stage (it is one switch for all); checks on the audio itself (the
+checks read the haps, not the sound); stages for visuals and MIDI.
 
 ## Status bar
 

@@ -142,7 +142,7 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | webview -> host | `cacheFiles {id, base, files}` | A song called `samples(map, base)` with a remote base. Does the cache hold these files? |
 | host -> webview | `cachedFiles {id, base?}` | The answer: the address of the cached folder when every file is in it |
 | webview -> host | `log {level, message}` | Goes to the `strdltn` output channel |
-| host -> webview | `activity {on}`, `launch {section}` | The Arrangement view is open; jump to a section at the next bar. See "Arrangement view" |
+| host -> webview | `activity {on}`, `launch {section}` | A song tab shows the Arrangement or the Session; jump to a section at the next bar. See "Arrangement view" |
 | webview -> host | `activity {report}`, `jump {state, section, at, to}` | What each part plays per bar; a launch queued, landed or dropped |
 | host -> webview | `clipQuery {id, chain, from, cycles}`, `clipAtCursor` | What a part plays, for a clip editor; the part under the cursor. See "Clip editors" |
 | webview -> host | `clipHaps {id, haps?}`, `openClip {chain}` | The answer; the clip button of a part in the gutter |
@@ -300,7 +300,7 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **Full-Screen Synths Gallery Tab (`UX-10`).** Clicking the pop-out button on **Sounds**, **Plugins**, or **FM-1 Synths** in the Browser tree (or in `.resultbar`), or running `strdltn: Open Synths Gallery`, opens an optional, closable editor-area `WebviewPanel` (`strdltn.synthsGallery`, hosted by `SynthsGallery` in `src/extension/gallery.ts`, page bundle `dist/gallery.js` + `dist/gallery.css`, shared filtering in `src/shared/gallery.ts`). It renders all FM-1 firmwares (Installed and Available) plus built-in Strudel synths, wavetables, and soundfonts in a responsive multi-column card grid with centered 3:2 screen previews (or SVG waveform/piano art for built-in synths), runtime/status badges (`WASM`, `FWSC`, `MIDI`, `EXT`), section pill tabs (`All`, `FM-1 Synths`, `Installed`, `Available`, `Built-in Synths`, `Soundfonts`), dynamic `Runtime/...` / `Repo/...` / `Type/...` filter chips, single-click audio audition (reusing `src/browser/preview.ts` or routing to a playing song engine), **Install** / **Download all**, **Insert**, **Screen**, **Run Native**, **Editor**, and **Repositories...** actions. Closing the tab leaves playback and the sidebar Browser untouched.
 
-**Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "Strudel" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders and Devices first). The Welcome tab imports it (`workbench.profiles.actions.importProfile`); the user manual documents `code --profile "Strudel" <folder>` and a Windows file association with `code --profile "Strudel" "%1"`. Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices, Arrangement and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
+**Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "Strudel" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders and Devices first). The Welcome tab imports it (`workbench.profiles.actions.importProfile`); the user manual documents `code --profile "Strudel" <folder>` and a Windows file association with `code --profile "Strudel" "%1"`. Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
 
 **First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on first install (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself once: `strdltn.welcomeShown` in `globalState` records that it did (before, it opened on every start until the box was ticked). A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
@@ -1823,13 +1823,13 @@ the context key `strdltn.viewMode`, since a title button has no pressed state. T
 |---|---|---|
 | Modes and history | `src/shared/viewHistory.ts` | `ViewMode`, `visit`, `step`, `otherSongView`; up to 50 places, a new place drops what was ahead. Tests in `viewHistory.test.ts` |
 | Host | `src/extension/viewModes.ts`, `ViewModes` | The commands, the context key, Back and Forward, `jump`/`jumped` for a click on a clip's code |
-| Page | `src/webview/viewport.ts`, `Viewport` | Hides the code and mounts `ArrangementPanel` (the same class as the bottom-panel views) in the Strudel editor's page |
+| Page | `src/webview/viewport.ts`, `Viewport` | Hides the code and mounts `ArrangementPanel` in the Strudel editor's page |
 | Popup | `src/webview/clipPopup.ts` | A second CodeMirror `EditorView` on the editor's own state, made read-only, so it has the editor's highlighting, line numbers and theme |
 
 Strudel, Arrangement and Session are drawn by the engine's page, so the sound and the unlocked audio stay while the mode
 changes; Text reopens the tab in VS Code's editor (`toggleMode`), which stops the song as before. The host's
-`ArrangementView` sends its messages to every surface: the two bottom-panel views and each page whose viewport shows
-the song (`setPage`, through the session's channel as `{ type: 'arrangement', message }`). A double click on a clip
+`ArrangementView` sends its messages to each page whose viewport shows the Arrangement or the Session (`setPage`,
+through the session's channel as `{ type: 'arrangement', message }`); these pages are its only surfaces. A double click on a clip
 in the viewport opens the popup of the part's code, marked from its first to its last character, titled with the bar;
 a click in it goes to the Strudel mode at that place (`viewJump`, a step of the history); Edit notes opens the piano
 roll in the Devices panel as before. The page loads `dist/webview.css` now (the styles of the pieces it imports).
@@ -1869,13 +1869,14 @@ was not measured.
 
 ## Arrangement view
 
-strdltn::Arrangement (`strdltn.arrangement`, container `strdltn-arrangement`) and strdltn::Session
-(`strdltn.session`, container `strdltn-session`) are two tabs of the bottom panel, `when: strdltn.showPanels`, built
-for 0.7.0 step 1 (`DAW-10`) and split into two tabs in step 3 of the redesign of 2026-11-30 (there was a mode switch
-before). They show the song in front (the same rule as the Faders view: the `.strudel` file of the active tab, kept
-while the focus is elsewhere). One host class (`ArrangementView`) feeds both, and one page script draws either: the host
-tells each page its layout (`mode`). The timeline's drawing is `src/arrangement/timeline.ts`, the grid
-`src/arrangement/grid.ts`.
+The Arrangement and the Session are two modes of the song's own tab ("Central viewport" above), built for 0.7.0
+(`DAW-10`). They were first two tabs of the bottom panel, strdltn::Arrangement and strdltn::Session; those views were
+removed on 2026-11-30 because they duplicated the song tab's modes (see the drawer). One host class (`ArrangementView`)
+follows the song in front (the `.strudel` file of the active tab, kept while the focus is elsewhere) and feeds every
+page whose viewport shows either mode; the page's `Viewport` mounts one `ArrangementPanel` and tells it its layout
+(`setMode`). The engines sample their parts only while at least one page shows either mode (`want`). The timeline's
+drawing is `src/arrangement/timeline.ts`, the grid `src/arrangement/grid.ts`. `strdltn.renderMidi` sits in the
+song tab's title bar in these two modes.
 
 - **Arrangement**: a bar ruler with the sections under it, one lane per part (`$name:`) with a header on the left
   (name, track color as a 3px border, M and S), and a clip where a part plays. Each clip has a title strip in the
@@ -1896,17 +1897,16 @@ tells each page its layout (`mode`). The timeline's drawing is `src/arrangement/
 | Sections | `src/shared/controls.ts`, `parseArrangement` | `arrange([bars, part], ...)`, `// @length`, and, new here, `arrange(...BARS.map(...))` with `const BARS = [10, 16, ...]`. Names come from a comment that lists them by index (`0 COUNTDOWN  1 INTRO ... 8 FINAL DROP`, over one or more `//` lines; `sectionNames`), else S1, S2... Music Controls show the same names |
 | Sampling | `src/webview/main.ts`, `sampleActivity` | Queries each part's evaluated pattern, bar by bar, in the engine page |
 | Pure logic | `src/shared/arrangement.ts` | Which bars to sample, what a hap counts for, the clips, the timeline geometry, the bar a launch lands on, and the messages of the view. Tests in `src/shared/arrangement.test.ts` |
-| Host | `src/extension/arrangement.ts`, `ArrangementView` | Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click), routes seeks, launches and M/S |
+| Host | `src/extension/arrangement.ts`, `ArrangementView` | Not a webview provider: it posts to the pages that show the Arrangement or the Session (`setPage`), and shows a mode through `ViewModes.show` (the test API's `arrangementShow`). Follows the song in front, reads its parts with `readChains`, keeps the last sampling of each song, matches lanes to parts by label (`$:` parts by order, `$#0`, `$#1`; then without mute and solo marks, `laneKey`, so a lane keeps its clips right after an M click), routes seeks, launches and M/S |
 | Panel | `src/arrangement/panel.ts`, `ArrangementPanel` | The toolbar, the mode and the host's messages (`handle`); the timeline is `pane.ts` (`TimelinePane`), the editing of automation points `editing.ts`, the state and the lane geometry `state.ts`. One canvas for ruler, lanes and overview, redrawn from a second canvas that holds everything but the playhead; DOM for headers and the Session grid |
-| Page | `src/arrangement/main.ts`, `page.css` | A thin entry: one `ArrangementPanel` on `#app`, the window's `message` events forwarded to it, the webview's `getState`/`setState` as its store |
+| Page | `src/webview/viewport.ts`, `Viewport` | Mounts the `ArrangementPanel` in the Strudel editor's page, forwards the host's messages to it, keeps its view state in the page's saved state |
 
 The panel is a class that mounts into any element: `new ArrangementPanel({ root, post, state, mode })`. All its state is
 in its fields (`newArrangementState`), so a page can hold two. It adds no listener to `window` or `document`; `dispose()`
 stops its animation frames, its `ResizeObserver` and the theme poll of `themeColors`, and takes its element out. The
 saved view state (zoom, follow, snap, folded lanes) is read back through `readArrangementSaved`
 (`src/shared/arrangementSaved.ts`), which checks what it gets. Every rule of `arrangement.css` is under
-`.arrangement-panel`, and the page's `html`/`body` rules are in `page.css`, so the panel can sit in another page, the
-Strudel editor's webview for one, without restyling it.
+`.arrangement-panel`, so the panel sits in the Strudel editor's webview without restyling it.
 
 ### Sampling
 
@@ -1921,8 +1921,8 @@ sample index, not a pitch). The result goes to the host as `activity {report}` a
 The work is bounded: every bar of a section up to 64 (a longer section at even steps, a bar that was not sampled counts
 as the sampled bar before it), at most 1024 bars for the whole song, and it runs in slices of about 6 ms with a
 `setTimeout(0)` between them, since the scheduler runs on the same thread. A newer evaluation stops an older sampling.
-It runs only while the view is open: the host sends `activity {on}` to every engine when the view's visibility changes
-(and on `ready`), an evaluation while it is closed marks the sampling old, and opening the view samples again.
+It runs only while a song tab shows the Arrangement or the Session: the host sends `activity {on}` to every engine when
+that changes (and on `ready`), an evaluation while none shows them marks the sampling old, and showing one samples again.
 
 Measured in Node (not in the webview), on 2026-11-29, with the song evaluated by `@strudel/transpiler` and the same
 query code: `music/examples/12-video.strudel`, 17 parts x 202 bars, 19447 haps, took 3.3 s of query work (`$hhr`
@@ -1938,7 +1938,7 @@ clips of one bar.
 
 | From | To | Message | What |
 |---|---|---|---|
-| host | engine | `activity {on}` | The view is open or closed: sample after each evaluation, or not |
+| host | engine | `activity {on}` | A song tab shows the Arrangement or the Session, or none does: sample after each evaluation, or not |
 | engine | host | `activity {report}` | Sections, sampled bars, per part the bars with hits, and the work time |
 | view | host | `seek {cycle}` | A click on the ruler (that bar) or on a section (its start). The seek of Music Controls (`seek` to the engine): at once |
 | view | host | `launch {section}` | A scene or a filled cell of the Session grid. Stopped: the host plays the song and seeks to the section once it runs |
@@ -2062,13 +2062,13 @@ sampling when there is one, one clip per section it plays in, as a plain part's.
 one clip over the whole song. The timeline draws them with a lighter body under diagonal stripes (`hatch` in
 `src/ui/canvas.ts`), and a lock and the name "code" in the title strip. A press, drag, Delete or paste on one writes
 nothing and says why in the toolbar. A double click goes to the code: in the song's viewport the popup of the part's code
-without Edit notes; in the bottom panel the host's `openClip` sees `other` in `partForms` and reveals the part's first
-line (`revealOffset`) in place of the clip editor. The page's viewport then shows the code if it showed the Arrangement or
+without Edit notes; should the host get an `openClip` for one, it sees `other` in `partForms` and reveals the part's
+first line (`revealOffset`) in place of the clip editor. The page's viewport then shows the code if it showed the Arrangement or
 the Session (`Viewport.goTo`, which every `select` message of the host goes through). In the Session a generated part has a striped cell
 "code" with a lock in each scene where one of its clips is (`cellOf` kind `code`), lit in the scene that plays; a click
 says it is read-only, a double click goes to the code. Measured in a probe on 2026-11-30 on `music/demo.strudel`:
 before play the acid lane showed bars 27 to 42 and 51 to 92; after play five clips, one per section from the VERSE and
-from the DROP to 2 bars into the OUTRO; a double click in the bottom panel opened no clip editor and put the cursor on
+from the DROP to 2 bars into the OUTRO; a double click in the bottom-panel view (since removed) opened no clip editor and put the cursor on
 `$acid:`.
 
 **The Session.** As in Live, a row is a scene: row i is section i of `parseArrangement`, and a part's cell in it is what
@@ -2090,7 +2090,7 @@ written value, not where the slider is now. A double click on an empty cell in a
 that section (`draw` with the section's start and length, one edit), so it lands in that row; below the scenes it adds a
 clip with no run (`add`). A plain part turns into clip form either way. F2 or Ctrl+R on a clip renames it through an
 input box. Measured in a probe on 2026-11-30 on `music/demo.strudel` and `music/examples/12-video.strudel`: after a
-click on the scene OUTRO every lit cell, in the bottom panel and in the song's viewport, was on the OUTRO row.
+click on the scene OUTRO every lit cell, in the bottom-panel view (since removed) and in the song's viewport, was on the OUTRO row.
 
 **The clip editors** take the clip too: `readClipSource(code, chain, clip)` gives the string of clip `clip`, or the
 first, so the piano roll, the step sequencer, MIDI recording and the generator cards edit one clip's string as they edit a
@@ -2124,8 +2124,8 @@ roll, a drum part a step sequencer with an Euclid ring. In a short bottom panel 
 song: every edit is written into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 
 Ways in: a fourth button in the line actions of the Strudel editor, after M / S / C, on the first line of a melody part
-(three little notes) or a drum part (a pad grid); a double click on a clip in strdltn::Arrangement (the tab opens on that
-clip's first bar); the command `strdltn.clip.open` (the part under the cursor, in either editor; the Strudel editor is
+(three little notes) or a drum part (a pad grid); Edit notes in the popup of a clip in the song tab's Arrangement or Session (the tab opens on
+that clip's first bar); the command `strdltn.clip.open` (the part under the cursor, in either editor; the Strudel editor is
 asked with `clipAtCursor`); and "Open Clip Editor of this part" in the line-number menu of the native editor
 (`strdltn.clip.openLine`).
 
@@ -2266,7 +2266,7 @@ File, and a MIDI keyboard (or the computer keyboard) is recorded into a part thr
 ### MIDI files
 
 `strdltn.renderMidi` ("strdltn: Render to MIDI file (.mid)"): in the Command Palette and as the export button in the
-title of the Faders and Arrangement views, for the whole song in front; and Render .mid in a clip tab, for that part.
+title of the Faders view and of the song tab in Arrangement or Session mode, for the whole song in front; and Render .mid in a clip tab, for that part.
 A quick pick asks for the length: the song's length (`// @length`, else the sum of its `arrange()` sections) first when
 it has one, else 8 bars, then 4, 8, 16, 32. The file goes next to the song as `<song>.mid`, or `<song>.<part>.mid`
 for one part; a file that is there is replaced only after a modal "Replace".
@@ -2346,8 +2346,8 @@ program changes in a .mid file, and one tempo for the whole file (the cps at the
 ## Automation
 
 Built for 0.7.0 (`DAW-9`) on `feature/arrangement`: moves of sliders are recorded against the song's cycle and written
-into the song as Strudel code, which the engine plays as any other code; strdltn::Arrangement draws and edits them as
-lanes. Only sliders so far: no code snapshots, mute/solo or deck controls. Song data lives in the song (the golden rule):
+into the song as Strudel code, which the engine plays as any other code; the song tab's Arrangement draws and edits them
+as lanes. Only sliders so far: no code snapshots, mute/solo or deck controls. Song data lives in the song (the golden rule):
 no side file.
 
 | Part | File | What |

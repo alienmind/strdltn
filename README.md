@@ -35,8 +35,9 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 - **Faders**: a strip per part of the song you play, with faders, level meters, mute, solo,
   sidechain cables you drag, and drag-and-drop from the Browser to add new tracks. Every
   change is plain Strudel code.
-- **Arrangement and Session**: the song's `arrange()` sections on a timeline, a lane per part with a
-  clip where it plays; and a Session tab, a grid that launches a whole section on the next bar, or one
+- **Arrangement and Session**, two modes of the song's own tab (buttons in its title bar): the song's
+  `arrange()` sections on a timeline, a lane per part with a clip where it plays; and the Session, a grid
+  that launches a whole section on the next bar, or one
   part alone (it loops that section while the others go on), without changing the code. A part can hold
   several clips, `"<A@4 B@8>".pickRestart(BASS)` over `const BASS = { A: "...", B: "..." }`: draw, move,
   resize, copy, paste, duplicate and delete them in the Arrangement as in Live, and launch any of them from
@@ -192,7 +193,7 @@ browser.
   song plays, green when the chain has `._scope()`, a gray flat line when not. A click
   adds or removes `._scope()`.
 - A song or snippet without `$:` labels shows as one strip named after the file.
-- The Faders view comes to the front when a song starts playing, unless the Arrangement, Session or Devices tab is in front.
+- The Faders view comes to the front when a song starts playing, unless the song tab shows the Arrangement or the Session, or the Devices tab is in front.
 - The window button in the Faders view's title floats it in a window of its own. The dock
   button, or closing that window, puts it back in the panel.
 
@@ -214,7 +215,7 @@ browser.
   `strdltn.render.cycles`). Everything you hear is in it, firmwares included; MIDI devices stay quiet meanwhile.
 - The MP3's bitrate is the setting `strdltn.render.mp3Bitrate` (320 kbit/s by default).
 - Renders and recordings show under Render in the Library. A click plays one.
-- Render to MIDI file: the export button in the title of the Faders and Arrangement views (or "strdltn: Render to MIDI
+- Render to MIDI file: the export button in the title of the Faders view and of the song tab in Arrangement or Session (or "strdltn: Render to MIDI
   file" in the Command Palette, or Render .mid in the piano roll or step sequencer for one part) asks how many bars and writes `<song>.mid`
   (or `<song>.<part>.mid`): a tempo track and one track per part, notes on channel 1 (or `midichan`), drums as General
   MIDI drum notes on channel 10.
@@ -554,7 +555,7 @@ plays or stops.
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
-| `strdltn.panels.autoHide` | Hide the Faders, Devices, Arrangement, Session and Visuals tabs while other code is in front and no song plays. Default on |
+| `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |
 | `strdltn.experimental.fm1Flash` | Experimental (off by default, USE AT YOUR OWN RISK): enable USB-MIDI SysEx flashing of `.fwsc` firmwares to M-VAVE FM-1 hardware. No responsibility for damaged hardware |
 

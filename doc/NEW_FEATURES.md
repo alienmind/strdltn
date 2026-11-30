@@ -98,7 +98,7 @@ Re-enable, and the lanes in strdltn::Arrangement ("Automation" in `doc/ARCHITECT
 
 ### Arrangement View & Live Session Clip Matrix (`DAW-10` - Phase 10, remainder)
 
-The read-only view is built: strdltn::Arrangement with its timeline and Session grid, sections from `arrange()`, clips
+The read-only view is built: the Arrangement and the Session, modes of the song's tab, sections from `arrange()`, clips
 sampled by the engine, playhead, seek, quantized scene launch, M and S ("Arrangement view" in `doc/ARCHITECTURE.md`).
 What is left:
 
@@ -342,7 +342,8 @@ Left:
 Built on 2026-11-30: strdltn::Session is its own tab next to strdltn::Arrangement (one host class and one page script
 feed both), the mode switch is gone, and a cell launches its part alone from the next bar line (loop of that section,
 or stop), without writing the code. How it works: "Arrangement view" and "One clip" under "Quantized launch" in
-`doc/ARCHITECTURE.md`; checks A5 to A11. Left: a launch quantization chooser (always one bar now), a "back to the
+`doc/ARCHITECTURE.md`; checks A5 to A11. The two bottom-panel tabs were removed later the same day: the song tab's
+Arrangement and Session modes show the same (see the drawer). Left: a launch quantization chooser (always one bar now), a "back to the
 song" for one part without a scene launch, and clip launches recorded by Record Automation.
 
 ### Step 4: MIDI in the Rack (built, with what is left)

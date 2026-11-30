@@ -2,6 +2,7 @@
 // with 4-dot beat pulse LEDs, Tap Tempo & vertical BPM drag, active-song status dot + clickable
 // arrange() / @length section progress bar, and toggleable Master Safety Limiter.
 import { type ControlsState, cycleToBarBeat, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
+import { createScaleControl } from './songScale.ts';
 
 const svg = (body: string) => `<svg viewBox="0 0 16 16" width="15" height="15">${body}</svg>`;
 
@@ -223,6 +224,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		post({ type: 'seek', cycle: Math.floor(frac * state.lengthCycles) });
 	});
 
+	const showScale = createScaleControl(row, post);
+
 	let lastSectionsKey = '';
 	function renderArrangement(): void {
 		const sections = state.sections ?? [];
@@ -286,6 +289,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		song.textContent = next.song ?? 'No song';
 		song.title = next.song ? `Play, Stop and BPM act on ${next.song}, the song the Faders view shows` : 'Open a .strudel file';
 		showTempo();
+		showScale(next.scale, next.known);
 		renderArrangement();
 		renderClock();
 	};

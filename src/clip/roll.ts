@@ -2,13 +2,15 @@
 // a velocity lane under them. One canvas, so a redraw for the playhead is one pass. Every gesture sends the whole new
 // clip to the host, which writes it into the song as one undoable edit.
 import { mixColors } from '../shared/colors.ts';
-import { degreeToMidi, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
+import { degreeToken, degreeToMidi, GRIDS, noteName, type RollNote } from '../shared/pianoroll.ts';
+import { scaleFlats } from '../shared/scaleLock.ts';
 import { cssContext, fitCanvas, roundRect } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { drawPlayhead, drawRuler, RULER } from './rollLanes.ts';
+import { scaleButton } from './scaleButton.ts';
 import { type ClipHost, clipPosition, toolButton } from './state.ts';
 
 const KEYS = 56;
-const RULER = 20;
 /** The velocity lane: 64 px, less in a short panel so the notes keep most of the height. */
 const VEL_MAX = 64;
 const VEL_MIN = 28;
@@ -104,6 +106,7 @@ export class PianoRoll {
 					redraw();
 				}),
 			),
+			scaleButton(this.host),
 			toolButton('Fold', 'Only the rows that have notes', this.fold, () => {
 				this.fold = !this.fold;
 				this.scrolled = false;
@@ -191,9 +194,7 @@ export class PianoRoll {
 		const model = this.host.state.model;
 		if (!model?.melody) return String(value);
 		if (this.degrees() && model.scaleSteps) {
-			// Minor thirds, sixths and sevenths read as flats (C minor: eb, ab, bb), as the scale is spelled.
-			const flats = model.scaleSteps.steps.some((s) => s === 3 || s === 8 || s === 10) || /^[a-g]b/i.test(model.scale ?? '');
-			return `${value} ${noteName(degreeToMidi(value, model.scaleSteps), flats)}`;
+			return `${value} ${noteName(degreeToMidi(value, model.scaleSteps), scaleFlats(model.scaleSteps, model.scale))}`;
 		}
 		if (this.degrees()) return String(value);
 		return noteName(value, model.melody.flats);
@@ -244,9 +245,10 @@ export class PianoRoll {
 		this.drawKeys(g, list);
 		g.fillStyle = this.host.colors().bg;
 		g.fillRect(0, RULER + this.gridH(), w, h - RULER - this.gridH());
-		this.drawRuler(g, w);
+		drawRuler(g, { xOf: (t) => this.xOf(t), cycles: this.cycles, from: this.host.state.model?.from ?? 0, width: w, colors: this.host.colors(), font: this.font });
 		this.drawVelocity(g, w);
-		this.drawPlayhead(g, h);
+		const position = clipPosition(this.host.state);
+		if (position !== undefined) drawPlayhead(g, this.xOf(position), h, this.host.colors().play);
 	}
 
 	private keepScroll(list: number[]): void {
@@ -317,7 +319,8 @@ export class PianoRoll {
 			if (y === undefined) return;
 			const x = this.xOf(n.start);
 			const nw = Math.max(3, this.xOf(n.start + n.length) - x - 1);
-			g.fillStyle = mixColors(track, colors.bg, 0.35 + 0.65 * Math.max(0, Math.min(1, n.velocity)));
+			// A note outside the scale (`2#`) is grey, as Live draws it.
+			g.fillStyle = mixColors(n.accidental ? colors.dim : track, colors.bg, 0.35 + 0.65 * Math.max(0, Math.min(1, n.velocity)));
 			roundRect(g, x + 0.5, y + 1, nw, this.rowH - 2, 2);
 			g.fill();
 			g.strokeStyle = this.selected.has(i) ? colors.solo : mixColors(colors.edge, track, 0.35);
@@ -335,7 +338,7 @@ export class PianoRoll {
 			if (nw >= 28 && this.rowH >= 10) {
 				g.fillStyle = colors.onAccent;
 				g.font = `9px ${this.font}`;
-				g.fillText(this.rowLabel(Math.round(n.pitch)), x + 4, y + this.rowH - 3);
+				g.fillText(n.accidental ? degreeToken(n.pitch, n.accidental) : this.rowLabel(Math.round(n.pitch)), x + 4, y + this.rowH - 3);
 			}
 		});
 	}
@@ -384,21 +387,6 @@ export class PianoRoll {
 		});
 	}
 
-	private drawRuler(g: CanvasRenderingContext2D, w: number): void {
-		const colors = this.host.colors();
-		const from = this.host.state.model?.from ?? 0;
-		g.fillStyle = colors.shade;
-		g.fillRect(0, 0, w, RULER);
-		g.fillStyle = colors.fg;
-		g.font = `10px ${this.font}`;
-		for (let b = 0; b < this.cycles; b++) {
-			const x = Math.round(this.xOf(b));
-			g.fillRect(x, 4, 1, RULER - 4);
-			g.fillText(String(from + b + 1), x + 4, 13);
-			for (let beat = 1; beat < 4; beat++) g.fillRect(Math.round(this.xOf(b + beat / 4)), RULER - 5, 1, 5);
-		}
-	}
-
 	/** A stem per note, its height the velocity. */
 	private drawVelocity(g: CanvasRenderingContext2D, w: number): void {
 		const colors = this.host.colors();
@@ -426,24 +414,6 @@ export class PianoRoll {
 			g.arc(x, y, 2.5, 0, Math.PI * 2);
 			g.fill();
 		});
-	}
-
-	private drawPlayhead(g: CanvasRenderingContext2D, h: number): void {
-		const position = clipPosition(this.host.state);
-		if (position === undefined) return;
-		const x = Math.round(this.xOf(position)) + 0.5;
-		g.strokeStyle = this.host.colors().play;
-		g.lineWidth = 1;
-		g.beginPath();
-		g.moveTo(x, 0);
-		g.lineTo(x, h);
-		g.stroke();
-		g.fillStyle = this.host.colors().play;
-		g.beginPath();
-		g.moveTo(x - 4, 0);
-		g.lineTo(x + 4, 0);
-		g.lineTo(x, 7);
-		g.fill();
 	}
 
 	// ---- gestures -------------------------------------------------------------------------------------------------------

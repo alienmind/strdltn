@@ -1,0 +1,43 @@
+/* The song scale row of Music Controls. Colors are VS Code's dropdown variables and the tokens. */
+.controls-scale {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.controls-scale .scale-label {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.controls-scale select {
+	height: 20px;
+	min-width: 0;
+	font: inherit;
+	font-size: 11px;
+	color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+	background: var(--vscode-dropdown-background, transparent);
+	border: 1px solid var(--vscode-dropdown-border, var(--strdltn-neutral-medium));
+	border-radius: 3px;
+}
+
+.controls-scale .scale-root {
+	flex: none;
+	width: 48px;
+}
+
+.controls-scale .scale-mode {
+	flex: 1 1 auto;
+}
+
+.controls .controls-scale button.scale-more {
+	flex: none;
+	width: 22px;
+	height: 20px;
+	font-size: 11px;
+	border-color: var(--vscode-panel-border, var(--strdltn-neutral-soft));
+}

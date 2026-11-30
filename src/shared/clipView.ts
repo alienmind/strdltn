@@ -21,6 +21,10 @@ export interface ClipModel {
 	scale?: string;
 	/** Root and steps of the scale, for the rows of a part in scale degrees. */
 	scaleSteps?: { root: number; steps: number[] };
+	/** The song's scale, `const SCALE = "g:phrygian"`, offered first by the scale lock. */
+	songScale?: string;
+	/** The part follows it: `.scale(SCALE)`. */
+	followsSong?: boolean;
 	/** The first cycle shown and how many. */
 	from: number;
 	cycles: number;
@@ -78,6 +82,8 @@ export type FromClip =
 	| { type: 'drums'; drums: Drums }
 	/** Another clip length from the toolbar. */
 	| { type: 'length'; cycles: number }
+	/** The Scale button: lock to `scale` (`follow`: as `.scale(SCALE)`, the song's scale), or unlock without one. */
+	| { type: 'scaleLock'; scale?: string; follow?: boolean }
 	/** What the page shows, after it has drawn. For the integration test. */
 	| { type: 'state'; kind: ClipKind; editable: boolean; notes: number; rows: number; steps: number; hits: number; played: number; ghosts: number; playhead?: number; width: number; height: number }
 	| { type: 'log'; message: string }

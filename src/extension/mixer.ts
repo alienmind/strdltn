@@ -4,9 +4,10 @@ import { type ClockSnapshot, type ControlsState, type FromControls, parseArrange
 import { removeKnobEdits } from '../shared/knob';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
 import type { FromMixer, ToMixer } from '../shared/mixer';
-import { diffText, type ScopeFrame } from '../shared/protocol';
+import type { ScopeFrame } from '../shared/protocol';
+import { followSongScaleEdits, songScaleEdits, songScaleView } from '../shared/songScale';
 import { lf, lineColumn } from '../shared/sync';
-import { UndoStack } from '../shared/undo';
+import { SongHistory } from './songHistory';
 import { setPage, type Surface } from './surface';
 import { Performance } from './performance';
 import { applyEdits } from './textEdits';
@@ -84,8 +85,7 @@ export class MixerView implements Surface {
 	/** How many pages have said `ready`. A move between dock and float that keeps its page does not count up. */
 	pages = 0;
 	/** Per-document undo/redo stacks for the Undo and Redo buttons of Music Controls. */
-	private readonly history = new Map<string, UndoStack>();
-	private applyingHistory = false;
+	private readonly history = new SongHistory();
 
 	/** The LFOs of the model, read with it. */
 	private lfos: LfoInCode[] = [];
@@ -111,20 +111,12 @@ export class MixerView implements Surface {
 			vscode.window.onDidChangeActiveTextEditor(() => this.follow()),
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.document !== this.document) return;
-				if (!this.applyingHistory) {
-					const reason =
-						event.reason === vscode.TextDocumentChangeReason.Undo
-							? 'undo'
-							: event.reason === vscode.TextDocumentChangeReason.Redo
-								? 'redo'
-								: undefined;
-					if (this.stackOf(event.document).record(lf(event.document.getText()), { reason })) this.sendControls();
-				}
+				if (this.history.changed(event)) this.sendControls();
 				clearTimeout(this.timer);
 				this.timer = setTimeout(() => this.read(), PAUSE);
 			}),
 			vscode.workspace.onDidCloseTextDocument((document) => {
-				this.history.delete(document.uri.toString());
+				this.history.forget(document);
 				if (document !== this.document) return;
 				this.document = this.model = this.error = undefined;
 				this.send();
@@ -190,6 +182,7 @@ export class MixerView implements Surface {
 			return;
 		}
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
+		if (message.type === 'songScale') return void this.setSongScale(message);
 		if (message.type === 'seek') {
 			if (this.document) this.actions.seek?.(this.document, message.cycle);
 			return;
@@ -204,7 +197,7 @@ export class MixerView implements Surface {
 	 * it began (Escape) leaves none (UndoStack.beginGroup).
 	 */
 	undoGroup(document: vscode.TextDocument, on: boolean): void {
-		const stack = this.stackOf(document);
+		const stack = this.history.of(document);
 		if (on) stack.beginGroup();
 		else stack.endGroup();
 		this.sendControls();
@@ -212,43 +205,15 @@ export class MixerView implements Surface {
 
 	/** How many Undo steps Music Controls hold for a song. For the integration test. */
 	undoDepth(document: vscode.TextDocument): number {
-		return this.history.get(document.uri.toString())?.depth() ?? 0;
-	}
-
-	private stackOf(document: vscode.TextDocument): UndoStack {
-		const key = document.uri.toString();
-		let stack = this.history.get(key);
-		if (!stack) {
-			stack = new UndoStack();
-			stack.seed(lf(document.getText()));
-			this.history.set(key, stack);
-		}
-		return stack;
+		return this.history.depth(document);
 	}
 
 	/** Undoes or redoes one edit on the song in front, without stealing focus from the Browser. */
 	private async stepHistory(direction: 'undo' | 'redo'): Promise<void> {
 		const document = this.document;
 		if (!document) return;
-		const stack = this.stackOf(document);
-		const target = direction === 'undo' ? stack.undo() : stack.redo();
-		if (target === undefined) return this.sendControls();
-		const current = lf(document.getText());
-		const change = diffText(current, target);
-		if (change) {
-			const from = lineColumn(current, change.from);
-			const to = lineColumn(current, change.to);
-			const edit = new vscode.WorkspaceEdit();
-			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
-			this.applyingHistory = true;
-			try {
-				if (await vscode.workspace.applyEdit(edit)) {
-					if (!('error' in readChains(target))) this.actions.evaluate(document);
-				}
-			} finally {
-				this.applyingHistory = false;
-			}
-		}
+		const target = await this.history.step(document, direction);
+		if (target !== undefined && !('error' in readChains(target))) this.actions.evaluate(document);
 		this.sendControls();
 	}
 
@@ -291,7 +256,7 @@ export class MixerView implements Surface {
 	private sendControls(): void {
 		const song = this.document?.uri.path.split('/').pop();
 		const busy = this.document ? this.actions.busy(this.document) : { recording: false, rendering: false };
-		const stack = this.document ? this.stackOf(this.document) : undefined;
+		const stack = this.document ? this.history.of(this.document) : undefined;
 		const arrangement = this.document ? this.arrangementOf(this.document) : { sections: [] };
 		const hasError = !!this.error || (this.document ? !!this.actions.hasError?.(this.document) : false);
 		this.lastControls = {
@@ -308,6 +273,7 @@ export class MixerView implements Surface {
 			sections: arrangement.sections,
 			limiter: this.actions.limiterEnabled?.() ?? false,
 			automation: this.actions.automationState?.(this.document),
+			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),
 		};
 		this.actions.controls(this.lastControls);
 	}
@@ -471,6 +437,14 @@ export class MixerView implements Surface {
 	}
 
 	/** The BPM box: `setcpm(<bpm>/4)` written, or taken out for Strudel's default. Heard at once when playing. */
+	/** The scale control of Music Controls: the song's `SCALE` constant, or every equal literal scale made to follow it. */
+	private async setSongScale(message: Extract<FromControls, { type: 'songScale' }>): Promise<void> {
+		const document = this.document;
+		if (!document) return;
+		const text = lf(document.getText());
+		await this.writeAll(document, text, message.action === 'set' ? songScaleEdits(text, message.value) : followSongScaleEdits(text));
+	}
+
 	async setTempo(bpm: number | undefined): Promise<void> {
 		const document = this.document;
 		if (!document) return;

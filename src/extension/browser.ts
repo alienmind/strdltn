@@ -311,19 +311,12 @@ export class BrowserView {
 
 	/** Resolves a dropped item by its MIME id, falling back to the last Browser drag within 15 seconds. */
 	resolveDrop(id?: string, index?: number): { item: CatalogItem; index?: number; trim?: string } | undefined {
-		if (id) {
-			const trim = this.lastDrag?.id === id ? this.lastDrag.trim : undefined;
-			this.lastDrag = undefined;
-			const item = this.item(id);
-			return item ? { item, index, trim } : undefined;
-		}
-		if (this.lastDrag && Date.now() - this.lastDrag.at < 15000) {
-			const drag = this.lastDrag;
-			this.lastDrag = undefined;
-			const item = this.item(drag.id);
-			return item ? { item, index: drag.index, trim: drag.trim } : undefined;
-		}
-		return undefined;
+		const drag = this.lastDrag;
+		if (!id && !(drag && Date.now() - drag.at < 15000)) return undefined;
+		this.lastDrag = undefined;
+		const item = this.item(id ?? drag!.id);
+		if (!item) return undefined;
+		return id ? { item, index, trim: drag?.id === id ? drag.trim : undefined } : { item, index: drag!.index, trim: drag!.trim };
 	}
 
 	/** The pointer came into a drop target (the Strudel editor, the Mixer's strips). `drop` does the drop there, if this ends a Browser drag. */
@@ -580,6 +573,7 @@ export class BrowserView {
 			case 'limiter':
 			case 'seek':
 			case 'automation':
+			case 'songScale':
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };

@@ -17,6 +17,8 @@ export interface RollNote {
 	velocity: number;
 	/** Probability it plays, 1 without `?`. */
 	chance: number;
+	/** Semitones off its scale degree, for a note outside the scale written `2#` (1) or `2b` (-1). Degrees only. */
+	accidental?: number;
 }
 
 /** How the string writes its notes: names (`c3`), numbers (`60`), or scale degrees (`0 2 4` under `.scale`). */
@@ -77,6 +79,9 @@ const SCALES: Record<string, number[]> = {
 	'whole tone': [0, 2, 4, 6, 8, 10],
 };
 
+/** The modes the scale menus offer, one name per scale of `SCALES` (no aliases). */
+export const SCALE_MODES = ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian', 'harmonic minor', 'melodic minor', 'major pentatonic', 'minor pentatonic', 'blues', 'whole tone', 'chromatic'];
+
 /** `C:minor` -> root 48 and the steps. `D4:dorian` -> root 62. Undefined for a scale we do not know. */
 export function readScale(name: string | undefined): { root: number; steps: number[] } | undefined {
 	if (!name) return undefined;
@@ -109,7 +114,8 @@ export function readMelody(source: ClipSource, cycles: number, from = 0): Melody
 	for (let c = 0; c < cycles; c++) {
 		for (const event of events(node, from + c)) {
 			let pitch: number | undefined;
-			if (style === 'degrees') pitch = wholeNumber(event.value);
+			const degree = style === 'degrees' ? readDegree(event.value) : undefined;
+			if (style === 'degrees') pitch = degree?.degree;
 			else {
 				pitch = noteNumber(event.value);
 				if (pitch !== undefined) sawName = true;
@@ -118,7 +124,7 @@ export function readMelody(source: ClipSource, cycles: number, from = 0): Melody
 			}
 			if (pitch === undefined) return { error: `"${event.value}" is not ${style === 'degrees' ? 'a whole number' : 'a note'}` };
 			const v = velocity.at(from + c, event.begin);
-			notes.push({ start: c + event.begin, length: event.end - event.begin, pitch, velocity: v, chance: event.chance });
+			notes.push({ start: c + event.begin, length: event.end - event.begin, pitch, velocity: v, chance: event.chance, ...(degree?.accidental ? { accidental: degree.accidental } : {}) });
 		}
 	}
 	if (sawName && sawNumber) return { error: 'the string mixes note names and numbers' };
@@ -128,6 +134,20 @@ export function readMelody(source: ClipSource, cycles: number, from = 0): Melody
 
 function wholeNumber(word: string): number | undefined {
 	return /^-?\d+$/.test(word) ? Number(word) : undefined;
+}
+
+/** `2` is degree 2; `2#` degree 2 a semitone up; `-1b`, `3##`, `3s`, `3f` as upstream's tonal reads them. */
+export function readDegree(word: string): { degree: number; accidental: number } | undefined {
+	const match = /^(-?\d+)([#sbf]*)$/.exec(word);
+	if (!match) return undefined;
+	const accidental = [...match[2]].reduce((sum, c) => sum + (c === '#' || c === 's' ? 1 : -1), 0);
+	return { degree: Number(match[1]), accidental };
+}
+
+/** A degree as the string writes it: `2`, `2#`, `2b`. */
+export function degreeToken(degree: number, accidental = 0): string {
+	const marks = (accidental > 0 ? '#' : 'b').repeat(Math.abs(Math.round(accidental)));
+	return `${Math.round(degree)}${marks}`;
 }
 
 function onGrid(x: number): boolean {
@@ -269,7 +289,7 @@ export function writeMelody(notes: RollNote[], cycles: number, style: NoteStyle,
 				// A note does not cross the bar line: one cycle of `< >` ends there.
 				length: Math.min(n.length, c + 1 - n.start),
 				pitch: n.pitch,
-				token: style === 'names' ? noteName(Math.round(n.pitch), flats) : String(Math.round(n.pitch)),
+				token: style === 'names' ? noteName(Math.round(n.pitch), flats) : style === 'degrees' ? degreeToken(n.pitch, n.accidental) : String(Math.round(n.pitch)),
 				velocity: n.velocity,
 				chance: n.chance,
 			}));

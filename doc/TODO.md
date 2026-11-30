@@ -1,132 +1,245 @@
 # TODO
 
-What is in flight, what is undecided, and what to try next. Finished work is deleted
-from here.
+What goes in each release, what waits for the maintainer, and what we do not know yet. Finished work is deleted from
+here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt features are in
+`doc/NEW_FEATURES.md`; the manual test list is `doc/PENDING-TESTING.md`.
 
-## Versions
+## Now
 
-What each coming version holds. Released versions are in git tags and the GitHub releases; the sections below this table
-hold the details.
+- **Released:** 0.6.1 (tag `v0.6.1`). `main` has everything up to it.
+- **In test:** 0.7.0 on the branch `feature/arrangement`, pull request #18. Its scope is frozen. `pnpm test:vscode` ran
+  in full twice on 2026-11-30, clean. Next: the maintainer's manual test pass (`doc/PENDING-TESTING.md`), fixes, then
+  the maintainer merges and releases.
+- **After that:** 0.7.1 on a new branch.
 
-| Version | State | What |
+## 0.7.0 - in test, frozen
+
+From editor to DAW. Built, waiting for the manual test pass:
+
+- The song tab's four modes (Strudel, Text, Arrangement, Session) with Back and Forward and Live's keys; a clip's code
+  in a popup.
+- Clips per part (`"<A@4 B@8>".pickRestart(X)`), edited in the Arrangement as in Live; Session rows are scenes.
+- The Rack: generic cards from upstream's reference, specialized components, drum parts as Sequence and Drum Rack, MIDI
+  out and in, map mode, firmware panels, folding to a slice.
+- Clip editors in a popup over the song tab: piano roll with scale lock and the song scale, step sequencer of all drum
+  parts.
+- Song data in the song: automation as `arrange()` curves, macros, snapshots. No side files.
+- Parts fold and are tinted in their color in both editors.
+- Hover help and signature help while typing.
+- Render to `.mid`, MIDI recording into clips, the LFO drawer, the sound hot-swap, songs as files, the firmware runtime,
+  the tutorial game (20 code-only stages).
+- MIDI support and fm1-live downloaded only after a consent dialog; one universal `.vsix`.
+- "strdltn: Diagnostics" for bug reports.
+
+Nothing new goes in. A request that comes up during the test goes to 0.7.1 or later.
+
+## 0.7.1 - planned
+
+In this order:
+
+1. **Guided tutorial.** A tour of Strudel code through our views: callouts pinned to a line, a view or a control, that
+   wait until the code matches or the right thing is clicked. Each section of the tour unlocks a chapter of the
+   tutorial game, which can then be practiced again at any time. Design: `doc/NEW_FEATURES.md` section 15.
+2. **Rack component library.** One component per method, each with unit tests, a probe screenshot and an X check
+   (`doc/ARCHITECTURE.md` "Rack", "Adding a component"; ideas in `doc/NEW_FEATURES.md` section 14):
+
+   | Order | Component | What |
+   |---|---|---|
+   | 1 | `begin` (Sampler) | The Library's waveform (`src/browser/waveform.ts`) made reusable: its pure part to `src/shared/`, the widget to `src/ui/`; a card for begin, end, loop, loopBegin, loopEnd, speed, clip, cut with draggable handles that write the code |
+   | 2 | Shared drawings | An envelope curve, a wave picture, a transfer curve and a beat strip in `src/ui/`, used by the components below |
+   | 3 | `adsr` | The envelope drawn above its knobs, corners draggable; the same curve for the filter's `lpenv` |
+   | 4 | `sine` | A signal as an argument (`sine.range(...)`, `perlin`, `rand`) drawn as a small LFO on the knob's arc |
+   | 5 | `chord`, `scale` | The chord of each bar on a small keyboard; the scale's notes lit |
+   | 6 | `degradeBy`, `every` | Chance per step; the cycles where a conditional function applies |
+   | 7 | `arp`, `off` | Arpeggiator note order; note echoes drawn offset |
+   | 8 | `compressor`, `duck` | Transfer curve; the sidechain pump over a beat |
+   | 9 | `shape`, `crush` | Waveshaping curve; stair steps |
+   | 10 | `swing`, `fast`, `struct` | Groove grid, repeat bar, mask row |
+   | 11 | `delay`, `room` | Echo taps on a beat grid; reverb tail |
+   | 12 | `fmi`, `wt`, `detune`, `penv`, `pan`, `orbit`, `midi` CCs, `_spectrum` | As time allows |
+
+3. **Step sequencer rows with their own length, rate, direction and swing.** Drag on a row's squares to set its last
+   step: the row becomes a polymeter `{bd ~ bd ~ ~}%16`, so rows of different lengths make polyrhythms. Rate per row
+   (`%8`, `%16`, `%32`); reverse in place; ping-pong, random and swing split the row out as its own pattern. As Ableton
+   Live's per-lane Steps, Rate, Dir and Swing.
+4. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
+   measure, a placeholder panel for firmware parts that have not played (see "Decisions waiting for the maintainer").
+5. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
+   each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
+   then `noUncheckedIndexedAccess` (599 type errors today).
+
+## 0.8.0 - planned
+
+**DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
+3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2
+and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
+Split-Mono Cue is the way around it.
+
+## Later - not scheduled
+
+- **Ableton Push as a controller** ("Ableton Push" below).
+- **One shared engine and the engine as a browser page** (`DAW-6`, `DAW-7`, `doc/NEW_FEATURES.md` section 11): sound
+  across editor switches, WebMIDI in Codespaces. Spikes E1 to E5 first.
+- **Rest of the 0.7.0 features:**
+  - Arrangement (`doc/NEW_FEATURES.md` section 9): a selection of several clips or a time range, a section's edge in
+    the ruler, editing songs with `part(LIST)`, a launch quantization chooser.
+  - Automation (section 9): code snapshots of mute and solo, count-in, curved segments, draw mode. Spike A1 first.
+  - Clip editors (section 10): recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum
+    velocity, a note held across a bar line, the ring inside the Euclid card, a take as a new variation; Visual
+    Breakbeat Slicer, groove. See "Line actions" below.
+  - MIDI clips (section 10): CCs in the `.mid` file, monitoring a keyboard while recording, a metronome in the
+    count-in, loop recording.
+  - LFO drawer from the editor's inline slider, the Devices knobs and a Rack knob.
+  - Scale: a scale picked by key from the notes, the octave of a part that follows `SCALE`.
+  - Parts as blocks: the Faders view's fold arrow folding the code.
+  - Map mode on faders and firmware knobs.
+  - Firmware runtime (section 5): transport sync on SLOOP, `.vp()` in a render.
+- **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,
+  the download offered from the Library.
+- **Import sample packs** from the file system ("Importing sample packs" below).
+- **Wave editor** on AudioMass ("Wave editor" below).
+- **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
+- **Local model** for completion and smart features ("Local model" below).
+- **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
+  history.
+- **Ideas** ("Noted for later" at the end).
+
+## Decisions waiting for the maintainer
+
+| # | Question | What we do meanwhile |
 |---|---|---|
-| 0.6.1 | Released | The walkthrough and FM-1 videos; see the tag `v0.6.1` |
-| **0.7.0** | **Frozen, in test** (branch `feature/arrangement`, PR #18) | From editor to DAW: the song tab's four modes (Strudel, Text, Arrangement, Session) with Back and Forward, clips per part (`pickRestart`), the Rack (generic cards from upstream's reference plus a component library, MIDI out and in, map mode, firmware panels inside it), clip editors in a popup (piano roll, all-drum-parts step sequencer, clip tabs, scale lock), song data in the song (automation curves, macros, snapshots), part folding and tint, hover help and signature help, native downloads after consent, the demo and the video song in clip form. Nothing new goes in; the test pass is `doc/PENDING-TESTING.md` |
-| 0.7.1 | Planned | The Rack component library in "Plan for 0.7.1" below (the Sampler first, reusing the Library's waveform), the guided tutorial (`doc/NEW_FEATURES.md` section 15), and the 0.7.0 leftovers the maintainer wants (pads in `// @pads`, CC badges, MIDI latency, a placeholder for firmware parts that have not played) |
-| 0.8.0 | Planned | DJ: Batch D below (two decks, Sync and nudge, crossfader, isolator EQ, beat-repeat pads, Split-Mono Cue), spikes J1, J2, J4 first; designs in `doc/NEW_FEATURES.md` section 8 |
-| Later | Not scheduled | Ableton Push as a controller ("Ableton Push as a controller" below), engine as one shared engine and as a browser page (DAW-6, DAW-7, spikes E1-E5), sample pack import, wave editor, the rest of the keybindings, publishing on Open VSX (needs the maintainer's token) |
+| 1 | Firmware parts that have not played yet: a grey placeholder panel in Devices, or nothing? | Nothing, as now |
+| 2 | Publish on Open VSX too, for Code OSS and VSCodium? Needs an Open VSX token | Marketplace only |
+| 3 | Marketplace trusted publishing: add the policy on the publisher page (owner `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with `vsce publish --oidc` | No automatic publish |
+| 4 | Local model: which of the eight uses matter most ("Local model" below) | Nothing built |
+| 5 | Where the music template lives: its own GitHub template repo (`music/.devcontainer/` is ready for it) or `music/` here | `music/` in this repo |
+| 6 | Pictures of the drum machines: who draws them, and how true to the device | Not started |
 
-## State
+## Open questions
 
-**`main` holds everything up through version 0.5.1 (PR #14 merged on 2026-11-26, `5b5fbf0`).**
-The extension is [str]dltn Live[code]: id `alienmind.strdltn`, commands and settings
-`strdltn.*`, cache `.strdltn/`, so it installs beside vstrudel without a clash.
+Things we do not know yet. Each says how we would find out.
 
-Merged through 0.5.1:
-- **0.2.0 - 0.5.0 (PRs #4 - #13):** Browser, Music Controls, Mixer with sidechain cables and
-  level meters, Master strip, Devices view, desktop MIDI bridge (`@julusian/midi`), Record and
-  Render to `.wav`/`.mp3`, MIDI knobs on sliders (`.knob(cc)`), showcase video, and PDF user
-  manual.
-- **0.5.1 (PR #14):** Unified `Plugins > FM-1 Synths` catalog (`Installed` / `Available`,
-  custom repos, batch **Download all**, centered preloaded screens, `WASM`/`FWSC`/`MIDI`
-  badges), native **`SHRUB (WASM)`** inside `VibeCore` (`s("vibefm1:shrub-wasm")`), real
-  `.fwsc` support (`fm1-emu` AudioWorklet with overload guard & pruning + native `fm1-live`
-  runner + Hardware MIDI profiles + gated experimental USB-MIDI SysEx flashing), unified
-  4-pane Browser (Controls, Back/Forward history, Undo/Redo, single-click previews, full
-  drag-to-insert), and aligned `M / S / C` line controls in both editors.
+- **Play does nothing on Linux Code - OSS** (a tester's report). Cause unknown. Ask for the report of "strdltn:
+  Diagnostics" after pressing Play.
+- Does a real key press in the native editor count as a click for the stage? A command sent by the test does not.
+- Does the scheduler keep exact time in a hidden tab? The test only saw that it kept running.
+- Does a second install of the same version leave the old side bar title and icon in a running window, and does a
+  version of its own cure it? Seen once.
+- Does the pack cache work in Codespaces, where the workspace is remote? (Spike S7.)
+- **Sound across a mode switch.** Each webview has its own engine, so a switch stops the sound. Options: restart in the
+  new webview at the same cycle (but a new webview needs a new click); one long-lived panel that holds the engine; a
+  hidden engine webview with a silent copy in the editor for visuals. `DAW-6` is the larger answer.
+- **How `lib/` is reused.** Today a snippet is pasted. A prelude that evaluates the `function` snippets before the song
+  would make their functions global.
+- **Flaky typing cases of the integration test** (seen 2026-11-21 and 22, not since): one of `typingWhileAFaderMoves`,
+  `typingWhileTheHostEdits` or `undo` failed in 3 of 4 runs, a different one each time; editor and document always
+  agreed, so not the text sync. Next step if it comes back: run `pnpm test:quick` several times with the Mixer's reveal
+  on play off, and several with it on.
 
-**Released: 0.6.1** (tag `v0.6.1`, the walkthrough and FM-1 videos on its release). **In flight: `feature/arrangement`**, version 0.7.0: Batch B and Batch C without DJ (the plan below), in a pull request for the maintainer to merge after his manual test pass (`doc/PENDING-TESTING.md`).
-Focus for this batch: **low-hanging fruits and the visual UX/UI overhaul** (Batch A below)
-without going deep into DAW/engine features yet. Detailed pending specs live in
-`doc/NEW_FEATURES.md` (shrink it and consolidate into `doc/ARCHITECTURE.md` as each item
-ships). Pending manual verification lives in `doc/PENDING-TESTING.md`.
+### Spikes
 
----
+Each spike answers one question. Do it under `.strdltn/tmp/`, write the answer where the last column says, then delete
+the spike. None is started.
 
-### Batch A - Next Up: Low-Hanging Fruits & Visual UX/UI Overhaul (Active Focus)
+| # | For | Question | How | Write the answer in |
+|---|---|---|---|---|
+| J1 | 0.8.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
+| J2 | 0.8.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
+| J4 | 0.8.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |
+| A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
+| A2 | 0.7.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
+| A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
+| E1 | Later | Does a webview view with `retainContextWhenHidden` keep playing and keep timers when hidden? | Play in the Browser, switch to Explorer, log tick times | "Engine" in `doc/ARCHITECTURE.md` |
+| E2 | Later | Can the editor highlight and draw from events sent by another webview? | Feed engine events to a silent `StrudelMirror` | "Engine" in `doc/ARCHITECTURE.md` |
+| E3 | Later | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
+| E4 | Later | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | `demo.strudel` against the editor's engine | "Engine" in `doc/ARCHITECTURE.md` |
+| E5 | Later | Does one click in the Browser keep its `AudioContext` running across side bar switches, minimize, one hour? | Click once, play from a command at those points | "Starting audio" in `doc/ARCHITECTURE.md` |
+| Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
+| S1 | Later | How fast does a small model run in the webview, on the GPU and the CPU? | transformers.js through `pnpm test:vscode`, WebGPU and WebAssembly; Gemma 3 270M, 1B, then a code model | "Local model" below |
+| S2 | Later | Can model weights be served from `.strdltn/tmp/models/` through `asWebviewUri`? | With S1 | "Local model" below |
+| S3 | Later | Does a completion extension with a local server complete `.strudel` files? | llama.cpp or Ollama plus `llama.vscode` or Continue | "Local model" below |
+| S4 | Later | Do local reference files change what stock completion offers? | Copilot on, a rare function, with and without the file open | "Local model" below |
+| S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |
+| W1-W4 | Later | Welcome screen video: codec (VP9 `.webm`), size, first-start state, VS Code walkthrough | A test clip in `pnpm test:vscode` | `doc/NEW_FEATURES.md` section 4 |
 
-No blocking spikes; mostly visual, layout, and ergonomic improvements in the existing views.
+Done spikes are in `doc/ARCHITECTURE.md` and the drawer.
 
-| Order | ID | What | Pointer |
-|---|---|---|---|
-| - | - | Batch A is done: `UX-12` and the rename of `template/` to `music/` (#19) shipped on `feat/ui-overhaul` on 2026-11-29 | - |
+## Known gaps
 
-### Plan for 0.7.0 (branch `feature/arrangement`, decided by the maintainer on 2026-11-29)
+- A firmware that changes source restarts, with a short silence. That happens when a
+  song loads a firmware by address and the same id is added to or removed from the
+  `firmware/` folder while it plays. Seen by the maintainer. The two files can be the
+  same bytes, so the running firmware could be kept when they are.
 
-Batch B whole, and Batch C whole except the DJ features, which move to a new Batch D. Built in this
-order, each step with unit tests, new steps in the integration test (`src/test/m0.ts`), its manual
-checks in `doc/PENDING-TESTING.md`, and its design moved from `doc/NEW_FEATURES.md` to
-`doc/ARCHITECTURE.md` as it ships. The visual parts (arrangement, session grid, piano roll, step
-sequencer) take Ableton Live as the model and keep our own look (`doc/ARCHITECTURE.md`, the visual
-language of the Faders and Devices views).
+- Undo in the Strudel editor is CodeMirror's own history. It should go through VS Code
+  so there is one history across both modes. Measured with real keys: typing `zz` and
+  Ctrl+Z takes both back, as expected.
+- Cursor and scroll position are not carried across a mode switch.
+- Notes that are playing are not highlighted in the native editor.
+- A sample that was deleted stays in the Browser until the editor is reloaded.
+- Before a `.strudel` file is open, the Browser shows the sound list the last engine
+  reported. It can name a sample that was deleted since.
+- An error in the code shows no squiggle in the Strudel editor, only in the Problems
+  view and in the status bar.
+- The place of an error is found by rule from its message. For a name that is written
+  more than once it can be the wrong place. An error no rule places is on line 1.
+- A sound that is not found while the pattern plays is not a problem of the file. It
+  only goes to Output > `strdltn`.
+- The theme of the Strudel editor does not follow the VS Code theme.
+- The list of themes in `package.json` is a copy of upstream's. Nothing checks it when
+  `@strudel/codemirror` is updated.
+- A sound with more than 64 variations only shows the first 64.
+- A snippet is a whole file. Several snippets in one file are not possible.
+- Inline completion of Copilot does not read the instruction files. Only Chat and agents
+  do.
+- The Browser is a webview: a screen reader gets no list roles from it yet, and its
+  keyboard handling is our own (arrows, Enter, Space, 1 to 7). Not tested with a reader.
+- The tags of samples come from their names. 20 of the 1649 sounds on the maintainer's
+  list get no Drums or Sounds tag (the tabla syllables `ka`, `dhin`, and `jazz`, `metal`).
+- The samples of a map written in the song (`samples({...}, 'github:...')`) are not
+  listed and not cached before the song has played once.
+- Not cached: a map where a sound has its own `_base`, an address with a query (what
+  `shabda:` resolves to), and a pack over the file limit. See "What is not cached" in
+  `doc/ARCHITECTURE.md`.
+- The integration test does not clear the pack cache. Clearing is only tested by hand.
+- A kick that ducks an orbit logs "duck target orbit 2 does not exist" once, when it
+  hits before anything has played on that orbit. It comes from upstream and is harmless.
+- The grammar only reuses JavaScript highlighting. Mini-notation is not highlighted in
+  the native editor.
+- The integration test does not run in CI. A runner has no sound card and needs a
+  virtual display. It also takes about ten minutes now, because it plays every file of
+  the template.
+- The integration test leaves `demo.strudel` marked as changed in its own window. It
+  does not save, so the file on disk is untouched.
+- The default sound packs need the network. Offline, only synths, ZZFX, local samples
+  and cached packs play.
 
-| Step | ID | What |
-|---|---|---|
-| 1 | DAW-10 | Arrangement view and session grid, from the song's `arrange()` sections. Built read-only (timeline, Session grid, quantized scene launch, M/S): waits for the integration test and the manual checks A1-A8. Editing the song from the view and export to `arrange()` are left (`doc/NEW_FEATURES.md` section 9) |
-| 2 | DAW-11 | Built: strdltn::Clip, a piano roll for melody parts and a step sequencer with an Euclid ring for drum parts, writing mini-notation ("Clip editors" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.clips`) and the manual checks P1-P13. Left: recording, drum pads, per-step drum velocity (`doc/NEW_FEATURES.md` section 10) |
-| 3 | 17, 18 | Built: Render to `.mid` of a song or one part, and recording MIDI (or the computer keyboard) into a clip with a count-in, replace or overdub ("MIDI clips" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.midiClips`) and the manual checks R1-R10. Left: CCs in the file, monitoring, metronome, loop recording (`doc/NEW_FEATURES.md` section 10) |
-| 4 | DAW-9 | Built: Record Automation of sliders, written into the song as `arrange()` curves in place of the slider (redesign step 8), override by hand and Re-enable, editable lanes in strdltn::Arrangement ("Automation" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.automation`) and the manual checks U1-U10. Left: code snapshots and mute/solo, count-in, curved segments, draw mode (`doc/NEW_FEATURES.md` section 9) |
-| 5 | DAW-5, UX-9 | Built: the LFO drawer on a fader's right-click, 8 macro knobs and 8 slider snapshots with Morph kept in the song (redesign step 8) ("LFO drawer", "Macros and snapshots" under "Mixer" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.macros`) and the manual checks M5-1 and M5-8 to M5-12 (the MIDI strips went to the drawer; MIDI is in the Rack, step 4 of the redesign). Left: the LFO drawer from the editor's inline slider and the Devices knobs, the Codespaces note in the Library, MIDI learn on M and S |
-| 6 | UX-4, 5, UX-6, 6d | 6a built: the sound hot-swap (Ctrl+Alt+H, Up/Down, Enter keeps, Esc reverts, one undo group), songs as files (`+` New Track, F2 rename, Reveal, Copy path, Delete to the trash) and Places (`strdltn.browser.folders`), and the firmware runtime (`.vp()`, Insert slider on a Devices knob, `.strdltn/firmware-store/`, `.midi("vibefm1:<id>")`, Clear firmware cache) ("Sound hot-swap", "Songs as files and Places", "Firmware runtime" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.batchB`, `steps.firmwareCacheClear`) and the manual checks B1-B16. 6b built: the tutorial game, 20 stages in 5 chapters as `tutorial/<chapter>-<stage>.strudel`, a HUD in the Strudel editor with Verify (Ctrl+Alt+V), hints, score, streak and combo, the red wash until a pass, Web Audio sounds and Hardcore mode, played from Reference > Tutorial and the Welcome tab ("Tutorial game" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.tutorial`) and the manual checks T1-T11 |
-| 7 | UX-7, UX-8, 6b | Built: the Rack in the Devices view (cards of the selected part in the engine's order, knobs on sliders live and on numbers on mouse-up, Pin as slider, bypass as a `/* comment */`, reorder of pattern FX, `+ Add effect`), the filter curve with the part's live spectrum and draggable nodes, and `stack()` parts as group strips with member strips, M and S as `.hush()` ("Rack" under "Devices", "Stacks" under "Mixer" in `doc/ARCHITECTURE.md`). Waits for the integration test (`steps.rack`) and the manual checks X1-X14. Left: the LFO drawer from a Rack knob (`doc/NEW_FEATURES.md` section 10) |
-| later | DAW-6, DAW-7, 10, 11, 14 | Engine architecture (spikes E1-E5 first), sample pack import, wave editor, the rest of the keybindings |
+# Details
 
-### Redesign after the maintainer's review of 0.7.0 (2026-11-30, in flight)
+Background for the items above.
 
-PR #18 stays open until this is built and tested again. The detailed plan, with the files to change, the open
-questions and the risks, is `doc/NEW_FEATURES.md` section 13. Steps 0 to 10 are built, all for 0.7.0. The same
-section holds the review of the branch that step 0 answered.
+## Publishing
 
-| Step | What | State |
-|---|---|---|
-| 1 | Rack layout: equal card height, knobs left of the curve, the curve follows a dragged knob, live scope, one Rack per selected part | Built on 2026-11-30, waits for X1, X3, X11, X15 to X18 |
-| 2 | Euclid, Drum Rack and Notes cards as the first cards of the Rack; the step sequencer and piano roll expand into a large popup over the song tab while Devices keeps the Rack; the strdltn::Clip tabs go | Built on 2026-11-30 (left: the ring inside the Euclid card), waits for X19 to X23 and the P checks |
-| 3 | strdltn::Session as its own tab, the mode switch goes, a cell click starts or stops one clip on the next bar | Built on 2026-11-30, waits for A5 to A11 |
-| 4 | MIDI in and out from a MIDI button in the Rack, the MIDI mode of the Faders view goes, C button to map knobs | Built on 2026-11-30, waits for X24 to X30. Left: pads (`// @pads`), CC badges, map mode on faders and firmware knobs, the latency measure (`doc/NEW_FEATURES.md` step 4) |
-| 5 | Clips edited in the Arrangement as in Live: select, double click to draw, copy, cut, paste, duplicate, move, resize, delete; several clips per part as an object of strings chosen by `"<A@4 B@8>".pickRestart(X)`, Session rows are the scenes with each part's clip of that scene in its row and unused clips below | Built on 2026-11-30 ("Clips of a part" in `doc/ARCHITECTURE.md`), waits for C1 to C15 and the integration test (`steps.partClips`). Left: a selection of several clips or a time range, a section's edge in the ruler, songs with `part(LIST)` stay read-only to the gestures (`doc/NEW_FEATURES.md` step 5) |
-| 6 | Scale lock in the piano roll (`n("...").scale(...)` in place of `note(...)`) and the song's scale as `const SCALE` in Music Controls | Built on 2026-11-30 ("Scale lock and the song scale" in `doc/ARCHITECTURE.md`), waits for S1 to S8. Left: a scale picked by key from the notes, the octave of a part that follows `SCALE` |
-| 7 | Parts in the code fold to one bar in their color (Strudel editor and native editor), and their lines get a subtle tint of it; Collapse and Expand in the title bar | Built on 2026-11-30 ("Parts as blocks" in `doc/ARCHITECTURE.md`), waits for W7 and W8. Left: the Faders view's fold arrow folding the code, the setting in the Strudel editor, the contrast measure |
-| 8 | Song data back into the code (the golden rule): automation as `arrange()` curves in place of the slider, macros as slider constants with `.range()`, snapshots as `// @snapshot` comments; no `<song>.arrangement.json`, no `songs` in `strdltn.index.json` | Built on 2026-11-30 ("Automation" and "Macros and snapshots" in `doc/ARCHITECTURE.md`), waits for U1 to U10 and M5-10 to M5-12. MIDI device strips added by hand go with step 4 |
-| 9 | The song's central viewport: Strudel, Text, Arrangement and Session as modes of the song's tab, buttons in its title bar, Back and Forward, Live's keys, a popup of a clip's code on a double click | Built on 2026-11-30 ("Central viewport" in `doc/ARCHITECTURE.md`), waits for W1 to W6 |
-| 10 | The strdltn::Arrangement and strdltn::Session tabs of the bottom panel go: they duplicated the song tab's modes. Render .mid moves to the song tab's title bar in those modes | Built on 2026-11-30, waits for A1, A5, A7, R5 |
-| 11 | The Rack follows upstream: a call with no component is a generic card with a control per argument from upstream's reference, the specialized cards are components named after their method, a drum part is a Sequence and a Drum Rack, a card shows its calls and its help over the title; a Rack and a firmware panel fold to a slice | Built on 2026-11-30 ("Rack" and "Devices" in `doc/ARCHITECTURE.md`), waits for D1, X1, X11, X16, X19, X20, X27, X31, X34 to X37 |
+Decided on 2026-11-29: publish on the VS Code Marketplace, with `https://www.alienmind.eu/strdltn/` (the page built
+from `doc/ABOUT.md`) as the homepage. `package.json` has it as `homepage`, and `bugs` points at the GitHub issues.
+The publisher is `alienmind`, so the extension id is `alienmind.strdltn`. What we learned from
+code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-11-29:
 
-Nothing waits for the maintainer: "Disabling part of a line" was agreed on 2026-11-30.
+- The Marketplace hosts the `.vsix`; no link to a GitHub build is needed. The `.vsix` on GitHub
+  Releases stays for people who install by hand.
+- The homepage is a plain link. It answers HEAD with 200 (checked).
+- The verified-publisher check mark is separate and later: it needs a domain that is not a
+  subdomain (`alienmind.eu`, not `www.`), a DNS TXT record, and 6 months on the Marketplace.
+- Azure DevOps global PATs are retired on 2026-12-01. The release workflow publishes with
+  `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
+  on the publisher's page.
 
-Left from step 0 (built on 2026-11-30): move the command registrations out of `activate()`, each to the view that owns
-it (one function holding 47 locals is not an improvement); replace the color literals of `mixer.css` and
-`browser.css` by tokens when they are next touched; fix the 60 size warnings of `pnpm lint` file by file as files are
-touched; `noUncheckedIndexedAccess` (599 type errors today) after that.
+`ci.yml` publishes with `vsce publish --oidc` (trusted publishing; a personal access token did not work for the
+maintainer). Left: the policy on the publisher page (decision 3), then a tagged release publishes. After the first
+release on the Marketplace, the three devcontainer files install by id (`customizations.vscode.extensions`) and drop
+the `.vsix` download. Open VSX is decision 2.
 
-### Plan for 0.7.1 (decided by the maintainer on 2026-11-30)
-
-Besides the components below: the guided tutorial, a tour of Strudel code through our views with callouts that wait
-for the right code or the right click (`doc/NEW_FEATURES.md` section 15). The maintainer asked for it on 2026-11-30.
-
-0.7.0's scope is frozen: what is built goes through the test pass, nothing new is added. 0.7.1 builds the Rack's component
-library out of the ideas of `doc/NEW_FEATURES.md` section 14, in this order. Each is one component named after its method
-(`doc/ARCHITECTURE.md` "Rack", "Adding a component"), with unit tests, a probe screenshot and an X check.
-
-| Order | Component | What | Why first |
-|---|---|---|---|
-| 1 | `begin` (Sampler) | Reuse the Library's waveform (`src/browser/waveform.ts`): its pure part (peaks, `.begin().end()` text) to `src/shared/`, the widget to `src/ui/` with an injected decoder, the Browser unchanged; a Rack card for begin, end, loop, loopBegin, loopEnd, speed, clip, cut with the part's sample and draggable handles that write the code | Reuses a piece that exists; samples are in most songs |
-| 2 | Shared drawings | An envelope curve, a wave picture, a transfer curve and a cycle/beat strip in `src/ui/`, used by the components below | Every later component needs one of them |
-| 3 | `adsr` curve | The envelope drawn above its knobs, corners draggable; the same curve in the filter's `lpenv` | Most-used card |
-| 4 | `sine` (modulated values) | A signal as an argument (`sine.range(...)`, `perlin`, `rand`) drawn as a small LFO with its band on the knob's arc, in place of "modulated"; shared with the Faders' LFO drawer | Today a modulated value is a dead knob |
-| 5 | `chord`, `scale` | The chord of each bar and its voicing on a small keyboard; the scale's notes lit on a keyboard, the song's `SCALE` when followed | Harmony is invisible in the Rack today |
-| 6 | `degradeBy`, `every` | Chance per step (sometimes, often, rarely...) and the cycles where a conditional function applies (every, firstOf, within, chunk) | Elektron-style trig conditions, very Strudel |
-| 7 | `arp`, `off` | Arpeggiator mode as note-order pictures; note echoes drawn offset | Live MIDI effects players know |
-| 8 | `compressor`, `duck` | Transfer curve with threshold and knee; the sidechain pump over a beat | Dynamics are guesswork today |
-| 9 | `shape` (saturator), `crush` | Waveshaping curve of the type (shape, distort, soft, hard, fold...); stair-step for crush and coarse | Live's Saturator and Redux |
-| 10 | `swing`, `fast`, `struct` | Groove grid, repeat/stretch bar, mask row | Rhythm cards |
-| 11 | `delay`, `room` drawings | Echo taps on a beat grid; reverb tail | Upgrade of built cards |
-| 2b | Step sequencer rows with their own length, rate, direction and swing | Drag on a row's squares to set its last step: the row becomes a polymeter `{bd ~ bd ~ ~}%16` inside the string, so rows of different lengths make polyrhythms; a Rate per row (`%8`, `%16`, `%32`); Direction forward or reverse in place, ping-pong and random and a Swing per row by splitting that row out as `stack("...", "...".rev())` (only when chosen). As in Ableton Live's step sequencer with per-lane Steps, Rate, Dir and Swing | The maintainer loves the step sequencer; polyrhythms in one gesture |
-| 12 | `fmi`, `wt`, `detune`, `penv`, `pan`, `orbit`, `midi` CCs, `_spectrum` | The rest of section 14 | As time allows |
-
-Also for 0.7.1: the leftovers of 0.7.0 in "Left" notes of `doc/ARCHITECTURE.md` (pads in `// @pads`, CC badges in map mode,
-MIDI latency measure, a placeholder panel for firmware parts that have not played), if the maintainer wants them.
-
-### Ableton Push as a controller (later, not scheduled)
+## Ableton Push
 
 Launch clips from Push's pad grid (Session cells and scenes), turn the Rack's knobs with its encoders, and light the pads
 in the parts' colors. Research of 2026-11-30, from Ableton's own documents (not tried with hardware):
@@ -152,104 +265,7 @@ in the parts' colors. Research of 2026-11-30, from Ableton's own documents (not 
   encoders on the selected part's Rack knobs (the map mode's `.knob(cc)`), play and stop. Everything written as code
   as today: a launch stays performance state, a knob map is `.knob(cc)`.
 
-### Batch B - Interactive Tools & Browser Power Features
-
-| ID | What | Pointer |
-|---|---|---|
-| UX-6 (Runtime) | **Firmware runtime, remainder**: `.vp()`, the store, `.midi("vibefm1:...")` and the cache clear are built (0.7.0 step 6a); left: transport sync on SLOOP, `.vp()` in a render | `doc/NEW_FEATURES.md` section 5 |
-
-### Batch C - MIDI, Automation, Arrangement & Sequencing (everything but DJ)
-
-| ID | What | State / Pointer |
-|---|---|---|
-| DAW-10 | **Arrangement View & Live Session Clip Matrix (Phase 10), remainder**: the read-only view is built ("Arrangement view" in `doc/ARCHITECTURE.md`); left: editing clips and sections from the view, `*.arrangement.json` lanes, export to `arrange()`, launch quantization chooser | `doc/NEW_FEATURES.md` section 9 |
-| DAW-11 | **Advanced Sequencing (Phase 11), remainder**: the piano roll, step sequencer and Euclid ring are built (a popup over the song tab), and the LFO drawer on the faders (0.7.0 step 5); left: recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum velocity, Visual Breakbeat Slicer, chords/arp, groove, echo, the LFO drawer from the editor's inline slider and the Devices knobs | `doc/NEW_FEATURES.md` section 10 and "Line actions: melody and drums" below |
-| DAW-9 | **Performance & Automation Recording (Phase 9), remainder**: slider automation is built (0.7.0 step 4, in the song since step 8); left: code snapshots, mute/solo and deck controls, count-in, curve shapes and draw mode | Spike A1 for code snapshots. `doc/NEW_FEATURES.md` section 9 |
-| 17, 18 | **MIDI clips, remainder**: Render to `.mid` and recording into a clip are built (0.7.0 step 3); left: CCs in the file, monitoring a keyboard while recording, a metronome in the count-in, loop recording and takes as variations | `doc/NEW_FEATURES.md` section 10 |
-| DAW-5 | **MIDI in Mixer (Phase 5), remainder**: MIDI routing moved from the Faders view to the MIDI button of the Rack (redesign step 4); left: the Codespaces note in the Library's MIDI category, MIDI learn on M and S | `doc/NEW_FEATURES.md` section 7 and "MIDI (remaining)" below |
-| DAW-6 | **One Shared Engine in the Browser (Phase 6)**: shared `AudioContext` in Browser + Web Worker scheduler (audio across editor switches, unlocks Stage dock/float) | Spikes E1, E2, E4, E5 first. `doc/NEW_FEATURES.md` section 11 |
-| DAW-7 | **Engine as a Browser Page (Phase 7)**: local/forwarded browser engine over WebSocket for Codespaces WebMIDI | Spike E3 first. `doc/NEW_FEATURES.md` section 11 |
-| 10 | **Import sample packs from file system**: drag OS files/folders, `patchbay` classification rules | Not designed. See "Importing sample packs" below |
-| 11 | **Wave editor panel**: built on `github:alienmind/AudioMass#strdltn-1` | Not designed. See "Wave editor" below |
-| 14 | **Strudel editor keybindings**: Ctrl+H, Ctrl+D, Ctrl+Shift+L built; CodeMirror-owned defaults still ignore rebindings | Partial. See "Keybindings in the Strudel editor" below |
-
-### Batch D - DJ (0.8.0)
-
-| ID | What | State / Pointer |
-|---|---|---|
-| DAW-8 | **DJ Two-Deck Performance Suite + Split-Mono Headphone Cueing (Phase 8)**: `[ DECKS ]` view, twin decks, Sync/nudge, crossfader, 3-band kill-isolator EQ, filter, beat-repeat pads, Split-Mono Cue (`L=Master / R=Cue`) | Spikes J1, J2, J4 first. `doc/NEW_FEATURES.md` section 8 |
-| 2 | **Sound card output picker**: blocked in VS Code webview (Spike S6); use Windows per-app output, Split-Mono Cue (`DAW-8`), or `DAW-7` | Blocked in webview (S6). See "Sound card" below |
-
-## Next: test by hand
-
-The live manual testing checklist now lives in `doc/PENDING-TESTING.md` so multiple features
-can be batched into a single test run. Update it on every feature change and remove items once
-verified.
-
-`pnpm test:quick` passed on 2026-11-25 before the last small change (the tree unfolding for a
-filter set by a command): every Browser step showed Contents alone, FM-1 Synths > Installed 1
-row, > Available 50, 52 pictures made, none failed. Three runs after that change did not
-finish: the test window of VS Code closed itself (exit code 0, no error from the extension),
-once in the middle of the Mixer steps, twice within seconds of starting. Not explained yet;
-`pnpm test:vscode` is still to run.
-
-## Open leads
-
-### Integration test
-
-A lead, not a known bug. On 2026-11-21 the typing cases of the integration test
-started to fail now and then, a different case each time, after about 8 runs in a row
-with none: 3 of 4 runs had one failure.
-
-| Run | Case | What was wrong | Editor same as document |
-|---|---|---|---|
-| 1 | `typingWhileAFaderMoves`, `\r\n` song | One extra line break at the end of the file | Yes |
-| 2 | `typingWhileTheHostEdits`, `\n` song | The line the test writes from the host is missing | Yes |
-| 3 | `undo`, `\n` song | Ctrl+Z after typing `zz` did nothing | Yes |
-| 4 (2026-11-22, `feat/open-snippets`) | `undo`, `\r\n` song | The same: `zz` still there after Ctrl+Z | Yes |
-
-Editor and document always agreed, so it is not the text sync. The test now records
-whether VS Code took the host's edit; in run 3 it did. What changed just before:
-the Mixer is revealed when a song starts (`Place.reveal`), Play/Stop and BPM (now in
-Music Controls), and Results opens by itself. Next step: run `pnpm test:quick` a few times with
-the reveal on play switched off, and a few with it on, to see whether the failures follow
-it.
-
-## Decisions waiting for the maintainer
-
-Only genuinely open decisions live here. Decided and shipped items are deleted and recorded in
-`doc/ARCHITECTURE.md` or turned into concrete tasks in `doc/NEW_FEATURES.md`.
-
-- **Firmware parts that have not played:** a grey placeholder panel in Devices, or nothing as now.
-- **Open VSX:** publish there too, for Code OSS and VSCodium (needs an Open VSX token).
-
-| # | Question | What we do meanwhile |
-|---|---|---|
-
-## Marketplace publishing
-
-Decided (maintainer, 2026-11-29): publish on the VS Code Marketplace, with
-`https://www.alienmind.eu/strdltn/` (the page built from `doc/ABOUT.md`) as the homepage.
-`package.json` has it as `homepage`, and `bugs` points at the GitHub issues. What we learned from
-code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-11-29:
-
-- The Marketplace hosts the `.vsix`; no link to a GitHub build is needed. The `.vsix` on GitHub
-  Releases stays for people who install by hand.
-- The homepage is a plain link. It answers HEAD with 200 (checked).
-- The verified-publisher check mark is separate and later: it needs a domain that is not a
-  subdomain (`alienmind.eu`, not `www.`), a DNS TXT record, and 6 months on the Marketplace.
-- Azure DevOps global PATs are retired on 2026-12-01. The release workflow publishes with
-  `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
-  on the publisher's page.
-
-Trusted publishing replaces the token (a personal access token did not work for the maintainer,
-2026-11-29): `ci.yml` publishes with `vsce publish --oidc`. Left for the maintainer: the policy on
-the publisher page (owner `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment).
-Before that, from the older notes: the publisher exists (`alienmind`, set in `package.json` on
-2026-11-29, so the extension id is `alienmind.strdltn`); set up trusted publishing for
-`alienmind/strdltn`; say when to switch the workflow to it. Releases stay the maintainer's call.
-
-## MIDI (remaining)
+## MIDI
 
 Desktop MIDI bridge (`@julusian/midi` worker, `.midi()`, `midin()`, `midikeys()`, `midimaps()`,
 `defaultmidimap()`, Library MIDI category, MIDI knobs on sliders, `09-midi-out.strudel`) is
@@ -334,7 +350,7 @@ card; with the stock firmware it is, and works. So SHRUB's firmware seems to lea
 USB audio. For later: a spike with another firmware on the FM-1 (stock, or one of the
 hub's), and asking Xfer again (decision 15) whether SHRUB can keep the FM-1's USB audio.
 
-## Line actions: melody and drums
+## Line actions
 
 Asked by the maintainer on 2026-11-22. The buttons, the piano roll and the step sequencer are built
 (strdltn::Clip, "Clip editors" in `doc/ARCHITECTURE.md`): a melody or drum part is recognized from its
@@ -353,7 +369,7 @@ uses, the snap starts at the line's own subdivision, and a part built by code (`
 - A note held across a bar line, and per-step velocity of drums, are not written yet
   (`doc/NEW_FEATURES.md` section 10).
 
-## Keybindings in the Strudel editor
+## Keybindings
 
 The maintainer asked (2026-11-22) that the Strudel editor answer VS Code's keys as the
 user has bound them: Ctrl+F opens the search, and the same for the other editing
@@ -391,149 +407,6 @@ keys. Not designed, not measured. What we know and what we expect:
   Ctrl+Shift+L (select every match) are built the same way as Ctrl+F, waiting for the
   hand test.
 
-## Open design questions
-
-**Sound across a mode switch.** Each webview has its own engine, so a switch stops the
-sound. Upstream `StrudelMirror` keeps editor, scheduler and drawing in one page, which
-makes a separate engine webview costly: highlighting and scopes need the haps and the
-analyser data where the editor is. Options to try:
-1. Accept the gap and restart playback in the new webview at the same cycle position.
-2. One long-lived panel that holds the engine and is moved or shown differently, instead
-   of two webview kinds.
-3. A separate hidden engine webview, with the editor webview running a silent copy of
-   the pattern for visuals.
-
-A new webview also needs a new click before it may play. Option 1 would show the
-overlay on every switch. That counts against it.
-
-**How `lib/` is reused.** Today a snippet is pasted. Strudel has no module system for
-local files. A second way to reuse code would be a prelude that evaluates the
-`function` snippets before the song, so that their functions are global.
-
-**Where the template lives.** It is the folder `music/` in this repo for now, so F5
-and the test have something to open. It should become its own GitHub template repo
-before M5. `music/.devcontainer/` is already written for that.
-
-## Publishing
-
-Decided: music projects get the extension from the VS Code Marketplace. The pipeline
-already has the publish step. It does nothing until the repository has a `VSCE_PAT`
-secret. What is left, in order:
-
-1. Done: the publisher is `alienmind` and `package.json` says so (2026-11-29). The extension
-   id is `alienmind.strdltn`, also written in `src/test/m0.ts`, the video drivers and
-   `music/strdltn.code-profile`. 0.6.0 is published by hand from a local build with it; the
-   GitHub release of 0.6.0 still has `strdltn.strdltn`, and 0.6.1 will be the first release with it.
-2. A token for the publisher.
-3. Add the token to the GitHub repository as the secret `VSCE_PAT`.
-4. Tag a release. The pipeline publishes it.
-5. Change the three devcontainer files to install by id
-   (`customizations.vscode.extensions`) and drop the `.vsix` download.
-
-Until then the devcontainers install the `.vsix` from a GitHub release. Open VSX is not
-planned yet.
-
-## Open questions
-
-- Does a real key press in the native editor count as a click for the stage? A command
-  sent by the test does not.
-- Does the scheduler keep exact time in a hidden tab? The test only saw that it kept
-  running.
-- Does a second install of the same version leave the old side bar title and icon in a
-  running window, and does a version of its own cure it? Seen once, not confirmed.
-- Does the pack cache work in Codespaces, where the workspace is remote?
-
-## Known gaps
-
-- A firmware that changes source restarts, with a short silence. That happens when a
-  song loads a firmware by address and the same id is added to or removed from the
-  `firmware/` folder while it plays. Seen by the maintainer. The two files can be the
-  same bytes, so the running firmware could be kept when they are.
-
-- Undo in the Strudel editor is CodeMirror's own history. It should go through VS Code
-  so there is one history across both modes. Measured with real keys: typing `zz` and
-  Ctrl+Z takes both back, as expected.
-- Cursor and scroll position are not carried across a mode switch.
-- Notes that are playing are not highlighted in the native editor.
-- A sample that was deleted stays in the Browser until the editor is reloaded.
-- Before a `.strudel` file is open, the Browser shows the sound list the last engine
-  reported. It can name a sample that was deleted since.
-- An error in the code shows no squiggle in the Strudel editor, only in the Problems
-  view and in the status bar.
-- The place of an error is found by rule from its message. For a name that is written
-  more than once it can be the wrong place. An error no rule places is on line 1.
-- A sound that is not found while the pattern plays is not a problem of the file. It
-  only goes to Output > `strdltn`.
-- The theme of the Strudel editor does not follow the VS Code theme.
-- The list of themes in `package.json` is a copy of upstream's. Nothing checks it when
-  `@strudel/codemirror` is updated.
-- A sound with more than 64 variations only shows the first 64.
-- A snippet is a whole file. Several snippets in one file are not possible.
-- Inline completion of Copilot does not read the instruction files. Only Chat and agents
-  do.
-- The Songs of the Browser have no button to create/rename/delete a song (`#5`).
-- The Browser is a webview: a screen reader gets no list roles from it yet, and its
-  keyboard handling is our own (arrows, Enter, Space, 1 to 7). Not tested with a reader.
-- The tags of samples come from their names. 20 of the 1649 sounds on the maintainer's
-  list get no Drums or Sounds tag (the tabla syllables `ka`, `dhin`, and `jazz`, `metal`).
-- The samples of a map written in the song (`samples({...}, 'github:...')`) are not
-  listed and not cached before the song has played once.
-- Not cached: a map where a sound has its own `_base`, an address with a query (what
-  `shabda:` resolves to), and a pack over the file limit. See "What is not cached" in
-  `doc/ARCHITECTURE.md`.
-- The integration test does not clear the pack cache. Clearing is only tested by hand.
-- A kick that ducks an orbit logs "duck target orbit 2 does not exist" once, when it
-  hits before anything has played on that orbit. It comes from upstream and is harmless.
-- The grammar only reuses JavaScript highlighting. Mini-notation is not highlighted in
-  the native editor.
-- The integration test does not run in CI. A runner has no sound card and needs a
-  virtual display. It also takes about ten minutes now, because it plays every file of
-  the template.
-- The integration test leaves `demo.strudel` marked as changed in its own window. It
-  does not save, so the file on disk is untouched.
-- The default sound packs need the network. Offline, only synths, ZZFX, local samples
-  and cached packs play.
-
-## Milestones
-
-| Milestone | Content |
-|---|---|
-| M2 | Native mode feedback: note highlighting through decorations, sliders in the stage with write-back, one undo history |
-
-## Spikes to run
-
-Each spike answers one question. Do it under `tmp/`, write the answer where the last
-column says, then delete the spike. None of these is started unless it says so.
-
-| # | Question | How | Record | Write the answer in |
-|---|---|---|---|---|
-| S1 | How fast does a small model run in the webview on the maintainer's machine, on the GPU and on the CPU? | Load one model with transformers.js in the webview through `pnpm test:vscode`. Run it once with WebGPU and once with WebAssembly. Start with Gemma 3 270M, then 1B, then a code model (CodeGemma 2B or Qwen2.5-Coder 1.5B) | Tokens per second, time to the first token, memory, size of the download, and whether our Content Security Policy needs a new rule | "Measured" in `doc/ARCHITECTURE.md`, and "Which model" below |
-| S2 | Can the weights be served from `.strdltn/tmp/models/` through `asWebviewUri`, or does the runtime insist on its own download? | Same spike as S1, with the files fetched by the extension host first | Works or not, and what had to be configured | "Local model" below |
-| S3 | Does a completion extension with a local server complete `.strudel` files? | Install llama.cpp (or Ollama) on the host and `llama.vscode` (or Continue) in the test profile. Type in a `.strudel` file in the native editor | Whether it offers anything, whether it needs `.strudel` mapped to JavaScript, tokens per second on the CPU | "Completion from another extension" below |
-| S4 | Do local reference files change what stock completion offers? | With Copilot on, type the start of a rare function in a `.strudel` file, first without and then with a reference file open in another tab, then with it only on disk | What was offered in each of the three cases | "Strudel's documentation as local examples" below |
-| S7 | Does the pack cache work in Codespaces? | Open a song with `samples('github:eddyflux/crate')` in a Codespace | Whether the files arrive in `.strdltn/cache/` and play from there | "Measured" in `doc/ARCHITECTURE.md` |
-| J1 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines play clicks on every beat; compare reported wall times | Offset in ms (gates DAW-8 Two Decks) | "Decks" in `doc/ARCHITECTURE.md` |
-| J2 | Can the deck EQ/filter/fader chain sit between superdough's `destinationGain` and destination and survive `reset()`? | In webview with `demo.strudel` | Works across `reset()` (gates DAW-8) | "Decks" in `doc/ARCHITECTURE.md` |
-| J4 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, Sync, log offset per bar | Offset per bar (bar is 5 ms, gates DAW-8) | "Decks" in `doc/ARCHITECTURE.md` |
-| A1 | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | `demo.strudel`: evaluate at known cycles, log first event cycle | Lead time ms (gates DAW-9 Recording) | "Recording" in `doc/ARCHITECTURE.md` |
-| A2 | Does automation playback sound smooth, and does a move land on the beat it was made on? | Record a gain sweep and a filter sweep by hand on `demo.strudel`, play back, listen; read `leadMs` of `steps.automation` | By ear, and the lead measured (the rate is known: one value per frame, thinned to 50 a second) | "Automation" in `doc/ARCHITECTURE.md` |
-| A3 | Does a recording exported with `arrange()` and value patterns match its playback? | Export short recording, compare haps cycle by cycle | Parity check (gates DAW-10 export) | "Recording" in `doc/ARCHITECTURE.md` |
-| E1 | Does a webview view with `retainContextWhenHidden` keep playing and keep timers when hidden? | Play in Browser, switch to Explorer, log scheduler tick times | Drift/throttling (gates DAW-6) | "Engine" in `doc/ARCHITECTURE.md` |
-| E2 | Can the editor highlight and draw from events sent by another webview? | Feed engine events to a silent `StrudelMirror` | Works or not (gates DAW-6) | "Engine" in `doc/ARCHITECTURE.md` |
-| E3 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/` from host, open in Chrome desktop + Codespace | Works or not (gates DAW-7) | "Engine" in `doc/ARCHITECTURE.md` |
-| E4 | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | Play `demo.strudel` vs editor engine; compare event times | Timing offset (gates DAW-6) | "Engine" in `doc/ARCHITECTURE.md` |
-| E5 | Does one click in Browser keep its `AudioContext` running across sidebar switches / minimize / 1 hour? | Click once, play from command at those points | Running or suspended (gates DAW-6) | "Starting audio" in `doc/ARCHITECTURE.md` |
-| Q1 | How exact is a tap from a bottom-panel view after host relay to the engine? | Tap on 32 beats of a click, log offset | Offset ms (gates DAW-11) | "Measured" in `doc/ARCHITECTURE.md` |
-| Q2 | Can the parser write back mini-notation while preserving user spaces and comments? | Unit test cases on `music/demo.strudel` and examples | Pass/fail (gates DAW-11) | `src/shared/chains.test.ts` |
-| W1-W4 | Welcome screen video codec (VP9 `.webm`), bundle size, first-start version state, and VS Code walkthrough integration | Test clip in `pnpm test:vscode` (optional if Welcome uses screenshots first) | Codec + size (gates UX-5 clips) | `doc/NEW_FEATURES.md` section 4 |
-
-Already done (removed from open spikes, answers in `doc/ARCHITECTURE.md` and the drawer):
-sound in a webview, WebMIDI in a webview (refused), WebGPU in a webview (works), native MIDI
-module in extension host, worker-thread MIDI timing (S5, passed), audio outputs seen by a
-webview / microphone permission (S6, refused -> superseded J3 with Split-Mono Cue in DAW-8),
-chain event tagging (D1, built), Browser drag-and-drop into editor & Mixer (D4, built),
-Devices framebuffer & SDK events (F1, F2, built), SHRUB iframe (F3, built then removed),
-`fm1-emu` `.fwsc` worklet + native `fm1-live` (F4, built), and Mixer dock/float (`Place`, W1).
 ## Local model
 
 Planned, not started. No code until the maintainer says so. The goal: completion and
@@ -699,7 +572,8 @@ outside the container, on the real GPU. Docker is installed here. Ollama is not.
 6. The chat features (uses 4 to 8).
 7. The recommended completion extension and the offline container, as its own piece of
    work, since it needs a server.
-## Noted for later, not planned
+
+## Noted for later
 
 **Ideas from openDAW.** openDAW (opendaw.org, github.com/andremichelle/openDAW, AGPL-3.0,
 TypeScript) is a DAW in the browser. AGPL means we take ideas from it, not code. From

@@ -34,10 +34,10 @@ grew beyond a VS Code extension.
 
 ### State
 
-Read the top of `doc/TODO.md` for the current state. It says which branch holds the
-work, what is released, and what the next step is. The same file lists the decisions
-that wait for the maintainer, the spikes that are still to run ("Spikes to run"), and
-the plan for the local model.
+Read `doc/TODO.md` from the top. "Now" says which branch holds the work, what is released and
+what is next. Then one section per release (what goes in it), "Later", "Decisions waiting for the
+maintainer", "Open questions" with the spikes, and the known gaps. Background for the items is under
+"Details" at the end.
 
 ### How to work here
 

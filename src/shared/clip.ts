@@ -37,6 +37,8 @@ export interface ClipSource {
 	/** `.scale("C:minor")`, when it is a plain name; `scalePattern` when it is a pattern. */
 	scale?: string;
 	scalePattern?: boolean;
+	/** The `.scale(...)` call: its span from the dot to the closing parenthesis, and its argument as written (`SCALE`). */
+	scaleCall?: { from: number; to: number; arg: string };
 	/** `.bank("RolandTR909")`. */
 	bank?: string;
 	/** Calls after the string that move notes in time or pitch (`fast`, `mask`, `add`): the grid shows the string. */
@@ -222,6 +224,9 @@ export function readClipSource(code: string, chain: number): ClipSource | undefi
 	const velocity = calls.find((c) => c.name === 'velocity');
 	const extra: Partial<ClipSource> = {
 		...(scaleText && !/[\s<[{*]/.test(scaleText) ? { scale: scaleText } : scale ? { scalePattern: true } : {}),
+		...(scale?.node.callee.type === 'MemberExpression' && scale.args.length === 1
+			? { scaleCall: { from: scale.node.callee.object.end, to: scale.node.end, arg: code.slice(scale.args[0].start, scale.args[0].end) } }
+			: {}),
 		...(bank ? { bank: literalOf(code, bank.args[0])?.text ?? '?' } : {}),
 		transforms: calls.filter((c) => TRANSFORMS.has(c.name)).map((c) => c.name),
 	};

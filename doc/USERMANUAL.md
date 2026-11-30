@@ -449,6 +449,22 @@ pump meters are hidden, and below that the strips scroll.
 The window button in the Faders view's title floats it in a window of its own; the dock button,
 or closing that window, puts it back. The Faders view comes to the front when a song starts, unless the Arrangement, Session or Devices tab is in front.
 
+### The Arrangement and the Session
+
+The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
+several clips, as a column of Live's Session view does:
+
+    const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
+    $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
+
+`A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. In the Arrangement, click a clip to pick it, drag it to move it
+(Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
+and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
+turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to edit its notes. In the
+Session a part in this form has a cell per clip: click it to play that clip from the next bar, double-click an empty
+cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not
+edited here: the toolbar says why.
+
 ## 6. MIDI knobs on sliders
 
 Any slider of your song can follow a knob of a MIDI controller. Desktop VS Code only.

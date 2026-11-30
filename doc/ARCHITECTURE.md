@@ -1085,7 +1085,8 @@ on both sides:
 | `GEMINI.md`, `.github/copilot-instructions.md`, `.github/instructions/strudel.instructions.md` | Harness-specific shims at repo root | Thin `@` references to `AGENTS.md` (and `music/AGENTS.md` for `**/*.strudel`) with no duplicated rules |
 | `music/AGENTS.md` | Canonical guide in a music project made from the template | Full rules for a song, the folders, and a short guide to Strudel |
 | `music/.agents/skills/strudel-midi/SKILL.md` | Canonical harness-agnostic MIDI skill | How to read MIDI devices/CCs, write MIDI patterns, and map sliders to knobs |
-| `music/CLAUDE.md`, `music/GEMINI.md`, `music/.github/copilot-instructions.md`, `music/.github/instructions/strudel.instructions.md`, `music/.claude/skills/strudel-midi/SKILL.md` | Harness-specific shims in a music project | Thin `@` references to `music/AGENTS.md` or `music/.agents/skills/strudel-midi/SKILL.md` (keeping required YAML frontmatter where a harness needs it) |
+| `music/.agents/skills/strudel-clips/SKILL.md` | Canonical harness-agnostic skill for song structure | Several clips per part with `"<A@4 B@8>".pickRestart(X)`, the form the Arrangement and the Session edit |
+| `music/CLAUDE.md`, `music/GEMINI.md`, `music/.github/copilot-instructions.md`, `music/.github/instructions/strudel.instructions.md`, `music/.claude/skills/strudel-midi/SKILL.md`, `music/.claude/skills/strudel-clips/SKILL.md` | Harness-specific shims in a music project | Thin `@` references to `music/AGENTS.md` or `music/.agents/skills/strudel-midi/SKILL.md` (keeping required YAML frontmatter where a harness needs it) |
 
 The template needs its own self-contained copy of the shims because a music project made from
 the template has no parent repo above it (seen by the maintainer with Copilot asking permission
@@ -1856,7 +1857,7 @@ tells each page its layout (`mode`). The timeline's drawing is `src/arrangement/
 
 - **Arrangement**: a bar ruler with the sections under it, one lane per part (`$name:`) with a header on the left
   (name, track color as a 3px border, M and S), and a clip where a part plays. Each clip has a title strip in the
-  track color with the section's name and a preview: note positions by pitch for a pitched part, ticks per hit for
+  track color with the section's name (a clip of a part in clip form: its key, "Clips of a part" below) and a preview: note positions by pitch for a pitched part, ticks per hit for
   drums when the zoom is 16 px a bar or more, else the hit count of each bar as a bar chart. A muted part is drawn at
   42% opacity. The playhead follows the song clock. An overview strip at the bottom shows the whole song with the part
   in view outlined; a click or drag there scrolls.
@@ -1953,12 +1954,111 @@ launched cell outlined in green, a queued one blinking, and the title of a part 
 Measured in a muted test window on 2026-11-30: a part silent in section A, launched to B while A played, read
 -15.6 dBFS on its meter while the kick went on; its stop read silence; a scene launch cleared the launches.
 
+### Clips of a part
+
+Built for 0.7.0 step 5 of the redesign. In Live a column of the Session view is one device chain with several clips in
+it. A part holds its clips the same way, in plain Strudel that plays on strudel.cc: an object of named strings, and one
+selector string that says which clip plays for how many bars.
+
+    // INTRO 4, VERSE 8, DROP 8 = 20 bars
+    const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
+    $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth").lpf(600)
+
+A key of the object is a clip, a cell of the Session grid. A run `X@n` of the selector is a clip of n bars in the
+Arrangement; `~@n` is an empty run. Two runs of the same key next to each other are two clips.
+
+**What we measured** in node with @strudel/core 1.2.6, @strudel/mini and the transpiler, on 2026-11-30:
+
+- `pickRestart` starts the clip from its own beginning at every run and loops it while the run lasts. With
+  `A: "c2 e2"`, `B: "g2 a2 b2"` and `"<A@2 ~@1 B@2>"`, bars 0 and 1 play c2 e2, bar 2 nothing, bars 3 and 4 g2 a2 b2,
+  and bar 5 starts again with A. A clip `"<c2 d2>"` in a run of 4 bars plays c2, d2, c2, d2.
+- `pick` keeps absolute time (a 3-bar clip entering at bar 2 starts in its middle); `pickReset` only lines up the
+  position in the cycle; `inhabit` and `squeeze` change the clip's tempo. A selector from `arrange()`, or a bare `"B"`,
+  restarts every bar, so only the first bar of a longer clip plays: the selector must be one `<...>` alternation. A
+  `slider()` or a signal as the selector plays nothing (`resetJoin` drops continuous haps).
+- The code of a launch with no run (below), `note("<B@1024>".pickRestart(BASS))` with the song's declarations, evaluates
+  with `evaluate` of @strudel/core and the transpiler, and `.late(3)` of it plays B from bar 3.
+
+**Reading**, `src/shared/partClips.ts`. `partForm(code, chain)` (and `partForms(code)` for every part, reading the code
+once) says what a part is: `clips` (the first call of the chain is `note`, `n`, `s` or `sound` and its argument is
+`"<...>".pickRestart(X)` with `X` an object of the song, a top-level `const`, or written inline), `plain` (that argument is
+one plain string in double quotes or backticks: its first edit turns it into clip form), or `other` with the reason (built
+by code, `part(...)` lists, a selector of another shape, the off form `"~"/*off ...*/`). `parseRuns` reads a selector:
+`<`, then tokens `KEY` or `KEY@n` or `~@n` with whole bar counts, then `>`. A key is a letter, then letters and digits: a
+digit first would make mini-notation pick by index.
+
+**Sections.** A song with no `arrange()` and no `// @length` takes its sections from the selectors: one section from
+each bar where any selector changes run to the next (`selectorBounds`), named from a comment that lists them by index
+(`0 INTRO  1 VERSE  2 DROP`) when the count matches, else S1, S2... The example above gives INTRO 4, VERSE 8, DROP 8.
+Drawing a short clip adds bounds, so the scenes follow the clips.
+
+**Editing**, `src/shared/clipEdit.ts`. `clipGesture(code, chain, gesture, total)` returns the whole new song or a
+refusal; the host writes the difference as one `WorkspaceEdit` (`singleEdit`: the text between the common start and end),
+so a gesture is one undo step, then evaluates the song if it plays. `total` is the song's length in bars, from
+`parseArrangement`.
+
+- The first gesture on a plain part converts it in the same edit: `const BASS = { A: "c2 eb2" }` goes above the part and
+  the comments right above it (`// @color`), and the string becomes `"<A@total>".pickRestart(BASS)`, which plays the same.
+  The name is the part's in capitals, or `BASS_CLIPS` when the song uses `BASS` already.
+- A clip placed over others replaces what it covers, as in Live (`overwrite`). A run cut in two keeps its key on both
+  sides, but the right side then starts its clip from the beginning (`pickRestart` restarts at every run), where Live
+  would go on from the middle. With one-bar clips there is no difference.
+- Every edit fits the runs to `total` (`fitRuns`): cut at the song's end, or padded with an empty run. A selector that did
+  not add up to the song's length is corrected by its next edit; until then its lane says so on hover.
+- Draw adds a key with an empty string (`"~"`) and a run of one bar. Paste into the same part reuses the clip; into
+  another part it adds a key with the copied string, refused between a drum part and a melody part (`clipKinds`). Add
+  and rename write the object and the selector; a new key is the next free letter (`nextKey`).
+
+**The Arrangement**, `src/arrangement/clipEditing.ts`, as Live's Arrangement, snapped to bars:
+
+| Gesture | Writes |
+|---|---|
+| Click a clip | Nothing: picks it (outlined in the focus color) and puts the insert marker at its end |
+| Click empty space of a part lane | Nothing: the insert marker (a thin line) goes there |
+| Double click empty space | A new empty clip of one bar there (`draw`) |
+| Drag a clip, Ctrl at the drop | Moves it (`move`), or a copy goes there (`move` with `copy`); a dashed outline shows where it lands |
+| Drag a clip's edge | Longer or shorter from that side (`resize`) |
+| Delete, Backspace | The picked clip goes (`delete`) |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker (`paste`, read again from the code); the marker moves to the pasted clip's end |
+| Ctrl+D | The picked clip again right after it (`duplicate`) |
+| Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport the popup of its code, whose Edit notes opens the editor on that clip |
+
+A lane of a part in clip form draws its runs as the code says them (`runLane` in `src/shared/arrangement.ts`), named by
+key, with the preview of what the engine sampled in those bars: it shows before any sampling and changes with the code. A
+plain part draws its sampled clips per section as before. A part that cannot be edited says why in the toolbar for five
+seconds. VS Code resolves the Ctrl+D of the Arrangement, a webview view, to the Strudel editor's select-next-match too
+(measured in a probe: the next Delete removed the word `setcps` from the code); the editor page now does that action only
+while it has the focus and shows the code.
+
+**The Session.** A part in clip form has one cell per key, in the order of its object (`src/shared/sessionColumn.ts`);
+the grid has as many rows as the most clips or the sections, whichever is more, and rows past the sections have no scene
+button. The cell that plays is the clip of the run under the song's position. A click launches the clip from the next
+bar line (performance state, not written): a clip with a run loops its first run of the song; a clip with no run plays
+from code of its own, the song's declarations and the part with its selector set to `"<KEY@1024>"` (`soloClipCode`),
+which the engine evaluates beside the song (`src/webview/clipLauncher.ts`, an `alt` segment of `src/shared/clipLaunch.ts`)
+and never writes. Measured in a probe on 2026-11-30: with the part's selector all `~` the part was silent, and after a
+launch of a clip with no run its meter showed -12 to -17 dB. Expected, not tested: a `slider()` in that code plays its
+written value, not where the slider is now. A double click on an empty cell adds an empty clip (a plain part turns into
+clip form); F2 or Ctrl+R on a clip renames it through an input box.
+
+**The clip editors** take the clip too: `readClipSource(code, chain, clip)` gives the string of clip `clip`, or the
+first, so the piano roll, the step sequencer, MIDI recording and the generator cards edit one clip's string as they edit a
+plain part's.
+
+**Older songs.** A part arranged with `part(LIST)` and `NAME_IN` lists (`music/demo.strudel`) plays and draws as before,
+and its lane is read-only to these gestures with the reason. No migration is written.
+
+Measured in a probe (a VS Code window with the muted kit) on 2026-11-30, on `<A@4 ~@4 B@8>`: a drag of B to bar 5 wrote
+`<A@4 B@8 ~@4>`, a drag of A's right edge `<A@6 B@6 ~@4>`, a double click at bar 14 `<A@6 B@6 ~ C ~@2>`, Ctrl+D on A
+`<A@6 A@6 ~ C ~@2>`, Delete `<A@6 ~@7 C ~@2>`, Ctrl+C on A and Ctrl+V at bar 15 `<A@6 ~@7 C A@2>`; a Delete on the plain
+kick converted it to `const KICK = { A: "bd*4" }` with `<~@6 A@10>`.
+
 ### Not built
 
-Editing from the view: dragging clip edges to change `arrange()` bar counts, moving or copying clips, deleting a range,
-loop brace, time selection, export to `arrange()`, launching a single clip (a cell launches its whole
-scene: the code stays the song, and one part cannot play another section than the rest), a Stop All button, a launch
-quantization chooser (always one bar), lane height resizing. These stay in `doc/NEW_FEATURES.md` section 9.
+A selection of several clips (Shift+click) or of a time range, a loop brace, a drag of a section's edge in the ruler,
+export to `arrange()`, a Stop All button, a launch quantization chooser (always one bar), lane height resizing, clip
+names and colors of their own, the copied clip as text on the system clipboard, and a run cut in two that goes on from
+the middle of its clip. These stay in `doc/NEW_FEATURES.md` section 9.
 
 ## Clip editors
 

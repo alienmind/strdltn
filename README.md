@@ -37,7 +37,10 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   change is plain Strudel code.
 - **Arrangement and Session**: the song's `arrange()` sections on a timeline, a lane per part with a
   clip where it plays; and a Session tab, a grid that launches a whole section on the next bar, or one
-  part alone (it loops that section while the others go on), without changing the code.
+  part alone (it loops that section while the others go on), without changing the code. A part can hold
+  several clips, `"<A@4 B@8>".pickRestart(BASS)` over `const BASS = { A: "...", B: "..." }`: draw, move,
+  resize, copy, paste, duplicate and delete them in the Arrangement as in Live, and launch any of them from
+  its Session cell.
 - **Piano roll and step sequencer**: a button beside a melody or drum part (or a double click
   on its clip in the Arrangement, or Expand on its first card in the Rack) opens it over the Devices
   view, one part at a time. Draw, move and stretch notes and set their

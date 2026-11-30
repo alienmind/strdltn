@@ -139,6 +139,11 @@ export class ClipEditors {
 		return owner < 0 ? undefined : owner;
 	}
 
+	/** The clip of chain `chain` that plays now, else its first: what the Rack's Sequence card shows. */
+	playingClip(document: vscode.TextDocument, chain: number): string | undefined {
+		return this.openingClip(document, lf(document.getText()), chain, undefined, undefined);
+	}
+
 	/** The clip an editor opens on (src/shared/drumScene.ts `openingClip`), with the cursor of either editor. */
 	private openingClip(document: vscode.TextDocument, text: string, chain: number, asked: string | undefined, cursor: number | undefined): string | undefined {
 		const form = partForms(text)[chain];

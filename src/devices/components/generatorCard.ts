@@ -1,10 +1,10 @@
-// The frame of a card of what a part plays (Notes, Drum Rack, Euclid): the LED that turns the part's own notes off and
-// on, the title, and Expand, which opens the part's piano roll or step sequencer over the view.
-import type { Generator } from '../../shared/generator.ts';
+// The frame of a card of what a part plays (Notes, Sequence, Drum Rack): the LED that turns the part's own notes off and
+// on, the title, and Expand, which opens the part's piano roll or step sequencer over the view. And the line under a
+// card's title that lists the calls a card of several stands for.
 import { el } from '../../ui/dom.ts';
 import type { RackContext } from './types.ts';
 
-export function generatorCard(title: string, className: string, ctx: RackContext, generator?: Generator): { node: HTMLElement; head: HTMLElement } {
+export function generatorCard(title: string, className: string, ctx: RackContext, generator?: { editable: boolean; off?: boolean }): { node: HTMLElement; head: HTMLElement } {
 	const off = !!generator?.off;
 	const node = el('div', `rack-card generator ${className}${off ? ' bypassed' : ''}`);
 	const head = node.appendChild(el('div', 'card-head'));
@@ -24,4 +24,13 @@ export function expandButton(head: HTMLElement, ctx: RackContext, what: string):
 	const button = head.appendChild(el('button', 'tool card-expand', 'Expand'));
 	button.title = `Open the ${what} over the view`;
 	button.addEventListener('click', () => ctx.post({ type: 'rackExpand' }));
+}
+
+/** `attack, decay, gain`: the calls a card resolves, as the code writes them. Nothing for none. */
+export function callsLine(node: HTMLElement, calls: readonly string[] | undefined): void {
+	if (!calls?.length) return;
+	const text = calls.join(', ');
+	const line = el('div', 'card-calls', text);
+	line.title = text;
+	node.querySelector(':scope > .card-head')?.after(line);
 }

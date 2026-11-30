@@ -3,8 +3,10 @@
 // card would. The curve draws over the part's live spectrum and follows a knob in the hand.
 import type { FilterSlope } from '../../shared/filterCurve.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
+import { resolvedCalls } from '../../shared/rack/calls.ts';
 import { el } from '../../ui/dom.ts';
 import { FilterCurve } from '../curve.ts';
+import { callsLine } from './generatorCard.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 const KINDS = ['lpf', 'hpf', 'bpf', 'ftype'];
@@ -31,6 +33,8 @@ function filterDevice(cards: RackCard[], ctx: RackContext): HTMLElement {
 	const head = node.appendChild(el('div', 'card-head'));
 	head.appendChild(el('span', 'title', 'Filter'));
 	slopePills(head, ctx);
+	// One line for the device: the band cards inside do not repeat it (devices.css).
+	callsLine(node, resolvedCalls(cards.filter((c) => !c.bypassed).flatMap((c) => c.calls)));
 	const body = node.appendChild(el('div', 'filter-body'));
 	const knobs = body.appendChild(el('div', 'filter-bands'));
 	for (const card of cards) {

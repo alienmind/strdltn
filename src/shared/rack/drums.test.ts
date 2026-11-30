@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Edits } from '../chains.ts';
+import { readDrumPart, sequenceEdits } from './drums.ts';
+import { readRack } from './read.ts';
+
+function apply(code: string, result: Edits): string {
+	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
+	let out = code;
+	for (const edit of [...result.edits].sort((a, b) => b.from - a.from)) out = out.slice(0, edit.from) + edit.insert + out.slice(edit.to);
+	return out;
+}
+
+const part = (code: string, chain = 0, clip?: string) => readDrumPart(code, readRack(code, chain)!, clip);
+
+test('a drum part: the s and bank cards are one Sequence and one Drum Rack', () => {
+	const clap = '$clap: s("~ cp").bank("RolandTR909").room(.3)\n';
+	const drums = part(clap)!;
+	assert.deepEqual(drums.claims, ['source', 'src0']);
+	assert.deepEqual(drums.sequence.rows.map((r) => [r.sound, r.hits.filter((h) => h > 0).length]), [['cp', 1]]);
+	assert.equal(drums.sequence.text, '~ cp');
+	assert.equal(drums.sequence.editable, true);
+	assert.deepEqual(drums.drumRack, { bank: 'RolandTR909', sounds: ['cp'] });
+	// An Euclid row keeps its ring.
+	const x19 = part('$drums: s("bd(3,8), hh*8, ~ sd").bank("RolandTR909")\n')!;
+	assert.deepEqual(x19.sequence.rows.map((r) => [r.sound, r.euclid]), [['bd', { k: 3, n: 8, r: 0 }], ['hh', undefined], ['sd', undefined]]);
+	// A melody is not a drum part: its s card stays its sound.
+	assert.equal(part('$lead: note("c3 e3").s("sawtooth")\n'), undefined);
+});
+
+test('a drum part built by code is read-only with the reason', () => {
+	const drums = part('$grp: stack(s("bd*4"), s("hh*8"))\n')!;
+	assert.equal(drums.sequence.editable, false);
+	assert.match(drums.sequence.reason ?? '', /built by code/);
+	assert.deepEqual(drums.claims, []);
+});
+
+test('a cell or a ring of the Sequence writes the string as the step sequencer does', () => {
+	const clap = '$clap: s("~ cp").bank("RolandTR909")\n';
+	const grid = part(clap)!.sequence;
+	const out = apply(clap, sequenceEdits(clap, 0, undefined, { row: 0, step: 0 }));
+	assert.deepEqual(part(out)!.sequence.rows[0].hits.slice(0, grid.steps).filter((h) => h > 0).length, 2);
+	const ring = apply(clap, sequenceEdits(clap, 0, undefined, { row: 0, euclid: { k: 3, n: 8, r: 0 } }));
+	assert.equal(ring, '$clap: s("cp(3,8)").bank("RolandTR909")\n');
+	assert.ok('refused' in sequenceEdits(clap, 0, undefined, { row: 4, step: 0 }));
+});
+
+test('a drum part in clip form shows the clip asked for, with its clips', () => {
+	const song = 'const beat = { A: "bd*4", B: "bd sd" }\n$drums: s("<A@4 B@4>".pickRestart(beat)).bank("RolandTR909")\n';
+	const a = part(song, 0)!;
+	assert.deepEqual([a.sequence.clip, a.sequence.clips], ['A', ['A', 'B']]);
+	const b = part(song, 0, 'B')!;
+	assert.deepEqual(b.sequence.rows.map((r) => r.sound), ['bd', 'sd']);
+});
+
+test('a component card lists the calls it stands for, in code order; the envelope shows its four knobs', () => {
+	const rack = readRack('$a: s("saw").gain(.8).attack(.1).lpq(3).lpf(400).room(.2)\n', 0)!;
+	assert.deepEqual(rack.cards.find((c) => c.kind === 'adsr')!.resolves, ['gain', 'attack']);
+	assert.deepEqual(rack.cards.find((c) => c.kind === 'lpf')!.resolves, ['lpq', 'lpf']);
+	assert.deepEqual(rack.cards.find((c) => c.kind === 'adsr')!.params.map((p) => [p.label, p.kind]), [
+		['Attack', 'literal'],
+		['Decay', 'missing'],
+		['Sustain', 'missing'],
+		['Release', 'missing'],
+		['Gain', 'literal'],
+	]);
+	// A generic card has no list: its title is the function.
+	assert.equal(readRack('$a: s("bd").crush(4)\n', 0)!.cards.find((c) => c.kind === 'crush')!.resolves, undefined);
+});

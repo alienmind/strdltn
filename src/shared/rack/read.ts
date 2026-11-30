@@ -11,7 +11,7 @@
 import { type Comment, parse } from 'acorn';
 import { chainStatements, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import { type AstNode as Node, SONG_PARSE } from '../ast.ts';
-import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, SOURCE, SOURCE_TEXT } from './calls.ts';
+import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SOURCE, SOURCE_TEXT } from './calls.ts';
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
 import { filterOf } from './components/lpf.ts';
 import { argParams, paramOf } from './params.ts';
@@ -58,6 +58,7 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 	const docs = indexOf(signatures);
 	const cards = [rootCard(code, root), ...new CardReader(code, model, bypassed, docs).read(all)];
 	addMissingKnobs(code, model, cards);
+	for (const card of cards) if (componentCard(card.kind)) card.resolves = resolvedCalls(card.calls);
 	cards.sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.order - b.order || (a.calls[0]?.from ?? 0) - (b.calls[0]?.from ?? 0));
 	const addable = addableOf(cards, signatures, docs);
 	return { chain, name: part.name, label: part.label, ...(part.color ? { color: part.color } : {}), cards, ...filterOf(cards), addable };
@@ -162,14 +163,14 @@ function knobSpec(name: string, docs: Map<string, Signature>): ParamSpec {
 	return argSpec(name, 0, docs.get(name)?.params?.[0] ?? { name, type: 'number', description: '' }, undefined);
 }
 
-/** The knobs a component card could have but the code does not write yet: the first three, a turn writes them. */
+/** The knobs a component card could have but the code does not write yet: its first `shown` (3), a turn writes them. */
 function addMissingKnobs(code: string, model: MixerModel, cards: RackCard[]): void {
 	for (const card of cards) {
 		const spec = componentCard(card.kind);
 		if (!spec || card.bypassed) continue;
 		spec.calls.forEach((name, i) => {
 			const knob = KNOWN[name]?.[0];
-			if (i > 2 || !knob || knob.text || card.params.some((p) => p.name === name)) return;
+			if (i >= (spec.shown ?? 3) || !knob || knob.text || card.params.some((p) => p.name === name)) return;
 			card.params.push(paramOf(code, model, name, undefined, knob, undefined, 0));
 		});
 		card.params.sort((a, b) => spec.calls.indexOf(a.name) - spec.calls.indexOf(b.name));

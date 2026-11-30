@@ -1,7 +1,7 @@
 // Where a call that no component claims stands in the Rack: the Source calls, the pattern FX, and the few audio and send
 // controls that are a card of one knob in superdough's order. Everything else upstream documents is placed by the file
 // its reference comes from (`patternFile`); what it does not document goes to Other.
-import type { RackSection, Signature } from './types.ts';
+import type { RackCall, RackSection, Signature } from './types.ts';
 
 /** Calls of the Source section, a card each: the sound and the notes. */
 export const SOURCE = new Set(['s', 'sound', 'n', 'note', 'bank', 'freq', 'scale', 'voicing', 'chord', 'dict', 'mode', 'octave', 'arp']);
@@ -67,4 +67,9 @@ export function placeOf(name: string): { kind: string; place: Place } | undefine
 	if (own) return { kind: name, place: own };
 	const found = Object.entries(PLACES).find(([, place]) => place.aliases?.includes(name));
 	return found && { kind: found[0], place: found[1] };
+}
+
+/** The calls a card (or several) stands for as the code writes them, in code order, once each: `attack, decay, gain`. */
+export function resolvedCalls(calls: readonly RackCall[]): string[] {
+	return [...new Set([...calls].sort((a, b) => a.from - b.from).map((c) => c.name))];
 }

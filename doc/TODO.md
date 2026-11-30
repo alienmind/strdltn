@@ -14,7 +14,7 @@ hold the details.
 | **0.7.0** | **Frozen, in test** (branch `feature/arrangement`, PR #18) | From editor to DAW: the song tab's four modes (Strudel, Text, Arrangement, Session) with Back and Forward, clips per part (`pickRestart`), the Rack (generic cards from upstream's reference plus a component library, MIDI out and in, map mode, firmware panels inside it), clip editors in a popup (piano roll, all-drum-parts step sequencer, clip tabs, scale lock), song data in the song (automation curves, macros, snapshots), part folding and tint, hover help and signature help, native downloads after consent, the demo and the video song in clip form. Nothing new goes in; the test pass is `doc/PENDING-TESTING.md` |
 | 0.7.1 | Planned | The Rack component library in "Plan for 0.7.1" below (the Sampler first, reusing the Library's waveform), the tutorial (to confirm what: see the question in "Decisions waiting for the maintainer"), and the 0.7.0 leftovers the maintainer wants (pads in `// @pads`, CC badges, MIDI latency, a placeholder for firmware parts that have not played) |
 | 0.8.0 | Planned | DJ: Batch D below (two decks, Sync and nudge, crossfader, isolator EQ, beat-repeat pads, Split-Mono Cue), spikes J1, J2, J4 first; designs in `doc/NEW_FEATURES.md` section 8 |
-| Later | Not scheduled | Engine as one shared engine and as a browser page (DAW-6, DAW-7, spikes E1-E5), sample pack import, wave editor, the rest of the keybindings, publishing on Open VSX (needs the maintainer's token) |
+| Later | Not scheduled | Ableton Push as a controller ("Ableton Push as a controller" below), engine as one shared engine and as a browser page (DAW-6, DAW-7, spikes E1-E5), sample pack import, wave editor, the rest of the keybindings, publishing on Open VSX (needs the maintainer's token) |
 
 ## State
 
@@ -124,6 +124,27 @@ library out of the ideas of `doc/NEW_FEATURES.md` section 14, in this order. Eac
 
 Also for 0.7.1: the leftovers of 0.7.0 in "Left" notes of `doc/ARCHITECTURE.md` (pads in `// @pads`, CC badges in map mode,
 MIDI latency measure, a placeholder panel for firmware parts that have not played), if the maintainer wants them.
+
+### Ableton Push as a controller (later, not scheduled)
+
+Launch clips from Push's pad grid (Session cells and scenes), turn the Rack's knobs with its encoders, and light the pads
+in the parts' colors. Research of 2026-11-30, from Ableton's own documents (not tried with hardware):
+
+- **User mode:** pressing User on Push hands its pads, buttons and encoders to any MIDI software as plain notes and CCs
+  on its User port ("Ableton Push (Port 2)" on Windows, "Ableton Push (User Port)" on macOS). LED feedback (pad colors)
+  goes back through the User output port. Push 3 has the same separate User port beside its Live and External ports
+  (help.ableton.com articles 209071249 and 26201367296924).
+- **Push 2 is fully documented:** Ableton's "Push 2 MIDI and Display Interface Manual" (github.com/Ableton/push-interface)
+  gives the MIDI mapping of every control, the SysEx commands (LED palette, touch strip, settings) and the display
+  protocol. Libraries already follow it (ableton-push2 for Node.js, push2-python).
+- **What fits our stack:** the pads, encoders and LEDs are MIDI and go through our MIDI bridge (the downloaded
+  `@julusian/midi`, `src/extension/midi.ts`) with no new native code. The Push 2 display is a USB bulk device (libusb),
+  so drawing on it needs one more native module, downloaded with consent like MIDI support, or is left out at first.
+- **Not known yet:** whether Push 3's display is open to outside software as Push 2's is; whether User mode must be
+  pressed by hand each time or can be entered by SysEx (the Push 2 manual lists the mode commands).
+- **A first cut:** an 8x8 pad map of the Session (parts as columns, scenes as rows, colors from `// @color`), the
+  encoders on the selected part's Rack knobs (the map mode's `.knob(cc)`), play and stop. Everything written as code
+  as today: a launch stays performance state, a knob map is `.knob(cc)`.
 
 ### Batch B - Interactive Tools & Browser Power Features
 

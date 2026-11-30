@@ -1,13 +1,15 @@
 // The MIDI button at the left of a Rack's head: where the part's notes go (MIDI out, `.midi('Port').midichan(n)`) and
 // which keyboard plays it (MIDI in, `.midiin('Port')`). Lit when the part has either. Every choice is one edit of the
-// song, made by the host.
-import type { FromDevices, RackMidi } from '../shared/devices.ts';
-import { el } from '../ui/dom.ts';
-import { type MenuEntry, showMenuUnder } from '../ui/menu.ts';
+// song, made by the host. The `.midi()` and `.midichan()` calls are one MIDI out card of the model's midi component,
+// drawn as a generic card.
+import type { FromDevices, RackMidi } from '../../shared/devices.ts';
+import { el } from '../../ui/dom.ts';
+import { type MenuEntry, showMenuUnder } from '../../ui/menu.ts';
+import type { RackComponent } from './types.ts';
 
 const CHANNELS = Array.from({ length: 16 }, (_, i) => i + 1);
 
-export function midiButton(midi: RackMidi | undefined, post: (message: FromDevices) => void): HTMLElement {
+function midiButton(midi: RackMidi | undefined, post: (message: FromDevices) => void): HTMLElement {
 	const lit = !!(midi?.out || midi?.in);
 	const button = el('button', `tool rack-midi${lit ? ' on' : ''}`, 'MIDI');
 	const out = midi?.out ? `out to ${midi.out.port || 'the first output'} channel ${midi.out.channel}` : 'no MIDI out';
@@ -35,3 +37,9 @@ function entries(midi: RackMidi | undefined, post: (message: FromDevices) => voi
 	else if (!outputs.length && !inputs.length) list.push('separator', { heading: 'No MIDI ports found. Hardware MIDI needs desktop VS Code' });
 	return list;
 }
+
+export const midi: RackComponent = {
+	method: 'midi',
+	claims: [],
+	head: (ctx) => midiButton(ctx.view.midi, (message) => ctx.post(message)),
+};

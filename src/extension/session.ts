@@ -40,8 +40,8 @@ export interface SessionHost {
 	onMidiHaps?(session: Session, answer: Extract<FromWebview, { type: 'midiHaps' }>): void;
 	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
 	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
-	/** A slider of the song moved live, for the Mixer and for automation. `auto`: moved by automation playback. */
-	onSliderLive?(document: vscode.TextDocument, from: number, value: number, echo?: { auto?: boolean; cycle?: number }): void;
+	/** A slider of the song moved live, for the Mixer and for automation. */
+	onSliderLive?(document: vscode.TextDocument, from: number, value: number): void;
 	/** The engine state, the error or the active tab changed. The status bar follows. */
 	onState(session: Session): void;
 	/** The firmware copies this engine runs, for the Devices view. */
@@ -197,9 +197,9 @@ export class Session {
 		this.post({ type: 'preview', name, index });
 	}
 
-	/** Moves the slider whose number starts at `from`, as a drag would: the sound changes and the number in the code follows. `auto`: automation playback, the code is not written. */
-	moveSlider(index: number, from: number | undefined, value: string, auto?: boolean): void {
-		this.post({ type: 'sliderValue', index, from, value, ...(auto ? { auto } : {}) });
+	/** Moves the slider whose number starts at `from`, as a drag would: the sound changes and the number in the code follows. */
+	moveSlider(index: number, from: number | undefined, value: string): void {
+		this.post({ type: 'sliderValue', index, from, value });
 	}
 
 	/** Puts the cursor of the Strudel editor at an offset and scrolls to it. */
@@ -535,7 +535,7 @@ export class Session {
 				break;
 			}
 			case 'sliderLive':
-				this.host.onSliderLive?.(this.document, message.from, message.value, { auto: message.auto, cycle: message.cycle });
+				this.host.onSliderLive?.(this.document, message.from, message.value);
 				break;
 			case 'knobGhost':
 				this.host.onKnobGhost?.(this.document, message.from, message.value);

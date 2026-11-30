@@ -420,7 +420,7 @@ function drawHeads(): void {
 		}
 	});
 	for (const lane of automation.lanes) {
-		const head = headInner.appendChild(el('div', `head auto${lane.known ? '' : ' unknown'}`));
+		const head = headInner.appendChild(el('div', 'head auto'));
 		head.style.height = `${autoHeight(lane)}px`;
 		head.style.setProperty('--track-color', lane.color ?? 'var(--vscode-descriptionForeground)');
 		const fold = head.appendChild(el('button', 'fold', folded.has(lane.key) ? '\u25B8' : '\u25BE'));
@@ -432,11 +432,9 @@ function drawHeads(): void {
 			render();
 		});
 		const name = head.appendChild(el('span', 'name', lane.key));
-		name.title = lane.known
-			? `Automation of ${lane.key}, ${lane.points.length} points. Click empty space to add a point, drag to move (Shift: fine), double click or Delete to remove`
-			: `${lane.key} is not a slider of this song: the lane stays in the file and does not play`;
+		name.title = `Automation of ${lane.key}, ${lane.points.length} points, written in the song as an arrange() curve. Click empty space to add a point, drag to move (Shift: fine), double click or Delete to remove`;
 		const led = head.appendChild(el('button', `led${lane.on ? ' on' : ''}`));
-		led.title = lane.on ? 'The lane plays. Click to turn it off' : 'Off: the slider was moved by hand, or turned off here. Click to let the lane play';
+		led.title = lane.on ? 'The curve plays. Click to turn it off: the slider comes back and the curve waits in a comment' : 'Off: the slider was moved by hand, or turned off here. Click to let the curve play';
 		led.addEventListener('click', () => post({ type: 'automationOn', key: lane.key, on: !lane.on }));
 	}
 }

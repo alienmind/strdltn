@@ -101,3 +101,8 @@ test('sectionNames takes the numbered list nearest above and skips prose in capi
 	assert.deepEqual(sectionNames('const X = [1]\n// 0 LATER  1 ON', 0), ['LATER', 'ON']);
 	assert.deepEqual(sectionNames('// 0 ALONE\nconst X = [1]', 20), []);
 });
+
+test('parseArrangement skips an automation curve', () => {
+	const code = '$a: s("bd").gain(arrange([1, saw.range(0, 1).slow(1)], [1, "1"], [1, "0"], [1, "1"])/*auto VOL*/)\narrange([8, a], [8, b])';
+	assert.deepEqual(parseArrangement(code).sections.map((s) => s.cycles), [8, 8]);
+});

@@ -206,7 +206,6 @@ button:disabled { cursor: default; opacity: .35; }
 	gap: 3px;
 }
 .head.auto .name { font-size: 11px; font-weight: 500; font-family: var(--vscode-editor-font-family, monospace); }
-.head.auto.unknown .name { opacity: .5; font-style: italic; }
 .head.auto .fold { width: 14px; flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); }
 /* The lane's LED: red while it plays, grey when a move by hand turned it off. A click switches it. */
 .head.auto .led {

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
 	addPoint,
-	automationPath,
 	cleanPoints,
 	mergeTake,
 	movePoint,
@@ -10,7 +9,6 @@ import {
 	type Point,
 	punchIn,
 	removePoint,
-	serializeAutomation,
 	simplify,
 	sliderKeys,
 	sliderValue,
@@ -22,11 +20,6 @@ import {
 import { readChains } from './chains.ts';
 
 const options = { minGap: 0.01, tolerance: 0.002 };
-
-test('the file sits beside the song', () => {
-	assert.equal(automationPath('/music/demo.strudel'), '/music/demo.arrangement.json');
-	assert.equal(automationPath('a/b.Strudel'), 'a/b.arrangement.json');
-});
 
 test('value at a cycle: linear between points, held outside, a step takes the later point', () => {
 	const points: Point[] = [
@@ -181,44 +174,22 @@ test('slider names: the constant, else part and call, never the offset', () => {
 	assert.deepEqual(sliderKeys(twice), ['a.gain', 'a.gain 2']);
 });
 
-test('the file reads back what was written, sorted, and skips bad lanes', () => {
-	const file = {
-		version: 1 as const,
-		lanes: {
-			ZED: { points: [[0, 1] as Point], on: false },
-			ALPHA: {
-				points: [
-					[1.5, 0.25],
-					[0, 0.5],
-				] as Point[],
-				on: true,
-			},
-			EMPTY: { points: [], on: true },
-		},
-	};
-	const text = serializeAutomation(file);
-	assert.ok(text.indexOf('"ALPHA"') < text.indexOf('"ZED"'));
-	assert.ok(!text.includes('EMPTY'));
-	assert.ok(text.includes('\t\t\t\t[0, 0.5],\n\t\t\t\t[1.5, 0.25]\n'), text);
-	const back = parseAutomation(text);
-	assert.deepEqual(back.problems, []);
-	assert.deepEqual(back.file.lanes.ALPHA, {
+test('an old automation file reads for the import, and its bad lanes are skipped', () => {
+	const old = parseAutomation('{"version":1,"lanes":{"ALPHA":{"points":[[1.5,0.25],[0,0.5]],"on":true},"ZED":{"points":[[0,1]],"on":false}}}');
+	assert.deepEqual(old.problems, []);
+	assert.deepEqual(old.file.lanes.ALPHA, {
 		points: [
 			[0, 0.5],
 			[1.5, 0.25],
 		],
 		on: true,
 	});
-	assert.equal(back.file.lanes.ZED.on, false);
-	// Written again, the same text: the file stays stable.
-	assert.equal(serializeAutomation(back.file), text);
-
+	assert.equal(old.file.lanes.ZED.on, false);
 	const bad = parseAutomation('{"version":1,"lanes":{"A":{"points":[[0,1],[1,"x"]]},"B":5,"C":{"points":"no"}}}');
 	assert.deepEqual(bad.file.lanes.A, { points: [[0, 1]], on: true });
 	assert.equal(bad.file.lanes.B, undefined);
 	assert.equal(bad.problems.length, 3);
 	assert.deepEqual(parseAutomation('not json').file.lanes, {});
-	assert.deepEqual(serializeAutomation({ version: 1, lanes: {} }), '{\n\t"version": 1,\n\t"lanes": {}\n}\n');
 });
 
 test('edits: add in order, move between neighbours, remove; snap; slider steps', () => {

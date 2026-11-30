@@ -222,8 +222,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			}
 			break;
 		case 'sliderValue':
-			if (message.auto) automationMove(message.index, message.from, message.value);
-			else moveSlider(message.index, message.from, message.value);
+			moveSlider(message.index, message.from, message.value);
 			break;
 		case 'limiter':
 			setMasterLimiter(message.on);
@@ -1065,38 +1064,15 @@ function moveSlider(index: number, from: number | undefined, value: string): voi
 	}, 150);
 }
 
-/**
- * A move of automation playback (src/extension/automation.ts): the sound and the widget's handle follow, as for a
- * fader, but the number in the code is not written. Playback moves a slider 30 times a second for as long as the song
- * plays, and each write would be an edit of the document, an undo step and a new read of every view. The value it
- * posts is remembered, so its `cm-slider` echo goes to the host marked `auto` and is not taken for a hand on the slider
- * (which turns the lane off). `cycle` is where the scheduler was when the value arrived, so the host can measure how
- * far ahead of the query it came.
- */
-const autoValues = new Map<string, { value: number; cycle?: number }>();
-function automationMove(index: number, from: number | undefined, value: string): void {
-	const slider = from !== undefined ? liveSliders.find((s) => s.from === from) : liveSliders[index];
-	if (!slider) return;
-	const scheduler = mirror?.repl?.scheduler;
-	const cycle = scheduler?.started && typeof scheduler.now === 'function' ? Number(scheduler.now()) : undefined;
-	autoValues.set(slider.id, { value: Number(value), cycle });
-	window.postMessage({ type: 'cm-slider', value: Number(value), id: slider.id }, '*');
-	if (mirror) for (const input of (mirror.editor.dom as HTMLElement).querySelectorAll<HTMLInputElement & { from?: number }>('.cm-slider input')) if (input.from === slider.from) input.value = value;
-}
-
 // Every live move of a slider, whoever made it (upstream's widget, a Mixer fader, a knob),
 // is a `cm-slider` window message. The Mixer hears of it by where the number is now, at
 // most once per slider per frame: a knob sends a value per MIDI message.
-const liveOut = new Map<string, { value: number; auto?: boolean; cycle?: number }>();
+const liveOut = new Map<string, { value: number }>();
 let liveFrame = 0;
 window.addEventListener('message', (event: MessageEvent) => {
 	if (event.data?.type !== 'cm-slider') return;
 	const value = Number(event.data.value);
-	const auto = autoValues.get(event.data.id);
-	if (auto && auto.value === value) {
-		autoValues.delete(event.data.id);
-		liveOut.set(event.data.id, { value, auto: true, cycle: auto.cycle });
-	} else liveOut.set(event.data.id, { value });
+	liveOut.set(event.data.id, { value });
 	// A hidden page gets no animation frames, and a fader moved while the Strudel editor is behind another tab must
 	// still reach the Mixer and a recording of automation.
 	liveFrame ||= (document.hidden ? (f: () => void) => setTimeout(f, 16) as unknown as number : requestAnimationFrame)(() => {

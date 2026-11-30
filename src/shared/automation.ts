@@ -1,6 +1,7 @@
-// Automation of sliders (DAW-9): what was recorded, as lanes of breakpoints by cycle, kept beside the song as
-// `<song>.arrangement.json`. Pure: the host records and plays back (src/extension/automation.ts), the Arrangement view
-// draws and edits the lanes (src/arrangement/main.ts). See "Automation" in doc/ARCHITECTURE.md.
+// Automation of sliders (DAW-9): lanes of breakpoints by cycle, how a take is merged into a lane, and the edits of the
+// Arrangement view. Pure. The song holds the lanes as code (autoCode.ts); the host records
+// (src/extension/automation.ts), the Arrangement view draws and edits (src/arrangement/main.ts). The JSON file of older
+// builds is only read, for its one-time import. See "Automation" in doc/ARCHITECTURE.md.
 import type { MixerModel } from './chains.ts';
 
 /** A breakpoint: the cycle of the song (from its start, after the `arrange()` loop is taken off) and the slider's value. */
@@ -195,7 +196,7 @@ export function sliderKeys(model: Pick<MixerModel, 'sliders' | 'chains'>): strin
 	});
 }
 
-/** Reads `<song>.arrangement.json`. A lane that is not well formed is left out and named in `problems`; nothing throws. */
+/** Reads `<song>.arrangement.json` of an older build, for its import. A lane that is not well formed is left out and named in `problems`; nothing throws. */
 export function parseAutomation(text: string): { file: AutomationFile; problems: string[] } {
 	const problems: string[] = [];
 	const file = emptyAutomation();
@@ -226,25 +227,6 @@ export function parseAutomation(text: string): { file: AutomationFile; problems:
 		file.lanes[name] = { points: cleanPoints(good), on: on !== false };
 	}
 	return { file, problems };
-}
-
-/**
- * The file as text: lanes sorted by name, one point per line, so a change of one point is a change of one line in git.
- * Empty lanes are left out.
- */
-export function serializeAutomation(file: AutomationFile): string {
-	const names = Object.keys(file.lanes)
-		.filter((name) => file.lanes[name].points.length)
-		.sort();
-	if (!names.length) return '{\n\t"version": 1,\n\t"lanes": {}\n}\n';
-	const lanes = names.map((name) => {
-		const lane = file.lanes[name];
-		const points = cleanPoints(lane.points)
-			.map((p) => `\t\t\t\t[${p[0]}, ${p[1]}]`)
-			.join(',\n');
-		return `\t\t${JSON.stringify(name)}: {\n\t\t\t"points": [\n${points}\n\t\t\t],\n\t\t\t"on": ${lane.on !== false}\n\t\t}`;
-	});
-	return `{\n\t"version": 1,\n\t"lanes": {\n${lanes.join(',\n')}\n\t}\n}\n`;
 }
 
 // ---- editing in the Arrangement view --------------------------------------------------------------------------------
@@ -304,8 +286,6 @@ export interface AutomationLaneView {
 	max: number;
 	/** The color of the first part that uses the slider. */
 	color?: string;
-	/** False when the song has no slider of this name: the lane is kept in the file, not played. */
-	known: boolean;
 }
 
 export interface AutomationView {
@@ -316,6 +296,4 @@ export interface AutomationView {
 	recording: boolean;
 	/** A lane was turned off by a move by hand: Re-enable lights. */
 	overridden: boolean;
-	/** A problem reading the file, shown in the view. */
-	problem?: string;
 }

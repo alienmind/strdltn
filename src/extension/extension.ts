@@ -180,14 +180,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	};
 
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
-	const automation = new Automation(output, {
-		moveSlider: (document, index, from, value) => {
-			const session = [...sessions].find((s) => s.document === document && s.ready && s.started);
-			session?.moveSlider(index, from, value, true);
-			return !!session;
-		},
-		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
-	});
+	const automation = new Automation(context, output, { evaluate: evaluateIfPlaying });
 	context.subscriptions.push(automation);
 	const mixer = new MixerView(context, output, {
 		reveal: (document, offset) => {
@@ -445,10 +438,10 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onJump: (document, jump) => arrangement.setJump(document, jump),
 		onClipLaunches: (document, launches) => arrangement.setClipLaunches(document, launches),
 		limiterEnabled: () => limiterOn,
-		onSliderLive: (document, from, value, echo) => {
+		onSliderLive: (document, from, value) => {
 			rack.sliderLive(document, from, value);
 			mixer.sliderLive(document, from, value);
-			automation.sliderLive(document, from, value, echo);
+			automation.sliderLive(document, from, value);
 		},
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),

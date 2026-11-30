@@ -891,15 +891,16 @@ export async function run(): Promise<void> {
 
 		// 2a3j. Automation (DAW-9): a small song whose drums play through `const VOL = slider(...)`. Record Automation is
 		// armed through the API, the slider is moved through the path of the Faders view (`mixerSlider`) for about two
-		// cycles, and the take goes into `zz-auto-test.arrangement.json`. Then the song is sent back to where the take
-		// started and plays it back: we record each value the engine took against the lane's value at the cycle it was
-		// meant for, how far ahead of the engine's clock it arrived, that the code was not written meanwhile, that a move
-		// by hand turns the lane off, and what the Arrangement view draws.
+		// cycles, and when Record goes off the take is written into the song as an `arrange()` curve in place of VOL
+		// (`/*auto VOL*/`). We record the line written, that the engine plays it without an error, that a move by hand
+		// turns the curve off (`/*auto off`), that Re-enable writes it back, and what the Arrangement view draws. No
+		// side file may appear.
 		{
 			const results: Record<string, unknown> = {};
 			steps.automation = results;
 			const file = vscode.Uri.joinPath(folder, 'zz-auto-test.strudel');
 			const json = vscode.Uri.joinPath(folder, 'zz-auto-test.arrangement.json');
+			const exists = (uri: vscode.Uri) => vscode.workspace.fs.stat(uri).then(() => true, () => false);
 			const song = ['setcps(0.5)', 'const VOL = slider(0.5, 0, 1)', '$drums: s("bd*4, hh*8").gain(VOL)', ''].join('\n');
 			const healthy = () => {
 				const s = session('editor', file);
@@ -938,59 +939,40 @@ export async function run(): Promise<void> {
 				const recorded = await api.automation(file);
 				const vol = recorded.view.lanes.find((l) => l.key === 'VOL');
 				results.recorded = {
-					// False when the take kept nothing: no lane VOL with points, or no file.
-					ok: (recorded.lanes.find((l) => l.key === 'VOL')?.points ?? 0) > 1 && recorded.text.includes('"VOL"'),
+					// False when the take kept nothing: no lane VOL with points, or no curve in the code.
+					ok: (recorded.lanes.find((l) => l.key === 'VOL')?.points ?? 0) > 1 && recorded.code.some((line) => line.includes('/*auto VOL*/')),
 					hostCounts: (({ automationLanes, automationPoints }) => ({ automationLanes, automationPoints }))(api.arrangement()),
-					path: recorded.path,
-					fileBytes: recorded.text.length,
-					lanes: recorded.view.lanes.map((l) => ({ key: l.key, points: l.points.length, on: l.on, color: l.color, known: l.known })),
+					code: recorded.code,
+					lanes: recorded.view.lanes.map((l) => ({ key: l.key, points: l.points.length, on: l.on, color: l.color })),
 					first: vol?.points[0],
 					last: vol?.points.at(-1),
 					points: vol?.points,
 					moves: moves.length + 10,
 					clockAtArm: startClock && Math.round(startClock.cycle * 1000) / 1000,
 					takes: recorded.takes,
+					sideFile: await exists(json),
 				};
-				results.fileHead = recorded.text.split('\n').slice(0, 8).join('\n');
 
-				// Playback from the bar where the take started. The text of the song must stay as it is meanwhile.
-				const from = vol?.points[0]?.[0];
-				if (vol && from !== undefined) {
-					const textBefore = await text(file);
-					const echoesBefore = recorded.echoes.length;
-					api.arrangementMessage({ type: 'seek', cycle: Math.floor(from) });
-					await sleep(4500);
-					const played = await api.automation(file);
-					const echoes = played.echoes.slice(echoesBefore).filter((e) => e.key === 'VOL');
-					const errors = echoes.map((e) => Math.abs(e.value - e.expected));
-					const leads = echoes.map((e) => e.leadMs).filter((v): v is number => v !== undefined).sort((a, b) => a - b);
-					results.playback = {
-						echoes: echoes.length,
-						maxError: errors.length ? Math.max(...errors) : undefined,
-						// A few of them: the cycle the value was meant for, the value the engine took, the lane's value there.
-						samples: echoes.filter((_, i) => i % Math.max(1, Math.floor(echoes.length / 8)) === 0).map((e) => ({ target: e.target, value: e.value, expected: e.expected, engine: e.engine, leadMs: e.leadMs })),
-						leadMs: leads.length ? { min: leads[0], median: leads[Math.floor(leads.length / 2)], max: leads.at(-1) } : undefined,
-						codeUntouched: (await text(file)) === textBefore,
-						laneOn: (await lane())?.on,
-					};
+				// The curve plays: the engine evaluated the written line without an error.
+				await sleep(3000);
+				results.playback = { ...healthy(), laneOn: (await lane())?.on };
 
-					// A move by hand while the lane plays turns it off; Re-enable turns it on again.
-					api.mixerSlider(0, '0.33');
-					await sleep(800);
-					const after = await api.automation(file);
-					results.override = {
-						laneOn: after.view.lanes.find((l) => l.key === 'VOL')?.on,
-						overridden: after.view.overridden,
-						controls: api.controls()?.automation,
-						overrides: after.overrides,
-						fileSaysOff: after.text.includes('"on": false'),
-					};
-				}
+				// A move by hand while the curve plays turns it off; Re-enable turns it on again.
+				api.mixerSlider(0, '0.33');
+				await sleep(1200);
+				const after = await api.automation(file);
+				results.override = {
+					laneOn: after.view.lanes.find((l) => l.key === 'VOL')?.on,
+					overridden: after.view.overridden,
+					controls: api.controls()?.automation,
+					overrides: after.overrides,
+					code: after.code,
+				};
 				results.view = await api.arrangementShow('arrangement');
 				await shot('automation-lane');
 				api.arrangementMessage({ type: 'automationReenable' });
 				await sleep(600);
-				results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation };
+				results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation, code: (await api.automation(file)).code };
 				results.healthy = healthy();
 			} catch (error) {
 				results.error = String(error);

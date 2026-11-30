@@ -13,9 +13,9 @@
 // a comment is nothing to the transpiler.
 //
 // To change the behavior, add a case to lfo.test.ts first.
-import { chainStatements, type Edits, isReference, isSliderCall, readChains, walk } from './chains.ts';
+import type { Edits } from './chains.ts';
+import { placeMarks, sliderSiteEdits } from './marks.ts';
 import { LFO_SHAPES, type Lfo, type LfoShape, lfoExpression } from './lfoShape.ts';
-import { type AstNode as Node, parseSong } from './ast.ts';
 
 export { LFO_SHAPES, type Lfo, type LfoShape, lfoExpression, lfoValue, shapeAt } from './lfoShape.ts';
 
@@ -54,33 +54,7 @@ export function readLfos(code: string): LfoInCode[] {
 			source: source.trim(),
 		});
 	}
-	if (!found.length) return found;
-	// The part and the call of each, from the tree. A comment inside a string is not an LFO.
-	let program: Node;
-	try {
-		program = parseSong(code);
-	} catch {
-		return found;
-	}
-	const strings: [number, number][] = [];
-	const calls: Node[] = [];
-	walk(program, [], (node) => {
-		if ((node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateLiteral') strings.push([node.start, node.end]);
-		if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) calls.push(node);
-	});
-	const statements = chainStatements(code);
-	const real = found.filter((lfo) => !strings.some(([a, b]) => lfo.from > a && lfo.from < b));
-	return real.map((lfo, index) => {
-		const chain = statements.findIndex((s: Node) => lfo.from >= s.start && lfo.to <= s.end);
-		// The innermost call whose arguments hold it.
-		let call: Node | undefined;
-		for (const node of calls) {
-			const args = node.arguments as Node[];
-			if (!args.length || lfo.from < args[0].start || lfo.from >= args[args.length - 1].end) continue;
-			if (!call || node.start >= call.start) call = node;
-		}
-		return { ...lfo, index, chain: chain >= 0 ? chain : undefined, call: call?.callee.property.name };
-	});
+	return placeMarks(code, found).map((lfo, index) => ({ ...lfo, index }));
 }
 
 /**
@@ -90,39 +64,8 @@ export function readLfos(code: string): LfoInCode[] {
  * undefined), and the `const` stays.
  */
 export function lfoEdits(code: string, slider: number, lfo: Lfo, chain?: number): Edits {
-	const model = readChains(code);
-	if ('error' in model) return { refused: 'The code does not parse right now' };
-	const target = model.sliders[slider];
-	if (!target) return { refused: 'No such slider' };
-	const program = parseSong(code);
 	const expression = lfoExpression(lfo);
-	if (target.constant) {
-		const statement = chain === undefined ? undefined : chainStatements(code)[chain];
-		const edits: { from: number; to: number; insert: string }[] = [];
-		walk(program, [], (node, parents) => {
-			if (node.type !== 'Identifier' || node.name !== target.constant || !isReference(node, parents[parents.length - 1])) return;
-			if (statement && (node.start < statement.start || node.end > statement.end)) return;
-			edits.push({ from: node.start, to: node.end, insert: `${expression}/*lfo ${target.constant}*/` });
-		});
-		if (!edits.length) return { refused: `No part uses ${target.constant} here` };
-		return { edits: edits.sort((a, b) => b.from - a.from) };
-	}
-	let call: Node | undefined;
-	walk(program, [], (node, parents) => {
-		if (call || !isSliderCall(node) || node.arguments[0].start !== target.from) return;
-		call = node;
-		// `slider(...).knob(74)` goes as one: the knob moves a slider that is no longer there.
-		for (let i = parents.length - 1; i >= 1; i -= 2) {
-			const member = parents[i];
-			const outer = parents[i - 1];
-			if (member.type === 'MemberExpression' && member.object === call && outer.type === 'CallExpression' && outer.callee === member && member.property?.name === 'knob') call = outer;
-			else break;
-		}
-	});
-	if (!call) return { refused: 'The slider was not found in the code' };
-	const original = code.slice(call.start, call.end);
-	if (original.includes('*/')) return { refused: 'The slider holds */ and cannot go into a comment' };
-	return { edits: [{ from: call.start, to: call.end, insert: `${expression}/*lfo ${original}*/` }] };
+	return sliderSiteEdits(code, slider, (source) => `${expression}/*lfo ${source}*/`, chain);
 }
 
 /** A new shape, rate or range for LFO `index`, in place. */

@@ -30,7 +30,8 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm build
 
-  # Universal .vsix (Codespaces and fallback; downloads native fm1-live on demand) + User Manual PDF.
+  # The one .vsix, for every platform, and the User Manual PDF. It carries no third-party binaries: MIDI support
+  # and the native fm1-live are downloaded by the user, after a warning, the first time they are needed.
   package-universal:
     needs: verify
     runs-on: ubuntu-latest
@@ -57,46 +58,9 @@ jobs:
             strdltn-manual.pdf
           if-no-files-found: error
 
-  # Platform-specific .vsix bundles with the native fm1-live JIT emulator pre-bundled for offline use.
-  package-native:
-    needs: verify
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: win32-x64
-          - os: macos-latest
-            target: darwin-arm64
-          - os: ubuntu-latest
-            target: linux-x64
-          - os: ubuntu-latest
-            target: linux-arm64
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/build.mjs --production
-      - run: node scripts/fetch-fm1-native.mjs ${{ matrix.target }}
-      - name: Package platform VSIX (${{ matrix.target }})
-        shell: bash
-        run: |
-          version=$(node -p "require('./package.json').version")
-          npx @vscode/vsce package --no-dependencies --target "${{ matrix.target }}" -o "strdltn-${version}-${{ matrix.target }}.vsix"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: strdltn-vsix-${{ matrix.target }}
-          path: strdltn-*-${{ matrix.target }}.vsix
-          if-no-files-found: error
-
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package-universal, package-native]
+    needs: package-universal
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -122,10 +86,7 @@ jobs:
       # Trusted publishing, no token: the publisher `alienmind` has a policy for this repository
       # and this file (ci.yml), and vsce trades the job's OIDC token for a Marketplace token
       # (--oidc, vsce 3.9.3 and later). A personal access token did not work for the
-      # maintainer (2026-11-29). Only the universal .vsix goes to the Marketplace: it plays
-      # everything, and downloads fm1-live the first time Run Native is clicked. The four
-      # platform .vsix with fm1-live inside stay on the GitHub release. vsce is the version
-      # of pnpm-lock.yaml.
+      # maintainer (2026-11-29). vsce is the version of pnpm-lock.yaml.
       - name: Publish to the VS Code Marketplace
         run: |
           version="${GITHUB_REF_NAME#v}"

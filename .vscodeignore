@@ -1,6 +1,5 @@
 **
 !dist/**
-!bin/**
 !syntaxes/**
 !language-configuration.json
 !package.json
@@ -8,3 +7,7 @@
 !LICENSE
 
 !media/**
+
+# The extension ships no native binaries: MIDI support and fm1-live are downloaded on request.
+**/*.node
+dist/prebuilds/**

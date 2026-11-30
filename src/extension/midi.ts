@@ -1,14 +1,17 @@
 // The MIDI bridge of the extension host. A webview may not use MIDI, so every engine that
 // plays MIDI talks to this, and this to the worker thread that owns the ports
 // (midi-worker.ts). The worker starts with the first MIDI message of a song, so a song
-// without MIDI never loads the native module.
+// without MIDI never loads the native module. The native module is downloaded on request
+// (midiNative.ts); until then the worker does not start.
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import * as vscode from 'vscode';
 import { describeMidi, epochNow, type MidiOut, type MidiPorts } from '../shared/midi';
+import { MIDI_BINARY_ENV } from '../shared/midiNative';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import type { FromMidiWorker, ToMidiWorker } from './midi-worker';
+import type { MidiNative } from './midiNative';
 
 type MidiMessage = Extract<FromWebview, { type: 'midiPing' | 'midiOut' | 'midiListen' | 'midiPanic' }>;
 
@@ -34,6 +37,8 @@ export class MidiBridge implements vscode.Disposable {
 	private readonly outSent = new vscode.EventEmitter<MidiOut[]>();
 	/** Every event a song sends, before the worker picks its port: the note LEDs of the Faders view's MIDI strips. */
 	readonly onOut = this.outSent.event;
+	/** The views were told once that MIDI support is not installed. */
+	private missingSaid = false;
 	private statsWaiting: ((stats: Extract<FromMidiWorker, { type: 'stats' }>) => void)[] = [];
 
 	/** The setting strdltn.midi.debug: every message in and out goes to the Output as text. */
@@ -45,9 +50,11 @@ export class MidiBridge implements vscode.Disposable {
 	constructor(
 		private readonly dist: string,
 		private readonly output: vscode.OutputChannel,
+		private readonly native: MidiNative,
 	) {
 		this.readDebug();
 		this.disposables.push(
+			native.onInstalled(() => void this.listPorts()),
 			vscode.workspace.onDidChangeConfiguration((e) => {
 				if (e.affectsConfiguration('strdltn.midi.debug')) this.readDebug();
 				if (e.affectsConfiguration('strdltn.midi.highPriority')) this.applyPriority();
@@ -102,7 +109,8 @@ export class MidiBridge implements vscode.Disposable {
 			case 'midiPing':
 				// Answered before anything else, so the host's time is read as early as it can be.
 				post({ type: 'midiPong', id: message.id, sent: message.sent, now: epochNow() });
-				if (this.start() && this.ports) post({ type: 'midiPorts', ports: this.ports });
+				if (!this.start()) this.native.offer(false);
+				else if (this.ports) post({ type: 'midiPorts', ports: this.ports });
 				break;
 			case 'midiOut':
 				if (this.debug) for (const e of message.events) this.output.appendLine(`[midi] out -> ${e.port ?? '(first output)'}: ${describeMidi(e.bytes)}`);
@@ -135,7 +143,10 @@ export class MidiBridge implements vscode.Disposable {
 	 */
 	async captureCC(timeoutMs: number): Promise<number | 'noMidi' | undefined> {
 		const ports = await this.listPorts();
-		if (!ports) return 'noMidi';
+		if (!ports) {
+			this.native.offer(true);
+			return 'noMidi';
+		}
 		for (const port of ports.inputs) this.send({ type: 'listen', port });
 		this.capture?.(-1);
 		return new Promise((resolve) => {
@@ -151,7 +162,11 @@ export class MidiBridge implements vscode.Disposable {
 
 	/** Every port of the machine, starting the worker if it is not running. Undefined when MIDI does not load here. */
 	async listPorts(): Promise<MidiPorts | undefined> {
-		if (!this.start()) return undefined;
+		if (!this.start()) {
+			if (!vscode.env.remoteName && !this.missingSaid) this.portsChanged.fire({ outputs: [], inputs: [], missing: true });
+			this.missingSaid = true;
+			return undefined;
+		}
 		if (this.ports) return this.ports;
 		return new Promise((resolve) => {
 			const done = this.onPorts((ports) => {
@@ -206,7 +221,10 @@ export class MidiBridge implements vscode.Disposable {
 	 */
 	async listenInputs(input: string): Promise<string[] | undefined> {
 		const ports = await this.listPorts();
-		if (!ports) return undefined;
+		if (!ports) {
+			this.native.offer(true);
+			return undefined;
+		}
 		for (const port of ports.inputs) if (input === 'all' || port === input) this.send({ type: 'listen', port });
 		return ports.inputs;
 	}
@@ -271,10 +289,27 @@ export class MidiBridge implements vscode.Disposable {
 		this.disposables.forEach((d) => d.dispose());
 	}
 
+	/**
+	 * The environment of a thread that loads @julusian/midi: the path of the downloaded binary. Undefined while MIDI
+	 * support is not installed, and then `offer` shows the download.
+	 */
+	workerEnv(offer = false): NodeJS.ProcessEnv | undefined {
+		const binary = this.native.binary();
+		if (!binary && offer) this.native.offer(true);
+		return binary ? { ...process.env, [MIDI_BINARY_ENV]: binary } : undefined;
+	}
+
+	/** For the integration test: MIDI support from the repo's node_modules, without the download's warning. */
+	installForTest(repo: string): boolean {
+		return this.native.installForTest(repo);
+	}
+
 	private start(): boolean {
 		if (this.worker) return true;
+		const env = this.workerEnv();
+		if (!env) return false;
 		try {
-			const worker = new Worker(path.join(this.dist, 'midi-worker.cjs'));
+			const worker = new Worker(path.join(this.dist, 'midi-worker.cjs'), { env });
 			worker.on('message', (message: FromMidiWorker) => this.fromWorker(message));
 			worker.on('error', (error) => this.output.appendLine(`[midi] error: ${error.message}`));
 			worker.on('exit', (code) => {

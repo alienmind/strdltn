@@ -20,7 +20,7 @@ import { PartShading } from './partShading';
 import { ClipEditors } from './clips';
 import { DevicesView } from './devices';
 import { KnobLearn } from './knobs';
-import { MidiBridge } from './midi';
+import { createMidi } from './midiNative';
 import { MidiExport } from './midiExport';
 import { Fm1Flasher } from './fm1Flasher';
 import { NativeFm1Host } from './nativeFm1';
@@ -60,7 +60,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const firmwareCache = new FirmwareCache(output);
 	const firmwareLibrary = new FirmwareLibrary(firmwareCache);
 	context.subscriptions.push(firmwareLibrary);
-	const midi = new MidiBridge(context.asAbsolutePath('dist'), output);
+	const midi = createMidi(context, output);
 	context.subscriptions.push(midi);
 	const snippets = new SnippetLibrary();
 	const visuals = new VisualsView();

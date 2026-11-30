@@ -36,10 +36,9 @@ export class Fm1Flasher {
 			);
 			return;
 		}
-		if (vscode.env.remoteName) {
-			void vscode.window.showWarningMessage('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
-			return;
-		}
+		if (vscode.env.remoteName) return void vscode.window.showWarningMessage('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
+		// The flash worker loads the MIDI binary, which is downloaded on request: without it, the download is offered.
+		if (!this.midi.workerEnv(true)) return;
 		if (this.busy) {
 			void vscode.window.showWarningMessage('strdltn: a hardware firmware flash is already in progress.');
 			return;
@@ -214,7 +213,7 @@ export class Fm1Flasher {
 		onEvent?: (msg: FlashWorkerMessage) => void,
 	): Promise<{ device?: { port: string; identity: Fm1Identity }; inputs: string[]; done?: { identity: Fm1Identity; expected: string } }> {
 		return new Promise((resolve, reject) => {
-			const worker = new Worker(path.join(this.dist, 'fm1-flash-worker.cjs'), { workerData: input });
+			const worker = new Worker(path.join(this.dist, 'fm1-flash-worker.cjs'), { workerData: input, env: this.midi.workerEnv() });
 			let settled = false;
 			worker.on('message', (msg: FlashWorkerMessage) => {
 				if (msg.type === 'log') {

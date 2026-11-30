@@ -178,7 +178,7 @@ export class KnobLearn implements vscode.Disposable {
 		this.say('loading~spin', 'Move a knob on your MIDI controller (10 s)', LEARN_MS + 1000);
 		this.setLearning({ document, from });
 		const cc = await this.midi.captureCC(LEARN_MS).finally(() => this.setLearning(undefined));
-		if (cc === 'noMidi') return this.say('warning', 'No MIDI here: knobs work on desktop VS Code only');
+		if (cc === 'noMidi') return this.say('warning', 'No MIDI here: knobs need MIDI support, on desktop VS Code');
 		if (cc === undefined) return this.say('warning', 'No knob moved: nothing mapped');
 		const text = lf(document.getText());
 		const edits = knobEdits(text, from, cc);

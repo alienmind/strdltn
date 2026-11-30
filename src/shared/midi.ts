@@ -21,6 +21,8 @@ export interface MidiOut {
 export interface MidiPorts {
 	outputs: string[];
 	inputs: string[];
+	/** MIDI support is not installed on this machine, so the ports are not known: a MIDI menu offers the download. */
+	missing?: boolean;
 }
 
 /** The same clock on both sides of the bridge: epoch milliseconds with sub-millisecond steps. */

@@ -1,5 +1,5 @@
 // Worker thread for flashing .fwsc firmware directly to an M-VAVE FM-1 over USB-MIDI SysEx.
-// Uses @julusian/midi (sharing dist/prebuilds/ with midi-worker.cjs). Always closes MIDI handles cleanly.
+// Uses @julusian/midi, whose binary path the host puts in the environment (midiLoader.ts). Always closes MIDI handles cleanly.
 // @credits Leo Kuroshita (@kurogedelic) & Joakim Eriksson (fm1_install.py / M-VAVE FM-1 OTA protocol)
 import { Input, Output } from '@julusian/midi';
 import { parentPort, workerData } from 'node:worker_threads';

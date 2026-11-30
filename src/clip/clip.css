@@ -1,183 +1,177 @@
-/* strdltn::Clip: the piano roll and the step sequencer of one part. Colors are VS Code theme variables, our tokens
-   and the fixed track palette, so it fits any theme. The look follows the Faders and Devices views. */
+/* The clip editor (editor.ts): the piano roll and the step sequencer of one part. Colors are VS Code theme variables,
+   our tokens and the fixed track palette, so it fits any theme. The look follows the Faders and Devices views. Every
+   rule is under .clip-editor, so the editor can sit in a page with other views. */
 @import '../shared/tokens.css';
 
-* { box-sizing: border-box; }
-html, body {
-	margin: 0;
-	padding: 0;
-	height: 100%;
-	overflow: hidden;
-	color: var(--vscode-foreground);
-	font-family: var(--vscode-font-family);
-	font-size: var(--vscode-font-size, 13px);
-	background: var(--vscode-editor-background);
-	user-select: none;
-}
-#app { display: flex; flex-direction: column; height: 100%; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-button:disabled { cursor: default; }
-[hidden] { display: none !important; }
-
-.bar {
-	flex: none;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	align-items: center;
-	padding: 4px 10px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
-	border-top: 3px solid var(--track-color, transparent);
-	background: var(--strdltn-surface-raised);
-}
-.bar .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.bar .title { font-weight: 600; white-space: nowrap; }
-.bar .song { color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar .spacer { flex: 1; min-width: 8px; }
-.bar .readout { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; min-width: 64px; text-align: right; }
-.toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.toolbar .label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); margin: 0 2px 0 8px; }
-.tool {
-	display: inline-flex;
-	align-items: center;
-	height: 22px;
-	padding: 0 7px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	border-radius: 3px;
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
-	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
-	font-size: 11px;
-	white-space: nowrap;
-}
-.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
-.tool:disabled { opacity: .45; }
-.tool.on {
-	background: var(--vscode-button-background, #0e639c);
-	color: var(--vscode-button-foreground, #fff);
-	border-color: transparent;
-}
-
-.message { flex: none; padding: 3px 10px; font-size: 11px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
-.message .warn { color: var(--strdltn-warn); }
-
-.body { flex: 1; min-height: 0; position: relative; display: flex; }
-
-/* Piano roll: one canvas. */
-.roll { flex: 1; min-width: 0; position: relative; outline: none; }
-.roll canvas { position: absolute; inset: 0; display: block; }
-
-/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
-.seq { flex: 1; min-width: 0; display: flex; gap: 16px; padding: 10px; overflow: auto; align-items: flex-start; }
-.grid { display: flex; flex-direction: column; gap: 4px; --cell: 22px; }
-.row { display: flex; align-items: center; gap: 8px; }
-.row .head {
-	width: 112px;
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	height: var(--cell);
-	padding: 0 6px;
-	border-left: 3px solid var(--track-color, var(--vscode-focusBorder));
-	border-radius: 3px;
-	background: var(--strdltn-surface-raised);
-	text-align: left;
-	font-size: 11px;
-}
-.row.selected .head { outline: 1px solid var(--strdltn-solo); }
-.row .head .sound { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row .head .bank { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.led { width: 6px; height: 6px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--track-color, #888) 28%, transparent); }
-.led.lit { background: var(--track-color); box-shadow: 0 0 6px var(--track-color); }
-.cells { display: flex; gap: 2px; }
-.cell {
-	width: var(--cell);
-	height: var(--cell);
-	border-radius: 3px;
-	background: var(--strdltn-surface-recessed);
-	box-shadow: var(--strdltn-inset-deep);
-	border: 1px solid var(--strdltn-neutral-soft);
-	position: relative;
-}
-.cell.group { margin-left: 6px; }
-.cell.beat { background: color-mix(in srgb, var(--vscode-foreground) 4%, var(--strdltn-surface-recessed)); }
-.cell.on { background: color-mix(in srgb, var(--track-color) 100%, var(--strdltn-surface-recessed)); border-color: color-mix(in srgb, black 35%, var(--track-color)); /* the track color darkened */ }
-.cell.chance { background: repeating-linear-gradient(135deg, var(--track-color) 0 3px, color-mix(in srgb, var(--track-color) 35%, var(--strdltn-surface-recessed)) 3px 6px); }
-.cell.now { outline: 1px solid var(--strdltn-play); outline-offset: 0; }
-.cell.on.now { filter: brightness(1.3); }
-.cell:hover:not(:disabled) { border-color: var(--vscode-focusBorder); }
-.cell:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-.empty { color: var(--vscode-descriptionForeground); font-size: 11px; }
-
-.ring-panel {
-	flex: none;
+.clip-editor {
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	gap: 6px;
-	padding: 8px;
-	border-radius: 6px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
-	border-top: 3px solid var(--track-color);
-	background: var(--strdltn-surface-raised);
+	height: 100%;
+	container-type: inline-size;
+
+	button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+	button:disabled { cursor: default; }
+
+	.bar {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+		padding: 4px 10px;
+		border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		border-top: 3px solid var(--track-color, transparent);
+		background: var(--strdltn-surface-raised);
+	}
+	.bar .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+	.bar .title { font-weight: 600; white-space: nowrap; }
+	.bar .song { color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.bar .spacer { flex: 1; min-width: 8px; }
+	.bar .readout { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; min-width: 64px; text-align: right; }
+	.toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+	.toolbar .label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); margin: 0 2px 0 8px; }
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		height: 22px;
+		padding: 0 7px;
+		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		border-radius: 3px;
+		background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
+		color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+		font-size: 11px;
+		white-space: nowrap;
+	}
+	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
+	.tool:disabled { opacity: .45; }
+	.tool.on {
+		background: var(--vscode-button-background, #0e639c);
+		color: var(--vscode-button-foreground, #fff);
+		border-color: transparent;
+	}
+
+	.message { flex: none; padding: 3px 10px; font-size: 11px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+	.message .warn { color: var(--strdltn-warn); }
+
+	.body { flex: 1; min-height: 0; position: relative; display: flex; }
+
+	/* Piano roll: one canvas. */
+	.roll { flex: 1; min-width: 0; position: relative; outline: none; }
+	.roll canvas { position: absolute; inset: 0; display: block; }
+
+	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
+	.seq { flex: 1; min-width: 0; display: flex; gap: 16px; padding: 10px; overflow: auto; align-items: flex-start; }
+	.grid { display: flex; flex-direction: column; gap: 4px; --cell: 22px; }
+	.row { display: flex; align-items: center; gap: 8px; }
+	.row .head {
+		width: 112px;
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: var(--cell);
+		padding: 0 6px;
+		border-left: 3px solid var(--track-color, var(--vscode-focusBorder));
+		border-radius: 3px;
+		background: var(--strdltn-surface-raised);
+		text-align: left;
+		font-size: 11px;
+	}
+	.row.selected .head { outline: 1px solid var(--strdltn-solo); }
+	.row .head .sound { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.row .head .bank { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.led { width: 6px; height: 6px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--track-color, #888) 28%, transparent); }
+	.led.lit { background: var(--track-color); box-shadow: 0 0 6px var(--track-color); }
+	.cells { display: flex; gap: 2px; }
+	.cell {
+		width: var(--cell);
+		height: var(--cell);
+		border-radius: 3px;
+		background: var(--strdltn-surface-recessed);
+		box-shadow: var(--strdltn-inset-deep);
+		border: 1px solid var(--strdltn-neutral-soft);
+		position: relative;
+	}
+	.cell.group { margin-left: 6px; }
+	.cell.beat { background: color-mix(in srgb, var(--vscode-foreground) 4%, var(--strdltn-surface-recessed)); }
+	.cell.on { background: color-mix(in srgb, var(--track-color) 100%, var(--strdltn-surface-recessed)); border-color: color-mix(in srgb, black 35%, var(--track-color)); /* the track color darkened */ }
+	.cell.chance { background: repeating-linear-gradient(135deg, var(--track-color) 0 3px, color-mix(in srgb, var(--track-color) 35%, var(--strdltn-surface-recessed)) 3px 6px); }
+	.cell.now { outline: 1px solid var(--strdltn-play); outline-offset: 0; }
+	.cell.on.now { filter: brightness(1.3); }
+	.cell:hover:not(:disabled) { border-color: var(--vscode-focusBorder); }
+	.cell:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+	.empty { color: var(--vscode-descriptionForeground); font-size: 11px; }
+
+	.ring-panel {
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		padding: 8px;
+		border-radius: 6px;
+		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		border-top: 3px solid var(--track-color);
+		background: var(--strdltn-surface-raised);
+	}
+	.ring-track { fill: none; stroke: var(--strdltn-neutral-soft); stroke-width: 1; }
+	.ring-shape { fill: color-mix(in srgb, var(--track-color) 25%, transparent); stroke: var(--track-color); stroke-width: 1; }
+	.ring-dot { fill: var(--strdltn-neutral-medium); }
+	.ring-hit { fill: var(--track-color); }
+	.ring-tick { stroke: var(--vscode-foreground); stroke-width: 2; }
+	.ring-needle { stroke: var(--strdltn-play); stroke-width: 1.5; stroke-linecap: round; }
+	.knobs { display: flex; gap: 6px; }
+	.pill { font-size: 10px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--strdltn-neutral-medium); color: var(--vscode-descriptionForeground); }
+	.pill.on { background: var(--track-color); color: var(--strdltn-on-accent); border-color: transparent; }
+
+	@container (max-width: 520px) {
+		.seq { flex-direction: column; }
+	}
+
+	/* Colors the canvas reads (a computed color is a plain rgb()). */
+	.probe-bg { color: var(--strdltn-surface-recessed); }
+	.probe-fg { color: var(--vscode-foreground); }
+	.probe-dim { color: var(--vscode-descriptionForeground); }
+	.probe-bar { color: color-mix(in srgb, var(--vscode-foreground) 22%, transparent); }
+	.probe-beat { color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
+	.probe-sub { color: color-mix(in srgb, var(--vscode-foreground) 5%, transparent); }
+	.probe-shade { color: color-mix(in srgb, black 12%, transparent); /* a shadow over the grid */ }
+	.probe-play { color: var(--strdltn-play); }
+	.probe-solo { color: var(--strdltn-solo); }
+	.probe-midi { color: var(--strdltn-midi); }
+	.probe-rec { color: var(--strdltn-rec); }
+	.probe-keyWhite { color: color-mix(in srgb, var(--vscode-foreground) 78%, var(--vscode-editor-background)); }
+	.probe-keyBlack { color: var(--vscode-editor-background); }
+	.probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+	.probe-ghost { color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
+	.probe-onAccent { color: var(--strdltn-on-accent); }
+	.probe-edge { color: black; /* mixed into the track color: a note's darker outline */ }
+
+
+	/* Recording: the Rec button lights red when armed and pulses while it records; the count-in reads in the warn color. */
+	.rec-tools { gap: 6px; }
+	.tool.rec::before { content: ''; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--strdltn-rec); }
+	.tool.rec.armed { border-color: var(--strdltn-rec); color: var(--strdltn-rec); }
+	.tool.rec.recording { background: var(--strdltn-rec); color: var(--strdltn-on-accent); border-color: transparent; }
+	.tool.rec.recording::before { background: var(--strdltn-on-accent); animation: rec-pulse 1s ease-in-out infinite; }
+	.rec-tools select.input {
+		height: 22px;
+		max-width: 160px;
+		font: inherit;
+		font-size: 11px;
+		color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+		background: var(--vscode-dropdown-background, transparent);
+		border: 1px solid var(--vscode-dropdown-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
+		border-radius: 3px;
+	}
+	.rec-status { font-size: 11px; color: var(--vscode-descriptionForeground); min-width: 12ch; white-space: nowrap; }
+	.rec-status.counting { color: var(--strdltn-warn); font-weight: 700; }
+	.rec-status.live { color: var(--strdltn-rec); font-weight: 600; }
+	&.recording .bar { border-top-color: var(--strdltn-rec); }
+	.cell.rec { outline: 2px solid var(--strdltn-midi); outline-offset: -2px; }
+	@media (prefers-reduced-motion: reduce) {
+		.tool.rec.recording::before { animation: none; }
+	}
 }
-.ring-track { fill: none; stroke: var(--strdltn-neutral-soft); stroke-width: 1; }
-.ring-shape { fill: color-mix(in srgb, var(--track-color) 25%, transparent); stroke: var(--track-color); stroke-width: 1; }
-.ring-dot { fill: var(--strdltn-neutral-medium); }
-.ring-hit { fill: var(--track-color); }
-.ring-tick { stroke: var(--vscode-foreground); stroke-width: 2; }
-.ring-needle { stroke: var(--strdltn-play); stroke-width: 1.5; stroke-linecap: round; }
-.knobs { display: flex; gap: 6px; }
-.pill { font-size: 10px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--strdltn-neutral-medium); color: var(--vscode-descriptionForeground); }
-.pill.on { background: var(--track-color); color: var(--strdltn-on-accent); border-color: transparent; }
 
-@media (max-width: 520px) {
-	.seq { flex-direction: column; }
-}
-
-/* Colors the canvas reads (a computed color is a plain rgb()). */
-.probe-bg { color: var(--strdltn-surface-recessed); }
-.probe-fg { color: var(--vscode-foreground); }
-.probe-dim { color: var(--vscode-descriptionForeground); }
-.probe-bar { color: color-mix(in srgb, var(--vscode-foreground) 22%, transparent); }
-.probe-beat { color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
-.probe-sub { color: color-mix(in srgb, var(--vscode-foreground) 5%, transparent); }
-.probe-shade { color: color-mix(in srgb, black 12%, transparent); /* a shadow over the grid */ }
-.probe-play { color: var(--strdltn-play); }
-.probe-solo { color: var(--strdltn-solo); }
-.probe-midi { color: var(--strdltn-midi); }
-.probe-rec { color: var(--strdltn-rec); }
-.probe-keyWhite { color: color-mix(in srgb, var(--vscode-foreground) 78%, var(--vscode-editor-background)); }
-.probe-keyBlack { color: var(--vscode-editor-background); }
-.probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
-.probe-ghost { color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
-
-@media (prefers-reduced-motion: reduce) {
-	* { transition: none !important; animation: none !important; }
-}
-
-/* Recording: the Rec button lights red when armed and pulses while it records; the count-in reads in the warn color. */
-.rec-tools { gap: 6px; }
-.tool.rec::before { content: ''; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--strdltn-rec); }
-.tool.rec.armed { border-color: var(--strdltn-rec); color: var(--strdltn-rec); }
-.tool.rec.recording { background: var(--strdltn-rec); color: var(--strdltn-on-accent); border-color: transparent; }
-.tool.rec.recording::before { background: var(--strdltn-on-accent); animation: rec-pulse 1s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: .25; } }
-.rec-tools select.input {
-	height: 22px;
-	max-width: 160px;
-	font: inherit;
-	font-size: 11px;
-	color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
-	background: var(--vscode-dropdown-background, transparent);
-	border: 1px solid var(--vscode-dropdown-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
-	border-radius: 3px;
-}
-.rec-status { font-size: 11px; color: var(--vscode-descriptionForeground); min-width: 12ch; white-space: nowrap; }
-.rec-status.counting { color: var(--strdltn-warn); font-weight: 700; }
-.rec-status.live { color: var(--strdltn-rec); font-weight: 600; }
-#app.recording .bar { border-top-color: var(--strdltn-rec); }
-.cell.rec { outline: 2px solid var(--strdltn-midi); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) {
-	.tool.rec.recording::before { animation: none; }
-}

@@ -22,7 +22,8 @@ export class FunctionHelp {
 		return true;
 	}
 
-	private ask(name: string): Promise<FunctionDoc | undefined> {
+	/** The doc of a function by its name or a synonym, from the host. Undefined for a name that is none. */
+	ask(name: string): Promise<FunctionDoc | undefined> {
 		if (this.known.has(name)) return Promise.resolve(this.known.get(name));
 		const id = ++this.next;
 		this.post({ type: 'functionDoc', id, name });

@@ -1984,6 +1984,31 @@ beside it. VS Code's text editor has a `HoverProvider` (`src/extension/functionH
 `hoverTooltip` (`src/webview/functionHover.ts`) that asks the host with `functionDoc {id, name}` and keeps each answer for
 the page's life. A question unanswered in 2 s shows nothing.
 
+**Signature help.** While the cursor is inside a call's parentheses, both editors show the call (`delay(level)`) with the
+argument being typed in bold, that argument's type and description, and the first line of what the function does.
+`callAt` in `src/shared/signatureHelp.ts` scans the text from its start to the cursor: strings (a template literal is
+one string), comments and brackets; the innermost open `(` with a name before it is the call (a `[`, a `{` or a nameless
+`(` inside it is looked through, `if (` is no call), and its argument is the commas at its own level. Past the last
+parameter the reference names, nothing is highlighted. The text editor has a `SignatureHelpProvider` (trigger `(` and
+`,`, retrigger `,`) in `src/extension/functionHelp.ts`, which registers the hover, this and the completion together.
+The Strudel editor (`src/webview/signatureHelp.ts`) has a `StateField` that provides `showTooltip` and a `ViewPlugin`
+that opens it when a `(` or `,` is typed and follows the cursor until it leaves every call, a click moves it, the
+editor loses the focus or Escape (Escape goes to the completion list first when it is open); Ctrl+Shift+Space opens it
+as in VS Code. Its docs come through the hover's `FunctionHelp` and its cache, with no new message.
+
+**Completion.** In the text editor a `CompletionItemProvider` (trigger `.`) offers the functions whose name or synonym
+starts with the word typed (`completionAt`: after a `.` that follows a value, or where an expression starts; not in a
+string, a comment or a number, so `.4` offers nothing), ranked by `completeFunctions`: an exact name, then names, then
+synonyms. An item shows the signature as its detail and the hover's help as its documentation, inserts `name($1)` (the
+name alone when a `(` follows) and then opens the signature help. The Strudel editor uses upstream's own completion
+(`isAutoCompletionEnabled` of `@strudel/codemirror` 1.3.0, `autocompletion()` of `@codemirror/autocomplete` 6.20.4, one
+copy, which our bundle gets through `@strudel/codemirror` only): function names and synonyms from upstream's
+`doc.json` with an info card, chord symbols in a chord's string and `voicing` modes. Its sound and bank names stay empty in
+1.3.0: upstream left the import of `soundMap` as a TODO (measured in `autocomplete.mjs`). Upstream has it off by default; we
+turn it on with the setting `strdltn.editor.autocomplete` (default on, `EditorSettings.autocomplete`, applied in
+`src/webview/editorSettings.ts`) and give the list and its card VS Code's suggest and hover colors
+(`src/webview/signatureHelp.css`). It inserts the name without parentheses.
+
 ### Parts as blocks
 
 `src/shared/partBlocks.ts` gives each part's block: the comment lines right above `$name:` to the last line of its

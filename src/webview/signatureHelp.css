@@ -1,0 +1,23 @@
+/* The signature card of the call being typed, on the function card's look (.fn-help), and upstream's completion list in
+   the colors of VS Code's own suggest widget. */
+.fn-sig { max-width: 560px; }
+.fn-sig .fn-help-call { margin-bottom: 2px; font-weight: normal; }
+.fn-sig-active { font-weight: 700; color: var(--vscode-editorHoverWidget-highlightForeground, var(--vscode-textLink-foreground)); text-decoration: underline; }
+.fn-sig-param { margin: 2px 0; }
+.fn-sig .fn-help-text { margin: 2px 0 0; color: var(--vscode-descriptionForeground); }
+
+.cm-tooltip.cm-tooltip-autocomplete { font-family: var(--vscode-editor-font-family); font-size: 12px; color: var(--vscode-editorSuggestWidget-foreground); background: var(--vscode-editorSuggestWidget-background); border: 1px solid var(--vscode-editorSuggestWidget-border); }
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { color: var(--vscode-editorSuggestWidget-selectedForeground, inherit); background: var(--vscode-editorSuggestWidget-selectedBackground); }
+.cm-tooltip-autocomplete .cm-completionMatchedText { text-decoration: none; font-weight: 700; color: var(--vscode-editorSuggestWidget-highlightForeground); }
+.cm-tooltip.cm-completionInfo { max-width: 480px; padding: 6px 10px; font-family: var(--vscode-font-family); font-size: 12px; line-height: 1.45; color: var(--vscode-editorHoverWidget-foreground); background: var(--vscode-editorHoverWidget-background); border: 1px solid var(--vscode-editorHoverWidget-border); }
+/* Upstream builds the card from an indented template: its line breaks would show under CodeMirror's pre-line. */
+.cm-completionInfo .autocomplete-info-container { white-space: normal; }
+.cm-completionInfo .autocomplete-info-function-description { white-space: pre-line; margin: 2px 0; }
+.cm-completionInfo .autocomplete-info-function-name { margin: 0 0 4px; font-size: 13px; font-family: var(--vscode-editor-font-family); }
+.cm-completionInfo .autocomplete-info-section-title { margin: 6px 0 2px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.cm-completionInfo .autocomplete-info-function-synonyms { color: var(--vscode-descriptionForeground); }
+.cm-completionInfo .autocomplete-info-params-list { margin: 2px 0; padding-left: 0; list-style: none; }
+.cm-completionInfo .autocomplete-info-param-desc { display: inline; margin-left: 4px; }
+.cm-completionInfo .autocomplete-info-param-name { font-family: var(--vscode-editor-font-family); }
+.cm-completionInfo .autocomplete-info-param-type { color: var(--vscode-descriptionForeground); }
+.cm-completionInfo .autocomplete-info-example-code { margin: 2px 0 0; padding: 4px 6px; white-space: pre-wrap; font-family: var(--vscode-editor-font-family); background: var(--vscode-textCodeBlock-background); }

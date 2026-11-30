@@ -35,6 +35,8 @@ import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMast
 import { foldParts, partBlocksExtension } from './partFold';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
+import { applyEditorSettings } from './editorSettings';
+import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
@@ -141,7 +143,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
-			applySettings(message.settings);
+			applyEditorSettings(message.settings, mirror, log);
 			break;
 		case 'cachedFiles':
 			fileQuestions.get(message.id)?.(message.base);
@@ -287,32 +289,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 
 post({ type: 'ready' });
 
-/**
- * Theme and font of the Strudel editor. Upstream keeps them in a store that the editor
- * reads when it is created, so the store is set first and a new editor starts with the
- * right look. An editor that exists is told as well.
- */
-function applySettings(settings: EditorSettings): void {
-	const theme = settings.theme in strudelCodemirror.themes ? settings.theme : 'strudelTheme';
-	const { fontFamily, fontSize } = settings;
-	try {
-		strudelCodemirror.codemirrorSettings.set({ ...strudelCodemirror.codemirrorSettings.get(), theme, fontFamily, fontSize });
-	} catch {
-		// The store writes to localStorage. Without it the editor is told below.
-	}
-	if (mirror) {
-		mirror.setTheme(theme);
-		mirror.setFontSize(fontSize);
-		mirror.setFontFamily(fontFamily);
-	}
-	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize}`);
-}
-
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	reportEnvironment();
-	applySettings(settings);
+	applyEditorSettings(settings, mirror, log);
 
 	initFirmware({
 		log,
@@ -531,7 +512,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mirror.evaluate = () => play();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions()) });
-	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension()]) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(), signatureHelp((name) => functionHelp.ask(name))]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
 

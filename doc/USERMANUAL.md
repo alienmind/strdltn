@@ -175,6 +175,10 @@ Both edit the same file; pick the one that suits the moment.
   **M** (Mute) and **S** (Solo) buttons, and every line with a `slider(...)` has a **C**
   (MIDI Capture) button — each with a hover tooltip (see section 6). Other lines keep empty
   gaps so all three columns stay aligned.
+- **Help while typing.** Inside a call's parentheses a card shows the call (`lpf(frequency)`)
+  with the argument you are typing in bold, what it takes, and what the function does; Escape
+  hides it, Ctrl+Shift+Space brings it back. Typing a name offers the functions that start with it,
+  with their help beside the list. The native editor does the same.
 - **VS Code's keys.** Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a line, Ctrl+D selects
   the next match, Ctrl+Shift+L selects every match. You can change these keys in Keyboard
   Shortcuts, under `strdltn.editor.*`.
@@ -713,6 +717,7 @@ On a Mac, Cmd in place of Ctrl.
 |---|---|
 | `strdltn.editor.theme` | The color theme of the Strudel editor, one of strudel.cc's |
 | `strdltn.editor.fontFamily`, `strdltn.editor.fontSize` | Its font. Empty and 0 take your VS Code editor's |
+| `strdltn.editor.autocomplete` | The list of names while typing in the Strudel editor. Default on |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.firmwareFolder` | The folder of your firmwares. Default `firmware` |

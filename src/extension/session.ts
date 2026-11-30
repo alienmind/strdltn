@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorAction, type EditorSettings, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
+import { type ClipHap, type EditorAction, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
 import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
 import { findPackSources } from '../shared/packs';
 import type { PackCache } from './packs';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { type FirmwareCache, scanFirmware } from './firmware';
 import { scanSamples } from './samples';
+import { editorSettings } from './editorSettings';
 import { isMidiMessage, type MidiBridge } from './midi';
 import type { InsertArgument } from '../shared/context';
 import type { ActivityReport, FromArrangement, ToArrangement } from '../shared/arrangement';
@@ -100,17 +101,6 @@ export interface SessionHost {
 	onTutorialView?(session: Session, view: TutorialView): void;
 	/** The tutorial HUD was moved or folded. */
 	onTutorialPlace?(place: HudPlace): void;
-}
-
-/** The settings `strdltn.editor.*`. An empty font and a size of 0 mean: as the VS Code editor. */
-export function editorSettings(): EditorSettings {
-	const ours = vscode.workspace.getConfiguration('strdltn.editor');
-	const editor = vscode.workspace.getConfiguration('editor');
-	return {
-		theme: ours.get('theme', 'strudelTheme'),
-		fontFamily: ours.get('fontFamily', '') || editor.get('fontFamily', 'monospace'),
-		fontSize: ours.get('fontSize', 0) || editor.get('fontSize', 14),
-	};
 }
 
 /**

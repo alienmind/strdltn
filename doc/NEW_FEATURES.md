@@ -386,3 +386,100 @@ The full `pnpm test:vscode` runs once at the end.
   finds it cramped, the fallback is the editor tab kept for the piano roll only (the third choice of 2026-11-30).
 - Wave form frames add message traffic while a song plays.
 - Light and high-contrast themes are still unchecked for every new card.
+
+## 14. Rack component ideas (from the 518 functions of the reference, 2026-11-30)
+
+The Rack shows every call as a generic card with one control per argument (`doc/ARCHITECTURE.md` "Rack"). A component in
+the library replaces the generic card of the calls it claims with a picture of what they do. This section goes through
+the functions of `@strudel/reference` (the build's `dist/functions.json`: controls.mjs 203, pattern.mjs 159, signal.mjs
+61, pick.mjs 13, euclid.mjs 5, tonal, voicings, midi, scope and others) and proposes components, each named after the
+method it is about, with what it claims, what it draws, and the device it stands for in Live or another DAW. Built today:
+`lpf`, `adsr`, `delay`, `room`, `duck`, `midi`, `shape`, `distort`, `tremolo`, `compressor`, `phaser` (as factored knob
+cards), `note`, `euclid`, `s` (Drum Rack, firmware slot), `_scope`. Priority 1 is the most useful for a player.
+
+### Sound sources
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `begin` (sample) | begin, end, loop, loopBegin, loopEnd, speed, accelerate, clip, cut, unit, stretch | The sample's waveform with begin and end handles and the loop region dragged on it; speed as a knob with a direction arrow | Live's Simpler (Classic mode) | 1 |
+| `slice` (slicer) | chop, striate, slice, splice, loopAt, fit (pattern.mjs) | The waveform cut into its slices, numbered; the slices the pattern plays lit as it plays | Simpler (Slice mode), Ableton's Slice to MIDI | 2 |
+| `fmi` (FM) | fmi, fmh, fmwave, fmenv, fmattack, fmdecay, fmsustain, fmrelease | Two operators (carrier and modulator) as boxes with the ratio (fmh) between them, the index as a knob, the modulator's envelope as a curve | Live's Operator (two operators) | 1 |
+| `wt` (wavetable) | wt, wtenv, wtattack..wtrelease, wtrate, wtsync, wtdepth, wtshape, wtdc, wtskew, wtphaserand, warp* | The wavetable as stacked frames with the playing position, the warp mode as a select, its own envelope and LFO small | Live's Wavetable, Serum | 2 |
+| `detune` (unison) | detune, unison, spread | A fan of voices spread in pitch and stereo, like a supersaw's spread | Serum unison, Wavetable's unison | 2 |
+| `pw` (pulse) | pw, pwrate, pwsweep | The pulse wave with its width, moving with its rate | Analog / Drift's shape | 3 |
+| `penv` (pitch envelope) | penv, pattack, pdecay, prelease, pcurve, panchor | A pitch curve over time from the start pitch to the note, in semitones | Operator's pitch envelope, 808 tuning sweep | 2 |
+| `noise` | noise | A colour bar from the oscillator to noise | Drift's noise mix | 3 |
+| `vib` (vibrato) | vib, vibmod | A small sine with its rate and depth in semitones | Any synth's vibrato LFO | 3 |
+| `progNum` | progNum (with an `s("vibefm1:...")` part) | The firmware's preset by number and name, picked from a list; inside the firmware's panel | A synth's preset browser | 2 |
+
+### Filters, envelopes and modulation
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `lpf` (built) | adds lprate, lpsync, lpdepth, lpdepthfrequency, lpshape, lpdc, lpskew (and hp*, bp*) | The filter LFO on the curve: the node swinging between its depths, its wave small | Auto Filter's LFO | 1 |
+| `lpenv` (filter envelope) | lpenv, lpattack, lpdecay, lpsustain, lprelease (and hp*, bp*) | An envelope curve whose height is the amount, inside the Filter card | Auto Filter's envelope, any synth's filter envelope | 1 |
+| `adsr` (built) | attack, decay, sustain, release, gain, velocity, adsr | The envelope as a drawn curve with draggable corners, above the four knobs | Every synth's amp envelope | 1 |
+| `djf` | djf | One big knob with the low-pass and high-pass sides marked and the curve drawn | A DJ mixer's filter, Live's Auto Filter in DJ mode | 2 |
+| `sine` (modulated value) | a signal as an argument: sine, saw, square, tri, perlin, rand, with range, rangex, slow, fast, segment | Instead of "modulated": the wave, its range on the knob's arc as a moving band, its rate. Shared with the LFO drawer of the Faders view | Bitwig modulators, Live's LFO modulation | 1 |
+| `mousex` (input) | mousex, mousey, the motion sensors | A badge "mouse X" or "tilt" on the knob it drives | A macro mapped to a controller | 3 |
+
+### Dynamics and colour
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `compressor` | compressor (its `threshold:ratio:knee:attack:release` string), postgain | The transfer curve (input to output level) with threshold and knee, and the gain reduction while it plays | Live's Compressor | 1 |
+| `duck` (sidechain) | duck, duckorbit, duckdepth, duckonset, duckattack | The pump curve over a beat and the orbit it listens to, with the Faders view's cable color | Sidechain compression, Live's Compressor with sidechain, kickstart plugins | 1 |
+| `shape` (saturator) | shape, distort, distortvol, distorttype, drive, and the pattern.mjs shapers soft, hard, cubic, diode, asym, fold, sinefold, chebyshev | The waveshaping curve of the chosen type, a sine before and after | Live's Saturator (curve types) | 1 |
+| `crush` | crush, coarse, squiz | A stair-step wave for the bits, a held-sample wave for the downsampling | Live's Redux | 2 |
+
+### Modulation effects and space
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `delay` (built) | delay, delaytime, delayfeedback, delaysync, delayspeed | The echo taps as fading bars on a beat grid, synced to the song | Live's Echo, Delay | 2 |
+| `room` (built) | room, size, roomfade, roomlp, roomdim, iresponse, irspeed, irbegin | The decay tail as a fading shape whose length is the size, the damping as its colour; the impulse response's name when one is loaded | Live's Reverb, Hybrid Reverb | 2 |
+| `chorus` | chorus | Two or three wavering copies of a line | Live's Chorus-Ensemble | 3 |
+| `phaser` (built as knobs) | phaser, phasersweep, phasercenter, phaserdepth | The notches of the phaser sweeping over a spectrum line | Live's Phaser-Flanger | 3 |
+| `tremolo` (built as knobs) | tremolo, tremolosync, tremolodepth, tremoloskew, tremolophase, tremoloshape | The volume wave with its depth | Live's Auto Pan in tremolo mode | 3 |
+| `leslie` | leslie, lrate, lsize | A rotating speaker drawing that spins at the rate | Logic's Rotor Cabinet | 3 |
+| `pan` | pan, jux, juxBy | A stereo field: a dot for pan; for jux two dots, left original and right transformed, with the function's name | Live's mixer pan, Utility's width | 2 |
+| `orbit` (sends) | orbit, bus, busgain | The send or bus as a chip with the color of what else shares it, a click shows the Faders view's cable | Live's Sends and Return tracks | 2 |
+
+### Time, rhythm and chance (pattern FX)
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `swing` (groove) | swing, swingBy, early, late, nudge-like shifts | A beat grid with the shifted steps moved, the amount as a knob | Live's Groove Pool | 1 |
+| `fast` (tempo of the part) | fast, slow, hurry, ply, cpm | The cycle as a bar that repeats N times or stretches, with the number | Live's clip warp x2, /2 | 2 |
+| `degradeBy` (chance) | degradeBy, degrade, sometimesBy, sometimes, often, rarely, almostNever, almostAlways, someCyclesBy | A probability bar with the percentage on each step it affects, dice icon; per cycle or per event | Live 12's note chance, Elektron probability | 1 |
+| `every` (conditions) | every, firstOf, lastOf, when, within, chunk, chunkBack, iter, iterBack | A strip of cycles (1 2 3 4...) with the cycles where the function applies lit, and what it applies (rev, fast 2) | Elektron trig conditions (1:4, 2:4) | 1 |
+| `off` (echoes of notes) | off, echo, stut, echoWith, superimpose, layer | The note copies drawn offset in time and pitch after the original, fading | Live 12's Note Echo MIDI effect | 2 |
+| `arp` | arp, arpWith | Arpeggiator mode (up, down, updown...) as pictures of the note order, rate | Live's Arpeggiator MIDI effect | 1 |
+| `struct` (rhythm mask) | struct, mask, binary, binaryN | A step row of the mask, editable like a step sequencer row | A gate pattern, Live's MIDI effect "Velocity" with a mask | 2 |
+| `rev` (transforms) | rev, palindrome, brak, press, pressBy, linger, zoom, compress, inside, outside, iter | An icon and a tiny before/after of one cycle's events | Clip transforms of Live 12 (reverse, stretch) | 3 |
+| `euclid` (built) | euclid, euclidRot, euclidLegato, euclidLegatoRot, and `(k,n,r)` in mini-notation | The ring | Euclidean sequencers (Pulsar, Elektron) | built |
+| `pickRestart` (clips) | pick, pickRestart, pickmod, inhabit, squeeze, arrange, cat, seq, stack | The clips of the part and which plays, as the Session column | Live's Session clips | built (Session) |
+
+### Harmony
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `chord` | chord, voicing, dictionary, anchor, mode, octave, octaves, rootNotes, voicings | The chord symbol of each bar and the voicing on a small keyboard, the anchor note marked | Live 12's Chord MIDI effect, Scaler | 1 |
+| `scale` | scale, scaleTranspose, transpose | A keyboard octave with the scale's notes lit, root marked; the song's scale (`const SCALE`) when it follows it | Live 12's scale awareness, Scale MIDI effect | 1 |
+
+### MIDI and visuals
+
+| Component | Claims | Draws | Like | Priority |
+|---|---|---|---|---|
+| `midi` (built) | adds ccn, ccv, nrpnn, nrpv, midicmd, control, sysex, progNum, midiport | The CC numbers and values as small faders labelled with the CC, program change as a number | Live's MIDI track with CC envelopes | 2 |
+| `_spectrum` | _spectrum, fscope | A spectrum analyser card at the end of the chain | Live's Spectrum | 2 |
+| `_pianoroll` | _pianoroll, wordfall, _spiral, _pitchwheel | A small live visual card for each, beside the inline one in the code | Live's clip view preview | 3 |
+
+### What a component needs
+
+Each proposal is one file in `src/shared/rack/components/` (what it claims, its parameters) and one in
+`src/devices/components/` (what it draws), named after the method, as "Adding a component" in `doc/ARCHITECTURE.md` says.
+Shared drawings to make once and reuse: an envelope curve (adsr, lpenv, penv, wtenv, fm env), a wave picture (LFO,
+signals, tremolo, pw), a transfer curve (compressor, shape), a beat or cycle strip (swing, every, struct, delay taps).
+A first batch, if the maintainer agrees: the envelope curve in `adsr`, `sine` for modulated values, `chord`, `scale`,
+`degradeBy`, `every`, `arp`, `begin` (sample), `compressor`, `shape`.

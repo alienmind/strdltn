@@ -672,6 +672,151 @@ Since 2026-11-21 `demo.strudel` is an arrangement that plays itself: 10 strips (
 line is now `$acid`, and there are a clap and a pad), 18 sliders, and the kick ducks bass,
 acid, riser and pad on orbits 2 to 5. `src/shared/chains.test.ts` holds that table.
 
+### MIDI routing
+
+Built for 0.7.0 step 5 (`DAW-5`). A switch at the left of the Faders view's toolbar, `[ ALL | CHAINS | MIDI ]`, starts
+on CHAINS and is kept in the webview state. CHAINS is the view as it was. MIDI shrinks each part to its name, its LED
+and a purple MIDI jack, hides the Master, the faders, M, S and the scope, and draws the device strips at the right. ALL
+is the full strips with the device strips after them, behind a thin purple line. The Macro bar hides in MIDI.
+
+| Part | File | What |
+|---|---|---|
+| Pure logic | `src/shared/midiRoutes.ts` | `readMidiRoutes` (part, port, channel), `midiDevices`, `midiRouteEdits`, `unmidiEdits`, `retuneEdits`, `quotePort`. Tests in `midiRoutes.test.ts` |
+| Host | `src/extension/mixer.ts` | Reads the routes with the model, keeps the strips added in the session, counts the notes, writes the edits |
+| Bridge | `src/extension/midi.ts`, `onOut` | Every event a song sends, before the worker picks its port |
+| Page | `src/mixer/main.ts` | The view switch, the device strips, the purple jacks and cables, `+ device` |
+
+A route is read from the part's own spine (`a.b().c()`, not a call inside a function): `.midi(port)` with the port as
+written ('' for `.midi()`, upstream's first output), the channel from `{ midichannel: n }` of that call, else
+`.midichan(n)` on the same spine, else 1, as upstream's `.midi()` does. A port or channel that is not a literal (a
+variable) is shown as unknown: its jack cannot be dragged and nothing writes over it.
+
+A device strip is one port and one channel (`key` = `port#channel`), so one port can have several. The strips are every
+port and channel a part sends to, in the order of the code, then the ones added with `+ device` in this window. A strip
+that had a cable once is kept too, so a cable pulled off can be plugged back; the session's strips go when the window
+closes. A strip no part uses is dashed and has Remove. Each strip has the port's name, a channel select (1-16; a change
+moves every part routed to it, one edit, `retuneEdits`), the parts on it, a note LED and a purple input jack. `+ device`
+opens a small popover: the port (the outputs the worker found, or any name typed) and the channel.
+
+The LED: `MidiBridge.onOut` gives every `midiOut` of an engine, and the host takes each note on (`0x9n` with a velocity)
+to `port#channel` and posts `midiActivity` when it is due (`at - epochNow()`, about 100 ms after it was sent), so the LED
+flashes with the sound. The port is the string the song wrote, matched to the strip as it is; a port given as a number
+lights nothing. The notes pass the bridge whether or not the worker finds the port: `findPort` gives undefined for a
+name no output has and the worker drops the event, so the integration test's port "strdltn test" lights its LED and
+sends nothing anywhere.
+
+Cables are drawn by the same spring as the sidechain cables (`CableLayer`, kinds `midi` and `mididrag`), solid in
+`--strdltn-midi` (`--vscode-charts-purple`), from the part's midi jack to the strip's input, labelled with the channel. A
+drag from an empty midi jack holds a new cable; dropped on a device strip the page sends `midiRoute`, and the host writes
+`.midi('Port').midichan(n)` at the end of the part, or changes the port and channel in place where they are written, one
+`WorkspaceEdit`, one undo. A drag from a plugged jack pulls the part's cable: on another strip it moves, on nothing it
+sends `unmidi`, and `.midi(...)` and `.midichan(...)` leave the spine. The port is written in single quotes: Strudel reads
+a double-quoted string as mini-notation, and a name like `M-VAVE FM-1 (MIDI)` is not a pattern of words. A song that
+plays is evaluated again after each edit.
+
+Hardware MIDI needs the extension host on the user's machine. Where `vscode.env.remoteName` is set (a Codespace, any
+remote window), the device area shows a note that hardware MIDI needs desktop VS Code; the strips from the code are
+still drawn. The Library's MIDI category has no such note yet.
+
+### LFO drawer
+
+Built for 0.7.0 step 5 (the LFO part of `DAW-11`). A right-click on a fader of the Faders view (a part's or a global
+one on the Master) offers "Modulate (LFO)...". The drawer is a popover: the wave (`sine`, `tri`, `saw`, `isaw`, `square`,
+`perlin`, `rand`, the continuous signals of `signal.mjs` in @strudel/core 1.2.6), the rate in cycles for one turn (4 is
+`.slow(4)`, 0.25 is `.fast(4)`), min and max (the slider's range to start with), the code it will write, and a curve of
+one turn of the wave (at least one cycle) with the song's playhead on it. The playhead comes from the engine's clock: the
+host passes each `clock` to the page, and the page moves it on with `cps` between them. The preview of `rand` and
+`perlin` is only alike: upstream seeds them with the song, the preview draws a fixed noise.
+
+Apply writes the LFO in place of the slider, with what it replaced in a comment right after it:
+
+```js
+const VOL = slider(0.5, 0, 1)
+$drums: s("bd*4").gain(sine.slow(4).range(0.2, 0.8)/*lfo VOL*/)
+$bass: note("c2").lpf(saw.slow(2).range(200, 2000)/*lfo slider(800, 200, 4000).knob(74)*/)
+```
+
+A slider in a `const` is replaced where the part of the fader uses it (every use for a fader of the Master), and the
+`const` stays, so the Faders view shows it as not used. An inline slider is replaced with its `.knob(cc)`, which lives on
+in the comment. Remove LFO puts the comment's text back, so the slider returns from the text alone, after a reload, an
+undo or a hand edit; the drawer needs no state of its own and the song plays on strudel.cc unchanged. The LFOs of a song
+are read back by that written form (`readLfos`, a comment inside a string is not one) and show as chips (`~ gain`) above
+M and S of their part; a click opens the drawer to change the wave, rate or range in place, or to remove it. Each Apply
+and Remove is one edit, one undo. Pure logic in `src/shared/lfo.ts` (`lfoEdits`, `lfoUpdateEdits`, `lfoRemoveEdits`,
+`readLfos`) and `src/shared/lfoShape.ts` (`lfoExpression`, `shapeAt`, `lfoValue`; no parser, so the page does not need
+acorn for the preview), tests in `lfo.test.ts`. Not built: the drawer from the inline slider in the Strudel editor, and
+from the knobs of the Devices view.
+
+### Macros and snapshots
+
+Built for 0.7.0 step 5 (`UX-9`). The Macro bar sits under the toolbar of the Faders view in ALL and CHAINS: 8 macro
+knobs, Map, 8 snapshot slots and Morph.
+
+A macro turns several sliders of the song at once, each over a range of its own: at the macro's 0 the slider is at the
+mapping's `min`, at 1 at `max`, and `min` above `max` turns it the other way. Map lights red: click a macro, then click
+faders (a click on a fader then maps it and does not move it; a second click takes it off); the faders of the chosen
+macro are outlined and carry `M1`. Escape or Map ends it. A right-click on a macro, or on a mapped fader in Map mode,
+opens its mappings: each slider's two ends, Invert, Remove, and the macro's name. A knob turns with a vertical drag
+(Shift for fine), and a double click puts it at 0. Each turn moves the sliders through the path of a fader
+(`MixerView.moveSlider`), so the engine changes the sound at once, the inline sliders follow, the number in the code is
+written 150 ms later, and Record Automation records the moves as hand moves. The host now keeps one write timer per
+slider for a song without an engine: one shared timer wrote only the last slider of a macro.
+
+A snapshot keeps the value of every slider of the song. A click on an empty slot stores, on a filled one recalls (the
+sliders jump there) and makes it the Morph target; a right-click offers Store here, Recall, Morph toward it and Clear.
+Morph (0-100%) moves every slider the snapshot holds part of the way from where the sliders were when the morph began; the
+start is kept while the control is dragged, so it stays linear, and when something else moved a slider since its last
+step (a fader, a knob, automation) it starts again from there (`sameValues`). The values are the live ones: a slider moved
+in the last 3 seconds counts with its live value, else with the number in the code.
+
+Sliders are named as automation lanes are (`sliderKeys`): the constant, else `part.call`, never a place in the text, so a
+mapping survives edits. The macros and snapshots of a song are kept in `strdltn.index.json` of the workspace (the
+Browser's file of colors and tags), under `songs`, by the song's path from the workspace folder. The Browser owns that
+file and the Faders view writes through it (`BrowserView.setSongEntry`), 400 ms after the last change: two writers
+would each put back the other's last version. A song with nothing is left out, and so is `songs` when empty, so the file
+of a project that uses none stays as it was. A hand edit or git changes it on disk and the Faders view reads it again.
+The numbers that play stay in the code's `slider(...)` calls.
+
+```json
+"songs": {
+	"music/demo.strudel": {
+		"macros": [{ "name": "BUILDUP", "value": 0.25, "mappings": [{ "key": "VOL", "min": 0, "max": 1 }, { "key": "CUT", "min": 4000, "max": 200 }] }],
+		"snapshots": [{ "values": { "CUT": 800, "VOL": 0.2 } }]
+	}
+}
+```
+
+Pure logic in `src/shared/macros.ts` (`macroMoves`, `toggleMapping`, `editMapping`, `morphValues`, `sameValues`,
+`sliderText`, `readPerformance`, `writePerformance`), tests in `macros.test.ts`; the page part is `src/mixer/perform.ts`.
+
+### Messages of step 5
+
+| From | To | Message | What |
+|---|---|---|---|
+| host | page | `model {..., routing}` | `routes`, `devices`, `lfos`, `ports` (MIDI outputs), `midiAvailable` |
+| host | page | `performance {performance, keys, morph?}` | The song's macros and snapshots, the slider names by index |
+| host | page | `midiActivity {keys}`, `clock {clock?}`, `view {view}` | LED flashes, the LFO playhead, a view switch from the test |
+| page | host | `midiRoute {chain, port, channel}`, `unmidi {chain}`, `midiDevice {port, channel, remove?}`, `midiRetune {port, from, to}` | Cables and strips |
+| page | host | `lfo {slider, chain?, lfo}`, `lfoEdit {index, lfo?}` | Apply; change or (no `lfo`) Remove |
+| page | host | `macro {macro, value}`, `macroMap {macro, slider}`, `macroEdit {macro, key?, min?, max?, remove?, name?}`, `snapshot {slot, action}`, `morph {slot, amount}` | The Macro bar |
+
+API for the integration test, usable from a plain extensionTestsPath script, on the song in front of the Faders view:
+`mixerView('all' | 'chains' | 'midi')` switches the view and returns the page's report; `mixerRouting()` returns `view`,
+`midiAvailable`, `ports`, `routes` (`chain`, `name`, `port`, `channel`, `line` = the part's text), `devices` (`key`,
+`port`, `channel`, `chains` by name, `inCode`, `notes` = note ons sent since the window opened), `lfos` (`index`,
+`chain`, `call`, `shape`, `period`, `min`, `max`, `source`, `text`) and `page` (what the page drew: `view`, `devices`
+with `cables`, `midiCables`, `midiNote`, `macros`, `macrosMapped`, `snapshots`, `snapshotsFilled`, `lfos`);
+`mixerMidiRoute(chain, {port, channel} | undefined)` drops or pulls off a cable; `mixerMidiDevice(port, channel,
+remove?)`; `mixerLfo({slider, chain?} | {lfo}, lfo?)` applies, changes or (no `lfo`) removes; `mixerMacro(macro, {map}
+| {value} | {key, min?, max?, remove?} | {name})`; `mixerSnapshot(slot, 'store' | 'recall' | 'clear')`; `mixerMorph(slot,
+amount)`; `mixerPerformance()` waits for the project file and returns `song`, `macros`, `snapshots`, `values` (every
+slider by name), `keys` and `stored` (the song's entry in `strdltn.index.json`); `mixerPerformanceClear()` takes the song
+out of the file. The integration test (`steps.macros`, pictures `mixer-midi` and `mixer-macros`) does all of it on
+`zz-macro-test.strudel` and cleans up. Not yet run. Checked in headless Chrome with the built page and a fake host on
+2026-11-30: the three views, the device strips with a purple cable and its channel label, the LFO drawer with its
+curve and playhead, an LFO chip, Map mode with the outlined faders, and the messages of Apply, a map click and the
+snapshot slots.
+
 ## Clicks in the Strudel editor
 
 The canvases of `._scope()` and `._pianoroll()` are block widgets of CodeMirror. A

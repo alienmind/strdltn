@@ -3,7 +3,7 @@
 Live, branch-agnostic checklist of unverified features across branches and merges.
 Agents update this file in place as features change - adding new checks, revising or
 removing superseded checks, and deleting items once the maintainer confirms they passed -
-so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, F, P, R, U, X): report results by that id.
+so the maintainer can batch many features into one manual test pass. Checks are numbered by section (A, B, M, M5-, F, P, R, U, X): report results by that id.
 
 Target: **desktop VS Code, Extension Development Host launched with F5**, workspace `music/`.
 
@@ -58,3 +58,15 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | U8 | Click the LED of the lane; press A in the Arrangement; click the arrow of the lane head | The LED switches the lane off and on; A folds or shows every lane; the arrow folds one lane to a thin strip |
 | U9 | Rename `VOL` to `LOUD` in the code | The lane shows `VOL` in grey italics ("not a slider of this song") and does not play; the file keeps it |
 | U10 | Edit `zz-auto.arrangement.json` by hand (change a value) and save it | The lane in the Arrangement redraws with the new value and plays it |
+| M5-1 | New song `zz-m5.strudel`: `setcps(0.5)`, `const VOL = slider(0.5, 0, 1)`, `const CUT = slider(1200, 200, 4000)`, `$drums: s("bd*4, hh*8").gain(VOL)`, `$synth: note("c3 e3 g3 b3").s("sawtooth").lpf(CUT).midi('<your MIDI output>').midichan(2)`. Open it in the Strudel editor, Ctrl+Enter, look at strdltn::Faders | The toolbar starts with `ALL | CHAINS | MIDI`, CHAINS lit; under the toolbar a bar of 8 macro knobs, Map, 8 snapshot slots and Morph |
+| M5-2 | Click MIDI | The parts shrink to their name and a purple jack, the Master and faders go; at the right a strip for your output, channel 2, with `synth` on it and a purple cable labelled `ch 2` from synth's jack; the strip's LED flashes with each note and your synth plays them |
+| M5-3 | Click ALL, then CHAINS, then reload the window | ALL shows the full strips with the MIDI strips after a purple line; CHAINS hides the MIDI jacks and strips; after the reload the view you left is back |
+| M5-4 | In MIDI, drag the purple jack of `drums` onto the device strip | The `$drums` line ends with `.midi('<port>').midichan(2)`, a second cable is drawn, the drums go to the synth; one Ctrl+Z in the song takes it back |
+| M5-5 | Click `+ device`, pick your output and channel 3, Add; drag the jack of `drums` onto the new strip, then drag it off onto empty space | The new strip is dashed with Remove until a part uses it; the drop changes the line to `.midichan(3)`; the drag off takes `.midi(...)` and `.midichan(...)` out, the strip stays (dashed) |
+| M5-6 | Change the channel select of the synth's strip to 5 | `$synth` gets `.midichan(5)` and the strip moves to channel 5 |
+| M5-7 | Open a Codespace (or any remote window) with a song that has `.midi(...)`, click MIDI | A note in the device area says hardware MIDI needs desktop VS Code; the strips of the code are still drawn |
+| M5-8 | In CHAINS, unfold synth, right-click the CUT fader, "Modulate (LFO)..." | A popover: 7 wave pills, Rate 4, Min 200, Max 4000, the code `sine.slow(4).range(200, 4000)`, and a curve with a green playhead moving while the song plays |
+| M5-9 | Pick saw, Rate 2, Min 300, Max 3000, Apply | The `$synth` line reads `.lpf(saw.slow(2).range(300, 3000)/*lfo CUT*/)`, the filter sweeps, a chip `~ lpf` sits above M and S of synth, `CUT` shows as not used; click the chip, Remove LFO: the line is `.lpf(CUT)` again |
+| M5-10 | Right-click Macro 1 > Map faders..., click the VOL fader of drums and the CUT fader of synth, press Escape; right-click Macro 1 > Edit mappings, Invert CUT, name it BUILDUP | The two faders get a red outline and `M1` while mapping; the popover shows VOL 0 to 1 and CUT 4000 to 200 after Invert; the knob is named BUILDUP |
+| M5-11 | Drag BUILDUP up and down (Shift for fine), with Record Automation armed for one pass | VOL goes up while CUT goes down, the faders and the inline sliders follow, the numbers in the code change; lanes VOL and CUT appear in the Arrangement |
+| M5-12 | Click snapshot 1 (empty), move VOL and CUT by hand, click snapshot 1 again, move them again, drag Morph to 50%; close and reopen VS Code | Slot 1 turns green on store; the click jumps the sliders back; Morph puts each halfway between where they were and slot 1; after the reopen `strdltn.index.json` holds `songs` > `zz-m5.strudel` and the macro and slot are back |

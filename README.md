@@ -45,6 +45,12 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   back on its own, shows as an editable curve under the parts in the Arrangement, and is kept in
   `<song>.arrangement.json` beside the song, which stays plain Strudel. Move a slider by hand and
   its lane steps aside until you click Re-enable.
+- **MIDI routing, LFOs and macros in the Faders view**: switch it to MIDI to see a strip per MIDI
+  port and channel the song plays to, with a note LED, and drag a part's purple jack onto a strip
+  to write `.midi('Port').midichan(n)` (pull the cable off to take it out). Right-click a fader for
+  Modulate (LFO): pick a wave, its rate and range, and it replaces the slider with
+  `sine.slow(4).range(...)`. Eight macro knobs each turn several sliders at once, and eight
+  snapshots store every slider of the song to recall or morph toward.
 - **Browser**: every sound, synth, drum machine, FM-1 firmware, snippet, song and function,
   with one search, colors, tags and drag-to-insert into code or the Faders view. Single-click any
   sound or synth to hear a timed 1-loop preview, even with no song open.
@@ -314,7 +320,7 @@ Experimental, off by default: `strdltn.experimental.fm1Flash` enables direct USB
 flashing of `.fwsc` firmwares onto M-VAVE FM-1 hardware. Use at your own risk; the authors
 take no responsibility for bricked or damaged hardware.
 
-Not there yet: MIDI in Codespaces, MIDI devices in the Faders view, sound across a switch of editor, completion and hover in the code,
+Not there yet: MIDI in Codespaces, sound across a switch of editor, completion and hover in the code,
 the Marketplace. See `doc/TODO.md`.
 
 ## A closer look

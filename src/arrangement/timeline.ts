@@ -5,6 +5,7 @@ import { type ArrangementTrack, type Lane, rulerStep, songBars, textOn } from '.
 import type { AutomationLaneView, Point } from '../shared/automation.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { roundRect } from '../ui/canvas.ts';
+import type { ClipSpot } from './state.ts';
 
 /** Heights of the parts of the timeline, in CSS pixels. */
 export const NUMBERS = 20;
@@ -33,6 +34,8 @@ export interface TimelineView {
 	valueY(lane: AutomationLaneView, top: number, h: number, value: number): number;
 	folded: ReadonlySet<string>;
 	selected?: { key: string; index: number };
+	/** The picked clip, the outline of a clip being dragged, and the insert marker of the part lanes. */
+	clipMarks?: { pick?: ClipSpot; ghost?: ClipSpot; marker?: { lane: number; bar: number } };
 	colors: Record<string, string>;
 	font: string;
 }
@@ -92,6 +95,7 @@ function drawLanes(g: CanvasRenderingContext2D, view: TimelineView, w: number, h
 			if (x <= w && x + cw >= 0) drawClip(g, view, track, lane, clip, { x, y: top + 1, w: Math.max(1, cw - 1), h: LANE - 3 });
 		}
 		g.globalAlpha = 1;
+		drawClipMarks(g, view, index, top);
 	});
 	view.automation.forEach((lane, i) => {
 		const top = RULER + (view.autoTops[i] ?? 0) - view.scrollY;
@@ -102,6 +106,26 @@ function drawLanes(g: CanvasRenderingContext2D, view: TimelineView, w: number, h
 	g.globalAlpha = 0.5;
 	for (const section of view.sections) g.fillRect(Math.round(xOf(view, section.start)), RULER, 1, bottom - RULER);
 	g.globalAlpha = 1;
+}
+
+/** On one part lane: the picked clip outlined, where a dragged clip would land dashed, and the insert marker. */
+function drawClipMarks(g: CanvasRenderingContext2D, view: TimelineView, lane: number, top: number): void {
+	const marks = view.clipMarks;
+	if (!marks) return;
+	g.strokeStyle = view.colors.focus ?? '';
+	g.lineWidth = 2;
+	const outline = (spot: ClipSpot) => g.strokeRect(xOf(view, spot.start) + 1, top + 2, Math.max(2, spot.bars * view.zoom - 3), LANE - 5);
+	if (marks.pick?.lane === lane) outline(marks.pick);
+	if (marks.ghost?.lane === lane) {
+		g.setLineDash([4, 3]);
+		outline(marks.ghost);
+		g.setLineDash([]);
+	}
+	if (marks.marker?.lane === lane) {
+		g.fillStyle = view.colors.fg ?? '';
+		g.fillRect(Math.round(xOf(view, marks.marker.bar)), top, 1, LANE - 1);
+	}
+	g.lineWidth = 1;
 }
 
 /** Bar numbers, then the sections as blocks with their names. */
@@ -263,7 +287,8 @@ function drawClip(g: CanvasRenderingContext2D, view: TimelineView, track: Arrang
 		g.fillStyle = textOn(track.color);
 		g.font = `600 10px ${view.font}`;
 		g.textBaseline = 'middle';
-		g.fillText(view.sections[clip.section]?.label ?? '', x + 4, y + TITLE / 2 + 0.5);
+		// A clip of a part in clip form is named by its key; a sampled clip by its section.
+		g.fillText(clip.key ?? view.sections[clip.section]?.label ?? '', x + 4, y + TITLE / 2 + 0.5);
 	}
 	const bodyH = h - TITLE - 3;
 	if (bodyH >= 6) drawClipBody(g, view, lane, clip, { x, top: y + TITLE + 2, w, h: bodyH }, color);

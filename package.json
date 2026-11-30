@@ -482,7 +482,13 @@
 			"properties": {
 				"strdltn.render.mp3Bitrate": {
 					"type": "number",
-					"enum": [128, 160, 192, 256, 320],
+					"enum": [
+						128,
+						160,
+						192,
+						256,
+						320
+					],
 					"default": 320,
 					"description": "Bitrate of the .mp3 that Render and Record write next to the song, in kbit/s. The .wav is always written too."
 				},
@@ -706,6 +712,7 @@
 		"build": "node scripts/build.mjs",
 		"watch": "node scripts/build.mjs --watch",
 		"typecheck": "tsc --noEmit",
+		"lint": "oxlint -c .oxlintrc.json src",
 		"test:vscode": "node scripts/test-vscode.mjs",
 		"test:quick": "node scripts/test-vscode.mjs --quick",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
@@ -744,6 +751,7 @@
 		"esbuild": "^0.28.2",
 		"fflate": "0.8.2",
 		"marked": "18.2.1",
+		"oxlint": "^1.95.0",
 		"typescript": "^7.0.2"
 	}
 }

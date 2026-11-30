@@ -371,3 +371,12 @@ different audio context", so notes went missing, and the offline engine is not t
 firmware relay and the shared effects behave differently there. Render now plays the song once through the live engine
 with the speakers off and records it ("Render and record" in `doc/ARCHITECTURE.md`): as long as the song, and what it
 sounds like.
+
+## ESLint with typescript-eslint
+
+Planned on 2026-11-30 as the linter for the code standards in `CLAUDE.md`. It cannot run here: typescript-eslint
+8.74 reads code through the `typescript` package's JS API and wants TypeScript below 6.1, and this repo builds with
+TypeScript 7.0.2, the native compiler, whose package has no JS API (`require('typescript').createSourceFile` is
+undefined, measured). We use oxlint (`pnpm lint`), which parses TypeScript itself and has the rules we need:
+`no-explicit-any`, `no-empty`, `max-lines-per-function`, `max-lines`. Its rules need no type information; that is
+the only thing ESLint would add.

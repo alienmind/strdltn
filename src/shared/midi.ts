@@ -121,6 +121,8 @@ function checkBytes(list: unknown, what: string): number[] {
  * bend, aftertouch, and `midicmd`. `durationMs` is the hap's length. `toMidi` turns a note
  * name into a number. Throws on a value upstream refuses, with upstream's reason.
  */
+// A hap's value comes from @strudel/core, which has no types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function hapMessages(value: Record<string, any>, config: MidiConfig, durationMs: number, maps: Map<string, MidiMap>, toMidi: (note: string) => number, cycleStart = false): Timed[] {
 	const out: Timed[] = [];
 	const at0 = (bytes: number[]) => out.push({ bytes, offset: 0 });

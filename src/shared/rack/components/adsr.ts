@@ -7,6 +7,7 @@ export const adsr: RackComponentSpec = {
 		{
 			kind: 'adsr',
 			title: 'Amp Envelope',
+			summary: 'Amp Envelope: how each note rises, holds and fades (attack, decay, sustain, release), and its level.',
 			section: 'source',
 			order: 1,
 			calls: ['attack', 'decay', 'sustain', 'release', 'gain', 'velocity'],

@@ -7,6 +7,7 @@ export const delay: RackComponentSpec = {
 		{
 			kind: 'delay',
 			title: 'Delay',
+			summary: 'Delay: echoes of the sound on its orbit, by mix, time, feedback and sync.',
 			section: 'send',
 			order: 30,
 			calls: ['delay', 'delaytime', 'delayfeedback', 'delaysync'],

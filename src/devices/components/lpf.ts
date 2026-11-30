@@ -7,6 +7,7 @@ import { resolvedCalls } from '../../shared/rack/calls.ts';
 import { el } from '../../ui/dom.ts';
 import { FilterCurve } from '../curve.ts';
 import { callsLine } from './generatorCard.ts';
+import { titleHelp } from './help.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 const KINDS = ['lpf', 'hpf', 'bpf', 'ftype'];
@@ -35,6 +36,7 @@ function filterDevice(cards: RackCard[], ctx: RackContext): HTMLElement {
 	slopePills(head, ctx);
 	// One line for the device: the band cards inside do not repeat it (devices.css).
 	callsLine(node, resolvedCalls(cards.filter((c) => !c.bypassed).flatMap((c) => c.calls)));
+	titleHelp(head, cards.map((c) => c.help));
 	const body = node.appendChild(el('div', 'filter-body'));
 	const knobs = body.appendChild(el('div', 'filter-bands'));
 	for (const card of cards) {

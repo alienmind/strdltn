@@ -7,6 +7,7 @@ export const phaser: RackComponentSpec = {
 		{
 			kind: 'phaser',
 			title: 'Phaser',
+			summary: 'Phaser: a sweeping notch filter, by rate, depth, center and sweep.',
 			section: 'audio',
 			order: 22,
 			calls: ['phaser', 'phaserdepth', 'phasercenter', 'phasersweep'],

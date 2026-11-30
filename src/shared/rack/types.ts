@@ -80,6 +80,17 @@ export interface RackCard {
 	bypassable: boolean;
 	/** A component's card: the calls it stands for as the code writes them, in code order, once each. */
 	resolves?: string[];
+	/** What the card does, from upstream's reference (help.ts): the host adds it to the cards it sends. */
+	help?: CardHelp;
+}
+
+export interface CardHelp {
+	/** One line on the device, for a card of several calls. */
+	summary?: string;
+	/** The help of each documented call, by the name the code wrote. */
+	docs: { doc: FunctionDoc; asked: string }[];
+	/** The calls the reference does not know, as the code writes them: `myfx(3, "up")`. */
+	unknown: string[];
 }
 
 export interface RackAddable {
@@ -105,6 +116,8 @@ export interface ComponentCard {
 	/** The card's id and kind: the method the component is named after (`lpf`), or the call that heads the card. */
 	kind: string;
 	title: string;
+	/** One line on what the device does, first in the help over its title. */
+	summary: string;
 	section: RackSection;
 	order: number;
 	/** The calls it claims, by the name the Rack writes, in the order of its knobs. Their ranges are in ranges.ts. */

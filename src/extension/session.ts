@@ -211,6 +211,12 @@ export class Session {
 	/** What the page's viewport shows: the code, the Arrangement or the Session. */
 	viewMode: PageMode = 'strudel';
 
+	/** Collapse or Expand: every part of the song folds, or everything unfolds. */
+	foldParts(fold: boolean): true {
+		this.post({ type: 'foldParts', fold });
+		return true;
+	}
+
 	showMode(mode: PageMode): void {
 		this.viewMode = mode;
 		this.post({ type: 'viewMode', mode });

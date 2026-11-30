@@ -66,6 +66,54 @@ What to know about the real test:
 - `music/demo.strudel` is the maintainer's own song and the subject of the test. Do
   not replace it with another one.
 
+### Code standards
+
+The maintainer asked on 2026-11-30 for more professional code, starting from the Uncle Bob
+skills (`github.com/robert-hoffmann/uncle-bob`, MIT, copied unchanged at commit `3185d18`
+into `.agents/skills/`, license in `.agents/skills/LICENSE.uncle-bob`). Load them for
+work on the extension:
+
+| Skill | Load it when |
+|---|---|
+| `.agents/skills/ub-quality/SKILL.md` | Any change or review of code. Read its `references/design-patterns.md` (KISS, DRY, YAGNI, single responsibility, separation of concerns) and the refactoring part of `references/documentation-structure-refactoring.md` |
+| `.agents/skills/ub-ts/SKILL.md` | TypeScript types, `tsconfig.json`, data that crosses a boundary (a webview message, a JSON file) |
+| `.agents/skills/ub-css/SKILL.md` | Any `.css` file |
+
+Where a skill and this file disagree, this file wins. The known disagreements:
+
+- **No separator-column alignment.** `ub-quality` wants `key : value` in one column. This
+  code base is `key: value` with tabs, in 17000 lines. Keep the style of the file. Do not
+  realign.
+- **No fold regions and no `===` section banners.** A file that needs them is too long:
+  split it.
+- **Writing.** The "Writing" rules below (plain ASCII, plain language, comments say why,
+  one-line commit messages) win over the skills' rules for documents and answers. The
+  skills' "notes" in an answer (environment note, version note...) are not wanted.
+- **Planning.** `doc/TODO.md` and `doc/NEW_FEATURES.md` are the plan. Do not create
+  `.ub-workflows/`. `ub-workflow` and `ub-governance` are not installed.
+- **Tokens.** Our token source is `src/shared/tokens.css` and `src/shared/colors.ts`, not a
+  DTCG JSON file.
+
+Rules of our own, from the review of 0.7.0 (`doc/NEW_FEATURES.md` section 13, "Review"):
+
+- **Look for the existing piece first.** Before writing a helper, a knob, a popover, a
+  canvas routine or a color, search `src/shared/` and `src/ui/`. A second copy of something
+  that exists is a defect, also when it is three lines long.
+- **Logic goes in `src/shared/` as pure functions with a unit test beside it.** A page
+  (`src/<view>/main.ts`) draws and sends what the hand does. A host class
+  (`src/extension/<view>.ts`) reads the document and writes edits. Neither parses code.
+- **Size limits for new and touched code:** a function of at most about 60 lines, a file of
+  at most about 600. A file already over the limit does not grow: take a piece out first.
+  `activate()` in `src/extension/extension.ts` gets no new inline code, only a call.
+- **No module-level `let` state in a new page.** A class or a factory function that owns its
+  state, so the same piece can be mounted twice and in another view.
+- **No `any` in new code** outside the calls into `@strudel/*`, which has no types. Data
+  from a webview message or a JSON file is `unknown` until it is checked.
+- **No color literals in a view.** A color is a token in `src/shared/tokens.css` or a track
+  color from `src/shared/colors.ts`.
+- **No silent `catch`.** A caught error is logged to the output channel or the comment says
+  why it is safe to drop.
+
 ### Standing instructions from the maintainer
 
 - **Releases are the maintainer's call.** Do not change the version, tag, publish or

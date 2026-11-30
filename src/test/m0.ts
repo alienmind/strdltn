@@ -925,8 +925,11 @@ export async function run(): Promise<void> {
 				const recorded = await api.automation(file);
 				const vol = recorded.view.lanes.find((l) => l.key === 'VOL');
 				results.recorded = {
+					// False when the take kept nothing: no lane VOL with points, or no file.
+					ok: (recorded.lanes.find((l) => l.key === 'VOL')?.points ?? 0) > 1 && recorded.text.includes('"VOL"'),
+					hostCounts: (({ automationLanes, automationPoints }) => ({ automationLanes, automationPoints }))(api.arrangement()),
 					path: recorded.path,
-					fileBytes: recorded.file?.length,
+					fileBytes: recorded.text.length,
 					lanes: recorded.view.lanes.map((l) => ({ key: l.key, points: l.points.length, on: l.on, color: l.color, known: l.known })),
 					first: vol?.points[0],
 					last: vol?.points.at(-1),
@@ -935,7 +938,7 @@ export async function run(): Promise<void> {
 					clockAtArm: startClock && Math.round(startClock.cycle * 1000) / 1000,
 					takes: recorded.takes,
 				};
-				results.fileHead = recorded.file?.split('\n').slice(0, 8).join('\n');
+				results.fileHead = recorded.text.split('\n').slice(0, 8).join('\n');
 
 				// Playback from the bar where the take started. The text of the song must stay as it is meanwhile.
 				const from = vol?.points[0]?.[0];
@@ -967,7 +970,7 @@ export async function run(): Promise<void> {
 						overridden: after.view.overridden,
 						controls: api.controls()?.automation,
 						overrides: after.overrides,
-						fileSaysOff: after.file?.includes('"on": false'),
+						fileSaysOff: after.text.includes('"on": false'),
 					};
 				}
 				results.view = await api.arrangementShow('arrangement');

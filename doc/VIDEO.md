@@ -59,16 +59,20 @@ Desktop VS Code, dark theme, the central viewport large.
 | 4 | Double click a clip: the code popup; click it, land in the code at that line; Back returns | (the popup itself is the zoom) | "Every clip knows where it lives in the code." |
 | 5 | Devices: the Rack of a part, turn the filter knob, drag a node on the filter curve, bypass a card | `.lpf(...)` numbers change, a card goes into a `/* comment */` | "A device chain, like Live's. Written as code." |
 | 6 | Piano roll over the Devices view: draw notes; Scale lock to the song scale | `note("...")` becomes `n("0 2 4").scale(SCALE)` | "Lock it to the song's scale." |
-| 7 | MIDI button on the Rack: pick a keyboard, play; the part's own notes turn off | `.midiin('Keyboard')` and `note("~"/*off "..."*/)` | "Play it from a keyboard. Its own notes wait in a comment." |
+| 7 | MIDI button on the Rack: pick 'MIDI Keyboard', play; the part's own notes turn off; a small keyboard in a corner lights the keys played | `.midiin('Keyboard')` and `note("~"/*off "..."*/)` | "Play it from a keyboard. Its own notes wait in a comment." |
 | 8 | Record Automation: ride a fader while it plays; stop; the lane in the Arrangement; move a point | `.gain(arrange([...])/*auto VOL*/)` | "Automation becomes a curve in the code. It plays anywhere." |
 | 9 | Faders view: a macro knob turning two parameters; store a snapshot and morph to it | `const BUILDUP = slider(...)`, `BUILDUP.range(...)`, `// @snapshot 1 ...` | "Macros and snapshots, kept in the song." |
-| 10 | Collapse: every part folds to a colored bar; Expand | The tinted blocks in the code | "A long song stays readable." |
-| 11 | End: paste the song into strudel.cc and it plays | The whole file, no side files | "No hidden files. The code is the song." End card. |
+| 10 | Collapse: every part folds to a colored bar; Expand | The tinted blocks in the code | "A long song stays readable. No hidden files: the code is the song." End card. |
 
 **Capture.** Uses the scripted capture of "Capture pipeline": each scene is a take with real mouse gestures on the
-webviews, then a cut to a zoomed crop of the editor at the changed lines (a highlight on the diff, held about 2 s).
-To decide before scripting: whether the zoom is a crop in Remotion or a second capture with the editor at a larger
-font; whether scene 7 uses a real keyboard or the computer keyboard; whether scene 11 shows the browser.
+webviews, then a cut to a zoomed crop of the same capture at the changed lines, made in Remotion (a highlight on the
+diff, held about 2 s; decided 2026-11-30).
+
+**Scene 7 without hardware (decided 2026-11-30).** The song names a neutral port, `.midiin('MIDI Keyboard')`; the
+engine listens to a port name even when no device has it. The take plays a scripted melody with the test API's
+`midiInject('MIDI Keyboard', [0x90, note, velocity])` (and the note offs), so the notes pass the host bridge and the
+part's real sound chain: the sound is real. Remotion draws a small piano keyboard in a corner whose keys light from the
+same list of notes and times, so the picture matches the sound. Only the keyboard is a mockup.
 
 ## Layout
 

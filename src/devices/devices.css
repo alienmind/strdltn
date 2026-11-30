@@ -269,11 +269,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .2));
 }
 .rack-add:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
-.rack-body { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 10px; padding: 6px 8px 8px; overflow: auto; }
+.rack-body { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 3px; padding: 4px 6px 6px; overflow: auto; }
 .rack-section { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .rack-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--vscode-descriptionForeground); }
-.rack-row { display: flex; align-items: stretch; gap: 4px; }
-.rack-arrow { align-self: center; color: var(--vscode-descriptionForeground); opacity: .7; font-size: 12px; }
+.rack-row { display: flex; align-items: stretch; gap: 2px; }
+.rack-arrow { align-self: center; color: var(--vscode-descriptionForeground); opacity: .6; font-size: 10px; }
 /* Every card of the Rack has one height, as the devices of a track in Live: a card with more knobs grows sideways. */
 .panel.rack { --rack-card-h: 118px; }
 .rack-card {
@@ -283,6 +283,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	gap: 2px;
 	height: var(--rack-card-h);
 	min-width: 64px;
+	/* The height is the same for every card: what does not fit is cut, not grown. */
+	overflow: hidden;
 	padding: 3px 4px 4px;
 	border-radius: 5px;
 	border: 1px solid var(--strdltn-neutral-soft);
@@ -294,7 +296,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack-card.drop-ok { outline: 2px dashed var(--vscode-focusBorder, #007fd4); outline-offset: 1px; }
 .rack-card.bypassed { opacity: .5; }
 .rack-card.bypassed .knob-arc { stroke: var(--strdltn-neutral-strong); }
-.card-head { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.card-head { flex: none; display: flex; align-items: center; gap: 4px; height: 18px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .card-head .title { overflow: hidden; text-overflow: ellipsis; }
 .card-knobs { flex: 1; display: flex; flex-wrap: nowrap; align-items: center; gap: 0; }
 .card-note { font-size: 10px; color: var(--vscode-descriptionForeground); padding: 2px; }
@@ -394,7 +396,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .notes-picture { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--track-color, var(--strdltn-solo)); background: var(--strdltn-surface-recessed); border-radius: 3px; }
 .rack-card.drum-rack { width: 190px; }
 .pads { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 2px; }
-.pad { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 2px; border-radius: 2px; border: 1px solid var(--strdltn-neutral-soft); background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 22%, var(--strdltn-surface-recessed)); overflow: hidden; }
+.pad { min-height: 0; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 2px; border-radius: 2px; border: 1px solid var(--strdltn-neutral-soft); background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 22%, var(--strdltn-surface-recessed)); overflow: hidden; }
 .pad:hover:not(:disabled) { border-color: var(--track-color, var(--vscode-focusBorder)); }
 .pad:active:not(:disabled) { background: var(--track-color, var(--strdltn-solo)); color: var(--strdltn-on-accent); }
 .pad.empty { background: var(--strdltn-surface-recessed); }
@@ -404,3 +406,22 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .euclid-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 11px; }
 .euclid-sound { font-weight: 600; }
 .euclid-numbers { color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+
+/* A card folded to a slice: its name upright, as a folded device of Live. */
+.card-fold { flex: none; width: 12px; padding: 0; font-size: 9px; opacity: .6; }
+.card-fold::before { content: '\25BE'; }
+.card-fold:hover { opacity: 1; }
+.rack-card.collapsed { width: 24px !important; min-width: 0; padding: 3px 2px; overflow: hidden; }
+.rack-card.collapsed > :not(.card-head) { display: none; }
+.rack-card.collapsed > .card-head { flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+.rack-card.collapsed > .card-head > :not(.card-fold):not(.title):not(.power) { display: none; }
+.rack-card.collapsed > .card-head .title { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.rack-card.collapsed .card-fold::before { content: '\25B8'; }
+
+/* Several Racks at once: shorter cards, smaller knobs, no section labels, so more of them fit on screen. */
+.racks.multi .panel.rack { --rack-card-h: 100px; }
+.racks.multi .rack-label { display: none; }
+.racks.multi .panel.rack > header { padding-top: 1px; padding-bottom: 1px; }
+.racks.multi .knob-svg { width: 30px; height: 30px; }
+.racks.multi .knob-cell { padding: 1px; gap: 0; }
+.racks.multi .pad-note { display: none; }

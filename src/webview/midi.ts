@@ -119,8 +119,11 @@ function sayOnce(message: string): void {
  */
 function nameOf(value: unknown): unknown {
 	if (!isPattern(value)) return value;
-	const words = (value as any).firstCycle().map((hap: any) => hap.value);
-	return words.length && words.every((w: unknown) => typeof w === 'string' || typeof w === 'number') ? words.join(' ') : undefined;
+	// Mini-notation reads `a:b` as a list: "vibefm1:obervave" comes as ['vibefm1', 'obervave'] and is joined back with
+	// the colon (integration test of 2026-11-30: the documented `.midi("vibefm1:obervave")` was refused).
+	const plain = (w: unknown) => typeof w === 'string' || typeof w === 'number';
+	const words = (value as any).firstCycle().map((hap: any) => (Array.isArray(hap.value) && hap.value.every(plain) ? hap.value.join(':') : hap.value));
+	return words.length && words.every(plain) ? words.join(' ') : undefined;
 }
 
 (Pattern.prototype as any).midi = function (this: any, midiport?: string | number | Record<string, any>, options: Partial<MidiConfig> = {}) {

@@ -43,7 +43,7 @@ the plan for the local model.
 
 | Command | Use |
 |---|---|
-| `pnpm build`, `pnpm typecheck` | After every change |
+| `pnpm build`, `pnpm typecheck`, `pnpm lint` | After every change. `pnpm lint` (oxlint, `.oxlintrc.json`) fails on `any`, an empty block or a correctness error, and warns on a function over 60 lines or a file over 600: a warning in a file you touch is yours to fix |
 | `pnpm test:unit` | Fast. After every change |
 | `pnpm test:quick` | The integration test without the long parts, silent, about 5 minutes. Not during the work: see below |
 | `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of `music/`, and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |

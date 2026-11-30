@@ -83,7 +83,10 @@ export function midiToDegree(pitch: number, scale: { root: number; steps: number
 	for (let d = -8 * length; d <= 10 * length; d++) {
 		const m = degreeToMidi(d, scale);
 		if (m === pitch) return d;
-		if (m < pitch && m > bestMidi) (best = d), (bestMidi = m);
+		if (m < pitch && m > bestMidi) {
+			best = d;
+			bestMidi = m;
+		}
 	}
 	return best;
 }

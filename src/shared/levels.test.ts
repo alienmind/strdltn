@@ -28,8 +28,10 @@ test('levels: every stage has hints, a par time, a TODO in its starter, plain AS
 		assert.ok(stage.parSeconds >= 20, stage.id);
 		assert.ok(stage.checks.length >= 2, stage.id);
 		assert.notEqual(todoLine(stage.starterCode), undefined, `${stage.id} has no TODO`);
-		assert.match(stage.starterCode, new RegExp(`^// Tutorial ${stage.id.replace('-', '\.')} - `));
+		assert.match(stage.starterCode, new RegExp(`^// Tutorial ${stage.id.replace('-', '\\.')} - `));
 		for (const text of [stage.title, stage.brief, stage.starterCode, stage.solution, ...stage.hints, ...stage.checks.map((c) => c.label + (c.tip ?? ''))]) {
+			// Plain ASCII: tab, newline and the printable range.
+			// eslint-disable-next-line no-control-regex
 			assert.match(text, /^[\x09\x0a\x20-\x7e]*$/, `${stage.id}: ${text}`);
 		}
 	}

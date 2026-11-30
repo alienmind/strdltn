@@ -58,7 +58,8 @@ export function cacheSegments(folder: string): string[] | undefined {
 		return undefined;
 	}
 	if (url.protocol !== 'https:' || url.search || url.hash || url.username || !folder.endsWith('/')) return undefined;
-	// Characters a Windows file name may not have.
+	// Characters a Windows file name may not have, control characters included.
+	// eslint-disable-next-line no-control-regex
 	const safe = (segment: string) => segment.replace(/[<>:"|?*\\\x00-\x1f]/g, '_');
 	const path = url.pathname.split('/').filter(Boolean).map(safe);
 	if (path.some((segment) => /^\.+$/.test(segment))) return undefined;

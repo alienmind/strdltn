@@ -342,6 +342,16 @@
 			{
 				"command": "strdltn.view.toggleDetail",
 				"title": "strdltn: Switch the Devices panel between the Rack and the clip editor"
+			},
+			{
+				"command": "strdltn.parts.collapse",
+				"title": "strdltn: Collapse every part of the song",
+				"icon": "$(fold)"
+			},
+			{
+				"command": "strdltn.parts.expand",
+				"title": "strdltn: Expand every part of the song",
+				"icon": "$(unfold)"
 			}
 		],
 		"menus": {
@@ -428,6 +438,16 @@
 					"command": "strdltn.mixer.dock",
 					"when": "activeWebviewPanelId == strdltn.mixerTab",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.parts.collapse",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"group": "navigation@15"
+				},
+				{
+					"command": "strdltn.parts.expand",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"group": "navigation@16"
 				}
 			],
 			"view/title": [
@@ -785,6 +805,21 @@
 					"type": "number",
 					"default": 600,
 					"description": "A remote sample pack with more files than this is not copied to the cache. It still plays from the network."
+				},
+				"strdltn.editor.partShading": {
+					"type": "string",
+					"enum": [
+						"tint",
+						"box",
+						"off"
+					],
+					"enumDescriptions": [
+						"A light tint of the part's track color behind its lines",
+						"A bar of the track color at the left of its lines",
+						"No shading"
+					],
+					"default": "tint",
+					"description": "How the lines of a part are told apart in the text editor."
 				}
 			}
 		},
@@ -929,5 +964,8 @@
 		"marked": "18.2.1",
 		"oxlint": "^1.95.0",
 		"typescript": "^7.0.2"
+	},
+	"dependencies": {
+		"@codemirror/language": "6.13.1"
 	}
 }

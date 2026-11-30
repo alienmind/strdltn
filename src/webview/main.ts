@@ -33,6 +33,8 @@ import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
+import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
+import { foldParts, partBlocksExtension } from './partFold';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void };
 
@@ -226,6 +228,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'limiter':
 			setMasterLimiter(message.on);
+			break;
+		case 'foldParts':
+			if (mirror) foldParts(mirror.editor, message.fold);
 			break;
 		case 'seek':
 			seekCycle(message.cycle);
@@ -522,7 +527,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mirror.evaluate = () => play();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions()) });
-	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(tutorialExtension()) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint')]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
 
@@ -1820,65 +1825,6 @@ function seekCycle(cycle: number): void {
 	postClock();
 }
 
-// Optional brickwall Master output safety limiter (`DynamicsCompressorNode`) on superdough's `destinationGain`.
-let limiterWanted = false;
-let limiterNode: DynamicsCompressorNode | undefined;
-let limiterSource: AudioNode | undefined;
-
-function setMasterLimiter(on: boolean): void {
-	limiterWanted = on;
-	syncMasterLimiter();
-}
-
-function syncMasterLimiter(): void {
-	// A render keeps the speakers off; the limiter is put back when it ends (renderSong's finally).
-	if (renderingNow) return;
-	const context = strudelWebaudio.getAudioContext();
-	if (context instanceof OfflineAudioContext) return;
-	const tap = (strudelWebaudio.getSuperdoughAudioController() as any)?.output?.destinationGain as AudioNode | undefined;
-	if (!tap) return;
-	if (limiterWanted) {
-		if (limiterSource === tap && limiterNode && limiterNode.context === context) return;
-		try {
-			tap.disconnect(context.destination);
-		} catch {
-			// Not directly connected.
-		}
-		let limiter: DynamicsCompressorNode;
-		if (!limiterNode || limiterNode.context !== context) {
-			limiter = (context as AudioContext).createDynamicsCompressor();
-			limiter.threshold.value = -1.5;
-			limiter.knee.value = 3;
-			limiter.ratio.value = 20;
-			limiter.attack.value = 0.002;
-			limiter.release.value = 0.06;
-			limiterNode = limiter;
-		} else {
-			limiter = limiterNode;
-		}
-		try {
-			tap.connect(limiter);
-			limiter.connect((context as AudioContext).destination);
-			limiterSource = tap;
-		} catch {
-			// Context closed or mid-render.
-		}
-	} else if (limiterSource === tap && limiterNode) {
-		try {
-			tap.disconnect(limiterNode);
-			limiterNode.disconnect();
-		} catch {
-			// Already disconnected.
-		}
-		try {
-			tap.connect(context.destination);
-		} catch {
-			// Already connected.
-		}
-		limiterSource = undefined;
-	}
-}
-
 function sendLevels(): void {
 	if (!mirror?.repl?.scheduler?.started) {
 		clearInterval(levelTimer);
@@ -2126,6 +2072,7 @@ function recorder() {
 
 /** True while renderSong makes a render: firmwares hear that the song plays. */
 let renderingNow = false;
+initLimiter(() => renderingNow);
 
 /** One recorder for Record and for the test hook: both tap the same output. */
 const takes = recorder();
@@ -2205,15 +2152,12 @@ async function renderSong(cycles: number): Promise<void> {
 		// The speakers go off. The tap feeds the destination, or the limiter when LIM is on:
 		// disconnecting from the destination alone threw then, and the render failed.
 		renderingNow = true;
-		for (const target of [context.destination, limiterNode]) {
-			if (!target) continue;
-			try {
-				tap.disconnect(target);
-			} catch {
-				// Not connected there.
-			}
+		try {
+			tap.disconnect(context.destination);
+		} catch {
+			// Not connected there.
 		}
-		limiterSource = undefined;
+		detachLimiter(tap);
 		setMidiMuted(true);
 		takes.start();
 		await play();
@@ -2249,12 +2193,7 @@ async function renderSong(cycles: number): Promise<void> {
 		renderingNow = false;
 		setMidiMuted(false);
 		try {
-			if (limiterWanted && limiterNode) {
-				limiterSource = undefined;
-				syncMasterLimiter();
-			} else {
-				tap?.connect(context.destination);
-			}
+			if (!reattachLimiter()) tap?.connect(context.destination);
 		} catch {
 			// The context went away meanwhile.
 		}

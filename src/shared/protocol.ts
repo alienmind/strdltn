@@ -90,6 +90,8 @@ export type ToWebview =
 	| { type: 'select'; offset: number }
 	/** The song's central viewport: the code, the Arrangement or the Session (src/shared/viewHistory.ts). */
 	| { type: 'viewMode'; mode: 'strudel' | 'arrangement' | 'session' }
+	/** Collapse or Expand of the title bar: every part of the song folds, or everything unfolds. */
+	| { type: 'foldParts'; fold: boolean }
 	/**
 	 * A fader of the Mixer moved the slider whose number starts at `from` in the code. The
 	 * sound changes at once and the number in the code follows. `value` is the text to write.

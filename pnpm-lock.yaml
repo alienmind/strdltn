@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@codemirror/language':
+        specifier: 6.13.1
+        version: 6.13.1
     devDependencies:
       '@breezystack/lamejs':
         specifier: 1.2.7

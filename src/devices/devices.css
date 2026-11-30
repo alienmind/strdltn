@@ -55,6 +55,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    A firmware without parameters has nothing left to show, so its body goes. */
 .panel.folded .screen { display: none; }
 .panel.folded .body:not(:has(.params-pane)) { display: none; }
+/* Folded to its knobs, the knob grid reaches the panel's right edge, so its scrollbar is the panel's edge. */
+.panel.folded .body { padding-right: 0; }
+/* The third state of the fold arrow, and a folded Rack: a narrow slice with the name upright, as a folded card. */
+.panel.sliced, .panel.rack.folded { width: 28px; min-width: 0; overflow: hidden; }
+.panel.sliced > .body, .panel.rack.folded > .rack-body { display: none; }
+.panel.sliced > header, .panel.rack.folded > header { flex-direction: column; align-items: center; gap: 6px; height: 100%; min-height: 150px; padding: 4px 2px; border-bottom: 0; }
+.panel.sliced > header > :not(.fold):not(.name):not(.swatch),
+.panel.rack.folded > header > :not(.fold):not(.name):not(.swatch) { display: none; }
+.panel.sliced > header .name, .panel.rack.folded > header .name { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.panel.sliced .fold::before, .panel.rack.folded .fold::before { content: '\25B8'; }
 
 /* Subtle active-LED glow in the device header */
 .activity-led {
@@ -196,6 +206,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	border-color: transparent;
 }
 
+/* A regular grid: equal cells, the knob, its label and its value centered in each, a label too long cut with "...". The
+   same margin left and right of the columns. */
 .params {
 	flex: 1;
 	min-height: 0;
@@ -204,8 +216,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
 	align-content: start;
 	gap: 8px 4px;
-	padding: 2px 4px 4px 2px;
+	padding: 2px 8px 4px;
 }
+.params > .knob-cell { min-width: 0; overflow: hidden; }
 .params-empty {
 	grid-column: 1 / -1;
 	padding: 14px 4px;
@@ -252,10 +265,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Stacked, a Rack is as tall as its cards; the column scrolls. */
 .racks > .panel.rack { flex: none; }
 .racks > .panel.rack .rack-body { flex: none; }
+/* Folded, a Rack is a slice at the left of the column, so the panels to its right move left. */
+.racks > .panel.rack.folded { align-self: flex-start; }
 .racks-more { font-size: 11px; color: var(--vscode-descriptionForeground); padding: 2px 8px; }
 .panel.rack { min-width: 260px; max-width: none; }
 .panel.rack.stale .rack-body { opacity: .55; }
-.panel.rack.folded .rack-body { display: none; }
 .rack-tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--vscode-descriptionForeground); }
 .rack-part:hover { text-decoration: underline; }
 .panel.rack .note { font-size: 11px; color: var(--strdltn-warn); }
@@ -450,6 +464,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack-instrument .params-pane { width: 300px; }
 .rack-instrument .params-toolbar { display: none; }
 .rack-instrument .params { overflow-x: auto; overflow-y: hidden; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 56px; gap: 0 2px; padding: 0 2px; }
+.rack-instrument .panel.folded .body { padding-right: 4px; }
 
 /* MIDI button of a Rack: lit in the MIDI color when the part sends or takes MIDI. */
 .rack-midi.on { color: var(--strdltn-midi); border-color: var(--strdltn-midi); box-shadow: 0 0 4px var(--strdltn-midi); }

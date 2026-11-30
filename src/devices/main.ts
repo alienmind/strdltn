@@ -6,7 +6,7 @@
 // One frame in flight per panel (spike F1): the page answers each frame with `painted` once it is on the canvas, and
 // only then does the worklet send the next. In a Codespace that keeps the delay at one frame instead of seconds.
 import './devices.css';
-import type { DeviceParam, DeviceRequest, FromDevices, ToDevices, ViewDevice } from '../shared/devices.ts';
+import type { DeviceParam, DeviceRequest, FromDevices, PanelFold, ToDevices, ViewDevice } from '../shared/devices.ts';
 import {
 	filterDeviceParams,
 	formatVpSnippet,
@@ -34,15 +34,20 @@ const GROUP_TOOLBAR_THRESHOLD = 8;
 
 
 interface Saved {
-	/** Panels folded, by `<id>@<orbit>`: the same firmware on the same orbit stays folded in the next song or session. */
+	/** Panels folded to their knobs, by `<id>@<orbit>`: the same firmware on the same orbit stays folded in the next song or session. */
 	folded: string[];
+	/** Panels folded to a slice with their name, by `<id>@<orbit>`. */
+	sliced?: string[];
 	/** Rack cards folded to a slice, by `<part>/<card>`. */
 	cardsFolded?: string[];
 }
 const saved = (vscode.getState() as Saved | undefined) ?? { folded: [] };
 const folded = new Set(saved.folded);
+const sliced = new Set(saved.sliced ?? []);
 const cardsFolded = new Set(saved.cardsFolded ?? []);
-const keep = () => vscode.setState({ folded: [...folded], cardsFolded: [...cardsFolded] } satisfies Saved);
+const keep = () => vscode.setState({ folded: [...folded], sliced: [...sliced], cardsFolded: [...cardsFolded] } satisfies Saved);
+/** Where a panel's fold arrow has it now. */
+const foldOf = (key: string): PanelFold => (sliced.has(key) ? 'slice' : folded.has(key) ? 'knobs' : 'open');
 
 
 /** A firmware parameter's knob. While the hand holds it, a frame's value does not pull it back (`control.held`). */
@@ -120,7 +125,8 @@ function buildKnob(device: ViewDevice, param: DeviceParam): ParamKnob {
 			}),
 	});
 	const knob: ParamKnob = { param, control };
-	control.root.querySelector('.pname')?.setAttribute('title', param.id);
+	// The label is cut to its cell: the whole name and the id are in its tooltip.
+	control.root.querySelector('.pname')?.setAttribute('title', `${param.name || param.id} (${param.id})`);
 	return knob;
 }
 
@@ -149,13 +155,13 @@ document.addEventListener('visibilitychange', () => {
 	rack.visibility();
 });
 
-/** A panel's screen draws while it can be seen: not folded (folded shows only the knobs), not in a tab, the page shown, and not behind a maximized one. */
+/** A panel's screen draws while it can be seen: open (not its knobs only, not a slice), not in a tab, the page shown, and not behind a maximized one. */
 function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden) return false;
 	if (page.only) return page.only === key;
 	if (panel.root.closest('.panel.rack.folded')) return false;
-	if (page.out.includes(key) || folded.has(panel.device.key)) return false;
+	if (page.out.includes(key) || foldOf(panel.device.key) !== 'open') return false;
 	return !maximized || maximized === key;
 }
 
@@ -175,7 +181,8 @@ function place(): void {
 function refresh(): void {
 	place();
 	for (const [key, panel] of panels) {
-		panel.root.classList.toggle('folded', !page.only && folded.has(panel.device.key));
+		panel.root.classList.toggle('folded', !page.only && foldOf(panel.device.key) === 'knobs');
+		panel.root.classList.toggle('sliced', !page.only && foldOf(panel.device.key) === 'slice');
 		panel.root.classList.toggle('out', !page.only && page.out.includes(key));
 		panel.root.classList.toggle('max', maximized === key);
 		setDrawing(panel, visible(panel));
@@ -274,9 +281,10 @@ function build(device: ViewDevice): Panel {
 	root.title = `${device.id} on orbit ${device.orbit}, played by ${device.song}`;
 	const led = header(root, device.id.toUpperCase(), whereOf(device), device.color, {
 		fold: () => {
+			// The arrow goes open -> knobs only -> slice -> open.
 			if (page.out.includes(key)) page = { ...page, out: page.out.filter((k) => k !== key) };
-			else if (folded.has(device.key)) folded.delete(device.key);
-			else folded.add(device.key);
+			else if (folded.delete(device.key)) sliced.add(device.key);
+			else if (!sliced.delete(device.key)) folded.add(device.key);
 			keep();
 			refresh();
 		},
@@ -418,6 +426,7 @@ function report(): void {
 		panels: [...panels.values()].map((p) => ({
 			key: p.device.key,
 			open: visible(p),
+			fold: foldOf(p.device.key),
 			frames: p.frames,
 			where: `${p.root.closest('.panel.rack') ? 'rack: ' : ''}${p.root.querySelector(':scope > header > .where')?.textContent ?? ''}`,
 			color: p.root.style.getPropertyValue('--track-color') || undefined,

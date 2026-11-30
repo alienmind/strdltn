@@ -305,6 +305,11 @@ Comments say what the code cannot: the constraint, the trap, the thing that was 
 and cost a day. Not what the next line does. They may be as long as the mechanism needs.
 State the point and stop.
 
+No history in comments: no dates, no "the maintainer asked", no "decided on", no "step N of
+the redesign", no "until X it was Y". A comment explains the code as it is. Who decided
+what and when goes in the docs (`doc/TODO.md`, `doc/ARCHITECTURE.md`, the drawer) and in
+git history.
+
 ### Commit messages
 
 ONE LINE. `type: what changed`, stated plainly. No body. No scope suffix by default.

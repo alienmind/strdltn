@@ -35,6 +35,7 @@ import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMast
 import { foldParts, partBlocksExtension } from './partFold';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
+import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
@@ -124,19 +125,12 @@ function readFirmwareStore(firmware: string): Promise<Record<string, Uint8Array>
 	});
 }
 
-window.addEventListener('error', (event) => log('error', `${event.message} (${event.filename}:${event.lineno})`));
-window.addEventListener('unhandledrejection', (event) => log('error', `unhandled rejection: ${event.reason?.message ?? event.reason}`));
-// Upstream reports everything (sample loading, eval errors) through this event.
-document.addEventListener('strudel.log', (event) => {
-	const { message, type } = (event as CustomEvent).detail ?? {};
-	log(type === 'error' ? 'error' : type === 'warning' ? 'warn' : 'info', String(message));
-});
-
+captureErrors(log);
 initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);

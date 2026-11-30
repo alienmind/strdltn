@@ -389,8 +389,16 @@ export class Session {
 	}
 
 	play(): void {
-		if (this.ready) this.post({ type: 'play' });
-		else this.playWhenReady = true;
+		if (this.ready) return this.post({ type: 'play' });
+		// A page that never loads takes every Play here and stays silent: the line is the trace of that.
+		this.host.output.appendLine(`[${this.mode}] play waits for the page to load`);
+		this.playWhenReady = true;
+	}
+
+	/** Asks the page for its diagnostics lines, which come back through its log (src/webview/diagnose.ts). */
+	diagnose(): boolean {
+		if (this.ready) this.post({ type: 'diagnose' });
+		return this.ready;
 	}
 
 	stop(): void {
@@ -429,6 +437,11 @@ export class Session {
 					token.onCancellationRequested(() => this.stop());
 				}),
 		);
+	}
+
+	private logLine(line: string): void {
+		this.logs.push(line);
+		this.host.output.appendLine(line);
 	}
 
 	private post(message: ToWebview): void {
@@ -590,8 +603,7 @@ export class Session {
 				break;
 			case 'audioError':
 				// In the log too: the notification alone left no trace for the Output channel or the test.
-				this.logs.push(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
-				this.host.output.appendLine(this.logs[this.logs.length - 1]);
+				this.logLine(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
 				if (message.kind === 'render') {
 					this.rendering = false;
 					this.renderDone?.();
@@ -600,12 +612,9 @@ export class Session {
 				this.host.onState(this);
 				void vscode.window.showErrorMessage(`strdltn: ${message.kind === 'render' ? 'the render' : 'the recording'} failed: ${message.message}`);
 				break;
-			case 'log': {
-				const line = `[${this.mode}] ${message.level}: ${message.message}`;
-				this.logs.push(line);
-				this.host.output.appendLine(line);
+			case 'log':
+				this.logLine(`[${this.mode}] ${message.level}: ${message.message}`);
 				break;
-			}
 		}
 	}
 

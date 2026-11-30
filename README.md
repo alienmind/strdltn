@@ -26,7 +26,8 @@ features that you would expect of a DAW, but that play nice with the code on scr
 > [strudel.cc](https://strudel.cc) and its source at
 > [codeberg.org/uzu/strudel](https://codeberg.org/uzu/strudel). Please report problems with
 > this extension [here](https://github.com/alienmind/strdltn/issues), not to the Strudel
-> project.
+> project. Run "strdltn: Diagnostics" from the command palette with the song open and paste
+> what it copies into the issue: it names your editor, system and the song's audio state.
 
 You can either use the specialized panels OR keep writing code OR a mix of both. Some of the features (more underway!):
 

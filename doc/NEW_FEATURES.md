@@ -341,47 +341,13 @@ Left:
 - The piano roll in a short bottom panel has few rows; maximizing the panel was not used because it hides the editor
   and slows the engine page's timers (measured in step 1's probes).
 
-### Step 3: Arrangement and Session as two tabs
+### Step 3: Arrangement and Session as two tabs (built)
 
-1. **Two views.** `package.json`: a new view container `strdltn-session` with view `strdltn.session`, name
-   `strdltn::Session`, the same `when` as the others. Remove the command `strdltn.arrangement.toggleMode`, its two
-   menu entries and the Session button of the Arrangement toolbar (`src/arrangement/main.ts:123`).
-   Add `strdltn.session` to whatever lists the panel views (`strdltn.showPanels`, `strdltn.panels.autoHide`, README).
-2. **Page split.** Move `drawSession()`, `tickSession()`, `sessionLoop()`, `moveFocus()` and the grid's CSS into
-   `src/session/main.ts` and `src/session/session.css`. What both pages need (`readColors`, `roundRect`, the clip
-   sampling model) goes to `src/shared/` or a small `src/arrangement/common.ts`. Add the bundle to
-   `scripts/build.mjs`.
-3. **Host split.** One class that feeds both pages is simpler than two: `ArrangementView` keeps the model and gets a
-   second `WebviewViewProvider` face for the Session page. `mode` and its `workspaceState` key go. `actions.want()`
-   is true while either view is visible. API: `arrangementShow(mode)` stays for the test and focuses the right view.
-4. **One clip.** New behavior, the part that needs care.
-   - A click on a filled cell (part P, section S): P plays section S from the next bar line, the other parts go on. A
-     click on the cell that plays: P stops at the next bar line. A scene button launches the row as today and clears
-     every per-part state. An empty cell of a part that plays: stops it (Live's stop button).
-   - Engine (`src/webview/main.ts`): keep `clipState: Map<chain, { at: number; to?: number }>` (`to` undefined means
-     stopped). It can only work when the song has per-part patterns (`chainPatterns.size > 0`, a song of `$name:`
-     parts). The scene launch wraps the scheduler's one pattern. A clip launch must wrap ONE part: build the stack
-     the scheduler plays from the wrapped parts, the same `queryArc` trick as `jumpPattern()` per part (`before` from
-     the part as it was, `after` from `part.early(to - at)` or silence).
-     To find out first, as a spike: where the scheduler's pattern is put together from the `$name:` parts, and
-     whether replacing it with a stack of wrapped parts keeps mute, solo, the meters and the level reports right
-     (they read `chainPatterns`). If it cannot be done cleanly, record why in the drawer and stop the step here.
-   - A section of S bars loops in the cell: `to` is the section's start and the part wraps at its length
-     (`inner.early(offset)` of a pattern restricted to the section: `.ribbon(start, length)`. To check that `ribbon`
-     exists in @strudel/core 1.2.6). Without the loop the part would walk on into the next section, which is not
-     what a clip does.
-   - State is performance state, as automation playback is: nothing is written to the code. An evaluation keeps it
-     (the wrap is applied again after each evaluation). Stop clears it.
-   - Protocol: to the engine `{ type: 'launchClip'; chain: string; section?: number }`; from it
-     `{ type: 'clipJump'; chain; state: 'queued' | 'landed' | 'stopped'; section?; at }`. The grid shows a queued cell
-     blinking amber and a playing cell with the green bar, as scenes do.
-5. **Staying in the view.** Fixed in `4416544`: a song that starts no longer brings the Faders tab to the front while
-   the Arrangement or Devices tab is visible. Add `session.visible` to that test (`src/extension/extension.ts`, in
-   `onState`).
-6. Tests: unit tests for the per-part target math beside `launchTarget` in `src/shared/arrangement.ts`. Integration:
-   `steps.arrangement` gets a clip launch on `music/examples/12-video.strudel` and reads `clipJump`.
-7. Manual checks: rewrite A5 to A8 for the Session tab, add A9 (one clip starts on the bar, the others go on), A10 (the
-   same cell stops it), A11 (a scene clears them).
+Built on 2026-11-30: strdltn::Session is its own tab next to strdltn::Arrangement (one host class and one page script
+feed both), the mode switch is gone, and a cell launches its part alone from the next bar line (loop of that section,
+or stop), without writing the code. How it works: "Arrangement view" and "One clip" under "Quantized launch" in
+`doc/ARCHITECTURE.md`; checks A5 to A11. Left: a launch quantization chooser (always one bar now), a "back to the
+song" for one part without a scene launch, and clip launches recorded by Record Automation.
 
 ### Step 4: MIDI in the Rack, and mapping a controller
 

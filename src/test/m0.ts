@@ -674,6 +674,18 @@ export async function run(): Promise<void> {
 					playingScene: landedState?.playingScene,
 				};
 				await shot('session-landed');
+
+				// One cell: the first part loops scene 1 from the next bar, the others follow the song; the same cell stops
+				// it; a scene launch clears the launches (step 3 of the redesign of 2026-11-30).
+				api.arrangementMessage({ type: 'launchClip', chain: 0, section: 1 });
+				const launched = await until(() => api.arrangement().launches.some((l) => l.section === 1), 5000);
+				const launchedState = await api.arrangementShow('session');
+				await shot('session-clip');
+				api.arrangementMessage({ type: 'launchClip', chain: 0 });
+				const stopped = await until(() => api.arrangement().launches.some((l) => l.section === undefined), 5000);
+				api.arrangementMessage({ type: 'launch', section: 0 });
+				const cleared = await until(() => api.arrangement().launches.length === 0, 5000);
+				results.clipLaunch = { launched, stopped, cleared, launches: api.arrangement().launches, healthy: launchedState?.mode === 'session' };
 				await api.arrangementShow('arrangement');
 			} catch (error) {
 				results.error = String(error);

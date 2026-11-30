@@ -23,7 +23,7 @@ Everything up to 0.6.0 passed on 2026-11-29.
 | A4 | Click M, then S, on a lane header | The label in the code gets `_` or `S` as with the Faders view, the part is heard muted or alone at once, its clips dim (M) |
 | A5 | Click Session in the toolbar (or the layout button in the view's title) | A grid: parts as columns, sections as rows, filled cells in the track colors; the section that plays has a green bar on its scene button and progress bars in its cells |
 | A6 | While playing, click the scene button of DROP | It blinks amber with a bars.beats countdown, then the song jumps to DROP exactly on the next bar line (no cut beat) and DROP turns green |
-| A7 | Stop, then click a scene button | The song starts and goes straight to that section |
+| A7 | Stop, then click a scene button | The song starts and goes straight to that section; the Arrangement tab stays in front (the Faders tab does not take its place) |
 | A8 | Switch to another song tab, then back; switch the theme to a light one | The view follows the song in front and keeps its mode; text on light track colors stays readable |
 | P1 | New song `zz.strudel` with `$lead: note("c3 e3 g3 b3").s("sawtooth")` and `$drums: s("bd*4, ~ sd ~ sd")`, open it in the Strudel editor | A fourth button after M / S / C on both part lines: three little notes on `$lead`, a pad grid on `$drums`; no button on a line like `$pad: s("sawtooth")` |
 | P2 | Ctrl+Enter, then click the notes button of `$lead` | A tab `strdltn::Clip $lead` opens beside the song: keys on the left, one bar, the four notes in the part's color, a velocity stem under each, the green playhead moving |

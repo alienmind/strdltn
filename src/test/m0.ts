@@ -8,6 +8,7 @@ import type { StrdltnApi } from '../extension/extension';
 import { diffText } from '../shared/protocol';
 import { readSmf } from '../shared/smf';
 import { setEuclid, toggleStep } from '../shared/steps';
+import type { ClipGesture } from '../shared/clipEdit';
 import { STAGES } from '../shared/levels';
 
 const EDITOR = 'strdltn.editor';
@@ -778,6 +779,62 @@ export async function run(): Promise<void> {
 				results.error = String(error);
 			} finally {
 				api.clipCloseAll();
+				await vscode.commands.executeCommand('strdltn.stop');
+				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
+				await vscode.window.tabGroups.close(open, true);
+				await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
+				await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+				await sleep(800);
+				await vscode.commands.executeCommand('strdltn.play');
+				await sleep(2000);
+			}
+			save();
+		}
+
+		// 2a3h2. Several clips per part (step 5 of the redesign): a plain part turned into clip form by its first gesture in
+		// the Arrangement, a run moved, a clip added with no run and launched from the Session. We record the line after each
+		// write, the runs the view draws, the launch, and that the song still plays without an error.
+		{
+			const results: Record<string, unknown> = {};
+			steps.partClips = results;
+			const file = vscode.Uri.joinPath(folder, 'zz-part-clips.strudel');
+			const song = ['setcpm(120/4)', '// @length 8', '$bass: note("c2 eb2 g2 bb2").s("sawtooth").lpf(800).gain(.5)', '$drums: s("bd*4, hh*8")', ''].join('\n');
+			const text = async () => (await textLf(file)).split('\n').filter((line) => /^(const BASS|\$bass)/.test(line));
+			const healthy = () => {
+				const s = session('editor', file);
+				return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
+			};
+			const gesture = async (gesture: ClipGesture) => {
+				api.arrangementMessage({ type: 'clipEdit', chain: 0, gesture });
+				await sleep(1500);
+				return text();
+			};
+			try {
+				await vscode.commands.executeCommand('strdltn.stop');
+				await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
+				await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+				await until(() => has('editor', file, 'local samples'), 30000);
+				await vscode.commands.executeCommand('strdltn.play');
+				await until(() => !!session('editor', file)?.started, 20000);
+				await api.arrangementShow('arrangement');
+				await sleep(1500);
+				results.converted = await gesture({ op: 'delete', start: 4, bars: 4 });
+				results.moved = await gesture({ op: 'move', start: 0, bars: 4, to: 2 });
+				results.added = await gesture({ op: 'add', text: 'g2 bb2 c3 bb2' });
+				results.lane = api.arrangement().lanes.find((lane) => lane.chain === '$bass');
+				results.afterEdits = healthy();
+				await shot('arrangement-clips');
+				results.session = await api.arrangementShow('session');
+				api.arrangementMessage({ type: 'launchClip', chain: 0, clip: 'B' });
+				results.launched = await until(() => api.arrangement().launches.some((l) => l.clip === 'B'), 8000);
+				await sleep(2000);
+				results.launches = api.arrangement().launches;
+				results.bassLevel = api.mixer().meterPeaks['$bass'];
+				results.afterLaunch = healthy();
+				await shot('session-clips');
+			} catch (error) {
+				results.error = String(error);
+			} finally {
 				await vscode.commands.executeCommand('strdltn.stop');
 				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
 				await vscode.window.tabGroups.close(open, true);

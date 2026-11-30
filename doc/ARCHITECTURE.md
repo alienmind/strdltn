@@ -605,6 +605,20 @@ and sends them on `ready`. A floating tab is not restored after a reload of the 
 (no serializer): the Mixer comes back docked. The stage is to follow the same way after
 phase 6 (`doc/NEW_FEATURES.md` section 11).
 
+The Devices view floats and docks the same way, through its own `Place` (`DevicesView.place`, tab type
+`strdltn.devicesTab`, context key `strdltn.devicesFloating`, commands `strdltn.devices.float` and
+`strdltn.devices.dock`). `DevicesView` is a `Surface` too: `attach` opens a page, and its disposable closes it, which
+stops the copies that page drew and tells the Rack its page is gone; the new page asks for the list, the Racks, the
+clip editor and the frames again on `ready`. Two things differ from the Mixer. The tab opens beside the active editor
+and stays in the main window, so the user drags it into any split (beside or under the song or the Faders tab); the
+Mixer's float goes on to a window of its own. And the tab's page is not kept while hidden (`retain: false`), as the
+docked view's is not: a hidden page draws nothing, and the page comes back on `ready`. A device taken out into its
+own tab (`strdltn.deviceTab`) is not part of this: it stays where it is. Checked on 2026-11-30 with a muted probe of
+`11-fm1-synths.strudel` (without its solo, see "Parts that have not played" under Devices): docked, floated, docked by
+the tab's button, floated by the command and closed, each time the four panels (OBERVAVE on orbits 2, 3, 5, S1VAVE on
+4) drew in the new page, the Devices tab of the panel was gone while the tab was open, and the floating tab was the
+only one. Test API: `devicesPlace('float' | 'dock')`.
+
 **The model.** `readChains` in `src/shared/chains.ts` parses the song with acorn 8.19.0,
 the version and the options upstream's transpiler uses (`ecmaVersion: 2022`,
 `allowAwaitOutsideFunction`). A chain is a top level labeled statement (`$kick: ...`,
@@ -1638,6 +1652,15 @@ development host with clicks sent through DevTools, from screenshots: one panel 
 whole screen while the view's panel says "in a tab" and the other panels keep drawing. The integration
 test records the copies, the frames that reached the view and a picture while `07-vibefm1-obervave.strudel` plays
 (`steps.devices`, `tmp/shots/devices.png`). Not checked: a Codespace.
+
+**Parts that have not played.** A copy starts with the first note its part sends (`instanceFor` in `trigger` and in
+`routeMidi`), and the engine reports only the copies that run. So a firmware part that is muted, soloed out (`S$` on
+another part), silent so far, or never reached by the arrangement has no copy and no panel, in the row or in its Rack.
+Every copy of the same firmware on another orbit and every other firmware is reported: measured on 2026-11-30 with a
+muted probe of `11-fm1-synths.strudel`. As written with `S$acid`, one copy (`obervave@3`, acid); with the solo taken
+out, four (`obervave@2` bassline, `obervave@3` acid, `obervave@5` pad, `s1vave@4` stab), each with its panel drawing.
+Starting a copy for a part that does not play would cost the CPU of a running firmware for nothing; a panel for such
+a part (greyed, "not playing") is not built.
 
 ### Rack
 

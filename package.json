@@ -266,6 +266,16 @@
 				"icon": "$(layout-panel)"
 			},
 			{
+				"command": "strdltn.devices.float",
+				"title": "strdltn: Float the Devices view in an editor tab",
+				"icon": "$(window)"
+			},
+			{
+				"command": "strdltn.devices.dock",
+				"title": "strdltn: Dock the Devices view in the panel",
+				"icon": "$(layout-panel)"
+			},
+			{
 				"command": "strdltn.view.strudel",
 				"title": "strdltn: Strudel editor",
 				"icon": {
@@ -444,6 +454,11 @@
 					"group": "navigation@1"
 				},
 				{
+					"command": "strdltn.devices.dock",
+					"when": "activeWebviewPanelId == strdltn.devicesTab",
+					"group": "navigation@1"
+				},
+				{
 					"command": "strdltn.renderMidi",
 					"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/",
 					"group": "navigation@15"
@@ -478,6 +493,11 @@
 				{
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
+					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.devices.float",
+					"when": "view == strdltn.devices",
 					"group": "navigation@1"
 				},
 				{
@@ -874,7 +894,7 @@
 					"id": "strdltn.devices",
 					"name": "strdltn::Devices",
 					"type": "webview",
-					"when": "strdltn.showPanels"
+					"when": "!strdltn.devicesFloating && strdltn.showPanels"
 				}
 			],
 			"strdltn-visuals": [

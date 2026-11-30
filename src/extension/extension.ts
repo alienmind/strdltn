@@ -560,7 +560,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.window.registerWebviewViewProvider('strdltn.browser', browser.provider('library'), { webviewOptions: { retainContextWhenHidden: true } }),
 		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
 		vscode.window.registerWebviewViewProvider('strdltn.mixer', mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
-		vscode.window.registerWebviewViewProvider('strdltn.devices', devices),
+		vscode.window.registerWebviewViewProvider('strdltn.devices', devices.place),
 		// Not kept while hidden: the host holds the mode and the sampling, and a new page gets them on `ready`.
 		vscode.commands.registerCommand('strdltn.automation.record', () => automation.setArmed(!automation.armed)),
 		vscode.commands.registerCommand('strdltn.automation.reenable', () => {

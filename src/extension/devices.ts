@@ -5,7 +5,7 @@ import { lf, lineColumn } from '../shared/sync';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
 import type { Session } from './session';
-import { setPage } from './surface';
+import { Place, setPage, type Surface } from './surface';
 import { ClipSlot } from './clipSlot';
 
 /** A page of the Devices bundle: the view in the bottom panel, or a tab with one device taken out (`only`). */
@@ -13,18 +13,19 @@ interface Page {
 	webview: vscode.Webview;
 	only?: string;
 	panel?: vscode.WebviewPanel;
+	listener?: vscode.Disposable;
 }
 
 /**
- * The Devices view in the bottom panel: one panel per firmware copy that plays, with its display, its knobs and its
- * buttons. The copies run in the engines (one per open song); this class keeps the list per engine and routes
- * frames to the page that shows a copy and requests back to the engine that runs it. See "Devices" in
- * doc/ARCHITECTURE.md.
+ * The Devices view in the bottom panel, or floating in an editor tab: one panel per firmware copy that plays, with its
+ * display, its knobs and its buttons. The copies run in the engines (one per open song); this class keeps the list per
+ * engine and routes frames to the page that shows a copy and requests back to the engine that runs it. See "Devices"
+ * and "Dock and float" in doc/ARCHITECTURE.md.
  *
  * A copy draws for one page at a time: the one that asked last (`owner`). Frames go only there, so one frame stays in
  * flight per copy (spike F1), whether the panel is in the view or taken out into a tab.
  */
-export class DevicesView implements vscode.WebviewViewProvider {
+export class DevicesView implements Surface {
 	private readonly pages = new Set<Page>();
 	private readonly lists = new Map<Session, DeviceInfo[]>();
 	private readonly ids = new Map<Session, string>();
@@ -40,11 +41,16 @@ export class DevicesView implements vscode.WebviewViewProvider {
 	lastSlider?: { name: string; line: string } | { error: string };
 	/** The Rack of the selected part, drawn in the view's page (not in a device's tab). */
 	private rack?: RackHost;
+	/**
+	 * Where the view's page is shown: docked in the bottom panel, or floating in an editor tab the user can drag into
+	 * any split. The page is not kept while hidden, as docked: a hidden page draws nothing.
+	 */
+	readonly place = new Place(this, { viewId: 'strdltn.devices', tabType: 'strdltn.devicesTab', title: 'strdltn::Devices', contextKey: 'strdltn.devicesFloating', retain: false, column: vscode.ViewColumn.Beside });
 	/** The clip editor drawn over the Racks. */
 	readonly clip = new ClipSlot(
 		(message) => this.postView(message),
 		() => this.visible,
-		() => void vscode.commands.executeCommand('strdltn.devices.focus'),
+		() => void (this.place.floating ? this.place.reveal() : vscode.commands.executeCommand('strdltn.devices.focus')),
 	);
 
 	setRack(rack: RackHost): void {
@@ -67,6 +73,8 @@ export class DevicesView implements vscode.WebviewViewProvider {
 		// renamed or recolored while its firmware plays sends no new list, so the header kept the old
 		// name: the list goes again a moment after the song's text changes.
 		context.subscriptions.push(
+			vscode.commands.registerCommand('strdltn.devices.float', () => this.place.float(false)),
+			vscode.commands.registerCommand('strdltn.devices.dock', () => this.place.dock()),
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (!event.contentChanges.length || ![...this.lists.keys()].some((session) => session.document === event.document)) return;
 				clearTimeout(this.textTimer);
@@ -77,20 +85,15 @@ export class DevicesView implements vscode.WebviewViewProvider {
 
 	private textTimer?: ReturnType<typeof setTimeout>;
 
-	private view?: vscode.WebviewView;
-
-	/** True while the view's tab is in front in the panel. */
+	/** True while the view's page can be seen: its tab in front in the panel, or its floating tab. */
 	get visible(): boolean {
-		return this.view?.visible ?? false;
+		return this.place.visible;
 	}
 
-	resolveWebviewView(view: vscode.WebviewView): void {
-		this.view = view;
-		const page = this.open(view.webview);
-		view.onDidDispose(() => {
-			if (this.view === view) this.view = undefined;
-			this.close(page);
-		});
+	/** Gives the view a page, docked or floating (see `Place`). The page asks for everything again on `ready`. */
+	attach(webview: vscode.Webview): vscode.Disposable {
+		const page = this.open(webview);
+		return new vscode.Disposable(() => this.close(page));
 	}
 
 	/** An engine reported its copies. */
@@ -167,12 +170,13 @@ export class DevicesView implements vscode.WebviewViewProvider {
 		const page: Page = { webview, only, panel };
 		this.pages.add(page);
 		setPage(this.context, webview, 'devices');
-		webview.onDidReceiveMessage((message: FromDevices) => this.handle(page, message));
+		page.listener = webview.onDidReceiveMessage((message: FromDevices) => this.handle(page, message));
 		return page;
 	}
 
 	private close(page: Page): void {
-		this.pages.delete(page);
+		page.listener?.dispose();
+		if (!this.pages.delete(page)) return;
 		if (![...this.pages].some((p) => !p.only)) this.rack?.pageGone();
 		for (const [id, owner] of this.owner) {
 			if (owner !== page) continue;

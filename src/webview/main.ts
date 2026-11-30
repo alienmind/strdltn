@@ -26,6 +26,7 @@ import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onCont
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
 import { readChains } from '../shared/chains';
+import { spectrumBins } from '../shared/filterCurve';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
@@ -261,6 +262,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'tutorialVerify':
 			void verifyFromPage();
 			break;
+		case 'spectrum':
+			setSpectrum(message.chain);
+			break;
 		case 'activity':
 			activityWanted = message.on;
 			if (activityWanted && activityStale && chainPatterns.size + (mirror?.repl?.scheduler?.pattern ? 1 : 0) > 0) sampleActivitySoon();
@@ -422,6 +426,23 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 					if (transaction.docChanged && !transaction.annotation(fromHost)) sync.local(transaction.changes);
 				}
 				pushChanges();
+			}),
+		),
+	});
+	// The Rack of the Devices view follows the part under the cursor. Sent once the cursor rests, not on every key.
+	let caretTimer: ReturnType<typeof setTimeout> | undefined;
+	let caretSent = -1;
+	mirror.editor.dispatch({
+		effects: StateEffect.appendConfig.of(
+			EditorView.updateListener.of((update) => {
+				if (!update.selectionSet || mode !== 'editor') return;
+				clearTimeout(caretTimer);
+				caretTimer = setTimeout(() => {
+					const head = mirror.editor.state.selection.main.head;
+					if (head === caretSent) return;
+					caretSent = head;
+					post({ type: 'caret', offset: head });
+				}, 200);
 			}),
 		),
 	});
@@ -2305,6 +2326,37 @@ function readMeters(): Map<string, [number | null, number | null]> {
 		out.set('@master', [readPeak(masterMeter.left), readPeak(masterMeter.right)]);
 	}
 	return out;
+}
+
+// ---- the Rack's spectrum ------------------------------------------------------------------
+//
+// The filter curve of the Rack draws the selected part's spectrum under it. It reads the two analysers of that part's
+// meter (fftSize 2048, so 1024 bins), the louder of the two per bin, cut into 64 log bands: no new node in the graph.
+// Only while the curve is shown, about 20 times a second, so about 1.3 KB a second goes to the host.
+
+let spectrumChain: string | undefined;
+let spectrumTimer: ReturnType<typeof setInterval> | undefined;
+const SPECTRUM_LEFT = new Uint8Array(1024);
+const SPECTRUM_RIGHT = new Uint8Array(1024);
+
+function setSpectrum(chain: string | undefined): void {
+	spectrumChain = chain;
+	clearInterval(spectrumTimer);
+	spectrumTimer = undefined;
+	if (chain === undefined) return;
+	spectrumTimer = setInterval(() => {
+		const context = strudelWebaudio.getAudioContext();
+		const meter = spectrumChain === undefined ? undefined : meters.get(spectrumChain);
+		let bins: number[];
+		if (!meter || meter.context !== context) bins = new Array(64).fill(0);
+		else {
+			meter.left.getByteFrequencyData(SPECTRUM_LEFT);
+			meter.right.getByteFrequencyData(SPECTRUM_RIGHT);
+			for (let i = 0; i < SPECTRUM_LEFT.length; i++) if (SPECTRUM_RIGHT[i] > SPECTRUM_LEFT[i]) SPECTRUM_LEFT[i] = SPECTRUM_RIGHT[i];
+			bins = spectrumBins(SPECTRUM_LEFT, context.sampleRate);
+		}
+		post({ type: 'spectrum', chain, bins });
+	}, 50);
 }
 
 /** For the firmware host: the input of a chain's meter, where a firmware's node joins in too. */

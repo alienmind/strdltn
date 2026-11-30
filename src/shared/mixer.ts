@@ -34,6 +34,8 @@ export type ToMixer =
 	| { type: 'clock'; clock?: ClockSnapshot }
 	/** Switches the view, as a click on ALL, CHAINS or MIDI. For the integration test. */
 	| { type: 'view'; view: MixerViewMode }
+	/** Unfolds stack groups by part name (and members as `<part>/<member index>`), folds the others. For the integration test. */
+	| { type: 'groups'; open: string[] }
 	/** Folds and unfolds strips by name, as a click would. For the integration test. */
 	| { type: 'show'; unfold: string[] }
 	/** The waves of the song's inline scopes. The page draws each under the strip it is in. */
@@ -59,6 +61,8 @@ export type FromMixer =
 	| { type: 'duck'; from: number; to: number; move?: number }
 	/** A cable pulled off its strip and dropped on nothing. */
 	| { type: 'unduck'; from: number; orbit: number }
+	/** M or S of a member of a `stack(...)` (`StackMember.index`): the host writes or takes off `.hush()`. */
+	| { type: 'member'; member: number; button: 'mute' | 'solo' }
 	/** M or S of a chain clicked: the host flips `_` or `S` in its label. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' | 'gain' | 'scope' }
 	/** Sets or clears `// @color <name>` above chain `chain`. */
@@ -97,6 +101,8 @@ export type FromMixer =
 			snapshotsFilled?: number;
 			/** LFO chips drawn on the strips. */
 			lfos?: number;
+			/** The stack groups drawn: the part, unfolded or not, and the member strips inside with their M and S. */
+			groups?: { name: string; open: boolean; members: { name: string; muted: boolean; mutable: boolean; open: boolean; faders: number; cables: number }[] }[];
 	  }
 	/** A purple cable from the midi jack of `chain` dropped on a device strip. */
 	| { type: 'midiRoute'; chain: number; port: string; channel: number }

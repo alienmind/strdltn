@@ -546,3 +546,32 @@ table.mappings tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
 .strips.view-midi .strip:not(.device) footer .jack:not(.midi),
 .strips.view-midi .strip:not(.device) footer .note { display: none; }
 .strips.view-midi .strip.open { width: var(--strip); }
+
+/* A part made of stack(...) (#6b), as a group track: the part's strip and, unfolded, a strip per member inside the
+   group's border, in the part's color. A nested stack is a group inside the group. */
+.group {
+	display: flex;
+	align-items: stretch;
+	gap: 4px;
+	padding: 2px;
+	border: 1px solid color-mix(in srgb, var(--track-color, #3794ff) 45%, transparent);
+	border-radius: 7px;
+	background: color-mix(in srgb, var(--track-color, #3794ff) 5%, transparent);
+}
+.group.nested { border-style: dashed; padding: 2px; }
+.group-members { display: flex; align-items: stretch; gap: 4px; }
+.group-toggle {
+	margin: 0 5px 3px;
+	padding: 1px 4px;
+	border-radius: 3px;
+	font-size: 10px;
+	color: var(--vscode-descriptionForeground);
+	background: rgba(128, 128, 128, .12);
+	text-align: left;
+	white-space: nowrap;
+}
+.group-toggle:hover { color: var(--vscode-foreground); background: rgba(128, 128, 128, .22); }
+.strip.member { width: calc(var(--strip) - 8px); }
+.strip.member.open { width: auto; }
+.strip.member .member-bar { height: 3px; opacity: .7; cursor: default; }
+.member-empty { align-self: center; font-size: 10px; color: var(--vscode-descriptionForeground); }

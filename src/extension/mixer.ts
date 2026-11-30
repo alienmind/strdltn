@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
+import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, tempoEdit, unduckEdits } from '../shared/chains';
 import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
 import { sliderKeys } from '../shared/automation';
@@ -361,6 +361,8 @@ export class MixerView implements Surface {
 			}
 			case 'toggle':
 				return void this.toggle(message.chain, message.button);
+			case 'member':
+				return void this.toggleMember(message.member, message.button);
 			case 'setColor': {
 				if (!this.document) return;
 				const text = lf(this.document.getText());
@@ -454,6 +456,34 @@ export class MixerView implements Surface {
 		if (!document) return;
 		const text = lf(document.getText());
 		await this.write(document, text, button === 'gain' ? gainEdit(text, chain) : button === 'scope' ? scopeEdit(text, chain) : labelEdit(text, chain, button));
+	}
+
+	/** M or S of a member of a stack: `.hush()` on it, or on the other members (`memberToggleEdits`). One undo step. */
+	async toggleMember(member: number, button: 'mute' | 'solo'): Promise<void> {
+		const document = this.document;
+		if (!document) return;
+		const text = lf(document.getText());
+		await this.writeAll(document, text, memberToggleEdits(text, member, button));
+	}
+
+	/** The stack groups of the song in front and what the page drew of them. For the integration test. */
+	stacksState(): { stacks: MixerModel['stacks']; members: (MixerModel['members'][number] & { text: string })[]; page?: Extract<FromMixer, { type: 'state' }>['groups'] } {
+		const text = this.document ? lf(this.document.getText()) : '';
+		return {
+			stacks: this.model?.stacks ?? [],
+			members: (this.model?.members ?? []).map((m) => ({ ...m, text: text.slice(m.from, m.to) })),
+			page: this.lastState?.groups,
+		};
+	}
+
+	/** Unfolds the named groups and waits for the page to report them. For the integration test. */
+	async showGroups(open: string[]): Promise<void> {
+		this.lastState = undefined;
+		for (let i = 0; i < 20; i++) {
+			this.post({ type: 'groups', open });
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			if (this.lastState) break;
+		}
 	}
 
 	/** Puts the cursor of the editor on a chain, as a click on its name does. For the integration test. */

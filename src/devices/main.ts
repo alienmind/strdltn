@@ -14,6 +14,8 @@ import {
 	type ParamGroupId,
 	paramGroups,
 } from '../shared/deviceParams.ts';
+import { drawKnob, knobSvg } from './knobs.ts';
+import { RackPanel } from './rack.ts';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
 const vscode = acquireVsCodeApi();
@@ -30,12 +32,6 @@ const VE_DATA = 6;
 /** Above this parameter count, show the search bar and OSC/FLT/ENV/FX group pills. */
 const GROUP_TOOLBAR_THRESHOLD = 8;
 
-/** Rotary knob SVG arc geometry: 270 deg sweep from 135 deg (7:30) to 405 deg (4:30). */
-const KNOB_CX = 22;
-const KNOB_CY = 22;
-const KNOB_R = 17;
-const START_DEG = 135;
-const SWEEP_DEG = 270;
 
 interface Saved {
 	/** Panels folded, by `<id>@<orbit>`: the same firmware on the same orbit stays folded in the next song or session. */
@@ -52,11 +48,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 	return node;
 };
 
-const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) => {
-	const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-	return node;
-};
 
 interface Knob {
 	cell: HTMLElement;
@@ -84,6 +75,9 @@ interface Panel {
 const app = document.getElementById('app')!;
 const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with s("vibefm1:<id>") shows its device here while it plays.'));
 const row = app.appendChild(el('div', 'panels'));
+// The Rack sits first in the row, before the firmware panels: the part's whole chain, of which a firmware is one device.
+const rack = new RackPanel(post, () => report());
+row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
 let devices: ViewDevice[] = [];
@@ -137,44 +131,14 @@ function openKnobMenu(event: MouseEvent, knob: Knob, device: { engine: string; k
 	activeMenu = menu;
 }
 
-// ---- SVG rotary arc math ----------------------------------------------------------------
-
-function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
-	const rad = (deg * Math.PI) / 180;
-	return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
-}
-
-function arcPath(startDeg: number, endDeg: number): string {
-	const span = endDeg - startDeg;
-	if (Math.abs(span) < 0.5) return '';
-	const from = span >= 0 ? startDeg : endDeg;
-	const to = span >= 0 ? endDeg : startDeg;
-	const [x1, y1] = polar(KNOB_CX, KNOB_CY, KNOB_R, from);
-	const [x2, y2] = polar(KNOB_CX, KNOB_CY, KNOB_R, to);
-	const large = to - from > 180 ? 1 : 0;
-	return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${KNOB_R} ${KNOB_R} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-}
-
-const TRACK_ARC = arcPath(START_DEG, START_DEG + SWEEP_DEG);
-
 function updateKnobVisual(knob: Knob, value: number): void {
 	const { param } = knob;
 	const lo = Math.min(param.min, param.max);
 	const hi = Math.max(param.min, param.max);
 	const span = hi - lo || 1;
 	const norm = Math.max(0, Math.min(1, (value - lo) / span));
-	const angle = START_DEG + norm * SWEEP_DEG;
-
 	// Bipolar parameters (e.g. -1..1 pan/detune) sweep from 0 instead of min.
-	const originDeg = lo < 0 && hi > 0 ? START_DEG + ((0 - lo) / span) * SWEEP_DEG : START_DEG;
-	knob.arc.setAttribute('d', arcPath(originDeg, angle));
-
-	const [nx1, ny1] = polar(KNOB_CX, KNOB_CY, 5, angle);
-	const [nx2, ny2] = polar(KNOB_CX, KNOB_CY, 12.5, angle);
-	knob.needle.setAttribute('x1', nx1.toFixed(2));
-	knob.needle.setAttribute('y1', ny1.toFixed(2));
-	knob.needle.setAttribute('x2', nx2.toFixed(2));
-	knob.needle.setAttribute('y2', ny2.toFixed(2));
+	drawKnob(knob.arc, knob.needle, norm, lo < 0 && hi > 0 ? (0 - lo) / span : 0);
 	knob.valueEl.textContent = format(param, value);
 	knob.current = value;
 	knob.cell.setAttribute('aria-valuenow', String(value));
@@ -190,11 +154,7 @@ function buildKnob(device: ViewDevice, param: DeviceParam): Knob {
 	cell.title = `${param.name || param.id} (${param.id}) - Drag vertically, Shift+drag for fine, double-click to reset, right-click for code`;
 
 	const dial = cell.appendChild(el('div', 'knob-dial'));
-	const svg = svgEl('svg', { viewBox: '0 0 44 44', width: 42, height: 42, class: 'knob-svg' });
-	svg.appendChild(svgEl('path', { d: TRACK_ARC, class: 'knob-track' }));
-	const arc = svg.appendChild(svgEl('path', { d: '', class: 'knob-arc' }));
-	svg.appendChild(svgEl('circle', { cx: KNOB_CX, cy: KNOB_CY, r: 12.5, class: 'knob-cap' }));
-	const needle = svg.appendChild(svgEl('line', { class: 'knob-needle' }));
+	const { svg, arc, needle } = knobSvg();
 	dial.appendChild(svg);
 
 	const nameEl = cell.appendChild(el('span', 'pname', param.name || param.id));
@@ -294,10 +254,18 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		app.classList.toggle('tab', !!page.only);
 		show();
 	} else if (message.type === 'frame') paint(message);
+	else if (message.type === 'rack') {
+		rack.set(page.only ? undefined : message.rack);
+		empty.hidden = !!message.rack || devices.length > 0;
+	} else if (message.type === 'spectrum') rack.spectrum(message.bins);
+	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
 });
 
 // A hidden view stops the drawing; shown again, the open panels ask for frames again.
-document.addEventListener('visibilitychange', refresh);
+document.addEventListener('visibilitychange', () => {
+	refresh();
+	rack.visibility();
+});
 
 /** A panel's screen draws while it can be seen: not folded (folded shows only the knobs), not in a tab, the page shown, and not behind a maximized one. */
 function visible(panel: Panel): boolean {
@@ -342,7 +310,7 @@ function show(): void {
 		panels.set(key, panel);
 		row.appendChild(panel.root);
 	}
-	empty.hidden = list.length > 0;
+	empty.hidden = list.length > 0 || rack.shown();
 	refresh();
 }
 
@@ -578,6 +546,7 @@ function report(): void {
 			where: p.root.querySelector(':scope > header > .where')?.textContent ?? '',
 			color: p.root.style.getPropertyValue('--track-color') || undefined,
 		})),
+		rack: rack.state(),
 	});
 }
 

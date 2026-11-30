@@ -10,7 +10,7 @@ import { type ArrangementMode, type FromArrangement, type Lane, sectionAt, songB
 import { readArrangementSaved } from '../shared/arrangementSaved.ts';
 import type { AutomationView } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
-import { cellOf, gridRows } from '../shared/sessionColumn.ts';
+import { columnCells, isFilled, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
 import { SessionGrid } from './grid.ts';
 import { TimelinePane } from './pane.ts';
@@ -245,14 +245,8 @@ export class ArrangementPanel {
 	}
 }
 
-/** The filled cells of the Session grid: the sections a part plays in, and the clips of the parts in clip form. */
+/** The filled cells of the Session grid: what each part plays in each scene, and its clips that no scene plays. */
 function filledCells(sections: ArrangementSection[], lanes: Lane[]): number {
-	let count = 0;
-	for (let row = 0; row < gridRows(sections, lanes); row++) {
-		for (const lane of lanes) {
-			const cell = cellOf(lane, sections, row);
-			if (cell.kind === 'clip' || cell.kind === 'code' || (cell.kind === 'section' && cell.filled)) count++;
-		}
-	}
-	return count;
+	const rows = sessionRows(sections, lanes);
+	return lanes.reduce((sum, lane) => sum + columnCells(lane, sections, rows).filter(isFilled).length, 0);
 }

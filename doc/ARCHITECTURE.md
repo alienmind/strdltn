@@ -1879,7 +1879,8 @@ tells each page its layout (`mode`). The timeline's drawing is `src/arrangement/
   42% opacity. The playhead follows the song clock. An overview strip at the bottom shows the whole song with the part
   in view outlined; a click or drag there scrolls.
 - **Session**: a DOM grid, columns are parts, rows are sections (scenes), a launch button per scene on the right
-  (sticky). A filled cell is a part that plays in that section, in the track color. The scene that plays has a green
+  (sticky). A filled cell is what a part plays in that section, in the track color; a part in clip form adds rows below
+  the scenes for its clips that no section plays ("Clips of a part" below). The scene that plays has a green
   border and its cells a progress bar; a queued scene blinks amber (steady under `prefers-reduced-motion`) and counts
   down bars and beats until it lands.
 
@@ -2058,23 +2059,33 @@ one clip over the whole song. The timeline draws them with a lighter body under 
 nothing and says why in the toolbar. A double click goes to the code: in the song's viewport the popup of the part's code
 without Edit notes; in the bottom panel the host's `openClip` sees `other` in `partForms` and reveals the part's first
 line (`revealOffset`) in place of the clip editor. The page's viewport then shows the code if it showed the Arrangement or
-the Session (`Viewport.goTo`, which every `select` message of the host goes through). In the Session a generated part's
-column has one striped cell "code" with a lock (`cellOf` kind `code`), lit while the song is inside one of its clips; a
-click says it is read-only, a double click goes to the code. Measured in a probe on 2026-11-30 on `music/demo.strudel`:
+the Session (`Viewport.goTo`, which every `select` message of the host goes through). In the Session a generated part has a striped cell
+"code" with a lock in each scene where one of its clips is (`cellOf` kind `code`), lit in the scene that plays; a click
+says it is read-only, a double click goes to the code. Measured in a probe on 2026-11-30 on `music/demo.strudel`:
 before play the acid lane showed bars 27 to 42 and 51 to 92; after play five clips, one per section from the VERSE and
 from the DROP to 2 bars into the OUTRO; a double click in the bottom panel opened no clip editor and put the cursor on
 `$acid:`.
 
-**The Session.** A part in clip form has one cell per key, in the order of its object (`src/shared/sessionColumn.ts`);
-the grid has as many rows as the most clips or the sections, whichever is more, and rows past the sections have no scene
-button. The cell that plays is the clip of the run under the song's position. A click launches the clip from the next
-bar line (performance state, not written): a clip with a run loops its first run of the song; a clip with no run plays
+**The Session.** As in Live, a row is a scene: row i is section i of `parseArrangement`, and a part's cell in it is what
+the part plays in that section (`src/shared/sessionGrid.ts`, `sessionRows` and `cellOf`). For a part in clip form that
+is the key of its run at the section's first bar (`sceneKey`); a run never splits a section when the sections come from
+the selectors, and a run over several sections shows its key in each of their rows, as a clip duplicated in Live's
+slots. A `~` run is an empty slot. The keys of a part that no section plays (`unusedKeys`) get rows below the scenes,
+one per key across all parts, with a disabled scene button named by the key; their cells launch as any other. A plain
+part keeps a cell per scene, filled where it plays; a generated part has a code cell (above). Before this a part in clip
+form had one cell per key in the order of its object, so the "Out" clips of a song were at different heights in each
+column and a scene launch lit a cell in another row per part. The scene that plays lights its row in every column
+(`columnState` in `src/shared/sessionColumn.ts`); a launch by hand lights the launched clip's cell, in the row that was
+clicked when the clip shows in several. A click launches the clip from the next bar line (performance state, not written): a clip with a run loops its first run of the song; a clip with no run plays
 from code of its own, the song's declarations and the part with its selector set to `"<KEY@1024>"` (`soloClipCode`),
 which the engine evaluates beside the song (`src/webview/clipLauncher.ts`, an `alt` segment of `src/shared/clipLaunch.ts`)
 and never writes. Measured in a probe on 2026-11-30: with the part's selector all `~` the part was silent, and after a
 launch of a clip with no run its meter showed -12 to -17 dB. Expected, not tested: a `slider()` in that code plays its
-written value, not where the slider is now. A double click on an empty cell adds an empty clip (a plain part turns into
-clip form); F2 or Ctrl+R on a clip renames it through an input box.
+written value, not where the slider is now. A double click on an empty cell in a scene's row adds an empty clip and plays it over
+that section (`draw` with the section's start and length, one edit), so it lands in that row; below the scenes it adds a
+clip with no run (`add`). A plain part turns into clip form either way. F2 or Ctrl+R on a clip renames it through an
+input box. Measured in a probe on 2026-11-30 on `music/demo.strudel` and `music/examples/12-video.strudel`: after a
+click on the scene OUTRO every lit cell, in the bottom panel and in the song's viewport, was on the OUTRO row.
 
 **The clip editors** take the clip too: `readClipSource(code, chain, clip)` gives the string of clip `clip`, or the
 first, so the piano roll, the step sequencer, MIDI recording and the generator cards edit one clip's string as they edit a

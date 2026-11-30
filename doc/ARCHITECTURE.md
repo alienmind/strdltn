@@ -727,49 +727,24 @@ acid, riser and pad on orbits 2 to 5. `src/shared/chains.test.ts` holds that tab
 
 ### MIDI routing
 
-Built for 0.7.0 step 5 (`DAW-5`). A switch at the left of the Faders view's toolbar, `[ ALL | CHAINS | MIDI ]`, starts
-on CHAINS and is kept in the webview state. CHAINS is the view as it was. MIDI shrinks each part to its name, its LED
-and a purple MIDI jack, hides the Master, the faders, M, S and the scope, and draws the device strips at the right. ALL
-is the full strips with the device strips after them, behind a thin purple line. The Macro bar hides in MIDI.
+The Faders view has no view switch and no MIDI strips: it is for levels. Which part plays which MIDI port and channel is
+to be set in the Devices view's Rack, on the part being made, as in Ableton Live (not built yet, `doc/NEW_FEATURES.md`
+section 13, step 4). The device strips with purple cables that 0.7.0 step 5 built in the Faders view are in the drawer
+of failed ideas.
 
-| Part | File | What |
-|---|---|---|
-| Pure logic | `src/shared/midiRoutes.ts` | `readMidiRoutes` (part, port, channel), `midiDevices`, `midiRouteEdits`, `unmidiEdits`, `retuneEdits`, `quotePort`. Tests in `midiRoutes.test.ts` |
-| Host | `src/extension/mixer.ts` | Reads the routes with the model, keeps the strips added in the session, counts the notes, writes the edits |
-| Bridge | `src/extension/midi.ts`, `onOut` | Every event a song sends, before the worker picks its port |
-| Page | `src/mixer/main.ts` | The view switch, the device strips, the purple jacks and cables, `+ device` |
-
-A route is read from the part's own spine (`a.b().c()`, not a call inside a function): `.midi(port)` with the port as
+The pure logic stays for the Rack: `src/shared/midiRoutes.ts` has `readMidiRoutes` (part, port, channel),
+`midiDevices`, `midiRouteEdits`, `unmidiEdits`, `retuneEdits` and `quotePort`, tested in `midiRoutes.test.ts`. A
+route is read from the part's own spine (`a.b().c()`, not a call inside a function): `.midi(port)` with the port as
 written ('' for `.midi()`, upstream's first output), the channel from `{ midichannel: n }` of that call, else
 `.midichan(n)` on the same spine, else 1, as upstream's `.midi()` does. A port or channel that is not a literal (a
-variable) is shown as unknown: its jack cannot be dragged and nothing writes over it.
+variable) is unknown, and nothing writes over it. `midiRouteEdits` writes `.midi('Port').midichan(n)` at the end of the
+part, or changes the port and channel in place where they are written. The port is written in single quotes: Strudel
+reads a double-quoted string as mini-notation, and a name like `M-VAVE FM-1 (MIDI)` is not a pattern of words.
 
-A device strip is one port and one channel (`key` = `port#channel`), so one port can have several. The strips are every
-port and channel a part sends to, in the order of the code, then the ones added with `+ device` in this window. A strip
-that had a cable once is kept too, so a cable pulled off can be plugged back; the session's strips go when the window
-closes. A strip no part uses is dashed and has Remove. Each strip has the port's name, a channel select (1-16; a change
-moves every part routed to it, one edit, `retuneEdits`), the parts on it, a note LED and a purple input jack. `+ device`
-opens a small popover: the port (the outputs the worker found, or any name typed) and the channel.
-
-The LED: `MidiBridge.onOut` gives every `midiOut` of an engine, and the host takes each note on (`0x9n` with a velocity)
-to `port#channel` and posts `midiActivity` when it is due (`at - epochNow()`, about 100 ms after it was sent), so the LED
-flashes with the sound. The port is the string the song wrote, matched to the strip as it is; a port given as a number
-lights nothing. The notes pass the bridge whether or not the worker finds the port: `findPort` gives undefined for a
-name no output has and the worker drops the event, so the integration test's port "strdltn test" lights its LED and
-sends nothing anywhere.
-
-Cables are drawn by the same spring as the sidechain cables (`CableLayer`, kinds `midi` and `mididrag`), solid in
-`--strdltn-midi` (`--vscode-charts-purple`), from the part's midi jack to the strip's input, labelled with the channel. A
-drag from an empty midi jack holds a new cable; dropped on a device strip the page sends `midiRoute`, and the host writes
-`.midi('Port').midichan(n)` at the end of the part, or changes the port and channel in place where they are written, one
-`WorkspaceEdit`, one undo. A drag from a plugged jack pulls the part's cable: on another strip it moves, on nothing it
-sends `unmidi`, and `.midi(...)` and `.midichan(...)` leave the spine. The port is written in single quotes: Strudel reads
-a double-quoted string as mini-notation, and a name like `M-VAVE FM-1 (MIDI)` is not a pattern of words. A song that
-plays is evaluated again after each edit.
-
-Hardware MIDI needs the extension host on the user's machine. Where `vscode.env.remoteName` is set (a Codespace, any
-remote window), the device area shows a note that hardware MIDI needs desktop VS Code; the strips from the code are
-still drawn. The Library's MIDI category has no such note yet.
+The MIDI outputs of the machine come from `MidiBridge.onPorts` (`src/extension/midi.ts`); the Library keeps the last
+list (`BrowserView.setMidiPorts`). `MidiBridge.onOut` gives every event a song sends, before the worker picks its port,
+for a note LED. Hardware MIDI needs the extension host on the user's machine: `vscode.env.remoteName` is set in a
+Codespace or any remote window.
 
 ### LFO drawer
 
@@ -802,8 +777,8 @@ from the knobs of the Devices view.
 
 ### Macros and snapshots
 
-Built for 0.7.0 step 5 (`UX-9`). The Macro bar sits under the toolbar of the Faders view in ALL and CHAINS: 8 macro
-knobs, Map, 8 snapshot slots and Morph.
+Built for 0.7.0 step 5 (`UX-9`). The Macro bar sits under the toolbar of the Faders view: 8 macro knobs, Map, 8 snapshot
+slots and Morph.
 
 A macro turns several sliders of the song at once, each over a range of its own: at the macro's 0 the slider is at the
 mapping's `min`, at 1 at `max`, and `min` above `max` turns it the other way. Map lights red: click a macro, then click
@@ -853,26 +828,20 @@ owned by `MixerView`); the page part is `src/mixer/perform.ts`.
 
 | From | To | Message | What |
 |---|---|---|---|
-| host | page | `model {..., routing}` | `routes`, `devices`, `lfos`, `ports` (MIDI outputs), `midiAvailable` |
+| host | page | `model {..., lfos}` | The LFOs of the song, for the chips |
 | host | page | `performance {performance, keys, morph?}` | The song's macros and snapshots, the slider names by index |
-| host | page | `midiActivity {keys}`, `clock {clock?}`, `view {view}` | LED flashes, the LFO playhead, a view switch from the test |
-| page | host | `midiRoute {chain, port, channel}`, `unmidi {chain}`, `midiDevice {port, channel, remove?}`, `midiRetune {port, from, to}` | Cables and strips |
+| host | page | `clock {clock?}` | The LFO playhead |
 | page | host | `lfo {slider, chain?, lfo}`, `lfoEdit {index, lfo?}` | Apply; change or (no `lfo`) Remove |
 | page | host | `macro {macro, value}`, `macroMap {macro, slider}`, `macroEdit {macro, key?, min?, max?, remove?, name?}`, `snapshot {slot, action}`, `morph {slot, amount}` | The Macro bar |
 
 API for the integration test, usable from a plain extensionTestsPath script, on the song in front of the Faders view:
-`mixerView('all' | 'chains' | 'midi')` switches the view and returns the page's report; `mixerRouting()` returns `view`,
-`midiAvailable`, `ports`, `routes` (`chain`, `name`, `port`, `channel`, `line` = the part's text), `devices` (`key`,
-`port`, `channel`, `chains` by name, `inCode`, `notes` = note ons sent since the window opened), `lfos` (`index`,
-`chain`, `call`, `shape`, `period`, `min`, `max`, `source`, `text`) and `page` (what the page drew: `view`, `devices`
-with `cables`, `midiCables`, `midiNote`, `macros`, `macrosMapped`, `snapshots`, `snapshotsFilled`, `lfos`);
-`mixerMidiRoute(chain, {port, channel} | undefined)` drops or pulls off a cable; `mixerMidiDevice(port, channel,
-remove?)`; `mixerLfo({slider, chain?} | {lfo}, lfo?)` applies, changes or (no `lfo`) removes; `mixerMacro(macro, {map}
+`mixerLfos()` returns `lfos` (`index`, `chain`, `call`, `shape`, `period`, `min`, `max`, `source`, `text`) and `page`
+(what the page drew: `macros`, `macrosMapped`, `snapshots`, `snapshotsFilled`, `lfos`); `mixerLfo({slider, chain?} | {lfo}, lfo?)` applies, changes or (no `lfo`) removes; `mixerMacro(macro, {map}
 | {value} | {key, min?, max?, remove?} | {name})` and `mixerSnapshot(slot, 'store' | 'recall' | 'clear')`, each resolved when
 the code is written; `mixerMorph(slot, amount)`; `mixerPerformance()` returns `macros`, `snapshots`, `values` (every
-slider by name), `keys` and `code` (the lines that hold them). The integration test (`steps.macros`, pictures `mixer-midi` and `mixer-macros`) does all of it on
+slider by name), `keys` and `code` (the lines that hold them). The integration test (`steps.macros`, picture `mixer-macros`) does all of it on
 `zz-macro-test.strudel` and cleans up. Not yet run. Checked in headless Chrome with the built page and a fake host on
-2026-11-30: the three views, the device strips with a purple cable and its channel label, the LFO drawer with its
+2026-11-30: the LFO drawer with its
 curve and playhead, an LFO chip, Map mode with the outlined faders, and the messages of Apply, a map click and the
 snapshot slots.
 

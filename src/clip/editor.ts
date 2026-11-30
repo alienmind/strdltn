@@ -160,6 +160,8 @@ class ClipEditorView implements ClipEditor {
 	}
 
 	private report(): void {
+		// Not before the model: a report of an empty editor would say melody whatever the part is.
+		if (!this.state.model) return;
 		const position = clipPosition(this.state);
 		const model = this.state.model;
 		this.post({

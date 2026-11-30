@@ -1,4 +1,4 @@
-// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view, the clip editor, the firmware screen popup, and the firmware worklet (browser).
+// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is part of the Devices view), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { context } from 'esbuild';
@@ -106,15 +106,6 @@ const builds = [
 		// The Arrangement view in the bottom panel: the song's timeline and its Session grid. Its CSS lands in dist/arrangement.css.
 		entryPoints: ['src/arrangement/main.ts'],
 		outfile: 'dist/arrangement.js',
-		platform: 'browser',
-		format: 'iife',
-		target: 'es2022',
-	},
-	{
-		...shared,
-		// strdltn::Clip, the editor tab of one part: piano roll or step sequencer. Its CSS lands in dist/clip.css.
-		entryPoints: ['src/clip/main.ts'],
-		outfile: 'dist/clip.js',
 		platform: 'browser',
 		format: 'iife',
 		target: 'es2022',

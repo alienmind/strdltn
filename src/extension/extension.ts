@@ -302,6 +302,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		listen: (input) => midi.listenInputs(input),
 		renderMidi: (document, label) => void midiExport.render(document, { part: label }),
+		surface: (title) => devices.clip.open(title),
 	});
 	// Recording into a clip hears every open input, and the clip tabs list the inputs.
 	context.subscriptions.push(
@@ -351,12 +352,17 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	context.subscriptions.push(tutorial);
 	browser.setTutorial(tutorial.items());
 	/** The part under the cursor of the song in front, in either editor. */
+	/** The editor of a part over the Devices view, with the part's Rack under it. */
+	const openClip = (document: vscode.TextDocument, chain: number, from?: number) => {
+		rack.select(document, chain);
+		return clips.open(document, chain, from);
+	};
 	const openClipAtCursor = () => {
 		const native = vscode.window.activeTextEditor;
 		if (native?.document.languageId === 'strudel') {
 			const text = native.document.getText(new vscode.Range(new vscode.Position(0, 0), native.selection.active));
 			const chain = clips.chainAt(native.document, lf(text).length);
-			if (chain !== undefined) return void clips.open(native.document, chain);
+			if (chain !== undefined) return void openClip(native.document, chain);
 		}
 		const session = [...sessions].find((s) => s.panel.active && s.mode === 'editor');
 		if (session) return session.askClipAtCursor();
@@ -376,7 +382,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return !!session;
 		},
 		toggleChain: (document, chain, button) => toggleChain(document, chain, button),
-		openClip: (document, chain, bar) => void clips.open(document, chain, bar),
+		openClip: (document, chain, bar) => void openClip(document, chain, bar),
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
 		play: (document) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);
@@ -437,7 +443,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
 		onToggleChain: toggleChain,
-		onOpenClip: (document, chain) => void clips.open(document, chain),
+		onOpenClip: (document, chain) => void openClip(document, chain),
 		onEvaluated: (session) => clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => clipAnswers.get(id)?.(haps),
 		onMidiHaps: (_session, answer) => midiExport.answer(answer),
@@ -557,7 +563,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			const offset = lf(document.getText(new vscode.Range(new vscode.Position(0, 0), new vscode.Position(line.lineNumber, line.firstNonWhitespaceCharacterIndex)))).length;
 			const chain = clips.chainAt(document, offset);
 			if (chain === undefined) return void vscode.window.showInformationMessage('strdltn: this line is not part of a melody or drum part.');
-			clips.open(document, chain);
+			openClip(document, chain);
 		}),
 		// The stage plays here, so it keeps its page (and its sound) while another tab of the panel is in front.
 		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),

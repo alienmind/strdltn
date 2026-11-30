@@ -187,11 +187,7 @@ export function readAutoLanes(code: string): AutoLane[] {
 export function autoWriteEdits(code: string, key: string, points: readonly Point[], options: { on: boolean; length?: number }): Edits {
 	const marks = readAutoMarks(code).filter((mark) => mark.key === key);
 	const segments = curveSegments(points, options.length);
-	const write = (source: string) => {
-		if (!segments.length) return source;
-		const curve = curveExpression(segments);
-		return options.on ? `${curve}/*auto ${source}*/` : `${source}/*auto off ${curve}*/`;
-	};
+	const write = (source: string) => markText(source, segments, options.on);
 	if (marks.length) {
 		const edits = sortEdits(marks.map((mark) => ({ from: mark.from, to: mark.to, insert: write(mark.source) })));
 		return edits ? { edits } : { refused: 'Two automation marks overlap' };
@@ -202,6 +198,27 @@ export function autoWriteEdits(code: string, key: string, points: readonly Point
 	const index = sliderKeys(model).indexOf(key);
 	if (index < 0) return { refused: `The song has no slider ${key}` };
 	return sliderSiteEdits(code, index, write);
+}
+
+/** A mark as written: the curve plays and the slider waits in the comment, or (off) the other way round. */
+function markText(source: string, segments: readonly Segment[], on: boolean): string {
+	if (!segments.length) return source;
+	const curve = curveExpression(segments);
+	return on ? `${curve}/*auto ${source}*/` : `${source}/*auto off ${curve}*/`;
+}
+
+/**
+ * Every curve of the song made `length` cycles long, for a new song length: a ramp that crosses the new end stops at its
+ * value there, and the last value holds to a later end. A curve that has the length already is left as written.
+ */
+export function fitCurveEdits(code: string, length: number): Edits {
+	const edits = readAutoMarks(code).flatMap((mark) => {
+		const total = mark.segments.reduce((sum, segment) => sum + segment.cycles, 0);
+		if (Math.abs(total - length) < 1e-9) return [];
+		return [{ from: mark.from, to: mark.to, insert: markText(mark.source, curveSegments(segmentPoints(mark.segments), length), mark.on) }];
+	});
+	const sorted = sortEdits(edits);
+	return sorted ? { edits: sorted } : { refused: 'Two automation marks overlap' };
 }
 
 /**

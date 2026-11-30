@@ -268,6 +268,7 @@ The **Controls** pane at the top of the Browser holds:
 |---|---|
 | Play (green) | Plays the song in front |
 | Counter | Where the song is: bar and beat, with four lights that blink on the beat |
+| Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
 | Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
 | Record (red circle) | Records what you hear (section 9) |
 | Render (arrow down) | Renders the whole song to a file (section 9) |

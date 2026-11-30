@@ -1,7 +1,9 @@
 // Music Controls in the top Controls pane: recessed transport pill, live BAR / BEAT counter
-// with 4-dot beat pulse LEDs, Tap Tempo & vertical BPM drag, active-song status dot + clickable
-// arrange() / @length section progress bar, and toggleable Master Safety Limiter.
+// with 4-dot beat pulse LEDs, the song's length in bars, Tap Tempo & vertical BPM drag, active-song
+// status dot + clickable arrange() / @length section progress bar, and toggleable Master Safety Limiter.
 import { type ControlsState, cycleToBarBeat, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
+import './controls.css';
+import { createLengthControl } from './songLength.ts';
 import { createScaleControl } from './songScale.ts';
 
 const svg = (body: string) => `<svg viewBox="0 0 16 16" width="15" height="15">${body}</svg>`;
@@ -105,6 +107,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		d.className = i === 0 ? 'beat-dot downbeat' : 'beat-dot';
 		return d;
 	});
+
+	const showLength = createLengthControl(hudRow, post);
 
 	const bpmBox = hudRow.appendChild(document.createElement('div'));
 	bpmBox.className = 'bpm';
@@ -290,6 +294,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		song.title = next.song ? `Play, Stop and BPM act on ${next.song}, the song the Faders view shows` : 'Open a .strudel file';
 		showTempo();
 		showScale(next.scale, next.known);
+		showLength(next);
 		renderArrangement();
 		renderClock();
 	};

@@ -578,7 +578,19 @@ that inserts a brickwall `DynamicsCompressorNode` (`threshold -1.5 dB`, `ratio 2
 `destinationGain` and the speakers. It is a speaker guard, not part of the song, and its tooltip says so: Strudel has no
 limiter on the summed mix (`compressor` in superdough 1.3.0 is per note), and Record and Render tap `destinationGain`,
 before it, so neither hears it. Off by default. Below the pill: a live `BAR.BEAT` readout (`tabular-nums`) and 4-dot beat LEDs
-interpolated at 60 fps from engine `clock` snapshots (`scheduler.now()`, `scheduler.cps`), a **BPM**
+interpolated at 60 fps from engine `clock` snapshots (`scheduler.now()`, `scheduler.cps`), in a recessed box of the pill's
+height (`--controls-row` in `src/browser/controls.css`, which holds all the Music Controls styles), so the two rows line
+up; then the **Bars** field (`src/browser/songLength.ts`): the song's length from `parseArrangement`, a number input with
+spin arrows and arrow-key steps that writes only on Enter or blur (Escape goes back). The host turns `length {bars}` into
+one edit, one undo step, with `songLengthEdits` (`src/shared/songLength.ts`, via `controlEdits`, which also serves BPM
+and Scale): in clip form every part's selector is padded with `~@n` or cut at the new end (`fitRuns`; a run that crosses
+the end is shortened) and every `/*auto` curve is held on at its last value or cut, a ramp that crosses the end stopping
+at its value there (`fitCurveEdits` in autoCode.ts); a `// @length N` header gets the number; a song with neither gets
+`// @length N` after its leading comments. The section names comment is left alone, so a cut that drops a section makes
+the names count wrong and the sections show as S1, S2... A curve is written again from its breakpoints, so two
+ramps on one straight line become one (measured on demo.strudel: `[16, 1->2], [16, 2->3]` became `[32, 1->3]`, the same
+values). A song arranged with `arrange()` (its bar counts, `part(LIST)` lists, `BARS`) gets `lengthFixed` from
+`parseArrangement`: the field is disabled and its tooltip says the arrangement in the code sets the length. Then a **BPM**
 button with 4-tap Tap Tempo (`tapTempoBpm`) and vertical drag on the BPM input (`Shift` for 0.1 steps),
 an active-song status sub-row (green playing / red error or recording / gray stopped), and a clickable
 `arrange()` / `// @length` section progress bar (`parseArrangement`) that seeks the running scheduler.

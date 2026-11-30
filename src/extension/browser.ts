@@ -40,7 +40,7 @@ export interface BrowserActions {
 	preview(name: string, index: number): void;
 	/** True while a song plays: then the engine plays previews, on its beat. */
 	playing(): boolean;
-	/** Play, Stop or BPM of Music Controls, for the song the Mixer shows. */
+	/** Play, Stop, BPM, Bars and the rest of Music Controls, for the song the Mixer shows. */
 	control(message: FromControls): void;
 	/** `bare` goes in instead when the cursor is inside a string. `bank` adds/updates `.bank("...")` inside `s("...")`. */
 	insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): Promise<void>;
@@ -572,13 +572,13 @@ export class BrowserView {
 			case 'focusSearch':
 				return this.focusSearch();
 			case 'transport':
-				if (message.action === 'stop') this.post({ type: 'stopPreview' });
-				return this.actions.control(message);
 			case 'tempo':
 			case 'limiter':
 			case 'seek':
 			case 'automation':
 			case 'songScale':
+			case 'length':
+				if (message.type === 'transport' && message.action === 'stop') this.post({ type: 'stopPreview' });
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };

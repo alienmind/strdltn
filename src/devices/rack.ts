@@ -9,8 +9,8 @@
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
 import { bandDb, curvePoints, type FilterBand, type FilterSlope, type FilterSpec, formants, freqToUnit, ghostSpecs, unitToFreq } from '../shared/filterCurve.ts';
 import type { RackCard, RackChange, RackParam, RackSection } from '../shared/rack.ts';
-import { drawKnob, knobSvg } from './knobs.ts';
 import { el } from '../ui/dom.ts';
+import { createKnob, type Knob } from '../ui/knob.ts';
 
 const SECTION_TITLES: Record<RackSection, string> = { pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
 const FILTER_KINDS = new Set(['lowpass', 'highpass', 'bandpass', 'ftype']);
@@ -25,22 +25,7 @@ const WHEEL_PAUSE = 150;
 interface KnobView {
 	card: RackCard;
 	param: RackParam;
-	arc: SVGPathElement;
-	needle: SVGLineElement;
-	value: HTMLElement;
-	current: number;
-}
-
-/** Where a knob's value sits on its arc, 0 to 1: on a log scale for a frequency. */
-function toNorm(param: RackParam, value: number): number {
-	if (param.log && param.min > 0) return Math.log(Math.max(param.min, value) / param.min) / Math.log(param.max / param.min);
-	return (value - param.min) / (param.max - param.min || 1);
-}
-
-function fromNorm(param: RackParam, norm: number): number {
-	const n = Math.max(0, Math.min(1, norm));
-	const value = param.log && param.min > 0 ? param.min * Math.pow(param.max / param.min, n) : param.min + n * (param.max - param.min);
-	return param.step ? Math.round(value / param.step) * param.step : value;
+	control: Knob;
 }
 
 function shown(value: number, param: RackParam): string {
@@ -111,7 +96,7 @@ export class RackPanel {
 	/** A slider moved somewhere else (a fader, a MIDI knob): its knob here follows. */
 	live(slider: number, value: number): void {
 		if (this.dragging) return;
-		for (const knob of this.knobs) if (knob.param.slider === slider) this.showValue(knob, value);
+		for (const knob of this.knobs) if (knob.param.slider === slider) knob.control.set(value);
 		let moved = false;
 		for (const card of this.filterCards) {
 			const param = card.params.find((p) => p.slider === slider);
@@ -274,94 +259,59 @@ export class RackPanel {
 	}
 
 	private knob(card: RackCard, param: RackParam): HTMLElement {
-		const cell = el('div', `knob-cell rack-knob ${param.kind}`);
-		cell.dataset.param = param.name;
 		if (param.kind === 'text') {
+			const cell = el('div', `knob-cell rack-knob ${param.kind}`);
+			cell.dataset.param = param.name;
 			cell.appendChild(el('span', 'rack-text', param.text ?? ''));
 			cell.appendChild(el('span', 'pname', param.label));
 			cell.title = `${param.call ?? param.name}(${param.text ?? ''}): edit it in the code`;
 			return cell;
 		}
-		const dial = cell.appendChild(el('div', 'knob-dial'));
-		const { svg, arc, needle } = knobSvg();
-		dial.appendChild(svg);
-		cell.appendChild(el('span', 'pname', param.label));
-		const value = cell.appendChild(el('span', 'pvalue', ''));
-		const knob: KnobView = { card, param, arc, needle, value, current: param.value ?? param.def };
-		this.knobs.push(knob);
-		this.showValue(knob, knob.current);
 		const call = `.${param.call ?? param.name}()`;
-		if (param.kind === 'modulated') {
-			value.textContent = '~ modulated';
-			cell.title = `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. Edit it in the code`;
-			return cell;
-		}
-		if (card.bypassed) {
-			cell.title = `${card.title} is bypassed. Turn it on to change ${param.label}`;
-			return cell;
-		}
-		cell.tabIndex = 0;
-		cell.title =
-			param.kind === 'slider'
-				? `${param.label}: a slider, so it moves the sound at once. Drag up or down, Shift for fine, double-click for ${param.def}`
-				: param.kind === 'missing'
-					? `${param.label}: not in the code yet. Turn it and ${call} is written when you let go. Right-click to pin it as a slider`
-					: `${param.label}: a plain number, written when you let go (the song plays it on its next evaluation). Right-click to pin it as a slider`;
-		const send = (phase: 'move' | 'end') => this.post({ type: 'rackKnob', changes: [{ card: card.id, param: param.name, value: knob.current }], phase });
-		dial.addEventListener('pointerdown', (event) => {
-			if (event.button !== 0) return;
-			event.preventDefault();
-			dial.setPointerCapture(event.pointerId);
-			this.dragging = true;
-			cell.classList.add('dragging');
-			let lastY = event.clientY;
-			let norm = toNorm(param, knob.current);
-			const move = (ev: PointerEvent) => {
-				norm = Math.max(0, Math.min(1, norm + ((lastY - ev.clientY) / 140) * (ev.shiftKey ? 0.1 : 1)));
-				lastY = ev.clientY;
-				this.showValue(knob, fromNorm(param, norm));
-				if (param.kind === 'slider') send('move');
-			};
-			const end = () => {
-				cell.classList.remove('dragging');
-				dial.removeEventListener('pointermove', move);
-				dial.removeEventListener('pointerup', end);
-				dial.removeEventListener('pointercancel', end);
-				send('end');
-			};
-			dial.addEventListener('pointermove', move);
-			dial.addEventListener('pointerup', end);
-			dial.addEventListener('pointercancel', end);
-		});
-		dial.addEventListener('dblclick', () => {
-			this.showValue(knob, param.def);
-			send('end');
-		});
-		cell.addEventListener(
-			'wheel',
-			(event) => {
-				event.preventDefault();
-				const step = event.shiftKey ? 0.005 : 0.025;
-				this.showValue(knob, fromNorm(param, toNorm(param, knob.current) + (event.deltaY < 0 ? step : -step)));
-				if (param.kind === 'slider') send('move');
-				this.wheel({ card: card.id, param: param.name, value: knob.current });
+		const enabled = param.kind !== 'modulated' && !card.bypassed;
+		const send = (value: number, phase: 'move' | 'end') => this.post({ type: 'rackKnob', changes: [{ card: card.id, param: param.name, value }], phase });
+		const control = createKnob({
+			label: param.label,
+			className: `rack-knob ${param.kind}`,
+			title:
+				param.kind === 'modulated'
+					? `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. Edit it in the code`
+					: card.bypassed
+						? `${card.title} is bypassed. Turn it on to change ${param.label}`
+						: param.kind === 'slider'
+							? `${param.label}: a slider, so it moves the sound at once. Drag up or down, Shift for fine, double-click for ${param.def}`
+							: param.kind === 'missing'
+								? `${param.label}: not in the code yet. Turn it and ${call} is written when you let go. Right-click to pin it as a slider`
+								: `${param.label}: a plain number, written when you let go (the song plays it on its next evaluation). Right-click to pin it as a slider`,
+			min: param.min,
+			max: param.max,
+			...(param.log ? { log: true } : {}),
+			...(param.step ? { step: param.step } : {}),
+			value: param.value ?? param.def,
+			def: param.def,
+			size: 42,
+			enabled,
+			format: (value) => (param.kind === 'modulated' ? '~ modulated' : shown(value, param)),
+			onInput: (value) => param.kind === 'slider' && send(value, 'move'),
+			onChange: (value) => send(value, 'end'),
+			onHold: (held) => {
+				if (held) this.dragging = true;
 			},
-			{ passive: false },
-		);
-		cell.addEventListener('contextmenu', (event) => {
-			event.preventDefault();
-			this.menu(event.clientX, event.clientY, [
-				...(param.kind !== 'slider' ? [{ label: 'Pin as slider', run: () => this.post({ type: 'rackPin', card: card.id, param: param.name }) }] : []),
-				{
-					label: `Reset to default (${param.def})`,
-					run: () => {
-						this.showValue(knob, param.def);
-						send('end');
+			onMenu: (event) =>
+				this.menu(event.clientX, event.clientY, [
+					...(param.kind !== 'slider' ? [{ label: 'Pin as slider', run: () => this.post({ type: 'rackPin', card: card.id, param: param.name }) }] : []),
+					{
+						label: `Reset to default (${param.def})`,
+						run: () => {
+							control.set(param.def);
+							send(param.def, 'end');
+						},
 					},
-				},
-			]);
+				]),
 		});
-		return cell;
+		control.root.dataset.param = param.name;
+		this.knobs.push({ card, param, control });
+		return control.root;
 	}
 
 	/** Wheel notches: one write after the last of a burst. */
@@ -373,14 +323,6 @@ export class RackPanel {
 			this.pending = [];
 			if (changes.length) this.post({ type: 'rackKnob', changes, phase: 'end' });
 		}, WHEEL_PAUSE);
-	}
-
-	private showValue(knob: KnobView, value: number): void {
-		knob.current = value;
-		const { param } = knob;
-		const origin = param.min < 0 && param.max > 0 && !param.log ? toNorm(param, 0) : 0;
-		drawKnob(knob.arc, knob.needle, toNorm(param, value), origin);
-		if (param.kind !== 'modulated') knob.value.textContent = shown(value, param);
 	}
 
 	// ---- the filter device ----------------------------------------------------------------

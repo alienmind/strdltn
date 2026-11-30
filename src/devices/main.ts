@@ -8,15 +8,14 @@
 import './devices.css';
 import type { DeviceParam, DeviceRequest, FromDevices, ToDevices, ViewDevice } from '../shared/devices.ts';
 import {
-	clampParamValue,
 	filterDeviceParams,
 	formatVpSnippet,
 	type ParamGroupId,
 	paramGroups,
 } from '../shared/deviceParams.ts';
-import { drawKnob, knobSvg } from './knobs.ts';
 import { RackPanel } from './rack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
+import { createKnob, type Knob } from '../ui/knob.ts';
 
 const vscode = vscodeApi<FromDevices>();
 const post = (message: FromDevices) => vscode.postMessage(message);
@@ -42,15 +41,10 @@ const folded = new Set(saved.folded);
 const keep = () => vscode.setState({ folded: [...folded] } satisfies Saved);
 
 
-interface Knob {
-	cell: HTMLElement;
-	arc: SVGPathElement;
-	needle: SVGLineElement;
-	valueEl: HTMLElement;
+/** A firmware parameter's knob. While the hand holds it, a frame's value does not pull it back (`control.held`). */
+interface ParamKnob {
 	param: DeviceParam;
-	current: number;
-	/** True while the hand holds it: a frame's value does not pull it back. */
-	held: boolean;
+	control: Knob;
 }
 
 interface Panel {
@@ -60,7 +54,7 @@ interface Panel {
 	image: ImageData;
 	led: HTMLElement;
 	ledTimer?: ReturnType<typeof setTimeout>;
-	knobs: Map<number, Knob>;
+	knobs: Map<number, ParamKnob>;
 	frames: number;
 	drawing: boolean;
 }
@@ -94,11 +88,11 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('blur', closeMenu);
 
-function openKnobMenu(event: MouseEvent, knob: Knob, device: { engine: string; key: string }, onReset: () => void): void {
+function openKnobMenu(event: MouseEvent, knob: ParamKnob, device: { engine: string; key: string }, onReset: () => void): void {
 	event.preventDefault();
 	closeMenu();
 	const menu = document.body.appendChild(el('div', 'knob-menu'));
-	const vp = formatVpSnippet(knob.param, knob.current);
+	const vp = formatVpSnippet(knob.param, knob.control.value);
 
 	const addItem = (label: string, run: () => void) => {
 		const btn = menu.appendChild(el('button', 'knob-menu-item', label));
@@ -110,7 +104,7 @@ function openKnobMenu(event: MouseEvent, knob: Knob, device: { engine: string; k
 	addItem(`Copy ${vp}`, () => post({ type: 'copyText', text: vp }));
 	// The code changes only through these two: a turned knob changes the sound only (the maintainer, 2026-11-29).
 	// Insert slider writes `const <NAME> = slider(...)` above the part that plays this device and `.vp("<id>", <NAME>)` on it.
-	addItem('Insert slider', () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.current }));
+	addItem('Insert slider', () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.control.value }));
 	menu.appendChild(el('div', 'knob-menu-sep'));
 	addItem(`Reset to default (${format(knob.param, knob.param.def)})`, onReset);
 
@@ -124,114 +118,29 @@ function openKnobMenu(event: MouseEvent, knob: Knob, device: { engine: string; k
 	activeMenu = menu;
 }
 
-function updateKnobVisual(knob: Knob, value: number): void {
-	const { param } = knob;
+/** A knob of a firmware parameter. Each step of a turn goes to the firmware at once; the code does not change. */
+function buildKnob(device: ViewDevice, param: DeviceParam): ParamKnob {
 	const lo = Math.min(param.min, param.max);
 	const hi = Math.max(param.min, param.max);
-	const span = hi - lo || 1;
-	const norm = Math.max(0, Math.min(1, (value - lo) / span));
-	// Bipolar parameters (e.g. -1..1 pan/detune) sweep from 0 instead of min.
-	drawKnob(knob.arc, knob.needle, norm, lo < 0 && hi > 0 ? (0 - lo) / span : 0);
-	knob.valueEl.textContent = format(param, value);
-	knob.current = value;
-	knob.cell.setAttribute('aria-valuenow', String(value));
-}
-
-function buildKnob(device: ViewDevice, param: DeviceParam): Knob {
-	const cell = el('div', 'knob-cell');
-	cell.tabIndex = 0;
-	cell.setAttribute('role', 'slider');
-	cell.setAttribute('aria-label', param.name || param.id);
-	cell.setAttribute('aria-valuemin', String(param.min));
-	cell.setAttribute('aria-valuemax', String(param.max));
-	cell.title = `${param.name || param.id} (${param.id}) - Drag vertically, Shift+drag for fine, double-click to reset, right-click for code`;
-
-	const dial = cell.appendChild(el('div', 'knob-dial'));
-	const { svg, arc, needle } = knobSvg();
-	dial.appendChild(svg);
-
-	const nameEl = cell.appendChild(el('span', 'pname', param.name || param.id));
-	nameEl.title = param.id;
-	const valueEl = cell.appendChild(el('span', 'pvalue', format(param, param.def)));
-
-	const knob: Knob = { cell, arc, needle, valueEl, param, current: param.def, held: false };
-	updateKnobVisual(knob, param.def);
-
-	const commit = (next: number) => {
-		const clamped = clampParamValue(param, next);
-		if (clamped === knob.current) return;
-		updateKnobVisual(knob, clamped);
-		request(device.engine, { action: 'param', key: device.key, index: param.index, value: clamped });
-	};
-
-	// Vertical drag with Shift fine-control (0.1x sensitivity).
-	dial.addEventListener('pointerdown', (e) => {
-		if (e.button !== 0) return;
-		e.preventDefault();
-		dial.setPointerCapture(e.pointerId);
-		knob.held = true;
-		cell.classList.add('dragging');
-		let lastY = e.clientY;
-		let accum = knob.current;
-		const span = Math.abs(param.max - param.min) || 1;
-		const move = (ev: PointerEvent) => {
-			const dy = lastY - ev.clientY;
-			lastY = ev.clientY;
-			const sensitivity = ev.shiftKey ? 0.1 : 1;
-			accum = Math.max(Math.min(param.min, param.max), Math.min(Math.max(param.min, param.max), accum + (dy / 140) * span * sensitivity));
-			commit(accum);
-		};
-		const end = () => {
-			knob.held = false;
-			cell.classList.remove('dragging');
-			dial.removeEventListener('pointermove', move);
-			dial.removeEventListener('pointerup', end);
-			dial.removeEventListener('pointercancel', end);
-		};
-		dial.addEventListener('pointermove', move);
-		dial.addEventListener('pointerup', end);
-		dial.addEventListener('pointercancel', end);
+	const send = (value: number) => request(device.engine, { action: 'param', key: device.key, index: param.index, value });
+	const control = createKnob({
+		label: param.name || param.id,
+		title: `${param.name || param.id} (${param.id}) - Drag vertically, Shift+drag for fine, double-click to reset, right-click for code`,
+		min: param.min,
+		max: param.max,
+		...(param.steps > 1 && hi > lo ? { step: (hi - lo) / (param.steps - 1) } : {}),
+		value: param.def,
+		def: param.def,
+		format: (value) => format(param, value),
+		onInput: send,
+		onMenu: (event) =>
+			openKnobMenu(event, knob, device, () => {
+				control.set(param.def);
+				send(param.def);
+			}),
 	});
-
-	// Double-click resets to firmware default.
-	dial.addEventListener('dblclick', (e) => {
-		e.preventDefault();
-		commit(param.def);
-	});
-
-	// Mouse wheel increments smoothly; Shift+wheel is finer.
-	cell.addEventListener(
-		'wheel',
-		(e) => {
-			e.preventDefault();
-			const span = Math.abs(param.max - param.min) || 1;
-			const step = param.steps > 1 ? span / (param.steps - 1) : span * (e.shiftKey ? 0.005 : 0.025);
-			commit(knob.current + (e.deltaY < 0 ? step : -step));
-		},
-		{ passive: false },
-	);
-
-	// Keyboard accessibility.
-	cell.addEventListener('keydown', (e) => {
-		const span = Math.abs(param.max - param.min) || 1;
-		const step = param.steps > 1 ? span / (param.steps - 1) : span * (e.shiftKey ? 0.01 : 0.05);
-		if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-			e.preventDefault();
-			commit(knob.current + step);
-		} else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-			e.preventDefault();
-			commit(knob.current - step);
-		} else if (e.key === 'Home') {
-			e.preventDefault();
-			commit(param.min);
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			commit(param.max);
-		}
-	});
-
-	cell.addEventListener('contextmenu', (e) => openKnobMenu(e, knob, device, () => commit(param.def)));
-
+	const knob: ParamKnob = { param, control };
+	control.root.querySelector('.pname')?.setAttribute('title', param.id);
 	return knob;
 }
 
@@ -424,7 +333,7 @@ function build(device: ViewDevice): Panel {
 	);
 
 	// SVG rotary arc knob grid + parameter search & auto-grouping for large synths
-	const knobs = new Map<number, Knob>();
+	const knobs = new Map<number, ParamKnob>();
 	if (device.params.length) {
 		const paramsPane = body.appendChild(el('div', 'params-pane'));
 		let activeGroup: ParamGroupId | 'ALL' = 'ALL';
@@ -434,7 +343,7 @@ function build(device: ViewDevice): Panel {
 		for (const param of device.params) {
 			const knob = buildKnob(device, param);
 			knobs.set(param.index, knob);
-			knobCells.set(param.index, knob.cell);
+			knobCells.set(param.index, knob.control.root);
 		}
 
 		const grid = el('div', 'params');
@@ -520,8 +429,8 @@ function paint(message: Extract<ToDevices, { type: 'frame' }>): void {
 	panel.canvas.getContext('2d')!.putImageData(panel.image, 0, 0);
 	for (const [index, knob] of panel.knobs) {
 		const v = message.values[index];
-		if (knob.held || v === undefined || Number.isNaN(v)) continue;
-		if (Math.abs(v - knob.current) > 1e-6) updateKnobVisual(knob, v);
+		if (v === undefined || Number.isNaN(v)) continue;
+		if (Math.abs(v - knob.control.value) > 1e-6) knob.control.set(v);
 	}
 	panel.frames++;
 	pulseLed(panel);

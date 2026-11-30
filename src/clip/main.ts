@@ -13,6 +13,7 @@ import { degreeToMidi, GRIDS, noteName, type RollNote } from '../shared/pianorol
 import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
 import { euclid } from '../shared/euclid.ts';
 import { el, svgEl, vscodeApi } from '../ui/dom.ts';
+import { createKnob } from '../ui/knob.ts';
 
 const vscode = vscodeApi<FromClip>();
 const post = (message: FromClip) => vscode.postMessage(message);
@@ -797,83 +798,20 @@ function drawRing(): void {
 	);
 }
 
-/** A knob in the look of the Devices view: vertical drag, wheel, arrows; the value is written when the hand lets go. */
+/** A knob of the Euclid ring: the value is written when the hand lets go, as one edit. */
 function knob(name: string, value: number, min: number, max: number, set: (value: number) => void, enabled: boolean, values?: number[]): HTMLElement {
-	const cell = el('div', `knob-cell${enabled ? '' : ' disabled'}`);
-	cell.tabIndex = enabled ? 0 : -1;
-	cell.setAttribute('role', 'slider');
-	cell.setAttribute('aria-label', name);
-	cell.title = `${name}: drag up or down, wheel or arrows`;
-	const svg = svgEl('svg', { viewBox: '0 0 44 44', width: 36, height: 36, class: 'knob-svg' });
-	svg.appendChild(svgEl('path', { d: arc(135, 405), class: 'knob-track' }));
-	const progress = svgEl('path', { class: 'knob-arc' });
-	svg.appendChild(progress);
-	svg.appendChild(svgEl('circle', { cx: 22, cy: 22, r: 12.5, class: 'knob-cap' }));
-	cell.appendChild(svg);
-	const label = cell.appendChild(el('span', 'kname', name));
-	const out = cell.appendChild(el('span', 'kvalue tabular', String(value)));
-	let current = value;
-	const list = values ?? Array.from({ length: max - min + 1 }, (_, i) => min + i);
-	const show = (v: number) => {
-		const index = Math.max(0, list.indexOf(v));
-		const norm = list.length > 1 ? index / (list.length - 1) : 0;
-		progress.setAttribute('d', arc(135, 135 + norm * 270));
-		out.textContent = String(v);
-	};
-	show(value);
-	const step = (by: number) => {
-		const index = Math.max(0, Math.min(list.length - 1, list.indexOf(current) + by));
-		current = list[index];
-		show(current);
-	};
-	label.title = name;
-	if (!enabled) return cell;
-	let y0: number | undefined;
-	let index0 = 0;
-	cell.addEventListener('pointerdown', (event) => {
-		y0 = event.clientY;
-		index0 = Math.max(0, list.indexOf(current));
-		cell.setPointerCapture(event.pointerId);
-		cell.classList.add('dragging');
-	});
-	cell.addEventListener('pointermove', (event) => {
-		if (y0 === undefined) return;
-		const index = Math.max(0, Math.min(list.length - 1, index0 + Math.round((y0 - event.clientY) / (event.shiftKey ? 24 : 8))));
-		current = list[index];
-		show(current);
-	});
-	cell.addEventListener('pointerup', () => {
-		y0 = undefined;
-		cell.classList.remove('dragging');
-		if (current !== value) set(current);
-	});
-	cell.addEventListener(
-		'wheel',
-		(event) => {
-			event.preventDefault();
-			step(event.deltaY < 0 ? 1 : -1);
-			clearTimeout(wheelTimer);
-			wheelTimer = setTimeout(() => current !== value && set(current), 350);
-		},
-		{ passive: false },
-	);
-	cell.addEventListener('keydown', (event) => {
-		if (event.key === 'ArrowUp' || event.key === 'ArrowRight') step(1);
-		else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') step(-1);
-		else return;
-		event.preventDefault();
-		if (current !== value) set(current);
-	});
-	return cell;
-}
-let wheelTimer: ReturnType<typeof setTimeout> | undefined;
-
-function arc(from: number, to: number): string {
-	if (to - from < 0.5) return '';
-	const p = (deg: number) => [22 + 17 * Math.cos((deg * Math.PI) / 180), 22 + 17 * Math.sin((deg * Math.PI) / 180)];
-	const [x1, y1] = p(from);
-	const [x2, y2] = p(to);
-	return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A 17 17 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+	return createKnob({
+		label: name,
+		title: `${name}: drag up or down, wheel or arrows`,
+		min,
+		max,
+		values: values ?? Array.from({ length: max - min + 1 }, (_, i) => min + i),
+		value,
+		size: 36,
+		enabled,
+		wheelPause: 350,
+		onChange: (next) => next !== value && set(next),
+	}).root;
 }
 
 /** The current step lights its column, and the ring's needle points at it. */

@@ -213,76 +213,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	color: var(--vscode-descriptionForeground);
 }
 
-/* Individual SVG rotary arc knob cell */
-.knob-cell {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 2px;
-	padding: 3px 2px;
-	border-radius: 5px;
-	outline: none;
-	transition: background 0.1s ease;
-}
-.knob-cell:hover,
-.knob-cell.dragging {
-	background: rgba(128, 128, 128, 0.12);
-}
-.knob-cell:focus-visible {
-	box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
-}
-.knob-dial {
-	cursor: ns-resize;
-	line-height: 0;
-}
-.knob-svg {
-	display: block;
-	overflow: visible;
-}
-.knob-track {
-	fill: none;
-	stroke: rgba(128, 128, 128, 0.24);
-	stroke-width: 3.2;
-	stroke-linecap: round;
-}
-.knob-arc {
-	fill: none;
-	stroke: var(--track-color, var(--vscode-focusBorder, #3794ff));
-	stroke-width: 3.4;
-	stroke-linecap: round;
-}
-.knob-cap {
-	fill: var(--vscode-editor-background, #1e1e1e);
-	stroke: rgba(128, 128, 128, 0.42);
-	stroke-width: 1.2;
-}
-.knob-cell.dragging .knob-cap {
-	stroke: var(--track-color, var(--vscode-focusBorder, #3794ff));
-}
-.knob-needle {
-	stroke: var(--vscode-foreground, #e5e5e5);
-	stroke-width: 2;
-	stroke-linecap: round;
-}
-.knob-cell .pname {
-	max-width: 100%;
-	font-size: 10px;
-	line-height: 1.15;
-	text-align: center;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.knob-cell .pvalue {
-	max-width: 100%;
-	font-size: 9.5px;
-	line-height: 1.1;
-	color: var(--vscode-descriptionForeground);
-	font-variant-numeric: tabular-nums;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 
 /* Right-click context menu for knobs */
 .knob-menu {
@@ -342,8 +272,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 @media (prefers-reduced-motion: reduce) {
 	.activity-led,
-	.key,
-	.knob-cell {
+	.key {
 		transition: none;
 	}
 }

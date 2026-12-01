@@ -4,10 +4,12 @@
 // method: the Filter device of `lpf`, the scope of `_scope`...), else as a generic card (components/generic.ts).
 // See "Rack" in doc/ARCHITECTURE.md.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
+import type { ChainPiece } from '../shared/rack/summary.ts';
 import type { RackChange, RackSection } from '../shared/rack/types.ts';
 import { isScopeCall } from '../shared/scope.ts';
 import { el } from '../ui/dom.ts';
 import { closeMenu, type MenuEntry, showMenuUnder } from '../ui/menu.ts';
+import { chainRow } from './chainRow.ts';
 import { outputCard } from './components/_scope.ts';
 import { RackDrawing } from './components/context.ts';
 import { COMPONENTS, componentOf } from './components/index.ts';
@@ -15,13 +17,23 @@ import { COMPONENTS, componentOf } from './components/index.ts';
 /** The sections of the Rack, left to right; `notes` holds the generator cards, what the part plays. */
 type Section = RackSection | 'notes';
 const SECTION_TITLES: Record<Section, string> = { notes: 'Notes', pattern: 'Pattern FX', source: 'Source', audio: 'Audio FX', send: 'Sends', other: 'Other' };
+/** How long the device picked in a folded Rack's row stays marked after the Rack opens. */
+const FOUND_MS = 2500;
 /** A plain number written this long after the last wheel notch: one edit for a burst of notches. */
 const WHEEL_PAUSE = 150;
 
-/** Which cards are folded to a slice, by `<part>/<card>`: view state the page keeps, not code. */
+/** Which cards are folded to a slice and which Racks to a row, by `<part>/<card>`: view state the page keeps, not code. */
 export interface CardFolds {
 	has(key: string): boolean;
 	toggle(key: string): void;
+}
+
+/** What scrolls `node` sideways: the Rack's own row of cards, or the column of Racks when several are stacked. */
+function sideScroller(node: HTMLElement): HTMLElement | undefined {
+	for (let box = node.parentElement; box; box = box.parentElement) {
+		if (box.scrollWidth > box.clientWidth && /auto|scroll/.test(getComputedStyle(box).overflowX)) return box;
+	}
+	return undefined;
 }
 
 export class RackPanel {
@@ -73,6 +85,7 @@ export class RackPanel {
 			return;
 		}
 		this.view = view;
+		this.folded = !!view && this.folds.has(this.foldKey(view));
 		this.root.hidden = !view;
 		closeMenu();
 		this.draw();
@@ -166,20 +179,15 @@ export class RackPanel {
 
 	private drawHead(view: RackView, drawing: RackDrawing): void {
 		const fold = this.head.appendChild(el('button', 'fold'));
-		fold.title = 'Fold or unfold the Rack';
-		fold.addEventListener('click', () => {
-			this.folded = !this.folded;
-			this.root.classList.toggle('folded', this.folded);
-			this.followSpectrum();
-			// A firmware panel inside stops or starts drawing with the Rack.
-			this.changed();
-		});
+		fold.title = 'Fold the Rack to one row with its code, or unfold it';
+		fold.addEventListener('click', () => this.setFolded(view, !this.folded));
 		this.head.appendChild(el('span', 'swatch'));
 		this.head.appendChild(el('span', 'rack-tag', 'RACK'));
 		this.head.appendChild(el('span', 'rack-sep', '|'));
 		const name = this.head.appendChild(el('button', 'name rack-part', view.name || view.song.replace(/\.strudel$/, '')));
 		name.title = `${view.label ? `${view.label}: ` : ''}click to show the part in the code. The Rack follows the part clicked in the Faders view or under the cursor.`;
 		name.addEventListener('click', () => this.post({ type: 'rackReveal' }));
+		this.head.appendChild(chainRow(view.pieces, (piece) => this.openOn(view, piece)));
 		this.head.appendChild(el('span', 'rack-sep', '|'));
 		this.head.appendChild(el('span', 'where', `${view.song}${view.playing ? '' : ' - stopped: knobs on plain numbers are heard on the next play'}`));
 		this.head.appendChild(el('span', 'gap'));
@@ -190,6 +198,38 @@ export class RackPanel {
 		const add = this.head.appendChild(el('button', 'head-btn rack-add', '+'));
 		add.title = 'Add an effect to the end of the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
+	}
+
+	private foldKey(view: RackView): string {
+		return `${view.name}/rack`;
+	}
+
+	private setFolded(view: RackView, folded: boolean): void {
+		if (folded !== this.folds.has(this.foldKey(view))) this.folds.toggle(this.foldKey(view));
+		this.folded = folded;
+		this.root.classList.toggle('folded', folded);
+		this.followSpectrum();
+		// A firmware panel inside stops or starts drawing with the Rack.
+		this.changed();
+	}
+
+	/** A piece of the folded row was clicked: the Rack opens and the card that holds the piece is marked for a moment. */
+	private openOn(view: RackView, piece: ChainPiece): void {
+		this.setFolded(view, false);
+		const node = this.cardNode(view, piece);
+		if (!node) return;
+		// Sideways only: scrollIntoView would also scroll the column of Racks and push this Rack's head out of sight.
+		const box = sideScroller(node);
+		if (box) box.scrollLeft += node.getBoundingClientRect().left - box.getBoundingClientRect().left - 60;
+		node.classList.add('found');
+		setTimeout(() => node.classList.remove('found'), FOUND_MS);
+	}
+
+	/** The card drawn for a piece: its own, or the device that stands for it (Sequence, Drum Rack, Filter, Notes). */
+	private cardNode(view: RackView, piece: ChainPiece): HTMLElement | undefined {
+		const find = (id: string) => this.body.querySelector<HTMLElement>(`[data-card="${id}"]`) ?? undefined;
+		if (view.drums?.claims.includes(piece.card)) return find(piece.name === 'bank' ? 'drum-rack' : 'sequence');
+		return find(piece.card) ?? (piece.card === 'source' ? find('notes') : undefined);
 	}
 
 	setMapping(on: boolean): void {

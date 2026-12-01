@@ -1718,8 +1718,14 @@ sends `caret` with the selection's head and anchor 200 ms after it rests) or in 
 `onDidChangeTextEditorSelection`), mapped by `chainsInRanges` (`src/shared/selection.ts`); every part selected, with no limit (the Racks scroll); the first part until then. They are kept by name, so a part added above does not change them. A
 click on a part's name in its Rack puts the cursor there. A device taken out into a tab has no Rack.
 
-The arrow in a Rack's head folds it sideways to a slice 28 px wide, the part's name upright over its color, so the
-panels to its right move left; folded, its spectrum and its firmware's screen stop. Every card has one height (`--rack-card-h`, 118 px), as the devices of a track in Live: a card with more knobs grows
+The arrow in a Rack's head folds it to one row: the part's name, then its chain as code, one piece per call with a dot
+in the part's color between (`s(...) . bank("tr909") . gain(KICK_VOL)`), cut with "..." where the row ends. A piece
+longer than 28 characters shows as `name(...)` and has its whole code in the tooltip; a call in a comment is struck
+through. A click on a piece unfolds the Rack, scrolls sideways to the card that holds it (for a drum part the Sequence
+or the Drum Rack, for a filter call its band) and outlines it for 2.5 s. The pieces are read with the cards
+(`chainPieces`, `src/shared/rack/summary.ts`) and drawn by `src/devices/chainRow.ts`. The fold is kept per part with
+the card folds (key `<part>/rack`). A card folds the other way, to an upright slice. Folded, the Rack's spectrum and
+its firmware's screen stop. Every card has one height (`--rack-card-h`, 118 px), as the devices of a track in Live: a card with more knobs grows
 sideways. Every Rack ends on a scope (below).
 
 | Part | File | What |

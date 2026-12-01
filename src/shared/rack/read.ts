@@ -17,6 +17,7 @@ import { filterOf } from './components/lpf.ts';
 import { argParams, paramOf } from './params.ts';
 import { argSpec, KNOWN, saysRange, text } from './ranges.ts';
 import { type Bypassed, bypassedOf, type SpineItem, spineOf } from './spine.ts';
+import { chainPieces } from './summary.ts';
 import type { ComponentCard, ParamSpec, Rack, RackAddable, RackCall, RackCard, RackParam, RackSection, Signature } from './types.ts';
 
 export type Signatures = readonly Signature[];
@@ -61,7 +62,7 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 	for (const card of cards) if (componentCard(card.kind)) card.resolves = resolvedCalls(card.calls);
 	cards.sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.order - b.order || (a.calls[0]?.from ?? 0) - (b.calls[0]?.from ?? 0));
 	const addable = addableOf(cards, signatures, docs);
-	return { chain, name: part.name, label: part.label, ...(part.color ? { color: part.color } : {}), cards, ...filterOf(cards), addable };
+	return { chain, name: part.name, label: part.label, ...(part.color ? { color: part.color } : {}), cards, pieces: chainPieces(code, cards), ...filterOf(cards), addable };
 }
 
 /** The first Source card: what the spine hangs on, titled by its call (`chord`, `note`, `stack (2)`). */

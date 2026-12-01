@@ -520,6 +520,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.idle .idle-part { font-weight: 600; }
 .panel.idle .idle-why { color: var(--vscode-descriptionForeground); }
 .rack-instrument > .panel.idle { width: 120px; }
+/* The picture cards of the component library (src/devices/components/): the picture's width left of the knobs. */
+.adsr-device .env-box { width: 150px; }
+.compressor-device .compressor-box, .shape-device .shape-box { aspect-ratio: 1; }
+.crush-device .crush-box { width: 120px; }
+.duck-device .duck-box { width: 160px; }
+.chord-device .chord-box { width: 180px; }
+.scale-device .scale-box { width: 90px; }
+.chance-device .chance-box, .every-device .every-box { width: 140px; }
 /* The Sampler device: the sample's waveform with its handles left of the knobs, as Simpler's display. */
 .sampler-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
 .sampler-box { width: 200px; align-self: stretch; flex: none; display: flex; flex-direction: column; gap: 2px; min-height: 0; }

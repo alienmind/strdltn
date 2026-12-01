@@ -4,6 +4,7 @@
 // method: the Filter device of `lpf`, the scope of `_scope`...), else as a generic card (components/generic.ts).
 // See "Rack" in doc/ARCHITECTURE.md.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
+import { melodyClaims } from '../shared/rack/calls.ts';
 import type { ChainPiece } from '../shared/rack/summary.ts';
 import type { RackChange, RackSection } from '../shared/rack/types.ts';
 import { isScopeCall } from '../shared/scope.ts';
@@ -332,8 +333,9 @@ export class RackPanel {
 			this.foldable(node, `${view.name}/${node.dataset.card ?? node.className}`);
 		};
 		for (const component of COMPONENTS) for (const node of component.lead?.(drawing) ?? []) place(node, 'notes');
-		// A drum part's `s` and `bank` cards are its Sequence and Drum Rack, drawn above.
-		const claimed = new Set(view.drums?.claims ?? []);
+		// A drum part's `s` and `bank` cards are its Sequence and Drum Rack, drawn above; a melody's `note` or `n` is its
+		// Notes card.
+		const claimed = new Set([...(view.drums?.claims ?? []), ...(view.generator?.kind === 'melody' ? melodyClaims(view.cards) : [])]);
 		let root: HTMLElement | undefined;
 		for (const card of view.cards) {
 			if (claimed.has(card.id)) continue;

@@ -3,7 +3,7 @@
 // machine button picks another that has these sounds and writes `.bank("...")`. A pad shows the General MIDI note that
 // plays it when recording.
 import { drumBase, GM_DRUM_DEFAULT, GM_DRUMS } from '../../shared/gmDrums.ts';
-import type { DrumPart } from '../../shared/rack/drums.ts';
+import { type DrumPart, padInUse } from '../../shared/rack/drums.ts';
 import { el } from '../../ui/dom.ts';
 import { callsLine, generatorCard } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
@@ -19,7 +19,7 @@ function padNote(midi: number): string {
 }
 
 function pad(sound: string | undefined, drums: DrumPart, ctx: RackContext): HTMLElement {
-	const on = !!sound && drums.drumRack.sounds.includes(sound);
+	const on = !!sound && padInUse(drums.drumRack.sounds, sound);
 	const node = el('button', `pad${sound ? '' : ' empty'}${on ? ' on' : ''}`);
 	if (!sound) {
 		node.disabled = true;
@@ -35,14 +35,17 @@ function pad(sound: string | undefined, drums: DrumPart, ctx: RackContext): HTML
 	return node;
 }
 
-/** The pads: the sounds of the machine, then the Sequence's sounds it has not; every sound in use keeps a pad. */
+/**
+ * The pads: the sounds of the machine, then the Sequence's sounds it has not; every sound in use keeps a pad. A row
+ * `bd:3` is played by the kit's `bd` pad, so it gets no second pad.
+ */
 function padSounds(drums: DrumPart): string[] {
 	const { sounds, kit = [] } = drums.drumRack;
-	const all = [...new Set([...kit, ...sounds])];
+	const all = [...new Set([...kit, ...sounds.filter((s) => !padInUse(kit, s))])];
 	if (all.length <= PADS) return all;
-	const room = PADS - sounds.length;
-	const spare = all.filter((s) => !sounds.includes(s)).slice(0, Math.max(0, room));
-	return all.filter((s) => sounds.includes(s) || spare.includes(s)).slice(0, PADS);
+	const used = all.filter((s) => padInUse(sounds, s));
+	const spare = all.filter((s) => !used.includes(s)).slice(0, Math.max(0, PADS - used.length));
+	return all.filter((s) => used.includes(s) || spare.includes(s)).slice(0, PADS);
 }
 
 function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from '../chains.ts';
-import { readDrumPart, sequenceEdits } from './drums.ts';
+import { padInUse, readDrumPart, sequenceEdits } from './drums.ts';
 import { readRack } from './read.ts';
 
 function apply(code: string, result: Edits): string {
@@ -77,6 +77,10 @@ test('a row whose last hit is clicked off stays in the grid through // @drums', 
 	const on = apply(off, sequenceEdits(off, 0, undefined, { row: 1, step: 8 }));
 	assert.doesNotMatch(on, /@drums/);
 	assert.deepEqual(part(on)!.sequence.rows.map((r) => [r.sound, r.hits.filter((h) => h > 0).length]), [['bd', 4], ['sd', 1]]);
+	// A string that changes from cycle to cycle stays read-only: no list is written either.
+	const turns = '$beat: s("<bd sd>").bank("RolandTR909")\n';
+	assert.ok('refused' in sequenceEdits(turns, 0, undefined, { row: 0, step: 0 }));
+	assert.ok('refused' in sequenceEdits(turns, 0, undefined, { pad: 'hh' }));
 	// A click that empties no row leaves the code without a list.
 	assert.doesNotMatch(apply(code, sequenceEdits(code, 0, undefined, { row: 0, step: 0 })), /@drums/);
 });
@@ -94,6 +98,22 @@ test('a pad adds its row through // @drums, before any hit, and takes it out wit
 	const removed = apply(hit, sequenceEdits(hit, 0, undefined, { pad: 'sd' }));
 	assert.equal(removed, '$beat: s("bd*4").bank("RolandTR909")\n');
 	assert.equal(apply(removed, sequenceEdits(removed, 0, undefined, { pad: 'bd' })), '$beat: s("~").bank("RolandTR909")\n');
+});
+
+test('a pad is the row of its sound written with :n or in another case', () => {
+	const code = '$beat: s("bd:3*4, hh:2*8").bank("RolandTR909")\n';
+	assert.equal(apply(code, sequenceEdits(code, 0, undefined, { pad: 'bd' })), '$beat: s("hh:2*8").bank("RolandTR909")\n');
+	const upper = '$beat: s("BD*4, Sd").bank("RolandTR909")\n';
+	const out = apply(upper, sequenceEdits(upper, 0, undefined, { pad: 'bd' }));
+	assert.doesNotMatch(out, /@drums/);
+	assert.doesNotMatch(out, /BD/);
+	// A list that names the plain sound adds no second row beside the one the string plays.
+	const listed = '// @drums bd\n$beat: s("bd:3*4").bank("RolandTR909")\n';
+	assert.deepEqual(part(listed)!.sequence.rows.map((r) => r.sound), ['bd:3']);
+	// The pad's lit state uses the same match.
+	assert.equal(padInUse(['bd:3', 'hh:2'], 'bd'), true);
+	assert.equal(padInUse(['BD', 'Sd'], 'sd'), true);
+	assert.equal(padInUse(['bd:3'], 'sd'), false);
 });
 
 test('a pad that takes a row out lists only the rows left without a hit', () => {

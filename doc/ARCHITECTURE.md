@@ -604,8 +604,11 @@ ramps on one straight line become one (measured on demo.strudel: `[16, 1->2], [1
 values). A song arranged with `arrange()` (its bar counts, `part(LIST)` lists, `BARS`) gets `lengthFixed` from
 `parseArrangement`: the field is disabled and its tooltip says the arrangement in the code sets the length. Then a **BPM**
 button with 4-tap Tap Tempo (`tapTempoBpm`) and vertical drag on the BPM input (`Shift` for 0.1 steps),
-an active-song status sub-row (green playing / red error or recording / gray stopped), and a clickable
-`arrange()` / `// @length` section progress bar (`parseArrangement`) that seeks the running scheduler.
+and an active-song status sub-row (green playing / red error or recording / gray stopped). The song's sections are not
+here but over the code: `SongBar` (`src/webview/songBar.ts`) sits sticky at the top of the Strudel editor's page, reads
+the page's own code with `parseArrangement` (300 ms after the last edit) and its scheduler for the playhead and the
+section lit, and a click seeks there with `seekCycle`, so it needs no message from the host. It shows only with the code
+(the Arrangement and the Session have their ruler, the stage hides it), and not at all for a song without sections.
 Record Automation is described under "Automation".
 
 **Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow, 6px pulsing note-activity LED, and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).

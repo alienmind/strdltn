@@ -1,6 +1,6 @@
 // Music Controls in the top Controls pane: recessed transport pill, live BAR / BEAT counter
 // with 4-dot beat pulse LEDs, the song's length in bars, Tap Tempo & vertical BPM drag, active-song
-// status dot + clickable arrange() / @length section progress bar, and the MIDI map mode of every Rack.
+// status dot, and the MIDI map mode of every Rack. The song's sections are over the code (src/webview/songBar.ts).
 import { type ControlsState, cycleToBarBeat, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
 import './controls.css';
 import { showMenuUnder } from '../ui/menu.ts';
@@ -235,42 +235,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	const song = statusRow.appendChild(document.createElement('span'));
 	song.className = 'song';
 
-	const arrangeBar = row.appendChild(document.createElement('div'));
-	arrangeBar.className = 'arrange-bar';
-	arrangeBar.hidden = true;
-	const arrangeProgress = arrangeBar.appendChild(document.createElement('div'));
-	arrangeProgress.className = 'arrange-progress';
-	const arrangeSections = arrangeBar.appendChild(document.createElement('div'));
-	arrangeSections.className = 'arrange-sections';
-
-	arrangeBar.addEventListener('click', (event) => {
-		if (!state.lengthCycles || state.lengthCycles <= 0) return;
-		const rect = arrangeBar.getBoundingClientRect();
-		const frac = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
-		post({ type: 'seek', cycle: Math.floor(frac * state.lengthCycles) });
-	});
-
 	const showScale = createScaleControl(row, post);
 	const showRecord = createRecordControl(row, post);
-
-	let lastSectionsKey = '';
-	function renderArrangement(): void {
-		const sections = state.sections ?? [];
-		const total = state.lengthCycles ?? 0;
-		arrangeBar.hidden = !(total > 0 && sections.length > 0);
-		if (arrangeBar.hidden) return;
-		const key = `${total}:${sections.map((s) => `${s.label}@${s.start}+${s.cycles}`).join('|')}`;
-		if (key === lastSectionsKey) return;
-		lastSectionsKey = key;
-		arrangeSections.replaceChildren();
-		for (const sec of sections) {
-			const seg = arrangeSections.appendChild(document.createElement('span'));
-			seg.className = 'arrange-seg';
-			seg.style.flex = String(sec.cycles);
-			seg.textContent = sec.label;
-			seg.title = `${sec.label}: bars ${sec.start + 1}-${sec.start + sec.cycles} (${sec.cycles} bars). Click to seek`;
-		}
-	}
 
 	let clockRaf = 0;
 	function renderClock(): void {
@@ -279,7 +245,6 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 			barBeatText.textContent = '001.1';
 			beatHud.classList.remove('active');
 			for (const d of dots) d.classList.remove('lit');
-			arrangeProgress.style.width = '0%';
 			return;
 		}
 		beatHud.classList.add('active');
@@ -288,10 +253,6 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		const { bar, beat } = cycleToBarBeat(cycle);
 		barBeatText.textContent = `${String(bar).padStart(3, '0')}.${beat}`;
 		dots.forEach((d, idx) => d.classList.toggle('lit', idx === beat - 1));
-		if (state.lengthCycles && state.lengthCycles > 0) {
-			const pos = ((cycle % state.lengthCycles) + state.lengthCycles) % state.lengthCycles;
-			arrangeProgress.style.width = `${(pos / state.lengthCycles) * 100}%`;
-		}
 		clockRaf = requestAnimationFrame(renderClock);
 	}
 
@@ -319,7 +280,6 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		showScale(next.scale, next.known);
 		showRecord(next);
 		showLength(next);
-		renderArrangement();
 		renderClock();
 	};
 }

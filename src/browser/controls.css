@@ -202,58 +202,6 @@
 	min-width: 0;
 }
 
-.arrange-bar {
-	position: relative;
-	height: 15px;
-	border-radius: 3px;
-	overflow: hidden;
-	background: var(--strdltn-surface-recessed);
-	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
-	cursor: pointer;
-}
-
-.arrange-progress {
-	position: absolute;
-	left: 0;
-	top: 0;
-	bottom: 0;
-	width: 0%;
-	background: color-mix(in srgb, var(--strdltn-play) 28%, transparent);
-	border-right: 1.5px solid var(--strdltn-play);
-	pointer-events: none;
-}
-
-.arrange-sections {
-	position: relative;
-	z-index: 1;
-	display: flex;
-	height: 100%;
-}
-
-/* A block, not a flex box: text-overflow does not reach the text of a flex container, and a centered flex line that
-   is too long loses both of its ends. A block centers a name that fits and cuts a long one at its end. */
-.arrange-seg {
-	display: block;
-	line-height: 13px;
-	text-align: center;
-	min-width: 0;
-	padding: 0 3px;
-	font-size: 9.5px;
-	color: var(--vscode-descriptionForeground);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.arrange-seg + .arrange-seg {
-	border-left: 1px solid var(--strdltn-neutral-soft);
-}
-
-.arrange-seg:hover {
-	color: var(--vscode-foreground);
-	background: var(--strdltn-neutral-faint);
-}
-
 /* Play green, Stop a red square, fixed colors across themes. */
 .controls button {
 	display: grid;

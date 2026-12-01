@@ -41,7 +41,7 @@ export class WelcomeScreen implements vscode.Disposable {
 
 	/** Opens once on first install, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
-		const isTestHost = Boolean(process.env.VSTRUDEL_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
+		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
 		this.startup(isTestHost);
 	}
 

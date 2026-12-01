@@ -19,12 +19,12 @@ export type Ctx = ReturnType<typeof createContext>;
 
 /** The helpers of a run. `result` is the object written to the result file; `steps` and `checks` live in it. */
 export function createContext(api: StrdltnApi, result: Record<string, unknown>) {
-	const out = process.env.VSTRUDEL_TEST_OUT;
+	const out = process.env.STRDLTN_TEST_OUT;
 	const steps = result.steps as Steps;
 	const checks = new Checks();
 	result.checks = checks.list;
 	const folder = vscode.workspace.workspaceFolders![0].uri;
-	const shots = process.env.VSTRUDEL_TEST_SHOTS;
+	const shots = process.env.STRDLTN_TEST_SHOTS;
 	const session = (mode: string, uri: vscode.Uri) => api.sessions().find((s) => s.mode === mode && s.uri === uri.toString());
 	const until = async (test: () => boolean, ms: number) => {
 		const end = Date.now() + ms;
@@ -47,7 +47,7 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 		shots,
 		demo: vscode.Uri.joinPath(folder, 'demo.strudel'),
 		hydra: vscode.Uri.joinPath(folder, 'examples', '04-hydra-visuals.strudel'),
-		quick: process.env.VSTRUDEL_TEST_QUICK === '1',
+		quick: process.env.STRDLTN_TEST_QUICK === '1',
 		save: () => out && writeFileSync(out, JSON.stringify(result, null, 2)),
 		expect: checks.expect.bind(checks),
 		expectTrue: checks.expectTrue.bind(checks),

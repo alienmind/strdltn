@@ -27,9 +27,9 @@ const out = join(profile, 'result.json');
 // This script may itself be started from a VS Code terminal or extension. Those set
 // variables that would make the new Code.exe run as plain Node or attach to the parent.
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/.test(name)));
-env.VSTRUDEL_TEST_OUT = out;
-const quick = process.argv.includes('--quick') || process.env.VSTRUDEL_TEST_QUICK === '1';
-if (quick) env.VSTRUDEL_TEST_QUICK = '1';
+env.STRDLTN_TEST_OUT = out;
+const quick = process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
+if (quick) env.STRDLTN_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
 // They end up as .strdltn/tmp/shots/<name>.png, for a person or an agent to look at.
 const shots = join(root, '.strdltn', 'tmp', 'shots');
@@ -37,7 +37,7 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 const strdltnIgnore = join(root, '.strdltn', '.gitignore');
 if (!existsSync(strdltnIgnore)) writeFileSync(strdltnIgnore, '# Managed by strdltn (cache and temporary files). Safe to delete.\n*\n');
-env.VSTRUDEL_TEST_SHOTS = shots;
+env.STRDLTN_TEST_SHOTS = shots;
 
 // A quiet window for the screenshots: no welcome tab, no git question, no chat panel.
 mkdirSync(join(profile, 'user', 'User'), { recursive: true });

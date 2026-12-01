@@ -51,7 +51,7 @@ export async function runTransport(t: Ctx): Promise<void> {
 	// 3. Hide the editor tab for a while. The engine should survive.
 	const other = await vscode.workspace.openTextDocument({ content: 'hidden tab test', language: 'plaintext' });
 	await vscode.window.showTextDocument(other);
-	await sleep(process.env.VSTRUDEL_TEST_QUICK === '1' ? 1000 : 6000);
+	await sleep(process.env.STRDLTN_TEST_QUICK === '1' ? 1000 : 6000);
 	steps.editorStartedWhileHidden = session('editor', demo)?.started;
 	steps.editorSessionAliveWhileHidden = !!session('editor', demo);
 	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');

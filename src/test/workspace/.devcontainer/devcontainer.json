@@ -1,8 +1,7 @@
-// Codespace for writing music. It installs the released [str]dltn Live[code] extension.
+// Codespace or dev container for writing music. It installs the newest [str]dltn Live[code] release, a beta included.
 {
 	"name": "[str]dltn Live[code] template",
 	"image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-	// One command, on attach: installing needs a connected editor. It downloads the
-	// .vsix only when it is not there yet, and keeps it in the home folder.
-	"postAttachCommand": "bash -c 'f=$HOME/.strdltn.vsix; [ -f $f ] || curl -fsSL -o $f https://github.com/alienmind/strdltn/releases/latest/download/strdltn.vsix; code --install-extension $f --force'"
+	// On attach: installing needs a connected editor. A new release is installed on the next attach.
+	"postAttachCommand": "bash ${containerWorkspaceFolder}/.devcontainer/install-strdltn.sh"
 }

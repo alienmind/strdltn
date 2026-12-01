@@ -6,7 +6,7 @@
 import type { RollNote } from './pianoroll.ts';
 import { degreeToMidi } from './pianoroll.ts';
 import type { Drums } from './steps.ts';
-import { drumBase, GM_DRUMS } from './gmDrums.ts';
+import { type PadMap, padNotes } from './gmDrums.ts';
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const EPS = 1e-9;
@@ -110,15 +110,13 @@ export function recordedVelocity(notes: RollNote[], lineHasVelocityString: boole
 }
 
 /**
- * The row of the step sequencer a drum note plays: the row whose sound is that note's General MIDI drum (38 -> the
- * `sd` row), else the rows in order from C1 (36 the first row, 37 the second...). Undefined: the note is ignored.
+ * The row of the step sequencer a drum note plays: the row whose pad that note is (`padNotes`: its `// @pads` note,
+ * else its General MIDI drum, 38 -> the `sd` row), else the rows in order from C1 (36 the first row, 37 the
+ * second...). Undefined: the note is ignored.
  */
-export function drumRowFor(note: number, rows: string[]): number | undefined {
-	const names = Object.entries(GM_DRUMS)
-		.filter(([, n]) => n === note)
-		.map(([name]) => name);
-	const byName = rows.findIndex((sound) => names.includes(drumBase(sound)));
-	if (byName >= 0) return byName;
+export function drumRowFor(note: number, rows: string[], pads: PadMap = {}): number | undefined {
+	const byPad = padNotes(rows, pads).indexOf(note);
+	if (byPad >= 0) return byPad;
 	const index = note - 36;
 	return index >= 0 && index < rows.length ? index : undefined;
 }
@@ -128,12 +126,12 @@ export function drumRowFor(note: number, rows: string[]): number | undefined {
  * Replace clears every row first (and keeps the rows); overdub adds to what is there. A row that changed loses its
  * Euclid ring, as a hand edit does. Nothing recorded on any row leaves the drums as they were.
  */
-export function recordDrums(drums: Drums, takes: Take[], window: { from: number; start: number; end: number }, overdub: boolean): Drums {
+export function recordDrums(drums: Drums, takes: Take[], window: { from: number; start: number; end: number }, overdub: boolean, pads: PadMap = {}): Drums {
 	const steps = drums.steps;
 	const hits: { row: number; step: number }[] = [];
 	for (const take of takes) {
 		if (take.on < window.start - 0.5 / steps - EPS || take.on >= window.end) continue;
-		const row = drumRowFor(take.pitch, drums.rows.map((r) => r.sound));
+		const row = drumRowFor(take.pitch, drums.rows.map((r) => r.sound), pads);
 		if (row === undefined) continue;
 		const step = mod(Math.round(mod(Math.max(window.start, take.on) - window.from, 1) * steps), steps);
 		hits.push({ row, step });

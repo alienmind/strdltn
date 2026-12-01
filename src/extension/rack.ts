@@ -363,7 +363,9 @@ export class RackHost {
 				return void this.actions.machine.mapMode.set(message.on);
 		}
 		const wanted = 'chain' in message ? message.chain : undefined;
-		const target = this.racks.find((r) => r.chain === wanted) ?? this.rack;
+		// A message that names a part not shown (a Rack redrawn for another part meanwhile) writes nothing: falling back
+		// to the first Rack would write the wrong part.
+		const target = wanted === undefined ? this.rack : this.racks.find((r) => r.chain === wanted);
 		if (!document || !target) return undefined;
 		const chain = target.chain;
 		const text = lf(document.getText());

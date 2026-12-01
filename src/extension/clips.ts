@@ -307,9 +307,15 @@ export class ClipEditors {
 		}
 	}
 
-	/** Stop in Music Controls or the title bar: a take being recorded is written, an armed one is called off. */
-	stopTakes(): void {
-		for (const tab of [...this.tabs]) if (tab.recording) void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
+	/** Stop in Music Controls or the title bar: a take being recorded is written, an armed one is called off. The songs of those takes, which stop too. */
+	stopTakes(): vscode.TextDocument[] {
+		const songs = new Set<vscode.TextDocument>();
+		for (const tab of [...this.tabs]) {
+			if (!tab.recording) continue;
+			songs.add(tab.document);
+			void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
+		}
+		return [...songs];
 	}
 
 	/** What the tabs show, for the integration test. */

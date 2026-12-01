@@ -404,6 +404,9 @@ export class Session {
 	stop(): void {
 		// Stop also ends a recording, as Live's Stop does: the take so far is kept.
 		if (this.recording) this.record(false);
+		// Stopped from now on: an edit that lands before the page reports it (a clip take written by the same Stop)
+		// must not play the song again through evaluateIfPlaying.
+		this.state = { ...this.state, started: false };
 		this.post({ type: 'stop' });
 	}
 

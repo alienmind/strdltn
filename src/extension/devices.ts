@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { readChains } from '../shared/chains';
 import type { DeviceInfo, FromDevices, ToDevices, ViewDevice } from '../shared/devices';
+import { type IdleFirmware, idleFirmware } from '../shared/idleFirmware';
 import { lf, lineColumn } from '../shared/sync';
 import { deviceChain, vpSliderEdits } from '../shared/vp';
 import type { RackHost } from './rack';
@@ -27,6 +28,8 @@ interface Page {
 export class DevicesView implements Surface {
 	private readonly pages = new Set<Page>();
 	private readonly lists = new Map<Session, DeviceInfo[]>();
+	/** Every engine that has reported, also with no copy: its firmware parts without a copy are shown as boxes. */
+	private readonly songs = new Set<Session>();
 	private readonly ids = new Map<Session, string>();
 	/** `<engine>/<key>` -> the page that draws it. */
 	private readonly owner = new Map<string, Page>();
@@ -68,7 +71,7 @@ export class DevicesView implements Surface {
 			vscode.commands.registerCommand('strdltn.devices.float', () => this.place.float(false)),
 			vscode.commands.registerCommand('strdltn.devices.dock', () => this.place.dock()),
 			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (!event.contentChanges.length || ![...this.lists.keys()].some((session) => session.document === event.document)) return;
+				if (!event.contentChanges.length || ![...this.songs].some((session) => session.document === event.document)) return;
 				clearTimeout(this.textTimer);
 				this.textTimer = setTimeout(() => this.send(), 300);
 			}),
@@ -90,6 +93,7 @@ export class DevicesView implements Surface {
 
 	/** An engine reported its copies. */
 	setDevices(session: Session, devices: DeviceInfo[]): void {
+		this.songs.add(session);
 		if (devices.length) this.lists.set(session, devices);
 		else this.lists.delete(session);
 		this.send();
@@ -98,7 +102,8 @@ export class DevicesView implements Surface {
 	/** An engine closed: its copies are gone. */
 	forget(session: Session): void {
 		this.ids.delete(session);
-		if (this.lists.delete(session)) this.send();
+		const known = this.songs.delete(session);
+		if (this.lists.delete(session) || known) this.send();
 	}
 
 	/** A display frame, passed to the page that draws the copy. The engine sends the next only after that page painted. */
@@ -208,7 +213,7 @@ export class DevicesView implements Surface {
 		switch (message.type) {
 			case 'ready':
 				this.sendPage(page);
-				void page.webview.postMessage({ type: 'devices', devices: this.all() } satisfies ToDevices);
+				void page.webview.postMessage(this.devicesMessage(this.all()));
 				if (!page.only) this.rack?.pageReady();
 				return;
 			case 'request': {
@@ -274,9 +279,21 @@ export class DevicesView implements Surface {
 
 	private send(): void {
 		const devices = this.all();
-		for (const page of this.pages) void page.webview.postMessage({ type: 'devices', devices } satisfies ToDevices);
+		const message = this.devicesMessage(devices);
+		for (const page of this.pages) void page.webview.postMessage(message);
 		// A tab whose device is gone closes itself.
 		for (const page of this.pages) if (page.only && !devices.some((d) => `${d.engine}/${d.key}` === page.only)) page.panel?.dispose();
+	}
+
+	/** The copies, and the firmware parts of every song that have none (a box each, in the view's page). */
+	private devicesMessage(devices: ViewDevice[]): ToDevices {
+		return { type: 'devices', devices, idle: [...this.songs].flatMap((session) => this.idleOf(session, devices)) };
+	}
+
+	private idleOf(session: Session, devices: ViewDevice[]): IdleFirmware[] {
+		const engine = this.engineId(session);
+		const running = devices.flatMap((d) => (d.engine === engine && d.chain !== undefined ? [d.chain] : []));
+		return idleFirmware(lf(session.document.getText()), session.document.uri.path.split('/').pop() ?? '', running);
 	}
 
 	private sendPages(): void {

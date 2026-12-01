@@ -5,6 +5,7 @@ import type { FilterSlope } from './filterCurve.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
+import type { IdleFirmware } from './idleFirmware.ts';
 
 /** A parameter a firmware declared with vibe_params (vibe_wasm_param_info). */
 export interface DeviceParam {
@@ -54,7 +55,8 @@ export interface ViewDevice extends DeviceInfo {
 }
 
 export type ToDevices =
-	| { type: 'devices'; devices: ViewDevice[] }
+	/** `idle`: the firmware parts of the songs that have no copy running, shown as a box where the panel would be. */
+	| { type: 'devices'; devices: ViewDevice[]; idle?: IdleFirmware[] }
 	/**
 	 * What this page is. `only`: a tab with one device taken out of the view (`<engine>/<key>`). `out`: in the view, the
 	 * devices that are in a tab now.
@@ -126,7 +128,7 @@ export type FromDevices =
 	 */
 	| { type: 'insertSlider'; engine: string; key: string; index: number; value: number }
 	/** `open`: the screen draws. `fold`: the panel open (screen and knobs), its knobs only, or a slice with its name. */
-	| { type: 'state'; panels: { key: string; open: boolean; fold: PanelFold; frames: number; where: string; color?: string }[]; rack?: RackPageState; racks?: number }
+	| { type: 'state'; panels: { key: string; open: boolean; fold: PanelFold; frames: number; where: string; color?: string }[]; rack?: RackPageState; racks?: number; idle?: { id: string; part: string; where: string }[] }
 	/** A Rack knob turned (`move`) or let go (`end`). A slider moves live on `move`; a plain number is written on `end`. */
 	| { type: 'rackKnob'; changes: RackChange[]; phase: 'move' | 'end'; chain?: number }
 	| { type: 'rackPin'; card: string; param: string; chain?: number }

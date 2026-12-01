@@ -3454,6 +3454,9 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
 - `package-universal` (`ubuntu-latest`): builds the one `.vsix` for every platform
   (`strdltn-<version>.vsix`, and a copy as `strdltn.vsix` for the devcontainers) and renders
   `strdltn-manual.pdf`. The `.vsix` holds no third-party binary ("Native downloads").
+- A beta is a tag of the release's version with a name after a dash (`v0.7.0-beta1`, `package.json` still `0.7.0`):
+  the `release` job makes it a GitHub pre-release with the `.vsix` and the manual, for a manual install, and skips
+  the Marketplace and Open VSX. Any other tag that does not match `package.json` fails before anything is published.
 - `release` (on tags `v*`): verifies the tag matches `package.json`, creates a GitHub release
   with the `.vsix` files and `strdltn-manual.pdf`, and publishes the `.vsix` to
   the VS Code Marketplace (publisher `alienmind`) with trusted publishing: no secret, the job's

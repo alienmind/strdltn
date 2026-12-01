@@ -35,7 +35,7 @@ async function pads(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	if (index < 0) throw new Error('no dark sd pad on the kick');
 	await gesture(t, '.pad', [{ click: true }, { wait: 1200 }], { nth: index });
 	const added = await textLf(file);
-	expectMatch('X40', 'the sd pad writes // @drums bd sd above $kick', added, /\/\/ @drums bd sd\n\$kick:/);
+	expectMatch('X40', 'the sd pad writes // @drums sd (its row has no hit yet) above $kick', added, /\/\/ @drums sd\n\$kick:/);
 	const rows = await look(t, '.seq-row');
 	const heights = (rows.read?.elements ?? []).map((e) => e.rect.h);
 	out.rowHeights = heights;
@@ -44,7 +44,7 @@ async function pads(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await shot('gesture-pad-added');
 	await gesture(t, '.pad', [{ click: true }, { wait: 1200 }], { nth: index });
 	const removed = await textLf(file);
-	expectTrue('X40', 'the second click takes sd out of the list', !/\/\/ @drums bd sd/.test(removed));
+	expectTrue('X40', 'the second click takes sd out, and the list with it', !/\/\/ @drums/.test(removed));
 }
 
 /** X20, X22 and P21: a Sequence cell writes the string, a card folds and unfolds, Expand opens the editor and Escape closes it. */
@@ -66,9 +66,14 @@ async function cards(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const top = -((box.read?.elements[0]?.rect.h ?? 40) / 2) + 6;
 	await gesture(t, '.clip-editor-box', [{ click: true, dy: top, dx: -100 }, { key: 'Escape' }, { wait: 800 }]);
 	expect('P21', 'Escape closes the clip editor popup', api.clips().some((c) => c.visible), false);
+	// The popup is over the song tab, which the maximized panel covers: the panel goes while Close is clicked.
+	await vscode.commands.executeCommand('workbench.action.closePanel');
 	await api.clipOpen(file, '$kick');
+	await sleep(800);
 	await gesture(t, '.clip-editor-close', [{ click: true }, { wait: 800 }]);
 	expect('P21', 'Close closes it', api.clips().some((c) => c.visible), false);
+	await vscode.commands.executeCommand('strdltn.devices.focus');
+	await sleep(800);
 	expect('P21', 'the song keeps playing', t.session('editor', file)?.started, true);
 }
 
@@ -87,7 +92,8 @@ async function headMenus(t: Ctx, out: Results): Promise<void> {
 	const add = await gesture(t, '.rack-add', [{ click: true }, { wait: 600 }], { read: { selector: '.menu .menu-item', all: true } });
 	out.addMenu = (add.read?.elements ?? []).map((e) => e.text).slice(0, 20);
 	expectTrue('X38', '+ opens the effect menu', (add.read?.count ?? 0) > 3);
-	const closed = await gesture(t, '.menu', [{ key: 'Escape' }, { wait: 400 }], { read: { selector: '.menu', all: true } });
+	// A key goes to the page that has the focus: a click on the menu's heading gives it to the Rack's page first.
+	const closed = await gesture(t, '.menu .menu-head', [{ click: true }, { key: 'Escape' }, { wait: 400 }], { read: { selector: '.menu', all: true } });
 	expect('X15', 'Escape closes the menu', closed.read?.count ?? 0, 0);
 }
 
@@ -163,7 +169,9 @@ export async function runGesturesDevices(t: Ctx): Promise<void> {
 			['foldedRow', () => foldedRow(t, out)],
 		]);
 	} finally {
-		await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
+		// Closed, not toggled: a step in between may have closed and reopened the panel, and a toggle would then
+		// leave it maximized for every step after this one.
+		await vscode.commands.executeCommand('workbench.action.closePanel');
 		await vscode.commands.executeCommand('strdltn.stop');
 		await (await vscode.workspace.openTextDocument(file)).save();
 		await closeTabs(file);

@@ -27,7 +27,9 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	expectMatch('STEPS1', 'a drag across the kick row writes a polymeter of 5 steps', String(out.drag), /s\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd, hh\*8"\)/);
 	const back = api.rack()?.rack?.drums?.sequence.rows[0];
 	expect('STEPS1', 'the Sequence reads it back as 5 steps at 16 a cycle', [back?.hits.length, back?.rate], [5, 16]);
-	// The hats' menu: ping-pong.
+	// The hats' menu: ping-pong. The menu is long; in a low panel its lower items are cut off and cannot be clicked.
+	await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
+	await sleep(800);
 	const menu = await gesture(t, '.seq-sound', [{ rightclick: true }, { wait: 600 }], { nth: 2, read: { selector: '.menu .menu-item', all: true } });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);
 	out.menu = items;
@@ -35,6 +37,8 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	expectTrue('STEPS3', 'the row menu offers rate, direction and swing', pong >= 0 && items.some((x) => x.includes('steps a cycle')) && items.some((x) => x === 'Reverse'));
 	if (pong >= 0) await gesture(t, '.menu .menu-item', [{ click: true }, { wait: 1500 }], { nth: pong });
 	out.pong = await lineOf(file, '$beat');
+	await vscode.commands.executeCommand('workbench.action.closePanel');
+	await vscode.commands.executeCommand('strdltn.devices.focus');
 	expectMatch('STEPS3', 'ping-pong splits the hats out as their own string', String(out.pong), /s\(stack\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd", "hh\*8"\.palindrome\(\)\)\)/);
 	// The popup: the // @drums row, then a rate and a swing as its page sends them.
 	await api.clipOpen(file, '$beat');

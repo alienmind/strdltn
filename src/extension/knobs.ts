@@ -2,7 +2,7 @@
 // plus host-side MIDI learn shared across both editors, the Mixer, and Ctrl+Alt+K.
 // Uses the same `lineActionMap` and badge visuals as the Strudel editor so both views stay 1:1.
 import * as vscode from 'vscode';
-import { knobEdits, sliderAt, unmapKnobEdit } from '../shared/knob';
+import { knobEdits, sliderAt, unmapKnobEdits } from '../shared/knob';
 import { type LineAction, lineActionMap, lineActionStateKey, lineActionSvg } from '../shared/lineActions';
 import { lf, lineColumn } from '../shared/sync';
 import type { MidiBridge } from './midi';
@@ -170,9 +170,9 @@ export class KnobLearn implements vscode.Disposable {
 	 */
 	async learn(document: vscode.TextDocument, from: number | undefined, toggle = false): Promise<void> {
 		if (from === undefined) return this.say('warning', 'Put the cursor in a slider(...) call first');
-		const unmap = toggle ? unmapKnobEdit(lf(document.getText()), from) : undefined;
+		const unmap = toggle ? unmapKnobEdits(lf(document.getText()), from) : undefined;
 		if (unmap) {
-			await this.apply(document, lf(document.getText()), [unmap]);
+			await this.apply(document, lf(document.getText()), unmap);
 			return this.say('check', 'Knob taken off the slider');
 		}
 		this.say('loading~spin', 'Move a knob on your MIDI controller (10 s)', LEARN_MS + 1000);

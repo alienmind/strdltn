@@ -76,6 +76,13 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['docShots', runDocShots],
 ];
 
+/**
+ * The smoke suite (pnpm test:smoke): one step per area, the most used paths, for a check during the work. The editor
+ * (load, play, an error and its fix), Music Controls, the Faders model as its buttons edit it, the Arrangement and
+ * Session, the clip editors, the tour and the Rack. They run in the order of STEPS, each leaving the demo playing for the next.
+ */
+const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack'];
+
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;
 const LONG_STEPS: Record<string, number> = { files: 20 * 60_000 };
@@ -107,7 +114,9 @@ export async function run(): Promise<void> {
 		await vscode.commands.executeCommand('strdltn.browser.focus');
 		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 		// STRDLTN_TEST_ONLY=rackMore,liveArm runs those steps alone, to work on a failing area without the whole run.
-		const only = process.env.STRDLTN_TEST_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
+		// STRDLTN_TEST_SMOKE=1 (pnpm test:smoke) runs the smoke suite.
+		const named = process.env.STRDLTN_TEST_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
+		const only = named?.length ? named : process.env.STRDLTN_TEST_SMOKE === '1' ? SMOKE : undefined;
 		for (const [name, step] of STEPS.filter(([n]) => !only?.length || only.includes(n))) {
 			// A step that throws, or waits past its limit, is recorded and the next one runs: one broken area does not hide
 			// the others, and a promise that never settles does not hang the run.

@@ -998,6 +998,7 @@
 		"lint": "oxlint -c .oxlintrc.json src",
 		"test:vscode": "node scripts/test-vscode.mjs",
 		"test:quick": "node scripts/test-vscode.mjs --quick",
+		"test:smoke": "node scripts/test-vscode.mjs --smoke",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",

@@ -1,0 +1,85 @@
+// Steps of the integration test: every template file plays, and Hydra.
+import * as vscode from 'vscode';
+import { type Ctx, EDITOR, sleep } from './context';
+
+/** Every snippet and example plays; the Devices view while OBERVAVE plays; Hydra. */
+export async function runFiles(t: Ctx): Promise<void> {
+	const { api, steps, hydra, quick, save, session, until, has, problems, lf, last, shot, restore } = t;
+	// 7b. Every snippet and example of the template plays. This is what catches a
+	// function or a sound name that the pinned Strudel version does not have.
+	const files = (await vscode.workspace.findFiles('{lib,examples}/**/*.strudel')).sort((a, b) => a.path.localeCompare(b.path));
+	const fileProblems: Record<string, string[]> = {};
+	let filesChecked = 0;
+	for (const file of quick ? [] : files) {
+		if (file.path.includes('hydra')) continue;
+		filesChecked++;
+		await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+		await until(() => has('editor', file, 'local samples'), 30000);
+		await vscode.commands.executeCommand('strdltn.play');
+		const played = await until(() => has('editor', file, 'report:'), 30000);
+		await sleep(3000);
+		const logs = session('editor', file)?.logs ?? [];
+		// Not problems: the capability probes (they report a refusal as text), and
+		// upstream's message for a kick that ducks an orbit before anything played on it.
+		const bad = logs.filter(
+			(line) => /error|not found/i.test(line) && !/click inside|\] info: (midi|webgpu|audio outputs): |duck target orbit/.test(line),
+		);
+		if (!played) bad.unshift('did not play');
+		else if (!last('editor', file, 'report:')?.includes('started=true')) bad.unshift('did not start');
+		if (bad.length) fileProblems[vscode.workspace.asRelativePath(file)] = [...new Set(bad)].slice(0, 5);
+		// The Devices view while OBERVAVE plays (phase 4 step 7): its copies, their parameters, the frames that
+		// reached the view, and a picture. Then one panel maximized, and taken out into a tab and back.
+		if (file.path.endsWith('07-vibefm1-obervave.strudel')) {
+			await vscode.commands.executeCommand('strdltn.devices.focus');
+			const framesAt = api.devices().frames;
+			await until(() => api.devices().frames > framesAt + 30, 15000);
+			const now = api.devices();
+			steps.devices = {
+				list: now.devices.map((d) => `${d.key} params=${d.params.length}`),
+				frames: now.frames - framesAt,
+				panels: now.state?.panels,
+			};
+			await shot('devices');
+			// The header follows a renamed chain: the panel is kept (same parameters), its name changes.
+			const document = await vscode.workspace.openTextDocument(file);
+			const original = document.getText();
+			// The chain that plays the firmware: its label may be on a line above `.s("vibefm1:...")`.
+			const label = /^\$(\w+):[^$]*?vibefm1/m.exec(lf(original))?.[1];
+			if (label) {
+				const renamed = original.replace(`$${label}:`, '$zzrenamed:');
+				await restore(file, renamed);
+				await vscode.commands.executeCommand('strdltn.play');
+				const followed = await until(() => api.devices().state?.panels.some((panel) => panel.where.includes('zzrenamed')) === true, 10000);
+				steps.devicesRename = { label, followed, panels: api.devices().state?.panels.map((panel) => panel.where) };
+				await restore(file, original);
+				await (await vscode.workspace.openTextDocument(file)).save();
+			} else {
+				steps.devicesRename = { error: 'no vibefm1 chain label found' };
+			}
+			save();
+		}
+		// MIDI through the extension host's worker (phase 5): the ports it found, and how late it sent.
+		if (file.path.endsWith('09-midi-out.strudel')) steps.midi = await api.midi();
+		await vscode.commands.executeCommand('strdltn.stop');
+		await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+		save();
+	}
+	steps.filesChecked = filesChecked;
+	steps.fileProblems = fileProblems;
+	save();
+
+	// 8. Hydra: loaded from unpkg.com at run time, needs WebGL.
+	if (!quick) {
+	await vscode.commands.executeCommand('vscode.openWith', hydra, EDITOR);
+	steps.hydraLoaded = await until(() => has('editor', hydra, 'local samples'), 30000);
+	await vscode.commands.executeCommand('strdltn.play');
+	steps.hydraPlayed = await until(() => has('editor', hydra, 'report:'), 40000);
+	await sleep(3000);
+	steps.hydraReport = last('editor', hydra, 'report:');
+	steps.hydraProblems = problems('editor', hydra);
+	await vscode.commands.executeCommand('workbench.action.closeSidebar');
+	await sleep(1500);
+	await shot('hydra');
+	await vscode.commands.executeCommand('strdltn.stop');
+	}
+}

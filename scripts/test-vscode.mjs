@@ -311,6 +311,25 @@ async function sizeWindow(targets) {
 	}
 }
 
+/**
+ * The checks of the run (src/test/m0/checks.ts), one line each, by the id of doc/PENDING-TESTING.md, and the counts.
+ * A failed check does not change the exit code: the result JSON above is what a person reads.
+ */
+function printChecks(result) {
+	const checks = Array.isArray(result.checks) ? result.checks : [];
+	const cell = (value) => (value === undefined ? 'undefined' : JSON.stringify(value)).slice(0, 80);
+	console.log('\nchecks:');
+	for (const check of checks) {
+		const detail = check.ok ? '' : `  got ${cell(check.actual)}, want ${cell(check.expected)}`;
+		console.log(`${check.ok ? 'PASS' : 'FAIL'}  ${String(check.id).padEnd(6)} ${check.label}${detail}`);
+	}
+	const failed = checks.filter((check) => !check.ok);
+	const ids = new Set(checks.map((check) => check.id));
+	const failedIds = new Set(failed.map((check) => check.id));
+	console.log(`\n${checks.length - failed.length} of ${checks.length} checks passed; ${ids.size - failedIds.size} of ${ids.size} ids all passed.${failedIds.size ? ` Failed: ${[...failedIds].join(', ')}` : ''}`);
+	if (result.errors) console.log(`steps that threw: ${Object.keys(result.errors).join(', ')}`);
+}
+
 let running = true;
 (async () => {
 	while (running) {
@@ -341,6 +360,7 @@ child.on('exit', (code) => {
 	running = false;
 	clearTimeout(timeout);
 	console.log(existsSync(out) ? readFileSync(out, 'utf8') : 'no result file was written');
+	if (existsSync(out)) printChecks(JSON.parse(readFileSync(out, 'utf8')));
 	try {
 		rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 	} catch {

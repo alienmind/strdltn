@@ -6,7 +6,8 @@ import type { ClipModel } from './clipView.ts';
 import type { DrumGroup } from './drumScene.ts';
 import { LENGTHS, type PlayedNote, readMelody, readScale } from './pianoroll.ts';
 import { readSongScale, SONG_SCALE } from './songScale.ts';
-import { drumsOnGrid, readDrums, setSteps } from './steps.ts';
+import { readPartDrums } from './rack/drums.ts';
+import { drumsOnGrid, setSteps } from './steps.ts';
 
 export interface ClipModelInput {
 	/** The song's file name, for the toolbar. */
@@ -75,7 +76,8 @@ function melodyModel(base: ClipModel, input: ClipModelInput): ClipModel {
 }
 
 function drumsModel(base: ClipModel, input: ClipModelInput): { model: ClipModel; rows: string[] } {
-	let drums = readDrums(input.source);
+	// The rows of `// @drums` too, as the Rack's Sequence shows them: a row added on a pad shows before its first hit.
+	let drums = readPartDrums(input.text, input.source);
 	if (!('error' in drums) && input.steps && input.steps !== drums.steps) {
 		// `hh*8` reads back on 16 steps; shown on the 8 the user chose while no hit is lost.
 		const count = (d: { rows: { hits: number[] }[] }) => d.rows.reduce((n, r) => n + r.hits.filter((h) => h > 0).length, 0);

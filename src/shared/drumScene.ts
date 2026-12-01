@@ -6,7 +6,8 @@ import { readChains } from './chains.ts';
 import { clipKinds, readClipSource } from './clip.ts';
 import { events, mod, parseMini } from './mini.ts';
 import { type PartClips, type PartForm, partForms, runAt } from './partClips.ts';
-import { type Drums, drumsOnGrid, readDrums } from './steps.ts';
+import { readPartDrums } from './rack/drums.ts';
+import { type Drums, drumsOnGrid } from './steps.ts';
 
 /** One drum part in the step sequencer: its rows in the scene, or why it shows none. */
 export interface DrumGroup {
@@ -137,7 +138,7 @@ function groupRows(code: string, base: DrumGroup, clip: string | undefined, cycl
 	const source = readClipSource(code, base.chain, clip);
 	if (!source) return { ...base, note: 'not a drum part' };
 	const group: DrumGroup = { ...base, ...(source.bank ? { bank: source.bank } : {}) };
-	const read = readDrums(source);
+	const read = readPartDrums(code, source);
 	if (!('error' in read)) return { ...group, drums: read, editable: true };
 	const node = source.literal ? parseMini(source.literal.text) : undefined;
 	if (!node || 'error' in node) return { ...group, note: read.error };

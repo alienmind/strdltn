@@ -1,7 +1,8 @@
 // A reader for the part of Strudel's mini-notation that the clip editors can write back: sequences, `~` and `-`
 // rests, `[ ]` groups, `,` stacks, `< >` alternation, `@` weights, `_` elongation, `!` replication, `*` with a whole
-// number, `?` chance, `(k,n,r)` Euclid on a single word, and `.` groups. Anything else (`/`, `|`, `{ }`, `..`, a
-// pattern as an Euclid argument) is refused with a reason, and the clip opens read-only.
+// number, `?` chance, `(k,n,r)` Euclid on a single word, and `.` groups. `{a b c}%16` polymeters only when the caller
+// asks (the step sequencer writes them back; the piano roll does not). Anything else (`/`, `|`, `..`, a pattern as an
+// Euclid argument) is refused with a reason, and the clip opens read-only.
 //
 // It answers what plays in a cycle: `events(node, cycle)` gives each event's place in that cycle (0 to 1), its word and
 // its chance. The rules follow upstream @strudel/mini 1.2.6 and are checked against it in mini.test.ts (an alternation
@@ -17,7 +18,9 @@ export type MiniNode =
 	| { t: 'fast'; node: MiniNode; by: number }
 	| { t: 'euclid'; node: MiniNode; k: number; n: number; r: number }
 	/** `?`: the event is dropped with probability `drop` (0.5 by default, as upstream's `degradeBy`). */
-	| { t: 'chance'; node: MiniNode; drop: number };
+	| { t: 'chance'; node: MiniNode; drop: number }
+	/** `{a b c, d e}%per`: each lane steps through its items, `per` steps a cycle (the first lane's length without `%`). */
+	| { t: 'poly'; lanes: MiniNode[][]; per: number };
 
 export interface MiniEvent {
 	/** Start and end in the cycle, 0 to 1. */
@@ -31,8 +34,8 @@ export interface MiniEvent {
 /** A sound or a note: letters, digits, `#`, `:` and a dot inside a number (`0.5`, `bd:3`, `eb3`, `-1`). */
 const WORD = /^[A-Za-z0-9#:'^][A-Za-z0-9#:'^.]*|^-\d[\d.]*/;
 
-export function parseMini(source: string): MiniNode | { error: string } {
-	const parser = new Parser(source);
+export function parseMini(source: string, options: { polymeter?: boolean } = {}): MiniNode | { error: string } {
+	const parser = new Parser(source, !!options.polymeter);
 	try {
 		const node = parser.stack('');
 		parser.space();
@@ -46,8 +49,10 @@ export function parseMini(source: string): MiniNode | { error: string } {
 class Parser {
 	at = 0;
 	private readonly text: string;
-	constructor(text: string) {
+	private readonly polymeter: boolean;
+	constructor(text: string, polymeter: boolean) {
 		this.text = text;
+		this.polymeter = polymeter;
 	}
 
 	fail(message: string): never {
@@ -168,7 +173,11 @@ class Parser {
 			this.expect('>');
 			return node;
 		}
-		if (c === '{') this.fail('polymeter "{ }" is not read');
+		if (c === '{') {
+			if (!this.polymeter) this.fail('polymeter "{ }" is not read');
+			this.at++;
+			return this.poly();
+		}
 		if (c === '~' || (c === '-' && !/\d/.test(this.text[this.at + 1] ?? ''))) {
 			this.at++;
 			return { t: 'rest' };
@@ -207,6 +216,34 @@ class Parser {
 			this.at++;
 		}
 		return lanes.length === 1 ? lanes[0] : { t: 'stack', items: lanes };
+	}
+
+	/** After `{`: lanes of plain steps up to `}`, then `%per`. Weights are refused, as in `< >`. */
+	poly(): MiniNode {
+		const lanes: MiniNode[][] = [];
+		for (;;) {
+			const items: MiniNode[] = [];
+			for (;;) {
+				const c = this.peek();
+				if (c === '}' || c === ',' || c === '') break;
+				if (c === '_' || c === '.') this.fail(`"${c}" inside { } is not read`);
+				const step = this.step();
+				if (step.weight !== 1) this.fail('"@" inside { } is not read');
+				for (let i = 0; i < step.copies; i++) items.push(step.node);
+			}
+			if (!items.length) this.fail('an empty { }');
+			lanes.push(items);
+			if (this.peek() !== ',') break;
+			this.at++;
+		}
+		this.expect('}');
+		let per = lanes[0].length;
+		if (this.text[this.at] === '%') {
+			this.at++;
+			per = this.number();
+			if (!Number.isInteger(per) || per < 1) this.fail('"%" needs a whole number');
+		}
+		return { t: 'poly', lanes, per };
 	}
 
 	argument(): number {
@@ -275,6 +312,19 @@ function collect(node: MiniNode, cycle: number, begin: number, end: number, chan
 		case 'chance':
 			collect(node.node, cycle, begin, end, chance * (1 - node.drop), out);
 			return;
+		case 'poly':
+			for (const lane of node.lanes) collectLane(lane, node.per, cycle, begin, span, chance, out);
+	}
+}
+
+/**
+ * One lane of a polymeter, as upstream's `fastcat(lane).fast(per / length)`: step `i` of cycle `c` is the lane's item
+ * `(c * per + i) % length`, which plays its own cycle `floor((c * per + i) / length)`.
+ */
+function collectLane(lane: MiniNode[], per: number, cycle: number, begin: number, span: number, chance: number, out: MiniEvent[]): void {
+	for (let i = 0; i < per; i++) {
+		const at = cycle * per + i;
+		collect(lane[mod(at, lane.length)], Math.floor(at / lane.length), begin + (i / per) * span, begin + ((i + 1) / per) * span, chance, out);
 	}
 }
 
@@ -309,6 +359,9 @@ function periodOf(node: MiniNode): number {
 		case 'euclid':
 		case 'chance':
 			return periodOf(node.node);
+		case 'poly':
+			// A lane comes round again after length / gcd(length, per) cycles; its items keep their own periods on top.
+			return node.lanes.reduce((p, lane) => lcm(p, (lane.length / gcd(lane.length, node.per)) * lane.reduce((q, item) => lcm(q, periodOf(item)), 1)), 1);
 	}
 }
 

@@ -11,7 +11,8 @@ import { type Edits, readChains } from '../chains.ts';
 import { type ClipSource, readClipSource } from '../clip.ts';
 import { drumBase } from '../gmDrums.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
-import { drumEdits, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
+import { drumEdits, type DrumRow, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
+import { reverseRow, type RowDir, setDir, setLength, setRate, setSwing } from '../stepRows.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
 import type { CardHelp, Rack } from './types.ts';
@@ -22,6 +23,10 @@ export interface SequenceRow {
 	hits: number[];
 	/** The row is an Euclid rhythm: `bd(3,8,2)` or a ring set by hand. */
 	euclid?: { k: number; n: number; r: number };
+	/** Its own length (`hits.length`) at this many steps a cycle, how it plays and its swing: see DrumRow. */
+	rate?: number;
+	dir?: DrumRow['dir'];
+	swing?: DrumRow['swing'];
 }
 
 export interface DrumPart {
@@ -55,10 +60,11 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	const source = readClipSource(code, rack.chain, clip);
 	if (source?.kind !== 'drums') return undefined;
 	const claims = rack.cards.filter((c) => c.section === 'source' && !c.bypassed && (SOUND_CALLS.includes(c.kind) || c.kind === 'bank' || (c.id === 'source' && SOUND_CALLS.includes(c.title)))).map((c) => c.id);
-	const drums = withListed(readDrums(source), listedDrums(code, rack.chain));
+	const drums = readPartDrums(code, source);
+	const strings = source.drumStrings;
 	const base = {
 		call: source.call ?? 's',
-		...(source.literal ? { text: source.literal.text } : {}),
+		...(source.literal ? { text: source.literal.text } : strings ? { text: code.slice(strings.from, strings.to) } : {}),
 		...(source.clip ? { clip: source.clip, clips: source.clips ?? [] } : {}),
 		...(source.off ? { off: true } : {}),
 	};
@@ -67,7 +73,8 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	}
 	const rows = drums.rows.map((row, i): SequenceRow => {
 		const ring = ringOf(drums, i);
-		return { sound: row.sound, hits: row.hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}) };
+		const { sound, hits, rate, dir, swing } = row;
+		return { sound, hits, ...(ring.euclid ? { euclid: { k: ring.k, n: ring.n, r: ring.r } } : {}), ...(rate ? { rate } : {}), ...(dir ? { dir } : {}), ...(swing ? { swing } : {}) };
 	});
 	return {
 		sequence: { ...base, steps: drums.steps, rows, editable: true },
@@ -82,20 +89,55 @@ export function padInUse(sounds: readonly string[], pad: string): boolean {
 	return sounds.some((s) => drumBase(s) === base);
 }
 
-/** A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. */
-export type SequenceChange = { row: number; step: number } | { row: number; euclid: { k: number; n: number; r: number } } | { pad: string };
+/**
+ * A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. `length` (a drag
+ * on the row), `rate`, `reverse`, `dir` and `swing` set how a row plays (stepRows.ts).
+ */
+export type SequenceChange =
+	| { row: number; step: number }
+	| { row: number; euclid: { k: number; n: number; r: number } }
+	| { row: number; length: number }
+	| { row: number; rate: number }
+	| { row: number; reverse: true }
+	| { row: number; dir: RowDir | 'forward' }
+	| { row: number; swing: number }
+	| { pad: string };
 
 /** A cell clicked (on or off) or a ring turned in the Sequence card: the step sequencer's edit of the part's string. */
 export function sequenceEdits(code: string, chain: number, clip: string | undefined, change: SequenceChange): Edits {
 	const source = readClipSource(code, chain, clip);
 	if (source?.kind !== 'drums') return { refused: 'The part plays no drums' };
-	const listed = listedDrums(code, chain);
-	const drums = withListed(readDrums(source), listed);
+	const drums = readPartDrums(code, source);
 	if ('error' in drums) return { refused: drums.error };
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
 	if (!drums.rows[change.row]) return { refused: 'No such row' };
-	const next: Drums = 'step' in change ? toggleStep(drums, change.row, change.step) : setEuclid(drums, change.row, change.euclid.k, change.euclid.n, change.euclid.r);
-	return withEmptyList(code, listed.from, next, drumEdits(code, source, next));
+	const next = changed(drums, change);
+	if (!next) return { refused: 'Not a change of a row' };
+	return drumPartEdits(code, source, next);
+}
+
+/** The drums after a change of one row; undefined when the page sent something that is not one. */
+function changed(drums: Drums, change: Exclude<SequenceChange, { pad: string }>): Drums | undefined {
+	const { row } = change;
+	const whole = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
+	if ('step' in change) return Number.isInteger(change.step) ? toggleStep(drums, row, change.step) : undefined;
+	if ('euclid' in change) return setEuclid(drums, row, change.euclid.k, change.euclid.n, change.euclid.r);
+	if ('length' in change) return whole(change.length) ? setLength(drums, row, change.length) : undefined;
+	if ('rate' in change) return whole(change.rate) ? setRate(drums, row, change.rate) : undefined;
+	if ('reverse' in change) return reverseRow(drums, row);
+	if ('dir' in change) return ['pingpong', 'random', 'forward'].includes(change.dir) ? setDir(drums, row, change.dir === 'forward' ? undefined : change.dir) : undefined;
+	if ('swing' in change) return Number.isFinite(change.swing) ? setSwing(drums, row, change.swing) : undefined;
+	return undefined;
+}
+
+/** The drums of a drum part as both editors show them: the string's rows, then the empty rows of `// @drums`. */
+export function readPartDrums(code: string, source: ClipSource): Drums | { error: string } {
+	return withListed(readDrums(source), listedDrums(code, source.chain));
+}
+
+/** The edit of the part's string for `next`, with `// @drums` kept to its rows without a hit. */
+export function drumPartEdits(code: string, source: ClipSource, next: Drums): Edits {
+	return withEmptyList(code, listedDrums(code, source.chain).from, next, drumEdits(code, source, next));
 }
 
 /**

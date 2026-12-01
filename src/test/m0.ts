@@ -101,7 +101,9 @@ export async function run(): Promise<void> {
 		// and the video show our views. The focus goes back to the editors.
 		await vscode.commands.executeCommand('strdltn.browser.focus');
 		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
-		for (const [name, step] of STEPS) {
+		// VSTRUDEL_TEST_ONLY=rackMore,liveArm runs those steps alone, to work on a failing area without the whole run.
+		const only = process.env.VSTRUDEL_TEST_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
+		for (const [name, step] of STEPS.filter(([n]) => !only?.length || only.includes(n))) {
 			// A step that throws, or waits past its limit, is recorded and the next one runs: one broken area does not hide
 			// the others, and a promise that never settles does not hang the run.
 			console.log(`test: step ${name}`);

@@ -14,7 +14,9 @@ export function dropChecks(t: Ctx, results: Results): void {
 	expect('X44', 'a pointer long after the drag adds nothing', added('late'), 0);
 	const files = (at(results.renderWithLimiter, 'files') as string[] | undefined) ?? [];
 	expectTrue('F3', 'Render with LIM on writes the .mp3', files.some((name) => name.endsWith('.mp3')));
-	expect('F3', 'Render with LIM on logs no error', ((at(results.renderWithLimiter, 'errors') as string[] | undefined) ?? []).length, 0);
+	// The engine's own warning that the test window has had no click is not an error of the render.
+	const renderErrors = ((at(results.renderWithLimiter, 'errors') as string[] | undefined) ?? []).filter((e) => !/warn: AudioContext is "suspended"/.test(e));
+	expect('F3', 'Render with LIM on logs no error', renderErrors.length, 0);
 }
 
 /** X44: OBERVAVE dropped on `$bass` swaps its sound; dropped on a drum part it adds a new part line. */

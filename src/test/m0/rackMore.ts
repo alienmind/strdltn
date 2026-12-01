@@ -60,7 +60,8 @@ export async function filterWrites(t: Ctx, file: vscode.Uri): Promise<Results> {
 		return lineOf(file, '$lead');
 	};
 	out.node = await write(api.rackKnobs([{ card: 'lpf', param: 'lpf', value: 1500 }, { card: 'lpf', param: 'lpq', value: 6 }]));
-	expectTrue('X8', 'the node writes lpf and Q together', /\.lpf\(1500\)/.test(String(out.node)) && /\.lpq\((slider\()?6\b/.test(String(out.node)));
+	// Q was pinned as a slider by X4 above: a slider moves live and its number in the code stays.
+	expectTrue('X8', 'the node writes lpf and moves Q in one gesture', /\.lpf\(1500\)/.test(String(out.node)) && /\.lpq\((6\b|slider\()/.test(String(out.node)));
 	out.hpf = await write(api.rackAdd('hpf', { hpf: 100 }));
 	expectMatch('X9', 'a double click near 100 Hz adds .hpf(100)', out.hpf, /\.hpf\(100\)/);
 	out.slope24 = await write(api.rackSlope('24db'));
@@ -75,6 +76,9 @@ export async function filterWrites(t: Ctx, file: vscode.Uri): Promise<Results> {
 export async function demoRacks(t: Ctx): Promise<Results> {
 	const { api, demo, textLf, until, openSong, shot, expect } = t;
 	await openSong(demo, undefined, false);
+	// The page reports its Racks only while Devices is the panel shown.
+	await vscode.commands.executeCommand('strdltn.devices.focus');
+	await sleep(1500);
 	const text = await textLf(demo);
 	const parts = [...text.matchAll(/^[_S]*\$(\w+):/gm)].map((m) => m[1]);
 	const last = text.lastIndexOf('\n$');
@@ -96,12 +100,12 @@ export async function fm1Racks(t: Ctx): Promise<Results> {
 		await vscode.commands.executeCommand('strdltn.devices.focus');
 		await until(() => api.devices().devices.length > 0, 30000);
 		const text = await textLf(file);
-		await api.rackSelectRange(file.toString(), text.indexOf('$bassline'), text.indexOf('\n', text.indexOf('$stab')));
+		await api.rackSelectRange(file.toString(), text.indexOf('$bassline'), text.indexOf('\n', text.indexOf('$pad')));
 		await until(() => api.devices().state?.racks === 4, 8000);
 		await sleep(1500);
 		out.selected = { racks: api.devices().state?.racks, panels: api.devices().state?.panels.map((p) => `${p.key}@${p.where}`) };
 		await shot('rack-fm1-four');
-		expect('X33', 'bassline to stab shows four Racks', api.devices().state?.racks, 4);
+		expect('X33', 'bassline to pad shows four Racks', api.devices().state?.racks, 4);
 		await api.rackSelect(file.toString(), '$kick');
 		await until(() => api.devices().state?.racks === 1, 5000);
 		await sleep(1000);

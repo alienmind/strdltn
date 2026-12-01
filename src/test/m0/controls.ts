@@ -52,12 +52,15 @@ async function lengthField(t: Ctx, results: Record<string, unknown>): Promise<vo
 	await vscode.commands.executeCommand('strdltn.stop');
 	await t.closeTabs(copy);
 	await vscode.workspace.fs.delete(copy).then(undefined, () => undefined);
-	const video = vscode.Uri.joinPath(folder, 'examples', '12-video.strudel');
-	await openSong(video, undefined, false);
+	// A song whose sections are an arrange() of its own: Bars cannot change it. 12-video takes its sections from
+	// clip selectors now, so it is not the case any more.
+	const arranged = vscode.Uri.joinPath(folder, 'zz-arranged.strudel');
+	await openSong(arranged, 'setcps(0.5)\n$a: arrange([8, s("bd*4")], [8, s("hh*8")])\n', false);
 	await until(() => api.controls()?.lengthFixed !== undefined, 5000);
-	results.videoFixed = api.controls()?.lengthFixed;
-	expectMatch('A12', 'on 12-video the Bars field is fixed by the arrangement in the code', api.controls()?.lengthFixed, /arrange/);
-	await t.closeTabs(video);
+	results.arrangedFixed = api.controls()?.lengthFixed;
+	expectMatch('A12', 'a song with its own arrange() has the Bars field fixed', api.controls()?.lengthFixed, /arrange/);
+	await t.closeTabs(arranged);
+	await vscode.workspace.fs.delete(arranged).then(undefined, () => undefined);
 }
 
 /** F7: Stop in Music Controls stops the song heard in another tab while the Faders view shows a stopped song. */

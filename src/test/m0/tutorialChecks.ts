@@ -33,7 +33,9 @@ export async function retryAndSfx(t: Ctx, uri: vscode.Uri, starter: string): Pro
 	await sleep(800);
 	out.retry = { text: (await textLf(uri)) === t.lf(starter), wash: retried.view?.wash, timedOut: retried.attempt?.timedOut };
 	expect('T7', 'Retry puts the starter back', (await textLf(uri)) === t.lf(starter), true);
-	expect('T7', 'the red goes', retried.view?.wash === 'fail', false);
+	// The action's answer is the page as it was before Retry; the page reports the cleared wash a moment later.
+	await until(() => api.tutorialState(uri).view?.wash !== 'fail', 3000);
+	expect('T7', 'the red goes', api.tutorialState(uri).view?.wash === 'fail', false);
 	const sfxBefore = api.tutorialState(uri).progress.sfx;
 	const off = await api.tutorialAction(uri, 'sfx');
 	await sleep(500);

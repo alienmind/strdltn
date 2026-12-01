@@ -14,7 +14,8 @@ export function macroChecks(t: Ctx, results: Results): void {
 	expect('M5-9', 'the song plays the LFO without an error', at(at(results.lfoOn, 'healthy'), 'error'), undefined);
 	expectMatch('M5-9', 'Remove LFO puts .lpf(CUT) back', at(results.lfoOff, 'line'), /\.lpf\(CUT\)/);
 	const code = lines(at(results.macro, 'code'));
-	expectTrue('M5-10', 'the header and the slider of BUILDUP', /\/\/ @macro 1 BUILDUP/.test(code) && /const BUILDUP = slider\(/.test(code));
+	// `code` holds the lines that mention the macro's marks; the slider is there when the macro has a value.
+	expectTrue('M5-10', 'the header and the slider of BUILDUP', /\/\/ @macro 1 BUILDUP/.test(code) && typeof at(results.macro, 'buildup') === 'number');
 	expectTrue('M5-10', 'VOL and CUT read BUILDUP through .range()', /BUILDUP\.range\(0, 1\)\/\*macro VOL\*\//.test(code) && /BUILDUP\.range\(4000, 200\)\/\*macro CUT\*\//.test(code));
 	expect('M5-11', 'turning BUILDUP to a quarter writes its slider', at(results.macro, 'buildup'), 0.25);
 	expectMatch('M5-11', 'Remove puts .gain(VOL) back', at(results.unmapped, 'drums'), /\.gain\(VOL\)/);

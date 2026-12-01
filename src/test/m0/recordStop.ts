@@ -19,7 +19,8 @@ export function midiClipChecks(t: Ctx, results: Results): void {
 	expect('R7', 'the recording ends by itself', lead?.ended, true);
 	expect('R8', 'overdub on drums ends and writes', [drums?.recording, drums?.ended], [true, true]);
 	expectMatch('R8', 'the old hits stay and the new ones are added', drums?.line, /bd/);
-	expectTrue('R9', 'the drum recording heard the hits', ((drums?.heard as number) ?? 0) >= 2);
+	// The take is cleared from the view once it is written, so the count is read from its result.
+	expectTrue('R9', 'the drum recording heard the hits', Number(/(\d+) hits? written/.exec(String(drums?.result ?? ''))?.[1] ?? 0) >= 2);
 }
 
 /** R10: Stop during the count-in writes nothing; Stop during the recording writes what was played and stops the song. */
@@ -27,6 +28,9 @@ export async function stopDuringRecord(t: Ctx, file: vscode.Uri, clip: (label: s
 	const { api, until, session, lineOf, expect } = t;
 	const out: Results = {};
 	await api.browserMessage({ type: 'overdub', on: false });
+	// The editor of $lead may have been closed by an earlier step: a take needs its editor open.
+	await api.clipOpen(file, '$lead');
+	await until(() => clip('$lead')?.visible === true, 5000);
 	const before = await lineOf(file, '$lead');
 	await api.clipMessage('$lead', { type: 'record', on: true, snap: 4 });
 	await until(() => clip('$lead')?.record.phase === 'countIn', 15000);

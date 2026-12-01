@@ -34,17 +34,24 @@ async function live(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await sleep(1000);
 	out.undone = await lineOf(file, '$lead');
 	expect('LIVE1', 'one Undo takes L back whole', out.undone, '$lead: note("c3 e3 g3 b3").s("sawtooth").lpf(slider(800, 100, 4000).knob(74)).gain(.5)');
-	await api.rackMessage({ type: 'rackLive' });
+	await api.rackMessage({ type: 'rackLive', chain: 0 });
 	await sleep(800);
 	await api.mixerMessage({ type: 'live', chain: 1 });
 	await sleep(1200);
 	out.mixerLive = await lineOf(file, '$drums');
 	expectMatch('LIVE1', 'L of the Faders strip writes .midiin on the drums', out.mixerLive, /\.midiin\('all'\)$/);
+	// One at a time: each L reads the song as the last one left it.
 	await api.mixerMessage({ type: 'live', chain: 1 });
-	await api.rackMessage({ type: 'rackLive' });
+	await sleep(1200);
+	// The strip's L shows the drums in the Rack: lead is selected again to send its L.
+	await api.rackSelect(file.toString(), '$lead');
+	await sleep(800);
+	await api.rackMessage({ type: 'rackLive', chain: 0 });
 	await sleep(1200);
 	const back = await textLf(file);
-	expectTrue('LIVE1', 'a second L takes .midiin away on both parts', !/\.midiin\(/.test(back));
+	out.back = back;
+	// The register line's comment names .midiin too: only the parts' calls count.
+	expectTrue('LIVE1', 'a second L takes .midiin away on both parts', !/\)\.midiin\(/.test(back));
 }
 
 /** PADN1: map mode, a pad clicked, a note on: `// @pads sd=40`; a second pad; a recording of note 40 lands on sd. */
@@ -107,7 +114,7 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 	const { api, expect, expectTrue, shot } = t;
 	await api.rackSelect(file.toString(), '$lead');
 	await sleep(800);
-	const collapsed = await gesture(t, '.rack .rack-collapse', [{ click: true }, { wait: 600 }], { read: { selector: '.rack [data-card]:not(.collapsed) > .card-head', all: true } });
+	const collapsed = await gesture(t, '.rack .rack-collapse', [{ click: true }, { wait: 600 }], { read: { selector: '.rack .rack-row > [data-card]:not(.collapsed)', all: true } });
 	const all = await look(t, '.rack [data-card] > .card-head');
 	out.collapsedOpen = collapsed.read?.count;
 	expect('RACKX1', 'Collapse all leaves no card of the Rack unfolded', collapsed.read?.count, 0);
@@ -118,6 +125,8 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 	await sleep(600);
 	const rack = await look(t, '.rack .cc-badge', ['display']);
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
+	// The lead strip is folded to its gain; the lpf slider and its knob button are inside.
+	await api.mixerShow(['lead']);
 	await sleep(800);
 	const faders = await look(t, '.strips .fader .knob .cc');
 	await shot('map-badges-faders');
@@ -134,7 +143,7 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 async function latency(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { api, until, session, expectMatch } = t;
 	await api.rackSelect(file.toString(), '$lead');
-	await api.rackMessage({ type: 'rackLive' });
+	await api.rackMessage({ type: 'rackLive', chain: 0 });
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('editor', file)?.started, 20000);
 	await sleep(2500);
@@ -142,12 +151,13 @@ async function latency(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 		await hit(t, pitch);
 		await sleep(250);
 	}
+	out.latencyLine = await t.lineOf(file, '$lead');
 	await vscode.commands.executeCommand('strdltn.diagnostics');
 	await sleep(1800);
 	const report = await vscode.env.clipboard.readText();
 	out.latency = report.split('\n').find((line) => line.includes('MIDI in latency'));
 	expectMatch('LAT1', 'Diagnostics says how late the notes played into the part were', out.latency, /MIDI in latency over the last \d+ notes: to the sound scheduled median \d+ ms/);
-	await api.rackMessage({ type: 'rackLive' });
+	await api.rackMessage({ type: 'rackLive', chain: 0 });
 }
 
 export async function runLiveArm(t: Ctx): Promise<void> {

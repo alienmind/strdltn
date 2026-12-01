@@ -7,15 +7,15 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 ## Now
 
 - **Released:** 0.6.1 (tag `v0.6.1`). `main` has everything up to it.
-- **In test:** 0.7.0 on the branch `feature/arrangement`, pull request #18. Its scope is frozen. `pnpm test:vscode` ran
-  in full twice on 2026-11-30, clean. Next: the maintainer's manual test pass (`doc/PENDING-TESTING.md`), fixes, then
-  the maintainer merges and releases.
-- **After that:** 0.7.1 on a new branch.
+- **In work:** 0.7.0 on the branch `feature/arrangement`, pull request #18. Decided by the maintainer on 2026-12-01:
+  everything planned for 0.7.1 goes into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
+  frozen; it closes when the list below is built and the maintainer's test pass is done.
+- **After that:** 0.7.1, a maintenance release for bug fixing, on a new branch.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
 
-## 0.7.0 - in test, frozen
+## 0.7.0 - in work
 
 From editor to DAW. Built, waiting for the manual test pass:
 
@@ -41,14 +41,10 @@ From editor to DAW. Built, waiting for the manual test pass:
   `strdltn-template/`; the tests play their own copy in `src/test/workspace/` ("The music template" in
   `doc/ARCHITECTURE.md`).
 
-Nothing new goes in. A request that comes up during the test goes to 0.7.1 or later.
+Still to build for 0.7.0, in this order (moved from 0.7.1 on 2026-12-01):
 
-## 0.7.1 - planned
-
-In this order:
-
-1. **Guided tutorial.** A tour of Strudel code through our views: callouts pinned to a line, a view or a control, that
-   wait until the code matches or the right thing is clicked. Each section of the tour unlocks a chapter of the
+1. **Guided tutorial.** Not built yet: the tutorial game above is. A tour of Strudel code through our views:
+   callouts pinned to a line, a view or a control, that wait until the code matches or the right thing is clicked. Each section of the tour unlocks a chapter of the
    tutorial game, which can then be practiced again at any time. Design: `doc/NEW_FEATURES.md` section 15.
 2. **Rack component library.** One component per method, each with unit tests, a probe screenshot and an X check
    (`doc/ARCHITECTURE.md` "Rack", "Adding a component"; ideas in `doc/NEW_FEATURES.md` section 14):
@@ -83,11 +79,33 @@ In this order:
    with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
    visible so the song's devices are all there; it starts no copy, so it costs no CPU ("Parts that have not played"
    under "Devices" in `doc/ARCHITECTURE.md`).
-7. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
+7. **Leftovers of the review, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
    measure.
 8. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
    each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
    then `noUncheckedIndexedAccess` (599 type errors today).
+
+## 0.7.1 - planned
+
+A maintenance release for bug fixing: what the maintainer's test of 0.7.0 finds, and the bugs of the review of
+2026-12-01 that were not fixed in 0.7.0 (the report "strdltn 0.7.0 - review of feature/arrangement"): the checks of
+page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24, the duplicates D2 to D9 and the size warnings.
+
+Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; none is needed for 0.7.0):
+
+- Arrangement (`doc/NEW_FEATURES.md` section 9): a selection of several clips or a time range, a section's edge in
+  the ruler, editing songs with `part(LIST)`, a launch quantization chooser.
+- Automation (section 9): code snapshots of mute and solo, count-in, draw mode. Spike A1 first.
+- Clip editors (section 10): recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum
+  velocity, a note held across a bar line, the ring inside the Euclid card, a take as a new variation; Visual
+  Breakbeat Slicer, groove. See "Line actions" below.
+- MIDI clips (section 10): CCs in the `.mid` file, monitoring a keyboard while recording, a metronome in the
+  count-in, loop recording.
+- LFO drawer from the editor's inline slider, the Devices knobs and a Rack knob.
+- Scale: a scale picked by key from the notes, the octave of a part that follows `SCALE`.
+- Parts as blocks: the Faders view's fold arrow folding the code.
+- Map mode on firmware knobs.
+- Firmware runtime (section 5): transport sync on SLOOP, `.vp()` in a render.
 
 ## 0.8.0 - planned
 
@@ -107,20 +125,6 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 - **Ableton Push as a controller** ("Ableton Push" below).
 - **The engine as a browser page** (`DAW-7`, `doc/NEW_FEATURES.md` section 11): WebMIDI in Codespaces. Spike E3 first.
-- **Rest of the 0.7.0 features:**
-  - Arrangement (`doc/NEW_FEATURES.md` section 9): a selection of several clips or a time range, a section's edge in
-    the ruler, editing songs with `part(LIST)`, a launch quantization chooser.
-  - Automation (section 9): code snapshots of mute and solo, count-in, curved segments, draw mode. Spike A1 first.
-  - Clip editors (section 10): recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum
-    velocity, a note held across a bar line, the ring inside the Euclid card, a take as a new variation; Visual
-    Breakbeat Slicer, groove. See "Line actions" below.
-  - MIDI clips (section 10): CCs in the `.mid` file, monitoring a keyboard while recording, a metronome in the
-    count-in, loop recording.
-  - LFO drawer from the editor's inline slider, the Devices knobs and a Rack knob.
-  - Scale: a scale picked by key from the notes, the octave of a part that follows `SCALE`.
-  - Parts as blocks: the Faders view's fold arrow folding the code.
-  - Map mode on faders and firmware knobs.
-  - Firmware runtime (section 5): transport sync on SLOOP, `.vp()` in a render.
 - **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,
   the download offered from the Library.
 - **Import sample packs** from the file system ("Importing sample packs" below).
@@ -132,14 +136,15 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 ## Decisions waiting for the maintainer
 
-None right now.
+- **M20, M21 of the review:** converting a plain part to clips, and a gesture on a selector shorter than the song,
+  can change what plays. Refuse those cases, or repeat the runs to the song's length?
+- **The import of an old `<song>.arrangement.json`:** only builds of this branch wrote that file. Kept until the
+  maintainer says it can go.
 
 ## Open questions
 
 Things we do not know yet. Each says how we would find out.
 
-- **Play does nothing on Linux Code - OSS** (a tester's report). Cause unknown. Ask for the report of "strdltn:
-  Diagnostics" after pressing Play.
 - Does a real key press in the native editor count as a click for the stage? A command sent by the test does not.
 - Does the scheduler keep exact time in a hidden tab? The test only saw that it kept running.
 - Does a second install of the same version leave the old side bar title and icon in a running window, and does a

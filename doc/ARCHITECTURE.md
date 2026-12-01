@@ -3377,8 +3377,8 @@ and per open song whether its page loaded, the AudioContext state and whether it
 answers a `diagnose` message with its own lines through its log (`src/webview/diagnose.ts`): user agent, AudioContext
 state, sample rate and latencies, AudioWorklet, `navigator.userActivation.hasBeenActive`, visibility, sounds loaded. The
 host waits 1 s for them; the formatting is `src/shared/diagnostics.ts`. A Play sent to a page that has not loaded logs
-`play waits for the page to load`, so a page that never loads leaves a trace. Made for "Play does nothing" on Linux
-Code - OSS, where the cause is not known yet.
+`play waits for the page to load`, so a page that never loads leaves a trace. Made for a report of "Play does
+nothing" on Linux Code - OSS, which turned out to be wrong.
 
 For fast work on the work in progress: `pnpm watch`, press F5 once, and use "Developer:
 Reload Window" in the development host after a change.

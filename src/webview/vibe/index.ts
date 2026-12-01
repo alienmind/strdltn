@@ -161,6 +161,25 @@ export function stopFirmwarePreview(): void {
 	activePreview = undefined;
 }
 
+/** The preview's one note, A3 for `duration` seconds from `startAt`, with the song's tempo and the transport on. */
+function playPreviewNote(node: AudioWorkletNode, startAt: number, duration: number, rate: number): void {
+	const onFrame = Math.round(startAt * rate);
+	const offFrame = Math.max(onFrame + 1, Math.round((startAt + duration) * rate));
+	const { cycle, cps } = host.clock();
+	const bpm = (cps > 0 ? cps : 0.5) * 240;
+	node.port.postMessage({ t: 'clock', frame: onFrame, cycle, cps: cps > 0 ? cps : 0.5, playing: true } satisfies ToVibeWorklet);
+	node.port.postMessage({
+		t: 'events',
+		events: [
+			{ frame: onFrame, kind: 'tempo', bpm },
+			{ frame: onFrame, kind: 'play', on: true },
+			{ frame: onFrame, kind: 'midi', status: 0x90, d1: 57, d2: 100 },
+			{ frame: offFrame, kind: 'midi', status: 0x80, d1: 57, d2: 0 },
+			{ frame: offFrame, kind: 'play', on: false },
+		],
+	} satisfies ToVibeWorklet);
+}
+
 /**
  * Plays a time-limited preview of one firmware in a disposable AudioWorkletNode routed through its own GainNode.
  * Never joins the song's orbits or Devices view, fades out smoothly over `fade` seconds after `duration`, and
@@ -218,23 +237,8 @@ export async function previewFirmware(n: string | number, at: number, duration: 
 	};
 	activePreview = handle;
 
-	const rate = ac.sampleRate;
 	const startAt = Math.max(at, ac.currentTime + 0.02);
-	const onFrame = Math.round(startAt * rate);
-	const offFrame = Math.max(onFrame + 1, Math.round((startAt + duration) * rate));
-	const { cycle, cps } = host.clock();
-	const bpm = (cps > 0 ? cps : 0.5) * 240;
-	node.port.postMessage({ t: 'clock', frame: onFrame, cycle, cps: cps > 0 ? cps : 0.5, playing: true } satisfies ToVibeWorklet);
-	node.port.postMessage({
-		t: 'events',
-		events: [
-			{ frame: onFrame, kind: 'tempo', bpm },
-			{ frame: onFrame, kind: 'play', on: true },
-			{ frame: onFrame, kind: 'midi', status: 0x90, d1: 57, d2: 100 },
-			{ frame: offFrame, kind: 'midi', status: 0x80, d1: 57, d2: 0 },
-			{ frame: offFrame, kind: 'play', on: false },
-		],
-	} satisfies ToVibeWorklet);
+	playPreviewNote(node, startAt, duration, ac.sampleRate);
 
 	gain.gain.setValueAtTime(1, startAt);
 	gain.gain.setValueAtTime(1, startAt + duration);

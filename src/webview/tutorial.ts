@@ -253,6 +253,61 @@ function tool(label: string, title: string, onClick: () => void, className = '')
 	return b;
 }
 
+/** The title bar of the HUD: the stage, its stars and the fold button. */
+function drawHead(root: HTMLElement, h: TutorialHud): void {
+	const head = root.appendChild(el('div', 'tut-head'));
+	head.title = 'Drag to move';
+	head.appendChild(el('span', 'tut-tag', 'Tutorial'));
+	head.appendChild(el('span', 'tut-title', `${h.stage.chapter}.${h.stage.index} ${h.stage.title}`));
+	if (h.stars) head.appendChild(el('span', 'tut-stars', '*'.repeat(h.stars) + '-'.repeat(3 - h.stars))).title = `${h.stars} of 3 stars`;
+	const fold = head.appendChild(el('button', 'tut-fold', collapsed ? '\u25B8' : '\u25BE'));
+	fold.type = 'button';
+	fold.title = collapsed ? 'Show the tutorial' : 'Fold the tutorial';
+	fold.addEventListener('click', () => {
+		collapsed = !collapsed;
+		savePlace();
+		draw();
+	});
+}
+
+/** Score, streak and rank, and the Hardcore switch with its countdown. */
+function drawStats(body: HTMLElement, h: TutorialHud): void {
+	const stats = body.appendChild(el('div', 'tut-stats'));
+	const stat = (value: string, label: string, title?: string) => {
+		const box = stats.appendChild(el('div', 'tut-stat'));
+		box.appendChild(el('b', '', value));
+		box.appendChild(el('span', '', label));
+		if (title) box.title = title;
+	};
+	stat(String(h.score), 'Score');
+	stat(`${h.streak} x${h.multiplier}`, 'Streak', `Best streak ${h.bestStreak}. The combo multiplies the next pass.`);
+	stat(h.rank, 'Rank');
+
+	const hc = body.appendChild(el('div', 'tut-hc'));
+	hc.appendChild(tool('Hardcore', `Hardcore: pass before the time runs out (par ${h.hardcore.parSeconds} s) for a speed bonus`, () => action('hardcore'), h.hardcore.on ? 'on' : ''));
+	const bar = hc.appendChild(el('div', 'tut-bar'));
+	const fill = bar.appendChild(el('i'));
+	const time = hc.appendChild(el('span', 'tut-time', ''));
+	bar.hidden = time.hidden = !h.hardcore.on;
+	startCountdown(bar, fill, time);
+}
+
+/** Verify, Hint, Retry, Next, and the foot with the keys and the sound effects switch. */
+function drawActions(body: HTMLElement, h: TutorialHud): void {
+	const actions = body.appendChild(el('div', 'tut-actions'));
+	actions.appendChild(tool('Verify', 'Play the code and check it (Ctrl+Alt+V)', () => void verifyFromPage(), 'accent'));
+	const hint = actions.appendChild(tool(`Hint (${h.hintsLeft})`, 'Show the next hint. Each costs 25 points at the pass', () => action('hint')));
+	hint.disabled = h.passed || h.hintsLeft === 0;
+	actions.appendChild(el('span', 'tut-grow'));
+	actions.appendChild(tool('Retry', 'Start the stage again from its starter code', () => action('retry')));
+	const next = actions.appendChild(tool('Next', h.next ? `Next: ${h.next.title}` : 'This is the last stage', () => action('next'), h.passed ? 'accent' : ''));
+	next.disabled = !h.passed || !h.next;
+
+	const foot = body.appendChild(el('div', 'tut-foot'));
+	foot.appendChild(el('span', '', 'Ctrl+Alt+V verifies, Ctrl+Enter plays'));
+	foot.appendChild(tool(h.sfx ? 'Sound effects on' : 'Sound effects off', 'The game sounds, not the song', () => action('sfx'), '')).className = '';
+}
+
 function draw(): void {
 	if (!root || !wash) return;
 	if (!hud) {
@@ -268,19 +323,7 @@ function draw(): void {
 	root.className = `${collapsed ? 'collapsed ' : ''}${failing ? 'fail' : h.passed ? 'pass' : ''}`;
 	root.replaceChildren();
 
-	const head = root.appendChild(el('div', 'tut-head'));
-	head.title = 'Drag to move';
-	head.appendChild(el('span', 'tut-tag', 'Tutorial'));
-	head.appendChild(el('span', 'tut-title', `${h.stage.chapter}.${h.stage.index} ${h.stage.title}`));
-	if (h.stars) head.appendChild(el('span', 'tut-stars', '*'.repeat(h.stars) + '-'.repeat(3 - h.stars))).title = `${h.stars} of 3 stars`;
-	const fold = head.appendChild(el('button', 'tut-fold', collapsed ? '\u25B8' : '\u25BE'));
-	fold.type = 'button';
-	fold.title = collapsed ? 'Show the tutorial' : 'Fold the tutorial';
-	fold.addEventListener('click', () => {
-		collapsed = !collapsed;
-		savePlace();
-		draw();
-	});
+	drawHead(root, h);
 
 	const body = root.appendChild(el('div', 'tut-body'));
 	const meta = body.appendChild(el('div', 'tut-meta'));
@@ -303,37 +346,9 @@ function draw(): void {
 	if (message) body.appendChild(el('div', `tut-msg ${failing ? 'fail' : 'pass'}`, message));
 	for (const hint of h.hints) body.appendChild(el('div', 'tut-hint', hint));
 
-	const stats = body.appendChild(el('div', 'tut-stats'));
-	const stat = (value: string, label: string, title?: string) => {
-		const box = stats.appendChild(el('div', 'tut-stat'));
-		box.appendChild(el('b', '', value));
-		box.appendChild(el('span', '', label));
-		if (title) box.title = title;
-	};
-	stat(String(h.score), 'Score');
-	stat(`${h.streak} x${h.multiplier}`, 'Streak', `Best streak ${h.bestStreak}. The combo multiplies the next pass.`);
-	stat(h.rank, 'Rank');
+	drawStats(body, h);
 
-	const hc = body.appendChild(el('div', 'tut-hc'));
-	hc.appendChild(tool('Hardcore', `Hardcore: pass before the time runs out (par ${h.hardcore.parSeconds} s) for a speed bonus`, () => action('hardcore'), h.hardcore.on ? 'on' : ''));
-	const bar = hc.appendChild(el('div', 'tut-bar'));
-	const fill = bar.appendChild(el('i'));
-	const time = hc.appendChild(el('span', 'tut-time', ''));
-	bar.hidden = time.hidden = !h.hardcore.on;
-	startCountdown(bar, fill, time);
-
-	const actions = body.appendChild(el('div', 'tut-actions'));
-	actions.appendChild(tool('Verify', 'Play the code and check it (Ctrl+Alt+V)', () => void verifyFromPage(), 'accent'));
-	const hint = actions.appendChild(tool(`Hint (${h.hintsLeft})`, 'Show the next hint. Each costs 25 points at the pass', () => action('hint')));
-	hint.disabled = h.passed || h.hintsLeft === 0;
-	actions.appendChild(el('span', 'tut-grow'));
-	actions.appendChild(tool('Retry', 'Start the stage again from its starter code', () => action('retry')));
-	const next = actions.appendChild(tool('Next', h.next ? `Next: ${h.next.title}` : 'This is the last stage', () => action('next'), h.passed ? 'accent' : ''));
-	next.disabled = !h.passed || !h.next;
-
-	const foot = body.appendChild(el('div', 'tut-foot'));
-	foot.appendChild(el('span', '', 'Ctrl+Alt+V verifies, Ctrl+Enter plays'));
-	foot.appendChild(tool(h.sfx ? 'Sound effects on' : 'Sound effects off', 'The game sounds, not the song', () => action('sfx'), '')).className = '';
+	drawActions(body, h);
 
 	// The wash: red from a failure until a pass, a green flash on a pass.
 	const nextWash: TutorialView['wash'] = failing ? 'fail' : h.passed && h.seq > seenSeq && (h.event === 'pass' || h.event === 'streak') ? 'pass' : washState === 'pass' && h.passed ? 'pass' : 'none';

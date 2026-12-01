@@ -5,7 +5,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** The typing cases on a song with LF and with CRLF line endings. */
 export async function runTyping(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, until, has, text, textLf, lf, input } = t;
+	const { api, steps, folder, demo, save, until, has, started, text, textLf, lf, input } = t;
 	/**
 	 * One case: real input, then the facts. `expect` gets the text before and gives the
 	 * text that should result. `during` runs on the host while the keys are typed.
@@ -20,12 +20,12 @@ export async function runTyping(t: Ctx): Promise<void> {
 			await during();
 		}
 		const done = await running;
+		const wanted = expect(before);
 		// The last edit travels from the editor to the host after the runner has read it.
-		await sleep(800);
+		await until(async () => (await textLf(uri)) === wanted, 3000);
 		const after = await textLf(uri);
 		// The editor read again now, when everything in flight has arrived.
 		const editor = (await input('written by the integration test', [])).text;
-		const wanted = expect(before);
 		const clicks = (done.log ?? []).map((c) => ({ ...c, landed: c.head === c.click }));
 		const difference = (a: string, b: string) => {
 			const change = diffText(a, b);
@@ -60,7 +60,6 @@ export async function runTyping(t: Ctx): Promise<void> {
 			await until(() => has('editor', uri, 'local samples'), 30000);
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => has('editor', uri, 'report:'), 30000);
-			await sleep(1000);
 			const at = (needle: string, after = 0) => song.indexOf(needle) + after;
 			const insertAt = (offset: number, what: string) => (before: string) => before.slice(0, offset) + what + before.slice(offset);
 
@@ -116,6 +115,7 @@ export async function runTyping(t: Ctx): Promise<void> {
 						const edit = new vscode.WorkspaceEdit();
 						edit.insert(uri, new vscode.Position(0, 0), '// host\n');
 						if (await vscode.workspace.applyEdit(edit)) hostEditsTaken++;
+						// Host edits 20 ms apart, between the typed keys: the race this case is about.
 						await sleep(20);
 					}
 				},
@@ -131,7 +131,10 @@ export async function runTyping(t: Ctx): Promise<void> {
 			const demoNow = await text(demo);
 			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(3000);
+			await until(() => started(demo), 10000);
+			// The page's visuals (scopes, the piano roll) are drawn on the first frames after the play; the clicks are
+			// meant to land among them.
+			await sleep(1000);
 			const spots = ['$kick:', 'bank("tr909")', '.gain(BASS_VOL)', '.mask(arrange(', '$riser:', '.kaleid('].map((needle) => demoNow.indexOf(needle) + 2);
 			const clicks = await input('@title Sea of Souls', spots.map((click) => ({ click })));
 			cases.clicksInPlayingDemo = {

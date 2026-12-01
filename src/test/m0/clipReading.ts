@@ -116,6 +116,7 @@ async function atCursor(t: Ctx, out: Results): Promise<void> {
 	try {
 		await openSong(file, '$lead: note("c3 e3 g3 b3").s("sawtooth")\n$drums: s("bd*4, ~ sd ~ sd")\n', false);
 		await api.revealText('bd*4');
+		// The page moves its cursor and tells the host on its next frames; the command reads the host's copy.
 		await sleep(400);
 		await vscode.commands.executeCommand('strdltn.clip.open');
 		const opened = await until(() => api.clips().some((c) => c.label === '$drums' && c.visible), 8000);

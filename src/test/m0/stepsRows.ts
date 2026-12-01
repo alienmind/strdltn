@@ -5,39 +5,39 @@ import * as vscode from 'vscode';
 import { must } from '../../shared/must';
 import { setRate, setSwing } from '../../shared/stepRows';
 import { type Ctx, EDITOR, sleep } from './context';
-import { gesture, look } from './gesture';
+import { gesture, lookUntil, settled } from './gesture';
 
 type Results = Record<string, unknown>;
 
 /** STEPS1 to STEPS5 on a scratch song with a `// @drums` row. */
 async function stepRows(t: Ctx, out: Results): Promise<void> {
-	const { api, folder, lineOf, textLf, shot, until, expect, expectTrue, expectMatch } = t;
+	const { api, folder, lineOf, textLf, shot, until, changes, steady, has, rackShow, expect, expectTrue, expectMatch } = t;
 	const file = vscode.Uri.joinPath(folder, 'zz-steps-rows.strudel');
 	await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(['setcpm(120/4)', '// @drums oh', '$beat: s("bd*4, ~ sd ~ sd, hh*8").bank("RolandTR909")', ''].join('\n')));
 	await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
-	await sleep(2500);
+	await until(() => has('editor', file, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.devices.focus');
-	await api.rackSelect(file, '$beat');
-	await sleep(2000);
+	await rackShow(file, '$beat');
 	// A drag from the kick's first cell to its fifth.
-	const cells = await look(t, '.seq-row:first-child .seq-cell');
+	const cells = await lookUntil(t, '.seq-row:first-child .seq-cell', (g) => (g.read?.count ?? 0) > 4, 5000);
 	const rects = (cells.read?.elements ?? []).map((e) => e.rect);
-	if (rects.length > 4) await gesture(t, '.seq-row:first-child .seq-cell', [{ drag: 0, dx: must(rects[4], 'cell 5').x - must(rects[0], 'cell 1').x }, { wait: 1500 }]);
-	out.drag = await lineOf(file, '$beat');
+	const drag = () => gesture(t, '.seq-row:first-child .seq-cell', [{ drag: 0, dx: must(rects[4], 'cell 5').x - must(rects[0], 'cell 1').x }]);
+	out.drag = rects.length > 4 ? await changes(() => lineOf(file, '$beat'), drag, 3000) : await lineOf(file, '$beat');
 	await shot('steps-rows-drag');
 	expectMatch('STEPS1', 'a drag across the kick row writes a polymeter of 5 steps', String(out.drag), /s\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd, hh\*8"\)/);
 	const back = api.rack()?.rack?.drums?.sequence.rows[0];
 	expect('STEPS1', 'the Sequence reads it back as 5 steps at 16 a cycle', [back?.hits.length, back?.rate], [5, 16]);
 	// The hats' menu: ping-pong. The menu is long; in a low panel its lower items are cut off and cannot be clicked.
 	await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
-	await sleep(800);
-	const menu = await gesture(t, '.seq-sound', [{ rightclick: true }, { wait: 600 }], { nth: 2, read: { selector: '.menu .menu-item', all: true } });
+	// The panel grows on its next frames: the rows are clicked where they end up.
+	await steady(async () => (await lookUntil(t, '.seq-sound', (g) => (g.read?.count ?? 0) > 2, 3000)).read, 3000, 300);
+	const menu = await gesture(t, '.seq-sound', [{ rightclick: true }], { nth: 2, read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);
 	out.menu = items;
 	const pong = items.findIndex((text) => text.includes('Ping-pong'));
 	expectTrue('STEPS3', 'the row menu offers rate, direction and swing', pong >= 0 && items.some((x) => x.includes('steps a cycle')) && items.some((x) => x === 'Reverse'));
-	if (pong >= 0) await gesture(t, '.menu .menu-item', [{ click: true }, { wait: 1500 }], { nth: pong });
-	out.pong = await lineOf(file, '$beat');
+	const pick = () => gesture(t, '.menu .menu-item', [{ click: true }], { nth: pong });
+	out.pong = pong >= 0 ? await changes(() => lineOf(file, '$beat'), pick, 3000) : await lineOf(file, '$beat');
 	await vscode.commands.executeCommand('workbench.action.closePanel');
 	await vscode.commands.executeCommand('strdltn.devices.focus');
 	expectMatch('STEPS3', 'ping-pong splits the hats out as their own string', String(out.pong), /s\(stack\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd", "hh\*8"\.palindrome\(\)\)\)/);
@@ -49,13 +49,12 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	expect('STEPS5', 'the step sequencer shows the empty oh row of // @drums', model?.rows.some((r) => r.sound === 'oh' && !r.hits.some((h) => h > 0)), true);
 	await shot('steps-rows-popup');
 	if (model) {
+		// clipMessage resolves after the write.
 		await api.clipMessage('$beat', { type: 'drums', drums: setRate(model, 1, 8) });
-		await sleep(1200);
 		out.rate = await lineOf(file, '$beat');
 		expectMatch('STEPS2', 'a rate of 8 writes the snare as {...}%8', String(out.rate), /\{~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~\}%8/);
 		const now = api.clips().find((c) => c.label === '$beat')?.model?.drums;
 		if (now) await api.clipMessage('$beat', { type: 'drums', drums: setSwing(now, 0, 0.2) });
-		await sleep(1200);
 		out.swing = await lineOf(file, '$beat');
 		expectMatch('STEPS4', 'swing on the kick writes .swingBy(0.2, 8) after its own string', String(out.swing), /"\{bd ~ ~ ~ bd\}%16"\.swingBy\(0\.2, 8\)/);
 	}
@@ -66,20 +65,19 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 
 /** FWBOX1 and FWBOX2: example 11 with its pad muted, then unmuted. */
 async function firmwareBox(t: Ctx, out: Results): Promise<void> {
-	const { api, folder, textLf, shot, until, expect, expectTrue } = t;
+	const { api, folder, textLf, shot, until, has, rackShow, expect, expectTrue } = t;
 	const example = vscode.Uri.joinPath(folder, 'examples', '11-fm1-synths.strudel');
 	const file = vscode.Uri.joinPath(folder, 'zz-fwbox.strudel');
 	const song = (await textLf(example)).replace(/^S?\$pad:/m, '_$pad:').replace(/^S\$/gm, '$');
 	await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
 	await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
-	await sleep(2500);
+	await until(() => has('editor', file, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => api.devices().devices.length > 0, 30000);
-	await sleep(3000);
 	await vscode.commands.executeCommand('strdltn.devices.focus');
-	await api.rackSelect(file, 'pad');
-	await sleep(2000);
-	const box = await look(t, '.panel.idle');
+	await rackShow(file, 'pad');
+	const box = await lookUntil(t, '.panel.idle', (g) => (g.read?.elements ?? []).some((e) => /OBERVAVE/.test(e.text)), 8000);
+	await until(() => api.devices().state?.idle?.some((i) => i.part === 'pad') === true, 3000);
 	out.box = (box.read?.elements ?? []).map((e) => e.text);
 	out.idle = api.devices().state?.idle;
 	await shot('fwbox-muted');
@@ -90,10 +88,11 @@ async function firmwareBox(t: Ctx, out: Results): Promise<void> {
 	const edit = new vscode.WorkspaceEdit();
 	edit.delete(file, new vscode.Range(doc.positionAt(at), doc.positionAt(at + 1)));
 	await vscode.workspace.applyEdit(edit);
+	// The editor's page gets the text a moment after the document, and reports nothing: a play before it plays the old text.
 	await sleep(500);
 	await vscode.commands.executeCommand('strdltn.play');
 	const started = await until(() => api.devices().devices.some((d) => d.chainName === 'pad'), 20000);
-	await sleep(2000);
+	await until(() => !(api.devices().state?.idle?.some((i) => i.part === 'pad') ?? false), 5000);
 	out.after = api.devices().state?.idle;
 	await shot('fwbox-unmuted');
 	expect('FWBOX2', 'unmuted, the pad gets its copy', started, true);

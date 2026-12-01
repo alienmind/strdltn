@@ -3,11 +3,11 @@ import * as vscode from 'vscode';
 import { STAGES } from '../../shared/levels';
 import { must } from '../../shared/must';
 import { retryAndSfx, tutorialChecks } from './tutorialChecks';
-import { type Ctx, EDITOR, sleep } from './context';
+import type { Ctx } from './context';
 
 /** Stage 1.1 failed and passed, 1.2 with a hint and a Hardcore time-out. */
 export async function runTutorial(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, lf, shot, restore } = t;
+	const { api, steps, folder, save, session, until, has, problems, lf, shot, restore } = t;
 	// 2a3m. The tutorial game (#6d) through the API, as the HUD's buttons send it. Stage 1.1 opens from its starter
 	// (tutorial/1-1.strudel); Verify of the starter fails (the message, the marked line, the red wash the page drew);
 	// the solution goes into the file below the header comments and Verify passes (the wash goes, the score and the
@@ -81,7 +81,11 @@ export async function runTutorial(t: Ctx): Promise<void> {
 			// Hardcore with a par of 1 s: it runs out.
 			const streakBefore = api.tutorialState(uri2).progress.streak;
 			api.tutorialHardcore(true, 1, uri2);
-			await sleep(2500);
+			// Past the par of 1 s: timed out, and the page has drawn the red and its message.
+			await until(() => {
+				const now = api.tutorialState(uri2);
+				return now.attempt?.timedOut === true && now.view?.wash === 'fail' && /Time is up/i.test(now.view?.message ?? '');
+			}, 6000);
 			const late = api.tutorialState(uri2);
 			results.hardcore = {
 				streakBefore,
@@ -122,10 +126,7 @@ export async function runTutorial(t: Ctx): Promise<void> {
 				await vscode.workspace.fs.delete(uri).then(undefined, () => undefined);
 			}
 			if (!hadDir) await vscode.workspace.fs.delete(tutorialDir, { recursive: true }).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}

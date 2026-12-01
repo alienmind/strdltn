@@ -1,10 +1,10 @@
 // Steps of the integration test: the song tab's Arrangement and Session modes.
 import * as vscode from 'vscode';
-import { type Ctx, EDITOR, sleep } from './context';
+import { type Ctx, EDITOR } from './context';
 
 /** demo.strudel and examples/12-video.strudel in the Arrangement and the Session, a scene launch and clip launches. */
 export async function runArrangement(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, until, has, shot } = t;
+	const { api, steps, folder, save, until, has, shot } = t;
 	// 2a3g. The song tab's Arrangement and Session modes (DAW-10): demo.strudel while it plays, then
 	// examples/12-video.strudel. The sections and their names, the lanes and clips the engine sampled, the playhead, and
 	// a scene launch in Session mode that should land on the start of its section at the next bar line. Pictures of
@@ -33,8 +33,8 @@ export async function runArrangement(t: Ctx): Promise<void> {
 			};
 			const playhead = async () => {
 				const first = (await api.arrangementShow('arrangement'))?.playhead;
-				await sleep(2000);
-				const second = (await api.arrangementShow('arrangement'))?.playhead;
+				let second = first;
+				await until(async () => (second = (await api.arrangementShow('arrangement'))?.playhead) !== first, 4000);
 				return { first, second, moves: first !== undefined && second !== undefined && second !== first };
 			};
 			await api.arrangementShow('arrangement');
@@ -69,12 +69,14 @@ export async function runArrangement(t: Ctx): Promise<void> {
 			const queuedState = await api.arrangementShow('session');
 			await shot('session');
 			const landed = await until(() => api.arrangement().jumps.some((jump) => jump.state === 'landed' && jump.section === target), 10000);
-			await sleep(1500);
 			const jump = api.arrangement().jumps.find((j) => j.state === 'queued' && j.section === target);
-			const clockAfter = api.controls()?.clock?.cycle;
 			const section = /@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/.exec(api.arrangement().sections[target] ?? '');
 			const start = section ? Number(section[1]) : undefined;
 			const length = section ? Number(section[2]) : undefined;
+			// Music Controls' clock follows the jump with its next tick.
+			const within = (cycle?: number) => cycle !== undefined && start !== undefined && length !== undefined && cycle >= start && cycle < start + length;
+			await until(() => within(api.controls()?.clock?.cycle), 5000);
+			const clockAfter = api.controls()?.clock?.cycle;
 			const landedState = await api.arrangementShow('session');
 			results.launch = {
 				clockBefore,
@@ -85,7 +87,7 @@ export async function runArrangement(t: Ctx): Promise<void> {
 				nextBar: jump !== undefined && clockBefore !== undefined && jump.at > clockBefore && jump.at - clockBefore <= 2.5,
 				landed,
 				clockAfter,
-				inSection: clockAfter !== undefined && start !== undefined && length !== undefined && clockAfter >= start && clockAfter < start + length,
+				inSection: within(clockAfter),
 				playingScene: landedState?.playingScene,
 			};
 			await shot('session-landed');
@@ -111,12 +113,9 @@ export async function runArrangement(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('strdltn.stop');
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === video.toString());
 			await vscode.window.tabGroups.close(open, true);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			// The next steps want the demo's code in its tab, and the demo playing again.
+			// The next steps want the demo playing again, and its code in its tab.
+			await t.backToDemo();
 			await vscode.commands.executeCommand('strdltn.view.strudel');
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
 		}
 		save();
 	}
@@ -150,7 +149,7 @@ function arrangementChecks(t: Ctx, results: Results): void {
 
 /** A4: M, then S, on a lane header writes `_` and `S` on the part's label, and again takes them off. */
 async function laneToggle(t: Ctx, video: vscode.Uri): Promise<Results> {
-	const { api, text, textLf, restore, expect } = t;
+	const { api, text, textLf, changes, restore, expect } = t;
 	const original = await text(video);
 	const chain = api.arrangement().lanes[0]?.chain ?? '';
 	const name = chain.replace(/^[_S]*\$/, '');
@@ -158,9 +157,7 @@ async function laneToggle(t: Ctx, video: vscode.Uri): Promise<Results> {
 	const out: Results = { chain };
 	try {
 		for (const [key, button] of [['mute1', 'mute'], ['mute2', 'mute'], ['solo1', 'solo'], ['solo2', 'solo']] as const) {
-			api.arrangementMessage({ type: 'toggle', chain: 0, button });
-			await sleep(800);
-			out[key] = await label();
+			out[key] = await changes(label, () => api.arrangementMessage({ type: 'toggle', chain: 0, button }), 3000);
 		}
 	} finally {
 		await restore(video, original);
@@ -182,10 +179,12 @@ async function launchWhileStopped(t: Ctx, video: vscode.Uri): Promise<Results> {
 	api.arrangementMessage({ type: 'launch', section: target });
 	const started = await until(() => session('editor', video)?.started === true, 15000);
 	await until(() => api.arrangement().jumps.some((j) => j.state === 'landed' && j.section === target), 10000);
-	await sleep(1500);
 	const section = /@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/.exec(api.arrangement().sections[target] ?? '');
+	const within = (cycle?: number) => !!section && cycle !== undefined && cycle >= Number(section[1]) && cycle < Number(section[1]) + Number(section[2]);
+	// Music Controls' clock follows the jump with its next tick.
+	await until(() => within(api.controls()?.clock?.cycle), 5000);
 	const clock = api.controls()?.clock?.cycle;
-	const inSection = !!section && clock !== undefined && clock >= Number(section[1]) && clock < Number(section[1]) + Number(section[2]);
+	const inSection = within(clock);
 	const out = { started, clock, section: api.arrangement().sections[target], inSection, mode: api.arrangement().state?.mode };
 	await shot('session-launch-stopped');
 	expect('A7', 'a scene button while stopped starts the song', started, true);

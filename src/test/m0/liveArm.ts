@@ -4,7 +4,7 @@
 // page, and messages as the page sends them (`rackMessage`, `mixerMessage`) where it is about the edit.
 import * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
-import { gesture, look } from './gesture';
+import { gesture, look, lookUntil } from './gesture';
 
 type Results = Record<string, unknown>;
 const PORT = 'strdltn test';
@@ -13,41 +13,36 @@ const SONG = ["register('knob', (cc, pat) => pat)", 'setcps(0.5)', '$lead: note(
 /** A note on and its note off, as a pad of a controller sends them. */
 async function hit(t: Ctx, pitch: number): Promise<void> {
 	t.api.midiInject(PORT, [0x90, pitch, 100]);
+	// How long the pad is held: the note's length.
 	await sleep(100);
 	t.api.midiInject(PORT, [0x80, pitch, 0]);
 }
 
 /** LIVE1: L writes `.midiin` on REC IN's port and the register line, a second L takes both away; Undo takes L back. */
 async function live(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
-	const { api, textLf, lineOf, expect, expectMatch, expectTrue } = t;
+	const { api, textLf, lineOf, changes, renewed, rackShow, expect, expectMatch, expectTrue } = t;
+	const lead = () => lineOf(file, '$lead');
+	const drums = () => lineOf(file, '$drums');
 	await api.browserMessage({ type: 'recordInput', input: 'all' });
-	await api.rackSelect(file.toString(), '$lead');
-	await sleep(800);
-	const clicked = await gesture(t, '.rack .part-live', [{ click: true }, { wait: 1200 }]);
+	await rackShow(file, '$lead');
+	let clicked: Awaited<ReturnType<typeof gesture>> = {};
+	out.liveOn = await changes(lead, async () => (clicked = await gesture(t, '.rack .part-live', [{ click: true }])), 3000);
 	out.liveClick = clicked.error;
-	out.liveOn = await lineOf(file, '$lead');
 	expectMatch('LIVE1', 'L writes .midiin on REC IN (all) and keeps the notes in a comment', out.liveOn, /note\("~"\/\*off "c3 e3 g3 b3"\*\/\).*\.midiin\('all'\)$/);
 	expectMatch('LIVE1', 'the register line is written once', await textLf(file), /register\('midiin', \(port, pat\) => pat\)/);
-	const lit = await look(t, '.rack .part-live');
+	const lit = await lookUntil(t, '.rack .part-live', (g) => !!g.read?.elements[0]?.classes.includes('on'), 3000);
 	expectTrue('LIVE1', 'L is lit while the part has .midiin', lit.read?.elements[0]?.classes.includes('on'));
-	await api.browserMessage({ type: 'transport', action: 'undo' });
-	await sleep(1000);
-	out.undone = await lineOf(file, '$lead');
+	out.undone = await changes(lead, () => api.browserMessage({ type: 'transport', action: 'undo' }), 3000);
 	expect('LIVE1', 'one Undo takes L back whole', out.undone, '$lead: note("c3 e3 g3 b3").s("sawtooth").lpf(slider(800, 100, 4000).knob(74)).gain(.5)');
-	await api.rackMessage({ type: 'rackLive', chain: 0 });
-	await sleep(800);
-	await api.mixerMessage({ type: 'live', chain: 1 });
-	await sleep(1200);
-	out.mixerLive = await lineOf(file, '$drums');
+	// Each L reads the song as the last one left it: the Faders model is read again after the Rack's write.
+	await renewed(() => api.mixer().model, () => api.rackMessage({ type: 'rackLive', chain: 0 }));
+	out.mixerLive = await changes(drums, () => api.mixerMessage({ type: 'live', chain: 1 }), 3000);
 	expectMatch('LIVE1', 'L of the Faders strip writes .midiin on the drums', out.mixerLive, /\.midiin\('all'\)$/);
 	// One at a time: each L reads the song as the last one left it.
-	await api.mixerMessage({ type: 'live', chain: 1 });
-	await sleep(1200);
+	await changes(drums, () => api.mixerMessage({ type: 'live', chain: 1 }), 3000);
 	// The strip's L shows the drums in the Rack: lead is selected again to send its L.
-	await api.rackSelect(file.toString(), '$lead');
-	await sleep(800);
-	await api.rackMessage({ type: 'rackLive', chain: 0 });
-	await sleep(1200);
+	await rackShow(file, '$lead');
+	await changes(lead, () => api.rackMessage({ type: 'rackLive', chain: 0 }), 3000);
 	const back = await textLf(file);
 	out.back = back;
 	// The register line's comment names .midiin too: only the parts' calls count.
@@ -56,22 +51,22 @@ async function live(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 
 /** PADN1: map mode, a pad clicked, a note on: `// @pads sd=40`; a second pad; a recording of note 40 lands on sd. */
 async function padNotes(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
-	const { api, textLf, expectMatch, expectTrue } = t;
-	await api.rackSelect(file.toString(), '$drums');
-	await sleep(800);
+	const { api, textLf, until, rackShow, expectMatch, expectTrue } = t;
+	await rackShow(file, '$drums');
 	await api.browserMessage({ type: 'midiMap', on: true });
-	await sleep(500);
+	await until(() => api.controls()?.midiMap === true, 3000);
 	for (const [sound, note] of [['sd', 40], ['bd', 41]] as const) {
-		const pads = await look(t, '.pad[data-sound]');
+		const pads = await lookUntil(t, '.pad[data-sound]', (g) => (g.read?.elements ?? []).some((e) => e.text.startsWith(sound)), 3000);
 		const index = (pads.read?.elements ?? []).findIndex((e) => e.text.startsWith(sound));
-		out[`pad-${sound}`] = index < 0 ? `no ${sound} pad` : (await gesture(t, '.pad[data-sound]', [{ click: true }, { wait: 700 }], { nth: index })).error;
+		// The pad's click goes from the page to the host, which nothing reports: the note that maps it comes after.
+		out[`pad-${sound}`] = index < 0 ? `no ${sound} pad` : (await gesture(t, '.pad[data-sound]', [{ click: true }, { wait: 300 }], { nth: index })).error;
 		await hit(t, note);
-		await sleep(1200);
+		await until(async () => (await textLf(file)).includes(`${sound}=${note}`), 3000);
 	}
 	out.pads = (await textLf(file)).split('\n').find((line) => line.startsWith('// @pads'));
 	expectMatch('PADN1', 'a pad in map mode plus a note on writes // @pads sd=40', out.pads, /sd=40/);
 	expectMatch('PADN1', 'a second pad adds bd=41', out.pads, /bd=41/);
-	const labels = await look(t, '.pad[data-sound]');
+	const labels = await lookUntil(t, '.pad[data-sound]', (g) => (g.read?.elements ?? []).some((e) => e.text.startsWith('sd') && e.text.endsWith('E1')), 3000);
 	out.padLabels = labels.read?.elements.map((e) => e.text);
 	expectTrue('PADN1', 'the sd pad shows its note E1', (out.padLabels as string[] | undefined)?.some((text) => text.startsWith('sd') && text.endsWith('E1')));
 	await api.browserMessage({ type: 'midiMap', on: false });
@@ -84,7 +79,7 @@ async function arm(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await api.browserMessage({ type: 'overdub', on: true });
 	api.clipCloseAll();
 	await api.rackMessage({ type: 'rackArm' });
-	await sleep(300);
+	await until(() => ['waiting', 'countIn', 'recording'].includes(String(armed()?.record.phase)), 3000);
 	out.armedPhase = armed()?.record.phase;
 	out.armedLabel = api.controls()?.armed;
 	expectTrue('ARM1', 'A arms $drums with no editor open', ['waiting', 'countIn', 'recording'].includes(String(out.armedPhase)));
@@ -99,10 +94,11 @@ async function arm(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const r = armed()?.record;
 	await until(() => (armed()?.record.now ?? 0) >= (r?.start ?? 0) + 0.5, 4000);
 	await hit(t, 40);
+	// A moment for the note to be heard in the take before Stop.
 	await sleep(300);
 	await vscode.commands.executeCommand('strdltn.stop');
 	out.ended = await until(() => !api.controls()?.armed, 6000);
-	await sleep(1200);
+	await until(async () => (await lineOf(file, '$drums')) !== '$drums: s("bd*4, ~ sd ~ sd")', 4000);
 	out.line = await lineOf(file, '$drums');
 	expect('ARM1', 'Stop ends the take and Armed goes', out.ended, true);
 	expectTrue('ARM1', 'the note heard is written into the part (sd through its pad)', out.line !== '$drums: s("bd*4, ~ sd ~ sd")');
@@ -111,27 +107,27 @@ async function arm(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 
 /** RACKX1 and MAPB1: Expand all and Collapse all fold every card of the Rack; map mode shows the CC of the mapped knob. */
 async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
-	const { api, expect, expectTrue, shot } = t;
-	await api.rackSelect(file.toString(), '$lead');
-	await sleep(800);
-	const collapsed = await gesture(t, '.rack .rack-collapse', [{ click: true }, { wait: 600 }], { read: { selector: '.rack .rack-row > [data-card]:not(.collapsed)', all: true } });
+	const { api, until, rackShow, expect, expectTrue, shot } = t;
+	await rackShow(file, '$lead');
+	const none = (g: { read?: { count: number } }) => (g.read?.count ?? 0) === 0;
+	const collapsed = await gesture(t, '.rack .rack-collapse', [{ click: true }], { read: { selector: '.rack .rack-row > [data-card]:not(.collapsed)', all: true }, until: none, ms: 3000 });
 	const all = await look(t, '.rack [data-card] > .card-head');
 	out.collapsedOpen = collapsed.read?.count;
 	expect('RACKX1', 'Collapse all leaves no card of the Rack unfolded', collapsed.read?.count, 0);
-	const expanded = await gesture(t, '.rack .rack-expand', [{ click: true }, { wait: 600 }], { read: { selector: '.rack .collapsed', all: true } });
+	const expanded = await gesture(t, '.rack .rack-expand', [{ click: true }], { read: { selector: '.rack .collapsed', all: true }, until: none, ms: 3000 });
 	expect('RACKX1', 'Expand all unfolds every card', expanded.read?.count, 0);
 	expectTrue('RACKX1', 'the Rack has cards to fold', (all.read?.count ?? 0) > 1);
 	await api.browserMessage({ type: 'midiMap', on: true });
-	await sleep(600);
-	const rack = await look(t, '.rack .cc-badge', ['display']);
+	await until(() => api.controls()?.midiMap === true, 3000);
+	const rack = await lookUntil(t, '.rack .cc-badge', (g) => !!g.read?.elements.some((e) => e.text === 'CC 74' && e.styles.display !== 'none'), 3000, ['display']);
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
 	// The lead strip is folded to its gain; the lpf slider and its knob button are inside.
 	await api.mixerShow(['lead']);
-	await sleep(800);
-	const faders = await look(t, '.strips .fader .knob .cc');
+	const faders = await lookUntil(t, '.strips .fader .knob .cc', (g) => !!g.read?.elements.some((e) => e.text === '74'), 3000);
 	await shot('map-badges-faders');
 	await vscode.commands.executeCommand('strdltn.devices.focus');
-	await sleep(800);
+	// For the picture only: the panel switches views on its next frames.
+	await sleep(300);
 	out.badges = { rack: rack.read?.elements.map((e) => `${e.text} ${e.styles.display}`), faders: faders.read?.elements.map((e) => e.text) };
 	expectTrue('MAPB1', 'the lpf knob of the Rack shows CC 74 in map mode', rack.read?.elements.some((e) => e.text === 'CC 74' && e.styles.display !== 'none'));
 	expectTrue('MAPB1', 'the fader of the slider shows its CC in map mode', faders.read?.elements.some((e) => e.text === '74'));
@@ -146,14 +142,18 @@ async function latency(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await api.rackMessage({ type: 'rackLive', chain: 0 });
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('editor', file)?.started, 20000);
+	// The part's .midiin takes notes once the song has played its first cycle (2 s at 0.5 cps).
 	await sleep(2500);
 	for (const pitch of [60, 64, 67, 72]) {
 		await hit(t, pitch);
+		// Notes a player's distance apart.
 		await sleep(250);
 	}
 	out.latencyLine = await t.lineOf(file, '$lead');
+	const clipboardBefore = await vscode.env.clipboard.readText();
 	await vscode.commands.executeCommand('strdltn.diagnostics');
-	await sleep(1800);
+	// Diagnostics copies its report to the clipboard when it is done.
+	await until(async () => (await vscode.env.clipboard.readText()) !== clipboardBefore, 5000);
 	const report = await vscode.env.clipboard.readText();
 	out.latency = report.split('\n').find((line) => line.includes('MIDI in latency'));
 	expectMatch('LAT1', 'Diagnostics says how late the notes played into the part were', out.latency, /MIDI in latency over the last \d+ notes: to the sound scheduled median \d+ ms/);
@@ -169,7 +169,6 @@ export async function runLiveArm(t: Ctx): Promise<void> {
 		await vscode.commands.executeCommand('strdltn.stop');
 		await openSong(file, SONG, false);
 		await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
-		await sleep(1000);
 		// Each part on its own: a broken selector fails its checks, not the run.
 		for (const [name, step] of [['live', live], ['padNotes', padNotes], ['arm', arm], ['foldsAndBadges', foldsAndBadges], ['latency', latency]] as const) {
 			await step(t, file, out).catch((error: unknown) => (out[`${name}Error`] = String(error)));

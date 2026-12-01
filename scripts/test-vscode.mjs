@@ -1,14 +1,15 @@
 // Runs src/test/m0.ts inside a real desktop VS Code and prints what it recorded.
 //
 // The instance has its own throwaway profile, so your own settings are not touched.
-// `--quick` (pnpm test:quick) is for a small change: no sound on the speakers, and
-// without the long parts (the pack downloads, the play of every template file, Hydra
-// and the wait with a hidden tab). The full run is the regression test and is audible.
+// `--smoke` (pnpm test:smoke) runs one step per area, for a check during the work.
+// `--quick` (pnpm test:quick) runs every step without the long parts (the pack downloads,
+// the play of every template file, Hydra and the wait with a hidden tab); --smoke skips
+// them too. The full run is the regression test. All of them are silent unless --audible.
 //
 // Other arguments go to VS Code, for example:
 //   pnpm test:vscode -- --autoplay-policy=no-user-gesture-required
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
@@ -28,7 +29,10 @@ const out = join(profile, 'result.json');
 // variables that would make the new Code.exe run as plain Node or attach to the parent.
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/.test(name)));
 env.STRDLTN_TEST_OUT = out;
-const quick = process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
+// --smoke (pnpm test:smoke): the smoke suite of src/test/m0.ts, without the long parts as --quick.
+const smoke = process.argv.includes('--smoke');
+if (smoke) env.STRDLTN_TEST_SMOKE = '1';
+const quick = smoke || process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
 if (quick) env.STRDLTN_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
 // They end up as .strdltn/tmp/shots/<name>.png, for a person or an agent to look at.
@@ -61,7 +65,7 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => argument !== '--quick' && argument !== '--audible'),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible'].includes(argument)),
 	// The test's own copy of the template, so a change to the template does not change what the test plays.
 	join(root, 'src', 'test', 'workspace'),
 ];
@@ -100,6 +104,12 @@ function cdp(webSocketUrl, method, params) {
 		socket.onmessage = (event) => finish(JSON.parse(event.data).result);
 		socket.onerror = () => finish(undefined);
 	});
+}
+
+/** An answer to the test, written whole before the test can see it: the test reads it as soon as it is there. */
+function answer(file, value) {
+	writeFileSync(`${file}.part`, JSON.stringify(value));
+	renameSync(`${file}.part`, file);
 }
 
 const evaluateIn = async (webSocketUrl, expression, userGesture) =>
@@ -252,13 +262,14 @@ async function runInputs(targets) {
 		const log = [];
 		const frame = await strudelEditorFrame(targets, workbench, match);
 		if (!frame) {
-			writeFileSync(file.replace(/\.input$/, '.done'), JSON.stringify({ error: 'no Strudel editor in front' }));
+			answer(file.replace(/\.input$/, '.done'), { error: 'no Strudel editor in front' });
 			continue;
 		}
 		const key = (name, ctrl = false) => sendKey(workbench, name, ctrl ? 2 : 0);
 		for (const action of actions) {
 			if ('click' in action) {
 				await evaluate(frame.session, `${HOOK}.reveal(${action.click})`);
+				// The editor scrolls on its next frames and reports nothing: the coordinates are read after.
 				await new Promise((done) => setTimeout(done, 150));
 				const at = await evaluate(frame.session, `${HOOK}.coords(${action.click})`);
 				if (!at) {
@@ -287,11 +298,12 @@ async function runInputs(targets) {
 				await new Promise((done) => setTimeout(done, action.wait));
 			}
 		}
+		// The editor applies a key and its completion on later frames; what it holds is read after them.
 		await new Promise((done) => setTimeout(done, 300));
 		const text = await evaluate(frame.session, `${HOOK}.text()`);
 		const head = await evaluate(frame.session, `${HOOK}.head()`);
 		frame.session.close();
-		writeFileSync(file.replace(/\.input$/, '.done'), JSON.stringify({ log, text, head }));
+		answer(file.replace(/\.input$/, '.done'), { log, text, head });
 	}
 	workbench.close();
 }
@@ -309,15 +321,23 @@ async function runInputs(targets) {
 /** The document of our page inside a webview's DevTools target: the frame inside VS Code's outer page. */
 const INNER = `(() => { const f = document.querySelector('iframe'); try { return f ? f.contentDocument : document } catch { return null } })()`;
 
-/** The element `nth` of `selector` in a webview, scrolled into view, and its middle in the window; or undefined. */
-async function gestureTarget(targets, workbench, selector, nth) {
+/**
+ * The element `nth` of `selector` in a webview, scrolled into view, and its middle in the window; or undefined. With
+ * `wanted` (a target id from an earlier answer) that webview only, and the element need not be there: a read again.
+ */
+async function gestureTarget(targets, workbench, selector, nth, wanted) {
+	if (wanted) {
+		const target = targets.find((t) => t.id === wanted && t.webSocketDebuggerUrl);
+		const session = target && (await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined));
+		return session ? { session, id: target.id, x: 0, y: 0 } : undefined;
+	}
 	for (const target of targets) {
 		if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl) continue;
 		const session = await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined);
 		if (!session) continue;
 		const facts = await evaluate(session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); const f = document.querySelector('iframe'); const o = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return { x: r.left + r.width / 2 + o.left, y: r.top + r.height / 2 + o.top, width: innerWidth, height: innerHeight, visible: r.width > 0 && r.height > 0 } })()`);
 		const box = facts?.visible && (await evaluate(workbench, `(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.width > 0 && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`));
-		if (box) return { session, x: box.left + facts.x, y: box.top + facts.y };
+		if (box) return { session, id: target.id, x: box.left + facts.x, y: box.top + facts.y };
 		session.close();
 	}
 	return undefined;
@@ -353,6 +373,7 @@ async function gestureAction(workbench, x, y, action) {
 	} else if ('key' in action) {
 		await sendKey(workbench, action.key, modifiersOf(action));
 	} else if ('wait' in action) await pause(action.wait);
+	// A frame or two for the page to handle the input before the next action: a menu opens before its Escape.
 	await pause(120);
 }
 
@@ -372,18 +393,18 @@ async function runGestures(targets) {
 	const workbench = await cdpSession(page.webSocketDebuggerUrl);
 	for (const request of requests) {
 		const file = join(shots, request);
-		const { selector, nth = 0, actions = [], read } = JSON.parse(readFileSync(file, 'utf8'));
+		const { selector, nth = 0, actions = [], read, target } = JSON.parse(readFileSync(file, 'utf8'));
 		rmSync(file, { force: true });
-		const found = await gestureTarget(targets, workbench, selector, nth);
+		const found = await gestureTarget(targets, workbench, selector, nth, actions.length ? undefined : target);
 		if (!found) {
-			writeFileSync(file.replace(/\.gesture$/, '.gestured'), JSON.stringify({ error: `no visible ${selector}` }));
+			answer(file.replace(/\.gesture$/, '.gestured'), { error: target ? 'the page is gone' : `no visible ${selector}` });
 			continue;
 		}
 		for (const action of actions) await gestureAction(workbench, found.x, found.y, action);
 		const after = await evaluate(found.session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; return e ? e.textContent : null })()`);
 		const facts = await evaluate(found.session, readScript(selector, nth, read));
 		found.session.close();
-		writeFileSync(file.replace(/\.gesture$/, '.gestured'), JSON.stringify({ x: found.x, y: found.y, after, read: facts }));
+		answer(file.replace(/\.gesture$/, '.gestured'), { x: found.x, y: found.y, after, read: facts, target: found.id });
 	}
 	workbench.close();
 }
@@ -436,14 +457,31 @@ function printChecks(result) {
 }
 
 let running = true;
+const listTargets = async () => (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+// The test's requests (pictures, input, gestures) are looked for often: the test waits for each answer, and a gesture
+// answered late is time lost on every one of them. A look is one directory read; the targets are fetched only when
+// something is asked.
 (async () => {
 	while (running) {
 		try {
-			const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+			if (readdirSync(shots).some((file) => /\.(request|input|gesture)$/.test(file))) {
+				const targets = await listTargets();
+				await takeRequestedShots(targets);
+				await runInputs(targets);
+				await runGestures(targets);
+			}
+		} catch {
+			// VS Code is still starting, or already gone.
+		}
+		await new Promise((done) => setTimeout(done, 30));
+	}
+})();
+// The window size and the audio overlay: each look opens a socket per webview, so less often.
+(async () => {
+	while (running) {
+		try {
+			const targets = await listTargets();
 			await sizeWindow(targets);
-			await takeRequestedShots(targets);
-			await runInputs(targets);
-			await runGestures(targets);
 			for (const target of targets) {
 				if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl) continue;
 				// Look first without a gesture. An evaluation with userGesture gives the
@@ -456,12 +494,14 @@ let running = true;
 		} catch {
 			// VS Code is still starting, or already gone.
 		}
-		await new Promise((done) => setTimeout(done, 700));
+		await new Promise((done) => setTimeout(done, 400));
 	}
 })();
 
 const child = spawn(executable, args, { env, stdio: 'inherit' });
-const timeout = setTimeout(() => child.kill(), 15 * 60 * 1000);
+// A guard for a window that hangs: each step has its own limit (src/test/m0.ts), the full run with every example
+// played is well inside this.
+const timeout = setTimeout(() => child.kill(), 30 * 60 * 1000);
 child.on('exit', (code) => {
 	running = false;
 	clearTimeout(timeout);

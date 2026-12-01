@@ -2,8 +2,8 @@
 // strdltn::Devices: the Sampler card draws its part's sample and a handle dragged writes .begin(); a synth part says why
 // it has no waveform; the pictures of arp, off, swing, fast, struct, delay and room are drawn, and a knob of fast writes.
 import * as vscode from 'vscode';
-import { type Ctx, sleep } from './context';
-import { gesture, look, type Gestured } from './gesture';
+import type { Ctx } from './context';
+import { gesture, look, lookUntil, type Gestured } from './gesture';
 
 type Results = Record<string, unknown>;
 
@@ -21,53 +21,44 @@ const classes = (g: Gestured) => g.read?.elements[0]?.classes ?? [];
 
 /** RACKD1 to RACKD3: the Sampler of $vox draws its sample with four handles, a drag writes .begin(), $syn says why. */
 async function sampler(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
-	const { api, lineOf, shot, expect, expectTrue, expectMatch } = t;
-	await api.rackSelect(file.toString(), '$vox');
+	const { api, lineOf, changes, rackShow, shot, expect, expectTrue, expectMatch } = t;
+	await rackShow(file, '$vox');
 	const sample = api.rack().rack?.sample;
 	out.voxSample = sample;
 	expectMatch('RACKD1', 'the host gives the Sampler the file of sos-vocals:1', sample && 'url' in sample ? sample.url : '', /sos-vocals\/01-voices\.mp3$/);
 	// The page fetches and decodes the file: wait for it, a look at a time.
-	let box = await look(t, '.sampler-box');
-	for (let i = 0; i < 10 && !classes(box).includes('drawn'); i++) {
-		await sleep(1000);
-		box = await look(t, '.sampler-box');
-	}
+	const box = await lookUntil(t, '.sampler-box', (g) => classes(g).includes('drawn'), 10000);
 	out.voxBox = classes(box);
 	expectTrue('RACKD1', 'the Sampler card draws the waveform', classes(box).includes('drawn') && width(box) > 100);
 	const handles = await look(t, '.sampler-box .trim-handle, .sampler-box .loop-handle');
 	expect('RACKD1', 'begin, end and the loop have a handle each', handles.read?.count, 4);
 	await shot('rackd-sampler');
-	await gesture(t, '.sampler-box .trim-handle.left', [{ drag: 0, dx: 40 }, { wait: 1500 }]);
-	out.dragged = await lineOf(file, '$vox');
+	out.dragged = await changes(() => lineOf(file, '$vox'), () => gesture(t, '.sampler-box .trim-handle.left', [{ drag: 0, dx: 40 }]), 3000);
 	expectTrue('RACKD2', 'a drag of the begin handle writes a later .begin()', /\.begin\(0\.\d+\)/.test(String(out.dragged)) && !/\.begin\(\.1\)/.test(String(out.dragged)));
-	await api.rackSelect(file.toString(), '$syn');
-	await sleep(1500);
+	await rackShow(file, '$syn');
 	const syn = api.rack().rack?.sample;
 	out.synSample = syn;
 	expectMatch('RACKD3', 'a synth part has no sample, and says so', syn && 'reason' in syn ? syn.reason : '', /synth/);
-	expectTrue('RACKD3', 'its Sampler card shows the knobs without a waveform', classes(await look(t, '.sampler-box')).includes('no-sample'));
+	expectTrue('RACKD3', 'its Sampler card shows the knobs without a waveform', classes(await lookUntil(t, '.sampler-box', (g) => classes(g).includes('no-sample'), 3000)).includes('no-sample'));
 }
 
 /** RACKD4 to RACKD6: the pictures of the pattern and send cards are drawn, and fast's knob writes its factor. */
 async function pictures(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
-	const { api, lineOf, shot, expectTrue } = t;
-	const drawn = async (name: string) => width(await gesture(t, `.${name}-box`, [{ wait: 100 }], { read: {} })) > 40;
-	await api.rackSelect(file.toString(), '$chords');
-	await sleep(2000);
+	const { lineOf, changes, rackShow, shot, expectTrue } = t;
+	const drawn = async (name: string) => width(await lookUntil(t, `.${name}-box`, (g) => width(g) > 40, 3000)) > 40;
+	await rackShow(file, '$chords');
 	out.chords = { arp: await drawn('arp'), off: await drawn('off') };
 	expectTrue('RACKD4', 'the arp card draws its note order', out.chords && (out.chords as Results).arp === true);
 	expectTrue('RACKD4', 'the off card draws its echoes', (out.chords as Results).off === true);
 	await shot('rackd-arp-off');
-	await api.rackSelect(file.toString(), '$hats');
-	await sleep(2000);
+	await rackShow(file, '$hats');
 	const hats: Results = {};
 	for (const name of ['swing', 'fast', 'struct', 'delay', 'room']) hats[name] = await drawn(name);
 	out.hats = hats;
 	expectTrue('RACKD5', 'swingBy, fast and struct draw their groove, repeats and mask row', hats.swing === true && hats.fast === true && hats.struct === true);
 	expectTrue('RACKD6', 'Delay and Reverb draw their taps and tail', hats.delay === true && hats.room === true);
 	await shot('rackd-hats');
-	await gesture(t, '.fast-device .rack-knob', [{ drag: 30 }, { wait: 1500 }]);
-	out.fastKnob = await lineOf(file, '$hats');
+	out.fastKnob = await changes(() => lineOf(file, '$hats'), () => gesture(t, '.fast-device .rack-knob', [{ drag: 30 }]), 3000);
 	expectTrue('RACKD5', 'a turn of fast\'s knob writes a new factor', /\.fast\(\d+(\.\d+)?\)/.test(String(out.fastKnob)) && !/\.fast\(2\)/.test(String(out.fastKnob)));
 }
 
@@ -79,7 +70,6 @@ export async function runRackPictures(t: Ctx): Promise<void> {
 	try {
 		await vscode.commands.executeCommand('strdltn.stop');
 		await openSong(file, SONG, true);
-		await sleep(3000);
 		await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
 		// Each part on its own: a broken selector fails its checks, not the other part's.
 		await sampler(t, file, out).catch((error: unknown) => (out.samplerError = String(error)));

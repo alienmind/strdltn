@@ -3,11 +3,11 @@ import * as vscode from 'vscode';
 import { setEuclid, toggleStep } from '../../shared/steps';
 import type { ClipGesture } from '../../shared/clipEdit';
 import { clipEditorChecks, partClipChecks } from './clipReading';
-import { type Ctx, EDITOR, sleep } from './context';
+import { type Ctx, EDITOR } from './context';
 
 /** The piano roll and the step sequencer on a scratch song, an edit through each, scale lock. */
 export async function runClipEditors(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, textLf, shot } = t;
+	const { api, steps, folder, save, session, until, has, problems, textLf, shot, evaluation } = t;
 	// 2a3h. Clip editors (DAW-11): a small song with a melody part and a drum part. The piano roll and the step
 	// sequencer open through the API as their gutter buttons open them (a popup over the song tab), an edit goes in through each as their page
 	// sends it, and we record the line after each write, that the song still plays without an error, and pictures.
@@ -29,7 +29,6 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			await until(() => has('editor', file, 'local samples'), 30000);
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
-			await sleep(1500);
 
 			results.leadOpened = await api.clipOpen(file, '$lead');
 			// The tab asks the engine what the part plays; the answer comes with the next model.
@@ -40,24 +39,24 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			// Shorten b3 to an eighth and add d4 after it: "c3 e3 g3 b3" becomes "c3@2 e3@2 g3@2 b3 d4".
 			const notes = (lead?.model?.melody?.notes ?? []).map((n) => (n.pitch === 59 ? { ...n, length: 0.125 } : n));
 			notes.push({ start: 0.875, length: 0.125, pitch: 62, velocity: 1, chance: 1 });
+			// clipMessage resolves after the write; the clip's model is read from the text on every call.
 			await api.clipMessage('$lead', { type: 'notes', notes, velocity: false });
-			await sleep(1500);
 			results.leadLine = await lineOf('$lead');
 			results.leadWrites = clip('$lead')?.writes;
 			results.leadRefused = clip('$lead')?.refused;
+			await evaluation();
 			results.leadAfter = await api.clipShow('$lead');
 			results.leadHealthy = healthy();
 			await shot('pianoroll-edited');
 
 			// Scale lock: the line to degrees of the song scale (`.scale(SCALE)`), then back to note names.
 			await api.clipMessage('$lead', { type: 'scaleLock', scale: 'c:major', follow: true });
-			await sleep(1500);
 			results.scaleLine = await lineOf('$lead');
+			await evaluation();
 			results.scaleAfter = await api.clipShow('$lead');
 			results.scaleHealthy = healthy();
 			await shot('pianoroll-scale');
 			await api.clipMessage('$lead', { type: 'scaleLock' });
-			await sleep(1000);
 			results.unscaleLine = await lineOf('$lead');
 			results.scaleRefused = clip('$lead')?.refused;
 
@@ -69,15 +68,14 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			if (drums) {
 				// The snare on step 15 too, then the kick as an Euclid ring of 3 over 8 turned by 2.
 				await api.clipMessage('$drums', { type: 'drums', drums: toggleStep(drums, 1, 14) });
-				await sleep(800);
 				results.drumsToggled = await lineOf('$drums');
 				const now = clip('$drums')?.model?.drums;
 				if (now) await api.clipMessage('$drums', { type: 'drums', drums: setEuclid(now, 0, 3, 8, 2) });
-				await sleep(1500);
 				results.drumsEuclid = await lineOf('$drums');
 			}
 			results.drumsWrites = clip('$drums')?.writes;
 			results.drumsRefused = clip('$drums')?.refused;
+			await evaluation();
 			results.drumsAfter = await api.clipShow('$drums');
 			results.drumsHealthy = healthy();
 			await shot('stepsequencer');
@@ -90,10 +88,7 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
 			await vscode.window.tabGroups.close(open, true);
 			await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}
@@ -101,7 +96,7 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 
 /** A part turned into clip form by a gesture in the Arrangement, then launched from the Session. */
 export async function runPartClips(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, textLf, shot } = t;
+	const { api, steps, folder, save, session, until, changes, has, problems, textLf, shot, evaluation } = t;
 	// 2a3h2. Several clips per part (step 5 of the redesign): a plain part turned into clip form by its first gesture in
 	// the Arrangement, a run moved, a clip added with no run and launched from the Session. We record the line after each
 	// write, the runs the view draws, the launch, and that the song still plays without an error.
@@ -115,11 +110,7 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			const s = session('editor', file);
 			return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
 		};
-		const gesture = async (gesture: ClipGesture) => {
-			api.arrangementMessage({ type: 'clipEdit', chain: 0, gesture });
-			await sleep(1500);
-			return text();
-		};
+		const gesture = (gesture: ClipGesture) => changes(text, () => api.arrangementMessage({ type: 'clipEdit', chain: 0, gesture }), 4000);
 		try {
 			await vscode.commands.executeCommand('strdltn.stop');
 			await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(song));
@@ -128,7 +119,8 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
 			await api.arrangementShow('arrangement');
-			await sleep(1500);
+			// A gesture works on the lanes the Arrangement has sampled for this song.
+			await until(() => api.arrangement().song?.endsWith('zz-part-clips.strudel') === true && api.arrangement().lanes.some((lane) => lane.chain === '$bass'), 10000);
 			results.converted = await gesture({ op: 'delete', start: 4, bars: 4 });
 			results.moved = await gesture({ op: 'move', start: 0, bars: 4, to: 2 });
 			results.added = await gesture({ op: 'add', text: 'g2 bb2 c3 bb2' });
@@ -138,7 +130,7 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			results.session = await api.arrangementShow('session');
 			api.arrangementMessage({ type: 'launchClip', chain: 0, clip: 'B' });
 			results.launched = await until(() => api.arrangement().launches.some((l) => l.clip === 'B'), 8000);
-			await sleep(2000);
+			await evaluation();
 			results.launches = api.arrangement().launches;
 			results.bassLevel = api.mixer().meterPeaks['$bass'];
 			results.afterLaunch = healthy();
@@ -151,10 +143,7 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
 			await vscode.window.tabGroups.close(open, true);
 			await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}

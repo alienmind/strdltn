@@ -10,14 +10,15 @@ export async function runControlsWhilePlaying(t: Ctx): Promise<void> {
 	const before = controls()?.clock?.cycle;
 	// A2: a click on a bar number of the ruler sends `seek`; the song plays from there and the readout follows.
 	api.arrangementMessage({ type: 'seek', cycle: 2 });
-	await sleep(1500);
+	const landed = (cycle?: number) => cycle !== undefined && cycle >= 2 && cycle < 4.5;
+	await until(() => landed(controls()?.clock?.cycle), 5000);
 	const after = controls()?.clock?.cycle;
 	await api.browserMessage({ type: 'midiMap', on: true });
-	await sleep(800);
+	await until(() => controls()?.midiMap === true, 3000);
 	const midiMapOn = controls()?.midiMap;
 	await api.browserMessage({ type: 'midiMap', on: false });
-	await sleep(500);
-	const seek = { before, after, landed: before !== undefined && after !== undefined && after >= 2 && after < 4.5 };
+	await until(() => controls()?.midiMap === false, 3000);
+	const seek = { before, after, landed: before !== undefined && landed(after) };
 	steps.controlsWhilePlaying = {
 		lengthCycles: controls()?.lengthCycles,
 		seek,
@@ -95,7 +96,8 @@ async function mappingsClear(t: Ctx, results: Record<string, unknown>): Promise<
 		await openSong(file, song, false);
 		await until(() => api.mixer().song?.endsWith('zz-mappings.strudel') === true, 8000);
 		await api.browserMessage({ type: 'midiMapMenu', action: 'list' });
-		await sleep(1200);
+		// For the picture only: the popup opens in Music Controls' page, which reports nothing about it.
+		await sleep(600);
 		await shot('mappings-popup');
 		await api.browserMessage({ type: 'midiMapMenu', action: 'clear' });
 		await until(() => !/\.knob\(/.test(lfSync(t, file)), 5000);

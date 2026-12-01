@@ -1,6 +1,6 @@
 // Steps of the integration test: remote sample packs and their cache.
 import * as vscode from 'vscode';
-import { type Ctx, EDITOR, sleep } from './context';
+import { type Ctx, EDITOR } from './context';
 
 /** A GitHub pack and an https pack listed, cached and served from the cache. */
 export async function runPacks(t: Ctx): Promise<void> {
@@ -47,7 +47,7 @@ $: s("bd*4").bank("crate")
 		steps.baseFilesCached = await until(() => api.packs().some((pack) => pack.source === base && pack.complete), 60000);
 		await vscode.commands.executeCommand('strdltn.play');
 		steps.baseServedFromCache = await until(() => has('editor', packSong, `samples from ${base}: cache`), 10000);
-		await sleep(2000);
+		await t.evaluation();
 		steps.packSongProblems = problems('editor', packSong);
 		await vscode.commands.executeCommand('strdltn.stop');
 		await vscode.commands.executeCommand('workbench.action.closeActiveEditor');

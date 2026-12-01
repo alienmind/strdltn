@@ -26,11 +26,11 @@ export function tutorialChecks(t: Ctx, results: Results): void {
 
 /** T7, T8 and T11: Retry gives the starter back, Sound effects off keeps the red wash, the demo has no HUD. */
 export async function retryAndSfx(t: Ctx, uri: vscode.Uri, starter: string): Promise<Results> {
-	const { api, demo, textLf, restore, until, expect } = t;
+	const { api, demo, textLf, restore, until, steady, expect } = t;
 	const out: Results = {};
 	await restore(uri, `${starter}\n// a change\n`);
 	const retried = await api.tutorialAction(uri, 'retry');
-	await sleep(800);
+	await until(async () => (await textLf(uri)) === t.lf(starter), 3000);
 	out.retry = { text: (await textLf(uri)) === t.lf(starter), wash: retried.view?.wash, timedOut: retried.attempt?.timedOut };
 	expect('T7', 'Retry puts the starter back', (await textLf(uri)) === t.lf(starter), true);
 	// The action's answer is the page as it was before Retry; the page reports the cleared wash a moment later.
@@ -38,12 +38,13 @@ export async function retryAndSfx(t: Ctx, uri: vscode.Uri, starter: string): Pro
 	expect('T7', 'the red goes', api.tutorialState(uri).view?.wash === 'fail', false);
 	const sfxBefore = api.tutorialState(uri).progress.sfx;
 	const off = await api.tutorialAction(uri, 'sfx');
-	await sleep(500);
-	const played = api.tutorialState(uri).view?.sfx.length ?? 0;
+	// The page's report of the sounds it played, once it has taken the setting.
+	const played = (await steady(() => api.tutorialState(uri).view?.sfx.length, 2000, 300)) ?? 0;
 	expect('T8', 'Sound effects off is kept', off.progress.sfx, !sfxBefore);
 	await api.tutorialVerify(uri);
 	await until(() => api.tutorialState(uri).view?.wash === 'fail', 5000);
-	await sleep(800);
+	// Nothing to wait for: the check is that no buzz comes with the red.
+	await sleep(500);
 	out.sfx = { before: sfxBefore, progress: off.progress.sfx, played: api.tutorialState(uri).view?.sfx.slice(played) };
 	expect('T8', 'a wrong Verify with sounds off plays no buzz', api.tutorialState(uri).view?.sfx.length, played);
 	expect('T8', 'a wrong Verify still shows the red wash', api.tutorialState(uri).view?.wash, 'fail');

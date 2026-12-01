@@ -17,6 +17,7 @@ export async function runFiles(t: Ctx): Promise<void> {
 		await until(() => has('editor', file, 'local samples'), 30000);
 		await vscode.commands.executeCommand('strdltn.play');
 		const played = await until(() => has('editor', file, 'report:'), 30000);
+		// A measurement: an error of a song (a sound not found, a bad call) shows while its first cycles play.
 		await sleep(3000);
 		const logs = session('editor', file)?.logs ?? [];
 		// Not problems: the capability probes (they report a refusal as text), and
@@ -84,11 +85,13 @@ export async function runFiles(t: Ctx): Promise<void> {
 	steps.hydraLoaded = await until(() => has('editor', hydra, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.play');
 	steps.hydraPlayed = await until(() => has('editor', hydra, 'report:'), 40000);
+	// A measurement: an error of Hydra (no WebGL, the script not loaded) shows while its first frames draw.
 	await sleep(3000);
 	steps.hydraReport = last('editor', hydra, 'report:');
 	steps.hydraProblems = problems('editor', hydra);
 	await vscode.commands.executeCommand('workbench.action.closeSidebar');
-	await sleep(1500);
+	// For the picture only: the visuals take the side bar's room on their next frames.
+	await sleep(600);
 	await shot('hydra');
 	await vscode.commands.executeCommand('strdltn.stop');
 	}

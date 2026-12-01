@@ -38,7 +38,6 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			// Pictures: OBERVAVE's and the first Available ones, which the Library shows at the top.
 			const first = api.firmware().available.slice(0, 3);
 			found.picturesOfFirst = await until(() => ['obervave', ...first].every((id) => api.firmware().pictures.includes(`firmware:${id}`) || api.firmware().picturesFailed.some((f) => f.startsWith(`firmware:${id}:`))), 180000);
-			await sleep(800);
 			found.results = await api.browserShow({ ...all, category: 'fm1' });
 			await shot('firmware-library');
 			// The groups of FM-1 Synths are in the Library tree; picking one shows only its rows.
@@ -47,7 +46,8 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			await shot('firmware-available');
 			// The Library opened again (Ctrl+F does that), with the tree unfolded to FM-1 Synths > Available.
 			await vscode.commands.executeCommand('strdltn.focusSearch');
-			await sleep(800);
+			// For the picture only: the tree unfolds on the page's next frames.
+			await sleep(300);
 			found.treeShown = api.browserState();
 			await shot('firmware-tree');
 
@@ -65,10 +65,9 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('vscode.openWith', target, EDITOR);
 			await until(() => has('editor', target, 'local samples'), 30000);
 			found.cursorPlaced = await api.revealText('// here');
-			await sleep(500);
-			await api.browserMessage({ type: 'insert', id: 'firmware:obervave' });
-			await sleep(1500);
-			const once = lf(await text(target));
+			// The page moves its cursor and tells the host on its next frames; the insert goes to the host's copy.
+			await sleep(400);
+			const once = lf(await t.changes(() => text(target), () => api.browserMessage({ type: 'insert', id: 'firmware:obervave' }), 4000));
 			const insert: Record<string, unknown> = {
 				text: once,
 				loadLineAfterComments: once.startsWith(`// a song without firmware\nfirmware('${obervave}')\n`),
@@ -77,15 +76,13 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			found.insert = insert;
 			await vscode.commands.executeCommand('strdltn.play');
 			found.played = await until(() => has('editor', target, 'report:'), 30000);
-			await sleep(2500);
+			await until(() => has('editor', target, 'vibefm1: obervave'), 5000);
 			found.problems = problems('editor', target);
 			found.engineKnowsIt = has('editor', target, 'vibefm1: obervave');
 			await shot('firmware-inserted');
 			await vscode.commands.executeCommand('strdltn.stop');
 			// A second insert: the song loads the firmware now, so only the line at the cursor goes in.
-			await api.browserMessage({ type: 'insert', id: 'firmware:obervave' });
-			await sleep(1500);
-			const twice = lf(await text(target));
+			const twice = lf(await t.changes(() => text(target), () => api.browserMessage({ type: 'insert', id: 'firmware:obervave' }), 4000));
 			insert.loadLineOnceAfterTwoInserts = count(twice, `firmware('${obervave}')`) === 1;
 			insert.playLinesAfterTwoInserts = count(twice, 's("vibefm1:obervave")');
 			await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
@@ -106,7 +103,7 @@ export async function runFirmware(t: Ctx): Promise<void> {
 				await until(() => has('editor', target, 'local samples'), 30000);
 				await vscode.commands.executeCommand('strdltn.play');
 				(found.install as Record<string, unknown>).played = await until(() => has('editor', target, 'report:'), 30000);
-				await sleep(2500);
+				await until(() => has('editor', target, `vibefm1: ${installedId}`) || !!last('editor', target, 'vibefm1:')?.includes(installedId ?? ''), 5000);
 				(found.install as Record<string, unknown>).problems = problems('editor', target);
 				(found.install as Record<string, unknown>).engineKnowsIt = has('editor', target, `vibefm1: ${installedId}`) || !!last('editor', target, 'vibefm1:')?.includes(installedId);
 				await vscode.commands.executeCommand('strdltn.stop');

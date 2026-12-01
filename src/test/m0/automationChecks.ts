@@ -1,6 +1,6 @@
 // Checks of Record Automation, and a number of the curve changed by hand (U9).
 import type * as vscode from 'vscode';
-import { type Ctx, sleep } from './context';
+import type { Ctx } from './context';
 
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
@@ -28,7 +28,7 @@ export function automationChecks(t: Ctx, results: Results): void {
 
 /** U9: a number of the arrange(...) changed by hand; the lane redraws with the new value. */
 export async function handEdit(t: Ctx, file: vscode.Uri): Promise<Results> {
-	const { api, text, restore, expect, expectTrue } = t;
+	const { api, text, restore, until, expect, expectTrue } = t;
 	const before = await text(file);
 	const curve = /arrange\(\[([\d.]+), "([\d.]+)"\]/.exec(before);
 	if (!curve) {
@@ -39,8 +39,10 @@ export async function handEdit(t: Ctx, file: vscode.Uri): Promise<Results> {
 	} else {
 		await restore(file, before.replace(curve[0], `arrange([${curve[1]}, "0.05"]`));
 	}
-	await sleep(800);
-	const lane = (await api.automation(file)).view.lanes.find((l) => l.key === 'VOL');
+	const vol = async () => (await api.automation(file)).view.lanes.find((l) => l.key === 'VOL');
+	const changed = (value?: number) => value !== undefined && Math.abs(value - 0.05) < 1e-6;
+	await until(async () => changed((await vol())?.points[0]?.[1]), 3000);
+	const lane = await vol();
 	const first = lane?.points[0];
 	expectTrue('U9', 'the lane redraws with the new value', !!first && Math.abs(first[1] - 0.05) < 1e-6);
 	expect('U9', 'the lane is still on', lane?.on, true);

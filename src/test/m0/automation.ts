@@ -5,7 +5,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** A take written as an arrange() curve, played, overridden by hand and re-enabled. */
 export async function runAutomation(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, shot } = t;
+	const { api, steps, folder, save, session, until, has, problems, shot } = t;
 	// 2a3j. Automation (DAW-9): a small song whose drums play through `const VOL = slider(...)`. Record Automation is
 	// armed through the API, the slider is moved through the path of the Faders view (`mixerSlider`) for about two
 	// cycles, and when Record goes off the take is written into the song as an `arrange()` curve in place of VOL
@@ -32,7 +32,8 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			await until(() => has('editor', file, 'local samples'), 30000);
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
-			await sleep(1500);
+			// The fader moves go to the Faders view's song: this one, read.
+			await until(() => api.mixer().song?.endsWith(file.path.split('/').pop() ?? '') === true && (api.mixer().model?.sliders.length ?? 0) > 0, 8000);
 
 			// Record: up from 0.1 to 0.9 in 2 s (one cycle at 0.5 cps), then down to 0.3 in 1 s, then held 1 s.
 			api.automationRecord(true);
@@ -52,7 +53,6 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			await sleep(1000);
 			api.automationRecord(false);
 			await until(() => api.controls()?.automation?.armed === false, 3000);
-			await sleep(500);
 			const recorded = await api.automation(file);
 			const vol = recorded.view.lanes.find((l) => l.key === 'VOL');
 			results.recorded = {
@@ -70,13 +70,14 @@ export async function runAutomation(t: Ctx): Promise<void> {
 				sideFile: await exists(json),
 			};
 
-			// The curve plays: the engine evaluated the written line without an error.
-			await sleep(3000);
+			// The curve plays: the engine evaluated the written line without an error. One cycle at 0.5 cps, so an
+			// error of the curve, which shows when the engine asks it for events, has come.
+			await sleep(2000);
 			results.playback = { ...healthy(), laneOn: (await lane())?.on };
 
 			// A move by hand while the curve plays turns it off; Re-enable turns it on again.
 			api.mixerSlider(0, '0.33');
-			await sleep(1200);
+			await until(async () => (await lane())?.on === false, 4000);
 			const after = await api.automation(file);
 			results.override = {
 				laneOn: after.view.lanes.find((l) => l.key === 'VOL')?.on,
@@ -89,7 +90,7 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			await shot('automation-lane');
 			// The circular arrow beside the circle in Music Controls.
 			await api.browserMessage({ type: 'automation', action: 'reenable' });
-			await sleep(600);
+			await until(async () => (await lane())?.on === true, 3000);
 			results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation, code: (await api.automation(file)).code };
 			results.healthy = healthy();
 			automationChecks(t, results);
@@ -103,10 +104,7 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
 			await vscode.window.tabGroups.close(open, true);
 			for (const uri of [file, json]) await vscode.workspace.fs.delete(uri).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}

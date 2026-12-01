@@ -5,7 +5,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** Batch B through the API, as the Browser and the Devices view send it. */
 export async function runBatchB(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, textLf, shot, restore, tabs } = t;
+	const { api, steps, folder, save, session, until, has, problems, textLf, shot, restore, tabs } = t;
 	// 2a3l. Batch B (UX-4, #5, UX-6 runtime) through the API, as the Browser's and the Devices view's pages send it.
 	// Hot-swap: a lock on the kick of `s("bd*4").bank("RolandTR909")`, two steps down (the line each time), Escape (the
 	// line back, and no Undo step left in Music Controls), again with Enter (kept, one Undo step). Songs as files: a new
@@ -38,22 +38,21 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			await until(() => has('editor', swapFile, 'local samples'), 30000);
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', swapFile)?.started, 20000);
-			await sleep(2000);
 			const kick = song.indexOf('bd*4') + 1;
 			results.lock = await api.hotSwap(swapFile, kick);
-			await sleep(800);
+			// For the picture only: the Browser draws the candidates on its next frames.
+			await sleep(300);
 			await shot('browser-hotswap');
+			// Each step resolves after its edit, with the state after it.
 			results.down1 = await api.hotSwapStep(1);
-			await sleep(600);
 			results.down2 = await api.hotSwapStep(1);
-			await sleep(600);
 			results.escape = await api.hotSwapEnd(false);
 			results.lineAfterEscape = (await textLf(swapFile)).split('\n')[1];
 			results.again = await api.hotSwap(swapFile, kick);
 			results.againDown = await api.hotSwapStep(1);
-			await sleep(600);
 			results.enter = await api.hotSwapEnd(true);
 			results.lineAfterEnter = (await textLf(swapFile)).split('\n')[1];
+			await t.evaluation();
 			results.swapHealthy = { started: session('editor', swapFile)?.started, error: session('editor', swapFile)?.error, problems: problems('editor', swapFile).slice(-5) };
 			await vscode.commands.executeCommand('strdltn.stop');
 
@@ -62,11 +61,13 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			const trackUri = track && vscode.Uri.parse(track.uri);
 			if (trackUri) made.push(trackUri);
 			results.newTrack = track && { path: track.path, id: track.id, text: track.text, exists: await exists(trackUri!), listed: api.files().includes(track.path ?? '') };
-			await sleep(1500);
+			// The new track opens in the Strudel editor; the rename is of an open song.
+			if (trackUri) await until(() => has('editor', trackUri, 'local samples'), 15000);
 			if (track?.id) {
 				const renamed = await api.songRename(track.id, 'zz-renamed-track');
-				await sleep(1500);
 				const renamedUri = 'uri' in renamed ? vscode.Uri.parse(renamed.uri) : undefined;
+				// The editor closes on the old name and opens on the new one.
+				if (renamedUri) await until(() => !!session('editor', renamedUri) && tabs(renamedUri).length > 0, 8000);
 				if (renamedUri) made.push(renamedUri);
 				results.rename = {
 					result: renamed,
@@ -81,7 +82,6 @@ export async function runBatchB(t: Ctx): Promise<void> {
 				if ('path' in renamed && renamed.path) {
 					await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'songs', group: '.' });
 					results.songsMenu = await api.browserStage({ controls: true, library: false, contents: true, reference: false }, `song:${renamed.path}`, true);
-					await sleep(800);
 					await shot('browser-songs-menu');
 					await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 					results.delete = { deleted: await api.songDelete(`song:${renamed.path}`), gone: renamedUri ? !(await exists(renamedUri)) : undefined, listed: api.files().includes(renamed.path) };
@@ -113,25 +113,26 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			await until(() => !!session('editor', vpFile)?.started, 20000);
 			await until(() => api.devices().devices.some((d) => d.id === 'obervave'), 30000);
 			await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
-			await sleep(4000);
-			results.vpAt20 = api.firmwareParam('obervave', 'a_cutoff');
+			// The values come with the frames of the copy the Devices view draws.
+			const cutoff = () => api.firmwareParam('obervave', 'a_cutoff');
+			await until(() => cutoff()?.value === 20, 10000);
+			results.vpAt20 = cutoff();
 			await restore(vpFile, vpSong(90));
 			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(4000);
+			// $keys sends one note a bar (2 s): the routed MIDI is counted after one has come.
+			await until(() => cutoff()?.value === 90 && (cutoff()?.midiIn ?? 0) > 0, 10000);
 			results.vpAt90 = api.firmwareParam('obervave', 'a_cutoff');
 			results.midiRouted = api.firmwareParam('obervave', 'a_cutoff')?.midiIn;
 			results.insertSlider = await api.firmwareInsertSlider('obervave', 'a_resonance', 40);
-			await sleep(1500);
 			results.vpLines = (await textLf(vpFile)).split('\n');
 			await shot('devices-vp');
 			// What OBERVAVE read at its start, and a write through the engine's own message (OBERVAVE writes only on
 			// its SAVE flow, which no API reaches): the file lands in the store folder, and a delete takes it away.
 			const storeFile = vscode.Uri.joinPath(folder, '.strdltn', 'firmware-store', 'obervave', 'zz-test');
 			await api.editorMessage(vpFile, { type: 'firmwareStore', firmware: 'obervave', name: 'zz-test', data: new Uint8Array([1, 2, 3]) });
-			await sleep(500);
-			const written = await exists(storeFile);
+			const written = await until(() => exists(storeFile), 3000);
 			await api.editorMessage(vpFile, { type: 'firmwareStore', firmware: 'obervave', name: 'zz-test', data: null });
-			await sleep(500);
+			await until(async () => !(await exists(storeFile)), 3000);
 			results.store = { ...api.firmwareStore(), written, deleted: !(await exists(storeFile)) };
 			results.vpHealthy = { started: session('editor', vpFile)?.started, error: session('editor', vpFile)?.error, problems: problems('editor', vpFile).slice(-8) };
 			batchBChecks(t, results);
@@ -149,10 +150,7 @@ export async function runBatchB(t: Ctx): Promise<void> {
 				await vscode.workspace.fs.delete(uri).then(undefined, () => undefined);
 			}
 			await vscode.workspace.fs.delete(placeDir, { recursive: true }).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}

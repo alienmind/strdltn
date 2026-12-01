@@ -52,8 +52,6 @@ export interface ControlsState {
 	clock?: ClockSnapshot;
 	/** Total cycle length from `arrange(...)` or `// @length <N>`. */
 	lengthCycles?: number;
-	/** Arrangement sections parsed from `arrange([bars, expr], ...)` or a single bar span from `// @length`. */
-	sections?: ArrangementSection[];
 	/** Why the Bars field cannot set the length: the song's `arrange()` says it. Undefined when the field may write it. */
 	lengthFixed?: string;
 	/** MIDI map mode is on: a click on a knob of a Rack or a fader maps it to a knob of a MIDI controller. */

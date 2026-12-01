@@ -242,7 +242,7 @@ export class MixerView implements Surface {
 		const song = this.document?.uri.path.split('/').pop();
 		const busy = this.document ? this.actions.busy(this.document) : { recording: false, rendering: false };
 		const stack = this.document ? this.history.of(this.document) : undefined;
-		const arrangement = this.document ? this.arrangementOf(this.document) : { sections: [] };
+		const { lengthCycles, lengthFixed } = this.document ? this.arrangementOf(this.document) : { lengthCycles: undefined, lengthFixed: undefined };
 		const hasError = !!this.error || (this.document ? !!this.actions.hasError?.(this.document) : false);
 		this.lastControls = {
 			song,
@@ -254,7 +254,8 @@ export class MixerView implements Surface {
 			canUndo: stack?.canUndo() ?? false,
 			canRedo: stack?.canRedo() ?? false,
 			clock: this.playing ? this.clock : undefined,
-			...arrangement,
+			lengthCycles,
+			lengthFixed,
 			automation: this.actions.automationState?.(this.document),
 			...this.actions.machine?.state(),
 			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),

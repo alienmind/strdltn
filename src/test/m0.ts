@@ -90,6 +90,8 @@ export async function run(): Promise<void> {
 	const errors: Record<string, string> = {};
 	let save = () => undefined as unknown;
 	let songs: Snapshot | undefined;
+	/** Seconds each step took, to see where a run spends its time. */
+	const times: Record<string, number> = {};
 	try {
 		const extension = vscode.extensions.getExtension<StrdltnApi>('alienmind.strdltn')!;
 		const api = await extension.activate();
@@ -110,10 +112,13 @@ export async function run(): Promise<void> {
 			// A step that throws, or waits past its limit, is recorded and the next one runs: one broken area does not hide
 			// the others, and a promise that never settles does not hang the run.
 			console.log(`test: step ${name}`);
+			const started = Date.now();
 			await withinLimit(step(t), name).catch((error: unknown) => {
 				errors[name] = String((error as Error)?.stack ?? error);
 				result.errors = errors;
 			});
+			times[name] = Math.round((Date.now() - started) / 1000);
+			result.stepSeconds = times;
 			t.save();
 		}
 		result.finished = true;

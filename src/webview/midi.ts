@@ -1,5 +1,6 @@
 // MIDI for songs, under upstream's names: `.midi()`, `midin()`, `midikeys()`, `midimaps()`
-// and `defaultmidimap()`, and our `.midiin('Port')` on a part. Upstream's `@strudel/midi` needs WebMIDI, which a webview may
+// and `defaultmidimap()`, and our `.midiin('Port')` on a part (`'all'`: every input), which also plays a part armed
+// for recording while it is armed (`midiMonitor`). Upstream's `@strudel/midi` needs WebMIDI, which a webview may
 // not use, so these do what it does with the device calls replaced by messages to the
 // extension host (src/extension/midi.ts). A note leaves here when the scheduler triggers
 // it, about 100 ms before it sounds, with the host time it is due; the host's worker
@@ -8,8 +9,10 @@
 import { getControlName, getCps, getIsStarted, getPattern, getTime, getTriggerFunc, Hap, isPattern, noteToMidi, Pattern, ref, reify, silence, TimeSpan } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { ClockOffset, epochNow, findPort, hapMessages, type KnobOptions, knobOptions, MIDI_DEFAULTS, unifyMap, type MidiConfig, type MidiMap, type MidiOut, type MidiPorts } from '../shared/midi';
-import { GM_DRUMS } from '../shared/gmDrums';
-import { midiInTranspiled } from '../shared/midiIn';
+import { PAGE_PREFIX } from '../shared/diagnostics';
+import { GM_DRUMS, type PadMap } from '../shared/gmDrums';
+import { ANY_INPUT, type MidiMonitor, midiInTranspiled } from '../shared/midiIn';
+import { LatencyStats, latencyLine, LOG_EVERY } from '../shared/midiLatency';
 import { drumRowFor } from '../shared/midiRecord';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import { routeMidi } from './vibe';
@@ -25,6 +28,10 @@ let pingId = 0;
 let outbox: MidiOut[] = [];
 /** While a render plays the song with the speakers off, nothing goes out to the devices either. */
 let muted = false;
+/** The part armed for recording, heard through its chain while armed (`midiMonitor` from the host). */
+let monitor: MidiMonitor | undefined;
+/** How late notes played into a part are, from the host to the engine (src/shared/midiLatency.ts). */
+const latency = { scheduled: new LatencyStats(), heard: new LatencyStats() };
 
 export function setMidiMuted(on: boolean): void {
 	muted = on;
@@ -49,8 +56,15 @@ export function midiMessage(message: ToWebview): boolean {
 			clock.add(message.sent, message.now, epochNow());
 			return true;
 		case 'midiIn':
-			received(message.port, message.bytes);
+			received(message.port, message.bytes, message.at);
 			return true;
+		case 'midiMonitor':
+			monitor = message.chain === undefined || message.port === undefined ? undefined : { chain: message.chain, port: message.port };
+			return true;
+		case 'diagnose':
+			// Not taken: the page's own lines follow (src/webview/diagnose.ts).
+			log('info', PAGE_PREFIX + latencyLine(latency.scheduled.summary(), latency.heard.summary()));
+			return false;
 		default:
 			return false;
 	}
@@ -190,8 +204,8 @@ export async function midimaps(map: string | Record<string, Record<string, any>>
 /** The last value of each CC per input, 0 to 1, as a whole and per channel (1 to 16). */
 const ccs: Record<string, Record<number, number>> = {};
 const ccsByChannel: Record<string, Record<number, Record<number, number>>> = {};
-/** What each midikeys() input does with a note. */
-const keyListeners: Record<string, (note: number, velocity: number) => void> = {};
+/** What each midikeys() input does with a note; `ANY_INPUT` hears every input. `at`: when the host read it. */
+const keyListeners: Record<string, (note: number, velocity: number, at?: number) => void> = {};
 
 /** Sliders on knobs (main.ts): every CC of every input this page listens to. */
 let controlChange: ((cc: number, value: number) => void) | undefined;
@@ -209,7 +223,7 @@ export async function listenEverywhere(): Promise<number> {
 	return list.inputs.length;
 }
 
-function received(port: string, bytes: number[]): void {
+function received(port: string, bytes: number[], at?: number): void {
 	const [statusByte, a, b] = bytes;
 	const kind = statusByte & 0xf0;
 	const channel = (statusByte & 15) + 1;
@@ -217,7 +231,10 @@ function received(port: string, bytes: number[]): void {
 	if (kind === 0xb0 && ccs[port]) {
 		ccs[port][a] = b / 127;
 		(ccsByChannel[port][a] ??= {})[channel] = b / 127;
-	} else if (kind === 0x90 && b > 0) keyListeners[port]?.(a, b);
+	} else if (kind === 0x90 && b > 0) {
+		keyListeners[port]?.(a, b, at);
+		if (port !== ANY_INPUT) keyListeners[ANY_INPUT]?.(a, b, at);
+	}
 }
 
 /** `waitFor`: a name not connected now is listened to anyway (a keyboard plugged in later plays), with a warning. */
@@ -225,6 +242,11 @@ async function openInput(given: string | number | undefined, waitFor = false): P
 	const input = nameOf(given) as string | number | undefined;
 	if (input === undefined && isPattern(given)) throw new Error(`[midi] an input cannot be a pattern. Pass the device name in single quotes, for example midin('${ports?.inputs[0] ?? 'IAC Driver Bus 1'}')`);
 	const list = await portList();
+	// `.midiin('all')`: every input of the machine, as "All MIDI inputs" of REC IN.
+	if (input === ANY_INPUT && !list.inputs.includes(ANY_INPUT)) {
+		for (const port of list.inputs) post({ type: 'midiListen', port });
+		return ANY_INPUT;
+	}
 	const name = findPort(list.inputs, input) ?? (waitFor && typeof input === 'string' ? input : undefined);
 	const missing = `[midi] MIDI device "${input ?? ''}" not found. Connected: ${list.inputs.map((n) => `'${n}'`).join(' | ') || 'none'}`;
 	if (!name) throw new Error(missing);
@@ -257,20 +279,30 @@ const keyHaps: Record<string, any[]> = {};
  * Plays the notes of the haps that came from a key at once, as upstream does, rather than
  * waiting for the scheduler's next tick.
  */
-function triggerKeys(name: string, cps: number, now: number, latencyCycles: number): boolean {
+function triggerKeys(name: string, cps: number, now: number, latencyCycles: number): number | undefined {
 	const pattern = getPattern() as any;
 	const trigger = getTriggerFunc() as any;
-	if (!pattern || !trigger) return false;
+	if (!pattern || !trigger) return undefined;
 	const t = now + latencyCycles;
 	const haps = pattern.queryArc(t - 1e-6, t + 1e-6, { _cps: cps }).filter((hap: any) => hap.value?.midikey?.startsWith(`${name}_`));
-	if (!haps.length) return false;
+	if (!haps.length) return undefined;
 	const audioNow = getAudioContext().currentTime;
+	let first: number | undefined;
 	for (const hap of haps) {
 		if (!hap.hasOnset()) continue;
 		const at = audioNow + (hap.whole.begin - now) / cps;
 		trigger(hap, at - audioNow, hap.duration / cps, cps, at);
+		first ??= at;
 	}
-	return true;
+	return first ?? audioNow;
+}
+
+/** A note the host read at `hostAt` (its clock) has its sound scheduled now, to sound at `audioAt`: both delays kept. */
+function measure(hostAt: number | undefined, audioAt: number): void {
+	if (hostAt === undefined || !clock.known) return;
+	latency.scheduled.add(epochNow() + clock.offset - hostAt);
+	latency.heard.add(hostTime(audioAt) - hostAt);
+	if (latency.scheduled.count % LOG_EVERY === 0) log('info', `[midi] ${latencyLine(latency.scheduled.summary(), latency.heard.summary())}`);
 }
 
 /**
@@ -285,7 +317,7 @@ export function midikeys(input?: string | number): Promise<(noteLength?: unknown
 async function openKeys(input: string | number | undefined, waitFor: boolean): Promise<(noteLength?: unknown) => unknown> {
 	const name = await openInput(input, waitFor);
 	keyHaps[name] ??= [];
-	keyListeners[name] = (note, velocity) => {
+	keyListeners[name] = (note, velocity, hostAt) => {
 		if (!getIsStarted()) return;
 		const cps = (getCps() as number | undefined) ?? 0.5;
 		const canTrigger = !!(getPattern() && getTriggerFunc());
@@ -294,7 +326,10 @@ async function openKeys(input: string | number | undefined, waitFor: boolean): P
 		const t = now + latencySeconds * cps;
 		const span = new TimeSpan(t, t);
 		keyHaps[name].push(new Hap(span, span, { midikey: `${name}_${note}`, note, velocity: velocity / 127 }, {}));
-		if (canTrigger && triggerKeys(name, cps, now, latencySeconds * cps)) keyHaps[name] = [];
+		const sounds = canTrigger ? triggerKeys(name, cps, now, latencySeconds * cps) : undefined;
+		if (sounds === undefined) return;
+		keyHaps[name] = [];
+		measure(hostAt, sounds);
 	};
 	return (noteLength: unknown = 0.5) => {
 		const lengths = reify(noteLength) as any;
@@ -320,16 +355,16 @@ const KEYS = 'strdltnKeys';
 export function withMidiIn<T extends { output: string }>(transpile: (code: string, options?: unknown) => T): (code: string, options?: unknown) => T {
 	return (code, options) => {
 		const result = transpile(code, options);
-		return code.includes('.midiin(') ? { ...result, output: midiInTranspiled(code, result.output, KEYS) } : result;
+		return code.includes('.midiin(') || monitor ? { ...result, output: midiInTranspiled(code, result.output, KEYS, monitor) } : result;
 	};
 }
 
 /**
  * The notes played on `port` as the generator `call` of a part gives them: `note` and `n` as the MIDI note, `s` and
- * `sound` as the drum sound of the part's row for that note (`drumRowFor`), else its General MIDI name. An input that is
- * not there plays nothing and says so, so a song with a keyboard unplugged still plays.
+ * `sound` as the drum sound of the part's row for that note (`drumRowFor` through the part's `pads`), else its General
+ * MIDI name. An input that is not there plays nothing and says so, so a song with a keyboard unplugged still plays.
  */
-async function strdltnKeys(port: string, call: string, rows: string[]): Promise<unknown> {
+async function strdltnKeys(port: string, call: string, rows: string[], pads: PadMap = {}): Promise<unknown> {
 	let keys: (noteLength?: unknown) => unknown;
 	try {
 		keys = await openKeys(port, true);
@@ -342,7 +377,7 @@ async function strdltnKeys(port: string, call: string, rows: string[]): Promise<
 	if (call === 'note' || call === 'n') return call === 'n' ? pattern.fmap((v: KeyValue) => ({ n: v.note, velocity: v.velocity, midikey: v.midikey })) : pattern;
 	return pattern
 		.fmap((v: KeyValue) => {
-			const row = drumRowFor(v.note, rows);
+			const row = drumRowFor(v.note, rows, pads);
 			const gm = Object.entries(GM_DRUMS).find(([, note]) => note === v.note)?.[0];
 			return { s: row === undefined ? gm : rows[row], velocity: v.velocity, midikey: v.midikey };
 		})

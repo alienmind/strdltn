@@ -174,8 +174,8 @@ export class ArrangementPanel {
 	}
 
 	private keep(): void {
-		const { zoom, follow, folded, snap } = this.state;
-		this.store.set({ zoom, follow, folded: [...folded], snap });
+		const { zoom, follow, folded, snap, autoShow } = this.state;
+		this.store.set({ zoom, follow, folded: [...folded], snap, autoShow });
 	}
 
 	private render(): void {

@@ -2,8 +2,8 @@
 // editing (editing.ts), and the geometry of the automation lanes read from it. Each panel makes its own with
 // newArrangementState, so two panels in one page do not share anything.
 import type { ArrangementMode, ArrangementTrack, FromArrangement, Lane } from '../shared/arrangement.ts';
-import type { ArrangementSaved } from '../shared/arrangementSaved.ts';
-import { type AutomationLaneView, type AutomationView, clampValue, type Point } from '../shared/automation.ts';
+import type { ArrangementSaved, AutoShow } from '../shared/arrangementSaved.ts';
+import { type AutomationLaneView, type AutomationView, clampValue, type Point, valueAt } from '../shared/automation.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { HIT, LANE, OVERVIEW, RULER } from './timeline.ts';
@@ -37,6 +37,7 @@ export interface ArrangementState {
 	zoomedByHand: boolean;
 	snap: boolean;
 	folded: Set<string>;
+	autoShow: AutoShow;
 	/** The breakpoint picked last (Delete removes it), and the lane being dragged, drawn from this copy until mouse-up. */
 	selected: { key: string; index: number } | undefined;
 	editing: { key: string; points: Point[] } | undefined;
@@ -78,6 +79,7 @@ export function newArrangementState(mode: ArrangementMode, saved: ArrangementSav
 		zoomedByHand: saved.zoom !== undefined,
 		snap: saved.snap,
 		folded: new Set(saved.folded),
+		autoShow: saved.autoShow,
 		selected: undefined,
 		editing: undefined,
 		clipPick: undefined,
@@ -107,17 +109,29 @@ export function songNow(state: ArrangementState): number | undefined {
 
 export const autoHeight = (state: ArrangementState, lane: AutomationLaneView) => (state.folded.has(lane.key) ? AUTO_FOLDED : AUTO);
 
-/** Where each automation lane starts, from the top of the lanes, below the parts. */
-export function autoTops(state: ArrangementState): number[] {
+/** Where an automation lane is drawn, from the top of the part lanes: its own lane below the parts, or its part's row. */
+export interface AutoBox {
+	top: number;
+	h: number;
+	onPart: boolean;
+}
+
+/**
+ * Where each automation lane is drawn, by `autoShow`: in lanes of their own below the parts, over the row of their part
+ * (a lane of no part, a global slider, keeps its own lane), or nowhere (undefined).
+ */
+export function autoBoxes(state: ArrangementState): (AutoBox | undefined)[] {
 	let top = state.tracks.length * LANE;
 	return state.automation.lanes.map((lane) => {
-		const at = top;
-		top += autoHeight(state, lane);
-		return at;
+		if (state.autoShow === 'off') return undefined;
+		if (state.autoShow === 'parts' && lane.chain !== undefined && lane.chain < state.tracks.length) return { top: lane.chain * LANE, h: LANE, onPart: true };
+		const box = { top, h: autoHeight(state, lane), onPart: false };
+		top += box.h;
+		return box;
 	});
 }
 
-export const contentHeight = (state: ArrangementState) => state.tracks.length * LANE + state.automation.lanes.reduce((sum, lane) => sum + autoHeight(state, lane), 0);
+export const contentHeight = (state: ArrangementState) => state.tracks.length * LANE + autoBoxes(state).reduce((sum, box) => sum + (box && !box.onPart ? box.h : 0), 0);
 
 /** The points of a lane as drawn: the copy being dragged, else the host's. */
 export const pointsOf = (state: ArrangementState, lane: AutomationLaneView) => (state.editing?.key === lane.key ? state.editing.points : lane.points);
@@ -145,19 +159,28 @@ export interface LaneHit {
 	lane: AutomationLaneView;
 	top: number;
 	h: number;
+	/** Drawn over its part's row: never folded there. */
+	onPart: boolean;
 }
 
-/** The automation lane under a y of a timeline `height` pixels high, with its top in canvas pixels. */
-export function autoAt(state: ArrangementState, y: number, height: number): LaneHit | undefined {
+/** The lane can be edited where it is drawn: over a part, or in its own lane while that is open. */
+export const editable = (state: ArrangementState, hit: LaneHit) => hit.onPart || !state.folded.has(hit.lane.key);
+
+/**
+ * The automation lane under (x, y) of a timeline `height` pixels high, with its top in canvas pixels. Over a part's row
+ * with several lanes, the one whose line passes nearest the pointer.
+ */
+export function autoAt(state: ArrangementState, y: number, height: number, x?: number): LaneHit | undefined {
 	if (y < RULER || y >= height - OVERVIEW) return undefined;
-	const tops = autoTops(state);
-	for (let i = 0; i < state.automation.lanes.length; i++) {
-		const lane = state.automation.lanes[i];
-		const top = RULER + tops[i] - state.scrollY;
-		const h = autoHeight(state, lane);
-		if (y >= top && y < top + h) return { lane, top, h };
-	}
-	return undefined;
+	const hits = autoBoxes(state).flatMap((box, i) => {
+		if (!box) return [];
+		const top = RULER + box.top - state.scrollY;
+		return y >= top && y < top + box.h ? [{ lane: state.automation.lanes[i], top, h: box.h, onPart: box.onPart }] : [];
+	});
+	if (hits.length <= 1 || x === undefined) return hits[0];
+	const cycle = (x + state.scrollX) / state.zoom;
+	const distance = (hit: LaneHit) => Math.abs(valueY(hit.lane, hit.top, hit.h, valueAt(pointsOf(state, hit.lane), cycle) ?? hit.lane.min) - y);
+	return hits.reduce((best, hit) => (distance(hit) < distance(best) ? hit : best));
 }
 
 /** The breakpoint of a lane within HIT pixels of (x, y). */

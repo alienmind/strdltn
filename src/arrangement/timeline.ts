@@ -26,9 +26,8 @@ export interface TimelineView {
 	sections: ArrangementSection[];
 	lanes: Lane[];
 	automation: AutomationLaneView[];
-	/** Where each automation lane starts below the first part lane. */
-	autoTops: number[];
-	autoHeight(lane: AutomationLaneView): number;
+	/** Where each automation lane is drawn (state.ts `autoBoxes`); undefined while automation is hidden. */
+	autoBoxes: ({ top: number; h: number; onPart: boolean } | undefined)[];
 	/** The lane's points as drawn: the ones being dragged, else the host's. */
 	pointsOf(lane: AutomationLaneView): Point[];
 	valueY(lane: AutomationLaneView, top: number, h: number, value: number): number;
@@ -98,9 +97,10 @@ function drawLanes(g: CanvasRenderingContext2D, view: TimelineView, w: number, h
 		drawClipMarks(g, view, index, top);
 	});
 	view.automation.forEach((lane, i) => {
-		const top = RULER + (view.autoTops[i] ?? 0) - view.scrollY;
-		const lh = view.autoHeight(lane);
-		if (top <= bottom && top + lh >= RULER) drawAutomation(g, view, lane, { top, h: lh, w });
+		const box = view.autoBoxes[i];
+		if (!box) return;
+		const top = RULER + box.top - view.scrollY;
+		if (top <= bottom && top + box.h >= RULER) drawAutomation(g, view, lane, { top, h: box.h, w, onPart: box.onPart });
 	});
 	g.fillStyle = view.colors.dim ?? '';
 	g.globalAlpha = 0.5;
@@ -186,27 +186,38 @@ function drawOverview(g: CanvasRenderingContext2D, view: TimelineView, w: number
  * caps in the look of the Devices view's knobs. A lane that is off is drawn dashed at half strength, as Live greys an
  * overridden envelope.
  */
-function drawAutomation(g: CanvasRenderingContext2D, view: TimelineView, lane: AutomationLaneView, box: { top: number; h: number; w: number }): void {
-	const { top, h, w } = box;
+/** The straight pieces a bent segment is drawn in. */
+const BEND_STEPS = 24;
+
+function drawAutomation(g: CanvasRenderingContext2D, view: TimelineView, lane: AutomationLaneView, box: { top: number; h: number; w: number; onPart: boolean }): void {
+	const { top, h, w, onPart } = box;
 	const color = lane.color ?? view.colors.dim ?? '';
-	g.fillStyle = view.colors.border ?? '';
-	g.fillRect(0, top + h - 1, w, 1);
+	// Over a part's row the clips are underneath: no line of its own and no area under the curve.
+	if (!onPart) {
+		g.fillStyle = view.colors.border ?? '';
+		g.fillRect(0, top + h - 1, w, 1);
+	}
 	const points = view.pointsOf(lane);
 	const firstPoint = points[0];
 	const lastPoint = points[points.length - 1];
 	if (!firstPoint || !lastPoint) return;
-	const open = !view.folded.has(lane.key);
+	const open = onPart || !view.folded.has(lane.key);
 	const x = (cycle: number) => xOf(view, cycle);
 	const y = (value: number) => (open ? view.valueY(lane, top, h, value) : top + 3 + (1 - (value - lane.min) / (lane.max - lane.min || 1)) * (h - 8));
 	const left = Math.min(0, x(firstPoint[0]));
 	const right = Math.max(w, x(lastPoint[0]));
 	const path = new Path2D();
 	path.moveTo(left, y(firstPoint[1]));
-	for (const [cycle, value] of points) path.lineTo(x(cycle), y(value));
+	points.forEach(([cycle, value, bend], i) => {
+		path.lineTo(x(cycle), y(value));
+		const next = points[i + 1];
+		// A bent segment, as the song plays it: t^bend, drawn in short straight pieces.
+		if (bend && next) for (let k = 1; k < BEND_STEPS; k++) path.lineTo(x(cycle + ((next[0] - cycle) * k) / BEND_STEPS), y(value + (next[1] - value) * (k / BEND_STEPS) ** bend));
+	});
 	path.lineTo(right, y(lastPoint[1]));
 	g.save();
 	g.globalAlpha = lane.on ? 1 : 0.5;
-	if (open) {
+	if (open && !onPart) {
 		const area = new Path2D(path);
 		area.lineTo(right, top + h - 1);
 		area.lineTo(left, top + h - 1);

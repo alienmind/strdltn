@@ -2741,12 +2741,26 @@ Under the part lanes, one lane per name, 48 px (20 px folded), with a head inden
 editor font, and the LED (`--strdltn-rec` while on). The curve is in the color of the part it sits in, neutral when
 none: the area under it at 18%, the line 1.5 px, breakpoints as 3 px circles with the editor background and a ring in
 the color (filled when selected, with the value in a pill above), the slider's min and max at the left edge (from the
-slider in the comment, or the constant's). Editing follows Live: a click on empty space adds a point (and drags it), a
-drag moves a point (held between its neighbours in time; with Snap on, snapped to a beat when beats show, else to a
-bar), Shift-drag moves the value at a tenth of the speed and keeps the time, and a double click or Delete removes a
-point. One message per gesture, on mouse-up (`automationPoints {key, points}`), and the host writes the curve into the
-song (no points: the slider goes back); the page draws its own copy until the host's lane comes back. A folds or shows
-every lane. The lane redraws on every change of the song's text.
+slider in the comment, or the constant's). Editing follows Live (`src/arrangement/editing.ts`, the shapes in
+`src/shared/automationShape.ts`): a click on empty space adds a point, a drag moves a point (held between its neighbours
+in time; with Snap on, snapped to a beat when beats show, else to a bar), Shift-drag moves the value at a tenth of the
+speed and keeps the time, and a double click or Delete removes a point. A drag on the line between two points (within
+6 px of it) moves that segment up or down (`moveSegment`); Shift-drag on it bends it (`bendSegment`: 40 px double or halve
+the bend; up pulls the middle up whichever way the segment goes). A drag from empty space draws the curve by hand: the
+pointer is sampled on a 1/64-cycle grid (going back draws over), and `drawInto` puts the drawing, reduced to the points
+within 1% of the lane's range, in place of the points under it. A bend is the third element of a `Point`
+(`[cycle, value, bend]`): the value goes as t^bend over the segment (`valueAt`), and the song writes it
+`saw.pow(bend).range(a, b).slow(n)` (`pow` is a pattern operator of @strudel/core 1.2.6, so the curve plays on
+strudel.cc); `parseCurve` reads it back, `simplify` keeps the ends of a bent segment, and the timeline draws it in 24
+straight pieces. One message per gesture, on mouse-up (`automationPoints {key, points}`), and the host writes the curve
+into the song (no points: the slider goes back); the page draws its own copy until the host's lane comes back. A folds
+or shows every lane. The lane redraws on every change of the song's text.
+
+The toolbar's Lanes, On parts and Hide (`autoShow` in the saved view state) say where automation is drawn
+(`autoBoxes` in `src/arrangement/state.ts`): in lanes of its own under the parts; over the row of its part, as Live's
+automation mode, with no head and no area of its own (the host gives each lane its part, `chain`; a lane of no part keeps
+its own lane); or not at all. Over a part, a press edits the curve, not the clips, and on a row with several curves the
+one whose line passes nearest the pointer takes it.
 
 ### Messages
 

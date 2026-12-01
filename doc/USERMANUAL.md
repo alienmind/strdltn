@@ -100,7 +100,8 @@ Code and open `demo.strudel`.
 **A clean music profile.** The music folder holds `strdltn.code-profile`, a VS Code profile
 called "strdltn": the extension on, autosave off for songs, and the bottom panel tidied
 (Ports, Comments and Debug Console unpinned, Faders, Devices and Visuals first). Import it from the
-Welcome tab, or with **Profiles: Import Profile...** in the Command Palette. To open your
+Welcome tab, or with **Profiles: Import Profile...** in the Command Palette: pick the file, then click
+**Create** at the bottom of the Profiles editor that opens. Until then nothing is saved. To open your
 music in it every time, start VS Code with `code --profile "strdltn" <your music folder>`. On
 Windows you can also make `.strudel` files open with it: point the file type at
 `code --profile "strdltn" "%1"`.

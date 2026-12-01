@@ -290,14 +290,12 @@
 				"enablement": "strdltn.mixer.canSaveColors"
 			},
 			{
-				"command": "strdltn.mixer.mappings",
-				"title": "strdltn: MIDI mappings of the song",
-				"icon": "$(plug)"
+				"command": "strdltn.mappings.show",
+				"title": "strdltn: MIDI mappings of the song"
 			},
 			{
-				"command": "strdltn.mixer.resetMidi",
-				"title": "strdltn: Remove every MIDI knob mapping from the song",
-				"icon": "$(debug-disconnect)"
+				"command": "strdltn.mappings.clear",
+				"title": "strdltn: Remove every MIDI knob mapping from the song"
 			},
 			{
 				"command": "strdltn.devices.float",
@@ -512,16 +510,6 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "activeWebviewPanelId == strdltn.mixerTab",
 					"group": "navigation@3"
-				},
-				{
-					"command": "strdltn.mixer.mappings",
-					"when": "activeWebviewPanelId == strdltn.mixerTab",
-					"group": "navigation@4"
-				},
-				{
-					"command": "strdltn.mixer.resetMidi",
-					"when": "activeWebviewPanelId == strdltn.mixerTab && strdltn.mixer.hasKnobs",
-					"group": "navigation@5"
 				}
 			],
 			"view/title": [
@@ -564,16 +552,6 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@3"
-				},
-				{
-					"command": "strdltn.mixer.mappings",
-					"when": "view == strdltn.mixer",
-					"group": "navigation@4"
-				},
-				{
-					"command": "strdltn.mixer.resetMidi",
-					"when": "view == strdltn.mixer && strdltn.mixer.hasKnobs",
-					"group": "navigation@5"
 				}
 			],
 			"commandPalette": [
@@ -659,14 +637,6 @@
 				},
 				{
 					"command": "strdltn.mixer.saveColors",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.mixer.mappings",
-					"when": "false"
-				},
-				{
-					"command": "strdltn.mixer.resetMidi",
 					"when": "false"
 				}
 			]

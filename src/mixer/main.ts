@@ -47,7 +47,6 @@ const postTitle = () =>
 		canFold: !!model?.chains.length,
 		allOpen: !!model?.chains.length && model.chains.every((chain) => unfolded.has(chain.name)),
 		canSaveColors: !!model?.chains.some((c) => !c.colorExplicit),
-		hasKnobs: !!model?.sliders.some((s) => s.knob !== undefined),
 	});
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
@@ -153,7 +152,6 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			lfos = message.lfos ?? [];
 			if (dragging) drawLater = true;
 			else draw();
-			if (mappings) showMappings(true);
 			break;
 		case 'playing':
 			if (!message.on) clearScopes();
@@ -166,8 +164,7 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			setMidiMap(message.on);
 			break;
 		case 'title':
-			if (message.action === 'mappings') showMappings(true);
-			else foldAll(message.action === 'expand');
+			foldAll(message.action === 'expand');
 			break;
 		case 'knobGhost':
 			if (message.value === undefined) ghosts.delete(message.from);
@@ -213,47 +210,6 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 	}
 });
 
-/**
- * "Show MIDI Mappings": a modal list, as Live's MIDI Mappings: per knob its CC and the line
- * of code it moves, with Remove (the same as a second click on the knob button). It follows
- * the song while open.
- */
-let mappings: HTMLElement | undefined;
-function showMappings(open: boolean): void {
-	mappings?.remove();
-	mappings = undefined;
-	if (!open) return;
-	const back = app.appendChild(el('div', 'modal-back'));
-	mappings = back;
-	back.addEventListener('click', (event) => event.target === back && showMappings(false));
-	const box = back.appendChild(el('div', 'modal'));
-	const head = box.appendChild(el('div', 'modal-head'));
-	head.appendChild(el('span', 'title', 'MIDI Mappings'));
-	const close = head.appendChild(el('button', 'close', '\u00d7'));
-	close.title = 'Close (Esc)';
-	close.addEventListener('click', () => showMappings(false));
-	const mapped = (model?.sliders ?? []).filter((s) => s.knob !== undefined);
-	if (!mapped.length) {
-		box.appendChild(el('div', 'note', 'No knob is mapped in this song. Click the knob button under a fader, or left of a line with a slider, then turn a knob.'));
-		return;
-	}
-	const table = box.appendChild(el('table', 'mappings'));
-	const header = table.appendChild(el('tr'));
-	for (const name of ['CC', 'Line', 'Code', '']) header.appendChild(el('th', '', name));
-	const perCC = new Map<number, number>();
-	for (const slider of mapped) perCC.set(slider.knob!, (perCC.get(slider.knob!) ?? 0) + 1);
-	const twice = [...perCC].filter(([, count]) => count > 1).map(([cc]) => cc);
-	if (twice.length) box.insertBefore(el('div', 'note warn', `${twice.map((cc) => `CC ${cc}`).join(', ')} ${twice.length > 1 ? 'move' : 'moves'} more than one slider. That can be on purpose; if not, remove one.`), table);
-	for (const slider of mapped) {
-		const row = table.appendChild(el('tr', perCC.get(slider.knob!)! > 1 ? 'twice' : ''));
-		row.appendChild(el('td', 'cc', String(slider.knob)));
-		row.appendChild(el('td', 'line', slider.line === undefined ? '' : String(slider.line)));
-		row.appendChild(el('td', 'code', slider.code ?? '')).title = slider.code ?? '';
-		const remove = row.appendChild(el('td')).appendChild(el('button', 'remove', 'Remove'));
-		remove.title = `Take .knob(${slider.knob}) off this slider`;
-		remove.addEventListener('click', () => post({ type: 'knob', index: slider.index }));
-	}
-}
 let colorPopover: HTMLElement | undefined;
 function closeColorPopover(): void {
 	colorPopover?.remove();
@@ -296,10 +252,7 @@ document.addEventListener('pointerdown', (event) => {
 	if (colorPopover && !colorPopover.contains(event.target as Node)) closeColorPopover();
 });
 document.addEventListener('keydown', (event) => {
-	if (event.key === 'Escape') {
-		if (mappings) showMappings(false);
-		closeColorPopover();
-	}
+	if (event.key === 'Escape') closeColorPopover();
 });
 
 function draw(): void {

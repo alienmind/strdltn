@@ -1,7 +1,8 @@
-// The actions of the Faders view's title bar: Expand all or Collapse all strips, write the parts' colors, the MIDI
-// mappings, and remove every knob mapping. They live in VS Code's title bar of the view (or of its tab when floated), not
-// in a row of the page, so every view offers its actions in one place and with VS Code's own icons. The page reports
-// which apply after each draw (`title` in src/shared/mixer.ts); context keys show and hide the buttons.
+// The actions of the Faders view's title bar: Expand all or Collapse all strips, and write the parts' colors. The MIDI
+// mappings are in Music Controls (MAPPINGS, src/extension/mappings.ts). The actions live in VS Code's title bar of the
+// view (or of its tab when floated), not in a row of the page, so every view offers its actions in one place and with
+// VS Code's own icons. The page reports which apply after each draw (`title` in src/shared/mixer.ts); context keys show
+// and hide the buttons.
 import * as vscode from 'vscode';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 
@@ -16,7 +17,6 @@ export function setMixerTitle(state: TitleState): void {
 		'strdltn.mixer.canFold': state.canFold,
 		'strdltn.mixer.allOpen': state.allOpen,
 		'strdltn.mixer.canSaveColors': state.canSaveColors,
-		'strdltn.mixer.hasKnobs': state.hasKnobs,
 	};
 	const now = JSON.stringify(keys);
 	if (now === last) return;
@@ -34,8 +34,6 @@ export function registerMixerTitle(mixer: MixerTitleTarget): vscode.Disposable[]
 	return [
 		vscode.commands.registerCommand('strdltn.mixer.expandAll', () => mixer.post({ type: 'title', action: 'expand' })),
 		vscode.commands.registerCommand('strdltn.mixer.collapseAll', () => mixer.post({ type: 'title', action: 'collapse' })),
-		vscode.commands.registerCommand('strdltn.mixer.mappings', () => mixer.post({ type: 'title', action: 'mappings' })),
 		vscode.commands.registerCommand('strdltn.mixer.saveColors', () => mixer.receive({ type: 'assignColors' })),
-		vscode.commands.registerCommand('strdltn.mixer.resetMidi', () => mixer.receive({ type: 'unmapKnobs' })),
 	];
 }

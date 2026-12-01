@@ -284,9 +284,9 @@ The **Controls** pane at the top of the Browser holds:
 | Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
 | BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
 | Render .mid (note) | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
-| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). Click MIDI MAP again, or press Escape, to end |
+| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). A control that has a knob gets the new one. Click MIDI MAP again, or press Escape, to end: a knob moved after that maps nothing |
 | MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
-| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
+| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
 | Colors, Built-in and Filter | Seven color filter dots, the Built-in / Not built-in / All switch, and the Filter button. The tags you picked show as pills under them |
@@ -455,8 +455,6 @@ In the title bar of the Faders view, as icons (in the tab's title bar when the v
 |---|---|
 | Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
 | Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
-| Plug | A window with every mapped knob (section 6) |
-| Unplug | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Only there when a knob is mapped |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 The strips always fit the height of the panel: in a low panel the meters get shorter and the
@@ -518,10 +516,13 @@ click a slider in the Strudel editor; right click a line number in the native ed
 ### Unmapping
 
 - A click on a **green** knob button takes that knob off its slider.
-- **Show MIDI Mappings** in the Faders view lists every mapping: the CC, the line and its code,
-  with a Remove button per row. A CC that moves more than one slider is marked. Esc closes
-  it.
-- **Reset MIDI Mappings** removes them all at once.
+- **MAPPINGS** in Music Controls lists every mapping of the song: the CC, the line and its
+  code, with a Remove button per row. A CC that moves more than one slider is marked. Esc
+  closes it. Over VS Code's text editor the list is a quick pick that jumps to the line.
+- A right-click on **MAPPINGS** removes them all at once. One Ctrl+Z brings them back.
+- Taking off the last knob also takes out the two `register('knob', ...)` lines.
+- Both are commands too: "strdltn: MIDI mappings of the song" and "strdltn: Remove every MIDI
+  knob mapping from the song". They act on the song Music Controls name.
 
 Mappings live only in the code, as `.knob(...)`. There is no other file: copy the song and
 the mappings go with it.

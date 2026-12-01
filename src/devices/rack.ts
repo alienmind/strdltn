@@ -27,7 +27,10 @@ export interface CardFolds {
 export class RackPanel {
 	readonly root = el('section', 'panel rack');
 	private readonly head = this.root.appendChild(el('header'));
-	private readonly body = this.root.appendChild(el('div', 'rack-body'));
+	/** The M and S of the part, one over the other at the Rack's left, then the cards. */
+	private readonly main = this.root.appendChild(el('div', 'rack-main'));
+	private readonly ms = this.main.appendChild(el('div', 'rack-ms'));
+	private readonly body = this.main.appendChild(el('div', 'rack-body'));
 	private view?: RackView;
 	private folded = false;
 	/** MIDI map mode (MAP in Music Controls): a click on a knob maps it to the next CC instead of turning it. */
@@ -144,6 +147,21 @@ export class RackPanel {
 		this.root.classList.toggle('midi-out', !!view.midi?.out);
 		this.drawHead(view, this.drawing);
 		this.drawCards(view, this.drawing);
+		this.drawMuteSolo(view);
+	}
+
+	/** M over S, as the Faders view and the code's margin have them: a click writes the part's label. */
+	private drawMuteSolo(view: RackView): void {
+		const button = (text: string, which: 'mute' | 'solo', on: boolean, title: string) => {
+			const node = el('button', `head-btn ms-${which}${on ? ' on' : ''}`, text);
+			node.title = title;
+			node.addEventListener('click', () => this.post({ type: 'rackToggle', button: which }));
+			return node;
+		};
+		this.ms.replaceChildren(
+			button('M', 'mute', !!view.muted, view.muted ? 'Muted: the label starts with _. Click to hear the part again' : 'Mute: writes _ in front of the label'),
+			button('S', 'solo', !!view.solo, view.solo ? 'Soloed: the label starts with S. Click to hear every part again' : 'Solo: writes S in front of the label'),
+		);
 	}
 
 	private drawHead(view: RackView, drawing: RackDrawing): void {

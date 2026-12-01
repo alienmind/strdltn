@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.folded .body { padding-right: 0; }
 /* The third state of the fold arrow, and a folded Rack: a narrow slice with the name upright, as a folded card. */
 .panel.sliced, .panel.rack.folded { width: 28px; min-width: 0; overflow: hidden; }
-.panel.sliced > .body, .panel.rack.folded > .rack-body { display: none; }
+.panel.sliced > .body, .panel.rack.folded > .rack-main { display: none; }
 .panel.sliced > header, .panel.rack.folded > header { flex-direction: column; align-items: center; gap: 6px; height: 100%; min-height: 150px; padding: 4px 2px; border-bottom: 0; }
 .panel.sliced > header > :not(.fold):not(.name):not(.swatch),
 .panel.rack.folded > header > :not(.fold):not(.name):not(.swatch) { display: none; }
@@ -303,6 +303,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .head-btn:hover { color: var(--vscode-foreground); border-color: var(--vscode-focusBorder); }
 .rack-add { font-size: 14px; font-weight: 400; }
+/* The M and S of the part, one over the other at the Rack's left; the cards scroll beside them. */
+.rack-main { flex: 1; min-height: 0; display: flex; }
+.rack-ms { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 6px 0 6px 6px; }
+.rack-ms .ms-mute.on { color: var(--strdltn-on-accent); background: var(--strdltn-mute); border-color: var(--strdltn-mute); }
+.rack-ms .ms-solo.on { color: var(--strdltn-on-accent); background: var(--strdltn-solo); border-color: var(--strdltn-solo); }
 .rack-body { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 3px; padding: 4px 6px 6px; overflow: auto; }
 .rack-section { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .rack-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--vscode-descriptionForeground); }

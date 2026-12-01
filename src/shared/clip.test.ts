@@ -285,3 +285,9 @@ test('a part in clip form opens one clip: the one asked for, else the first', ()
 	assert.equal(readClipSource(code, 1)?.kind, 'drums');
 	assert.equal(readClipSource(code, 1)?.literal?.text, 'bd*4, hh*8');
 });
+
+test('a step grid is not written over a string that changes from cycle to cycle', () => {
+	const open = drums('$drums: s("bd*4, ~ sd")');
+	const later = '$drums: s("<bd*4 [bd sd]>")';
+	assert.ok('refused' in drumEdits(later, source(later), toggleStep(open, 0, 1)));
+});

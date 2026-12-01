@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { BROWSER_VIEW } from '../shared/browser';
 import { chooseInsertEdits, type InsertArgument } from '../shared/context';
 import { DROP_MIME, dropEdits } from '../shared/drop';
-import type { ClipHap, FromWebview, SoundInfo } from '../shared/protocol';
+import type { ClipHap, SoundInfo } from '../shared/protocol';
 import { BrowserView, INDEX_FILE } from './browser';
 import { SongList } from './files';
 import { FirmwareCache, FirmwareLibrary } from './firmware';
@@ -39,9 +39,8 @@ import { saveAudio } from './render';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import { SnippetLibrary } from './snippets';
 import { WelcomeScreen } from './welcome';
-import { TutorialGame } from './tutorial';
-import { STAGES } from '../shared/levels';
-import type { TutorialHud } from '../shared/tutorial';
+import { setupTutorials } from './tutorialSetup';
+import { tourPages } from './tourPages';
 import { VISUALS_VIEW, VisualsView } from './visuals';
 import { createApi, type StrdltnApi } from './api';
 import { identityOf, registerDiagnostics } from './diagnostics';
@@ -104,9 +103,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		stopSong: (uri) => {
 			for (const session of sessions) if (session.document.uri.toString() === uri.toString() && session.started) session.stop();
 		},
-		openTutorial: async (id) => {
-			await tutorial.open(id);
-		},
+		openTutorial: async (id) => void (await (id === 'tour' ? tour.start() : tutorial.open(id))),
 	});
 	const market = new FirmwareMarket(context, firmwareLibrary, browser, output);
 	context.subscriptions.push(market);
@@ -311,24 +308,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		return session?.ready ? session : undefined;
 	};
 	const midiExport = new MidiExport(output, engineFor);
-	/** Answers of the engines to `tutorialQuery`, by id. */
-	const tutorialAnswers = new Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>();
-	const tutorial = new TutorialGame(context, output, {
-		probe: async (document, cycles) => {
-			const session = await engineFor(document);
-			// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
-			const answer = await tutorialAnswers.ask((id) => !!session?.tutorialQuery(id, cycles), 20000);
-			if (!answer) return undefined;
-			return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
-		},
-		sendHud: (document, hud: TutorialHud | null) => {
-			for (const session of sessions) if (session.document === document && session.mode === 'editor') session.tutorialHud(hud);
-		},
-		itemsChanged: () => browser.setTutorial(tutorial.items()),
-		hasPage: (uri) => [...sessions].some((s) => s.mode === 'editor' && s.document.uri.toString() === uri.toString()),
-	});
-	context.subscriptions.push(tutorial);
-	browser.setTutorial(tutorial.items());
+	const { tutorial, tour, answers: tutorialAnswers } = setupTutorials({ context, output, sessions, engineFor, frontEditor: () => frontEditor(), browser, rack, devices, mixerPlace });
 	const clipOpener = new ClipOpener(clips, {
 		pageOf: (document) => find(document.uri, 'editor'),
 		frontPage: () => activeEditorSession(),
@@ -427,6 +407,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onViewMode: (session, mode) => {
 			arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
 			viewModes.follow();
+			tour.viewMode(session.document, mode);
 		},
 		onArrangement: (_session, message) => arrangement.fromPage(message),
 		onViewJump: (session, offset) => viewModes.jumped(session.document, offset),
@@ -436,6 +417,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		onMidiHaps: (_session, answer) => midiExport.answer(answer),
 		onReady: (session) => {
 			if (session.mode === 'editor') tutorial.pageReady(session.document);
+			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.uri);
 			clipSlot.pageReady(session);
 		},
 		onTutorial: (session, action) => void tutorial.action(session.document, action),
@@ -639,26 +621,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return vscode.commands.executeCommand('strdltn.play');
 		}),
 		vscode.commands.registerCommand('strdltn.hotSwap', () => hotSwapAtCursor()),
-		vscode.commands.registerCommand('strdltn.tutorial.open', async (arg?: string | { id?: string }) => {
-			let id = typeof arg === 'string' ? arg : arg?.id;
-			if (!id) {
-				const progress = tutorial.state().progress.stages;
-				const pick = await vscode.window.showQuickPick(
-					STAGES.map((s) => ({ label: `${s.chapter}.${s.index} ${s.title}`, description: progress[s.id] ? '*'.repeat(progress[s.id].stars) : '', detail: s.brief, id: s.id })),
-					{ title: 'strdltn: Play a tutorial stage', matchOnDetail: true },
-				);
-				id = pick?.id;
-			}
-			if (id) await tutorial.open(id);
-		}),
-		// Ctrl+Alt+V. In the Strudel editor its page plays the code first, as the HUD's Verify button does.
-		vscode.commands.registerCommand('strdltn.tutorial.verify', async () => {
-			const front = frontEditor();
-			if (front && tutorial.stageOf(front.document)) return front.tutorialVerify();
-			const native = vscode.window.activeTextEditor;
-			if (native && tutorial.stageOf(native.document)) return void (await tutorial.verify(native.document));
-			void vscode.window.showInformationMessage('strdltn: Verify works in a tutorial stage. Run "strdltn: Play a tutorial stage" to start one.');
-		}),
 		vscode.commands.registerCommand('strdltn.newTrack',(arg?: { group?: string }) => browser.newTrack(typeof arg?.group === 'string' ? arg.group : undefined)),
 		vscode.commands.registerCommand('strdltn.clearFirmwareCache', () => clearFirmwareCache(true)),
 		vscode.commands.registerCommand('strdltn.showPackCache', showPackCache),
@@ -1302,7 +1264,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 				case 'playDemo':
 					return playDemoSong();
 				case 'playTutorial':
-					return void (await tutorial.open(tutorial.firstOpen().id));
+					return void (await (tutorial.firstOpen() ? tutorial.open(tutorial.firstOpen()!.id) : tour.start()));
+				case 'startTour':
+					return void (await tour.start());
 				case 'tryFind':
 					return browser.focusSearch();
 				case 'tryMix':
@@ -1374,6 +1338,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		songs,
 		status,
 		tutorial,
+		tour,
 		welcome,
 		identity,
 		context,

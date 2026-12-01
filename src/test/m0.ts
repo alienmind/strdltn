@@ -19,6 +19,7 @@ import { runEditorFeatures } from './m0/editorFeatures';
 import { runFiles } from './m0/files';
 import { runGesturesDevices } from './m0/gesturesDevices';
 import { runGesturesViews } from './m0/gesturesViews';
+import { runLiveArm } from './m0/liveArm';
 import { runFirmware } from './m0/firmware';
 import { runMacros } from './m0/macros';
 import { runMidiClips } from './m0/midiClips';
@@ -27,8 +28,10 @@ import { runNativeEditor } from './m0/nativeEditor';
 import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
 import { runRack } from './m0/rack';
+import { runRackComponents } from './m0/rackComponents';
 import { runRackMore } from './m0/rackMore';
 import { runRackPictures } from './m0/rackPictures';
+import { runStepsRows } from './m0/stepsRows';
 import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
 import { runTour } from './m0/tour';
@@ -48,6 +51,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['partClips', runPartClips],
 	['clipReading', runClipReading],
 	['midiClips', runMidiClips],
+	['liveArm', runLiveArm],
 	['automation', runAutomation],
 	['macros', runMacros],
 	['batchB', runBatchB],
@@ -55,10 +59,12 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['tour', runTour],
 	['rack', runRack],
 	['rackMore', runRackMore],
+	['rackComponents', runRackComponents],
 	['rackPictures', runRackPictures],
 	['typing', runTyping],
 	['editorFeatures', runEditorFeatures],
 	['gesturesDevices', runGesturesDevices],
+	['stepsRows', runStepsRows],
 	['gesturesViews', runGesturesViews],
 	['browser', runBrowser],
 	['transport', runTransport],

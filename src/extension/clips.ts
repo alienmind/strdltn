@@ -6,17 +6,19 @@ import { buildClipModel } from '../shared/clipModel';
 import type { ClipModel, FromClip, RecordView, ToClip } from '../shared/clipView';
 import { type ClockSnapshot } from '../shared/controls';
 import { clipEntryAt, drumChains, drumGroups, openingClip, playingClip, sceneBar } from '../shared/drumScene';
+import type { MidiMonitor } from '../shared/midiIn';
 import { KEY_VELOCITY } from '../shared/midiRecord';
 import { partForms } from '../shared/partClips';
 import { melodyEdits, readMelody } from '../shared/pianoroll';
 import type { ClipHap } from '../shared/protocol';
 import { scaleLockEdits, scaleUnlockEdits } from '../shared/scaleLock';
 import { withSongScale } from '../shared/songScale';
-import { drumEdits } from '../shared/steps';
+import { drumPartEdits } from '../shared/rack/drums';
 import { lf } from '../shared/sync';
 import { ClipRecorder } from './clipRecorder';
 import type { MachineControls } from './machine';
 import type { ClipSurface, ClipTab } from './clipTab';
+import type { MidiBridge } from './midi';
 import { applyEdits } from './textEdits';
 
 export interface ClipActions {
@@ -27,8 +29,10 @@ export interface ClipActions {
 	isPlaying(document: vscode.TextDocument): boolean;
 	/** Starts the song, for a recording armed while it is stopped. */
 	play(document: vscode.TextDocument): void;
-	/** Opens MIDI inputs for a recording (`all`, or one port's name); the inputs of the machine, or undefined without MIDI. */
-	listen(input: string): Promise<string[] | undefined>;
+	/** The inputs a recording hears (`onInput`), opens (`listenInputs`: `all` or a port's name) and lists in Music Controls. */
+	midi: Pick<MidiBridge, 'onInput' | 'onPorts' | 'listenInputs'>;
+	/** The engine of the song plays the armed part's input through the part while armed (undefined: none), at once. */
+	monitor(document: vscode.TextDocument, monitor: MidiMonitor | undefined): void;
 	/** Overdub and the input a recording takes, from Music Controls; it shows the clip armed. */
 	machine: MachineControls;
 	/** Render to .mid of one part (its engine label). */
@@ -40,6 +44,33 @@ export interface ClipActions {
 }
 
 export type { ClipSurface } from './clipTab';
+
+/**
+ * Where a part armed by its A button records with no editor open: it draws nothing, and the end of the take (the
+ * `record` view going off) closes it. An editor opened on the part meanwhile takes its place.
+ */
+class ArmSurface implements ClipSurface {
+	readonly visible = false;
+	private closed?: () => void;
+
+	post(message: ToClip): void {
+		if (message.type === 'record' && message.view.phase === 'off') this.close();
+	}
+
+	reveal(): void {}
+
+	onMessage(): void {}
+
+	onClose(listener: () => void): void {
+		this.closed = listener;
+	}
+
+	close(): void {
+		const closed = this.closed;
+		this.closed = undefined;
+		closed?.();
+	}
+}
 
 /**
  * The clip editor of one part, in a popup over the song's viewport: a piano roll for a melody, a step sequencer with an
@@ -72,9 +103,14 @@ export class ClipEditors {
 			drums: (tab) => this.drumsNow(tab),
 			write: (tab, message) => this.queue(() => this.write(tab, message)),
 			post: (tab, message) => this.post(tab, message),
+			headless: (tab) => tab.surface instanceof ArmSurface,
+			armed: (tab) => this.monitor(tab),
 		});
 		for (const setting of [actions.machine.overdub, actions.machine.recordInput]) setting.onChange(() => this.recorder.followSettings());
 		context.subscriptions.push(
+			// Recording into a clip hears every open input, and Music Controls list the inputs.
+			actions.midi.onInput((message) => this.recorder.midiIn(message.port, message.bytes, message.at)),
+			actions.midi.onPorts((ports) => this.recorder.setInputs(ports.inputs)),
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (!event.contentChanges.length) return;
 				const uri = event.document.uri.toString();
@@ -109,6 +145,11 @@ export class ClipEditors {
 		}
 		const key = laneKey(source.label);
 		const existing = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === key);
+		if (existing?.surface instanceof ArmSurface) {
+			// The part was armed by its A button: the editor shows the take under way.
+			const surface = this.actions.surface(document, source.label || source.name);
+			if (surface) this.attach(existing, surface);
+		}
 		if (existing) {
 			if (from !== existing.from || source.clip !== existing.clip) {
 				existing.from = from;
@@ -124,15 +165,68 @@ export class ClipEditors {
 		if (!surface) return false;
 		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, octave: 0 };
 		this.tabs.add(tab);
+		this.attach(tab, surface);
+		return true;
+	}
+
+	/** The tab is drawn on `surface` from now on: its messages come here, and its closing ends the tab. */
+	private attach(tab: ClipTab, surface: ClipSurface): void {
+		tab.surface = surface;
 		surface.onMessage((message) => void this.handle(tab, message));
 		surface.onClose(() => {
+			// An editor that took the place of an arm's surface: the arm's surface closing ends nothing.
+			if (tab.surface !== surface) return;
 			this.tabs.delete(tab);
 			// A take under way is written as the Record button would write it; an arm that has not started is called off.
 			// A closed document has nowhere to write to.
 			if (tab.recording?.phase === 'recording' && !tab.document.isClosed) void this.recorder.finishRecording(tab);
 			else this.recorder.stopRecording(tab);
 		});
-		return true;
+	}
+
+	/**
+	 * A of part `chain`: arms its recording as the editor's Rec does, with no editor open (or in the open one), or ends
+	 * the take armed (written when it was recording). One part is armed at a time: arming another ends the first.
+	 */
+	armPart(document: vscode.TextDocument, chain: number): void {
+		const text = lf(document.getText());
+		const model = readChains(text);
+		const label = 'error' in model ? undefined : model.chains[chain]?.label;
+		if (label === undefined || !readClipSource(text, chain)) {
+			void vscode.window.setStatusBarMessage('strdltn: this part plays no notes or drums to record into', 5000);
+			return;
+		}
+		let tab = [...this.tabs].find((t) => t.document === document && laneKey(t.label) === laneKey(label));
+		if (tab?.recording) return void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
+		this.stopTakes();
+		if (!tab) {
+			tab = { surface: new ArmSurface(), document, label, clip: this.playingClip(document, chain), follow: false, from: 0, rows: [], writes: 0, octave: 0 };
+			this.tabs.add(tab);
+			this.attach(tab, tab.surface);
+		}
+		void this.recorder.arm(tab, { type: 'record', on: true, snap: this.snapOf(tab) });
+	}
+
+	/** The grid a take of a part with no editor snaps to: the step count of drums, else the notes' own grid. */
+	private snapOf(tab: ClipTab): number {
+		const found = this.find(tab, lf(tab.document.getText()));
+		if (!found) return 16;
+		if (found.source.kind === 'drums') return this.drumsNow(tab)?.steps ?? 16;
+		const melody = readMelody(found.source, this.cyclesOf(tab, found.source), tab.from);
+		return 'error' in melody || !melody.notes.length ? 16 : melody.grid;
+	}
+
+	/** What the engine of the armed part's song plays of the input; sent only when it changes, each change evaluated. */
+	private monitored?: { document: vscode.TextDocument; key: string };
+	private monitor(tab: ClipTab | undefined): void {
+		const found = tab?.recording && this.find(tab, lf(tab.document.getText()));
+		const input = tab?.recording?.input;
+		const next = tab && found && input && input !== 'keys' ? { document: tab.document, chain: found.chain, port: input } : undefined;
+		const key = next ? `${next.document.uri}#${next.chain}#${next.port}` : '';
+		if (key === (this.monitored?.key ?? '')) return;
+		if (this.monitored && this.monitored.document !== next?.document) this.actions.monitor(this.monitored.document, undefined);
+		this.monitored = next && { document: next.document, key };
+		if (next) this.actions.monitor(next.document, { chain: next.chain, port: next.port });
 	}
 
 	/** The part under an offset of the text: the chain whose statement holds it, or whose clips object does. */
@@ -213,19 +307,9 @@ export class ClipEditors {
 		}
 	}
 
-	/** The MIDI inputs of the machine changed: Music Controls lists them. */
-	setInputs(inputs: string[]): void {
-		this.recorder.setInputs(inputs);
-	}
-
 	/** Stop in Music Controls or the title bar: a take being recorded is written, an armed one is called off. */
 	stopTakes(): void {
-		for (const tab of this.tabs) if (tab.recording) void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
-	}
-
-	/** A message from a MIDI input, from a port or injected by the test API: a note for every recording that takes it. */
-	midiIn(port: string, bytes: number[], at: number): void {
-		this.recorder.midiIn(port, bytes, at);
+		for (const tab of [...this.tabs]) if (tab.recording) void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
 	}
 
 	/** What the tabs show, for the integration test. */
@@ -354,7 +438,7 @@ export class ClipEditors {
 		} else {
 			tab.rows = [...new Set([...tab.rows, ...message.drums.rows.map((r) => r.sound)])];
 			tab.steps = message.drums.steps;
-			result = drumEdits(text, source, message.drums);
+			result = drumPartEdits(text, source, message.drums);
 		}
 		return this.apply(tab, text, result);
 	}

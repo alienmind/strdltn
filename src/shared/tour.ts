@@ -171,6 +171,8 @@ export interface TourCallout {
 	where?: string;
 	/** Drawn at the top of the page without an arrow: the target is in another view or in VS Code's own UI. */
 	docked?: boolean;
+	/** The bubble is docked in the song's tab: this page only rings the target, which the bubble would have covered. */
+	ringOnly?: boolean;
 	/** The step is met: the bubble says so, and the next step follows. */
 	met?: boolean;
 	canBack: boolean;

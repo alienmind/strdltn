@@ -72,7 +72,10 @@ async function skipAndDevices(t: Ctx, song: vscode.Uri, out: Results): Promise<v
 	expectTrue('TOUR4', 'a skipped step does not count as met', !api.tourState().progress.met.includes('star'));
 	const devices = await drawn(t, 'devices', 10000);
 	out.devicesDrawn = devices;
-	expect('TOUR6', 'Devices draws the bubble at the Sequence card of the drums', devices?.found, true);
+	// In a low panel the bubble would cover the card: it docks in the song's tab and Devices keeps a ring on the card.
+	const docked = devices?.found ? undefined : await drawn(t, 'editor', 4000);
+	out.docked = docked;
+	expectTrue('TOUR6', 'the bubble is at the Sequence card of the drums, or docked in the song tab when it would cover it', devices?.found === true || docked?.docked === true);
 	await shot('tour-devices');
 	const click = await gesture(t, '.seq-cell:not(.on)', [{ click: true }]);
 	out.click = click.error ?? 'clicked';

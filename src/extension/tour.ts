@@ -284,7 +284,9 @@ export class GuidedTour implements vscode.Disposable {
 		if (Object.values(this.shown).some((s) => s?.step === step.id && s.found)) return;
 		this.output.appendLine(`tour: ${step.id}: no page shows ${step.target.selector ?? 'the line'}, the bubble docks in the song's tab`);
 		const docked = { ...callout, docked: true, where: step.target.where ?? `strdltn::${step.target.view}` };
-		for (const page of this.pages.all()) this.pages.post(page, { type: 'tourCallout', callout: this.wants(page, 'editor') ? docked : null });
+		// The pages of the target's view keep a ring on it: the bubble went to the song's tab, as it would have covered it.
+		const ring = { ...callout, ringOnly: true };
+		for (const page of this.pages.all()) this.pages.post(page, { type: 'tourCallout', callout: this.wants(page, 'editor') ? docked : this.wants(page, step.target.view) ? ring : null });
 	}
 
 	/** A page that was not ready, or drew again from scratch, gets the step shown now. */
@@ -298,6 +300,13 @@ export class GuidedTour implements vscode.Disposable {
 
 	private drawn(page: TourPage, shown: { step: string; found: boolean; docked: boolean }): void {
 		this.shown[page.view] = shown;
+		// The page of the target could not place the bubble (it would cover the target, or the target went): dock it
+		// now rather than wait for the timer, which only looks once.
+		const here = this.current();
+		if (here && shown.step === here.step.id && !shown.found && !shown.docked && page.view === here.step.target.view) {
+			clearTimeout(this.dockTimer);
+			this.dockUnlessFound(here.step, this.callout(here.step));
+		}
 	}
 
 	private clearTimers(): void {

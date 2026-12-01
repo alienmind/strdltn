@@ -5,6 +5,15 @@ import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts'
 import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
 
+/** The messages of a Rack that are not about its part. */
+type MachineType = 'rackSpectrum' | 'rackMapMode' | 'rackMidiDownload';
+const ABOUT_THE_MACHINE: ReadonlySet<string> = new Set<MachineType>(['rackSpectrum', 'rackMapMode', 'rackMidiDownload']);
+type PartMessage = Exclude<Extract<FromDevices, { type: `rack${string}` }>,{ type: MachineType }>;
+
+function aboutAPart(message: FromDevices): message is PartMessage {
+	return message.type.startsWith('rack') && !ABOUT_THE_MACHINE.has(message.type);
+}
+
 export class RackStack {
 	readonly root = el('div', 'racks');
 	private readonly panels = new Map<number, RackPanel>();
@@ -90,10 +99,8 @@ export class RackStack {
 			else this.wanting.delete(chain);
 			return this.followSpectrum();
 		}
-		if (message.type === 'rackKnob' || message.type === 'rackPin' || message.type === 'rackBypass' || message.type === 'rackOrder' || message.type === 'rackAdd' || message.type === 'rackSlope' || message.type === 'rackReveal' || message.type === 'rackExpand' || message.type === 'rackPad' || message.type === 'rackBank' || message.type === 'rackStep' || message.type === 'rackClip') {
-			return this.post({ ...message, chain });
-		}
-		this.post(message);
+		// Every message that writes a part names its part. Without the chain the host would write the first Rack's.
+		this.post(aboutAPart(message) ? { ...message, chain } : message);
 	}
 
 	private followSpectrum(): void {

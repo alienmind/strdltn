@@ -1,5 +1,5 @@
 // The Bars field of Music Controls: the song's length in bars, as parseArrangement reads it. A new number writes the
-// song (src/shared/songLength.ts). The spin arrows and the arrow keys only change the field: Enter or leaving the field
+// song (src/shared/songLength.ts). The arrow keys only change the field: Enter or leaving the field
 // writes, Escape goes back to the song's length.
 import { type ControlsState, type FromControls, MAX_SONG_LENGTH } from '../shared/controls.ts';
 import { el } from '../ui/dom.ts';

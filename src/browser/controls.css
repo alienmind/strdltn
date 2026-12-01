@@ -148,6 +148,11 @@
 	text-align: right;
 }
 
+/* No spin arrows: they cover the number in a field this narrow. The arrow keys still step it. */
+.song-length input { -moz-appearance: textfield; appearance: textfield; }
+.song-length input::-webkit-inner-spin-button,
+.song-length input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
 .song-length input:focus {
 	outline: 1px solid var(--vscode-focusBorder);
 	outline-offset: -1px;

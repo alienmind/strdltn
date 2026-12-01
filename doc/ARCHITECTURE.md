@@ -587,7 +587,7 @@ before it, so neither hears it. Off by default. Below the pill: a live `BAR.BEAT
 interpolated at 60 fps from engine `clock` snapshots (`scheduler.now()`, `scheduler.cps`), in a recessed box of the pill's
 height (`--controls-row` in `src/browser/controls.css`, which holds all the Music Controls styles), so the two rows line
 up; then the **Bars** field (`src/browser/songLength.ts`): the song's length from `parseArrangement`, a number input with
-spin arrows and arrow-key steps that writes only on Enter or blur (Escape goes back). The host turns `length {bars}` into
+arrow-key steps (its spin arrows hidden: they covered the number) that writes only on Enter or blur (Escape goes back). The host turns `length {bars}` into
 one edit, one undo step, with `songLengthEdits` (`src/shared/songLength.ts`, via `controlEdits`, which also serves BPM
 and Scale): in clip form every part's selector is padded with `~@n` or cut at the new end (`fitRuns`; a run that crosses
 the end is shortened) and every `/*auto` curve is held on at its last value or cut, a ramp that crosses the end stopping

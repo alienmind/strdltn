@@ -1,6 +1,7 @@
 // Steps of the integration test: the tutorial game.
 import * as vscode from 'vscode';
 import { STAGES } from '../../shared/levels';
+import { retryAndSfx, tutorialChecks } from './tutorialChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** Stage 1.1 failed and passed, 1.2 with a hint and a Hardcore time-out. */
@@ -97,6 +98,8 @@ export async function runTutorial(t: Ctx): Promise<void> {
 			const end = api.tutorialState(uri2);
 			results.latePass = { passed: after?.passed, points: after?.points, stage: end.progress.stages[second.id], score: end.progress.score, streak: end.progress.streak };
 			results.browserRows = api.browserFind({ category: 'tutorial' }).length;
+			tutorialChecks(t, results);
+			results.retryAndSfx = await retryAndSfx(t, uri2, second.starterCode);
 			results.healthy = { problems: [...problems('editor', uri1).slice(-5), ...problems('editor', uri2).slice(-5)] };
 		} catch (error) {
 			results.error = String(error);

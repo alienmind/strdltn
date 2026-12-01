@@ -604,15 +604,12 @@ ramps on one straight line become one (measured on demo.strudel: `[16, 1->2], [1
 values). A song arranged with `arrange()` (its bar counts, `part(LIST)` lists, `BARS`) gets `lengthFixed` from
 `parseArrangement`: the field is disabled and its tooltip says the arrangement in the code sets the length. Then a **BPM**
 button with 4-tap Tap Tempo (`tapTempoBpm`) and vertical drag on the BPM input (`Shift` for 0.1 steps),
-and an active-song status sub-row (green playing / red error or recording / gray stopped). The song's sections are not
-here but over the code: `SongBar` (`src/webview/songBar.ts`) sits sticky at the top of the Strudel editor's page, reads
-the page's own code with `parseArrangement` (300 ms after the last edit) and its scheduler for the playhead and the
-section lit. A click on a section posts `showSection {bar}`; the host's `ViewModes.showSection` switches the tab to the
-Arrangement (a step of the history) and sends `showBar {bar}`, and the timeline puts that bar at its left at its next
-draw (`ArrangementPane.showBar`, after the first fit). Playback does not move. The title bar's `strdltn.view.sections`
-(list icon) does the same from a quick pick. VS Code's editor title row takes only icon actions, so the bar itself sits
-in the page. It shows only with the code (the Arrangement and the Session have their ruler, the stage hides it), and
-not at all for a song without sections. The sections are those of `parseArrangement`: the song's `arrange()` when it
+and an active-song status sub-row (green playing / red error or recording / gray stopped). The song's sections are a list
+icon in the song tab's title bar, in both editors (`strdltn.view.sections`, `ViewModes.pickSection`; VS Code's editor
+title row takes only icons, and a bar in the page took a row of the code): a quick pick of the sections with their bars,
+and the one picked shows in the Arrangement (a song in the text editor goes over to the Strudel editor), which gets
+`showBar {bar}` and puts that bar at its left at its next draw (`ArrangementPane.showBar`, after the first fit).
+Playback does not move. The sections are those of `parseArrangement`: the song's `arrange()` when it
 has one; else the bar lines where the parts' clip selectors change run (`selectorSections`), named by a comment that
 lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, S2.
 Record Automation is described under "Automation".

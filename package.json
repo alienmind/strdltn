@@ -439,7 +439,7 @@
 				},
 				{
 					"command": "strdltn.view.sections",
-					"when": "activeCustomEditorId == strdltn.editor",
+					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
 					"group": "navigation@3"
 				},
 				{

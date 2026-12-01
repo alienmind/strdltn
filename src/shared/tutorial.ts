@@ -262,51 +262,18 @@ export function runCheck(check: TutorialCheck, probe: SongProbe): CheckResult {
 	const cycles = Math.max(1, probe.cycles);
 	const all = hitsOf(probe);
 	const of = (sound?: string) => (sound ? all.filter((h) => h.sound === sound) : all);
+	const listening: Listening = { code, cycles, all, of, ok, fail };
 	switch (check.kind) {
 		case 'sound':
 			return of(check.sound).length ? ok : fail(`I do not hear ${check.sound} yet.`, lineFor(code, check.sound));
-		case 'onsets': {
-			const wanted = check.cycles ?? [...Array(cycles).keys()];
-			const hits = of(check.sound);
-			const counts = wanted.map((cycle) => hits.filter((h) => h.begin >= cycle - 1e-9 && h.begin < cycle + 1 - 1e-9).length);
-			const wrong = counts.findIndex((n) => n !== check.count);
-			if (wrong < 0) return ok;
-			// "Per cycle" only when every cycle says the same; else the first cycle that is off.
-			const where = wanted.length === cycles && counts.every((n) => n === counts[0]) ? ' per cycle' : ` in cycle ${wanted[wrong] + 1}`;
-			return fail(`I hear ${sounds(counts[wrong], check.sound)}${where}, the stage wants ${check.count}.`, lineFor(code, check.sound));
-		}
-		case 'notes': {
-			const pitches = [...new Set(of(check.sound).flatMap((h) => (h.pitch === undefined ? [] : [h.pitch])))];
-			if (pitches.length < check.min) return fail(pitches.length ? `I hear ${count(pitches.length, 'different note')}, the stage wants ${check.min}.` : 'I hear no notes yet.', lineFor(code, 'note(') ?? lineFor(code, 'n('));
-			if (check.pitchClasses) {
-				const outside = pitches.filter((p) => !check.pitchClasses!.includes(((p % 12) + 12) % 12));
-				if (outside.length) return fail(`${outside.map(noteName).join(', ')} ${outside.length === 1 ? 'is' : 'are'} outside the scale.`, todoLine(code));
-			}
-			if (check.below !== undefined) {
-				const high = pitches.filter((p) => p >= check.below!);
-				if (high.length) return fail(`${count(high.length, 'note')} ${high.length === 1 ? 'is' : 'are'} too high: the highest is ${noteName(Math.max(...high))}, the stage wants all below ${noteName(check.below!)}.`, lineFor(code, 'note('));
-			}
-			return ok;
-		}
-		case 'chord': {
-			const at = new Map<number, Set<number>>();
-			for (const hit of all) {
-				if (hit.pitch === undefined) continue;
-				const key = Math.round(hit.begin * 1e6);
-				(at.get(key) ?? at.set(key, new Set()).get(key)!).add(hit.pitch);
-			}
-			const most = Math.max(0, ...[...at.values()].map((s) => s.size));
-			return most >= check.min ? ok : fail(most > 1 ? `The fullest chord I hear has ${most} notes, the stage wants ${check.min}.` : 'I hear single notes, no chord yet.', lineFor(code, 'note('));
-		}
-		case 'effect': {
-			const key = EFFECT_ALIASES[check.name] ?? check.name;
-			const values = of(check.sound).flatMap((h) => (typeof h.value[key] === 'number' ? [h.value[key] as number] : []));
-			if (!values.length) return fail(`I hear no .${check.name}() ${check.sound ? `on ${check.sound} ` : ''}yet.`, lineFor(code, check.sound) ?? todoLine(code));
-			const inRange = values.some((v) => (check.min === undefined || v >= check.min) && (check.max === undefined || v <= check.max));
-			if (inRange) return ok;
-			const range = check.min !== undefined && check.max !== undefined ? `between ${check.min} and ${check.max}` : check.min !== undefined ? `at least ${check.min}` : `at most ${check.max}`;
-			return fail(`.${check.name}() is ${values[0]}, the stage wants ${range}.`, lineFor(code, `.${check.name}(`));
-		}
+		case 'onsets':
+			return onsetsCheck(check, listening);
+		case 'notes':
+			return notesCheck(check, listening);
+		case 'chord':
+			return chordCheck(check, listening);
+		case 'effect':
+			return effectCheck(check, listening);
 		case 'bank': {
 			const banks = [...new Set(all.flatMap((h) => (typeof h.value.bank === 'string' ? [h.value.bank] : [])))];
 			if (!banks.length) return fail('No sound plays from a drum machine bank yet.', todoLine(code));
@@ -317,25 +284,94 @@ export function runCheck(check: TutorialCheck, probe: SongProbe): CheckResult {
 			const parts = new Set(all.filter((h) => h.chain !== '' && !h.chain.startsWith('$#')).map((h) => h.chain));
 			return parts.size >= check.min ? ok : fail(`I hear ${count(parts.size, 'named part')}, the stage wants ${check.min}.`, todoLine(code));
 		}
-		case 'varies': {
-			const shapes = new Set<string>();
-			const hits = of(check.sound);
-			for (let cycle = 0; cycle < cycles; cycle++) {
-				shapes.add(
-					hits
-						.filter((h) => h.begin >= cycle - 1e-9 && h.begin < cycle + 1 - 1e-9)
-						.map((h) => `${Math.round((h.begin - cycle) * 1e4)}:${h.sound ?? ''}:${h.pitch ?? ''}`)
-						.sort()
-						.join(' '),
-				);
-			}
-			return shapes.size > 1 ? ok : fail(`Every cycle sounds the same over ${cycles} cycles.`, todoLine(code));
-		}
+		case 'varies':
+			return variesCheck(check, listening);
 		case 'tempo': {
 			const bpm = (probe.cps ?? 0.5) * 240;
 			return Math.abs(bpm - check.bpm) <= 0.5 ? ok : fail(`The song runs at ${Math.round(bpm * 10) / 10} BPM, the stage wants ${check.bpm}.`, lineFor(code, 'setcpm(') ?? lineFor(code, 'setcps('));
 		}
 	}
+}
+
+/** What a check of the pattern reads: the code, the cycles listened to and the hits heard, and its two answers. */
+interface Listening {
+	code: string;
+	cycles: number;
+	all: Hit[];
+	of(sound?: string): Hit[];
+	ok: CheckResult;
+	fail(message: string, line?: number): CheckResult;
+}
+
+/** How many times a sound starts in each cycle. */
+function onsetsCheck(check: Extract<TutorialCheck, { kind: 'onsets' }>, c: Listening): CheckResult {
+	const { code, cycles, of, ok, fail } = c;
+	const wanted = check.cycles ?? [...Array(cycles).keys()];
+	const hits = of(check.sound);
+	const counts = wanted.map((cycle) => hits.filter((h) => h.begin >= cycle - 1e-9 && h.begin < cycle + 1 - 1e-9).length);
+	const wrong = counts.findIndex((n) => n !== check.count);
+	if (wrong < 0) return ok;
+	// "Per cycle" only when every cycle says the same; else the first cycle that is off.
+	const where = wanted.length === cycles && counts.every((n) => n === counts[0]) ? ' per cycle' : ` in cycle ${wanted[wrong] + 1}`;
+	return fail(`I hear ${sounds(counts[wrong], check.sound)}${where}, the stage wants ${check.count}.`, lineFor(code, check.sound));
+}
+
+/** Enough different notes, in the scale and below a pitch when the stage says so. */
+function notesCheck(check: Extract<TutorialCheck, { kind: 'notes' }>, c: Listening): CheckResult {
+	const { code, of, ok, fail } = c;
+	const pitches = [...new Set(of(check.sound).flatMap((h) => (h.pitch === undefined ? [] : [h.pitch])))];
+	if (pitches.length < check.min) return fail(pitches.length ? `I hear ${count(pitches.length, 'different note')}, the stage wants ${check.min}.` : 'I hear no notes yet.', lineFor(code, 'note(') ?? lineFor(code, 'n('));
+	if (check.pitchClasses) {
+		const outside = pitches.filter((p) => !check.pitchClasses!.includes(((p % 12) + 12) % 12));
+		if (outside.length) return fail(`${outside.map(noteName).join(', ')} ${outside.length === 1 ? 'is' : 'are'} outside the scale.`, todoLine(code));
+	}
+	if (check.below !== undefined) {
+		const high = pitches.filter((p) => p >= check.below!);
+		if (high.length) return fail(`${count(high.length, 'note')} ${high.length === 1 ? 'is' : 'are'} too high: the highest is ${noteName(Math.max(...high))}, the stage wants all below ${noteName(check.below!)}.`, lineFor(code, 'note('));
+	}
+	return ok;
+}
+
+/** The fullest chord: the most notes that start together. */
+function chordCheck(check: Extract<TutorialCheck, { kind: 'chord' }>, c: Listening): CheckResult {
+	const { code, all, ok, fail } = c;
+	const at = new Map<number, Set<number>>();
+	for (const hit of all) {
+		if (hit.pitch === undefined) continue;
+		const key = Math.round(hit.begin * 1e6);
+		(at.get(key) ?? at.set(key, new Set()).get(key)!).add(hit.pitch);
+	}
+	const most = Math.max(0, ...[...at.values()].map((s) => s.size));
+	return most >= check.min ? ok : fail(most > 1 ? `The fullest chord I hear has ${most} notes, the stage wants ${check.min}.` : 'I hear single notes, no chord yet.', lineFor(code, 'note('));
+}
+
+/** An effect on a sound, in the range the stage wants. */
+function effectCheck(check: Extract<TutorialCheck, { kind: 'effect' }>, c: Listening): CheckResult {
+	const { code, of, ok, fail } = c;
+	const key = EFFECT_ALIASES[check.name] ?? check.name;
+	const values = of(check.sound).flatMap((h) => (typeof h.value[key] === 'number' ? [h.value[key] as number] : []));
+	if (!values.length) return fail(`I hear no .${check.name}() ${check.sound ? `on ${check.sound} ` : ''}yet.`, lineFor(code, check.sound) ?? todoLine(code));
+	const inRange = values.some((v) => (check.min === undefined || v >= check.min) && (check.max === undefined || v <= check.max));
+	if (inRange) return ok;
+	const range = check.min !== undefined && check.max !== undefined ? `between ${check.min} and ${check.max}` : check.min !== undefined ? `at least ${check.min}` : `at most ${check.max}`;
+	return fail(`.${check.name}() is ${values[0]}, the stage wants ${range}.`, lineFor(code, `.${check.name}(`));
+}
+
+/** Not every cycle the same. */
+function variesCheck(check: Extract<TutorialCheck, { kind: 'varies' }>, c: Listening): CheckResult {
+	const { code, cycles, of, ok, fail } = c;
+	const shapes = new Set<string>();
+	const hits = of(check.sound);
+	for (let cycle = 0; cycle < cycles; cycle++) {
+		shapes.add(
+			hits
+				.filter((h) => h.begin >= cycle - 1e-9 && h.begin < cycle + 1 - 1e-9)
+				.map((h) => `${Math.round((h.begin - cycle) * 1e4)}:${h.sound ?? ''}:${h.pitch ?? ''}`)
+				.sort()
+				.join(' '),
+		);
+	}
+	return shapes.size > 1 ? ok : fail(`Every cycle sounds the same over ${cycles} cycles.`, todoLine(code));
 }
 
 /** Every check of a stage; the first failure is the one the HUD says. */

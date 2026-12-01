@@ -11,17 +11,16 @@ import {
 	midiItem,
 	readUserIndex,
 	renderItem,
-	soundCode,
 	snippetItem,
 	songItem,
 	soundItems,
 	type UserIndex,
 	writeUserIndex,
 } from '../shared/catalog';
-import { availableFirmware, firmwareCode, HARDWARE_FM1_PROFILES, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
+import { availableFirmware, HARDWARE_FM1_PROFILES, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
 import type { SoundInfo } from '../shared/protocol';
 import { filterItems } from '../shared/search';
-import { parseSnippet, setSnippetTags } from '../shared/snippet';
+import { setSnippetTags } from '../shared/snippet';
 import { NEW_TRACK, renamedFile, starterTrack, uniqueTrackName } from '../shared/songFiles';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
@@ -29,6 +28,7 @@ import type { ControlsState, FromControls } from '../shared/controls';
 import type { GalleryTab } from '../shared/gallery';
 import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
+import { copyText, firmwareRow, insertRow, insertSong, playRow, type RowHost } from './browserRows';
 import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
@@ -121,6 +121,21 @@ export class BrowserView {
 	private lastDrag?: { id: string; index?: number; trim?: string; at: number };
 	/** Matches the end of a Browser drag with the pointer coming into a target: see src/shared/dropRelay.ts. */
 	private readonly relay = new DropRelay();
+	/** What the actions of a row (browserRows.ts) read of this host. */
+	private get rowHost(): RowHost {
+		return {
+			actions: this.actions,
+			output: this.output,
+			songs: this.songs,
+			extensionUri: this.context.extensionUri,
+			item: (id) => this.item(id),
+			webview: (page) => this.views.get(page)?.webview,
+			sounds: () => this.sounds,
+			controls: () => this.controls,
+			post: (message, page) => this.post(message, page),
+			open: (item) => this.open(item),
+		};
+	}
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -392,145 +407,32 @@ export class BrowserView {
 
 	/** What a message of the webview asks. Public for the integration test, which cannot click in a webview. */
 	async handle(message: FromBrowser, page: BrowserPage = 'library'): Promise<void> {
+		const rows = this.rowHost;
 		switch (message.type) {
-			case 'ready': {
-				// The first view: the pictures get their webview URLs now.
-				if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
-				// Pre-load the FM-1 catalog and lightweight (~2-7 KB) screen thumbnails right away so
-				// previews are ready even before firmwares are downloaded.
-				this.actions.wantFirmware();
-				const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
-				this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
-				if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
-				return;
-			}
-			case 'play': {
-				const item = this.item(message.id);
-				if (!item?.sound) return;
-				const index = message.index ?? item.index ?? 0;
-				const bpm = this.controls?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
-				const duration = previewCycleSeconds({ bpm });
-				if (item.kind === 'firmware' && item.runtime === 'hardware') {
-					const id = item.id.slice('firmware:'.length);
-					const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === id);
-					const sent = await this.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
-					if (sent) this.output.appendLine(`browser: preview ${item.label} -> MIDI ${sent}`);
-					else void vscode.window.setStatusBarMessage(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
-					return;
-				}
-				// While a song plays, route previews to its engine so they land on the next beat.
-				// Exception: a firmware the playing engine does not hold yet (e.g. Available) plays in the Browser.
-				if (this.actions.playing()) {
-					if (item.kind !== 'firmware' || item.index !== undefined) {
-						this.actions.preview(item.sound, index);
-						return;
-					}
-				}
-				if (item.kind === 'firmware') {
-					const id = item.id.slice('firmware:'.length);
-					const webview = this.views.get(page)?.webview;
-					const file = webview ? await this.actions.firmwareFile(id) : undefined;
-					if (!file || !webview) return;
-					if (item.runtime === 'fwsc') {
-						const emu = await this.actions.emuWasmFile();
-						if (!emu) return;
-						const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'fm1-worklet.js')).toString();
-						return this.post(
-							{
-								type: 'playPreview',
-								plan: { kind: 'fm1', id, url: webview.asWebviewUri(file).toString(), emuUrl: webview.asWebviewUri(emu).toString(), workletUrl, bpm, duration },
-							},
-							page,
-						);
-					}
-					const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'vibe-worklet.js')).toString();
-					return this.post({ type: 'playPreview', plan: { kind: 'firmware', id, url: webview.asWebviewUri(file).toString(), workletUrl, bpm, duration } }, page);
-				}
-				const plan = previewPlan(this.sounds.find((sound) => sound.name === item.sound), index);
-				if (plan) return this.post({ type: 'playPreview', plan: { ...plan, duration } }, page);
-				this.actions.preview(item.sound, index);
-				return;
-			}
-			case 'insert': {
-				const item = this.item(message.id);
-				if (!item) return;
-				if (item.kind === 'song' || item.kind === 'render' || item.kind === 'tutorial') return this.open(item);
-				// An Available firmware is installed first: Enter and a double click do that.
-				if (item.kind === 'firmware' && item.available) return this.actions.install(item.id.slice('firmware:'.length));
-				if (item.kind === 'firmware' && item.runtime === 'hardware') return this.actions.insertHardware(item.id.slice('firmware:'.length));
-				if (item.kind === 'firmware') {
-					const code = firmwareCode(item.id.slice('firmware:'.length), item.runtime);
-					return this.actions.insertFirmware(code.code, code.name, item.runtime === 'fwsc' ? undefined : item.url);
-				}
-				if (item.kind === 'sound') {
-					const sound = soundCode(item, message.index);
-					if (sound) return this.actions.insert(sound.code, sound.short ?? sound.name, undefined, sound.bank);
-					return;
-				}
-				// A device's name alone when the cursor is in a string: `.midi('|')`.
-				if (item.kind === 'midi' && item.insert) return this.actions.insert(item.insert, item.label, item.argument);
-				if (item.insert) return this.actions.insert(item.insert);
-				return;
-			}
+			case 'ready':
+				return this.pageReady(page);
+			case 'play':
+				return playRow(rows, message, page);
+			case 'insert':
+				return insertRow(rows, message);
 			case 'insertText':
 				return this.actions.insert(message.text);
-			case 'install': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware' && item.available) await this.actions.install(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'installAll': {
+			case 'install':
+			case 'screen':
+			case 'openEditor':
+			case 'runNative':
+			case 'flashHardware':
+				return firmwareRow(rows, message.type, message.id);
+			case 'installAll':
 				if (message.ids.length) await this.actions.installAll(message.ids);
 				return;
-			}
-			case 'screen': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') this.actions.showScreen(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'openEditor': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') this.actions.openEditor(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'runNative': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') await this.actions.runNative(item.id.slice('firmware:'.length));
-				return;
-			}
 			case 'manageRepos':
-				await this.actions.manageRepos();
-				return;
-			case 'flashHardware': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') await this.actions.flashHardware(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'insertSong': {
-				const item = this.item(message.id);
-				const uri = item?.kind === 'song' && item.path ? this.songs.uri(item.path) : undefined;
-				if (!uri) return;
-				const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-				// The header (`// @title`, `// @by`...) describes the song; only its code goes in, as for a snippet.
-				const code = parseSnippet(item!.label, text).code;
-				if (code.trim()) return this.actions.insert(code);
-				return;
-			}
+				return this.actions.manageRepos();
+			case 'insertSong':
+				return insertSong(rows, message.id);
 			case 'copy': {
 				const item = this.item(message.id);
-				const text =
-					item &&
-					(item.kind === 'sound'
-						? soundCode(item, message.index)?.name
-						: item.kind === 'firmware'
-							? item.runtime === 'hardware'
-								? (HARDWARE_FM1_PROFILES.find((p) => p.id === item.id.slice('firmware:'.length))?.defaultPort ?? 'M-VAVE FM-1')
-								: firmwareCode(item.id.slice('firmware:'.length), item.runtime).name
-							: item.kind === 'song' || item.kind === 'render'
-								? item.path
-								: item.kind === 'midi'
-									? item.label
-									: item.insert);
+				const text = item && copyText(item, message.index);
 				if (text) await vscode.env.clipboard.writeText(text);
 				return;
 			}
@@ -539,6 +441,26 @@ export class BrowserView {
 				if (item) await this.open(item);
 				return;
 			}
+			default:
+				return this.handleUser(message, page);
+		}
+	}
+
+	/** A view is ready: it gets the items, the user's colors and tags, the filter and Music Controls. */
+	private pageReady(page: BrowserPage): void {
+		// The first view: the pictures get their webview URLs now.
+		if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
+		// Pre-load the FM-1 catalog and lightweight (~2-7 KB) screen thumbnails right away so
+		// previews are ready even before firmwares are downloaded.
+		this.actions.wantFirmware();
+		const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
+		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
+		if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
+	}
+
+	/** The user's colors, tags, searches and filter, and Music Controls. */
+	private async handleUser(message: FromBrowser, page: BrowserPage): Promise<void> {
+		switch (message.type) {
 			case 'color':
 				for (const id of message.ids) {
 					const entry = (this.user.items[id] ??= {});
@@ -590,6 +512,14 @@ export class BrowserView {
 				if (!message.outside) this.lastDrag = undefined;
 				this.relay.end(message.outside);
 				return;
+			default:
+				return this.handleView(message);
+		}
+	}
+
+	/** The rest: the manual, the gallery, the hot-swap, the files of the songs, the page's log. */
+	private async handleView(message: FromBrowser): Promise<void> {
+		switch (message.type) {
 			case 'openManual':
 				return void vscode.env.openExternal(vscode.Uri.parse(MANUAL_URL));
 			case 'openGallery':

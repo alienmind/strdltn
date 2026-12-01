@@ -50,7 +50,7 @@ import { Switch } from '../shared/switch';
 import { isMachineControl } from '../shared/controls';
 import { MachineControls } from './machine';
 import { showSideBarOnFirstOpen } from './firstOpen';
-import { registerMappings } from './mappings';
+import { registerMappings, removeMapping } from './mappings';
 
 export type { StrdltnApi };
 
@@ -421,6 +421,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		onKnobGhost: (document, from, value) => mixer.knobGhost(document, from, value),
 		onKnobLearn: (document, from, toggle) => knobs.learn(document, from, toggle),
+		onMappingRemove: (session, cc, line) => removeMapping(session, knobs, cc, line),
 		onToggleChain: toggleChain,
 		onOpenClip: (document, chain, cursor) => void clipOpener.open(document, chain, { cursor }),
 		onClipEditor: (session, message) => clipSlot.fromPage(session, message),

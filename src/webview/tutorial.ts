@@ -7,6 +7,7 @@ import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';
 import type { FromWebview, TutorialView } from '../shared/protocol';
 import type { TutorialAction, TutorialHud } from '../shared/tutorial';
 import { el } from '../ui/dom.ts';
+import { locateCallout } from '../ui/callout.ts';
 
 export interface TutorialDeps {
 	post(message: FromWebview): void;
@@ -189,6 +190,8 @@ function savePlace(): void {
 }
 
 export function initTutorial(d: TutorialDeps): void {
+	// The guided tour's bubble points at a line of the code by its offset.
+	locateCallout((offset) => d.editor()?.coordsAtPos(Math.min(offset, d.editor()?.state.doc.length ?? 0)));
 	deps = d;
 }
 

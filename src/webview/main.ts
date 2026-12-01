@@ -40,11 +40,10 @@ import { applyEditorSettings } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
-
-declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
+import { vscodeApi } from '../ui/dom';
 
 const REPL_ID = 'strdltn';
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
 const functionHelp = new FunctionHelp(post);

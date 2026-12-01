@@ -51,6 +51,8 @@ export class GuidedTour implements vscode.Disposable {
 	private meeting: ReturnType<typeof setTimeout> | undefined;
 	private dockTimer: ReturnType<typeof setTimeout> | undefined;
 	private checkTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The song is looked at once a second while the tour runs: a change event can be missed. */
+	private poll: ReturnType<typeof setInterval> | undefined;
 	/** What each page drew for the step shown, by view. For the integration test. */
 	private shown: Partial<Record<TourView, { step: string; found: boolean; docked: boolean }>> = {};
 	private readonly disposables: vscode.Disposable[] = [];
@@ -71,6 +73,7 @@ export class GuidedTour implements vscode.Disposable {
 	}
 
 	dispose(): void {
+		clearInterval(this.poll);
 		this.clearTimers();
 		for (const d of this.disposables) d.dispose();
 	}
@@ -112,6 +115,11 @@ export class GuidedTour implements vscode.Disposable {
 		}
 		if (options.restart || this.progress.finished) this.save({ ...this.progress, step: 0, finished: false });
 		this.active = true;
+		clearInterval(this.poll);
+		this.poll = setInterval(() => {
+			const document = this.songDocument();
+			if (document) this.check(document);
+		}, 1000);
 		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
 		this.output.appendLine(`tour: started at step ${this.progress.step + 1}`);
 		await this.show(true);
@@ -120,6 +128,7 @@ export class GuidedTour implements vscode.Disposable {
 
 	stop(): void {
 		this.active = false;
+		clearInterval(this.poll);
 		this.clearTimers();
 		for (const page of this.pages.all()) this.pages.post(page, { type: 'tourCallout', callout: null });
 	}

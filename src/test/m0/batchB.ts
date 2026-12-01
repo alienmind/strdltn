@@ -1,5 +1,6 @@
 // Steps of the integration test: hot-swap, songs as files, Places and the firmware runtime.
 import * as vscode from 'vscode';
+import { batchBChecks, snippetRename } from './batchBChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** Batch B through the API, as the Browser and the Devices view send it. */
@@ -133,6 +134,8 @@ export async function runBatchB(t: Ctx): Promise<void> {
 			await sleep(500);
 			results.store = { ...api.firmwareStore(), written, deleted: !(await exists(storeFile)) };
 			results.vpHealthy = { started: session('editor', vpFile)?.started, error: session('editor', vpFile)?.error, problems: problems('editor', vpFile).slice(-8) };
+			batchBChecks(t, results);
+			results.snippetRename = await snippetRename(t);
 		} catch (error) {
 			results.error = String(error);
 		} finally {

@@ -25,8 +25,8 @@ export interface MixerActions {
 	evaluate(document: vscode.TextDocument): void;
 	/** MIDI learn for the slider whose number starts at `from`; `toggle` takes a knob that is there off instead. */
 	learnKnob(document: vscode.TextDocument, from: number, toggle?: boolean): Promise<void>;
-	/** Plays, stops, records or renders the song, as the buttons of Music Controls ask. */
-	transport(document: vscode.TextDocument, action: Exclude<TransportAction, 'undo' | 'redo'>): void;
+	/** Plays, stops, records or renders the song, as the buttons of Music Controls ask. Stop comes also with no song. */
+	transport(document: vscode.TextDocument | undefined, action: Exclude<TransportAction, 'undo' | 'redo'>): void;
 	isPlaying(document: vscode.TextDocument): boolean;
 	/** Record is on, or a render is being made, for the song. */
 	busy(document: vscode.TextDocument): { recording: boolean; rendering: boolean };
@@ -181,9 +181,9 @@ export class MixerView implements Surface {
 			if (this.document) this.actions.seek?.(this.document, message.cycle);
 			return;
 		}
-		if (!this.document) return;
 		if (message.action === 'undo' || message.action === 'redo') return void this.stepHistory(message.action);
-		this.actions.transport(this.document, message.action);
+		// Stop also with no song here: a Browser preview or a song in another tab may be what plays.
+		if (this.document || message.action === 'stop') this.actions.transport(this.document, message.action);
 	}
 
 	/**

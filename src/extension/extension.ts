@@ -201,10 +201,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		evaluate: evaluateIfPlaying,
 		learnKnob: (document, from, toggle) => knobs.learn(document, from, toggle),
 		transport: (document, action) => {
-			if (action === 'renderMidi') return void midiExport.render(document, {});
 			const session = [...sessions].find((s) => s.document === document && s.ready);
 			// Stop also ends a clip take and the previews, and with the song in front stopped, the song heard elsewhere.
 			if (action === 'stop') return stopAll(session?.started ? session : playingElsewhere());
+			if (!document) return;
+			if (action === 'renderMidi') return void midiExport.render(document, {});
 			if (session) return transportOn(session, action);
 			// No engine has the song yet: open it and do it there, as the buttons of its title would.
 			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand(`strdltn.${action}`));

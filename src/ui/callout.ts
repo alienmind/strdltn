@@ -27,6 +27,8 @@ class Callout {
 	private callout: TourCallout | null = null;
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private reported = '';
+	/** The step whose target was scrolled into sight: once, so the user can scroll away again. */
+	private scrolled = '';
 	locate: LocateOffset | undefined;
 
 	constructor(private readonly post: (message: FromTourPage) => void) {
@@ -78,8 +80,15 @@ class Callout {
 		}
 		if (!callout.selector) return undefined;
 		for (const node of document.querySelectorAll<HTMLElement>(callout.selector)) {
-			const r = node.getBoundingClientRect();
-			if (r.width > 0 && r.height > 0 && !this.bubble.contains(node)) return { left: r.left, top: r.top, width: r.width, height: r.height };
+			let r = node.getBoundingClientRect();
+			if (!(r.width > 0 && r.height > 0) || this.bubble.contains(node)) continue;
+			// A card past the end of a Rack that scrolls sideways is brought into sight once, as the bubble cannot point there.
+			if (this.scrolled !== callout.step && (r.right > innerWidth || r.left < 0 || r.bottom > innerHeight || r.top < 0)) {
+				this.scrolled = callout.step;
+				node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+				r = node.getBoundingClientRect();
+			}
+			return { left: r.left, top: r.top, width: r.width, height: r.height };
 		}
 		return undefined;
 	}
@@ -97,15 +106,28 @@ class Callout {
 		Object.assign(this.ring.style, { left: `${box.left - 3}px`, top: `${box.top - 3}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
 		const width = this.bubble.offsetWidth;
 		const height = this.bubble.offsetHeight;
-		// Under the target when it fits, else over it; sideways inside the page, the arrow on the target's middle.
-		const below = box.top + box.height + GAP + height <= innerHeight - MARGIN || box.top - GAP - height < MARGIN;
+		// Under the target when it fits, else over it, else beside it: a panel is often lower than a fader or a Rack card
+		// and the bubble, and Back and Skip must stay in sight.
+		const roomBelow = innerHeight - MARGIN - (box.top + box.height + GAP);
+		const roomAbove = box.top - GAP - MARGIN;
+		if (roomBelow < height && roomAbove < height) return this.beside(box, width, height);
+		const below = roomBelow >= height;
 		const top = below ? box.top + box.height + GAP : box.top - GAP - height;
 		const middle = box.left + Math.min(box.width, 240) / 2;
 		const left = Math.min(Math.max(MARGIN, middle - width / 2), Math.max(MARGIN, innerWidth - width - MARGIN));
-		Object.assign(this.bubble.style, { left: `${left}px`, top: `${Math.max(MARGIN, top)}px` });
+		Object.assign(this.bubble.style, { left: `${left}px`, top: `${top}px` });
 		this.arrow.hidden = false;
 		this.arrow.className = `tour-arrow ${below ? 'up' : 'down'}`;
 		this.arrow.style.left = `${Math.min(Math.max(12, middle - left), width - 12)}px`;
+	}
+
+	/** Right of the target when it fits, else left of it, at the height of its top, inside the page. No arrow: the ring shows it. */
+	private beside(box: Box, width: number, height: number): void {
+		const right = box.left + box.width + GAP;
+		const left = right + width <= innerWidth - MARGIN ? right : Math.max(MARGIN, box.left - GAP - width);
+		const top = Math.min(Math.max(MARGIN, box.top), Math.max(MARGIN, innerHeight - height - MARGIN));
+		Object.assign(this.bubble.style, { left: `${left}px`, top: `${top}px` });
+		this.arrow.hidden = true;
 	}
 
 	private dock(): void {

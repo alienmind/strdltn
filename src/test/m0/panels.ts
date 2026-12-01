@@ -1,0 +1,86 @@
+// Steps of the integration test: the Welcome tab, a firmware on the stream bus, and the panels that hide.
+import * as vscode from 'vscode';
+import { type Ctx, EDITOR, sleep } from './context';
+
+/** Welcome once, .gain(0) on a firmware line, and UX-12. */
+export async function runPanels(t: Ctx): Promise<void> {
+	const { api, steps, folder, demo, save, session, until, has, text, restore } = t;
+	// 2a3d. The Welcome tab opens by itself once, then never again (it opened on every start before).
+	{
+		const at = api.welcome();
+		const first = api.welcomeStartup();
+		await sleep(800);
+		const second = api.welcomeStartup();
+		steps.welcomeOnce = { before: at, first, second, after: api.welcome() };
+		const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => /Welcome to/.test(tab.label));
+		await vscode.window.tabGroups.close(open, true);
+		save();
+	}
+
+	// 2a3e. The line's effects reach a firmware's stream (src/webview/streamBus.ts). Before the bus,
+	// `.gain()` on a vibefm1 line changed nothing. `.gain(0)` on OBERVAVE's pad in example 07 (a held chord, so
+	// it is loud all the time; the bass is sparse and ducked) must silence its meter while the rest plays. The
+	// loudest reading over 3 s of every meter is recorded, to tell a missing meter from silence.
+	{
+		const file = vscode.Uri.joinPath(folder, 'examples', '07-vibefm1-obervave.strudel');
+		const original = await text(file);
+		const results: Record<string, unknown> = {};
+		const level = (value?: [number | null, number | null]) => (value ? Math.max(value[0] ?? -200, value[1] ?? -200) : undefined);
+		const snapshot = async () => {
+			const loudest: Record<string, number> = {};
+			for (let i = 0; i < 12; i++) {
+				for (const [key, value] of Object.entries(api.mixer().meterPeaks)) loudest[key] = Math.max(loudest[key] ?? -200, level(value) ?? -200);
+				await sleep(250);
+			}
+			return loudest;
+		};
+		try {
+			await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+			await until(() => has('editor', file, 'local samples'), 30000);
+			await vscode.commands.executeCommand('strdltn.play');
+			results.started = await until(() => session('editor', file)?.started === true, 30000);
+			results.firmwareRunning = await until(() => api.devices().devices.some((device) => device.id === 'obervave'), 40000);
+			await vscode.commands.executeCommand('strdltn.mixer.focus');
+			await sleep(3000);
+			results.song = api.mixer().song;
+			results.loud = await snapshot();
+			await restore(file, original.replace('.velocity(.6).orbit(3)', '.velocity(.6).orbit(3).gain(0)'));
+			await vscode.commands.executeCommand('strdltn.play');
+			await sleep(2000);
+			results.quiet = await snapshot();
+			const loud = (results.loud as Record<string, number | undefined>).$pad;
+			const quiet = (results.quiet as Record<string, number | undefined>).$pad;
+			results.silenced = loud !== undefined && quiet !== undefined && loud > -60 && quiet < -60;
+			results.logs = session('editor', file)?.logs.filter((line) => /firmware|error/i.test(line)).slice(-6);
+		} catch (error) {
+			results.error = String(error);
+		} finally {
+			await vscode.commands.executeCommand('strdltn.stop');
+			await restore(file, original);
+			await (await vscode.workspace.openTextDocument(file)).save();
+			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
+			await vscode.window.tabGroups.close(open, true);
+		}
+		steps.firmwareGainBus = results;
+		save();
+	}
+
+	// 2a3f. UX-12: the Faders, Devices and Visuals tabs hide while other code is in front and nothing plays.
+	{
+		await vscode.commands.executeCommand('strdltn.stop');
+		await sleep(1000);
+		const notes = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'AGENTS.md'));
+		await vscode.window.showTextDocument(notes, { preview: false });
+		await sleep(800);
+		const onMarkdown = api.panelsShown();
+		const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === notes.uri.toString());
+		await vscode.window.tabGroups.close(open, true);
+		await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+		await sleep(800);
+		steps.panelsAutoHide = { onMarkdown, onSong: api.panelsShown() };
+		// The next steps want the demo playing again.
+		await vscode.commands.executeCommand('strdltn.play');
+		await sleep(2000);
+		save();
+	}
+}

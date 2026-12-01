@@ -59,14 +59,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.folded .body:not(:has(.params-pane)) { display: none; }
 /* Folded to its knobs, the knob grid reaches the panel's right edge, so its scrollbar is the panel's edge. */
 .panel.folded .body { padding-right: 0; }
-/* The third state of the fold arrow, and a folded Rack: a narrow slice with the name upright, as a folded card. */
-.panel.sliced, .panel.rack.folded { width: 28px; min-width: 0; overflow: hidden; }
-.panel.sliced > .body, .panel.rack.folded > .rack-main { display: none; }
-.panel.sliced > header, .panel.rack.folded > header { flex-direction: column; align-items: center; gap: 6px; height: 100%; min-height: 150px; padding: 4px 2px; border-bottom: 0; }
-.panel.sliced > header > :not(.fold):not(.name):not(.swatch),
-.panel.rack.folded > header > :not(.fold):not(.name):not(.swatch) { display: none; }
-.panel.sliced > header .name, .panel.rack.folded > header .name { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
-.panel.sliced .fold::before, .panel.rack.folded .fold::before { content: '\25B8'; }
+/* The third state of a firmware panel's fold arrow: a narrow slice with the name upright, as a folded card. */
+.panel.sliced { width: 28px; min-width: 0; overflow: hidden; }
+.panel.sliced > .body { display: none; }
+.panel.sliced > header { flex-direction: column; align-items: center; gap: 6px; height: 100%; min-height: 150px; padding: 4px 2px; border-bottom: 0; }
+.panel.sliced > header > :not(.fold):not(.name):not(.swatch) { display: none; }
+.panel.sliced > header .name { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.panel.sliced .fold::before { content: 'B8'; }
 
 /* Subtle active-LED glow in the device header */
 .activity-led {
@@ -272,9 +271,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Stacked, a Rack is as tall as its cards; the column scrolls. */
 .racks > .panel.rack { flex: none; }
 .racks > .panel.rack .rack-body { flex: none; }
-/* Folded, a Rack is a slice at the left of the column, so the panels to its right move left. It grows to the
-   column's height, as tall as a folded firmware panel beside it. */
-.racks > .panel.rack.folded { align-self: flex-start; flex: 1 0 auto; }
+/* Folded, a Rack is one row: its name, then its chain as code. A card folds the other way, to a slice. */
+.panel.rack.folded { min-width: 0; }
+.panel.rack.folded > .rack-main { display: none; }
+.panel.rack.folded > header { border-bottom: 0; }
+.panel.rack.folded > header > :not(.fold):not(.name):not(.swatch):not(.rack-chain) { display: none; }
+.rack-chain { display: none; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; color: var(--vscode-descriptionForeground); }
+.panel.rack.folded .rack-chain { display: block; }
+.chain-piece { cursor: pointer; border-radius: 3px; padding: 0 2px; }
+.chain-piece:hover, .chain-piece:focus-visible { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); outline: none; }
+.chain-piece.off { opacity: .5; text-decoration: line-through; }
+.chain-dot { padding: 0 1px; font-weight: 700; color: var(--track-color, var(--strdltn-solo)); }
+/* The device picked in the folded row, for a moment after the Rack opens. */
+.rack-card.found { outline: 2px solid var(--track-color, var(--vscode-focusBorder)); outline-offset: -2px; box-shadow: 0 0 10px var(--track-color, var(--vscode-focusBorder)); }
 .panel.rack { min-width: 260px; max-width: none; }
 .panel.rack.stale .rack-body { opacity: .55; }
 .rack-tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--vscode-descriptionForeground); }

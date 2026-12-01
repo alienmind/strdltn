@@ -1,6 +1,7 @@
 // The types of the Rack's model: the cards of a part as readRack (read.ts) builds them, and what the model takes in.
 import type { FunctionDoc } from '../catalog.ts';
 import type { FilterSpec } from '../filterCurve.ts';
+import type { ChainPiece } from './summary.ts';
 
 export type RackSection = 'pattern' | 'source' | 'audio' | 'send' | 'other';
 
@@ -105,6 +106,8 @@ export interface Rack {
 	label: string;
 	color?: string;
 	cards: RackCard[];
+	/** The part's chain as short pieces of code, in the order of the code: the row of a folded Rack. */
+	pieces: ChainPiece[];
 	/** The filter cards as one curve, when the part has a filter or a vowel. */
 	filter?: FilterSpec;
 	/** What `+ Add effect` offers: audio and send cards the part does not have, every pattern FX, then documented controls. */

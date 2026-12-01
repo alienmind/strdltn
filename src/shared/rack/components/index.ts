@@ -4,6 +4,7 @@
 // documented with the synonym `dist`, which Distort claims).
 import type { ComponentCard, RackComponentSpec, Signature } from '../types.ts';
 import { adsr } from './adsr.ts';
+import { begin } from './begin.ts';
 import { compressor } from './compressor.ts';
 import { delay } from './delay.ts';
 import { distort } from './distort.ts';
@@ -16,7 +17,7 @@ import { shape } from './shape.ts';
 import { tremolo } from './tremolo.ts';
 
 /** In superdough's order, which is also the order `+ Add effect` lists them in. */
-export const COMPONENTS: readonly RackComponentSpec[] = [adsr, lpf, shape, distort, tremolo, compressor, phaser, delay, room, duck, midi];
+export const COMPONENTS: readonly RackComponentSpec[] = [begin, adsr, lpf, shape, distort, tremolo, compressor, phaser, delay, room, duck, midi];
 
 export const COMPONENT_CARDS: readonly ComponentCard[] = COMPONENTS.flatMap((c) => c.cards);
 

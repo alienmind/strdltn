@@ -3,6 +3,7 @@
 // everything goes through the host. See "Devices" in doc/ARCHITECTURE.md.
 import type { FilterSlope } from './filterCurve.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
+import type { SampleRef } from './rack/sampler.ts';
 import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
 import type { IdleFirmware } from './idleFirmware.ts';
@@ -88,6 +89,8 @@ export interface RackView extends Rack {
 	/** The part's label says muted (`_$kick`) or soloed (`S$kick`): the M and S at the Rack's left. */
 	muted?: boolean;
 	solo?: boolean;
+	/** The sample file of a part with a Sampler card, for its waveform, or why there is none. */
+	sample?: SampleRef;
 }
 
 export interface RackMidi {

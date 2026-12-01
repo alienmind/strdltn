@@ -520,3 +520,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.idle .idle-part { font-weight: 600; }
 .panel.idle .idle-why { color: var(--vscode-descriptionForeground); }
 .rack-instrument > .panel.idle { width: 120px; }
+/* The Sampler device: the sample's waveform with its handles left of the knobs, as Simpler's display. */
+.sampler-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
+.sampler-box { width: 200px; align-self: stretch; flex: none; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.sampler-box .waveform-wrap { --wf-accent: var(--track-color, var(--strdltn-solo)); flex: 1; height: auto; min-height: 0; }
+.sampler-box.no-sample .waveform-wrap { opacity: .4; }
+.sampler-note { flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sampler-box.no-sample .sampler-note { white-space: normal; line-height: 1.2; }

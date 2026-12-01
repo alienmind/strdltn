@@ -860,7 +860,7 @@
 			"activitybar": [
 				{
 					"id": "strdltn",
-					"title": "[str]dltn",
+					"title": "strdltn",
 					"icon": "media/strdltn.svg"
 				}
 			],

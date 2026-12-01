@@ -132,8 +132,9 @@ Rules of our own, from the review of 0.7.0 (`doc/NEW_FEATURES.md` section 13, "R
   commits before you write. Commit only the files you changed, by name, and leave the
   uncommitted changes of another session alone.
 - **Strudel comes from upstream npm, pinned.** No fork, no submodule, no patches.
-- **Our name is [str]dltn Live[code], short `strdltn`.** The side bar and the docs say
-  [str]dltn Live[code]. Commands, settings and ids use `strdltn` (extension id
+- **Our name is [str]dltn Live[code], short `strdltn`.** The docs and the Marketplace name say
+  [str]dltn Live[code]. Every label inside VS Code (the side bar, the panel tabs, commands, settings) and every id use
+  `strdltn` (extension id
   `alienmind.strdltn`, publisher `alienmind` on the Marketplace). "Strudel" is only used for the language and for the
   upstream editor.
 - **This project and vstrudel must not collide.** The maintainer still runs vstrudel in

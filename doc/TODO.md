@@ -68,17 +68,20 @@ In this order:
    step: the row becomes a polymeter `{bd ~ bd ~ ~}%16`, so rows of different lengths make polyrhythms. Rate per row
    (`%8`, `%16`, `%32`); reverse in place; ping-pong, random and swing split the row out as its own pattern. As Ableton
    Live's per-lane Steps, Rate, Dir and Swing.
-4. **Publish on Open VSX too** (decided 2026-11-30), so Code - OSS, VSCodium and other editors without the Marketplace
+4. **Expand all and Collapse all per Rack** (asked 2026-12-01): two buttons in the header of each part's Rack lane in
+   Devices that open or fold every card of that lane at once, as the title bar's Collapse and Expand do for parts in the
+   code. Fold state is view state, not song data.
+5. **Publish on Open VSX too** (decided 2026-11-30), so Code - OSS, VSCodium and other editors without the Marketplace
    can install it: a namespace `alienmind` on open-vsx.org, an Open VSX token from the maintainer as a repository
    secret, and `ovsx publish` beside `vsce publish` in `ci.yml`.
-5. **A box in Devices for a firmware part that is not running** (decided 2026-11-30): a part that plays a firmware but
+6. **A box in Devices for a firmware part that is not running** (decided 2026-11-30): a part that plays a firmware but
    has no running copy yet (muted, soloed out, before its first note, or not reached by the arrangement) shows a box
    with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
    visible so the song's devices are all there; it starts no copy, so it costs no CPU ("Parts that have not played"
    under "Devices" in `doc/ARCHITECTURE.md`).
-6. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
+7. **Leftovers of 0.7.0, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
    measure.
-7. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
+8. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
    each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
    then `noUncheckedIndexedAccess` (599 type errors today).
 

@@ -28,7 +28,7 @@
 		gap: 8px;
 		align-items: center;
 		padding: 4px 10px;
-		border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 		background: var(--strdltn-surface-raised);
 	}
 	.bar .song { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -43,17 +43,17 @@
 		gap: 4px;
 		height: 22px;
 		padding: 0 7px;
-		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 		border-radius: 3px;
-		background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
+		background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
 		color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
 		font-size: 11px;
 		white-space: nowrap;
 	}
-	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
+	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-hover)); }
 	.tool.on, .tool.accent {
-		background: var(--vscode-button-background, #0e639c);
-		color: var(--vscode-button-foreground, #fff);
+		background: var(--vscode-button-background, var(--strdltn-button));
+		color: var(--vscode-button-foreground, var(--strdltn-on-accent));
 		border-color: transparent;
 	}
 	/* Buttons that read as one switch. */
@@ -74,12 +74,12 @@
 		font-size: 10px;
 		font-weight: 700;
 		border-radius: 3px;
-		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 		background: var(--strdltn-neutral-faint);
 		color: var(--vscode-descriptionForeground);
 		flex: none;
 	}
-	.badge:hover { border-color: var(--vscode-focusBorder, #3794ff); color: var(--vscode-foreground); }
+	.badge:hover { border-color: var(--vscode-focusBorder, var(--strdltn-blue)); color: var(--vscode-foreground); }
 	.badge.m.on { background: var(--strdltn-mute); color: var(--strdltn-on-mute); border-color: var(--strdltn-mute); }
 	.badge.s.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); border-color: var(--strdltn-solo); }
 
@@ -87,8 +87,8 @@
 
 	/* ---- Arrangement: headers on the left (DOM), ruler, lanes and overview on one canvas ---- */
 	.arrangement { flex: 1; min-height: 0; display: flex; outline: none; }
-	.heads { flex: none; width: var(--head); display: flex; flex-direction: column; border-right: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); }
-	.corner { flex: none; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); font-size: 10px; color: var(--vscode-descriptionForeground); display: flex; align-items: flex-end; padding: 0 8px 3px; }
+	.heads { flex: none; width: var(--head); display: flex; flex-direction: column; border-right: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); background: var(--strdltn-surface-raised); }
+	.corner { flex: none; border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); font-size: 10px; color: var(--vscode-descriptionForeground); display: flex; align-items: flex-end; padding: 0 8px 3px; }
 	.head-list { flex: 1; min-height: 0; overflow: hidden; position: relative; }
 	.head-inner { position: absolute; left: 0; right: 0; top: 0; }
 	.head {
@@ -98,7 +98,7 @@
 		height: var(--lane);
 		padding: 0 6px 0 7px;
 		border-left: 3px solid var(--track-color, var(--vscode-descriptionForeground));
-		border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 	}
 	.head.muted .name { opacity: .42; }
 	.head .name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -113,12 +113,12 @@
 	.probe-bar { color: color-mix(in srgb, var(--vscode-foreground) 22%, transparent); }
 	.probe-beat { color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
 	.probe-shade { color: color-mix(in srgb, var(--vscode-foreground) 3%, transparent); }
-	.probe-section { color: var(--vscode-badge-background, #4d4d4d); }
-	.probe-section-fg { color: var(--vscode-badge-foreground, #fff); }
+	.probe-section { color: var(--vscode-badge-background, var(--strdltn-badge)); }
+	.probe-section-fg { color: var(--vscode-badge-foreground, var(--strdltn-on-accent)); }
 	.probe-play { color: var(--strdltn-play); }
 	.probe-warn { color: var(--strdltn-warn); }
-	.probe-focus { color: var(--vscode-focusBorder, #3794ff); }
-	.probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+	.probe-focus { color: var(--vscode-focusBorder, var(--strdltn-blue)); }
+	.probe-border { color: var(--vscode-panel-border, var(--strdltn-neutral-soft)); }
 
 	/* ---- Session grid: DOM, so slots take focus ---- */
 	.session { flex: 1; min-height: 0; overflow: auto; outline: none; }
@@ -160,20 +160,20 @@
 		text-overflow: ellipsis;
 		text-align: left;
 	}
-	.slot.filled { background: color-mix(in srgb, var(--track-color, #888) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
+	.slot.filled { background: color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 55%, var(--strdltn-surface-raised)); color: var(--slot-text, var(--strdltn-on-accent)); }
 	.slot.filled.muted { opacity: .42; }
 	/* The one cell of a part made by code: read-only, so striped like its clips in the timeline, with a lock for the play mark. */
 	.slot.filled.code {
 		background:
-			repeating-linear-gradient(135deg, color-mix(in srgb, var(--track-color, #888) 45%, transparent) 0 1px, transparent 1px 6px),
-			color-mix(in srgb, var(--track-color, #888) 22%, var(--strdltn-surface-raised));
+			repeating-linear-gradient(135deg, color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 45%, transparent) 0 1px, transparent 1px 6px),
+			color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 22%, var(--strdltn-surface-raised));
 		color: var(--vscode-foreground);
 	}
 	.slot.code .tri { height: 9px; clip-path: path(evenodd, 'M1.5 4V2.5a2.5 2.5 0 0 1 5 0V4H8v5H0V4zM3 4h2V2.5a1 1 0 0 0-2 0z'); }
 	.slot:not(.filled)::before { content: ''; margin: 0 auto; width: 8px; height: 8px; background: currentColor; opacity: .35; border-radius: 1px; }
 	.slot .tri { flex: none; width: 8px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: .85; }
-	.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, #3794ff); }
-	.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, #3794ff); }
+	.slot:hover, .scene:hover { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, var(--strdltn-blue)); }
+	.slot:focus-visible, .scene:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder, var(--strdltn-blue)); }
 	.slot.playing { filter: brightness(1.15); }
 	.slot.playing .tri { background: var(--strdltn-play); opacity: 1; }
 	.slot .progress { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--strdltn-play); }
@@ -196,7 +196,7 @@
 		white-space: nowrap;
 		overflow: hidden;
 	}
-	.scene .tri { flex: none; width: 9px; height: 11px; background: var(--vscode-badge-background, #4d4d4d); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+	.scene .tri { flex: none; width: 9px; height: 11px; background: var(--vscode-badge-background, var(--strdltn-badge)); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 	.scene .num { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
 	.scene .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	.scene .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
@@ -222,14 +222,14 @@
 		height: 10px;
 		flex: none;
 		border-radius: 50%;
-		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 		background: var(--strdltn-neutral-medium);
 	}
 	.head.auto .led.on { background: var(--strdltn-rec); border-color: var(--strdltn-rec); box-shadow: 0 0 4px var(--strdltn-rec); }
 	.tool.lit { color: var(--strdltn-mute); border-color: var(--strdltn-mute); background: color-mix(in srgb, var(--strdltn-mute) 20%, transparent); }
 	.tool.armed { color: var(--strdltn-rec); border-color: var(--strdltn-rec); }
 	.probe-rec { color: var(--strdltn-rec); }
-	.probe-editor { color: var(--vscode-editor-background, #1e1e1e); }
+	.probe-editor { color: var(--vscode-editor-background, var(--strdltn-editor)); }
 }
 
 @keyframes arrangement-blink { 50% { opacity: .25; } }

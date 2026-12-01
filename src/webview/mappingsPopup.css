@@ -1,7 +1,7 @@
 /* The MIDI mappings popup over the song's main view. Colors are VS Code's and our tokens. */
 @import '../shared/tokens.css';
 
-.mappings-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 48px; background: rgba(0, 0, 0, .35); }
+.mappings-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 48px; background: var(--strdltn-shade); }
 .mappings-box {
 	max-width: min(760px, calc(100vw - 32px));
 	max-height: calc(100vh - 96px);
@@ -11,7 +11,7 @@
 	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-medium));
 	background: var(--vscode-editorWidget-background, var(--strdltn-surface-raised));
 	color: var(--vscode-foreground);
-	box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+	box-shadow: 0 6px 24px var(--strdltn-shade-strong);
 	font: 12px var(--vscode-font-family, sans-serif);
 }
 .mappings-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }

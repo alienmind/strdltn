@@ -1,36 +1,87 @@
-/* Shared semantic tokens and numeric typography across Browser, Mixer, Devices, and Stage. */
+/* Shared semantic tokens and numeric typography across Browser, Mixer, Devices, and Stage. The only place of the
+   views' CSS with color literals: a view names a token, or a track color from src/shared/colors.ts. */
 :root {
+	/* The palette. Where VS Code has a theme color for the role, a view names it first and the palette color is its
+	   fallback: var(--vscode-focusBorder, var(--strdltn-blue)). */
+	--strdltn-white: #ffffff;
+	--strdltn-light: #f0f0f0;
+	--strdltn-grey: #888888;
+	--strdltn-grey-dark: #444444;
+	--strdltn-blue: #3794ff;
+	--strdltn-blue-deep: #2563eb;
+	--strdltn-red: #f14c4c;
+	--strdltn-green: #89d185;
+	--strdltn-green-bright: #3fb950;
+	--strdltn-green-deep: #2ea043;
+	--strdltn-yellow: #cca700;
+	--strdltn-amber: #e5a00d;
+	--strdltn-orange: #d18616;
+	--strdltn-purple: #b180d7;
+	--strdltn-violet: #a855f7;
+	--strdltn-cyan: #39c5cf;
+	/* VS Code's default dark theme: the fallbacks of its editor, widget, button and badge colors. */
+	--strdltn-editor: #1e1e1e;
+	--strdltn-widget: #252526;
+	--strdltn-button: #0e639c;
+	--strdltn-button-hover: #1177bb;
+	--strdltn-button-secondary: #3a3d41;
+	--strdltn-badge: #4d4d4d;
+	/* A firmware's screen, the bezel around it, and a dark label over a picture or a cable. */
+	--strdltn-screen: #000000;
+	--strdltn-bezel-top: #1b1d22;
+	--strdltn-bezel-bottom: #101114;
+	--strdltn-overlay: rgba(18, 20, 24, 0.85);
+	/* A level meter's peak hold past 0 dB. */
+	--strdltn-over: #f0a23a;
 	/* A sample's waveform (src/ui/waveform.css): its begin and end handles, the loop, the bars outside the part that plays. */
-	--strdltn-trim: #e5a00d;
+	--strdltn-trim: var(--strdltn-amber);
 	--strdltn-trim-hot: #ffd166;
-	--strdltn-loop: #39c5cf;
+	--strdltn-loop: var(--strdltn-cyan);
 	--strdltn-wave-dim: rgba(140, 150, 165, 0.38);
 	--strdltn-wave-shade: rgba(0, 0, 0, 0.36);
-	--strdltn-play: var(--vscode-charts-green, #3fb950);
-	--strdltn-rec: var(--vscode-charts-red, #f14c4c);
-	--strdltn-warn: var(--vscode-editorWarning-foreground, #cca700);
-	--strdltn-mute: #e5a00d;
-	--strdltn-solo: var(--vscode-charts-blue, #3794ff);
-	--strdltn-sidechain: var(--vscode-charts-orange, #d18616);
-	--strdltn-midi: var(--vscode-charts-purple, #b180d7);
-	--strdltn-surface-raised: color-mix(in srgb, var(--vscode-editor-foreground, #ffffff) 4%, var(--vscode-sideBar-background, rgba(128, 128, 128, 0.08)));
-	--strdltn-surface-recessed: color-mix(in srgb, #000000 32%, var(--vscode-editor-background, #1e1e1e));
+	--strdltn-play: var(--vscode-charts-green, var(--strdltn-green-bright));
+	--strdltn-rec: var(--vscode-charts-red, var(--strdltn-red));
+	--strdltn-warn: var(--vscode-editorWarning-foreground, var(--strdltn-yellow));
+	--strdltn-mute: var(--strdltn-amber);
+	--strdltn-solo: var(--vscode-charts-blue, var(--strdltn-blue));
+	--strdltn-sidechain: var(--vscode-charts-orange, var(--strdltn-orange));
+	--strdltn-midi: var(--vscode-charts-purple, var(--strdltn-purple));
+	--strdltn-surface-raised: color-mix(in srgb, var(--vscode-editor-foreground, var(--strdltn-white)) 4%, var(--vscode-sideBar-background, rgba(128, 128, 128, 0.08)));
+	--strdltn-surface-recessed: color-mix(in srgb, #000000 32%, var(--vscode-editor-background, var(--strdltn-editor)));
 	/* Neutral grey that reads on dark and light themes alike, by strength: fills, lines, hover, borders, dim marks. */
+	--strdltn-neutral-ghost: rgba(128, 128, 128, 0.06);
 	--strdltn-neutral-faint: rgba(128, 128, 128, 0.12);
+	--strdltn-neutral-subtle: rgba(128, 128, 128, 0.16);
+	--strdltn-neutral-line: rgba(128, 128, 128, 0.22);
 	--strdltn-neutral-soft: rgba(128, 128, 128, 0.25);
 	--strdltn-neutral-hover: rgba(128, 128, 128, 0.3);
 	--strdltn-neutral-medium: rgba(128, 128, 128, 0.35);
+	--strdltn-neutral-bold: rgba(128, 128, 128, 0.45);
 	--strdltn-neutral-strong: rgba(128, 128, 128, 0.5);
+	--strdltn-neutral-heavy: rgba(128, 128, 128, 0.6);
+	/* Black by strength: shadows, scrims, the dark half of a bevel. */
+	--strdltn-shade-faint: rgba(0, 0, 0, 0.18);
+	--strdltn-shade-light: rgba(0, 0, 0, 0.28);
+	--strdltn-shade: rgba(0, 0, 0, 0.35);
+	--strdltn-shade-strong: rgba(0, 0, 0, 0.45);
+	--strdltn-shade-deep: rgba(0, 0, 0, 0.6);
+	--strdltn-shade-heavy: rgba(0, 0, 0, 0.72);
+	--strdltn-shade-max: rgba(0, 0, 0, 0.85);
+	/* White by strength: the light half of a bevel, a glint on a dark key. */
+	--strdltn-highlight-faint: rgba(255, 255, 255, 0.06);
+	--strdltn-highlight: rgba(255, 255, 255, 0.08);
+	--strdltn-highlight-strong: rgba(255, 255, 255, 0.18);
 	/* A recessed well (a card, a canvas) and a deeper one. */
-	--strdltn-inset: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+	--strdltn-inset: inset 0 1px 2px var(--strdltn-shade);
 	--strdltn-inset-deep: inset 0 1px 2px rgba(0, 0, 0, 0.55);
 	--strdltn-raised-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-	/* Text on a filled accent (a track color, Rec, Solo) and on the amber of Mute. */
-	--strdltn-on-accent: #ffffff;
+	/* Text on a filled accent (a track color, Rec, Solo), on the amber of Mute, and on a bright badge. */
+	--strdltn-on-accent: var(--strdltn-white);
 	--strdltn-on-mute: #111111;
+	--strdltn-on-bright: #000000;
 	/* The filter curve's high-pass and band-pass nodes: the palette's cyan and amber (src/shared/colors.ts). */
-	--strdltn-hpf: #39c5cf;
-	--strdltn-bpf: #e5a00d;
+	--strdltn-hpf: var(--strdltn-cyan);
+	--strdltn-bpf: var(--strdltn-amber);
 }
 
 .tabular,

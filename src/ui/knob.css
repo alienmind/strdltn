@@ -1,4 +1,5 @@
 /* The rotary knob of src/ui/knob.ts, the same in every view. A view may size it or tint it with --track-color. */
+@import '../shared/tokens.css';
 .knob-cell {
 	display: flex;
 	flex-direction: column;
@@ -12,7 +13,7 @@
 }
 .knob-cell:not(.disabled):hover,
 .knob-cell.dragging {
-	background: rgba(128, 128, 128, 0.12);
+	background: var(--strdltn-neutral-faint);
 }
 .knob-cell:focus-visible {
 	box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
@@ -31,26 +32,26 @@
 }
 .knob-track {
 	fill: none;
-	stroke: rgba(128, 128, 128, 0.24);
+	stroke: var(--strdltn-neutral-line);
 	stroke-width: 3.2;
 	stroke-linecap: round;
 }
 .knob-arc {
 	fill: none;
-	stroke: var(--track-color, var(--vscode-focusBorder, #3794ff));
+	stroke: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 	stroke-width: 3.4;
 	stroke-linecap: round;
 }
 .knob-cap {
-	fill: var(--vscode-editor-background, #1e1e1e);
-	stroke: rgba(128, 128, 128, 0.42);
+	fill: var(--vscode-editor-background, var(--strdltn-editor));
+	stroke: var(--strdltn-neutral-bold);
 	stroke-width: 1.2;
 }
 .knob-cell.dragging .knob-cap {
-	stroke: var(--track-color, var(--vscode-focusBorder, #3794ff));
+	stroke: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 }
 .knob-needle {
-	stroke: var(--vscode-foreground, #e5e5e5);
+	stroke: var(--vscode-foreground, var(--strdltn-light));
 	stroke-width: 2;
 	stroke-linecap: round;
 }

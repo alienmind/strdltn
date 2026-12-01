@@ -37,3 +37,21 @@ export function drumBase(sound: string): string {
 	const base = sound.split(':')[0].toLowerCase();
 	return base.split('_').pop() ?? base;
 }
+
+/** The notes a drum part's pads were mapped to, by sound: `// @pads bd=36 sd=38` above the part (src/shared/padMap.ts). */
+export type PadMap = Record<string, number>;
+
+/**
+ * The MIDI note that plays each sound as a pad: its own in `pads` (by the sound, then its drum word), else its General
+ * MIDI drum, unless `pads` gave that note to another sound. Undefined: no note plays it. Recording, live play and the
+ * pads' labels all read the notes here, so a pad plays what it says.
+ */
+export function padNotes(sounds: string[], pads: PadMap = {}): (number | undefined)[] {
+	const taken = new Set(Object.values(pads));
+	return sounds.map((sound) => {
+		const own = pads[sound] ?? pads[drumBase(sound)];
+		if (own !== undefined) return own;
+		const gm = GM_DRUMS[drumBase(sound)];
+		return gm !== undefined && !taken.has(gm) ? gm : undefined;
+	});
+}

@@ -39,6 +39,7 @@ import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
+import { SongBar } from './songBar';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
 
@@ -408,6 +409,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		effects: StateEffect.appendConfig.of(
 			EditorView.updateListener.of((update) => {
 				if (!update.docChanged) return;
+				songBar.changed();
 				mapSliders(update.changes);
 				listenIfTheCodeHasKnobs();
 				for (const transaction of update.transactions) {
@@ -417,6 +419,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}),
 		),
 	});
+	songBar.read();
 	// The Rack of the Devices view follows the part under the cursor. Sent once the cursor rests, not on every key.
 	let caretTimer: ReturnType<typeof setTimeout> | undefined;
 	let caretSent = '';
@@ -2032,6 +2035,14 @@ function viewport(): Viewport {
 	return songViewport;
 }
 initLimiter(() => renderingNow);
+
+/** The sections of the song over the code, with the playhead; a click seeks. */
+const songBar = new SongBar({
+	code: () => mirror?.code ?? '',
+	now: () => (mirror?.repl?.scheduler?.started ? Number(mirror.repl.scheduler.now()) : undefined),
+	seek: (cycle) => seekCycle(cycle),
+});
+document.body.insertBefore(songBar.root, document.getElementById('editor'));
 
 /** One recorder for Record and for the test hook: both tap the same output. */
 const takes = recorder();

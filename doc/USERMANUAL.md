@@ -167,6 +167,8 @@ Both edit the same file; pick the one that suits the moment.
 - **Sliders in the code.** `slider(0.5, 0, 1)` becomes a small slider inside the line. Drag
   it while the song plays: the sound changes at once, and the number in the code follows
   when you let go. The arguments are the value, the lowest and the highest.
+- **Song bar.** Over the code, a song with sections (`arrange(...)`, or `// @length`) shows them as a bar, each as
+  wide as its bars, with the playhead and the section playing lit. A click jumps there while it plays.
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
 - **Hydra.** `await initHydra()` draws [Hydra](https://hydra.ojack.xyz) visuals behind the
   code, driven by your pattern.
@@ -282,7 +284,6 @@ The **Controls** pane at the top of the Browser holds:
 | MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). Click MIDI MAP again, or press Escape, to end |
 | MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
 | REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
-| Song bar | The length of the song (from `// @length` or `arrange(...)`), with its sections. A click jumps there while it plays |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
 | Colors, Built-in and Filter | Seven color filter dots, the Built-in / Not built-in / All switch, and the Filter button. The tags you picked show as pills under them |

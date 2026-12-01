@@ -205,7 +205,7 @@ exports.list = [
 				},
 				async () => {
 					await libraryHome(ctx);
-					await hover({ css: '.arrange-bar' });
+					await hover({ css: '.song-bar' });
 					await sleep(600);
 					await click(panelTab('Devices'));
 					await zoom({ region: 'panel' }, 0);

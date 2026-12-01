@@ -1,0 +1,57 @@
+/* The song bar at the top of the Strudel editor: stays in view while the code scrolls, and goes with the code (the
+   Arrangement, the Session and the stage hide the code). */
+@import '../shared/tokens.css';
+
+.song-bar {
+	position: sticky;
+	top: 0;
+	z-index: 6;
+	display: block;
+	height: 22px;
+	margin: 0 0 4px;
+	overflow: hidden;
+	background: var(--strdltn-surface-recessed);
+	border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
+	cursor: pointer;
+	font-family: var(--vscode-font-family, sans-serif);
+}
+.song-bar[hidden],
+body.stage .song-bar,
+body:has(#editor[hidden]) .song-bar { display: none; }
+
+.song-bar-progress {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 0%;
+	background: color-mix(in srgb, var(--strdltn-play) 22%, transparent);
+	border-right: 2px solid var(--strdltn-play);
+	pointer-events: none;
+}
+
+.song-bar-sections {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	height: 100%;
+}
+
+/* A block, not a flex box: text-overflow does not reach the text of a flex container. */
+.song-bar-seg {
+	display: block;
+	min-width: 0;
+	padding: 0 6px;
+	line-height: 22px;
+	text-align: center;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .03em;
+	color: var(--vscode-descriptionForeground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.song-bar-seg + .song-bar-seg { border-left: 1px solid var(--strdltn-neutral-soft); }
+.song-bar-seg:hover { color: var(--vscode-foreground); background: var(--strdltn-neutral-faint); }
+.song-bar-seg.now { color: var(--vscode-foreground); }

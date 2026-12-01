@@ -18,6 +18,7 @@ import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { placeAt } from '../ui/popover.ts';
 import '../ui/callout.ts';
+import { describeSearch, iconOf, isSavedSearch, variationLabel } from '../shared/rowText.ts';
 
 const vscode = vscodeApi<FromBrowser>();
 const post = (message: FromBrowser) => vscode.postMessage(message);
@@ -593,8 +594,8 @@ function drawNav(): void {
 			: [
 					section('collections', 'Collections', (body) => {
 						for (const saved of user.searches) {
-							const row = body.appendChild(navRow('save', saved.name, undefined, isSaved(saved)));
-							row.title = describeSearch(saved);
+							const row = body.appendChild(navRow('save', saved.name, undefined, isSavedSearch(saved, filter)));
+							row.title = describeSearch(saved, user.colorNames);
 							row.addEventListener('click', () => applySearch(saved));
 							row.addEventListener('contextmenu', (event) => {
 								event.preventDefault();
@@ -1046,16 +1047,6 @@ function drawRow(row: Row, index: number): HTMLElement {
  * `bd:3` under the bank `akaixr10`, not `akaixr10_bd:3`: the heading already names the
  * bank, as the row of the sound does. Play, insert and copy still use the full name.
  */
-function variationLabel(item: CatalogItem, index: number): string {
-	return `${item.label}:${item.variations?.[index] ?? index}`;
-}
-
-function iconOf(item: CatalogItem): string {
-	if (item.kind === 'render') return 'render';
-	if (item.kind !== 'sound') return item.kind;
-	return CATEGORIES.find((c) => c.id === item.category)?.icon ?? 'sample';
-}
-
 /** Tells the host a drag ended, and whether it was let go outside this page (the drop relay). */
 function dragEnded(event: DragEvent): void {
 	// Where it was let go, not the drop effect: a release on a target that cannot take drops and
@@ -1563,14 +1554,6 @@ function renameColor(color: number): void {
 	openDialog(`Rename the color "${user.colorNames[color - 1]}"`, (into) => (input = textField(into, user.colorNames[color - 1], 'Name')), 'Rename', () =>
 		post({ type: 'renameColor', color, name: input.value }),
 	);
-}
-
-function describeSearch(search: SavedSearch): string {
-	return [search.query && `"${search.query}"`, search.category !== 'all' && search.category, search.color && user.colorNames[search.color - 1], ...search.chips].filter(Boolean).join(', ');
-}
-
-function isSaved(search: SavedSearch): boolean {
-	return search.query === filter.query && search.category === filter.category && search.color === filter.color && search.place === filter.place && search.builtin === filter.builtin && search.chips.join() === filter.chips.join();
 }
 
 function applySearch(saved: SavedSearch): void {

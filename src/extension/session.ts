@@ -33,6 +33,8 @@ export interface SessionHost {
 	onScopes?(document: vscode.TextDocument, scopes: ScopeFrame[]): void;
 	/** MIDI learn for a slider of the song, by where its number starts. */
 	onKnobLearn?(document: vscode.TextDocument, from: number | undefined, toggle?: boolean): Promise<void>;
+	/** Remove of the MIDI mappings popup: the row names its slider by CC and line, found again in the text as it is now. */
+	onMappingRemove?(session: Session, cc: number, line: number): Promise<void>;
 	/** M or S line action clicked in the code editor gutter. */
 	onToggleChain?(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
 	/** The clip button of a part in the gutter: open its piano roll or step sequencer; `cursor` of the page picks the clip. */
@@ -502,6 +504,9 @@ export class Session {
 				break;
 			case 'knobLearnAt':
 				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);
+				break;
+			case 'mappingRemove':
+				void this.host.onMappingRemove?.(this, message.cc, message.line);
 				break;
 			case 'toggleChain':
 				void this.host.onToggleChain?.(this.document, message.chain, message.button);

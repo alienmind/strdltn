@@ -64,12 +64,12 @@
     {
       "id": "04-browser",
       "title": "The Browser",
-      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. LIM is a limiter on the master. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Faders view as a new part.",
+      "voice": "The Browser starts with the transport: play, stop, record and render, where you are in the song, and the tempo. Tap the BPM to set it. MAP maps the knobs of the Devices view to your MIDI controller. The Library has every sound Strudel knows, plus your own samples, the synths, your MIDI devices, songs and snippets. Click a sound to hear it. While a song plays, the preview comes in on the beat. Search looks everywhere, and back and forward work like in a web browser. The Filter narrows the list by tags: the kind of sound, the maker, the synth type. Colors work as collections. Click a color to see only those sounds. Samples show their waveform. Trim one, listen, and drag just that part in. Anything can be dragged into the song as a new line, or onto the Faders view as a new part.",
       "screen": "The Browser in the side bar: Controls, Library, previews, search, Filter popup, colors, a trimmed sample dragged into the song, a drum dragged into the song, a synth dragged onto the Faders view.",
       "steps": [
         "Hover play, stop, record and render; hover the bar and beat counter.",
         "Tap BPM four times in time (the tempo shown changes); set it back to 133.",
-        "Hover LIM. Click a point of the song bar: playback jumps there.",
+        "Hover MAP. Click a point of the song bar: playback jumps there.",
         "In the Library, open Drums > RolandTR909. Click bd, sd, hh: they preview on the beat.",
         "Type 909 bd in the search: Results. Click back, then forward.",
         "Click Filter; pick Kick, Ctrl+click Roland; close with Escape: two tag pills under the colors.",

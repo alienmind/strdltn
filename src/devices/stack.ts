@@ -12,6 +12,8 @@ export class RackStack {
 	/** The Racks whose page can be seen, by chain: the spectrum is on while one is. */
 	private readonly wanting = new Set<number>();
 	private spectrumOn = false;
+	/** MIDI map mode, for every Rack at once: the host says, Escape ends it. */
+	private mapping = false;
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
@@ -19,6 +21,7 @@ export class RackStack {
 		private readonly folds: CardFolds,
 	) {
 		this.root.hidden = true;
+		document.addEventListener('keydown', (event) => event.key === 'Escape' && this.mapping && this.post({ type: 'rackMapMode', on: false }));
 	}
 
 	shown(): boolean {
@@ -57,6 +60,11 @@ export class RackStack {
 		this.panels.get(chain)?.spectrum(bins, wave);
 	}
 
+	setMapping(on: boolean): void {
+		this.mapping = on;
+		for (const panel of this.panels.values()) panel.setMapping(on);
+	}
+
 	/** A slider moved somewhere else: every Rack with a knob on it follows. */
 	live(slider: number, value: number): void {
 		for (const panel of this.panels.values()) panel.live(slider, value);
@@ -76,6 +84,7 @@ export class RackStack {
 	private add(chain: number): RackPanel {
 		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds);
 		this.panels.set(chain, panel);
+		panel.setMapping(this.mapping);
 		return panel;
 	}
 

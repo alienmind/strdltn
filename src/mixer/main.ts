@@ -18,6 +18,7 @@ import { type CableSpec, CableLayer } from './cables.ts';
 import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
 import { post, vscode } from './dom.ts';
+import { MASTER, masterStrip } from './master.ts';
 import { MacroBar, openLfo } from './perform.ts';
 
 interface Saved {
@@ -110,6 +111,8 @@ let learningFrom: number | undefined;
 /** Knobs that wait for pickup: where they are, in slider units, by where the slider's number starts. */
 const ghosts = new Map<number, number>();
 let model: MixerModel | undefined;
+/** The speaker guard, drawn on the Master strip. */
+let limiter = false;
 let error: string | undefined;
 /** The LFOs of the song, sent with the model: a chip each on its part's strip. */
 let lfos: LfoInCode[] = [];
@@ -156,6 +159,10 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			break;
 		case 'playing':
 			if (!message.on) clearScopes();
+			break;
+		case 'limiter':
+			limiter = message.on;
+			draw();
 			break;
 		case 'title':
 			if (message.action === 'mappings') showMappings(true);
@@ -305,7 +312,7 @@ function draw(): void {
 	// The empty label rows under a meter are there to line it up with the sliders of an unfolded strip.
 	// With every strip folded nothing needs lining up, and the rows only took height from the meters.
 	strips.classList.toggle('any-open', !!model?.chains.some((chain) => unfolded.has(chain.name)) || unfolded.has(MASTER));
-	strips.appendChild(masterStrip(model));
+	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold, fader, addMeter }));
 	if (!model) {
 		strips.appendChild(el('div', 'empty', song ? '' : 'Open a .strudel file to see its chains here.'));
 		cables.set([]);
@@ -1023,39 +1030,11 @@ function peakHold(key: string): HTMLElement {
 	return hold;
 }
 
-/** The whole mix, as Live's Master track: its meter and peak, no fader. */
-/**
- * The Master strip, first and always there: the whole mix as
- * Live's Master track, its meter and peak. The global sliders (in setcps(), or used by no
- * chain) are its inner sliders, folded and unfolded as a chain's own. Dim when no song is
- * shown.
- */
-const MASTER = '@master';
-function masterStrip(m: MixerModel | undefined): HTMLElement {
-	const globals = m?.global ?? [];
-	const open = unfolded.has(MASTER) && globals.length > 0;
-	const strip = el('section', `strip master${open ? ' open' : ''}${m ? '' : ' disabled'}`);
-	strip.appendChild(el('span', 'color-bar'));
-	const head = strip.appendChild(el('header'));
-	const fold = head.appendChild(el('button', 'fold', open ? '\u25be' : '\u25b8'));
-	fold.disabled = !globals.length;
-	fold.title = !globals.length ? 'No global sliders: none in setcps() and none unused' : open ? 'Fold: only the meter' : `Unfold: the ${globals.length} global sliders (in setcps(), or used by no chain)`;
-	fold.addEventListener('click', () => {
-		if (open) unfolded.delete(MASTER);
-		else unfolded.add(MASTER);
-		keep();
-		draw();
-	});
-	head.appendChild(el('span', 'name', 'Master')).title = 'The whole mix, as it goes to the speakers';
-	const faders = strip.appendChild(el('div', 'body')).appendChild(el('div', 'faders'));
-	const box = faders.appendChild(el('div', 'fader'));
-	addMeter(box, 'master');
-	box.appendChild(el('span', 'label', 'out'));
-	for (const name of ['detail', 'value']) box.appendChild(el('span', `${name} blank`));
-	box.appendChild(el('span', 'knob blank'));
-	if (open) for (const index of globals) faders.appendChild(fader(m!.sliders[index]));
-	strip.appendChild(el('footer'));
-	return strip;
+function toggleFold(): void {
+	if (unfolded.has(MASTER)) unfolded.delete(MASTER);
+	else unfolded.add(MASTER);
+	keep();
+	draw();
 }
 
 function drawMeters(): void {
@@ -1193,8 +1172,8 @@ function drawGhost(from: number): void {
 	}
 }
 
-// Last, after every constant of this file exists: the first draw reaches them (MASTER,
-// meterResize). Called from the top, it threw and the page drew no strip at all (once
+// Last, after every constant of this file exists: the first draw reaches them
+// (meterResize). Called from the top, it threw and the page drew no strip at all (once
 // the Master strip was drawn before any song).
 post({ type: 'ready' });
 draw();

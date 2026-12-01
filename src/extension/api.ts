@@ -75,7 +75,7 @@ export interface StrdltnApi {
 	editorMessage(uri: vscode.Uri, message: FromWebview): Promise<boolean>;
 	/** Hands a message to the Mixer's host as if its page had sent it. */
 	mixerMessage(message: FromMixer): void;
-	/** What Music Controls were sent last: tempo, clock, sections, limiter. */
+	/** What Music Controls were sent last: tempo, clock, sections, MIDI map mode. */
 	controls(): ControlsState | undefined;
 	/** The Welcome tab's auto-open state. */
 	welcome(): { dismissed: boolean; shown: boolean; wouldAutoShow: boolean };

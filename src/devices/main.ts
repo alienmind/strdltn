@@ -149,7 +149,8 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		racksShown = page.only ? 0 : message.racks.length;
 		rack.set(page.only ? [] : message.racks, page.only ? 0 : message.more);
 		empty.hidden = message.racks.length > 0 || devices.length > 0;
-	} else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
+	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
+	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
 	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
 });
 

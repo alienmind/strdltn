@@ -275,7 +275,7 @@ The **Controls** pane at the top of the Browser holds:
 | Render (arrow down) | Renders the whole song to a file (section 9) |
 | Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
 | BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
-| LIM | A speaker guard: a limiter on what this machine plays, so the mix cannot clip at the speakers. It is not part of the song: strudel.cc, Record and Render do not hear it |
+| MAP | MIDI map mode for the Racks of the Devices view: click a knob in any Rack, then move a knob of your MIDI controller (section 6). Click MAP again, or press Escape in Devices, to end |
 | Song bar | The length of the song (from `// @length` or `arrange(...)`), with its sections. A click jumps there while it plays |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
@@ -391,6 +391,8 @@ The Faders view reads your code. It never needs the song to play.
   faders move together, because they are one slider: the fader says "shared:" and the
   other strip's name. Give each chain its own constant to set them apart.
 - **The Master strip.** Always first. Its meter is the whole mix as it reaches the speakers.
+  **LIM** under it is a speaker guard: a limiter on what this machine plays, so the mix cannot
+  clip at the speakers. It is not part of the song: strudel.cc, Record and Render do not hear it.
   Its inner sliders are the **global** sliders: a slider inside `setcps()`, or inside a line
   such as `all(x => x.djf(DJ))` that acts on the whole song, or a slider nothing uses at
   all. A slider nothing uses is dimmed and says "not used": it changes nothing until a chain

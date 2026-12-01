@@ -47,6 +47,7 @@ import { drumMachinesWith } from '../shared/generator';
 import { createApi, type StrdltnApi } from './api';
 import { identityOf, registerDiagnostics } from './diagnostics';
 import { registerMixerTitle } from './mixerTitle';
+import { Switch } from '../shared/switch';
 
 export type { StrdltnApi };
 
@@ -68,10 +69,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const songs = new SongList();
 	context.subscriptions.push(songs);
 	const firmwareStore = new FirmwareStore(output);
+	const mapMode = new Switch(false);
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
 		playing: () => [...sessions].some((s) => s.started),
-		control: (message) => mixer.control(message),
+		control: (message) => (message.type === 'midiMap' ? mapMode.set(message.on) : mixer.control(message)),
 		insert: (text, bare, argument, bank) => insertText(text, bare, argument, bank),
 		insertFirmware: (text, bare, url) => insertFirmware(text, bare, url),
 		insertHardware: (id) => insertHardware(id),
@@ -175,12 +177,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const knobs = new KnobLearn(midi, output, evaluateIfPlaying, toggleChain);
 	context.subscriptions.push(knobs);
 	const LIMITER_KEY = 'strdltn.masterLimiter';
-	let limiterOn = context.globalState.get<boolean>(LIMITER_KEY, false);
-	const setMasterLimiter = (on: boolean) => {
-		limiterOn = on;
-		void context.globalState.update(LIMITER_KEY, on);
-		for (const session of sessions) session.setLimiter(on);
-	};
+	const limiter = new Switch(context.globalState.get<boolean>(LIMITER_KEY, false), (on) => void context.globalState.update(LIMITER_KEY, on));
+	limiter.onChange((on) => sessions.forEach((session) => session.setLimiter(on)));
 
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	const automation = new Automation(context, output, { evaluate: evaluateIfPlaying });
@@ -210,8 +208,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return { recording: of.some((s) => s.recording), rendering: of.some((s) => s.rendering) };
 		},
 		controls: (state) => browser.setControls(state),
-		setLimiter: setMasterLimiter,
-		limiterEnabled: () => limiterOn,
+		limiter,
+		mapMode,
 		hasError: (document) => [...sessions].some((s) => s.document === document && !!s.error),
 		seek: (document, cycle) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);
@@ -242,6 +240,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		openClip: (document, chain) => void clipOpener.open(document, chain),
 		preview: (name) => previewSound(name, 0),
 		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
+		mapMode,
 		captureCC: () => midi.captureCC(10_000),
 		signatures: () => browser.functionDocs(),
 		playingClip: (document, chain) => clips.playingClip(document, chain),
@@ -411,7 +410,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		activityWanted: () => arrangementOpen,
 		onJump: (document, jump) => arrangement.setJump(document, jump),
 		onClipLaunches: (document, launches) => arrangement.setClipLaunches(document, launches),
-		limiterEnabled: () => limiterOn,
+		limiterEnabled: () => limiter.on,
 		onSliderLive: (document, from, value) => {
 			rack.sliderLive(document, from, value);
 			mixer.sliderLive(document, from, value);

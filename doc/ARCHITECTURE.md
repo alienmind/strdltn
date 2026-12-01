@@ -571,10 +571,16 @@ Enter writes `setcpm(<bpm>/4)`, upstream's own form for BPM, in place of the cal
 first statement after the header comments (`tempoEdit`). A double click takes the call
 out, line and all. A tempo that is not plain arithmetic (a slider) disables the box. The
 row is built once and updated in place, so a redraw while typing keeps the field.
-**Beat-Synced Transport HUD & Master Safety Limiter (`src/browser/controls.ts`, `src/shared/controls.ts`).**
+**Beat-Synced Transport HUD, MIDI map mode and speaker guard (`src/browser/controls.ts`, `src/shared/controls.ts`, `src/mixer/master.ts`).**
 Play, Stop, Record, Record Automation, and Render sit in a recessed `.transport-pill`
-alongside Undo, Redo, and a toggleable **LIM** button (`strdltn.masterLimiter` in `globalState`)
-that inserts a brickwall `DynamicsCompressorNode` (`threshold -1.5 dB`, `ratio 20`) between
+alongside Undo, Redo and **MAP**, MIDI map mode for every Rack at once. Map mode and the speaker guard are each a
+`Switch` (`src/shared/switch.ts`) made in `activate()`: a set to the state it has already tells nobody, so a page that
+echoes the state back makes no loop. The extension takes `midiMap` from Music Controls before `MixerView.control`;
+`RackHost` posts `rackMapMode` to the Devices page on a change and on a page's `ready`, `RackStack` puts every Rack (and
+each new one) in map mode, and Escape in the page sends `rackMapMode` off. `MixerView` sends the Controls state again on
+a change, with `midiMap` in it. The **LIM** button sits in the footer of the Faders view's Master strip, the output it
+guards (`strdltn.masterLimiter` in `globalState`; `limiter` both ways between the Faders page and `MixerView`, sent on
+`ready`). It inserts a brickwall `DynamicsCompressorNode` (`threshold -1.5 dB`, `ratio 20`) between
 `destinationGain` and the speakers. It is a speaker guard, not part of the song, and its tooltip says so: Strudel has no
 limiter on the summed mix (`compressor` in superdough 1.3.0 is per note), and Record and Render tap `destinationGain`,
 before it, so neither hears it. Off by default. Below the pill: a live `BAR.BEAT` readout (`tabular-nums`) and 4-dot beat LEDs
@@ -1710,7 +1716,7 @@ sideways. Every Rack ends on a scope (below).
 | Model | `src/shared/rack/` | `read.ts` (`readRack`), `edits.ts` (`rackValueEdits`, `rackPinEdits`, `rackBypassEdits`, `rackOrderEdits`, `rackAddEdits`, `rackSlopeEdits`, `formatRackValue`, `engineLabel`), `spine.ts` (the calls of a part and of a bypass comment), `params.ts` (a knob or a text per argument), `ranges.ts` (`KNOWN`, `rangeFromDoc`, `argSpec`), `calls.ts` (Source calls, pattern FX, placed controls, what Add writes for a pattern FX), `components/` (one declaration per component), `types.ts`. Tests in `rack.test.ts`, `generic.test.ts`, `ranges.test.ts` |
 | Curve math | `src/shared/filterCurve.ts` | `rbjDb`, `bandQ`, `ladderDb`, `responseDb`, `curvePoints`, `ghostSpecs`, `formants`, `spectrumBins`. Tests in `filterCurve.test.ts` |
 | Host | `src/extension/rack.ts` | `RackHost`: the selected parts, the reads, the writes (one `WorkspaceEdit` on the part the message names by `chain`, then the song is evaluated where it plays), the spectrum of every shown part |
-| Page | `src/devices/stack.ts`, `rack.ts`, `components/`, `curve.ts`, `scope.ts` | `RackStack`: one `RackPanel` per part, adds the part's `chain` to its messages, asks for the spectrum once for all. `RackPanel`: the head, the sections and arrows, folds, map mode, Add effect. `components/`: one file per component, `generic.ts` for every other card (knobs from `src/ui/knob.ts`), `context.ts` (`RackDrawing`, what one drawing lends its components). `FilterCurve`: the curve, its nodes and gestures. `ScopeView`: the wave |
+| Page | `src/devices/stack.ts`, `rack.ts`, `components/`, `curve.ts`, `scope.ts` | `RackStack`: one `RackPanel` per part, adds the part's `chain` to its messages, asks for the spectrum once for all. `RackPanel`: the head, the sections and arrows, folds, map mode (set by `RackStack` for every Rack), Add effect. `components/`: one file per component, `generic.ts` for every other card (knobs from `src/ui/knob.ts`), `context.ts` (`RackDrawing`, what one drawing lends its components). `FilterCurve`: the curve, its nodes and gestures. `ScopeView`: the wave |
 
 **Cards.** `readRack(code, chain, signatures)` reads the calls of the part's spine (`a.b().c()`, not the calls inside
 an argument) and makes a card of each, in this order of questions:

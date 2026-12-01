@@ -325,7 +325,7 @@ export async function run(): Promise<void> {
 			const colors = state?.cableColors ?? [];
 			return { cables: state?.cables, colors, distinct: new Set(colors).size, fits: state?.fits };
 		})();
-		// Music Controls while demo.strudel plays: the arrangement, then a seek back by the arrangement bar, then the limiter.
+		// Music Controls while demo.strudel plays: the arrangement, then a seek back by the arrangement bar, then MIDI map mode.
 		{
 			const controls = () => api.controls();
 			await until(() => (controls()?.clock?.cycle ?? 0) > 6, 20000);
@@ -333,17 +333,17 @@ export async function run(): Promise<void> {
 			await api.browserMessage({ type: 'seek', cycle: 2 });
 			await sleep(1500);
 			const after = controls()?.clock?.cycle;
-			await api.browserMessage({ type: 'limiter', on: true });
+			await api.browserMessage({ type: 'midiMap', on: true });
 			await sleep(800);
-			const limiterOn = controls()?.limiter;
-			await api.browserMessage({ type: 'limiter', on: false });
+			const midiMapOn = controls()?.midiMap;
+			await api.browserMessage({ type: 'midiMap', on: false });
 			await sleep(500);
 			steps.controlsWhilePlaying = {
 				lengthCycles: controls()?.lengthCycles,
 				sections: controls()?.sections?.map((s) => `${s.label}@${s.start}+${s.cycles}`),
 				seek: { before, after, landed: before !== undefined && after !== undefined && after >= 2 && after < 4.5 },
-				limiterOn,
-				limiterOff: controls()?.limiter,
+				midiMapOn,
+				midiMapOff: controls()?.midiMap,
 			};
 		}
 		await sleep(800);
@@ -486,7 +486,7 @@ export async function run(): Promise<void> {
 				await vscode.commands.executeCommand('strdltn.stop');
 				await sleep(500);
 				// Render with LIM on: before the fix the render threw (the output was on the limiter) or was audible.
-				await api.browserMessage({ type: 'limiter', on: true });
+				api.mixerMessage({ type: 'limiter', on: true });
 				const start = Date.now();
 				await vscode.commands.executeCommand('strdltn.render');
 				const renders = async () =>
@@ -504,7 +504,7 @@ export async function run(): Promise<void> {
 					errors: problems('editor', uri),
 					log: session('editor', uri)?.logs.filter((line) => /render/.test(line)).slice(-4),
 				};
-				await api.browserMessage({ type: 'limiter', on: false });
+				api.mixerMessage({ type: 'limiter', on: false });
 			} finally {
 				await vscode.commands.executeCommand('strdltn.stop');
 				const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === uri.toString());

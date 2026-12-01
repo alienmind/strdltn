@@ -259,7 +259,7 @@
 	border-color: var(--vscode-panel-border, var(--strdltn-neutral-hover));
 }
 
-.controls button.lim-btn {
+.controls button.map-btn {
 	width: auto;
 	padding: 0 5px;
 	font-size: 9.5px;
@@ -268,10 +268,10 @@
 	color: var(--vscode-descriptionForeground);
 }
 
-.controls button.lim-btn.on {
-	background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent);
-	border-color: var(--strdltn-mute);
-	color: var(--strdltn-mute);
+.controls button.map-btn.on {
+	background: color-mix(in srgb, var(--strdltn-midi) 26%, transparent);
+	border-color: var(--strdltn-midi);
+	color: var(--strdltn-midi);
 }
 
 .controls button:hover:not(:disabled) {

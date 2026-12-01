@@ -1,5 +1,5 @@
 // Music Controls: Play, Stop, Record, Render, Beat-Synced Transport HUD, Arrangement bar,
-// Tap Tempo, BPM drag, and Master Safety Limiter. Both sides import this file.
+// Tap Tempo, BPM drag, and MIDI map mode. Both sides import this file.
 import { type AstNode as AnyNode, parseSong } from './ast.ts';
 import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
@@ -49,8 +49,8 @@ export interface ControlsState {
 	sections?: ArrangementSection[];
 	/** Why the Bars field cannot set the length: the song's `arrange()` says it. Undefined when the field may write it. */
 	lengthFixed?: string;
-	/** Whether the Master output safety limiter (`DynamicsCompressorNode`) is enabled. */
-	limiter?: boolean;
+	/** MIDI map mode is on: a click on a knob of a Rack maps it to a knob of a MIDI controller. */
+	midiMap?: boolean;
 	/** Record Automation is armed; a lane of the song was turned off by a move by hand (Re-enable lights). */
 	automation?: { armed: boolean; overridden: boolean };
 	/** The song's scale, `const SCALE = "..."`, and how many literal scales equal it. */
@@ -62,8 +62,8 @@ export type FromControls =
 	| { type: 'transport'; action: TransportAction }
 	/** The BPM box: a number writes `setcpm(<bpm>/4)`, none (a double click) takes it out. */
 	| { type: 'tempo'; bpm?: number }
-	/** Toggle the Master output safety limiter (`DynamicsCompressorNode`). */
-	| { type: 'limiter'; on: boolean }
+	/** The MAP button: MIDI map mode on or off, for every Rack. */
+	| { type: 'midiMap'; on: boolean }
 	/** Seek the playing song's scheduler to `cycle`. */
 	| { type: 'seek'; cycle: number }
 	/** Record Automation on or off; Re-enable Automation of the song in front. */

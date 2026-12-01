@@ -535,6 +535,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sampler-box.no-sample .waveform-wrap { opacity: .4; }
 .sampler-note { flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sampler-box.no-sample .sampler-note { white-space: normal; line-height: 1.2; }
+/* Map mode: a knob mapped to a MIDI knob (`.knob(cc)`) shows its CC; a pad is mapped to the next note on. */
+.rack-knob { position: relative; }
+.cc-badge { display: none; }
+.rack.mapping .cc-badge { display: block; position: absolute; top: -2px; right: -2px; padding: 0 3px; border-radius: 3px; font-size: 8px; line-height: 11px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); pointer-events: none; }
+.rack.mapping .pad[data-sound] { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; cursor: copy; }
+.rack.mapping .pad.learning { animation: rack-learn .6s steps(2) infinite; }
 /* The pictures of the pattern and send cards (arp.ts, off.ts, swing.ts, fast.ts, struct.ts, delay.ts, room.ts): a strip of a cycle or a tail, left of the knobs. */
 .arp-box, .off-box, .swing-box, .fast-box, .struct-box, .delay-box, .room-box { width: 120px; }
 .arp-box.empty { opacity: .4; }
+/* A Sequence row with its own length: the cells past its end are dim; a drag across the cells moves the end. */
+.seq-cells { touch-action: none; }
+.seq-cell.beyond { opacity: .35; background: transparent; outline: 1px dashed var(--strdltn-neutral-soft); outline-offset: -1px; }
+.seq-meter { margin-left: 2px; font-weight: 400; color: var(--vscode-descriptionForeground); }

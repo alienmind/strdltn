@@ -150,16 +150,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	// The MIDI category of the Browser: the ports of this machine, kept current by the worker (it reads them every 2 s).
 	// Only where the extension host runs on the user's machine: in a Codespace it would list the cloud machine's.
 	context.subscriptions.push(midi.onPorts((ports) => browser.setMidiPorts(ports)));
-	// MIDI debugging: every message in and out as text in Output > strdltn (see MidiBridge).
-	context.subscriptions.push(
-		vscode.commands.registerCommand('strdltn.midi.toggleDebug', async () => {
-			const config = vscode.workspace.getConfiguration('strdltn.midi');
-			const on = !config.get<boolean>('debug', false);
-			await config.update('debug', on, vscode.ConfigurationTarget.Global);
-			if (on) output.show(true);
-			void vscode.window.showInformationMessage(on ? 'MIDI messages now show in Output > strdltn.' : 'MIDI messages no longer show in the Output.');
-		}),
-	);
 	if (!vscode.env.remoteName) void midi.listPorts();
 	/** Evaluates the song again where it plays, so a mute, a solo or a new knob is heard at once. */
 	const evaluateIfPlaying = (document: vscode.TextDocument) => {
@@ -215,6 +205,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		controls: (state) => browser.setControls(state),
 		limiter,
 		machine,
+		armPart: (document, chain) => clips.armPart(document, chain),
 		hasError: (document) => [...sessions].some((s) => s.document === document && !!s.error),
 		dropItem: (document, info) => dropOntoDocument(document, lf(document.getText()).length, info),
 		pointerEntered: (document) => browser.pointerEntered(() => void dropOntoDocument(document, lf(document.getText()).length, {})),
@@ -239,8 +230,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		openClip: (document, chain) => void clipOpener.open(document, chain),
 		preview: (name) => previewSound(name, 0),
 		catalog: () => browser.all(),
-		mapMode: machine.mapMode,
-		captureCC: () => midi.captureCC(10_000),
+		machine,
+		midi,
+		armPart: (document, chain) => clips.armPart(document, chain),
 		signatures: () => browser.functionDocs(),
 		playingClip: (document, chain) => clips.playingClip(document, chain),
 	});
@@ -283,8 +275,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			if (session) return session.play();
 			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand('strdltn.play'));
 		},
-		listen: (input) => midi.listenInputs(input),
+		midi,
 		machine,
+		// The armed part plays its input while armed: the engine is told, then plays the song again with it.
+		monitor: (document, part) => {
+			for (const session of sessions) if (session.document === document) session.post({ type: 'midiMonitor', ...part });
+			evaluateIfPlaying(document);
+		},
 		renderMidi: (document, label) => void midiExport.render(document, { part: label }),
 		surface: (document, title) => {
 			const page = find(document.uri, 'editor');
@@ -292,11 +289,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		selected: (document, chain) => rack.select(document, chain),
 	});
-	// Recording into a clip hears every open input, and the clip tabs list the inputs.
-	context.subscriptions.push(
-		midi.onInput((message) => clips.midiIn(message.port, message.bytes, message.at)),
-		midi.onPorts((ports) => clips.setInputs(ports.inputs)),
-	);
 	/** The engine of a song for Render to .mid: a tab that has it, else the song opened in the Strudel editor. */
 	const engineFor = async (document: vscode.TextDocument): Promise<Session | undefined> => {
 		let session = [...sessions].find((s) => s.document === document && s.ready) ?? [...sessions].find((s) => s.document === document);

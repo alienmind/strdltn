@@ -1705,8 +1705,16 @@ another part), silent so far, or never reached by the arrangement has no copy an
 Every copy of the same firmware on another orbit and every other firmware is reported: measured on 2026-11-30 with a
 muted probe of `11-fm1-synths.strudel`. As written with `S$acid`, one copy (`obervave@3`, acid); with the solo taken
 out, four (`obervave@2` bassline, `obervave@3` acid, `obervave@5` pad, `s1vave@4` stab), each with its panel drawing.
-Starting a copy for a part that does not play would cost the CPU of a running firmware for nothing; a panel for such
-a part (greyed, "not playing") is not built.
+Starting a copy for a part that does not play would cost the CPU of a running firmware for nothing, so such a part gets
+a box instead of a panel: the synth's name, the part, and why ("not active: the part is muted", "...: another part is
+soloed", "...: no note played yet"), with no screen and no knobs. `idleFirmware` (`src/shared/idleFirmware.ts`) lists
+the parts whose code names `vibefm1:<id>` or `fm1:<id>` and that no reported copy belongs to (matched by
+`deviceChain`). The host sends them as `idle` with every `devices` message, for every song whose engine has reported at
+least once, and again 300 ms after the song's text changes. An engine reports only when its copies change, so a song
+that never started a copy shows no boxes. The page (`IdleBoxes`, `src/devices/idleBoxes.ts`) puts each box where the
+panel would go: in the part's Rack after its `s` card while that Rack is drawn, in the row when no Rack is shown. When
+the copy starts the part is no longer listed and the panel takes its place. The page reports the boxes as `idle` in its
+`state`.
 
 ### Rack
 
@@ -1718,7 +1726,8 @@ sends `caret` with the selection's head and anchor 200 ms after it rests) or in 
 `onDidChangeTextEditorSelection`), mapped by `chainsInRanges` (`src/shared/selection.ts`); every part selected, with no limit (the Racks scroll); the first part until then. They are kept by name, so a part added above does not change them. A
 click on a part's name in its Rack puts the cursor there. A device taken out into a tab has no Rack.
 
-The arrow in a Rack's head folds it to one row: the part's name, then its chain as code, one piece per call with a dot
+Expand all and Collapse all (two buttons in each Rack's head) unfold or fold every card of that Rack at once, as view
+state with the other card folds; Expand all also opens a folded Rack. The arrow in a Rack's head folds it to one row: the part's name, then its chain as code, one piece per call with a dot
 in the part's color between (`s(...) . bank("tr909") . gain(KICK_VOL)`), cut with "..." where the row ends. A piece
 longer than 28 characters shows as `name(...)` and has its whole code in the tooltip; a call in a comment is struck
 through. A click on a piece unfolds the Rack, scrolls sideways to the card that holds it (for a drum part the Sequence
@@ -1913,6 +1922,8 @@ disposes the drawing, so nothing of an old card keeps listening. A card no page 
 
 **Sample waveform.** The Library's Details pane and the Sampler card draw a sample with one widget, `WaveformView` (`src/ui/waveform.ts`, its colors in `waveform.css`), its arithmetic in `src/shared/waveform.ts` (peaks, marks kept apart, zoom around the pointer, `trimSuffix`). Both pages fetch and decode the file themselves through `decodeSample` (`src/ui/sampleBuffer.ts`, one fetch per file and page); the Devices page decodes with an `OfflineAudioContext`, which needs no click. For that the Devices page has the workspace folders as resource roots and `connect-src https: data: blob:`, as the Library has. Checked with a probe on 2026-12-01: a local `sos-vocals:1` and the default `bd` (from GitHub) drawn, a drag of the begin handle wrote `.begin(0.254)`.
 
+**Pictures.** A card's picture is drawn with the shared drawings of `src/ui/`: `plotBox` (`plot.ts`: a canvas in a recessed well that draws again when its box changes size, colors from CSS: `color` is the track color, `--plot-grid`, `--plot-mark`, `--plot-text`), `drawTransfer` (input across, output up; Distort, Shape, Compressor), `drawEnvelope`, `drawWave` (crush), `drawBeatStrip` (Duck, chance, every) and `drawKeyboards` (Chord, Scale). `pictureCard` (`components/picture.ts`) puts the picture left of the card's knobs and draws it again from a knob in the hand. Measured with a muted probe on 2026-12-01: every picture card drawn, a drag up on the middle corner of the Amp Envelope wrote `.sustain(0.802)`.
+
 **Adding a component.**
 
 1. Write `src/shared/rack/components/<method>.ts` with its `RackComponentSpec`, and put it in `COMPONENTS` of
@@ -1921,8 +1932,6 @@ disposes the drawing, so nothing of an old card keeps listening. A card no page 
 3. Add a case to `generic.test.ts` (each component claims its calls is checked for every component already).
 4. Only when the card needs its own look: `src/devices/components/<method>.ts` exporting a `RackComponent` that claims the
    card kinds, in `COMPONENTS` of that folder's `index.ts`.
-**Pictures.** A card's picture is drawn with the shared drawings of `src/ui/`: `plotBox` (`plot.ts`: a canvas in a recessed well that draws again when its box changes size, colors from CSS: `color` is the track color, `--plot-grid`, `--plot-mark`, `--plot-text`), `drawTransfer` (input across, output up; Distort, Shape, Compressor), `drawEnvelope`, `drawWave` (crush), `drawBeatStrip` (Duck, chance, every) and `drawKeyboards` (Chord, Scale). `pictureCard` (`components/picture.ts`) puts the picture left of the card's knobs and draws it again from a knob in the hand. Measured with a muted probe on 2026-12-01: every picture card drawn, a drag up on the middle corner of the Amp Envelope wrote `.sustain(0.802)`.
-
 
 **Checked** on 2026-11-30 with a muted probe of the built extension (desktop VS Code, a private copy of the probe kit):
 X1's lead (fast, note, s, the Filter device with Low-pass and the curve, Delay, Reverb, Output with the wave) and grp
@@ -1966,9 +1975,41 @@ General MIDI name. A port that is not connected is listened to anyway with a war
 plugged in later plays and a song does not fail without it. Upstream's own `midikeys()` (@strudel/midi 1.3.0) needs
 WebMIDI, which a VS Code webview does not have, and is a top-level `await`, so it is not the form we write.
 
-The time from a key to the sound through the host bridge is not measured yet. Finger drumming needs under about 20 ms.
+**L and A** (`src/ui/liveArm.ts`, under M and S at the left of each Rack, and after M and S on each strip of the
+Faders view, `src/mixer/stripButtons.ts`). L is a toggle of what the MIDI menu's In writes (`liveEdits` of
+`src/shared/midiIn.ts`), on the port of REC IN in Music Controls, one undo step. "All MIDI inputs" is written
+`.midiin('all')` (`ANY_INPUT`): the engine posts `midiListen {port: 'all'}` and the bridge passes it every input's
+messages, also of an input plugged in later; the computer keyboard plays no part, so it is `'all'` too. `.midiin()` with
+no port is not the form: upstream's `register` makes a call with no argument a silent pattern. A device named "all"
+cannot be chosen by L. L is lit while the part has `.midiin` (`liveChains` for the strips, `RackView.midi.in` for the
+Rack). A arms the part's recording with no editor open (`ClipEditors.armPart`, see "Recording into a clip"); it is red
+while armed and blinks during the count-in (`RackView.armed`, `parts {live, armed}` to the Faders page, both from
+`MachineControls.armedPart`).
 
-Messages from the page: `rackMidiOut {port?, channel?}`, `rackMidiIn {port?}`, `rackGenerator`; the `RackView` carries
+**Pads by MIDI note.** A drum part's pads are played by the note in `// @pads bd=36 sd=38` above the part
+(`src/shared/padMap.ts`: `readPads`, `padsEdits`, one key plays one pad), else by General MIDI. `padNotes` of
+`src/shared/gmDrums.ts` is the one pad map: recording (`drumRowFor(note, rows, pads)`), live play (`strdltnKeys` gets
+the pads as a fourth argument) and the pads' labels read it. In MIDI map mode a pad is outlined; a click sends
+`rackPadMap {sound}` and the host waits 10 s for a note on of REC IN (`MidiBridge.captureNote`, beside `captureCC`,
+cancelled the same ways: map mode off, another learn) and writes the comment. In map mode a Rack knob on a slider with
+`.knob(cc)` shows a `CC n` badge (`RackView.ccs`), and a fader's knob button shows its CC as a badge.
+
+**Monitoring.** While a part is armed (from A or from an editor's Rec) the engine plays REC IN through it as if it had
+`.midiin`, notes on, without writing it: the host sends `midiMonitor {chain, port}` to the song's engines and evaluates
+the song again (`ClipActions.monitor`, `midiInTranspiled(..., monitor)`), and `midiMonitor {}` when the take ends.
+
+**Latency.** The host stamps each input message with the time it read it (`midiIn.at`, `epochNow`); the engine converts
+its own clock to the host's with the ping offset and keeps, for the last 64 notes played into a part
+(`src/shared/midiLatency.ts`), the time to the sound scheduled (the trigger call) and to the speakers (the scheduled
+audio time through `getOutputTimestamp`, so the device's output latency is in it). Written to the song's log every 32
+notes and into `strdltn: Diagnostics`. Measured on Windows 11, VS Code with the test's injected notes
+(`MidiBridge.inject`, so the worker's own read is not in it), 7 notes: to the sound scheduled median 2 ms, p95 307 ms
+(the first note, while the input was being opened); to the speakers median 60 ms, with 40 ms output latency of the
+device. A real controller adds the worker's read and its message to the host, not measured yet. Finger drumming needs
+under about 20 ms, so the output latency of the audio device is the larger part.
+
+Messages from the page: `rackMidiOut {port?, channel?}`, `rackMidiIn {port?}`, `rackGenerator`, `rackLive`, `rackArm`,
+`rackPadMap {sound}` (Faders page: `live {chain}`, `arm {chain}`); the `RackView` carries
 `midi {out?, in?, outputs, inputs}` and `generator.off`.
 
 ### Scope card
@@ -2420,10 +2461,11 @@ part's Rack in the Devices view, and opens the editor.
 | Part | File | What |
 |---|---|---|
 | Which part, which string | `src/shared/clip.ts` | `clipKinds` and `readClipSource`, with acorn as `chains.ts`. Melody: `note(...)`, `chord(...)`, or `n(...)` with `.scale(...)` or with a sound that is not a drum. Drums: `s(...)`/`sound(...)` whose words are all drum names (`bd`, `sd`, `hh`, `tr909_bd`, `bd:3`...) or a part with `.bank(...)`. Finds the string of `note`/`n`/`s`/`sound`, `.velocity(...)`, `.scale(...)`, `.bank(...)`, and the calls after the string that change time or pitch (`fast`, `mask`, `add`...) |
-| Mini-notation | `src/shared/mini.ts` | A reader for what we can write back: sequences, `~`/`-`, `[ ]`, `,`, `< >`, `@`, `_`, `!`, `*n`, `?`, `(k,n,r)` on one word, `.`. `/`, `\|`, `{ }`, `..` and a pattern as an Euclid argument are refused with the reason. `events(node, cycle)` gives a cycle's events; `period` the cycles before it repeats |
+| Mini-notation | `src/shared/mini.ts` | A reader for what we can write back: sequences, `~`/`-`, `[ ]`, `,`, `< >`, `@`, `_`, `!`, `*n`, `?`, `(k,n,r)` on one word, `.`, and `{a b c}%n` polymeters when the caller asks (`parseMini(text, { polymeter: true })`: the step sequencer does, the piano roll does not). `/`, `\|`, `..` and a pattern as an Euclid argument are refused with the reason. `events(node, cycle)` gives a cycle's events; `period` the cycles before it repeats |
 | Euclid | `src/shared/euclid.ts` | Bjorklund's pairing as `@strudel/core` 1.2.6 does it, turned `r` steps to the right (`rotate(b, -r)` upstream); `findEuclid` finds `(k, n, r)` for a row |
 | Piano roll model | `src/shared/pianoroll.ts` | `readMelody` (notes with start, length, pitch, velocity, chance), `writeMelody`, `melodyEdits`; note names as upstream (`c3` is 48, octave 3 by default); the scales upstream knows by name, for degree rows |
-| Step model | `src/shared/steps.ts` | `readDrums` (rows of hits on 16, 12, 32, 24, 48 or 64 steps), `writeDrums`, `drumEdits`, and the edits of the page: `toggleStep`, `cycleChance`, `setEuclid`, `setSteps`, `ringOf` |
+| Step model | `src/shared/steps.ts` | `readDrums` (rows of hits on 16, 12, 32, 24, 48 or 64 steps, from one string or a `stack` of strings), `writeDrums`, `writeDrumCode`, `drumEdits`, and the edits of the page: `toggleStep`, `cycleChance`, `setEuclid`, `setSteps`, `ringOf` |
+| Row playing | `src/shared/stepRows.ts` | A row's own length, rate, direction and swing: `setLength`, `setRate`, `reverseRow`, `setDir`, `setSwing`, and how each is written and read back. See "Rows with their own length, rate and direction" below |
 | Scale lock | `src/shared/scaleLock.ts`, `src/shared/songScale.ts` | See "Scale lock and the song scale" below |
 | Model | `src/shared/clipModel.ts` | `buildClipModel`: the `ClipModel` the page draws, from the source, the string and what the engine played |
 | Clips and scene | `src/shared/drumScene.ts` | `openingClip` (which clip a tab opens on), `playingClip` (the clip at a cycle), `sceneBar` and `drumGroups` (every drum part in one bar of the song). See "Clip tabs and the drum scene" below |
@@ -2452,6 +2494,43 @@ and 8 bars and that period. Fewer bars than the period is a view: an edit writes
 the loop and keeps the others (`wholeLoop` in `src/shared/pianoroll.ts`). Drums show one cycle, and a grid edit is
 refused when the string has become `< >` meanwhile. The snap of the piano roll starts at the line's own subdivision
 (the smallest of 1/4, 1/8, 1/16, 1/32 that holds every note), or 1/16 for an empty clip.
+
+### Rows with their own length, rate and direction
+
+Each row of a drum grid can play its own way, as Live's per-lane Steps, Rate, Dir and Swing, and stays plain Strudel
+(`src/shared/stepRows.ts`; fields `rate`, `dir` and `swing` of `DrumRow`, the row's length is `hits.length`):
+
+| Setting | Written as | Where |
+|---|---|---|
+| Length (a drag across the row's cells to its last step) and rate (8, 16, 32 steps a cycle, or the grid's) | A polymeter: `{bd ~ bd ~ ~}%16` loops 5 steps at 16 a cycle, so rows of different lengths make polyrhythms | In the part's one string, also in a part in clip form |
+| Reverse | The row's steps turned around in place | In the string |
+| Ping-pong, random, swing | `.palindrome()`, `.shuffle(rate)`, `.swingBy(by, rate / 2)` after the row's own string | The sound becomes `s(stack("bd*4, ~ sd", "hh*8".palindrome()))` |
+
+A call cannot reach one row inside a string, so a row with a direction or swing is split out as its own string, with
+its calls, in a `stack(...)` that replaces the argument of `s`. The rows keep their order: the rows between two split
+rows share one string (`stack("bd*4", "~ sd ~ sd".swingBy(0.2, 8), "hh*8")`), and when every row plays forward again
+the part goes back to one string. `readClipSource` reads such an argument as `drumStrings` (each string and the calls
+after it); `readDrums` reads all strings onto one grid and gives each string's rows its calls. Only `.palindrome()`,
+`.shuffle(n)` with n the row's steps a cycle, and `.swingBy(x, n)` are read; any other call after a string makes the
+part read-only with the reason. A part in clip form or one that is off cannot split a row out: the edit is refused
+with the reason. A row of the grid's length at the grid's rate is a plain row again (`normalRow`).
+
+Measured against upstream 1.2.6 in `stepRows.test.ts` and `mini.test.ts`: our reader plays polymeters as upstream
+does (a lane's step `i` of cycle `c` is its item `(c * per + i) % length`, in that item's cycle
+`floor((c * per + i) / length)`). `swingBy(x, n)` delays the second half of each of n slices by x half slices, so x is a
+part of one step when n is half the row's rate, and 0.333 is upstream's `swing` (a triplet shuffle). `palindrome`
+reverses every second cycle of the pattern: on a polymeter row that is the row's own second cycle turned around, not a
+mirror of the first.
+
+The step sequencer shows the selected row's length (a knob, besides the drag), rate, direction, Reverse and swing under
+its Euclid ring (`src/clip/rowTools.ts`); the Rack's Sequence has the drag and a right-click menu on the row's name.
+Both draw the cells past a row's end dim (`beyond`), widen every row of a part to its longest row, and put a short badge
+on the row's name (`rowBadge`: `5/16`, a ping-pong arrow, `?`, `sw`). The hand on a row is `rowGestures`
+(`src/ui/stepDrag.ts`): the row takes the pointer, so a click is taken from pointerup, a drag to another cell sets the
+length, and a keyboard click (detail 0) still reaches the cell. The playhead of a row with its own length is its step in
+its loop, counted from the cycles since the clip's first (`clipCycles`). Both editors read the empty rows of `// @drums`
+and keep the comment to the rows without a hit (`readPartDrums`, `drumPartEdits` in `src/shared/rack/drums.ts`), so a
+row added on a pad shows in the popup before its first hit.
 
 ### Clip tabs and the drum scene
 
@@ -2644,6 +2723,11 @@ written, an armed take is called off) and the previews. The host keeps the recor
 - **Drums**: a note goes to the row whose sound is its GM drum (38 -> the `sd` row, `tr909_sd` too), else to the rows
   in order from C1 (36 the first row); other notes are ignored. Replace clears the rows first, Overdub adds; a changed
   row loses its Euclid ring, as a hand edit does. Written through the steps writer.
+- **Arm without an editor**: A of a Rack or a Faders strip (`ClipEditors.armPart`) arms the same recorder on a tab
+  with an `ArmSurface`: no page, the take's end closes it. Count-in, length, REC IN, OVR, Stop and "Armed $x" are
+  those of an editor's Rec; the snap is the drum steps or the notes' grid; with Computer keyboard as REC IN it takes
+  every MIDI input. One part is armed at a time: A of another part ends the first take. An editor opened on the armed
+  part takes the tab over and shows the take.
 - **Inputs**: a MIDI recording opens every input (`MidiBridge.listenInputs`), or the chosen one, which starts the MIDI
   worker. The bridge fires `onInput` for every message of an open input, whether a song listens or not; the clip
   editors take note on and note off from it on any channel. The computer keyboard plays while armed: A W S E D F T G
@@ -2677,8 +2761,7 @@ run.
 
 ### Not built
 
-No monitoring: a MIDI keyboard is not heard through the part while recording, the notes go to the clip only. No
-metronome click in the count-in. No loop recording (a new pass after the clip's length) and no takes as variations
+No metronome click in the count-in. No loop recording (a new pass after the clip's length) and no takes as variations
 (`< >` of takes). No per-step drum velocity from a recording (the step sequencer has none). No CCs, pitch bend or
 program changes in a .mid file, and one tempo for the whole file (the cps at the render).
 

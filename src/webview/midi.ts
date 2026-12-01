@@ -242,9 +242,9 @@ async function openInput(given: string | number | undefined, waitFor = false): P
 	const input = nameOf(given) as string | number | undefined;
 	if (input === undefined && isPattern(given)) throw new Error(`[midi] an input cannot be a pattern. Pass the device name in single quotes, for example midin('${ports?.inputs[0] ?? 'IAC Driver Bus 1'}')`);
 	const list = await portList();
-	// `.midiin('all')`: every input of the machine, as "All MIDI inputs" of REC IN.
+	// `.midiin('all')`: every input of the machine, as "All MIDI inputs" of REC IN; the host passes on what any sends.
 	if (input === ANY_INPUT && !list.inputs.includes(ANY_INPUT)) {
-		for (const port of list.inputs) post({ type: 'midiListen', port });
+		post({ type: 'midiListen', port: ANY_INPUT });
 		return ANY_INPUT;
 	}
 	const name = findPort(list.inputs, input) ?? (waitFor && typeof input === 'string' ? input : undefined);

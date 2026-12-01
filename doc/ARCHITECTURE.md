@@ -48,7 +48,15 @@ extension host (Node, may be remote)          webview (browser)
 
 | File | Job |
 |---|---|
-| `src/extension/extension.ts` | Registers the custom editor `strdltn.editor` and the commands. Owns the list of sessions, the status bar item and the kept sound list. |
+| `src/extension/extension.ts` | `activate()`: makes the parts in order and hands each setup step the bag of parts (`Parts`, `parts.ts`), then returns the test API. It holds no logic of its own. See "Activation" |
+| `src/extension/parts.ts` | `Parts`: every long-lived part of the extension. The parts hand each other callbacks that read the bag when the user acts, after `activate()` has filled it, so a part may name one made after it |
+| `src/extension/songSessions.ts` | `SongSessions`: the engines of the open songs (one per Strudel editor tab or stage) and the questions about them: which is in front, which plays, which is ready |
+| `src/extension/sessionHost.ts` | `createSessionHost`: what every engine reports to (`SessionHost`), and which view each report goes to |
+| `src/extension/transport.ts` | `Transport`: the custom editor `strdltn.editor`, the stage, the mode toggle, and Play, Stop, Record, Render and Render to .mid for the song in front |
+| `src/extension/songEdits.ts` | `SongEdits`: insert at the cursor, drop at a place (also the drop provider of VS Code's text editor), mute and solo, the cursor put at an offset |
+| `src/extension/statusBar.ts` | `SongStatus`: the status bar item and the context key `strdltn.showPanels` |
+| `src/extension/soundMemory.ts` | `SoundMemory`: the sound list kept between starts |
+| `src/extension/*Setup.ts`, `knobCommands.ts`, `cacheCommands.ts`, `watchers.ts` | One setup step each: the Browser, firmware, Mixer, Rack, hot-swap, clips, Arrangement, tutorial and Welcome parts made and wired with their commands; the knob and line commands; the cache commands; the file watchers |
 | `src/extension/session.ts` | Binds one webview to one document. Text sync, sample scan, problems, HTML and CSP. |
 | `src/extension/samples.ts` | Turns the samples folder into the map upstream `samples()` accepts. |
 | `src/extension/browser.ts` | The Browser: three views in the side bar (Library, Reference, Results), one host for all three, with one search, colors and tags. See "Browser" |
@@ -91,6 +99,21 @@ extension host (Node, may be remote)          webview (browser)
 | `scripts/smoke/` | The webview bundle in a plain browser with a fake `acquireVsCodeApi`. Muted. |
 | `src/test/m0.ts` | Integration test that runs inside VS Code and records what happened. |
 | `scripts/test-vscode.mjs` | Starts VS Code with that test and prints the result. |
+
+## Activation
+
+`activate()` in `extension.ts` is a list of calls. `createCore` makes the parts that need no other part
+(the output channel, the engines' list, the pack and firmware caches, MIDI, the snippet and song lists) and the
+ones that only hold the bag (`SongEdits`, `Transport`, `SongStatus`, the `SessionHost`). Then one setup step per
+feature makes its parts, puts them in the bag and returns its disposables, which go into `context.subscriptions`:
+Browser, firmware, Mixer (knob learn, limiter and automation first: the Mixer's first read asks for the automation
+buttons), Rack, hot-swap, clips, tutorial, Arrangement. Last come the views, the commands, the file watchers, the
+Welcome tab and the status bar, then `start` refreshes the lists and recalls the kept sound list.
+
+The parts call each other both ways (the Browser inserts into a song through `SongEdits`, a song's engine reports to
+the Browser through the `SessionHost`), so a constructor gets callbacks that read the bag later, when the user acts.
+activate() runs to its end without waiting, so every part is in the bag before VS Code delivers the first event. A
+new feature adds its part to `Parts`, a setup step in its own file, and one line in `activate()`.
 
 ## Layouts
 
@@ -3054,7 +3077,7 @@ goes on by itself. It reuses the game's code checks.
 | `src/shared/tour.ts` | Types, the progress (`readTour`, `passStep`, `stepBack`, `unlockedChapters`), `codeMet`, `matchesPattern` and `messageMet`, `fixCode` (what Skip writes), `lineOffset`, the messages `ToTourPage` and `FromTourPage` |
 | `src/shared/tourSteps.ts` | `TOUR_SONG`, `TOUR_FILE` and `TOUR_SECTIONS`: 7 sections, 23 steps. Tests in `tourSteps.test.ts` walk the song from the start: every code step fails before and passes after its fix, and the song evaluates in upstream Strudel after every step |
 | `src/ui/callout.ts`, `callout.css` | The bubble: importing the module puts it in a page. An arrow and a pulsing ring on the target, `Tour n/23 - <section>`, what to do, what to watch, Back, Skip and x (stop). It follows the target every 300 ms, as the Rack and the strips are redrawn often |
-| `src/extension/tourPages.ts` | `tourPages`: every page the tour can draw in, and every message they send. `setPage` (surface.ts) attaches the Devices, Faders and Browser pages; the Strudel editor's page is attached on `ready` (extension.ts) with its song |
+| `src/extension/tourPages.ts` | `tourPages`: every page the tour can draw in, and every message they send. `setPage` (surface.ts) attaches the Devices, Faders and Browser pages; the Strudel editor's page is attached on `ready` (sessionHost.ts) with its song |
 | `src/extension/tour.ts` | `GuidedTour`: the song file, the step shown, the callout to the right page, edits and messages that meet a step, the progress in globalState, the row in Reference > Tutorial |
 | `src/extension/tutorialSetup.ts` | Makes the game and the tour and wires them: the game asks the tour which chapters are open, the tour opens the views its steps need; the commands `strdltn.tutorial.open`, `strdltn.tutorial.verify` and `strdltn.tour.start` |
 | `src/extension/tutorialApi.ts` | The game's and the tour's part of the API: `tourStart`, `tourAction`, `tourState`, `tourHeard`, `tourReset` |

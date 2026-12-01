@@ -13,10 +13,17 @@ export async function applyEdits(document: vscode.TextDocument, text: string, re
 	}
 	if (!result.edits.length) return false;
 	const edit = new vscode.WorkspaceEdit();
-	for (const change of result.edits) {
-		const from = lineColumn(text, change.from);
-		const to = lineColumn(text, change.to);
-		edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), change.insert);
-	}
+	for (const change of result.edits) edit.replace(document.uri, rangeIn(text, change.from, change.to), change.insert);
 	return vscode.workspace.applyEdit(edit);
+}
+
+/** The position of an offset of `text` (the document read with `\n` line endings, as `lf()` gives it) in its document. */
+export function positionIn(text: string, offset: number): vscode.Position {
+	const at = lineColumn(text, offset);
+	return new vscode.Position(at.line, at.character);
+}
+
+/** The range from `from` to `to` of `text` (read with `\n` line endings) in its document. */
+export function rangeIn(text: string, from: number, to: number): vscode.Range {
+	return new vscode.Range(positionIn(text, from), positionIn(text, to));
 }

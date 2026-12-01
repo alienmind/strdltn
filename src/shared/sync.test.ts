@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ChangeSet } from '@codemirror/state';
-import { applyChanges, changesFromDiff, changesFromEdits, DocumentWrites, editsFromChanges, SyncClient, SyncHost, type SyncUpdate } from './sync.ts';
+import { applyChanges, changesFromDiff, changesFromEdits, DocumentWrites, editsFromChanges, lineColumn, offsetAt, SyncClient, SyncHost, type SyncUpdate } from './sync.ts';
 
 /**
  * A host and one webview editing at the same time, with messages in flight both ways.
@@ -159,7 +159,7 @@ test('writes into the document that cross edits from elsewhere: nothing lost, do
 			flying = undefined;
 			// VS Code refuses a write made for an older version of the document.
 			if (version !== documentVersion || !edits) return writes.failed();
-			const changes = ChangeSet.of(edits.map((e) => ({ from: offsetOf(document, e.start), to: offsetOf(document, e.end), insert: e.text })), document.length);
+			const changes = ChangeSet.of(edits.map((e) => ({ from: offsetAt(document, e.start.line, e.start.character), to: offsetAt(document, e.end.line, e.end.character), insert: e.text })), document.length);
 			const before = document;
 			document = applyChanges(document, changes);
 			documentVersion++;
@@ -198,14 +198,23 @@ test('writes into the document that cross edits from elsewhere: nothing lost, do
 	}
 });
 
-/** Offset of a line and column in a `\n` text. */
-function offsetOf(value: string, at: { line: number; character: number }): number {
-	const lines = value.split('\n');
-	return lines.slice(0, at.line).reduce((sum, line) => sum + line.length + 1, 0) + at.character;
-}
-
 test('a push from an old version is refused', () => {
 	const host = new SyncHost('abc');
 	host.change(ChangeSet.of({ from: 0, insert: 'x' }, 3));
 	assert.equal(host.push(0, [{ client: 'web', changes: ChangeSet.of({ from: 3, insert: 'y' }, 3).toJSON() }]), undefined);
+});
+
+test('offsetAt is the reverse of lineColumn', () => {
+	const text = 'ab\ncde\n\nf';
+	for (let offset = 0; offset <= text.length; offset++) {
+		const at = lineColumn(text, offset);
+		assert.equal(offsetAt(text, at.line, at.character), offset);
+	}
+});
+
+test('offsetAt clamps a line or a column past the end', () => {
+	assert.equal(offsetAt('ab\ncd', 5, 0), 5);
+	assert.equal(offsetAt('ab\ncd', 1, 9), 5);
+	// A column past its line runs on into the next line.
+	assert.equal(offsetAt('ab\ncd', 0, 4), 4);
 });

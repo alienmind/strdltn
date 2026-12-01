@@ -389,18 +389,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .distort-device .card-head .distort-type { margin-left: auto; }
 .distort-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
 .distort-box { position: relative; align-self: stretch; aspect-ratio: 1; flex: none; }
-.distort-curve {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	border-radius: 3px;
-	color: var(--track-color, var(--strdltn-solo));
-	background: var(--strdltn-surface-recessed);
-	box-shadow: var(--strdltn-inset-deep);
-	border: 1px solid var(--strdltn-neutral-soft);
-	--curve-grid: color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
-}
 .filter-curve {
 	position: absolute;
 	inset: 0;

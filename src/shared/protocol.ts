@@ -127,8 +127,10 @@ export type ToWebview =
 	| { type: 'midiPorts'; ports: MidiPorts }
 	/** The answer to `midiPing`: the host's clock (`epochNow`) when it read the ping. */
 	| { type: 'midiPong'; id: number; sent: number; now: number }
-	/** A message from a MIDI input the song listens to. */
-	| { type: 'midiIn'; port: string; bytes: number[] }
+	/** A message from a MIDI input the song listens to. `at`: when the host read it (`epochNow`), for the latency measure. */
+	| { type: 'midiIn'; port: string; bytes: number[]; at?: number }
+	/** The part armed for recording plays input `port` while armed, as if it had `.midiin` (undefined: none). */
+	| { type: 'midiMonitor'; chain?: number; port?: string }
 	/** A VS Code command bound to an editing key (Ctrl+F...) asks CodeMirror to run its action. */
 	| { type: 'editorAction'; action: EditorAction }
 	/** Ctrl+Alt+K: the page answers `knobLearnAt` with the slider under its cursor. */

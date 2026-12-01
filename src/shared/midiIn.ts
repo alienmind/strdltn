@@ -17,9 +17,16 @@ import { readClipSource } from './clip.ts';
 import { readGenerator } from './generator.ts';
 import { snippetPlace } from './knob.ts';
 import { sortEdits } from './marks.ts';
+import { readPads } from './padMap.ts';
 
 export const MIDIIN_SNIPPET =
 	"// [str]dltn: .midiin('Port') lets a MIDI keyboard play the part. Outside strdltn the line below does nothing.\nregister('midiin', (port, pat) => pat)\n";
+
+/**
+ * The port of `.midiin('all')`: every MIDI input, as "All MIDI inputs" of REC IN in Music Controls. `.midiin()` with no
+ * port is not the form: upstream's `register` makes a call with no argument a silent pattern.
+ */
+export const ANY_INPUT = 'all';
 
 export const hasMidiInSnippet = (code: string): boolean => /register\(\s*['"]midiin['"]/.test(code);
 
@@ -94,15 +101,43 @@ export function midiInEdits(code: string, chain: number, port: string | undefine
 	return sorted ? { edits: sorted } : { refused: 'The edits of MIDI in overlap' };
 }
 
+/** The input the L button of a part listens to: REC IN of Music Controls; the computer keyboard plays no part, so all. */
+export function livePort(recordInput: string): string {
+	return recordInput === 'keys' ? ANY_INPUT : recordInput;
+}
+
+/** L of a part: `.midiin` on REC IN's port when the part has none, else taken away (`midiInEdits`). One edit. */
+export function liveEdits(code: string, chain: number, recordInput: string): Edits {
+	return midiInEdits(code, chain, readMidiIn(code, chain) === undefined ? livePort(recordInput) : undefined);
+}
+
+/** The parts that have `.midiin`: their L is lit. Parsed once for the whole song. */
+export function liveChains(code: string): number[] {
+	let statements;
+	try {
+		statements = chainStatements(code);
+	} catch {
+		return [];
+	}
+	return statements.flatMap((statement, chain) => (spineCall(expressionOf(statement), ['midiin']) ? [chain] : []));
+}
+
+/** A part armed for recording that has no `.midiin`: the engine plays the input through it while armed, unwritten. */
+export interface MidiMonitor {
+	chain: number;
+	port: string;
+}
+
 /**
  * The transpiled song with each part that has `.midiin('Port')` playing that input (the engine's side; on strudel.cc
  * nothing changes). The transpiler writes a generator's string as `m('<text>', <offset of the literal>)`, so the call is
  * found by the offset that `readClipSource` gives, and the source and its offsets (the ids of the sliders) stay as they
  * are. A part whose own notes are off plays the input alone; one whose notes are on plays both. `keys` is the name of
  * the engine's function that opens the input: `keys(port, call, rows)` resolves to a pattern of the notes played, as
- * the generator `call` would give them, with `rows` the drum sounds a drum part maps the notes to.
+ * the generator `call` would give them, with `rows` the drum sounds a drum part maps the notes to through `pads` (its
+ * `// @pads` comment). `monitor`: a part armed for recording plays its input as if it had `.midiin`, its notes on.
  */
-export function midiInTranspiled(code: string, output: string, keys: string): string {
+export function midiInTranspiled(code: string, output: string, keys: string, monitor?: MidiMonitor): string {
 	let chains: number;
 	try {
 		chains = chainStatements(code).length;
@@ -111,13 +146,15 @@ export function midiInTranspiled(code: string, output: string, keys: string): st
 	}
 	let out = output;
 	for (let chain = 0; chain < chains; chain++) {
-		const port = readMidiIn(code, chain);
+		const port = readMidiIn(code, chain) ?? (monitor?.chain === chain ? monitor.port : undefined);
 		const source = port === undefined ? undefined : readClipSource(code, chain);
 		if (port === undefined || !source?.call || !source.literal) continue;
 		const at = source.off ? source.off.from : source.literal.from - 1;
 		const call = new RegExp(String.raw`\b${source.call}\(m\((['"])(?:\\.|(?!\1).)*\1, ${at}\)\)`);
-		const rows = source.kind === 'drums' ? readDrumSounds(code, chain) : [];
-		const input = `(await ${keys}(${JSON.stringify(port)}, ${JSON.stringify(source.call)}, ${JSON.stringify(rows)}))`;
+		const drums = source.kind === 'drums';
+		const rows = drums ? readDrumSounds(code, chain) : [];
+		const pads = drums ? readPads(code, chain) : {};
+		const input = `(await ${keys}(${JSON.stringify(port)}, ${JSON.stringify(source.call)}, ${JSON.stringify(rows)}, ${JSON.stringify(pads)}))`;
 		out = out.replace(call, (found) => (source.off ? input : `stack(${found}, ${input})`));
 	}
 	return out;

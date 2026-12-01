@@ -202,7 +202,7 @@ export class RackPanel {
 		this.head.appendChild(el('span', 'rack-tag', 'RACK'));
 		this.head.appendChild(el('span', 'rack-sep', '|'));
 		const name = this.head.appendChild(el('button', 'name rack-part', view.name || view.song.replace(/\.strudel$/, '')));
-		name.title = `${view.label ? `${view.label}: ` : ''}click to show the part in the code. The Rack follows the part clicked in the Faders view or under the cursor.`;
+		name.title = `${view.name}${view.label ? ` (${view.label})` : ''}: click to show the part in the code. The Rack follows the part clicked in the Faders view or under the cursor.`;
 		name.addEventListener('click', () => this.post({ type: 'rackReveal' }));
 		this.head.appendChild(chainRow(view.pieces, (piece) => this.openOn(view, piece)));
 		this.head.appendChild(el('span', 'rack-sep', '|'));

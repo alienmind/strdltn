@@ -10,6 +10,13 @@ const INPUT_KEY = 'strdltn.recordInput';
 
 type MachineState = Pick<ControlsState, 'midiMap' | 'overdub' | 'recordInput' | 'recordInputs' | 'armed'>;
 
+/** The part armed for recording: its song, its index in `readChains`, and how far the take is. */
+export interface ArmedPart {
+	uri: string;
+	chain: number;
+	phase: 'waiting' | 'countIn' | 'recording';
+}
+
 export class MachineControls {
 	readonly mapMode = new Switch(false);
 	readonly overdub: Switch;
@@ -18,6 +25,7 @@ export class MachineControls {
 	private chosenInput: string;
 	private inputs: string[] = [];
 	private readonly armed = new Setting<string | undefined>(undefined);
+	private armedNow?: ArmedPart;
 	private readonly listeners: Array<() => void> = [];
 
 	/** `onMapEnd`: map mode went off, so a MIDI learn still waiting for a knob must end without mapping. */
@@ -58,9 +66,15 @@ export class MachineControls {
 		this.changed();
 	}
 
-	/** The clip armed for recording now, with its phase, or none. */
-	setArmed(label: string | undefined): void {
+	/** The clip armed for recording now, with its phase, or none. The listeners hear of it when the label changes. */
+	setArmed(label: string | undefined, part?: ArmedPart): void {
+		this.armedNow = part;
 		this.armed.set(label);
+	}
+
+	/** The part armed now, for the A buttons of the Racks and the Faders view. */
+	armedPart(): ArmedPart | undefined {
+		return this.armed.value ? this.armedNow : undefined;
 	}
 
 	onChange(listener: () => void): void {

@@ -5,6 +5,7 @@ import type * as vscode from 'vscode';
 import type { ClipSource } from '../shared/clip';
 import type { FromClip, RecordView, ToClip } from '../shared/clipView';
 import { drumRowFor, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart, type Take } from '../shared/midiRecord';
+import { readPads } from '../shared/padMap';
 import { readMelody, readScale, type RollNote } from '../shared/pianoroll';
 import type { Drums } from '../shared/steps';
 import { lf } from '../shared/sync';
@@ -16,7 +17,7 @@ const PHASES: Record<RecordView['phase'], string> = { off: 'off', waiting: 'arme
 /** What the recorder needs of the clip editors. */
 export interface RecorderHost {
 	readonly output: vscode.OutputChannel;
-	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'listen' | 'machine'>;
+	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'midi' | 'machine'>;
 	tabs(): Iterable<ClipTab>;
 	/** The tab's part in the text now. */
 	find(tab: ClipTab, text: string): { chain: number; source: ClipSource } | undefined;
@@ -26,6 +27,10 @@ export interface RecorderHost {
 	/** Writes an edit after the writes before it. */
 	write(tab: ClipTab, message: Extract<FromClip, { type: 'notes' | 'drums' }>): Promise<unknown>;
 	post(tab: ClipTab, message: ToClip): void;
+	/** The tab was armed from a part's A button, with no editor: no computer keyboard to play on. */
+	headless(tab: ClipTab): boolean;
+	/** The tab armed now, or none: the engine plays its input through the part while it is armed. */
+	armed(tab: ClipTab | undefined): void;
 }
 
 export class ClipRecorder {
@@ -38,13 +43,20 @@ export class ClipRecorder {
 
 	/** Overdub or the input changed in Music Controls: a recording armed now takes the new one. */
 	followSettings(): void {
-		const { overdub, recordInput } = this.host.actions.machine;
+		const { overdub } = this.host.actions.machine;
 		for (const tab of this.host.tabs()) {
 			const rec = tab.recording;
-			if (rec && rec.input !== recordInput.value && recordInput.value !== 'keys') void this.host.actions.listen(recordInput.value);
-			if (rec) Object.assign(rec, { overdub: overdub.on, input: recordInput.value });
+			const input = this.inputOf(tab);
+			if (rec && rec.input !== input && input !== 'keys') void this.host.actions.midi.listenInputs(input);
+			if (rec) Object.assign(rec, { overdub: overdub.on, input });
 			this.sendRecord(tab);
 		}
+	}
+
+	/** REC IN of Music Controls; a tab with no editor has no keys to play, so the computer keyboard is every MIDI input. */
+	private inputOf(tab: ClipTab): string {
+		const input = this.host.actions.machine.recordInput.value;
+		return input === 'keys' && this.host.headless(tab) ? 'all' : input;
 	}
 
 	/**
@@ -77,14 +89,13 @@ export class ClipRecorder {
 			return this.sendRecord(tab);
 		}
 		if (tab.recording) return;
-		const { overdub, recordInput } = this.host.actions.machine;
-		const input = recordInput.value;
+		const input = this.inputOf(tab);
 		tab.result = undefined;
-		const rec: Recording = { overdub: overdub.on, input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
+		const rec: Recording = { overdub: this.host.actions.machine.overdub.on, input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
 		tab.recording = rec;
 		this.sendRecord(tab);
 		if (input !== 'keys') {
-			const inputs = await this.host.actions.listen(input);
+			const inputs = await this.host.actions.midi.listenInputs(input);
 			if (inputs) this.setInputs(inputs);
 		}
 		// Opening the inputs can take seconds: a take called off or closed meanwhile must not start the song.
@@ -171,8 +182,9 @@ export class ClipRecorder {
 			const drums = this.host.drums(tab);
 			const sounds = drums?.rows.map((r) => r.sound) ?? [];
 			const steps = drums?.steps ?? 16;
+			const pads = readPads(lf(tab.document.getText()), found.chain);
 			for (const take of rec.takes) {
-				const row = drumRowFor(take.pitch, sounds);
+				const row = drumRowFor(take.pitch, sounds, pads);
 				if (row === undefined || take.on < rec.start - 0.5 / steps) continue;
 				const step = Math.round((Math.max(rec.start, take.on) - tab.from) * steps);
 				view.hits.push({ row, step: ((step % steps) + steps) % steps });
@@ -213,8 +225,9 @@ export class ClipRecorder {
 		else if (found?.source.kind === 'drums') {
 			const drums = this.host.drums(tab);
 			if (drums) {
-				const next = recordDrums(drums, rec.takes, { from: tab.from, start: rec.start, end }, rec.overdub);
-				const hits = rec.takes.filter((t) => drumRowFor(t.pitch, drums.rows.map((r) => r.sound)) !== undefined).length;
+				const pads = readPads(lf(tab.document.getText()), found.chain);
+				const next = recordDrums(drums, rec.takes, { from: tab.from, start: rec.start, end }, rec.overdub, pads);
+				const hits = rec.takes.filter((t) => drumRowFor(t.pitch, drums.rows.map((r) => r.sound), pads) !== undefined).length;
 				if (next !== drums) {
 					message = { type: 'drums', drums: next };
 					result = `${hits} hit${hits === 1 ? '' : 's'} written${rec.overdub ? ' (overdub)' : ''}`;
@@ -249,10 +262,13 @@ export class ClipRecorder {
 		this.showArmed();
 	}
 
-	/** Music Controls shows the clip armed and how far it is. */
+	/** Music Controls shows the clip armed and how far it is; the A buttons of the part light; the engine plays its input. */
 	private showArmed(): void {
 		const tab = [...this.host.tabs()].find((t) => t.recording);
 		const phase = tab?.recording?.phase;
-		this.host.actions.machine.setArmed(tab && phase ? `${tab.label}: ${PHASES[phase]}` : undefined);
+		const found = tab && phase ? this.host.find(tab, lf(tab.document.getText())) : undefined;
+		const part = tab && phase && phase !== 'off' && found ? { uri: tab.document.uri.toString(), chain: found.chain, phase } : undefined;
+		this.host.actions.machine.setArmed(tab && phase ? `${tab.label}: ${PHASES[phase]}` : undefined, part);
+		this.host.armed(tab);
 	}
 }

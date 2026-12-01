@@ -1,0 +1,29 @@
+/* L and A of a part (src/ui/liveArm.ts): L lit in the MIDI color, A lit red while armed and blinking during the count-in. */
+.part-live.on {
+	color: var(--strdltn-on-accent);
+	background: var(--strdltn-midi);
+	border-color: var(--strdltn-midi);
+}
+
+.part-arm.on {
+	color: var(--strdltn-on-accent);
+	background: var(--strdltn-rec);
+	border-color: var(--strdltn-rec);
+}
+
+.part-arm.counting {
+	animation: part-arm-blink 0.5s steps(2) infinite;
+}
+
+@keyframes part-arm-blink {
+	50% {
+		background: transparent;
+		color: var(--strdltn-rec);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.part-arm.counting {
+		animation: none;
+	}
+}

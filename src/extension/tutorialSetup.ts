@@ -56,7 +56,11 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 	});
 	const tour: GuidedTour = new GuidedTour(d.context, d.output, tourPages, {
 		open: (view) => openView(d, view),
-		showPart: (document, part) => void d.rack.select(document, part),
+		// The Rack also follows the editor's cursor: the cursor goes to the part too, or the next caret report would take
+		// the Rack back to the part the cursor was on.
+		showPart: (document, part) => {
+			if (d.rack.select(document, part)) void d.rack.handle({ type: 'rackReveal' });
+		},
 		unlocksChanged: rows,
 		playGame: async () => {
 			const stage = tutorial.firstOpen();

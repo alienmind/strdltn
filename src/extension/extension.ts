@@ -1110,8 +1110,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		browser.stopPreview();
 		gallery.stopPreview();
 		midi.stopPreview();
-		clips.stopTakes();
-		for (const session of stopped) session?.stop();
+		// The song of a take stops with it, also when another song is the one in front.
+		const recorded = clips.stopTakes();
+		for (const session of new Set([...stopped, ...[...sessions].filter((s) => recorded.includes(s.document))])) session?.stop();
 	}
 
 	/** Play, Stop, Record or Render on one engine. A render takes the song's `// @length`, else the setting. */

@@ -166,7 +166,8 @@ export class DevicesView implements Surface {
 	private open(webview: vscode.Webview, only?: string, panel?: vscode.WebviewPanel): Page {
 		const page: Page = { webview, only, panel };
 		this.pages.add(page);
-		setPage(this.context, webview, 'devices');
+		// The Sampler card fetches its part's sample file to draw it, as the Library does: the project's files, packs from the network.
+		setPage(this.context, webview, 'devices', { roots: (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri), csp: [`connect-src ${webview.cspSource} https: data: blob:`] });
 		page.listener = webview.onDidReceiveMessage((message: FromDevices) => this.handle(page, message));
 		return page;
 	}

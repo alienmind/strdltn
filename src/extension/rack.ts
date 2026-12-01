@@ -8,6 +8,7 @@ import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
 import { cardHelp } from '../shared/rack/help';
 import { readRack } from '../shared/rack/read';
+import { sampleOfPart } from '../shared/rack/sampler';
 import type { Rack, RackChange } from '../shared/rack/types';
 import { bankEdits, drumKit, drumMachinesWith, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
@@ -249,7 +250,8 @@ export class RackHost {
 		const midi = { ...this.midi.get(rack.chain), ...this.ports };
 		const part = this.model?.chains[rack.chain];
 		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}) };
-		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}) };
+		const sample = sampleOfPart(rack, this.actions.catalog());
+		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}) };
 	}
 
 	private clipKey(document: vscode.TextDocument, part: string): string {

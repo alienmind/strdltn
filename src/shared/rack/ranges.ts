@@ -37,6 +37,15 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	release: [time('Release', 0.01, 4)],
 	gain: [{ label: 'Gain', min: 0, max: 2, def: 1 }],
 	velocity: [unit('Velocity', 1)],
+	// The Sampler: fractions of the sample, its speed (negative plays it backwards) and how it is cut short.
+	begin: [unit('Begin', 0)],
+	end: [unit('End', 1)],
+	speed: [{ label: 'Speed', min: -4, max: 4, def: 1 }],
+	loop: [whole('Loop', 0, 1, 0)],
+	loopBegin: [unit('Loop start', 0)],
+	loopEnd: [unit('Loop end', 1)],
+	clip: [{ label: 'Clip', min: 0, max: 4, def: 1 }],
+	cut: [whole('Cut group', 0, 16, 0)],
 	// The filters.
 	lpf: [freq('Freq', 1000)],
 	lpq: [{ label: 'Q', min: 0, max: 30, def: 1 }],

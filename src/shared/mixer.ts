@@ -28,10 +28,14 @@ export type ToMixer =
 	/** Where a knob that waits for pickup is, for a dim second handle on its fader. Undefined: it caught the slider. */
 	| { type: 'knobGhost'; from: number; value?: number }
 	/** The slider whose number starts at `from` waits for a CC: its knob button is red. Undefined: none waits. */
-	| { type: 'knobLearning'; from?: number };
+	| { type: 'knobLearning'; from?: number }
+	/** An action of the view's title bar that the page carries out. */
+	| { type: 'title'; action: 'expand' | 'collapse' | 'mappings' };
 
 export type FromMixer =
 	| { type: 'ready' }
+	/** Which actions of the view's title bar apply now, after each draw. */
+	| { type: 'title'; canFold: boolean; allOpen: boolean; canSaveColors: boolean; hasKnobs: boolean }
 	/** The knob button of a fader: MIDI learn for that slider. */
 	| { type: 'knob'; index: number }
 	/** "Remove all knobs": every `.knob(...)` and the snippet out of the song. */

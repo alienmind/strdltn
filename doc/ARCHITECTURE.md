@@ -3528,10 +3528,13 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
 - Lost and found on 2026-11-22: the page's `cm-slider` listener that tells the Mixer was
   cut out by a later edit of the knob code, so the Mixer stopped following knobs and drags
   without any error. Restored with the per-frame limit.
-- The Mixer has a column of utility buttons left of the strips, written upright to stay
-  narrow (the maintainer, 2026-11-22; more will come). At its top, in the button blue, ">"
-  unfolds every strip (every chain's inner sliders and the Master's global ones) and "<"
-  folds them all back to their gain. "Reset MIDI Mappings" (enabled when a
+- The Mixer's actions are in VS Code's title bar of the view (or of its tab when floated), not in a row of the page:
+  every view offers its actions in one place, with VS Code's own icons (the maintainer, 2026-12-01). The page reports
+  after each draw which apply (`title` in `src/shared/mixer.ts`); `src/extension/mixerTitle.ts` sets the context keys
+  `strdltn.mixer.canFold`, `.allOpen`, `.canSaveColors`, `.hasKnobs` and runs the commands. Expand all
+  (`$(expand-all)`) unfolds every strip (every chain's inner sliders and the Master's global ones) and Collapse all
+  (`$(collapse-all)`, shown once all are open) folds them back to their gain, the same icons as the song tab's Collapse
+  and Expand of parts. The palette writes the missing `// @color` comments. "Reset MIDI Mappings" (shown when a
   slider has a knob): `removeKnobEdits` takes out every `.knob(cc)` on a slider and the
   snippet, as one `WorkspaceEdit`, so one Ctrl+Z brings them back. "Show MIDI Mappings": a
   modal, as Live's MIDI Mappings, with per knob its CC, its line and that line's code

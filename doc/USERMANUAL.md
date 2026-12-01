@@ -369,7 +369,7 @@ Live does: one strip per part of the song.
   Capture: Cropped Faders bottom panel (~1440x360).
   Workspace / Song: strdltn-template/demo.strudel playing.
   UI State:
-    - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
+    - Title bar of the Faders view visible (Expand all, palette, plug icons).
     - Master strip first with stereo green meter and peak dB readout.
     - Chain strips side by side, each with its own top color bar (with bass unfolded to show inner faders), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and solid sidechain cables from the kick, each in the color of the strip it plugs into.
   Must show: Master strip, colored strips, unfolded inner faders, stereo meters with peak dB on Master, M/S, knob buttons, pump meters, and colored ducking cables.
@@ -397,8 +397,8 @@ The Faders view reads your code. It never needs the song to play.
   uses it.
 - **Track colors.** Each strip has a color bar on top, the same color as the bar beside its
   lines in the code. A click on it picks another color and writes `// @color <name>` above the
-  chain; **Auto** takes it off. **Save Colors** in the bar writes the automatic colors of every
-  chain into the song.
+  chain; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
+  of every chain into the song.
 - **Every change is code.** A fader writes the number in the code; M, S, G and the cables
   write labels and calls. Ctrl+Z in the editor takes any of them back.
 
@@ -437,14 +437,14 @@ when the kick hits.
 
 ### The bar above the strips
 
-In the bar above the strips:
+In the title bar of the Faders view, as icons (in the tab's title bar when the view floats):
 
 | Button | Does |
 |---|---|
-| Expand all / Collapse all | Unfolds every strip with all its sliders, or folds every strip back to its gain |
-| Save Colors | Writes the automatic track colors into the song as `// @color` comments |
-| MIDI Mappings | A window with every mapped knob (section 6) |
-| Reset MIDI | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Only there when a knob is mapped |
+| Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
+| Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
+| Plug | A window with every mapped knob (section 6) |
+| Unplug | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Only there when a knob is mapped |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 The strips always fit the height of the panel: in a low panel the meters get shorter and the

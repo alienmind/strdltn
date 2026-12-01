@@ -60,7 +60,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			this.sendInit();
 			return;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'Welcome to [str]dltn Live[code]', vscode.ViewColumn.Active, {
+		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'strdltn: Welcome', vscode.ViewColumn.Active, {
 			retainContextWhenHidden: false,
 		});
 		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');

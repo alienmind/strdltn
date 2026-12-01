@@ -36,33 +36,21 @@ app.insertAdjacentHTML('beforeend', jackSymbols());
 const bar = app.appendChild(el('div', 'bar'));
 const songName = bar.appendChild(el('span', 'song'));
 const staleNote = bar.appendChild(el('span', 'stale', 'code does not parse, showing the last good state'));
-bar.appendChild(el('span', 'spacer'));
-const toolbar = bar.appendChild(el('div', 'toolbar'));
-const tool = (text: string, title: string, onClick?: () => void) => {
-	const button = toolbar.appendChild(el('button', 'tool', text));
-	button.title = title;
-	if (onClick) button.addEventListener('click', onClick);
-	else button.disabled = true;
-	return button;
-};
 const foldAll = (open: boolean) => {
 	unfolded.clear();
 	if (open && model) for (const name of [MASTER, ...model.chains.map((chain) => chain.name)]) unfolded.add(name);
 	keep();
 	draw();
 };
-// One button that does what is not done yet: two accented buttons for a rare action shouted over the strips.
-const allOpen = () => !!model?.chains.length && model.chains.every((chain) => unfolded.has(chain.name));
-const foldButton = tool('Expand all', '', () => foldAll(!allOpen()));
-const updateFoldButton = () => {
-	const open = allOpen();
-	foldButton.textContent = open ? 'Collapse all' : 'Expand all';
-	foldButton.title = open ? 'Fold every strip to its gain fader' : 'Unfold every strip: all its sliders';
-	foldButton.disabled = !model?.chains.length;
-};
-const saveColorsBtn = tool('Save Colors', 'Write auto-assigned // @color comments into the song for chains without one', () => post({ type: 'assignColors' }));
-tool('MIDI Mappings', 'Every knob mapped in this song: its CC and the line it moves', () => showMappings(true));
-const resetMappings = tool('Reset MIDI', 'Take every .knob(...) and the knob snippet out of the song. Ctrl+Z in the editor brings them back', () => post({ type: 'unmapKnobs' }));
+// The actions of the view's title bar (src/extension/mixerTitle.ts): the page says which apply, the host shows those.
+const postTitle = () =>
+	post({
+		type: 'title',
+		canFold: !!model?.chains.length,
+		allOpen: !!model?.chains.length && model.chains.every((chain) => unfolded.has(chain.name)),
+		canSaveColors: !!model?.chains.some((c) => !c.colorExplicit),
+		hasKnobs: !!model?.sliders.some((s) => s.knob !== undefined),
+	});
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
@@ -168,6 +156,10 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			break;
 		case 'playing':
 			if (!message.on) clearScopes();
+			break;
+		case 'title':
+			if (message.action === 'mappings') showMappings(true);
+			else foldAll(message.action === 'expand');
 			break;
 		case 'knobGhost':
 			if (message.value === undefined) ghosts.delete(message.from);
@@ -305,14 +297,11 @@ document.addEventListener('keydown', (event) => {
 function draw(): void {
 	closeColorPopover();
 	songName.textContent = song ?? 'No song';
-	// Shown only when there is something to reset: greyed out, it was one more button to read past.
-	resetMappings.hidden = !model?.sliders.some((s) => s.knob !== undefined);
-	saveColorsBtn.disabled = !model?.chains.some((c) => !c.colorExplicit);
 	staleNote.hidden = !error;
 	staleNote.title = error ?? '';
 	strips.classList.toggle('old', !!error);
 	strips.querySelectorAll('.strip, .group, .empty').forEach((node) => node.remove());
-	updateFoldButton();
+	postTitle();
 	// The empty label rows under a meter are there to line it up with the sliders of an unfolded strip.
 	// With every strip folded nothing needs lining up, and the rows only took height from the meters.
 	strips.classList.toggle('any-open', !!model?.chains.some((chain) => unfolded.has(chain.name)) || unfolded.has(MASTER));

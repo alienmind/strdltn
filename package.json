@@ -270,6 +270,33 @@
 				"icon": "$(layout-panel)"
 			},
 			{
+				"command": "strdltn.mixer.expandAll",
+				"title": "strdltn: Expand all strips",
+				"icon": "$(expand-all)",
+				"enablement": "strdltn.mixer.canFold"
+			},
+			{
+				"command": "strdltn.mixer.collapseAll",
+				"title": "strdltn: Collapse all strips",
+				"icon": "$(collapse-all)"
+			},
+			{
+				"command": "strdltn.mixer.saveColors",
+				"title": "strdltn: Write the parts' colors into the song (// @color)",
+				"icon": "$(symbol-color)",
+				"enablement": "strdltn.mixer.canSaveColors"
+			},
+			{
+				"command": "strdltn.mixer.mappings",
+				"title": "strdltn: MIDI mappings of the song",
+				"icon": "$(plug)"
+			},
+			{
+				"command": "strdltn.mixer.resetMidi",
+				"title": "strdltn: Remove every MIDI knob mapping from the song",
+				"icon": "$(debug-disconnect)"
+			},
+			{
 				"command": "strdltn.devices.float",
 				"title": "strdltn: Float the Devices view in an editor tab",
 				"icon": "$(window)"
@@ -476,6 +503,31 @@
 					"command": "strdltn.parts.expand",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
 					"group": "navigation@16"
+				},
+				{
+					"command": "strdltn.mixer.expandAll",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && !strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.collapseAll",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.saveColors",
+					"when": "activeWebviewPanelId == strdltn.mixerTab",
+					"group": "navigation@3"
+				},
+				{
+					"command": "strdltn.mixer.mappings",
+					"when": "activeWebviewPanelId == strdltn.mixerTab",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.mixer.resetMidi",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && strdltn.mixer.hasKnobs",
+					"group": "navigation@5"
 				}
 			],
 			"view/title": [
@@ -508,6 +560,31 @@
 					"command": "strdltn.renderMidi",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@2"
+				},
+				{
+					"command": "strdltn.mixer.expandAll",
+					"when": "view == strdltn.mixer && !strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.collapseAll",
+					"when": "view == strdltn.mixer && strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.saveColors",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@3"
+				},
+				{
+					"command": "strdltn.mixer.mappings",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.mixer.resetMidi",
+					"when": "view == strdltn.mixer && strdltn.mixer.hasKnobs",
+					"group": "navigation@5"
 				}
 			],
 			"commandPalette": [
@@ -581,6 +658,26 @@
 				},
 				{
 					"command": "strdltn.view.sessionOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.expandAll",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.collapseAll",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.saveColors",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.mappings",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.resetMidi",
 					"when": "false"
 				}
 			]

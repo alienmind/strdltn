@@ -12,6 +12,7 @@ import { SongHistory } from './songHistory';
 import { setPage, type Surface } from './surface';
 import { Performance } from './performance';
 import { applyEdits } from './textEdits';
+import { setMixerTitle } from './mixerTitle';
 
 export interface MixerActions {
 	/** Puts the cursor at an offset of a song, in whichever editor shows it. */
@@ -49,8 +50,6 @@ export interface MixerActions {
 	/** What the automation buttons of Music Controls show for a song. */
 	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
 }
-
-
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
 const WRITE_PAUSE = 150;
@@ -137,7 +136,6 @@ export class MixerView implements Surface {
 		});
 	}
 
-	/** The model of the song in front, as the parser read it last. For the integration test. */
 	/** For the test: the last meter reading of each chain, left and right in dBFS. */
 	private readonly meterPeaks: Record<string, [number | null, number | null]> = {};
 
@@ -346,6 +344,8 @@ export class MixerView implements Surface {
 			case 'log':
 				this.output.appendLine(`mixer: ${message.message}`);
 				return;
+			case 'title':
+				return setMixerTitle(message);
 		}
 	}
 
@@ -604,7 +604,7 @@ export class MixerView implements Surface {
 		this.sendControls();
 	}
 
-	private post(message: ToMixer): void {
+	post(message: ToMixer): void {
 		void this.webview?.postMessage(message);
 	}
 }

@@ -136,9 +136,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
-/* Parameters pane: optional search + prefix group pills above compact SVG rotary knob grid */
+/* Parameters pane: optional search + prefix group pills above compact SVG rotary knob grid. It grows into any width the
+   panel has beyond its own (a long header makes the panel wider), so the grid takes that room as more columns instead
+   of leaving an empty band at the right. */
 .params-pane {
-	flex: none;
+	flex: 1 0 auto;
 	width: 268px;
 	min-height: 0;
 	display: flex;

@@ -63,7 +63,7 @@ export type ToDevices =
 	/** A display frame: 480 x 320 RGB565, row by row, and the parameters' values now. */
 	| { type: 'frame'; engine: string; key: string; px: Uint8Array; values: number[] }
 	/** The Rack of the part selected in the Faders view or under the editor's cursor. Undefined: no song, or no part. */
-	| { type: 'racks'; racks: RackView[]; more: number }
+	| { type: 'racks'; racks: RackView[] }
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */

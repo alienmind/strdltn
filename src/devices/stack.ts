@@ -8,7 +8,6 @@ import { type CardFolds, RackPanel } from './rack.ts';
 export class RackStack {
 	readonly root = el('div', 'racks');
 	private readonly panels = new Map<number, RackPanel>();
-	private readonly more = el('div', 'racks-more');
 	/** The Racks whose page can be seen, by chain: the spectrum is on while one is. */
 	private readonly wanting = new Set<number>();
 	private spectrumOn = false;
@@ -28,8 +27,8 @@ export class RackStack {
 		return !this.root.hidden;
 	}
 
-	/** The Racks the host sends, in the order of the song; `more` parts were selected beyond what is drawn. */
-	set(views: RackView[], more: number): void {
+	/** The Racks the host sends, in the order of the song: every part selected. */
+	set(views: RackView[]): void {
 		for (const [chain, panel] of this.panels) {
 			if (views.some((v) => v.chain === chain)) continue;
 			panel.set(undefined);
@@ -42,9 +41,6 @@ export class RackStack {
 			this.root.appendChild(panel.root);
 			panel.set(view);
 		}
-		this.more.textContent = more ? `${more} more part${more > 1 ? 's' : ''} selected: select fewer to see their Racks` : '';
-		if (more) this.root.appendChild(this.more);
-		else this.more.remove();
 		this.root.hidden = !views.length;
 		// Several Racks: each one shorter, so they fit on screen together.
 		this.root.classList.toggle('multi', views.length > 1);

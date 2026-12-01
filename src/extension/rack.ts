@@ -12,7 +12,7 @@ import { bankEdits, drumKit, drumMachinesWith, type Generator, readGenerator } f
 import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
 import { rackMapEdits } from '../shared/rackMap';
-import { chainsInRanges, MAX_RACKS } from '../shared/selection';
+import { chainsInRanges } from '../shared/selection';
 import { Switch } from '../shared/switch';
 import type { CatalogItem } from '../shared/catalog';
 import { lf, lineColumn } from '../shared/sync';
@@ -68,8 +68,8 @@ const PAUSE = 300;
 
 /**
  * The Racks in the Devices view (UX-7, UX-8): the cards of the parts of the song the Faders view shows that are selected:
- * the one last clicked in the Faders view, or those a cursor or a selection of either editor touches (up to
- * MAX_RACKS, one Rack under the other); the first part until then. The host reads
+ * the one last clicked in the Faders view, or those a cursor or a selection of either editor touches (every one, one
+ * Rack under the other, the view scrolls); the first part until then. The host reads
  * the cards from the text (`readRack`), writes every change as one WorkspaceEdit, evaluates the song where it plays,
  * and passes the part's spectrum from the engine to the page while the filter curve is shown. See "Rack" in
  * doc/ARCHITECTURE.md.
@@ -81,8 +81,6 @@ export class RackHost {
 	private model?: MixerModel;
 	/** The Racks shown, in the order of the song; the first is the one the API and the test read. */
 	private racks: Rack[] = [];
-	/** Parts selected beyond MAX_RACKS, not drawn. */
-	private more = 0;
 	/** What each shown melody part plays, by chain, for its Notes card. */
 	private generators = new Map<number, Generator>();
 	/** The Sequence and Drum Rack of each shown drum part, by chain. */
@@ -200,9 +198,8 @@ export class RackHost {
 		this.model = model;
 		const chains = this.resolve(document, model);
 		this.selections = chains.map((chain) => ({ uri: document.uri.toString(), name: model.chains[chain]?.name ?? '', chain }));
-		this.more = Math.max(0, chains.length - MAX_RACKS);
 		// Each card with its help from the reference, for the hover over its title.
-		this.racks = chains.slice(0, MAX_RACKS).flatMap((chain) => {
+		this.racks = chains.flatMap((chain) => {
 			const rack = readRack(text, chain, this.actions.signatures());
 			return rack ? [{ ...rack, cards: rack.cards.map((card) => ({ ...card, help: cardHelp(text, card, this.actions.signatures()) })) }] : [];
 		});
@@ -274,7 +271,7 @@ export class RackHost {
 	}
 
 	private send(): void {
-		this.actions.post({ type: 'racks', racks: this.racks.flatMap((rack) => this.viewOf(rack) ?? []), more: this.more });
+		this.actions.post({ type: 'racks', racks: this.racks.flatMap((rack) => this.viewOf(rack) ?? []) });
 	}
 
 	/** A page of the view came: it gets the cards at once. */
@@ -506,9 +503,8 @@ export class RackHost {
 		part?: string;
 		rack?: RackView;
 		page?: RackPageState;
-		/** How many Racks the page shows, and how many selected parts did not fit. */
+		/** How many Racks the page shows. */
 		racks: number;
-		more: number;
 		spectrum: { on: boolean; label?: string; frames: number; nonzero: number };
 		lastWrite?: RackWrite;
 	} {
@@ -518,7 +514,6 @@ export class RackHost {
 			rack: this.view(),
 			page: this.page,
 			racks: this.racks.length,
-			more: this.more,
 			spectrum: { on: this.spectrumOn, label: this.spectrumLabels[0], frames: this.spectrumFrames, nonzero: this.lastBins.filter((v) => v > 0).length },
 			lastWrite: this.lastWrite,
 		};

@@ -1715,8 +1715,7 @@ of the Devices view: for each selected part of the song the Faders view shows, i
 through them, with an arrow between, and the Racks one under the other (the column scrolls). The parts are the one last
 clicked in the Faders view (its name), or every part a cursor or a selection touches in the Strudel editor (the page
 sends `caret` with the selection's head and anchor 200 ms after it rests) or in the native editor (every selection of
-`onDidChangeTextEditorSelection`), mapped by `chainsInRanges` (`src/shared/selection.ts`); up to `MAX_RACKS` (4), with a
-line for the rest; the first part until then. They are kept by name, so a part added above does not change them. A
+`onDidChangeTextEditorSelection`), mapped by `chainsInRanges` (`src/shared/selection.ts`); every part selected, with no limit (the Racks scroll); the first part until then. They are kept by name, so a part added above does not change them. A
 click on a part's name in its Rack puts the cursor there. A device taken out into a tab has no Rack.
 
 The arrow in a Rack's head folds it sideways to a slice 28 px wide, the part's name upright over its color, so the

@@ -147,7 +147,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 	} else if (message.type === 'frame') paint(message);
 	else if (message.type === 'racks') {
 		racksShown = page.only ? 0 : message.racks.length;
-		rack.set(page.only ? [] : message.racks, page.only ? 0 : message.more);
+		rack.set(page.only ? [] : message.racks);
 		empty.hidden = message.racks.length > 0 || devices.length > 0;
 	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
 	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);

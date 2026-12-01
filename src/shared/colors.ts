@@ -1,5 +1,6 @@
 // Track colors (`// @color <name>` or `// @color #rrggbb`) shared across Mixer, Editor gutter, and Devices.
 // Colors stay fixed across light/dark/high-contrast themes so tracks are recognized at a glance.
+import { findTagComment, tagCommentEdit } from './tagComment.ts';
 
 export interface TrackColor {
 	name: string;
@@ -26,7 +27,6 @@ export const TRACK_PALETTE: readonly TrackColor[] = [
 
 const BY_NAME = new Map<string, string>(TRACK_PALETTE.map((c) => [c.name, c.hex]));
 const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-const COLOR_LINE_RE = /^[ \t]*\/\/[ \t]*@color[ \t]+([^\s]+)[ \t]*$/i;
 
 /** Resolves a palette name (case-insensitive) or `#rrggbb` / `#rgb` value to its hex color. */
 export function resolveTrackColor(raw: string | undefined): { name?: string; hex: string } | undefined {
@@ -67,21 +67,9 @@ export interface ColorCommentMatch {
  * Other `//` comment lines may sit between them; an empty line or code line breaks the link.
  */
 export function findColorComment(code: string, statementStart: number): ColorCommentMatch | undefined {
-	let lineStart = code.lastIndexOf('\n', statementStart - 1) + 1;
-	while (lineStart > 0) {
-		const prevEnd = lineStart - 1;
-		const prevStart = code.lastIndexOf('\n', prevEnd - 1) + 1;
-		const line = code.slice(prevStart, prevEnd);
-		const trimmed = line.trim();
-		if (!trimmed.startsWith('//')) return undefined;
-		const match = COLOR_LINE_RE.exec(line);
-		if (match) {
-			const resolved = resolveTrackColor(match[1]);
-			if (resolved) return { raw: match[1], ...resolved, lineFrom: prevStart, lineTo: prevEnd };
-		}
-		lineStart = prevStart;
-	}
-	return undefined;
+	const found = findTagComment(code, statementStart, 'color', (value) => !!resolveTrackColor(value));
+	const resolved = found && resolveTrackColor(found.value);
+	return found && resolved ? { raw: found.value, ...resolved, lineFrom: found.lineFrom, lineTo: found.lineTo } : undefined;
 }
 
 /**
@@ -94,23 +82,10 @@ export function buildColorEdit(
 	color: string | undefined,
 ): { from: number; to: number; insert: string } | undefined {
 	const existing = findColorComment(code, statementStart);
-	if (!color) {
-		if (!existing) return undefined;
-		const end = existing.lineTo < code.length && code[existing.lineTo] === '\n' ? existing.lineTo + 1 : existing.lineTo;
-		return { from: existing.lineFrom, to: end, insert: '' };
-	}
+	const found = existing && { value: existing.raw, lineFrom: existing.lineFrom, lineTo: existing.lineTo };
+	if (!color) return tagCommentEdit(code, statementStart, 'color', undefined, found);
 	const resolved = resolveTrackColor(color);
-	if (!resolved) return undefined;
-	const token = resolved.name ?? resolved.hex;
-	const lineStart = code.lastIndexOf('\n', statementStart - 1) + 1;
-	const indent = /^[ \t]*/.exec(code.slice(lineStart, statementStart))?.[0] ?? '';
-	if (existing) {
-		const existingIndent = /^[ \t]*/.exec(code.slice(existing.lineFrom, existing.lineTo))?.[0] ?? '';
-		const replacement = `${existingIndent}// @color ${token}`;
-		if (code.slice(existing.lineFrom, existing.lineTo) === replacement) return undefined;
-		return { from: existing.lineFrom, to: existing.lineTo, insert: replacement };
-	}
-	return { from: lineStart, to: lineStart, insert: `${indent}// @color ${token}\n` };
+	return resolved ? tagCommentEdit(code, statementStart, 'color', resolved.name ?? resolved.hex, found) : undefined;
 }
 
 /**

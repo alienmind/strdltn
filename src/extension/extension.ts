@@ -43,7 +43,6 @@ import { TutorialGame } from './tutorial';
 import { STAGES } from '../shared/levels';
 import type { TutorialHud } from '../shared/tutorial';
 import { VISUALS_VIEW, VisualsView } from './visuals';
-import { drumMachinesWith } from '../shared/generator';
 import { createApi, type StrdltnApi } from './api';
 import { identityOf, registerDiagnostics } from './diagnostics';
 import { registerMixerTitle } from './mixerTitle';
@@ -239,7 +238,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		post: (message) => devices.postView(message),
 		openClip: (document, chain) => void clipOpener.open(document, chain),
 		preview: (name) => previewSound(name, 0),
-		drumMachines: (sounds) => drumMachinesWith(browser.all(), sounds),
+		catalog: () => browser.all(),
 		mapMode,
 		captureCC: () => midi.captureCC(10_000),
 		signatures: () => browser.functionDocs(),

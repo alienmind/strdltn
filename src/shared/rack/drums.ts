@@ -2,11 +2,14 @@
 // drum machine", so its `s` (or `sound`) and `bank` calls are not two text boxes but a pair: a Sequence card (the
 // string as an inline step grid, one row per sound, an Euclid row with its ring) and a Drum Rack card (the machine and
 // a pad per sound). The grid reads and writes with the step sequencer's own model (steps.ts); a part in clip form shows
-// one clip, the one asked for or the one playing (drumScene.ts). See "Drum parts" under "Rack" in doc/ARCHITECTURE.md.
+// one clip, the one asked for or the one playing (drumScene.ts). A row the string does not play yet is listed in
+// `// @drums bd sd hh` above the part: the Sequence shows it from the first click on its pad, before it has a hit. See
+// "Drum parts" under "Rack" in doc/ARCHITECTURE.md.
 //
 // To change the behavior, add a case to drums.test.ts first.
-import type { Edits } from '../chains.ts';
-import { readClipSource } from '../clip.ts';
+import { type Edits, readChains } from '../chains.ts';
+import { type ClipSource, readClipSource } from '../clip.ts';
+import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { callsHelp } from './help.ts';
 import type { FunctionDoc } from '../catalog.ts';
@@ -38,7 +41,8 @@ export interface DrumPart {
 		off?: boolean;
 		help?: CardHelp;
 	};
-	drumRack: { bank?: string; sounds: string[]; help?: CardHelp };
+	/** `sounds`: the rows of the Sequence. `kit`: every sound of the drum machine, from the sound list. */
+	drumRack: { bank?: string; sounds: string[]; kit?: string[]; help?: CardHelp };
 	/** The ids of the chain's cards the pair stands for: the `s` (or `sound`) and `bank` cards. */
 	claims: string[];
 }
@@ -50,7 +54,7 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	const source = readClipSource(code, rack.chain, clip);
 	if (source?.kind !== 'drums') return undefined;
 	const claims = rack.cards.filter((c) => c.section === 'source' && !c.bypassed && (SOUND_CALLS.includes(c.kind) || c.kind === 'bank' || (c.id === 'source' && SOUND_CALLS.includes(c.title)))).map((c) => c.id);
-	const drums = readDrums(source);
+	const drums = withListed(readDrums(source), listedDrums(code, rack.chain));
 	const base = {
 		call: source.call ?? 's',
 		...(source.literal ? { text: source.literal.text } : {}),
@@ -71,17 +75,55 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	};
 }
 
-export type SequenceChange = { row: number; step: number } | { row: number; euclid: { k: number; n: number; r: number } };
+/** A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. */
+export type SequenceChange = { row: number; step: number } | { row: number; euclid: { k: number; n: number; r: number } } | { pad: string };
 
 /** A cell clicked (on or off) or a ring turned in the Sequence card: the step sequencer's edit of the part's string. */
 export function sequenceEdits(code: string, chain: number, clip: string | undefined, change: SequenceChange): Edits {
 	const source = readClipSource(code, chain, clip);
 	if (source?.kind !== 'drums') return { refused: 'The part plays no drums' };
-	const drums = readDrums(source);
+	const drums = withListed(readDrums(source), listedDrums(code, chain));
 	if ('error' in drums) return { refused: drums.error };
+	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
 	if (!drums.rows[change.row]) return { refused: 'No such row' };
 	const next: Drums = 'step' in change ? toggleStep(drums, change.row, change.step) : setEuclid(drums, change.row, change.euclid.k, change.euclid.n, change.euclid.r);
 	return drumEdits(code, source, next);
+}
+
+const SOUND_WORD = /^[\w.:#-]+$/;
+
+/** The sounds of `// @drums` above part `chain`, and where the part starts. */
+function listedDrums(code: string, chain: number): { sounds: string[]; from: number } {
+	const model = readChains(code);
+	const from = 'error' in model ? undefined : model.chains[chain]?.from;
+	if (from === undefined) return { sounds: [], from: -1 };
+	const found = findTagComment(code, from, 'drums');
+	return { sounds: found ? found.value.split(/\s+/).filter((s) => SOUND_WORD.test(s)) : [], from };
+}
+
+/** The rows of the string, then an empty row for each listed sound the string does not play: the string keeps its order. */
+function withListed(drums: Drums | { error: string }, listed: { sounds: string[] }): Drums | { error: string } {
+	if ('error' in drums) return drums;
+	const have = new Set(drums.rows.map((r) => r.sound));
+	const extra = [...new Set(listed.sounds)].filter((s) => !have.has(s)).map((sound) => ({ sound, hits: new Array<number>(drums.steps).fill(0) }));
+	return extra.length ? { ...drums, rows: [...drums.rows, ...extra] } : drums;
+}
+
+/**
+ * A pad clicked: a sound without a row gets one, listed in `// @drums` with every other row so it shows before its first
+ * hit; a sound with a row loses it, its hits taken out of the string and its name out of the list. The list goes when
+ * no row is left.
+ */
+function padEdits(code: string, chain: number, source: ClipSource, drums: Drums, sound: string): Edits {
+	if (!SOUND_WORD.test(sound)) return { refused: `Not a sound name: ${sound}` };
+	const { from } = listedDrums(code, chain);
+	if (from < 0) return { refused: 'No such part' };
+	const on = drums.rows.some((r) => r.sound === sound);
+	const rows = on ? drums.rows.filter((r) => r.sound !== sound) : [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }];
+	const comment = tagCommentEdit(code, from, 'drums', rows.length ? rows.map((r) => r.sound).join(' ') : undefined);
+	const string = on ? drumEdits(code, source, { ...drums, rows }) : { edits: [] };
+	if ('refused' in string) return string;
+	return { edits: [...(comment ? [comment] : []), ...string.edits] };
 }
 
 /** The help over the Sequence and Drum Rack titles: what each does, and the reference of `s` (or `sound`) and `bank`. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CatalogItem } from './catalog.ts';
-import { bankEdits, drumMachinesWith, readGenerator } from './generator.ts';
+import { bankEdits, drumKit, drumMachinesWith, readGenerator } from './generator.ts';
 
 const apply = (code: string, result: ReturnType<typeof bankEdits>) => {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -44,4 +44,11 @@ const sound = (bank: string, label: string): CatalogItem => ({ id: `sound:${bank
 test('the drum machines listed are those with every sound of the part', () => {
 	const items = [sound('RolandTR909', 'bd'), sound('RolandTR909', 'hh'), sound('RolandTR808', 'bd'), sound('LinnDrum', 'bd'), sound('LinnDrum', 'hh')];
 	assert.deepEqual(drumMachinesWith(items, ['bd', 'hh:2']), ['LinnDrum', 'RolandTR909']);
+});
+
+test('the kit of a drum machine: its sounds from the sound list in any case, kick first', () => {
+	const item = (label: string, bank?: string) => ({ id: `sound:${label}`, kind: 'sound', label, bank }) as unknown as CatalogItem;
+	const items = [item('sd', 'rolandtr909'), item('bd', 'rolandtr909'), item('hh', 'rolandtr808'), item('bd'), item('piano')];
+	assert.deepEqual(drumKit(items, 'RolandTR909'), ['bd', 'sd']);
+	assert.deepEqual(drumKit(items, undefined), ['bd']);
 });

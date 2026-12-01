@@ -141,8 +141,8 @@ export type FromDevices =
 	| { type: 'rackReveal'; chain?: number }
 	/** A generator card's Expand: the part's piano roll or step sequencer over the view. */
 	| { type: 'rackExpand'; chain?: number }
-	/** A pad of the Drum Rack card: the sound once. */
-	| { type: 'rackPad'; sound: string; chain?: number }
+	/** A pad of the Drum Rack card: its row of the Sequence on or off (heard when it comes on); `clip` is the clip shown. */
+	| { type: 'rackPad'; sound: string; clip?: string; chain?: number }
 	/** The drum machine button of the Drum Rack card: pick another. */
 	| { type: 'rackBank'; chain?: number }
 	/** A cell clicked or a ring turned in the Sequence card, on the clip it shows. */

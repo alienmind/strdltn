@@ -1,5 +1,5 @@
 // The sound of a part (`s`, `sound`). A drum part's string is its Sequence card: folded it shows the mini-notation,
-// unfolded a step grid of it, one row per sound, a click on a cell writes the string as the step sequencer does, and an
+// unfolded a step grid of it, one row per sound (and per sound of `// @drums` with no hit yet), all of one height, a click on a cell writes the string as the step sequencer does, and an
 // Euclid row shows its ring (the wheel on the ring changes its hits). A part in clip form shows the clip playing, with
 // a tab per clip. Expand opens the full step sequencer. A melody's `s` card stays its sound; one that names a firmware
 // (`.s("vibefm1:<id>")`, any text with `fm1:`) gets the place of the firmware's panel right after it.
@@ -46,7 +46,6 @@ function ring(row: SequenceRow, index: number, sequence: Sequence, send: (change
 
 function grid(sequence: Sequence, ctx: RackContext): HTMLElement {
 	const box = el('div', 'seq-grid');
-	box.style.gridTemplateRows = `repeat(${sequence.rows.length}, 1fr)`;
 	const send = (change: SequenceChange) => ctx.post({ type: 'rackStep', change, ...(sequence.clip ? { clip: sequence.clip } : {}) });
 	sequence.rows.forEach((row, index) => {
 		const line = box.appendChild(el('div', 'seq-row'));

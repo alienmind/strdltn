@@ -514,3 +514,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack.mapping .rack-knob:not(.text):not(.modulated) { outline: 1px solid var(--strdltn-midi); outline-offset: 2px; border-radius: 4px; }
 .rack.mapping .rack-knob.learning { animation: rack-learn .6s steps(2) infinite; }
 @keyframes rack-learn { 50% { outline-color: transparent; } }
+/* A firmware part with no copy running: a box with the synth's name, the part and why, where its panel would be. */
+.panel.idle { width: 150px; border-style: dashed; border-top-style: solid; opacity: .75; }
+.panel.idle .idle-body { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; font-size: 11px; }
+.panel.idle .idle-part { font-weight: 600; }
+.panel.idle .idle-why { color: var(--vscode-descriptionForeground); }
+.rack-instrument > .panel.idle { width: 120px; }

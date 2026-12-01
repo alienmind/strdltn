@@ -13,6 +13,7 @@ import {
 	type ParamGroupId,
 	paramGroups,
 } from '../shared/deviceParams.ts';
+import { IdleBoxes } from './idleBoxes.ts';
 import { RackStack } from './stack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
@@ -83,6 +84,8 @@ const rack = new RackStack(post, () => refresh(), {
 });
 row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
+/** Firmware parts with no copy running: a box each where the panel would be. */
+const idle = new IdleBoxes();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
 let devices: ViewDevice[] = [];
 /** How many Racks the host asked for: none, and the panels stand in the row. */
@@ -139,6 +142,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 	const message = event.data;
 	if (message.type === 'devices') {
 		devices = message.devices;
+		idle.set(message.idle ?? []);
 		show();
 	} else if (message.type === 'page') {
 		page = message;
@@ -183,6 +187,8 @@ function place(): void {
 		if (!host) panel.root.remove();
 		else if (panel.root.parentElement !== host) host.appendChild(panel.root);
 	}
+	const inRow = !page.only && !maximized && !racksShown;
+	idle.place((song, chain) => (page.only ? undefined : rack.slot(song, chain)), inRow ? row : undefined);
 }
 
 function refresh(): void {
@@ -438,6 +444,7 @@ function report(): void {
 			where: `${p.root.closest('.panel.rack') ? 'rack: ' : ''}${p.root.querySelector(':scope > header > .where')?.textContent ?? ''}`,
 			color: p.root.style.getPropertyValue('--track-color') || undefined,
 		})),
+		idle: idle.report(),
 		...rack.state(),
 	});
 }

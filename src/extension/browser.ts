@@ -574,11 +574,13 @@ export class BrowserView {
 			case 'transport':
 			case 'tempo':
 			case 'midiMap':
+			case 'midiMapMenu':
+			case 'overdub':
+			case 'recordInput':
 			case 'seek':
 			case 'automation':
 			case 'songScale':
 			case 'length':
-				if (message.type === 'transport' && message.action === 'stop') this.post({ type: 'stopPreview' });
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };
@@ -741,11 +743,9 @@ export class BrowserView {
 	}
 
 	private async open(item: CatalogItem): Promise<void> {
-		// A render opens in VS Code's own media preview, which plays .wav and .mp3.
-		// A song or a snippet opens in the Strudel editor by name, not by `vscode.open`: the
-		// native editor is never the default, and `vscode.open`
-		// follows the user's `workbench.editorAssociations`. The header of a snippet shows in
-		// the Strudel editor too, so its tags can still be edited by hand there.
+		// A render opens in VS Code's own media preview, which plays .wav and .mp3. A song or a snippet opens in the
+		// Strudel editor by name, not by `vscode.open`, which follows `workbench.editorAssociations` (the native editor
+		// is never the default). The header of a snippet shows in the Strudel editor too, so its tags can be edited there.
 		if (item.kind === 'render') {
 			const uri = item.path && this.songs.uri(item.path);
 			if (uri) await vscode.commands.executeCommand('vscode.open', uri);

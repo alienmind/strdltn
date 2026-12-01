@@ -17,7 +17,6 @@ export class TimelinePane {
 	/** The pane's tools, for the panel's toolbar. */
 	readonly tools = el('span', 'toolbar');
 	readonly root = el('div', 'arrangement');
-	private readonly reenableButton: HTMLButtonElement;
 	private readonly snapButton: HTMLButtonElement;
 	private readonly followButton: HTMLButtonElement;
 	private readonly headInner: HTMLElement;
@@ -46,8 +45,6 @@ export class TimelinePane {
 			button.addEventListener('click', onClick);
 			return button;
 		};
-		this.reenableButton = tool('Re-enable', 'Re-enable automation: a slider moved by hand turned its lane off. Click to let every lane play again', () => host.post({ type: 'automationReenable' }));
-		this.reenableButton.disabled = true;
 		this.snapButton = tool('Snap', 'Snap automation breakpoints to the grid: a beat when beats show, else a bar', () => this.setSnap(!host.state.snap));
 		this.followButton = tool('Follow', 'Keep the playhead in sight while the song plays (F)', () => this.setFollow(!host.state.follow));
 		tool('-', 'Zoom out (-, or Ctrl+wheel)', () => this.zoomBy(1 / 1.5));
@@ -83,9 +80,9 @@ export class TimelinePane {
 		return this.timeline.clientHeight;
 	}
 
-	/** True while the Re-enable button can be clicked: a slider moved by hand turned a lane off. */
+	/** A slider moved by hand turned a lane off: Re-enable in Music Controls is lit. */
 	get reenable(): boolean {
-		return !this.reenableButton.disabled;
+		return this.host.state.automation.overridden;
 	}
 
 	/** A drag of a breakpoint is in progress: its copy of the points stays until mouse-up. */
@@ -100,9 +97,6 @@ export class TimelinePane {
 
 	/** The headers and the canvas again, after the song or the automation changed. */
 	render(): void {
-		const overridden = this.host.state.automation.overridden;
-		this.reenableButton.disabled = !overridden;
-		this.reenableButton.classList.toggle('lit', overridden);
 		if (this.host.state.mode !== 'arrangement') return;
 		this.drawHeads();
 		this.invalidate();

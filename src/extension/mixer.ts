@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, unduckEdits } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
-import { type ClockSnapshot, type ControlsState, type FromControls, parseArrangement, type TransportAction } from '../shared/controls';
+import { type ClockSnapshot, type ControlsState, type FromControls, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
 import type { FromMixer, ToMixer } from '../shared/mixer';
@@ -14,14 +14,12 @@ import { Performance } from './performance';
 import { applyEdits } from './textEdits';
 import { setMixerTitle } from './mixerTitle';
 import type { Switch } from '../shared/switch';
+import type { MachineControls } from './machine';
 
 export interface MixerActions {
 	/** Puts the cursor at an offset of a song, in whichever editor shows it. */
 	reveal(document: vscode.TextDocument, offset: number): void;
-	/**
-	 * Gives a slider move to the engine that has the song open, which changes the sound
-	 * and writes the number. False when no engine has it: then the Mixer writes the code.
-	 */
+	/** Gives a slider move to the engine of the song, which changes the sound and writes the number; false when none has it. */
 	moveSlider(document: vscode.TextDocument, index: number, from: number | undefined, value: string): boolean;
 	/** Evaluates the song again when it is playing, so a mute or solo is heard at once. */
 	evaluate(document: vscode.TextDocument): void;
@@ -36,8 +34,8 @@ export interface MixerActions {
 	controls(state: ControlsState): void;
 	/** The speaker guard: the LIM button of the Master strip. */
 	limiter?: Switch;
-	/** MIDI map mode of the Racks: the MAP button of Music Controls. */
-	mapMode?: Switch;
+	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
+	machine?: MachineControls;
 	/** Whether the active document currently has an evaluation error. */
 	hasError?(document: vscode.TextDocument): boolean;
 	/** Seeks the active document's playing engine to `cycle`. */
@@ -107,7 +105,8 @@ export class MixerView implements Surface {
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
-		actions.mapMode?.onChange(() => this.sendControls());
+		actions.machine?.onChange(() => this.sendControls());
+		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
 		context.subscriptions.push(
 			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
 			vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
@@ -175,7 +174,7 @@ export class MixerView implements Surface {
 	 * Music Controls act on the song the Mixer shows: Play, Stop and BPM come here (from the Browser's host), the
 	 * state goes back through `actions.controls`. MAP is not a control of the song: the extension takes it first.
 	 */
-	control(message: Exclude<FromControls, { type: 'midiMap' }>): void {
+	control(message: Exclude<FromControls, MachineControl>): void {
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (message.type === 'seek') {
@@ -224,10 +223,7 @@ export class MixerView implements Surface {
 
 	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
 
-	/**
-	 * The song's arrangement, parsed once per version of the document. The clock comes every
-	 * 400 ms while a song plays, and each one parsed the whole song with acorn again.
-	 */
+	/** The song's arrangement, parsed once per version: the clock comes every 400 ms while a song plays. */
 	private arrangementOf(document: vscode.TextDocument): ReturnType<typeof parseArrangement> {
 		const uri = document.uri.toString();
 		const cached = this.arrangementCache;
@@ -266,7 +262,7 @@ export class MixerView implements Surface {
 			clock: this.playing ? this.clock : undefined,
 			...arrangement,
 			automation: this.actions.automationState?.(this.document),
-			midiMap: this.actions.mapMode?.on,
+			...this.actions.machine?.state(),
 			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),
 		};
 		this.actions.controls(this.lastControls);
@@ -281,9 +277,11 @@ export class MixerView implements Surface {
 				// A page made by a move between dock and float starts with every strip folded.
 				if (this.unfolded) this.post({ type: 'show', unfold: this.unfolded });
 				this.post({ type: 'limiter', on: this.actions.limiter?.on ?? false });
+				this.post({ type: 'mapMode', on: this.actions.machine?.mapMode.on ?? false });
 				return;
 			case 'limiter':
-				return this.actions.limiter?.set(message.on);
+			case 'mapMode':
+				return (message.type === 'limiter' ? this.actions.limiter : this.actions.machine?.mapMode)?.set(message.on);
 			case 'reveal': {
 				const chain = this.model?.chains[message.chain];
 				if (chain && this.document) this.actions.reveal(this.document, chain.from);

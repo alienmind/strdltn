@@ -490,11 +490,6 @@
 					"group": "navigation@1"
 				},
 				{
-					"command": "strdltn.renderMidi",
-					"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/",
-					"group": "navigation@15"
-				},
-				{
 					"command": "strdltn.parts.collapse",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
 					"group": "navigation@15"
@@ -555,11 +550,6 @@
 					"command": "strdltn.devices.float",
 					"when": "view == strdltn.devices",
 					"group": "navigation@1"
-				},
-				{
-					"command": "strdltn.renderMidi",
-					"when": "view == strdltn.mixer",
-					"group": "navigation@2"
 				},
 				{
 					"command": "strdltn.mixer.expandAll",

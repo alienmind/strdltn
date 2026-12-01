@@ -1,7 +1,7 @@
 // Record into a clip: arm, a bar of count-in from the next bar line, then the clip's length is recorded from the MIDI
-// inputs (or the computer keyboard: A W S E D F T G Y H U J K, Z and X for the octave) while the song plays. The host
-// keeps the takes and writes them; this bar shows the count-in and what was heard. Built once and updated in place: the
-// host sends the state up to 20 times a second, and a select that is built again closes while it is open.
+// input chosen in Music Controls (or the computer keyboard: A W S E D F T G Y H U J K, Z and X for the octave) while the
+// song plays. Overdub and the input are the machine's, in Music Controls; the arm is this part's, here. The host keeps
+// the takes and writes them; this bar shows the count-in and what was heard.
 import { keyPitch } from '../shared/midiRecord.ts';
 import { el } from '../ui/dom.ts';
 import { type ClipHost, isArmed } from './state.ts';
@@ -9,10 +9,7 @@ import { type ClipHost, isArmed } from './state.ts';
 export class RecordBar {
 	readonly root = el('div', 'toolbar rec-tools');
 	private readonly recButton = this.root.appendChild(el('button', 'tool rec', 'Rec'));
-	private readonly overdubButton = this.root.appendChild(el('button', 'tool', 'Overdub'));
-	private readonly inputSelect = this.root.appendChild(el('select', 'input'));
 	private readonly status = this.root.appendChild(el('span', 'rec-status tabular'));
-	private readonly midiButton = this.root.appendChild(el('button', 'tool', 'Render .mid'));
 	/** Keys held down, with the pitch each one plays. */
 	private readonly down = new Map<string, number>();
 	private readonly listeners: [string, (event: Event) => void][] = [];
@@ -22,17 +19,10 @@ export class RecordBar {
 		private readonly host: ClipHost,
 		private readonly snap: () => number,
 	) {
-		this.recButton.title = 'Record: a bar of count-in, then the clip is recorded from MIDI or the computer keyboard while the song plays. Click again to stop and write.';
-		this.overdubButton.title = 'Off: the recording replaces the clip. On: it is added to what is there.';
-		this.inputSelect.title = 'Which MIDI input to record. The computer keyboard always plays while armed.';
-		this.midiButton.title = 'Write this part to a MIDI file next to the song';
-		const record = () => host.state.record;
+		this.recButton.title = 'Record this part: a bar of count-in, then the clip is recorded from the input and with the Overdub of Music Controls while the song plays. Click again, or Stop, to end and write.';
 		this.recButton.addEventListener('click', () => {
-			if (host.state.model) host.post({ type: 'record', on: !isArmed(host.state), overdub: record().overdub, input: record().input, snap: this.snap() });
+			if (host.state.model) host.post({ type: 'record', on: !isArmed(host.state), snap: this.snap() });
 		});
-		this.overdubButton.addEventListener('click', () => host.post({ type: 'recordOptions', overdub: !record().overdub, input: record().input }));
-		this.inputSelect.addEventListener('change', () => host.post({ type: 'recordOptions', overdub: record().overdub, input: this.inputSelect.value }));
-		this.midiButton.addEventListener('click', () => host.post({ type: 'renderMidi' }));
 		this.listen('keydown', (event) => this.keyDown(event as KeyboardEvent));
 		this.listen('keyup', (event) => this.keyUp(event as KeyboardEvent));
 		this.listen('blur', () => this.releaseAll());
@@ -56,13 +46,6 @@ export class RecordBar {
 		this.recButton.classList.toggle('armed', armed);
 		this.recButton.classList.toggle('recording', record.phase === 'recording');
 		this.recButton.textContent = record.phase === 'recording' ? 'Stop' : armed ? 'Armed' : 'Rec';
-		this.overdubButton.classList.toggle('on', record.overdub);
-		const options = [['all', 'All MIDI inputs'], ['keys', 'Computer keyboard'], ...record.inputs.map((name) => [name, name])] as const;
-		const select = this.inputSelect;
-		if (select.options.length !== options.length || options.some(([value], i) => select.options[i]?.value !== value)) {
-			select.replaceChildren(...options.map(([value, label]) => Object.assign(el('option', '', label), { value })));
-		}
-		select.value = record.input;
 		this.status.textContent = this.statusText();
 		this.status.classList.toggle('counting', record.phase === 'countIn');
 		this.status.classList.toggle('live', record.phase === 'recording');
@@ -70,7 +53,7 @@ export class RecordBar {
 
 	private statusText(): string {
 		const record = this.host.state.record;
-		const keys = `keys octave ${record.octave >= 0 ? '+' : ''}${record.octave} (Z/X)`;
+		const keys = `keys octave ${record.octave >= 0 ? '+' : ''}${record.octave} (Z/X)${record.overdub ? ', overdub' : ''}`;
 		if (record.phase === 'waiting') return record.beats === undefined ? 'armed: waiting for the song' : `armed: count-in in ${Math.max(1, record.beats - 4)} beats`;
 		if (record.phase === 'countIn') return `count-in ${record.beats ?? ''}`;
 		if (record.phase === 'recording') return `rec ${Math.round((record.progress ?? 0) * 100)}%, ${record.notes.length + record.hits.length} heard, ${keys}`;

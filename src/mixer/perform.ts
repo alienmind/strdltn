@@ -122,11 +122,11 @@ export class MacroBar {
 		if (!perf) return;
 		const macros = this.root.appendChild(el('div', 'macros'));
 		perf.macros.forEach((macro, i) => macros.appendChild(this.macroKnob(macro, i)));
-		const map = this.root.appendChild(el('button', `tool map${this.mapping !== undefined ? ' on' : ''}`, this.mapping !== undefined ? `Mapping M${this.mapping + 1}` : 'Map'));
+		const map = this.root.appendChild(el('button', `tool map${this.mapping !== undefined ? ' on' : ''}`, this.mapping !== undefined ? `Assigning M${this.mapping + 1}` : 'Assign'));
 		map.title =
 			this.mapping !== undefined
 				? 'Click faders to add them to this macro, click again to take them off. Click here or press Escape to end'
-				: 'Map: choose a macro, then click the faders it should move';
+				: 'Assign: choose a macro, then click the faders it should move. MIDI knobs are mapped with MAP in Music Controls';
 		map.addEventListener('click', () => this.setMapping(this.mapping === undefined ? 0 : undefined));
 
 		const slots = this.root.appendChild(el('div', 'slots'));
@@ -186,7 +186,7 @@ export class MacroBar {
 			className: `macro${macro.mappings.length ? ' used' : ''}${this.mapping === i ? ' chosen' : ''}`,
 			title: macro.mappings.length
 				? `${macro.name}: moves ${macro.mappings.map((m) => m.key).join(', ')}. Drag up or down (Shift: fine). Right-click to edit`
-				: `${macro.name}: no slider yet. Click Map, then click faders`,
+				: `${macro.name}: no slider yet. Click Assign, then click faders`,
 			min: 0,
 			max: 1,
 			value: macro.value,
@@ -208,7 +208,7 @@ export class MacroBar {
 			},
 			onMenu: (event) =>
 				showMenu(event.clientX, event.clientY, [
-					{ label: 'Map faders...', run: () => this.setMapping(i) },
+					{ label: 'Assign faders...', run: () => this.setMapping(i) },
 					{ label: 'Edit mappings and name...', run: () => this.editMappings(i, { left: event.clientX, bottom: event.clientY }) },
 					{
 						label: 'Clear mappings',
@@ -245,7 +245,7 @@ export class MacroBar {
 		name.value = macro.name;
 		name.title = 'The name of the macro';
 		name.addEventListener('change', () => post({ type: 'macroEdit', macro: i, name: name.value }));
-		if (!macro.mappings.length) pop.appendChild(el('div', 'note', 'No slider yet. Choose Map, then click faders.'));
+		if (!macro.mappings.length) pop.appendChild(el('div', 'note', 'No slider yet. Choose Assign, then click faders.'));
 		const table = pop.appendChild(el('table', 'mapping-table'));
 		if (macro.mappings.length) {
 			const header = table.appendChild(el('tr'));

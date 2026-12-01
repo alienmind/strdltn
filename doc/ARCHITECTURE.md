@@ -571,10 +571,15 @@ Enter writes `setcpm(<bpm>/4)`, upstream's own form for BPM, in place of the cal
 first statement after the header comments (`tempoEdit`). A double click takes the call
 out, line and all. A tempo that is not plain arithmetic (a slider) disables the box. The
 row is built once and updated in place, so a redraw while typing keeps the field.
-**Beat-Synced Transport HUD, MIDI map mode and speaker guard (`src/browser/controls.ts`, `src/shared/controls.ts`, `src/mixer/master.ts`).**
+**Beat-Synced Transport HUD, MIDI map mode, recording settings and speaker guard (`src/browser/controls.ts`, `src/shared/controls.ts`, `src/mixer/master.ts`).**
 Play, Stop, Record, Record Automation, and Render sit in a recessed `.transport-pill`
-alongside Undo, Redo and **MAP**, MIDI map mode for every Rack at once. Map mode and the speaker guard are each a
-`Switch` (`src/shared/switch.ts`) made in `activate()`: a set to the state it has already tells nobody, so a page that
+alongside Render .mid, Undo, Redo and **MAP**, MIDI map mode for every Rack knob and fader at once (a right-click on MAP:
+the song's mappings list, or remove them all). The settings of the machine (MAP, Overdub, the record input) are owned by
+`MachineControls` (`src/extension/machine.ts`); the extension takes them (`isMachineControl`) before `MixerView.control`,
+and `MixerView` sends them with the Controls state. In the Faders view MAP outlines every fader of a slider and a click
+learns a knob for it (`src/mixer/midiMap.ts`, `mapMode` both ways; Escape ends it), as its knob button does. The macro
+bar's own mode, faders to macros with no MIDI, is called Assign so the two are not confused. Map mode and the speaker
+guard are each a `Switch` (`src/shared/switch.ts`, a `Setting<boolean>`): a set to the state it has already tells nobody, so a page that
 echoes the state back makes no loop. The extension takes `midiMap` from Music Controls before `MixerView.control`;
 `RackHost` posts `rackMapMode` to the Devices page on a change and on a page's `ready`, `RackStack` puts every Rack (and
 each new one) in map mode, and Escape in the page sends `rackMapMode` off. `MixerView` sends the Controls state again on
@@ -2112,8 +2117,8 @@ removed on 2026-11-30 because they duplicated the song tab's modes (see the draw
 follows the song in front (the `.strudel` file of the active tab, kept while the focus is elsewhere) and feeds every
 page whose viewport shows either mode; the page's `Viewport` mounts one `ArrangementPanel` and tells it its layout
 (`setMode`). The engines sample their parts only while at least one page shows either mode (`want`). The timeline's
-drawing is `src/arrangement/timeline.ts`, the grid `src/arrangement/grid.ts`. `strdltn.renderMidi` sits in the
-song tab's title bar in these two modes.
+drawing is `src/arrangement/timeline.ts`, the grid `src/arrangement/grid.ts`. Render .mid and Re-enable Automation
+are in Music Controls, not in this toolbar or the song tab's title bar.
 
 - **Arrangement**: a bar ruler with the sections under it, one lane per part (`$name:`) with a header on the left
   (name, track color as a 3px border, M and S), and a clip where a part plays. Each clip has a title strip in the
@@ -2552,8 +2557,9 @@ File, and a MIDI keyboard (or the computer keyboard) is recorded into a part thr
 
 ### MIDI files
 
-`strdltn.renderMidi` ("strdltn: Render to MIDI file (.mid)"): in the Command Palette and as the export button in the
-title of the Faders view and of the song tab in Arrangement or Session mode, for the whole song in front; and Render .mid in a clip tab, for that part.
+`strdltn.renderMidi` ("strdltn: Render to MIDI file (.mid)"): in the Command Palette, and the note button beside Render in
+Music Controls (`transport {action: 'renderMidi'}`), for the whole song; and "Render part .mid" in a clip tab's bar, for
+that part.
 A quick pick asks for the length: the song's length (`// @length`, else the sum of its `arrange()` sections) first when
 it has one, else 8 bars, then 4, 8, 16, 32. The file goes next to the song as `<song>.mid`, or `<song>.<part>.mid`
 for one part; a file that is there is replaced only after a modal "Replace".
@@ -2573,8 +2579,14 @@ boundary, a rendered song read back. Not yet opened in a DAW.
 
 ### Recording into a clip
 
-The toolbar of a clip tab has Rec, Overdub, the input (All MIDI inputs, Computer keyboard, or one input by name), and a
-status. Rec arms; the host keeps the recording (`ClipEditors`, `src/extension/clips.ts`) and the page only shows it.
+A clip tab has Rec and a status: Rec arms this part, as a track is armed in Live. Overdub and the input (All MIDI inputs,
+Computer keyboard, or one input by name) are settings of the machine in the REC IN row of Music Controls
+(`src/browser/recordControls.ts`), kept in `globalState` (`strdltn.recordOverdub`, `strdltn.recordInput`) by
+`MachineControls` (`src/extension/machine.ts`), the same owner as MAP; a change reaches a recording already armed
+(`ClipRecorder.followSettings`). Music Controls shows the clip armed and its phase (`armed`, from
+`ClipRecorder.showArmed`), and its Stop, like `strdltn.stop`, ends a take (`ClipEditors.stopTakes`: what was heard is
+written, an armed take is called off) and the previews. The host keeps the recording (`ClipEditors`,
+`src/extension/clips.ts`) and the page only shows it.
 
 - **Time**: the host has the engine's clock (`clock {cycle, cps, at}`, every 400 ms) and places a note at
   `cycle + (t - at) * cps - 0.12 * cps`. The 0.12 s is the scheduler's latency (a hap plays 0.1 s after its cycle comes
@@ -2610,14 +2622,16 @@ status. Rec arms; the host keeps the recording (`ClipEditors`, `src/extension/cl
 |---|---|---|---|
 | host | engine | `midiQuery {id, chains?, cycles}` | The haps of the parts (all when `chains` is missing) in `[0, cycles)` |
 | engine | host | `midiHaps {id, cps, parts?, error?}` | Per part its label and haps; `error` when the song does not evaluate |
-| clip page | host | `record {on, overdub, input, snap}` | Rec: arm, or stop and write |
-| clip page | host | `recordOptions {overdub, input}`, `key {pitch, on}`, `octave {octave}` | Toolbar changes; a key of the computer keyboard while armed |
+| clip page | host | `record {on, snap}` | Rec: arm, or stop and write; overdub and the input are the machine's |
+| Music Controls | host | `overdub {on}`, `recordInput {input}` | The REC IN row |
+| clip page | host | `key {pitch, on}`, `octave {octave}` | A key of the computer keyboard while armed |
 | clip page | host | `renderMidi` | Render .mid of the tab's part |
 | host | clip page | `record {view}` | `RecordView` in `src/shared/clipView.ts` |
 
 API for the integration test, usable from a plain extensionTestsPath script: `midiRender(uri, part, cycles)` (no quick
 pick, replaces the file, no message; returns the file, the tracks with their note counts, the BPM) and
-`midiInject(port, bytes)`. A recording is armed with `clipMessage(label, {type: 'record', on: true, overdub, input,
+`midiInject(port, bytes)`. Overdub and the input are set with `browserMessage({type: 'overdub' | 'recordInput', ...})`, and a
+recording is armed with `clipMessage(label, {type: 'record', on: true,
 snap})` as the page sends it, and `clips()[i].record` gives its phase, `now`, `start`, `end`, the notes heard and the
 result. The integration test (`steps.midiClips`, picture `clip-recorded`) renders `zz-midi-test.strudel` and its
 `$lead`, reads both files back, records four notes into `$lead` (replace) and two hits into `$drums` (overdub). Not yet

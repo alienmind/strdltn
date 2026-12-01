@@ -1,11 +1,7 @@
-// The Mixer: one strip per chain, side by side as in the Session view of
-// Live, with the sliders as faders and the sidechain as cables. The host sends the model
-// it read from the code; this page draws it and keeps which strips are unfolded. See
-// "Mixer panel" in doc/DAW-PLAN.md.
-//
-// A fader changes the sound at once and the number in the code after a moment. M, S, G,
-// the scope boxes and the cables are edits the host carries out. Play, Stop and BPM are
-// in Music Controls, at the top of the Library (src/browser/controls.ts).
+// The Mixer: one strip per chain, as in Live's Session view, the sliders as faders and the sidechain as cables. The host
+// sends the model it read from the code; this page draws it and keeps which strips are unfolded. A fader changes the
+// sound at once and the number in the code after a moment; M, S, G, the scope boxes and the cables are edits the host
+// carries out. Play, Stop, BPM and MAP are in Music Controls (src/browser/controls.ts).
 import './mixer.css';
 import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } from '../shared/chains.ts';
 import { TRACK_PALETTE } from '../shared/colors.ts';
@@ -19,6 +15,7 @@ import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
 import { post, vscode } from './dom.ts';
 import { MASTER, masterStrip } from './master.ts';
+import { listenForMidiMap } from './midiMap.ts';
 import { MacroBar, openLfo } from './perform.ts';
 
 interface Saved {
@@ -55,6 +52,7 @@ const postTitle = () =>
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
+const setMidiMap = listenForMidiMap(strips);
 // The Macro bar under the toolbar: 8 macro knobs, 8 snapshot slots and Morph.
 const macroBar: MacroBar = new MacroBar({ strips, changed: () => macroBar.decorate(strips) });
 app.insertBefore(macroBar.root, main);
@@ -163,6 +161,9 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 		case 'limiter':
 			limiter = message.on;
 			draw();
+			break;
+		case 'mapMode':
+			setMidiMap(message.on);
 			break;
 		case 'title':
 			if (message.action === 'mappings') showMappings(true);
@@ -1172,8 +1173,7 @@ function drawGhost(from: number): void {
 	}
 }
 
-// Last, after every constant of this file exists: the first draw reaches them
-// (meterResize). Called from the top, it threw and the page drew no strip at all (once
-// the Master strip was drawn before any song).
+// Last, after every constant of this file exists: the first draw reaches them (meterResize). Called from the top, it
+// threw and the page drew no strip at all.
 post({ type: 'ready' });
 draw();

@@ -24,7 +24,10 @@ From editor to DAW. Built, waiting for the manual test pass:
 - Clips per part (`"<A@4 B@8>".pickRestart(X)`), edited in the Arrangement as in Live; Session rows are scenes.
 - The Rack: generic cards from upstream's reference, specialized components, drum parts as Drum Rack (a pad per sound
   of the machine, a click adds or removes its row, listed in `// @drums`) and Sequence, MIDI out and in, firmware
-  panels, folding to a slice. MIDI map mode is one MAP button in Music Controls; LIM sits on the Master strip.
+  panels, folding to a slice. LIM sits on the Master strip.
+- One control per setting of the machine, in Music Controls: MAP (every Rack knob and fader, with the mappings on its
+  right-click), REC IN and OVR for every clip recording with the armed clip shown, Render .mid beside Render; Stop also
+  ends a take and the previews. The macro bar's mode is Assign.
 - Clip editors in a popup over the song tab: piano roll with scale lock and the song scale, step sequencer of all drum
   parts.
 - Song data in the song: automation as `arrange()` curves, macros, snapshots. No side files.
@@ -129,20 +132,7 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 ## Decisions waiting for the maintainer
 
-A review of controls that each view has its own copy of, after MAP became one button. Which of these go in, and when?
-
-1. **Recording settings in Music Controls.** The clip editor has its own Rec, Overdub and MIDI input select, kept per
-   tab and reset in each new editor. Proposal: Overdub and the MIDI input become one machine setting in Music Controls
-   (a `Switch` and a stored choice, like MAP and LIM); the per-part arm stays in the clip editor, as a track's arm
-   button, and Music Controls shows an armed clip and ends the take with Stop.
-2. **One MAP for every MIDI knob.** The knob button under a fader, the C in the code's margin and MAP all write
-   `.knob(cc)`. Proposal: while MAP is on, a click on a fader or a C learns it as a Rack knob does; the MIDI mappings
-   list and "Remove every mapping" open from MAP (today only in the Faders title bar). Rename the macro bar's "Map"
-   (faders to macros, no MIDI) to "Assign", so the two are not confused.
-3. **Render .mid beside Render audio** in Music Controls, in place of the two title-bar copies; the clip editor keeps
-   "Render part .mid". Re-enable Automation only in Music Controls, not again in the Arrangement toolbar.
-4. **Music Controls Stop** goes through `strdltn.stop`, so it also ends previews and a song playing elsewhere, as the
-   title bar's Stop does.
+None right now.
 
 ## Open questions
 

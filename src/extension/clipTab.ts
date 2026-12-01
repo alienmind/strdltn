@@ -66,9 +66,7 @@ export interface ClipTab {
 	writes: number;
 	clock?: ClockSnapshot;
 	recording?: Recording;
-	/** Overdub and the input chosen in the toolbar, kept between recordings; the octave of the computer keyboard. */
-	overdub: boolean;
-	input: string;
+	/** The octave of the computer keyboard. */
 	octave: number;
 	/** How the last recording ended, for the toolbar. */
 	result?: string;

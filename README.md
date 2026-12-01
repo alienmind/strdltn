@@ -218,8 +218,8 @@ browser.
   `strdltn.render.cycles`). Everything you hear is in it, firmwares included; MIDI devices stay quiet meanwhile.
 - The MP3's bitrate is the setting `strdltn.render.mp3Bitrate` (320 kbit/s by default).
 - Renders and recordings show under Render in the Library. A click plays one.
-- Render to MIDI file: the export button in the title of the Faders view and of the song tab in Arrangement or Session (or "strdltn: Render to MIDI
-  file" in the Command Palette, or Render .mid in the piano roll or step sequencer for one part) asks how many bars and writes `<song>.mid`
+- Render to MIDI file: the note button beside Render in Music Controls (or "strdltn: Render to MIDI file" in the
+  Command Palette, or Render part .mid in the piano roll or step sequencer for one part) asks how many bars and writes `<song>.mid`
   (or `<song>.<part>.mid`): a tempo track and one track per part, notes on channel 1 (or `midichan`), drums as General
   MIDI drum notes on channel 10.
 

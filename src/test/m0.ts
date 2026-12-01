@@ -891,7 +891,9 @@ export async function run(): Promise<void> {
 			/** Arms the recording of `label`, plays `notes` ([cycle in the recording, pitch]) into it, and waits for the write. */
 			const recordInto = async (label: string, overdub: boolean, snap: number, notes: [number, number][]) => {
 				const out: Record<string, unknown> = {};
-				await api.clipMessage(label, { type: 'record', on: true, overdub, input: 'all', snap });
+				await api.browserMessage({ type: 'overdub', on: overdub });
+				await api.browserMessage({ type: 'recordInput', input: 'all' });
+				await api.clipMessage(label, { type: 'record', on: true, snap });
 				out.armed = clip(label)?.record.phase;
 				// In short steps: the first note is due a sixteenth after the recording starts.
 				const armedUntil = Date.now() + 15000;

@@ -15,6 +15,7 @@ import { withSongScale } from '../shared/songScale';
 import { drumEdits } from '../shared/steps';
 import { lf } from '../shared/sync';
 import { ClipRecorder } from './clipRecorder';
+import type { MachineControls } from './machine';
 import type { ClipSurface, ClipTab } from './clipTab';
 import { applyEdits } from './textEdits';
 
@@ -28,6 +29,8 @@ export interface ClipActions {
 	play(document: vscode.TextDocument): void;
 	/** Opens MIDI inputs for a recording (`all`, or one port's name); the inputs of the machine, or undefined without MIDI. */
 	listen(input: string): Promise<string[] | undefined>;
+	/** Overdub and the input a recording takes, from Music Controls; it shows the clip armed. */
+	machine: MachineControls;
 	/** Render to .mid of one part (its engine label). */
 	renderMidi(document: vscode.TextDocument, label: string): void;
 	/** A place to draw the editor of a part, closing the one that was open: the popup over the song's viewport. Undefined without a page. */
@@ -70,6 +73,7 @@ export class ClipEditors {
 			write: (tab, message) => this.queue(() => this.write(tab, message)),
 			post: (tab, message) => this.post(tab, message),
 		});
+		for (const setting of [actions.machine.overdub, actions.machine.recordInput]) setting.onChange(() => this.recorder.followSettings());
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (!event.contentChanges.length) return;
@@ -118,7 +122,7 @@ export class ClipEditors {
 		// One editor at a time, as the clip view of Live: the surface closes the one that was open.
 		const surface = this.actions.surface(document, source.label || source.name);
 		if (!surface) return false;
-		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, overdub: false, input: 'all', octave: 0 };
+		const tab: ClipTab = { surface, document, label: source.label, clip: source.clip, follow: false, scene, from, rows: [], writes: 0, octave: 0 };
 		this.tabs.add(tab);
 		surface.onMessage((message) => void this.handle(tab, message));
 		surface.onClose(() => {
@@ -206,9 +210,14 @@ export class ClipEditors {
 		}
 	}
 
-	/** The MIDI inputs of the machine changed: the tabs' input lists follow. */
+	/** The MIDI inputs of the machine changed: Music Controls lists them. */
 	setInputs(inputs: string[]): void {
 		this.recorder.setInputs(inputs);
+	}
+
+	/** Stop in Music Controls or the title bar: a take being recorded is written, an armed one is called off. */
+	stopTakes(): void {
+		for (const tab of this.tabs) if (tab.recording) void this.recorder.arm(tab, { type: 'record', on: false, snap: 1 });
 	}
 
 	/** A message from a MIDI input, from a port or injected by the test API: a note for every recording that takes it. */
@@ -276,15 +285,6 @@ export class ClipEditors {
 				return;
 			case 'record':
 				return this.recorder.arm(tab, message);
-			case 'recordOptions':
-				tab.overdub = message.overdub;
-				tab.input = message.input;
-				if (tab.recording) {
-					tab.recording.overdub = message.overdub;
-					if (tab.recording.input !== message.input && message.input !== 'keys') void this.actions.listen(message.input);
-					tab.recording.input = message.input;
-				}
-				return this.recorder.sendRecord(tab);
 			case 'key':
 				return this.recorder.take(tab, message.pitch, message.on ? KEY_VELOCITY : 0, message.on, Date.now());
 			case 'octave':

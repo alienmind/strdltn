@@ -58,7 +58,10 @@ class ClipEditorView implements ClipEditor {
 		this.roll = new PianoRoll(host);
 		this.seq = new StepSequencer(host);
 		this.record = new RecordBar(host, () => (this.state.model?.kind === 'drums' ? this.seq.steps : this.roll.snap));
-		this.bar.append(el('span', 'spacer'), this.record.root, this.readoutEl);
+		const midi = el('button', 'tool', 'Render part .mid');
+		midi.title = 'Write this part to a MIDI file next to the song. The whole song: Render .mid in Music Controls';
+		midi.addEventListener('click', () => post({ type: 'renderMidi' }));
+		this.bar.append(el('span', 'spacer'), this.record.root, midi, this.readoutEl);
 		this.resize.observe(this.body);
 	}
 

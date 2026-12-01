@@ -51,11 +51,9 @@ export interface ClipModel {
 export interface RecordView {
 	/** `waiting`: armed, for the song to play or for the next bar line; `countIn`: the bar before the recording. */
 	phase: 'off' | 'waiting' | 'countIn' | 'recording';
+	/** Overdub and the input (`all`, `keys` for the computer keyboard, or a port's name), set in Music Controls. */
 	overdub: boolean;
-	/** `all` (every MIDI input), `keys` (the computer keyboard only), or a port's name. */
 	input: string;
-	/** The MIDI inputs of the machine, once the MIDI bridge runs. Empty where it does not (Codespaces). */
-	inputs: string[];
 	/** Beats left of the count-in. */
 	beats?: number;
 	/** 0 to 1 through the recording. */
@@ -100,10 +98,11 @@ export type FromClip =
 	/** What the page shows, after it has drawn. For the integration test. */
 	| { type: 'state'; kind: ClipKind; editable: boolean; notes: number; rows: number; steps: number; hits: number; groups?: number; clip?: string; played: number; ghosts: number; playhead?: number; width: number; height: number }
 	| { type: 'log'; message: string }
-	/** The Record button: arm (count-in, then record the clip's length) or stop. `snap`: steps a cycle the notes snap to. */
-	| { type: 'record'; on: boolean; overdub: boolean; input: string; snap: number }
-	/** Overdub or the input changed in the toolbar, armed or not. */
-	| { type: 'recordOptions'; overdub: boolean; input: string }
+	/**
+	 * The Record button: arm (count-in, then record the clip's length) or stop. `snap`: steps a cycle the notes snap to.
+	 * Overdub and the input are the machine's, from Music Controls.
+	 */
+	| { type: 'record'; on: boolean; snap: number }
 	/** A key of the computer keyboard as a MIDI note, while a recording is armed. */
 	| { type: 'key'; pitch: number; on: boolean }
 	/** The Z/X octave shift of the computer keyboard. */

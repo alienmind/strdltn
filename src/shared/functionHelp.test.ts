@@ -38,3 +38,9 @@ test('a synonym finds the function, and the help has the call, the parameters an
 	assert.match(md, /- `frequency` \*number \| Pattern\*: audible between 0 and 20000/);
 	assert.match(md, /Example:\n```js\ns\("bd sd"\)\.lpf\(800\)\n```/);
 });
+
+test('an empty entry of a synonym gives way to the function that names it', () => {
+	const empty = { name: 'cutoff', description: '' };
+	assert.equal(findFunction([empty, lpf], 'cutoff'), lpf);
+	assert.equal(findFunction([empty], 'cutoff'), empty);
+});

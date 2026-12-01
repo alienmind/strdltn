@@ -38,7 +38,11 @@ export function inStringOrComment(text: string, from: number): boolean {
 
 /** The doc of a function by its name or one of its synonyms (`cutoff` finds `lpf`). */
 export function findFunction(docs: readonly FunctionDoc[], name: string): FunctionDoc | undefined {
-	return docs.find((doc) => doc.name === name) ?? docs.find((doc) => doc.synonyms?.includes(name));
+	const own = docs.find((doc) => doc.name === name);
+	// Upstream lists some synonyms as functions of their own with no text (`cutoff` in @strudel/core 1.2.6): the
+	// function that names it as a synonym says what it does.
+	const empty = own && !own.description.trim() && !own.params?.length;
+	return (empty ? undefined : own) ?? docs.find((doc) => doc.synonyms?.includes(name)) ?? own;
 }
 
 /** `lpf(frequency)`: the name and its parameters, as a call. */

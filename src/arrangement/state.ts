@@ -47,7 +47,7 @@ export interface ArrangementState {
 	marker: { lane: number; bar: number } | undefined;
 	/** Where a clip being dragged would land, drawn until the host's next model. */
 	ghost: ClipSpot | undefined;
-	/** The clip copied last: its part and its bars, read again from the code when it is pasted. */
+	/** The clip copied last: its part and its bars. The host keeps its text (`copyClip`), which a paste puts in. */
 	clipboard: ClipSpot | undefined;
 }
 

@@ -72,7 +72,7 @@ export class ClipEditor {
 		if (!drag) return;
 		const state = this.host.state;
 		const x = event.clientX - this.surface.getBoundingClientRect().left;
-		if (!drag.moved && Math.abs(x - drag.x0) < 3) return;
+		if (!state.zoom || (!drag.moved && Math.abs(x - drag.x0) < 3)) return;
 		drag.moved = true;
 		const total = songBars(state.sections);
 		const delta = Math.round((x - drag.x0) / state.zoom);
@@ -125,7 +125,9 @@ export class ClipEditor {
 			if (this.editable(pick.lane)) this.send(pick.lane, { op: 'delete', ...span });
 			state.clipPick = undefined;
 		} else if (ctrl && (key === 'c' || key === 'x')) {
+			// The host keeps the clip's text before a cut empties its bars, so the paste does not read them again.
 			state.clipboard = pick;
+			this.send(pick.lane, { op: 'copy', ...span });
 			if (key === 'x' && this.editable(pick.lane)) this.send(pick.lane, { op: 'delete', ...span });
 		} else if (ctrl && key === 'd') {
 			if (!this.editable(pick.lane)) return true;
@@ -153,7 +155,7 @@ export class ClipEditor {
 		const marker = state.marker;
 		if (!from || !marker) return false;
 		if (!this.editable(marker.lane)) return true;
-		this.send(marker.lane, { op: 'paste', to: marker.bar, from: { chain: from.lane, start: from.start, bars: from.bars } });
+		this.send(marker.lane, { op: 'paste', to: marker.bar });
 		state.clipPick = { lane: marker.lane, start: marker.bar, bars: from.bars };
 		state.marker = { lane: marker.lane, bar: marker.bar + from.bars };
 		this.invalidate();
@@ -173,9 +175,10 @@ export class ClipEditor {
 		return false;
 	}
 
+	/** The bar under x; -1, before every bar, until the timeline has a zoom (a zoom of 0 would give NaN). */
 	private barAt(x: number): number {
 		const state = this.host.state;
-		return (x + state.scrollX) / state.zoom;
+		return state.zoom ? (x + state.scrollX) / state.zoom : -1;
 	}
 
 	private clipAt(lane: number, bar: number): Clip | undefined {

@@ -577,7 +577,6 @@ export class BrowserView {
 			case 'midiMapMenu':
 			case 'overdub':
 			case 'recordInput':
-			case 'seek':
 			case 'automation':
 			case 'songScale':
 			case 'length':

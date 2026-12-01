@@ -73,7 +73,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	context.subscriptions.push(songs);
 	const firmwareStore = new FirmwareStore(output);
 	void showSideBarOnFirstOpen(context);
-	const machine = new MachineControls(context.globalState);
+	const machine = new MachineControls(context.globalState, () => midi.cancelCapture());
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
 		playing: () => [...sessions].some((s) => s.started),

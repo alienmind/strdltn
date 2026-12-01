@@ -8,6 +8,7 @@ import { runArrangement } from './m0/arrangement';
 import { runAutomation } from './m0/automation';
 import { runBatchB } from './m0/batchB';
 import { runBrowser } from './m0/browser';
+import { runClipReading } from './m0/clipReading';
 import { runClipEditors, runPartClips } from './m0/clips';
 import { createContext, type Ctx } from './m0/context';
 import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
@@ -39,6 +40,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['arrangement', runArrangement],
 	['clipEditors', runClipEditors],
 	['partClips', runPartClips],
+	['clipReading', runClipReading],
 	['midiClips', runMidiClips],
 	['automation', runAutomation],
 	['macros', runMacros],

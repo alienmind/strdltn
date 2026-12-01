@@ -314,6 +314,24 @@ export function writeMelody(notes: RollNote[], cycles: number, style: NoteStyle,
 	};
 }
 
+/**
+ * The notes to write for `notes` over `shown` cycles from cycle `from`. The length in the toolbar only says how much is
+ * shown: with fewer cycles shown than the string's period, the shown cycles take `notes` and the others keep what the
+ * string plays there, so the whole loop is written again from cycle 0 and nothing past the view is lost.
+ */
+export function wholeLoop(source: ClipSource, notes: RollNote[], shown: number, from: number): { notes: RollNote[]; cycles: number; from: number } {
+	const asShown = { notes, cycles: shown, from };
+	const probe = readMelody(source, 1);
+	if ('error' in probe || probe.period <= shown) return asShown;
+	const p = probe.period;
+	const all = readMelody(source, p);
+	if ('error' in all) return asShown;
+	const isShown = (cycle: number) => mod(cycle - from, p) < shown;
+	const kept = all.notes.filter((n) => !isShown(Math.floor(n.start + 1e-9)));
+	const placed = notes.map((n) => ({ ...n, start: mod(from + n.start, p) }));
+	return { notes: [...kept, ...placed].sort((a, b) => a.start - b.start), cycles: p, from: 0 };
+}
+
 /** Every velocity is the same: the string says one number. */
 function flatVelocity(text: string): string {
 	const words = text.match(/[\d.]+/g) ?? [];
@@ -333,7 +351,8 @@ export function melodyEdits(
 ): { edits: TextEdit[] } | { refused: string } {
 	if (!source.literal) return { refused: source.reason ?? 'the notes are not a string' };
 	if (code.slice(source.literal.from, source.literal.to) !== source.literal.text) return { refused: 'the code changed' };
-	const text = writeMelody(notes, cycles, options.style, options.flats, options.from ?? 0);
+	const loop = wholeLoop(source, notes, cycles, options.from ?? 0);
+	const text = writeMelody(loop.notes, loop.cycles, options.style, options.flats, loop.from);
 	const edits: TextEdit[] = [{ from: source.literal.from, to: source.literal.to, insert: text.notes }];
 	if (options.velocity) {
 		const v = source.velocity;

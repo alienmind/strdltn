@@ -92,6 +92,48 @@ workspace, deleted after the check.
 | BR4 | Open `examples/07-vibefm1-obervave.strudel`, save a pattern on OBERVAVE's screen (F5, then confirm as its screen asks); close VS Code, start again, play | The saved pattern is still in OBERVAVE |
 | BR5 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; FM-1 Synths still lists the firmwares and their pictures come back |
 
+## Guided tour
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| GT1 | Welcome tab: click "Start the guided tour" (or the palette: "strdltn: Start the guided tour"); follow the first section; in Browser > Reference > Tutorial look at the chapters | `tutorial/tour.strudel` opens with a bubble "Tour 1/23 - Sounds" pointing at `$drums`; Ctrl+Enter shows "Done." in green and the next step; finishing Sounds opens chapter 1 of the game with a toast, chapters 2 to 5 read locked |
+| GT2 | Go through the tour, using Skip and Back once each; on the Rack, Faders, Arrangement and Session steps do what the bubble says | Each bubble sits next to its target and is readable (in a low bottom panel it sits beside the card, without an arrow); Skip writes the code and goes on; Back shows the step again; the title bar steps are docked in the song tab with "Where: ... title bar" |
+| GT3 | Open a locked stage of the game from Reference > Tutorial | A message names the tour section that opens it, with a "Start the guided tour" button |
+
+## New Rack devices
+
+Select the part in strdltn::Devices with the song playing; one new song with these parts is enough.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| RD1 | `$a: note("c3 e3").s("sawtooth").attack(.5).decay(.5).sustain(.5).release(.3)`; drag each corner of the Amp Envelope picture | The envelope left of the knobs; the top corner writes attack, the middle decay and sustain, the end release; you hear it |
+| RD2 | `.lpf(sine.slow(4).range(300, 3000)).gain(perlin.range(.3, .7))` on a part | Those knobs are not dimmed: a band on the arc and a dot moving while it plays, labels `~ sine/4` and `~ perlin` |
+| RD3 | `.compressor(-30).compressorRatio(6)`, `s("bd*4").duck(2).duckdepth(.8)`, `.shape(.6).crush(4)`, `chord("<Am7 Dm7 G7 C^7>").voicing()`, `.scale("D:dorian")`, `s("hh*8").degradeBy(.3).every(4, x => x.fast(2))` | A transfer curve with its threshold line; a pump over the steps; an S-curve and stair steps; a small keyboard per chord, root in amber; the scale's notes lit; a bar per hit at 70% and cycles 1 and 5 lit. Say which pictures look wrong or too small |
+| RD4 | `$v: s("sos-vocals:1").begin(.1).end(.6).loop(1)`; drag the begin handle; turn End; then a synth part with `.clip(.5)` | The sample's waveform, dim outside begin and end, amber and cyan handles; the drag writes `.begin(...)` on release, the end handle follows the knob; the synth part shows the knobs and says it has no sample to draw. The Library's waveform (pick a sample, trim, zoom, Insert trimmed) works as before |
+| RD5 | `note("[c3,e3,g3] [d3,f3,a3]").arp("0 2 1 2").off(1/8, x => x.add(12))`, `s("hh*8").swingBy(1/3, 4).fast(2).struct("t ~ t [t t]")`, `.delay(.5).delaytime(.125).delayfeedback(.6).room(.4).size(3)` | A staircase for arp, faint notes and copies an octave up for off, groove bars, two blocks for fast (turning Factor writes `.fast(n)`), a mask row, decaying delay taps, a reverb tail |
+| RD6 | Click the expand and collapse buttons (two boxes) in a Rack's head | Every card of that Rack opens or folds; expand also opens a folded Rack |
+| RD7 | `examples/11-fm1-synths.strudel` with its pad muted (`_$pad`), play, select pad; unmute it | A dashed box "OBERVAVE / pad / not active: the part is muted" after the `s` card; unmuted, the OBERVAVE panel takes its place |
+
+## Step sequencer rows
+
+New song with `// @drums oh` above `$beat: s("bd*4, ~ sd ~ sd, hh*8").bank("RolandTR909")`, playing, beat selected.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SQ1 | In the Rack's Sequence drag from bd's first cell to its fifth; listen; right-click hh > Ping-pong, then Forward | `{bd ~ ~ ~ bd}%16`, bd shows 5/16, the playhead loops in its 5 cells and you hear the polyrhythm; Ping-pong splits hh out as `"hh*8".palindrome()` in a `stack(...)`, Forward joins it back |
+| SQ2 | Expand on the Sequence: the popup; select sd, press %8; select bd, turn swing to 20%; Reverse a row | An empty oh row shows; sd plays at the slower rate; bd swings (`.swingBy(0.2, 8)`); the row turns around. Say whether the row tools under the ring are easy to reach |
+
+## Live, Arm and pads by MIDI note
+
+With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| LA1 | Play `demo.strudel`; click L under M and S of the bass Rack (and look at the bass strip in Faders); play the controller; click L again | `.midiin(...)` is written and the part's notes go into a comment; L lit purple in the Rack and in Faders; your playing replaces the bass line; L again brings the notes back; one Ctrl+Z each |
+| LA2 | Stop; click A on a drum part; play pads through the count-in and the bar; press Stop; click A on a second part while the first is armed | Armed, count-in (A blinks red), recording in Music Controls; you hear what you play; the hits are written into the part at the end of the bar; Stop ends it and Armed goes; the second A moves the arm |
+| LA3 | MIDI MAP on, click a Drum Rack pad, hit a pad on the controller; a second pad; then play the drum part with L | `// @pads sd=40` (your note) above the part and the pad shows E1; the second adds its own; with L your pads play those sounds |
+| LA4 | MIDI MAP on with a song that has `.knob(cc)` sliders; after playing notes into an L part run "strdltn: Diagnostics" | Purple "CC n" badges on the mapped Rack knobs and Faders knob buttons; Diagnostics has a "MIDI in latency" line. Say how late your playing feels |
+
 ## Hardware
 
 | # | Do this | Should happen |

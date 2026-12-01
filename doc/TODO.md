@@ -44,53 +44,21 @@ From editor to DAW. Built, waiting for the manual test pass:
   `strdltn-template/`; the tests play their own copy in `src/test/workspace/` ("The music template" in
   `doc/ARCHITECTURE.md`).
 
-Still to build for 0.7.0, in this order (moved from 0.7.1 on 2026-12-01):
+Built on 2026-12-01, waiting for the manual test pass with the rest: the guided tour (7 sections, 23 steps, unlocking
+the game's chapters); the Rack's pictures (envelope, signal knobs, compressor, duck, shape, crush, distort, chord,
+scale, chance, conditions, Sampler waveform, arp, off, swing, fast, struct, delay, reverb); step sequencer rows with
+their own length, rate, direction and swing; Expand all and Collapse all per Rack; the box of a firmware part that is
+not running; L (Live) and A (Arm) per part, drum pads mapped by MIDI note in `// @pads`; CC badges in map mode; the
+MIDI in latency in Diagnostics; publishing on Open VSX (waits for the token, "Now").
 
-1. **Guided tutorial.** Not built yet: the tutorial game above is. A tour of Strudel code through our views:
-   callouts pinned to a line, a view or a control, that wait until the code matches or the right thing is clicked. Each section of the tour unlocks a chapter of the
-   tutorial game, which can then be practiced again at any time. Design: `doc/NEW_FEATURES.md` section 15.
-2. **Rack component library.** One component per method, each with unit tests, a probe screenshot and an X check
-   (`doc/ARCHITECTURE.md` "Rack", "Adding a component"; ideas in `doc/NEW_FEATURES.md` section 14):
+Still to build for 0.7.0:
 
-   | Order | Component | What |
-   |---|---|---|
-   | 1 | `begin` (Sampler) | The Library's waveform (`src/browser/waveform.ts`) made reusable: its pure part to `src/shared/`, the widget to `src/ui/`; a card for begin, end, loop, loopBegin, loopEnd, speed, clip, cut with draggable handles that write the code |
-   | 2 | Shared drawings | An envelope curve, a wave picture, a transfer curve and a beat strip in `src/ui/`, used by the components below |
-   | 3 | `adsr` | The envelope drawn above its knobs, corners draggable; the same curve for the filter's `lpenv` |
-   | 4 | `sine` | A signal as an argument (`sine.range(...)`, `perlin`, `rand`) drawn as a small LFO on the knob's arc |
-   | 5 | `chord`, `scale` | The chord of each bar on a small keyboard; the scale's notes lit |
-   | 6 | `degradeBy`, `every` | Chance per step; the cycles where a conditional function applies |
-   | 7 | `arp`, `off` | Arpeggiator note order; note echoes drawn offset |
-   | 8 | `compressor`, `duck` | Transfer curve; the sidechain pump over a beat |
-   | 9 | `shape`, `crush` | Waveshaping curve; stair steps |
-   | 10 | `swing`, `fast`, `struct` | Groove grid, repeat bar, mask row |
-   | 11 | `delay`, `room` | Echo taps on a beat grid; reverb tail |
-   | 12 | `fmi`, `wt`, `detune`, `penv`, `pan`, `orbit`, `midi` CCs, `_spectrum` | As time allows |
-
-3. **Step sequencer rows with their own length, rate, direction and swing.** Drag on a row's squares to set its last
-   step: the row becomes a polymeter `{bd ~ bd ~ ~}%16`, so rows of different lengths make polyrhythms. Rate per row
-   (`%8`, `%16`, `%32`); reverse in place; ping-pong, random and swing split the row out as its own pattern. As Ableton
-   Live's per-lane Steps, Rate, Dir and Swing.
-4. **Expand all and Collapse all per Rack** (asked 2026-12-01): two buttons in the header of each part's Rack lane in
-   Devices that open or fold every card of that lane at once, as the title bar's Collapse and Expand do for parts in the
-   code. Fold state is view state, not song data.
-6. **A box in Devices for a firmware part that is not running** (decided 2026-11-30): a part that plays a firmware but
-   has no running copy yet (muted, soloed out, before its first note, or not reached by the arrangement) shows a box
-   with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
-   visible so the song's devices are all there; it starts no copy, so it costs no CPU ("Parts that have not played"
-   under "Devices" in `doc/ARCHITECTURE.md`).
-7. **Play a part live from MIDI** (asked 2026-12-01): beside M and S, in Devices and in Faders:
-   - **L (Live):** MIDI takes the part over, the playing replaces its pattern and is not stored. A toggle of what the
-     Rack's MIDI in menu writes: `.midiin('<port>')` with the pattern kept as `note("~"/*off "..."*/)`, on the REC IN port.
-   - **A (Arm):** arms the clip recording of that part without opening the clip editor (count-in, bar-quantized,
-     REC IN and OVR from Music Controls, Stop ends the take); what is played is written into the part's string.
-   - **Drum pads by MIDI note:** in MIDI MAP mode a click on a Drum Rack pad waits for a note-on and writes it as
-     `// @pads bd=36 sd=38` above the part; with no comment the pads follow General MIDI. Live and Arm on a drum part
-     use that map.
-8. **Leftovers of the review, if the maintainer wants them:** CC badges in map mode, the MIDI latency measure.
-9. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
-   each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
-   then `noUncheckedIndexedAccess` (599 type errors today).
+1. **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in
+   `doc/NEW_FEATURES.md` section 14), and the filter envelope curve in the Filter device (`cardEnvelope` is ready).
+   The Rack's pictures run at 0.5 cycles a second: the host should send the song's cps in `RackView`.
+2. **Code health:** move the command registrations out of `activate()` to the view that owns each; replace the color
+   literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint` (40 today); then
+   `noUncheckedIndexedAccess` (599 type errors when last counted).
 
 ## 0.7.1 - planned
 
@@ -189,8 +157,6 @@ the spike. None is started.
 Done spikes are in `doc/ARCHITECTURE.md` and the drawer.
 
 ## Known gaps
-
-- The step sequencer opened by Expand does not read `// @drums`: a row added on a pad shows there from its first hit.
 
 - A firmware that changes source restarts, with a short silence. That happens when a
   song loads a firmware by address and the same id is added to or removed from the

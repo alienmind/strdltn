@@ -1,5 +1,6 @@
 // Steps of the integration test: the LFO drawer, macros and snapshots of the Faders view.
 import * as vscode from 'vscode';
+import { macroChecks } from './macroChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** An LFO on and off, a macro on two sliders, snapshots and morph. */
@@ -97,6 +98,7 @@ export async function runMacros(t: Ctx): Promise<void> {
 			results.indexFileMade = !indexBefore && (await vscode.workspace.fs.stat(indexFile).then(() => true, () => false));
 			results.page = api.mixerLfos().page;
 			results.healthy = healthy();
+			macroChecks(t, results);
 		} catch (error) {
 			results.error = String(error);
 		} finally {

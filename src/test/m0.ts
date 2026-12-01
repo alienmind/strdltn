@@ -75,6 +75,15 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['docShots', runDocShots],
 ];
 
+/** The longest a step may take; the full run plays every example in one step, so it gets more. */
+const STEP_LIMIT_MS = 4 * 60_000;
+const LONG_STEPS: Record<string, number> = { files: 20 * 60_000 };
+
+function withinLimit(work: Promise<void>, name: string): Promise<void> {
+	const ms = LONG_STEPS[name] ?? STEP_LIMIT_MS;
+	return Promise.race([work, new Promise<void>((_, reject) => setTimeout(() => reject(new Error(`step ${name} did not finish in ${ms / 1000} s`)), ms))]);
+}
+
 export async function run(): Promise<void> {
 	const result: Record<string, unknown> = { vscode: vscode.version, steps: {} };
 	const errors: Record<string, string> = {};
@@ -93,8 +102,10 @@ export async function run(): Promise<void> {
 		await vscode.commands.executeCommand('strdltn.browser.focus');
 		await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 		for (const [name, step] of STEPS) {
-			// A step that throws is recorded and the next one runs: one broken area does not hide the others.
-			await step(t).catch((error: unknown) => {
+			// A step that throws, or waits past its limit, is recorded and the next one runs: one broken area does not hide
+			// the others, and a promise that never settles does not hang the run.
+			console.log(`test: step ${name}`);
+			await withinLimit(step(t), name).catch((error: unknown) => {
 				errors[name] = String((error as Error)?.stack ?? error);
 				result.errors = errors;
 			});

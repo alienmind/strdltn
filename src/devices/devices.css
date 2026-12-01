@@ -287,6 +287,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.rack { min-width: 260px; max-width: none; }
 .panel.rack.stale .rack-body { opacity: .55; }
 .rack-tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--vscode-descriptionForeground); }
+/* A part without a label is named from the comment above it, which can be a long sentence: one line, cut. */
+.rack-part { max-width: 22ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rack-part:hover { text-decoration: underline; }
 .panel.rack .note { font-size: 11px; color: var(--strdltn-warn); }
 .panel.rack .gap { flex: 1; }

@@ -136,6 +136,8 @@ export type FromDevices =
 	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */
 	| { type: 'rackAdd'; kind: string; values?: Record<string, number>; chain?: number }
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
+	/** A type picked on the Distort card: `.disttype("<type>")`. */
+	| { type: 'rackDistType'; card: string; distType: string; chain?: number }
 	/** The filter curve is shown (or not): the host asks the engine for the part's spectrum. */
 	| { type: 'rackSpectrum'; on: boolean }
 	/** A click on the part's name: the cursor goes there. */

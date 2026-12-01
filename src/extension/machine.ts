@@ -18,7 +18,9 @@ export class MachineControls {
 	private readonly armed = new Setting<string | undefined>(undefined);
 	private readonly listeners: Array<() => void> = [];
 
-	constructor(memento: vscode.Memento) {
+	/** `onMapEnd`: map mode went off, so a MIDI learn still waiting for a knob must end without mapping. */
+	constructor(memento: vscode.Memento, onMapEnd: () => void) {
+		this.mapMode.onChange((on) => on || onMapEnd());
 		this.overdub = new Switch(memento.get<boolean>(OVERDUB_KEY, false), (on) => void memento.update(OVERDUB_KEY, on));
 		this.recordInput = new Setting(memento.get<string>(INPUT_KEY, 'all'), (input) => void memento.update(INPUT_KEY, input));
 		for (const setting of [this.mapMode, this.overdub, this.recordInput, this.armed] as Setting<unknown>[]) setting.onChange(() => this.changed());

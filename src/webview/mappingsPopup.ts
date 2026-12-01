@@ -1,6 +1,7 @@
 // The MIDI mappings of the song as a popup over the page's main view (the code, the Arrangement or the Session), opened
 // by MAPPINGS in Music Controls: each knob's CC, the line and code of its slider, and Remove. A CC on two sliders is
-// marked: it can be on purpose. Escape, Close or a click outside closes it.
+// marked: it can be on purpose. Escape, Close or a click outside closes it. Remove asks the host, which posts the rows
+// again: they are drawn anew, as the text changed under them.
 import type { FromWebview, MappingRow } from '../shared/protocol';
 import { el } from '../ui/dom';
 import './mappingsPopup.css';
@@ -49,8 +50,8 @@ export class MappingsPopup {
 			const remove = line.appendChild(el('td')).appendChild(el('button', 'mappings-remove', 'Remove'));
 			remove.title = `Take .knob(${row.cc}) off this slider`;
 			remove.addEventListener('click', () => {
-				this.post({ type: 'knobLearnAt', from: row.from, toggle: true });
-				line.remove();
+				remove.disabled = true;
+				this.post({ type: 'mappingRemove', cc: row.cc, line: row.line });
 			});
 		}
 		return table;

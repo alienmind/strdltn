@@ -10,6 +10,7 @@ import { createKnob, type Knob } from '../../ui/knob.ts';
 import { showMenu } from '../../ui/menu.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
+import { signalKnob } from './sine.ts';
 
 /** What a generic card needs of its Rack. */
 export interface GenericHost {
@@ -103,6 +104,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 			]),
 	});
 	control.root.dataset.param = param.name;
+	signalKnob(control, param, host.view.playing);
 	host.knobAdded(card, param, control);
 	return control.root;
 }

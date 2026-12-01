@@ -19,7 +19,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .empty { padding: 10px 12px; color: var(--vscode-descriptionForeground); }
 
 /* Panels side by side, as devices in a track of Live. They scroll sideways. */
-.panels { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; }
+/* No padding at the right: the Racks' scroll bar is at the edge of the view; the Racks keep the margin inside. */
+.panels { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 6px 0 6px 8px; overflow-x: auto; overflow-y: hidden; }
+.panels > :last-child:not(.racks) { margin-right: 8px; }
 
 .panel {
 	flex: none;
@@ -266,7 +268,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* The Rack (UX-7): the selected part's chain, left to right as the sound goes. First in the row of panels. */
 /* One Rack per selected part, one under the other. */
-.racks { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; overflow-y: auto; }
+.racks { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; padding-right: 8px; overflow-y: auto; }
 /* Stacked, a Rack is as tall as its cards; the column scrolls. */
 .racks > .panel.rack { flex: none; }
 .racks > .panel.rack .rack-body { flex: none; }

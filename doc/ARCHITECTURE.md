@@ -3474,8 +3474,8 @@ The extension is on the Marketplace as `alienmind.strdltn` since 0.6.0 (publishe
 | File | For | Gets the extension from |
 |---|---|---|
 | `.devcontainer/devcontainer.json` | Working on the extension | Builds it from the checkout |
-| `.devcontainer/music/devcontainer.json` | Trying the template from this repo. Checks out the submodule and opens `strdltn-template/` | The latest GitHub release |
-| `strdltn-template/.devcontainer/devcontainer.json` | A music project made from the template repository | The latest GitHub release |
+| `.devcontainer/music/devcontainer.json` | Trying the template from this repo. Checks out the submodule and opens `strdltn-template/` | The newest GitHub release, a beta included (the template's script) |
+| `strdltn-template/.devcontainer/devcontainer.json` | A music project made from the template repository | The newest GitHub release, a beta included |
 
 All three install with `code --install-extension` in `postAttachCommand`, because the
 `code` command needs a connected editor. Measured in Codespaces: the command runs there
@@ -3483,8 +3483,14 @@ and reaches the installer ("Installing extensions on Codespaces").
 
 The source configuration uses `scripts/codespace-install.sh`. `build` makes the `.vsix`
 in `postCreateCommand`, and `install` installs it on attach and builds first when the
-file is missing. The `.vsix` is kept in the home folder. The two template configurations
-do the same in one command with `curl`.
+file is missing. The `.vsix` is kept in the home folder, so the Codespace runs the code of
+the checked-out branch, a beta's included. The template configurations run the template's
+`.devcontainer/install-strdltn.sh` (a copy is in `src/test/workspace/`): GitHub's "latest
+release" leaves pre-releases out, so it asks the API for the newest release of any kind
+(`releases?per_page=1`), keeps its `strdltn.vsix` as `~/.strdltn/strdltn-<tag>.vsix` and
+installs it, so a new release or beta comes in on the next attach. Without the API it falls
+back to the newest full release. The lookup was checked against GitHub on 2026-12-01; the
+script has not run in a Codespace yet.
 
 Measured by hand: in an existing Codespace, `bash scripts/codespace-install.sh install`
 built the `.vsix` and installed the extension. A new Codespace then came up with the

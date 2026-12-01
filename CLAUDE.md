@@ -44,22 +44,28 @@ maintainer", "Open questions" with the spikes, and the known gaps. Background fo
 |---|---|
 | `pnpm build`, `pnpm typecheck`, `pnpm lint` | After every change. `pnpm lint` (oxlint, `.oxlintrc.json`) fails on `any`, an empty block or a correctness error, and warns on a function over 60 lines or a file over 600: a warning in a file you touch is yours to fix |
 | `pnpm test:unit` | Fast. After every change |
-| `pnpm test:quick` | The integration test without the long parts, about 5 minutes. Not during the work: see below |
-| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON and a pass and fail table of its checks. About 15 minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
+| `pnpm test:smoke` | The integration test's smoke suite: one step per area (the editor, Music Controls, the Faders buttons, the Arrangement and Session, the clip editors, the tour, the Rack), without the long parts. About 2 minutes (95 s of steps, measured on 2026-12-01). During the work, after a change that a unit test cannot see |
+| `pnpm test:quick` | Every step of the integration test without the long parts (the pack downloads, the play of every template file, Hydra). About 9 minutes (estimated from the full run's step times, not measured). When a change reaches areas outside the smoke suite |
+| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON and a pass and fail table of its checks. About 14 minutes (787 s of steps, measured on 2026-12-01). Once, before a pull request is opened or finished, or before a beta. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
 | `pnpm promote` | Installs a build into the maintainer's own VS Code. Only on request |
 | `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream. After a Strudel update |
 
-When the integration test runs: only when a pull request is about to be opened or
-finished for the maintainer to merge, as the last check, and then once. Not after each
-change: it takes too long. During the work, `pnpm typecheck` and `pnpm test:unit` are the
-checks. The maintainer asked for this on 2026-11-21.
+When the full integration test runs: only when a pull request is about to be opened or
+finished for the maintainer to merge, or before a beta, as the last check, and then once.
+Not after each change: it takes too long. During the work, `pnpm typecheck` and
+`pnpm test:unit` are the checks, and `pnpm test:smoke` when a change is in the UI or the
+engine. The maintainer asked for this on 2026-11-21, and for the smoke suite on 2026-12-01.
 
 What to know about the real test:
 
 - It is silent: the window starts with Chromium's `--mute-audio` (the engine runs as always).
   `pnpm test:vscode --audible` plays it on the speakers; say so before such a run.
 - `STRDLTN_TEST_ONLY=<step,step>` runs named steps alone (names in `src/test/m0.ts`); the end
-  of a run prints the seconds each step took.
+  of a run prints the seconds each step took. The smoke suite is the list `SMOKE` there.
+- A step waits for what it needs with `until`, `changes` or `renewed` (`src/test/m0/wait.ts`)
+  or a gesture's `until`, not with a fixed `sleep`. A fixed wait is only for what nothing
+  reports (a measurement over time, a check that nothing happens, a picture), short, with a
+  comment that says why.
 - Do not build while it runs. A build empties `dist/`, and the test window loads from
   there.
 - It writes screenshots to `.strdltn/tmp/shots/`. Look at them: they are how we see the UI.

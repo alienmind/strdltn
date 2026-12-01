@@ -3416,13 +3416,41 @@ throwaway profile. The test drives the extension through its commands and reads 
 of the webviews through the object that `activate` returns. It records facts instead of
 asserting them and prints them as JSON.
 
-`pnpm test:quick` is the same test for a small change. It starts VS Code with the
-Chromium switch `--mute-audio`, so nothing comes out of the speakers while the engine
-runs as always, and it leaves out the long parts: the pack downloads, the play of every
-template file, Hydra, and most of the wait with a hidden tab. Measured: 75 seconds, and
-the steps it keeps record the same results as the full run. That the window is silent
-was not measured by us, the test cannot hear. The full run is the regression test and
-stays audible, because hearing it is the one check a person adds.
+Three sizes of the same test. `pnpm test:smoke` (`--smoke`, which sets `STRDLTN_TEST_SMOKE`)
+runs the steps of the list `SMOKE` in `src/test/m0.ts`, one per area, for a check during the
+work. `pnpm test:quick` runs every step and leaves out the long parts: the pack downloads,
+the play of every template file, Hydra, and most of the wait with a hidden tab; the smoke
+suite leaves them out too. `pnpm test:vscode` is the full run, the regression test.
+Measured on 2026-12-01 on the maintainer's Windows machine: the smoke suite 85 to 95 s of steps
+(about 100 s with the start of the window), the full run 787 s of steps against 1210 s before the
+waits below (the same 335 of 340 checks passed). Most of what is left of the full run is the play
+of every template file (about 220 s), the pack downloads (about 64 s) and `mixerModel` (80 s: each
+`mixerShow` waits its 6 s, the page reports 11 strips where the host expects 12). The end of a run
+prints the seconds of each step.
+
+Every run starts VS Code with the Chromium switch `--mute-audio`, so nothing comes out of
+the speakers while the engine runs as always; `--audible` plays it. That the window is
+silent was not measured by us, the test cannot hear.
+
+**Waits.** A step waits for the state it needs, not for a fixed time: `until(test, ms)`
+looks every 50 ms, `changes(read, act)` runs an action and waits until what `read` gives
+has changed and held still for 250 ms (a write that lands in two edits is read at its
+end), `renewed(read, act)` waits for a host to make a new model object (the Faders, the
+Rack and the Arrangement read the song again 300 ms after an edit, and the next edit of a
+step may name a card or chain of that new model), and `steady(read)` waits until a value
+holds still. A gesture takes an `until` test of what it reads; the runner then reads the
+same webview again (by its DevTools target id, so a menu that closed is still read) until
+the test passes. `settled(...)` is such a test that also wants two reads alike, for a fold
+or a menu that animates. A fixed wait is left only where nothing can be read: a
+measurement over time (the meters over 3 s, every example played 3 s for its errors, the
+tab hidden 6 s), a check that nothing happens (a cancelled drop, a click on a code cell),
+the 500 ms a clean evaluation is given to show an error (`evaluation()`: only an error is
+reported, a clean evaluation is not), a page that gets text from the document and reports
+nothing back, and a few pictures. The runner looks for the test's requests every 30 ms
+and answers through a temporary file and a rename, so the test reads an answer as soon as
+it exists; it looks for the audio overlay every 400 ms in a loop of its own, because that
+look opens a socket per webview. The whole run is killed after 30 minutes (a guard for a
+hung window; each step has its own limit).
 
 The switch has to be the first argument. VS Code reads the word after a switch it does
 not know as the value of that switch, and at the end that word was the folder to open:

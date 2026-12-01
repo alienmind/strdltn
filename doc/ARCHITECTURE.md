@@ -573,8 +573,9 @@ out, line and all. A tempo that is not plain arithmetic (a slider) disables the 
 row is built once and updated in place, so a redraw while typing keeps the field.
 **Beat-Synced Transport HUD, MIDI map mode, recording settings and speaker guard (`src/browser/controls.ts`, `src/shared/controls.ts`, `src/mixer/master.ts`).**
 Play, Stop, Record, Record Automation, and Render sit in a recessed `.transport-pill`
-alongside Render .mid, Undo, Redo and **MAP**, MIDI map mode for every Rack knob and fader at once (a right-click on MAP:
-the song's mappings list, or remove them all). The settings of the machine (MAP, Overdub, the record input) are owned by
+alongside Render .mid. The grid of `.controls-table` is the pill over the bar.beat readout, BPM over Bars, and at the
+right a block over both rows: Undo and Redo, **MIDI MAP** (map mode for every Rack knob and fader at once) and
+**MAPPINGS** (the song's mappings list; right-click: remove them all). Under 330 px the rows wrap and the block is a row. The settings of the machine (MAP, Overdub, the record input) are owned by
 `MachineControls` (`src/extension/machine.ts`); the extension takes them (`isMachineControl`) before `MixerView.control`,
 and `MixerView` sends them with the Controls state. In the Faders view MAP outlines every fader of a slider and a click
 learns a knob for it (`src/mixer/midiMap.ts`, `mapMode` both ways; Escape ends it), as its knob button does. The macro

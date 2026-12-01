@@ -3,6 +3,7 @@ import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/ch
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from '../shared/rack/edits';
+import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
 import { cardHelp } from '../shared/rack/help';
@@ -361,6 +362,8 @@ export class RackHost {
 				return this.write(document, text, `add ${message.kind}`, rackAddEdits(text, chain, message.kind, message.values, this.actions.signatures()));
 			case 'rackSlope':
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
+			case 'rackDistType':
+				return this.write(document, text, `distort type ${message.distType}`, distortTypeEdits(text, chain, message.card, message.distType, this.actions.signatures()));
 			case 'rackExpand':
 				this.actions.openClip(document, chain);
 				return undefined;

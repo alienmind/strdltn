@@ -1879,6 +1879,7 @@ upstream drops leaves the menu.
 | Component | Model: `src/shared/rack/components/` claims | Page: `src/devices/components/` draws |
 |---|---|---|
 | `lpf` | `lpf`, `hpf`, `bpf` with their Q and envelope (`lpq`, `lpenv`, `lpattack`...), `ftype`, `vowel`, and aliases (`cutoff`, `resonance`, `hcutoff`, `bandf`...); `filterOf` gives the curve's spec | The Filter device: the cards of kinds `lpf`, `hpf`, `bpf`, `ftype` as one device with the slope pills, the band knobs and the curve, where the first of them stands |
+| `distort` | `dist` (`distort`), `distvol`, `disttype`; `distortSettings` reads them, also from `distort("3:.5:diode")`; `distortCurve` is superdough 1.3.0's nine waveshapers written again (`src/shared/rack/distortion.ts`) | The Distort device, as Live's Saturator: the type as a menu in the head (S-Curve, Soft, Hard, Cubic, Diode, Asym, Fold, Sine Fold, Chebyshev; a pick writes `.disttype("...")` with `distortTypeEdits`, refused when the type is in the distort string), the transfer curve at the current drive left of the Drive and Volume knobs, following a knob in the hand |
 | `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope, its four envelope knobs always (`shown: 4`) | - |
 | `shape`, `distort`, `tremolo`, `compressor`, `phaser` | Their calls and aliases (`dist`, `distvol`, `disttype`; `phaserdepth`, `ph`...) | - |
 | `delay`, `room` | Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`) | - |

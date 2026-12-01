@@ -1,5 +1,8 @@
 /* The small pictures of the Rack's cards (plot.ts): a recessed well in the track color. The card sets the box's size. */
 .plot-box { position: relative; flex: none; }
+/* A picture left of a card's knobs, in the card's one height. */
+.plot-row { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
+.plot-row > .plot-box { align-self: stretch; }
 .plot {
 	position: absolute;
 	inset: 0;

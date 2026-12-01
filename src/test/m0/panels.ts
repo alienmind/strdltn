@@ -4,12 +4,12 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** Welcome once, .gain(0) on a firmware line, and UX-12. */
 export async function runPanels(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, text, restore } = t;
+	const { api, steps, folder, demo, save, session, until, has, started, text, restore } = t;
 	// 2a3d. The Welcome tab opens by itself once, then never again (it opened on every start before).
 	{
 		const at = api.welcome();
 		const first = api.welcomeStartup();
-		await sleep(800);
+		await until(() => api.welcome().shown, 3000);
 		const second = api.welcomeStartup();
 		steps.welcomeOnce = { before: at, first, second, after: api.welcome() };
 		const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => /Welcome to/.test(tab.label));
@@ -30,6 +30,7 @@ export async function runPanels(t: Ctx): Promise<void> {
 			const loudest: Record<string, number> = {};
 			for (let i = 0; i < 12; i++) {
 				for (const [key, value] of Object.entries(api.mixer().meterPeaks)) loudest[key] = Math.max(loudest[key] ?? -200, level(value) ?? -200);
+				// A measurement over time: the loudest of 12 readings, 250 ms apart.
 				await sleep(250);
 			}
 			return loudest;
@@ -41,12 +42,13 @@ export async function runPanels(t: Ctx): Promise<void> {
 			results.started = await until(() => session('editor', file)?.started === true, 30000);
 			results.firmwareRunning = await until(() => api.devices().devices.some((device) => device.id === 'obervave'), 40000);
 			await vscode.commands.executeCommand('strdltn.mixer.focus');
-			await sleep(3000);
+			// The pad's meter reports once the Faders view gets frames; the loudest reading is taken over 3 s after.
+			await until(() => (level(api.mixer().meterPeaks.$pad) ?? -200) > -60, 8000);
 			results.song = api.mixer().song;
 			results.loud = await snapshot();
 			await restore(file, original.replace('.velocity(.6).orbit(3)', '.velocity(.6).orbit(3).gain(0)'));
 			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await until(() => (level(api.mixer().meterPeaks.$pad) ?? -200) < -60, 6000);
 			results.quiet = await snapshot();
 			const loud = (results.loud as Record<string, number | undefined>).$pad;
 			const quiet = (results.quiet as Record<string, number | undefined>).$pad;
@@ -68,19 +70,18 @@ export async function runPanels(t: Ctx): Promise<void> {
 	// 2a3f. UX-12: the Faders, Devices and Visuals tabs hide while other code is in front and nothing plays.
 	{
 		await vscode.commands.executeCommand('strdltn.stop');
-		await sleep(1000);
+		await until(() => !started(demo), 5000);
 		const notes = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'AGENTS.md'));
 		await vscode.window.showTextDocument(notes, { preview: false });
-		await sleep(800);
+		await until(() => !api.panelsShown(), 3000);
 		const onMarkdown = api.panelsShown();
 		const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === notes.uri.toString());
 		await vscode.window.tabGroups.close(open, true);
 		await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-		await sleep(800);
+		await until(() => api.panelsShown(), 3000);
 		steps.panelsAutoHide = { onMarkdown, onSong: api.panelsShown() };
 		// The next steps want the demo playing again.
-		await vscode.commands.executeCommand('strdltn.play');
-		await sleep(2000);
+		await t.backToDemo();
 		save();
 	}
 }

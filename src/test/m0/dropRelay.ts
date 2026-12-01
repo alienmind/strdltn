@@ -1,11 +1,15 @@
 // Steps of the integration test: Browser drops by the drop relay, and Render with the limiter on.
 import * as vscode from 'vscode';
+import { RELAY_MS } from '../../shared/dropRelay';
 import { dropChecks, firmwareDrop } from './dropChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
+/** How long a drop that should not happen is given to show up: the host makes a drop in a few ms. */
+const NO_DROP_MS = 500;
+
 /** Drops onto the editor and the Mixer, then a render with LIM on. */
 export async function runDropRelay(t: Ctx): Promise<void> {
-	const { api, steps, folder, save, session, until, has, problems, textLf } = t;
+	const { api, steps, folder, save, session, until, changedFrom, has, problems, textLf } = t;
 	// 2a3c. Browser drops by the drop relay, and Render with the limiter on, on a scratch song in the Strudel editor.
 	// A real drag never reaches the editor (see "Drop relay" in doc/ARCHITECTURE.md), so the test sends what the
 	// pages send: the Browser's dragItem and dragEnd, and the editor's or Mixer's pointerEnter.
@@ -31,22 +35,23 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 			{
 				const { before, enter } = await drag('sound:bd', () => api.browserMessage({ type: 'dragEnd', outside: true }));
 				await enter();
-				await sleep(800);
-				results.dropped = { linesBefore: before, linesAfter: await lines() };
+				results.dropped = { linesBefore: before, linesAfter: await changedFrom(lines, before, 3000) };
 			}
 			// Let go inside the Browser (a cancel, or a drop on itself): nothing.
 			{
 				const { before, enter } = await drag('sound:bd', () => api.browserMessage({ type: 'dragEnd', outside: false }));
 				await enter();
-				await sleep(800);
+				// Nothing to wait for: the check is that no line comes.
+				await sleep(NO_DROP_MS);
 				results.cancelled = { linesBefore: before, linesAfter: await lines() };
 			}
 			// The pointer comes in long after the drag ended elsewhere: nothing.
 			{
 				const { before, enter } = await drag('sound:bd', () => api.browserMessage({ type: 'dragEnd', outside: true }));
-				await sleep(1000);
+				// Past the relay's window, which is the point of this case.
+				await sleep(RELAY_MS * 2);
 				await enter();
-				await sleep(800);
+				await sleep(NO_DROP_MS);
 				results.late = { linesBefore: before, linesAfter: await lines() };
 			}
 			// The pointer comes in first, then the drag's end arrives: one new line, with the trim of the waveform.
@@ -54,9 +59,9 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 				const { before, enter } = await drag('sound:bd', async () => undefined, '.begin(0.1).end(0.5)');
 				await enter();
 				await api.browserMessage({ type: 'dragEnd', outside: true });
-				await sleep(800);
+				const linesAfter = await changedFrom(lines, before, 3000);
 				const text = await textLf(uri);
-				results.trimmedFirstEnter = { linesBefore: before, linesAfter: await lines(), trimmed: text.includes('.begin(0.1).end(0.5)') };
+				results.trimmedFirstEnter = { linesBefore: before, linesAfter, trimmed: text.includes('.begin(0.1).end(0.5)') };
 			}
 			// Onto the Mixer's strips.
 			{
@@ -64,15 +69,14 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 				await api.browserMessage({ type: 'dragItem', id: 'sound:sawtooth' });
 				await api.browserMessage({ type: 'dragEnd', outside: true });
 				api.mixerMessage({ type: 'pointerEnter', onStrips: true });
-				await sleep(800);
-				results.mixer = { linesBefore: before, linesAfter: await lines() };
+				results.mixer = { linesBefore: before, linesAfter: await changedFrom(lines, before, 3000) };
 			}
 			await (await vscode.workspace.openTextDocument(uri)).save();
 			// Audio starts only after a click in the page: play once so the runner clicks the overlay.
 			await vscode.commands.executeCommand('strdltn.play');
 			results.playedBeforeRender = await until(() => session('editor', uri)?.started === true, 30000);
 			await vscode.commands.executeCommand('strdltn.stop');
-			await sleep(500);
+			await until(() => session('editor', uri)?.started === false, 5000);
 			// Render with LIM on: before the fix the render threw (the output was on the limiter) or was audible.
 			api.mixerMessage({ type: 'limiter', on: true });
 			const start = Date.now();
@@ -83,7 +87,7 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 			const end = Date.now() + 40000;
 			while (Date.now() < end && !found.some((name) => name.endsWith('.mp3'))) {
 				found = await renders();
-				await sleep(500);
+				await sleep(100);
 			}
 			made.push(...found.map((name) => vscode.Uri.joinPath(folder, name)));
 			results.renderWithLimiter = {

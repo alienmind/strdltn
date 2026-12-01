@@ -74,12 +74,13 @@ async function skipAndDevices(t: Ctx, song: vscode.Uri, out: Results): Promise<v
 	out.devicesDrawn = devices;
 	expect('TOUR6', 'Devices draws the bubble at the Sequence card of the drums', devices?.found, true);
 	await shot('tour-devices');
-	const click = await gesture(t, '.seq-cell:not(.on)', [{ click: true }, { wait: 800 }]);
+	const click = await gesture(t, '.seq-cell:not(.on)', [{ click: true }]);
 	out.click = click.error ?? 'clicked';
 	expect('TOUR3', 'a real click on a cell of the Sequence meets the step', (await stepIs(t, 'euclid')).step, 'euclid');
 	const back = await api.tourAction('back');
 	expect('TOUR5', 'Back shows the step before', back.step, 'sequence');
-	await sleep(1500);
+	// Nothing to wait for: the check is that the step does not move on by itself.
+	await sleep(800);
 	expect('TOUR5', 'Back does not pass the step again by itself', api.tourState().step, 'sequence');
 }
 
@@ -87,8 +88,9 @@ async function skipAndDevices(t: Ctx, song: vscode.Uri, out: Results): Promise<v
 async function faders(t: Ctx, out: Results): Promise<void> {
 	const { api, expect, shot } = t;
 	for (let i = 0; i < 12 && api.tourState().step !== 'fader'; i++) {
+		const before = api.tourState().step;
 		await api.tourAction('skip');
-		await sleep(400);
+		await t.until(() => api.tourState().step !== before, 3000);
 	}
 	expect('TOUR6', 'Skip walks to the fader step', api.tourState().step, 'fader');
 	const mixer = await drawn(t, 'mixer', 10000);

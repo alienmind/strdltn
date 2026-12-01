@@ -9,11 +9,11 @@ export async function runNativeEditor(t: Ctx): Promise<void> {
 	const previewCount = (mode: string) => session(mode, demo)?.logs.filter((line) => line.includes('preview: bd:0')).length ?? 0;
 	// 4. Switch to the native editor.
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-	await sleep(500);
+	await until(() => has('editor', demo, 'local samples'), 30000);
 	let before = Date.now();
 	await vscode.commands.executeCommand('strdltn.toggleMode');
 	steps.toggleToNativeMs = Date.now() - before;
-	await sleep(500);
+	await until(() => tabs(demo).join() === 'text' && vscode.window.activeTextEditor?.document.uri.toString() === demo.toString(), 3000);
 	steps.tabsAfterToggleToNative = tabs(demo);
 	steps.activeTextEditorIsDemo = vscode.window.activeTextEditor?.document.uri.toString() === demo.toString();
 	steps.editorSessionGoneAfterToggle = !session('editor', demo);
@@ -25,24 +25,27 @@ export async function runNativeEditor(t: Ctx): Promise<void> {
 	const notes = await vscode.workspace.openTextDocument({ content: 'notes', language: 'markdown' });
 	await vscode.window.showTextDocument(notes);
 	await vscode.commands.executeCommand('strdltn.insertSound', { kind: 'sound', sound: { name: 'bd', type: 'sample', count: 1 } });
-	await sleep(500);
+	// Nothing to wait for: the check is that nothing is typed.
+	await sleep(300);
 	steps.otherFileUntouched = notes.getText() === 'notes';
 	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
 	await vscode.commands.executeCommand('notifications.clearAll');
 	await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(demo));
 	steps.browserSnippets = await api.browserShow({ ...everything, category: 'snippets' });
-	await sleep(800);
+	// For the picture only: the rows fill in after the page's report.
+	await sleep(300);
 	await shot('snippets-view');
 	const snippetBody = 's("[~ hh]*4").bank("RolandTR909").gain(.6)';
 	const nativeBefore = await text(demo);
 	const snippetUri = vscode.Uri.joinPath(folder, 'lib', 'drums', 'offbeat-hats.strudel');
+	const inserted = async () => count(await text(demo), snippetBody) === count(nativeBefore, snippetBody) + 1;
 	await vscode.commands.executeCommand('strdltn.insertSnippet', { uri: snippetUri, name: 'drums/offbeat-hats' });
-	await sleep(700);
+	await until(inserted, 3000);
 	steps.insertSnippetInNativeEditor = count(await text(demo), snippetBody) === count(nativeBefore, snippetBody) + 1;
 	await restore(demo, nativeBefore);
 	// The insert button of a snippet row in the Browser, into the native editor at its cursor.
 	await api.browserMessage({ type: 'insert', id: 'snippet:drums/offbeat-hats' });
-	await sleep(700);
+	await until(inserted, 3000);
 	steps.browserInsertSnippetInNativeEditor = count(await text(demo), snippetBody) === count(nativeBefore, snippetBody) + 1;
 	await restore(demo, nativeBefore);
 	await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
@@ -75,10 +78,10 @@ export async function runNativeEditor(t: Ctx): Promise<void> {
 	steps.sliderChangedOnlyTheNumber = afterSlider.length - beforeSlider.length === '0.123'.length - (/slider\(([\d.]+),/.exec(beforeSlider)?.[1]?.length ?? 0);
 	await restore(demo, beforeSlider);
 	await vscode.commands.executeCommand('workbench.action.closeSidebar');
-	await sleep(2500);
 	// The stage plays in strdltn::Visuals; the Faders view comes to the front on play, so the picture asks for Visuals.
 	await vscode.commands.executeCommand('strdltn.visuals.focus');
-	await sleep(1500);
+	// For the picture only: the stage draws its visuals on the frames after it is shown.
+	await sleep(1000);
 	await shot('stage');
 
 	// 6. An edit to the document reaches the stage.
@@ -87,9 +90,12 @@ export async function runNativeEditor(t: Ctx): Promise<void> {
 	const insert = new vscode.WorkspaceEdit();
 	insert.insert(demo, new vscode.Position(0, 0), marker);
 	await vscode.workspace.applyEdit(insert);
+	// The stage's page gets the text a moment after the document, and reports nothing: a play before it plays the old text.
 	await sleep(500);
+	const reports = () => session('stage', demo)?.logs.filter((line) => line.includes('report:')).length ?? 0;
+	const reportsBefore = reports();
 	await vscode.commands.executeCommand('strdltn.play');
-	await sleep(3000);
+	await until(() => reports() > reportsBefore, 10000);
 	steps.documentLength = document.getText().length;
 	steps.stageReportAfterEdit = last('stage', demo, 'report:');
 	steps.stageProblems = problems('stage', demo);
@@ -113,7 +119,6 @@ export async function runNativeEditor(t: Ctx): Promise<void> {
 	const remove = new vscode.WorkspaceEdit();
 	remove.delete(demo, new vscode.Range(0, 0, 1, 0));
 	await vscode.workspace.applyEdit(remove);
-	await sleep(500);
 	steps.documentRestored = !document.getText().includes(marker.trim());
 	steps.documentDirty = document.isDirty;
 	expect('W6', 'the toggle reopens the tab in the text editor', steps.tabsAfterToggleToNative, ['text']);

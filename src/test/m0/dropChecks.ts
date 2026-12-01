@@ -1,6 +1,6 @@
 // Checks of the drop relay and of Render with the limiter on, and a firmware dropped on a part (X44).
 import * as vscode from 'vscode';
-import { type Ctx, sleep } from './context';
+import type { Ctx } from './context';
 
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
@@ -21,7 +21,7 @@ export function dropChecks(t: Ctx, results: Results): void {
 
 /** X44: OBERVAVE dropped on `$bass` swaps its sound; dropped on a drum part it adds a new part line. */
 export async function firmwareDrop(t: Ctx): Promise<Results> {
-	const { api, folder, textLf, openSong, closeTabs, expect, expectMatch } = t;
+	const { api, folder, textLf, changes, openSong, closeTabs, expect, expectMatch } = t;
 	const file = vscode.Uri.joinPath(folder, 'zz-firmware-drop.strudel');
 	const song = 'setcps(0.5)\n$bass: note("c2 eb2 g2 bb2").lpf(800)\n$kick: s("bd*4")\n';
 	const out: Results = {};
@@ -29,9 +29,7 @@ export async function firmwareDrop(t: Ctx): Promise<Results> {
 		const at = (await textLf(file)).indexOf(needle) + 2;
 		await api.browserMessage({ type: 'dragItem', id: 'firmware:obervave' });
 		await api.browserMessage({ type: 'dragEnd', outside: true });
-		await api.editorMessage(file, { type: 'pointerEnter', offset: at });
-		await sleep(1500);
-		return (await textLf(file)).split('\n');
+		return (await changes(() => textLf(file), () => api.editorMessage(file, { type: 'pointerEnter', offset: at }), 4000)).split('\n');
 	};
 	try {
 		await openSong(file, song, false);

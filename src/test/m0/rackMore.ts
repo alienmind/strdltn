@@ -1,7 +1,7 @@
 // Checks of the Rack, and more of it through the API: M and S of the second of two Racks, the filter curve's node and
 // its slope, a Rack for every part of the demo, the firmware panels of example 11, and Devices floated and docked.
 import * as vscode from 'vscode';
-import { type Ctx, sleep } from './context';
+import type { Ctx } from './context';
 
 type Results = Record<string, unknown>;
 const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
@@ -30,16 +30,14 @@ export function rackChecks(t: Ctx, results: Results): void {
 
 /** X43: M and S of the second of two Racks write that part's label, not the first's. */
 export async function secondRackToggle(t: Ctx, file: vscode.Uri): Promise<Results> {
-	const { api, textLf, until, expect } = t;
+	const { api, textLf, until, changes, expect } = t;
 	const whole = await textLf(file);
 	await api.rackSelectRange(file.toString(), whole.indexOf('$lead'), whole.indexOf('$grp') + 4);
 	await until(() => api.devices().state?.racks === 2, 5000);
 	const labels = async () => (await textLf(file)).split('\n').filter((l) => /^[_S]*\$/.test(l)).map((l) => l.split(':')[0]);
 	const out: Results = {};
 	for (const [key, button] of [['mute', 'mute'], ['unmute', 'mute'], ['solo', 'solo'], ['unsolo', 'solo']] as const) {
-		await api.rackMessage({ type: 'rackToggle', button, chain: 1 });
-		await sleep(800);
-		out[key] = await labels();
+		out[key] = await changes(labels, () => api.rackMessage({ type: 'rackToggle', button, chain: 1 }), 3000);
 	}
 	expect('X43', 'M of the second Rack writes _$grp, the first part stays', out.mute, ['$lead', '_$grp']);
 	expect('X43', 'M again takes it off', out.unmute, ['$lead', '$grp']);
@@ -52,21 +50,21 @@ export async function secondRackToggle(t: Ctx, file: vscode.Uri): Promise<Result
 
 /** X8 and X9: the curve's node writes cutoff and Q in one write; a double click adds a high-pass; the slopes. */
 export async function filterWrites(t: Ctx, file: vscode.Uri): Promise<Results> {
-	const { api, lineOf, expectMatch, expectTrue } = t;
+	const { api, lineOf, renewed, expectMatch, expectTrue } = t;
 	const out: Results = {};
-	const write = async (made: Promise<unknown>) => {
-		await made;
-		await sleep(1200);
+	// Each write is awaited; the next one names cards of the Rack read again after it.
+	const write = async (made: () => Promise<unknown>) => {
+		await renewed(() => api.rack().rack, made);
 		return lineOf(file, '$lead');
 	};
-	out.node = await write(api.rackKnobs([{ card: 'lpf', param: 'lpf', value: 1500 }, { card: 'lpf', param: 'lpq', value: 6 }]));
+	out.node = await write(() => api.rackKnobs([{ card: 'lpf', param: 'lpf', value: 1500 }, { card: 'lpf', param: 'lpq', value: 6 }]));
 	// Q was pinned as a slider by X4 above: a slider moves live and its number in the code stays.
 	expectTrue('X8', 'the node writes lpf and moves Q in one gesture', /\.lpf\(1500\)/.test(String(out.node)) && /\.lpq\((6\b|slider\()/.test(String(out.node)));
-	out.hpf = await write(api.rackAdd('hpf', { hpf: 100 }));
+	out.hpf = await write(() => api.rackAdd('hpf', { hpf: 100 }));
 	expectMatch('X9', 'a double click near 100 Hz adds .hpf(100)', out.hpf, /\.hpf\(100\)/);
-	out.slope24 = await write(api.rackSlope('24db'));
+	out.slope24 = await write(() => api.rackSlope('24db'));
 	expectMatch('X9', '24dB writes .ftype(\'24db\')', out.slope24, /\.ftype\(['"]24db['"]\)/);
-	out.ladder = await write(api.rackSlope('ladder'));
+	out.ladder = await write(() => api.rackSlope('ladder'));
 	expectMatch('X9', 'Ladder writes .ftype(\'ladder\')', out.ladder, /\.ftype\(['"]ladder['"]\)/);
 	expectTrue('X9', 'the curve says it is approximate for the ladder', api.rack().rack?.filter !== undefined);
 	return out;
@@ -78,7 +76,6 @@ export async function demoRacks(t: Ctx): Promise<Results> {
 	await openSong(demo, undefined, false);
 	// The page reports its Racks only while Devices is the panel shown.
 	await vscode.commands.executeCommand('strdltn.devices.focus');
-	await sleep(1500);
 	const text = await textLf(demo);
 	const parts = [...text.matchAll(/^[_S]*\$(\w+):/gm)].map((m) => m[1]);
 	const last = text.lastIndexOf('\n$');
@@ -92,7 +89,9 @@ export async function demoRacks(t: Ctx): Promise<Results> {
 
 /** X33 and X32 on example 11 while it plays: a Rack per selected part with its firmware panel; Devices floated and docked. */
 export async function fm1Racks(t: Ctx): Promise<Results> {
-	const { api, folder, textLf, until, openSong, shot, closeTabs, expect } = t;
+	const { api, folder, textLf, until, steady, openSong, shot, closeTabs, expect } = t;
+	// Where each firmware panel is drawn: the page moves the panels into their Racks after it has drawn them.
+	const panels = () => api.devices().state?.panels.map((p) => `${p.key}@${p.where}`);
 	const file = vscode.Uri.joinPath(folder, 'examples', '11-fm1-synths.strudel');
 	const out: Results = {};
 	try {
@@ -102,16 +101,16 @@ export async function fm1Racks(t: Ctx): Promise<Results> {
 		const text = await textLf(file);
 		await api.rackSelectRange(file.toString(), text.indexOf('$bassline'), text.indexOf('\n', text.indexOf('$pad')));
 		await until(() => api.devices().state?.racks === 4, 8000);
-		await sleep(1500);
-		out.selected = { racks: api.devices().state?.racks, panels: api.devices().state?.panels.map((p) => `${p.key}@${p.where}`) };
+		out.selected = { racks: api.devices().state?.racks, panels: await steady(panels, 4000, 500) };
 		await shot('rack-fm1-four');
 		expect('X33', 'bassline to pad shows four Racks', api.devices().state?.racks, 4);
 		await api.rackSelect(file.toString(), '$kick');
 		await until(() => api.devices().state?.racks === 1, 5000);
-		await sleep(1000);
-		out.kick = { racks: api.devices().state?.racks, panels: api.devices().state?.panels.map((p) => `${p.key}@${p.where}`) };
+		out.kick = { racks: api.devices().state?.racks, panels: await steady(panels, 4000, 500) };
+		const report = api.devices().state;
 		const floated = await api.devicesPlace('float');
-		await sleep(1500);
+		// For the picture: the page in the new tab has drawn once it reports.
+		await until(() => api.devices().state !== report, 5000);
 		await shot('devices-floated');
 		const docked = await api.devicesPlace('dock');
 		out.place = { floated, docked };

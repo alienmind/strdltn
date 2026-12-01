@@ -7,7 +7,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** Render of the song and of a part, read back, then a recording into each clip. */
 export async function runMidiClips(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, textLf, shot } = t;
+	const { api, steps, folder, save, session, until, has, problems, textLf, shot } = t;
 	// 2a3i. MIDI clips (#17, #18): a small song with a melody part and a drum part. Render to .mid of the whole song
 	// (while stopped: the engine evaluates without playing) and of one part, read back with our SMF reader; then a
 	// recording into each clip, with note ons injected through the MIDI bridge as a MIDI input would send them
@@ -46,6 +46,7 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 		/** Arms the recording of `label`, plays `notes` ([cycle in the recording, pitch]) into it, and waits for the write. */
 		const recordInto = async (label: string, overdub: boolean, snap: number, notes: [number, number][]) => {
 			const out: Record<string, unknown> = {};
+			const writes = clip(label)?.writes ?? 0;
 			await api.browserMessage({ type: 'overdub', on: overdub });
 			await api.browserMessage({ type: 'recordInput', input: 'all' });
 			await api.clipMessage(label, { type: 'record', on: true, snap });
@@ -61,13 +62,14 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 				const heard = await heardAt(label, (r?.start ?? 0) + at);
 				if (heard !== undefined) sent.push(Math.round(heard * 1000) / 1000);
 				api.midiInject('strdltn test', [0x90, pitch, 100]);
+				// How long the key is held: the note's length.
 				await sleep(120);
 				api.midiInject('strdltn test', [0x80, pitch, 0]);
 			}
 			out.sentAt = sent;
 			out.heard = (clip(label)?.record.notes.length ?? 0) + (clip(label)?.record.hits.length ?? 0);
 			out.ended = await until(() => clip(label)?.record.phase === 'off', 10000);
-			await sleep(1200);
+			await until(() => (clip(label)?.writes ?? 0) > writes || !!clip(label)?.refused, 4000);
 			out.result = clip(label)?.record.result;
 			out.line = await lineOf(label);
 			out.writes = clip(label)?.writes;
@@ -88,7 +90,6 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
-			await sleep(1500);
 			results.leadOpened = await api.clipOpen(file, '$lead');
 			// d4 f4 a4 c5, one on each beat of the recorded bar: replaces "c3 e3 g3 b3".
 			results.lead = await recordInto('$lead', false, 4, [
@@ -103,6 +104,7 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 				[0.0625, 36],
 				[0.9375, 38],
 			]);
+			await t.evaluation();
 			results.healthy = healthy();
 			await shot('clip-recorded');
 			midiClipChecks(t, results);
@@ -115,10 +117,7 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
 			await vscode.window.tabGroups.close(open, true);
 			for (const uri of [file, ...mids]) await vscode.workspace.fs.delete(uri).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}

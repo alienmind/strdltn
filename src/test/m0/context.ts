@@ -6,9 +6,10 @@ import * as vscode from 'vscode';
 import type { StrdltnApi } from '../../extension/extension';
 import { must } from '../../shared/must';
 import { Checks } from './checks';
+import { changes, changedFrom, renewed, sleep, steady, until } from './wait';
 
+export { sleep } from './wait';
 export const EDITOR = 'strdltn.editor';
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Text with every line ending as `\n`, as the Strudel editor holds it. Offsets of a click are in it. */
 export const lf = (value: string) => value.replace(/\r\n/g, '\n');
 export const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
@@ -27,18 +28,11 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 	const folder = must(vscode.workspace.workspaceFolders?.[0], 'the workspace folder').uri;
 	const shots = process.env.STRDLTN_TEST_SHOTS;
 	const session = (mode: string, uri: vscode.Uri) => api.sessions().find((s) => s.mode === mode && s.uri === uri.toString());
-	const until = async (test: () => boolean, ms: number) => {
-		const end = Date.now() + ms;
-		while (Date.now() < end) {
-			if (test()) return true;
-			await sleep(200);
-		}
-		return false;
-	};
 	const has = (mode: string, uri: vscode.Uri, text: string) => !!session(mode, uri)?.logs.some((line) => line.includes(text));
 	const problems = (mode: string, uri: vscode.Uri) => session(mode, uri)?.logs.filter((line) => /\] (error|warn): /.test(line)) ?? [];
 	const text = async (uri: vscode.Uri) => (await vscode.workspace.openTextDocument(uri)).getText();
 	const textLf = async (uri: vscode.Uri) => lf(await text(uri));
+	const started = (uri: vscode.Uri) => !!session('editor', uri)?.started;
 	return {
 		api,
 		result,
@@ -55,7 +49,12 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 		expectMatch: checks.expectMatch.bind(checks),
 		session,
 		until,
+		changes,
+		changedFrom,
+		steady,
+		renewed,
 		has,
+		started,
 		problems,
 		text,
 		textLf,
@@ -70,6 +69,7 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 			if (!shots) return;
 			// A toast of an earlier step (an install, a render) would sit over the Mixer in every picture after it.
 			await vscode.commands.executeCommand('notifications.clearAll').then(undefined, () => undefined);
+			// The toasts fade out; nothing reports when the fade is over.
 			await sleep(300);
 			writeFileSync(join(shots, `${name}.request`), '');
 			await until(() => existsSync(join(shots, `${name}.png`)), 8000);
@@ -79,9 +79,10 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 			const edit = new vscode.WorkspaceEdit();
 			edit.replace(uri, new vscode.Range(0, 0, document.lineCount, 0), original);
 			await vscode.workspace.applyEdit(edit);
+			// The editor's page gets the text a moment after the document has it, and reports nothing back.
 			await sleep(300);
 		},
-		input: inputFor(shots, until),
+		input: inputFor(shots),
 		tabs: (uri: vscode.Uri) =>
 			vscode.window.tabGroups.all.flatMap((group) =>
 				group.tabs
@@ -114,12 +115,25 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', uri)?.started, 20000);
 		},
+		/** Makes part `label` (`$lead`) of the song the Rack's part, and waits until the Devices page has drawn its cards. */
+		rackShow: async (uri: vscode.Uri, label: string) => {
+			await api.rackSelect(uri.toString(), label);
+			const name = label.replace(/^[_S]*\$/, '');
+			return until(() => api.rackPage()?.part === name && (api.rackPage()?.cards.length ?? 0) > 0, 8000);
+		},
+		/**
+		 * After a write that makes the song play again: a clean evaluation reports nothing, only an error does, so a
+		 * check that the song plays without an error looks this long after the write.
+		 */
+		evaluation: () => sleep(500),
 		/** The demo in front and playing again, as most steps leave it for the next. */
 		backToDemo: async () => {
-			await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.joinPath(folder, 'demo.strudel'), EDITOR);
-			await sleep(800);
+			const demo = vscode.Uri.joinPath(folder, 'demo.strudel');
+			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+			// The views follow the song in front: the next step reads the demo's model, not the last scratch song's.
+			await until(() => has('editor', demo, 'local samples') && api.mixer().song?.endsWith('demo.strudel') === true, 15000);
 			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await until(() => started(demo), 20000);
 		},
 	};
 }
@@ -128,7 +142,7 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
  * Real clicks and keys, sent by the runner through the DevTools protocol (see "real input" in scripts/test-vscode.mjs).
  * Resolves to what the editor holds after.
  */
-function inputFor(shots: string | undefined, until: (test: () => boolean, ms: number) => Promise<boolean>) {
+function inputFor(shots: string | undefined) {
 	let inputCount = 0;
 	return async (match: string, actions: unknown[]): Promise<InputResult> => {
 		if (!shots) return { error: 'no runner' };
@@ -136,7 +150,6 @@ function inputFor(shots: string | undefined, until: (test: () => boolean, ms: nu
 		writeFileSync(join(shots, `${name}.input`), JSON.stringify({ match, actions }));
 		const done = join(shots, `${name}.done`);
 		if (!(await until(() => existsSync(done), 60000))) return { error: 'the runner did not answer' };
-		await sleep(100);
 		return JSON.parse(readFileSync(done, 'utf8')) as InputResult;
 	};
 }

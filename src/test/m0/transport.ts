@@ -13,18 +13,18 @@ export async function runTransport(t: Ctx): Promise<void> {
 	await until(() => has('editor', second, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => has('editor', second, 'report:'), 30000);
-	await sleep(1000);
+	await until(() => playing().every(Boolean), 5000);
 	steps.twoSongsPlaying = playing();
 	steps.statusSecondSong = api.status()?.text;
 	await vscode.commands.executeCommand('strdltn.stop');
-	await sleep(500);
+	await until(() => playing()[1] === false, 3000);
 	steps.afterStopInFront = playing();
 	const plain = await vscode.workspace.openTextDocument({ content: 'not a song', language: 'plaintext' });
 	await vscode.window.showTextDocument(plain);
-	await sleep(500);
+	await t.steady(() => api.status()?.text, 2000, 200);
 	steps.statusInAnotherTab = api.status()?.text;
 	await vscode.commands.executeCommand('strdltn.stop');
-	await sleep(500);
+	await until(() => playing().every((on) => on === false), 3000);
 	steps.afterStopElsewhere = playing();
 	steps.statusNothingPlays = api.status()?.text ?? 'hidden';
 	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
@@ -35,7 +35,7 @@ export async function runTransport(t: Ctx): Promise<void> {
 	await until(() => playing().every(Boolean), 10000);
 	steps.twoSongsPlayingAgain = playing();
 	await vscode.commands.executeCommand('strdltn.stopAll');
-	await sleep(500);
+	await until(() => playing().every((on) => on === false), 3000);
 	steps.afterStopAll = playing();
 	t.expect('F7', 'two songs play at once', steps.twoSongsPlaying, [true, true]);
 	t.expect('F7', 'Stop is for the song in front', steps.afterStopInFront, [true, false]);
@@ -51,12 +51,13 @@ export async function runTransport(t: Ctx): Promise<void> {
 	// 3. Hide the editor tab for a while. The engine should survive.
 	const other = await vscode.workspace.openTextDocument({ content: 'hidden tab test', language: 'plaintext' });
 	await vscode.window.showTextDocument(other);
+	// The point of the case: the engine goes on while its tab is hidden this long.
 	await sleep(process.env.STRDLTN_TEST_QUICK === '1' ? 1000 : 6000);
 	steps.editorStartedWhileHidden = session('editor', demo)?.started;
 	steps.editorSessionAliveWhileHidden = !!session('editor', demo);
 	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
 	await vscode.commands.executeCommand('strdltn.stop');
-	await sleep(500);
+	await until(() => session('editor', demo)?.started === false, 3000);
 	steps.editorStartedAfterStop = session('editor', demo)?.started;
 	steps.editorProblems = problems('editor', demo);
 	save();

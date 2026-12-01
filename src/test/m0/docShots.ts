@@ -22,7 +22,7 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	// pictures of the editor (doc/USERMANUAL.md, editor.png).
 	await api.revealText('$hhr:');
 	const framesBefore = api.mixer().scopeFrames;
-	await sleep(3000);
+	await until(() => api.mixer().scopeFrames - framesBefore > 20, 5000);
 	// The scopes of the song reach the Mixer while it plays, about 20 frames a second.
 	steps.mixerScopes = { frames: api.mixer().scopeFrames - framesBefore, scopes: api.mixer().lastScopes };
 	await shot('doc-overview');
@@ -35,19 +35,20 @@ export async function runDocShots(t: Ctx): Promise<void> {
 		const firstDrum = api.browserFind({ category: 'drums', group: tr909doc })[0];
 		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'drums', group: tr909doc });
 		manualShots.browser = await api.browserStage(open, firstDrum);
-		await sleep(800);
+		// For the pictures only: browserStage resolves on the page's report, the rows fill in after.
+		await sleep(300);
 		await shot('manual-browser');
 		await api.browserShow({ query: 'lpf', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'functions' });
 		manualShots.reference = await api.browserStage({ controls: true, library: false, contents: true, reference: true }, 'fn:lpf');
-		await sleep(800);
+		await sleep(300);
 		await shot('manual-reference');
 		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'fm1' });
 		await until(() => api.firmware().hub > 0, 30000);
-		await sleep(1500);
 		const shrub = api.browserFind({ category: 'fm1' }).find((id) => /shrub/i.test(id));
 		manualShots.fm1 = await api.browserStage({ controls: true, library: false, contents: true, reference: false }, shrub);
 		manualShots.shrub = shrub;
-		await sleep(1500);
+		// For the picture only: the firmware's picture loads after its row is drawn.
+		await sleep(800);
 		await shot('manual-fm1');
 		await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'drums', group: tr909doc });
 	} catch (error) {

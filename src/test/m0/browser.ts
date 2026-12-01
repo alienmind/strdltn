@@ -2,6 +2,9 @@
 import * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
 
+/** For the pictures only: browserShow resolves on the page's report, the rows and their pictures fill in after. */
+const forPicture = () => sleep(300);
+
 /** The engine's sound list, the filters, a color, previews and inserts. */
 export async function runBrowser(t: Ctx): Promise<void> {
 	const { api, steps, folder, demo, save, session, until, has, problems, text, shot, restore } = t;
@@ -10,7 +13,7 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	steps.soundsArrived = await until(() => api.sounds().length > 50, 40000);
 	steps.browserCounts = api.browserCounts();
 	// The list is written to a file 2 seconds after it settles, for the next start.
-	await sleep(2500);
+	await until(async () => (await api.rememberedSounds()) > 50, 8000);
 	steps.rememberedSounds = await api.rememberedSounds();
 	const pick = (test: (s: { name: string; type: string; tag?: string; count: number }) => boolean) => api.sounds().find(test);
 	const picks = {
@@ -40,15 +43,15 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	// filters worked out in the host.
 	const everything = { query: '', chips: [], color: undefined, place: undefined, scope: undefined };
 	steps.browserAll = await api.browserShow({ ...everything, category: 'all' });
-	await sleep(800);
+	await forPicture();
 	await shot('browser');
 	// A group picked in the Library tree: Contents shows that subset alone.
 	steps.browserSongs = await api.browserShow({ ...everything, category: 'songs', group: 'examples' });
-	await sleep(800);
+	await forPicture();
 	await shot('files-view');
 	const tr909 = api.browserGroups('drums').find((bank) => /^rolandtr909$/i.test(bank));
 	steps.browserDrums = await api.browserShow({ ...everything, category: 'drums', group: tr909 });
-	await sleep(800);
+	await forPicture();
 	await shot('sounds-view');
 	steps.browserSearch = await api.browserShow({ ...everything, category: 'all', query: '909 bd' });
 	steps.browserSearchHost = api.browserFind({ category: 'all', query: '909 bd' }).slice(0, 5);
@@ -58,14 +61,14 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	await shot('browser-filter');
 	steps.browserFilterClosed = await api.browserFilterPopup(false);
 	await shot('browser-filter-picked');
-	await sleep(800);
+	await forPicture();
 	await shot('browser-chips');
 	steps.browserFunctions = await api.browserShow({ ...everything, category: 'functions', query: 'lpf' });
-	await sleep(800);
+	await forPicture();
 	await shot('reference');
 	// One search over every view: lpf finds functions, snippets and songs together.
 	steps.browserSearchAll = await api.browserShow({ ...everything, category: 'all', query: 'lpf' });
-	await sleep(500);
+	await forPicture();
 	await shot('browser-global');
 	// "All" of the Library: sounds only, so lpf finds nothing there.
 	steps.browserLibraryOnly = await api.browserShow({ ...everything, category: 'all', scope: 'library', query: 'lpf' });
@@ -78,12 +81,13 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	await api.browserMessage({ type: 'color', ids: ['sound:bd'], color: 1, on: true });
 	steps.browserColorSaved = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(indexFile))).items?.['sound:bd'];
 	steps.browserColorFilter = await api.browserShow({ ...everything, category: 'all', color: 1 });
-	await sleep(800);
+	await forPicture();
 	await shot('browser-color');
 	await api.browserMessage({ type: 'color', ids: ['sound:bd'], color: 1, on: false });
 	if (!indexExisted) await vscode.workspace.fs.delete(indexFile);
 	await vscode.commands.executeCommand('workbench.action.closeSidebar');
-	await sleep(1200);
+	// For the picture only: the editor takes the side bar's room on its next frames.
+	await sleep(400);
 	await shot('editor');
 	await vscode.commands.executeCommand('strdltn.browser.focus');
 	const previews: Record<string, boolean> = {};
@@ -91,7 +95,8 @@ export async function runBrowser(t: Ctx): Promise<void> {
 		if (!sound) continue;
 		await vscode.commands.executeCommand('strdltn.previewSound', { kind: 'sound', sound });
 		previews[key] = await until(() => has('editor', demo, `preview: ${sound.name}:0`), 15000);
-		await sleep(700);
+		// One preview after the other: a preview on top of the last one cuts it.
+		await sleep(300);
 	}
 	steps.previews = previews;
 	// A click on the name of a sound: heard, with preview on, and nothing is typed.
@@ -115,17 +120,17 @@ export async function runBrowser(t: Ctx): Promise<void> {
 	}
 	if (picks.soundfont) {
 		await vscode.commands.executeCommand('strdltn.insertSound', { kind: 'sound', sound: picks.soundfont });
-		steps.insertSoundInStrudelEditor = await until(() => false, 1500).then(async () => (await text(demo)).includes(picks.soundfont!.name));
+		steps.insertSoundInStrudelEditor = await until(async () => (await text(demo)).includes(picks.soundfont!.name), 3000);
 		await restore(demo, demoText);
 		// The same through the insert button of a row in the Browser, and the .bank() button of a heading.
 		await api.browserMessage({ type: 'insert', id: `sound:${picks.soundfont.name}` });
-		await sleep(1000);
+		await until(async () => (await text(demo)).includes(`note("c3").s("${picks.soundfont!.name}")`), 3000);
 		steps.browserInsertSoundAtCursor = (await text(demo)).includes(picks.soundfont.name);
 		// A soundfont needs a note: insert types the code that plays it.
 		steps.browserInsertSoundAsCode = (await text(demo)).includes(`note("c3").s("${picks.soundfont.name}")`);
 		await restore(demo, demoText);
 		await api.browserMessage({ type: 'insertText', text: '.bank("RolandTR909")' });
-		await sleep(1000);
+		await until(async () => (await text(demo)).length === demoText.length + '.bank("RolandTR909")'.length, 3000);
 		steps.browserInsertBankAtCursor = (await text(demo)).length === demoText.length + '.bank("RolandTR909")'.length;
 		await restore(demo, demoText);
 	}

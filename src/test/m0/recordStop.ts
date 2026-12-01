@@ -37,12 +37,15 @@ export async function stopDuringRecord(t: Ctx, file: vscode.Uri, clip: (label: s
 	out.countIn = clip('$lead')?.record.phase;
 	await api.browserMessage({ type: 'transport', action: 'stop' });
 	await until(() => clip('$lead')?.record.phase === 'off', 5000);
-	await sleep(800);
+	await until(() => api.controls()?.armed === undefined, 3000);
+	// Nothing to wait for: the check is that no write comes.
+	await sleep(300);
 	out.afterCountInStop = { line: await lineOf(file, '$lead'), result: clip('$lead')?.record.result, armed: api.controls()?.armed };
 	expect('R10', 'Stop during the count-in writes nothing', await lineOf(file, '$lead'), before);
 	expect('R10', 'the clip is no longer armed in Music Controls', api.controls()?.armed, undefined);
 	await api.clipMessage('$lead', { type: 'record', on: true, snap: 4 });
 	await until(() => clip('$lead')?.record.phase === 'recording', 15000);
+	// Timing of the take, as a player would: a moment into the recording, the key held 120 ms, Stop a moment after.
 	await sleep(100);
 	api.midiInject('strdltn test', [0x90, 67, 100]);
 	await sleep(120);
@@ -50,7 +53,7 @@ export async function stopDuringRecord(t: Ctx, file: vscode.Uri, clip: (label: s
 	await sleep(300);
 	await api.browserMessage({ type: 'transport', action: 'stop' });
 	await until(() => clip('$lead')?.record.phase === 'off', 5000);
-	await sleep(1200);
+	await until(async () => /g4/.test((await lineOf(file, '$lead')) ?? '') && api.controls()?.armed === undefined, 4000);
 	out.afterRecordStop = { line: await lineOf(file, '$lead'), result: clip('$lead')?.record.result, armed: api.controls()?.armed, started: session('editor', file)?.started };
 	expect('R10', 'Stop during the recording writes what was played (g4)', /g4/.test((await lineOf(file, '$lead')) ?? ''), true);
 	expect('R10', 'and stops the song', session('editor', file)?.started, false);

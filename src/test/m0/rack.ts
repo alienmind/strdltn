@@ -1,11 +1,11 @@
 // Steps of the integration test: the Rack, the filter curve and stacks.
 import * as vscode from 'vscode';
 import { filterWrites, rackChecks, secondRackToggle } from './rackMore';
-import { type Ctx, EDITOR, sleep } from './context';
+import { type Ctx, EDITOR } from './context';
 
 /** The Rack of a lead part and a stack, written through its knobs and cards. */
 export async function runRack(t: Ctx): Promise<void> {
-	const { api, steps, folder, demo, save, session, until, has, problems, textLf, shot } = t;
+	const { api, steps, folder, save, session, until, renewed, steady, has, problems, textLf, shot, evaluation } = t;
 	// 2a3n. The Rack, the filter curve and stacks (UX-7, UX-8, #6b) through the API, as the Devices view's and the
 	// Faders view's pages send it, on a small song with a lead part and a part made of stack(). The Rack's cards in
 	// order; then, with the lead's line and the song's health after each: a knob on a literal (lpf), Pin as slider (lpq),
@@ -27,10 +27,14 @@ export async function runRack(t: Ctx): Promise<void> {
 			const s = session('editor', file);
 			return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };
 		};
-		/** A write of the Rack, the lead's line after it, and whether the song still plays without error 1.5 s later. */
-		const step = async (write: Promise<unknown>) => {
-			const result = await write;
-			await sleep(1500);
+		/**
+		 * A write of the Rack, the lead's line after it, and whether the song still plays without error. The next write
+		 * names cards by the ids of the Rack read again after this one.
+		 */
+		const step = async (write: () => Promise<unknown>) => {
+			let result: unknown;
+			await renewed(() => api.rack().rack, async () => (result = await write()));
+			await evaluation();
 			return { result, line: await lineOf('$lead'), healthy: healthy() };
 		};
 		try {
@@ -41,7 +45,6 @@ export async function runRack(t: Ctx): Promise<void> {
 			await until(() => api.mixer().song?.endsWith('zz-rack-test.strudel') === true && api.mixer().model?.chains.length === 2, 5000);
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);
-			await sleep(2000);
 
 			// The Rack of $lead in the Devices view: the cards in order, and what the page drew.
 			await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
@@ -57,7 +60,7 @@ export async function runRack(t: Ctx): Promise<void> {
 			results.spectrum = { askedByPage: asked, ...api.rack().spectrum, page: { frames: api.rackPage()?.spectrumFrames, nonzero: api.rackPage()?.spectrumNonzero } };
 			if (!asked) {
 				api.rackSpectrum(true);
-				await sleep(3000);
+				await until(() => api.rack().spectrum.frames > 5, 3000);
 				results.spectrumForced = api.rack().spectrum;
 			}
 			await shot('rack');
@@ -74,12 +77,12 @@ export async function runRack(t: Ctx): Promise<void> {
 			await until(() => api.devices().state?.racks === 1, 5000);
 
 			// The writes, each one edit, each heard where it plays.
-			results.knob = await step(api.rackKnob('lpf', 'lpf', 1200));
-			results.pin = await step(api.rackPin('lpf', 'lpq'));
-			results.bypassOn = await step(api.rackBypass('delay'));
-			results.bypassOff = await step(api.rackBypass('delay~0'));
-			results.add = await step(api.rackAdd('rev'));
-			results.reorder = await step(api.rackOrder(['p1', 'p0']));
+			results.knob = await step(() => api.rackKnob('lpf', 'lpf', 1200));
+			results.pin = await step(() => api.rackPin('lpf', 'lpq'));
+			results.bypassOn = await step(() => api.rackBypass('delay'));
+			results.bypassOff = await step(() => api.rackBypass('delay~0'));
+			results.add = await step(() => api.rackAdd('rev'));
+			results.reorder = await step(() => api.rackOrder(['p1', 'p0']));
 			results.cardsAfter = api.rack().rack?.cards.map((c) => c.id);
 			results.curveAfter = api.rackCurve().atCutoff;
 			await shot('rack-curve');
@@ -90,11 +93,14 @@ export async function runRack(t: Ctx): Promise<void> {
 			await vscode.commands.executeCommand('strdltn.mixer.focus').then(undefined, () => undefined);
 			results.stacks = await api.mixerGroups(['grp']);
 			await shot('mixer-stack');
-			await api.mixerMember(1, 'mute');
-			await sleep(1500);
-			results.memberMuted = { line: await lineOf('$grp'), page: api.mixerStacks().page, healthy: healthy() };
-			await api.mixerMember(1, 'mute');
-			await sleep(1500);
+			// The member's M is awaited; the Faders model and the page's groups follow a moment after.
+			const stacks = () => api.mixerStacks().page;
+			await renewed(() => api.mixer().model, () => api.mixerMember(1, 'mute'));
+			await steady(stacks, 3000);
+			await evaluation();
+			results.memberMuted = { line: await lineOf('$grp'), page: stacks(), healthy: healthy() };
+			await renewed(() => api.mixer().model, () => api.mixerMember(1, 'mute'));
+			await evaluation();
 			results.memberUnmuted = { line: await lineOf('$grp'), healthy: healthy() };
 			results.healthy = healthy();
 			rackChecks(t, results);
@@ -108,10 +114,7 @@ export async function runRack(t: Ctx): Promise<void> {
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());
 			await vscode.window.tabGroups.close(open, true);
 			await vscode.workspace.fs.delete(file).then(undefined, () => undefined);
-			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
-			await sleep(800);
-			await vscode.commands.executeCommand('strdltn.play');
-			await sleep(2000);
+			await t.backToDemo();
 		}
 		save();
 	}

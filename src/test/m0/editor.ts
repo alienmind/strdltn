@@ -4,7 +4,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** Open, play, errors in the code, theme and font size. */
 export async function runEditor(t: Ctx): Promise<void> {
-	const { api, steps, demo, save, session, until, has, text, last, shot, restore } = t;
+	const { api, steps, demo, save, session, until, has, started, text, last, shot, restore } = t;
 	// 1. The Strudel editor opens and loads the document and the local samples.
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 	steps.editorLoaded = await until(() => has('editor', demo, 'local samples'), 30000);
@@ -16,8 +16,7 @@ export async function runEditor(t: Ctx): Promise<void> {
 	steps.editorPlayed = await until(() => has('editor', demo, 'report:'), 30000);
 	steps.editorReport = last('editor', demo, 'report:');
 	steps.editorNeedsClick = has('editor', demo, 'click inside the webview');
-	await sleep(4000);
-	steps.editorStartedAfter4s = session('editor', demo)?.started;
+	steps.editorStarted = await until(() => started(demo) && !!api.status(), 10000);
 	steps.statusPlaying = api.status()?.text;
 	save();
 
@@ -30,6 +29,7 @@ export async function runEditor(t: Ctx): Promise<void> {
 		const edit = new vscode.WorkspaceEdit();
 		edit.insert(demo, new vscode.Position(0, 0), `${line}\n`);
 		await vscode.workspace.applyEdit(edit);
+		// The editor's page gets the text a moment after the document, and reports nothing: a play before it plays the old text.
 		await sleep(500);
 		await vscode.commands.executeCommand('strdltn.play');
 		await until(() => vscode.languages.getDiagnostics(demo).length > 0, 10000);
@@ -54,7 +54,8 @@ export async function runEditor(t: Ctx): Promise<void> {
 	await configuration.update('editor.fontSize', 22, vscode.ConfigurationTarget.Global);
 	steps.settingsApplied = await until(() => settingsLine().includes('theme=githubLight') && settingsLine().includes('size=22'), 5000);
 	steps.settingsAfter = settingsLine();
-	await sleep(1000);
+	// For the picture only: the page repaints in the new theme on its next frames.
+	await sleep(300);
 	await shot('theme');
 	await configuration.update('editor.theme', undefined, vscode.ConfigurationTarget.Global);
 	await configuration.update('editor.fontSize', undefined, vscode.ConfigurationTarget.Global);

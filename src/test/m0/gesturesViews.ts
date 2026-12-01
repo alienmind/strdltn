@@ -2,7 +2,10 @@
 // popover, Assign, LIM, the automation display, cells and scenes, and the code popup's Edit notes.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
-import { gesture, look } from './gesture';
+import { gesture, look, lookUntil, settled } from './gesture';
+
+/** How long a click that should do nothing is given to show that it did: the page answers a click within a frame or two. */
+const NOTHING_MS = 500;
 
 type Results = Record<string, unknown>;
 
@@ -11,26 +14,26 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 	const { api, shot, expect, expectTrue, expectMatch } = t;
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
 	await api.mixerShow(['bass']);
-	await sleep(1000);
-	const menu = await gesture(t, '.strip[data-chain] input[data-slider]', [{ rightclick: true }, { wait: 500 }], { read: { selector: '.menu .menu-item', all: true } });
+	const menu = await gesture(t, '.strip[data-chain] input[data-slider]', [{ rightclick: true }], { read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);
 	out.faderMenu = items;
 	const lfo = items.findIndex((text) => /Modulate \(LFO\)/.test(text));
 	expectTrue('M5-8', 'a right-click on a fader offers Modulate (LFO)...', lfo >= 0);
 	if (lfo >= 0) {
-		const pop = await gesture(t, '.menu .menu-item', [{ click: true }, { wait: 800 }], { nth: lfo, read: { selector: '.popover.lfo', all: true } });
+		const pop = await gesture(t, '.menu .menu-item', [{ click: true }], { nth: lfo, read: { selector: '.popover.lfo', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 		const shapes = await look(t, '.popover.lfo .pill');
 		out.lfoPopover = { text: pop.read?.elements[0]?.text, shapes: shapes.read?.count };
 		await shot('gesture-lfo-popover');
 		expect('M5-8', 'the popover has 7 wave pills', shapes.read?.count, 7);
 		expectMatch('M5-8', 'it shows the code of the LFO', pop.read?.elements[0]?.text, /\.slow\(\d+(\.\d+)?\)\.range\(/);
-		await gesture(t, '.popover.lfo', [{ key: 'Escape' }, { wait: 400 }]);
+		await gesture(t, '.popover.lfo', [{ key: 'Escape' }], { read: { selector: '.popover.lfo', all: true }, until: (g) => (g.read?.count ?? 0) === 0 });
 	}
 	const assign = await look(t, '.tool.map');
 	out.assign = assign.read?.elements[0]?.text;
 	expect('F6', 'the macro bar button reads Assign', assign.read?.elements[0]?.text, 'Assign');
-	const on = await gesture(t, '.strip.master .badge.lim', [{ click: true }, { wait: 600 }]);
-	const off = await gesture(t, '.strip.master .badge.lim', [{ click: true }, { wait: 600 }]);
+	const lit = (g: { read?: { elements: { classes: string[] }[] } }) => !!g.read?.elements[0]?.classes.includes('on');
+	const on = await gesture(t, '.strip.master .badge.lim', [{ click: true }], { until: lit, ms: 3000 });
+	const off = await gesture(t, '.strip.master .badge.lim', [{ click: true }], { until: (g) => !lit(g), ms: 3000 });
 	out.lim = { on: on.read?.elements[0]?.classes, off: off.read?.elements[0]?.classes };
 	expectTrue('F3', 'LIM in the Master strip lights on a click', on.read?.elements[0]?.classes.includes('on'));
 	expectTrue('F3', 'and goes off on the next', !off.read?.elements[0]?.classes.includes('on'));
@@ -40,9 +43,8 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 async function automationDisplay(t: Ctx, out: Results): Promise<void> {
 	const { api, shot, expectTrue } = t;
 	await api.arrangementShow('arrangement');
-	await sleep(1000);
 	for (const show of ['parts', 'off', 'lanes']) {
-		const button = await gesture(t, `.tool[data-show="${show}"]`, [{ click: true }, { wait: 800 }]);
+		const button = await gesture(t, `.tool[data-show="${show}"]`, [{ click: true }], { until: (g) => !!g.read?.elements[0]?.classes.includes('on'), ms: 3000 });
 		out[`show-${show}`] = button.read?.elements[0]?.classes;
 		await shot(`gesture-automation-${show}`);
 		expectTrue('U10', `the ${show} button lights when clicked`, button.read?.elements[0]?.classes.includes('on'));
@@ -68,8 +70,7 @@ async function codePopup(t: Ctx, out: Results): Promise<void> {
 async function session(t: Ctx, out: Results): Promise<void> {
 	const { api, until, shot, expect, expectTrue } = t;
 	await api.arrangementShow('session');
-	await sleep(1000);
-	const slots = await look(t, '.slot');
+	const slots = await lookUntil(t, '.slot', (g) => (g.read?.count ?? 0) > 0, 5000);
 	const elements = slots.read?.elements ?? [];
 	const clip = elements.findIndex((e) => e.classes.includes('filled') && !e.classes.includes('code'));
 	const code = elements.findIndex((e) => e.classes.includes('code'));
@@ -87,9 +88,11 @@ async function session(t: Ctx, out: Results): Promise<void> {
 	}
 	if (code >= 0) {
 		const before = api.arrangement().launches.length;
-		await gesture(t, '.slot', [{ click: true }, { wait: 1500 }], { nth: code });
+		await gesture(t, '.slot', [{ click: true }], { nth: code });
+		await sleep(NOTHING_MS);
 		expect('C14', 'a click on a code cell launches nothing', api.arrangement().launches.length, before);
-		await gesture(t, '.slot', [{ dblclick: true }, { wait: 1500 }], { nth: code });
+		await gesture(t, '.slot', [{ dblclick: true }], { nth: code });
+		await sleep(NOTHING_MS);
 		out.afterCodeDouble = { mode: api.arrangement().state?.mode, clips: api.clips().filter((c) => c.visible).map((c) => c.label) };
 		expect('C14', 'the double click opens no piano roll', api.clips().some((c) => c.visible), false);
 	}
@@ -102,12 +105,13 @@ export async function runGesturesViews(t: Ctx): Promise<void> {
 	t.steps.gesturesViews = out;
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 	await vscode.commands.executeCommand('strdltn.play');
-	await sleep(2000);
+	await t.until(() => t.started(demo), 20000);
 	for (const [name, part] of [['faders', faders], ['automationDisplay', automationDisplay], ['codePopup', codePopup], ['session', session]] as const) {
 		// The song tab's own parts need its height: earlier steps make the panel tall (the Mixer's fit) and leave it so.
 		if (name !== 'faders') await vscode.commands.executeCommand('workbench.action.closePanel');
 		// A clip editor left open by an earlier step covers the song tab and takes the clicks.
 		t.api.clipCloseAll();
+		// The song tab takes the room of the panel on its next frames; nothing reports the new size.
 		await sleep(400);
 		// Each part on its own, so one that throws does not hide the others; the error is in the result.
 		await part(t, out).catch((error: unknown) => {

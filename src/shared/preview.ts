@@ -1,6 +1,7 @@
 // What the Browser plays for a preview when no song is playing, and the timing rules shared with the song's engine.
 // Any preview is time-limited (one cycle of the active song, or one cycle at 120 BPM when no song plays), fades out
 // smoothly, and disposes its nodes so nothing keeps sounding. See "Previews without a song" in doc/ARCHITECTURE.md.
+import { must } from './must.ts';
 import type { SoundInfo } from './protocol.ts';
 
 /** Standard tempo when no song sets one (120 BPM, 4 beats/cycle -> 2.0 s per loop). */
@@ -56,14 +57,15 @@ const NOISES = new Set(['white', 'pink', 'brown']);
 export function previewPlan(sound: SoundInfo | undefined, index: number): PreviewPlan | undefined {
 	if (!sound) return undefined;
 	if (sound.type === 'synth') {
-		if (WAVES[sound.name]) return { kind: 'oscillator', wave: WAVES[sound.name] };
+		const wave = WAVES[sound.name];
+		if (wave) return { kind: 'oscillator', wave };
 		if (NOISES.has(sound.name)) return { kind: 'noise', color: sound.name as 'white' | 'pink' | 'brown' };
 		return { kind: 'superdough', name: sound.name, index, pitched: true };
 	}
 	if ((sound.type === 'sample' || sound.type === 'wavetable') && sound.urls?.length) {
 		// The same wrap as superdough's getSoundIndex: n past the end starts again.
 		const i = ((index % sound.urls.length) + sound.urls.length) % sound.urls.length;
-		return { kind: 'sample', url: sound.urls[i], ...(sound.type === 'wavetable' ? { loop: true } : {}) };
+		return { kind: 'sample', url: must(sound.urls[i], 'a sample address'), ...(sound.type === 'wavetable' ? { loop: true } : {}) };
 	}
 	if (sound.type === 'soundfont') return { kind: 'superdough', name: sound.name, index, pitched: true };
 	if (sound.type === 'sample') return { kind: 'superdough', name: sound.name, index, pitched: false };

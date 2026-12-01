@@ -4,6 +4,7 @@ import { upstreamSong } from '../test/upstream.ts';
 import { codeMet, emptyTour, fixCode, flatSteps, lineOffset, messageMet, passStep, readTour, stepBack, unlockedChapters } from './tour.ts';
 import { TOUR_SECTIONS, TOUR_SONG } from './tourSteps.ts';
 import { CHAPTERS } from './levels.ts';
+import { must } from './must.ts';
 
 const STEPS = flatSteps(TOUR_SECTIONS).map((s) => s.step);
 
@@ -58,7 +59,7 @@ test('tour: a message step is met by its view and pattern only', () => {
 	const launch = STEPS.find((s) => s.id === 'launch')!.until;
 	assert.equal(messageMet(launch, 'editor', { type: 'arrangement', message: { type: 'launchClip', chain: 2, section: 0 } }), true);
 	assert.equal(messageMet(launch, 'editor', { type: 'arrangement', message: { type: 'seek', cycle: 0 } }), false);
-	const play = STEPS[0].until;
+	const play = must(STEPS[0], 'STEPS[0]').until;
 	assert.equal(messageMet(play, 'editor', { type: 'state', state: { started: true, audio: 'running', needsClick: false } }), true);
 	assert.equal(messageMet(play, 'editor', { type: 'state', state: { started: false } }), false);
 	assert.equal(codeMet(play, TOUR_SONG), false);

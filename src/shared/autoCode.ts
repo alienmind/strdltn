@@ -14,6 +14,7 @@
 import { cleanBend, cleanPoints, type Point, simplify, sliderKeys, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
 import { markKeys, type Placed, placeMarks, sliderSiteEdits, sortEdits, sourceRange } from './marks.ts';
+import { must } from './must.ts';
 
 /** Where a recorded move lands in the code: a sixteenth of a cycle. */
 export const CURVE_GRID = 1 / 16;
@@ -41,12 +42,14 @@ const text = (n: number) => String(round(n));
  */
 export function curveSegments(points: readonly Point[], length?: number): Segment[] {
 	let clean = cleanPoints(points.map(([c, v, bend]): Point => [Math.round(c / CURVE_GRID) * CURVE_GRID, v, bend]));
-	if (!clean.length) return [];
+	const head = clean[0];
+	if (!head) return [];
 	if (length && length > 0) {
 		const inside = clean.filter((p) => p[0] < length);
 		const end = valueAt(clean, length)!;
-		clean = cleanPoints([...(inside.length ? inside : [[0, clean[0][1]] as Point]), [length, end]]);
+		clean = cleanPoints([...(inside.length ? inside : [[0, head[1]] as Point]), [length, end]]);
 	}
+	const first = must(clean[0], 'the first point of a curve');
 	const segments: Segment[] = [];
 	const push = (cycles: number, from: number, to: number, bend?: number) => {
 		if (!(cycles > 0)) return;
@@ -54,9 +57,12 @@ export function curveSegments(points: readonly Point[], length?: number): Segmen
 		if (last && last.from === last.to && from === to && last.to === from) last.cycles = round(last.cycles + cycles);
 		else segments.push({ cycles: round(cycles), from: round(from), to: round(to), ...(from !== to && cleanBend(bend) ? { bend: cleanBend(bend) } : {}) });
 	};
-	if (clean[0][0] > 0) push(clean[0][0], clean[0][1], clean[0][1]);
-	for (let i = 0; i + 1 < clean.length; i++) push(clean[i + 1][0] - clean[i][0], clean[i][1], clean[i + 1][1], clean[i][2]);
-	const last = clean[clean.length - 1];
+	if (first[0] > 0) push(first[0], first[1], first[1]);
+	let last = first;
+	for (const point of clean.slice(1)) {
+		push(point[0] - last[0], last[1], point[1], last[2]);
+		last = point;
+	}
 	const end = length && length > 0 ? length : Math.max(1, Math.ceil(last[0]));
 	if (end > last[0]) push(end - last[0], last[1], last[1]);
 	return segments;
@@ -130,18 +136,20 @@ const OFF = new RegExp(String.raw`(${SOURCE})\/\*auto off (${CURVE})\s*\*\/`, 'g
 export function readAutoMarks(code: string): AutoMark[] {
 	const found: Omit<AutoMark, 'key'>[] = [];
 	for (const match of code.matchAll(ON)) {
-		const segments = parseCurve(match[1]);
-		if (segments) found.push({ from: match.index!, to: match.index! + match[0].length, source: match[2].trim(), on: true, segments });
+		const [all, curve = '', source = ''] = match;
+		const segments = parseCurve(curve);
+		if (segments) found.push({ from: match.index!, to: match.index! + all.length, source: source.trim(), on: true, segments });
 	}
 	for (const match of code.matchAll(OFF)) {
-		const segments = parseCurve(match[2]);
-		if (segments) found.push({ from: match.index!, to: match.index! + match[0].length, source: match[1].trim(), on: false, segments });
+		const [all, source = '', curve = ''] = match;
+		const segments = parseCurve(curve);
+		if (segments) found.push({ from: match.index!, to: match.index! + all.length, source: source.trim(), on: false, segments });
 	}
 	found.sort((a, b) => a.from - b.from);
 	const placed = placeMarks(code, found);
 	const model = readChains(code);
 	const keys = markKeys(placed, 'error' in model ? undefined : model);
-	return placed.map((mark, i) => ({ ...mark, key: keys[i] }));
+	return placed.map((mark, i) => ({ ...mark, key: must(keys[i], 'the key of a mark') }));
 }
 
 /** One lane: the marks of one slider, read from the first. */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bandDb, bandQ, curvePoints, formants, freqToUnit, ghostSpecs, ladderDb, rbjDb, responseDb, spectrumBins, unitToFreq } from './filterCurve.ts';
+import { must } from './must.ts';
 
 const near = (actual: number, expected: number, tolerance = 0.05) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not ${expected} +- ${tolerance}`);
 
@@ -35,7 +36,7 @@ test('Strudel lpq is in dB, bpq is a plain Q, as the Web Audio spec reads Q', ()
 
 test('filters in series add up', () => {
 	const spec = { bands: [{ type: 'highpass' as const, freq: 100, q: 0 }, { type: 'lowpass' as const, freq: 5000, q: 0 }], slope: '12db' as const };
-	near(responseDb(spec, 1000), bandDb(spec.bands[0], '12db', 1000) + bandDb(spec.bands[1], '12db', 1000), 1e-9);
+	near(responseDb(spec, 1000), bandDb(must(spec.bands[0], 'bands[0]'), '12db', 1000) + bandDb(must(spec.bands[1], 'bands[1]'), '12db', 1000), 1e-9);
 	near(responseDb(spec, 1000), 0, 0.3);
 });
 
@@ -54,8 +55,8 @@ test('the log axis runs from 20 Hz to 20 kHz', () => {
 	near(unitToFreq(freqToUnit(800)), 800, 1e-6);
 	const points = curvePoints({ bands: [], slope: '12db' }, 64);
 	assert.equal(points.length, 64);
-	near(points[0].freq, 20, 1e-9);
-	near(points[63].freq, 20000, 1e-6);
+	near(must(points[0], 'points[0]').freq, 20, 1e-9);
+	near(must(points[63], 'points[63]').freq, 20000, 1e-6);
 	assert.ok(points.every((p) => p.db === 0));
 });
 
@@ -63,8 +64,8 @@ test('each ghost of a band gives one dashed curve', () => {
 	const spec = { bands: [{ type: 'lowpass' as const, freq: 800, q: 1, ghosts: [200, 3200] }, { type: 'highpass' as const, freq: 60, q: 1 }], slope: '12db' as const };
 	const ghosts = ghostSpecs(spec);
 	assert.equal(ghosts.length, 2);
-	assert.deepEqual(ghosts.map((g) => g.bands[0].freq), [200, 3200]);
-	assert.equal(ghosts[0].bands[1].freq, 60);
+	assert.deepEqual(ghosts.map((g) => must(g.bands[0], 'bands[0]').freq), [200, 3200]);
+	assert.equal(must(must(ghosts[0], 'ghosts[0]').bands[1], 'bands[1]').freq, 60);
 });
 
 test('vowel formants come from the table superdough plays', () => {

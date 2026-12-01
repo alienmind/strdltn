@@ -18,6 +18,7 @@ import { visualLabel } from './context.ts';
 import { readSliders } from './chainSliders.ts';
 import { numberOf, walk } from './chainWalk.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
+import { must } from './must.ts';
 
 export { isReference, isSliderCall, numberOf, walk } from './chainWalk.ts';
 
@@ -185,7 +186,7 @@ function findTempo(statements: Node[]): { statement: Node; bpm?: number } | unde
 		const call = statement.type === 'ExpressionStatement' ? (statement.expression as Node) : undefined;
 		if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !(call.callee.name in TEMPO_CALLS)) continue;
 		const value = arithmetic(call.arguments[0] as Node | undefined);
-		const bpm = value === undefined ? undefined : Math.round(value * TEMPO_CALLS[call.callee.name] * 100) / 100;
+		const bpm = value === undefined ? undefined : Math.round(value * must(TEMPO_CALLS[call.callee.name], 'the tempo factor') * 100) / 100;
 		return { statement, bpm };
 	}
 	return undefined;
@@ -581,7 +582,7 @@ function readStacks(chainNodes: Node[], uses: { slider: number; at: number; call
 			const at = members.length;
 			const mutable =
 				['CallExpression', 'Identifier', 'MemberExpression'].includes(argument.type) || (argument.type === 'Literal' && typeof argument.value === 'string' && String(argument.raw).startsWith('"'));
-			members.push({
+			const added: StackMember = {
 				index: at,
 				chain,
 				parent: index,
@@ -592,10 +593,11 @@ function readStacks(chainNodes: Node[], uses: { slider: number; at: number; call
 				mutable,
 				...(orbitHere === undefined ? {} : { orbit: orbitHere }),
 				controls: [],
-			});
+			};
+			members.push(added);
 			entry.members.push(at);
 			const root = spineRoot(argument);
-			if (isStack(root)) members[at].stack = group(chain, root, at, orbitHere);
+			if (isStack(root)) added.stack = group(chain, root, at, orbitHere);
 		});
 		return index;
 	};
@@ -621,8 +623,8 @@ function readStacks(chainNodes: Node[], uses: { slider: number; at: number; call
 /** The members of a group that are not stacks themselves, nested ones opened up. */
 export function leafMembers(group: StackGroup, stacks: StackGroup[], members: StackMember[]): StackMember[] {
 	return group.members.flatMap((i) => {
-		const m = members[i];
-		return m.stack === undefined ? [m] : leafMembers(stacks[m.stack], stacks, members);
+		const m = must(members[i], 'a member of a stack');
+		return m.stack === undefined ? [m] : leafMembers(must(stacks[m.stack], 'a nested stack'), stacks, members);
 	});
 }
 
@@ -649,7 +651,8 @@ export function memberToggleEdits(code: string, member: number, button: 'mute' |
 		const edit = hush(target, !target.muted);
 		if (edit) edits.push(edit);
 	} else {
-		const siblings = model.stacks[target.parent].members.filter((i) => i !== member).map((i) => model.members[i]);
+		const stack = must(model.stacks[target.parent], 'the stack of a member');
+		const siblings = stack.members.filter((i) => i !== member).map((i) => must(model.members[i], 'a member of a stack'));
 		const soloed = !target.muted && siblings.length > 0 && siblings.every((m) => m.muted);
 		for (const m of siblings) {
 			const edit = hush(m, !soloed);
@@ -734,7 +737,7 @@ function chainInstrument(expression: Node | undefined): string | undefined {
 	if (soundArg) {
 		const fw = /^(?:vibefm1|fm1)\s*:\s*(.+)$/i.exec(soundArg.trim());
 		if (fw) {
-			const id = /[A-Za-z0-9][A-Za-z0-9._-]*/.exec(fw[1])?.[0];
+			const id = /[A-Za-z0-9][A-Za-z0-9._-]*/.exec(fw[1] ?? '')?.[0];
 			if (id) return id;
 		}
 		const tokens = [

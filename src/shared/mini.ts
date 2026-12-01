@@ -8,6 +8,7 @@
 // its chance. The rules follow upstream @strudel/mini 1.2.6 and are checked against it in mini.test.ts (an alternation
 // gives its child the cycle divided by its length; `*k` gives the child k cycles; `(k,n,r)` rotates to the right).
 import { bjorklund } from './euclid.ts';
+import { must } from './must.ts';
 
 export type MiniNode =
 	| { t: 'atom'; value: string }
@@ -60,7 +61,7 @@ class Parser {
 	}
 
 	space(): void {
-		while (this.at < this.text.length && /\s/.test(this.text[this.at])) this.at++;
+		while (this.at < this.text.length && /\s/.test(this.text.charAt(this.at))) this.at++;
 	}
 
 	peek(): string {
@@ -75,7 +76,8 @@ class Parser {
 			this.at++;
 			items.push(this.dotted(close));
 		}
-		return items.length === 1 ? items[0] : { t: 'stack', items };
+		const [first] = items;
+		return items.length === 1 && first ? first : { t: 'stack', items };
 	}
 
 	/** `a b . c d`: groups of steps, each group one step of the whole. */
@@ -85,7 +87,8 @@ class Parser {
 			this.at++;
 			groups.push(this.sequence(close));
 		}
-		if (groups.length === 1) return groups[0];
+		const [first] = groups;
+		if (groups.length === 1 && first) return first;
 		return { t: 'seq', steps: groups.map((node) => ({ node, weight: 1 })) };
 	}
 
@@ -97,21 +100,24 @@ class Parser {
 			if (c === '|') this.fail('random choice "|" is not read');
 			if (c === '_') {
 				this.at++;
-				if (!steps.length) this.fail('"_" with nothing before it');
-				steps[steps.length - 1].weight++;
+				const last = steps[steps.length - 1];
+				if (!last) this.fail('"_" with nothing before it');
+				last.weight++;
 				continue;
 			}
 			if (c === '!' && /[\s\]>,]|$/.test(this.text[this.at + 1] ?? '')) {
 				this.at++;
-				if (!steps.length) this.fail('"!" with nothing before it');
-				steps.push({ ...steps[steps.length - 1] });
+				const last = steps[steps.length - 1];
+				if (!last) this.fail('"!" with nothing before it');
+				steps.push({ ...last });
 				continue;
 			}
 			const step = this.step();
 			for (let i = 0; i < step.copies; i++) steps.push({ node: step.node, weight: step.weight });
 		}
 		if (!steps.length) this.fail('an empty sequence');
-		if (steps.length === 1 && steps[0].weight === 1) return steps[0].node;
+		const [only] = steps;
+		if (steps.length === 1 && only?.weight === 1) return only.node;
 		return { t: 'seq', steps };
 	}
 
@@ -202,8 +208,9 @@ class Parser {
 				if (c === '_' || c === '.') this.fail(`"${c}" inside < > is not read`);
 				if (c === '!' && /[\s>,]|$/.test(this.text[this.at + 1] ?? '')) {
 					this.at++;
-					if (!items.length) this.fail('"!" with nothing before it');
-					items.push(items[items.length - 1]);
+					const last = items[items.length - 1];
+					if (!last) this.fail('"!" with nothing before it');
+					items.push(last);
 					continue;
 				}
 				const step = this.step();
@@ -211,11 +218,13 @@ class Parser {
 				for (let i = 0; i < step.copies; i++) items.push(step.node);
 			}
 			if (!items.length) this.fail('an empty < >');
-			lanes.push(items.length === 1 ? items[0] : { t: 'alt', items });
+			const [first] = items;
+			lanes.push(items.length === 1 && first ? first : { t: 'alt', items });
 			if (this.peek() !== ',') break;
 			this.at++;
 		}
-		return lanes.length === 1 ? lanes[0] : { t: 'stack', items: lanes };
+		const [first] = lanes;
+		return lanes.length === 1 && first ? first : { t: 'stack', items: lanes };
 	}
 
 	/** After `{`: lanes of plain steps up to `}`, then `%per`. Weights are refused, as in `< >`. */
@@ -237,7 +246,7 @@ class Parser {
 			this.at++;
 		}
 		this.expect('}');
-		let per = lanes[0].length;
+		let per = must(lanes[0], 'the first lane').length;
 		if (this.text[this.at] === '%') {
 			this.at++;
 			per = this.number();
@@ -296,7 +305,7 @@ function collect(node: MiniNode, cycle: number, begin: number, end: number, chan
 			return;
 		case 'alt': {
 			const n = node.items.length;
-			collect(node.items[mod(cycle, n)], Math.floor(cycle / n), begin, end, chance, out);
+			collect(must(node.items[mod(cycle, n)], 'an item of < >'), Math.floor(cycle / n), begin, end, chance, out);
 			return;
 		}
 		case 'fast':
@@ -324,7 +333,7 @@ function collect(node: MiniNode, cycle: number, begin: number, end: number, chan
 function collectLane(lane: MiniNode[], per: number, cycle: number, begin: number, span: number, chance: number, out: MiniEvent[]): void {
 	for (let i = 0; i < per; i++) {
 		const at = cycle * per + i;
-		collect(lane[mod(at, lane.length)], Math.floor(at / lane.length), begin + (i / per) * span, begin + ((i + 1) / per) * span, chance, out);
+		collect(must(lane[mod(at, lane.length)], 'an item of the lane'), Math.floor(at / lane.length), begin + (i / per) * span, begin + ((i + 1) / per) * span, chance, out);
 	}
 }
 
@@ -332,7 +341,7 @@ function collectLane(lane: MiniNode[], per: number, cycle: number, begin: number
 export function euclidHits(k: number, n: number, r: number): boolean[] {
 	if (n <= 0) return [];
 	const base = bjorklund(Math.abs(k), n).map((hit) => (k < 0 ? !hit : hit));
-	return base.map((_, i) => base[mod(i - r, n)]);
+	return base.map((_, i) => base[mod(i - r, n)] ?? false);
 }
 
 /** After how many cycles the node plays the same again. Capped at `cap`; more is reported as `cap + 1`. */

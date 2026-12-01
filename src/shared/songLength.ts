@@ -51,8 +51,9 @@ function selectorEdits(code: string, bars: number): { edits: TextEdit[]; found: 
 function headerEdits(code: string, bars: number, hasSelectors: boolean): TextEdit[] {
 	const match = LENGTH_HEADER.exec(code);
 	if (match) {
-		const from = match.index + match[0].indexOf(match[1]);
-		return match[1] === String(bars) ? [] : [{ from, to: from + match[1].length, insert: String(bars) }];
+		const [whole, written = ''] = match;
+		const from = match.index + whole.indexOf(written);
+		return written === String(bars) ? [] : [{ from, to: from + written.length, insert: String(bars) }];
 	}
 	if (hasSelectors) return [];
 	const at = afterLeadingComments(code);

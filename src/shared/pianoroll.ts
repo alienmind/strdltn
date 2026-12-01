@@ -6,6 +6,7 @@
 import { noteNameToMidi } from './arrangement.ts';
 import type { ClipSource, TextEdit } from './clip.ts';
 import { events, gcd, lcm, type MiniEvent, type MiniNode, mod, parseMini, period } from './mini.ts';
+import { must } from './must.ts';
 
 export interface RollNote {
 	/** In cycles from the first shown cycle. */
@@ -85,7 +86,7 @@ export const SCALE_MODES = ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'm
 /** `C:minor` -> root 48 and the steps. `D4:dorian` -> root 62. Undefined for a scale we do not know. */
 export function readScale(name: string | undefined): { root: number; steps: number[] } | undefined {
 	if (!name) return undefined;
-	const [tonic, ...rest] = name.replaceAll(':', ' ').trim().split(/\s+/);
+	const [tonic = '', ...rest] = name.replaceAll(':', ' ').trim().split(/\s+/);
 	const root = noteNumber(tonic);
 	const steps = SCALES[rest.join(' ').toLowerCase()];
 	if (root === undefined || !steps) return undefined;
@@ -95,7 +96,7 @@ export function readScale(name: string | undefined): { root: number; steps: numb
 /** The MIDI number of scale degree `degree`, as upstream's `scaleStep` (degree 7 of a seven-note scale is the octave). */
 export function degreeToMidi(degree: number, scale: { root: number; steps: number[] }): number {
 	const length = scale.steps.length;
-	return scale.root + scale.steps[mod(degree, length)] + 12 * Math.floor(degree / length);
+	return scale.root + (scale.steps[mod(degree, length)] ?? NaN) + 12 * Math.floor(degree / length);
 }
 
 /** The string's notes for `cycles` cycles from cycle `from`, or why it cannot be read as notes. */
@@ -140,8 +141,9 @@ function wholeNumber(word: string): number | undefined {
 export function readDegree(word: string): { degree: number; accidental: number } | undefined {
 	const match = /^(-?\d+)([#sbf]*)$/.exec(word);
 	if (!match) return undefined;
-	const accidental = [...match[2]].reduce((sum, c) => sum + (c === '#' || c === 's' ? 1 : -1), 0);
-	return { degree: Number(match[1]), accidental };
+	const [, degree = '', accidentals = ''] = match;
+	const accidental = [...accidentals].reduce((sum, c) => sum + (c === '#' || c === 's' ? 1 : -1), 0);
+	return { degree: Number(degree), accidental };
 }
 
 /** A degree as the string writes it: `2`, `2#`, `2b`. */
@@ -225,7 +227,7 @@ function writeCycle(notes: { start: number; length: number; pitch: number; token
 	// Voices: each chord goes to the first line that is free at its start.
 	const voices: Placed[][] = [];
 	for (const chord of chords) {
-		const voice = voices.find((v) => v[v.length - 1].end <= chord.start + 1e-9);
+		const voice = voices.find((v) => must(v[v.length - 1], 'the last chord of a voice').end <= chord.start + 1e-9);
 		if (voice) voice.push(chord);
 		else voices.push([chord]);
 	}
@@ -299,15 +301,20 @@ export function writeMelody(notes: RollNote[], cycles: number, style: NoteStyle,
 	let p = cycles;
 	for (let candidate = 1; candidate <= cycles; candidate++) {
 		if (cycles % candidate) continue;
-		if (perCycle.every((c, i) => c.notes === perCycle[i % candidate].notes && c.velocity === perCycle[i % candidate].velocity)) {
+		const repeats = perCycle.every((c, i) => {
+			const same = perCycle[i % candidate];
+			return c.notes === same?.notes && c.velocity === same.velocity;
+		});
+		if (repeats) {
 			p = candidate;
 			break;
 		}
 	}
 	const loop = perCycle.slice(0, p);
 	// Element i of `<...>` plays in song cycle i (mod p); shown cycle j is song cycle from + j.
-	const turned = loop.map((_, i) => loop[mod(i - from, p)]);
-	if (p === 1) return { notes: turned[0].notes, velocity: turned[0].velocity };
+	const turned = loop.map((_, i) => must(loop[mod(i - from, p)], 'a cycle of the loop'));
+	const [only] = turned;
+	if (p === 1 && only) return { notes: only.notes, velocity: only.velocity };
 	return {
 		notes: `<${turned.map((c) => asStep(c.notes)).join(' ')}>`,
 		velocity: `<${turned.map((c) => asStep(c.velocity)).join(' ')}>`,

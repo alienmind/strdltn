@@ -13,7 +13,7 @@ export function automationChecks(t: Ctx, results: Results): void {
 	expect('U2', 'the take is written as a curve in place of VOL', recorded?.ok, true);
 	const code = ((recorded?.code as string[] | undefined) ?? []).join('\n');
 	expectTrue('U2', '.gain(VOL) became .gain(arrange([...])/*auto VOL*/)', /\.gain\(arrange\(\[.*\]\)\/\*auto VOL\*\/\)/.test(code));
-	const segments = (/arrange\((.*)\)\/\*auto VOL/.exec(code)?.[1].match(/\[/g) ?? []).length;
+	const segments = (/arrange\((.*)\)\/\*auto VOL/.exec(code)?.[1]?.match(/\[/g) ?? []).length;
 	expectTrue('U2', 'at most 16 segments', segments > 0 && segments <= 16);
 	expect('U2', 'no .arrangement.json file appears', recorded?.sideFile, false);
 	const lanes = (recorded?.lanes as { key: string; points: number }[] | undefined) ?? [];

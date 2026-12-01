@@ -67,8 +67,9 @@ function offGenerator(code: string, node: Node | undefined): { from: number; to:
 	if (node?.type !== 'Literal' || node.value !== '~') return undefined;
 	const match = /^\/\*off "([^"\\]*)"\*\//.exec(code.slice(node.end, node.end + 4000));
 	if (!match) return undefined;
+	const [whole, text = ''] = match;
 	const keptFrom = node.end + '/*off "'.length;
-	return { from: node.start, to: node.end + match[0].length, kept: { from: keptFrom, to: keptFrom + match[1].length, text: match[1] } };
+	return { from: node.start, to: node.end + whole.length, kept: { from: keptFrom, to: keptFrom + text.length, text } };
 }
 
 /** Calls that change when or what plays after the string, so the string alone is not what is heard. */
@@ -90,7 +91,7 @@ const DRUM_WORDS = new Set(
 
 /** `bd`, `bd:3`, `tr909_bd`, `~` are drum words. */
 export function isDrumWord(word: string): boolean {
-	const base = word.split(':')[0].toLowerCase();
+	const base = (word.split(':')[0] ?? '').toLowerCase();
 	if (base === '~' || base === '-') return true;
 	if (DRUM_WORDS.has(base)) return true;
 	const tail = base.split('_').pop() ?? '';
@@ -148,7 +149,7 @@ function kindOf(code: string, expression: Node, program: Node): ClipKind | undef
 			selectorClipTexts(code, program, sound?.args[0])?.join(' ') ??
 			drumStringsOf(code, sound?.args[0])?.strings.map((d) => d.literal.text).join(' ');
 		const drumSound = names.has('bank') || (soundText !== undefined && drumWords(soundText));
-		const head = calls[0].name;
+		const head = calls[0]?.name ?? '';
 		if ((head === 's' || head === 'sound') && drumSound) return 'drums';
 		if (names.has('note') || names.has('chord') || (names.has('n') && names.has('scale'))) return 'melody';
 		if (names.has('n') && !drumSound && sound) return 'melody';
@@ -194,8 +195,9 @@ export function readClipSource(code: string, chain: number, clip?: string): Clip
 	if (!kind) return undefined;
 	const base: ClipSource = { kind, chain, label: info.label, name: info.name, color: info.color, transforms: [] };
 	const calls = spine(expression);
-	if (!calls || ['stack', 'cat', 'seq', 'arrange', 'part', 'sequence', 'fastcat', 'slowcat', 'polymeter'].includes(calls[0].name)) {
-		return { ...base, reason: `the part is built by code (${calls?.[0].name ?? 'not a chain of calls'}), not from one string` };
+	const head = calls?.[0];
+	if (!calls || !head || ['stack', 'cat', 'seq', 'arrange', 'part', 'sequence', 'fastcat', 'slowcat', 'polymeter'].includes(head.name)) {
+		return { ...base, reason: `the part is built by code (${head?.name ?? 'not a chain of calls'}), not from one string` };
 	}
 	const scale = calls.find((c) => c.name === 'scale');
 	const scaleText = literalOf(code, scale?.args[0])?.text;

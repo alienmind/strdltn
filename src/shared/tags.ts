@@ -184,7 +184,7 @@ export function splitWords(value: string | undefined): string[] {
 export function snippetTags(fields: { name: string; value: string }[], category: string | undefined): string[] {
 	const field = (name: string) => fields.find((entry) => entry.name === name)?.value;
 	const tags = new Set<string>();
-	if (category) tags.add(`Category/${category[0].toUpperCase()}${category.slice(1)}`);
+	if (category) tags.add(`Category/${category.charAt(0).toUpperCase()}${category.slice(1)}`);
 	for (const word of splitWords(field('tags'))) tags.add(`Tag/${word}`);
 	for (const name of [field('by'), field('credits')]) for (const who of splitWords(name)) tags.add(`Creator/${who}`);
 	return [...tags];

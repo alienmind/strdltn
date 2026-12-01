@@ -14,7 +14,7 @@ interface Rule {
 function toRegex(pattern: string, anchored: boolean): RegExp {
 	let out = '';
 	for (let i = 0; i < pattern.length; i++) {
-		const c = pattern[i];
+		const c = pattern.charAt(i);
 		if (c === '*' && pattern[i + 1] === '*') {
 			const slash = pattern[i + 2] === '/';
 			out += slash ? '(?:.*/)?' : '.*';

@@ -2,6 +2,7 @@
 // expansion. Pure state machine with no DOM, so unit tests cover it directly.
 import { CATEGORIES } from './catalog.ts';
 import type { BrowserFilterState, BrowserPanes } from './browser.ts';
+import { must } from './must.ts';
 
 /** One stop in the Browser's history: everything needed to put the view back as it was. */
 export interface BrowserSnapshot {
@@ -120,6 +121,11 @@ export class BrowserHistory {
 		this.index = Math.max(0, Math.min(this.entries.length - 1, Number.isInteger(saved.index) ? saved.index : this.entries.length - 1));
 	}
 
+	/** The entry at `index`, which every caller keeps inside the stack. */
+	private entry(index: number): BrowserSnapshot {
+		return must(this.entries[index], 'the history entry');
+	}
+
 	/** Seeds the stack on start, or appends the initial state if a restored stack points somewhere else. */
 	seed(snapshot: BrowserSnapshot): void {
 		const next = cloneSnapshot(snapshot);
@@ -128,7 +134,7 @@ export class BrowserHistory {
 			this.index = 0;
 			return;
 		}
-		if (!sameSnapshot(this.entries[this.index], next)) this.push(next);
+		if (!sameSnapshot(this.entry(this.index), next)) this.push(next);
 	}
 
 	/** Records a new stop, or updates the current one when `replace` is set. Returns true when history changed. */
@@ -139,7 +145,7 @@ export class BrowserHistory {
 			this.index = 0;
 			return true;
 		}
-		if (sameSnapshot(this.entries[this.index], next)) return false;
+		if (sameSnapshot(this.entry(this.index), next)) return false;
 		if (options?.replace) {
 			this.entries.splice(this.index + 1);
 			this.entries[this.index] = next;
@@ -161,23 +167,23 @@ export class BrowserHistory {
 	}
 
 	peekBack(): BrowserSnapshot | undefined {
-		return this.canBack() ? cloneSnapshot(this.entries[this.index - 1]) : undefined;
+		return this.canBack() ? cloneSnapshot(this.entry(this.index - 1)) : undefined;
 	}
 
 	peekForward(): BrowserSnapshot | undefined {
-		return this.canForward() ? cloneSnapshot(this.entries[this.index + 1]) : undefined;
+		return this.canForward() ? cloneSnapshot(this.entry(this.index + 1)) : undefined;
 	}
 
 	back(): BrowserSnapshot | undefined {
 		if (!this.canBack()) return undefined;
 		this.index--;
-		return cloneSnapshot(this.entries[this.index]);
+		return cloneSnapshot(this.entry(this.index));
 	}
 
 	forward(): BrowserSnapshot | undefined {
 		if (!this.canForward()) return undefined;
 		this.index++;
-		return cloneSnapshot(this.entries[this.index]);
+		return cloneSnapshot(this.entry(this.index));
 	}
 
 	toState(): BrowserHistoryState {

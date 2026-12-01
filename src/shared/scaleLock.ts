@@ -70,7 +70,7 @@ function callName(code: string, source: ClipSource): { from: number; to: number 
 	const match = /\b(note|n)\s*\(\s*$/.exec(before);
 	if (!match) return undefined;
 	const from = quote - before.length + match.index;
-	return { from, to: from + match[1].length };
+	return { from, to: from + (match[1] ?? '').length };
 }
 
 /** Why the part's string cannot be converted, or undefined when it can. */

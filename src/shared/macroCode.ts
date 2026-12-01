@@ -16,6 +16,7 @@ import { type AstNode as Node, parseSong } from './ast.ts';
 import { type Edits, isReference, type MixerModel, readChains, walk } from './chains.ts';
 import { type Macro, MACRO_COUNT, SNAPSHOT_COUNT, type Snapshot, type SongPerformance } from './macros.ts';
 import { markKeys, type Placed, placeMarks, sliderSiteEdits, sortEdits } from './marks.ts';
+import { must } from './must.ts';
 
 const NUMBER = String.raw`\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*`;
 const HEADER = /^[ \t]*\/\/[ \t]*@macro[ \t]+(\d+)[ \t]+([A-Za-z_$][\w$]*)[ \t]*$/gm;
@@ -43,10 +44,11 @@ export interface MacroMark extends Placed {
 export function readMacroHeaders(code: string): MacroHeader[] {
 	const out: MacroHeader[] = [];
 	for (const match of code.matchAll(HEADER)) {
-		const slot = Number(match[1]) - 1;
+		const [all, number, name = ''] = match;
+		const slot = Number(number) - 1;
 		if (slot < 0 || slot >= MACRO_COUNT || out.some((h) => h.slot === slot)) continue;
-		const end = match.index! + match[0].length;
-		out.push({ slot, name: match[2], from: match.index!, to: code[end] === '\n' ? end + 1 : end });
+		const end = match.index! + all.length;
+		out.push({ slot, name, from: match.index!, to: code[end] === '\n' ? end + 1 : end });
 	}
 	return out;
 }
@@ -55,29 +57,31 @@ export function readMacroHeaders(code: string): MacroHeader[] {
 export function readMacroMarks(code: string, names: readonly string[]): MacroMark[] {
 	const found: Omit<MacroMark, 'key'>[] = [];
 	for (const match of code.matchAll(MARK)) {
-		if (!names.includes(match[1])) continue;
-		found.push({ from: match.index!, to: match.index! + match[0].length, macro: match[1], min: Number(match[2]), max: Number(match[3]), source: match[4].trim() });
+		const [all, macro = '', min, max, source = ''] = match;
+		if (!names.includes(macro)) continue;
+		found.push({ from: match.index!, to: match.index! + all.length, macro, min: Number(min), max: Number(max), source: source.trim() });
 	}
 	const placed = placeMarks(code, found);
 	const model = readChains(code);
 	const keys = markKeys(placed, 'error' in model ? undefined : model);
-	return placed.map((mark, i) => ({ ...mark, key: keys[i] }));
+	return placed.map((mark, i) => ({ ...mark, key: must(keys[i], 'the key of a mark') }));
 }
 
 /** `VOL=0.5 "slider 3"=1` -> values by name. */
 export function parseSnapshotValues(text: string): Record<string, number> {
 	const values: Record<string, number> = {};
 	for (const match of text.matchAll(/("([^"]*)"|[^\s="]+)=(\S+)/g)) {
-		const value = Number(match[3]);
-		if (Number.isFinite(value)) values[match[2] ?? match[1]] = value;
+		const [, word = '', quoted, number] = match;
+		const value = Number(number);
+		if (Number.isFinite(value)) values[quoted ?? word] = value;
 	}
 	return values;
 }
 
 export function snapshotLine(slot: number, values: Record<string, number>): string {
-	const pairs = Object.keys(values)
-		.sort((a, b) => a.localeCompare(b))
-		.map((key) => `${/[\s="]/.test(key) ? `"${key.replace(/"/g, '')}"` : key}=${round(values[key])}`);
+	const pairs = Object.entries(values)
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([key, value]) => `${/[\s="]/.test(key) ? `"${key.replace(/"/g, '')}"` : key}=${round(value)}`);
 	return `// @snapshot ${slot + 1} ${pairs.join(' ')}`.trimEnd();
 }
 
@@ -87,7 +91,7 @@ function readSnapshotLines(code: string): { slot: number; from: number; to: numb
 		const slot = Number(match[1]) - 1;
 		if (slot < 0 || slot >= SNAPSHOT_COUNT || out.some((s) => s.slot === slot)) continue;
 		const end = match.index! + match[0].length;
-		out.push({ slot, from: match.index!, to: code[end] === '\n' ? end + 1 : end, values: parseSnapshotValues(match[2]) });
+		out.push({ slot, from: match.index!, to: code[end] === '\n' ? end + 1 : end, values: parseSnapshotValues(match[2] ?? '') });
 	}
 	return out;
 }

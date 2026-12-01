@@ -3,10 +3,11 @@
 import * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
 import { gesture, look, type Gestured } from './gesture';
+import { must } from '../../shared/must';
 
 type Results = Record<string, unknown>;
-const classes = (g: Gestured, i = 0) => g.read?.elements[i]?.classes ?? [];
-const width = (g: Gestured, i = 0) => g.read?.elements[i]?.rect.w ?? 0;
+const classes = (g: Gestured | undefined, i = 0) => must(g, 'a panel state').read?.elements[i]?.classes ?? [];
+const width = (g: Gestured | undefined, i = 0) => must(g, 'a panel state').read?.elements[i]?.rect.w ?? 0;
 
 /** D1 and X31: the arrow of an OBERVAVE panel goes knobs only, slice, open. */
 async function panelFold(t: Ctx, out: Results): Promise<void> {

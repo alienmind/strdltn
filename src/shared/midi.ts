@@ -3,6 +3,7 @@
 // bytes with the time they are due, and the worker sends them on that time (spike S5,
 // "MIDI" in doc/ARCHITECTURE.md). Pure functions, so the rules have unit tests.
 // @credits Strudel contributors
+import { must } from './must.ts';
 
 /** Bytes for one port, due at `at`: milliseconds on the host's clock (`epochNow`). */
 export interface MidiEvent {
@@ -220,7 +221,7 @@ export class ClockOffset {
 
 	get offset(): number {
 		let best = this.samples[0];
-		for (const s of this.samples) if (s.rtt < best.rtt) best = s;
+		for (const s of this.samples) if (s.rtt < (best?.rtt ?? Infinity)) best = s;
 		return best?.offset ?? 0;
 	}
 }
@@ -247,22 +248,23 @@ export class MidiQueue {
 
 	/** Milliseconds until the next event, or undefined when the queue is empty. */
 	next(now: number): number | undefined {
-		return this.events.length ? this.events[0].at - now : undefined;
+		const first = this.events[0];
+		return first ? first.at - now : undefined;
 	}
 
 	add(source: string, list: MidiEvent[]): void {
 		for (const e of list) {
 			// Mostly in order already: walk from the end.
 			let i = this.events.length;
-			while (i > 0 && this.events[i - 1].at > e.at) i--;
+			while (i > 0 && must(this.events[i - 1], 'a queued event').at > e.at) i--;
 			this.events.splice(i, 0, { ...e, source });
 		}
 	}
 
 	/** Takes the events due before `until`, and keeps track of the notes they turn on and off. */
 	take(until: number): (MidiEvent & { source: string })[] {
-		let n = 0;
-		while (n < this.events.length && this.events[n].at <= until) n++;
+		let n = this.events.findIndex((e) => !(e.at <= until));
+		if (n < 0) n = this.events.length;
 		const due = this.events.splice(0, n);
 		for (const e of due) this.track(e);
 		return due;
@@ -278,7 +280,7 @@ export class MidiQueue {
 	}
 
 	private track(e: MidiEvent & { source: string }): void {
-		const [s, note, velocity] = e.bytes;
+		const [s = 0, note = 0, velocity = 0] = e.bytes;
 		const kind = s & 0xf0;
 		const channel = s & 15;
 		if (kind !== 0x80 && kind !== 0x90) return;
@@ -292,7 +294,7 @@ const NOTE_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 
 
 /** One MIDI message as text, for the debug lines in the Output: `CC 70 = 64 (ch 1)`, `note on c3 (48) vel 100 (ch 1)`. */
 export function describeMidi(bytes: number[]): string {
-	const [s, a = 0, b = 0] = bytes;
+	const [s = 0, a = 0, b = 0] = bytes;
 	const ch = ` (ch ${(s & 15) + 1})`;
 	const note = (n: number) => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12) - 1} (${n})`;
 	switch (s & 0xf0) {

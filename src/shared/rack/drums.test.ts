@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { Edits } from '../chains.ts';
 import { padInUse, readDrumPart, sequenceEdits } from './drums.ts';
 import { readRack } from './read.ts';
+import { must } from '../must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -39,7 +40,7 @@ test('a cell or a ring of the Sequence writes the string as the step sequencer d
 	const clap = '$clap: s("~ cp").bank("RolandTR909")\n';
 	const grid = part(clap)!.sequence;
 	const out = apply(clap, sequenceEdits(clap, 0, undefined, { row: 0, step: 0 }));
-	assert.deepEqual(part(out)!.sequence.rows[0].hits.slice(0, grid.steps).filter((h) => h > 0).length, 2);
+	assert.deepEqual(must(part(out)!.sequence.rows[0], 'rows[0]').hits.slice(0, grid.steps).filter((h) => h > 0).length, 2);
 	const ring = apply(clap, sequenceEdits(clap, 0, undefined, { row: 0, euclid: { k: 3, n: 8, r: 0 } }));
 	assert.equal(ring, '$clap: s("cp(3,8)").bank("RolandTR909")\n');
 	assert.ok('refused' in sequenceEdits(clap, 0, undefined, { row: 4, step: 0 }));
@@ -133,13 +134,13 @@ test('a row of the Sequence gets its own length, rate, direction and swing', () 
 	const code = '$beat: s("bd*4, hh*8").bank("RolandTR909")\n';
 	const five = apply(code, sequenceEdits(code, 0, undefined, { row: 0, length: 5 }));
 	assert.equal(five, '$beat: s("{bd ~ ~ ~ bd}%16, hh*8").bank("RolandTR909")\n');
-	const row = part(five)!.sequence.rows[0];
+	const row = must(part(five)!.sequence.rows[0], 'rows[0]');
 	assert.deepEqual([row.hits.length, row.rate], [5, 16]);
 	assert.equal(apply(five, sequenceEdits(five, 0, undefined, { row: 0, rate: 8 })), '$beat: s("{bd ~ ~ ~ bd}%8, hh*8").bank("RolandTR909")\n');
 	assert.equal(apply(code, sequenceEdits(code, 0, undefined, { row: 1, reverse: true })), '$beat: s("bd*4, [~ hh]*8").bank("RolandTR909")\n');
 	const pong = apply(code, sequenceEdits(code, 0, undefined, { row: 1, dir: 'pingpong' }));
 	assert.equal(pong, '$beat: s(stack("bd*4", "hh*8".palindrome())).bank("RolandTR909")\n');
-	assert.equal(part(pong)!.sequence.rows[1].dir, 'pingpong');
+	assert.equal(must(part(pong)!.sequence.rows[1], 'rows[1]').dir, 'pingpong');
 	assert.equal(part(pong)!.sequence.text, 'stack("bd*4", "hh*8".palindrome())');
 	assert.equal(apply(pong, sequenceEdits(pong, 0, undefined, { row: 1, dir: 'forward' })), code);
 	assert.equal(apply(code, sequenceEdits(code, 0, undefined, { row: 1, swing: 0.2 })), '$beat: s(stack("bd*4", "hh*8".swingBy(0.2, 8))).bank("RolandTR909")\n');

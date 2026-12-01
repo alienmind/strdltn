@@ -4,6 +4,7 @@ import { round, upstreamEvents, upstreamSong } from '../test/upstream.ts';
 import { type ClipSource, readClipSource, type TextEdit } from './clip.ts';
 import { type Drums, drumEdits, readDrums, setEuclid, setSteps, toggleStep, writeDrumCode, writeDrums } from './steps.ts';
 import { reverseRow, rowBadge, setDir, setLength, setRate, setSwing } from './stepRows.ts';
+import { must } from './must.ts';
 
 function apply(code: string, edits: TextEdit[]): string {
 	return [...edits].sort((a, b) => b.from - a.from).reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
@@ -31,7 +32,7 @@ function write(code: string, next: Drums): string {
 /** Where a row's hits start over `cycles` cycles: step g of the row plays at g / rate, its hit `hits[g % length]`. */
 function rowOnsets(sound: string, hits: number[], rate: number, cycles: number): string[] {
 	const out: string[] = [];
-	for (let g = 0; g < rate * cycles; g++) if (hits[g % hits.length] > 0) out.push(`${round(g / rate)}:${sound}`);
+	for (let g = 0; g < rate * cycles; g++) if (must(hits[g % hits.length], 'a step') > 0) out.push(`${round(g / rate)}:${sound}`);
 	return out;
 }
 
@@ -64,7 +65,7 @@ test('a row plays at its own rate', async () => {
 	assert.equal(writeDrums(fast), '{hh ~ ~}%32');
 	assert.deepEqual(await onsets('{hh ~ ~}%32', 3), rowOnsets('hh', [1, 0, 0], 32, 3).sort());
 	// Rate 16 and length 16 on 16 steps is the grid again.
-	assert.equal(setRate(slow, 2, 16).rows[2].rate, undefined);
+	assert.equal(must(setRate(slow, 2, 16).rows[2], 'rows[2]').rate, undefined);
 	// A step count of the grid leaves a row with its own meter alone.
 	assert.deepEqual(setSteps(slow, 32).rows[2], slow.rows[2]);
 });
@@ -76,9 +77,9 @@ test('reverse turns the row around in place', async () => {
 	assert.equal(writeDrums(back), '~ ~ ~ ~ ~ ~ ~ ~ ~ sd:2 ~ ~ ~ ~ ~ bd');
 	assert.deepEqual(await onsets(writeDrums(back), 1), ['0.5625:sd:2', '0.9375:bd']);
 	const poly = reverseRow(setLength(drums('$d: s("bd sd ~ ~")'), 0, 3), 0);
-	assert.deepEqual(poly.rows[0].hits, [0, 0, 1]);
+	assert.deepEqual(must(poly.rows[0], 'rows[0]').hits, [0, 0, 1]);
 	// A ring reversed is plain steps.
-	assert.equal(reverseRow(setEuclid(drums('$d: s("bd*4")'), 0, 3, 8, 0), 0).rows[0].euclid, undefined);
+	assert.equal(must(reverseRow(setEuclid(drums('$d: s("bd*4")'), 0, 3, 8, 0), 0).rows[0], 'rows[0]').euclid, undefined);
 });
 
 test('ping-pong, random and swing split the row out as its own string in a stack', () => {
@@ -101,13 +102,13 @@ test('ping-pong, random and swing split the row out as its own string in a stack
 	assert.equal(writeDrumCode(setSwing(middle, 1, 0)), '"bd*4, ~ sd ~ sd, hh*8"');
 	// Every row its own way: no plain string left.
 	assert.equal(writeDrumCode(setDir(drums('$d: s("hh*8")'), 0, 'pingpong')), '"hh*8".palindrome()');
-	assert.equal(drums('$d: s("hh*8".palindrome())').rows[0].dir, 'pingpong');
+	assert.equal(must(drums('$d: s("hh*8".palindrome())').rows[0], 'rows[0]').dir, 'pingpong');
 });
 
 test('what the stack form plays upstream', async () => {
 	const song = await upstreamSong('$d: s(stack("bd*4", "hh*8".swingBy(0.2, 4), "{sd ~ ~}%16".palindrome()))', 2);
 	assert.equal(song.error, undefined);
-	const hits = (sound: string, from: number, to: number) => song.parts[0].haps.filter((h) => h.value.s === sound && h.begin >= from && h.begin < to).map((h) => round(h.begin - from)).sort((x, y) => x - y);
+	const hits = (sound: string, from: number, to: number) => must(song.parts[0], 'parts[0]').haps.filter((h) => h.value.s === sound && h.begin >= from && h.begin < to).map((h) => round(h.begin - from)).sort((x, y) => x - y);
 	assert.deepEqual(hits('bd', 0, 1), [0, 0.25, 0.5, 0.75]);
 	// Swing: the second eighth of each quarter late by 0.2 of an eighth (a half of the slice).
 	assert.deepEqual(hits('hh', 0, 1), [0, 0.15, 0.25, 0.4, 0.5, 0.65, 0.75, 0.9]);
@@ -139,11 +140,11 @@ test('a stack of strings is a drum part, without a bank too', () => {
 	assert.equal(s.kind, 'drums');
 	assert.equal(s.literal, undefined);
 	assert.deepEqual(s.drumStrings?.strings.map((x) => [x.literal.text, x.calls.map((c) => c.name)]), [['bd*4', []], ['hh*8', ['swingBy']]]);
-	assert.deepEqual(drums('$d: s(stack("bd*4", "hh*8".swingBy(0.2, 8)))').rows[1].swing, { by: 0.2, every: 8 });
+	assert.deepEqual(must(drums('$d: s(stack("bd*4", "hh*8".swingBy(0.2, 8)))').rows[1], 'rows[1]').swing, { by: 0.2, every: 8 });
 });
 
 test('a row says its own meter and way of playing in a badge', () => {
 	const d = setSwing(setDir(setRate(setLength(drums(BEAT), 0, 5), 0, 32), 0, 'pingpong'), 0, 0.2);
-	assert.equal(rowBadge(d.rows[0], d.steps), '5/32 ⇄ sw');
-	assert.equal(rowBadge(d.rows[1], d.steps), '');
+	assert.equal(rowBadge(must(d.rows[0], 'rows[0]'), d.steps), '5/32 ⇄ sw');
+	assert.equal(rowBadge(must(d.rows[1], 'rows[1]'), d.steps), '');
 });

@@ -18,6 +18,7 @@ import {
 	valueAt,
 } from './automation.ts';
 import { readChains } from './chains.ts';
+import { must } from './must.ts';
 
 const options = { minGap: 0.01, tolerance: 0.002 };
 
@@ -47,7 +48,7 @@ test('thinning keeps at most one point per gap, and always the first and the las
 	assert.ok(kept.length <= 51 && kept.length < raw.length, `kept ${kept.length}`);
 	assert.deepEqual(kept[0], raw[0]);
 	assert.deepEqual(kept.at(-1), raw.at(-1));
-	for (let i = 1; i < kept.length; i++) assert.ok(kept[i][0] - kept[i - 1][0] >= 0.01 - 1e-12);
+	for (let i = 1; i < kept.length; i++) assert.ok(must(kept[i], 'kept[i]')[0] - must(kept[i - 1], 'kept[i - 1]')[0] >= 0.01 - 1e-12);
 });
 
 test('simplify drops points on straight lines and keeps the corners', () => {
@@ -184,7 +185,7 @@ test('an old automation file reads for the import, and its bad lanes are skipped
 		],
 		on: true,
 	});
-	assert.equal(old.file.lanes.ZED.on, false);
+	assert.equal(must(old.file.lanes.ZED, 'lane ZED').on, false);
 	const bad = parseAutomation('{"version":1,"lanes":{"A":{"points":[[0,1],[1,"x"]]},"B":5,"C":{"points":"no"}}}');
 	assert.deepEqual(bad.file.lanes.A, { points: [[0, 1]], on: true });
 	assert.equal(bad.file.lanes.B, undefined);

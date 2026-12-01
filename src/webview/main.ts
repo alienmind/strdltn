@@ -684,9 +684,10 @@ function sampleUrls(samples: unknown): string[] | undefined {
 	const midi = (note: string) => {
 		const match = /^([a-gA-G])([#bs]*)(-?\d+)$/.exec(note);
 		if (!match) return Number.NaN;
-		const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[match[1].toLowerCase() as 'c'] ?? 0;
-		const accidental = [...match[2]].reduce((sum, sign) => sum + (sign === 'b' ? -1 : 1), 0);
-		return (Number(match[3]) + 1) * 12 + base + accidental;
+		const [, letter = '', signs = '', octave = ''] = match;
+		const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[letter.toLowerCase() as 'c'] ?? 0;
+		const accidental = [...signs].reduce((sum, sign) => sum + (sign === 'b' ? -1 : 1), 0);
+		return (Number(octave) + 1) * 12 + base + accidental;
 	};
 	const closest = notes.filter((note) => !Number.isNaN(midi(note))).sort((a, b) => Math.abs(midi(a) - 57) - Math.abs(midi(b) - 57))[0];
 	return closest ? strings((samples as Record<string, unknown>)[closest]) : undefined;
@@ -743,8 +744,9 @@ function insert(text: string, bare?: string, argument?: InsertArgument, bank?: s
 	const state = mirror.editor.state;
 	const sel = state.selection.main;
 	const changes = chooseInsertEdits(state.doc.toString(), sel.from, sel.to, text, bare, argument, bank);
-	if (changes.length === 1 && changes[0].from === sel.from && changes[0].to === sel.to) {
-		mirror.editor.dispatch(state.replaceSelection(changes[0].insert));
+	const [only] = changes;
+	if (only && changes.length === 1 && only.from === sel.from && only.to === sel.to) {
+		mirror.editor.dispatch(state.replaceSelection(only.insert));
 	} else {
 		const primary = changes.find((c) => c.from === sel.from && c.to === sel.to);
 		const deltaBefore = changes.filter((c) => c.to <= sel.from).reduce((sum, c) => sum + c.insert.length - (c.to - c.from), 0);
@@ -2201,7 +2203,7 @@ function meterOrbits(): void {
 function readPeak(analyser: AnalyserNode): number | null {
 	analyser.getFloatTimeDomainData(METER_BUFFER);
 	let peak = 0;
-	for (let i = 0; i < METER_BUFFER.length; i++) peak = Math.max(peak, Math.abs(METER_BUFFER[i]));
+	for (const sample of METER_BUFFER) peak = Math.max(peak, Math.abs(sample));
 	return peak > 1e-6 ? Math.round(2000 * Math.log10(peak)) / 100 : null;
 }
 
@@ -2257,7 +2259,7 @@ function postSpectrum(chain: string): void {
 		wave = scopeWave(SCOPE_SAMPLES);
 		meter.left.getByteFrequencyData(SPECTRUM_LEFT);
 		meter.right.getByteFrequencyData(SPECTRUM_RIGHT);
-		for (let i = 0; i < SPECTRUM_LEFT.length; i++) if (SPECTRUM_RIGHT[i] > SPECTRUM_LEFT[i]) SPECTRUM_LEFT[i] = SPECTRUM_RIGHT[i];
+		SPECTRUM_LEFT.forEach((left, i) => (SPECTRUM_LEFT[i] = Math.max(left, SPECTRUM_RIGHT[i] ?? 0)));
 		bins = spectrumBins(SPECTRUM_LEFT, context.sampleRate);
 	}
 	post({ type: 'spectrum', chain, bins, ...(wave ? { wave } : {}) });

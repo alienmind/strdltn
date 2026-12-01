@@ -14,13 +14,13 @@ export function joinFrames(blocks: Float32Array[], from = 0, count = Infinity): 
 /** The loudest sample of the channels, 1 is full scale. */
 export function peakOf(channels: Float32Array[]): number {
 	let peak = 0;
-	for (const c of channels) for (let i = 0; i < c.length; i++) peak = Math.max(peak, Math.abs(c[i]));
+	for (const c of channels) for (const v of c) peak = Math.max(peak, Math.abs(v));
 	return peak;
 }
 
 /** Scales the channels in place by `scale`. */
 export function scaleFrames(channels: Float32Array[], scale: number): void {
-	if (scale !== 1) for (const c of channels) for (let i = 0; i < c.length; i++) c[i] *= scale;
+	if (scale !== 1) for (const c of channels) for (let i = 0; i < c.length; i++) c[i] = (c[i] ?? 0) * scale;
 }
 
 /** A 16-bit stereo WAV of two channels, as the levels are: above full scale it clips, as the speakers would. */
@@ -42,8 +42,8 @@ export function wavOf(left: Float32Array, right: Float32Array, rate: number): Ui
 	out.setUint32(40, frames * 4, true);
 	const sample = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 32767);
 	for (let i = 0; i < frames; i++) {
-		out.setInt16(44 + i * 4, sample(left[i]), true);
-		out.setInt16(46 + i * 4, sample(right[i]), true);
+		out.setInt16(44 + i * 4, sample(left[i] ?? 0), true);
+		out.setInt16(46 + i * 4, sample(right[i] ?? 0), true);
 	}
 	return new Uint8Array(out.buffer);
 }

@@ -93,5 +93,8 @@ export function morphValues(base: Record<string, number>, target: Snapshot, amou
  */
 export function sameValues(a: Record<string, number>, b: Record<string, number>, tolerance = 1e-6): boolean {
 	const keys = Object.keys(b);
-	return keys.every((key) => finite(a[key]) && Math.abs(a[key] - b[key]) <= tolerance);
+	return keys.every((key) => {
+		const value = a[key];
+		return finite(value) && Math.abs(value - (b[key] ?? NaN)) <= tolerance;
+	});
 }

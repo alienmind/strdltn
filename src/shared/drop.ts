@@ -6,6 +6,7 @@ import { readChains } from './chains.ts';
 import { type CatalogItem, soundCode } from './catalog.ts';
 import { chooseInsertEdits, insideString, type InsertEdit } from './context.ts';
 import { firmwareIdFromUrl, HARDWARE_FM1_PROFILES } from './firmware.ts';
+import { must } from './must.ts';
 import { partAtLine, synthSwapEdit } from './synthSwap.ts';
 
 /** Custom MIME type carried by Browser row drags alongside `text/plain`. */
@@ -64,7 +65,7 @@ export function uniqueLabel(raw: string, code: string): string {
 	const base = baseLabel(raw);
 	const used = new Set<string>();
 	for (const match of code.matchAll(/^[ \t]*(?:\$|_|S)?([a-zA-Z_$][a-zA-Z0-9_$]*)[ \t]*:/gm)) {
-		used.add(match[1].replace(/^\$/, '').toLowerCase());
+		used.add((match[1] ?? '').replace(/^\$/, '').toLowerCase());
 	}
 	if (!used.has(base)) return `$${base}`;
 	for (let n = 2; n < 1000; n++) {
@@ -171,14 +172,15 @@ export function dropEdits(
 	}
 	if (insideString(code, pos)) return chooseInsertEdits(code, pos, pos, line, bare, item.argument, bank);
 	// Dropping an effect function (e.g. `lpf`, `room`, `delay`) onto an existing chain appends it to that chain's spine.
-	if (item.kind === 'function' && EFFECT_CALLS[item.label]) {
+	const effect = item.kind === 'function' ? EFFECT_CALLS[item.label] : undefined;
+	if (effect) {
 		const model = readChains(code);
 		if (!('error' in model)) {
 			const lineStart = code.lastIndexOf('\n', pos - 1) + 1;
 			const lineEndIdx = code.indexOf('\n', pos);
 			const lineEnd = lineEndIdx < 0 ? code.length : lineEndIdx;
 			const target = model.chains.find((c) => c.from <= lineEnd && c.to >= lineStart);
-			if (target) return [{ from: target.to, to: target.to, insert: EFFECT_CALLS[item.label] }];
+			if (target) return [{ from: target.to, to: target.to, insert: effect }];
 		}
 	}
 	const lineStart = code.lastIndexOf('\n', pos - 1) + 1;
@@ -197,5 +199,5 @@ export function dropEdit(
 	index?: number,
 	options?: { midiPort?: string },
 ): InsertEdit {
-	return dropEdits(item, code, offset, index, options)[0];
+	return must(dropEdits(item, code, offset, index, options)[0], 'the drop edit');
 }

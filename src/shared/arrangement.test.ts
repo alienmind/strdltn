@@ -24,6 +24,7 @@ import {
 	songSections,
 	zoomAround,
 } from './arrangement.ts';
+import { must } from './must.ts';
 
 const sections = [
 	{ label: 'INTRO', start: 0, cycles: 4 },
@@ -93,24 +94,27 @@ test('buildLanes makes one clip per section a part plays in, from its first to i
 			{ chain: '$quiet', bars: [] },
 		],
 	};
-	const [bass, kick, quiet] = buildLanes(report);
+	const lanes = buildLanes(report);
+	const bass = must(lanes[0], 'the bass lane');
+	const kick = must(lanes[1], 'the kick lane');
+	const quiet = must(lanes[2], 'the quiet lane');
 	assert.deepEqual(
 		bass.clips.map((c) => `${c.section}:${c.start}+${c.bars}`),
 		['0:2+2', '1:4+8'],
 	);
-	assert.deepEqual(bass.clips[0].density, [0.5, 1]);
-	assert.deepEqual(bass.clips[1].density, [1, 1, 1, 0, 1, 1, 1, 1].map((n) => n / 4));
-	assert.deepEqual(bass.clips[0].notes, [
+	assert.deepEqual(must(bass.clips[0], 'clips[0]').density, [0.5, 1]);
+	assert.deepEqual(must(bass.clips[1], 'clips[1]').density, [1, 1, 1, 0, 1, 1, 1, 1].map((n) => n / 4));
+	assert.deepEqual(must(bass.clips[0], 'clips[0]').notes, [
 		{ x: 0, p: 36 },
 		{ x: 0.25, p: 43 },
 		{ x: 0.5, p: 40 },
 	]);
-	assert.equal(bass.clips[0].pitched, true);
+	assert.equal(must(bass.clips[0], 'clips[0]').pitched, true);
 	assert.equal(bass.low, 36);
 	assert.equal(bass.high, 43);
 	assert.deepEqual(kick.clips.map((c) => `${c.section}:${c.start}+${c.bars}:${c.pitched}`), ['2:13+1:false']);
-	assert.deepEqual(kick.clips[0].ticks, [0]);
-	assert.deepEqual(bass.clips[0].ticks, []);
+	assert.deepEqual(must(kick.clips[0], 'clips[0]').ticks, [0]);
+	assert.deepEqual(must(bass.clips[0], 'clips[0]').ticks, []);
 	assert.equal(quiet.clips.length, 0);
 	assert.equal(playsIn(bass, 0), true);
 	assert.equal(playsIn(bass, 2), false);

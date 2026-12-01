@@ -115,7 +115,7 @@ export function chipGroups(items: CatalogItem[], user: UserIndex, order: readonl
 		return index < 0 ? order.length : index;
 	};
 	return [...groups.entries()]
-		.filter(([, chips]) => !(chips.length === 1 && chips[0].count === items.length))
+		.filter(([, chips]) => !(chips.length === 1 && chips[0]?.count === items.length))
 		.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
 		.map(([group, chips]) => ({ group, chips: chips.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)) }));
 }

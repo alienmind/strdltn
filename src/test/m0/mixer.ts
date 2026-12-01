@@ -1,5 +1,6 @@
 // Steps of the integration test: the Faders view (the Mixer) of demo.strudel, its moves, and its buttons on a scratch song.
 import * as vscode from 'vscode';
+import { must } from '../../shared/must';
 import { type Ctx, sleep } from './context';
 
 /** The model of demo.strudel, the panel made tall enough, and the sidechain cables. */
@@ -7,11 +8,11 @@ export async function runMixerModel(t: Ctx): Promise<void> {
 	const { api, steps } = t;
 	// 2a3. The Mixer: the model of demo.strudel, every strip folded, then bass unfolded.
 	const mixer = api.mixer();
-	const sliderName = (i?: number) => (i === undefined ? undefined : mixer.model?.sliders[i].label);
+	const sliderName = (i?: number) => (i === undefined ? undefined : (mixer.model && must(mixer.model.sliders[i], `slider ${i}`).label));
 	steps.mixerSong = mixer.song;
 	steps.mixerModel = mixer.model && {
 		chains: mixer.model.chains.map((c) => `${c.name} gain=${sliderName(c.gain)} controls=${c.controls.map(sliderName).join('+')} orbit=${c.orbit}`),
-		ducks: mixer.model.ducks.map((d) => `${mixer.model!.chains[d.from].name}->${d.to === undefined ? 'empty' : mixer.model!.chains[d.to].name}@${d.orbit}`),
+		ducks: mixer.model.ducks.map((d) => `${must(mixer.model!.chains[d.from], `chain ${d.from}`).name}->${d.to === undefined ? 'empty' : must(mixer.model!.chains[d.to], `chain ${d.to}`).name}@${d.orbit}`),
 		global: mixer.model.global.length,
 	};
 	// The panel tall enough for the whole Mixer, cables included: the editor is made lower, a step at a time, until

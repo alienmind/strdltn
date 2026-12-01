@@ -3,6 +3,7 @@
 // real engine evaluated. The levels are in levels.ts. See "Tutorial game" in doc/ARCHITECTURE.md.
 import { noteNameToMidi, pitchOf } from './arrangement.ts';
 import type { RenderHap } from './midiRender.ts';
+import { must } from './must.ts';
 
 /**
  * One requirement of a stage. Code checks read the text; pattern checks read the haps the engine gives for the first
@@ -312,8 +313,8 @@ function onsetsCheck(check: Extract<TutorialCheck, { kind: 'onsets' }>, c: Liste
 	const wrong = counts.findIndex((n) => n !== check.count);
 	if (wrong < 0) return ok;
 	// "Per cycle" only when every cycle says the same; else the first cycle that is off.
-	const where = wanted.length === cycles && counts.every((n) => n === counts[0]) ? ' per cycle' : ` in cycle ${wanted[wrong] + 1}`;
-	return fail(`I hear ${sounds(counts[wrong], check.sound)}${where}, the stage wants ${check.count}.`, lineFor(code, check.sound));
+	const where = wanted.length === cycles && counts.every((n) => n === counts[0]) ? ' per cycle' : ` in cycle ${must(wanted[wrong], 'the wrong cycle') + 1}`;
+	return fail(`I hear ${sounds(must(counts[wrong], 'the wrong count'), check.sound)}${where}, the stage wants ${check.count}.`, lineFor(code, check.sound));
 }
 
 /** Enough different notes, in the scale and below a pitch when the stage says so. */

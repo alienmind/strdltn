@@ -87,7 +87,7 @@ export function findPackSources(text: string): string[] {
 		.split('\n')
 		.filter((line) => !line.trimStart().startsWith('//'))
 		.join('\n');
-	return [...new Set([...code.matchAll(SAMPLES_CALL)].map((match) => match[2]))];
+	return [...new Set([...code.matchAll(SAMPLES_CALL)].flatMap(([, , source]) => (source ? [source] : [])))];
 }
 
 /** Every file path a sample map names. A value is a path, a list of paths, or note names with paths. */

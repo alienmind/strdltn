@@ -57,7 +57,7 @@ export function parseSnippet(name: string, text: string): SnippetInfo {
 	/** Adds a continuation line to the field just read; undefined after anything else. */
 	let open: ((more: string) => void) | undefined;
 	for (; index < lines.length; index++) {
-		const read = headerLine(lines[index], inBlock);
+		const read = headerLine(lines[index] ?? '', inBlock);
 		if (read === 'blank') continue;
 		if (read === 'code') break;
 		const { content, continues } = read;
@@ -71,16 +71,17 @@ export function parseSnippet(name: string, text: string): SnippetInfo {
 		}
 		open = undefined;
 		if (field) {
-			if (field[1] === 'title') {
-				title = field[2];
+			const [, key = '', value = ''] = field;
+			if (key === 'title') {
+				title = value;
 				open = (more) => (title += ` ${more}`);
 			} else {
-				const entry = { name: field[1], value: field[2] };
+				const entry = { name: key, value };
 				fields.push(entry);
 				open = (more) => (entry.value += ` ${more}`);
 			}
 		} else if (quoted && !title) {
-			title = quoted[1];
+			title = quoted[1] ?? '';
 			if (quoted[2]) fields.push({ name: 'by', value: quoted[2] });
 		} else if (content !== '' && !inBlock) {
 			// An ordinary comment. If no field came before it, the file has no header.
@@ -120,15 +121,15 @@ export function setSnippetTags(text: string, tags: string[]): string {
 	if (tagLine >= 0) {
 		// Tags written over several lines become one line again.
 		while (continuation(lines[tagLine + 1])) lines.splice(tagLine + 1, 1);
-		if (value) lines[tagLine] = lines[tagLine].replace(/@tags\b.*$/, `@tags ${value}`);
+		if (value) lines[tagLine] = (lines[tagLine] ?? '').replace(/@tags\b.*$/, `@tags ${value}`);
 		else lines.splice(tagLine, 1);
 		return lines.join(eol);
 	}
 	if (!value) return text;
 	let last = -1;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i].trim();
-		if (/^\/\/\s*@\w+/.test(line) || (last >= 0 && last === i - 1 && continuation(lines[i]))) last = i;
+	for (const [i, text] of lines.entries()) {
+		const line = text.trim();
+		if (/^\/\/\s*@\w+/.test(line) || (last >= 0 && last === i - 1 && continuation(text))) last = i;
 		else if (line === '' || line.startsWith('//')) continue;
 		else break;
 	}

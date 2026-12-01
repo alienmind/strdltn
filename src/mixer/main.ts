@@ -9,6 +9,7 @@ import type { ClockSnapshot } from '../shared/controls.ts';
 import { DROP_MIME } from '../shared/drop.ts';
 import type { LfoInCode } from '../shared/lfo.ts';
 import type { ToMixer } from '../shared/mixer.ts';
+import { must } from '../shared/must.ts';
 import type { ScopeFrame } from '../shared/protocol.ts';
 import { type CableSpec, CableLayer } from './cables.ts';
 import { el } from '../ui/dom.ts';
@@ -293,18 +294,21 @@ function draw(): void {
 		strips.appendChild(group ? groupBox(model!, chain, index, group, strip) : strip);
 	});
 	outJacks = jacks.out;
-	drawnCables = model.ducks
-		.filter((duck) => duck.to !== undefined && jacks.out[duck.from] && jacks.in[duck.to])
-		.map((duck) => ({
-			key: `${cableKey(duck.from, duck.to!, duck.orbit)}${duck.member === undefined ? '' : `/${duck.member}`}`,
-			from: jacks.out[duck.from],
+	drawnCables = model.ducks.flatMap((duck): CableSpec[] => {
+		const from = jacks.out[duck.from];
+		const to = duck.to === undefined ? undefined : jacks.in[duck.to];
+		if (duck.to === undefined || !from || !to) return [];
+		return [{
+			key: `${cableKey(duck.from, duck.to, duck.orbit)}${duck.member === undefined ? '' : `/${duck.member}`}`,
+			from,
 			// A cable to one member of a stack lands on that member's jack while the group is open, else on the group's.
-			to: (duck.member !== undefined && memberJacks.get(duck.member)) || jacks.in[duck.to!],
+			to: (duck.member !== undefined && memberJacks.get(duck.member)) || to,
 			kind: 'sidechain',
 			fromChain: duck.from,
 			label: `orbit ${duck.orbit}`,
-			color: model!.chains[duck.to!]?.color,
-		}));
+			color: model!.chains[duck.to]?.color,
+		}];
+	});
 	drawCables();
 	// A redraw makes new faders: the dim handles of waiting knobs go on them again.
 	for (const from of ghosts.keys()) drawGhost(from);
@@ -349,7 +353,7 @@ function drawScopes(frames: ScopeFrame[]): void {
 		if (frame.level > 0.2 && model.chains[chain]?.ducks?.length) {
 			cables.pulseFrom(chain);
 		}
-		if (!model.chains[chain].scope) continue;
+		if (!model.chains[chain]?.scope) continue;
 		const canvas = strips.querySelector<HTMLCanvasElement>(`canvas.scope[data-chain="${chain}"]`);
 		if (canvas) drawWave(canvas, history);
 	}
@@ -373,11 +377,13 @@ function drawWave(canvas: HTMLCanvasElement, history: number[]): void {
 		x: width - ((points.length - 1 - i) / (HISTORY - 1)) * width,
 		y: bottom - Math.min(1, value) * (bottom - 2 * devicePixelRatio),
 	}));
-	if (history.length > 1) {
+	const first = coords[0];
+	const last = coords.at(-1);
+	if (history.length > 1 && first && last) {
 		g.beginPath();
-		g.moveTo(coords[0].x, bottom);
+		g.moveTo(first.x, bottom);
 		coords.forEach((p) => g.lineTo(p.x, p.y));
-		g.lineTo(coords[coords.length - 1].x, bottom);
+		g.lineTo(last.x, bottom);
 		g.closePath();
 		const fill = g.createLinearGradient(0, 0, 0, bottom);
 		fill.addColorStop(0, color);
@@ -421,7 +427,8 @@ let held: { from: number; pulled?: { orbit: number; to: number }; ghost: HTMLEle
 function drawCables(): void {
 	const hidden = held?.pulled && cableKey(held.from, held.pulled.to, held.pulled.orbit);
 	const specs = drawnCables.filter((spec) => spec.key !== hidden);
-	if (held && outJacks[held.from]) specs.push({ key: 'drag', from: outJacks[held.from], to: held.ghost, kind: 'drag' });
+	const jack = held && outJacks[held.from];
+	if (held && jack) specs.push({ key: 'drag', from: jack, to: held.ghost, kind: 'drag' });
 	cables.set(specs);
 }
 
@@ -515,7 +522,7 @@ function groupBox(m: MixerModel, chain: MixerChain, index: number, group: StackG
 
 function membersBox(m: MixerModel, chain: MixerChain, index: number, group: StackGroup): HTMLElement {
 	const row = el('div', 'group-members');
-	for (const member of group.members.map((i) => m.members[i])) {
+	for (const member of group.members.map((i) => must(m.members[i], 'a member of the stack'))) {
 		const strip = memberStrip(m, chain, index, member);
 		if (member.stack === undefined) {
 			row.appendChild(strip);
@@ -527,7 +534,8 @@ function membersBox(m: MixerModel, chain: MixerChain, index: number, group: Stac
 		const key = `${chain.name}/${member.index}`;
 		const open = openGroups.has(key);
 		nested.classList.toggle('open', open);
-		const toggle = el('button', 'group-toggle', `${open ? '\u25BE' : '\u25B8'} ${m.stacks[member.stack].members.length} in stack`);
+		const stack = must(m.stacks[member.stack], 'the nested stack');
+		const toggle = el('button', 'group-toggle', `${open ? '\u25BE' : '\u25B8'} ${stack.members.length} in stack`);
 		toggle.addEventListener('click', () => {
 			if (open) openGroups.delete(key);
 			else openGroups.add(key);
@@ -535,7 +543,7 @@ function membersBox(m: MixerModel, chain: MixerChain, index: number, group: Stac
 			draw();
 		});
 		strip.insertBefore(toggle, strip.querySelector('.body'));
-		if (open) nested.appendChild(membersBox(m, chain, index, m.stacks[member.stack]));
+		if (open) nested.appendChild(membersBox(m, chain, index, stack));
 		row.appendChild(nested);
 	}
 	return row;
@@ -566,10 +574,10 @@ function memberStrip(m: MixerModel, chain: MixerChain, index: number, member: St
 	const body = strip.appendChild(el('div', 'body'));
 	const faders = body.appendChild(el('div', 'faders'));
 	const shown = open ? sliders : member.gain !== undefined ? [member.gain] : [];
-	for (const i of shown) faders.appendChild(fader(m.sliders[i], index));
+	for (const i of shown) faders.appendChild(fader(must(m.sliders[i], 'the slider of a fader'), index));
 	if (!shown.length) faders.appendChild(el('div', 'member-empty', 'no slider'));
 	const ms = strip.appendChild(el('div', 'ms'));
-	const siblings = m.stacks[member.parent].members.filter((i) => i !== member.index).map((i) => m.members[i]);
+	const siblings = (m.stacks[member.parent]?.members ?? []).filter((i) => i !== member.index).flatMap((i) => m.members[i] ?? []);
 	const soloed = !member.muted && siblings.length > 0 && siblings.every((s) => s.muted);
 	const button = (text: string, on: boolean, which: 'mute' | 'solo', title: string) => {
 		const b = ms.appendChild(el('button', `badge ${which === 'mute' ? 'm' : 's'}${on ? ' on' : ''}`, text));
@@ -644,7 +652,7 @@ function stripFaders(body: HTMLElement, m: MixerModel, chain: MixerChain, index:
 	const toggleGain = () => post({ type: 'toggle', chain: index, button: 'gain' });
 	for (const i of shown) {
 		const isGain = i === chain.gain;
-		const box = faders.appendChild(fader(m.sliders[i!], index, isGain));
+		const box = faders.appendChild(fader(must(m.sliders[i], 'the slider of a fader'), index, isGain));
 		// The gain fader sits on the chain's level meter, as in Live's mixer, with no text: its value is over the scope.
 		if (isGain) {
 			// Blank rows, but a shared gain still says so: two strips on one gain move together.
@@ -684,7 +692,7 @@ function stripScope(strip: HTMLElement, m: MixerModel, chain: MixerChain, index:
 	const scope = scopeBox.appendChild(el('canvas', `scope${chain.scope ? '' : ' off'}`));
 	// The gain's value, over the scope. A fader move updates it, as it updates every output of its slider.
 	if (chain.gain !== undefined) {
-		const gain = m.sliders[chain.gain];
+		const gain = must(m.sliders[chain.gain], 'the gain slider');
 		const value = scopeBox.appendChild(el('output', 'scope-value', String(gain.value)));
 		value.dataset.slider = String(gain.index);
 		value.title = `Gain${gain.constant ? ` (${gain.constant})` : ''}`;

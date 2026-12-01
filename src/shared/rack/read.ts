@@ -11,6 +11,7 @@
 import { type Comment, parse } from 'acorn';
 import { chainStatements, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import { type AstNode as Node, SONG_PARSE } from '../ast.ts';
+import { must } from '../must.ts';
 import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SOURCE, SOURCE_TEXT } from './calls.ts';
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
 import { filterOf } from './components/lpf.ts';
@@ -103,7 +104,7 @@ class CardReader {
 	private add(item: SpineItem): void {
 		const off = item.comment !== undefined;
 		const call: RackCall = { name: item.name, from: item.dot, to: item.end };
-		const held = off ? this.bypassed[item.comment!].comment : undefined;
+		const held = item.comment === undefined ? undefined : must(this.bypassed[item.comment], 'the comment of a bypassed call').comment;
 		const base = { bypassed: off, calls: [call], ...(held ? { comment: { from: held.start, to: held.end } } : {}) };
 		const signature = this.docs.get(item.name);
 		if (!off && SOURCE.has(item.name)) return this.source(item, base);
@@ -187,7 +188,7 @@ function addableOf(cards: RackCard[], signatures: Signatures, docs: Map<string, 
 	const present = new Set(cards.filter((c) => !c.bypassed).map((c) => c.kind));
 	const documented = (name: string) => !signatures.length || docs.has(name);
 	const devices = [
-		...COMPONENT_CARDS.filter((c) => c.add).map((c) => ({ kind: c.kind, title: c.title, section: c.section, order: c.order, call: c.calls[0] })),
+		...COMPONENT_CARDS.filter((c) => c.add).map((c) => ({ kind: c.kind, title: c.title, section: c.section, order: c.order, call: must(c.calls[0], `the first call of ${c.kind}`) })),
 		...Object.entries(PLACES).filter(([, p]) => p.add).map(([kind, p]) => ({ kind, title: kind, section: p.section, order: p.order, call: kind })),
 	]
 		.filter((d) => !present.has(d.kind) && documented(d.call))

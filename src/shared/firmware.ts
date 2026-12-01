@@ -27,14 +27,14 @@ export function findFirmwareUrls(text: string): string[] {
 			end++;
 		}
 		const args = code.slice(call.index + call[0].length, end - 1);
-		for (const match of args.matchAll(URL_STRING)) urls.push(match[2]);
+		for (const [, , url] of args.matchAll(URL_STRING)) if (url) urls.push(url);
 	}
 	return [...new Set(urls)];
 }
 
 /** The file name to keep a download under: the last part of the address, or `firmware`. */
 export function firmwareFileName(url: string): string {
-	const name = decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() ?? '');
+	const name = decodeURIComponent((url.split(/[?#]/)[0] ?? '').split('/').pop() ?? '');
 	return /^[\w.-]+$/.test(name) ? name : 'firmware';
 }
 
@@ -43,7 +43,7 @@ export function firmwareFileName(url: string): string {
  * `boom-native-vibe.zip` is `boom-native` and `obervave.wasm` is `obervave`. The engine and the Library both use it.
  */
 export function firmwareIdFromUrl(url: string): string {
-	const file = url.split(/[?#]/)[0].split('/').pop() ?? '';
+	const file = (url.split(/[?#]/)[0] ?? '').split('/').pop() ?? '';
 	return file
 		.replace(/\.[^.]*$/, '')
 		.replace(/-vibe$/, '')
@@ -146,7 +146,7 @@ export function midimapLoadEdit(text: string, profile: HardwareFirmwareProfile):
 	const line = `midimaps({ '${profile.id}': { ${entries} } })\n`;
 	const lines = text.split('\n');
 	let at = -1;
-	while (at + 1 < lines.length && /^\s*\/\/.*/.test(lines[at + 1])) at++;
+	while (at + 1 < lines.length && /^\s*\/\/.*/.test(lines[at + 1] ?? '')) at++;
 	const offset = lines.slice(0, at + 1).reduce((n, l) => n + l.length + 1, 0);
 	if (offset > text.length) return { offset: text.length, text: `\n${line}` };
 	return { offset, text: line };
@@ -493,12 +493,13 @@ export function firmwareLoadEdit(text: string, url: string): { offset: number; t
 	});
 	if (at < 0) {
 		at = -1;
-		while (at + 1 < lines.length && /^\s*(\/\/.*)?\r?$/.test(lines[at + 1]) && lines[at + 1].trim()) at++;
+		for (let next = lines[at + 1]; next !== undefined && /^\s*(\/\/.*)?\r?$/.test(next) && next.trim(); next = lines[at + 1]) at++;
 	} else {
 		// A call over several lines ends at the line that closes it.
 		let depth = 0;
-		for (let i = at; i < lines.length; i++) {
-			for (const c of lines[i].replace(/(^|[^:])\/\/.*$/, '$1')) depth += c === '(' ? 1 : c === ')' ? -1 : 0;
+		for (const [i, text] of lines.entries()) {
+			if (i < at) continue;
+			for (const c of text.replace(/(^|[^:])\/\/.*$/, '$1')) depth += c === '(' ? 1 : c === ')' ? -1 : 0;
 			at = i;
 			if (depth <= 0) break;
 		}

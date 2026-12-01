@@ -23,7 +23,7 @@ const FIRMWARE = /(?<![A-Za-z0-9_])(?:vibefm1|fm1)\s*:\s*([A-Za-z0-9][A-Za-z0-9.
 
 /** The firmware part `chain` names, lower case, or undefined. */
 export function firmwareOf(code: string, chain: Pick<MixerChain, 'from' | 'to'>): string | undefined {
-	return FIRMWARE.exec(code.slice(chain.from, chain.to))?.[1].toLowerCase();
+	return FIRMWARE.exec(code.slice(chain.from, chain.to))?.[1]?.toLowerCase();
 }
 
 /**

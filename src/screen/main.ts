@@ -168,7 +168,7 @@ function tick(now: number): void {
 function paint(px: Uint16Array): void {
 	const rgba = new Uint32Array(image.data.buffer);
 	for (let i = 0; i < px.length && i < rgba.length; i++) {
-		const v = px[i];
+		const v = px[i] ?? 0;
 		const r = (((v >> 11) & 31) * 255) / 31;
 		const g = (((v >> 5) & 63) * 255) / 63;
 		const b = ((v & 31) * 255) / 31;

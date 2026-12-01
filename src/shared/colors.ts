@@ -1,5 +1,6 @@
 // Track colors (`// @color <name>` or `// @color #rrggbb`) shared across Mixer, Editor gutter, and Devices.
 // Colors stay fixed across light/dark/high-contrast themes so tracks are recognized at a glance.
+import { must } from './must.ts';
 import { findTagComment, tagCommentEdit } from './tagComment.ts';
 
 export interface TrackColor {
@@ -49,7 +50,7 @@ export function resolveTrackColor(raw: string | undefined): { name?: string; hex
 export function nextUnusedColor(usedHexes: Iterable<string>, fallbackIndex = 0): TrackColor {
 	const used = new Set([...usedHexes].map((h) => h.toLowerCase()));
 	const free = TRACK_PALETTE.find((c) => !used.has(c.hex.toLowerCase()));
-	return free ?? TRACK_PALETTE[fallbackIndex % TRACK_PALETTE.length];
+	return free ?? must(TRACK_PALETTE[fallbackIndex % TRACK_PALETTE.length], `palette color ${fallbackIndex}`);
 }
 
 export interface ColorCommentMatch {

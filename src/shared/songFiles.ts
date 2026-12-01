@@ -42,7 +42,7 @@ export function renamedFile(typed: string, ext = SONG_EXT): { name: string } | {
 export function placeLabels(folders: string[]): string[] {
 	const parts = folders.map((folder) => folder.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean));
 	return parts.map((p, i) => {
-		const last = p.at(-1) ?? folders[i];
+		const last = p.at(-1) ?? folders[i] ?? '';
 		const clash = parts.some((q, j) => j !== i && q.at(-1) === last);
 		return clash && p.length > 1 ? `${p.at(-2)}/${last}` : last;
 	});

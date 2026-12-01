@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readSmf, readVlq, tempo, trackName, vlq, writeSmf } from './smf.ts';
+import { must } from './must.ts';
 
 test('variable-length quantities as the SMF spec lists them', () => {
 	const cases: [number, number[]][] = [
@@ -56,9 +57,9 @@ test('a format 1 file, byte for byte', () => {
 	assert.equal(read.format, 1);
 	assert.equal(read.ppq, 480);
 	assert.equal(read.tracks.length, 2);
-	assert.equal(read.tracks[1].noteOns, 2);
+	assert.equal(must(read.tracks[1], 'tracks[1]').noteOns, 2);
 	assert.deepEqual(
-		read.tracks[1].events.map((e) => [e.tick, ...e.bytes]),
+		must(read.tracks[1], 'tracks[1]').events.map((e) => [e.tick, ...e.bytes]),
 		[
 			[0, 0x90, 60, 100],
 			[480, 0x80, 60, 0],
@@ -74,8 +75,8 @@ test('the reader takes running status and names', () => {
 	const file = Uint8Array.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, body.length, ...body]);
 	const read = readSmf(file);
 	assert.equal(read.format, 0);
-	assert.equal(read.tracks[0].name, 'bas');
-	assert.equal(read.tracks[0].noteOns, 2);
-	assert.deepEqual(read.tracks[0].events[3], { tick: 32, bytes: [0x91, 40, 0] });
+	assert.equal(must(read.tracks[0], 'tracks[0]').name, 'bas');
+	assert.equal(must(read.tracks[0], 'tracks[0]').noteOns, 2);
+	assert.deepEqual(must(read.tracks[0], 'tracks[0]').events[3], { tick: 32, bytes: [0x91, 40, 0] });
 	assert.throws(() => readSmf(Uint8Array.from([1, 2, 3, 4])));
 });

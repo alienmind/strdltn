@@ -88,7 +88,8 @@ class VibeProcessor extends AudioWorkletProcessor {
 			core.frame = currentFrame;
 			this.started = true;
 		}
-		const [left, right] = outputs[0];
+		const [left, right] = outputs[0] ?? [];
+		if (!left) return true;
 		const { frame, cycle, cps, playing } = this.clock;
 		// Strudel counts cycles, a firmware quarter notes. A cycle is one bar of four, as setcpm(bpm / 4) assumes.
 		const at = cycle + ((currentFrame - frame) / sampleRate) * cps;

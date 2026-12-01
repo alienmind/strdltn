@@ -41,11 +41,13 @@ export function polyline(g: CanvasRenderingContext2D, points: readonly (readonly
 
 /** Fills the area under a polyline down to `floor`, in the current fill style. */
 export function fillUnder(g: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], floor: number): void {
-	if (points.length < 2) return;
+	const first = points[0];
+	const last = points.at(-1);
+	if (points.length < 2 || !first || !last) return;
 	g.beginPath();
-	g.moveTo(points[0][0], floor);
+	g.moveTo(first[0], floor);
 	for (const [x, y] of points) g.lineTo(x, y);
-	g.lineTo(points[points.length - 1][0], floor);
+	g.lineTo(last[0], floor);
 	g.closePath();
 	g.fill();
 }

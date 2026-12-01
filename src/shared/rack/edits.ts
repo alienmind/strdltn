@@ -6,6 +6,7 @@
 // To change the behavior, add a case to rack.test.ts first.
 import { chainStatements, type Edits, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import type { FilterSlope } from '../filterCurve.ts';
+import { must } from '../must.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
 import { argSpec, KNOWN } from './ranges.ts';
@@ -112,8 +113,14 @@ export function rackBypassEdits(code: string, chain: number, cardId: string, sig
 		const texts = calls.map((c) => code.slice(c.from, c.to));
 		if (texts.some((t) => t.includes('*/'))) return { refused: `${card.title} holds */, which would end the comment` };
 		let gaps = '';
-		for (let i = 1; i < calls.length; i++) gaps += code.slice(calls[i - 1].to, calls[i].from);
-		return { edits: [{ from: calls[0].from, to: calls[calls.length - 1].to, insert: `/* ${texts.join('')} */${gaps}` }] };
+		let previous: RackCard['calls'][number] | undefined;
+		for (const call of calls) {
+			if (previous) gaps += code.slice(previous.to, call.from);
+			previous = call;
+		}
+		const from = must(calls[0], 'the first call of the card').from;
+		const to = must(calls[calls.length - 1], 'the last call of the card').to;
+		return { edits: [{ from, to, insert: `/* ${texts.join('')} */${gaps}` }] };
 	}
 	const comment = card.comment!;
 	const others = rack.cards.filter((c) => c.comment?.from === comment.from && c !== card).flatMap((c) => c.calls);
@@ -129,14 +136,17 @@ export function rackOrderEdits(code: string, chain: number, order: string[], sig
 	const cards = rack.cards.filter((c) => c.section === 'pattern');
 	if (order.length !== cards.length || !cards.every((c) => order.includes(c.id))) return { refused: 'The pattern FX changed meanwhile' };
 	const span = (card: RackCard) => {
-		if (!card.bypassed) return { from: card.calls[0].from, to: card.calls[0].to };
+		if (!card.bypassed) {
+			const call = must(card.calls[0], 'the call of a pattern FX card');
+			return { from: call.from, to: call.to };
+		}
 		// A bypassed one moves with its comment, when the comment holds it alone.
 		return rack.cards.filter((c) => c.comment?.from === card.comment!.from).length === 1 ? card.comment! : undefined;
 	};
 	const slots = cards.map(span);
 	if (slots.some((s) => !s)) return { refused: 'A bypassed pattern FX shares its comment with other calls' };
 	const texts = new Map(cards.map((c, i) => [c.id, code.slice(slots[i]!.from, slots[i]!.to)]));
-	const edits = slots.map((slot, i) => ({ from: slot!.from, to: slot!.to, insert: texts.get(order[i])! })).filter((e) => code.slice(e.from, e.to) !== e.insert);
+	const edits = slots.map((slot, i) => ({ from: slot!.from, to: slot!.to, insert: texts.get(must(order[i], 'a card of the new order'))! })).filter((e) => code.slice(e.from, e.to) !== e.insert);
 	return { edits: edits.sort((a, b) => b.from - a.from) };
 }
 

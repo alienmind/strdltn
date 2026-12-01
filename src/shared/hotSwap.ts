@@ -65,19 +65,19 @@ function lineBounds(code: string, offset: number): { start: number; end: number 
 function wordIn(code: string, string: LineString, offset?: number): TokenSpan | undefined {
 	const spans: TokenSpan[] = [];
 	for (let i = string.from; i < string.to; ) {
-		if (!WORD.test(code[i])) {
+		if (!WORD.test(code[i] ?? '')) {
 			i++;
 			continue;
 		}
 		let end = i;
-		while (end < string.to && WORD.test(code[end])) end++;
+		while (end < string.to && WORD.test(code[end] ?? '')) end++;
 		// `~` and `-` alone are rests, numbers alone are not sounds.
 		const text = code.slice(i, end);
 		if (/[A-Za-z]/.test(text) && text !== '-') spans.push({ from: i, to: end, text });
 		// Skip the variation `:3`, it is not a word of its own.
 		if (code[end] === ':') {
 			end++;
-			while (end < string.to && /[0-9]/.test(code[end])) end++;
+			while (end < string.to && /[0-9]/.test(code[end] ?? '')) end++;
 		}
 		i = end;
 	}
@@ -120,7 +120,7 @@ export function swapTokenAt(code: string, offset: number): SwapToken | undefined
 	const under = strings.find((s) => offset >= s.from && offset <= s.to);
 	const bankOf = (string?: LineString): TokenSpan | undefined => string && { from: string.from, to: string.to, text: code.slice(string.from, string.to) };
 	if (under?.call === 'bank') {
-		const word = sounds.length ? wordIn(code, sounds[0]) : undefined;
+		const word = sounds[0] ? wordIn(code, sounds[0]) : undefined;
 		return { kind: 'bank', bank: bankOf(under), word };
 	}
 	const soundString = under && (under.call === 's' || under.call === 'sound') ? under : sounds[0];

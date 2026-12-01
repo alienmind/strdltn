@@ -31,11 +31,13 @@ export function waveValueAt(values: readonly number[], at: number, stepped = fal
 	const n = values.length;
 	if (!n) return 0;
 	const f = Math.min(1, Math.max(0, at));
-	if (stepped) return values[Math.min(n - 1, Math.floor(f * n))];
+	// Both indexes are clamped to 0..n-1 of a non-empty list, so the reads are there.
+	if (stepped) return values[Math.min(n - 1, Math.floor(f * n))] ?? 0;
 	const i = f * (n - 1);
 	const below = Math.floor(i);
-	const above = Math.min(n - 1, below + 1);
-	return values[below] + (values[above] - values[below]) * (i - below);
+	const lo = values[below] ?? 0;
+	const hi = values[Math.min(n - 1, below + 1)] ?? 0;
+	return lo + (hi - lo) * (i - below);
 }
 
 export function drawWave(canvas: HTMLCanvasElement, wave: WavePicture): void {

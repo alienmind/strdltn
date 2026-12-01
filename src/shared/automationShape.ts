@@ -3,11 +3,14 @@
 //
 // To change the behavior, add a case to automationShape.test.ts first.
 import { clampValue, cleanPoints, copyPoint, type Point, simplify } from './automation.ts';
+import { must } from './must.ts';
 
 /** The segment under `cycle`: the index of the point it starts at, or undefined before the first or after the last. */
 export function segmentAt(points: readonly Point[], cycle: number): number | undefined {
 	for (let i = 0; i + 1 < points.length; i++) {
-		if (points[i][0] <= cycle && cycle < points[i + 1][0]) return i;
+		const a = points[i];
+		const b = points[i + 1];
+		if (a && b && a[0] <= cycle && cycle < b[0]) return i;
 	}
 	return undefined;
 }
@@ -15,7 +18,11 @@ export function segmentAt(points: readonly Point[], cycle: number): number | und
 /** Segment `index` moved by `dv` from `start` (the points when the drag began): both of its ends, inside the range. */
 export function moveSegment(start: readonly Point[], index: number, dv: number, min: number, max: number): Point[] {
 	const out = start.map(copyPoint);
-	for (const i of [index, index + 1]) if (out[i]) out[i][1] = Math.round(clampValue(start[i][1] + dv, min, max) * 1e4) / 1e4;
+	for (const i of [index, index + 1]) {
+		const point = out[i];
+		// `out` is a copy of `start`, so the point still holds its value when the drag began.
+		if (point) point[1] = Math.round(clampValue(point[1] + dv, min, max) * 1e4) / 1e4;
+	}
 	return out;
 }
 
@@ -43,10 +50,11 @@ export function bendSegment(start: readonly Point[], index: number, dy: number):
 export function drawInto(points: readonly Point[], drawn: readonly Point[], tolerance: number): Point[] {
 	const line = cleanPoints(drawn.map(([c, v]): Point => [c, v]));
 	if (line.length < 2) return points.map(copyPoint);
-	const from = line[0][0];
-	const to = line[line.length - 1][0];
+	const from = must(line[0], 'the first drawn point')[0];
+	const to = must(line[line.length - 1], 'the last drawn point')[0];
 	const before = points.filter((p) => p[0] < from).map(copyPoint);
 	const after = points.filter((p) => p[0] > to).map(copyPoint);
-	if (before.length) before[before.length - 1] = [before[before.length - 1][0], before[before.length - 1][1]];
+	const lead = before[before.length - 1];
+	if (lead) before[before.length - 1] = [lead[0], lead[1]];
 	return cleanPoints([...before, ...simplify(line, tolerance), ...after]);
 }

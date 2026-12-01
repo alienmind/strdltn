@@ -24,8 +24,9 @@ const LITERAL = /\.scale\(\s*(["'`])([^"'`\n]*)\1\s*\)/g;
 export function readSongScale(code: string): { value: string; from: number; to: number } | undefined {
 	const match = CONSTANT.exec(code);
 	if (!match) return undefined;
-	const from = match.index + match[0].length - 1 - match[2].length;
-	return { value: match[2], from, to: from + match[2].length };
+	const [whole, , value = ''] = match;
+	const from = match.index + whole.length - 1 - value.length;
+	return { value, from, to: from + value.length };
 }
 
 /** Writes the song's scale: the constant's value, or a new constant before the first line of code. */
@@ -64,8 +65,9 @@ function scaleLiterals(code: string): { from: number; to: number; name: string }
 	for (const match of code.matchAll(LITERAL)) {
 		const lineStart = code.lastIndexOf('\n', match.index) + 1;
 		if (code.slice(lineStart, match.index).includes('//')) continue;
-		const from = match.index + match[0].indexOf(match[1]);
-		out.push({ from, to: from + match[2].length + 2, name: match[2] });
+		const [whole, quote = '', name = ''] = match;
+		const from = match.index + whole.indexOf(quote);
+		out.push({ from, to: from + name.length + 2, name });
 	}
 	return out;
 }

@@ -2,6 +2,7 @@
 import * as vscode from 'vscode';
 import { macroChecks } from './macroChecks';
 import { type Ctx, EDITOR, sleep } from './context';
+import { must } from '../../shared/must';
 
 /** An LFO on and off, a macro on two sliders, snapshots and morph. */
 export async function runMacros(t: Ctx): Promise<void> {
@@ -71,7 +72,7 @@ export async function runMacros(t: Ctx): Promise<void> {
 			await api.mixerMacro(0, { key: 'VOL', remove: true });
 			await api.mixerMacro(0, { key: 'CUT', remove: true });
 			await sleep(600);
-			results.unmapped = { drums: await lineOf('$drums'), synth: await lineOf('$synth'), mappings: (await api.mixerPerformance()).macros[0].mappings.length };
+			results.unmapped = { drums: await lineOf('$drums'), synth: await lineOf('$synth'), mappings: must((await api.mixerPerformance()).macros[0], 'the first macro').mappings.length };
 
 			// Snapshot 1 with VOL 0.2 and CUT 800 as a `// @snapshot` line; the sliders moved; recalled; moved again;
 			// morph 50%: VOL 0.5, CUT 1900.

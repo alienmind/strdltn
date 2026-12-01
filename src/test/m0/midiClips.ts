@@ -1,5 +1,6 @@
 // Steps of the integration test: render to .mid and recording into a clip.
 import * as vscode from 'vscode';
+import { must } from '../../shared/must';
 import { readSmf } from '../../shared/smf';
 import { midiClipChecks, stopDuringRecord } from './recordStop';
 import { type Ctx, EDITOR, sleep } from './context';
@@ -81,9 +82,9 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 
 			// The whole song, 4 bars: 16 lead notes, 24 drum hits. Then the lead alone, 2 bars: 8 notes.
 			results.song = await api.midiRender(file, undefined, 4);
-			results.songFile = await inspect(mids[0]);
+			results.songFile = await inspect(must(mids[0], 'the song .mid'));
 			results.part = await api.midiRender(file, '$lead', 2);
-			results.partFile = await inspect(mids[1]);
+			results.partFile = await inspect(must(mids[1], 'the part .mid'));
 
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => !!session('editor', file)?.started, 20000);

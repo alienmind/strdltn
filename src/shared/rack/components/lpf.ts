@@ -57,8 +57,8 @@ function ghostsOf(text: string | undefined): number[] {
 	if (!text) return [];
 	const range = /\.range\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/.exec(text);
 	if (range) return [Number(range[1]), Number(range[2])].filter((n) => n > 0);
-	const mini = /^\s*["'`]([^"'`]*)["'`]\s*$/.exec(text);
-	if (mini && /^[\d.\s<>[\]~,*!@_|]+$/.test(mini[1])) return (mini[1].match(/\d+\.?\d*|\.\d+/g) ?? []).map(Number).filter((n) => n >= 20).slice(0, 4);
+	const mini = /^\s*["'`]([^"'`]*)["'`]\s*$/.exec(text)?.[1];
+	if (mini !== undefined && /^[\d.\s<>[\]~,*!@_|]+$/.test(mini)) return (mini.match(/\d+\.?\d*|\.\d+/g) ?? []).map(Number).filter((n) => n >= 20).slice(0, 4);
 	return [];
 }
 

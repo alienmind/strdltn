@@ -76,12 +76,14 @@ export class UndoStack {
 			this.lastEditAt = 0;
 			return true;
 		}
+		const previous = this.entries[this.index - 1];
 		if (
-			this.index > 0 &&
+			previous !== undefined &&
+			current !== undefined &&
 			this.index === this.entries.length - 1 &&
 			this.lastEditAt > 0 &&
 			now - this.lastEditAt < this.coalesceMs &&
-			isSmallTypingEdit(this.entries[this.index - 1], current) &&
+			isSmallTypingEdit(previous, current) &&
 			isSmallTypingEdit(current, text)
 		) {
 			this.entries[this.index] = text;

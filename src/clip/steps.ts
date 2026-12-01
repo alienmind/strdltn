@@ -6,6 +6,7 @@
 // one.
 import type { DrumGroup } from '../shared/drumScene.ts';
 import { euclid } from '../shared/euclid.ts';
+import { must } from '../shared/must.ts';
 import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
 import { rowBadge, rowRate, setLength } from '../shared/stepRows.ts';
 import { el, svgEl } from '../ui/dom.ts';
@@ -65,9 +66,9 @@ export class StepSequencer {
 		this.groups = model.groups?.length ? model.groups : [{ chain: -1, label: model.label, name: model.name, color: model.color, bank: model.bank, drums, editable: model.editable, selected: true }];
 		this.current = Math.max(0, this.groups.findIndex((g) => g.selected));
 		// A read-only clip (one that changes from cycle to cycle) shows the scene's cycle, as the other groups do.
-		const own = this.groups[this.current].drums;
-		if (!model.editable && own) this.drums = own;
-		if (this.groups[this.current].label !== before) this.ring = { group: this.current, row: 0 };
+		const group = must(this.groups[this.current], 'the selected part');
+		if (!model.editable && group.drums) this.drums = group.drums;
+		if (group.label !== before) this.ring = { group: this.current, row: 0 };
 		this.ring.group = Math.min(this.ring.group, this.groups.length - 1);
 		this.ring.row = Math.min(this.ring.row, Math.max(0, (this.drumsOf(this.ring.group)?.rows.length ?? 1) - 1));
 	}
@@ -130,7 +131,7 @@ export class StepSequencer {
 
 	private drawRow(parent: HTMLElement, g: number, drums: Drums, r: number, columns: number): { cells: HTMLElement[]; led: HTMLElement } {
 		const editable = this.editable(g);
-		const row = drums.rows[r];
+		const row = must(drums.rows[r], 'the drawn row');
 		const line = parent.appendChild(el('div', `row${g === this.ring.group && r === this.ring.row ? ' selected' : ''}`));
 		const head = line.appendChild(el('button', 'head'));
 		const led = head.appendChild(el('span', 'led'));
@@ -259,7 +260,7 @@ export class StepSequencer {
 		for (const drawn of this.drawn) {
 			drawn.cells.forEach((cells, r) => {
 				const length = drawn.hits[r]?.length ?? 1;
-				const step = now < 0 ? -1 : Math.floor((now * drawn.rates[r]) / 64) % length;
+				const step = now < 0 ? -1 : Math.floor((now * (drawn.rates[r] ?? 1)) / 64) % length;
 				cells.forEach((cell, s) => cell.classList.toggle('now', s === step));
 				drawn.leds[r]?.classList.toggle('lit', step >= 0 && (drawn.hits[r]?.[step] ?? 0) > 0);
 			});

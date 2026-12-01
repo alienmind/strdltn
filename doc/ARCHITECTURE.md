@@ -607,8 +607,14 @@ button with 4-tap Tap Tempo (`tapTempoBpm`) and vertical drag on the BPM input (
 and an active-song status sub-row (green playing / red error or recording / gray stopped). The song's sections are not
 here but over the code: `SongBar` (`src/webview/songBar.ts`) sits sticky at the top of the Strudel editor's page, reads
 the page's own code with `parseArrangement` (300 ms after the last edit) and its scheduler for the playhead and the
-section lit, and a click seeks there with `seekCycle`, so it needs no message from the host. It shows only with the code
-(the Arrangement and the Session have their ruler, the stage hides it), and not at all for a song without sections.
+section lit. A click on a section posts `showSection {bar}`; the host's `ViewModes.showSection` switches the tab to the
+Arrangement (a step of the history) and sends `showBar {bar}`, and the timeline puts that bar at its left at its next
+draw (`ArrangementPane.showBar`, after the first fit). Playback does not move. The title bar's `strdltn.view.sections`
+(list icon) does the same from a quick pick. VS Code's editor title row takes only icon actions, so the bar itself sits
+in the page. It shows only with the code (the Arrangement and the Session have their ruler, the stage hides it), and
+not at all for a song without sections. The sections are those of `parseArrangement`: the song's `arrange()` when it
+has one; else the bar lines where the parts' clip selectors change run (`selectorSections`), named by a comment that
+lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, S2.
 Record Automation is described under "Automation".
 
 **Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow, 6px pulsing note-activity LED, and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).

@@ -229,8 +229,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		automationState: (document) => ({ armed: automation.armed, overridden: !!document && automation.view(document).overridden }),
 	});
-	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
-	// The Devices view keeps no page while hidden: a hidden page draws nothing and the worklet waits; a new page asks again.
+	// The Mixer docks or floats ("Dock and float" in doc/DAW-PLAN.md). The Devices view keeps no page while hidden.
 	const devices = new DevicesView(context, output, (text) => insertText(text), evaluateIfPlaying);
 	const rack = new RackHost(context, {
 		front: () => mixer.front(),
@@ -433,6 +432,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		onArrangement: (_session, message) => arrangement.fromPage(message),
 		onViewJump: (session, offset) => viewModes.jumped(session.document, offset),
+		onShowSection: (session, bar) => void viewModes.showSection(session, bar),
 		functionDoc: (name) => findFunction(browser.functionDocs(), name),
 		onEvaluated: (session) => clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => clipAnswers.answer(id, haps),

@@ -352,7 +352,9 @@ export type ToArrangement =
 	/** The parts launched by hand from the Session grid, and from when. */
 	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
 	/** Asks the page for a `state` report. For the integration test. */
-	| { type: 'report' };
+	| { type: 'report' }
+	/** Scroll the timeline so this bar is at its left (a section picked over the code or in the title bar). */
+	| { type: 'showBar'; bar: number };
 
 export type FromArrangement =
 	| { type: 'ready' }

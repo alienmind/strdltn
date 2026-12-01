@@ -388,6 +388,11 @@
 				"title": "strdltn: Switch Arrangement and Session"
 			},
 			{
+				"command": "strdltn.view.sections",
+				"title": "strdltn: Show a section in the Arrangement",
+				"icon": "$(list-tree)"
+			},
+			{
 				"command": "strdltn.view.toggleDetail",
 				"title": "strdltn: Open the clip editor of the part at the cursor over the song"
 			},
@@ -431,6 +436,11 @@
 					"command": "strdltn.view.forward",
 					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
 					"group": "navigation@2"
+				},
+				{
+					"command": "strdltn.view.sections",
+					"when": "activeCustomEditorId == strdltn.editor",
+					"group": "navigation@3"
 				},
 				{
 					"command": "strdltn.view.strudel",

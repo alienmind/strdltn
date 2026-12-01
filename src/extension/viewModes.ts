@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import type { ToArrangement } from '../shared/arrangement';
+import { parseArrangement } from '../shared/controls';
 import { lf, lineColumn } from '../shared/sync';
 import { emptyHistory, type History, otherSongView, type PageMode, type Place, step, type ViewMode, visit } from '../shared/viewHistory';
 
@@ -8,6 +10,7 @@ export interface ModePage {
 	viewMode: PageMode;
 	showMode(mode: PageMode): void;
 	select(offset: number): void;
+	arrangement(message: ToArrangement): void;
 }
 
 export interface ViewModeActions {
@@ -40,6 +43,7 @@ export class ViewModes implements vscode.Disposable {
 			vscode.commands.registerCommand('strdltn.view.forward', () => this.walk(1)),
 			vscode.commands.registerCommand('strdltn.view.toggleArrangementSession', () => this.show(otherSongView(this.mode() ?? 'strudel'))),
 			vscode.commands.registerCommand('strdltn.view.toggleDetail', () => this.actions.toggleDetail()),
+			vscode.commands.registerCommand('strdltn.view.sections', () => this.pickSection()),
 		);
 		for (const mode of ['strudel', 'text', 'arrangement', 'session'] as const) {
 			this.disposables.push(
@@ -94,6 +98,23 @@ export class ViewModes implements vscode.Disposable {
 			if (page && page.viewMode !== mode) page.showMode(mode);
 		}
 		this.follow();
+	}
+
+	/** A section picked (the song bar over the code, or the title bar's list): the Arrangement at its first bar. */
+	async showSection(page: ModePage, bar: number): Promise<void> {
+		await this.show('arrangement');
+		page.arrangement({ type: 'showBar', bar });
+	}
+
+	/** The title bar's Sections: the sections of the song in front, as the song bar reads them, to pick one. */
+	private async pickSection(): Promise<void> {
+		const page = this.actions.frontPage();
+		if (!page) return;
+		const { sections } = parseArrangement(lf(page.document.getText()));
+		if (!sections.length) return void vscode.window.showInformationMessage('strdltn: this song has no sections: arrange(...) or // @length, with the names in a comment.');
+		const items = sections.map((s) => ({ label: s.label, description: `bars ${s.start + 1}-${s.start + s.cycles}`, bar: s.start }));
+		const picked = await vscode.window.showQuickPick(items, { placeHolder: 'Show a section in the Arrangement' });
+		if (picked) await this.showSection(page, picked.bar);
 	}
 
 	/**

@@ -32,6 +32,8 @@ export class TimelinePane {
 	private readonly resize: ResizeObserver;
 	private overviewDrag = false;
 	private layerDirty = true;
+	/** A bar to scroll to at the next draw, when the timeline has its width. */
+	private wantedBar?: number;
 	private frame = 0;
 
 	constructor(
@@ -129,6 +131,12 @@ export class TimelinePane {
 		this.host.state.snap = on;
 		this.snapButton.classList.toggle('on', on);
 		this.host.keep();
+	}
+
+	/** A section picked elsewhere: its bar at the left, once the timeline has its width and zoom. */
+	showBar(bar: number): void {
+		this.wantedBar = bar;
+		this.invalidate();
 	}
 
 	private fit(byHand = false): void {
@@ -333,6 +341,10 @@ export class TimelinePane {
 		const h = this.height;
 		if (!w || !h) return;
 		if (!state.zoom) this.fit();
+		if (this.wantedBar !== undefined && state.sections.length) {
+			state.scrollX = clampScroll(Math.max(0, this.wantedBar - 0.25) * state.zoom, state.zoom, songBars(state.sections), w);
+			this.wantedBar = undefined;
+		}
 		const position = songNow(state);
 		const at = position === undefined ? undefined : songPosition(position, state.sections);
 		this.followPlayhead(at, w);

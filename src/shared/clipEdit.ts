@@ -5,7 +5,7 @@
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { chainStatements, expressionOf } from './chains.ts';
 import { clipKinds, type TextEdit } from './clip.ts';
-import { CLIP_KEY, fitRuns, nextKey, overwrite, type PartClips, partForm, placeRuns, type Run, runAt, writeRuns } from './partClips.ts';
+import { CLIP_KEY, fitRuns, nextKey, overwrite, parseRuns, type PartClips, partForm, placeRuns, type Run, runAt, selectorsPicking, writeRuns } from './partClips.ts';
 
 /** A gesture on the clips of one part. Bars count from 0, the song's first bar. */
 export type ClipGesture =
@@ -124,14 +124,14 @@ function rename(code: string, clips: PartClips, key: string, to: string): ClipEd
 	if (to === key) return { code };
 	if (!CLIP_KEY.test(to)) return { refused: 'a clip name is a letter, then letters and digits (no spaces)' };
 	if (clips.clips.some((clip) => clip.key === to)) return { refused: `the part has a clip ${to} already` };
-	const runs = clips.runs.map((run) => (run.key === key ? { key: to, bars: run.bars } : run.key ? { key: run.key, bars: run.bars } : { bars: run.bars }));
-	return {
-		code: apply(code, [
-			{ from: entry.keyFrom, to: entry.keyTo, insert: to },
-			{ from: clips.selector.from, to: clips.selector.to, insert: writeRuns(runs) },
-		]),
-		key: to,
-	};
+	// Every part that picks from the same object follows the new name, or it would pick a key that is gone and be silent.
+	const selectors = clips.name ? selectorsPicking(code, clips.name) : [clips.selector];
+	const renamed = (run: Run): Run => (run.key === key ? { key: to, bars: run.bars } : run.key ? { key: run.key, bars: run.bars } : { bars: run.bars });
+	const edits = selectors.flatMap((selector) => {
+		const runs = parseRuns(selector.text);
+		return runs ? [{ from: selector.from, to: selector.to, insert: writeRuns(runs.map(renamed)) }] : [];
+	});
+	return { code: apply(code, [{ from: entry.keyFrom, to: entry.keyTo, insert: to }, ...edits]), key: to };
 }
 
 /** The text of the clip that plays at bar `start` of part `chain`: a clip's string, or a plain part's string. */

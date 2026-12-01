@@ -287,6 +287,25 @@ export function commentsAbove(code: string, offset: number): number {
 	return at;
 }
 
+/** The selector of every `"<...>".pickRestart(NAME)` of the song: all the parts that pick from the clips object `name`. */
+export function selectorsPicking(code: string, name: string): Literal[] {
+	let program: Node;
+	try {
+		program = parseSong(code);
+	} catch {
+		// Code that does not parse has no selectors to read; the gesture that asks was read from the same text.
+		return [];
+	}
+	const found: Literal[] = [];
+	walk(program, [], (node) => {
+		const lookup = isSelectorCall(node) ? node.arguments[0] : undefined;
+		if (lookup?.type !== 'Identifier' || lookup.name !== name) return;
+		const selector = miniOf(code, node.callee.object);
+		if (selector) found.push(selector);
+	});
+	return found;
+}
+
 /**
  * Where the clip-form selectors of a song change from one run to the next, for a song with no `arrange()` and no
  * `// @length`: the bar numbers, the song's length last, and where the first selector is written.

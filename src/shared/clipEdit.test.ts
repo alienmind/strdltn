@@ -72,6 +72,14 @@ test('add and rename a clip; the runs follow the new name', () => {
 	assert.ok('refused' in clipGesture(SONG, 0, { op: 'rename', key: 'B', to: 'two words' }, 12));
 });
 
+test('a rename of a clip that two parts share renames it in both selectors', () => {
+	const song = 'const BASS = { A: "c2", B: "g2" }\n$bass: note("<A@4 B@4>".pickRestart(BASS))\n$sub: note("<B@4 A@4>".pickRestart(BASS)).s("sine")\n';
+	const renamed = code(clipGesture(song, 0, { op: 'rename', key: 'B', to: 'Drop' }, 8));
+	assert.match(renamed, /const BASS = \{ A: "c2", Drop: "g2" \}/);
+	assert.equal(selectorOf(renamed, 0), '<A@4 Drop@4>');
+	assert.equal(selectorOf(renamed, 1), '<Drop@4 A@4>');
+});
+
 test('a new entry in an object over several lines goes on its own line', () => {
 	const song = 'const D = {\n  A: "bd*4",\n  B: "bd sd",\n}\n$d: s("<A@2 B@2>".pickRestart(D))\n';
 	assert.match(code(clipGesture(song, 0, { op: 'add' }, 4)), /B: "bd sd",\n {2}C: "~",\n\}/);

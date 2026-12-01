@@ -2958,6 +2958,85 @@ verifies the starter, writes the solution, verifies again, opens 1.2 with Next, 
 Badges; lives in Hardcore; a Hardcore switch per stage (it is one switch for all); checks on the audio itself (the
 checks read the haps, not the sound); stages for visuals and MIDI.
 
+## Guided tour
+
+The guided tour (built 2026-12-01) walks a new user through Strudel code and our views, one callout at a time. It is
+not the game above: a step has no Verify button, it waits until the song matches or the right thing was clicked, and
+goes on by itself. It reuses the game's code checks.
+
+### Parts
+
+| File | What |
+|---|---|
+| `src/shared/tour.ts` | Types, the progress (`readTour`, `passStep`, `stepBack`, `unlockedChapters`), `codeMet`, `matchesPattern` and `messageMet`, `fixCode` (what Skip writes), `lineOffset`, the messages `ToTourPage` and `FromTourPage` |
+| `src/shared/tourSteps.ts` | `TOUR_SONG`, `TOUR_FILE` and `TOUR_SECTIONS`: 7 sections, 23 steps. Tests in `tourSteps.test.ts` walk the song from the start: every code step fails before and passes after its fix, and the song evaluates in upstream Strudel after every step |
+| `src/ui/callout.ts`, `callout.css` | The bubble: importing the module puts it in a page. An arrow and a pulsing ring on the target, `Tour n/23 - <section>`, what to do, what to watch, Back, Skip and x (stop). It follows the target every 300 ms, as the Rack and the strips are redrawn often |
+| `src/extension/tourPages.ts` | `tourPages`: every page the tour can draw in, and every message they send. `setPage` (surface.ts) attaches the Devices, Faders and Browser pages; the Strudel editor's page is attached on `ready` (extension.ts) with its song |
+| `src/extension/tour.ts` | `GuidedTour`: the song file, the step shown, the callout to the right page, edits and messages that meet a step, the progress in globalState, the row in Reference > Tutorial |
+| `src/extension/tutorialSetup.ts` | Makes the game and the tour and wires them: the game asks the tour which chapters are open, the tour opens the views its steps need; the commands `strdltn.tutorial.open`, `strdltn.tutorial.verify` and `strdltn.tour.start` |
+| `src/extension/tutorialApi.ts` | The game's and the tour's part of the API: `tourStart`, `tourAction`, `tourState`, `tourHeard`, `tourReset` |
+
+### Steps
+
+A step is `{ id, target, say, watch, until, open?, part?, fix? }`. The target is a view (`editor`, `devices`, `mixer`,
+`browser`) and a CSS selector of its page, or for the editor a pattern of the song (the arrow points at the start of the
+line it matches), and `where` in words. We used the hooks the pages already have for their tests (`[data-card="filter"]`,
+`.strip[data-chain="1"] .fader`, `[data-macro="0"]`, `.slots .slot`, `.session .slot.filled`, `.seq-cell`), so no view
+gained a `data-tour` attribute; the selector field takes one for an element without a hook. `until` is either code
+(regular expressions on the song, comments included, and the game's code-only checks `calls` and `mini`) or a message
+a page sends anyway, as a pattern (`{ type: 'rackKnob', phase: 'end' }`, `{ type: 'arrangement', message: { type:
+'launchClip' } }`). The song tab's mode is not a page message: the host's `onViewMode` hands it to the tour as `{ type:
+'viewMode', mode }` from the editor. The hap checks of the game are not used: they would evaluate the song on every
+edit.
+
+| Section | Steps | Opens chapter |
+|---|---|---|
+| Sounds | play (Ctrl+Enter), `s("bd sd")`, a sound clicked in the Browser | 1 Sounds |
+| Rhythm | `bd*2`, a cell of the Sequence card, `, rim(3,8)` | 2 Drums |
+| Notes | `n(...).scale("C2:minor")`, a double click on the Notes card (piano roll), `<0 3>` | 3 Notes |
+| Effects | `.lpf(600)`, the Filter card's knob or curve, `.room(.5)`, the bass fader | 4 Effects |
+| Parts and colors | `$hats:`, `// @color cyan`, M of the drums in Faders | none |
+| Clips and the song | Arrangement, Session, a cell launched, back to the code | 5 Arrange |
+| Sliders and macros | `.lpf(slider(...))`, macro knob 1, snapshot slot 1 | none |
+
+### Flow
+
+The host sends `tourCallout` to every page of the target's view (for the editor, only the tour song's page) and
+`null` to the others. Each page answers `tourShown {step, found, docked}` once per step. When no page found the target
+within 1.5 s (the view is closed, the song shows the Session, the panels are hidden), the bubble docks at the top of the
+song's tab with `Where:` in words. A target in VS Code's own UI (the title bar's Arrangement, Session and Code buttons)
+is docked from the start: a page cannot point outside itself. A met step turns the bubble green ("Done.") for 1.2 s,
+then the next step. Coming forward to a code step that is met already passes it; Back does not, until the next edit.
+Skip of a code step writes its `fix` through the open document, so the steps after it find the code they expect. A
+step with `open` shows Devices or Faders through their `Place.reveal()` only when they are not on screen (it keeps the
+keyboard in the song), and the Browser with its Sounds category; `part` makes the Rack show that part
+(`RackHost.select`).
+
+### Song and progress
+
+The song is `tutorial/tour.strudel` of the first workspace folder, written from `TOUR_SONG` when missing and kept: the
+code is the song. `stageIdOfPath` wants `<n>-<n>`, so it gets no HUD. globalState keeps `strdltn.tour`: `step`,
+`sections` done (the last step passed, met or skipped), `met` and `finished`. Start goes on from `step`; after the
+last step it starts again at step 1.
+
+### Game chapters
+
+A chapter of the game is locked until the section that opens it is done: its rows in Reference > Tutorial say
+`locked` with the section in the detail, the quick pick of `strdltn.tutorial.open` says `locked`, and opening one says
+which section opens it, with a button that starts the tour. "Play the tutorial" on the Welcome tab opens the first open
+stage, or the tour while every chapter is locked. The API's `tutorialOpen` opens any stage, for the test. The tour has
+its own row, `tutorial:tour`, first in Reference > Tutorial, and a "Start the guided tour" button on the Welcome tab.
+
+### Measured
+
+Measured on 2026-12-01 with a scratch probe in a muted VS Code window, every step skipped through: the bubble found
+its target in the Strudel editor (the drums and bass lines), the Browser (a sound row, Sounds shown), Devices (the
+Sequence, Notes and Filter cards of the part the step selects), Faders (the bass fader, M of the drums, macro knob 1,
+snapshot slot 1) and the Session (a cell); the three steps on the title bar docked in the song's tab, and
+`strdltn.view.arrangement` and `strdltn.view.session` met them. The Browser's play buttons show on hover only, so
+that step points at a row. A bottom panel is often lower than a fader or a Rack card plus the bubble: the bubble then
+sits beside the target without an arrow, and a card past the end of a Rack is scrolled into sight once per step.
+
 ## Status bar
 
 One item on the right of the status bar says what the song in front does. It replaced a

@@ -173,7 +173,7 @@ button:disabled { cursor: default; opacity: .35; }
 /* Harmonized M (amber) and S (vivid blue) matching editor gutter badges. */
 .badge.m.on { background: var(--strdltn-mute); color: #111; border-color: var(--strdltn-mute); }
 .badge.s.on { background: var(--strdltn-solo); color: #fff; border-color: var(--strdltn-solo); }
-/* MIDI map mode (MAP in Music Controls): a click on an outlined fader learns a MIDI knob for it. */
+/* MIDI map mode (MIDI MAP in Music Controls): a click on an outlined fader learns a MIDI knob for it. */
 .strips.midi-map .fader:has(input[data-slider]) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 4px; cursor: copy; }
 .badge.lim { width: auto; padding: 0 5px; letter-spacing: .04em; }
 .badge.lim.on { background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent); color: var(--strdltn-mute); border-color: var(--strdltn-mute); }
@@ -438,7 +438,7 @@ button:disabled { cursor: default; opacity: .35; }
 .ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--vscode-foreground, #ccc); opacity: .35; pointer-events: none; transition: top 40ms linear; }
 .ghost-thumb.lane { left: 0; width: 11px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 
-/* The Macro bar: 8 macro knobs, Map, 8 snapshot slots and Morph, under the toolbar. */
+/* The Macro bar: 8 macro knobs, Assign, 8 snapshot slots and Morph, under the toolbar. */
 .macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); overflow-x: auto; }
 .macro-bar:empty { display: none; }
 .macros { display: flex; gap: 4px; }
@@ -455,7 +455,7 @@ button:disabled { cursor: default; opacity: .35; }
 .morph input { width: 90px; }
 .morph output { width: 32px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; }
 
-/* Map mode: every fader can be clicked; the ones of the chosen macro carry its number. */
+/* Assign mode of the Macro bar: every fader can be clicked; the ones of the chosen macro carry its number. */
 .strips.mapping .fader.mappable { outline: 1px dashed color-mix(in srgb, var(--strdltn-rec) 60%, transparent); outline-offset: -1px; cursor: copy; }
 .strips.mapping .fader.mapped { outline: 2px solid var(--strdltn-rec); }
 .map-badge { position: absolute; top: 0; right: 0; padding: 0 3px; border-radius: 3px; background: var(--strdltn-rec); color: #fff; font-size: 9px; font-weight: 700; pointer-events: none; }

@@ -146,20 +146,40 @@ export function snap(value: number, binding: Pick<KnobBinding, 'min' | 'max' | '
 }
 
 /**
- * The edit that takes the knob off the slider whose number starts at `from`: a second
- * click on a filled knob button. Undefined when that slider has no knob. The snippet stays:
- * other sliders may still use `knob`, and without any it does nothing.
+ * The text of `.knob(n)` after a slider, from its dot to its closing parenthesis. From the dot and not from the
+ * slider's end: in `(slider(800, 200, 4000)).knob(74)` the slider ends before the parenthesis that closes the group.
  */
-export function unmapKnobEdit(code: string, from: number): { from: number; to: number; insert: string } | undefined {
+function knobCallEdit(code: string, call: Node): { from: number; to: number; insert: string } {
+	return { from: code.lastIndexOf('.', call.callee.property.start), to: call.end, insert: '' };
+}
+
+/** The snippet in the code, as it is written now or by an earlier version, as edits that take it out. */
+function snippetRemoveEdits(code: string): { from: number; to: number; insert: string }[] {
+	return [KNOB_SNIPPET, ...OLDER_SNIPPETS].flatMap((text) => {
+		const at = code.indexOf(text);
+		return at >= 0 ? [{ from: at, to: at + text.length, insert: '' }] : [];
+	});
+}
+
+/**
+ * The edits that take the knob off the slider whose number starts at `from`: a second click on a filled knob button,
+ * or Remove in the MIDI mappings. Undefined when that slider has no knob. The snippet goes too when no other slider
+ * has a knob, as when every knob is removed.
+ */
+export function unmapKnobEdits(code: string, from: number): { from: number; to: number; insert: string }[] | undefined {
 	const root = program(code);
 	if (!root) return undefined;
 	let edit: { from: number; to: number; insert: string } | undefined;
+	let knobs = 0;
 	walk(root, [], (node, parents) => {
-		if (edit || !isSlider(node) || node.arguments[0].start !== from) return;
+		if (!isSlider(node)) return;
 		const call = knobCallOf(node, parents);
-		if (call) edit = { from: node.end, to: call.end, insert: '' };
+		if (!call) return;
+		knobs++;
+		if (node.arguments[0].start === from) edit = knobCallEdit(code, call);
 	});
-	return edit;
+	if (!edit) return undefined;
+	return knobs > 1 ? [edit] : [edit, ...snippetRemoveEdits(code)].sort((a, b) => a.from - b.from);
 }
 
 /**
@@ -173,13 +193,9 @@ export function removeKnobEdits(code: string): { from: number; to: number; inser
 	walk(root, [], (node, parents) => {
 		if (!isSlider(node)) return;
 		const call = knobCallOf(node, parents);
-		if (call) edits.push({ from: node.end, to: call.end, insert: '' });
+		if (call) edits.push(knobCallEdit(code, call));
 	});
-	for (const text of [KNOB_SNIPPET, ...OLDER_SNIPPETS]) {
-		const at = code.indexOf(text);
-		if (at >= 0) edits.push({ from: at, to: at + text.length, insert: '' });
-	}
-	return edits.sort((a, b) => a.from - b.from);
+	return [...edits, ...snippetRemoveEdits(code)].sort((a, b) => a.from - b.from);
 }
 
 /** The slider whose call holds `position` (the cursor), by where its number starts. */

@@ -306,70 +306,78 @@ function stringBoundsOnLine(code: string, position: number): { start: number; en
  * `position`, or undefined when the chain already has that exact bank.
  */
 function bankCallEdit(code: string, position: number, bank: string): InsertEdit | undefined {
-	const quoted = `"${bank}"`;
 	// Try AST walk first so multiline chains (`s("bd")\n  .gain(0.8)\n  .bank("RolandTR808")`) are handled accurately.
 	try {
-		const program = parseSong(code);
-		let foundCall: AstNode;
-		let foundParents: AstNode[] = [];
-		const visit = (node: AstNode, parents: AstNode[]) => {
-			if (!node || typeof node !== 'object') return;
-			if (node.type === 'CallExpression' && node.start <= position && position <= node.end) {
-				const callee = node.callee;
-				const name =
-					callee?.type === 'Identifier'
-						? callee.name
-						: callee?.type === 'MemberExpression' && !callee.computed
-							? callee.property?.name
-							: undefined;
-				if (name === 's' || name === 'sound') {
-					foundCall = node;
-					foundParents = [...parents];
-				}
-			}
-			parents.push(node);
-			for (const key in node) {
-				if (key === 'type' || key === 'start' || key === 'end') continue;
-				const value = node[key];
-				if (Array.isArray(value)) {
-					for (const child of value) if (child && typeof child.type === 'string') visit(child, parents);
-				} else if (value && typeof value.type === 'string') {
-					visit(value, parents);
-				}
-			}
-			parents.pop();
-		};
-		visit(program, []);
-		if (foundCall) {
-			// Walk up to the outermost call on this chain spine.
-			let top = foundCall;
-			for (let i = foundParents.length - 1; i >= 1; i--) {
-				const member = foundParents[i];
-				const call = foundParents[i - 1];
-				if (member.type === 'MemberExpression' && member.object === top && call.type === 'CallExpression' && call.callee === member) {
-					top = call;
-					i--;
-				} else {
-					break;
-				}
-			}
-			// Walk down the spine looking for `.bank(...)`.
-			for (let node = top; node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression'; node = node.callee.object) {
-				if (node.callee.property?.name === 'bank') {
-					const arg = node.arguments?.[0];
-					if (arg?.type === 'Literal' && typeof arg.value === 'string') {
-						if (arg.value === bank) return undefined;
-						const q = code[arg.start] === "'" ? "'" : '"';
-						return { from: arg.start, to: arg.end, insert: `${q}${bank}${q}` };
-					}
-					return undefined;
-				}
-			}
-			return { from: foundCall.end, to: foundCall.end, insert: `.bank(${quoted})` };
-		}
+		const found = soundCallAt(parseSong(code), position);
+		if (found) return bankOnChain(code, found.call, found.parents, bank);
 	} catch {
 		// Code has a temporary syntax error elsewhere; fall back to local line scan below.
 	}
+	return bankLineEdit(code, position, bank);
+}
+
+/** The innermost `s(...)` or `sound(...)` call that holds `position`, with the nodes above it. */
+function soundCallAt(program: AstNode, position: number): { call: AstNode; parents: AstNode[] } | undefined {
+	let found: { call: AstNode; parents: AstNode[] } | undefined;
+	const visit = (node: AstNode, parents: AstNode[]) => {
+		if (!node || typeof node !== 'object') return;
+		if (node.type === 'CallExpression' && node.start <= position && position <= node.end) {
+			const callee = node.callee;
+			const name =
+				callee?.type === 'Identifier'
+					? callee.name
+					: callee?.type === 'MemberExpression' && !callee.computed
+						? callee.property?.name
+						: undefined;
+			if (name === 's' || name === 'sound') found = { call: node, parents: [...parents] };
+		}
+		parents.push(node);
+		for (const key in node) {
+			if (key === 'type' || key === 'start' || key === 'end') continue;
+			const value = node[key];
+			if (Array.isArray(value)) {
+				for (const child of value) if (child && typeof child.type === 'string') visit(child, parents);
+			} else if (value && typeof value.type === 'string') {
+				visit(value, parents);
+			}
+		}
+		parents.pop();
+	};
+	visit(program, []);
+	return found;
+}
+
+/** The bank edit on the chain of a sound call: its `.bank(...)` changed, or one added after the call. */
+function bankOnChain(code: string, soundCall: AstNode, parents: AstNode[], bank: string): InsertEdit | undefined {
+	// Walk up to the outermost call on this chain spine.
+	let top = soundCall;
+	for (let i = parents.length - 1; i >= 1; i--) {
+		const member = parents[i];
+		const call = parents[i - 1];
+		if (member.type === 'MemberExpression' && member.object === top && call.type === 'CallExpression' && call.callee === member) {
+			top = call;
+			i--;
+		} else {
+			break;
+		}
+	}
+	// Walk down the spine looking for `.bank(...)`.
+	for (let node = top; node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression'; node = node.callee.object) {
+		if (node.callee.property?.name === 'bank') {
+			const arg = node.arguments?.[0];
+			if (arg?.type === 'Literal' && typeof arg.value === 'string') {
+				if (arg.value === bank) return undefined;
+				const q = code[arg.start] === "'" ? "'" : '"';
+				return { from: arg.start, to: arg.end, insert: `${q}${bank}${q}` };
+			}
+			return undefined;
+		}
+	}
+	return { from: soundCall.end, to: soundCall.end, insert: `.bank("${bank}")` };
+}
+
+/** While the code does not parse: the bank after the closing parenthesis of the string at `position`, on its line. */
+function bankLineEdit(code: string, position: number, bank: string): InsertEdit | undefined {
 	const bounds = stringBoundsOnLine(code, position);
 	if (!bounds) return undefined;
 	const closeParen = code.indexOf(')', bounds.end + 1);
@@ -386,7 +394,7 @@ function bankCallEdit(code: string, position: number, bank: string): InsertEdit 
 		const to = from + existing[2].length + 2;
 		return { from, to, insert: `${quote}${bank}${quote}` };
 	}
-	return { from: closeParen + 1, to: closeParen + 1, insert: `.bank(${quoted})` };
+	return { from: closeParen + 1, to: closeParen + 1, insert: `.bank("${bank}")` };
 }
 
 /**

@@ -470,7 +470,7 @@
 				},
 				{
 					"command": "strdltn.view.codeOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
 					"group": "navigation@12"
 				},
 				{
@@ -480,12 +480,12 @@
 				},
 				{
 					"command": "strdltn.parts.collapse",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
 					"group": "navigation@14"
 				},
 				{
 					"command": "strdltn.parts.expand",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
 					"group": "navigation@15"
 				},
 				{

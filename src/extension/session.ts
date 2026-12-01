@@ -442,7 +442,7 @@ export class Session {
 		this.host.output.appendLine(line);
 	}
 
-	private post(message: ToWebview): void {
+	post(message: ToWebview): void {
 		void this.panel.webview.postMessage(message);
 	}
 

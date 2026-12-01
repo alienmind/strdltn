@@ -90,6 +90,8 @@ export class ArrangementPanel {
 			case 'automation':
 				this.setAutomation(message.automation);
 				return this.render();
+			case 'showBar':
+				return this.pane.showBar(message.bar);
 			case 'clock':
 				state.clock = { cycle: message.cycle, cps: message.cps, at: message.at };
 				if (state.mode === 'arrangement') this.pane.schedule();

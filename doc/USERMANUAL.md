@@ -167,8 +167,10 @@ Both edit the same file; pick the one that suits the moment.
 - **Sliders in the code.** `slider(0.5, 0, 1)` becomes a small slider inside the line. Drag
   it while the song plays: the sound changes at once, and the number in the code follows
   when you let go. The arguments are the value, the lowest and the highest.
-- **Song bar.** Over the code, a song with sections (`arrange(...)`, or `// @length`) shows them as a bar, each as
-  wide as its bars, with the playhead and the section playing lit. A click jumps there while it plays.
+- **Song bar.** Over the code, a song with sections shows them as a bar, each as wide as its bars, with the playhead
+  and the section playing lit. A click shows that section in the Arrangement; the list icon in the tab's title bar does
+  the same from a list. The sections are the song's `arrange(...)`, or the places where the parts' clips change, named
+  by a comment that lists them: `//   0 COUNTDOWN  1 INTRO  2 VERSE`.
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
 - **Hydra.** `await initHydra()` draws [Hydra](https://hydra.ojack.xyz) visuals behind the
   code, driven by your pattern.

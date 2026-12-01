@@ -2040,7 +2040,7 @@ initLimiter(() => renderingNow);
 const songBar = new SongBar({
 	code: () => mirror?.code ?? '',
 	now: () => (mirror?.repl?.scheduler?.started ? Number(mirror.repl.scheduler.now()) : undefined),
-	seek: (cycle) => seekCycle(cycle),
+	show: (bar) => post({ type: 'showSection', bar }),
 });
 document.body.insertBefore(songBar.root, document.getElementById('editor'));
 

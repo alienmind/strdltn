@@ -43,8 +43,9 @@ export interface SessionHost {
 	onViewMode?(session: Session, mode: PageMode): void;
 	/** A message of the Arrangement or Session drawn in the page's viewport. */
 	onArrangement?(session: Session, message: FromArrangement): void;
-	/** A click in a clip's popup went to the code at this offset. */
+	/** A click in a clip's popup went to the code at this offset; a click on the song bar, to a section's bar. */
 	onViewJump?(session: Session, offset: number): void;
+	onShowSection?(session: Session, bar: number): void;
 	/** The reference of a function by its name or a synonym, for the help under the pointer. */
 	functionDoc?(name: string): FunctionDoc | undefined;
 	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
@@ -165,13 +166,11 @@ export class Session {
 				this.documentChanged(event);
 			}),
 			vscode.workspace.onDidChangeTextDocument((event) => {
-				// The squiggle marks a place in the text that was evaluated. After an edit
-				// it would mark something else. The status bar keeps the message.
+				// The squiggle marks a place of the text evaluated; after an edit it would mark something else.
 				if (event.document === document && event.contentChanges.length) host.diagnostics.delete(document.uri);
 			}),
-			// A pack finished downloading: the webview can now play it from the cache.
-			// The cache was emptied: the webview goes back to the network, and nothing
-			// is downloaded again until the song is opened or edited.
+			// A pack downloaded: the webview plays it from the cache. The cache emptied: the webview goes back to the
+			// network, and nothing is downloaded again until the song is opened or edited.
 			host.packs.onDidChange((what) => void this.sendPacks(what === 'cached')),
 			host.firmwareCache.onDidChange(() => void this.sendFirmwareCache()),
 			vscode.workspace.onDidChangeConfiguration((event) => {
@@ -518,6 +517,8 @@ export class Session {
 				this.viewMode = 'strudel';
 				this.host.onViewJump?.(this, message.offset);
 				break;
+			case 'showSection':
+				return void this.host.onShowSection?.(this, message.bar);
 			case 'openClip':
 				this.host.onOpenClip?.(this.document, message.chain, message.cursor);
 				break;
@@ -734,9 +735,8 @@ export class Session {
 		const script = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js'));
 		// The styles of the pieces the page imports: part folds, the viewport's Arrangement and Session, the clip popup.
 		const styles = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.css'));
-		// What each relaxed rule is for:
-		// - 'unsafe-eval': Strudel evaluates the user's code.
-		// - data: in script-src: superdough loads its AudioWorklets from data: URLs.
+		// What each relaxed rule is for: 'unsafe-eval', Strudel evaluates the user's code; data: in script-src,
+		// superdough loads its AudioWorklets from data: URLs.
 		// - https://unpkg.com: upstream initHydra() imports hydra-synth from there at run time.
 		// - 'unsafe-inline' styles: CodeMirror and the Strudel themes inject style elements.
 		// - https: in connect-src: sample packs such as github:tidalcycles/dirt-samples.

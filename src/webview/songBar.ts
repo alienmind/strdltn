@@ -1,7 +1,7 @@
 // The song bar at the top of the Strudel editor: the sections of the song (`arrange(...)` or `// @length`), each as wide
-// as its bars, the playhead, and the section playing lit. A click seeks there. It reads this page's own code and
-// scheduler, so it needs nothing from the host. The Arrangement and the Session have their own ruler: the bar shows
-// only with the code (songBar.css).
+// as its bars, the playhead, and the section playing lit. A click shows the section in the Arrangement (the host
+// switches the view); playback does not move. It reads this page's own code and scheduler. The Arrangement and the
+// Session have their own ruler: the bar shows only with the code (songBar.css).
 import { type ArrangementSection, parseArrangement } from '../shared/controls';
 import { el } from '../ui/dom';
 import './songBar.css';
@@ -10,7 +10,8 @@ export interface SongBarSource {
 	code(): string;
 	/** The song's cycle now, or undefined while it does not play. */
 	now(): number | undefined;
-	seek(cycle: number): void;
+	/** A section clicked: the Arrangement at its first bar. */
+	show(bar: number): void;
 }
 
 /** How long after the last edit the sections are read again: a half typed `arrange(` is not worth parsing. */
@@ -28,10 +29,9 @@ export class SongBar {
 	constructor(private readonly source: SongBarSource) {
 		this.root.hidden = true;
 		this.root.addEventListener('click', (event) => {
-			if (this.length <= 0) return;
-			const rect = this.root.getBoundingClientRect();
-			const share = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
-			source.seek(Math.floor(share * this.length));
+			const node = (event.target as HTMLElement).closest('.song-bar-seg');
+			const section = this.segments.find((s) => s.node === node)?.section;
+			if (section) source.show(section.start);
 		});
 		this.tick();
 	}
@@ -52,7 +52,7 @@ export class SongBar {
 		this.segments = sections.map((section) => {
 			const node = el('span', 'song-bar-seg', section.label);
 			node.style.flex = String(section.cycles);
-			node.title = `${section.label}: bars ${section.start + 1}-${section.start + section.cycles} (${section.cycles} bars). Click to play from here`;
+			node.title = `${section.label}: bars ${section.start + 1}-${section.start + section.cycles} (${section.cycles} bars). Click to see it in the Arrangement`;
 			return { node, section };
 		});
 		this.sections.replaceChildren(...this.segments.map((s) => s.node));

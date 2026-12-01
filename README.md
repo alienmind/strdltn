@@ -51,6 +51,9 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 - **MIDI clips**: Record in the piano roll or step sequencer plays a bar of count-in, then records a MIDI keyboard (or
   the computer keyboard, A to K) into the part, snapped to the grid, replacing or overdubbing.
   Render to `.mid` writes the song or one part as a MIDI file for any DAW.
+- **Play a part from MIDI**: L beside M and S (in each Rack and on each Faders strip) lets your controller play the
+  part in place of its notes, nothing written; A arms the part and records what you play into it, heard as you play.
+  In MIDI MAP mode a click on a drum pad and a hit on your controller maps that pad (`// @pads sd=38`).
 - **Automation**: arm Record Automation (the empty red circle in Music Controls) and every move
   of a slider while the song plays (in the code, on a fader, on a MIDI knob) is recorded. When you
   stop, it is written into the song as an `arrange()` curve in place of the slider, so it plays

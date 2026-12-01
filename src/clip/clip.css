@@ -19,7 +19,7 @@
 		gap: 8px;
 		align-items: center;
 		padding: 4px 10px;
-		border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 		border-top: 3px solid var(--track-color, transparent);
 		background: var(--strdltn-surface-raised);
 	}
@@ -35,22 +35,22 @@
 		align-items: center;
 		height: 22px;
 		padding: 0 7px;
-		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 		border-radius: 3px;
-		background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
+		background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
 		color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
 		font-size: 11px;
 		white-space: nowrap;
 	}
-	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
+	.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-hover)); }
 	.tool:disabled { opacity: .45; }
 	.tool.on {
-		background: var(--vscode-button-background, #0e639c);
-		color: var(--vscode-button-foreground, #fff);
+		background: var(--vscode-button-background, var(--strdltn-button));
+		color: var(--vscode-button-foreground, var(--strdltn-on-accent));
 		border-color: transparent;
 	}
 
-	.message { flex: none; padding: 3px 10px; font-size: 11px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+	.message { flex: none; padding: 3px 10px; font-size: 11px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); }
 	.message .warn { color: var(--strdltn-warn); }
 
 	.body { flex: 1; min-height: 0; position: relative; display: flex; }
@@ -90,7 +90,7 @@
 	.row.selected .head { outline: 1px solid var(--strdltn-solo); }
 	.row .head .sound { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.row .head .bank { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.led { width: 6px; height: 6px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--track-color, #888) 28%, transparent); }
+	.led { width: 6px; height: 6px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--track-color, var(--strdltn-grey)) 28%, transparent); }
 	.led.lit { background: var(--track-color); box-shadow: 0 0 6px var(--track-color); }
 	.cells { display: flex; gap: 2px; }
 	.cell {
@@ -120,7 +120,7 @@
 		gap: 6px;
 		padding: 8px;
 		border-radius: 6px;
-		border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 		border-top: 3px solid var(--track-color);
 		background: var(--strdltn-surface-raised);
 	}
@@ -152,7 +152,7 @@
 	.probe-rec { color: var(--strdltn-rec); }
 	.probe-keyWhite { color: color-mix(in srgb, var(--vscode-foreground) 78%, var(--vscode-editor-background)); }
 	.probe-keyBlack { color: var(--vscode-editor-background); }
-	.probe-border { color: var(--vscode-panel-border, rgba(128, 128, 128, .25)); }
+	.probe-border { color: var(--vscode-panel-border, var(--strdltn-neutral-soft)); }
 	.probe-ghost { color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
 	.probe-onAccent { color: var(--strdltn-on-accent); }
 	.probe-edge { color: black; /* mixed into the track color: a note's darker outline */ }

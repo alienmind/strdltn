@@ -31,7 +31,7 @@ button:disabled { cursor: default; opacity: .35; }
 	gap: 8px;
 	align-items: center;
 	padding: 4px 10px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+	border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 	background: var(--strdltn-surface-raised);
 }
 .bar .song { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -44,21 +44,21 @@ button:disabled { cursor: default; opacity: .35; }
 	gap: 4px;
 	height: 22px;
 	padding: 0 7px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 	border-radius: 3px;
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .15));
+	background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
 	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
 	font-size: 11px;
 	white-space: nowrap;
 }
-.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
+.tool:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-hover)); }
 .tool.accent {
 	font-weight: 600;
-	background: var(--vscode-button-background, #0e639c);
-	color: var(--vscode-button-foreground, #fff);
+	background: var(--vscode-button-background, var(--strdltn-button));
+	color: var(--vscode-button-foreground, var(--strdltn-on-accent));
 	border-color: transparent;
 }
-.tool.accent:hover:not(:disabled) { background: var(--vscode-button-hoverBackground, #1177bb); }
+.tool.accent:hover:not(:disabled) { background: var(--vscode-button-hoverBackground, var(--strdltn-button-hover)); }
 
 .main { flex: 1; display: flex; min-height: 0; }
 .main .strips { flex: 1; }
@@ -84,9 +84,9 @@ button:disabled { cursor: default; opacity: .35; }
 	min-height: 0;
 }
 .strips.drop-ready {
-	outline: 2px dashed var(--vscode-focusBorder, #007fd4);
+	outline: 2px dashed var(--vscode-focusBorder, var(--strdltn-blue));
 	outline-offset: -4px;
-	background: color-mix(in srgb, var(--vscode-focusBorder, #007fd4) 8%, transparent);
+	background: color-mix(in srgb, var(--vscode-focusBorder, var(--strdltn-blue)) 8%, transparent);
 }
 .strips.old .strip { opacity: .55; }
 .empty { padding: 8px 0; color: var(--vscode-descriptionForeground); }
@@ -97,20 +97,20 @@ button:disabled { cursor: default; opacity: .35; }
 	display: flex;
 	flex-direction: column;
 	width: var(--strip);
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 	border-radius: 5px;
 	background: var(--strdltn-surface-raised);
 	overflow: hidden;
 	transition: background 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
 }
 .strip:not(.master):hover {
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--track-color, #3794ff) 35%, transparent);
-	background: color-mix(in srgb, var(--track-color, #3794ff) 6%, var(--strdltn-surface-raised));
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 35%, transparent);
+	background: color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 6%, var(--strdltn-surface-raised));
 }
 .strip.open { width: auto; min-width: var(--strip); }
 .strip.master {
 	background: var(--strdltn-surface-recessed);
-	border-right: 2px solid var(--vscode-panel-border, rgba(128, 128, 128, .6));
+	border-right: 2px solid var(--vscode-panel-border, var(--strdltn-neutral-heavy));
 	margin-right: 4px;
 }
 .strip.master.disabled { opacity: .45; }
@@ -122,7 +122,7 @@ button:disabled { cursor: default; opacity: .35; }
 	display: block;
 	width: 100%;
 	height: 4px;
-	background: var(--track-color, var(--vscode-panel-border, #555));
+	background: var(--track-color, var(--vscode-panel-border, var(--strdltn-grey-dark)));
 	cursor: pointer;
 	transition: height 100ms ease, filter 100ms ease;
 }
@@ -143,7 +143,7 @@ button:disabled { cursor: default; opacity: .35; }
 	height: 6px;
 	border-radius: 50%;
 	flex: none;
-	background: color-mix(in srgb, var(--track-color, #89d185) 28%, rgba(128, 128, 128, .35));
+	background: color-mix(in srgb, var(--track-color, var(--strdltn-green)) 28%, var(--strdltn-neutral-medium));
 	box-shadow: none;
 	transition: opacity 60ms linear, box-shadow 80ms linear;
 }
@@ -164,15 +164,15 @@ button:disabled { cursor: default; opacity: .35; }
 	font-size: 10px;
 	font-weight: 700;
 	border-radius: 3px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	background: rgba(128, 128, 128, .1);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
+	background: var(--strdltn-neutral-faint);
 	color: var(--vscode-descriptionForeground);
 	transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
 }
-.badge:hover:not(:disabled) { border-color: var(--vscode-focusBorder, #3794ff); color: var(--vscode-foreground); }
+.badge:hover:not(:disabled) { border-color: var(--vscode-focusBorder, var(--strdltn-blue)); color: var(--vscode-foreground); }
 /* Harmonized M (amber) and S (vivid blue) matching editor gutter badges. */
-.badge.m.on { background: var(--strdltn-mute); color: #111; border-color: var(--strdltn-mute); }
-.badge.s.on { background: var(--strdltn-solo); color: #fff; border-color: var(--strdltn-solo); }
+.badge.m.on { background: var(--strdltn-mute); color: var(--strdltn-on-mute); border-color: var(--strdltn-mute); }
+.badge.s.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); border-color: var(--strdltn-solo); }
 /* MIDI map mode (MIDI MAP in Music Controls): a click on an outlined fader learns a MIDI knob for it. */
 .strips.midi-map .fader:has(input[data-slider]) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 4px; cursor: copy; }
 .badge.lim { width: auto; padding: 0 5px; letter-spacing: .04em; }
@@ -206,8 +206,8 @@ button:disabled { cursor: default; opacity: .35; }
 	width: 6px;
 	border-radius: 3px;
 	background: var(--strdltn-surface-recessed);
-	box-shadow: inset 0 1px 2px rgba(0, 0, 0, .55);
-	border: 1px solid rgba(128, 128, 128, .22);
+	box-shadow: var(--strdltn-inset-deep);
+	border: 1px solid var(--strdltn-neutral-line);
 	pointer-events: none;
 	overflow: hidden;
 }
@@ -215,7 +215,7 @@ button:disabled { cursor: default; opacity: .35; }
 	position: absolute;
 	left: 0;
 	right: 0;
-	background: var(--track-color, var(--vscode-focusBorder, #3794ff));
+	background: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 	border-radius: 2px;
 	pointer-events: none;
 }
@@ -225,8 +225,8 @@ button:disabled { cursor: default; opacity: .35; }
 	right: 3px;
 	height: 3px;
 	border-radius: 1.5px;
-	background: var(--vscode-foreground, #e6e6e6);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+	background: var(--vscode-foreground, var(--strdltn-light));
+	box-shadow: 0 1px 2px var(--strdltn-shade-deep);
 	transform: translateY(-50%);
 	pointer-events: none;
 }
@@ -243,15 +243,15 @@ button:disabled { cursor: default; opacity: .35; }
 }
 .sub-well:hover .sub-cap,
 .sub-well:focus-within .sub-cap {
-	background: #ffffff;
-	box-shadow: 0 0 0 1px var(--track-color, var(--vscode-focusBorder, #3794ff));
+	background: var(--strdltn-white);
+	box-shadow: 0 0 0 1px var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 }
 
 /* MIDI learn for the fader's slider. Filled, with its CC, once a knob is mapped. */
 .fader .knob { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; padding: 0 2px; border: 0; background: none; cursor: pointer; color: var(--vscode-descriptionForeground); opacity: .65; --knob-fill: none; --knob-mark: currentColor; font-size: 10px; font-variant-numeric: tabular-nums; }
 .fader .knob:hover { opacity: 1; }
-.fader .knob.on { color: var(--strdltn-play); opacity: 1; --knob-fill: currentColor; --knob-mark: var(--vscode-editor-background, #1f2328); }
-.fader .knob.learning { color: var(--strdltn-rec); opacity: 1; --knob-fill: currentColor; --knob-mark: var(--vscode-editor-background, #1f2328); animation: learn 1s ease-in-out infinite; }
+.fader .knob.on { color: var(--strdltn-play); opacity: 1; --knob-fill: currentColor; --knob-mark: var(--vscode-editor-background, var(--strdltn-editor)); }
+.fader .knob.learning { color: var(--strdltn-rec); opacity: 1; --knob-fill: currentColor; --knob-mark: var(--vscode-editor-background, var(--strdltn-editor)); animation: learn 1s ease-in-out infinite; }
 @keyframes learn { 50% { opacity: .45; } }
 
 /* Track-colored pump scope with recessed bezel. */
@@ -261,14 +261,14 @@ button:disabled { cursor: default; opacity: .35; }
 	width: calc(100% - 12px);
 	margin: 3px 6px 0;
 	border-radius: 3px;
-	border: 1px solid rgba(128, 128, 128, .22);
-	box-shadow: inset 0 1px 3px rgba(0, 0, 0, .45);
+	border: 1px solid var(--strdltn-neutral-line);
+	box-shadow: inset 0 1px 3px var(--strdltn-shade-strong);
 	cursor: pointer;
 	color: var(--track-color, var(--strdltn-play));
 	background: var(--strdltn-surface-recessed);
 }
-.strip .scope.off { color: var(--vscode-disabledForeground, #888); opacity: .6; }
-.strip .scope:hover { border-color: var(--track-color, var(--vscode-focusBorder, #3794ff)); }
+.strip .scope.off { color: var(--vscode-disabledForeground, var(--strdltn-grey)); opacity: .6; }
+.strip .scope:hover { border-color: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue))); }
 
 .strip footer { margin-top: auto; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 4px 6px; min-height: 32px; }
 .route { flex: 1; font-size: 10px; color: var(--vscode-descriptionForeground); }
@@ -279,22 +279,22 @@ button:disabled { cursor: default; opacity: .35; }
 
 /* The layer of the cables, over the strips, scrolled and clipped with them. */
 .cables { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; overflow: visible; }
-.cable path.cable-halo { fill: none; stroke: rgba(0, 0, 0, 0.45); stroke-width: 5.5; stroke-linecap: round; }
+.cable path.cable-halo { fill: none; stroke: var(--strdltn-shade-strong); stroke-width: 5.5; stroke-linecap: round; }
 .cable path.cable-wire { fill: none; stroke-width: 2.5; stroke-linecap: round; transition: stroke-width 90ms ease, filter 90ms ease; }
 /* A solid cable in the track color of the strip it plugs into (--cable, set per cable), so every ducked orbit has its own color. */
 .cable.sidechain path.cable-wire { stroke: var(--cable, var(--sidechain)); }
 .cable.sidechain.pulsing path.cable-wire { stroke-width: 3.6; filter: brightness(1.35) drop-shadow(0 0 4px var(--cable, var(--sidechain))); }
 .cable.sidechain circle { fill: var(--cable, var(--sidechain)); }
 .cable.sidechain.pulsing circle { filter: brightness(1.35); }
-.cable rect.cable-pill { fill: rgba(18, 20, 24, 0.85); stroke: color-mix(in srgb, var(--cable, var(--sidechain)) 65%, transparent); stroke-width: 1; }
+.cable rect.cable-pill { fill: var(--strdltn-overlay); stroke: color-mix(in srgb, var(--cable, var(--sidechain)) 65%, transparent); stroke-width: 1; }
 .cable text { fill: var(--cable, var(--sidechain)); font-size: 9.5px; font-weight: 600; text-anchor: middle; }
 .cable.drag path.cable-wire { stroke: var(--sidechain); }
 .cable.drag circle { fill: var(--sidechain); }
-.refusing .cable.drag path.cable-wire { stroke: var(--vscode-errorForeground, #f14c4c); }
-.refusing .cable.drag circle { fill: var(--vscode-errorForeground, #f14c4c); }
+.refusing .cable.drag path.cable-wire { stroke: var(--vscode-errorForeground, var(--strdltn-red)); }
+.refusing .cable.drag circle { fill: var(--vscode-errorForeground, var(--strdltn-red)); }
 .ghost { position: absolute; width: 1px; height: 1px; pointer-events: none; }
-.strip.drop-ok { outline: 2px solid var(--vscode-focusBorder, #3794ff); outline-offset: -1px; }
-.strip.drop-refused { outline: 2px solid var(--vscode-errorForeground, #f14c4c); outline-offset: -1px; }
+.strip.drop-ok { outline: 2px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: -1px; }
+.strip.drop-refused { outline: 2px solid var(--vscode-errorForeground, var(--strdltn-red)); outline-offset: -1px; }
 
 /* Level meters, as Live's, with segmented LED gaps, peak ticks, and wider stereo bars on Master. */
 .fader.metered { width: 52px; }
@@ -339,12 +339,12 @@ button:disabled { cursor: default; opacity: .35; }
 	appearance: none;
 	width: 11px;
 	height: 12px;
-	background: var(--vscode-foreground, #ccc);
+	background: var(--vscode-foreground, var(--strdltn-light));
 	clip-path: polygon(0 0, 100% 50%, 0 100%);
 	cursor: grab;
 }
 .fader.metered .meter-well input:focus-visible { outline: none; }
-.fader.metered .meter-well input:focus-visible::-webkit-slider-thumb { background: var(--vscode-focusBorder, #3794ff); }
+.fader.metered .meter-well input:focus-visible::-webkit-slider-thumb { background: var(--vscode-focusBorder, var(--strdltn-blue)); }
 .peakhold {
 	min-width: 46px;
 	padding: 0 5px;
@@ -354,11 +354,11 @@ button:disabled { cursor: default; opacity: .35; }
 	font-size: 10.5px;
 	line-height: 17px;
 	background: var(--strdltn-surface-recessed);
-	border: 1px solid rgba(128, 128, 128, .22);
+	border: 1px solid var(--strdltn-neutral-line);
 	color: var(--vscode-foreground);
 	cursor: pointer;
 }
-.peakhold.over { background: #f0a23a; color: #1e1e1e; border-color: transparent; font-weight: 700; }
+.peakhold.over { background: var(--strdltn-over); color: var(--strdltn-on-mute); border-color: transparent; font-weight: 700; }
 .fader.metered .label { font-size: 11px; }
 .fader.metered .value { font-size: 11px; }
 .fader.off.metered { opacity: 1; }
@@ -378,7 +378,7 @@ button:disabled { cursor: default; opacity: .35; }
 	font-variant-numeric: tabular-nums;
 	font-size: 11px;
 	color: var(--vscode-foreground);
-	text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+	text-shadow: 0 1px 2px var(--strdltn-shade-heavy);
 	opacity: .9;
 	pointer-events: none;
 }
@@ -390,12 +390,12 @@ button:disabled { cursor: default; opacity: .35; }
 	height: 12px;
 	padding: 0;
 	border: 0;
-	background: var(--vscode-disabledForeground, #888);
+	background: var(--vscode-disabledForeground, var(--strdltn-grey));
 	opacity: .55;
 	clip-path: polygon(0 0, 100% 50%, 0 100%);
 	cursor: pointer;
 }
-.off-thumb:hover { opacity: 1; background: var(--vscode-focusBorder, #3794ff); }
+.off-thumb:hover { opacity: 1; background: var(--vscode-focusBorder, var(--strdltn-blue)); }
 
 /* Track color palette popover when clicking a strip's top accent bar. */
 .color-popover {
@@ -403,9 +403,9 @@ button:disabled { cursor: default; opacity: .35; }
 	z-index: 20;
 	padding: 8px;
 	border-radius: 6px;
-	border: 1px solid var(--vscode-panel-border, #555);
-	background: var(--vscode-editorWidget-background, #252526);
-	box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-grey-dark));
+	background: var(--vscode-editorWidget-background, var(--strdltn-widget));
+	box-shadow: 0 6px 20px var(--strdltn-shade-strong);
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
@@ -419,36 +419,36 @@ button:disabled { cursor: default; opacity: .35; }
 	transition: transform 90ms ease;
 }
 .color-swatch:hover { transform: scale(1.16); }
-.color-swatch.active { border-color: #ffffff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7); }
-.color-actions { display: flex; gap: 4px; justify-content: space-between; border-top: 1px solid rgba(128, 128, 128, .25); padding-top: 5px; }
+.color-swatch.active { border-color: var(--strdltn-white); box-shadow: 0 0 0 1px var(--strdltn-shade-heavy); }
+.color-actions { display: flex; gap: 4px; justify-content: space-between; border-top: 1px solid var(--strdltn-neutral-soft); padding-top: 5px; }
 .color-actions button {
 	font-size: 10.5px;
 	padding: 2px 6px;
 	border-radius: 3px;
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .2));
+	background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-line));
 	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
 }
-.color-actions button:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .35)); }
+.color-actions button:hover { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-medium)); }
 
 .fader.unused { opacity: .45; }
 .fader.unused .detail { font-style: italic; }
 .fader.shared .detail { color: var(--strdltn-solo); }
 
 .fader, .meter-well { position: relative; }
-.ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--vscode-foreground, #ccc); opacity: .35; pointer-events: none; transition: top 40ms linear; }
+.ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--vscode-foreground, var(--strdltn-light)); opacity: .35; pointer-events: none; transition: top 40ms linear; }
 .ghost-thumb.lane { left: 0; width: 11px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 
 /* The Macro bar: 8 macro knobs, Assign, 8 snapshot slots and Morph, under the toolbar. */
-.macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25)); background: var(--strdltn-surface-raised); overflow-x: auto; }
+.macro-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); background: var(--strdltn-surface-raised); overflow-x: auto; }
 .macro-bar:empty { display: none; }
 .macros { display: flex; gap: 4px; }
 .knob-cell.macro { position: relative; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 1px 0; border-radius: 4px; cursor: ns-resize; --track-color: var(--vscode-descriptionForeground); touch-action: none; }
 .knob-cell.macro.used { --track-color: var(--strdltn-solo); }
 .knob-cell.macro.chosen { outline: 2px solid var(--strdltn-rec); outline-offset: -1px; }
-.tool.map.on { background: var(--strdltn-rec); color: #fff; border-color: transparent; }
+.tool.map.on { background: var(--strdltn-rec); color: var(--strdltn-on-accent); border-color: transparent; }
 .bar-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); margin-right: 2px; }
 .slots { display: flex; align-items: center; gap: 3px; }
-.slot { width: 20px; height: 20px; border-radius: 3px; font-size: 10px; font-weight: 700; border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35)); background: var(--strdltn-surface-recessed); color: var(--vscode-descriptionForeground); }
+.slot { width: 20px; height: 20px; border-radius: 3px; font-size: 10px; font-weight: 700; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); background: var(--strdltn-surface-recessed); color: var(--vscode-descriptionForeground); }
 .slot.filled { background: color-mix(in srgb, var(--strdltn-play) 30%, var(--strdltn-surface-recessed)); color: var(--vscode-foreground); }
 .slot.target { border-color: var(--strdltn-solo); box-shadow: 0 0 0 1px var(--strdltn-solo); }
 .morph { display: flex; align-items: center; gap: 4px; font-size: 10.5px; }
@@ -458,18 +458,18 @@ button:disabled { cursor: default; opacity: .35; }
 /* Assign mode of the Macro bar: every fader can be clicked; the ones of the chosen macro carry its number. */
 .strips.mapping .fader.mappable { outline: 1px dashed color-mix(in srgb, var(--strdltn-rec) 60%, transparent); outline-offset: -1px; cursor: copy; }
 .strips.mapping .fader.mapped { outline: 2px solid var(--strdltn-rec); }
-.map-badge { position: absolute; top: 0; right: 0; padding: 0 3px; border-radius: 3px; background: var(--strdltn-rec); color: #fff; font-size: 9px; font-weight: 700; pointer-events: none; }
+.map-badge { position: absolute; top: 0; right: 0; padding: 0 3px; border-radius: 3px; background: var(--strdltn-rec); color: var(--strdltn-on-accent); font-size: 9px; font-weight: 700; pointer-events: none; }
 
 /* Context menus and popovers, as the Devices view's knob menu and the color popover. */
-.popover { position: fixed; z-index: 25; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--vscode-panel-border, #555); background: var(--vscode-editorWidget-background, #252526); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); font-size: 11.5px; }
+.popover { position: fixed; z-index: 25; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--vscode-panel-border, var(--strdltn-grey-dark)); background: var(--vscode-editorWidget-background, var(--strdltn-widget)); box-shadow: 0 6px 20px var(--strdltn-shade-strong); font-size: 11.5px; }
 .pop-title { font-weight: 600; }
 .pop-actions { display: flex; align-items: center; gap: 4px; }
 .pop-actions .spacer { flex: 1; }
 .popover .note { text-align: left; }
 .popover input.num { width: 64px; }
 .popover input.text, .popover input.pop-name { width: 180px; }
-.popover input, .popover select { font: inherit; font-size: 11px; color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, rgba(128, 128, 128, .1)); border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, .35)); border-radius: 2px; padding: 1px 4px; }
-.popover .small { padding: 1px 6px; border: 1px solid var(--vscode-panel-border, #555); border-radius: 2px; font-size: 10.5px; }
+.popover input, .popover select { font: inherit; font-size: 11px; color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, var(--strdltn-neutral-faint)); border: 1px solid var(--vscode-input-border, var(--strdltn-neutral-medium)); border-radius: 2px; padding: 1px 4px; }
+.popover .small { padding: 1px 6px; border: 1px solid var(--vscode-panel-border, var(--strdltn-grey-dark)); border-radius: 2px; font-size: 10.5px; }
 .mapping-table { border-collapse: collapse; }
 .mapping-table th { font-weight: 600; text-align: left; padding: 2px 4px; color: var(--vscode-descriptionForeground); }
 .mapping-table td { padding: 2px 4px; }
@@ -479,11 +479,11 @@ button:disabled { cursor: default; opacity: .35; }
 /* The LFO drawer. */
 .popover.lfo { width: 280px; --playhead: var(--strdltn-play); }
 .shapes { display: flex; flex-wrap: wrap; gap: 3px; }
-.pill { padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35)); }
-.pill.on { background: var(--strdltn-solo); color: #fff; border-color: transparent; }
+.pill { padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); }
+.pill.on { background: var(--strdltn-solo); color: var(--strdltn-on-accent); border-color: transparent; }
 .lfo-fields { display: flex; gap: 6px; }
 .lfo-field { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--vscode-descriptionForeground); }
-.lfo-preview { display: block; width: 100%; height: 64px; border-radius: 3px; background: var(--strdltn-surface-recessed); border: 1px solid rgba(128, 128, 128, .22); color: var(--strdltn-solo); }
+.lfo-preview { display: block; width: 100%; height: 64px; border-radius: 3px; background: var(--strdltn-surface-recessed); border: 1px solid var(--strdltn-neutral-line); color: var(--strdltn-solo); }
 .lfo-code { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; color: var(--vscode-textPreformat-foreground, var(--vscode-foreground)); overflow-wrap: anywhere; }
 .lfos { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 3px 4px 0; }
 .lfo-chip { padding: 0 6px; height: 16px; border-radius: 999px; font-size: 10px; font-weight: 600; color: var(--track-color, var(--strdltn-solo)); border: 1px solid color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 55%, transparent); background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 10%, transparent); }
@@ -496,9 +496,9 @@ button:disabled { cursor: default; opacity: .35; }
 	align-items: stretch;
 	gap: 4px;
 	padding: 2px;
-	border: 1px solid color-mix(in srgb, var(--track-color, #3794ff) 45%, transparent);
+	border: 1px solid color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 45%, transparent);
 	border-radius: 7px;
-	background: color-mix(in srgb, var(--track-color, #3794ff) 5%, transparent);
+	background: color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 5%, transparent);
 }
 .group.nested { border-style: dashed; padding: 2px; }
 .group-members { display: flex; align-items: stretch; gap: 4px; }
@@ -508,11 +508,11 @@ button:disabled { cursor: default; opacity: .35; }
 	border-radius: 3px;
 	font-size: 10px;
 	color: var(--vscode-descriptionForeground);
-	background: rgba(128, 128, 128, .12);
+	background: var(--strdltn-neutral-faint);
 	text-align: left;
 	white-space: nowrap;
 }
-.group-toggle:hover { color: var(--vscode-foreground); background: rgba(128, 128, 128, .22); }
+.group-toggle:hover { color: var(--vscode-foreground); background: var(--strdltn-neutral-line); }
 .strip.member { width: calc(var(--strip) - 8px); }
 .strip.member.open { width: auto; }
 .strip.member .member-bar { height: 3px; opacity: .7; cursor: default; }

@@ -1,4 +1,5 @@
 /* The context menu of src/ui/menu.ts, in the colors of VS Code's own menus. */
+@import '../shared/tokens.css';
 .menu {
 	position: fixed;
 	z-index: 30;
@@ -8,11 +9,11 @@
 	max-height: 70vh;
 	padding: 4px;
 	overflow-y: auto;
-	border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+	border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border, var(--strdltn-neutral-medium)));
 	border-radius: 5px;
 	color: var(--vscode-menu-foreground, var(--vscode-foreground));
-	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, #252526));
-	box-shadow: 0 6px 20px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.45));
+	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, var(--strdltn-widget)));
+	box-shadow: 0 6px 20px var(--vscode-widget-shadow, var(--strdltn-shade-strong));
 }
 .menu-item {
 	padding: 4px 8px;
@@ -39,7 +40,7 @@
 .menu-sep {
 	height: 1px;
 	margin: 3px 4px;
-	background: var(--vscode-menu-separatorBackground, rgba(128, 128, 128, 0.25));
+	background: var(--vscode-menu-separatorBackground, var(--strdltn-neutral-soft));
 }
 .menu-head {
 	padding: 4px 8px 2px;

@@ -975,10 +975,13 @@ and were written once on 2026-11-30, when the review of 0.7.0 found eleven copie
 | `popover.ts` | `openPopover`, `closePopover`, `placeAt`, `placeUnder`: a page has one floating thing at a time; it stays inside the window and closes on a click outside, Escape or the page losing focus |
 | `menu.ts`, `menu.css` | `showMenu(x, y, entries)` and `showMenuUnder(anchor, entries)`: the context menu, as the page's one popover. Entries are actions, headings and separators |
 
-The colors a view uses are tokens of `src/shared/tokens.css` (the neutral greys by strength, the inset shadows, the
-text on an accent, the filter nodes' cyan and amber) or track colors; a literal stays only with a comment that says why
-(the firmware screen's bezel is dark in every theme). The Devices, clip and Arrangement styles use the tokens; the
-Mixer and Browser styles still have literals and get them when they are next touched.
+The colors a view uses are tokens of `src/shared/tokens.css` or track colors: no view `.css` has a color literal, not
+even as the fallback of a VS Code variable (`var(--vscode-focusBorder, var(--strdltn-blue))`). `tokens.css` holds a
+palette (the hues, VS Code's default dark colors as fallbacks, the firmware screen and its bezel, which are dark in
+every theme), the neutral greys, black shades and white highlights by strength, and the semantic tokens built on them
+(`--strdltn-play`, `--strdltn-mute`, `--strdltn-on-accent`...). A see-through hue is `color-mix(in srgb,
+var(--strdltn-blue) 45%, transparent)`, the same color as the `rgba()` it replaced. Greys whose strength differed by
+0.01 to 0.03 from a step of the scale took that step. A page that uses a token imports `tokens.css` in its stylesheet.
 
 `pnpm lint` (oxlint, `.oxlintrc.json`) checks the rules of "Code standards" in `CLAUDE.md`: no `any` (except in the
 engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty

@@ -126,7 +126,7 @@ export class MacroBar {
 		map.title =
 			this.mapping !== undefined
 				? 'Click faders to add them to this macro, click again to take them off. Click here or press Escape to end'
-				: 'Assign: choose a macro, then click the faders it should move. MIDI knobs are mapped with MAP in Music Controls';
+				: 'Assign: choose a macro, then click the faders it should move. MIDI knobs are mapped with MIDI MAP in Music Controls';
 		map.addEventListener('click', () => this.setMapping(this.mapping === undefined ? 0 : undefined));
 
 		const slots = this.root.appendChild(el('div', 'slots'));

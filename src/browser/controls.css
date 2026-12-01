@@ -1,4 +1,4 @@
-/* Music Controls at the top of the Library: the transport, the bar.beat readout, Bars, BPM, the song and its sections. */
+/* Music Controls at the top of the Library: the transport, the bar.beat readout, Bars, BPM and the song. */
 .controls {
 	/* The transport pill and the bar.beat readout below it are one height, so the two rows line up. */
 	--controls-row: 28px;

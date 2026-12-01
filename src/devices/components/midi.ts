@@ -1,4 +1,4 @@
-// The MIDI button at the left of a Rack's head: where the part's notes go (MIDI out, `.midi('Port').midichan(n)`) and
+// The MIDI button at the right of a Rack's head: where the part's notes go (MIDI out, `.midi('Port').midichan(n)`) and
 // which keyboard plays it (MIDI in, `.midiin('Port')`). Lit when the part has either. Every choice is one edit of the
 // song, made by the host. The `.midi()` and `.midichan()` calls are one MIDI out card of the model's midi component,
 // drawn as a generic card.

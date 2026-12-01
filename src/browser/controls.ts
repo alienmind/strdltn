@@ -1,6 +1,6 @@
 // Music Controls in the top Controls pane: recessed transport pill, live BAR / BEAT counter
 // with 4-dot beat pulse LEDs, the song's length in bars, Tap Tempo & vertical BPM drag, active-song
-// status dot, and the MIDI map mode of every Rack. The song's sections are over the code (src/webview/songBar.ts).
+// status dot, and the MIDI map mode of every Rack. The song's sections are in the Arrangement of the song tab (src/arrangement/).
 import { type ControlsState, cycleToBarBeat, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
 import './controls.css';
 import { showMenuUnder } from '../ui/menu.ts';
@@ -49,7 +49,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	const automation = makeBtn(
 		pill,
 		'record automation',
-		'Record automation: while the song plays, every move of a slider (in the code, a fader, a MIDI knob) is recorded into its lane in <song>.arrangement.json',
+		'Record automation: while the song plays, every move of a slider (in the code, a fader, a MIDI knob) is written into the song as an arrange() curve',
 		'<circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
 	);
 	automation.addEventListener('click', () => post({ type: 'automation', action: 'record' }));
@@ -227,7 +227,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		if (state.tempo) post({ type: 'tempo' });
 	});
 
-	// Row 3: Compact active-song status sub-row (live dot + song name) + clickable arrange()/@length progress bar.
+	// Row 3: Compact active-song status sub-row (live dot + song name).
 	const statusRow = row.appendChild(document.createElement('div'));
 	statusRow.className = 'controls-status';
 	const statusDot = statusRow.appendChild(document.createElement('span'));

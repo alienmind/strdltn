@@ -78,3 +78,20 @@
 		transition: none;
 	}
 }
+/* A knob on a signal (src/devices/components/sine.ts): the signal's range as a band on the arc and a dot at its value
+   now, instead of the needle. Not dimmed: it does not turn, but it shows what plays. */
+.knob-cell.signal.disabled .knob-dial { opacity: 1; }
+.knob-cell.signal .knob-arc,
+.knob-cell.signal .knob-needle { display: none; }
+.knob-lfo-band {
+	fill: none;
+	stroke: var(--track-color, var(--vscode-focusBorder));
+	stroke-width: 3.4;
+	stroke-linecap: round;
+	opacity: 0.55;
+}
+.knob-lfo-dot {
+	fill: var(--vscode-foreground);
+	stroke: var(--track-color, var(--vscode-focusBorder));
+	stroke-width: 1;
+}

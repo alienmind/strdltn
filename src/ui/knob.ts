@@ -61,6 +61,16 @@ function arcPath(from: number, to: number): string {
 
 const TRACK = arcPath(START, START + SWEEP);
 
+/** The arc of the dial from `from` to `to`, both 0 to 1 of its sweep, as an SVG path in the dial's 44 by 44 box. */
+export function knobArc(from: number, to: number): string {
+	return arcPath(START + from * SWEEP, START + to * SWEEP);
+}
+
+/** The point at `norm` (0 to 1 of the sweep) on the dial's arc, in the dial's 44 by 44 box. */
+export function knobPoint(norm: number): [number, number] {
+	return polar(RADIUS, START + norm * SWEEP);
+}
+
 function defaultFormat(value: number): string {
 	return Math.abs(value) >= 100 || Number.isInteger(value) ? String(Math.round(value)) : value.toFixed(2);
 }
@@ -69,21 +79,7 @@ export function createKnob(options: KnobOptions): Knob {
 	const range: KnobRange = options;
 	const format = options.format ?? defaultFormat;
 	const enabled = options.enabled ?? true;
-	const size = options.size ?? 42;
-	const root = el('div', `knob-cell${options.className ? ` ${options.className}` : ''}${enabled ? '' : ' disabled'}`);
-	root.setAttribute('role', 'slider');
-	root.setAttribute('aria-label', options.label);
-	root.setAttribute('aria-valuemin', String(Math.min(options.min, options.max)));
-	root.setAttribute('aria-valuemax', String(Math.max(options.min, options.max)));
-	if (options.title) root.title = options.title;
-	const dial = root.appendChild(el('div', 'knob-dial'));
-	const svg = dial.appendChild(svgEl('svg', { viewBox: '0 0 44 44', width: size, height: size, class: 'knob-svg' }));
-	svg.appendChild(svgEl('path', { d: TRACK, class: 'knob-track' }));
-	const arc = svg.appendChild(svgEl('path', { d: '', class: 'knob-arc' }));
-	svg.appendChild(svgEl('circle', { cx: CENTER, cy: CENTER, r: 12.5, class: 'knob-cap' }));
-	const needle = svg.appendChild(svgEl('line', { class: 'knob-needle' }));
-	root.appendChild(el('span', 'pname', options.label));
-	const out = root.appendChild(el('span', 'pvalue'));
+	const { root, dial, arc, needle, out } = knobFrame(options, enabled);
 
 	let value = options.value;
 	let held = false;
@@ -130,6 +126,32 @@ export function createKnob(options: KnobOptions): Knob {
 		if (!on && changed) options.onChange?.(value);
 	});
 	attachWheelAndKeys(root, range, () => value, input, () => options.onChange?.(value), options.wheelPause ?? 150);
+	attachDefaultAndMenu(root, dial, options, input);
+	return knob;
+}
+
+/** The knob's elements: the cell, the dial with its track, arc, cap and needle, the name and the value. */
+function knobFrame(options: KnobOptions, enabled: boolean) {
+	const size = options.size ?? 42;
+	const root = el('div', `knob-cell${options.className ? ` ${options.className}` : ''}${enabled ? '' : ' disabled'}`);
+	root.setAttribute('role', 'slider');
+	root.setAttribute('aria-label', options.label);
+	root.setAttribute('aria-valuemin', String(Math.min(options.min, options.max)));
+	root.setAttribute('aria-valuemax', String(Math.max(options.min, options.max)));
+	if (options.title) root.title = options.title;
+	const dial = root.appendChild(el('div', 'knob-dial'));
+	const svg = dial.appendChild(svgEl('svg', { viewBox: '0 0 44 44', width: size, height: size, class: 'knob-svg' }));
+	svg.appendChild(svgEl('path', { d: TRACK, class: 'knob-track' }));
+	const arc = svg.appendChild(svgEl('path', { d: '', class: 'knob-arc' }));
+	svg.appendChild(svgEl('circle', { cx: CENTER, cy: CENTER, r: 12.5, class: 'knob-cap' }));
+	const needle = svg.appendChild(svgEl('line', { class: 'knob-needle' }));
+	root.appendChild(el('span', 'pname', options.label));
+	const out = root.appendChild(el('span', 'pvalue'));
+	return { root, dial, arc, needle, out };
+}
+
+/** A double click puts the default back; a right click opens the menu. */
+function attachDefaultAndMenu(root: HTMLElement, dial: HTMLElement, options: KnobOptions, input: (value: number) => boolean): void {
 	if (options.def !== undefined) {
 		const def = options.def;
 		dial.addEventListener('dblclick', (event) => {
@@ -145,7 +167,6 @@ export function createKnob(options: KnobOptions): Knob {
 			onMenu(event);
 		});
 	}
-	return knob;
 }
 
 /** Vertical drag on the dial: up turns right. `hold(false, changed)` at the release. */

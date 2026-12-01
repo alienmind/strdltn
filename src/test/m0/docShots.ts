@@ -58,4 +58,7 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	// The global firmware cache cleared, as `strdltn.clearFirmwareCache` does after its confirmation. Last, so no step
 	// after it has to download its firmwares and pictures again (the profile of a test run is new each time).
 	steps.firmwareCacheClear = await api.firmwareCacheClear().catch((error) => String(error));
+	const cleared = steps.firmwareCacheClear as { before: { files: number }; after: { files: number }; kept: string[] } | string;
+	// A file in use (a running fm1-live) is kept and listed in `kept`.
+	t.expect('B16', 'Clear firmware cache leaves only the files it lists as kept', typeof cleared === 'string' ? cleared : cleared.after.files <= cleared.kept.length, true);
 }

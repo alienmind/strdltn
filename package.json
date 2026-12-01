@@ -310,6 +310,22 @@
 				"icon": "$(layout-panel)"
 			},
 			{
+				"command": "strdltn.view.code",
+				"title": "strdltn: Code",
+				"icon": {
+					"light": "media/modes/strudel-light.svg",
+					"dark": "media/modes/strudel-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.codeOn",
+				"title": "strdltn: Code (shown)",
+				"icon": {
+					"light": "media/modes/strudel-on.svg",
+					"dark": "media/modes/strudel-on.svg"
+				}
+			},
+			{
 				"command": "strdltn.view.strudel",
 				"title": "strdltn: Strudel editor",
 				"icon": {
@@ -428,69 +444,49 @@
 			],
 			"editor/title": [
 				{
-					"command": "strdltn.view.back",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@1"
-				},
-				{
-					"command": "strdltn.view.forward",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@2"
-				},
-				{
-					"command": "strdltn.view.sections",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@3"
-				},
-				{
-					"command": "strdltn.view.strudel",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != strudel",
-					"group": "navigation@10"
-				},
-				{
-					"command": "strdltn.view.strudelOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == strudel",
-					"group": "navigation@10"
-				},
-				{
-					"command": "strdltn.view.text",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != text",
-					"group": "navigation@11"
-				},
-				{
-					"command": "strdltn.view.textOn",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == text",
-					"group": "navigation@11"
-				},
-				{
 					"command": "strdltn.view.arrangement",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement",
-					"group": "navigation@12"
+					"group": "navigation@10"
 				},
 				{
 					"command": "strdltn.view.arrangementOn",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == arrangement",
-					"group": "navigation@12"
+					"group": "navigation@10"
 				},
 				{
 					"command": "strdltn.view.session",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != session",
-					"group": "navigation@13"
+					"group": "navigation@11"
 				},
 				{
 					"command": "strdltn.view.sessionOn",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == session",
+					"group": "navigation@11"
+				},
+				{
+					"command": "strdltn.view.code",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(arrangement|session)$/",
+					"group": "navigation@12"
+				},
+				{
+					"command": "strdltn.view.codeOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"group": "navigation@12"
+				},
+				{
+					"command": "strdltn.view.sections",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
 					"group": "navigation@13"
 				},
 				{
-					"command": "strdltn.play",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@20"
+					"command": "strdltn.parts.collapse",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"group": "navigation@14"
 				},
 				{
-					"command": "strdltn.stop",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@21"
+					"command": "strdltn.parts.expand",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
+					"group": "navigation@15"
 				},
 				{
 					"command": "strdltn.mixer.dock",
@@ -501,16 +497,6 @@
 					"command": "strdltn.devices.dock",
 					"when": "activeWebviewPanelId == strdltn.devicesTab",
 					"group": "navigation@1"
-				},
-				{
-					"command": "strdltn.parts.collapse",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
-					"group": "navigation@15"
-				},
-				{
-					"command": "strdltn.parts.expand",
-					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(strudel|text)$/",
-					"group": "navigation@16"
 				},
 				{
 					"command": "strdltn.mixer.expandAll",

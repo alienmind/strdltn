@@ -44,6 +44,10 @@ export class ViewModes implements vscode.Disposable {
 			vscode.commands.registerCommand('strdltn.view.toggleArrangementSession', () => this.show(otherSongView(this.mode() ?? 'strudel'))),
 			vscode.commands.registerCommand('strdltn.view.toggleDetail', () => this.actions.toggleDetail()),
 			vscode.commands.registerCommand('strdltn.view.sections', () => this.pickSection()),
+			// One button for the code: back to it from the Arrangement or the Session. Which code editor, the Strudel editor or
+			// VS Code's, is VS Code's own editor picker; the button does not choose.
+			vscode.commands.registerCommand('strdltn.view.code', () => this.show('strudel')),
+			vscode.commands.registerCommand('strdltn.view.codeOn', () => undefined),
 		);
 		for (const mode of ['strudel', 'text', 'arrangement', 'session'] as const) {
 			this.disposables.push(

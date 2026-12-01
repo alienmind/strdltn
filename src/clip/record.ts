@@ -63,7 +63,7 @@ export class RecordBar {
 	/** The computer keyboard plays notes while a recording is armed. Key repeat and keys with a modifier play nothing. */
 	private keyDown(event: KeyboardEvent): void {
 		const { state } = this.host;
-		if (!state.model || event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement | null)?.tagName === 'SELECT') return;
+		if (!state.model || event.ctrlKey || event.metaKey || event.altKey) return;
 		if (!isArmed(state)) return;
 		const key = event.key.toLowerCase();
 		if (key === 'z' || key === 'x') {

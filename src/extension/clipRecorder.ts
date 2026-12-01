@@ -156,10 +156,9 @@ export class ClipRecorder {
 
 	recordView(tab: ClipTab): RecordView {
 		const rec = tab.recording;
-		const { overdub, recordInput } = this.host.actions.machine;
-		const base: RecordView = { phase: 'off', overdub: overdub.on, input: recordInput.value, notes: [], hits: [], octave: tab.octave, ...(tab.result ? { result: tab.result } : {}) };
+		const base: RecordView = { phase: 'off', overdub: this.host.actions.machine.overdub.on, notes: [], hits: [], octave: tab.octave, ...(tab.result ? { result: tab.result } : {}) };
 		if (!rec) return base;
-		const view: RecordView = { ...base, phase: rec.phase, overdub: rec.overdub, input: rec.input };
+		const view: RecordView = { ...base, phase: rec.phase, overdub: rec.overdub };
 		const now = this.heard(tab, Date.now());
 		if (rec.start === undefined || rec.end === undefined || now === undefined) return view;
 		view.now = Math.round(now * 1000) / 1000;

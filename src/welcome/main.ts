@@ -9,6 +9,25 @@ const post = (message: FromWelcome) => vscode.postMessage(message);
 
 const app = document.getElementById('app')!;
 
+/** The buttons under the pitch: the demo, the guided tour, the game, the gallery and the manual. */
+function heroActions(ctaRow: HTMLElement, hasDemo: boolean): void {
+	const playBtn = ctaRow.appendChild(el('button', 'btn-hero-primary'));
+	playBtn.innerHTML =
+		'<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg><span>Play the demo song</span>';
+	playBtn.title = hasDemo ? 'Open demo.strudel and start playing' : 'Open a starter .strudel beat and start playing';
+	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
+	const tourBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Start the guided tour'));
+	tourBtn.title = 'A walk through Strudel code and the views, one bubble at a time: each step waits until you have done it';
+	tourBtn.addEventListener('click', () => post({ type: 'action', action: 'startTour' }));
+	const tutorialBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Play the tutorial'));
+	tutorialBtn.title = 'A game in short stages, from a first kick to an arrangement: write the code, press Verify, hear it pass';
+	tutorialBtn.addEventListener('click', () => post({ type: 'action', action: 'playTutorial' }));
+	const galleryBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Browse Synths Gallery'));
+	galleryBtn.addEventListener('click', () => post({ type: 'action', action: 'tryDevices' }));
+	const manualBtn = ctaRow.appendChild(el('button', 'btn-hero-ghost', 'User Manual (PDF)'));
+	manualBtn.addEventListener('click', () => post({ type: 'action', action: 'openManual' }));
+}
+
 function render(state: ToWelcome): void {
 	app.replaceChildren();
 	const shell = app.appendChild(el('div', 'welcome-shell'));
@@ -36,22 +55,7 @@ function render(state: ToWelcome): void {
 		),
 	);
 
-	const ctaRow = heroLeft.appendChild(el('div', 'hero-actions'));
-	const playBtn = ctaRow.appendChild(el('button', 'btn-hero-primary'));
-	playBtn.innerHTML =
-		'<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg><span>Play the demo song</span>';
-	playBtn.title = state.hasDemo ? 'Open demo.strudel and start playing' : 'Open a starter .strudel beat and start playing';
-	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
-
-	const tutorialBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Play the tutorial'));
-	tutorialBtn.title = 'A game in short stages, from a first kick to an arrangement: write the code, press Verify, hear it pass';
-	tutorialBtn.addEventListener('click', () => post({ type: 'action', action: 'playTutorial' }));
-
-	const galleryBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Browse Synths Gallery'));
-	galleryBtn.addEventListener('click', () => post({ type: 'action', action: 'tryDevices' }));
-
-	const manualBtn = ctaRow.appendChild(el('button', 'btn-hero-ghost', 'User Manual (PDF)'));
-	manualBtn.addEventListener('click', () => post({ type: 'action', action: 'openManual' }));
+	heroActions(heroLeft.appendChild(el('div', 'hero-actions')), state.hasDemo);
 
 	// ---- Colorful Onboarding Cards Grid ----
 	const gridSection = shell.appendChild(el('section', 'cards-section'));
@@ -93,12 +97,15 @@ function render(state: ToWelcome): void {
 	const profileBtn = tip.appendChild(el('button', 'btn-hero-secondary', 'Import clean DAW Profile'));
 	profileBtn.addEventListener('click', () => post({ type: 'action', action: 'importProfile' }));
 
-	// ---- Footer with persisted opt-out ----
-	const foot = shell.appendChild(el('footer', 'welcome-footer'));
+	footer(shell.appendChild(el('footer', 'welcome-footer')), state.dismissed);
+}
+
+/** The footer: the box that stops the tab opening by itself, and how to open it again. */
+function footer(foot: HTMLElement, dismissed: boolean): void {
 	const label = foot.appendChild(el('label', 'dismiss-toggle'));
 	const checkbox = label.appendChild(el('input'));
 	checkbox.type = 'checkbox';
-	checkbox.checked = state.dismissed;
+	checkbox.checked = dismissed;
 	checkbox.addEventListener('change', () => post({ type: 'setDismissed', dismissed: checkbox.checked }));
 	label.appendChild(el('span', '', 'Do not show me this again'));
 

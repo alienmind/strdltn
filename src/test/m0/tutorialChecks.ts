@@ -10,7 +10,7 @@ export function tutorialChecks(t: Ctx, results: Results): void {
 	const { expect, expectTrue, expectMatch } = t;
 	expect('T1', 'stage 1.1 opens from its starter in the Strudel editor', [at(results.opened, 'path'), at(results.opened, 'starterText'), at(results.opened, 'editor')], ['tutorial/1-1.strudel', true, true]);
 	expect('T1', 'the HUD is drawn', results.hudDrawn, true);
-	expect('T1', 'Reference > Tutorial has 20 rows', results.browserRows, 20);
+	expect('T1', 'Reference > Tutorial has 20 stages and the guided tour', results.browserRows, 21);
 	expect('T2', 'Verify of the starter fails and the editor turns red', [at(results.starter, 'passed'), at(results.starter, 'wash')], [false, 'fail']);
 	expectMatch('T2', 'the HUD says what it does not hear', at(results.starter, 'drawnMessage'), /I do not hear bd yet/);
 	expectTrue('T2', 'a line is marked', typeof at(results.starter, 'markedLine') === 'number');

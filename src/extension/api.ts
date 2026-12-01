@@ -36,11 +36,10 @@ import type { PackCache, CacheUsage } from './packs';
 import type { Session } from './session';
 import type { SnippetLibrary } from './snippets';
 import type { WelcomeScreen } from './welcome';
-import type { TutorialGame, VerifyOutcome } from './tutorial';
-import type { TutorialAction } from '../shared/tutorial';
+import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialApi';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
-export interface StrdltnApi {
+export interface StrdltnApi extends TutorialApi {
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
 	/** What the status bar item shows, or undefined while it is hidden. */
 	status(): { text: string; tooltip: string } | undefined;
@@ -215,30 +214,6 @@ export interface StrdltnApi {
 	/** `strdltn.clearFirmwareCache` without its confirmation: `before`, `after` ({files, bytes}), and the parts `kept`. */
 	firmwareCacheClear(): Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }>;
 	/**
-	 * The tutorial game (#6d). `tutorialOpen` opens stage `id` (`1-1`) as `tutorial/<id>.strudel` in the Strudel editor,
-	 * from its starter when the file is missing or `reset`, and waits until its page is ready: the file's `uri` and `text`.
-	 */
-	tutorialOpen(id: string, reset?: boolean): Promise<{ uri: string; text: string } | undefined>;
-	/**
-	 * Verify of the stage file `uri` without playing it: `stage`, `passed`, `result` (`passed`, `results` of `label`,
-	 * `ok`, `message`, `line`, and `failed`), `points` (on the first pass), `score`, `streak`, `error` (the engine's).
-	 */
-	tutorialVerify(uri: vscode.Uri): Promise<VerifyOutcome | undefined>;
-	/** A HUD button (`hint`, `next`, `retry`, `hardcore`, `sfx`; `verify` as above) on the stage file `uri`; returns `tutorialState(uri)`. */
-	tutorialAction(uri: vscode.Uri, action: TutorialAction): Promise<ReturnType<TutorialGame['state']>>;
-	/** Hardcore on or off for every stage; `parSeconds` replaces every stage's par time (0 gives them back). Starts the clock of the open stage `uri`. */
-	tutorialHardcore(on: boolean, parSeconds?: number, uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
-	/**
-	 * `progress` (what globalState keeps: `score`, `streak`, `bestStreak`, `hardcoreStreak`, `hardcore`, `sfx`, `stages`
-	 * by id with `stars`, `best`, `bestSeconds`, `hardcore`, `passes`), and for a stage file `uri`: `stage`, `attempt`
-	 * (`fails`, `hints`, `passed`, `deadline`, `parSeconds`, `timedOut`), `hud` (what the host sent the page) and `view`
-	 * (what the page drew: `wash` 'fail' | 'pass' | 'none', `message`, `line`, `collapsed`, `secondsLeft`, `sfx`).
-	 * `files`: the stage files of this session.
-	 */
-	tutorialState(uri?: vscode.Uri): ReturnType<TutorialGame['state']>;
-	/** Forgets the progress in globalState and every attempt. The files stay. */
-	tutorialReset(): Promise<void>;
-	/**
 	 * The Rack of the Devices view (UX-7, UX-8), for the song in front of the Faders view: `song`, `part` (its name),
 	 * `rack` (`chain`, `name`, `cards` with `id`, `kind`, `title`, `section`, `bypassed`, `calls` and `params` of `name`,
 	 * `kind` 'slider' | 'literal' | 'modulated' | 'text' | 'missing', `value`, `slider`, `min`, `max`; `filter`;
@@ -286,7 +261,7 @@ export interface StrdltnApi {
 }
 
 /** The parts of the extension the API reads. `activate()` builds them and hands them over. */
-export interface ApiDeps {
+export interface ApiDeps extends TutorialApiDeps {
 	arrangement: ArrangementView;
 	automation: Automation;
 	browser: BrowserView;
@@ -308,7 +283,6 @@ export interface ApiDeps {
 	snippets: SnippetLibrary;
 	songs: SongList;
 	status: vscode.StatusBarItem;
-	tutorial: TutorialGame;
 	welcome: WelcomeScreen;
 	identity: string;
 	context: vscode.ExtensionContext;
@@ -582,29 +556,3 @@ function rackApi(d: ApiDeps): Pick<StrdltnApi, 'rack' | 'rackSelect' | 'rackSele
 	rackPage: () => d.rack.current().page,
 	};
 }
-
-function tutorialApi(d: ApiDeps): Pick<StrdltnApi, 'tutorialOpen' | 'tutorialVerify' | 'tutorialAction' | 'tutorialHardcore' | 'tutorialState' | 'tutorialReset'> {
-	return {
-	tutorialOpen: async (id, reset) => {
-		const uri = await d.tutorial.open(id, { reset });
-		if (!uri) return undefined;
-		for (let i = 0; i < 300 && ![...d.sessions].some((s) => s.document.uri.toString() === uri.toString() && s.ready); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-		return { uri: uri.toString(), text: lf((await vscode.workspace.openTextDocument(uri)).getText()) };
-	},
-	tutorialVerify: async (uri) => d.tutorial.verify(await vscode.workspace.openTextDocument(uri)),
-	tutorialAction: async (uri, action) => {
-		const document = await vscode.workspace.openTextDocument(uri);
-		await d.tutorial.action(document, action);
-		return d.tutorial.state(document);
-	},
-	tutorialHardcore: (on, parSeconds, uri) => {
-		const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
-		const stage = document && d.tutorial.stageOf(document);
-		d.tutorial.setHardcore(on, stage, parSeconds ?? 0);
-		return d.tutorial.state(document);
-	},
-	tutorialState: (uri) => d.tutorial.state(uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString())),
-	tutorialReset: () => d.tutorial.resetProgress(),
-	};
-}
-

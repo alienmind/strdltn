@@ -17,6 +17,7 @@ import { playPreview, stopPreview } from './preview.ts';
 import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { placeAt } from '../ui/popover.ts';
+import '../ui/callout.ts';
 
 const vscode = vscodeApi<FromBrowser>();
 const post = (message: FromBrowser) => vscode.postMessage(message);
@@ -1711,6 +1712,5 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			return;
 	}
 });
-
 update();
 post({ type: 'ready' });

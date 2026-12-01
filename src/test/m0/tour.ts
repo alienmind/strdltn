@@ -1,0 +1,129 @@
+// Steps of the integration test: the guided tour. Its song from scratch, a code step met by an edit, a click step met
+// by the message the view sends (through the API, and once by a real click in Devices), Skip, Back, the bubble drawn in
+// the Strudel editor, Devices and the Faders view, and a finished section that opens its chapter of the game.
+import * as vscode from 'vscode';
+import { TOUR_SONG } from '../../shared/tourSteps';
+import { type Ctx, sleep } from './context';
+import { gesture, look } from './gesture';
+
+type Results = Record<string, unknown>;
+type TourState = ReturnType<Ctx['api']['tourState']>;
+
+/** Waits for the tour to show step `id`; the state then. */
+async function stepIs(t: Ctx, id: string, ms = 6000): Promise<TourState> {
+	await t.until(() => t.api.tourState().step === id, ms);
+	return t.api.tourState();
+}
+
+/** Waits until the page of `view` reports what it drew for the step shown. */
+async function drawn(t: Ctx, view: 'editor' | 'devices' | 'mixer', ms = 8000) {
+	await t.until(() => t.api.tourState().shown[view]?.step === t.api.tourState().step, ms);
+	return t.api.tourState().shown[view];
+}
+
+/** TOUR1: a fresh start writes the song and draws the first bubble at the drums in the Strudel editor. */
+async function start(t: Ctx, out: Results): Promise<vscode.Uri | undefined> {
+	const { api, expect, expectTrue, shot } = t;
+	const opened = await api.tourStart(true);
+	out.start = { text: opened?.text, state: api.tourState() };
+	expect('TOUR1', 'the tour writes its song from scratch', opened?.text, TOUR_SONG);
+	expect('TOUR1', 'the tour starts at its first step', api.tourState().step, 'play');
+	const editor = await drawn(t, 'editor');
+	out.editorDrawn = editor;
+	expect('TOUR1', 'the Strudel editor draws the bubble at the line of the drums, not docked', [editor?.found, editor?.docked], [true, false]);
+	const bubble = await look(t, '.tour-callout .tour-say');
+	out.bubble = bubble.read?.elements.map((e) => e.text);
+	expectTrue('TOUR1', 'the bubble says what to do', !!bubble.read?.elements.some((e) => e.text.includes('Ctrl+Enter')));
+	await shot('tour-editor');
+	return opened ? vscode.Uri.parse(opened.uri) : undefined;
+}
+
+/** TOUR2 and TOUR3: the play step by the editor's message, the words step by an edit, the Browser step by its message. */
+async function meet(t: Ctx, song: vscode.Uri, out: Results): Promise<void> {
+	const { api, expect, expectTrue } = t;
+	api.tourHeard('editor', { type: 'state', state: { started: true, audio: 'running', needsClick: false } });
+	out.afterPlay = (await stepIs(t, 'words')).step;
+	expect('TOUR3', 'the play step is met by the message the Strudel editor sends', out.afterPlay, 'words');
+	const document = await vscode.workspace.openTextDocument(song);
+	const text = t.lf(document.getText());
+	const edit = new vscode.WorkspaceEdit();
+	const at = text.indexOf('s("bd")');
+	edit.replace(song, new vscode.Range(document.positionAt(at), document.positionAt(at + 's("bd")'.length)), 's("bd sd")');
+	await vscode.workspace.applyEdit(edit);
+	const after = await stepIs(t, 'browser');
+	out.afterWords = after;
+	expect('TOUR2', 'an edit that matches meets the code step', after.step, 'browser');
+	expectTrue('TOUR2', 'the step counts as met, not skipped', after.progress.met.includes('words'));
+	api.tourHeard('browser', { type: 'play', id: 'sound:bd' });
+	const done = await stepIs(t, 'star');
+	expect('TOUR3', 'a play in the Browser meets the Browser step', done.step, 'star');
+	expect('TOUR7', 'the last step of Sounds finishes the section', done.progress.sections, ['sounds']);
+	expect('TOUR7', 'Sounds opens chapter 1 of the game, and only that', done.unlocked, [1]);
+	expect('TOUR7', 'the game says chapters 2 to 5 are still locked', api.tutorialState().locked, [2, 3, 4, 5]);
+}
+
+/** TOUR4 to TOUR6: Skip writes the code step's fix, the bubble in Devices, a real click on the Sequence, Back. */
+async function skipAndDevices(t: Ctx, song: vscode.Uri, out: Results): Promise<void> {
+	const { api, expect, expectTrue, expectMatch, textLf, shot } = t;
+	const skipped = await api.tourAction('skip');
+	out.skipped = skipped;
+	expectMatch('TOUR4', 'Skip of a code step writes it: bd*2 in the drums', await textLf(song), /\$drums: s\("bd\*2 sd"\)/);
+	expect('TOUR4', 'Skip goes on to the next step', (await stepIs(t, 'sequence')).step, 'sequence');
+	expectTrue('TOUR4', 'a skipped step does not count as met', !api.tourState().progress.met.includes('star'));
+	const devices = await drawn(t, 'devices', 10000);
+	out.devicesDrawn = devices;
+	expect('TOUR6', 'Devices draws the bubble at the Sequence card of the drums', devices?.found, true);
+	await shot('tour-devices');
+	const click = await gesture(t, '.seq-cell:not(.on)', [{ click: true }, { wait: 800 }]);
+	out.click = click.error ?? 'clicked';
+	expect('TOUR3', 'a real click on a cell of the Sequence meets the step', (await stepIs(t, 'euclid')).step, 'euclid');
+	const back = await api.tourAction('back');
+	expect('TOUR5', 'Back shows the step before', back.step, 'sequence');
+	await sleep(1500);
+	expect('TOUR5', 'Back does not pass the step again by itself', api.tourState().step, 'sequence');
+}
+
+/** TOUR6: skipped to the fader step, the Faders view draws the bubble at the fader of the bass. */
+async function faders(t: Ctx, out: Results): Promise<void> {
+	const { api, expect, shot } = t;
+	for (let i = 0; i < 12 && api.tourState().step !== 'fader'; i++) {
+		await api.tourAction('skip');
+		await sleep(400);
+	}
+	expect('TOUR6', 'Skip walks to the fader step', api.tourState().step, 'fader');
+	const mixer = await drawn(t, 'mixer', 10000);
+	out.mixerDrawn = mixer;
+	expect('TOUR6', 'the Faders view draws the bubble at the fader of the bass', mixer?.found, true);
+	await shot('tour-faders');
+	expect('TOUR7', 'the sections skipped through are done: Rhythm and Notes', api.tourState().progress.sections.slice(0, 3), ['sounds', 'rhythm', 'notes']);
+	expect('TOUR7', 'their chapters are open', api.tourState().unlocked, [1, 2, 3]);
+}
+
+export async function runTour(t: Ctx): Promise<void> {
+	const { api, steps, folder } = t;
+	const out: Results = {};
+	steps.tour = out;
+	const song = vscode.Uri.joinPath(folder, 'tutorial', 'tour.strudel');
+	const hadDir = await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder, 'tutorial')).then(
+		() => true,
+		() => false,
+	);
+	try {
+		await vscode.commands.executeCommand('strdltn.stop');
+		await api.tourReset();
+		await vscode.workspace.fs.delete(song).then(undefined, () => undefined);
+		const uri = await start(t, out);
+		if (!uri) return;
+		await meet(t, uri, out);
+		await skipAndDevices(t, uri, out);
+		await faders(t, out);
+		out.end = api.tourState();
+	} finally {
+		await api.tourReset();
+		await vscode.commands.executeCommand('strdltn.stop');
+		const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === song.toString());
+		if (open?.isDirty) await open.save();
+		await t.closeTabs(song).catch(() => undefined);
+		await vscode.workspace.fs.delete(hadDir ? song : vscode.Uri.joinPath(folder, 'tutorial'), { recursive: true }).then(undefined, () => undefined);
+	}
+}

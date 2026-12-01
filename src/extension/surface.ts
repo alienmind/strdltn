@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { tourPages } from './tourPages';
 
 /**
  * Fills a webview with one of our pages: a script and a style from `dist/`, a nonce and a
@@ -17,6 +18,7 @@ export function setPage(context: vscode.ExtensionContext, webview: vscode.Webvie
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="${style}"></head>
 <body><div id="app"></div><script nonce="${nonce}" src="${script}"></script></body></html>`;
+	tourPages.attach(name, webview);
 }
 
 /** A page that does not care where it is shown. `attach` gives it a webview; the returned disposable takes it away. */

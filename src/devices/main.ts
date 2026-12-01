@@ -18,6 +18,7 @@ import { RackStack } from './stack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 import { showMenu } from '../ui/menu.ts';
+import '../ui/callout.ts';
 
 const vscode = vscodeApi<FromDevices>();
 const post = (message: FromDevices) => vscode.postMessage(message);

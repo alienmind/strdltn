@@ -133,6 +133,10 @@
 				"title": "strdltn: Verify the tutorial stage"
 			},
 			{
+				"command": "strdltn.tour.start",
+				"title": "strdltn: Start the guided tour"
+			},
+			{
 				"command": "strdltn.newTrack",
 				"title": "strdltn: New Track",
 				"icon": "$(add)"

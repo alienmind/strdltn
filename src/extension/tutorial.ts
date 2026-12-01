@@ -40,6 +40,8 @@ export interface TutorialHost {
 	itemsChanged(): void;
 	/** Whether a Strudel editor shows the file now. */
 	hasPage(uri: vscode.Uri): boolean;
+	/** The section of the guided tour that opens `chapter` while it is still locked; undefined once it is open. */
+	lockOf(chapter: number): string | undefined;
 }
 
 /** What Verify did, for the API and the HUD. */
@@ -100,20 +102,28 @@ export class TutorialGame implements vscode.Disposable {
 		return stageById(id);
 	}
 
-	/** The first stage not passed yet, for "Play the tutorial" on the Welcome tab. */
-	firstOpen(): TutorialStage {
-		return STAGES.find((s) => !this.progress.stages[s.id]) ?? STAGES[0];
+	/** The first open stage not passed yet, for "Play the tutorial" on the Welcome tab; undefined while every chapter is locked. */
+	firstOpen(): TutorialStage | undefined {
+		const open = STAGES.filter((s) => !this.host.lockOf(s.chapter));
+		return open.find((s) => !this.progress.stages[s.id]) ?? open[0];
 	}
 
 	/**
 	 * Opens a stage in the Strudel editor: its file, made from the starter when it is missing or `reset` is set. The file
-	 * is kept, so the work shows next time. Starts an attempt (and the Hardcore clock when it is on).
+	 * is kept, so the work shows next time. Starts an attempt (and the Hardcore clock when it is on). A chapter the
+	 * guided tour has not opened yet says which section opens it; `anyLock` opens it anyway, for the API.
 	 */
-	async open(id: string, options: { reset?: boolean } = {}): Promise<vscode.Uri | undefined> {
+	async open(id: string, options: { reset?: boolean; anyLock?: boolean } = {}): Promise<vscode.Uri | undefined> {
 		const stage = stageById(id);
 		const uri = stage && this.uriOf(stage);
 		if (!stage || !uri) {
 			void vscode.window.showInformationMessage('strdltn: open a folder first. The tutorial writes its stages into a tutorial/ folder there.');
+			return undefined;
+		}
+		const lock = options.anyLock ? undefined : this.host.lockOf(stage.chapter);
+		if (lock) {
+			const pick = await vscode.window.showInformationMessage(`strdltn: chapter ${stage.chapter} of the game opens when you finish "${lock}" in the guided tour.`, 'Start the guided tour');
+			if (pick) await vscode.commands.executeCommand('strdltn.tour.start');
 			return undefined;
 		}
 		const exists = await vscode.workspace.fs.stat(uri).then(
@@ -358,7 +368,9 @@ export class TutorialGame implements vscode.Disposable {
 		return STAGES.map((stage) => {
 			const chapter = CHAPTERS.find((c) => c.chapter === stage.chapter)!;
 			const done = this.progress.stages[stage.id];
+			const lock = this.host.lockOf(stage.chapter);
 			const fields = [
+				...(lock ? [{ name: 'Locked', value: `Opens when you finish "${lock}" in the guided tour` }] : []),
 				{ name: 'Stars', value: done ? `${starText(done.stars)} (${done.stars} of 3)` : 'Not played yet' },
 				...(done ? [{ name: 'Best', value: `${done.best} points${done.bestSeconds !== undefined ? `, ${done.bestSeconds} s` : ''}${done.hardcore ? ', Hardcore' : ''}` }] : []),
 				{ name: 'Hardcore par', value: `${stage.parSeconds} s` },
@@ -368,7 +380,7 @@ export class TutorialGame implements vscode.Disposable {
 				id: `tutorial:${stage.id}`,
 				kind: 'tutorial',
 				label: `${stage.chapter}.${stage.index} ${stage.title}`,
-				detail: done ? starText(done.stars) : undefined,
+				detail: lock ? 'locked' : done ? starText(done.stars) : undefined,
 				category: 'tutorial',
 				place: 'builtin',
 				group: `${chapter.chapter} ${chapter.title}`,
@@ -389,10 +401,13 @@ export class TutorialGame implements vscode.Disposable {
 		hud?: TutorialHud;
 		view?: TutorialView;
 		files: string[];
+		/** Chapters the guided tour has not opened yet. */
+		locked: number[];
 	} {
 		const stage = document && this.stageOf(document);
 		return {
 			progress: this.progress,
+			locked: CHAPTERS.filter((c) => this.host.lockOf(c.chapter)).map((c) => c.chapter),
 			...(stage ? { stage: stage.id, attempt: this.attempts.get(stage.id), hud: this.hud(stage), view: this.views.get(document!.uri.toString()) } : {}),
 			files: [...this.attempts.keys()].flatMap((id) => {
 				const s = stageById(id);

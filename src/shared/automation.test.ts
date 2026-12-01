@@ -209,3 +209,11 @@ test('edits: add in order, move between neighbours, remove; snap; slider steps',
 	assert.equal(sliderValue(437, { min: 200, max: 4000, step: 50 }), 450);
 	assert.equal(sliderValue(0.123456, { min: 0, max: 1 }), 0.1235);
 });
+
+test('a take keeps the bends of the curve outside its bars', () => {
+	const existing: Point[] = [[0, 0, 2], [4, 1], [12, 1, 0.5], [16, 0]];
+	const run = { from: 8, to: 10, points: [[8, 0.5], [9, 0.6], [10, 0.4]] as Point[] };
+	const merged = punchIn(existing, run, { minGap: 0, tolerance: 0 });
+	assert.deepEqual(merged[0], [0, 0, 2]);
+	assert.deepEqual(merged.find((p) => p[0] === 12), [12, 1, 0.5]);
+});

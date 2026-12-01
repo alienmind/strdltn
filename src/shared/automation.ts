@@ -144,7 +144,12 @@ export function cleanPoints(points: readonly Point[]): Point[] {
 	const out: Point[] = [];
 	for (const point of sorted) {
 		const last = out[out.length - 1];
-		if (last && last[0] === point[0] && last[1] === point[1]) continue;
+		if (last && last[0] === point[0] && last[1] === point[1]) {
+			// The end of one segment and the start of the next are the same point. The bend belongs to the segment
+			// that starts there, so it must not go with the repeat.
+			if (point[2] !== undefined) out[out.length - 1] = point;
+			continue;
+		}
 		// Three or more on one cycle: the middle ones are never heard. The first and the last make the step.
 		const before = out[out.length - 2];
 		if (last && before && before[0] === point[0] && last[0] === point[0]) out[out.length - 1] = point;
@@ -175,7 +180,9 @@ export function punchIn(existing: readonly Point[], run: TakeRun, options: { min
 		options.tolerance,
 	);
 	if (!take.length) return cleanPoints(existing);
-	const out: Point[] = existing.filter((p) => p[0] < from).map((p) => [p[0], p[1]]);
+	// A bend cut at `from` is the same bend on the shorter segment. The part of a bent segment after `to` has no
+	// single exponent, so it resumes as a straight line.
+	const out: Point[] = existing.filter((p) => p[0] < from).map(copyPoint);
 	// The old curve up to `from`, then the take: a step there when the hand moved at once.
 	if (existing.length) out.push([from, valueAt(existing, from)!]);
 	out.push(...take);
@@ -184,7 +191,7 @@ export function punchIn(existing: readonly Point[], run: TakeRun, options: { min
 	if (existing.length) {
 		const resume = valueAt(existing, to)!;
 		if (resume !== last[1] || existing.some((p) => p[0] > to)) out.push([to, resume]);
-		out.push(...existing.filter((p) => p[0] > to).map((p): Point => [p[0], p[1]]));
+		out.push(...existing.filter((p) => p[0] > to).map(copyPoint));
 	}
 	return cleanPoints(out);
 }

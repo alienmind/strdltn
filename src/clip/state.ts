@@ -33,6 +33,13 @@ export function clipPosition(state: ClipState): number | undefined {
 	return (((now - model.from) % length) + length) % length;
 }
 
+/** Cycles since the clip's first shown cycle, not wrapped: a drum row with its own length finds its step in its loop. */
+export function clipCycles(state: ClipState): number | undefined {
+	const { model, clock } = state;
+	if (!state.playing || !clock || !model) return undefined;
+	return clock.cycle + ((Date.now() - clock.at) / 1000) * clock.cps - model.from;
+}
+
 /** What a piece of the editor gets from the editor. */
 export interface ClipHost {
 	readonly state: ClipState;

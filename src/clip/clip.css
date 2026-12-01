@@ -175,3 +175,16 @@
 }
 
 @keyframes rec-pulse { 50% { opacity: .25; } }
+
+/* A row with its own length: the cells past its end are dim, and a drag across the cells moves the end. The selected
+   row's length, rate, direction and swing sit under the Euclid ring. */
+.clip-editor {
+	.cells { touch-action: none; }
+	.cell.beyond { opacity: .3; box-shadow: none; border-style: dashed; }
+	.cell.beyond.on { background: var(--strdltn-surface-recessed); }
+	.row .head .meter { margin-left: auto; font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; }
+	.row-box { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--strdltn-neutral-soft); }
+	.row-tools { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+	.row-tools-line { display: flex; align-items: center; gap: 2px; }
+	.row-tools-line .label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); margin-right: 4px; }
+}

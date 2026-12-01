@@ -2302,8 +2302,14 @@ so a gesture is one undo step, then evaluates the song if it plays. `total` is t
 | Drag a clip, Ctrl at the drop | Moves it (`move`), or a copy goes there (`move` with `copy`); a dashed outline shows where it lands |
 | Drag a clip's edge | Longer or shorter from that side (`resize`) |
 | Delete, Backspace | The picked clip goes (`delete`) |
-| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker (`paste`, read again from the code); the marker moves to the pasted clip's end |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste at the insert marker. A copy (`copy`) keeps the clip's key and text in the host (`copyClip`), so a paste (`paste`) works after a cut or a move of the original, and in another song as a new clip; the marker moves to the pasted clip's end |
 | Ctrl+D | The picked clip again right after it (`duplicate`) |
+
+Every gesture is checked first (`gestureProblem` in `src/shared/clipEdit.ts`): whole bars, a clip that starts
+inside the song, and a target that fits whole inside it; anything else is refused with the reason in the status bar,
+so a run is never cut, dropped or written with a fraction of a bar. The page draws the sections of the current text,
+not of the last sampling. A rename (F2) of a clip of an object that two parts share rewrites every selector that picks
+from it (`selectorsPicking` in `src/shared/partClips.ts`).
 | Double click a clip | Its part's piano roll or step sequencer on that clip; in the song's viewport the popup of its code, whose Edit notes opens the editor on that clip. A clip of a generated part (below) goes to the code instead |
 
 A lane of a part in clip form draws its runs as the code says them (`runLane` in `src/shared/arrangement.ts`), named by
@@ -2430,7 +2436,9 @@ an evaluation, and an evaluation starts the song, so a stopped song that was nev
 read-only part gets no line about the calls after its string.
 
 Length: a melody shows its string's period (the cycles before it repeats, up to 16), and the toolbar offers 1, 2, 4
-and 8 bars and that period. Drums show one cycle. The snap of the piano roll starts at the line's own subdivision
+and 8 bars and that period. Fewer bars than the period is a view: an edit writes the shown bars into their place in
+the loop and keeps the others (`wholeLoop` in `src/shared/pianoroll.ts`). Drums show one cycle, and a grid edit is
+refused when the string has become `< >` meanwhile. The snap of the piano roll starts at the line's own subdivision
 (the smallest of 1/4, 1/8, 1/16, 1/32 that holds every note), or 1/16 for an empty clip.
 
 ### Clip tabs and the drum scene

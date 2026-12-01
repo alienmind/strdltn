@@ -23,7 +23,7 @@ grew beyond a VS Code extension.
 | Where | What |
 |---|---|
 | `github.com/alienmind/strdltn` | This repo |
-| `../alienmind-www` | The maintainer's home page. It shows `doc/ABOUT.md` of this repo |
+| `../www.alienmind.eu` | The maintainer's home page. It shows `doc/ABOUT.md` of this repo at www.alienmind.eu/strdltn/ |
 | `README.md` | What a user gets, with the full feature list |
 | `doc/ARCHITECTURE.md` | How every shipped part works, and every fact we measured about VS Code |
 | `doc/TODO.md` | Concise live pointer list of remaining work, open spikes, and decisions waiting for the maintainer |

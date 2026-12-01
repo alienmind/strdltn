@@ -3500,28 +3500,15 @@ the configurations that new Codespace used.
 
 ## Public page
 
-[str]dltn Live[code] has no page on the home page yet. What follows is how the page of
-vstrudel is built, and the same steps would apply with new names.
+`doc/ABOUT.md` is shown at <https://www.alienmind.eu/strdltn/>, the `homepage` of `package.json`. The home page is
+the repo `github.com/alienmind/www.alienmind.eu` (`../www.alienmind.eu` beside this one). Its `projects.txt` lists
+`strdltn`; `scripts/fetch-projects.sh` copies `doc/` and `images/` of each project listed (the sibling folder when
+there is one, else GitHub's `main`) and `scripts/build-docs.ts` turns `doc/ABOUT.md` into `/strdltn/index.html`, with
+the images beside it. The card on the front page is in its `src/App.tsx`, with `public/strdltn.jpg`.
 
-The `doc/ABOUT.md` of vstrudel is shown at <https://www-alienmind.vercel.app/vstrudel/index.html>. The
-home page repo, `alienmind-www`, has this repo as the git submodule `projects/vstrudel`.
-Its `scripts/build-docs.ts` turns `doc/ABOUT.md` into `public/vstrudel/index.html` and
-copies the images that sit in `doc/`. The card on the front page is an entry in
-`src/App.tsx` there, with `public/vstrudel.png` as its picture.
-
-The generated page is committed in `alienmind-www`, so a change here does not show by
-itself. To publish a new `doc/ABOUT.md`:
-
-```
-cd ../alienmind-www
-git submodule update --remote projects/vstrudel
-pnpm build:docs
-git add projects/vstrudel public/vstrudel
-git commit -m "chore: refresh the vstrudel page"
-git push
-```
-
-Vercel deploys on the push. It was live 40 seconds after the first one.
+Nothing is committed there for a change here: its workflow deploys every night at 03:30 UTC from each project's
+`main`, and on every push to its own `main`. So a new `doc/ABOUT.md` shows the night after it reaches `main` here,
+or at once with "Run workflow" in that repo's Actions tab.
 
 ## Two copies of the extension
 

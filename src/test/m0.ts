@@ -31,6 +31,7 @@ import { runRackMore } from './m0/rackMore';
 import { runRackPictures } from './m0/rackPictures';
 import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
+import { runTour } from './m0/tour';
 import { runTyping } from './m0/typing';
 
 const STEPS: [string, (t: Ctx) => Promise<void>][] = [
@@ -51,6 +52,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['macros', runMacros],
 	['batchB', runBatchB],
 	['tutorial', runTutorial],
+	['tour', runTour],
 	['rack', runRack],
 	['rackMore', runRackMore],
 	['rackPictures', runRackPictures],

@@ -72,32 +72,38 @@ jobs:
         with:
           path: release-artifacts
           merge-multiple: true
+      # A tag is a release (v0.7.0) or a beta of one (v0.7.0-beta1): its version, then a dash and a name. A beta becomes
+      # a GitHub pre-release with the .vsix for a manual install, and never goes to the Marketplace or Open VSX. Its
+      # package.json keeps the release's version (0.7.0), so the .vsix is strdltn-0.7.0.vsix.
       - name: Check that the tag matches package.json
+        id: tag
         run: |
           version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME does not match package.json $version"
-            exit 1
-          fi
+          case "$GITHUB_REF_NAME" in
+            "$version") echo "beta=false" >> "$GITHUB_OUTPUT" ;;
+            "$version"-*) echo "beta=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "tag $GITHUB_REF_NAME does not match package.json $version"; exit 1 ;;
+          esac
+          echo "version=${version#v}" >> "$GITHUB_OUTPUT"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          prerelease=""
+          if [ "${{ steps.tag.outputs.beta }}" = "true" ]; then prerelease="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf --title "$GITHUB_REF_NAME" --generate-notes $prerelease
       # Trusted publishing, no token: the publisher `alienmind` has a policy for this repository
       # and this file (ci.yml), and vsce trades the job's OIDC token for a Marketplace token
       # (--oidc, vsce 3.9.3 and later). A personal access token did not work for the
       # maintainer (2026-11-29). vsce is the version of pnpm-lock.yaml.
       - name: Publish to the VS Code Marketplace
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "release-artifacts/strdltn-${version}.vsix"
+        if: steps.tag.outputs.beta != 'true'
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "release-artifacts/strdltn-${{ steps.tag.outputs.version }}.vsix"
       # The same .vsix on Open VSX, for Code - OSS, VSCodium and other editors without the Marketplace. Open VSX has
       # no trusted publishing, so it takes a token of the namespace `alienmind` (the repository secret OVSX_PAT).
       # Without the secret the step is skipped, so a release does not fail before the token exists.
       - name: Publish to Open VSX
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        if: env.OVSX_PAT != ''
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          npx --yes ovsx@1.4.0 publish "release-artifacts/strdltn-${version}.vsix" --pat "$OVSX_PAT"
+        if: steps.tag.outputs.beta != 'true' && env.OVSX_PAT != ''
+        run: npx --yes ovsx@1.4.0 publish "release-artifacts/strdltn-${{ steps.tag.outputs.version }}.vsix" --pat "$OVSX_PAT"

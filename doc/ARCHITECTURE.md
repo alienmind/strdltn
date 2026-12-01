@@ -2036,11 +2036,15 @@ from the card (they are shown as code).
 
 Built on 2026-11-30 (redesign step 9). The song's editor tab has four modes, as Ableton Live's main viewport has two:
 Strudel (the Strudel editor), Text (VS Code's text editor), Arrangement and Session. Buttons in the tab's title bar, in
-this order: Back, Forward, Strudel, Text, Arrangement (Live's horizontal lines), Session (Live's vertical bars), then
-Collapse and Expand in the two code modes, then Play. Our own SVG icons in `media/modes/` (light, dark, and a lit one
-in amber); the button of the mode in front is a second command (`strdltn.view.<mode>On`) with the lit icon, picked by
-the context key `strdltn.viewMode`, since a title button has no pressed state. The old two-arrows button of
-`strdltn.toggleMode` left the bar; Ctrl+Alt+M still switches Strudel and Text.
+this order: Arrangement (Live's horizontal lines), Session (Live's vertical bars), Code (`strdltn.view.code`: back to
+the code from either; which code editor is VS Code's own editor picker in the breadcrumbs row, "Strudel editor"), the
+Sections list, then Collapse and Expand in the two code modes. VS Code shows at most 9 icons in an editor's title row
+and the rest go to "..." (measured: `overflowBehavior: { maxItems: 9 }` of the editor actions toolbar in VS Code 1.10x),
+and other extensions take some, so ours are six. Back and Forward (Alt+Left, Alt+Right), Strudel and Text (Ctrl+Alt+M),
+Play and Stop (Music Controls, the keys) are not in the row: the breadcrumbs row takes no extension buttons (the only
+other place, `editor/content`, is a proposed API, not for the Marketplace). Our own SVG icons in `media/modes/` (light,
+dark, and a lit one in amber); the button of the mode in front is a second command (`strdltn.view.<mode>On`) with the
+lit icon, picked by the context key `strdltn.viewMode`, since a title button has no pressed state.
 
 | Part | File | What |
 |---|---|---|

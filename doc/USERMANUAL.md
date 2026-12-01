@@ -145,8 +145,10 @@ two editors.
 
 ## 3. The code: two editors
 
-A `.strudel` file opens in the **Strudel editor**, the editor of strudel.cc. One button in the
-title bar (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back.
+A `.strudel` file opens in the **Strudel editor**, the editor of strudel.cc. VS Code's own **Strudel editor**
+picker over the code (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back. The tab's
+title bar has Arrangement, Session, Code (back to the code), the Sections list, Collapse all and Expand all; Back and
+Forward are **Alt+Left** and **Alt+Right**, Play and Stop are in Music Controls.
 Both edit the same file; pick the one that suits the moment.
 
 ### The Strudel editor

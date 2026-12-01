@@ -76,24 +76,32 @@ export function lineActionMap(code: string): Map<number, LineAction> {
 			entry.solo = chain.solo;
 			if (kinds[index]) entry.clip = kinds[index];
 		});
-	} else {
-		let chainIndex = 0;
-		lines.forEach((text, line) => {
-			const match = FALLBACK_CHAIN_RE.exec(text);
-			if (!match) return;
-			const label = match[1];
-			// Skip JS object properties indented deeply inside blocks; top-level chains have no leading indent.
-			if (/^\s+/.test(text)) return;
-			const muted = label.startsWith('_') || label.endsWith('_');
-			const base = label.replace(/^_+|_+$/g, '');
-			const solo = base.length > 1 && base.startsWith('S');
-			const entry = put(line);
-			entry.chain = chainIndex++;
-			entry.muted = muted;
-			entry.solo = solo;
-		});
-	}
+	} else markFallbackChains(lines, put);
+	markSliders(code, lines, starts, put);
+	return map;
+}
 
+/** While the code does not parse: M and S on the lines that look like a chain, so the gutter does not flicker away. */
+function markFallbackChains(lines: string[], put: (line: number) => LineAction): void {
+	let chainIndex = 0;
+	lines.forEach((text, line) => {
+		const match = FALLBACK_CHAIN_RE.exec(text);
+		if (!match) return;
+		const label = match[1];
+		// Skip JS object properties indented deeply inside blocks; top-level chains have no leading indent.
+		if (/^\s+/.test(text)) return;
+		const muted = label.startsWith('_') || label.endsWith('_');
+		const base = label.replace(/^_+|_+$/g, '');
+		const solo = base.length > 1 && base.startsWith('S');
+		const entry = put(line);
+		entry.chain = chainIndex++;
+		entry.muted = muted;
+		entry.solo = solo;
+	});
+}
+
+/** The knob button of each line with a slider, and its CC when it is mapped. */
+function markSliders(code: string, lines: string[], starts: number[], put: (line: number) => LineAction): void {
 	lines.forEach((text, line) => {
 		const match = SLIDER_RE.exec(text);
 		if (!match) return;
@@ -104,8 +112,6 @@ export function lineActionMap(code: string): Map<number, LineAction> {
 		entry.sliderFrom = from;
 		entry.cc = ccMatch ? Number(ccMatch[1]) : undefined;
 	});
-
-	return map;
 }
 
 /**

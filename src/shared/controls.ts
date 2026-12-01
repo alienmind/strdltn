@@ -120,6 +120,46 @@ export function tapTempoBpm(taps: number[]): number | undefined {
 	return Math.max(30, Math.min(300, bpm));
 }
 
+/** The sections of one `arrange(...)` call: its `[cycles, part]` tuples, or the bar counts of a list spread into it. */
+function arrangeSections(code: string, node: AnyNode, numberLists: Map<string, { values: number[]; at: number }>): ArrangementSection[] {
+	const found: ArrangementSection[] = [];
+	let cursor = 0;
+	const spread = spreadBars(node, numberLists);
+	if (spread) {
+		const names = sectionNames(code, spread.at);
+		spread.values.forEach((cycles, i) => {
+			if (!Number.isFinite(cycles) || cycles <= 0) return;
+			found.push({ label: names[i] ?? `S${found.length + 1}`, start: cursor, cycles });
+			cursor += cycles;
+		});
+	}
+	for (const arg of spread ? [] : (node.arguments ?? [])) {
+		if (arg?.type !== 'ArrayExpression' || !arg.elements?.length) continue;
+		const first = arg.elements[0];
+		const cycles = first?.type === 'Literal' && typeof first.value === 'number' ? first.value : undefined;
+		if (!cycles || !Number.isFinite(cycles) || cycles <= 0) continue;
+		found.push({ label: tupleLabel(code, arg, `S${found.length + 1}`), start: cursor, cycles });
+		cursor += cycles;
+	}
+	return found;
+}
+
+/**
+ * The name of a `[cycles, part]` tuple. A comment right after the tuple names it (`[8, intro], // Intro`), only with
+ * nothing but a comma and spaces between: `arrange([8, a], [16, b]) // song` names no section, and a `//` inside a
+ * later string is no comment. Else the part's name or string, else `fallback`.
+ */
+function tupleLabel(code: string, arg: AnyNode, fallback: string): string {
+	const second = arg.elements[1];
+	const lineEnd = code.indexOf('\n', arg.end);
+	const tail = code.slice(arg.end, lineEnd < 0 ? code.length : lineEnd);
+	const comment = /^[\s,]*\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
+	if (comment) return comment.slice(0, 18);
+	if (second?.type === 'Identifier') return second.name;
+	if (second?.type === 'Literal' && typeof second.value === 'string') return second.value.slice(0, 16);
+	return fallback;
+}
+
 /**
  * Extracts total length and clickable sections from `arrange([cycles, part], ...)` and/or
  * `// @length <cycles>` in a Strudel song.
@@ -150,36 +190,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 			// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
 			const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
 			if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
-				const found: ArrangementSection[] = [];
-				let cursor = 0;
-				const spread = spreadBars(node, numberLists);
-				if (spread) {
-					const names = sectionNames(code, spread.at);
-					spread.values.forEach((cycles, i) => {
-						if (!Number.isFinite(cycles) || cycles <= 0) return;
-						found.push({ label: names[i] ?? `S${found.length + 1}`, start: cursor, cycles });
-						cursor += cycles;
-					});
-				}
-				for (const arg of spread ? [] : (node.arguments ?? [])) {
-					if (arg?.type !== 'ArrayExpression' || !arg.elements?.length) continue;
-					const first = arg.elements[0];
-					const cycles = first?.type === 'Literal' && typeof first.value === 'number' ? first.value : undefined;
-					if (!cycles || !Number.isFinite(cycles) || cycles <= 0) continue;
-					const second = arg.elements[1];
-					let label = `S${found.length + 1}`;
-					// A comment right after the tuple names it (`[8, intro], // Intro`), only with nothing
-					// but a comma and spaces between: `arrange([8, a], [16, b]) // song` names no section,
-					// and a `//` inside a later string is no comment.
-					const lineEnd = code.indexOf('\n', arg.end);
-					const tail = code.slice(arg.end, lineEnd < 0 ? code.length : lineEnd);
-					const comment = /^[\s,]*\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
-					if (comment) label = comment.slice(0, 18);
-					else if (second?.type === 'Identifier') label = second.name;
-					else if (second?.type === 'Literal' && typeof second.value === 'string') label = second.value.slice(0, 16);
-					found.push({ label, start: cursor, cycles });
-					cursor += cycles;
-				}
+				const found = arrangeSections(code, node, numberLists);
 				if (found.length > best.length) best = found;
 			}
 			for (const key in node) {

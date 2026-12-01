@@ -126,49 +126,54 @@ export function readSmf(bytes: Uint8Array): { format: number; ppq: number; track
 		const length = n32(at + 4);
 		const end = at + 8 + length;
 		if (end > bytes.length) throw new Error(`track ${t + 1}: longer than the file`);
-		let p = at + 8;
-		let tick = 0;
-		let status = 0;
-		const track: ReadTrack = { events: [], noteOns: 0 };
-		let ended = false;
-		while (p < end) {
-			const delta = readVlq(bytes, p);
-			tick += delta.value;
-			p = delta.next;
-			let first = bytes[p];
-			if (first === 0xff) {
-				const type = bytes[p + 1];
-				const len = readVlq(bytes, p + 2);
-				const data = [...bytes.slice(len.next, len.next + len.value)];
-				track.events.push({ tick, bytes: [0xff, type, ...data] });
-				if (type === 0x03) track.name = new TextDecoder().decode(Uint8Array.from(data));
-				p = len.next + len.value;
-				if (type === 0x2f) {
-					ended = true;
-					break;
-				}
-				continue;
-			}
-			if (first === 0xf0 || first === 0xf7) {
-				const len = readVlq(bytes, p + 1);
-				track.events.push({ tick, bytes: [first, ...bytes.slice(len.next, len.next + len.value)] });
-				p = len.next + len.value;
-				continue;
-			}
-			if (first & 0x80) {
-				status = first;
-				p++;
-			} else if (!status) throw new Error(`track ${t + 1}: a data byte without a status`);
-			first = status;
-			const size = (first & 0xf0) === 0xc0 || (first & 0xf0) === 0xd0 ? 1 : 2;
-			const data = [...bytes.slice(p, p + size)];
-			p += size;
-			track.events.push({ tick, bytes: [first, ...data] });
-			if ((first & 0xf0) === 0x90 && data[1] > 0) track.noteOns++;
-		}
-		if (!ended) throw new Error(`track ${t + 1}: no end-of-track event`);
-		tracks.push(track);
+		tracks.push(readTrack(bytes, at + 8, end, t + 1));
 		at = end;
 	}
 	return { format, ppq, tracks };
+}
+
+/** One track, from after its MTrk header to `end`. `number` counts from 1, for the errors. */
+function readTrack(bytes: Uint8Array, start: number, end: number, number: number): ReadTrack {
+	let p = start;
+	let tick = 0;
+	let status = 0;
+	const track: ReadTrack = { events: [], noteOns: 0 };
+	let ended = false;
+	while (p < end) {
+		const delta = readVlq(bytes, p);
+		tick += delta.value;
+		p = delta.next;
+		let first = bytes[p];
+		if (first === 0xff) {
+			const type = bytes[p + 1];
+			const len = readVlq(bytes, p + 2);
+			const data = [...bytes.slice(len.next, len.next + len.value)];
+			track.events.push({ tick, bytes: [0xff, type, ...data] });
+			if (type === 0x03) track.name = new TextDecoder().decode(Uint8Array.from(data));
+			p = len.next + len.value;
+			if (type === 0x2f) {
+				ended = true;
+				break;
+			}
+			continue;
+		}
+		if (first === 0xf0 || first === 0xf7) {
+			const len = readVlq(bytes, p + 1);
+			track.events.push({ tick, bytes: [first, ...bytes.slice(len.next, len.next + len.value)] });
+			p = len.next + len.value;
+			continue;
+		}
+		if (first & 0x80) {
+			status = first;
+			p++;
+		} else if (!status) throw new Error(`track ${number}: a data byte without a status`);
+		first = status;
+		const size = (first & 0xf0) === 0xc0 || (first & 0xf0) === 0xd0 ? 1 : 2;
+		const data = [...bytes.slice(p, p + size)];
+		p += size;
+		track.events.push({ tick, bytes: [first, ...data] });
+		if ((first & 0xf0) === 0x90 && data[1] > 0) track.noteOns++;
+	}
+	if (!ended) throw new Error(`track ${number}: no end-of-track event`);
+	return track;
 }

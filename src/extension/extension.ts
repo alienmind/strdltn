@@ -219,10 +219,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		limiter,
 		machine,
 		hasError: (document) => [...sessions].some((s) => s.document === document && !!s.error),
-		seek: (document, cycle) => {
-			const session = [...sessions].find((s) => s.document === document && s.ready);
-			session?.seek(cycle);
-		},
 		dropItem: (document, info) => dropOntoDocument(document, lf(document.getText()).length, info),
 		pointerEntered: (document) => browser.pointerEntered(() => void dropOntoDocument(document, lf(document.getText()).length, {})),
 		automation: (document, action) => {

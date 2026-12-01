@@ -38,8 +38,6 @@ export interface MixerActions {
 	machine?: MachineControls;
 	/** Whether the active document currently has an evaluation error. */
 	hasError?(document: vscode.TextDocument): boolean;
-	/** Seeks the active document's playing engine to `cycle`. */
-	seek?(document: vscode.TextDocument, cycle: number): void;
 	/** A Browser item was dropped onto the Mixer to append as a new chain. */
 	dropItem?(document: vscode.TextDocument, info: { id?: string; index?: number; text?: string }): Promise<void>;
 	/** The pointer came into the Mixer's strips: the drop relay of the Browser decides whether it was a drop. */
@@ -177,10 +175,6 @@ export class MixerView implements Surface {
 	control(message: Exclude<FromControls, MachineControl>): void {
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
-		if (message.type === 'seek') {
-			if (this.document) this.actions.seek?.(this.document, message.cycle);
-			return;
-		}
 		if (message.action === 'undo' || message.action === 'redo') return void this.stepHistory(message.action);
 		// Stop also with no song here: a Browser preview or a song in another tab may be what plays.
 		if (this.document || message.action === 'stop') this.actions.transport(this.document, message.action);

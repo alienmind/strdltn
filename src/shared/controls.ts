@@ -71,8 +71,6 @@ export type FromControls =
 	/** The BPM box: a number writes `setcpm(<bpm>/4)`, none (a double click) takes it out. */
 	| { type: 'tempo'; bpm?: number }
 	| MachineControl
-	/** Seek the playing song's scheduler to `cycle`. */
-	| { type: 'seek'; cycle: number }
 	/** Record Automation on or off; Re-enable Automation of the song in front. */
 	| { type: 'automation'; action: 'record' | 'reenable' }
 	/** The scale control: `set` writes `const SCALE = "<value>"`; `follow` writes `.scale(SCALE)` for each equal literal. */

@@ -91,3 +91,13 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "release-artifacts/strdltn-${version}.vsix"
+      # The same .vsix on Open VSX, for Code - OSS, VSCodium and other editors without the Marketplace. Open VSX has
+      # no trusted publishing, so it takes a token of the namespace `alienmind` (the repository secret OVSX_PAT).
+      # Without the secret the step is skipped, so a release does not fail before the token exists.
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        if: env.OVSX_PAT != ''
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          npx --yes ovsx@1.4.0 publish "release-artifacts/strdltn-${version}.vsix" --pat "$OVSX_PAT"

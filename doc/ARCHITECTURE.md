@@ -3274,7 +3274,9 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
   with the `.vsix` files and `strdltn-manual.pdf`, and publishes the `.vsix` to
   the VS Code Marketplace (publisher `alienmind`) with trusted publishing: no secret, the job's
   OIDC token (`id-token: write`) traded by `vsce publish --oidc`, allowed by a policy on the
-  publisher for `alienmind/strdltn` and `ci.yml`.
+  publisher for `alienmind/strdltn` and `ci.yml`. Then the same `.vsix` goes to Open VSX (namespace `alienmind`) with
+  `ovsx publish` and the repository secret `OVSX_PAT`, for Code - OSS, VSCodium and other editors without the
+  Marketplace. Open VSX has no trusted publishing, so it needs that token; without the secret the step is skipped.
 
 The integration test does not run in CI yet.
 

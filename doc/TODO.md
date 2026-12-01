@@ -14,6 +14,9 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
+- **For the maintainer to do, Open VSX:** make the namespace `alienmind` on open-vsx.org (sign in with GitHub, sign
+  the publisher agreement, `npx ovsx create-namespace alienmind -p <token>`) and store the token as the repository
+  secret `OVSX_PAT`. `ci.yml` then publishes each tagged release there too; until then that step is skipped.
 
 ## 0.7.0 - in work
 
@@ -71,9 +74,6 @@ Still to build for 0.7.0, in this order (moved from 0.7.1 on 2026-12-01):
 4. **Expand all and Collapse all per Rack** (asked 2026-12-01): two buttons in the header of each part's Rack lane in
    Devices that open or fold every card of that lane at once, as the title bar's Collapse and Expand do for parts in the
    code. Fold state is view state, not song data.
-5. **Publish on Open VSX too** (decided 2026-11-30), so Code - OSS, VSCodium and other editors without the Marketplace
-   can install it: a namespace `alienmind` on open-vsx.org, an Open VSX token from the maintainer as a repository
-   secret, and `ovsx publish` beside `vsce publish` in `ci.yml`.
 6. **A box in Devices for a firmware part that is not running** (decided 2026-11-30): a part that plays a firmware but
    has no running copy yet (muted, soloed out, before its first note, or not reached by the arrangement) shows a box
    with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
@@ -256,7 +256,7 @@ code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-1
 `ci.yml` publishes with `vsce publish --oidc` (trusted publishing; a personal access token did not work for the
 maintainer). Left: the policy on the publisher page ("Now"), then a tagged release publishes. After the first
 release on the Marketplace, the three devcontainer files install by id (`customizations.vscode.extensions`) and drop
-the `.vsix` download. Open VSX comes in 0.7.1.
+the `.vsix` download. Open VSX: `ci.yml` publishes there once the secret `OVSX_PAT` exists ("Now").
 
 ## Ableton Push
 

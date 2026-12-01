@@ -1,5 +1,6 @@
 // Steps of the integration test: the Rack, the filter curve and stacks.
 import * as vscode from 'vscode';
+import { filterWrites, rackChecks, secondRackToggle } from './rackMore';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** The Rack of a lead part and a stack, written through its knobs and cards. */
@@ -82,6 +83,8 @@ export async function runRack(t: Ctx): Promise<void> {
 			results.cardsAfter = api.rack().rack?.cards.map((c) => c.id);
 			results.curveAfter = api.rackCurve().atCutoff;
 			await shot('rack-curve');
+			results.secondRack = await secondRackToggle(t, file);
+			results.filter = await filterWrites(t, file);
 
 			// The stack part in the Faders view: its group, unfolded, its members, a member muted and back.
 			await vscode.commands.executeCommand('strdltn.mixer.focus').then(undefined, () => undefined);
@@ -94,6 +97,7 @@ export async function runRack(t: Ctx): Promise<void> {
 			await sleep(1500);
 			results.memberUnmuted = { line: await lineOf('$grp'), healthy: healthy() };
 			results.healthy = healthy();
+			rackChecks(t, results);
 		} catch (error) {
 			results.error = String(error);
 		} finally {

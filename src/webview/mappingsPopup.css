@@ -1,0 +1,35 @@
+/* The MIDI mappings popup over the song's main view. Colors are VS Code's and our tokens. */
+@import '../shared/tokens.css';
+
+.mappings-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 48px; background: rgba(0, 0, 0, .35); }
+.mappings-box {
+	max-width: min(760px, calc(100vw - 32px));
+	max-height: calc(100vh - 96px);
+	overflow: auto;
+	padding: 10px 12px;
+	border-radius: 6px;
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-medium));
+	background: var(--vscode-editorWidget-background, var(--strdltn-surface-raised));
+	color: var(--vscode-foreground);
+	box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+	font: 12px var(--vscode-font-family, sans-serif);
+}
+.mappings-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.mappings-title { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
+.mappings-note { color: var(--vscode-descriptionForeground); }
+.mappings-table { border-collapse: collapse; width: 100%; }
+.mappings-table th { text-align: left; font-weight: 600; padding: 4px 10px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium)); }
+.mappings-table td { padding: 3px 10px; border-bottom: 1px solid var(--strdltn-neutral-soft); }
+.mappings-table td.cc, .mappings-table td.line, .mappings-table td.code { font-family: var(--vscode-editor-font-family, monospace); white-space: nowrap; }
+.mappings-table td.code { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.mappings-table tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
+.mappings-close, .mappings-remove {
+	padding: 1px 8px;
+	border-radius: 3px;
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.mappings-close:hover, .mappings-remove:hover { background: var(--vscode-toolbar-hoverBackground, var(--strdltn-neutral-faint)); }

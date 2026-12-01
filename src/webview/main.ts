@@ -39,6 +39,7 @@ import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
+import { MappingsPopup } from './mappingsPopup';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
 
@@ -211,6 +212,8 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 				log('info', `editor action ${message.action}: ${ran ? 'ran' : 'did nothing'}`);
 			}
 			break;
+		case 'mappings':
+			return mappingsPopup.show(message.rows);
 		case 'knobLearning':
 			learningFrom = message.from;
 			if (mirror && mode === 'editor') mirror.editor.dispatch({ effects: learningEffect.of(message.from) });
@@ -496,12 +499,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		record: takes,
 	};
 
-	// Ctrl+Enter and Alt+Enter in the editor are upstream's keymap, which calls
-	// mirror.evaluate() directly. That path never resumed the AudioContext: upstream only
-	// starts audio on a mouse click in the page. After a reload, Ctrl+Enter without a click
-	// first ran the song with the audio suspended and nothing said why (seen in
-	// 0.2.0). So the method goes through play(), like the play button. A key
-	// press is a user gesture for the browser, so resume() is allowed there.
+	// Ctrl+Enter and Alt+Enter are upstream's keymap, which calls mirror.evaluate() and never resumed the AudioContext
+	// (upstream starts audio on a click only): after a reload the song ran silent. So it goes through play(), as the play
+	// button does; a key press is a user gesture, so resume() is allowed there.
 	evaluateUpstream = mirror.evaluate.bind(mirror);
 	mirror.evaluate = () => play();
 
@@ -590,10 +590,8 @@ async function taggedSamples(map: any, base?: string, options: Record<string, un
 	if (typeof map === 'string') {
 		const cached = map.startsWith('github:') ? undefined : cachedPacks.get(map);
 		if (cached) return strudelWebaudio.samples(structuredClone(cached.map), base || cached.base, { tag: map, ...options });
-		// A pack that cannot be read (offline, a wrong address, a file not pushed yet) is a
-		// warning, not an error of the song: on strudel.cc the song plays on without it, and
-		// the demo loads its vocals from its own repository, which a branch has not on `main`
-		// yet. The sounds of the project's samples folder are loaded already.
+		// A pack that cannot be read (offline, a wrong address, a file not pushed yet) is a warning, not an error of the
+		// song: strudel.cc plays on without it. The project's own samples folder is loaded already.
 		try {
 			return await strudelWebaudio.samples(map, base, { tag: map, ...options });
 		} catch (error) {
@@ -2032,6 +2030,8 @@ function viewport(): Viewport {
 	return songViewport;
 }
 initLimiter(() => renderingNow);
+
+const mappingsPopup = new MappingsPopup(document.body, post);
 
 /** One recorder for Record and for the test hook: both tap the same output. */
 const takes = recorder();

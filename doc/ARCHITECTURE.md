@@ -575,7 +575,7 @@ row is built once and updated in place, so a redraw while typing keeps the field
 Play, Stop, Record, Record Automation, and Render sit in a recessed `.transport-pill`
 alongside Render .mid. The grid of `.controls-table` is the pill over the bar.beat readout, BPM over Bars, and at the
 right a block over both rows: Undo and Redo, **MIDI MAP** (map mode for every Rack knob and fader at once) and
-**MAPPINGS** (the song's mappings list; right-click: remove them all). Under 330 px the rows wrap and the block is a row. The settings of the machine (MAP, Overdub, the record input) are owned by
+**MAPPINGS** (the song's mappings list; right-click: remove them all). The list is a popup over the song's main view in the Strudel editor (`src/webview/mappingsPopup.ts`; the host sends `mappings {rows}` from `mappingRows` of `src/extension/mappings.ts`, command `strdltn.mappings.show`), a quick pick over VS Code's text editor; a row's Remove sends `knobLearnAt {from, toggle}`, as the knob button of its slider does. Under 330 px the rows wrap and the block is a row. The settings of the machine (MAP, Overdub, the record input) are owned by
 `MachineControls` (`src/extension/machine.ts`); the extension takes them (`isMachineControl`) before `MixerView.control`,
 and `MixerView` sends them with the Controls state. In the Faders view MAP outlines every fader of a slider and a click
 learns a knob for it (`src/mixer/midiMap.ts`, `mapMode` both ways; Escape ends it), as its knob button does. The macro

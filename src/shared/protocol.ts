@@ -73,6 +73,14 @@ export interface EngineState {
 	needsClick: boolean;
 }
 
+/** A slider a MIDI knob moves: where its number is, the CC, and its line (1-based) and code. */
+export interface MappingRow {
+	from: number;
+	cc: number;
+	line: number;
+	code: string;
+}
+
 export type ToWebview =
 	/** `text` with `\n` line endings, as every text and offset between the two sides. `version` starts the sync, see src/shared/sync.ts. */
 	| { type: 'init'; text: string; version: number; mode: Mode; samples: SampleMap; firmware: FirmwareInfo[]; settings: EditorSettings }
@@ -126,6 +134,8 @@ export type ToWebview =
 	| { type: 'editorAction'; action: EditorAction }
 	/** Ctrl+Alt+K: the page answers `knobLearnAt` with the slider under its cursor. */
 	| { type: 'knobLearn' }
+	/** MAPPINGS in Music Controls: the song's MIDI mappings as a popup over the page. */
+	| { type: 'mappings'; rows: MappingRow[] }
 	/** The slider whose number starts at `from` waits for a CC (its knob button is red); undefined: none waits. */
 	| { type: 'knobLearning'; from?: number }
 	/** Answer to `wantEmuWasm`: webview URL of the cached fm1-emu `fm1_web.wasm`, if available. */

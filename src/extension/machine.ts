@@ -35,8 +35,7 @@ export class MachineControls {
 				return this.recordInput.set(message.input);
 			case 'midiMapMenu':
 				if (message.action === 'clear') return void vscode.commands.executeCommand('strdltn.mixer.resetMidi');
-				// The list is drawn in the Faders view: it is shown first.
-				void vscode.commands.executeCommand('strdltn.mixer.focus').then(() => vscode.commands.executeCommand('strdltn.mixer.mappings'));
+				void vscode.commands.executeCommand('strdltn.mappings.show');
 				return;
 		}
 	}

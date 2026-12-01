@@ -275,7 +275,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Folded, a Rack is a slice at the left of the column, so the panels to its right move left. It grows to the
    column's height, as tall as a folded firmware panel beside it. */
 .racks > .panel.rack.folded { align-self: flex-start; flex: 1 0 auto; }
-.racks-more { font-size: 11px; color: var(--vscode-descriptionForeground); padding: 2px 8px; }
 .panel.rack { min-width: 260px; max-width: none; }
 .panel.rack.stale .rack-body { opacity: .55; }
 .rack-tag { font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--vscode-descriptionForeground); }

@@ -160,6 +160,9 @@ export function writeDrums(drums: Drums): string {
 export function drumEdits(code: string, source: ClipSource, drums: Drums): { edits: TextEdit[] } | { refused: string } {
 	if (!source.literal) return { refused: source.reason ?? 'the sounds are not a string' };
 	if (code.slice(source.literal.from, source.literal.to) !== source.literal.text) return { refused: 'the code changed' };
+	// The grid holds one cycle: a string that became `< >` while the grid was open would be written over by it.
+	const now = readDrums(source);
+	if ('error' in now) return { refused: now.error };
 	return { edits: [{ from: source.literal.from, to: source.literal.to, insert: writeDrums(drums) }] };
 }
 

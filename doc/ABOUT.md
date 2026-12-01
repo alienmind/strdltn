@@ -46,7 +46,7 @@ plays the final drop. Recorded on 2026-11-29 with version 0.6.0.
 <!-- VIDEO SPEC: the showcase take of doc/VIDEO.md ("Showcase"), 1280x800 H.264 with the moov atom first
   (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.6.0 (3 min 15 s, 17 MB, 1280x800, screen grab recorded 2026-11-29). The address plays inline in a <video> tag
   (checked in Chrome on 2026-11-28: GitHub answers range requests). The poster is doc/screenshot-showcase.png, a
-  frame at 2:30 of the take; the home page copies it beside the page with the other pictures.
+  frame at 2:30 of the take, beside this page with the other pictures.
 -->
 
 Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Code and

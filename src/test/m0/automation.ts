@@ -1,5 +1,6 @@
 // Steps of the integration test: Record Automation and the curve it writes.
 import * as vscode from 'vscode';
+import { automationChecks, handEdit } from './automationChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** A take written as an arrange() curve, played, overridden by hand and re-enabled. */
@@ -86,10 +87,13 @@ export async function runAutomation(t: Ctx): Promise<void> {
 			};
 			results.view = await api.arrangementShow('arrangement');
 			await shot('automation-lane');
-			api.arrangementMessage({ type: 'automationReenable' });
+			// The circular arrow beside the circle in Music Controls.
+			await api.browserMessage({ type: 'automation', action: 'reenable' });
 			await sleep(600);
 			results.reenabled = { laneOn: (await lane())?.on, controls: api.controls()?.automation, code: (await api.automation(file)).code };
 			results.healthy = healthy();
+			automationChecks(t, results);
+			results.handEdit = await handEdit(t, file);
 		} catch (error) {
 			results.error = String(error);
 		} finally {

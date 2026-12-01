@@ -1,6 +1,7 @@
 // Steps of the integration test: render to .mid and recording into a clip.
 import * as vscode from 'vscode';
 import { readSmf } from '../../shared/smf';
+import { midiClipChecks, stopDuringRecord } from './recordStop';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** Render of the song and of a part, read back, then a recording into each clip. */
@@ -103,6 +104,8 @@ export async function runMidiClips(t: Ctx): Promise<void> {
 			]);
 			results.healthy = healthy();
 			await shot('clip-recorded');
+			midiClipChecks(t, results);
+			results.stopDuringRecord = await stopDuringRecord(t, file, clip);
 		} catch (error) {
 			results.error = String(error);
 		} finally {

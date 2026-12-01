@@ -79,9 +79,16 @@ Still to build for 0.7.0, in this order (moved from 0.7.1 on 2026-12-01):
    with the synth's name and the part, and a note such as "not active", without the screen or the knobs. It is
    visible so the song's devices are all there; it starts no copy, so it costs no CPU ("Parts that have not played"
    under "Devices" in `doc/ARCHITECTURE.md`).
-7. **Leftovers of the review, if the maintainer wants them:** pads in `// @pads`, CC badges in map mode, the MIDI latency
-   measure.
-8. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
+7. **Play a part live from MIDI** (asked 2026-12-01): beside M and S, in Devices and in Faders:
+   - **L (Live):** MIDI takes the part over, the playing replaces its pattern and is not stored. A toggle of what the
+     Rack's MIDI in menu writes: `.midiin('<port>')` with the pattern kept as `note("~"/*off "..."*/)`, on the REC IN port.
+   - **A (Arm):** arms the clip recording of that part without opening the clip editor (count-in, bar-quantized,
+     REC IN and OVR from Music Controls, Stop ends the take); what is played is written into the part's string.
+   - **Drum pads by MIDI note:** in MIDI MAP mode a click on a Drum Rack pad waits for a note-on and writes it as
+     `// @pads bd=36 sd=38` above the part; with no comment the pads follow General MIDI. Live and Arm on a drum part
+     use that map.
+8. **Leftovers of the review, if the maintainer wants them:** CC badges in map mode, the MIDI latency measure.
+9. **Code health, as files are touched:** move the command registrations out of `activate()` to the view that owns
    each; replace the color literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint`;
    then `noUncheckedIndexedAccess` (599 type errors today).
 

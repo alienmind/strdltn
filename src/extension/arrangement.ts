@@ -47,10 +47,9 @@ export interface ArrangementActions {
 	play(document: vscode.TextDocument): void;
 	/** The song's automation lanes, as the view draws them. */
 	automation(document: vscode.TextDocument): AutomationView;
-	/** An edit of a lane, its LED, or Re-enable Automation. */
+	/** An edit of a lane, or its LED. */
 	automationPoints(document: vscode.TextDocument, key: string, points: Point[]): Promise<void>;
 	automationOn(document: vscode.TextDocument, key: string, on: boolean): Promise<void>;
-	automationReenable(document: vscode.TextDocument): Promise<void>;
 }
 
 /** A pause after typing before the chains are read again, as the Faders view waits. */
@@ -265,9 +264,6 @@ export class ArrangementView {
 				return;
 			case 'automationOn':
 				if (this.document) void this.actions.automationOn(this.document, message.key, message.on);
-				return;
-			case 'automationReenable':
-				if (this.document) void this.actions.automationReenable(this.document);
 				return;
 			case 'state':
 				this.lastState = message;

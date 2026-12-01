@@ -367,7 +367,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		automation: (document) => automation.view(document),
 		automationPoints: (document, key, points) => automation.setPoints(document, key, points),
 		automationOn: (document, key, on) => automation.setOn(document, key, on),
-		automationReenable: (document) => automation.reenable(document),
 	});
 	context.subscriptions.push(
 		automation.onDidChange((uri) => {

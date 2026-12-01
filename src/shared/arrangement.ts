@@ -382,8 +382,6 @@ export type FromArrangement =
 	| { type: 'automationPoints'; key: string; points: Point[] }
 	/** The LED of a lane. */
 	| { type: 'automationOn'; key: string; on: boolean }
-	/** Re-enable Automation in the toolbar. */
-	| { type: 'automationReenable' }
 	/** What the page shows, after it has drawn. For the integration test. */
 	| {
 			type: 'state';
@@ -399,7 +397,7 @@ export type FromArrangement =
 			playingScene: number;
 			/** The scene that waits for its bar, if any. */
 			queued?: number;
-			/** Automation lanes drawn, their points, and whether Re-enable is lit. */
+			/** Automation lanes drawn, their points, and whether a hand move turned a lane off (Re-enable in Music Controls is lit). */
 			automationLanes: number;
 			automationPoints: number;
 			reenable: boolean;

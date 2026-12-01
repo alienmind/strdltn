@@ -18,7 +18,7 @@ import { type MixerChain, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { lf } from '../shared/sync';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
-import { type ClipGesture, clipGesture, singleEdit, soloClipCode } from '../shared/clipEdit';
+import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
 import { generatedClips } from '../shared/generatedClips';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { applyEdits } from './textEdits';
@@ -78,6 +78,8 @@ export class ArrangementView {
 	private readonly jumps: JumpState[] = [];
 	/** The parts launched by hand from the grid, as the engine reports them. */
 	private launches: ClipLaunchView[] = [];
+	/** The clip of the last Ctrl+C or Ctrl+X, and the song it came from. */
+	private clipboard?: { uri: string; clip: CopiedClip };
 	pages = 0;
 
 	constructor(
@@ -311,16 +313,36 @@ export class ArrangementView {
 		if (part) this.actions.reveal(document, part.from);
 	}
 
-	/** A gesture on the clips of a part: the new song as one edit (one undo step), then heard if it plays. */
+	/**
+	 * A gesture on the clips of a part: the new song as one edit (one undo step), then heard if it plays. A copy is read
+	 * here at once, before the delete of a cut that the page sends right after it.
+	 */
 	private async clipEdit(chain: number, gesture: ClipGesture): Promise<void> {
 		const document = this.document;
 		if (!document) return;
 		const text = lf(document.getText());
-		const result = clipGesture(text, chain, gesture, songBars(songSections(parseArrangement(text).sections)));
+		if (gesture.op === 'copy') return this.copy(document, text, chain, gesture);
+		const result = clipGesture(text, chain, gesture, songBars(songSections(parseArrangement(text).sections)), this.pasted(document));
 		if (!('refused' in result) && result.code === text) return;
 		this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };
 		if (await applyEdits(document, text, edits)) this.actions.evaluate(document);
+	}
+
+	private copy(document: vscode.TextDocument, text: string, chain: number, gesture: Extract<ClipGesture, { op: 'copy' }>): void {
+		const clip = copyClip(text, chain, gesture.start, gesture.bars);
+		// A copy that failed empties the clipboard: a paste then says so, rather than putting in an older clip.
+		this.clipboard = 'refused' in clip ? undefined : { uri: document.uri.toString(), clip };
+		this.output.appendLine(`arrangement: copy on part ${chain}: ${'refused' in clip ? clip.refused : `${clip.bars} bars`}`);
+		if ('refused' in clip) void vscode.window.setStatusBarMessage(`strdltn: ${clip.refused}`, 5000);
+	}
+
+	/** The clipboard for a paste into `document`: from another song it is only text, its part and key mean nothing here. */
+	private pasted(document: vscode.TextDocument): CopiedClip | undefined {
+		const board = this.clipboard;
+		if (!board || board.uri === document.uri.toString()) return board?.clip;
+		const { chain: _chain, key: _key, ...text } = board.clip;
+		return text;
 	}
 
 	/** Ctrl+R or F2 on a clip: its new name, asked in an input box. */
@@ -337,10 +359,11 @@ export class ArrangementView {
 		return this.document && this.reports.get(this.document.uri.toString());
 	}
 
-	/** The sections the clips were sampled for, or the text's own before any sampling. */
+	/**
+	 * The sections of the text now. Not those of the last sampling: after the song stops and gets shorter, the page would
+	 * still draw the old bars, and a clip dragged there would be cut off by the edit.
+	 */
 	private sections() {
-		const report = this.report();
-		if (report) return report.sections;
 		return songSections(this.document ? parseArrangement(lf(this.document.getText())).sections : undefined);
 	}
 

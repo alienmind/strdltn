@@ -66,6 +66,16 @@ export async function runFiles(t: Ctx): Promise<void> {
 	}
 	steps.filesChecked = filesChecked;
 	steps.fileProblems = fileProblems;
+	if (!quick) {
+		const of = (name: string) => Object.entries(fileProblems).find(([path]) => path.endsWith(name))?.[1];
+		t.expect('V1', 'examples/12-video.strudel plays without a problem', of('12-video.strudel'), undefined);
+		t.expect('F2', 'without an FM-1, examples/13-fm1-shrub-midi.strudel plays and nothing stops it', of('13-fm1-shrub-midi.strudel'), undefined);
+		t.expect('X31', 'examples/11-fm1-synths.strudel plays without a problem', of('11-fm1-synths.strudel'), undefined);
+		t.expect('play', 'every template file plays', Object.keys(fileProblems), []);
+		const devices = steps.devices as { list?: string[]; frames?: number } | undefined;
+		t.expectTrue('X31', 'OBERVAVE of example 07 has parameters and its frames reach the Devices view', (devices?.list ?? []).some((d) => /obervave.*params=[1-9]/.test(d)) && (devices?.frames ?? 0) > 0);
+		t.expect('X31', 'the panel follows a renamed part', (steps.devicesRename as { followed?: boolean } | undefined)?.followed, true);
+	}
 	save();
 
 	// 8. Hydra: loaded from unpkg.com at run time, needs WebGL.

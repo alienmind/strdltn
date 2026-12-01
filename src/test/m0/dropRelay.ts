@@ -1,5 +1,6 @@
 // Steps of the integration test: Browser drops by the drop relay, and Render with the limiter on.
 import * as vscode from 'vscode';
+import { dropChecks, firmwareDrop } from './dropChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** Drops onto the editor and the Mixer, then a render with LIM on. */
@@ -92,6 +93,8 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 				log: session('editor', uri)?.logs.filter((line) => /render/.test(line)).slice(-4),
 			};
 			api.mixerMessage({ type: 'limiter', on: false });
+			dropChecks(t, results);
+			results.firmwareDrop = await firmwareDrop(t);
 		} finally {
 			await vscode.commands.executeCommand('strdltn.stop');
 			const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === uri.toString());

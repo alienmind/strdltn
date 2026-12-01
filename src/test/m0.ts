@@ -15,6 +15,7 @@ import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
 import { runDocShots } from './m0/docShots';
 import { runDropRelay } from './m0/dropRelay';
 import { runEditor } from './m0/editor';
+import { runEditorFeatures } from './m0/editorFeatures';
 import { runFiles } from './m0/files';
 import { runFirmware } from './m0/firmware';
 import { runMacros } from './m0/macros';
@@ -50,6 +51,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['rack', runRack],
 	['rackMore', runRackMore],
 	['typing', runTyping],
+	['editorFeatures', runEditorFeatures],
 	['browser', runBrowser],
 	['transport', runTransport],
 	['nativeEditor', runNativeEditor],

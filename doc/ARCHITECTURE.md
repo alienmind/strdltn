@@ -1788,10 +1788,12 @@ sound list names a bank in lower case (`rolandtr909_bd`), so the bank is matched
 gave an empty kit). Up to 16 pads: the kit, then any sound in use it lacks; a sound in use always keeps its pad. A pad
 in use takes the part's color, the others are dark. A click sends `rackPad {sound, clip?}`: a sound without a row is
 heard and gets one, a sound with a row loses it and its hits (`sequenceEdits` with `{pad}`, `padEdits`). A row with
-no hit has no form in mini-notation, so the rows are listed in `// @drums bd sd hh` above the part (`findTagComment`
-and `tagCommentEdit` of `src/shared/tagComment.ts`, which `// @color` uses too); `withListed` adds an empty row for
-each listed sound the string does not play, after the string's own rows so the string keeps its order. The list goes
-when the last row does. The Sequence's rows are all 22 px high and scroll, with a thin bar, when there are more than fit.
+no hit has no form in mini-notation, so the rows without a hit are listed in `// @drums sd hh` above the part
+(`findTagComment` and `tagCommentEdit` of `src/shared/tagComment.ts`, which `// @color` uses too); `withListed` adds an
+empty row for each listed sound the string does not play, after the string's own rows so the string keeps its order.
+Every pad or step edit rewrites the list with the rows left without a hit (`withEmptyList`), so a step click that takes
+a row's last hit adds it to the list and the row stays, and the comment goes when every row has a hit. Pads match rows
+by `drumBase()` (`padInUse`): a `bd:3` or `BD` row is the kit's `bd` pad, lit, and a click on it removes that row. The Sequence's rows are all 22 px high and scroll, with a thin bar, when there are more than fit.
 The step sequencer opened by Expand does not read `// @drums` yet.
 The Sequence card (the `s` component) shows the string as a grid, a row per sound and a cell per step (a beat every 4);
 a click on a cell sends `rackStep {change: {row, step}, clip?}` and the wheel on an Euclid row's ring

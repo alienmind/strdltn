@@ -122,8 +122,10 @@ export class TutorialGame implements vscode.Disposable {
 		}
 		const lock = options.anyLock ? undefined : this.host.lockOf(stage.chapter);
 		if (lock) {
-			const pick = await vscode.window.showInformationMessage(`strdltn: chapter ${stage.chapter} of the game opens when you finish "${lock}" in the guided tour.`, 'Start the guided tour');
-			if (pick) await vscode.commands.executeCommand('strdltn.tour.start');
+			// Not awaited: a notification's promise settles only when it is closed, which can be never.
+			void vscode.window.showInformationMessage(`strdltn: chapter ${stage.chapter} of the game opens when you finish "${lock}" in the guided tour.`, 'Start the guided tour').then((pick) => {
+				if (pick) void vscode.commands.executeCommand('strdltn.tour.start');
+			});
 			return undefined;
 		}
 		const exists = await vscode.workspace.fs.stat(uri).then(
@@ -245,7 +247,8 @@ export class TutorialGame implements vscode.Disposable {
 				return this.hint(stage);
 			case 'next': {
 				const next = nextStage(stage.id);
-				if (next) await this.open(next.id);
+				// Next inside the chapter that is open goes on: the lock is on the chapter, and this one was let in.
+				if (next) await this.open(next.id, { anyLock: next.chapter === stage.chapter });
 				return;
 			}
 			case 'retry':

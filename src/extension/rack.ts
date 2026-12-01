@@ -71,6 +71,8 @@ function labelEdits(text: string, chain: number, button: 'mute' | 'solo'): Edits
 
 /** A pause after typing before the Rack is read again, as the Faders view waits. */
 const PAUSE = 300;
+/** How often the song in front is looked at for a change the events did not report. */
+const POLL_MS = 1000;
 /** How long map mode waits for a knob or a pad on the MIDI controller. */
 const LEARN_MS = 10_000;
 
@@ -103,6 +105,8 @@ export class RackHost {
 	private ports: { outputs: string[]; inputs: string[]; missing?: boolean } = { outputs: [], inputs: [] };
 	private stale = false;
 	private timer?: ReturnType<typeof setTimeout>;
+	/** The version of the song the cards were read from, for the poll below. */
+	private readVersion?: number;
 	private caretTimer?: ReturnType<typeof setTimeout>;
 	/** The page shows the filter curve and wants the spectrum. */
 	private spectrumOn = false;
@@ -120,6 +124,13 @@ export class RackHost {
 		actions.machine.mapMode.onChange((on) => actions.post({ type: 'rackMapMode', on }));
 		// The A buttons follow the part armed: each change of the take's phase redraws.
 		actions.machine.onChange(() => this.send());
+		// A change event can be missed (seen with the guided tour): once a second the song in front is compared with the
+		// version the cards were read from. Cheap: nothing is read unless it changed.
+		const poll = setInterval(() => {
+			const front = this.actions.front();
+			if (front && (front !== this.document || front.version !== this.readVersion)) this.refresh();
+		}, POLL_MS);
+		context.subscriptions.push({ dispose: () => clearInterval(poll) });
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.document !== this.actions.front() || !event.contentChanges.length) return;
@@ -196,6 +207,7 @@ export class RackHost {
 			this.send();
 			return;
 		}
+		this.readVersion = document.version;
 		const text = lf(document.getText());
 		const model = readChains(text);
 		if ('error' in model) {

@@ -170,11 +170,7 @@ export class KnobLearn implements vscode.Disposable {
 	 */
 	async learn(document: vscode.TextDocument, from: number | undefined, toggle = false): Promise<void> {
 		if (from === undefined) return this.say('warning', 'Put the cursor in a slider(...) call first');
-		const unmap = toggle ? unmapKnobEdits(lf(document.getText()), from) : undefined;
-		if (unmap) {
-			await this.apply(document, lf(document.getText()), unmap);
-			return this.say('check', 'Knob taken off the slider');
-		}
+		if (toggle && unmapKnobEdits(lf(document.getText()), from)) return this.unmap(document, from);
 		this.say('loading~spin', 'Move a knob on your MIDI controller (10 s)', LEARN_MS + 1000);
 		const learning = { document, from };
 		this.setLearning(learning);
@@ -188,6 +184,15 @@ export class KnobLearn implements vscode.Disposable {
 		if (!edits) return this.say('warning', 'The slider is gone from the code');
 		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
 		this.say('check', `Knob on CC ${cc} mapped to the slider`);
+	}
+
+	/** Takes the knob off the slider whose number starts at `from`. Never starts a learn: Remove in the MIDI mappings. */
+	async unmap(document: vscode.TextDocument, from: number): Promise<void> {
+		const text = lf(document.getText());
+		const edits = unmapKnobEdits(text, from);
+		if (!edits) return this.say('warning', 'That slider has no knob any more');
+		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
+		this.say('check', 'Knob taken off the slider');
 	}
 
 	/** Offsets of `text` (`\n` line ends), as one edit, then the song is evaluated again where it plays. */

@@ -73,9 +73,8 @@ export interface EngineState {
 	needsClick: boolean;
 }
 
-/** A slider a MIDI knob moves: where its number is, the CC, and its line (1-based) and code. */
+/** A slider a MIDI knob moves: the CC, and its line (1-based) and code. CC and line name it (src/shared/mappings.ts). */
 export interface MappingRow {
-	from: number;
 	cc: number;
 	line: number;
 	code: string;
@@ -256,6 +255,8 @@ export type FromWebview =
 	| { type: 'sliderLive'; from: number; value: number }
 	/** MIDI learn for the slider whose number starts at `from` (undefined: no slider there). The host does the learn. */
 	| { type: 'knobLearnAt'; from?: number; toggle?: boolean }
+	/** Remove in the MIDI mappings popup: the knob off the slider of this row. The host posts `mappings` again after it. */
+	| { type: 'mappingRemove'; cc: number; line: number }
 	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. `cursor`: the page's cursor, which picks the clip. */
 	| { type: 'openClip'; chain: number; cursor?: number }
 	/** A message of the clip editor popup, or its Close. */

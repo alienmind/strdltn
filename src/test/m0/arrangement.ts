@@ -101,6 +101,9 @@ export async function runArrangement(t: Ctx): Promise<void> {
 			api.arrangementMessage({ type: 'launch', section: 0 });
 			const cleared = await until(() => api.arrangement().launches.length === 0, 5000);
 			results.clipLaunch = { launched, stopped, cleared, launches: api.arrangement().launches, healthy: launchedState?.mode === 'session' };
+			arrangementChecks(t, results);
+			results.toggle = await laneToggle(t, video);
+			results.launchStopped = await launchWhileStopped(t, video);
 			await api.arrangementShow('arrangement');
 		} catch (error) {
 			results.error = String(error);
@@ -117,4 +120,76 @@ export async function runArrangement(t: Ctx): Promise<void> {
 		}
 		save();
 	}
+}
+
+type Results = Record<string, unknown>;
+const at = (value: unknown, key: string): unknown => (value && typeof value === 'object' ? (value as Results)[key] : undefined);
+
+/** A1, A5, A6, A9 to A11 and W2 from what the step recorded. */
+function arrangementChecks(t: Ctx, results: Results): void {
+	const { expect, expectTrue } = t;
+	const video = results.video as { sections?: string[]; lanes?: number; clips?: number } | undefined;
+	const labels = (video?.sections ?? []).map((s) => s.split('@')[0]);
+	expect('A1', '12-video is sampled with clips in its lanes', results.videoSampled, true);
+	expect('A1', '12 sections, COUNTDOWN first and END last', [labels.length, labels[0], labels.at(-1)], [12, 'COUNTDOWN', 'END']);
+	expectTrue('A1', 'a lane per part, with clips', (video?.lanes ?? 0) > 3 && (video?.clips ?? 0) > 0);
+	expect('A1', 'the playhead moves', at(results.videoPlayhead, 'moves'), true);
+	expect('W2', 'the Arrangement of the playing demo moves its playhead (the sound goes on)', at(results.demoPlayhead, 'moves'), true);
+	expect('A5', 'Session shows in the song tab', at(results.session, 'mode'), 'session');
+	expectTrue('A5', 'the Session grid has filled cells', ((at(results.session, 'cells') as number) ?? 0) > 0);
+	const launch = results.launch as Results | undefined;
+	expect('A6', 'a scene launch is queued, then lands', [launch?.queued, launch?.landed], [true, true]);
+	expect('A6', 'it waits for the next bar line', launch?.nextBar, true);
+	expect('A6', 'after it the clock is in the section', launch?.inSection, true);
+	expect('A6', 'the scene that plays is the launched one', launch?.playingScene, 4);
+	const clips = results.clipLaunch as Results | undefined;
+	expect('A9', 'a cell launches its part', clips?.launched, true);
+	expect('A10', 'the same cell stops it', clips?.stopped, true);
+	expect('A11', 'a scene launch takes every part back to the song', clips?.cleared, true);
+}
+
+/** A4: M, then S, on a lane header writes `_` and `S` on the part's label, and again takes them off. */
+async function laneToggle(t: Ctx, video: vscode.Uri): Promise<Results> {
+	const { api, text, textLf, restore, expect } = t;
+	const original = await text(video);
+	const chain = api.arrangement().lanes[0]?.chain ?? '';
+	const name = chain.replace(/^[_S]*\$/, '');
+	const label = async () => (await textLf(video)).split('\n').find((line) => new RegExp(`^[_S]*\\$${name}:`).test(line))?.split(':')[0];
+	const out: Results = { chain };
+	try {
+		for (const [key, button] of [['mute1', 'mute'], ['mute2', 'mute'], ['solo1', 'solo'], ['solo2', 'solo']] as const) {
+			api.arrangementMessage({ type: 'toggle', chain: 0, button });
+			await sleep(800);
+			out[key] = await label();
+		}
+	} finally {
+		await restore(video, original);
+	}
+	expect('A4', 'M on the lane header writes _ on the label', out.mute1, `_$${name}`);
+	expect('A4', 'M again takes it off', out.mute2, `$${name}`);
+	expect('A4', 'S writes S on the label', out.solo1, `S$${name}`);
+	expect('A4', 'S again takes it off', out.solo2, `$${name}`);
+	return out;
+}
+
+/** A7: Stop, then a scene button: the song starts in that section and the tab stays on the Session. */
+async function launchWhileStopped(t: Ctx, video: vscode.Uri): Promise<Results> {
+	const { api, session, until, shot, expect, expectTrue } = t;
+	await api.arrangementShow('session');
+	await vscode.commands.executeCommand('strdltn.stop');
+	await until(() => session('editor', video)?.started === false, 5000);
+	const target = 2;
+	api.arrangementMessage({ type: 'launch', section: target });
+	const started = await until(() => session('editor', video)?.started === true, 15000);
+	await until(() => api.arrangement().jumps.some((j) => j.state === 'landed' && j.section === target), 10000);
+	await sleep(1500);
+	const section = /@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?)$/.exec(api.arrangement().sections[target] ?? '');
+	const clock = api.controls()?.clock?.cycle;
+	const inSection = !!section && clock !== undefined && clock >= Number(section[1]) && clock < Number(section[1]) + Number(section[2]);
+	const out = { started, clock, section: api.arrangement().sections[target], inSection, mode: api.arrangement().state?.mode };
+	await shot('session-launch-stopped');
+	expect('A7', 'a scene button while stopped starts the song', started, true);
+	expectTrue('A7', 'the song goes straight to that section', inSection);
+	expect('A7', 'the song tab stays on the Session', out.mode, 'session');
+	return out;
 }

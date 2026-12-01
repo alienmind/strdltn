@@ -25,3 +25,8 @@ test('drum rows the editor showed stay, empty', () => {
 	assert.deepEqual(rows, ['bd', 'sd']);
 	assert.deepEqual(model.drums?.rows.map((r) => r.sound), ['bd', 'sd']);
 });
+
+test('the step sequencer shows the empty rows of // @drums, as the Rack does', () => {
+	const { model } = build('// @drums sd hh\n$d: s("bd*4")');
+	assert.deepEqual(model.drums?.rows.map((r) => [r.sound, r.hits.some((h) => h > 0)]), [['bd', true], ['sd', false], ['hh', false]]);
+});

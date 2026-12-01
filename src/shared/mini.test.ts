@@ -4,8 +4,8 @@ import { round, upstreamEvents } from '../test/upstream.ts';
 import { bjorklund, euclid, findEuclid } from './euclid.ts';
 import { events, euclidHits, parseMini, period } from './mini.ts';
 
-function ours(text: string, cycles = 1): string[] {
-	const node = parseMini(text);
+function ours(text: string, cycles = 1, polymeter = false): string[] {
+	const node = parseMini(text, { polymeter });
 	if ('error' in node) throw new Error(node.error);
 	const out: string[] = [];
 	for (let c = 0; c < cycles; c++) for (const e of events(node, c)) out.push(`${round(c + e.begin)}-${round(c + e.end)}:${e.value}`);
@@ -40,6 +40,31 @@ const SAME_AS_UPSTREAM: [string, number][] = [
 
 test('reads the mini-notation as upstream plays it', async () => {
 	for (const [text, cycles] of SAME_AS_UPSTREAM) assert.deepEqual(ours(text, cycles), await upstreamEvents(text, cycles), text);
+});
+
+const POLYMETERS: [string, number][] = [
+	['{bd ~ bd ~ ~}%16', 5],
+	['{bd ~ sd}%8, hh*4', 3],
+	['{a b c, d e}', 2],
+	['{a b c}%4', 3],
+	['{bd ~ [sd sd]}%16', 3],
+	['{a <b c> d}%4', 6],
+	['{bd ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~}%32', 1],
+];
+
+test('reads polymeters as upstream plays them, when asked', async () => {
+	for (const [text, cycles] of POLYMETERS) assert.deepEqual(ours(text, cycles, true), await upstreamEvents(text, cycles), text);
+	assert.ok('error' in parseMini('{a b}%16'));
+	const p = (text: string) => {
+		const node = parseMini(text, { polymeter: true });
+		assert.ok(!('error' in node));
+		return period(node);
+	};
+	assert.equal(p('{bd ~ bd ~ ~}%16'), 5);
+	assert.equal(p('{bd ~ bd ~}%16'), 1);
+	assert.equal(p('{a b c d e f g h}%16'), 1);
+	assert.equal(p('{a b c d e f g h}%4'), 2);
+	for (const text of ['{a@2 b}%4', '{}%4', '{a b}%0', '{a _ b}%4']) assert.ok('error' in parseMini(text, { polymeter: true }), text);
 });
 
 test('upstream Euclid is Bjorklund turned right, for every k <= n <= 32', async () => {

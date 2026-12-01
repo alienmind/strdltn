@@ -7,12 +7,19 @@
 // Parsed with acorn, with the options of upstream's transpiler, as src/shared/chains.ts does.
 import { readChains, walk } from './chains.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
-import { type Literal, literalOf, spine } from './callSpine.ts';
+import { type Literal, literalOf, miniOf, spine } from './callSpine.ts';
 import { partForm, selectorClipTexts } from './partClips.ts';
 
 export type { Literal } from './callSpine.ts';
 
 export type ClipKind = 'melody' | 'drums';
+
+/** One string of a drum part's sound and the calls written after it: `"hh*8".swingBy(0.2, 8)`. */
+export interface DrumString {
+	literal: Literal;
+	/** Each call's name and its arguments as code. */
+	calls: { name: string; args: string[] }[];
+}
 
 export interface ClipSource {
 	kind: ClipKind;
@@ -25,6 +32,11 @@ export interface ClipSource {
 	call?: 'note' | 'n' | 's' | 'sound';
 	/** The string of that call. Undefined (read-only) when its argument is not a plain string. */
 	literal?: Literal;
+	/**
+	 * Drums whose sound is `stack("bd*4", "hh*8".swingBy(0.2, 8))` or `"hh*8".palindrome()`: rows that play their own way
+	 * (steps.ts). `from` and `to` span the whole argument, what a write replaces; `literal` is then undefined.
+	 */
+	drumStrings?: { from: number; to: number; strings: DrumString[] };
 	/** A part in clip form (partClips.ts): the clip whose string `literal` is, and every clip of the part. */
 	clip?: string;
 	clips?: string[];
@@ -131,7 +143,10 @@ function kindOf(code: string, expression: Node, program: Node): ClipKind | undef
 	if (calls) {
 		const names = new Set(calls.map((c) => c.name));
 		const sound = calls.find((c) => c.name === 's' || c.name === 'sound');
-		const soundText = (offGenerator(code, sound?.args[0])?.kept ?? literalOf(code, sound?.args[0]))?.text ?? selectorClipTexts(code, program, sound?.args[0])?.join(' ');
+		const soundText =
+			(offGenerator(code, sound?.args[0])?.kept ?? literalOf(code, sound?.args[0]))?.text ??
+			selectorClipTexts(code, program, sound?.args[0])?.join(' ') ??
+			drumStringsOf(code, sound?.args[0])?.strings.map((d) => d.literal.text).join(' ');
 		const drumSound = names.has('bank') || (soundText !== undefined && drumWords(soundText));
 		const head = calls[0].name;
 		if ((head === 's' || head === 'sound') && drumSound) return 'drums';
@@ -210,9 +225,30 @@ export function readClipSource(code: string, chain: number, clip?: string): Clip
 	const off = offGenerator(code, target.args[0]);
 	if (off) return { ...base, ...extra, call, literal: off.kept, off: { from: off.from, to: off.to }, callEnd: target.node.end };
 	if (selectorClipTexts(code, program, target.args[0])) return clipOfPart(code, clip, { ...base, ...extra, call, callEnd: target.node.end });
+	const strings = kind === 'drums' ? drumStringsOf(code, target.args[0]) : undefined;
+	if (strings) return { ...base, ...extra, call, drumStrings: strings, callEnd: target.node.end };
 	const literal = literalOf(code, target.args[0]);
 	if (!literal) return { ...base, ...extra, call, callEnd: target.node.end, reason: `the ${call}s come from ${whatIs(target.args[0])}, not from a string` };
 	return { ...base, ...extra, call, literal, callEnd: target.node.end };
+}
+
+/** `stack("a", "b".rev())` or `"b".rev()`: every item a string, with or without calls after it. Undefined for anything else. */
+function drumStringsOf(code: string, node: Node | undefined): ClipSource['drumStrings'] {
+	if (!node || node.type !== 'CallExpression') return undefined;
+	const items: (Node | undefined)[] = node.callee.type === 'Identifier' && node.callee.name === 'stack' ? node.arguments : [node];
+	const strings = items.map((item) => stringWithCalls(code, item));
+	if (!strings.length || strings.some((x) => !x)) return undefined;
+	return { from: node.start, to: node.end, strings: strings as DrumString[] };
+}
+
+function stringWithCalls(code: string, node: Node | undefined): DrumString | undefined {
+	const calls: DrumString['calls'] = [];
+	while (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
+		calls.unshift({ name: node.callee.property.name, args: (node.arguments as Node[]).map((a) => code.slice(a.start, a.end)) });
+		node = node.callee.object;
+	}
+	const literal = miniOf(code, node);
+	return literal ? { literal, calls } : undefined;
 }
 
 /** Clip `clip` (or the first) of a part in clip form: its string is what the editors show and write. */

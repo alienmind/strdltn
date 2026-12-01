@@ -128,3 +128,22 @@ test('a pad that takes a row out lists only the rows left without a hit', () => 
 	const old = '// @drums bd\n$beat: s("bd*4").bank("RolandTR909")\n';
 	assert.equal(apply(old, sequenceEdits(old, 0, undefined, { pad: 'sd' })), '// @drums sd\n$beat: s("bd*4").bank("RolandTR909")\n');
 });
+
+test('a row of the Sequence gets its own length, rate, direction and swing', () => {
+	const code = '$beat: s("bd*4, hh*8").bank("RolandTR909")\n';
+	const five = apply(code, sequenceEdits(code, 0, undefined, { row: 0, length: 5 }));
+	assert.equal(five, '$beat: s("{bd ~ ~ ~ bd}%16, hh*8").bank("RolandTR909")\n');
+	const row = part(five)!.sequence.rows[0];
+	assert.deepEqual([row.hits.length, row.rate], [5, 16]);
+	assert.equal(apply(five, sequenceEdits(five, 0, undefined, { row: 0, rate: 8 })), '$beat: s("{bd ~ ~ ~ bd}%8, hh*8").bank("RolandTR909")\n');
+	assert.equal(apply(code, sequenceEdits(code, 0, undefined, { row: 1, reverse: true })), '$beat: s("bd*4, [~ hh]*8").bank("RolandTR909")\n');
+	const pong = apply(code, sequenceEdits(code, 0, undefined, { row: 1, dir: 'pingpong' }));
+	assert.equal(pong, '$beat: s(stack("bd*4", "hh*8".palindrome())).bank("RolandTR909")\n');
+	assert.equal(part(pong)!.sequence.rows[1].dir, 'pingpong');
+	assert.equal(part(pong)!.sequence.text, 'stack("bd*4", "hh*8".palindrome())');
+	assert.equal(apply(pong, sequenceEdits(pong, 0, undefined, { row: 1, dir: 'forward' })), code);
+	assert.equal(apply(code, sequenceEdits(code, 0, undefined, { row: 1, swing: 0.2 })), '$beat: s(stack("bd*4", "hh*8".swingBy(0.2, 8))).bank("RolandTR909")\n');
+	// What the page sends is checked: not a change of a row.
+	assert.ok('refused' in sequenceEdits(code, 0, undefined, { row: 0, length: 0 }));
+	assert.ok('refused' in sequenceEdits(code, 0, undefined, JSON.parse('{"row":0,"dir":"sideways"}')));
+});

@@ -1,0 +1,145 @@
+// What every engine (a Session: a Strudel editor tab or a stage) reports to, and where each report goes: the views that
+// follow the clock, the clip editors, the Arrangement, the tutorial, the Devices view.
+import * as vscode from 'vscode';
+import { findFunction } from '../shared/functionHelp';
+import { removeMapping } from './mappings';
+import type { Parts } from './parts';
+import { saveAudio } from './render';
+import type { Session, SessionHost } from './session';
+import { tourPages } from './tourPages';
+
+export function createSessionHost(p: Parts): SessionHost {
+	return {
+		output: p.output,
+		packs: p.packs,
+		firmwareCache: p.firmwareCache,
+		midi: p.midi,
+		diagnostics: p.diagnostics,
+		onDispose: (session) => {
+			p.sessions.all.delete(session);
+			p.devices.forget(session);
+			p.clipSlot.pageGone(session);
+			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
+			p.status.update();
+		},
+		onSounds: (list) => {
+			p.browser.setSounds(list);
+			p.sounds.rememberSoon(list);
+		},
+		onState: (session) => stateChanged(p, session),
+		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
+		...playbackReports(p),
+		...pageReports(p),
+		...tutorialReports(p),
+		...deviceReports(p),
+	};
+}
+
+/** What the engine reports while it plays: the clock, the levels, what each part plays, the knobs. */
+function playbackReports(p: Parts): Partial<SessionHost> {
+	return {
+		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
+		onScopes: (document, scopes) => p.mixer.setScopes(document, scopes),
+		onClock: (document, clock) => {
+			p.clips.setClock(document, clock);
+			p.rack.clockTick(document, clock.cycle);
+			p.mixer.setClock(document, clock);
+			p.arrangement.setClock(document, clock);
+			p.automation.setClock(document, clock);
+		},
+		onActivity: (document, report) => p.arrangement.setActivity(document, report),
+		activityWanted: () => p.sessions.activityWanted,
+		onJump: (document, jump) => p.arrangement.setJump(document, jump),
+		onClipLaunches: (document, launches) => p.arrangement.setClipLaunches(document, launches),
+		limiterEnabled: () => p.limiter.on,
+		onSliderLive: (document, from, value) => {
+			p.rack.sliderLive(document, from, value);
+			p.mixer.sliderLive(document, from, value);
+			p.automation.sliderLive(document, from, value);
+		},
+		onKnobGhost: (document, from, value) => p.mixer.knobGhost(document, from, value),
+		onKnobLearn: (document, from, toggle) => p.knobs.learn(document, from, toggle),
+		onMappingRemove: (session, cc, line) => removeMapping(session, p.knobs, cc, line),
+		onToggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
+		onEvaluated: (session) => p.clips.evaluated(session.document),
+		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
+		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
+	};
+}
+
+/** What the page of a song asks: a clip editor, a view mode, help, a drop. */
+function pageReports(p: Parts): Partial<SessionHost> {
+	return {
+		onOpenClip: (document, chain, cursor) => void p.clipOpener.open(document, chain, { cursor }),
+		onClipEditor: (session, message) => p.clipSlot.fromPage(session, message),
+		onViewMode: (session, mode) => {
+			p.arrangement.setPage(session.document.uri.toString(), mode === 'strudel' ? undefined : (message) => session.arrangement(message));
+			p.viewModes.follow();
+			p.tour.viewMode(session.document, mode);
+		},
+		onArrangement: (_session, message) => p.arrangement.fromPage(message),
+		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
+		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
+		onReady: (session) => {
+			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
+			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.uri);
+			p.clipSlot.pageReady(session);
+		},
+		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
+		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
+		onCaret: (session, offset, anchor) => p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]),
+	};
+}
+
+function tutorialReports(p: Parts): Partial<SessionHost> {
+	return {
+		onTutorial: (session, action) => void p.tutorial.action(session.document, action),
+		onTutorialHaps: (_session, answer) => p.tutorialAnswers.answer(answer.id, answer),
+		onTutorialView: (session, view) => p.tutorial.viewReported(session.document, view),
+		onTutorialPlace: (place) => p.tutorial.setPlace(place),
+	};
+}
+
+/** The firmwares an engine runs, their stored files and screens, and the spectrum for the Rack. */
+function deviceReports(p: Parts): Partial<SessionHost> {
+	return {
+		onWantEmuWasm: () => p.market.emuWasmFile().catch(() => undefined),
+		onFirmwareStoreRead: (session, firmware) => p.firmwareStore.read(session.document.uri, firmware),
+		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.uri, firmware, name, data),
+		onDevices: (session, list) => p.devices.setDevices(session, list),
+		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
+		onSpectrum: (session, chain, bins, wave) => p.rack.spectrumFrame(session.document, chain, bins, wave),
+	};
+}
+
+/**
+ * A song started or stopped, or its error changed. A song that starts brings the Mixer to the front, where its levels
+ * are. Not when the Arrangement or the Devices tab is in front: a scene launched from a stopped song starts it, and
+ * that view must stay.
+ */
+function stateChanged(p: Parts, session: Session): void {
+	const { document, started } = session;
+	p.mixer.setPlaying(document, started);
+	p.rack.playingChanged(document);
+	p.arrangement.setPlaying(document, started);
+	p.clips.setPlaying(document, started);
+	p.automation.setPlaying(document, p.sessions.isPlaying(document));
+	if (p.status.stateChanged(session) && !p.arrangement.visible && !p.devices.visible) void p.mixerPlace.reveal();
+}
+
+/** A recording or a render came back: written next to the song as .wav and .mp3, and said so. */
+async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void> {
+	try {
+		const files = await saveAudio(session.document.uri, kind, wav);
+		const clipped = info.peak !== undefined && info.peak > 1 ? `, clipped: it peaked at ${info.peak.toFixed(2)} of full scale` : '';
+		p.output.appendLine(`${kind}: ${files.map((f) => vscode.workspace.asRelativePath(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
+		void p.songs.refresh();
+		const name = files[0].path.split('/').pop();
+		void vscode.window.showInformationMessage(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
+			if (choice === 'Play') void vscode.commands.executeCommand('vscode.open', files[0]);
+			if (choice === 'Reveal') void vscode.commands.executeCommand('revealInExplorer', files[0]);
+		});
+	} catch (error) {
+		void vscode.window.showErrorMessage(`strdltn: could not write the ${kind === 'render' ? 'render' : 'recording'}: ${(error as Error).message}`);
+	}
+}

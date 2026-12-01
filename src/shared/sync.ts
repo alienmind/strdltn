@@ -88,6 +88,20 @@ export function lineColumn(value: string, offset: number): LineColumn {
 	return { line, character: offset - (before.lastIndexOf('\n') + 1) };
 }
 
+/**
+ * The offset of a line and column in a text with `\n` line endings, the reverse of `lineColumn`. A line past the end
+ * gives the length; a column past the end of its line runs on into the next lines, as VS Code's positions never do.
+ */
+export function offsetAt(value: string, line: number, character: number): number {
+	let offset = 0;
+	for (let at = 0; at < line && offset < value.length; at++) {
+		const next = value.indexOf('\n', offset);
+		if (next < 0) return value.length;
+		offset = next + 1;
+	}
+	return Math.min(value.length, offset + character);
+}
+
 /** Offsets where each line starts. */
 function lineStarts(value: string): number[] {
 	const starts = [0];

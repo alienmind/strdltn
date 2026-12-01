@@ -372,13 +372,9 @@ export class RackHost {
 			case 'rackClip':
 			case 'rackBank':
 				return this.drumMessage(document, text, target, message);
-			case 'rackMidiOut': {
-				if (message.port === undefined) return this.write(document, text, 'midi out none', unmidiEdits(text, chain));
-				const channel = message.channel ?? this.midi.get(chain)?.out?.channel ?? 1;
-				return this.write(document, text, `midi out ${message.port} ${channel}`, midiRouteEdits(text, chain, message.port, channel));
-			}
+			case 'rackMidiOut':
 			case 'rackMidiIn':
-				return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
+				return this.midiMessage(document, text, chain, message);
 			case 'rackGenerator':
 				return this.write(document, text, 'generator', generatorToggleEdits(text, chain));
 			case 'rackToggle':
@@ -387,6 +383,14 @@ export class RackHost {
 				return this.map(document, chain, message.card, message.param);
 		}
 		return undefined;
+	}
+
+	/** The MIDI button of a Rack: an out port and channel, or an input. */
+	private async midiMessage(document: vscode.TextDocument, text: string, chain: number, message: Extract<FromDevices, { type: 'rackMidiOut' | 'rackMidiIn' }>): Promise<RackWrite | undefined> {
+		if (message.type === 'rackMidiIn') return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
+		if (message.port === undefined) return this.write(document, text, 'midi out none', unmidiEdits(text, chain));
+		const channel = message.channel ?? this.midi.get(chain)?.out?.channel ?? 1;
+		return this.write(document, text, `midi out ${message.port} ${channel}`, midiRouteEdits(text, chain, message.port, channel));
 	}
 
 	/** A message of a drum part's Sequence or Drum Rack card. */

@@ -517,3 +517,9 @@ button:disabled { cursor: default; opacity: .35; }
 .strip.member.open { width: auto; }
 .strip.member .member-bar { height: 3px; opacity: .7; cursor: default; }
 .member-empty { align-self: center; font-size: 10px; color: var(--vscode-descriptionForeground); }
+/* L and A beside M and S (src/mixer/stripButtons.ts): four badges in the strip's width. */
+.ms { gap: 3px; }
+.ms .badge { width: 17px; }
+/* MIDI map mode: a fader mapped to a knob shows its CC as a badge. */
+.strips.midi-map .fader .knob .cc { padding: 0 3px; border-radius: 3px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); }
+.strips.midi-map .fader .knob .cc::before { content: 'CC '; }

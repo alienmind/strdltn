@@ -34,7 +34,9 @@ export type ToMixer =
 	/** The speaker guard is on or off: the LIM button of the Master strip. */
 	| { type: 'limiter'; on: boolean }
 	/** MIDI map mode (MAP in Music Controls): a click on a fader learns a MIDI knob for it. */
-	| { type: 'mapMode'; on: boolean };
+	| { type: 'mapMode'; on: boolean }
+	/** L and A of the strips: the chains with `.midiin`, and the chain armed for recording with how far its take is. */
+	| { type: 'parts'; live: number[]; armed?: { chain: number; phase: 'waiting' | 'countIn' | 'recording' } };
 
 export type FromMixer =
 	| { type: 'ready' }
@@ -58,6 +60,10 @@ export type FromMixer =
 	| { type: 'member'; member: number; button: 'mute' | 'solo' }
 	/** M or S of a chain clicked: the host flips `_` or `S` in its label. */
 	| { type: 'toggle'; chain: number; button: 'mute' | 'solo' | 'gain' | 'scope' }
+	/** L of a chain: `.midiin` on REC IN's port, or taken away. */
+	| { type: 'live'; chain: number }
+	/** A of a chain: armed for recording with no editor open, or the take ended. */
+	| { type: 'arm'; chain: number }
 	/** Sets or clears `// @color <name>` above chain `chain`. */
 	| { type: 'setColor'; chain: number; color?: string }
 	/** Writes auto-assigned `// @color <name>` comments for all chains that lack one. */

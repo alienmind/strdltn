@@ -17,6 +17,7 @@ import { post, vscode } from './dom.ts';
 import { MASTER, masterStrip } from './master.ts';
 import { listenForMidiMap } from './midiMap.ts';
 import { MacroBar, openLfo } from './perform.ts';
+import { StripButtons } from './stripButtons.ts';
 
 interface Saved {
 	/** Strips unfolded, by name. A name, not an index: a chain added above must not unfold another. */
@@ -52,6 +53,7 @@ const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
 const setMidiMap = listenForMidiMap(strips);
+const stripButtons = new StripButtons();
 // The Macro bar under the toolbar: 8 macro knobs, 8 snapshot slots and Morph.
 const macroBar: MacroBar = new MacroBar({ strips, changed: () => macroBar.decorate(strips) });
 app.insertBefore(macroBar.root, main);
@@ -163,6 +165,10 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 		case 'mapMode':
 			setMidiMap(message.on);
 			break;
+		case 'parts':
+			stripButtons.set(message);
+			if (!dragging) draw();
+			break;
 		case 'title':
 			foldAll(message.action === 'expand');
 			break;
@@ -175,17 +181,9 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			learningFrom = message.from;
 			for (const button of strips.querySelectorAll<HTMLElement>('.fader .knob[data-from]')) button.classList.toggle('learning', Number(button.dataset.from) === learningFrom);
 			break;
-		case 'sliderLive': {
-			// Not while a fader is held: that move is the one coming back.
-			const slider = !dragging && model?.sliders.find((s) => s.from === message.from);
-			if (!slider) break;
-			for (const input of strips.querySelectorAll<HTMLInputElement>(`input[data-slider="${slider.index}"]`)) {
-				input.value = String(message.value);
-				updateSubFaderVisual(input, slider, message.value);
-			}
-			for (const out of strips.querySelectorAll(`output[data-slider="${slider.index}"]`)) out.textContent = formatValue(message.value, slider);
+		case 'sliderLive':
+			sliderLive(message.from, message.value);
 			break;
-		}
 		case 'scopes':
 			drawScopes(message.scopes);
 			break;
@@ -196,19 +194,27 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			clock = message.clock;
 			break;
 		case 'groups':
-			openGroups.clear();
-			message.open.forEach((name) => openGroups.add(name));
+		case 'show': {
+			const open = message.type === 'groups' ? openGroups : unfolded;
+			open.clear();
+			for (const name of message.type === 'groups' ? message.open : message.unfold) open.add(name);
 			keep();
 			draw();
 			break;
-		case 'show':
-			unfolded.clear();
-			message.unfold.forEach((name) => unfolded.add(name));
-			keep();
-			draw();
-			break;
+		}
 	}
 });
+
+/** A slider moved live in the song: its faders and values follow. Not while a fader is held: that move is the one coming back. */
+function sliderLive(from: number, value: number): void {
+	const slider = !dragging && model?.sliders.find((s) => s.from === from);
+	if (!slider) return;
+	for (const input of strips.querySelectorAll<HTMLInputElement>(`input[data-slider="${slider.index}"]`)) {
+		input.value = String(value);
+		updateSubFaderVisual(input, slider, value);
+	}
+	for (const out of strips.querySelectorAll(`output[data-slider="${slider.index}"]`)) out.textContent = formatValue(value, slider);
+}
 
 let colorPopover: HTMLElement | undefined;
 function closeColorPopover(): void {
@@ -653,20 +659,7 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 		}
 	}
 
-	// M and S side by side above the scope, harmonized amber (M) and vivid blue (S).
-	const ms = strip.appendChild(el('div', 'ms'));
-	const button = (text: string, on: boolean, title: string, which: 'mute' | 'solo') => {
-		const cls = which === 'mute' ? 'm' : 's';
-		const b = ms.appendChild(el('button', `badge ${cls}${on ? ' on' : ''}`, text));
-		b.title = title;
-		b.addEventListener('click', () => post({ type: 'toggle', chain: index, button: which }));
-		if (chain.bare) {
-			b.disabled = true;
-			b.title = 'No label to mute or solo: put $: in front of the line to make it a chain';
-		}
-	};
-	button('M', chain.muted, chain.muted ? `Muted: the label ${chain.label} starts or ends with _. Click to unmute` : 'Mute: writes _ in front of the label', 'mute');
-	button('S', chain.solo, chain.solo ? `Solo: the label ${chain.label} starts with S. Click to end the solo` : 'Solo: writes S in front of the label', 'solo');
+	strip.appendChild(stripButtons.row(chain, index));
 
 	// The chain's scope under its faders. With `._scope()` in the chain it is green and moves
 	// while the song plays; without, a gray flat line, and a click adds the `._scope()`, as

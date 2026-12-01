@@ -89,6 +89,12 @@ export interface RackView extends Rack {
 	/** The part's label says muted (`_$kick`) or soloed (`S$kick`): the M and S at the Rack's left. */
 	muted?: boolean;
 	solo?: boolean;
+	/** The part is armed for recording (its A button): how far the take is. */
+	armed?: 'waiting' | 'countIn' | 'recording';
+	/** A drum part's `// @pads` notes, by sound (src/shared/padMap.ts): the pads show them. */
+	pads?: Record<string, number>;
+	/** The CC of each slider mapped to a MIDI knob (`.knob(cc)`), by the slider's index: badges in map mode. */
+	ccs?: Record<number, number>;
 	/** The sample file of a part with a Sampler card, for its waveform, or why there is none. */
 	sample?: SampleRef;
 }
@@ -168,6 +174,12 @@ export type FromDevices =
 	| { type: 'rackToggle'; button: 'mute' | 'solo'; chain?: number }
 	/** Map mode: a knob clicked; the host waits for a CC and maps it. */
 	| { type: 'rackMap'; card: string; param: string; chain?: number }
+	/** L of the part: `.midiin` on REC IN's port, or taken away. */
+	| { type: 'rackLive'; chain?: number }
+	/** A of the part: armed for recording with no editor open, or the take ended. */
+	| { type: 'rackArm'; chain?: number }
+	/** Map mode: a pad clicked; the host waits for a note on and writes `// @pads <sound>=<note>`. */
+	| { type: 'rackPadMap'; sound: string; chain?: number }
 	/** Escape ended map mode in the page. */
 	| { type: 'rackMapMode'; on: boolean }
 	| { type: 'log'; message: string };

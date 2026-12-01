@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import * as vscode from 'vscode';
 import { describeMidi, epochNow, type MidiOut, type MidiPorts } from '../shared/midi';
+import { ANY_INPUT } from '../shared/midiIn';
 import { MIDI_BINARY_ENV } from '../shared/midiNative';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import type { FromMidiWorker, ToMidiWorker } from './midi-worker';
@@ -59,7 +60,17 @@ export class MidiBridge implements vscode.Disposable {
 				if (e.affectsConfiguration('strdltn.midi.debug')) this.readDebug();
 				if (e.affectsConfiguration('strdltn.midi.highPriority')) this.applyPriority();
 			}),
+			vscode.commands.registerCommand('strdltn.midi.toggleDebug', () => this.toggleDebug()),
 		);
+	}
+
+	/** The command: every message in and out as text in Output > strdltn, or no longer. */
+	private async toggleDebug(): Promise<void> {
+		const config = vscode.workspace.getConfiguration('strdltn.midi');
+		const on = !config.get<boolean>('debug', false);
+		await config.update('debug', on, vscode.ConfigurationTarget.Global);
+		if (on) this.output.show(true);
+		void vscode.window.showInformationMessage(on ? 'MIDI messages now show in Output > strdltn.' : 'MIDI messages no longer show in the Output.');
 	}
 
 	/**
@@ -92,9 +103,10 @@ export class MidiBridge implements vscode.Disposable {
 		this.listenAll();
 	}
 
-	/** While debugging, every input is opened: a controller then shows here before a song calls midin(). */
+	/** While debugging or a song listens to every input, every input is opened: a controller then shows here before a song calls midin(). */
 	private listenAll(): void {
-		if (!this.debug || !this.ports || !this.start()) return;
+		const wanted = this.debug || [...this.clients.values()].some((client) => client.listens.has(ANY_INPUT));
+		if (!wanted || !this.ports || !this.start()) return;
 		for (const port of this.ports.inputs) this.send({ type: 'listen', port });
 	}
 
@@ -119,7 +131,9 @@ export class MidiBridge implements vscode.Disposable {
 				break;
 			case 'midiListen':
 				client.listens.add(message.port);
-				this.send({ type: 'listen', port: message.port });
+				// `.midiin('all')`: every input of the machine, also one plugged in later (`listenAll` on new ports).
+				if (message.port === ANY_INPUT) for (const port of this.ports?.inputs ?? []) this.send({ type: 'listen', port });
+				else this.send({ type: 'listen', port: message.port });
 				break;
 			case 'midiPanic':
 				this.send({ type: 'panic', source: id });
@@ -133,8 +147,8 @@ export class MidiBridge implements vscode.Disposable {
 		this.send({ type: 'panic', source: id });
 	}
 
-	/** MIDI learn waits here for the next CC of any input. */
-	private capture?: (result: number | 'cancelled' | undefined) => void;
+	/** MIDI learn waits here for the next CC, or note on, of any input (or of `port` only). */
+	private capture?: { kind: 0xb0 | 0x90; port?: string; finish: (result: number | 'cancelled' | undefined) => void };
 
 	/**
 	 * The next CC of any input, for MIDI learn: every input is opened for it. Undefined when
@@ -142,28 +156,48 @@ export class MidiBridge implements vscode.Disposable {
 	 * replaces the first, which then ends 'cancelled': its caller says nothing, as the newer
 	 * learn speaks for itself.
 	 */
-	async captureCC(timeoutMs: number): Promise<number | 'noMidi' | 'cancelled' | undefined> {
+	captureCC(timeoutMs: number): Promise<number | 'noMidi' | 'cancelled' | undefined> {
+		return this.captureNext(0xb0, timeoutMs);
+	}
+
+	/**
+	 * The next note on, for a drum pad in map mode: as `captureCC`, and cancelled the same ways. `port`: only that input
+	 * (REC IN of Music Controls); undefined or 'all' takes every input.
+	 */
+	captureNote(timeoutMs: number, port?: string): Promise<number | 'noMidi' | 'cancelled' | undefined> {
+		return this.captureNext(0x90, timeoutMs, port === 'all' || port === 'keys' ? undefined : port);
+	}
+
+	private async captureNext(kind: 0xb0 | 0x90, timeoutMs: number, port?: string): Promise<number | 'noMidi' | 'cancelled' | undefined> {
 		const ports = await this.listPorts();
 		if (!ports) {
 			this.native.offer(true);
 			return 'noMidi';
 		}
-		for (const port of ports.inputs) this.send({ type: 'listen', port });
-		this.capture?.('cancelled');
+		for (const input of ports.inputs) this.send({ type: 'listen', port: input });
+		this.capture?.finish('cancelled');
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => finish(undefined), timeoutMs);
 			const finish = (result: number | 'cancelled' | undefined) => {
 				clearTimeout(timer);
-				if (this.capture === finish) this.capture = undefined;
+				if (this.capture?.finish === finish) this.capture = undefined;
 				resolve(result);
 			};
-			this.capture = finish;
+			this.capture = { kind, port, finish };
 		});
+	}
+
+	/** A waiting learn takes this message: a CC for a knob, a note on (velocity above 0) for a pad. */
+	private captured(port: string, bytes: number[]): void {
+		const capture = this.capture;
+		if (!capture || (capture.port !== undefined && capture.port !== port) || (bytes[0] & 0xf0) !== capture.kind) return;
+		if (capture.kind === 0x90 && !(bytes[2] > 0)) return;
+		capture.finish(bytes[1]);
 	}
 
 	/** Ends a waiting MIDI learn with 'cancelled': map mode went off, so a knob moved later must not map anything. */
 	cancelCapture(): void {
-		this.capture?.('cancelled');
+		this.capture?.finish('cancelled');
 	}
 
 	/** Every port of the machine, starting the worker if it is not running. Undefined when MIDI does not load here. */
@@ -347,12 +381,12 @@ export class MidiBridge implements vscode.Disposable {
 				this.listenAll();
 				break;
 			case 'input':
-				if (this.capture && (message.bytes[0] & 0xf0) === 0xb0) this.capture(message.bytes[1]);
+				this.captured(message.port, message.bytes);
 				if (this.debug) {
 					const heard = [...this.clients.values()].some((client) => client.listens.has(message.port));
 					this.output.appendLine(`[midi] in <- ${message.port}: ${describeMidi(message.bytes)}${heard ? '' : '   (no song listens to this device)'}`);
 				}
-				for (const client of this.clients.values()) if (client.listens.has(message.port)) client.post({ type: 'midiIn', port: message.port, bytes: message.bytes });
+				for (const client of this.clients.values()) if (client.listens.has(message.port) || client.listens.has(ANY_INPUT)) client.post({ type: 'midiIn', port: message.port, bytes: message.bytes, at: message.at });
 				this.inputHeard.fire({ port: message.port, bytes: message.bytes, at: message.at });
 				break;
 			case 'stats':

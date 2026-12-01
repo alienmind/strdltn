@@ -8,6 +8,7 @@ import type { ChainPiece } from '../shared/rack/summary.ts';
 import type { RackChange, RackSection } from '../shared/rack/types.ts';
 import { isScopeCall } from '../shared/scope.ts';
 import { el } from '../ui/dom.ts';
+import { liveArmButtons } from '../ui/liveArm.ts';
 import { closeMenu, type MenuEntry, showMenuUnder } from '../ui/menu.ts';
 import { chainRow } from './chainRow.ts';
 import { outputCard } from './components/_scope.ts';
@@ -54,6 +55,8 @@ export class RackPanel {
 	private later?: RackView;
 	private wheelTimer?: ReturnType<typeof setTimeout>;
 	private pending: RackChange[] = [];
+	/** The cards drawn that fold, by their fold key: Expand all and Collapse all go through them. */
+	private cardFolds: { key: string; node: HTMLElement }[] = [];
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
@@ -147,6 +150,7 @@ export class RackPanel {
 		this.body.replaceChildren();
 		this.drawing?.dispose();
 		this.drawing = undefined;
+		this.cardFolds = [];
 		if (!view) return;
 		this.drawing = new RackDrawing(view, {
 			post: (message) => this.post(message),
@@ -160,10 +164,11 @@ export class RackPanel {
 		this.root.classList.toggle('midi-out', !!view.midi?.out);
 		this.drawHead(view, this.drawing);
 		this.drawCards(view, this.drawing);
+		this.drawCcBadges(view);
 		this.drawMuteSolo(view);
 	}
 
-	/** M over S, as the Faders view and the code's margin have them: a click writes the part's label. */
+	/** M over S, then L and A (src/ui/liveArm.ts), as the Faders view has them: a click writes the part's label or `.midiin`, or arms it. */
 	private drawMuteSolo(view: RackView): void {
 		const button = (text: string, which: 'mute' | 'solo', on: boolean, title: string) => {
 			const node = el('button', `head-btn ms-${which}${on ? ' on' : ''}`, text);
@@ -174,7 +179,19 @@ export class RackPanel {
 		this.ms.replaceChildren(
 			button('M', 'mute', !!view.muted, view.muted ? 'Muted: the label starts with _. Click to hear the part again' : 'Mute: writes _ in front of the label'),
 			button('S', 'solo', !!view.solo, view.solo ? 'Soloed: the label starts with S. Click to hear every part again' : 'Solo: writes S in front of the label'),
+			...liveArmButtons('head-btn', view.midi?.in !== undefined, view.armed, (which) => this.post({ type: which === 'live' ? 'rackLive' : 'rackArm' })),
 		);
+	}
+
+	/** In map mode a knob on a slider mapped to a MIDI knob (`.knob(cc)`) shows its CC. */
+	private drawCcBadges(view: RackView): void {
+		const ccs = view.ccs ?? {};
+		for (const knob of this.body.querySelectorAll<HTMLElement>('.rack-knob[data-param]')) {
+			const card = view.cards.find((c) => c.id === knob.closest<HTMLElement>('[data-card]')?.dataset.card);
+			const slider = card?.params.find((p) => p.name === knob.dataset.param)?.slider;
+			const cc = slider === undefined ? undefined : ccs[slider];
+			if (cc !== undefined) knob.appendChild(el('span', 'cc-badge', `CC ${cc}`)).title = `Mapped to the knob on CC ${cc} of your MIDI controller`;
+		}
 	}
 
 	private drawHead(view: RackView, drawing: RackDrawing): void {
@@ -195,6 +212,12 @@ export class RackPanel {
 		// Strudel sends a `.midi()` part's notes out and plays no sound for it: its audio effects do nothing.
 		if (view.midi?.out) this.head.appendChild(el('span', 'note', 'sent to MIDI: the audio effects make no sound'));
 		for (const component of COMPONENTS) if (component.head) this.head.appendChild(component.head(drawing));
+		const expand = this.head.appendChild(el('button', 'head-btn rack-expand', '⊞'));
+		expand.title = 'Expand all: unfold every card of this Rack';
+		expand.addEventListener('click', () => this.foldAllCards(view, false));
+		const collapse = this.head.appendChild(el('button', 'head-btn rack-collapse', '⊟'));
+		collapse.title = 'Collapse all: fold every card of this Rack to a slice';
+		collapse.addEventListener('click', () => this.foldAllCards(view, true));
 		const add = this.head.appendChild(el('button', 'head-btn rack-add', '+'));
 		add.title = 'Add an effect to the end of the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
@@ -210,6 +233,16 @@ export class RackPanel {
 		this.root.classList.toggle('folded', folded);
 		this.followSpectrum();
 		// A firmware panel inside stops or starts drawing with the Rack.
+		this.changed();
+	}
+
+	/** Expand all or Collapse all of the head: every card of this Rack unfolded or folded (Expand also opens a folded Rack). */
+	private foldAllCards(view: RackView, folded: boolean): void {
+		if (!folded && this.folded) this.setFolded(view, false);
+		for (const { key, node } of this.cardFolds) {
+			if (this.folds.has(key) !== folded) this.folds.toggle(key);
+			node.classList.toggle('collapsed', folded);
+		}
 		this.changed();
 	}
 
@@ -235,26 +268,47 @@ export class RackPanel {
 	setMapping(on: boolean): void {
 		this.mapping = on;
 		this.root.classList.toggle('mapping', on);
-		if (!on) for (const knob of this.body.querySelectorAll('.rack-knob.learning')) knob.classList.remove('learning');
+		if (!on) for (const node of this.body.querySelectorAll('.rack-knob.learning, .pad.learning')) node.classList.remove('learning');
 	}
 
-	/** In map mode a press on a knob is taken before the knob sees it. */
+	/**
+	 * In map mode a press on a knob is taken before the knob sees it, and a pad of the Drum Rack waits for a note on
+	 * (the host writes `// @pads`) instead of turning its row on or off.
+	 */
 	private listenForMap(): void {
 		this.body.addEventListener(
 			'pointerdown',
 			(event) => {
 				if (!this.mapping) return;
+				const pad = (event.target as HTMLElement).closest<HTMLElement>('.pad[data-sound]');
+				if (pad) return this.learnPad(event, pad);
 				const knob = (event.target as HTMLElement).closest<HTMLElement>('.rack-knob[data-param]');
 				const card = knob?.closest<HTMLElement>('[data-card]')?.dataset.card;
 				if (!knob || !card) return;
 				event.preventDefault();
 				event.stopPropagation();
-				for (const other of this.body.querySelectorAll('.rack-knob.learning')) other.classList.remove('learning');
+				for (const other of this.body.querySelectorAll('.rack-knob.learning, .pad.learning')) other.classList.remove('learning');
 				knob.classList.add('learning');
 				this.post({ type: 'rackMap', card, param: knob.dataset.param! });
 			},
 			true,
 		);
+		// The click that follows the press must not turn the pad's row on or off either.
+		this.body.addEventListener(
+			'click',
+			(event) => {
+				if (this.mapping && (event.target as HTMLElement).closest('.pad[data-sound]')) event.stopPropagation();
+			},
+			true,
+		);
+	}
+
+	private learnPad(event: PointerEvent, pad: HTMLElement): void {
+		event.preventDefault();
+		event.stopPropagation();
+		for (const other of this.body.querySelectorAll('.rack-knob.learning, .pad.learning')) other.classList.remove('learning');
+		pad.classList.add('learning');
+		this.post({ type: 'rackPadMap', sound: pad.dataset.sound! });
 	}
 
 	/**
@@ -304,6 +358,7 @@ export class RackPanel {
 		const fold = el('button', 'card-fold');
 		fold.title = 'Fold to a slice, or unfold (double-click the title does the same)';
 		head.prepend(fold);
+		this.cardFolds.push({ key, node });
 		node.classList.toggle('collapsed', this.folds.has(key));
 		const toggle = () => {
 			this.folds.toggle(key);

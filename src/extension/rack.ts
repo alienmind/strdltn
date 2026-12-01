@@ -11,13 +11,15 @@ import { readRack } from '../shared/rack/read';
 import { sampleOfPart } from '../shared/rack/sampler';
 import type { Rack, RackChange } from '../shared/rack/types';
 import { bankEdits, drumKit, drumMachinesWith, type Generator, readGenerator } from '../shared/generator';
-import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
+import { generatorToggleEdits, liveEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
+import { padsEdits, readPads } from '../shared/padMap';
 import { rackMapEdits } from '../shared/rackMap';
 import { chainsInRanges } from '../shared/selection';
-import { Switch } from '../shared/switch';
 import type { CatalogItem } from '../shared/catalog';
 import { lf, lineColumn } from '../shared/sync';
+import type { MachineControls } from './machine';
+import type { MidiBridge } from './midi';
 
 export interface RackActions {
 	/** The song the Faders view shows: the Rack shows a part of the same song. */
@@ -39,10 +41,12 @@ export interface RackActions {
 	preview(name: string): void;
 	/** The sound list: the drum machines that have a part's sounds, and the pads of a drum machine. */
 	catalog(): readonly CatalogItem[];
-	/** MIDI map mode of every Rack: the MAP button of Music Controls turns it on and off, Escape in the page off. */
-	mapMode: Switch;
-	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load, 'cancelled' when map mode ended or another learn started. */
-	captureCC(): Promise<number | 'noMidi' | 'cancelled' | undefined>;
+	/** MIDI map mode of every Rack (`mapMode`: MAP of Music Controls, Escape in the page), REC IN, and the part armed. */
+	machine: MachineControls;
+	/** The next CC (a knob) or note on (a pad) of MIDI input, for map mode: undefined after the wait, 'noMidi' where MIDI does not load, 'cancelled' when map mode ended or another learn started. */
+	midi: Pick<MidiBridge, 'captureCC' | 'captureNote'>;
+	/** A of a part: arms its recording with no editor open, or ends the take. */
+	armPart(document: vscode.TextDocument, chain: number): void;
 	/**
 	 * Upstream's reference of every function (`dist/functions.json`): the Rack gives a call it has no component for a
 	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
@@ -67,6 +71,8 @@ function labelEdits(text: string, chain: number, button: 'mute' | 'solo'): Edits
 
 /** A pause after typing before the Rack is read again, as the Faders view waits. */
 const PAUSE = 300;
+/** How long map mode waits for a knob or a pad on the MIDI controller. */
+const LEARN_MS = 10_000;
 
 /**
  * The Racks in the Devices view (UX-7, UX-8): the cards of the parts of the song the Faders view shows that are selected:
@@ -111,7 +117,9 @@ export class RackHost {
 		context: vscode.ExtensionContext,
 		private readonly actions: RackActions,
 	) {
-		actions.mapMode.onChange((on) => actions.post({ type: 'rackMapMode', on }));
+		actions.machine.mapMode.onChange((on) => actions.post({ type: 'rackMapMode', on }));
+		// The A buttons follow the part armed: each change of the take's phase redraws.
+		actions.machine.onChange(() => this.send());
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.document !== this.actions.front() || !event.contentChanges.length) return;
@@ -249,9 +257,17 @@ export class RackHost {
 		const drums = this.drums.get(rack.chain);
 		const midi = { ...this.midi.get(rack.chain), ...this.ports };
 		const part = this.model?.chains[rack.chain];
-		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}) };
+		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}), ...this.partState(document, rack.chain) };
 		const sample = sampleOfPart(rack, this.actions.catalog());
 		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}) };
+	}
+
+	/** The part's take when it is the one armed, its pads' notes, and the CC of each knob mapped (`.knob(cc)`), for map mode. */
+	private partState(document: vscode.TextDocument, chain: number): Pick<RackView, 'armed' | 'pads' | 'ccs'> {
+		const armed = this.actions.machine.armedPart();
+		const ccs = Object.fromEntries((this.model?.sliders ?? []).flatMap((s) => (s.knob === undefined ? [] : [[s.index, s.knob] as const])));
+		const pads = this.drums.has(chain) ? readPads(lf(document.getText()), chain) : {};
+		return { ...(armed?.uri === document.uri.toString() && armed.chain === chain ? { armed: armed.phase } : {}), ...(Object.keys(pads).length ? { pads } : {}), ...(Object.keys(ccs).length ? { ccs } : {}) };
 	}
 
 	private clipKey(document: vscode.TextDocument, part: string): string {
@@ -284,7 +300,7 @@ export class RackHost {
 	/** A page of the view came: it gets the cards at once. */
 	pageReady(): void {
 		this.refresh();
-		this.actions.post({ type: 'rackMapMode', on: this.actions.mapMode.on });
+		this.actions.post({ type: 'rackMapMode', on: this.actions.machine.mapMode.on });
 	}
 
 	/** The view's page went away (hidden or closed): no spectrum is wanted. */
@@ -344,7 +360,7 @@ export class RackHost {
 				if (message.rack) this.page = message.rack;
 				return undefined;
 			case 'rackMapMode':
-				return void this.actions.mapMode.set(message.on);
+				return void this.actions.machine.mapMode.set(message.on);
 		}
 		const wanted = 'chain' in message ? message.chain : undefined;
 		const target = this.racks.find((r) => r.chain === wanted) ?? this.rack;
@@ -376,19 +392,25 @@ export class RackHost {
 				return this.drumMessage(document, text, target, message);
 			case 'rackMidiOut':
 			case 'rackMidiIn':
+			case 'rackMap':
+			case 'rackLive':
+			case 'rackArm':
+			case 'rackPadMap':
 				return this.midiMessage(document, text, chain, message);
 			case 'rackGenerator':
 				return this.write(document, text, 'generator', generatorToggleEdits(text, chain));
 			case 'rackToggle':
 				return this.write(document, text, message.button, labelEdits(text, chain, message.button));
-			case 'rackMap':
-				return this.map(document, chain, message.card, message.param);
 		}
 		return undefined;
 	}
 
-	/** The MIDI button of a Rack: an out port and channel, or an input. */
-	private async midiMessage(document: vscode.TextDocument, text: string, chain: number, message: Extract<FromDevices, { type: 'rackMidiOut' | 'rackMidiIn' }>): Promise<RackWrite | undefined> {
+	/** The MIDI button of a Rack (an out port and channel, or an input), its L and A, and map mode on a knob or a pad. */
+	private async midiMessage(document: vscode.TextDocument, text: string, chain: number, message: Extract<FromDevices, { type: 'rackMidiOut' | 'rackMidiIn' | 'rackMap' | 'rackLive' | 'rackArm' | 'rackPadMap' }>): Promise<RackWrite | undefined> {
+		if (message.type === 'rackMap') return this.map(document, chain, message.card, message.param);
+		if (message.type === 'rackPadMap') return this.mapPad(document, chain, message.sound);
+		if (message.type === 'rackArm') return void this.actions.armPart(document, chain);
+		if (message.type === 'rackLive') return this.write(document, text, 'live', liveEdits(text, chain, this.actions.machine.recordInput.value));
 		if (message.type === 'rackMidiIn') return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
 		if (message.port === undefined) return this.write(document, text, 'midi out none', unmidiEdits(text, chain));
 		const channel = message.channel ?? this.midi.get(chain)?.out?.channel ?? 1;
@@ -441,7 +463,7 @@ export class RackHost {
 	/** Map mode: waits for a CC (10 s), then pins and maps the knob in one edit. */
 	private async map(document: vscode.TextDocument, chain: number, card: string, param: string): Promise<RackWrite | undefined> {
 		const waiting = vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
-		const cc = await this.actions.captureCC();
+		const cc = await this.actions.midi.captureCC(LEARN_MS);
 		if (cc === 'cancelled') {
 			// Another learn took over or map mode ended: no message of ours, the page only gets its state again.
 			waiting.dispose();
@@ -454,6 +476,20 @@ export class RackHost {
 		}
 		const text = lf(document.getText());
 		return this.write(document, text, `map ${card}.${param} cc ${cc}`, rackMapEdits(text, chain, card, param, cc, this.actions.signatures()));
+	}
+
+	/** Map mode on a pad: waits for a note on of REC IN (10 s), then writes `// @pads <sound>=<note>` above the part. */
+	private async mapPad(document: vscode.TextDocument, chain: number, sound: string): Promise<RackWrite | undefined> {
+		const waiting = vscode.window.setStatusBarMessage(`$(loading~spin) strdltn: play the pad for ${sound} on your MIDI controller (10 s)`, LEARN_MS + 1000);
+		const note = await this.actions.midi.captureNote(LEARN_MS, this.actions.machine.recordInput.value);
+		waiting.dispose();
+		if (note === 'cancelled') return void this.send();
+		if (note === 'noMidi' || note === undefined) {
+			vscode.window.setStatusBarMessage(`strdltn: ${note === 'noMidi' ? 'no MIDI here: pads need MIDI support, on desktop VS Code' : 'no note played: nothing mapped'}`, 5000);
+			return void this.send();
+		}
+		const text = lf(document.getText());
+		return this.write(document, text, `pad ${sound} note ${note}`, padsEdits(text, chain, sound, note));
 	}
 
 	/** The drum machine of a drum part, picked from those that have all its sounds. */

@@ -18,7 +18,9 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	row.className = 'controls';
 
 	// Row 1: Recessed Play/Stop/Rec/Render pill + Undo/Redo + Master Limiter toggle.
-	const transportRow = row.appendChild(document.createElement('div'));
+	const table = row.appendChild(document.createElement('div'));
+	table.className = 'controls-table';
+	const transportRow = table.appendChild(document.createElement('div'));
 	transportRow.className = 'controls-transport';
 
 	const pill = transportRow.appendChild(document.createElement('div'));
@@ -91,7 +93,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	limiter.addEventListener('click', () => post({ type: 'limiter', on: !state.limiter }));
 
 	// Row 2: Live BAR / BEAT HUD + 4-dot beat LEDs on left, centered BPM with Tap Tempo + vertical drag.
-	const hudRow = row.appendChild(document.createElement('div'));
+	const hudRow = table.appendChild(document.createElement('div'));
 	hudRow.className = 'controls-hud';
 
 	const beatHud = hudRow.appendChild(document.createElement('div'));

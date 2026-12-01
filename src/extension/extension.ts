@@ -46,6 +46,7 @@ import { VISUALS_VIEW, VisualsView } from './visuals';
 import { drumMachinesWith } from '../shared/generator';
 import { createApi, type StrdltnApi } from './api';
 import { identityOf, registerDiagnostics } from './diagnostics';
+import { registerMixerTitle } from './mixerTitle';
 
 export type { StrdltnApi };
 
@@ -546,6 +547,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.window.registerWebviewViewProvider(VISUALS_VIEW, visuals, { webviewOptions: { retainContextWhenHidden: true } }),
 		vscode.commands.registerCommand('strdltn.mixer.float', () => mixerPlace.float()),
 		vscode.commands.registerCommand('strdltn.mixer.dock', () => mixerPlace.dock()),
+		...registerMixerTitle(mixer),
 		diagnostics,
 		status,
 		vscode.window.onDidChangeActiveTextEditor(() => updateStatus()),

@@ -7,6 +7,29 @@
 	flex-direction: column;
 	gap: 5px;
 	padding: 6px 8px 4px;
+	container-type: inline-size;
+}
+
+/* The transport row and the readout row as one table: the readout is as wide as the transport pill above it, Bars
+   and BPM are two equal cells, and BPM ends under LIM. The rows' own boxes step aside (display: contents) so their
+   items sit in this grid. */
+.controls-table {
+	display: grid;
+	grid-template-columns: max-content 1fr 1fr;
+	align-items: center;
+	gap: 5px;
+}
+.controls-table > .controls-transport, .controls-table > .controls-hud { display: contents; }
+.controls-table .transport-pill { grid-column: 1; }
+.controls-table .transport-utils { grid-column: 2 / 4; justify-self: end; }
+.controls-table .beat-hud { grid-column: 1; justify-self: stretch; }
+.controls-table .song-length { grid-column: 2; }
+.controls-table .bpm { grid-column: 3; margin-left: 0; }
+
+/* Too narrow for three cells: the rows wrap as plain rows. */
+@container (max-width: 230px) {
+	.controls-table { display: flex; flex-direction: column; }
+	.controls-table > .controls-transport, .controls-table > .controls-hud { display: flex; }
 }
 
 .controls-transport {
@@ -111,7 +134,7 @@
 
 .song-length input {
 	box-sizing: border-box;
-	width: 48px;
+	width: 46px;
 	height: 22px;
 	font-family: var(--vscode-editor-font-family, monospace);
 	font-variant-numeric: tabular-nums;
@@ -367,4 +390,50 @@
 .bpm input.default {
 	color: var(--vscode-descriptionForeground);
 	font-style: italic;
+}
+
+/* Bars and BPM as two compact cells of the table, each as tall as the readout: a small label over the value, as Live
+   shows its tempo field. The label of BPM is still the tap button. */
+.controls .song-length, .controls .bpm {
+	box-sizing: border-box;
+	height: var(--controls-row);
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: stretch;
+	gap: 1px;
+	padding: 1px 5px;
+	border-radius: 6px;
+	background: var(--strdltn-surface-recessed);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-hover));
+	box-shadow: var(--strdltn-inset-deep);
+}
+.controls .song-length:focus-within, .controls .bpm:focus-within { border-color: var(--vscode-focusBorder); }
+.controls-table .song-length, .controls-table .bpm { justify-self: stretch; }
+.controls .song-length-label, .controls .bpm button.tap-btn {
+	align-self: flex-start;
+	width: auto;
+	height: auto;
+	padding: 0;
+	border: 0;
+	border-radius: 2px;
+	font-size: 8px;
+	line-height: 1;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+	background: transparent;
+}
+.controls .song-length input, .controls .bpm input {
+	width: 100%;
+	height: 14px;
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font-size: 12px;
+	line-height: 1;
+	text-align: right;
 }

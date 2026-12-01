@@ -301,7 +301,7 @@ exports.list = [
 					await api.mixerTempo(133);
 				},
 				async () => {
-					await hover({ css: '.lim-btn' });
+					await hover({ css: '.map-btn' });
 					await sleep(700);
 				},
 				async () => {

@@ -573,7 +573,7 @@ export class BrowserView {
 				return this.focusSearch();
 			case 'transport':
 			case 'tempo':
-			case 'limiter':
+			case 'midiMap':
 			case 'seek':
 			case 'automation':
 			case 'songScale':

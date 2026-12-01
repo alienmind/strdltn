@@ -1,6 +1,6 @@
 // Music Controls in the top Controls pane: recessed transport pill, live BAR / BEAT counter
 // with 4-dot beat pulse LEDs, the song's length in bars, Tap Tempo & vertical BPM drag, active-song
-// status dot + clickable arrange() / @length section progress bar, and toggleable Master Safety Limiter.
+// status dot + clickable arrange() / @length section progress bar, and the MIDI map mode of every Rack.
 import { type ControlsState, cycleToBarBeat, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
 import './controls.css';
 import { createLengthControl } from './songLength.ts';
@@ -17,7 +17,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	const row = into.appendChild(document.createElement('div'));
 	row.className = 'controls';
 
-	// Row 1: Recessed Play/Stop/Rec/Render pill + Undo/Redo + Master Limiter toggle.
+	// Row 1: Recessed Play/Stop/Rec/Render pill + Undo/Redo + MIDI map mode.
 	const table = row.appendChild(document.createElement('div'));
 	table.className = 'controls-table';
 	const transportRow = table.appendChild(document.createElement('div'));
@@ -86,11 +86,10 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	redo.disabled = true;
 	redo.addEventListener('click', () => post({ type: 'transport', action: 'redo' }));
 
-	const limiter = utils.appendChild(document.createElement('button'));
-	limiter.className = 'lim-btn';
-	limiter.textContent = 'LIM';
-	limiter.title = 'Speaker guard: a limiter on the summed output of this machine, so a loud mistake does not hurt the speakers. Not part of the song: strudel.cc and a render do not hear it';
-	limiter.addEventListener('click', () => post({ type: 'limiter', on: !state.limiter }));
+	const midiMap = utils.appendChild(document.createElement('button'));
+	midiMap.className = 'map-btn';
+	midiMap.textContent = 'MAP';
+	midiMap.addEventListener('click', () => post({ type: 'midiMap', on: !state.midiMap }));
 
 	// Row 2: Live BAR / BEAT HUD + 4-dot beat LEDs on left, centered BPM with Tap Tempo + vertical drag.
 	const hudRow = table.appendChild(document.createElement('div'));
@@ -286,10 +285,10 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		render.title = next.rendering ? 'Rendering...' : 'Render audio';
 		undo.disabled = !next.canUndo;
 		redo.disabled = !next.canRedo;
-		limiter.classList.toggle('on', !!next.limiter);
-		limiter.title = next.limiter
-			? 'Speaker guard ON: a limiter on the output of this machine, not part of the song (strudel.cc and a render do not hear it). Click to turn it off'
-			: 'Speaker guard OFF. Click to put a limiter on the output of this machine. It is not part of the song: strudel.cc and a render do not hear it';
+		midiMap.classList.toggle('on', !!next.midiMap);
+		midiMap.title = next.midiMap
+			? 'MIDI map mode: click a knob in a Rack of the Devices view, then move a knob of your MIDI controller. Click MAP or press Escape in Devices to end'
+			: 'MIDI map mode: map knobs of the Racks in the Devices view to knobs of a MIDI controller';
 		statusDot.className = `status-dot ${next.recording || next.error ? 'err' : next.playing ? 'play' : 'idle'}`;
 		statusDot.title = next.recording ? 'Recording' : next.error ? 'Error in code' : next.playing ? 'Playing' : 'Stopped';
 		song.textContent = next.song ?? 'No song';

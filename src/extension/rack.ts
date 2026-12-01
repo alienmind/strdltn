@@ -13,6 +13,7 @@ import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn'
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
 import { rackMapEdits } from '../shared/rackMap';
 import { chainsInRanges, MAX_RACKS } from '../shared/selection';
+import { Switch } from '../shared/switch';
 import { lf, lineColumn } from '../shared/sync';
 
 export interface RackActions {
@@ -35,6 +36,8 @@ export interface RackActions {
 	preview(name: string): void;
 	/** The drum machines of the sound list that have all of `sounds`. */
 	drumMachines(sounds: string[]): string[];
+	/** MIDI map mode of every Rack: the MAP button of Music Controls turns it on and off, Escape in the page off. */
+	mapMode: Switch;
 	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load. */
 	captureCC(): Promise<number | 'noMidi' | undefined>;
 	/**
@@ -101,6 +104,7 @@ export class RackHost {
 		context: vscode.ExtensionContext,
 		private readonly actions: RackActions,
 	) {
+		actions.mapMode.onChange((on) => actions.post({ type: 'rackMapMode', on }));
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
 				if (event.document !== this.actions.front() || !event.contentChanges.length) return;
@@ -265,6 +269,7 @@ export class RackHost {
 	/** A page of the view came: it gets the cards at once. */
 	pageReady(): void {
 		this.refresh();
+		this.actions.post({ type: 'rackMapMode', on: this.actions.mapMode.on });
 	}
 
 	/** The view's page went away (hidden or closed): no spectrum is wanted. */
@@ -323,6 +328,9 @@ export class RackHost {
 			}
 			case 'state':
 				if (message.rack) this.page = message.rack;
+				return undefined;
+			case 'rackMapMode':
+				this.actions.mapMode.set(message.on);
 				return undefined;
 		}
 		const wanted = 'chain' in message ? message.chain : undefined;

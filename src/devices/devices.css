@@ -281,7 +281,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.rack .note { font-size: 11px; color: var(--strdltn-warn); }
 .panel.rack .gap { flex: 1; }
 .rack-sep { color: var(--vscode-descriptionForeground); opacity: .6; }
-/* The buttons at the right of a Rack's head (MIDI, C, +): one square each, as the M, S and C buttons in the margin of
+/* The buttons at the right of a Rack's head (MIDI, +): one square each, as the M, S and C buttons in the margin of
    the code. */
 .head-btn {
 	flex: none;
@@ -489,7 +489,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* A part sent to MIDI plays no sound: its audio effects and sends are dimmed, not taken out. */
 .rack.midi-out .rack-section.audio, .rack.midi-out .rack-section.send { opacity: .45; }
 /* Map mode: every knob that can take a CC is outlined; the one waiting for a CC blinks. */
-.rack-map.on { color: var(--strdltn-midi); border-color: var(--strdltn-midi); }
 .rack.mapping .rack-knob:not(.text):not(.modulated) { outline: 1px solid var(--strdltn-midi); outline-offset: 2px; border-radius: 4px; }
 .rack.mapping .rack-knob.learning { animation: rack-learn .6s steps(2) infinite; }
 @keyframes rack-learn { 50% { outline-color: transparent; } }

@@ -67,7 +67,9 @@ export type ToDevices =
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
-	| { type: 'rackLive'; slider: number; value: number };
+	| { type: 'rackLive'; slider: number; value: number }
+	/** MIDI map mode, for every Rack: the MAP button of Music Controls. */
+	| { type: 'rackMapMode'; on: boolean };
 
 /** What the Rack shows: the part's cards, and the song and whether it plays. */
 export interface RackView extends Rack {
@@ -156,4 +158,6 @@ export type FromDevices =
 	| { type: 'rackGenerator'; chain?: number }
 	/** Map mode: a knob clicked; the host waits for a CC and maps it. */
 	| { type: 'rackMap'; card: string; param: string; chain?: number }
+	/** Escape ended map mode in the page. */
+	| { type: 'rackMapMode'; on: boolean }
 	| { type: 'log'; message: string };

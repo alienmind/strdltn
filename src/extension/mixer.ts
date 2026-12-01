@@ -13,6 +13,7 @@ import { setPage, type Surface } from './surface';
 import { Performance } from './performance';
 import { applyEdits } from './textEdits';
 import { setMixerTitle } from './mixerTitle';
+import type { Switch } from '../shared/switch';
 
 export interface MixerActions {
 	/** Puts the cursor at an offset of a song, in whichever editor shows it. */
@@ -33,10 +34,10 @@ export interface MixerActions {
 	busy(document: vscode.TextDocument): { recording: boolean; rendering: boolean };
 	/** What Music Controls show changed. */
 	controls(state: ControlsState): void;
-	/** Master safety limiter toggled in Controls. */
-	setLimiter?(on: boolean): void;
-	/** Whether the Master safety limiter is currently enabled. */
-	limiterEnabled?(): boolean;
+	/** The speaker guard: the LIM button of the Master strip. */
+	limiter?: Switch;
+	/** MIDI map mode of the Racks: the MAP button of Music Controls. */
+	mapMode?: Switch;
 	/** Whether the active document currently has an evaluation error. */
 	hasError?(document: vscode.TextDocument): boolean;
 	/** Seeks the active document's playing engine to `cycle`. */
@@ -105,6 +106,8 @@ export class MixerView implements Surface {
 		private readonly output: vscode.OutputChannel,
 		private readonly actions: MixerActions,
 	) {
+		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
+		actions.mapMode?.onChange(() => this.sendControls());
 		context.subscriptions.push(
 			vscode.window.tabGroups.onDidChangeTabs(() => this.follow()),
 			vscode.window.tabGroups.onDidChangeTabGroups(() => this.follow()),
@@ -169,17 +172,11 @@ export class MixerView implements Surface {
 	}
 
 	/**
-	 * Music Controls, at the top of the Library view, act on the song the Mixer shows: its
-	 * Play, Stop and BPM come here (from the Browser's host) and its state goes back through
-	 * `actions.controls`.
+	 * Music Controls act on the song the Mixer shows: Play, Stop and BPM come here (from the Browser's host), the
+	 * state goes back through `actions.controls`. MAP is not a control of the song: the extension takes it first.
 	 */
-	control(message: FromControls): void {
+	control(message: Exclude<FromControls, { type: 'midiMap' }>): void {
 		if (isSongControl(message)) return void this.editSong(message);
-		if (message.type === 'limiter') {
-			this.actions.setLimiter?.(message.on);
-			this.sendControls();
-			return;
-		}
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (message.type === 'seek') {
 			if (this.document) this.actions.seek?.(this.document, message.cycle);
@@ -268,8 +265,8 @@ export class MixerView implements Surface {
 			canRedo: stack?.canRedo() ?? false,
 			clock: this.playing ? this.clock : undefined,
 			...arrangement,
-			limiter: this.actions.limiterEnabled?.() ?? false,
 			automation: this.actions.automationState?.(this.document),
+			midiMap: this.actions.mapMode?.on,
 			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),
 		};
 		this.actions.controls(this.lastControls);
@@ -283,7 +280,10 @@ export class MixerView implements Surface {
 				this.post({ type: 'playing', on: this.playing });
 				// A page made by a move between dock and float starts with every strip folded.
 				if (this.unfolded) this.post({ type: 'show', unfold: this.unfolded });
+				this.post({ type: 'limiter', on: this.actions.limiter?.on ?? false });
 				return;
+			case 'limiter':
+				return this.actions.limiter?.set(message.on);
 			case 'reveal': {
 				const chain = this.model?.chains[message.chain];
 				if (chain && this.document) this.actions.reveal(this.document, chain.from);

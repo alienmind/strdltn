@@ -30,10 +30,14 @@ export type ToMixer =
 	/** The slider whose number starts at `from` waits for a CC: its knob button is red. Undefined: none waits. */
 	| { type: 'knobLearning'; from?: number }
 	/** An action of the view's title bar that the page carries out. */
-	| { type: 'title'; action: 'expand' | 'collapse' | 'mappings' };
+	| { type: 'title'; action: 'expand' | 'collapse' | 'mappings' }
+	/** The speaker guard is on or off: the LIM button of the Master strip. */
+	| { type: 'limiter'; on: boolean };
 
 export type FromMixer =
 	| { type: 'ready' }
+	/** The LIM button of the Master strip: the speaker guard on or off. */
+	| { type: 'limiter'; on: boolean }
 	/** Which actions of the view's title bar apply now, after each draw. */
 	| { type: 'title'; canFold: boolean; allOpen: boolean; canSaveColors: boolean; hasKnobs: boolean }
 	/** The knob button of a fader: MIDI learn for that slider. */

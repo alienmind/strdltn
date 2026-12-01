@@ -30,7 +30,7 @@ export class RackPanel {
 	private readonly body = this.root.appendChild(el('div', 'rack-body'));
 	private view?: RackView;
 	private folded = false;
-	/** Map mode (the C button): a click on a knob maps it to the next CC instead of turning it. */
+	/** MIDI map mode (MAP in Music Controls): a click on a knob maps it to the next CC instead of turning it. */
 	private mapping = false;
 	private drawing?: RackDrawing;
 	private spectrumFrames = 0;
@@ -169,23 +169,15 @@ export class RackPanel {
 		// Strudel sends a `.midi()` part's notes out and plays no sound for it: its audio effects do nothing.
 		if (view.midi?.out) this.head.appendChild(el('span', 'note', 'sent to MIDI: the audio effects make no sound'));
 		for (const component of COMPONENTS) if (component.head) this.head.appendChild(component.head(drawing));
-		this.head.appendChild(this.mapButton());
 		const add = this.head.appendChild(el('button', 'head-btn rack-add', '+'));
 		add.title = 'Add an effect to the end of the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
 	}
 
-	private mapButton(): HTMLElement {
-		const button = el('button', `head-btn rack-map${this.mapping ? ' on' : ''}`, 'C');
-		button.title = this.mapping ? 'Map mode: click a knob, then move a knob of your MIDI controller. Click C or press Escape to end' : 'Map knobs to a MIDI controller';
-		button.addEventListener('click', () => this.setMapping(!this.mapping));
-		return button;
-	}
-
-	private setMapping(on: boolean): void {
+	setMapping(on: boolean): void {
 		this.mapping = on;
 		this.root.classList.toggle('mapping', on);
-		this.head.querySelector('.rack-map')?.replaceWith(this.mapButton());
+		if (!on) for (const knob of this.body.querySelectorAll('.rack-knob.learning')) knob.classList.remove('learning');
 	}
 
 	/** In map mode a press on a knob is taken before the knob sees it. */
@@ -205,7 +197,6 @@ export class RackPanel {
 			},
 			true,
 		);
-		document.addEventListener('keydown', (event) => event.key === 'Escape' && this.mapping && this.setMapping(false));
 	}
 
 	/**

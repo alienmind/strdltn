@@ -3,9 +3,10 @@
 // Volume knobs. The curve follows a knob in the hand; a band shows how loud the part comes out now.
 import { DISTORT_LABELS, DISTORT_TYPES, distortCurve, distortSettings, type DistortSettings } from '../../shared/rack/distortion.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
-import { cssContext, fitCanvas } from '../../ui/canvas.ts';
 import { el } from '../../ui/dom.ts';
 import { showMenuUnder } from '../../ui/menu.ts';
+import { plotBox } from '../../ui/plot.ts';
+import { drawTransfer } from '../../ui/transfer.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 /** Superdough's types for the menu, with the shape each one gives in a few words. */
@@ -22,46 +23,14 @@ const TYPE_HINTS: Record<string, string> = {
 };
 
 function drawCurve(canvas: HTMLCanvasElement, settings: DistortSettings, peak: number): void {
-	const width = Math.max(1, canvas.clientWidth);
-	const height = Math.max(1, canvas.clientHeight);
-	fitCanvas(canvas, width, height);
-	const g = cssContext(canvas);
-	const style = getComputedStyle(canvas);
-	const grid = style.getPropertyValue('--curve-grid').trim() || style.color;
-	g.clearRect(0, 0, width, height);
-	const x = (v: number) => ((v + 1) / 2) * width;
-	const y = (v: number) => ((1 - v) / 2) * height;
-	// The output level now, as a band around the middle.
-	if (peak > 0) {
-		g.globalAlpha = 0.18;
-		g.fillStyle = style.color;
-		g.fillRect(0, y(Math.min(1, peak)), width, y(-Math.min(1, peak)) - y(Math.min(1, peak)));
-		g.globalAlpha = 1;
-	}
-	g.strokeStyle = grid;
-	g.lineWidth = 1;
-	g.beginPath();
-	g.moveTo(x(-1), y(0));
-	g.lineTo(x(1), y(0));
-	g.moveTo(x(0), y(-1));
-	g.lineTo(x(0), y(1));
-	g.stroke();
-	g.setLineDash([3, 3]);
-	g.beginPath();
-	g.moveTo(x(-1), y(-1));
-	g.lineTo(x(1), y(1));
-	g.stroke();
-	g.setLineDash([]);
-	const curve = distortCurve(settings.type, settings.drive, settings.volume, Math.max(33, Math.round(width)));
-	g.strokeStyle = style.color;
-	g.lineWidth = 2;
-	g.beginPath();
-	curve.forEach((v, i) => {
-		const px = (i / (curve.length - 1)) * width;
-		if (i) g.lineTo(px, y(v));
-		else g.moveTo(px, y(v));
+	const level = Math.min(1, peak);
+	drawTransfer(canvas, {
+		points: distortCurve(settings.type, settings.drive, settings.volume, Math.max(33, Math.round(canvas.clientWidth))),
+		range: [-1, 1],
+		grid: [0],
+		// The output level now, as a band around the middle.
+		...(level > 0 ? { band: [-level, level] as const } : {}),
 	});
-	g.stroke();
 }
 
 function typeButton(card: RackCard, settings: DistortSettings, ctx: RackContext): HTMLElement {
@@ -88,17 +57,22 @@ function distortDevice(card: RackCard, ctx: RackContext): HTMLElement {
 	// The type is the menu in the head: its text cell would say it twice.
 	node.querySelector('.rack-knob[data-param="disttype"]')?.remove();
 	const body = el('div', 'distort-body');
-	const box = body.appendChild(el('div', 'distort-box'));
-	const canvas = box.appendChild(el('canvas', 'distort-curve'));
-	canvas.title = 'What Distort does to the sound: input level across, output level up. The dashed line is no change; the band is how loud the part comes out now';
+	const live = { ...settings };
+	let peak = 0;
+	const plot = plotBox(
+		'distort-box',
+		'What Distort does to the sound: input level across, output level up. The dashed line is no change; the band is how loud the part comes out now',
+		(canvas) => drawCurve(canvas, live, peak),
+	);
+	plot.canvas.classList.add('distort-curve');
+	body.appendChild(plot.root);
+	ctx.onDispose(plot.dispose);
 	const knobs = node.querySelector(':scope > .card-knobs');
 	if (knobs) {
 		knobs.before(body);
 		body.appendChild(knobs);
 	} else node.appendChild(body);
-	const live = { ...settings };
-	let peak = 0;
-	const redraw = () => drawCurve(canvas, live, peak);
+	const redraw = plot.redraw;
 	ctx.onMove((moved, param, value) => {
 		if (moved.id !== card.id) return;
 		if (param.name === 'dist') live.drive = value;
@@ -111,7 +85,6 @@ function distortDevice(card: RackCard, ctx: RackContext): HTMLElement {
 		peak = next;
 		redraw();
 	});
-	requestAnimationFrame(redraw);
 	return node;
 }
 

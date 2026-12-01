@@ -49,6 +49,7 @@ import { registerMixerTitle } from './mixerTitle';
 import { Switch } from '../shared/switch';
 import { isMachineControl } from '../shared/controls';
 import { MachineControls } from './machine';
+import { showSideBarOnFirstOpen } from './firstOpen';
 
 export type { StrdltnApi };
 
@@ -70,6 +71,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const songs = new SongList();
 	context.subscriptions.push(songs);
 	const firmwareStore = new FirmwareStore(output);
+	void showSideBarOnFirstOpen(context);
 	const machine = new MachineControls(context.globalState);
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
@@ -228,8 +230,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		automationState: (document) => ({ armed: automation.armed, overridden: !!document && automation.view(document).overridden }),
 	});
 	// The Mixer docks in the bottom panel or floats in a window of its own. See "Dock and float" in doc/DAW-PLAN.md.
-	// The Devices view keeps no page while hidden: a hidden page draws nothing, and the worklet stops at the frame it
-	// waits an answer for. A new page asks for frames again.
+	// The Devices view keeps no page while hidden: a hidden page draws nothing and the worklet waits; a new page asks again.
 	const devices = new DevicesView(context, output, (text) => insertText(text), evaluateIfPlaying);
 	const rack = new RackHost(context, {
 		front: () => mixer.front(),

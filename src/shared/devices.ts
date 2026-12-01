@@ -83,6 +83,9 @@ export interface RackView extends Rack {
 	drums?: DrumPart;
 	/** The part's MIDI out and in as the code says, and the ports of this machine, for the MIDI button. */
 	midi?: RackMidi;
+	/** The part's label says muted (`_$kick`) or soloed (`S$kick`): the M and S at the Rack's left. */
+	muted?: boolean;
+	solo?: boolean;
 }
 
 export interface RackMidi {
@@ -156,6 +159,8 @@ export type FromDevices =
 	| { type: 'rackMidiDownload' }
 	/** The LED of a generator card: the part's own notes off (kept in a comment) or on. */
 	| { type: 'rackGenerator'; chain?: number }
+	/** M or S at the Rack's left: the part's label gets or loses `_` or `S`, as in the Faders view. */
+	| { type: 'rackToggle'; button: 'mute' | 'solo'; chain?: number }
 	/** Map mode: a knob clicked; the host waits for a CC and maps it. */
 	| { type: 'rackMap'; card: string; param: string; chain?: number }
 	/** Escape ended map mode in the page. */

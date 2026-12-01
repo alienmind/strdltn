@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { type Edits, type MixerModel, readChains } from '../shared/chains';
+import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { bandDb, curvePoints, type FilterSlope } from '../shared/filterCurve';
 import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from '../shared/rack/edits';
@@ -55,6 +55,12 @@ export interface RackWrite {
 	action: string;
 	line?: string;
 	refused?: string;
+}
+
+/** M or S at the Rack's left: the part's label marked, as the Faders view marks it. */
+function labelEdits(text: string, chain: number, button: 'mute' | 'solo'): Edits {
+	const edit = labelEdit(text, chain, button);
+	return edit ? { edits: [edit] } : { refused: 'This part has no label to mark' };
 }
 
 /** A pause after typing before the Rack is read again, as the Faders view waits. */
@@ -239,7 +245,9 @@ export class RackHost {
 		const generator = this.generators.get(rack.chain);
 		const drums = this.drums.get(rack.chain);
 		const midi = { ...this.midi.get(rack.chain), ...this.ports };
-		return { ...rack, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}) };
+		const part = this.model?.chains[rack.chain];
+		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}) };
+		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}) };
 	}
 
 	private clipKey(document: vscode.TextDocument, part: string): string {
@@ -321,8 +329,7 @@ export class RackHost {
 		switch (message.type) {
 			case 'rackSpectrum':
 				this.spectrumOn = message.on;
-				this.followSpectrum();
-				return undefined;
+				return void this.followSpectrum();
 			case 'rackReveal': {
 				const target = this.racks.find((r) => r.chain === message.chain) ?? this.rack;
 				const part = target && this.model?.chains[target.chain];
@@ -333,8 +340,7 @@ export class RackHost {
 				if (message.rack) this.page = message.rack;
 				return undefined;
 			case 'rackMapMode':
-				this.actions.mapMode.set(message.on);
-				return undefined;
+				return void this.actions.mapMode.set(message.on);
 		}
 		const wanted = 'chain' in message ? message.chain : undefined;
 		const target = this.racks.find((r) => r.chain === wanted) ?? this.rack;
@@ -371,6 +377,8 @@ export class RackHost {
 				return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
 			case 'rackGenerator':
 				return this.write(document, text, 'generator', generatorToggleEdits(text, chain));
+			case 'rackToggle':
+				return this.write(document, text, message.button, labelEdits(text, chain, message.button));
 			case 'rackMap':
 				return this.map(document, chain, message.card, message.param);
 		}

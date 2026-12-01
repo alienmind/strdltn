@@ -1,5 +1,11 @@
 /* Shared semantic tokens and numeric typography across Browser, Mixer, Devices, and Stage. */
 :root {
+	/* A sample's waveform (src/ui/waveform.css): its begin and end handles, the loop, the bars outside the part that plays. */
+	--strdltn-trim: #e5a00d;
+	--strdltn-trim-hot: #ffd166;
+	--strdltn-loop: #39c5cf;
+	--strdltn-wave-dim: rgba(140, 150, 165, 0.38);
+	--strdltn-wave-shade: rgba(0, 0, 0, 0.36);
 	--strdltn-play: var(--vscode-charts-green, #3fb950);
 	--strdltn-rec: var(--vscode-charts-red, #f14c4c);
 	--strdltn-warn: var(--vscode-editorWarning-foreground, #cca700);

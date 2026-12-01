@@ -8,9 +8,9 @@ import { unzipSync } from 'fflate';
 import { PREVIEW_FADE, type PreviewPlan, playedShareOf, previewCycleSeconds } from '../shared/preview.ts';
 import type { FromFm1Worklet, ToFm1Worklet } from '../webview/fm1/worklet.ts';
 import type { ToVibeWorklet } from '../webview/vibe/worklet.ts';
+import { decodeSample } from '../ui/sampleBuffer.ts';
 
 let audio: AudioContext | undefined;
-const buffers = new Map<string, Promise<AudioBuffer>>();
 const wasmModules = new Map<string, Promise<WebAssembly.Module>>();
 const binaryCache = new Map<string, Promise<ArrayBuffer>>();
 let vibeWorkletReady: Promise<void> | undefined;
@@ -47,21 +47,9 @@ function setActiveSample(next: ActiveSamplePlay | undefined): void {
 	for (const listener of stateListeners) listener(next);
 }
 
-/** Fetches and decodes a sample URL once, reusing the Browser preview buffer cache for waveform rendering. */
+/** Fetches and decodes a sample URL once, shared by the previews and the waveform. */
 export function decodeSampleUrl(url: string): Promise<AudioBuffer> {
-	let buffer = buffers.get(url);
-	if (!buffer) {
-		const ctx = getContext();
-		buffer = fetch(url)
-			.then((response) => {
-				if (!response.ok) throw new Error(`${response.status} for ${url}`);
-				return response.arrayBuffer();
-			})
-			.then((bytes) => ctx.decodeAudioData(bytes));
-		buffers.set(url, buffer);
-		buffer.catch(() => buffers.delete(url));
-	}
-	return buffer;
+	return decodeSample(url, getContext());
 }
 
 /** Smoothly fades out and disposes whatever preview is currently playing in the Browser. */

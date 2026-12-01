@@ -134,30 +134,36 @@ export class MidiBridge implements vscode.Disposable {
 	}
 
 	/** MIDI learn waits here for the next CC of any input. */
-	private capture?: (cc: number) => void;
+	private capture?: (result: number | 'cancelled' | undefined) => void;
 
 	/**
 	 * The next CC of any input, for MIDI learn: every input is opened for it. Undefined when
 	 * nothing moved within `timeoutMs`, 'noMidi' when MIDI does not load here. A second call
-	 * replaces the first, which then ends as if nothing moved.
+	 * replaces the first, which then ends 'cancelled': its caller says nothing, as the newer
+	 * learn speaks for itself.
 	 */
-	async captureCC(timeoutMs: number): Promise<number | 'noMidi' | undefined> {
+	async captureCC(timeoutMs: number): Promise<number | 'noMidi' | 'cancelled' | undefined> {
 		const ports = await this.listPorts();
 		if (!ports) {
 			this.native.offer(true);
 			return 'noMidi';
 		}
 		for (const port of ports.inputs) this.send({ type: 'listen', port });
-		this.capture?.(-1);
+		this.capture?.('cancelled');
 		return new Promise((resolve) => {
-			const timer = setTimeout(() => finish(-1), timeoutMs);
-			const finish = (cc: number) => {
+			const timer = setTimeout(() => finish(undefined), timeoutMs);
+			const finish = (result: number | 'cancelled' | undefined) => {
 				clearTimeout(timer);
 				if (this.capture === finish) this.capture = undefined;
-				resolve(cc < 0 ? undefined : cc);
+				resolve(result);
 			};
 			this.capture = finish;
 		});
+	}
+
+	/** Ends a waiting MIDI learn with 'cancelled': map mode went off, so a knob moved later must not map anything. */
+	cancelCapture(): void {
+		this.capture?.('cancelled');
 	}
 
 	/** Every port of the machine, starting the worker if it is not running. Undefined when MIDI does not load here. */

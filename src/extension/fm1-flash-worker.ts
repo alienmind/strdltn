@@ -246,19 +246,45 @@ async function serveRequests(
 	}
 }
 
+/** Probe mode: the device and its identity, or the MIDI inputs there are when it is not found. */
+async function probe(portHint: string | undefined): Promise<void> {
+	const found = await findDevice(undefined, portHint, false);
+	const { inputs } = listPorts();
+	if (found) {
+		found.link.close();
+		post({ type: 'probed', device: { port: found.port, identity: found.identity }, inputs });
+	} else {
+		post({ type: 'probed', inputs });
+	}
+}
+
+type Found = NonNullable<Awaited<ReturnType<typeof findDevice>>>;
+
+/** The running firmware checks the package, then the FM-1 restarts into its OTA loader, which takes the write. */
+async function enterLoader(dev: Found, image: Uint8Array, portHint: string | undefined): Promise<Found> {
+	post({ type: 'progress', phase: 'check', percent: 0, detail: `Checking package on ${dev.identity.text}...` });
+	dev.link.send(UPGRADE_TRIGGER);
+	await sleep(2000);
+	const step1 = await serveRequests(dev.link, image, FINISH_CHECK, 10_000, (served) => {
+		post({ type: 'progress', phase: 'check', detail: `Checking package (${served} reads)...` });
+	});
+	dev.link.close();
+	if (!step1.finished) {
+		throw new Error(`FM-1 ${step1.lost ? 'disconnected' : 'stopped answering'} during package check after ${step1.served} reads; nothing was written.`);
+	}
+	post({ type: 'progress', phase: 'loader', percent: 5, detail: 'Switching FM-1 into OTA update mode...' });
+	await sleep(3000);
+	const foundOta = await waitForDevice((id) => id.loader, 30_000, portHint);
+	if (!foundOta) {
+		throw new Error('OTA update loader did not appear within 30 s. Replug the USB cable and run Flash again to finish.');
+	}
+	log(`Connected to OTA loader ${foundOta.identity.text} on "${foundOta.port}"`);
+	return foundOta;
+}
+
 async function run(): Promise<void> {
 	const input = workerData as FlashWorkerInput;
-	if (input.mode === 'probe') {
-		const found = await findDevice(undefined, input.portHint, false);
-		const { inputs } = listPorts();
-		if (found) {
-			found.link.close();
-			post({ type: 'probed', device: { port: found.port, identity: found.identity }, inputs });
-		} else {
-			post({ type: 'probed', inputs });
-		}
-		return;
-	}
+	if (input.mode === 'probe') return probe(input.portHint);
 
 	const { product, image } = unwrapFwsc(new Uint8Array(input.fwscBytes));
 	log(`Unwrapped .fwsc package: ${product} (${image.length} bytes logical image)`);
@@ -275,27 +301,7 @@ async function run(): Promise<void> {
 		throw new Error(`Hardware mismatch: connected device is ${dev.identity.text}, but package is for ${product}. Nothing was written.`);
 	}
 
-	let ota = dev;
-	if (!dev.identity.loader) {
-		post({ type: 'progress', phase: 'check', percent: 0, detail: `Checking package on ${dev.identity.text}...` });
-		dev.link.send(UPGRADE_TRIGGER);
-		await sleep(2000);
-		const step1 = await serveRequests(dev.link, image, FINISH_CHECK, 10_000, (served) => {
-			post({ type: 'progress', phase: 'check', detail: `Checking package (${served} reads)...` });
-		});
-		dev.link.close();
-		if (!step1.finished) {
-			throw new Error(`FM-1 ${step1.lost ? 'disconnected' : 'stopped answering'} during package check after ${step1.served} reads; nothing was written.`);
-		}
-		post({ type: 'progress', phase: 'loader', percent: 5, detail: 'Switching FM-1 into OTA update mode...' });
-		await sleep(3000);
-		const foundOta = await waitForDevice((id) => id.loader, 30_000, input.portHint);
-		if (!foundOta) {
-			throw new Error('OTA update loader did not appear within 30 s. Replug the USB cable and run Flash again to finish.');
-		}
-		ota = foundOta;
-		log(`Connected to OTA loader ${ota.identity.text} on "${ota.port}"`);
-	}
+	const ota = dev.identity.loader ? dev : await enterLoader(dev, image, input.portHint);
 
 	post({ type: 'progress', phase: 'write', percent: 5, detail: `Writing ${product} to flash (0%)...` });
 	ota.link.send(UPGRADE_TRIGGER);

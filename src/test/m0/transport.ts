@@ -37,6 +37,10 @@ export async function runTransport(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.stopAll');
 	await sleep(500);
 	steps.afterStopAll = playing();
+	t.expect('F7', 'two songs play at once', steps.twoSongsPlaying, [true, true]);
+	t.expect('F7', 'Stop is for the song in front', steps.afterStopInFront, [true, false]);
+	t.expect('F7', 'Stop from another tab stops the song that still plays', steps.afterStopElsewhere, [false, false]);
+	t.expect('F7', 'Stop all stops both', steps.afterStopAll, [false, false]);
 	await vscode.commands.executeCommand('vscode.openWith', second, EDITOR);
 	await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);

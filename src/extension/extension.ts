@@ -432,7 +432,6 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		onArrangement: (_session, message) => arrangement.fromPage(message),
 		onViewJump: (session, offset) => viewModes.jumped(session.document, offset),
-		onShowSection: (session, bar) => void viewModes.showSection(session, bar),
 		functionDoc: (name) => findFunction(browser.functionDocs(), name),
 		onEvaluated: (session) => clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => clipAnswers.answer(id, haps),

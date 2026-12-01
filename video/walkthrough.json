@@ -19,7 +19,7 @@
       "voice": "(pause) This is [str]dltn Live, a VS Code extension that turns the editor into a DAW for Strudel. It adds a Faders view, synths, a sound browser, MIDI and recording. Here's a tour, starting with the Faders view.",
       "screen": "demo.strudel at its DROP in the Strudel editor: the code lights up, the Faders view meters move, the visuals run behind the code. A title over it: [str]dltn Live[code].",
       "steps": [
-        "Open demo.strudel in the Strudel editor and play it from the DROP (seek with the song bar over the code).",
+        "Open demo.strudel in the Strudel editor and play it from the DROP (seek with a click on the Arrangement's ruler).",
         "Hold on the whole window for a few bars, cursor parked in an empty corner.",
         "Title [str]dltn Live[code] fades in over the picture (composition)."
       ],
@@ -52,7 +52,7 @@
         "Scroll the Available list slowly. Double click one synth: it installs and moves to Installed.",
         "Hover the + on Plugins (repository list) and Download all in the result bar; do not click Download all.",
         "Click the gallery icon: the Synths Gallery tab opens; scroll it a little; close it.",
-        "Jump the demo to the FINAL DROP with the song bar over the code (the $fm: part plays OBERVAVE only there).",
+        "Jump the demo to the FINAL DROP with a click on the Arrangement's ruler (the $fm: part plays OBERVAVE only there).",
         "Open the strdltn::Devices tab: hover the screen, press F3 then F4.",
         "Drag one knob up; Shift+drag another; double click one to reset.",
         "Type cut in the parameter search; click the FLT group; clear the search.",
@@ -69,7 +69,7 @@
       "steps": [
         "Hover play, stop, record and render; hover the bar and beat counter.",
         "Tap BPM four times in time (the tempo shown changes); set it back to 133.",
-        "Hover MAP. Click a point of the song bar over the code: playback jumps there.",
+        "Hover MIDI MAP, then the sections icon of the tab's title bar.",
         "In the Library, open Drums > RolandTR909. Click bd, sd, hh: they preview on the beat.",
         "Type 909 bd in the search: Results. Click back, then forward.",
         "Click Filter; pick Kick, Ctrl+click Roland; close with Escape: two tag pills under the colors.",

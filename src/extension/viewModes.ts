@@ -100,21 +100,21 @@ export class ViewModes implements vscode.Disposable {
 		this.follow();
 	}
 
-	/** A section picked (the song bar over the code, or the title bar's list): the Arrangement at its first bar. */
-	async showSection(page: ModePage, bar: number): Promise<void> {
-		await this.show('arrangement');
-		page.arrangement({ type: 'showBar', bar });
-	}
-
-	/** The title bar's Sections: the sections of the song in front, as the song bar reads them, to pick one. */
+	/**
+	 * The title bar's list of the song's sections, in either editor: the one picked shows in the Arrangement with its
+	 * first bar at the left (a song in VS Code's text editor goes over to the Strudel editor for it).
+	 */
 	private async pickSection(): Promise<void> {
-		const page = this.actions.frontPage();
-		if (!page) return;
-		const { sections } = parseArrangement(lf(page.document.getText()));
-		if (!sections.length) return void vscode.window.showInformationMessage('strdltn: this song has no sections: arrange(...) or // @length, with the names in a comment.');
+		const native = vscode.window.activeTextEditor?.document;
+		const document = this.actions.frontPage()?.document ?? (native?.languageId === 'strudel' ? native : undefined);
+		if (!document) return;
+		const { sections } = parseArrangement(lf(document.getText()));
+		if (!sections.length) return void vscode.window.showInformationMessage('strdltn: this song has no sections: arrange(...), or clips with the section names in a comment.');
 		const items = sections.map((s) => ({ label: s.label, description: `bars ${s.start + 1}-${s.start + s.cycles}`, bar: s.start }));
 		const picked = await vscode.window.showQuickPick(items, { placeHolder: 'Show a section in the Arrangement' });
-		if (picked) await this.showSection(page, picked.bar);
+		if (!picked) return;
+		await this.show('arrangement');
+		this.actions.pageOf(document.uri)?.arrangement({ type: 'showBar', bar: picked.bar });
 	}
 
 	/**

@@ -43,9 +43,8 @@ export interface SessionHost {
 	onViewMode?(session: Session, mode: PageMode): void;
 	/** A message of the Arrangement or Session drawn in the page's viewport. */
 	onArrangement?(session: Session, message: FromArrangement): void;
-	/** A click in a clip's popup went to the code at this offset; a click on the song bar, to a section's bar. */
+	/** A click in a clip's popup went to the code at this offset. */
 	onViewJump?(session: Session, offset: number): void;
-	onShowSection?(session: Session, bar: number): void;
 	/** The reference of a function by its name or a synonym, for the help under the pointer. */
 	functionDoc?(name: string): FunctionDoc | undefined;
 	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
@@ -517,8 +516,6 @@ export class Session {
 				this.viewMode = 'strudel';
 				this.host.onViewJump?.(this, message.offset);
 				break;
-			case 'showSection':
-				return void this.host.onShowSection?.(this, message.bar);
 			case 'openClip':
 				this.host.onOpenClip?.(this.document, message.chain, message.cursor);
 				break;

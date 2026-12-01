@@ -11,6 +11,7 @@ import { runBrowser } from './m0/browser';
 import { runClipReading } from './m0/clipReading';
 import { runClipEditors, runPartClips } from './m0/clips';
 import { createContext, type Ctx } from './m0/context';
+import { type Snapshot, snapshotSongs } from './m0/workspaceSnapshot';
 import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
 import { runDocShots } from './m0/docShots';
 import { runDropRelay } from './m0/dropRelay';
@@ -88,11 +89,13 @@ export async function run(): Promise<void> {
 	const result: Record<string, unknown> = { vscode: vscode.version, steps: {} };
 	const errors: Record<string, string> = {};
 	let save = () => undefined as unknown;
+	let songs: Snapshot | undefined;
 	try {
 		const extension = vscode.extensions.getExtension<StrdltnApi>('alienmind.strdltn')!;
 		const api = await extension.activate();
 		result.identity = api.identity;
 		const t = createContext(api, result);
+		songs = await snapshotSongs(t.folder);
 		save = t.save;
 		// MIDI support is a download behind a modal warning, which would stop the test: it comes from the repo's
 		// node_modules instead, before any song with MIDI plays.
@@ -118,6 +121,7 @@ export async function run(): Promise<void> {
 	} catch (error) {
 		result.error = String((error as Error)?.stack ?? error);
 	}
+	result.songsRestored = await songs?.restore().catch((error: unknown) => [String(error)]);
 	save();
 	// Revert rather than save: the test must not write to the template.
 	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor').then(undefined, () => undefined);

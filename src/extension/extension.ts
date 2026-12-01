@@ -47,6 +47,8 @@ import { createApi, type StrdltnApi } from './api';
 import { identityOf, registerDiagnostics } from './diagnostics';
 import { registerMixerTitle } from './mixerTitle';
 import { Switch } from '../shared/switch';
+import { isMachineControl } from '../shared/controls';
+import { MachineControls } from './machine';
 
 export type { StrdltnApi };
 
@@ -68,11 +70,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const songs = new SongList();
 	context.subscriptions.push(songs);
 	const firmwareStore = new FirmwareStore(output);
-	const mapMode = new Switch(false);
+	const machine = new MachineControls(context.globalState);
 	const browser = new BrowserView(context, snippets, songs, output, {
 		preview: (name, index) => previewSound(name, index),
 		playing: () => [...sessions].some((s) => s.started),
-		control: (message) => (message.type === 'midiMap' ? mapMode.set(message.on) : mixer.control(message)),
+		control: (message) => (isMachineControl(message) ? machine.control(message) : mixer.control(message)),
 		insert: (text, bare, argument, bank) => insertText(text, bare, argument, bank),
 		insertFirmware: (text, bare, url) => insertFirmware(text, bare, url),
 		insertHardware: (id) => insertHardware(id),
@@ -196,10 +198,13 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		evaluate: evaluateIfPlaying,
 		learnKnob: (document, from) => knobs.learn(document, from, true),
 		transport: (document, action) => {
+			if (action === 'renderMidi') return void midiExport.render(document, {});
 			const session = [...sessions].find((s) => s.document === document && s.ready);
+			// Stop also ends a clip take and the previews, and with the song in front stopped, the song heard elsewhere.
+			if (action === 'stop') return stopAll(session?.started ? session : playingElsewhere());
 			if (session) return transportOn(session, action);
 			// No engine has the song yet: open it and do it there, as the buttons of its title would.
-			if (action !== 'stop') void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand(`strdltn.${action}`));
+			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand(`strdltn.${action}`));
 		},
 		isPlaying: (document) => [...sessions].some((s) => s.document === document && s.started),
 		busy: (document) => {
@@ -208,7 +213,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		},
 		controls: (state) => browser.setControls(state),
 		limiter,
-		mapMode,
+		machine,
 		hasError: (document) => [...sessions].some((s) => s.document === document && !!s.error),
 		seek: (document, cycle) => {
 			const session = [...sessions].find((s) => s.document === document && s.ready);
@@ -239,7 +244,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		openClip: (document, chain) => void clipOpener.open(document, chain),
 		preview: (name) => previewSound(name, 0),
 		catalog: () => browser.all(),
-		mapMode,
+		mapMode: machine.mapMode,
 		captureCC: () => midi.captureCC(10_000),
 		signatures: () => browser.functionDocs(),
 		playingClip: (document, chain) => clips.playingClip(document, chain),
@@ -284,6 +289,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			void vscode.commands.executeCommand('vscode.open', document.uri).then(() => vscode.commands.executeCommand('strdltn.play'));
 		},
 		listen: (input) => midi.listenInputs(input),
+		machine,
 		renderMidi: (document, label) => void midiExport.render(document, { part: label }),
 		surface: (document, title) => {
 			const page = find(document.uri, 'editor');
@@ -467,10 +473,8 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			rememberSoundsSoon(list);
 		},
 		onState: (session) => {
-			// A song that starts brings the Mixer to the front: while
-			// it plays, that is where its levels are. Not when the Arrangement or the Devices
-			// tab is in front: a scene launched from a stopped song starts it, and the view the
-			// click was in must stay.
+			// A song that starts brings the Mixer to the front, where its levels are. Not when the Arrangement or the
+			// Devices tab is in front: a scene launched from a stopped song starts it, and that view must stay.
 			mixer.setPlaying(session.document, session.started);
 			rack.playingChanged(session.document);
 			arrangement.setPlaying(session.document, session.started);
@@ -576,18 +580,10 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		// Stop is for the song in front. With nothing playing there, it is for the song
 		// that plays in another tab, so the key always ends a sound you hear.
 		vscode.commands.registerCommand('strdltn.stop', () => {
-			browser.stopPreview();
-			gallery.stopPreview();
-			midi.stopPreview();
 			const front = frontSession();
-			(front?.started ? front : (playingElsewhere() ?? front))?.stop();
+			stopAll(front?.started ? front : (playingElsewhere() ?? front));
 		}),
-		vscode.commands.registerCommand('strdltn.stopAll', () => {
-			browser.stopPreview();
-			gallery.stopPreview();
-			midi.stopPreview();
-			sessions.forEach((s) => s.stop());
-		}),
+		vscode.commands.registerCommand('strdltn.stopAll', () => stopAll(...sessions)),
 		// Dropping a synth, firmware, drum or snippet from the Browser onto the native VS Code editor.
 		vscode.languages.registerDocumentDropEditProvider('strudel', {
 			async provideDocumentDropEdits(document, position, dataTransfer) {
@@ -811,13 +807,9 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		showStatus(true);
 	}
 
-	// ---- the sound list between starts ----------------------------------------------
-	//
-	// The list lives in an engine, and an engine exists only while a .strudel file is
-	// open. So the last list is kept in a file and shown at the next start, before any
-	// file is open. The workspace keeps the whole list. A second copy without the
-	// sounds that belong to one workspace (its own samples, the packs of its songs) is
-	// for a workspace that has no list yet.
+	// The sound list between starts. The list lives in an engine, which exists only while a .strudel file is open, so
+	// the last list is kept in a file and shown at the next start. The workspace keeps the whole list; a second copy
+	// without the sounds of one workspace (its own samples, the packs of its songs) is for a workspace with no list yet.
 
 	const soundFiles = () => ({
 		workspace: context.storageUri && vscode.Uri.joinPath(context.storageUri, 'sounds.json'),
@@ -1159,6 +1151,15 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 				void snippets.refresh();
 			}),
 		);
+	}
+
+	/** Stops the previews, a clip take (what was heard is written) and the engines given. */
+	function stopAll(...stopped: (Session | undefined)[]): void {
+		browser.stopPreview();
+		gallery.stopPreview();
+		midi.stopPreview();
+		clips.stopTakes();
+		for (const session of stopped) session?.stop();
 	}
 
 	/** Play, Stop, Record or Render on one engine. A render takes the song's `// @length`, else the setting. */

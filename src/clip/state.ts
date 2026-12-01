@@ -19,7 +19,7 @@ export interface ClipState {
 }
 
 export function newClipState(): ClipState {
-	return { playing: false, record: { phase: 'off', overdub: false, input: 'all', inputs: [], notes: [], hits: [], octave: 0 } };
+	return { playing: false, record: { phase: 'off', overdub: false, input: 'all', notes: [], hits: [], octave: 0 } };
 }
 
 export const isArmed = (state: ClipState) => state.record.phase !== 'off';

@@ -173,6 +173,8 @@ button:disabled { cursor: default; opacity: .35; }
 /* Harmonized M (amber) and S (vivid blue) matching editor gutter badges. */
 .badge.m.on { background: var(--strdltn-mute); color: #111; border-color: var(--strdltn-mute); }
 .badge.s.on { background: var(--strdltn-solo); color: #fff; border-color: var(--strdltn-solo); }
+/* MIDI map mode (MAP in Music Controls): a click on an outlined fader learns a MIDI knob for it. */
+.strips.midi-map .fader:has(input[data-slider]) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 4px; cursor: copy; }
 .badge.lim { width: auto; padding: 0 5px; letter-spacing: .04em; }
 .badge.lim.on { background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent); color: var(--strdltn-mute); border-color: var(--strdltn-mute); }
 

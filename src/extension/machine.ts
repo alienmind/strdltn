@@ -1,0 +1,73 @@
+// The settings of this machine that Music Controls shows, not of a song: MIDI map mode (every Rack knob and fader), and
+// how a clip is recorded (overdub, the input it takes). Each view that has a part of them reads them here, so there is
+// one of each, not one per view or per editor. Overdub and the input are kept between runs.
+import * as vscode from 'vscode';
+import type { ControlsState, MachineControl } from '../shared/controls';
+import { Setting, Switch } from '../shared/switch';
+
+const OVERDUB_KEY = 'strdltn.recordOverdub';
+const INPUT_KEY = 'strdltn.recordInput';
+
+type MachineState = Pick<ControlsState, 'midiMap' | 'overdub' | 'recordInput' | 'recordInputs' | 'armed'>;
+
+export class MachineControls {
+	readonly mapMode = new Switch(false);
+	readonly overdub: Switch;
+	readonly recordInput: Setting<string>;
+	private inputs: string[] = [];
+	private readonly armed = new Setting<string | undefined>(undefined);
+	private readonly listeners: Array<() => void> = [];
+
+	constructor(memento: vscode.Memento) {
+		this.overdub = new Switch(memento.get<boolean>(OVERDUB_KEY, false), (on) => void memento.update(OVERDUB_KEY, on));
+		this.recordInput = new Setting(memento.get<string>(INPUT_KEY, 'all'), (input) => void memento.update(INPUT_KEY, input));
+		for (const setting of [this.mapMode, this.overdub, this.recordInput, this.armed] as Setting<unknown>[]) setting.onChange(() => this.changed());
+	}
+
+	/** Music Controls changes one: Map mode's menu runs the Faders view's MIDI mappings commands. */
+	control(message: MachineControl): void {
+		switch (message.type) {
+			case 'midiMap':
+				return this.mapMode.set(message.on);
+			case 'overdub':
+				return this.overdub.set(message.on);
+			case 'recordInput':
+				return this.recordInput.set(message.input);
+			case 'midiMapMenu':
+				if (message.action === 'clear') return void vscode.commands.executeCommand('strdltn.mixer.resetMidi');
+				// The list is drawn in the Faders view: it is shown first.
+				void vscode.commands.executeCommand('strdltn.mixer.focus').then(() => vscode.commands.executeCommand('strdltn.mixer.mappings'));
+				return;
+		}
+	}
+
+	/** The MIDI inputs of the machine, for the input menu. */
+	setInputs(inputs: string[]): void {
+		if (inputs.join('\n') === this.inputs.join('\n')) return;
+		this.inputs = inputs;
+		this.changed();
+	}
+
+	/** The clip armed for recording now, with its phase, or none. */
+	setArmed(label: string | undefined): void {
+		this.armed.set(label);
+	}
+
+	onChange(listener: () => void): void {
+		this.listeners.push(listener);
+	}
+
+	state(): MachineState {
+		return {
+			midiMap: this.mapMode.on,
+			overdub: this.overdub.on,
+			recordInput: this.recordInput.value,
+			recordInputs: this.inputs,
+			...(this.armed.value ? { armed: this.armed.value } : {}),
+		};
+	}
+
+	private changed(): void {
+		for (const listener of this.listeners) listener();
+	}
+}

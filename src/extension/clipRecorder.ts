@@ -11,10 +11,12 @@ import { lf } from '../shared/sync';
 import type { ClipActions } from './clips';
 import { type ClipTab, RECORD_LATENCY } from './clipTab';
 
+const PHASES: Record<RecordView['phase'], string> = { off: 'off', waiting: 'armed', countIn: 'count-in', recording: 'recording' };
+
 /** What the recorder needs of the clip editors. */
 export interface RecorderHost {
 	readonly output: vscode.OutputChannel;
-	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'listen'>;
+	readonly actions: Pick<ClipActions, 'isPlaying' | 'play' | 'listen' | 'machine'>;
 	tabs(): Iterable<ClipTab>;
 	/** The tab's part in the text now. */
 	find(tab: ClipTab, text: string): { chain: number; source: ClipSource } | undefined;
@@ -29,12 +31,20 @@ export interface RecorderHost {
 export class ClipRecorder {
 	constructor(private readonly host: RecorderHost) {}
 
-	inputs: string[] = [];
-
-	/** The MIDI inputs of the machine changed: the tabs' input lists follow. */
+	/** The MIDI inputs of the machine changed: Music Controls lists them. */
 	setInputs(inputs: string[]): void {
-		this.inputs = inputs;
-		for (const tab of this.host.tabs()) this.sendRecord(tab);
+		this.host.actions.machine.setInputs(inputs);
+	}
+
+	/** Overdub or the input changed in Music Controls: a recording armed now takes the new one. */
+	followSettings(): void {
+		const { overdub, recordInput } = this.host.actions.machine;
+		for (const tab of this.host.tabs()) {
+			const rec = tab.recording;
+			if (rec && rec.input !== recordInput.value && recordInput.value !== 'keys') void this.host.actions.listen(recordInput.value);
+			if (rec) Object.assign(rec, { overdub: overdub.on, input: recordInput.value });
+			this.sendRecord(tab);
+		}
 	}
 
 	/**
@@ -67,13 +77,13 @@ export class ClipRecorder {
 			return this.sendRecord(tab);
 		}
 		if (tab.recording) return;
-		tab.overdub = message.overdub;
-		tab.input = message.input;
+		const { overdub, recordInput } = this.host.actions.machine;
+		const input = recordInput.value;
 		tab.result = undefined;
-		tab.recording = { overdub: message.overdub, input: message.input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
+		tab.recording = { overdub: overdub.on, input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
 		this.sendRecord(tab);
-		if (message.input !== 'keys') {
-			const inputs = await this.host.actions.listen(message.input);
+		if (input !== 'keys') {
+			const inputs = await this.host.actions.listen(input);
 			if (inputs) this.setInputs(inputs);
 		}
 		if (!this.host.actions.isPlaying(tab.document)) this.host.actions.play(tab.document);
@@ -100,6 +110,7 @@ export class ClipRecorder {
 		if (key !== rec.last) {
 			rec.last = key;
 			this.host.post(tab, { type: 'record', view });
+			this.showArmed();
 		}
 	}
 
@@ -142,7 +153,8 @@ export class ClipRecorder {
 
 	recordView(tab: ClipTab): RecordView {
 		const rec = tab.recording;
-		const base: RecordView = { phase: 'off', overdub: tab.overdub, input: tab.input, inputs: this.inputs, notes: [], hits: [], octave: tab.octave, ...(tab.result ? { result: tab.result } : {}) };
+		const { overdub, recordInput } = this.host.actions.machine;
+		const base: RecordView = { phase: 'off', overdub: overdub.on, input: recordInput.value, notes: [], hits: [], octave: tab.octave, ...(tab.result ? { result: tab.result } : {}) };
 		if (!rec) return base;
 		const view: RecordView = { ...base, phase: rec.phase, overdub: rec.overdub, input: rec.input };
 		const now = this.heard(tab, Date.now());
@@ -223,5 +235,13 @@ export class ClipRecorder {
 
 	sendRecord(tab: ClipTab): void {
 		this.host.post(tab, { type: 'record', view: this.recordView(tab) });
+		this.showArmed();
+	}
+
+	/** Music Controls shows the clip armed and how far it is. */
+	private showArmed(): void {
+		const tab = [...this.host.tabs()].find((t) => t.recording);
+		const phase = tab?.recording?.phase;
+		this.host.actions.machine.setArmed(tab && phase ? `${tab.label}: ${PHASES[phase]}` : undefined);
 	}
 }

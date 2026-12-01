@@ -3,6 +3,8 @@
 // status dot + clickable arrange() / @length section progress bar, and the MIDI map mode of every Rack.
 import { type ControlsState, cycleToBarBeat, DEFAULT_BPM, type FromControls, tapTempoBpm } from '../shared/controls.ts';
 import './controls.css';
+import { showMenuUnder } from '../ui/menu.ts';
+import { createRecordControl } from './recordControls.ts';
 import { createLengthControl } from './songLength.ts';
 import { createScaleControl } from './songScale.ts';
 
@@ -66,6 +68,13 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		'<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 13h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
 	);
 	render.addEventListener('click', () => post({ type: 'transport', action: 'render' }));
+	const renderMidi = makeBtn(
+		pill,
+		'render-midi',
+		'Render .mid: the whole song as a MIDI file next to it (one track a part). One part: Render part .mid in its clip editor',
+		'<path d="M10.5 2.5v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10.5 2.5 13.5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="2.6" fill="currentColor"/>',
+	);
+	renderMidi.addEventListener('click', () => post({ type: 'transport', action: 'renderMidi' }));
 
 	const utils = transportRow.appendChild(document.createElement('div'));
 	utils.className = 'transport-utils';
@@ -87,9 +96,16 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	redo.addEventListener('click', () => post({ type: 'transport', action: 'redo' }));
 
 	const midiMap = utils.appendChild(document.createElement('button'));
-	midiMap.className = 'map-btn';
+	midiMap.className = 'word-btn map-btn';
 	midiMap.textContent = 'MAP';
 	midiMap.addEventListener('click', () => post({ type: 'midiMap', on: !state.midiMap }));
+	midiMap.addEventListener('contextmenu', (event) => {
+		event.preventDefault();
+		showMenuUnder(midiMap.getBoundingClientRect(), [
+			{ label: 'MIDI mappings of the song...', run: () => post({ type: 'midiMapMenu', action: 'list' }) },
+			{ label: 'Remove every MIDI knob mapping', run: () => post({ type: 'midiMapMenu', action: 'clear' }) },
+		]);
+	});
 
 	// Row 2: Live BAR / BEAT HUD + 4-dot beat LEDs on left, centered BPM with Tap Tempo + vertical drag.
 	const hudRow = table.appendChild(document.createElement('div'));
@@ -230,6 +246,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	});
 
 	const showScale = createScaleControl(row, post);
+	const showRecord = createRecordControl(row, post);
 
 	let lastSectionsKey = '';
 	function renderArrangement(): void {
@@ -287,14 +304,15 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		redo.disabled = !next.canRedo;
 		midiMap.classList.toggle('on', !!next.midiMap);
 		midiMap.title = next.midiMap
-			? 'MIDI map mode: click a knob in a Rack of the Devices view, then move a knob of your MIDI controller. Click MAP or press Escape in Devices to end'
-			: 'MIDI map mode: map knobs of the Racks in the Devices view to knobs of a MIDI controller';
+			? 'MIDI map mode: click a knob of a Rack in Devices or a fader in Faders, then move a knob of your MIDI controller. Click MAP or press Escape to end. Right-click: the mappings'
+			: 'MIDI map mode: map knobs of the Racks and the faders to knobs of a MIDI controller. Right-click: the mappings of the song, or remove them all';
 		statusDot.className = `status-dot ${next.recording || next.error ? 'err' : next.playing ? 'play' : 'idle'}`;
 		statusDot.title = next.recording ? 'Recording' : next.error ? 'Error in code' : next.playing ? 'Playing' : 'Stopped';
 		song.textContent = next.song ?? 'No song';
 		song.title = next.song ? `Play, Stop and BPM act on ${next.song}, the song the Faders view shows` : 'Open a .strudel file';
 		showTempo();
 		showScale(next.scale, next.known);
+		showRecord(next);
 		showLength(next);
 		renderArrangement();
 		renderClock();

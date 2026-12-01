@@ -6,6 +6,7 @@ import { readChains } from './chains.ts';
 import { type CatalogItem, soundCode } from './catalog.ts';
 import { chooseInsertEdits, insideString, type InsertEdit } from './context.ts';
 import { firmwareIdFromUrl, HARDWARE_FM1_PROFILES } from './firmware.ts';
+import { partAtLine, synthSwapEdit } from './synthSwap.ts';
 
 /** Custom MIME type carried by Browser row drags alongside `text/plain`. */
 export const DROP_MIME = 'application/vnd.strdltn.item';
@@ -72,6 +73,31 @@ export function uniqueLabel(raw: string, code: string): string {
 	return `$${base}`;
 }
 
+/** The line of an FM-1 firmware: played by the engine (VIBE or emulated .fwsc), or by the hardware over MIDI. */
+function firmwareLine(item: CatalogItem, existingCode: string, options?: { midiPort?: string }): { line: string; bare: string } {
+	const id = item.id.startsWith('firmware:') ? item.id.slice('firmware:'.length) : firmwareIdFromUrl(item.label);
+	const label = uniqueLabel(id, existingCode);
+	if (item.runtime === 'hardware') {
+		const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === id);
+		const port = (options?.midiPort || profile?.defaultPort || 'M-VAVE FM-1').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+		const map = profile ? `.midimap('${profile.id}')` : '';
+		return {
+			line: `${label}: note("c3 eb3 g3 bb3").midi('${port}')${map}`,
+			bare: port,
+		};
+	}
+	if (item.runtime === 'fwsc') {
+		return {
+			line: `${label}: note("c3 eb3 g3 bb3").s("fm1:${id}").gain(slider(0.8, 0, 1))`,
+			bare: `fm1:${id}`,
+		};
+	}
+	return {
+		line: `${label}: note("c3 eb3 g3 bb3").s("vibefm1:${id}").gain(slider(0.8, 0, 1))`,
+		bare: `vibefm1:${id}`,
+	};
+}
+
 /**
  * Full ready-to-play Strudel line for a dragged Browser item (synth, FM-1 firmware, soundfont, drum, sample, snippet
  * or function), with a unique `$label:` when `existingCode` is provided.
@@ -82,29 +108,7 @@ export function dropLine(
 	index?: number,
 	options?: { midiPort?: string },
 ): { line: string; bare: string; bank?: string } {
-	if (item.kind === 'firmware') {
-		const id = item.id.startsWith('firmware:') ? item.id.slice('firmware:'.length) : firmwareIdFromUrl(item.label);
-		const label = uniqueLabel(id, existingCode);
-		if (item.runtime === 'hardware') {
-			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === id);
-			const port = (options?.midiPort || profile?.defaultPort || 'M-VAVE FM-1').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-			const map = profile ? `.midimap('${profile.id}')` : '';
-			return {
-				line: `${label}: note("c3 eb3 g3 bb3").midi('${port}')${map}`,
-				bare: port,
-			};
-		}
-		if (item.runtime === 'fwsc') {
-			return {
-				line: `${label}: note("c3 eb3 g3 bb3").s("fm1:${id}").gain(slider(0.8, 0, 1))`,
-				bare: `fm1:${id}`,
-			};
-		}
-		return {
-			line: `${label}: note("c3 eb3 g3 bb3").s("vibefm1:${id}").gain(slider(0.8, 0, 1))`,
-			bare: `vibefm1:${id}`,
-		};
-	}
+	if (item.kind === 'firmware') return firmwareLine(item, existingCode, options);
 	if (item.kind === 'sound') {
 		const tags = new Set(item.tags);
 		const sound = soundCode(item, index);
@@ -159,6 +163,12 @@ export function dropEdits(
 	// A trimmed sample (dragged from the waveform of Details) plays only its slice: `.begin().end()` before the gain.
 	const trim = options?.trim && item.kind === 'sound' ? options.trim : '';
 	const line = trim ? (dropped.line.includes('.gain(') ? dropped.line.replace('.gain(', `${trim}.gain(`) : `${dropped.line}${trim}`) : dropped.line;
+	// An FM-1 synth on the line of a melody part plays that part in place of its synth (synthSwap.ts).
+	if (item.kind === 'firmware' && item.runtime !== 'hardware') {
+		const part = partAtLine(code, pos);
+		const swap = part === undefined ? undefined : synthSwapEdit(code, part, bare);
+		if (swap) return [swap];
+	}
 	if (insideString(code, pos)) return chooseInsertEdits(code, pos, pos, line, bare, item.argument, bank);
 	// Dropping an effect function (e.g. `lpf`, `room`, `delay`) onto an existing chain appends it to that chain's spine.
 	if (item.kind === 'function' && EFFECT_CALLS[item.label]) {

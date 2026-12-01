@@ -20,7 +20,6 @@ export async function runControlsWhilePlaying(t: Ctx): Promise<void> {
 	const seek = { before, after, landed: before !== undefined && after !== undefined && after >= 2 && after < 4.5 };
 	steps.controlsWhilePlaying = {
 		lengthCycles: controls()?.lengthCycles,
-		sections: controls()?.sections?.map((s) => `${s.label}@${s.start}+${s.cycles}`),
 		seek,
 		midiMapOn,
 		midiMapOff: controls()?.midiMap,
@@ -44,7 +43,7 @@ async function lengthField(t: Ctx, results: Record<string, unknown>): Promise<vo
 	expect('A12', 'Bars 112 makes the song 112 bars long', bars(), 112);
 	await api.browserMessage({ type: 'length', bars: 96 });
 	await until(() => bars() === 96, 5000);
-	results.at96 = { bars: bars(), sections: api.controls()?.sections?.length };
+	results.at96 = { bars: bars(), sections: api.arrangement().sections };
 	expect('A12', 'Bars 96 makes the song 96 bars long', bars(), 96);
 	await api.browserMessage({ type: 'transport', action: 'undo' });
 	await until(() => bars() === 112, 5000);

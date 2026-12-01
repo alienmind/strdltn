@@ -123,20 +123,16 @@ function withListed(drums: Drums | { error: string }, listed: { sounds: string[]
 }
 
 /**
- * A pad clicked: a sound without a row gets one, listed in `// @drums` with every other row so it shows before its first
- * hit; a sound with a row loses it, its hits taken out of the string and its name out of the list. The list goes when
- * no row is left.
+ * A pad clicked: a sound without a row gets one, listed in `// @drums` so it shows before its first hit; a sound with a
+ * row loses it, its hits taken out of the string and its name out of the list.
  */
 function padEdits(code: string, chain: number, source: ClipSource, drums: Drums, sound: string): Edits {
 	if (!SOUND_WORD.test(sound)) return { refused: `Not a sound name: ${sound}` };
 	const { from } = listedDrums(code, chain);
 	if (from < 0) return { refused: 'No such part' };
 	const on = drums.rows.some((r) => r.sound === sound);
-	const rows = on ? drums.rows.filter((r) => r.sound !== sound) : [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }];
-	const comment = tagCommentEdit(code, from, 'drums', rows.length ? rows.map((r) => r.sound).join(' ') : undefined);
-	const string = on ? drumEdits(code, source, { ...drums, rows }) : { edits: [] };
-	if ('refused' in string) return string;
-	return { edits: [...(comment ? [comment] : []), ...string.edits] };
+	const next = { ...drums, rows: on ? drums.rows.filter((r) => r.sound !== sound) : [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }] };
+	return withEmptyList(code, from, next, on ? drumEdits(code, source, next) : { edits: [] });
 }
 
 /** The help over the Sequence and Drum Rack titles: what each does, and the reference of `s` (or `sound`) and `bank`. */

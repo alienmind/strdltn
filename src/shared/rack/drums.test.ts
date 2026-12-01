@@ -84,15 +84,27 @@ test('a row whose last hit is clicked off stays in the grid through // @drums', 
 test('a pad adds its row through // @drums, before any hit, and takes it out with its hits', () => {
 	const code = '$beat: s("bd*4").bank("RolandTR909")\n';
 	const added = apply(code, sequenceEdits(code, 0, undefined, { pad: 'sd' }));
-	assert.equal(added, '// @drums bd sd\n$beat: s("bd*4").bank("RolandTR909")\n');
+	assert.equal(added, '// @drums sd\n$beat: s("bd*4").bank("RolandTR909")\n');
 	const rows = part(added)!.sequence.rows;
 	assert.deepEqual(rows.map((r) => [r.sound, r.hits.filter((h) => h > 0).length]), [['bd', 4], ['sd', 0]]);
 	// A click on the empty row's cell writes the string; the row index is the one the page shows.
 	const hit = apply(added, sequenceEdits(added, 0, undefined, { row: 1, step: 4 }));
 	assert.match(hit, /s\("bd\*4, ~ sd ~ ~"\)/);
-	// The pad again: the row and its hits go, and the list keeps the rest.
+	// The pad again: the row and its hits go. The list holds only rows without a hit, so none is written.
 	const removed = apply(hit, sequenceEdits(hit, 0, undefined, { pad: 'sd' }));
-	assert.equal(removed, '// @drums bd\n$beat: s("bd*4").bank("RolandTR909")\n');
-	// The last row: the list goes too.
+	assert.equal(removed, '$beat: s("bd*4").bank("RolandTR909")\n');
 	assert.equal(apply(removed, sequenceEdits(removed, 0, undefined, { pad: 'bd' })), '$beat: s("~").bank("RolandTR909")\n');
+});
+
+test('a pad that takes a row out lists only the rows left without a hit', () => {
+	const code = '$beat: s("bd*4, hh*8").bank("RolandTR909")\n';
+	assert.equal(apply(code, sequenceEdits(code, 0, undefined, { pad: 'hh' })), '$beat: s("bd*4").bank("RolandTR909")\n');
+	// The last empty row taken out: the list goes.
+	const listed = '// @drums cp sd\n$beat: s("bd*4").bank("RolandTR909")\n';
+	const one = apply(listed, sequenceEdits(listed, 0, undefined, { pad: 'cp' }));
+	assert.equal(one, '// @drums sd\n$beat: s("bd*4").bank("RolandTR909")\n');
+	assert.equal(apply(one, sequenceEdits(one, 0, undefined, { pad: 'sd' })), '$beat: s("bd*4").bank("RolandTR909")\n');
+	// An old list that names a row with hits is cleaned on the next pad click.
+	const old = '// @drums bd\n$beat: s("bd*4").bank("RolandTR909")\n';
+	assert.equal(apply(old, sequenceEdits(old, 0, undefined, { pad: 'sd' })), '// @drums sd\n$beat: s("bd*4").bank("RolandTR909")\n');
 });

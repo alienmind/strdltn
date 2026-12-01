@@ -2,33 +2,9 @@
 // and nothing happens without the user's click on Download. The extension ships no third-party binaries.
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
+import { consentDetail, type DownloadOffer } from '../shared/download';
 
-export interface DownloadOffer {
-	/** What it is, for the warning's title: "MIDI support (@julusian/midi 3.9.0)". */
-	what: string;
-	/** Who made it and under which license: "Julian Waller and contributors, MIT license". */
-	origin: string;
-	url: string;
-	/** The folder it will be kept in, shown to the user. */
-	storeDir: string;
-	/** The `sha512-<base64>` the download must match, when known before the download. */
-	integrity?: string;
-}
-
-/** The text of the warning, so the docs and a test can quote it exactly. */
-export function consentDetail(offer: DownloadOffer): string {
-	return [
-		`strdltn will download external content that is not part of the extension:`,
-		``,
-		`${offer.what}`,
-		`by ${offer.origin}`,
-		``,
-		`From: ${offer.url}`,
-		`Kept in: ${offer.storeDir}`,
-		``,
-		`It is a native program that runs on this computer. Accept only if you trust that URL.`,
-	].join('\n');
-}
+export { consentDetail, type DownloadOffer };
 
 /**
  * Asks, then downloads. Undefined when the user cancels or the download fails (the user is told why).

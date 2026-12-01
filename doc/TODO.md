@@ -66,6 +66,9 @@ Still to build for 0.7.0:
    injected by the test into a `.midiin` part; the cause is after the clock sync, not found yet), R10 ("Stop stops the
    song" passes alone and fails in the full run) and STEPS3 (the ping-pong menu item, the same). Check LAT1 by hand
    (LA4 of the manual list) before deciding it is a test problem.
+4. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
+   2026-12-01: each `mixerShow` of the integration test waits its full 6 s). Either a strip is missing on the page or
+   the host counts one too many; not looked at yet. A1 (12-video sampled with clips) also failed once in three runs.
 
 ## 0.7.1 - planned
 

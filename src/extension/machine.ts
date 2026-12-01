@@ -2,7 +2,7 @@
 // how a clip is recorded (overdub, the input it takes). Each view that has a part of them reads them here, so there is
 // one of each, not one per view or per editor. Overdub and the input are kept between runs.
 import * as vscode from 'vscode';
-import type { ControlsState, MachineControl } from '../shared/controls';
+import { type ControlsState, type MachineControl, recordInputOf } from '../shared/controls';
 import { Setting, Switch } from '../shared/switch';
 
 const OVERDUB_KEY = 'strdltn.recordOverdub';
@@ -13,16 +13,22 @@ type MachineState = Pick<ControlsState, 'midiMap' | 'overdub' | 'recordInput' | 
 export class MachineControls {
 	readonly mapMode = new Switch(false);
 	readonly overdub: Switch;
+	/** The input recordings take now: the chosen one, or all while the chosen port is not plugged in (`recordInputOf`). */
 	readonly recordInput: Setting<string>;
+	private chosenInput: string;
 	private inputs: string[] = [];
 	private readonly armed = new Setting<string | undefined>(undefined);
 	private readonly listeners: Array<() => void> = [];
 
 	/** `onMapEnd`: map mode went off, so a MIDI learn still waiting for a knob must end without mapping. */
-	constructor(memento: vscode.Memento, onMapEnd: () => void) {
+	constructor(
+		private readonly memento: vscode.Memento,
+		onMapEnd: () => void,
+	) {
 		this.mapMode.onChange((on) => on || onMapEnd());
 		this.overdub = new Switch(memento.get<boolean>(OVERDUB_KEY, false), (on) => void memento.update(OVERDUB_KEY, on));
-		this.recordInput = new Setting(memento.get<string>(INPUT_KEY, 'all'), (input) => void memento.update(INPUT_KEY, input));
+		this.chosenInput = memento.get<string>(INPUT_KEY, 'all');
+		this.recordInput = new Setting(recordInputOf(this.chosenInput, this.inputs));
 		for (const setting of [this.mapMode, this.overdub, this.recordInput, this.armed] as Setting<unknown>[]) setting.onChange(() => this.changed());
 	}
 
@@ -34,7 +40,9 @@ export class MachineControls {
 			case 'overdub':
 				return this.overdub.set(message.on);
 			case 'recordInput':
-				return this.recordInput.set(message.input);
+				this.chosenInput = message.input;
+				void this.memento.update(INPUT_KEY, message.input);
+				return this.recordInput.set(recordInputOf(message.input, this.inputs));
 			case 'midiMapMenu':
 				if (message.action === 'clear') return void vscode.commands.executeCommand('strdltn.mixer.resetMidi');
 				void vscode.commands.executeCommand('strdltn.mappings.show');
@@ -46,6 +54,7 @@ export class MachineControls {
 	setInputs(inputs: string[]): void {
 		if (inputs.join('\n') === this.inputs.join('\n')) return;
 		this.inputs = inputs;
+		this.recordInput.set(recordInputOf(this.chosenInput, inputs));
 		this.changed();
 	}
 

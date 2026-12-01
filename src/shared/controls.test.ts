@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ARRANGED_LENGTH, cycleToBarBeat, isTransportAction, parseArrangement, sectionNames, tapTempoBpm } from './controls.ts';
+import { ARRANGED_LENGTH, cycleToBarBeat, isTransportAction, parseArrangement, recordInputOf, sectionNames, tapTempoBpm } from './controls.ts';
+
+test('a recording takes the chosen port, or every input while that port is not plugged in', () => {
+	assert.equal(recordInputOf('keys', []), 'keys');
+	assert.equal(recordInputOf('all', ['FM1']), 'all');
+	assert.equal(recordInputOf('FM1', ['FM1', 'Launchkey']), 'FM1');
+	assert.equal(recordInputOf('FM1', ['Launchkey']), 'all');
+});
 
 test('a transport action from a page is one of the known ones, nothing else', () => {
 	for (const action of ['play', 'stop', 'record', 'render', 'renderMidi', 'undo', 'redo']) assert.ok(isTransportAction(action));

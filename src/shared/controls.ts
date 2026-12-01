@@ -305,6 +305,14 @@ export type MachineControl =
 
 const MACHINE_TYPES: readonly string[] = ['midiMap', 'midiMapMenu', 'overdub', 'recordInput'];
 
+/**
+ * The input a recording takes: the one chosen, or `all` while the chosen port is not plugged in, so a recording
+ * still hears every input and REC IN shows what it does. The choice is kept and comes back with the port.
+ */
+export function recordInputOf(chosen: string, inputs: readonly string[]): string {
+	return chosen === 'all' || chosen === 'keys' || inputs.includes(chosen) ? chosen : 'all';
+}
+
 export function isMachineControl(message: FromControls): message is MachineControl {
 	return MACHINE_TYPES.includes(message.type);
 }

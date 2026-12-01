@@ -120,8 +120,6 @@ export type FromDevices =
 	| { type: 'takeOut'; engine: string; key: string }
 	/** Copies a `.vp(id, val)` snippet to the clipboard from a knob context menu. */
 	| { type: 'copyText'; text: string }
-	/** Inserts a `.vp(id, slider(...))` snippet into the active editor from a knob context menu. */
-	| { type: 'insertText'; text: string }
 	/**
 	 * "Insert slider" on a knob: `const <NAME> = slider(...)` above the part that plays the device, and
 	 * `.vp("<id>", <NAME>)` on it, in one undo step.

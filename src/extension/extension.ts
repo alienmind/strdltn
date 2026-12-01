@@ -228,7 +228,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		automationState: (document) => ({ armed: automation.armed, overridden: !!document && automation.view(document).overridden }),
 	});
 	// The Mixer docks or floats ("Dock and float" in doc/DAW-PLAN.md). The Devices view keeps no page while hidden.
-	const devices = new DevicesView(context, output, (text) => insertText(text), evaluateIfPlaying);
+	const devices = new DevicesView(context, output, evaluateIfPlaying);
 	const rack = new RackHost(context, {
 		front: () => mixer.front(),
 		moveSlider: (_document, index, value) => mixer.moveSlider(index, value),

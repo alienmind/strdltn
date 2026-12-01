@@ -87,7 +87,7 @@ function render(state: ToWelcome): void {
 		el(
 			'span',
 			'',
-			'Import the clean "strdltn" VS Code profile to unpin Ports, Comments, and Debug Console and put Faders, Devices and Visuals front and center. Pick strdltn.code-profile in your music folder, then click Create at the bottom of the Profiles editor: nothing is saved before that.',
+			'Import the clean "strdltn" VS Code profile to unpin Ports, Comments, and Debug Console and put Faders, Devices and Visuals front and center. The button opens the Profiles editor with the address of the file in the clipboard: the arrow next to New Profile, Import Profile..., Ctrl+V, Enter, then Create at the bottom. Nothing is saved before Create.',
 		),
 	);
 	const profileBtn = tip.appendChild(el('button', 'btn-hero-secondary', 'Import clean DAW Profile'));

@@ -1324,11 +1324,11 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 					return;
 				}
 				case 'importProfile': {
-					try {
-						await vscode.commands.executeCommand('workbench.profiles.actions.importProfile');
-					} catch {
-						void vscode.window.showInformationMessage('Open Settings > Profiles > Import Profile... and select strdltn.code-profile.');
-					}
+					// VS Code has no command that imports a profile file; the Profiles editor's Import Profile... takes an address.
+					const [file] = await vscode.workspace.findFiles('strdltn.code-profile', undefined, 1);
+					if (file) await vscode.env.clipboard.writeText(file.toString());
+					await vscode.commands.executeCommand('workbench.profiles.actions.manageProfiles');
+					void vscode.window.showInformationMessage(`strdltn: click the arrow next to New Profile, Import Profile..., then ${file ? 'Ctrl+V (the address of strdltn.code-profile is in the clipboard) and Enter' : 'Select File... and pick strdltn.code-profile in your music folder'}; then Create at the bottom of the editor.`);
 					return;
 				}
 				case 'openManual':

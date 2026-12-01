@@ -80,6 +80,10 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   and checks it in the real engine, says what is still wrong ("I hear 2 kicks per cycle, the stage
   wants 4"), and keeps a score with streaks, stars and ranks. Hardcore mode puts a clock on each
   stage. Play it from Reference > Tutorial in the Browser or from the Welcome tab.
+- **Guided tour**: "strdltn: Start the guided tour" (or the Welcome tab, or Reference > Tutorial)
+  walks through sounds, rhythm, notes, effects, parts, clips and sliders in 23 steps. A bubble
+  points at the line of code, the Rack card or the fader to use, and the tour goes on by itself
+  when you have done it; Skip writes the code for you. Each section opens a chapter of the game.
 - **Your files**: songs, samples, firmwares and snippets are plain files in a folder, so
   they work with git, search and everything else in your editor.
 

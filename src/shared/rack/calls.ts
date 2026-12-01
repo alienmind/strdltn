@@ -73,3 +73,11 @@ export function placeOf(name: string): { kind: string; place: Place } | undefine
 export function resolvedCalls(calls: readonly RackCall[]): string[] {
 	return [...new Set([...calls].sort((a, b) => a.from - b.from).map((c) => c.name))];
 }
+
+/**
+ * The cards a melody part's Notes card stands for, as the Sequence does for a drum part: the `note(...)` or `n(...)` the
+ * part plays, as its root or as a call. Drawn once, as the Notes card's picture, not again as a text card.
+ */
+export function melodyClaims(cards: readonly { id: string; title: string; section: string }[]): string[] {
+	return cards.filter((c) => c.section === 'source' && (c.title === 'note' || c.title === 'n')).map((c) => c.id);
+}

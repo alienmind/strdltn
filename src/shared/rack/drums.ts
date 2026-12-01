@@ -82,12 +82,25 @@ export type SequenceChange = { row: number; step: number } | { row: number; eucl
 export function sequenceEdits(code: string, chain: number, clip: string | undefined, change: SequenceChange): Edits {
 	const source = readClipSource(code, chain, clip);
 	if (source?.kind !== 'drums') return { refused: 'The part plays no drums' };
-	const drums = withListed(readDrums(source), listedDrums(code, chain));
+	const listed = listedDrums(code, chain);
+	const drums = withListed(readDrums(source), listed);
 	if ('error' in drums) return { refused: drums.error };
 	if ('pad' in change) return padEdits(code, chain, source, drums, change.pad);
 	if (!drums.rows[change.row]) return { refused: 'No such row' };
 	const next: Drums = 'step' in change ? toggleStep(drums, change.row, change.step) : setEuclid(drums, change.row, change.euclid.k, change.euclid.n, change.euclid.r);
-	return drumEdits(code, source, next);
+	return withEmptyList(code, listed.from, next, drumEdits(code, source, next));
+}
+
+/**
+ * The string edit plus `// @drums` set to the rows without a hit: the string drops a row whose last hit goes, so the
+ * list is what keeps it in the grid. A row that gets its first hit leaves the list; the list goes when it is empty. One
+ * edit list, so the comment and the string are one undo.
+ */
+function withEmptyList(code: string, from: number, drums: Drums, string: Edits): Edits {
+	if ('refused' in string || from < 0) return string;
+	const empty = [...new Set(drums.rows.filter((r) => !r.hits.some((h) => h > 0)).map((r) => r.sound))];
+	const comment = tagCommentEdit(code, from, 'drums', empty.length ? empty.join(' ') : undefined);
+	return { edits: [...(comment ? [comment] : []), ...string.edits] };
 }
 
 const SOUND_WORD = /^[\w.:#-]+$/;

@@ -539,10 +539,10 @@ smooth edges of the JPEG. Checked as a CSS mask in Edge in a dark and a light co
 changes, cut it again. `media/icon.png` still shows `[str]` over `[code]`. The icons inside the Browser are inline SVG in `src/browser/icons.ts`
 that take the text color; `media/icons/` holds the older files the trees used.
 
-**Title.** The side bar is called "[str]dltn" since 2026-11-21 (before: "[str]dltn
-Live[code]"). VS Code capitalizes the title of the side bar: "[str]dltn Live[code]" showed
-as "[Str]Dltn Live[Code]". Seen in the screenshots of the test. An extension cannot turn
-that off.
+**Title.** The side bar is called "strdltn", so its header reads "strdltn: Browser" like every command ("strdltn:
+...") and the panel tabs ("strdltn::Faders"); the maintainer asked for one prefix on 2026-12-01. Before it was
+"[str]dltn" (since 2026-11-21) and "[str]dltn Live[code]". VS Code capitalizes the title of the side bar: "[str]dltn
+Live[code]" showed as "[Str]Dltn Live[Code]". Seen in the screenshots of the test. An extension cannot turn that off.
 
 Measured in the quick test on VS Code 1.147 with the template: 2222 items (151 sounds,
 1347 drum sounds in 139 banks, 153 samples, 22 snippets, 31 songs, 518 functions). "909

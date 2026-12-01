@@ -210,8 +210,8 @@ export const TOUR_SECTIONS: TourSection[] = [
 			},
 			{
 				id: 'launch',
-				target: { view: 'editor', selector: '.session .slot.filled', where: 'a filled cell of the Session grid' },
-				say: 'Click a filled cell to stop that part at the next bar, and again to launch it.',
+				target: { view: 'editor', selector: '.session .slot', where: 'a cell of the Session grid' },
+				say: 'Click a cell of a part: it loops from the next bar. Click it again to stop it.',
 				watch: 'A launch waits for the next bar, so the music stays in time.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'arrangement', message: { type: 'launchClip' } }] },
 			},

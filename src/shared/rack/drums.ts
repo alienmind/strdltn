@@ -9,6 +9,7 @@
 // To change the behavior, add a case to drums.test.ts first.
 import { type Edits, readChains } from '../chains.ts';
 import { type ClipSource, readClipSource } from '../clip.ts';
+import { drumBase } from '../gmDrums.ts';
 import { findTagComment, tagCommentEdit } from '../tagComment.ts';
 import { drumEdits, type Drums, readDrums, ringOf, setEuclid, toggleStep } from '../steps.ts';
 import { callsHelp } from './help.ts';
@@ -75,6 +76,12 @@ export function readDrumPart(code: string, rack: Rack, clip?: string): DrumPart 
 	};
 }
 
+/** The Sequence has a row for pad `pad`: `bd:3` and `BD` are rows of the pad `bd`, as a pad click takes them out. */
+export function padInUse(sounds: readonly string[], pad: string): boolean {
+	const base = drumBase(pad);
+	return sounds.some((s) => drumBase(s) === base);
+}
+
 /** A cell or a ring of the Sequence, or a pad of the Drum Rack: `pad` turns the sound's row on or off. */
 export type SequenceChange = { row: number; step: number } | { row: number; euclid: { k: number; n: number; r: number } } | { pad: string };
 
@@ -117,21 +124,22 @@ function listedDrums(code: string, chain: number): { sounds: string[]; from: num
 /** The rows of the string, then an empty row for each listed sound the string does not play: the string keeps its order. */
 function withListed(drums: Drums | { error: string }, listed: { sounds: string[] }): Drums | { error: string } {
 	if ('error' in drums) return drums;
-	const have = new Set(drums.rows.map((r) => r.sound));
-	const extra = [...new Set(listed.sounds)].filter((s) => !have.has(s)).map((sound) => ({ sound, hits: new Array<number>(drums.steps).fill(0) }));
+	const have = new Set(drums.rows.map((r) => drumBase(r.sound)));
+	const extra = [...new Set(listed.sounds)].filter((s) => !have.has(drumBase(s))).map((sound) => ({ sound, hits: new Array<number>(drums.steps).fill(0) }));
 	return extra.length ? { ...drums, rows: [...drums.rows, ...extra] } : drums;
 }
 
 /**
  * A pad clicked: a sound without a row gets one, listed in `// @drums` so it shows before its first hit; a sound with a
- * row loses it, its hits taken out of the string and its name out of the list.
+ * row loses it, its hits taken out of the string and its name out of the list. The pad `bd` is the row `bd:3` or `BD`
+ * too (`drumBase`): the pads are named from the sound list, the string as the hand wrote it.
  */
 function padEdits(code: string, chain: number, source: ClipSource, drums: Drums, sound: string): Edits {
 	if (!SOUND_WORD.test(sound)) return { refused: `Not a sound name: ${sound}` };
 	const { from } = listedDrums(code, chain);
 	if (from < 0) return { refused: 'No such part' };
-	const on = drums.rows.some((r) => r.sound === sound);
-	const next = { ...drums, rows: on ? drums.rows.filter((r) => r.sound !== sound) : [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }] };
+	const on = padInUse(drums.rows.map((r) => r.sound), sound);
+	const next = { ...drums, rows: on ? drums.rows.filter((r) => !padInUse([r.sound], sound)) : [...drums.rows, { sound, hits: new Array<number>(drums.steps).fill(0) }] };
 	return withEmptyList(code, from, next, on ? drumEdits(code, source, next) : { edits: [] });
 }
 

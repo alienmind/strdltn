@@ -164,16 +164,6 @@
 	.tool.rec.armed { border-color: var(--strdltn-rec); color: var(--strdltn-rec); }
 	.tool.rec.recording { background: var(--strdltn-rec); color: var(--strdltn-on-accent); border-color: transparent; }
 	.tool.rec.recording::before { background: var(--strdltn-on-accent); animation: rec-pulse 1s ease-in-out infinite; }
-	.rec-tools select.input {
-		height: 22px;
-		max-width: 160px;
-		font: inherit;
-		font-size: 11px;
-		color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
-		background: var(--vscode-dropdown-background, transparent);
-		border: 1px solid var(--vscode-dropdown-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
-		border-radius: 3px;
-	}
 	.rec-status { font-size: 11px; color: var(--vscode-descriptionForeground); min-width: 12ch; white-space: nowrap; }
 	.rec-status.counting { color: var(--strdltn-warn); font-weight: 700; }
 	.rec-status.live { color: var(--strdltn-rec); font-weight: 600; }

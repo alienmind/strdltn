@@ -51,9 +51,8 @@ export interface ClipModel {
 export interface RecordView {
 	/** `waiting`: armed, for the song to play or for the next bar line; `countIn`: the bar before the recording. */
 	phase: 'off' | 'waiting' | 'countIn' | 'recording';
-	/** Overdub and the input (`all`, `keys` for the computer keyboard, or a port's name), set in Music Controls. */
+	/** Overdub, set in Music Controls. */
 	overdub: boolean;
-	input: string;
 	/** Beats left of the count-in. */
 	beats?: number;
 	/** 0 to 1 through the recording. */

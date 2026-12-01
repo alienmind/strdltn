@@ -2,6 +2,7 @@
 import * as vscode from 'vscode';
 import { setEuclid, toggleStep } from '../../shared/steps';
 import type { ClipGesture } from '../../shared/clipEdit';
+import { clipEditorChecks, partClipChecks } from './clipReading';
 import { type Ctx, EDITOR, sleep } from './context';
 
 /** The piano roll and the step sequencer on a scratch song, an edit through each, scale lock. */
@@ -80,6 +81,7 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 			results.drumsAfter = await api.clipShow('$drums');
 			results.drumsHealthy = healthy();
 			await shot('stepsequencer');
+			clipEditorChecks(t, results);
 		} catch (error) {
 			results.error = String(error);
 		} finally {
@@ -140,6 +142,7 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			results.launches = api.arrangement().launches;
 			results.bassLevel = api.mixer().meterPeaks['$bass'];
 			results.afterLaunch = healthy();
+			partClipChecks(t, results);
 			await shot('session-clips');
 		} catch (error) {
 			results.error = String(error);

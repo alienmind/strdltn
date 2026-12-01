@@ -9,7 +9,7 @@ import { readMelody, readScale, type RollNote } from '../shared/pianoroll';
 import type { Drums } from '../shared/steps';
 import { lf } from '../shared/sync';
 import type { ClipActions } from './clips';
-import { type ClipTab, RECORD_LATENCY } from './clipTab';
+import { type ClipTab, RECORD_LATENCY, type Recording } from './clipTab';
 
 const PHASES: Record<RecordView['phase'], string> = { off: 'off', waiting: 'armed', countIn: 'count-in', recording: 'recording' };
 
@@ -80,12 +80,15 @@ export class ClipRecorder {
 		const { overdub, recordInput } = this.host.actions.machine;
 		const input = recordInput.value;
 		tab.result = undefined;
-		tab.recording = { overdub: overdub.on, input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
+		const rec: Recording = { overdub: overdub.on, input, snap: Math.max(1, Math.round(message.snap)), phase: 'waiting', takes: [], held: new Map(), timer: setInterval(() => this.tick(tab), 50) };
+		tab.recording = rec;
 		this.sendRecord(tab);
 		if (input !== 'keys') {
 			const inputs = await this.host.actions.listen(input);
 			if (inputs) this.setInputs(inputs);
 		}
+		// Opening the inputs can take seconds: a take called off or closed meanwhile must not start the song.
+		if (tab.recording !== rec) return;
 		if (!this.host.actions.isPlaying(tab.document)) this.host.actions.play(tab.document);
 		this.tick(tab);
 	}
@@ -182,10 +185,19 @@ export class ClipRecorder {
 		return view;
 	}
 
+	/** Ends the take without writing it, and Music Controls stops showing it armed. */
 	stopRecording(tab: ClipTab): void {
 		if (!tab.recording) return;
 		clearInterval(tab.recording.timer);
 		tab.recording = undefined;
+		this.showArmed();
+	}
+
+	/** The song stopped before the take started: it stays armed and waits for the next play, with a new count-in. */
+	waitAgain(tab: ClipTab): void {
+		if (!tab.recording) return;
+		Object.assign(tab.recording, { phase: 'waiting', countIn: undefined, start: undefined, end: undefined, takes: [], last: undefined });
+		this.sendRecord(tab);
 	}
 
 	/** The end of a recording (its length, the Record button, the song stopped): what was heard goes into the line. */

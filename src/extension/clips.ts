@@ -126,8 +126,11 @@ export class ClipEditors {
 		this.tabs.add(tab);
 		surface.onMessage((message) => void this.handle(tab, message));
 		surface.onClose(() => {
-			this.recorder.stopRecording(tab);
 			this.tabs.delete(tab);
+			// A take under way is written as the Record button would write it; an arm that has not started is called off.
+			// A closed document has nowhere to write to.
+			if (tab.recording?.phase === 'recording' && !tab.document.isClosed) void this.recorder.finishRecording(tab);
+			else this.recorder.stopRecording(tab);
 		});
 		return true;
 	}
@@ -202,7 +205,7 @@ export class ClipEditors {
 			if (!on) {
 				// The song stopped: what was recorded so far is written. An arm that had not started waits for the next play.
 				if (tab.recording?.phase === 'recording') void this.recorder.finishRecording(tab);
-				else if (tab.recording) Object.assign(tab.recording, { phase: 'waiting', countIn: undefined, start: undefined, end: undefined, takes: [], last: undefined });
+				else this.recorder.waitAgain(tab);
 				tab.clock = undefined;
 				tab.followBar = undefined;
 			}

@@ -41,6 +41,7 @@ import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
 import { vscodeApi } from '../ui/dom';
+import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
 const REPL_ID = 'strdltn';
 const vscode = vscodeApi<FromWebview>();
@@ -1976,23 +1977,12 @@ function recorder() {
 			node?.disconnect();
 			node = undefined;
 			const rate = strudelWebaudio.getAudioContext().sampleRate;
-			const flat = (buffers: Float32Array[]) => {
-				const all = new Float32Array(buffers.reduce((n, b) => n + b.length, 0));
-				let at = 0;
-				for (const b of buffers) {
-					all.set(b, at);
-					at += b.length;
-				}
-				return all.subarray(Math.min(from, all.length), Math.min(all.length, from + count));
-			};
-			const l = flat(left);
-			const r = flat(right);
+			const l = joinFrames(left, from, count);
+			const r = joinFrames(right, from, count);
 			left = [];
 			right = [];
-			let peak = 0;
-			for (const c of [l, r]) for (let i = 0; i < c.length; i++) peak = Math.max(peak, Math.abs(c[i]));
-			const scale = normalize && peak > 0 ? 0.95 / peak : 1;
-			if (scale !== 1) for (const c of [l, r]) for (let i = 0; i < c.length; i++) c[i] *= scale;
+			const peak = peakOf([l, r]);
+			scaleFrames([l, r], normalize && peak > 0 ? 0.95 / peak : 1);
 			wav = wavOf(l, r, rate);
 			return { chunks: Math.ceil(wav.length / CHUNK), peak, seconds: l.length / rate };
 		},
@@ -2054,31 +2044,6 @@ async function recordTake(on: boolean): Promise<void> {
 	const started = takes.start();
 	if (!started.startsWith('recording')) post({ type: 'audioError', kind: 'record', message: `${started}. Click in the editor to enable audio, then press Record again` });
 	else log('info', `record: ${started}`);
-}
-
-/** A 16-bit stereo WAV of two channels, as the levels are: above full scale it clips, as the speakers would. */
-function wavOf(left: Float32Array, right: Float32Array, rate: number): Uint8Array {
-	const frames = left.length;
-	const out = new DataView(new ArrayBuffer(44 + frames * 4));
-	const text = (at: number, s: string) => [...s].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
-	text(0, 'RIFF');
-	out.setUint32(4, 36 + frames * 4, true);
-	text(8, 'WAVEfmt ');
-	out.setUint32(16, 16, true);
-	out.setUint16(20, 1, true);
-	out.setUint16(22, 2, true);
-	out.setUint32(24, rate, true);
-	out.setUint32(28, rate * 4, true);
-	out.setUint16(32, 4, true);
-	out.setUint16(34, 16, true);
-	text(36, 'data');
-	out.setUint32(40, frames * 4, true);
-	const sample = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 32767);
-	for (let i = 0; i < frames; i++) {
-		out.setInt16(44 + i * 4, sample(left[i]), true);
-		out.setInt16(46 + i * 4, sample(right[i]), true);
-	}
-	return new Uint8Array(out.buffer);
 }
 
 /** Seconds a render goes on past the song's last cycle, for the releases, rooms and delays. */

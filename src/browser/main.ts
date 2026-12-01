@@ -781,25 +781,7 @@ function drawResultbar(): void {
 	if (filter.place) summaryParts.push(PLACES.find((p) => p.id === filter.place)?.label ?? '');
 	if (filter.builtin !== undefined) summaryParts.push(filter.builtin ? 'built in' : 'not built in');
 	resultbar.appendChild(el('span', 'summary', summaryParts.filter(Boolean).join(' - ')));
-	// Removable category / group breadcrumb pill (e.g. `Drums > RolandTR909 x`).
-	if (category || filter.group) {
-		const crumb = resultbar.appendChild(el('span', 'crumb'));
-		if (category) {
-			const catBtn = crumb.appendChild(el('button', 'crumb-part', category));
-			catBtn.title = filter.group ? `Show all of ${category}` : `Clear ${category} filter`;
-			catBtn.addEventListener('click', () => {
-				if (filter.group) setFilter({ group: undefined });
-				else setFilter({ category: 'all', scope: undefined, group: undefined });
-			});
-		}
-		if (filter.group) {
-			if (category) crumb.appendChild(el('span', 'crumb-sep', '>'));
-			crumb.appendChild(el('span', 'crumb-group', filter.group));
-		}
-		const clearCrumb = crumb.appendChild(el('button', 'crumb-clear', '\u00d7'));
-		clearCrumb.title = 'Clear category/group filter';
-		clearCrumb.addEventListener('click', () => setFilter({ category: 'all', scope: undefined, group: undefined }));
-	}
+	if (category || filter.group) drawCrumb(category);
 	if (filter.category === 'songs') {
 		const add = resultbar.appendChild(el('button', 'elsewhere new-track'));
 		add.innerHTML = `${icon('add')}<span>New track</span>`;
@@ -828,6 +810,26 @@ function drawResultbar(): void {
 			}),
 		);
 	}
+}
+
+/** The removable category and group pill of the result bar (`Drums > RolandTR909 x`). */
+function drawCrumb(category: string | undefined): void {
+	const crumb = resultbar.appendChild(el('span', 'crumb'));
+	if (category) {
+		const catBtn = crumb.appendChild(el('button', 'crumb-part', category));
+		catBtn.title = filter.group ? `Show all of ${category}` : `Clear ${category} filter`;
+		catBtn.addEventListener('click', () => {
+			if (filter.group) setFilter({ group: undefined });
+			else setFilter({ category: 'all', scope: undefined, group: undefined });
+		});
+	}
+	if (filter.group) {
+		if (category) crumb.appendChild(el('span', 'crumb-sep', '>'));
+		crumb.appendChild(el('span', 'crumb-group', filter.group));
+	}
+	const clearCrumb = crumb.appendChild(el('button', 'crumb-clear', '×'));
+	clearCrumb.title = 'Clear category/group filter';
+	clearCrumb.addEventListener('click', () => setFilter({ category: 'all', scope: undefined, group: undefined }));
 }
 
 /**
@@ -1293,16 +1295,7 @@ function selectedItems(): CatalogItem[] {
 
 function onResultsKey(event: KeyboardEvent): void {
 	const row = rows[cursor];
-	if (swap) {
-		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-			event.preventDefault();
-			return post({ type: 'hotSwapStep', delta: event.key === 'ArrowDown' ? 1 : -1 });
-		}
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			return post({ type: 'hotSwapEnd', keep: true });
-		}
-	}
+	if (swap && swapKey(event)) return;
 	if (event.key === 'F2' && row && row.type === 'item' && renamable(row.item)) {
 		event.preventDefault();
 		return startRename(row.item.id);
@@ -1348,13 +1341,30 @@ function onResultsKey(event: KeyboardEvent): void {
 	}
 	if (/^[0-7]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
 		event.preventDefault();
-		const color = Number(event.key);
-		const targets = selectedItems();
-		if (!targets.length) return;
-		// A color that every selected row has is taken off; otherwise it is put on all of them.
-		const on = color === 0 ? false : !targets.every((item) => colorsOf(item, user).includes(color));
-		post({ type: 'color', ids: targets.map((item) => item.id), color, on });
+		colorKey(Number(event.key));
 	}
+}
+
+/** Up and Down step the hot-swap, Enter keeps what it put in. True when the key was one of them. */
+function swapKey(event: KeyboardEvent): boolean {
+	if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+		event.preventDefault();
+		post({ type: 'hotSwapStep', delta: event.key === 'ArrowDown' ? 1 : -1 });
+		return true;
+	}
+	if (event.key !== 'Enter') return false;
+	event.preventDefault();
+	post({ type: 'hotSwapEnd', keep: true });
+	return true;
+}
+
+/** Keys 1 to 7 put a color on the selected rows, 0 takes them off. */
+function colorKey(color: number): void {
+	const targets = selectedItems();
+	if (!targets.length) return;
+	// A color that every selected row has is taken off; otherwise it is put on all of them.
+	const on = color === 0 ? false : !targets.every((item) => colorsOf(item, user).includes(color));
+	post({ type: 'color', ids: targets.map((item) => item.id), color, on });
 }
 
 // ---- menus and dialogs ------------------------------------------------------------------

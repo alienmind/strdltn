@@ -44,8 +44,8 @@ maintainer", "Open questions" with the spikes, and the known gaps. Background fo
 |---|---|
 | `pnpm build`, `pnpm typecheck`, `pnpm lint` | After every change. `pnpm lint` (oxlint, `.oxlintrc.json`) fails on `any`, an empty block or a correctness error, and warns on a function over 60 lines or a file over 600: a warning in a file you touch is yours to fix |
 | `pnpm test:unit` | Fast. After every change |
-| `pnpm test:quick` | The integration test without the long parts, silent, about 5 minutes. Not during the work: see below |
-| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
+| `pnpm test:quick` | The integration test without the long parts, about 5 minutes. Not during the work: see below |
+| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON and a pass and fail table of its checks. About 15 minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
 | `pnpm promote` | Installs a build into the maintainer's own VS Code. Only on request |
 | `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream. After a Strudel update |
 
@@ -56,8 +56,10 @@ checks. The maintainer asked for this on 2026-11-21.
 
 What to know about the real test:
 
-- It makes sound on the maintainer's speakers. Say so before a run if the maintainer is
-  at the machine.
+- It is silent: the window starts with Chromium's `--mute-audio` (the engine runs as always).
+  `pnpm test:vscode --audible` plays it on the speakers; say so before such a run.
+- `STRDLTN_TEST_ONLY=<step,step>` runs named steps alone (names in `src/test/m0.ts`); the end
+  of a run prints the seconds each step took.
 - Do not build while it runs. A build empties `dist/`, and the test window loads from
   there.
 - It writes screenshots to `.strdltn/tmp/shots/`. Look at them: they are how we see the UI.

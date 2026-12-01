@@ -61,7 +61,7 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => argument !== '--quick'),
+	...process.argv.slice(2).filter((argument) => argument !== '--quick' && argument !== '--audible'),
 	// The test's own copy of the template, so a change to the template does not change what the test plays.
 	join(root, 'src', 'test', 'workspace'),
 ];
@@ -72,10 +72,11 @@ const args = [
 // DevTools Protocol. `userGesture: true` makes the browser treat it as a real click.
 const DEBUG_PORT = 9339;
 args.unshift(`--remote-debugging-port=${DEBUG_PORT}`);
-// Chromium's own switch. The engine runs as always, only the output of the window is
-// silent, so the test records the same facts. It goes in front: VS Code reads the word
-// after a switch it does not know as its value, and the last word is the folder to open.
-if (quick) args.unshift('--mute-audio');
+// Silent unless --audible is given: Chromium's own switch. The engine runs as always (the meters, scopes and spectrum
+// get their frames), only the output of the window is silent, so the test records the same facts. It goes in front:
+// VS Code reads the word after a switch it does not know as its value, and the last word is the folder to open.
+const audible = process.argv.includes('--audible');
+if (!audible) args.unshift('--mute-audio');
 const overlayScript = (click) => `(() => {
 	const documents = [document, ...[...document.querySelectorAll('iframe')].map((frame) => { try { return frame.contentDocument; } catch { return null; } })];
 	for (const doc of documents) {
@@ -430,6 +431,8 @@ function printChecks(result) {
 	const failedIds = new Set(failed.map((check) => check.id));
 	console.log(`\n${checks.length - failed.length} of ${checks.length} checks passed; ${ids.size - failedIds.size} of ${ids.size} ids all passed.${failedIds.size ? ` Failed: ${[...failedIds].join(', ')}` : ''}`);
 	if (result.errors) console.log(`steps that threw: ${Object.keys(result.errors).join(', ')}`);
+	const seconds = Object.entries(result.stepSeconds ?? {}).sort((a, b) => b[1] - a[1]);
+	if (seconds.length) console.log(`step seconds (${seconds.reduce((sum, [, s]) => sum + s, 0)} in all): ${seconds.map(([name, s]) => `${name} ${s}`).join(', ')}`);
 }
 
 let running = true;

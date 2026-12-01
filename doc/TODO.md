@@ -56,9 +56,11 @@ Still to build for 0.7.0:
 1. **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in
    `doc/NEW_FEATURES.md` section 14), and the filter envelope curve in the Filter device (`cardEnvelope` is ready).
    The Rack's pictures run at 0.5 cycles a second: the host should send the song's cps in `RackView`.
-2. **Code health:** move the command registrations out of `activate()` to the view that owns each; replace the color
-   literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint` (40 today); then
-   `noUncheckedIndexedAccess` (599 type errors when last counted).
+2. **Code health, the rest:** the 12 size warnings of `pnpm lint` left are the pages that keep their state in module
+   variables (`src/browser/main.ts`, `src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`,
+   `src/browser/preview.ts`): each needs turning into a class or factory before it can be split. The FM-1 worklet's
+   `process` stays one function, for the render loop. The color literals of the canvas draws in `.ts` files
+   (`src/mixer/meters.ts`, `src/extension/editorPage.ts`'s inline styles) are not tokens yet.
 
 3. **Integration test, last 3 of 333 checks** (run of 2026-12-01): LAT1 (no MIDI in latency is measured for notes
    injected by the test into a `.midiin` part; the cause is after the clock sync, not found yet), R10 ("Stop stops the

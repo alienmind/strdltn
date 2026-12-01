@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ClockOffset, findPort, hapMessages, knobOptions, MIDI_DEFAULTS, MidiQueue, normalize, unifyMap, type MidiMap } from './midi.ts';
+import { must } from './must.ts';
 
 const none = new Map<string, MidiMap>();
 const toMidi = (name: string) => ({ c4: 60, a4: 69 })[name] ?? NaN;
@@ -23,8 +24,8 @@ test('a note gives a note on with the velocity and a note off before its end', (
 		{ bytes: [0x81, 60, 0], offset: 490 },
 	]);
 	// gain scales the velocity; a velocity that rounds to 0 stays a note on.
-	assert.equal(hapMessages({ note: 60, gain: 0.5, velocity: 1 }, MIDI_DEFAULTS, 100, none, toMidi)[0].bytes[2], 64);
-	assert.equal(hapMessages({ note: 60, velocity: 0.001 }, MIDI_DEFAULTS, 100, none, toMidi)[0].bytes[2], 1);
+	assert.equal(must(hapMessages({ note: 60, gain: 0.5, velocity: 1 }, MIDI_DEFAULTS, 100, none, toMidi)[0], '5, velocity: 1 }, MIDI_DEFAULTS, 100, none, toMidi)[0]').bytes[2], 64);
+	assert.equal(must(hapMessages({ note: 60, velocity: 0.001 }, MIDI_DEFAULTS, 100, none, toMidi)[0], '001 }, MIDI_DEFAULTS, 100, none, toMidi)[0]').bytes[2], 1);
 	// A controller sends no notes.
 	assert.deepEqual(hapMessages({ note: 60 }, { ...MIDI_DEFAULTS, isController: true }, 100, none, toMidi), []);
 	assert.throws(() => hapMessages({ note: 60, velocity: 2 }, MIDI_DEFAULTS, 100, none, toMidi), /velocity/);

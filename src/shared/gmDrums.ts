@@ -34,7 +34,7 @@ export const GM_DRUM_DEFAULT = 76;
 
 /** `tr909_bd:3` -> `bd`: the drum word without the bank in front and the sample number after. */
 export function drumBase(sound: string): string {
-	const base = sound.split(':')[0].toLowerCase();
+	const base = (sound.split(':')[0] ?? '').toLowerCase();
 	return base.split('_').pop() ?? base;
 }
 

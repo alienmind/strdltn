@@ -4,6 +4,7 @@ import type { MixerChain, MixerSlider } from './chains.ts';
 import { feedingCall, isReference, isSliderCall, lineOf, numberOf, walk } from './chainWalk.ts';
 import { sliderLabel } from './context.ts';
 import type { AstNode as Node } from './ast.ts';
+import { must } from './must.ts';
 
 /** A place a slider is used and the call it feeds there, for the members of a stack. */
 export interface SliderUse {
@@ -77,7 +78,8 @@ function sliderConstants(statements: Node[], sliderAt: Map<Node, number>, slider
 			if (!held.size) continue;
 			constants.set(declarator.id.name, held);
 			definitions.push(declarator);
-			if (own.length === 1) sliders[own[0]].constant = declarator.id.name;
+			const [only] = own;
+			if (own.length === 1 && only !== undefined) must(sliders[only], 'the slider of a constant').constant = declarator.id.name;
 		}
 	}
 
@@ -100,13 +102,13 @@ function sliderUses(program: Node, chains: MixerChain[], sliders: MixerSlider[],
 		const chain = chainOf(node.start);
 		const call = feedingCall(node, parents);
 		for (const index of held) {
-			const slider = sliders[index];
+			const slider = must(sliders[index], 'a used slider');
 			used.add(index);
 			uses.push({ slider: index, at: node.start, call });
 			if (!slider.label && call) slider.label = call;
 			if (chain >= 0 && !slider.chains.includes(chain)) {
 				slider.chains.push(chain);
-				const target = chains[chain];
+				const target = must(chains[chain], 'the chain of a slider');
 				if (call === 'gain' && target.gain === undefined) target.gain = index;
 				else if (target.gain !== index && !target.controls.includes(index)) target.controls.push(index);
 			}

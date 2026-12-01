@@ -32,7 +32,7 @@ function probe(code: string, values: Record<string, unknown>[], options: { cycle
 	const haps = [];
 	for (let cycle = 0; cycle < cycles; cycle++) {
 		const list = options.perCycle ? options.perCycle(cycle) : values;
-		for (let i = 0; i < list.length; i++) haps.push({ begin: cycle + i / list.length, end: cycle + (i + 1) / list.length, value: list[i] });
+		for (const [i, value] of list.entries()) haps.push({ begin: cycle + i / list.length, end: cycle + (i + 1) / list.length, value });
 	}
 	return { code, cycles, cps: options.cps ?? 0.5, parts: [{ chain: options.chain ?? '$a', haps }] };
 }

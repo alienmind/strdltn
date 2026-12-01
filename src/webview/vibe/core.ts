@@ -13,7 +13,7 @@ export const VIBE_TRANSPORT = { PLAY: 0, TEMPO: 1 } as const;
 /** The host never asks for more frames per call than this (VIBE_MAX_BLOCK). */
 export const VIBE_MAX_BLOCK = 256;
 /** vibe_sdk_version() is the host protocol. 7 in SDK 8 to 27. Later SDKs only add optional exports. */
-const PROTOCOLS = [1, 8];
+const PROTOCOLS = [1, 8] as const;
 
 export type VibeEvent =
 	| { frame: number; kind: 'midi'; status: number; d1: number; d2: number }
@@ -90,7 +90,7 @@ const SS_PARAMS: { param: VibeParam; cc?: number }[] = [
 /** UTF-8 without TextDecoder, which an AudioWorkletGlobalScope does not have. */
 function decodeUtf8(bytes: Uint8Array): string {
 	let s = '';
-	for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+	for (const byte of bytes) s += String.fromCharCode(byte);
 	try {
 		return decodeURIComponent(escape(s));
 	} catch {
@@ -163,8 +163,8 @@ export class VibeCore {
 
 	/** Queues an event. One with a frame already rendered runs at the start of the next block. */
 	schedule(event: VibeEvent): void {
-		let i = this.queue.length;
-		while (i > 0 && this.queue[i - 1].frame > event.frame) i--;
+		// After the last event that is not later, so events of one frame keep their order.
+		const i = this.queue.findLastIndex((queued) => queued.frame <= event.frame) + 1;
 		this.queue.splice(i, 0, event);
 	}
 
@@ -202,7 +202,7 @@ export class VibeCore {
 				const srcRow = sy * SS_LCD_SIZE;
 				const dstRow = y * VIBE_SCREEN.w + ox;
 				for (let x = 0; x < VIBE_SCREEN.h; x++) {
-					dst[dstRow + x] = src[srcRow + (((x * SS_LCD_SIZE) / VIBE_SCREEN.h) | 0)];
+					dst[dstRow + x] = src[srcRow + (((x * SS_LCD_SIZE) / VIBE_SCREEN.h) | 0)] ?? 0;
 				}
 			}
 			return dst;
@@ -241,15 +241,16 @@ export class VibeCore {
 		const maxBlock = this.ss ? SS_MAX_BLOCK : VIBE_MAX_BLOCK;
 		let done = 0;
 		while (done < total) {
-			while (this.queue.length && this.queue[0].frame <= this.frame) this.apply(this.queue.shift()!);
+			for (let due = this.due(); due; due = this.due()) this.apply(due);
 			let n = Math.min(total - done, maxBlock);
-			if (this.queue.length && this.queue[0].frame < end) n = Math.min(n, this.queue[0].frame - this.frame);
+			const next = this.queue[0]?.frame ?? end;
+			if (next < end) n = Math.min(n, next - this.frame);
 			if (this.ss) {
 				const ptr = this.ss.ss_render(n);
 				const interleaved = new Float32Array(this.ss.memory.buffer, ptr, 2 * n);
 				for (let i = 0; i < n; i++) {
-					const lv = interleaved[2 * i];
-					const rv = interleaved[2 * i + 1];
+					const lv = interleaved[2 * i] ?? 0;
+					const rv = interleaved[2 * i + 1] ?? 0;
 					left[done + i] = Number.isFinite(lv) ? lv : 0;
 					right[done + i] = Number.isFinite(rv) ? rv : 0;
 				}
@@ -263,6 +264,12 @@ export class VibeCore {
 			done += n;
 			this.frame += n;
 		}
+	}
+
+	/** The first queued event when its frame has come, taken off the queue. */
+	private due(): VibeEvent | undefined {
+		const first = this.queue[0];
+		return first && first.frame <= this.frame ? this.queue.shift() : undefined;
 	}
 
 	private apply(e: VibeEvent): void {

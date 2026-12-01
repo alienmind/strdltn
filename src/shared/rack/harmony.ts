@@ -62,9 +62,9 @@ function words(text: string): string[] {
 
 /** The keys of one chord symbol (`Am7`, `C^7`, `F#m7b5`); unknown quality: the symbol with no keys. */
 export function chordKeys(symbol: string): Keys {
-	const match = /^([A-Ga-g][#b]?)(.*)$/.exec(symbol);
-	const root = match ? noteNumber(match[1].toLowerCase()) : undefined;
-	const quality = match && QUALITIES[match[2]];
+	const [, letter, rest = ''] = /^([A-Ga-g][#b]?)(.*)$/.exec(symbol) ?? [];
+	const root = letter ? noteNumber(letter.toLowerCase()) : undefined;
+	const quality = letter !== undefined && QUALITIES[rest];
 	if (root === undefined || !quality) return { label: symbol, lit: [] };
 	return { label: symbol, lit: quality.map((s) => (root + s) % 12), root: root % 12 };
 }

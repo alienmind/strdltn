@@ -19,8 +19,8 @@ export function findTagComment(code: string, statementStart: number, tag: string
 		const prevStart = code.lastIndexOf('\n', prevEnd - 1) + 1;
 		const text = code.slice(prevStart, prevEnd);
 		if (!text.trim().startsWith('//')) return undefined;
-		const match = line.exec(text);
-		if (match && accept(match[1])) return { value: match[1], lineFrom: prevStart, lineTo: prevEnd };
+		const value = line.exec(text)?.[1];
+		if (value !== undefined && accept(value)) return { value, lineFrom: prevStart, lineTo: prevEnd };
 		lineStart = prevStart;
 	}
 	return undefined;

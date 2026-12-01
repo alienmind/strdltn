@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compressedDb, compressorCurve, compressorSettings, duckCurve, duckSettings, hitSteps } from './dynamics.ts';
+import { must } from '../must.ts';
 import { readRack } from './read.ts';
 
 const card = (code: string, kind: string) => readRack(code, 0)!.cards.find((c) => c.kind === kind)!;
@@ -25,7 +26,7 @@ test('the transfer curve: straight below the knee, the ratio above it, smooth in
 	const curve = compressorCurve(soft, 7);
 	assert.equal(curve.length, 7);
 	assert.equal(curve[0], -60);
-	assert.ok(curve.every((v, i) => i === 0 || v >= curve[i - 1]));
+	assert.ok(curve.every((v, i) => i === 0 || v >= must(curve[i - 1], 'the point before')));
 });
 
 test('the duck pumps down at each hit and comes back over its attack', () => {
@@ -33,15 +34,15 @@ test('the duck pumps down at each hit and comes back over its attack', () => {
 	assert.deepEqual(settings, { depth: 0.81, onset: 0, attack: 0.2 });
 	const curve = duckCurve(settings, [0, 0.25, 0.5, 0.75], 2, 9);
 	// A hit at each quarter of a 2 s cycle: at the hit the floor, 1 - sqrt(.81) = .1; half a second later back up.
-	assert.ok(near(curve[0], 0.1));
-	assert.ok(near(curve[2], 0.1));
+	assert.ok(near(must(curve[0], 'curve[0]'), 0.1));
+	assert.ok(near(must(curve[2], 'curve[2]'), 0.1));
 	assert.equal(curve[1], 1);
 	assert.deepEqual(duckCurve(settings, [], 2, 3), [1, 1, 1]);
 	// Depth 0 does not duck (held at 1 by the floor's top).
 	assert.ok(duckCurve({ depth: 0, onset: 0, attack: 0.1 }, [0], 2, 5).every((v) => v === 1));
 	// An onset ramps down first.
 	const slow = duckCurve({ depth: 1, onset: 0.5, attack: 0.5 }, [0], 2, 5);
-	assert.ok(near(slow[0], 1) && near(slow[1], 0.01));
+	assert.ok(near(must(slow[0], 'slow[0]'), 1) && near(must(slow[1], 'slow[1]'), 0.01));
 });
 
 test('the duck is drawn over the steps the part hits', () => {

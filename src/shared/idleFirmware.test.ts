@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { idleFirmware } from './idleFirmware.ts';
+import { must } from './must.ts';
 
 const SONG = [
 	'$bass: note("c2").s("vibefm1:obervave").orbit(2)',
@@ -18,7 +19,7 @@ test('a firmware part without a copy is idle, with the reason the code gives', (
 			[2, 's1vave', 'stab', 'not active'],
 		],
 	);
-	assert.equal(idle[0].song, 'song.strudel');
+	assert.equal(must(idle[0], 'idle[0]').song, 'song.strudel');
 });
 
 test('a solo on another part makes the rest soloed out; the soloed part is only not active', () => {

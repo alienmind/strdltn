@@ -1,6 +1,7 @@
 // The rule behind typing `//` over a selection in the Strudel editor: the selected lines
 // get `// ` in front, or lose it again. Kept apart from CodeMirror so the cases can be
 // tested in `comment.test.ts`.
+import { must } from './must.ts';
 
 export const MARK = '// ';
 
@@ -26,7 +27,7 @@ export function toggleComment(text: string, from: number, to: number): LineEdit[
 	for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
 	const lineOf = (offset: number) => {
 		let line = 0;
-		while (line + 1 < starts.length && starts[line + 1] <= offset) line++;
+		while ((starts[line + 1] ?? Infinity) <= offset) line++;
 		return line;
 	};
 	const first = lineOf(from);
@@ -35,8 +36,9 @@ export function toggleComment(text: string, from: number, to: number): LineEdit[
 
 	const lines: { start: number; text: string; indent: number }[] = [];
 	for (let line = first; line <= last; line++) {
-		const start = starts[line];
-		const end = line + 1 < starts.length ? starts[line + 1] - 1 : text.length;
+		const start = must(starts[line], 'the start of a selected line');
+		const next = starts[line + 1];
+		const end = next === undefined ? text.length : next - 1;
 		const content = text.slice(start, end).replace(/\r$/, '');
 		if (!content.trim()) continue;
 		lines.push({ start, text: content, indent: content.length - content.trimStart().length });

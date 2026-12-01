@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { Edits } from './chains.ts';
 import { readChains } from './chains.ts';
 import { type Lfo, lfoEdits, lfoExpression, lfoRemoveEdits, lfoUpdateEdits, lfoValue, readLfos, shapeAt } from './lfo.ts';
+import { must } from './must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -52,7 +53,7 @@ test('the LFOs of a song are read back with their part and call', () => {
 			{ index: 1, shape: 'perlin', period: 0.5, min: 300, max: 3000, source: 'slider(900, 300, 3000)', chain: 1, call: 'lpf' },
 		],
 	);
-	assert.equal(song.slice(lfos[0].from, lfos[0].to), 'sine.slow(4).range(0.2, 0.8)/*lfo VOL*/');
+	assert.equal(song.slice(must(lfos[0], 'lfos[0]').from, must(lfos[0], 'lfos[0]').to), 'sine.slow(4).range(0.2, 0.8)/*lfo VOL*/');
 });
 
 test('an LFO is changed in place and removed again', () => {

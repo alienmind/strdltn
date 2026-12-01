@@ -40,7 +40,7 @@ function line(label: string, buttons: HTMLElement[]): HTMLElement {
 }
 
 function nearest(values: readonly number[], value: number): number {
-	return values.reduce((best, v) => (Math.abs(v - value) < Math.abs(best - value) ? v : best), values[0]);
+	return values.reduce((best, v) => (Math.abs(v - value) < Math.abs(best - value) ? v : best), values[0] ?? value);
 }
 
 /** A knob of the ring or the row: the value is written when the hand lets go, as one edit. */

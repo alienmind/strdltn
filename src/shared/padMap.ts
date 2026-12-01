@@ -12,9 +12,9 @@ const PAD = /^([\w.:#-]+)=(\d{1,3})$/;
 export function parsePads(value: string): PadMap {
 	const pads: PadMap = {};
 	for (const word of value.trim().split(/\s+/)) {
-		const match = PAD.exec(word);
-		const note = match ? Number(match[2]) : NaN;
-		if (match && note <= 127) pads[match[1]] = note;
+		const [, sound, noteText] = PAD.exec(word) ?? [];
+		const note = Number(noteText);
+		if (sound && note <= 127) pads[sound] = note;
 	}
 	return pads;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type Edits, type MixerModel, readChains } from './chains.ts';
 import { macroMapEdits, macroMappingEdits, macroName, macroRenameEdits, macroSliderValue, parseSnapshotValues, readPerformanceCode, snapshotEdits, snapshotLine } from './macroCode.ts';
+import { must } from './must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -22,14 +23,14 @@ test('mapping a slider makes the macro on its slot and writes the range where th
 	const out = apply(song, macroMapEdits(song, 0, 1));
 	assert.equal(out, '// @macro 1 MACRO_1\nconst MACRO_1 = slider(0, 0, 1)\nsetcps(0.5)\nconst VOL = slider(0.5, 0, 1)\n$drums: s("bd*4").gain(VOL)\n$bass: note("c2").lpf(MACRO_1.range(200, 4000)/*macro slider(800, 200, 4000)*/)\n');
 	const performance = readPerformanceCode(out, model(out));
-	assert.equal(performance.macros[0].name, 'MACRO_1');
-	assert.deepEqual(performance.macros[0].mappings, [{ key: 'bass.lpf', min: 200, max: 4000 }]);
-	assert.equal(performance.macros[1].name, 'Macro 2');
+	assert.equal(must(performance.macros[0], 'macros[0]').name, 'MACRO_1');
+	assert.deepEqual(must(performance.macros[0], 'macros[0]').mappings, [{ key: 'bass.lpf', min: 200, max: 4000 }]);
+	assert.equal(must(performance.macros[1], 'macros[1]').name, 'Macro 2');
 	// A constant is mapped where the parts use it; a second macro goes below the first.
 	const two = apply(out, macroMapEdits(out, 2, model(out).sliders.findIndex((s) => s.constant === 'VOL')));
 	assert.match(two, /const MACRO_1 = slider\(0, 0, 1\)\n\/\/ @macro 3 MACRO_3\nconst MACRO_3 = slider\(0, 0, 1\)\n/);
 	assert.match(two, /\.gain\(MACRO_3\.range\(0, 1\)\/\*macro VOL\*\/\)/);
-	assert.deepEqual(readPerformanceCode(two, model(two)).macros[2].mappings, [{ key: 'VOL', min: 0, max: 1 }]);
+	assert.deepEqual(must(readPerformanceCode(two, model(two)).macros[2], 'macros[2]').mappings, [{ key: 'VOL', min: 0, max: 1 }]);
 });
 
 test('a mapping takes a new range, and removed puts the slider back', () => {
@@ -39,13 +40,13 @@ test('a mapping takes a new range, and removed puts the slider back', () => {
 	const back = apply(ranged, macroMappingEdits(ranged, 0, 'bass.lpf', { remove: true }));
 	assert.match(back, /\.lpf\(slider\(800, 200, 4000\)\)/);
 	// The macro stays, empty.
-	assert.equal(readPerformanceCode(back, model(back)).macros[0].mappings.length, 0);
+	assert.equal(must(readPerformanceCode(back, model(back)).macros[0], 'macros[0]').mappings.length, 0);
 });
 
 test('the knob is the macro slider: its value reads as 0 to 1, and turning writes into it', () => {
 	const mapped = apply(song, macroMapEdits(song, 0, 1)).replace('MACRO_1 = slider(0, 0, 1)', 'MACRO_1 = slider(0.25, 0, 1)');
 	const m = model(mapped);
-	assert.equal(readPerformanceCode(mapped, m).macros[0].value, 0.25);
+	assert.equal(must(readPerformanceCode(mapped, m).macros[0], 'macros[0]').value, 0.25);
 	assert.deepEqual(macroSliderValue(m, 'MACRO_1', 0.75), { index: 0, value: 0.75 });
 	assert.equal(macroSliderValue(m, 'NOPE', 1), undefined);
 });

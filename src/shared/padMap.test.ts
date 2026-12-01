@@ -4,6 +4,7 @@ import type { Edits } from './chains.ts';
 import { padNotes } from './gmDrums.ts';
 import { drumRowFor, recordDrums } from './midiRecord.ts';
 import { formatPads, padsEdits, parsePads, readPads } from './padMap.ts';
+import { must } from './must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -32,7 +33,7 @@ test('a note finds its row through the pads, else General MIDI, else the rows fr
 	assert.equal(drumRowFor(90, rows), undefined);
 	const drums = { steps: 4, merged: false, rows: [{ sound: 'bd', hits: [0, 0, 0, 0] }, { sound: 'sd', hits: [0, 0, 0, 0] }] };
 	const recorded = recordDrums(drums, [{ on: 1.5, pitch: 50, velocity: 100 }], { from: 0, start: 1, end: 2 }, false, { sd: 50 });
-	assert.deepEqual(recorded.rows[1].hits, [0, 0, 1, 0]);
+	assert.deepEqual(must(recorded.rows[1], 'rows[1]').hits, [0, 0, 1, 0]);
 });
 
 test('a pad mapped writes // @pads above the part, one note plays one pad', () => {

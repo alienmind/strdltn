@@ -30,33 +30,34 @@ export function locateError(code: string, error: { message?: string; pos?: unkno
 	if (mini) {
 		const lines = code.split('\n');
 		const index = Number(mini[1]) - 1;
-		if (index >= 0 && index < lines.length) {
+		const text = lines[index];
+		if (index >= 0 && text !== undefined) {
 			const from = lines.slice(0, index).reduce((sum, line) => sum + line.length + 1, 0);
-			const indent = lines[index].length - lines[index].trimStart().length;
-			return { from: from + indent, to: from + lines[index].length, rule: 'mini line' };
+			const indent = text.length - text.trimStart().length;
+			return { from: from + indent, to: from + text.length, rule: 'mini line' };
 		}
 	}
 	// A comment may name the function too: a header that explains `.midi()` came first and
 	// took the mark (seen in examples/09-midi-out.strudel).
 	const bare = withoutComments(code);
 	// "Cannot access 'X' before initialization": a const used above its line. Its first use is the place.
-	const name = /^([A-Za-z_$][\w$]*) is not defined$/.exec(message) ?? /^Cannot access '([A-Za-z_$][\w$]*)' before initialization$/.exec(message);
+	const name = (/^([A-Za-z_$][\w$]*) is not defined$/.exec(message) ?? /^Cannot access '([A-Za-z_$][\w$]*)' before initialization$/.exec(message))?.[1];
 	if (name) {
-		const found = new RegExp(`(?<![\\w$.])${escape(name[1])}(?![\\w$])`).exec(bare);
-		if (found) return { from: found.index, to: found.index + name[1].length, rule: 'name' };
+		const found = new RegExp(`(?<![\\w$.])${escape(name)}(?![\\w$])`).exec(bare);
+		if (found) return { from: found.index, to: found.index + name.length, rule: 'name' };
 	}
-	const call = /\.([A-Za-z_$][\w$]*) is not a function$/.exec(message);
+	const call = /\.([A-Za-z_$][\w$]*) is not a function$/.exec(message)?.[1];
 	if (call) {
-		const found = new RegExp(`\\.\\s*${escape(call[1])}\\s*\\(`).exec(bare);
+		const found = new RegExp(`\\.\\s*${escape(call)}\\s*\\(`).exec(bare);
 		if (found) {
-			const from = bare.indexOf(call[1], found.index);
-			return { from, to: from + call[1].length, rule: 'call' };
+			const from = bare.indexOf(call, found.index);
+			return { from, to: from + call.length, rule: 'call' };
 		}
 	}
 	// 5. A message that shows the call it is about, as our MIDI messages do ("for example midin('...')").
-	for (const quoted of message.matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)\(['"]/g)) {
-		const found = new RegExp(`(?<![\\w$])${escape(quoted[1])}\\s*\\(`).exec(bare);
-		if (found) return { from: found.index, to: found.index + quoted[1].length, rule: 'shown call' };
+	for (const [, quoted = ''] of message.matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)\(['"]/g)) {
+		const found = new RegExp(`(?<![\\w$])${escape(quoted)}\\s*\\(`).exec(bare);
+		if (found) return { from: found.index, to: found.index + quoted.length, rule: 'shown call' };
 	}
 	return undefined;
 }

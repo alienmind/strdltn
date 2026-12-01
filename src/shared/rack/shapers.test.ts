@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { must } from '../must.ts';
 import { crushed, crushWave, shapeCurve, shaped } from './shapers.ts';
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -14,7 +15,7 @@ test('shape: the straight line at 0, a harder knee as the amount grows, odd, hel
 	assert.ok(Number.isFinite(shaped(0.3, 1)) && shaped(0.3, 1) > 0.99);
 	const curve = shapeCurve(0.6, 1, 5);
 	assert.equal(curve[2], 0);
-	assert.ok(near(curve[0], -curve[4]));
+	assert.ok(near(must(curve[0], 'curve[0]'), -must(curve[4], 'curve[4]')));
 });
 
 test('crush rounds to the steps of its bits', () => {

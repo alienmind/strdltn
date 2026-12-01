@@ -4,6 +4,7 @@ import { upstreamEvents } from '../test/upstream.ts';
 import { clipKinds, type ClipSource, readClipSource, type TextEdit } from './clip.ts';
 import { degreeToMidi, melodyEdits, noteName, noteNumber, readMelody, readScale, type RollNote, writeMelody } from './pianoroll.ts';
 import { cycleChance, type Drums, drumEdits, readDrums, ringOf, setEuclid, setSteps, toggleStep, writeDrums } from './steps.ts';
+import { must } from './must.ts';
 
 function apply(code: string, edits: TextEdit[]): string {
 	return [...edits].sort((a, b) => b.from - a.from).reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
@@ -255,10 +256,10 @@ test('toggles a step, sets a ring and a chance', async () => {
 	assert.equal(apply(code, toggled.edits), '$drums: s("bd bd bd ~ bd ~ bd ~, ~ sd ~ sd")');
 	const ring = setEuclid(drums(code), 0, 3, 8, 2);
 	assert.equal(writeDrums(ring), 'bd(3,8,2), ~ sd ~ sd');
-	assert.deepEqual(await onsets('bd(3,8,2)'), await onsets(ring.rows[0].hits.map((h) => (h ? 'bd' : '~')).join(' ')));
+	assert.deepEqual(await onsets('bd(3,8,2)'), await onsets(must(ring.rows[0], 'rows[0]').hits.map((h) => (h ? 'bd' : '~')).join(' ')));
 	assert.deepEqual(ringOf(ring, 0), { k: 3, n: 8, r: 2, euclid: true });
 	// A hand edit after the ring leaves it.
-	assert.equal(toggleStep(ring, 0, 1).rows[0].euclid, undefined);
+	assert.equal(must(toggleStep(ring, 0, 1).rows[0], 'rows[0]').euclid, undefined);
 	const chance = cycleChance(drums(code), 1, 4);
 	assert.equal(writeDrums(chance), 'bd*4, ~ sd?0.25 ~ sd');
 	assert.equal(writeDrums(cycleChance(cycleChance(drums(code), 1, 4), 1, 4)), 'bd*4, ~ sd? ~ sd');

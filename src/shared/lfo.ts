@@ -40,7 +40,7 @@ const WRITTEN = new RegExp(String.raw`\b(${LFO_SHAPES.join('|')})(?:\.(slow|fast
 export function readLfos(code: string): LfoInCode[] {
 	const found: LfoInCode[] = [];
 	for (const match of code.matchAll(WRITTEN)) {
-		const [, shape, how, rate, min, max, source] = match;
+		const [, shape, how, rate, min, max, source = ''] = match;
 		const n = rate === undefined ? 1 : Number(rate);
 		if (!(n > 0)) continue;
 		found.push({

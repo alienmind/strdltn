@@ -133,9 +133,11 @@ const ACCIDENTAL: Record<string, number> = { '#': 1, b: -1, s: 1, f: -1 };
 export function noteNameToMidi(name: string): number | undefined {
 	const match = /^([a-gA-G])([#bsf]*)(-?[0-9]*)$/.exec(name);
 	if (!match) return undefined;
-	const octave = match[3] ? Number(match[3]) : 3;
-	const offset = [...match[2]].reduce((sum, char) => sum + (ACCIDENTAL[char] ?? 0), 0);
-	return (octave + 1) * 12 + CHROMA[match[1].toLowerCase()] + offset;
+	// Groups 1 and 2 always take part in a match; group 3 may be empty.
+	const [, letter = '', accidentals = '', octaveText = ''] = match;
+	const octave = octaveText ? Number(octaveText) : 3;
+	const offset = [...accidentals].reduce((sum, char) => sum + (ACCIDENTAL[char] ?? 0), 0);
+	return (octave + 1) * 12 + (CHROMA[letter.toLowerCase()] ?? 0) + offset;
 }
 
 /** The pitch of a hap's value as a MIDI number: its `note` (number or name) or its `freq`. `n` alone is a sample index, not a pitch. */
@@ -409,9 +411,10 @@ export type FromArrangement =
 /** Text color on a track color fill: dark on a light color, white on a dark one (relative luminance, WCAG). */
 export function textOn(hex: string | undefined): '#111' | '#fff' {
 	const match = /^#([0-9a-f]{6})$/i.exec(hex ?? '');
-	if (!match) return '#fff';
+	const digits = match?.[1];
+	if (!digits) return '#fff';
 	const channel = (i: number) => {
-		const c = parseInt(match[1].slice(i, i + 2), 16) / 255;
+		const c = parseInt(digits.slice(i, i + 2), 16) / 255;
 		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 	};
 	const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);

@@ -6,6 +6,7 @@ import { rackAddEdits, rackOrderEdits, rackPinEdits, rackValueEdits } from './ed
 import { KNOWN } from './ranges.ts';
 import { readRack } from './read.ts';
 import type { Signature } from './types.ts';
+import { must } from '../must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -40,7 +41,7 @@ test('a documented function the Rack does not know is a card with one knob per n
 
 test('a declared argument the code does not write yet is a knob that writes it as the next argument', () => {
 	const song = '$a: s("bd").wobble(2)\n';
-	const depth = card(song, 'wobble').params[1];
+	const depth = must(card(song, 'wobble').params[1], 'params[1]');
 	assert.deepEqual([depth.name, depth.kind], ['wobble#1', 'missing']);
 	assert.equal(apply(song, rackValueEdits(song, 0, [{ card: 'o0', param: 'wobble#1', value: 0.4 }], SIGNATURES)), song.replace('wobble(2)', 'wobble(2, 0.4)'));
 	// After a pattern argument the next one is not guessed at.
@@ -49,7 +50,7 @@ test('a declared argument the code does not write yet is a knob that writes it a
 
 test('a documented string argument is a chip, a pattern for a number is modulated', () => {
 	assert.deepEqual(card('$a: s("bd").wiggle("tri")\n', 'wiggle').params.map((p) => [p.label, p.kind, p.text]), [['shape', 'text', '"tri"']]);
-	assert.equal(card('$a: s("bd").wobble(sine.range(1, 4), .5)\n', 'wobble').params[0].kind, 'modulated');
+	assert.equal(must(card('$a: s("bd").wobble(sine.range(1, 4), .5)\n', 'wobble').params[0], 'params[0]').kind, 'modulated');
 });
 
 test('a function nobody documents (a registered one) shows its raw arguments', () => {
@@ -92,7 +93,7 @@ test('a synonym upstream gives a claimed call goes to its component', () => {
 		['lpf', 'lowcut', 500],
 		['lpq', 'lpq', 3],
 	]);
-	assert.equal(rack.filter!.bands[0].freq, 500);
+	assert.equal(must(rack.filter!.bands[0], 'bands[0]').freq, 500);
 	// Without the reference it is an unknown call.
 	assert.equal(readRack('$a: s("saw").lowcut(500)\n', 0)!.cards.find((c) => c.title === 'lowcut')!.section, 'other');
 });
@@ -106,8 +107,8 @@ test('a placed control is a card titled by its call, in superdough order', () =>
 		['room', 'Reverb'],
 		['orbit', 'o'],
 	]);
-	assert.deepEqual(rack.cards[2].params.map((p) => [p.name, p.label, p.min, p.max]), [['crush#0', 'Bits', 1, 16]]);
-	assert.equal(rack.cards[4].bypassable, false);
+	assert.deepEqual(must(rack.cards[2], 'cards[2]').params.map((p) => [p.name, p.label, p.min, p.max]), [['crush#0', 'Bits', 1, 16]]);
+	assert.equal(must(rack.cards[4], 'cards[4]').bypassable, false);
 });
 
 test('Add effect offers what the reference documents, and documented controls of one number', () => {

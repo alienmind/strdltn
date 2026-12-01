@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { round, upstreamEvents } from '../test/upstream.ts';
 import { bjorklund, euclid, findEuclid } from './euclid.ts';
+import { must } from './must.ts';
 import { events, euclidHits, parseMini, period } from './mini.ts';
 
 function ours(text: string, cycles = 1, polymeter = false): string[] {
@@ -118,7 +119,7 @@ test('bjorklund spreads the hits', () => {
 	assert.equal(x(euclidHits(-3, 8, 0)), '.xx.xx.x');
 	assert.deepEqual(findEuclid(euclid(5, 16, 3)), { k: 5, n: 16, r: 3 });
 	// On a 16 grid, (3,8) is every other step.
-	const sixteen = Array.from({ length: 16 }, (_, i) => i % 2 === 0 && euclid(3, 8)[i / 2]);
+	const sixteen = Array.from({ length: 16 }, (_, i) => i % 2 === 0 && must(euclid(3, 8)[i / 2], 'a step of (3,8)'));
 	assert.deepEqual(findEuclid(sixteen), { k: 3, n: 8, r: 0 });
 	assert.equal(findEuclid(new Array(8).fill(true)), undefined);
 });

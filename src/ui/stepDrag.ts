@@ -15,8 +15,8 @@ export function rowGestures(row: HTMLElement, cells: readonly HTMLElement[], len
 	let from: number | undefined;
 	let to = 0;
 	const at = (x: number) => {
-		for (let i = 0; i < cells.length; i++) if (x < cells[i].getBoundingClientRect().right) return i;
-		return cells.length - 1;
+		const i = cells.findIndex((cell) => x < cell.getBoundingClientRect().right);
+		return i < 0 ? cells.length - 1 : i;
 	};
 	const mark = (end: number) => cells.forEach((cell, i) => cell.classList.toggle('beyond', i > end));
 	row.addEventListener('pointerdown', (event) => {

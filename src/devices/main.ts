@@ -231,7 +231,7 @@ function show(): void {
 }
 
 function sameParams(a: DeviceParam[], b: DeviceParam[]): boolean {
-	return a.length === b.length && a.every((p, i) => p.id === b[i].id && p.min === b[i].min && p.max === b[i].max);
+	return a.length === b.length && a.every((p, i) => p.id === b[i]?.id && p.min === b[i]?.min && p.max === b[i]?.max);
 }
 
 function setDrawing(panel: Panel, on: boolean): void {
@@ -416,7 +416,7 @@ function paint(message: Extract<ToDevices, { type: 'frame' }>): void {
 	const px = new Uint16Array(message.px.buffer, message.px.byteOffset, message.px.byteLength >> 1);
 	const rgba = new Uint32Array(panel.image.data.buffer);
 	for (let i = 0; i < px.length && i < rgba.length; i++) {
-		const v = px[i];
+		const v = px[i] ?? 0;
 		const r = (((v >> 11) & 31) * 255) / 31;
 		const gr = (((v >> 5) & 63) * 255) / 63;
 		const b = ((v & 31) * 255) / 31;

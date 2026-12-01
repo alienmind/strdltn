@@ -3,8 +3,10 @@
 const svg = (body: string, extra = '') =>
 	`<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" ${extra}>${body}</svg>`;
 
+const ALL = svg('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>');
+
 export const ICONS: Record<string, string> = {
-	all: svg('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'),
+	all: ALL,
 	keyboard: svg('<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M4.75 8.5v4M8 8.5v4M11.25 8.5v4"/><path d="M4.75 3.5v5M8 3.5v5M11.25 3.5v5" stroke-width="2.2" stroke-linecap="butt"/>'),
 	drum: svg('<ellipse cx="8" cy="6.5" rx="5.5" ry="2.2"/><path d="M2.5 6.5v4.8c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2V6.5"/><path d="M3.5 1.5l3 3.2M12.5 1.5l-3 3.2"/>'),
 	sample: svg('<path d="M1.5 8h1M4 5.5v5M6.5 3v10M9 6v4M11.5 4.5v7M14 7.5v1"/>'),
@@ -45,5 +47,5 @@ export const ICONS: Record<string, string> = {
 };
 
 export function icon(name: string): string {
-	return ICONS[name] ?? ICONS.all;
+	return ICONS[name] ?? ALL;
 }

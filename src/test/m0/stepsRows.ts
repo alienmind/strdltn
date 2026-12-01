@@ -2,6 +2,7 @@
 // Sequence by real mouse input and in the step sequencer popup through its page's messages, and for the box of a
 // firmware part that has no copy running (FWBOX1..).
 import * as vscode from 'vscode';
+import { must } from '../../shared/must';
 import { setRate, setSwing } from '../../shared/stepRows';
 import { type Ctx, EDITOR, sleep } from './context';
 import { gesture, look } from './gesture';
@@ -21,7 +22,7 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	// A drag from the kick's first cell to its fifth.
 	const cells = await look(t, '.seq-row:first-child .seq-cell');
 	const rects = (cells.read?.elements ?? []).map((e) => e.rect);
-	if (rects.length > 4) await gesture(t, '.seq-row:first-child .seq-cell', [{ drag: 0, dx: rects[4].x - rects[0].x }, { wait: 1500 }]);
+	if (rects.length > 4) await gesture(t, '.seq-row:first-child .seq-cell', [{ drag: 0, dx: must(rects[4], 'cell 5').x - must(rects[0], 'cell 1').x }, { wait: 1500 }]);
 	out.drag = await lineOf(file, '$beat');
 	await shot('steps-rows-drag');
 	expectMatch('STEPS1', 'a drag across the kick row writes a polymeter of 5 steps', String(out.drag), /s\("\{bd ~ ~ ~ bd\}%16, ~ sd ~ sd, hh\*8"\)/);

@@ -19,7 +19,7 @@ const SYNTHS = new Set(['triangle', 'square', 'sawtooth', 'sine', 'user', 'one',
 /** The defaults of a part by its sound as written (`"sawtooth"`, `"bd:3"`); no sound is superdough's triangle. */
 export function defaultEnvelope(sound: string | undefined): Adsr {
 	if (sound === undefined) return SYNTH_ADSR;
-	const name = sound.replace(/^["'`]|["'`]$/g, '').split(/[:\s]/)[0];
+	const name = sound.replace(/^["'`]|["'`]$/g, '').split(/[:\s]/)[0] ?? '';
 	return SYNTHS.has(name) ? SYNTH_ADSR : SAMPLE_ADSR;
 }
 
@@ -30,8 +30,8 @@ export function soundOf(cards: readonly RackCard[]): string | undefined {
 		if (!param?.text) continue;
 		if (card.kind === 's' || card.kind === 'sound') return param.text;
 		// The root card holds the whole call, `s("bd sd")`.
-		const root = card.kind === 'source' && /^(?:s|sound)\(([\s\S]*)\)$/.exec(param.text.trim());
-		if (root) return root[1].trim();
+		const root = card.kind === 'source' ? /^(?:s|sound)\(([\s\S]*)\)$/.exec(param.text.trim())?.[1] : undefined;
+		if (root !== undefined) return root.trim();
 	}
 	return undefined;
 }

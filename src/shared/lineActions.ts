@@ -3,6 +3,7 @@
 import { readChains } from './chains.ts';
 import { type ClipKind, clipKinds } from './clip.ts';
 import { sliderAt } from './knob.ts';
+import { must } from './must.ts';
 
 export interface LineAction {
 	/** 0-based index into `readChains(code).chains`, present on the start line of a labeled chain. */
@@ -29,7 +30,7 @@ function lineOfOffset(lineStarts: number[], offset: number): number {
 	let hi = lineStarts.length - 1;
 	while (lo < hi) {
 		const mid = (lo + hi + 1) >> 1;
-		if (lineStarts[mid] <= offset) lo = mid;
+		if (must(lineStarts[mid], 'the start of a line') <= offset) lo = mid;
 		else hi = mid - 1;
 	}
 	return lo;
@@ -87,7 +88,7 @@ function markFallbackChains(lines: string[], put: (line: number) => LineAction):
 	lines.forEach((text, line) => {
 		const match = FALLBACK_CHAIN_RE.exec(text);
 		if (!match) return;
-		const label = match[1];
+		const label = match[1] ?? '';
 		// Skip JS object properties indented deeply inside blocks; top-level chains have no leading indent.
 		if (/^\s+/.test(text)) return;
 		const muted = label.startsWith('_') || label.endsWith('_');
@@ -105,7 +106,7 @@ function markSliders(code: string, lines: string[], starts: number[], put: (line
 	lines.forEach((text, line) => {
 		const match = SLIDER_RE.exec(text);
 		if (!match) return;
-		const from = sliderAt(code, starts[line] + match.index + match[0].length);
+		const from = sliderAt(code, must(starts[line], 'the start of a line') + match.index + match[0].length);
 		if (from === undefined) return;
 		const ccMatch = KNOB_RE.exec(text);
 		const entry = put(line);

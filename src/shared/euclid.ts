@@ -2,6 +2,7 @@
 // steps to the right, written in mini-notation as `bd(k,n,r)`. The pattern must be the one upstream plays for
 // `bd(k,n,r)`, step for step, so it is Bjorklund's pairing as @strudel/core 1.2.6 does it (euclid.mjs), checked against
 // upstream for every k <= n <= 32 in mini.test.ts.
+import { must } from './must.ts';
 
 /** `k` hits over `n` steps, the first step a hit (for k > 0). */
 export function bjorklund(k: number, n: number): boolean[] {
@@ -15,11 +16,11 @@ export function bjorklund(k: number, n: number): boolean[] {
 	while (Math.min(ones.length, zeros.length) > 1) {
 		if (ones.length > zeros.length) {
 			// More ones: each zero sequence goes onto a one; the ones left over become the new remainder.
-			const paired = zeros.map((zero, i) => [...ones[i], ...zero]);
+			const paired = zeros.map((zero, i) => [...must(ones[i], 'a one sequence'), ...zero]);
 			zeros = ones.slice(zeros.length);
 			ones = paired;
 		} else {
-			const paired = ones.map((one, i) => [...one, ...zeros[i]]);
+			const paired = ones.map((one, i) => [...one, ...must(zeros[i], 'a zero sequence')]);
 			zeros = zeros.slice(ones.length);
 			ones = paired;
 		}
@@ -30,7 +31,7 @@ export function bjorklund(k: number, n: number): boolean[] {
 /** The hits of `bd(k,n,r)`: Bjorklund turned `r` steps to the right, as upstream's `rotate(b, -r)`. */
 export function euclid(k: number, n: number, r = 0): boolean[] {
 	const base = bjorklund(k, n);
-	return base.map((_, i) => base[(((i - r) % n) + n) % n]);
+	return base.map((_, i) => base[(((i - r) % n) + n) % n] ?? false);
 }
 
 /**

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSnippet, setSnippetTags } from './snippet.ts';
+import { must } from './must.ts';
 
 test('an existing @tags line is replaced in place', () => {
 	const text = '// @title Acid\n// @tags acid\n// @by me\nnote("c2")';
@@ -42,7 +43,7 @@ test('a value goes on over lines indented under it', () => {
 	assert.equal(info.code, '// The drums\n$: s("bd")');
 	// In a block comment, a line without @ goes on with the field above.
 	const block = parseSnippet('b', '/*\n@title T\n@details one\ntwo\n*/\nnote("c")');
-	assert.equal(block.fields[0].value, 'one two');
+	assert.equal(must(block.fields[0], 'fields[0]').value, 'one two');
 	assert.equal(block.code, 'note("c")');
 });
 

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { autoWriteEdits, curveExpression, curveSegments, MAX_SEGMENTS, parseCurve, readAutoLanes, readAutoMarks, reduceForCode, segmentPoints } from './autoCode.ts';
 import { type Point, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
+import { must } from './must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -88,7 +89,7 @@ test('a recording of a constant goes in place of each use, and the constant stay
 test('an inline slider goes with its knob into the comment, and comes back whole', () => {
 	const out = apply(song, autoWriteEdits(song, 'bass.lpf', [[0, 200], [2, 4000]], { on: true, length: 4 }));
 	assert.match(out, /\.lpf\(arrange\(\[2, saw\.range\(200, 4000\)\.slow\(2\)\], \[2, "4000"\]\)\/\*auto slider\(800, 200, 4000\)\.knob\(74\)\*\/\)/);
-	const [lane] = readAutoLanes(out);
+	const lane = must(readAutoLanes(out)[0], 'the lane');
 	assert.equal(lane.key, 'bass.lpf');
 	assert.equal(lane.min, 200);
 	assert.equal(lane.max, 4000);
@@ -98,19 +99,19 @@ test('an inline slider goes with its knob into the comment, and comes back whole
 
 test('off keeps the curve in the comment and the slider plays; on again writes the curve back', () => {
 	const on = apply(song, autoWriteEdits(song, 'VOL', ramp, { on: true, length: 16 }));
-	const lane = readAutoLanes(on)[0];
+	const lane = must(readAutoLanes(on)[0], 'the lane');
 	const off = apply(on, autoWriteEdits(on, 'VOL', lane.points, { on: false, length: 16 }));
 	assert.match(off, /\.gain\(VOL\/\*auto off arrange\(\[4, saw\.range\(0\.2, 0\.8\)\.slow\(4\)\], \[12, "0\.8"\]\)\*\/\)/);
-	assert.deepEqual(readAutoLanes(off)[0].on, false);
-	assert.equal(readAutoMarks(off)[0].source, 'VOL');
+	assert.deepEqual(must(readAutoLanes(off)[0], 'readAutoLanes[0]').on, false);
+	assert.equal(must(readAutoMarks(off)[0], 'readAutoMarks[0]').source, 'VOL');
 	// The slider reads as a slider again, used by the drums.
 	const model = readChains(off);
-	assert.ok(!('error' in model) && model.sliders[0].constant === 'VOL' && !model.sliders[0].unused);
+	assert.ok(!('error' in model) && must(model.sliders[0], 'sliders[0]').constant === 'VOL' && !must(model.sliders[0], 'sliders[0]').unused);
 	assert.equal(apply(off, autoWriteEdits(off, 'VOL', lane.points, { on: true, length: 16 })), on);
 	// An inline slider off: its value moved by hand stays in the text.
 	const inline = apply(song, autoWriteEdits(song, 'bass.lpf', [[0, 200], [2, 4000]], { on: false, length: 4 }));
 	assert.match(inline, /\.lpf\(slider\(800, 200, 4000\)\.knob\(74\)\/\*auto off arrange\(/);
-	assert.equal(readAutoLanes(inline)[0].key, 'bass.lpf');
+	assert.equal(must(readAutoLanes(inline)[0], 'readAutoLanes[0]').key, 'bass.lpf');
 });
 
 test('a mark inside a string is not a lane, and an unknown slider is refused', () => {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { drumRowFor, keyPitch, mergeNotes, midiToDegree, quantizeTakes, recordDrums, recordedVelocity, recordStart } from './midiRecord.ts';
 import { readScale } from './pianoroll.ts';
 import type { Drums } from './steps.ts';
+import { must } from './must.ts';
 
 test('the count-in starts at the next bar line and lasts one bar', () => {
 	assert.deepEqual(recordStart(3), { countIn: 3, start: 4 });
@@ -40,7 +41,7 @@ test('takes are snapped to the grid of the clip, wrapped, and held to their bar'
 		{ start: 0.5, length: 0.5, pitch: 64, velocity: 0.79, chance: 1 },
 	].sort((a, b) => a.start - b.start));
 	// The last step rounds up to the next downbeat, the first of the clip.
-	assert.equal(quantizeTakes([{ on: 1.95, off: 2, pitch: 60, velocity: 100 }], { from: 0, cycles: 1, snap: 4, start: 1, end: 2 })[0].start, 0);
+	assert.equal(must(quantizeTakes([{ on: 1.95, off: 2, pitch: 60, velocity: 100 }], { from: 0, cycles: 1, snap: 4, start: 1, end: 2 })[0], '95, off: 2, pitch: 60, velocity: 100 }], { from: 0, cycles: 1, snap: 4, start: 1, end: 2 })[0]').start, 0);
 });
 
 test('degrees of a scale for an n(...) part', () => {
@@ -66,8 +67,8 @@ test('replace and overdub', () => {
 	assert.deepEqual(mergeNotes(old, [], false), old);
 	assert.deepEqual(mergeNotes(old, recorded, true), [old[0], ...recorded]);
 	assert.equal(recordedVelocity(recorded, false), true);
-	assert.equal(recordedVelocity([recorded[1]], false), false);
-	assert.equal(recordedVelocity([recorded[1]], true), true);
+	assert.equal(recordedVelocity([must(recorded[1], 'recorded[1]')], false), false);
+	assert.equal(recordedVelocity([must(recorded[1], 'recorded[1]')], true), true);
 });
 
 test('drum notes go to rows by their GM sound, else in order from C1', () => {

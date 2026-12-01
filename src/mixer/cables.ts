@@ -185,8 +185,8 @@ export class CableLayer {
 			cable.halo.setAttribute('d', d);
 			cable.path.setAttribute('d', d);
 			[from, to].forEach((point, i) => {
-				cable.plugs[i].setAttribute('cx', String(point.x));
-				cable.plugs[i].setAttribute('cy', String(point.y));
+				cable.plugs[i]?.setAttribute('cx', String(point.x));
+				cable.plugs[i]?.setAttribute('cy', String(point.y));
 			});
 			if (cable.text) {
 				// Near the end it plugs into, at t = 0.85 of the curve. At the middle the labels of

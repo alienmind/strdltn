@@ -70,7 +70,10 @@ function openBrackets(text: string, offset: number): Open[] | undefined {
 		}
 		if (c === '(' || c === '[' || c === '{') stack.push({ char: c, at: i, commas: 0 });
 		else if (c === ')' || c === ']' || c === '}') stack.pop();
-		else if (c === ',' && stack.length) stack[stack.length - 1].commas++;
+		else if (c === ',') {
+			const inner = stack[stack.length - 1];
+			if (inner) inner.commas++;
+		}
 		i++;
 	}
 	return stack;
@@ -79,13 +82,13 @@ function openBrackets(text: string, offset: number): Open[] | undefined {
 /** The name written right before `(` at `open`, and whether a `.` comes before it. */
 function nameBefore(text: string, open: number): { name: string; from: number; method: boolean } | undefined {
 	let to = open;
-	while (to > 0 && /[ \t]/.test(text[to - 1])) to--;
+	while (to > 0 && /[ \t]/.test(text.charAt(to - 1))) to--;
 	let from = to;
-	while (from > 0 && /[\w$]/.test(text[from - 1])) from--;
+	while (from > 0 && /[\w$]/.test(text.charAt(from - 1))) from--;
 	const name = text.slice(from, to);
 	if (!name || /^\d/.test(name) || KEYWORDS.has(name)) return undefined;
 	let before = from;
-	while (before > 0 && /\s/.test(text[before - 1])) before--;
+	while (before > 0 && /\s/.test(text.charAt(before - 1))) before--;
 	return { name, from, method: text[before - 1] === '.' };
 }
 
@@ -98,7 +101,7 @@ export function callAt(text: string, offset: number): CallAt | undefined {
 	if (!stack) return undefined;
 	for (let k = stack.length - 1; k >= 0; k--) {
 		const open = stack[k];
-		if (open.char !== '(') continue;
+		if (open?.char !== '(') continue;
 		const name = nameBefore(text, open.at);
 		if (name) return { name: name.name, from: name.from, open: open.at, argument: open.commas, method: name.method };
 	}
@@ -149,12 +152,12 @@ const EXPRESSION_START = new Set(['(', '[', '{', ',', ';', ':', '=', '!', '&', '
  */
 function afterValue(text: string, dot: number): boolean {
 	let end = dot;
-	while (end > 0 && /\s/.test(text[end - 1])) end--;
+	while (end > 0 && /\s/.test(text.charAt(end - 1))) end--;
 	const c = text[end - 1];
 	if (c === undefined) return false;
 	if (/[)\]"'`]/.test(c)) return true;
 	let start = end;
-	while (start > 0 && /[\w$]/.test(text[start - 1])) start--;
+	while (start > 0 && /[\w$]/.test(text.charAt(start - 1))) start--;
 	return start < end && !/^\d+$/.test(text.slice(start, end));
 }
 
@@ -164,12 +167,13 @@ function afterValue(text: string, dot: number): boolean {
  */
 export function completionAt(text: string, offset: number): CompletionAt | undefined {
 	let from = offset;
-	while (from > 0 && /[\w$]/.test(text[from - 1])) from--;
+	while (from > 0 && /[\w$]/.test(text.charAt(from - 1))) from--;
 	const prefix = text.slice(from, offset);
 	if (/^\d/.test(prefix) || inStringOrComment(text, from)) return undefined;
 	let before = from;
-	while (before > 0 && /[ \t]/.test(text[before - 1])) before--;
-	const c = text[before - 1];
+	while (before > 0 && /[ \t]/.test(text.charAt(before - 1))) before--;
+	// Empty at the start of the text, where `before === 0` decides.
+	const c = text.charAt(before - 1);
 	if (c === '.') return afterValue(text, before - 1) ? { from, prefix, method: true } : undefined;
 	if (before === 0 || c === '\n' || c === '\r' || EXPRESSION_START.has(c)) return { from, prefix, method: false };
 	return undefined;

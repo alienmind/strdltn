@@ -224,13 +224,15 @@ export async function listenEverywhere(): Promise<number> {
 }
 
 function received(port: string, bytes: number[], at?: number): void {
-	const [statusByte, a, b] = bytes;
+	const [statusByte = 0, a = 0, b = 0] = bytes;
 	const kind = statusByte & 0xf0;
 	const channel = (statusByte & 15) + 1;
+	const portCcs = ccs[port];
+	const portByChannel = ccsByChannel[port];
 	if (kind === 0xb0) controlChange?.(a, b / 127);
-	if (kind === 0xb0 && ccs[port]) {
-		ccs[port][a] = b / 127;
-		(ccsByChannel[port][a] ??= {})[channel] = b / 127;
+	if (kind === 0xb0 && portCcs && portByChannel) {
+		portCcs[a] = b / 127;
+		(portByChannel[a] ??= {})[channel] = b / 127;
 	} else if (kind === 0x90 && b > 0) {
 		keyListeners[port]?.(a, b, at);
 		if (port !== ANY_INPUT) keyListeners[ANY_INPUT]?.(a, b, at);
@@ -268,7 +270,7 @@ export async function midin(input?: string | number): Promise<(cc: number, secon
 	return (cc: number, second?: number | KnobOptions) => {
 		const { channel, start } = knobOptions(second);
 		// `??`, not `||`: a knob turned all the way down is 0, and must stay 0, not jump back to `start`.
-		return channel !== undefined ? ref(() => ccsByChannel[name][cc]?.[channel] ?? start) : ref(() => ccs[name][cc] ?? start);
+		return channel !== undefined ? ref(() => ccsByChannel[name]?.[cc]?.[channel] ?? start) : ref(() => ccs[name]?.[cc] ?? start);
 	};
 }
 
@@ -325,7 +327,7 @@ async function openKeys(input: string | number | undefined, waitFor: boolean): P
 		const now = getTime() as number;
 		const t = now + latencySeconds * cps;
 		const span = new TimeSpan(t, t);
-		keyHaps[name].push(new Hap(span, span, { midikey: `${name}_${note}`, note, velocity: velocity / 127 }, {}));
+		(keyHaps[name] ??= []).push(new Hap(span, span, { midikey: `${name}_${note}`, note, velocity: velocity / 127 }, {}));
 		const sounds = canTrigger ? triggerKeys(name, cps, now, latencySeconds * cps) : undefined;
 		if (sounds === undefined) return;
 		keyHaps[name] = [];
@@ -334,7 +336,7 @@ async function openKeys(input: string | number | undefined, waitFor: boolean): P
 	return (noteLength: unknown = 0.5) => {
 		const lengths = reify(noteLength) as any;
 		return new Pattern((state: any) => {
-			const haps = keyHaps[name].flatMap((hap: any) =>
+			const haps = (keyHaps[name] ?? []).flatMap((hap: any) =>
 				lengths.query(state.setSpan(hap.wholeOrPart())).map((lengthHap: any) => {
 					const length = lengthHap.value ?? 0.5;
 					const whole = new TimeSpan(hap.whole.begin, hap.whole.begin.add(length));

@@ -15,6 +15,7 @@ import { createControls } from './controls.ts';
 import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
 import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
+import { must } from '../shared/must.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { placeAt } from '../ui/popover.ts';
 import '../ui/callout.ts';
@@ -778,7 +779,7 @@ function drawResultbar(): void {
 	const category = filter.category !== 'all' ? CATEGORIES.find((c) => c.id === filter.category)?.label : filter.scope ? scopes[filter.scope] : '';
 	const noun = filter.query.trim() ? (results.length === 1 ? 'result' : 'results') : results.length === 1 ? 'item' : 'items';
 	const summaryParts = [`${results.length} ${noun}`];
-	if (filter.color) summaryParts.push(user.colorNames[filter.color - 1]);
+	if (filter.color) summaryParts.push(user.colorNames[filter.color - 1] ?? '');
 	if (filter.place) summaryParts.push(PLACES.find((p) => p.id === filter.place)?.label ?? '');
 	if (filter.builtin !== undefined) summaryParts.push(filter.builtin ? 'built in' : 'not built in');
 	resultbar.appendChild(el('span', 'summary', summaryParts.filter(Boolean).join(' - ')));
@@ -881,7 +882,7 @@ function rowAt(y: number): number {
 	let high = tops.length - 1;
 	while (low < high) {
 		const mid = (low + high + 1) >> 1;
-		if (tops[mid] <= y) low = mid;
+		if ((tops[mid] ?? 0) <= y) low = mid;
 		else high = mid - 1;
 	}
 	return Math.max(0, low);
@@ -898,7 +899,7 @@ function drawRows(): void {
 		spacer.appendChild(el('div', 'empty', emptyText()));
 		return;
 	}
-	for (let index = first; index < last; index++) spacer.appendChild(drawRow(rows[index], index));
+	rows.slice(first, last).forEach((row, offset) => spacer.appendChild(drawRow(row, first + offset)));
 	placeRename();
 }
 
@@ -1038,7 +1039,7 @@ function drawRow(row: Row, index: number): HTMLElement {
 	node.addEventListener('contextmenu', (event) => {
 		event.preventDefault();
 		if (!selection.has(key)) select(index, false, false);
-		openMenu(event, menuFor(rows[index]));
+		openMenu(event, menuFor(rows[index] ?? row));
 	});
 	return node;
 }
@@ -1072,7 +1073,7 @@ function drawDetails(): void {
 	// 40px zoomable waveform with live playhead and `.begin()`/`.end()` trim handles for samples and drums.
 	if (item.kind === 'sound' && item.urls?.length) {
 		const idx = variationIndex ?? 0;
-		const url = item.urls[((idx % item.urls.length) + item.urls.length) % item.urls.length];
+		const url = must(item.urls[((idx % item.urls.length) + item.urls.length) % item.urls.length], 'the sample url');
 		const initialTrim = trims.get(key) ?? { begin: 0, end: 1 };
 		disposeWaveform = mountWaveform(details, {
 			url,
@@ -1182,15 +1183,16 @@ function drawDetails(): void {
 function select(index: number, add: boolean, range: boolean): void {
 	if (range && anchor >= 0) {
 		if (!add) selection.clear();
-		for (let i = Math.min(anchor, index); i <= Math.max(anchor, index); i++) if (rows[i].type !== 'heading') selection.add(rowKey(rows[i]));
+		for (const row of rows.slice(Math.min(anchor, index), Math.max(anchor, index) + 1)) if (row.type !== 'heading') selection.add(rowKey(row));
 	} else if (add) {
-		const key = rowKey(rows[index]);
+		const key = rowKey(must(rows[index], 'the selected row'));
 		if (selection.has(key)) selection.delete(key);
 		else selection.add(key);
 		anchor = index;
 	} else {
 		selection.clear();
-		if (rows[index].type !== 'heading') selection.add(rowKey(rows[index]));
+		const row = must(rows[index], 'the selected row');
+		if (row.type !== 'heading') selection.add(rowKey(row));
 		anchor = index;
 	}
 	cursor = index;
@@ -1212,6 +1214,7 @@ function moveCursor(index: number, extend: boolean): void {
 function onRowClick(index: number, event: MouseEvent): void {
 	resultsBox.focus();
 	const row = rows[index];
+	if (!row) return;
 	if (swap && row.type !== 'heading') {
 		select(index, false, false);
 		return post({ type: 'hotSwapPick', id: row.item.id });
@@ -1233,7 +1236,7 @@ function playRow(row: Row): void {
 	const trim = trims.get(key);
 	if (trim && (trim.begin > 0.005 || trim.end < 0.995) && row.item.urls?.length) {
 		const idx = row.type === 'variation' ? row.index : 0;
-		const url = row.item.urls[((idx % row.item.urls.length) + row.item.urls.length) % row.item.urls.length];
+		const url = must(row.item.urls[((idx % row.item.urls.length) + row.item.urls.length) % row.item.urls.length], 'the sample url');
 		void playPreview({ kind: 'sample', url, begin: trim.begin, end: trim.end }, (text) => post({ type: 'log', message: text }));
 		return;
 	}
@@ -1320,7 +1323,7 @@ function onResultsKey(event: KeyboardEvent): void {
 			event.preventDefault();
 			if (row?.type === 'heading' && row.open) return toggleHeading(row);
 			if (row?.type === 'item' && openItems.has(row.item.id)) return toggleItem(row.item);
-			for (let i = cursor - 1; i >= 0; i--) if (rows[i].type === 'heading' || (row?.type === 'variation' && rows[i].type === 'item')) return moveCursor(i, false);
+			for (let i = cursor - 1; i >= 0; i--) if (rows[i]?.type === 'heading' || (row?.type === 'variation' && rows[i]?.type === 'item')) return moveCursor(i, false);
 			return;
 		}
 		case 'Enter':
@@ -1551,7 +1554,8 @@ function textField(into: HTMLElement, value: string, placeholder: string): HTMLI
 
 function renameColor(color: number): void {
 	let input: HTMLInputElement;
-	openDialog(`Rename the color "${user.colorNames[color - 1]}"`, (into) => (input = textField(into, user.colorNames[color - 1], 'Name')), 'Rename', () =>
+	const name = user.colorNames[color - 1] ?? '';
+	openDialog(`Rename the color "${name}"`, (into) => (input = textField(into, name, 'Name')), 'Rename', () =>
 		post({ type: 'renameColor', color, name: input.value }),
 	);
 }
@@ -1567,7 +1571,7 @@ function searchbarSync(): void {
 
 function saveSearch(): void {
 	let input: HTMLInputElement;
-	const proposal = filter.query.trim() || filter.chips.map((chip) => chip.slice(chip.indexOf('/') + 1)).join(' ') || (filter.color ? user.colorNames[filter.color - 1] : 'My search');
+	const proposal = filter.query.trim() || filter.chips.map((chip) => chip.slice(chip.indexOf('/') + 1)).join(' ') || (filter.color ? (user.colorNames[filter.color - 1] ?? '') : 'My search');
 	openDialog('Save this search under Collections', (into) => (input = textField(into, proposal, 'Name')), 'Save', () => {
 		const name = input.value.trim();
 		if (name) post({ type: 'saveSearch', search: { name, query: filter.query, category: filter.category, place: filter.place, builtin: filter.builtin, color: filter.color, chips: [...filter.chips] } });
@@ -1587,7 +1591,7 @@ function editTags(): void {
 	const boxes: { tag: string; input: HTMLInputElement; mixed: boolean }[] = [];
 	let fresh: HTMLInputElement;
 	openDialog(
-		targets.length === 1 ? `Tags of "${targets[0].label}"` : `Tags of ${targets.length} items`,
+		targets.length === 1 ? `Tags of "${targets[0]?.label}"` : `Tags of ${targets.length} items`,
 		(into) => {
 			for (const tag of [...known].sort((a, b) => a.localeCompare(b))) {
 				const have = targets.filter((item) => tagsOf(item, user).includes(tag)).length;
@@ -1664,7 +1668,7 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			if (index >= 0 && message.menu) {
 				const box = resultsBox.getBoundingClientRect();
 				const y = box.top + (tops[index] ?? 0) - resultsBox.scrollTop + rowHeight() / 2;
-				openMenu(new MouseEvent('contextmenu', { clientX: box.left + 60, clientY: y }), menuFor(rows[index]));
+				openMenu(new MouseEvent('contextmenu', { clientX: box.left + 60, clientY: y }), menuFor(must(rows[index], 'the selected row')));
 			}
 			return;
 		}

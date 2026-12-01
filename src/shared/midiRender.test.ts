@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { audibleParts, drumNote, hapToNote, midiFileName, noteEvents, partName, renderMidiFile } from './midiRender.ts';
 import { readSmf } from './smf.ts';
+import { must } from './must.ts';
 
 test('haps with a pitch become notes on channel 1 or midichan', () => {
 	assert.deepEqual(hapToNote({ begin: 0, end: 0.25, value: { note: 'c3', s: 'sawtooth' } }), { start: 0, end: 0.25, pitch: 48, velocity: 127, channel: 1 });
@@ -103,8 +104,8 @@ test('a song renders to a tempo track and a track per part', () => {
 		],
 	);
 	// 0.5 cps is 120 BPM: 500000 microseconds a quarter.
-	assert.deepEqual(read.tracks[0].events.find((e) => e.bytes[1] === 0x51)?.bytes, [0xff, 0x51, 0x07, 0xa1, 0x20]);
-	assert.ok(read.tracks[2].events.some((e) => e.bytes[0] === 0x99 && e.bytes[1] === 38));
+	assert.deepEqual(must(read.tracks[0], 'tracks[0]').events.find((e) => e.bytes[1] === 0x51)?.bytes, [0xff, 0x51, 0x07, 0xa1, 0x20]);
+	assert.ok(must(read.tracks[2], 'tracks[2]').events.some((e) => e.bytes[0] === 0x99 && e.bytes[1] === 38));
 });
 
 test('names: parts, files, and which parts a song render takes', () => {

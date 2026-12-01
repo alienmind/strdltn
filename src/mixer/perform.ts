@@ -52,7 +52,7 @@ export class MacroBar {
 				if (this.mapping === undefined) return;
 				const input = (event.target as Element).closest('.fader')?.querySelector<HTMLInputElement>('input[data-slider]');
 				const key = input && this.keys[Number(input.dataset.slider)];
-				if (!key || !this.performance?.macros[this.mapping].mappings.some((m) => m.key === key)) return;
+				if (!key || !this.performance?.macros[this.mapping]?.mappings.some((m) => m.key === key)) return;
 				event.preventDefault();
 				event.stopPropagation();
 				this.editMappings(this.mapping, { left: event.clientX, bottom: event.clientY }, key);

@@ -4,6 +4,7 @@ import type { Edits } from '../chains.ts';
 import { readChains } from '../chains.ts';
 import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from './edits.ts';
 import { readRack } from './read.ts';
+import { must } from '../must.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -49,7 +50,7 @@ test('each call of the Source is its own card, in the order of the code, before 
 		rack.cards.map((c) => [c.id, c.title]),
 		[['p0', 'slow'], ['source', 'chord'], ['src0', 'voicing'], ['src1', 's'], ['src2', 'octave'], ['adsr', 'Amp Envelope']],
 	);
-	assert.equal(rack.cards.find((c) => c.kind === 's')!.params[0].text, '"vibefm1:obervave"');
+	assert.equal(must(rack.cards.find((c) => c.kind === 's')!.params[0], 'params[0]').text, '"vibefm1:obervave"');
 	assert.ok(rack.cards.filter((c) => c.section === 'source' && c.kind !== 'adsr').every((c) => !c.bypassable));
 	assert.equal(apply(pad, rackValueEdits(pad, 0, [{ card: 'src2', param: 'octave', value: 4 }])), pad.replace('.octave(3)', '.octave(4)'));
 });
@@ -78,8 +79,8 @@ test('sliders, constants and modulated values', () => {
 		['slider', 0, 1200, 200, 4000],
 		['slider', 1, 3, 0, 20],
 	]);
-	assert.equal(rack.cards.find((c) => c.kind === 'room')!.params[0].kind, 'modulated');
-	const hp = rack.cards.find((c) => c.kind === 'hpf')!.params[0];
+	assert.equal(must(rack.cards.find((c) => c.kind === 'room')!.params[0], 'params[0]').kind, 'modulated');
+	const hp = must(rack.cards.find((c) => c.kind === 'hpf')!.params[0], 'params[0]');
 	assert.equal(hp.kind, 'modulated');
 	// The curve draws a modulated cutoff between its values, with a ghost at each.
 	const band = rack.filter!.bands.find((b) => b.type === 'highpass')!;
@@ -90,7 +91,7 @@ test('sliders, constants and modulated values', () => {
 	assert.ok('refused' in rackValueEdits(song, 0, [{ card: 'room', param: 'room', value: 0.2 }]));
 	assert.equal(apply(song, rackValueEdits(song, 0, [{ card: 'lpf', param: 'lpq', value: 5 }])), song.replace('slider(3, 0, 20)', 'slider(5, 0, 20)'));
 	// An envelope puts a ghost where it opens the filter to.
-	assert.deepEqual(readRack('$a: s("saw").lpf(500).lpenv(2)\n', 0)!.filter!.bands[0].ghosts, [2000]);
+	assert.deepEqual(must(readRack('$a: s("saw").lpf(500).lpenv(2)\n', 0)!.filter!.bands[0], 'bands[0]').ghosts, [2000]);
 });
 
 test('a knob on a literal writes the number, in its quotes, or adds the call', () => {
@@ -110,7 +111,7 @@ test('Pin as slider turns a literal into a slider, a missing knob into a call wi
 	assert.equal(apply(lead, rackPinEdits(lead, 0, 'delay', 'delayfeedback')), lead.replace('.delaytime(.25)', '.delaytime(.25).delayfeedback(slider(0.4, 0, 0.98))'));
 	const pinned = apply(lead, rackPinEdits(lead, 0, 'lpf', 'lpq'));
 	const rack = readRack(pinned, 0)!;
-	assert.equal(rack.cards.find((c) => c.kind === 'lpf')!.params[1].kind, 'slider');
+	assert.equal(must(rack.cards.find((c) => c.kind === 'lpf')!.params[1], 'params[1]').kind, 'slider');
 });
 
 test('bypass wraps the card in a block comment and back, and the comment reads as a bypassed card', () => {
@@ -173,7 +174,7 @@ test('the slope pill writes ftype in place or at the end', () => {
 test('a stack and a bare song have a Source card; engine labels follow the anonymous numbering', () => {
 	const song = '$: s("bd*4")\n$grp: stack(s("bd*4"), s("hh*8")).room(.2)\n$: s("cp")\n';
 	const rack = readRack(song, 1)!;
-	assert.equal(rack.cards[0].title, 'stack (2)');
+	assert.equal(must(rack.cards[0], 'cards[0]').title, 'stack (2)');
 	const model = readChains(song);
 	assert.ok(!('error' in model));
 	assert.deepEqual([0, 1, 2].map((i) => engineLabel(model, i)), ['$#0', '$grp', '$#1']);

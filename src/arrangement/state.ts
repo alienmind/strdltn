@@ -173,9 +173,10 @@ export const editable = (state: ArrangementState, hit: LaneHit) => hit.onPart ||
 export function autoAt(state: ArrangementState, y: number, height: number, x?: number): LaneHit | undefined {
 	if (y < RULER || y >= height - OVERVIEW) return undefined;
 	const hits = autoBoxes(state).flatMap((box, i) => {
-		if (!box) return [];
+		const lane = state.automation.lanes[i];
+		if (!box || !lane) return [];
 		const top = RULER + box.top - state.scrollY;
-		return y >= top && y < top + box.h ? [{ lane: state.automation.lanes[i], top, h: box.h, onPart: box.onPart }] : [];
+		return y >= top && y < top + box.h ? [{ lane, top, h: box.h, onPart: box.onPart }] : [];
 	});
 	if (hits.length <= 1 || x === undefined) return hits[0];
 	const cycle = (x + state.scrollX) / state.zoom;

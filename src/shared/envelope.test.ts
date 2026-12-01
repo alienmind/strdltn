@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adsrOf, dragCorner, envelopeCorners, FILTER_ADSR, nearestCorner, SYNTH_ADSR } from './envelope.ts';
+import { must } from './must.ts';
 
 const scale = { attack: 2, decay: 2, release: 4 };
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -19,12 +20,12 @@ test('nothing written plays the defaults; a stage written changes the others as 
 test('the corners: each stage in its quarter, as wide as the square root of its share', () => {
 	const corners = envelopeCorners({ attack: 0.5, decay: 2, sustain: 0.5, release: 1 }, scale);
 	assert.deepEqual(corners[0], [0, 0]);
-	assert.ok(near(corners[1][0], 0.125) && corners[1][1] === 1);
-	assert.ok(near(corners[2][0], 0.375) && corners[2][1] === 0.5);
-	assert.ok(near(corners[3][0], 0.625));
-	assert.ok(near(corners[4][0], 0.75) && corners[4][1] === 0);
+	assert.ok(near(must(corners[1], 'corners[1]')[0], 0.125) && must(corners[1], 'corners[1]')[1] === 1);
+	assert.ok(near(must(corners[2], 'corners[2]')[0], 0.375) && must(corners[2], 'corners[2]')[1] === 0.5);
+	assert.ok(near(must(corners[3], 'corners[3]')[0], 0.625));
+	assert.ok(near(must(corners[4], 'corners[4]')[0], 0.75) && must(corners[4], 'corners[4]')[1] === 0);
 	// Longer than the scale fills the slot and no more.
-	assert.ok(near(envelopeCorners({ attack: 9, decay: 0, sustain: 1, release: 0 }, scale)[1][0], 0.25));
+	assert.ok(near(must(envelopeCorners({ attack: 9, decay: 0, sustain: 1, release: 0 }, scale)[1], 'envelopeCorners[1]')[0], 0.25));
 });
 
 test('a corner dragged writes its stages, and goes back to where it was dragged', () => {
@@ -38,7 +39,7 @@ test('a corner dragged writes its stages, and goes back to where it was dragged'
 	assert.equal(dragCorner(adsr, scale, 2, 0, 0).decay, 0);
 	assert.deepEqual(dragCorner(adsr, scale, 0, 0.5, 0.5), {});
 	const again = { ...adsr, ...dragCorner(adsr, scale, 4, 0.7, 0) };
-	assert.ok(near(envelopeCorners(again, scale)[4][0], 0.7));
+	assert.ok(near(must(envelopeCorners(again, scale)[4], 'envelopeCorners[4]')[0], 0.7));
 });
 
 test('the nearest draggable corner within reach', () => {

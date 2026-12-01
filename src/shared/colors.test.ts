@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildColorEdit, findColorComment, mixColors, nextUnusedColor, parseCssColor, resolveTrackColor, TRACK_PALETTE } from './colors.ts';
 import { colorEdit, assignMissingColorEdits, readChains } from './chains.ts';
+import { must } from './must.ts';
 
 test('resolveTrackColor resolves palette names and hex codes', () => {
 	assert.deepEqual(resolveTrackColor('orange'), { name: 'orange', hex: '#f08c2e' });
@@ -37,16 +38,16 @@ test('readChains parses explicit // @color and auto-assigns unused palette color
 	].join('\n');
 	const model = readChains(code);
 	assert.ok(!('error' in model));
-	assert.equal(model.chains[0].colorName, 'orange');
-	assert.equal(model.chains[0].color, '#f08c2e');
-	assert.equal(model.chains[0].colorExplicit, true);
+	assert.equal(must(model.chains[0], 'chains[0]').colorName, 'orange');
+	assert.equal(must(model.chains[0], 'chains[0]').color, '#f08c2e');
+	assert.equal(must(model.chains[0], 'chains[0]').colorExplicit, true);
 	// Auto-assigned chains get unused palette colors without colliding with orange.
-	assert.equal(model.chains[1].colorExplicit, false);
-	assert.equal(model.chains[1].colorName, TRACK_PALETTE[0].name);
-	assert.equal(model.chains[2].colorName, TRACK_PALETTE[2].name);
-	assert.notEqual(model.chains[1].color, model.chains[0].color);
-	assert.notEqual(model.chains[2].color, model.chains[0].color);
-	assert.notEqual(model.chains[2].color, model.chains[1].color);
+	assert.equal(must(model.chains[1], 'chains[1]').colorExplicit, false);
+	assert.equal(must(model.chains[1], 'chains[1]').colorName, must(TRACK_PALETTE[0], 'TRACK_PALETTE[0]').name);
+	assert.equal(must(model.chains[2], 'chains[2]').colorName, must(TRACK_PALETTE[2], 'TRACK_PALETTE[2]').name);
+	assert.notEqual(must(model.chains[1], 'chains[1]').color, must(model.chains[0], 'chains[0]').color);
+	assert.notEqual(must(model.chains[2], 'chains[2]').color, must(model.chains[0], 'chains[0]').color);
+	assert.notEqual(must(model.chains[2], 'chains[2]').color, must(model.chains[1], 'chains[1]').color);
 });
 
 test('colorEdit inserts, updates, and removes // @color in one edit', () => {
@@ -68,7 +69,7 @@ test('assignMissingColorEdits writes // @color only for chains missing an explic
 	const code = '// @color sky\n$kick: s("bd*4")\n$bass: note("c2").s("sawtooth")\n';
 	const edits = assignMissingColorEdits(code);
 	assert.equal(edits.length, 1);
-	const out = code.slice(0, edits[0].from) + edits[0].insert + code.slice(edits[0].to);
+	const out = code.slice(0, must(edits[0], 'edits[0]').from) + must(edits[0], 'edits[0]').insert + code.slice(must(edits[0], 'edits[0]').to);
 	assert.equal(out, '// @color sky\n$kick: s("bd*4")\n// @color coral\n$bass: note("c2").s("sawtooth")\n');
 	assert.equal(nextUnusedColor(['#ff6b6b']).name, 'orange');
 	assert.equal(buildColorEdit(code, code.indexOf('$kick'), 'sky'), undefined);

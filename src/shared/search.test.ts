@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { emptyUserIndex, firmwareItems, readUserIndex, snippetItem, songItem, soundCode, soundItems, writeUserIndex } from './catalog.ts';
 import { chipGroups, filterItems, groupItems, parseQuery } from './search.ts';
 import { knownCategory } from './catalog.ts';
+import { must } from './must.ts';
 
 const items = [
 	...soundItems([
@@ -97,7 +98,7 @@ test('chips of the items in view, without a group that says nothing', () => {
 	const drums = filterItems(items, { query: '', category: 'drums', chips: [] }, user);
 	const groups = chipGroups(drums, user, ['Drums', 'Maker', 'Source']);
 	assert.deepEqual(groups.map((g) => g.group), ['Drums', 'Maker']);
-	assert.deepEqual(groups[0].chips, [{ tag: 'Drums/Kick', count: 2 }, { tag: 'Drums/Snare', count: 1 }]);
+	assert.deepEqual(must(groups[0], 'groups[0]').chips, [{ tag: 'Drums/Kick', count: 2 }, { tag: 'Drums/Snare', count: 1 }]);
 });
 
 test('results under their headings: the bank, with its .bank() button', () => {

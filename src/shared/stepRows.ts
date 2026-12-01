@@ -85,11 +85,13 @@ export function readCalls(calls: readonly { name: string; args: string[] }[]): {
 	const out: { dir?: RowDir; shuffle?: number; swing?: { by: number; every: number } } = {};
 	for (const call of calls) {
 		const args = call.args.map(Number);
+		// NaN when the argument is not there: then every test below fails, as for a written NaN.
+		const [first = NaN, second = NaN] = args;
 		if (call.name === 'palindrome' && !args.length && !out.dir) out.dir = 'pingpong';
-		else if (call.name === 'shuffle' && args.length === 1 && Number.isInteger(args[0]) && args[0] > 0 && !out.dir) {
+		else if (call.name === 'shuffle' && args.length === 1 && Number.isInteger(first) && first > 0 && !out.dir) {
 			out.dir = 'random';
-			out.shuffle = args[0];
-		} else if (call.name === 'swingBy' && args.length === 2 && args.every(Number.isFinite) && Number.isInteger(args[1]) && args[1] > 0 && !out.swing) out.swing = { by: args[0], every: args[1] };
+			out.shuffle = first;
+		} else if (call.name === 'swingBy' && args.length === 2 && args.every(Number.isFinite) && Number.isInteger(second) && second > 0 && !out.swing) out.swing = { by: first, every: second };
 		else return { error: `.${call.name}(${call.args.join(', ')}) after a string of the drums is not read: the grid reads .palindrome(), .shuffle(n) and .swingBy(x, n)` };
 	}
 	return out;

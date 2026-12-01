@@ -67,9 +67,10 @@ export function timeSignature(numerator = 4, denominator = 4): number[] {
  * note that ends where the next one of the same pitch starts is then turned off before it is turned on again.
  */
 function rank(bytes: number[]): number {
-	if (bytes[0] === 0xff) return 0;
-	const kind = bytes[0] & 0xf0;
-	if (kind === 0x80 || (kind === 0x90 && bytes[2] === 0)) return 1;
+	const [status = 0, , velocity] = bytes;
+	if (status === 0xff) return 0;
+	const kind = status & 0xf0;
+	if (kind === 0x80 || (kind === 0x90 && velocity === 0)) return 1;
 	return 2;
 }
 
@@ -112,8 +113,10 @@ export interface ReadTrack {
 /** Parses a Standard MIDI File, running status and SysEx included. Throws on a file that is not one. */
 export function readSmf(bytes: Uint8Array): { format: number; ppq: number; tracks: ReadTrack[] } {
 	const text = (at: number) => String.fromCharCode(...bytes.slice(at, at + 4));
-	const n32 = (at: number) => ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
-	const n16 = (at: number) => (bytes[at] << 8) | bytes[at + 1];
+	// A read past the end is 0, as a shift of `undefined` would give: the length checks below then report the file.
+	const byte = (at: number) => bytes[at] ?? 0;
+	const n32 = (at: number) => ((byte(at) << 24) | (byte(at + 1) << 16) | (byte(at + 2) << 8) | byte(at + 3)) >>> 0;
+	const n16 = (at: number) => (byte(at) << 8) | byte(at + 1);
 	if (text(0) !== 'MThd') throw new Error('no MThd header');
 	const headerLength = n32(4);
 	const format = n16(8);
@@ -143,9 +146,9 @@ function readTrack(bytes: Uint8Array, start: number, end: number, number: number
 		const delta = readVlq(bytes, p);
 		tick += delta.value;
 		p = delta.next;
-		let first = bytes[p];
+		let first = bytes[p] ?? 0;
 		if (first === 0xff) {
-			const type = bytes[p + 1];
+			const type = bytes[p + 1] ?? 0;
 			const len = readVlq(bytes, p + 2);
 			const data = [...bytes.slice(len.next, len.next + len.value)];
 			track.events.push({ tick, bytes: [0xff, type, ...data] });
@@ -172,7 +175,7 @@ function readTrack(bytes: Uint8Array, start: number, end: number, number: number
 		const data = [...bytes.slice(p, p + size)];
 		p += size;
 		track.events.push({ tick, bytes: [first, ...data] });
-		if ((first & 0xf0) === 0x90 && data[1] > 0) track.noteOns++;
+		if ((first & 0xf0) === 0x90 && (data[1] ?? 0) > 0) track.noteOns++;
 	}
 	if (!ended) throw new Error(`track ${number}: no end-of-track event`);
 	return track;

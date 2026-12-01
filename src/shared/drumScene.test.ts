@@ -4,6 +4,7 @@ import { readClipSource, type TextEdit } from './clip.ts';
 import { drumChains, drumGroups, openingClip, playingClip, sceneBar } from './drumScene.ts';
 import { type PartClips, partForms } from './partClips.ts';
 import { drumEdits, toggleStep } from './steps.ts';
+import { must } from './must.ts';
 
 const SONG = [
 	'const KICK = { Main: "bd*4", Build: "<~ bd*4>" }',
@@ -66,29 +67,29 @@ test('the drum groups of a scene: every drum part with its clip, the selected on
 			['$hh', undefined, false, true, ['hh']],
 		],
 	);
-	assert.equal(groups[0].bank, 'tr909');
-	assert.ok(groups[0].color);
+	assert.equal(must(groups[0], 'groups[0]').bank, 'tr909');
+	assert.ok(must(groups[0], 'groups[0]').color);
 	const early = drumGroups(SONG, { chain: 2 }, 2);
-	assert.equal(early[1].note, 'rests here');
-	assert.equal(early[1].drums, undefined);
-	assert.equal(early[0].clip, 'Main');
+	assert.equal(must(early[1], 'early[1]').note, 'rests here');
+	assert.equal(must(early[1], 'early[1]').drums, undefined);
+	assert.equal(must(early[0], 'early[0]').clip, 'Main');
 });
 
 test('a clip that changes from cycle to cycle shows the scene cycle, read-only', () => {
 	const groups = drumGroups(SONG, { chain: 2 }, 7);
-	const kick = groups[0];
+	const kick = must(groups[0], 'groups[0]');
 	assert.equal(kick.clip, 'Build');
 	assert.equal(kick.editable, false);
-	assert.equal(kick.drums?.rows[0].hits.filter((h) => h > 0).length, 4);
-	const selected = drumGroups(SONG, { chain: 0, clip: 'Build' }, 7)[0];
-	assert.equal(selected.drums?.rows[0].hits.filter((h) => h > 0).length, 4);
-	const silent = drumGroups(SONG, { chain: 2 }, 6)[0];
+	assert.equal(kick.drums && must(kick.drums.rows[0], 'rows[0]').hits.filter((h) => h > 0).length, 4);
+	const selected = must(drumGroups(SONG, { chain: 0, clip: 'Build' }, 7)[0], 'the selected group');
+	assert.equal(selected.drums && must(selected.drums.rows[0], 'rows[0]').hits.filter((h) => h > 0).length, 4);
+	const silent = must(drumGroups(SONG, { chain: 2 }, 6)[0], 'the silent group');
 	assert.equal(silent.drums, undefined);
 	assert.equal(silent.note, 'rests here');
 });
 
 test("a step of another part's group edits only that part's clip string", () => {
-	const snare = drumGroups(SONG, { chain: 0, clip: 'Main' }, 4)[1];
+	const snare = must(drumGroups(SONG, { chain: 0, clip: 'Main' }, 4)[1], 'the snare group');
 	assert.ok(snare.drums);
 	const source = readClipSource(SONG, snare.chain, snare.clip);
 	assert.ok(source);

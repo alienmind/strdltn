@@ -129,6 +129,10 @@ export function sourceRange(source: string, model: Pick<MixerModel, 'sliders'> |
 /** Edits sorted from the end of the text, so each applies to the text as it was. False when two overlap. */
 export function sortEdits(edits: { from: number; to: number; insert: string }[]): { from: number; to: number; insert: string }[] | undefined {
 	const sorted = [...edits].sort((a, b) => b.from - a.from);
-	for (let i = 1; i < sorted.length; i++) if (sorted[i].to > sorted[i - 1].from) return undefined;
+	let later = sorted[0];
+	for (const edit of sorted.slice(1)) {
+		if (later && edit.to > later.from) return undefined;
+		later = edit;
+	}
 	return sorted;
 }

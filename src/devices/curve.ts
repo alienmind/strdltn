@@ -175,9 +175,9 @@ export class FilterCurve {
 		if (this.hit(event)) return;
 		const p = this.local(event);
 		const freq = Math.round(unitToFreq(p.x / p.width));
-		const home: Record<string, number> = { hpf: 100, bpf: 1000, lpf: 5000 };
+		const home: Record<FilterBand['type'], number> = { highpass: 100, bandpass: 1000, lowpass: 5000 };
 		const missing = FILTER_BANDS.filter((band) => !this.cards.some((c) => c.kind === band.kind && !c.bypassed));
-		const band = missing.sort((a, b) => Math.abs(Math.log(freq / home[a.kind])) - Math.abs(Math.log(freq / home[b.kind])))[0];
+		const band = missing.sort((a, b) => Math.abs(Math.log(freq / home[a.type])) - Math.abs(Math.log(freq / home[b.type])))[0];
 		if (!band) return;
 		this.host.post({ type: 'rackAdd', kind: band.kind, values: { [band.freq]: freq } });
 	}

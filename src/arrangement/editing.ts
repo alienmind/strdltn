@@ -5,6 +5,7 @@
 // the panel's state.
 import { addPoint, movePoint, type Point, removePoint, snapCycle, valueAt } from '../shared/automation.ts';
 import { bendSegment, drawInto, moveSegment, segmentAt } from '../shared/automationShape.ts';
+import { must } from '../shared/must.ts';
 import { autoAt, editable, fineValue, type LaneHit, type PaneHost, pointAt, pointsOf, snapGrid, valueY, yValue } from './state.ts';
 
 /** `point`: a breakpoint dragged. `segment` and `bend`: the line between two. `press`: on empty space, a click or a drawing. */
@@ -98,7 +99,7 @@ export class AutomationEditor {
 				// Shift: the value moves finely and the time stays.
 				const points = this.host.state.editing!.points;
 				const value = event.shiftKey ? fineValue(lane, h, drag.startValue, y - drag.startY) : yValue(lane, top, h, y);
-				const at = event.shiftKey ? points[drag.index][0] : Math.max(0, snapCycle(cycle, snapGrid(state)));
+				const at = event.shiftKey ? must(points[drag.index], 'the dragged point')[0] :Math.max(0, snapCycle(cycle, snapGrid(state)));
 				return movePoint(points, drag.index, [at, value]);
 			}
 		}

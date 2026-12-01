@@ -72,7 +72,7 @@ export async function runNativeEditor(t: Ctx): Promise<void> {
 	api.mixerSlider(0, '0.123');
 	steps.sliderWroteCode = await until(() => vscode.workspace.textDocuments.some((d) => d.uri.toString() === demo.toString() && d.getText().includes('slider(0.123,')), 5000);
 	const afterSlider = await text(demo);
-	steps.sliderChangedOnlyTheNumber = afterSlider.length - beforeSlider.length === '0.123'.length - (/slider\(([\d.]+),/.exec(beforeSlider)?.[1].length ?? 0);
+	steps.sliderChangedOnlyTheNumber = afterSlider.length - beforeSlider.length === '0.123'.length - (/slider\(([\d.]+),/.exec(beforeSlider)?.[1]?.length ?? 0);
 	await restore(demo, beforeSlider);
 	await vscode.commands.executeCommand('workbench.action.closeSidebar');
 	await sleep(2500);

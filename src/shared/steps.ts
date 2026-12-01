@@ -8,6 +8,7 @@
 import type { ClipSource, TextEdit } from './clip.ts';
 import { euclid, findEuclid } from './euclid.ts';
 import { events, gcd, lcm, type MiniEvent, type MiniNode, parseMini, period } from './mini.ts';
+import { must } from './must.ts';
 import { callsText, euclidOnOwnRow, normalRow, ownMeter, playsOwnWay, polyRows, polyText, readCalls, rowRate, stepWord } from './stepRows.ts';
 
 export interface DrumRow {
@@ -64,13 +65,13 @@ export function readDrums(source: ClipSource): Drums | { error: string } {
 	const steps = gridSteps(read.flatMap((r) => r.events));
 	if (typeof steps !== 'number') return steps;
 	const rows: DrumRow[] = [];
-	for (let p = 0; p < pieces.length; p++) {
-		const own = pieceRows(pieces[p], read[p], steps);
+	for (const [p, piece] of pieces.entries()) {
+		const own = pieceRows(piece, must(read[p], 'the read piece'), steps);
 		if ('error' in own) return own;
 		rows.push(...own);
 	}
 	const main = pieces.findIndex((p) => !p.calls.length);
-	return { steps, rows, merged: main >= 0 && read[main].merged };
+	return { steps, rows, merged: main >= 0 && must(read[main], 'the main piece').merged };
 }
 
 function piecesOf(source: ClipSource): Piece[] | { error: string } {
@@ -146,7 +147,7 @@ function rowsOnGrid(list: { begin: number; value: string; chance: number }[], st
 	for (const event of list) {
 		const row = rows.find((r) => r.sound === event.value)!;
 		const at = Math.round(event.begin * steps) % steps;
-		row.hits[at] = Math.max(row.hits[at], event.chance);
+		row.hits[at] = Math.max(row.hits[at] ?? 0, event.chance);
 	}
 	return rows;
 }
@@ -218,11 +219,11 @@ function euclidText(sound: string, e: { k: number; n: number; r: number }): stri
 export function writeDrums(drums: Drums): string {
 	const { steps } = drums;
 	const rows = drums.rows.filter((r) => !playsOwnWay(r));
-	const shared = Array.from({ length: steps }, (_, i) => rows.filter((r) => r.hits[i] > 0).length).some((count) => count > 1);
+	const shared = Array.from({ length: steps }, (_, i) => rows.filter((r) => (r.hits[i] ?? 0) > 0).length).some((count) => count > 1);
 	if (drums.merged && !shared && !rows.some((r) => r.euclid || ownMeter(r, steps))) {
 		const tokens = Array.from({ length: steps }, (_, i) => {
-			const row = rows.find((r) => r.hits[i] > 0);
-			return row ? stepWord(row.sound, row.hits[i]) : '~';
+			const row = rows.find((r) => (r.hits[i] ?? 0) > 0);
+			return row ? stepWord(row.sound, row.hits[i] ?? 0) : '~';
 		});
 		return compact(tokens) ?? '~';
 	}
@@ -254,7 +255,8 @@ export function writeDrumCode(drums: Drums): string {
 	}
 	flush();
 	if (!pieces.length) return '"~"';
-	return pieces.length === 1 ? pieces[0] : `stack(${pieces.join(', ')})`;
+	const [only] = pieces;
+	return pieces.length === 1 && only !== undefined ? only : `stack(${pieces.join(', ')})`;
 }
 
 /** The edit that writes `drums` into the part's sound, or the reason it cannot be written. */
@@ -278,7 +280,7 @@ export function drumEdits(code: string, source: ClipSource, drums: Drums): { edi
 export function toggleStep(drums: Drums, row: number, step: number): Drums {
 	return withRow(drums, row, (r) => {
 		const hits = [...r.hits];
-		hits[step] = hits[step] > 0 ? 0 : 1;
+		hits[step] = (hits[step] ?? 0) > 0 ? 0 : 1;
 		return { ...withoutRing(r), hits };
 	});
 }
@@ -287,9 +289,9 @@ export function toggleStep(drums: Drums, row: number, step: number): Drums {
 export function cycleChance(drums: Drums, row: number, step: number): Drums {
 	return withRow(drums, row, (r) => {
 		const hits = [...r.hits];
-		const now = hits[step];
+		const now = hits[step] ?? 0;
 		const index = CHANCES.findIndex((c) => Math.abs(c - now) < 1e-6);
-		hits[step] = now === 0 ? 0.5 : CHANCES[(index + 1) % CHANCES.length];
+		hits[step] = now === 0 ? 0.5 : must(CHANCES[(index + 1) % CHANCES.length], 'the next chance');
 		return { ...withoutRing(r), hits };
 	});
 }
@@ -299,8 +301,9 @@ export function cycleChance(drums: Drums, row: number, step: number): Drums {
  * steps. A row with its own length gets the hits over its length, written as steps.
  */
 export function setEuclid(drums: Drums, row: number, k: number, n: number, r: number): Drums {
-	const own = drums.rows[row]?.rate !== undefined;
-	const length = own ? drums.rows[row].hits.length : drums.steps;
+	const target = drums.rows[row];
+	const own = target?.rate !== undefined;
+	const length = own ? target.hits.length : drums.steps;
 	if (n < 1 || length % n) return drums;
 	k = Math.max(0, Math.min(n, k));
 	r = ((r % n) + n) % n;

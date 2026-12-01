@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from '../chains.ts';
 import { distortCurve, distortSettings, distortType, distortTypeEdits } from './distortion.ts';
+import { must } from '../must.ts';
 import { readRack } from './read.ts';
 
 function apply(code: string, result: Edits): string {
@@ -25,14 +26,14 @@ test('a type is picked by name, or by a number that wraps, as superdough does', 
 test('the curve passes through 0, is odd for a symmetric type, and is held by the volume', () => {
 	const curve = distortCurve('soft', 2, 1, 5);
 	assert.equal(curve[2], 0);
-	assert.ok(Math.abs(curve[0] + curve[4]) < 1e-12);
-	assert.ok(curve[4] > 0.99);
-	assert.ok(Math.abs(distortCurve('hard', 2, 0.5, 5)[4] - 0.5) < 1e-12);
+	assert.ok(Math.abs(must(curve[0], 'curve[0]') + must(curve[4], 'curve[4]')) < 1e-12);
+	assert.ok(must(curve[4], 'curve[4]') > 0.99);
+	assert.ok(Math.abs(must(distortCurve('hard', 2, 0.5, 5)[4], 'curve[4]') - 0.5) < 1e-12);
 	// No drive: an S-curve is the straight line.
 	assert.deepEqual(distortCurve('scurve', 0, 1, 3), [-1, 0, 1]);
 	// The asymmetric diode is not odd.
 	const asym = distortCurve('asym', 3, 1, 5);
-	assert.ok(Math.abs(asym[0] + asym[4]) > 0.01);
+	assert.ok(Math.abs(must(asym[0], 'asym[0]') + must(asym[4], 'asym[4]')) > 0.01);
 	for (const y of distortCurve('chebyshev', 5, 1, 33)) assert.ok(Number.isFinite(y) && Math.abs(y) <= 1);
 });
 

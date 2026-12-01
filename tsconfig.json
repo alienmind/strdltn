@@ -10,7 +10,8 @@
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
 		"verbatimModuleSyntax": true,
-		"noUnusedLocals": true
+		"noUnusedLocals": true,
+		"noUncheckedIndexedAccess": true
 	},
 	"include": ["src"]
 }

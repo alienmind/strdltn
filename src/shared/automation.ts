@@ -3,6 +3,7 @@
 // (src/extension/automation.ts), the Arrangement view draws and edits (src/arrangement/panel.ts). The JSON file of older
 // builds is only read, for its one-time import. See "Automation" in doc/ARCHITECTURE.md.
 import type { MixerModel } from './chains.ts';
+import { must } from './must.ts';
 
 /**
  * A breakpoint: the cycle of the song (from its start, after the `arrange()` loop is taken off) and the slider's value.
@@ -66,17 +67,18 @@ export function roundPoint([cycle, value, bend]: Point): Point {
  * last. On a step (two points on one cycle) the later point wins from that cycle on. Undefined for an empty lane.
  */
 export function valueAt(points: readonly Point[], cycle: number): number | undefined {
-	if (!points.length) return undefined;
-	if (cycle < points[0][0]) return points[0][1];
+	const first = points[0];
+	if (!first) return undefined;
+	if (cycle < first[0]) return first[1];
 	// The last point at or before `cycle`.
 	let low = 0;
 	let high = points.length - 1;
 	while (low < high) {
 		const mid = (low + high + 1) >> 1;
-		if (points[mid][0] <= cycle) low = mid;
+		if (must(points[mid], 'the middle point')[0] <= cycle) low = mid;
 		else high = mid - 1;
 	}
-	const a = points[low];
+	const a = must(points[low], 'the point before the cycle');
 	const b = points[low + 1];
 	if (!b || b[0] === a[0]) return a[1];
 	const t = (cycle - a[0]) / (b[0] - a[0]);
@@ -88,14 +90,18 @@ export function valueAt(points: readonly Point[], cycle: number): number | undef
  * in the order they were heard, which within one run is the order of their cycles.
  */
 export function thin(points: readonly Point[], minGap: number): Point[] {
-	if (points.length <= 2 || !(minGap > 0)) return points.map((p) => [p[0], p[1]]);
-	const kept: Point[] = [[points[0][0], points[0][1]]];
-	for (let i = 1; i < points.length - 1; i++) {
-		if (points[i][0] - kept[kept.length - 1][0] >= minGap) kept.push([points[i][0], points[i][1]]);
-	}
+	const first = points[0];
 	const last = points[points.length - 1];
+	if (points.length <= 2 || !(minGap > 0) || !first || !last) return points.map((p) => [p[0], p[1]]);
+	const kept: Point[] = [[first[0], first[1]]];
+	let keptCycle = first[0];
+	for (const point of points.slice(1, -1)) {
+		if (point[0] - keptCycle < minGap) continue;
+		kept.push([point[0], point[1]]);
+		keptCycle = point[0];
+	}
 	// The last point always stays: it is where the hand stopped. It takes the place of a kept point too close to it.
-	if (kept.length > 1 && last[0] - kept[kept.length - 1][0] < minGap) kept.pop();
+	if (kept.length > 1 && last[0] - keptCycle < minGap) kept.pop();
 	kept.push([last[0], last[1]]);
 	return kept;
 }
@@ -112,12 +118,12 @@ export function simplify(points: readonly Point[], tolerance: number): Point[] {
 	const stack: [number, number][] = [[0, points.length - 1]];
 	while (stack.length) {
 		const [first, last] = stack.pop()!;
-		const [x0, y0] = points[first];
-		const [x1, y1] = points[last];
+		const [x0, y0] = must(points[first], 'the first point of the span');
+		const [x1, y1] = must(points[last], 'the last point of the span');
 		let worst = -1;
 		let at = -1;
 		for (let i = first + 1; i < last; i++) {
-			const [x, y] = points[i];
+			const [x, y] = must(points[i], 'a point inside the span');
 			const line = x1 === x0 ? (Math.abs(y - y0) < Math.abs(y - y1) ? y0 : y1) : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 			const distance = Math.abs(y - line);
 			if (distance > worst) {
@@ -179,14 +185,14 @@ export function punchIn(existing: readonly Point[], run: TakeRun, options: { min
 		),
 		options.tolerance,
 	);
-	if (!take.length) return cleanPoints(existing);
+	const last = take[take.length - 1];
+	if (!last) return cleanPoints(existing);
 	// A bend cut at `from` is the same bend on the shorter segment. The part of a bent segment after `to` has no
 	// single exponent, so it resumes as a straight line.
 	const out: Point[] = existing.filter((p) => p[0] < from).map(copyPoint);
 	// The old curve up to `from`, then the take: a step there when the hand moved at once.
 	if (existing.length) out.push([from, valueAt(existing, from)!]);
 	out.push(...take);
-	const last = take[take.length - 1];
 	if (last[0] < to) out.push([to, last[1]]);
 	if (existing.length) {
 		const resume = valueAt(existing, to)!;
@@ -217,7 +223,8 @@ export function songCycle(cycle: number, length: number | undefined): number {
 export function sliderKeys(model: Pick<MixerModel, 'sliders' | 'chains'>): string[] {
 	const seen = new Map<string, number>();
 	return model.sliders.map((slider, index) => {
-		const chain = slider.chains.length ? model.chains[slider.chains[0]] : undefined;
+		const first = slider.chains[0];
+		const chain = first === undefined ? undefined : model.chains[first];
 		const base = slider.constant ?? (chain?.name && slider.label ? `${chain.name}.${slider.label}` : `slider ${index + 1}`);
 		const count = (seen.get(base) ?? 0) + 1;
 		seen.set(base, count);
@@ -284,11 +291,12 @@ export function addPoint(points: readonly Point[], point: Point): { points: Poin
 
 /** Moves point `index`, held between its neighbours in time so the order stays. */
 export function movePoint(points: readonly Point[], index: number, point: Point): Point[] {
-	if (index < 0 || index >= points.length) return points.map(copyPoint);
-	const low = index > 0 ? points[index - 1][0] : 0;
-	const high = index < points.length - 1 ? points[index + 1][0] : Infinity;
+	const moved = points[index];
+	if (!moved) return points.map(copyPoint);
+	const low = points[index - 1]?.[0] ?? 0;
+	const high = points[index + 1]?.[0] ?? Infinity;
 	const out = points.map(copyPoint);
-	out[index] = roundPoint([Math.min(high, Math.max(low, point[0])), point[1], points[index][2]]);
+	out[index] = roundPoint([Math.min(high, Math.max(low, point[0])), point[1], moved[2]]);
 	return out;
 }
 

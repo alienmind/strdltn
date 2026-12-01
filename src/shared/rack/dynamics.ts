@@ -11,6 +11,7 @@
 // picture is the shape of the setting, not a measurement.
 //
 // To change the behavior, add a case to dynamics.test.ts first.
+import { must } from '../must.ts';
 import { playedValue } from './played.ts';
 import type { RackCard } from './types.ts';
 
@@ -24,8 +25,8 @@ const COMPRESSOR_DEFAULTS: CompressorSettings = { threshold: -3, ratio: 10, knee
 
 /** What a Compressor card plays: its knobs, or the `"threshold:ratio:knee:attack:release"` string, else superdough's defaults. */
 export function compressorSettings(card: RackCard): CompressorSettings {
-	const written = /^["'`]([^"'`]*)["'`]$/.exec(card.params.find((p) => p.name === 'compressor')?.text?.trim() ?? '');
-	const fields = written ? written[1].split(':').map((f) => (f.trim() === '' ? undefined : Number(f))) : [];
+	const written = /^["'`]([^"'`]*)["'`]$/.exec(card.params.find((p) => p.name === 'compressor')?.text?.trim() ?? '')?.[1];
+	const fields = written !== undefined ? written.split(':').map((f) => (f.trim() === '' ? undefined : Number(f))) : [];
 	const pick = (name: string, field: number, fallback: number) => {
 		const value = playedValue(card, name) ?? fields[field];
 		return value !== undefined && Number.isFinite(value) ? value : fallback;
@@ -83,7 +84,7 @@ export function duckCurve(settings: DuckSettings, hits: readonly number[], secon
 	return Array.from({ length: points }, (_, i) => {
 		const at = i / (points - 1);
 		if (!sorted.length) return 1;
-		const last = [...sorted].reverse().find((h) => h <= at) ?? sorted[sorted.length - 1] - 1;
+		const last = [...sorted].reverse().find((h) => h <= at) ?? must(sorted[sorted.length - 1], 'the last hit') - 1;
 		return duckedAt((at - last) * seconds, settings);
 	});
 }

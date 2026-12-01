@@ -1,6 +1,7 @@
 // Steps of the integration test: the tutorial game.
 import * as vscode from 'vscode';
 import { STAGES } from '../../shared/levels';
+import { must } from '../../shared/must';
 import { retryAndSfx, tutorialChecks } from './tutorialChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 
@@ -21,7 +22,8 @@ export async function runTutorial(t: Ctx): Promise<void> {
 			() => true,
 			() => false,
 		);
-		const [first, second] = STAGES;
+		const first = must(STAGES[0], 'stage 1-1');
+		const second = must(STAGES[1], 'stage 1-2');
 		const opened: vscode.Uri[] = [];
 		/** The stage's starter header with the solution under it, as a user would write it. */
 		const solved = (stage: (typeof STAGES)[number]) => `${stage.starterCode.split('\n').filter((line) => line.startsWith('//') && !line.includes('TODO')).join('\n')}\n${stage.solution}\n`;

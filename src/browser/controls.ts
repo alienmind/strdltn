@@ -146,7 +146,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	let taps: number[] = [];
 	tapBtn.addEventListener('click', () => {
 		const now = performance.now();
-		if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
+		const last = taps.at(-1);
+		if (last !== undefined && now - last > 2500) taps = [];
 		taps.push(now);
 		tapBtn.classList.add('tap-flash');
 		setTimeout(() => tapBtn.classList.remove('tap-flash'), 120);

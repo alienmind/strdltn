@@ -2,6 +2,7 @@
 // the engine has its sound scheduled, and to the moment that sound reaches the speakers. Kept in the engine for the
 // last notes, written to the song's log every LOG_EVERY notes and into `strdltn: Diagnostics`. See "MIDI in the Rack"
 // in doc/ARCHITECTURE.md. Pure, for the unit tests.
+import { must } from './must.ts';
 
 /** The notes a summary covers. */
 const KEEP = 64;
@@ -35,8 +36,9 @@ export class LatencyStats {
 	summary(): LatencySummary | undefined {
 		if (!this.samples.length) return undefined;
 		const sorted = [...this.samples].sort((a, b) => a - b);
-		const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
-		return { count: sorted.length, median: at(0.5), p95: at(0.95), max: sorted[sorted.length - 1] };
+		// Never empty here, and q is at most 1, so every index is inside.
+		const at = (q: number) => must(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))], 'a latency sample');
+		return { count: sorted.length, median: at(0.5), p95: at(0.95), max: at(1) };
 	}
 }
 

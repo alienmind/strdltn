@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { StrdltnApi } from '../../extension/extension';
+import { must } from '../../shared/must';
 import { Checks } from './checks';
 
 export const EDITOR = 'strdltn.editor';
@@ -23,7 +24,7 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 	const steps = result.steps as Steps;
 	const checks = new Checks();
 	result.checks = checks.list;
-	const folder = vscode.workspace.workspaceFolders![0].uri;
+	const folder = must(vscode.workspace.workspaceFolders?.[0], 'the workspace folder').uri;
 	const shots = process.env.STRDLTN_TEST_SHOTS;
 	const session = (mode: string, uri: vscode.Uri) => api.sessions().find((s) => s.mode === mode && s.uri === uri.toString());
 	const until = async (test: () => boolean, ms: number) => {

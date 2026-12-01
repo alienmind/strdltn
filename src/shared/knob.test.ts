@@ -1,6 +1,7 @@
 // Cases for sliders on knobs (knob.ts). Run with `pnpm test:unit`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { must } from './must.ts';
 import { findKnobs, hasKnobSnippet, KNOB_SNIPPET, knobEdits, type Pickup, pickup, removeKnobEdits, sliderAt, snap, unmapKnobEdits } from './knob.ts';
 
 const apply = (code: string, edits: { from: number; to: number; insert: string }[]) =>
@@ -101,7 +102,7 @@ test('pickup: a slider value that lags behind the knob does not make it let go',
 	let state: Pickup = { engaged: false };
 	const written: number[] = [];
 	for (let cc = 109; cc <= 127; cc++) {
-		const lagging = written.length > 3 ? written[written.length - 4] : 0.858;
+		const lagging = written.length > 3 ? must(written[written.length - 4], 'a written value') : 0.858;
 		const step = pickup(state, range, lagging, cc / 127);
 		state = step.state;
 		assert.notEqual(step.write, undefined, `CC ${cc} wrote nothing`);

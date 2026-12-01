@@ -109,8 +109,11 @@ export function tapTempoBpm(taps: number[]): number | undefined {
 	if (taps.length < 4) return undefined;
 	const recent = taps.slice(-8);
 	const intervals: number[] = [];
-	for (let i = 1; i < recent.length; i++) {
-		const dt = recent[i] - recent[i - 1];
+	const [first = 0, ...rest] = recent;
+	let previous = first;
+	for (const tap of rest) {
+		const dt = tap - previous;
+		previous = tap;
 		if (dt <= 0 || dt > 2500) return undefined;
 		intervals.push(dt);
 	}
@@ -231,7 +234,8 @@ function selectorSections(code: string): ArrangementSection[] {
 	const useNames = names.length === found.bounds.length;
 	let start = 0;
 	return found.bounds.map((end, i) => {
-		const section = { label: useNames ? names[i] : `S${i + 1}`, start, cycles: end - start };
+		const name = useNames ? names[i] : undefined;
+		const section = { label: name ?? `S${i + 1}`, start, cycles: end - start };
 		start = end;
 		return section;
 	});
@@ -282,9 +286,9 @@ export function sectionNames(code: string, before: number): string[] {
 	let entries: [number, string][] = [];
 	let end = 0;
 	const close = () => {
-		if (entries.length >= 2) {
-			const first = entries[0][0];
-			if ((first === 0 || first === 1) && entries.every(([index], i) => index === first + i)) lists.push({ names: entries.map(([, name]) => name), end });
+		const first = entries[0]?.[0];
+		if (entries.length >= 2 && first !== undefined) {
+			if ((first === 0 || first === 1) &&entries.every(([index], i) => index === first + i)) lists.push({ names: entries.map(([, name]) => name), end });
 		}
 		entries = [];
 	};
@@ -293,7 +297,7 @@ export function sectionNames(code: string, before: number): string[] {
 		const comment = /^\s*\/\/(.*)$/.exec(line)?.[1];
 		if (comment === undefined) close();
 		else {
-			for (const match of comment.matchAll(NAME_ENTRY)) entries.push([Number(match[1]), match[2]]);
+			for (const match of comment.matchAll(NAME_ENTRY)) entries.push([Number(match[1]), match[2] ?? '']);
 			end = offset;
 		}
 		offset += line.length + 1;

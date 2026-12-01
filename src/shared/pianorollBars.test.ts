@@ -6,6 +6,7 @@ import { upstreamEvents } from '../test/upstream.ts';
 import { readClipSource } from './clip.ts';
 import { readMelody, type RollNote, writeMelody } from './pianoroll.ts';
 import { CHANCES } from './steps.ts';
+import { must } from './must.ts';
 
 const note = (start: number, pitch: number, chance = 1): RollNote => ({ start, length: 0.25, pitch, velocity: 1, chance });
 const BAR_ONE = [note(0, 48), note(0.25, 52), note(0.5, 55), note(0.75, 59)];
@@ -42,7 +43,7 @@ test('P6: the written chance reads back as the same chance', () => {
 		assert.ok(source);
 		const melody = readMelody(source, 1);
 		assert.ok(!('error' in melody), text);
-		assert.equal(melody.notes[0].chance, chance, text);
+		assert.equal(must(melody.notes[0], 'notes[0]').chance, chance, text);
 	}
 });
 

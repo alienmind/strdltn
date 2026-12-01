@@ -344,10 +344,11 @@ export async function routeMidi(name: string, orbit: number, messages: { bytes: 
 	instance ??= await instanceFor(id, orbit);
 	if (!instance) return;
 	const rate = context().sampleRate;
-	const events: VibeEvent[] = messages
+	const events = messages.flatMap(({ bytes, at }): VibeEvent[] => {
+		const [status = 0, d1 = 0, d2 = 0] = bytes;
 		// Channel messages only: a firmware takes no sysex through vibe_wasm_event.
-		.filter((m) => m.bytes.length >= 2 && m.bytes[0] >= 0x80 && m.bytes[0] < 0xf0)
-		.map((m) => ({ frame: Math.round(m.at * rate), kind: 'midi', status: m.bytes[0], d1: m.bytes[1] ?? 0, d2: m.bytes[2] ?? 0 }));
+		return bytes.length >= 2 && status >= 0x80 && status < 0xf0 ? [{ frame: Math.round(at * rate), kind: 'midi', status, d1, d2 }] : [];
+	});
 	if (!events.length) return;
 	sendClock(instance);
 	instance.post({ t: 'events', events });
@@ -555,7 +556,7 @@ function wasmOf(bytes: Uint8Array, url: string): Uint8Array<ArrayBuffer> {
 		return files[name] as Uint8Array<ArrayBuffer>;
 	}
 	// An FM-1 update package (.fwsc) is native code for the FM-1's own chip. Only VIBE FM firmwares are wasm.
-	if (/\.fwsc$/i.test(url.split(/[?#]/)[0])) throw new NotFirmware(`${url} is an FM-1 hardware firmware (.fwsc), not a VIBE FM firmware. Only VIBE FM .wasm files can play here`);
+	if (/\.fwsc$/i.test(url.split(/[?#]/)[0] ?? '')) throw new NotFirmware(`${url} is an FM-1 hardware firmware (.fwsc), not a VIBE FM firmware. Only VIBE FM .wasm files can play here`);
 	throw new NotFirmware(`${url} is not a .wasm or a .zip with one`);
 }
 

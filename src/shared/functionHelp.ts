@@ -12,7 +12,7 @@ export function wordAt(text: string, offset: number): { name: string; from: numb
 	let to = offset;
 	while (from > 0 && isWord(text[from - 1])) from--;
 	while (to < text.length && isWord(text[to])) to++;
-	if (from === to || /^\d/.test(text[from])) return undefined;
+	if (from === to || /^\d/.test(text[from] ?? '')) return undefined;
 	return { name: text.slice(from, to), from, to };
 }
 

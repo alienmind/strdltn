@@ -27,7 +27,7 @@ export function partBlocks(code: string): PartBlock[] {
 		let high = starts.length - 1;
 		while (low < high) {
 			const mid = (low + high + 1) >> 1;
-			if (starts[mid] <= offset) low = mid;
+			if ((starts[mid] ?? Infinity) <= offset) low = mid;
 			else high = mid - 1;
 		}
 		return low;
@@ -39,7 +39,7 @@ export function partBlocks(code: string): PartBlock[] {
 		const toLine = lineOf(Math.max(chain.from, chain.to - 1));
 		let fromLine = headLine;
 		// Comment lines right above, not a blank line and not past the block before.
-		while (fromLine - 1 >= floor && /^\s*\/\//.test(lines[fromLine - 1])) fromLine--;
+		while (fromLine - 1 >= floor && /^\s*\/\//.test(lines[fromLine - 1] ?? '')) fromLine--;
 		floor = toLine + 1;
 		return { chain: index, name: chain.name, ...(chain.color ? { color: chain.color } : {}), fromLine, toLine, headLine };
 	});

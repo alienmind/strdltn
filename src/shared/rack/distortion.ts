@@ -8,6 +8,7 @@
 //
 // To change the behavior, add a case to distortion.test.ts first.
 import type { Edits } from '../chains.ts';
+import { must } from '../must.ts';
 import { readRack, type Signatures } from './read.ts';
 import type { RackCard } from './types.ts';
 
@@ -79,7 +80,7 @@ const SHAPES: Record<DistortType, (x: number, k: number) => number> = {
 
 /** The type a written value picks, as superdough reads it: a name, or a number by index that wraps; else the first. */
 export function distortType(written: string | number | undefined): DistortType {
-	if (typeof written === 'number' && Number.isFinite(written)) return DISTORT_TYPES[mod(Math.floor(written), DISTORT_TYPES.length)];
+	if (typeof written === 'number' && Number.isFinite(written)) return must(DISTORT_TYPES[mod(Math.floor(written), DISTORT_TYPES.length)], 'a distortion type');
 	const text = String(written ?? '').trim().replace(/^["'`]|["'`]$/g, '');
 	if (/^-?\d+$/.test(text)) return distortType(Number(text));
 	return (DISTORT_TYPES as readonly string[]).includes(text) ? (text as DistortType) : 'scurve';

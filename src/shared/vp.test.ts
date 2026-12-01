@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChains } from './chains.ts';
+import { must } from './must.ts';
 import { vpParamIndex } from './deviceParams.ts';
 import { deviceChain, vpConstName, vpSliderEdits } from './vp.ts';
 
@@ -28,7 +29,7 @@ test('a constant name is unique in the code', () => {
 
 test('Insert slider puts a constant above the part and .vp on it, in one edit list', () => {
 	const code = 'setcpm(30)\n\n// @color red\n$pad: note("c3").s("vibefm1:obervave")\n  .orbit(3)\n';
-	const result = vpSliderEdits(code, 0, params[1], 40)!;
+	const result = vpSliderEdits(code, 0, must(params[1], 'params[1]'), 40)!;
 	assert.equal(result.name, 'PAD_A_RESONANCE');
 	assert.equal(
 		apply(code, result.edits),
@@ -36,8 +37,8 @@ test('Insert slider puts a constant above the part and .vp on it, in one edit li
 	);
 	// A .vp of the same parameter already on the part gets the slider as its value.
 	const twice = '$pad: s("vibefm1:obervave").vp("a_cutoff", 64)\n';
-	assert.equal(apply(twice, vpSliderEdits(twice, 0, params[0], 64)!.edits), 'const PAD_A_CUTOFF = slider(64, 0, 127, 1)\n$pad: s("vibefm1:obervave").vp("a_cutoff", PAD_A_CUTOFF)\n');
-	assert.equal(vpSliderEdits('$pad: s("x"', 0, params[0], 1), undefined);
+	assert.equal(apply(twice, vpSliderEdits(twice, 0, must(params[0], 'params[0]'), 64)!.edits), 'const PAD_A_CUTOFF = slider(64, 0, 127, 1)\n$pad: s("vibefm1:obervave").vp("a_cutoff", PAD_A_CUTOFF)\n');
+	assert.equal(vpSliderEdits('$pad: s("x"', 0, must(params[0], 'params[0]'), 1), undefined);
 });
 
 test('the part of a firmware copy is the one that names it on its orbit', () => {

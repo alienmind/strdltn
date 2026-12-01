@@ -57,7 +57,7 @@ const width = (time: number, longest: number) => SLOT * Math.sqrt(clamp01(time /
  * The five corners of the picture: the start, the top of the attack, the end of the decay, the start of the release
  * and the end. The last four are the ones a hand drags (1 to 4).
  */
-export function envelopeCorners(adsr: Adsr, scale: EnvelopeScale): Corner[] {
+export function envelopeCorners(adsr: Adsr, scale: EnvelopeScale): [Corner, Corner, Corner, Corner, Corner] {
 	const peak = width(adsr.attack, scale.attack);
 	const decayed = peak + width(adsr.decay, scale.decay);
 	const held = decayed + SLOT;
@@ -98,7 +98,9 @@ export function nearestCorner(points: readonly (readonly [number, number])[], x:
 	let best = -1;
 	let bestDistance = reach;
 	for (let i = 1; i < points.length; i++) {
-		const distance = Math.hypot(points[i][0] - x, points[i][1] - y);
+		const point = points[i];
+		if (!point) continue;
+		const distance = Math.hypot(point[0] - x, point[1] - y);
 		if (distance <= bestDistance) {
 			best = i;
 			bestDistance = distance;

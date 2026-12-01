@@ -7,6 +7,7 @@ import { autoWriteEdits } from './autoCode.ts';
 import { clipGesture } from './clipEdit.ts';
 import { macroMapEdits, macroMappingEdits, macroRenameEdits } from './macroCode.ts';
 import { midiInEdits } from './midiIn.ts';
+import { must } from './must.ts';
 import { readChains, type Edits } from './chains.ts';
 
 function apply(code: string, result: Edits): string {
@@ -37,9 +38,9 @@ test('U3: a recorded automation curve plays on upstream: the ramp rises, then th
 	const song = await play(code, 8);
 	const ramp = valuesIn(song, '$drums', 'gain', 0, 4);
 	assert.equal(ramp.length, 16);
-	for (let i = 1; i < ramp.length; i++) assert.ok(ramp[i] > ramp[i - 1], `the ramp rises: ${ramp.join(' ')}`);
-	assert.ok(ramp[0] >= 0.2 - 1e-6 && ramp.at(-1)! <= 0.8 + 1e-6, ramp.join(' '));
-	assert.ok(Math.abs(ramp[8] - 0.5) < 0.05, `halfway at cycle 2: ${ramp[8]}`);
+	for (let i = 1; i < ramp.length; i++) assert.ok(must(ramp[i], 'a ramp value') > must(ramp[i - 1], 'a ramp value'), `the ramp rises: ${ramp.join(' ')}`);
+	assert.ok(must(ramp[0], 'ramp[0]') >= 0.2 - 1e-6 && ramp.at(-1)! <= 0.8 + 1e-6, ramp.join(' '));
+	assert.ok(Math.abs(must(ramp[8], 'ramp[8]') - 0.5) < 0.05, `halfway at cycle 2: ${ramp[8]}`);
 	assert.deepEqual(new Set(valuesIn(song, '$drums', 'gain', 4, 8)), new Set([0.8]));
 });
 
@@ -56,9 +57,9 @@ test('U9: a bent segment plays saw.pow(k): the same ends, the middle below the s
 	const bent = await play(bentCode, 8);
 	const line = valuesIn(straight, '$drums', 'gain', 0, 4);
 	const curve = valuesIn(bent, '$drums', 'gain', 0, 4);
-	assert.ok(Math.abs(curve[0] - line[0]) < 1e-6, 'same start');
-	assert.ok(curve[8] < line[8] - 0.05, `the middle is lower: ${curve[8]} vs ${line[8]}`);
-	assert.ok(Math.abs(curve[8] - (0.2 + 0.6 * 0.25)) < 0.05, `t^2 at the middle: ${curve[8]}`);
+	assert.ok(Math.abs(must(curve[0], 'curve[0]') - must(line[0], 'line[0]')) < 1e-6, 'same start');
+	assert.ok(must(curve[8], 'curve[8]') < must(line[8], 'line[8]') - 0.05, `the middle is lower: ${curve[8]} vs ${line[8]}`);
+	assert.ok(Math.abs(must(curve[8], 'curve[8]') - (0.2 + 0.6 * 0.25)) < 0.05, `t^2 at the middle: ${curve[8]}`);
 	assert.deepEqual(new Set(valuesIn(bent, '$drums', 'gain', 4, 8)), new Set([0.8]));
 });
 

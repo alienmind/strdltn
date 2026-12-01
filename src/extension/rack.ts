@@ -8,12 +8,13 @@ import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../sha
 import { cardHelp } from '../shared/rack/help';
 import { readRack } from '../shared/rack/read';
 import type { Rack, RackChange } from '../shared/rack/types';
-import { bankEdits, type Generator, readGenerator } from '../shared/generator';
+import { bankEdits, drumKit, drumMachinesWith, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
 import { rackMapEdits } from '../shared/rackMap';
 import { chainsInRanges, MAX_RACKS } from '../shared/selection';
 import { Switch } from '../shared/switch';
+import type { CatalogItem } from '../shared/catalog';
 import { lf, lineColumn } from '../shared/sync';
 
 export interface RackActions {
@@ -34,8 +35,8 @@ export interface RackActions {
 	openClip(document: vscode.TextDocument, chain: number): void;
 	/** Plays a sound once, by its name in the sound list (`RolandTR909_bd`, `bd`). */
 	preview(name: string): void;
-	/** The drum machines of the sound list that have all of `sounds`. */
-	drumMachines(sounds: string[]): string[];
+	/** The sound list: the drum machines that have a part's sounds, and the pads of a drum machine. */
+	catalog(): readonly CatalogItem[];
 	/** MIDI map mode of every Rack: the MAP button of Music Controls turns it on and off, Escape in the page off. */
 	mapMode: Switch;
 	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load. */
@@ -206,7 +207,9 @@ export class RackHost {
 		this.drums = new Map(this.racks.flatMap((rack) => {
 			const clip = this.clipChoice.get(this.clipKey(document, rack.name)) ?? this.actions.playingClip(document, rack.chain);
 			const drums = readDrumPart(text, rack, clip);
-			return drums ? [[rack.chain, withDrumHelp(drums, this.actions.signatures())] as const] : [];
+			if (!drums) return [];
+			const kit = drumKit(this.actions.catalog(), drums.drumRack.bank);
+			return [[rack.chain, withDrumHelp({ ...drums, drumRack: { ...drums.drumRack, kit } }, this.actions.signatures())] as const];
 		}));
 		const routes = readMidiRoutes(text) ?? [];
 		this.midi = new Map(this.racks.map((rack) => {
@@ -379,9 +382,12 @@ export class RackHost {
 		const chain = target.chain;
 		switch (message.type) {
 			case 'rackPad': {
-				const bank = this.drums.get(chain)?.drumRack.bank;
-				this.actions.preview(bank ? `${bank}_${message.sound}` : message.sound);
-				return undefined;
+				// A pad turns its row on (and is heard) or off; a part the Sequence cannot write only plays the sound.
+				const drums = this.drums.get(chain);
+				const bank = drums?.drumRack.bank;
+				if (!drums?.drumRack.sounds.includes(message.sound)) this.actions.preview(bank ? `${bank}_${message.sound}` : message.sound);
+				if (!drums?.sequence.editable) return undefined;
+				return this.write(document, text, `pad ${message.sound}`, sequenceEdits(text, chain, message.clip, { pad: message.sound }));
 			}
 			case 'rackStep':
 				return this.write(document, text, `step ${JSON.stringify(message.change)}`, sequenceEdits(text, chain, message.clip, message.change));
@@ -431,7 +437,7 @@ export class RackHost {
 	private async pickBank(document: vscode.TextDocument, chain: number): Promise<RackWrite | undefined> {
 		const drumRack = this.drums.get(chain)?.drumRack;
 		if (!drumRack) return undefined;
-		const machines = this.actions.drumMachines(drumRack.sounds);
+		const machines = drumMachinesWith(this.actions.catalog(), drumRack.sounds);
 		if (!machines.length) {
 			void vscode.window.showInformationMessage(`strdltn: no drum machine in the sound list has all of ${drumRack.sounds.join(', ')}.`);
 			return undefined;

@@ -1764,7 +1764,18 @@ Sequence its `s`, the Drum Rack its `bank`. A generic card has none: its title i
 (`src/shared/rack/drums.ts`) gives the host a `DrumPart`: the ids of the cards it stands for (`claims`: the `s` or
 `sound` card, the root card when the chain starts with `s(...)`, the `bank` card), the Sequence (the string, its rows
 by `readDrums` of steps.ts, an Euclid row with its ring by `ringOf`, editable or the reason it is not) and the Drum Rack
-(the bank, the sounds). The page draws them first, Sequence then Drum Rack, and skips the claimed cards in the chain.
+(the bank, the sounds in use, and `kit`: every sound of the machine). The page draws them first, Drum Rack then
+Sequence (the pads pick the rows), and skips the claimed cards in the chain. The host fills `kit` with `drumKit`
+(`src/shared/generator.ts`) from the sound list, in General MIDI order; with no bank it is the plain drum sounds. The
+sound list names a bank in lower case (`rolandtr909_bd`), so the bank is matched in any case (measured: an exact match
+gave an empty kit). Up to 16 pads: the kit, then any sound in use it lacks; a sound in use always keeps its pad. A pad
+in use takes the part's color, the others are dark. A click sends `rackPad {sound, clip?}`: a sound without a row is
+heard and gets one, a sound with a row loses it and its hits (`sequenceEdits` with `{pad}`, `padEdits`). A row with
+no hit has no form in mini-notation, so the rows are listed in `// @drums bd sd hh` above the part (`findTagComment`
+and `tagCommentEdit` of `src/shared/tagComment.ts`, which `// @color` uses too); `withListed` adds an empty row for
+each listed sound the string does not play, after the string's own rows so the string keeps its order. The list goes
+when the last row does. The Sequence's rows are all 22 px high and scroll, with a thin bar, when there are more than fit.
+The step sequencer opened by Expand does not read `// @drums` yet.
 The Sequence card (the `s` component) shows the string as a grid, a row per sound and a cell per step (a beat every 4);
 a click on a cell sends `rackStep {change: {row, step}, clip?}` and the wheel on an Euclid row's ring
 `rackStep {change: {row, euclid: {k, n, r}}}`; the host writes `sequenceEdits` (`toggleStep` or `setEuclid`, then
@@ -1856,7 +1867,7 @@ upstream drops leaves the menu.
 | `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
 | `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |
 | `s` | A drum part's `s` or `sound` (`readDrumPart` of `drums.ts`) | The Sequence card of a drum part (the grid with Euclid rings, clip tabs, Expand to the step sequencer); a melody's `s` card, and the firmware panel's place after one that names `fm1:` |
-| `bank` | A drum part's `bank` (`drums.ts`) | The Drum Rack card: the drum machine button and a pad per sound |
+| `bank` | A drum part's `bank` (`drums.ts`) | The Drum Rack card: the drum machine button and a pad per sound of the machine; a pad turns its Sequence row on or off |
 | `_scope` | - | The scope card of `_scope`, `scope`, `tscope`; the Output card of a Rack without one |
 
 The model's file declares a `RackComponentSpec` (`types.ts`): `method`, and its `cards`, each with a `kind` (the card's

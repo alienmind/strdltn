@@ -5,6 +5,7 @@ import type { CatalogItem } from './catalog.ts';
 import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
 import { readClipSource } from './clip.ts';
 import { readMelody } from './pianoroll.ts';
+import { GM_DRUM_DEFAULT, GM_DRUMS } from './gmDrums.ts';
 import { readDrums, ringOf } from './steps.ts';
 
 export interface DrumGeneratorRow {
@@ -61,6 +62,23 @@ export function bankEdits(code: string, chain: number, bank: string): Edits {
 	const argument = call.arguments[0];
 	if (argument?.type !== 'Literal' || typeof argument.value !== 'string') return { refused: 'The .bank() of this part is not a plain name' };
 	return { edits: [{ from: argument.start, to: argument.end, insert: quoted }] };
+}
+
+/**
+ * Every sound of drum machine `bank` in the sound list, or with no bank the plain drum sounds (`bd`, `sd`, `hh`): the
+ * pads of the Drum Rack. In General MIDI order, kick first; a sound with no GM note after them, by name.
+ */
+export function drumKit(items: readonly CatalogItem[], bank: string | undefined): string[] {
+	const kit = new Set<string>();
+	// The sound list names a bank in lower case (`rolandtr909_bd`); Strudel finds it in any case.
+	const wanted = bank?.toLowerCase();
+	for (const item of items) {
+		if (item.kind !== 'sound') continue;
+		const label = item.label.toLowerCase();
+		if (wanted ? item.bank?.toLowerCase() === wanted : !item.bank && label in GM_DRUMS) kit.add(label);
+	}
+	const note = (sound: string) => GM_DRUMS[sound] ?? GM_DRUM_DEFAULT;
+	return [...kit].sort((a, b) => note(a) - note(b) || a.localeCompare(b));
 }
 
 /** The drum machines of the sound list that have every one of `sounds` (`bd`, `hh`), in name order. */

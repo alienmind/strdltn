@@ -67,3 +67,19 @@ test('a component card lists the calls it stands for, in code order; the envelop
 	// A generic card has no list: its title is the function.
 	assert.equal(readRack('$a: s("bd").crush(4)\n', 0)!.cards.find((c) => c.kind === 'crush')!.resolves, undefined);
 });
+
+test('a pad adds its row through // @drums, before any hit, and takes it out with its hits', () => {
+	const code = '$beat: s("bd*4").bank("RolandTR909")\n';
+	const added = apply(code, sequenceEdits(code, 0, undefined, { pad: 'sd' }));
+	assert.equal(added, '// @drums bd sd\n$beat: s("bd*4").bank("RolandTR909")\n');
+	const rows = part(added)!.sequence.rows;
+	assert.deepEqual(rows.map((r) => [r.sound, r.hits.filter((h) => h > 0).length]), [['bd', 4], ['sd', 0]]);
+	// A click on the empty row's cell writes the string; the row index is the one the page shows.
+	const hit = apply(added, sequenceEdits(added, 0, undefined, { row: 1, step: 4 }));
+	assert.match(hit, /s\("bd\*4, ~ sd ~ ~"\)/);
+	// The pad again: the row and its hits go, and the list keeps the rest.
+	const removed = apply(hit, sequenceEdits(hit, 0, undefined, { pad: 'sd' }));
+	assert.equal(removed, '// @drums bd\n$beat: s("bd*4").bank("RolandTR909")\n');
+	// The last row: the list goes too.
+	assert.equal(apply(removed, sequenceEdits(removed, 0, undefined, { pad: 'bd' })), '$beat: s("~").bank("RolandTR909")\n');
+});

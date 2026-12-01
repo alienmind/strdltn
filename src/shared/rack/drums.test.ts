@@ -68,6 +68,19 @@ test('a component card lists the calls it stands for, in code order; the envelop
 	assert.equal(readRack('$a: s("bd").crush(4)\n', 0)!.cards.find((c) => c.kind === 'crush')!.resolves, undefined);
 });
 
+test('a row whose last hit is clicked off stays in the grid through // @drums', () => {
+	const code = '$beat: s("bd*4, ~ sd").bank("RolandTR909")\n';
+	const off = apply(code, sequenceEdits(code, 0, undefined, { row: 1, step: 8 }));
+	assert.equal(off, '// @drums sd\n$beat: s("bd*4").bank("RolandTR909")\n');
+	assert.deepEqual(part(off)!.sequence.rows.map((r) => [r.sound, r.hits.filter((h) => h > 0).length]), [['bd', 4], ['sd', 0]]);
+	// Its first hit again: the row is in the string and the list goes.
+	const on = apply(off, sequenceEdits(off, 0, undefined, { row: 1, step: 8 }));
+	assert.doesNotMatch(on, /@drums/);
+	assert.deepEqual(part(on)!.sequence.rows.map((r) => [r.sound, r.hits.filter((h) => h > 0).length]), [['bd', 4], ['sd', 1]]);
+	// A click that empties no row leaves the code without a list.
+	assert.doesNotMatch(apply(code, sequenceEdits(code, 0, undefined, { row: 0, step: 0 })), /@drums/);
+});
+
 test('a pad adds its row through // @drums, before any hit, and takes it out with its hits', () => {
 	const code = '$beat: s("bd*4").bank("RolandTR909")\n';
 	const added = apply(code, sequenceEdits(code, 0, undefined, { pad: 'sd' }));

@@ -1572,8 +1572,10 @@ The Devices view is a tab of the bottom panel beside the Mixer (`strdltn.devices
 them. A panel has the firmware's own display, six soft keys F1 to F6 under it, and the parameters the firmware
 declared (`vibe_wasm_param_info`) as sliders beside it. Built on 2026-11-21 on `feat/devices`.
 
-A panel sits inside the Rack of the part that plays it (below) while that Rack is shown, else in the row after the
-Racks. The firmware runs in the AudioWorklet of the engine that plays the song; the view is another webview. So:
+A panel sits inside the Rack of the part that plays it (below), in line with the part's other devices. A panel whose
+part is not selected is not shown: a row of other parts' panels beside the Racks lined up with nothing (the maintainer,
+2026-12-01). The node waits out of the page and comes back without a rebuild when its part is selected. Only when no Rack
+is shown at all do the panels stand in the row, so Devices is not empty while a firmware plays. The firmware runs in the AudioWorklet of the engine that plays the song; the view is another webview. So:
 
 | From | To | Message | What |
 |---|---|---|---|
@@ -1617,7 +1619,7 @@ body, the soft keys stand in a 2 x 3 column beside it, and the knobs run in one 
 group pills are left to the panel in the row, maximized or in a tab. The page's state report says `where: "rack: ..."`
 for a panel inside a Rack. Checked on 2026-11-30 with a muted probe of `11-fm1-synths.strudel`: OBERVAVE inside the
 Rack of `acid` after its `s` card, a knob dragged, F1 clicked and the fold kept the frames right (stopped while
-folded); with `kick` selected the panel was back in the row at full size.
+folded); with `kick` selected the panel was back in the row at full size (since 2026-12-01 it is not shown then).
 
 **Hardware bezel, rotary arc knobs, and parameter search (`UX-6` UI).** The 480x320 display sits inside a recessed
 dark hardware bezel (`.bezel`) with tactile aligned F1-F6 soft keys underneath and an activity LED in the panel

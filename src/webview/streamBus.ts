@@ -82,22 +82,30 @@ export interface StreamBus {
 	dispose(): void;
 }
 
+/** A filter that lets everything through until the stream asks for one. */
+function neutralFilter(ac: BaseAudioContext, type: BiquadFilterType, frequency: number): BiquadFilterNode {
+	const filter = ac.createBiquadFilter();
+	filter.type = type;
+	filter.frequency.value = frequency;
+	filter.Q.value = NEUTRAL_Q;
+	return filter;
+}
+
+/** A send to the orbit's reverb or delay, closed until the stream opens it. */
+function closedSend(ac: BaseAudioContext): GainNode {
+	const send = ac.createGain();
+	send.gain.value = 0;
+	return send;
+}
+
 export function createStreamBus(ac: BaseAudioContext, orbit: OrbitLike): StreamBus {
 	const input = ac.createGain();
-	const hpf = ac.createBiquadFilter();
-	hpf.type = 'highpass';
-	hpf.frequency.value = NEUTRAL_HPF;
-	hpf.Q.value = NEUTRAL_Q;
-	const lpf = ac.createBiquadFilter();
-	lpf.type = 'lowpass';
-	lpf.frequency.value = NEUTRAL_LPF;
-	lpf.Q.value = NEUTRAL_Q;
+	const hpf = neutralFilter(ac, 'highpass', NEUTRAL_HPF);
+	const lpf = neutralFilter(ac, 'lowpass', NEUTRAL_LPF);
 	const pan = ac.createStereoPanner();
 	const gain = ac.createGain();
-	const roomSend = ac.createGain();
-	roomSend.gain.value = 0;
-	const delaySend = ac.createGain();
-	delaySend.gain.value = 0;
+	const roomSend = closedSend(ac);
+	const delaySend = closedSend(ac);
 	input.connect(hpf).connect(lpf).connect(pan).connect(gain).connect(orbit.summingNode);
 	gain.connect(roomSend);
 	gain.connect(delaySend);

@@ -16,6 +16,7 @@ import { showMenu } from '../ui/menu.ts';
 import { post, vscode } from './dom.ts';
 import { MASTER, masterStrip } from './master.ts';
 import { listenForMidiMap } from './midiMap.ts';
+import { Meters } from './meters.ts';
 import { MacroBar, openLfo } from './perform.ts';
 import { StripButtons } from './stripButtons.ts';
 
@@ -52,6 +53,7 @@ const postTitle = () =>
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
+const meters = new Meters(strips, (label) => chainOf(label));
 const setMidiMap = listenForMidiMap(strips);
 const stripButtons = new StripButtons();
 // The Macro bar under the toolbar: 8 macro knobs, 8 snapshot slots and Morph.
@@ -272,7 +274,7 @@ function draw(): void {
 	// The empty label rows under a meter are there to line it up with the sliders of an unfolded strip.
 	// With every strip folded nothing needs lining up, and the rows only took height from the meters.
 	strips.classList.toggle('any-open', !!model?.chains.some((chain) => unfolded.has(chain.name)) || unfolded.has(MASTER));
-	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold, fader, addMeter }));
+	strips.appendChild(masterStrip(model, { unfolded, limiter, toggleFold, fader, addMeter: (box, key) => meters.add(box, key) }));
 	if (!model) {
 		strips.appendChild(el('div', 'empty', song ? '' : 'Open a .strudel file to see its chains here.'));
 		cables.set([]);
@@ -329,7 +331,7 @@ function chainOf(label: string): number {
 /** Each chain's level joins its history, pulses its activity LED and duck cables, and redraws its scope. */
 function drawScopes(frames: ScopeFrame[]): void {
 	if (!model) return;
-	feedMeters(frames);
+	meters.feed(frames);
 	for (const frame of frames) {
 		if (frame.chain === '@master') continue;
 		const history = histories.get(frame.chain) ?? [];
@@ -395,8 +397,7 @@ function drawWave(canvas: HTMLCanvasElement, history: number[]): void {
 
 function clearScopes(): void {
 	histories.clear();
-	for (const state of meterStates.values()) state.left = state.right = -Infinity;
-	drawMeters();
+	meters.silence();
 	strips.querySelectorAll<HTMLElement>('.activity-led').forEach((led) => {
 		led.classList.remove('lit');
 		led.style.opacity = '';
@@ -592,7 +593,23 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 	const strip = el('section', `strip${open ? ' open' : ''}${chain.muted ? ' muted' : ''}${chain.solo ? ' solo' : ''}`);
 	strip.dataset.chain = String(index);
 	if (chain.color) strip.style.setProperty('--track-color', chain.color);
+	stripHead(strip, chain, index, open, sliders);
+	const body = strip.appendChild(el('div', 'body'));
+	stripFaders(body, m, chain, index, open ? sliders : chain.gain !== undefined ? [chain.gain] : []);
+	// The LFOs of the part: a chip each, to change or remove it.
+	stripLfos(strip, chain, index);
+	strip.appendChild(stripButtons.row(chain, index));
+	// The chain's scope under its faders. With `._scope()` in the chain it is green and moves
+	// while the song plays; without, a gray flat line, and a click adds the `._scope()`, as
+	// G does for the gain. A click on a green one takes it out again.
+	stripScope(strip, m, chain, index);
+	const foot = strip.appendChild(el('footer'));
+	const socket = stripJack(foot, m, chain, index, isDucked);
+	return { strip, out: socket, input: socket };
+}
 
+/** The color bar, the fold button, the activity LED and the name of a strip. */
+function stripHead(strip: HTMLElement, chain: MixerChain, index: number, open: boolean, sliders: number[]): void {
 	const colorBar = strip.appendChild(el('button', 'color-bar'));
 	colorBar.title = `Track color: ${chain.colorName ?? chain.color ?? 'auto'}${chain.colorExplicit ? '' : ' (auto)'}. Click to change`;
 	colorBar.addEventListener('click', (event) => {
@@ -619,10 +636,11 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 		? 'The whole song: it has no labels, so its last expression is what plays. Click to show it in the code'
 		: `${chain.label}:  -  click to show it in the code${chain.nameRule !== 'label' ? `\n(named from: ${chain.nameRule})` : ''}`;
 	name.addEventListener('click', () => post({ type: 'reveal', chain: index }));
+}
 
-	const body = strip.appendChild(el('div', 'body'));
+/** The faders a strip shows: the gain on the chain's meter, and every other slider when it is unfolded. */
+function stripFaders(body: HTMLElement, m: MixerModel, chain: MixerChain, index: number, shown: number[]): void {
 	const faders = body.appendChild(el('div', 'faders'));
-	const shown = open ? sliders : chain.gain !== undefined ? [chain.gain] : [];
 	const toggleGain = () => post({ type: 'toggle', chain: index, button: 'gain' });
 	for (const i of shown) {
 		const isGain = i === chain.gain;
@@ -631,21 +649,22 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 		if (isGain) {
 			// Blank rows, but a shared gain still says so: two strips on one gain move together.
 			box.querySelectorAll(box.classList.contains('shared') ? '.label, .value' : '.label, .detail, .value').forEach((node) => node.classList.add('blank'));
-			addMeter(box, String(index));
+			meters.add(box, String(index));
 			clickToToggle(box.querySelector('input')!, toggleGain, 'Drag to set the gain. Click the triangle to take the gain fader out of the code');
 		}
 	}
 	// No gain fader: the meter still shows the chain, and a dim triangle at the bottom puts one in the code.
 	if (chain.gain === undefined) {
 		const box = faders.insertBefore(el('div', 'fader off'), faders.firstChild);
-		addMeter(box, String(index));
+		meters.add(box, String(index));
 		const off = box.querySelector('.meter-well')!.appendChild(el('button', 'off-thumb'));
 		off.title = 'No gain fader. Click to put one in the code';
 		off.addEventListener('click', toggleGain);
 		blankRows(box);
 	}
+}
 
-	// The LFOs of the part: a chip each, to change or remove it.
+function stripLfos(strip: HTMLElement, chain: MixerChain, index: number): void {
 	const own = lfos.filter((lfo) => lfo.chain === index);
 	if (own.length) {
 		const row = strip.appendChild(el('div', 'lfos'));
@@ -658,12 +677,9 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 			});
 		}
 	}
+}
 
-	strip.appendChild(stripButtons.row(chain, index));
-
-	// The chain's scope under its faders. With `._scope()` in the chain it is green and moves
-	// while the song plays; without, a gray flat line, and a click adds the `._scope()`, as
-	// G does for the gain. A click on a green one takes it out again.
+function stripScope(strip: HTMLElement, m: MixerModel, chain: MixerChain, index: number): void {
 	const scopeBox = strip.appendChild(el('div', 'scope-box'));
 	const scope = scopeBox.appendChild(el('canvas', `scope${chain.scope ? '' : ' off'}`));
 	// The gain's value, over the scope. A fader move updates it, as it updates every output of its slider.
@@ -677,7 +693,10 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 	scope.title = chain.scope ? 'Scope of the chain (._scope()). Click to take it out of the code' : 'No scope. Click to add ._scope() to the chain';
 	scope.addEventListener('click', () => post({ type: 'toggle', chain: index, button: 'scope' }));
 	requestAnimationFrame(() => drawWave(scope, []));
-	const foot = strip.appendChild(el('footer'));
+}
+
+/** The strip's jack: its duck cables start here, the cables that duck it end here. */
+function stripJack(foot: HTMLElement, m: MixerModel, chain: MixerChain, index: number, isDucked: boolean): Element {
 	// The orbit is said in the jack's tooltip, with what the jack does.
 	const orbitText = chain.orbit === undefined ? 'Orbit: not a number we can read here' : `Orbit ${chain.orbit}: room and delay are shared per orbit`;
 	// One jack per strip: the cables this chain sends (its duck)
@@ -697,12 +716,10 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
 		if (incoming && !pointer.altKey) startDrag(pointer, incoming.from, { orbit: incoming.orbit, to: index });
 		else startDrag(pointer, index);
 	});
-	const out: Element = socket;
-	const input: Element = socket;
 	const empty = m.ducks.filter((d) => d.from === index && d.to === undefined).map((d) => `orbit ${d.orbit} (empty)`);
 	if (chain.duckUnknown) empty.push('orbits not readable');
 	if (empty.length) foot.appendChild(el('div', 'note', empty.join(', ')));
-	return { strip, out, input };
+	return socket;
 }
 
 /**
@@ -717,6 +734,31 @@ function chainStrip(m: MixerModel, chain: MixerChain, index: number, isDucked: b
  * ("shared with oh"), and one that nothing uses is dimmed: without that, both look
  * like bugs.
  */
+function faderInput(slider: MixerSlider): HTMLInputElement {
+	const input = el('input');
+	input.type = 'range';
+	input.min = String(slider.min);
+	input.max = String(slider.max);
+	input.step = String(slider.step ?? (slider.max - slider.min) / 1000);
+	input.value = String(slider.value);
+	input.dataset.slider = String(slider.index);
+	return input;
+}
+
+/**
+ * MIDI learn for a slider, as the knob button left of its line in the code. The host
+ * puts `.knob(cc)` on the slider call wherever it is written, a constant included.
+ */
+function knobButton(slider: MixerSlider): HTMLElement {
+	const knob = el('button', `knob${slider.from === learningFrom ? ' learning' : slider.knob === undefined ? '' : ' on'}`);
+	knob.dataset.from = String(slider.from);
+	knob.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8.5" r="5.5" fill="var(--knob-fill)" stroke="currentColor" stroke-width="1.5"/><path d="M8 8.5 5 5" stroke="var(--knob-mark)" stroke-width="1.5" stroke-linecap="round"/></svg>';
+	if (slider.knob !== undefined) knob.appendChild(el('span', 'cc', String(slider.knob)));
+	knob.title = slider.knob === undefined ? 'Click, then turn a knob on your MIDI controller: it moves this fader' : `Knob on CC ${slider.knob}. Click to take it off`;
+	knob.addEventListener('click', () => post({ type: 'knob', index: slider.index, toggle: true }));
+	return knob;
+}
+
 /** Updates the custom recessed sub-control fader fill bar and cap thumb position. */
 function updateSubFaderVisual(input: HTMLInputElement, slider: MixerSlider, value: number): void {
 	const well = input.closest('.sub-well');
@@ -747,13 +789,7 @@ function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElemen
 	const others = (slider.chains ?? []).filter((c) => c !== chain).map((c) => model?.chains[c]?.name).filter(Boolean);
 	const box = el('div', `fader${slider.unused ? ' unused' : ''}${others.length ? ' shared' : ''}`);
 	box.appendChild(el('span', 'top'));
-	const input = el('input');
-	input.type = 'range';
-	input.min = String(slider.min);
-	input.max = String(slider.max);
-	input.step = String(slider.step ?? (slider.max - slider.min) / 1000);
-	input.value = String(slider.value);
-	input.dataset.slider = String(slider.index);
+	const input = faderInput(slider);
 	if (metered) {
 		box.appendChild(input);
 	} else {
@@ -772,14 +808,7 @@ function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElemen
 	else if (others.length) box.title += `\nThe same slider as on ${others.join(', ')}: they move together, and a knob maps both. Give each its own slider to set them apart.`;
 	const output = box.appendChild(el('output', 'value', String(slider.value)));
 	output.dataset.slider = String(slider.index);
-	// MIDI learn for this slider, as the knob button left of its line in the code. The host
-	// puts `.knob(cc)` on the slider call wherever it is written, a constant included.
-	const knob = box.appendChild(el('button', `knob${slider.from === learningFrom ? ' learning' : slider.knob === undefined ? '' : ' on'}`));
-	knob.dataset.from = String(slider.from);
-	knob.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8.5" r="5.5" fill="var(--knob-fill)" stroke="currentColor" stroke-width="1.5"/><path d="M8 8.5 5 5" stroke="var(--knob-mark)" stroke-width="1.5" stroke-linecap="round"/></svg>';
-	if (slider.knob !== undefined) knob.appendChild(el('span', 'cc', String(slider.knob)));
-	knob.title = slider.knob === undefined ? 'Click, then turn a knob on your MIDI controller: it moves this fader' : `Knob on CC ${slider.knob}. Click to take it off`;
-	knob.addEventListener('click', () => post({ type: 'knob', index: slider.index, toggle: true }));
+	box.appendChild(knobButton(slider));
 	// Right-click: Modulate (LFO)... The drawer writes the LFO in place of the slider, where this part uses it.
 	box.addEventListener('contextmenu', (event) => {
 		event.preventDefault();
@@ -874,107 +903,10 @@ function jackSymbols(): string {
 </defs></svg>`;
 }
 
-// ---- level meters -----------------------------------------------------------------------
-//
-// As Live's: two bars, left and right, on a scale from 0 down to 60 dB, behind the gain fader, and above them the
-// highest peak so far ("-Inf" before any sound, orange above 0 dB, where it clips at the speakers). A click on it
-// starts the peak again. The engine sends each chain's peak of the last 50 ms in dBFS with the levels
-// (`ScopeFrame.peak`, see "Level meters" in doc/ARCHITECTURE.md); `@master` is the whole mix.
-
-const METER_FLOOR = -60;
-/** Space above 0 dB and below -60 dB in the well, in CSS pixels: where the fader's thumb can still reach. */
-const METER_PAD = 7;
-/** The width of the fader's lane at the left of the meter, in CSS pixels. Matches `.meter-well input` in mixer.css. */
-const METER_LANE = 13;
-/** How fast a bar falls when the sound stops, in dB a second, about as Live's. */
-const METER_FALL = 24;
-/**
- * How long the peak number holds its highest value before it follows the level down. Live's holds until a click, but
- * after a gain fader is pulled down a held number reads as a meter that does not follow. A clip
- * (above 0 dB) still stays orange until a click, so it is not missed.
- */
-const PEAK_HOLD_MS = 3000;
-const meterStates = new Map<
-	string,
-	{ left: number; right: number; holdL: number; holdR: number; holdLAt: number; holdRAt: number; hold: number; holdAt: number; clipped: boolean; at: number }
->();
-
-function meterState(key: string) {
-	let state = meterStates.get(key);
-	if (!state)
-		meterStates.set(
-			key,
-			(state = { left: -Infinity, right: -Infinity, holdL: -Infinity, holdR: -Infinity, holdLAt: 0, holdRAt: 0, hold: -Infinity, holdAt: 0, clipped: false, at: 0 }),
-		);
-	return state;
-}
-
-function feedMeters(frames: ScopeFrame[]): void {
-	const now = performance.now();
-	for (const frame of frames) {
-		if (!frame.peak) continue;
-		const key = frame.chain === '@master' ? 'master' : String(chainOf(frame.chain));
-		if (key === '-1') continue;
-		const state = meterState(key);
-		const fall = state.at ? (METER_FALL * (now - state.at)) / 1000 : Infinity;
-		const [l, r] = frame.peak.map((v) => (v === null ? -Infinity : v));
-		state.left = Math.max(l, state.left - fall);
-		state.right = Math.max(r, state.right - fall);
-		if (l >= state.holdL || now - state.holdLAt > PEAK_HOLD_MS) {
-			state.holdL = l;
-			state.holdLAt = now;
-		}
-		if (r >= state.holdR || now - state.holdRAt > PEAK_HOLD_MS) {
-			state.holdR = r;
-			state.holdRAt = now;
-		}
-		const peak = Math.max(l, r);
-		if (peak >= state.hold || now - state.holdAt > PEAK_HOLD_MS) {
-			state.hold = peak;
-			state.holdAt = now;
-		}
-		if (peak > 0) state.clipped = true;
-		state.at = now;
-	}
-	drawMeters();
-}
-
-/** Turns a fader box into a metered one: the meter in a well behind the fader, the peak above. */
-function addMeter(box: HTMLElement, key: string): void {
-	box.classList.add('metered');
-	const input = box.querySelector('input');
-	const well = el('div', 'meter-well');
-	const canvas = well.appendChild(el('canvas', 'meter'));
-	canvas.dataset.meter = key;
-	well.appendChild(meterScale());
-	meterResize.observe(well);
-	if (input) {
-		input.replaceWith(well);
-		well.appendChild(input);
-	} else box.appendChild(well);
-	const top = box.querySelector(':scope > .top');
-	if (top) top.replaceWith(peakHold(key));
-	else box.insertBefore(peakHold(key), well);
-	requestAnimationFrame(drawMeters);
-}
-
 /** The rows under the track of a fader that has no slider (a meter alone), so it lines up with the others. */
 function blankRows(box: HTMLElement): void {
 	for (const name of ['label', 'detail', 'value']) box.appendChild(el('span', `${name} blank`));
 	box.appendChild(el('span', 'knob blank'));
-}
-
-function peakHold(key: string): HTMLElement {
-	const hold = el('button', 'peakhold', '-Inf');
-	hold.dataset.meter = key;
-	hold.title = 'Peak: the highest level of the last 3 seconds, in dB below full scale. Orange: it went above 0 and clipped. Click to clear';
-	hold.addEventListener('click', () => {
-		const state = meterState(key);
-		state.hold = state.holdL = state.holdR = -Infinity;
-		state.clipped = false;
-		drawMeters();
-	});
-	return hold;
 }
 
 function toggleFold(): void {
@@ -983,95 +915,6 @@ function toggleFold(): void {
 	keep();
 	draw();
 }
-
-function drawMeters(): void {
-	for (const canvas of strips.querySelectorAll<HTMLCanvasElement>('canvas.meter')) drawMeter(canvas, meterState(canvas.dataset.meter!));
-	for (const hold of strips.querySelectorAll<HTMLElement>('.peakhold')) {
-		const state = meterState(hold.dataset.meter!);
-		hold.textContent = Number.isFinite(state.hold) ? state.hold.toFixed(2) : '-Inf';
-		hold.classList.toggle('over', state.clipped);
-	}
-}
-
-function drawMeter(
-	canvas: HTMLCanvasElement,
-	state: { left: number; right: number; holdL: number; holdR: number; clipped: boolean },
-): void {
-	if (!canvas.isConnected) return;
-	const dpr = devicePixelRatio;
-	const width = (canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr)));
-	const height = (canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr)));
-	const g = canvas.getContext('2d')!;
-	g.clearRect(0, 0, width, height);
-	const style = getComputedStyle(canvas);
-	const isMaster = canvas.dataset.meter === 'master';
-	const pad = METER_PAD * dpr;
-	const clipCap = 3 * dpr;
-	const top = pad + clipCap + dpr;
-	const bottom = height - pad;
-	const y = (db: number) => top + (Math.min(0, Math.max(METER_FLOOR, db)) / METER_FLOOR) * (bottom - top);
-	const bar = (isMaster ? 7 : 5) * dpr;
-	const gap = Math.max(1, Math.round(dpr));
-	const x0 = METER_LANE * dpr;
-	const gradient = g.createLinearGradient(0, bottom, 0, top);
-	gradient.addColorStop(0, '#3fb950');
-	gradient.addColorStop(0.74, '#3fb950');
-	gradient.addColorStop(0.89, '#e5a00d');
-	gradient.addColorStop(1, '#f14c4c');
-	const channels: [number, number][] = [
-		[state.left, state.holdL],
-		[state.right, state.holdR],
-	];
-	channels.forEach(([db, holdDb], i) => {
-		const x = x0 + i * (bar + gap);
-		// Recessed clip LED cap at top of each stereo bar.
-		g.fillStyle = state.clipped ? '#f14c4c' : 'rgba(0, 0, 0, .55)';
-		g.fillRect(x, pad, bar, clipCap);
-		// Recessed meter well.
-		g.fillStyle = 'rgba(0, 0, 0, .48)';
-		g.fillRect(x, top, bar, bottom - top);
-		if (db > METER_FLOOR) {
-			const levelY = y(db);
-			g.fillStyle = db > 0 ? '#f14c4c' : gradient;
-			g.fillRect(x, levelY, bar, bottom - levelY);
-		}
-		// Subtle 1px segmented LED gaps across the active bar.
-		g.fillStyle = 'rgba(0, 0, 0, .38)';
-		const segStep = Math.max(3, Math.round(4 * dpr));
-		for (let sy = bottom - segStep; sy > top; sy -= segStep) {
-			g.fillRect(x, Math.round(sy), bar, Math.max(1, Math.round(dpr)));
-		}
-		// Crisp 2px floating peak-hold tick inside each channel bar.
-		if (holdDb > METER_FLOOR) {
-			const hy = Math.max(top, Math.round(y(holdDb)));
-			g.fillStyle = holdDb > 0 ? '#f14c4c' : holdDb > -6 ? '#e5a00d' : '#b7f5be';
-			g.fillRect(x, hy, bar, Math.max(2, Math.round(2 * dpr)));
-		}
-	});
-	// -6 dB and 0 dB guide hairlines across both bars.
-	const totalBarsW = 2 * bar + gap;
-	g.fillStyle = 'rgba(255, 255, 255, .28)';
-	g.fillRect(x0, Math.round(y(0)), totalBarsW, Math.max(1, Math.round(dpr)));
-	g.fillStyle = 'rgba(229, 160, 13, .35)';
-	g.fillRect(x0, Math.round(y(-6)), totalBarsW, Math.max(1, Math.round(dpr)));
-
-	g.fillStyle = style.color;
-	const xs = x0 + totalBarsW + 2 * dpr;
-	for (let db = 0; db >= METER_FLOOR; db -= 12) g.fillRect(xs, Math.round(y(db)), 3 * dpr, dpr);
-}
-
-/** The numbers of the meter's scale as text, at the heights of the ticks drawMeter draws. */
-function meterScale(): HTMLElement {
-	const scale = el('div', 'meter-scale');
-	for (let db = 0; db >= METER_FLOOR; db -= 12) {
-		const label = scale.appendChild(el('span', '', String(-db)));
-		label.style.top = `calc(${METER_PAD}px + (100% - ${2 * METER_PAD}px) * ${db / METER_FLOOR})`;
-	}
-	return scale;
-}
-
-/** A meter whose well changes size (the panel grows, a strip unfolds) is drawn again at once. */
-const meterResize = new ResizeObserver(() => drawMeters());
 
 /**
  * A click on the fader's triangle, without moving it, calls `toggle`; a drag still moves the fader. A click elsewhere in
@@ -1119,7 +962,7 @@ function drawGhost(from: number): void {
 	}
 }
 
-// Last, after every constant of this file exists: the first draw reaches them (meterResize). Called from the top, it
+// Last, after every constant of this file exists: the first draw reaches them (the meters). Called from the top, it
 // threw and the page drew no strip at all.
 post({ type: 'ready' });
 draw();

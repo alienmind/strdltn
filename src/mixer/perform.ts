@@ -326,29 +326,49 @@ export function openLfo(target: LfoTarget, at: { left: number; bottom: number; t
 		return button;
 	});
 	const fields = pop.appendChild(el('div', 'lfo-fields'));
-	const field = (label: string, value: number, title: string, set: (n: number) => void, min?: number) => {
-		const wrap = fields.appendChild(el('label', 'lfo-field'));
-		wrap.appendChild(el('span', '', label));
-		const input = wrap.appendChild(el('input', 'num'));
-		input.type = 'number';
-		input.step = 'any';
-		if (min !== undefined) input.min = String(min);
-		input.value = String(value);
-		wrap.title = title;
-		input.addEventListener('input', () => {
-			const n = Number(input.value);
-			if (Number.isFinite(n) && (min === undefined || n >= min)) {
-				set(n);
-				update();
-			}
-		});
-		return input;
-	};
+	const field = (label: string, value: number, title: string, set: (n: number) => void, min?: number) => lfoField(fields, { label, value, title, min }, (n) => {
+		set(n);
+		update();
+	});
 	field('Rate', lfo.period, 'Cycles for one turn of the wave: 4 is .slow(4), 0.25 is .fast(4)', (n) => n > 0 && (lfo.period = n), 0.0625);
 	field('Min', lfo.min, 'The lowest value', (n) => (lfo.min = n));
 	field('Max', lfo.max, 'The highest value', (n) => (lfo.max = n));
 	const canvas = pop.appendChild(el('canvas', 'lfo-preview'));
 	const code = pop.appendChild(el('code', 'lfo-code'));
+	lfoActions(pop, target, lfo);
+	function update(): void {
+		shapeButtons.forEach((button, i) => button.classList.toggle('on', LFO_SHAPES[i] === lfo.shape));
+		code.textContent = lfoExpression(lfo);
+	}
+	function frame(): void {
+		if (!drawer) return;
+		drawPreview(canvas, lfo, clock());
+		drawerFrame = requestAnimationFrame(frame);
+	}
+	update();
+	placeUnder(pop, at);
+	frame();
+}
+
+/** A number field of the LFO drawer. `changed` gets each valid number as it is typed. */
+function lfoField(fields: HTMLElement, f: { label: string; value: number; title: string; min?: number }, changed: (n: number) => void): HTMLInputElement {
+	const wrap = fields.appendChild(el('label', 'lfo-field'));
+	wrap.appendChild(el('span', '', f.label));
+	const input = wrap.appendChild(el('input', 'num'));
+	input.type = 'number';
+	input.step = 'any';
+	if (f.min !== undefined) input.min = String(f.min);
+	input.value = String(f.value);
+	wrap.title = f.title;
+	input.addEventListener('input', () => {
+		const n = Number(input.value);
+		if (Number.isFinite(n) && (f.min === undefined || n >= f.min)) changed(n);
+	});
+	return input;
+}
+
+/** Remove (for an LFO of the song), Cancel and Apply. */
+function lfoActions(pop: HTMLElement, target: LfoTarget, lfo: Lfo): void {
 	const actions = pop.appendChild(el('div', 'pop-actions'));
 	if (target.existing !== undefined) {
 		const remove = actions.appendChild(el('button', 'tool', 'Remove LFO'));
@@ -367,18 +387,6 @@ export function openLfo(target: LfoTarget, at: { left: number; bottom: number; t
 		else if (target.slider !== undefined) post({ type: 'lfo', slider: target.slider, chain: target.chain, lfo: { ...lfo } });
 		closeLfo();
 	});
-	function update(): void {
-		shapeButtons.forEach((button, i) => button.classList.toggle('on', LFO_SHAPES[i] === lfo.shape));
-		code.textContent = lfoExpression(lfo);
-	}
-	function frame(): void {
-		if (!drawer) return;
-		drawPreview(canvas, lfo, clock());
-		drawerFrame = requestAnimationFrame(frame);
-	}
-	update();
-	placeUnder(pop, at);
-	frame();
 }
 
 /** One turn of the wave (at least one cycle), its range at the left, and where the song is in it. */

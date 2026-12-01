@@ -60,6 +60,11 @@ Still to build for 0.7.0:
    literals of `mixer.css` and `browser.css` by tokens; fix the size warnings of `pnpm lint` (40 today); then
    `noUncheckedIndexedAccess` (599 type errors when last counted).
 
+3. **Integration test, last 3 of 333 checks** (run of 2026-12-01): LAT1 (no MIDI in latency is measured for notes
+   injected by the test into a `.midiin` part; the cause is after the clock sync, not found yet), R10 ("Stop stops the
+   song" passes alone and fails in the full run) and STEPS3 (the ping-pong menu item, the same). Check LAT1 by hand
+   (LA4 of the manual list) before deciding it is a test problem.
+
 ## 0.7.1 - planned
 
 A maintenance release for bug fixing: what the maintainer's test of 0.7.0 finds, and the bugs of the review of

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, unduckEdits } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
-import { type ClockSnapshot, type ControlsState, type FromControls, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
+import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
 import { removeKnobEdits } from '../shared/knob';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
 import type { FromMixer, ToMixer } from '../shared/mixer';
@@ -175,6 +175,7 @@ export class MixerView implements Surface {
 	control(message: Exclude<FromControls, MachineControl>): void {
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
+		if (!isTransportAction(message.action)) return;
 		if (message.action === 'undo' || message.action === 'redo') return void this.stepHistory(message.action);
 		// Stop also with no song here: a Browser preview or a song in another tab may be what plays.
 		if (this.document || message.action === 'stop') this.actions.transport(this.document, message.action);

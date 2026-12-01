@@ -5,7 +5,13 @@ import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
 
 /** `renderMidi`: the whole song to a .mid file next to it. */
-export type TransportAction = 'play' | 'stop' | 'record' | 'render' | 'renderMidi' | 'undo' | 'redo';
+export const TRANSPORT_ACTIONS = ['play', 'stop', 'record', 'render', 'renderMidi', 'undo', 'redo'] as const;
+export type TransportAction = (typeof TRANSPORT_ACTIONS)[number];
+
+/** A page's transport action is checked: the host runs one it has no engine for as the command `strdltn.<action>`. */
+export function isTransportAction(value: unknown): value is TransportAction {
+	return (TRANSPORT_ACTIONS as readonly unknown[]).includes(value);
+}
 
 /** Strudel's tempo when a song sets none: 0.5 cycles a second (cyclist.mjs of @strudel/core 1.2.6), 4 beats a cycle. */
 export const DEFAULT_BPM = 120;

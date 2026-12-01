@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ARRANGED_LENGTH, cycleToBarBeat, parseArrangement, sectionNames, tapTempoBpm } from './controls.ts';
+import { ARRANGED_LENGTH, cycleToBarBeat, isTransportAction, parseArrangement, sectionNames, tapTempoBpm } from './controls.ts';
+
+test('a transport action from a page is one of the known ones, nothing else', () => {
+	for (const action of ['play', 'stop', 'record', 'render', 'renderMidi', 'undo', 'redo']) assert.ok(isTransportAction(action));
+	for (const action of ['openFolder', 'workbench.action.quit', '', undefined, 3]) assert.equal(isTransportAction(action), false);
+});
 
 test('cycleToBarBeat converts cycles to 1-based bar and 4/4 beat', () => {
 	assert.deepEqual(cycleToBarBeat(0), { bar: 1, beat: 1 });

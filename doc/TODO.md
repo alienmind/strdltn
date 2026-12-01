@@ -217,8 +217,8 @@ Background for the items above.
 
 ## Publishing
 
-Decided on 2026-11-29: publish on the VS Code Marketplace, with `https://www.alienmind.eu/strdltn/` (the page built
-from `doc/ABOUT.md`) as the homepage. `package.json` has it as `homepage`, and `bugs` points at the GitHub issues.
+Decided on 2026-11-29: publish on the VS Code Marketplace, with `https://www.alienmind.eu/strdltn/` as the
+homepage. `package.json` has it as `homepage`, and `bugs` points at the GitHub issues.
 The publisher is `alienmind`, so the extension id is `alienmind.strdltn`. What we learned from
 code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-11-29:
 

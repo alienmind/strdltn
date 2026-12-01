@@ -3498,18 +3498,6 @@ the configurations that new Codespace used.
 - `vsce package` stops and asks a question in a terminal when `package.json` has no
   `repository` field. In a Codespace that hangs the container build. Keep the field.
 
-## Public page
-
-`doc/ABOUT.md` is shown at <https://www.alienmind.eu/strdltn/>, the `homepage` of `package.json`. The home page is
-the repo `github.com/alienmind/www.alienmind.eu` (`../www.alienmind.eu` beside this one). Its `projects.txt` lists
-`strdltn`; `scripts/fetch-projects.sh` copies `doc/` and `images/` of each project listed (the sibling folder when
-there is one, else GitHub's `main`) and `scripts/build-docs.ts` turns `doc/ABOUT.md` into `/strdltn/index.html`, with
-the images beside it. The card on the front page is in its `src/App.tsx`, with `public/strdltn.jpg`.
-
-Nothing is committed there for a change here: its workflow deploys every night at 03:30 UTC from each project's
-`main`, and on every push to its own `main`. So a new `doc/ABOUT.md` shows the night after it reaches `main` here,
-or at once with "Run workflow" in that repo's Actions tab.
-
 ## Two copies of the extension
 
 A maintainer's machine has two copies, so that work in progress never changes the
@@ -3836,7 +3824,6 @@ without changing the version, without a tag and without `pnpm promote`.
 4. `pnpm promote`, so the maintainer's own VS Code gets the same build. It warns when
    the checkout is not exactly the tag. Tell the maintainer to run "Developer: Reload
    Window".
-5. When `doc/ABOUT.md` changed, refresh the home page (see "Public page").
 
 The release also carries the user manual as a PDF, `strdltn-manual.pdf`: `ci.yml` runs
 `pnpm manual` (`scripts/manual-pdf.mjs`), which turns `doc/USERMANUAL.md` into one HTML

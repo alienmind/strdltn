@@ -23,7 +23,6 @@ grew beyond a VS Code extension.
 | Where | What |
 |---|---|
 | `github.com/alienmind/strdltn` | This repo |
-| `../www.alienmind.eu` | The maintainer's home page. It shows `doc/ABOUT.md` of this repo at www.alienmind.eu/strdltn/ |
 | `README.md` | What a user gets, with the full feature list |
 | `doc/ARCHITECTURE.md` | How every shipped part works, and every fact we measured about VS Code |
 | `doc/TODO.md` | Concise live pointer list of remaining work, open spikes, and decisions waiting for the maintainer |
@@ -358,6 +357,6 @@ and every fact we measured about the platform. Implementation detail goes here.
 `README.md` is for a user: what the project does and how to use it. No implementation
 detail.
 
-`doc/ABOUT.md` is the public page of the project. The home page builds it into a web
-page, with the images that sit beside it in `doc/`. It is written for somebody who has
-never seen the project. When a release changes what a user can do, update it.
+`doc/ABOUT.md` is the public page of the project, with the images that sit beside it in
+`doc/`. It is written for somebody who has never seen the project. When a release changes
+what a user can do, update it.

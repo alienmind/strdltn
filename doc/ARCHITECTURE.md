@@ -3606,16 +3606,17 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
 - The Mixer's actions are in VS Code's title bar of the view (or of its tab when floated), not in a row of the page:
   every view offers its actions in one place, with VS Code's own icons (the maintainer, 2026-12-01). The page reports
   after each draw which apply (`title` in `src/shared/mixer.ts`); `src/extension/mixerTitle.ts` sets the context keys
-  `strdltn.mixer.canFold`, `.allOpen`, `.canSaveColors`, `.hasKnobs` and runs the commands. Expand all
+  `strdltn.mixer.canFold`, `.allOpen`, `.canSaveColors` and runs the commands. Expand all
   (`$(expand-all)`) unfolds every strip (every chain's inner sliders and the Master's global ones) and Collapse all
   (`$(collapse-all)`, shown once all are open) folds them back to their gain, the same icons as the song tab's Collapse
-  and Expand of parts. The palette writes the missing `// @color` comments. "Reset MIDI Mappings" (shown when a
-  slider has a knob): `removeKnobEdits` takes out every `.knob(cc)` on a slider and the
-  snippet, as one `WorkspaceEdit`, so one Ctrl+Z brings them back. "Show MIDI Mappings": a
-  modal, as Live's MIDI Mappings, with per knob its CC, its line and that line's code
-  (`MixerSlider.line` and `.code`, read by `readChains`) and Remove, the same as a second
-  click on the knob button. "Show MIDI Routing" is there, disabled, for the cables of MIDI
-  instruments (doc/TODO.md, item 1).
+  and Expand of parts. The palette writes the missing `// @color` comments. The MIDI mappings are not here but under MAPPINGS in
+  Music Controls (one place for each machine setting): "strdltn: MIDI mappings of the song" (`strdltn.mappings.show`)
+  opens a popup over the song's Strudel editor, as Live's MIDI Mappings, with per knob its CC, its line and that line's
+  code and Remove; a row names its slider by CC and line, found again in the current text (`mappingFrom`,
+  `src/shared/mappings.ts`), and the rows are posted again after each edit. Without an open Strudel editor it is a
+  quick pick. MAPPINGS' right-click runs "strdltn: Remove every MIDI knob mapping from the song"
+  (`strdltn.mappings.clear`): `removeKnobEdits` takes out every `.knob(cc)` and the snippet in one `WorkspaceEdit`.
+  Both act on the song Music Controls names. Removing the last knob one by one also takes the snippet out.
 - A knob already in the code should work on the stage too, as the fader does: expected,
   not tested.
 

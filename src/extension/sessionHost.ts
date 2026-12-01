@@ -134,7 +134,7 @@ async function audioCameBack(p: Parts, session: Session, kind: 'record' | 'rende
 		const clipped = info.peak !== undefined && info.peak > 1 ? `, clipped: it peaked at ${info.peak.toFixed(2)} of full scale` : '';
 		p.output.appendLine(`${kind}: ${files.map((f) => vscode.workspace.asRelativePath(f)).join(', ')} (${info.seconds.toFixed(1)} s${clipped})`);
 		void p.songs.refresh();
-		const name = files[0].path.split('/').pop();
+		const name = files[0]?.path.split('/').pop();
 		void vscode.window.showInformationMessage(`strdltn: ${kind === 'render' ? 'rendered' : 'recorded'} ${name} and its .mp3 (${info.seconds.toFixed(1)} s${clipped})`, 'Play', 'Reveal').then((choice) => {
 			if (choice === 'Play') void vscode.commands.executeCommand('vscode.open', files[0]);
 			if (choice === 'Reveal') void vscode.commands.executeCommand('revealInExplorer', files[0]);

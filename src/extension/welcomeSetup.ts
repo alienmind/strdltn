@@ -37,7 +37,8 @@ async function findDemoUri(p: Parts): Promise<vscode.Uri | undefined> {
 	const listed = p.songs.all();
 	const exact = listed.find(isDemo);
 	if (exact) return p.songs.uri(exact);
-	if (listed.length) return p.songs.uri(listed[0]);
+	const first = listed[0];
+	if (first) return p.songs.uri(first);
 	const found = await vscode.workspace.findFiles('**/demo.strudel', '**/.strdltn/**', 1);
 	if (found.length) return found[0];
 	const anySong = await vscode.workspace.findFiles('**/*.strudel', '**/.strdltn/**', 1);

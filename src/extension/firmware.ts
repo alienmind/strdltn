@@ -213,7 +213,7 @@ export class FirmwareLibrary implements vscode.Disposable {
 				const folder = vscode.Uri.joinPath(root, hash);
 				// `.complete` is written last and names the address: a folder without it is a download that broke off.
 				const url = await readText(vscode.Uri.joinPath(folder, '.complete')).then(
-					(text) => text.split('\n')[0].trim(),
+					(text) => (text.split('\n')[0] ?? '').trim(),
 					() => '',
 				);
 				const id = firmwareIdFromUrl(url);

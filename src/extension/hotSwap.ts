@@ -170,6 +170,7 @@ export class HotSwap {
 
 	private async put(lock: Lock, index: number): Promise<void> {
 		const item = lock.candidates[index];
+		if (!item) return;
 		if (!(await this.write(lock, swapTexts(lock.token, item)))) return;
 		lock.index = index;
 		lock.steps++;

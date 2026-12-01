@@ -64,7 +64,7 @@ export class ClipRecorder {
 	 * note on or off for every recording that takes this input. Any channel.
 	 */
 	midiIn(port: string, bytes: number[], at: number): void {
-		const kind = bytes[0] & 0xf0;
+		const kind = (bytes[0] ?? 0) & 0xf0;
 		if (kind !== 0x90 && kind !== 0x80) return;
 		const on = kind === 0x90 && (bytes[2] ?? 0) > 0;
 		for (const tab of this.host.tabs()) {

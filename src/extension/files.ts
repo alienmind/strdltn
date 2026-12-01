@@ -155,7 +155,7 @@ function places(): Place[] {
 		return root ? [{ setting, uri: vscode.Uri.joinPath(root, setting) }] : [];
 	});
 	const labels = placeLabels(resolved.map((place) => place.setting));
-	return resolved.map((place, i) => ({ ...place, label: labels[i] }));
+	return resolved.map((place, i) => ({ ...place, label: labels[i] ?? place.setting }));
 }
 
 /** The `.strudel` files under a folder, at most PLACE_DEPTH folders down and PLACE_FILES files. */

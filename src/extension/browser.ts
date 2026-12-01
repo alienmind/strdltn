@@ -474,7 +474,10 @@ export class BrowserView {
 			case 'tags':
 				return this.setTags(message.ids, message.add, message.remove);
 			case 'renameColor':
-				if (message.color >= 1 && message.color <= this.user.colorNames.length) this.user.colorNames[message.color - 1] = message.name.trim() || this.user.colorNames[message.color - 1];
+				{
+					const old = this.user.colorNames[message.color - 1];
+					if (old !== undefined) this.user.colorNames[message.color - 1] = message.name.trim() || old;
+				}
 				return this.saveUser();
 			case 'saveSearch':
 				this.user.searches = [...this.user.searches.filter((s) => s.name !== message.search.name), message.search];

@@ -190,9 +190,10 @@ export class MidiBridge implements vscode.Disposable {
 	/** A waiting learn takes this message: a CC for a knob, a note on (velocity above 0) for a pad. */
 	private captured(port: string, bytes: number[]): void {
 		const capture = this.capture;
-		if (!capture || (capture.port !== undefined && capture.port !== port) || (bytes[0] & 0xf0) !== capture.kind) return;
-		if (capture.kind === 0x90 && !(bytes[2] > 0)) return;
-		capture.finish(bytes[1]);
+		const [status = 0, data1 = 0, data2 = 0] = bytes;
+		if (!capture || (capture.port !== undefined && capture.port !== port) || (status & 0xf0) !== capture.kind) return;
+		if (capture.kind === 0x90 && !(data2 > 0)) return;
+		capture.finish(data1);
 	}
 
 	/** Ends a waiting MIDI learn with 'cancelled': map mode went off, so a knob moved later must not map anything. */

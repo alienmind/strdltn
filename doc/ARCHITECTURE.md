@@ -56,6 +56,11 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/songEdits.ts` | `SongEdits`: insert at the cursor, drop at a place (also the drop provider of VS Code's text editor), mute and solo, the cursor put at an offset |
 | `src/extension/statusBar.ts` | `SongStatus`: the status bar item and the context key `strdltn.showPanels` |
 | `src/extension/soundMemory.ts` | `SoundMemory`: the sound list kept between starts |
+| `src/extension/editorPage.ts` | `editorPageHtml`: the HTML of the Strudel editor's and the stage's page, its Content Security Policy and the styles of the parts the page draws itself (dock, audio unlock overlay, error toast) |
+| `src/extension/browserRows.ts` | What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. `BrowserView.handle` dispatches to it |
+| `src/mixer/meters.ts`, `src/shared/meter.ts` | The Mixer's level meters (`Meters`: wells, peak numbers, the canvas) and the state of one meter (fall, peak hold, clip), pure with `meter.test.ts` |
+| `src/shared/wav.ts` | The take of the recorder into a WAV: blocks joined, peak, scaling, the 16-bit stereo file. `wav.test.ts` holds the cases |
+| `src/shared/rowText.ts` | What a Browser row says: its icon, a variation's label, a saved search's tooltip and whether it is the filter now |
 | `src/extension/*Setup.ts`, `knobCommands.ts`, `cacheCommands.ts`, `watchers.ts` | One setup step each: the Browser, firmware, Mixer, Rack, hot-swap, clips, Arrangement, tutorial and Welcome parts made and wired with their commands; the knob and line commands; the cache commands; the file watchers |
 | `src/extension/session.ts` | Binds one webview to one document. Text sync, sample scan, problems, HTML and CSP. |
 | `src/extension/samples.ts` | Turns the samples folder into the map upstream `samples()` accepts. |
@@ -66,7 +71,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/shared/catalog.ts`, `tags.ts`, `search.ts`, `browser.ts` | The items of the Browser, their tags, the search, the messages. Tests beside them |
 | `src/browser/main.ts` | The page of the Browser. Built as `dist/browser.js` |
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
-| `src/shared/chains.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chains.test.ts` holds the cases |
+| `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
 | `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js` |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
@@ -985,9 +990,12 @@ var(--strdltn-blue) 45%, transparent)`, the same color as the `rgba()` it replac
 
 `pnpm lint` (oxlint, `.oxlintrc.json`) checks the rules of "Code standards" in `CLAUDE.md`: no `any` (except in the
 engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty
-block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-11-30 it gave no
-error and 60 such warnings, all in files written before the rules. `noUncheckedIndexedAccess` would add 599 type
-errors and is off.
+block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-01 it gave no
+error and 12 such warnings, in the pages that keep their state in module variables (`src/browser/main.ts`,
+`src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`, `src/browser/preview.ts`) and in the render loop
+of `src/webview/fm1/worklet.ts`. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
+value the code would produce anyway (`?? 0` for a typed array read inside its length), or read with `must()`
+(`src/shared/must.ts`), which throws with the name of what was missing where the code knows the item is there.
 
 ## Clicks in the Strudel editor
 

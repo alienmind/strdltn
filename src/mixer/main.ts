@@ -833,7 +833,7 @@ function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElemen
 	knob.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8.5" r="5.5" fill="var(--knob-fill)" stroke="currentColor" stroke-width="1.5"/><path d="M8 8.5 5 5" stroke="var(--knob-mark)" stroke-width="1.5" stroke-linecap="round"/></svg>';
 	if (slider.knob !== undefined) knob.appendChild(el('span', 'cc', String(slider.knob)));
 	knob.title = slider.knob === undefined ? 'Click, then turn a knob on your MIDI controller: it moves this fader' : `Knob on CC ${slider.knob}. Click to take it off`;
-	knob.addEventListener('click', () => post({ type: 'knob', index: slider.index }));
+	knob.addEventListener('click', () => post({ type: 'knob', index: slider.index, toggle: true }));
 	// Right-click: Modulate (LFO)... The drawer writes the LFO in place of the slider, where this part uses it.
 	box.addEventListener('contextmenu', (event) => {
 		event.preventDefault();

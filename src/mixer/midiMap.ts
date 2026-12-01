@@ -1,5 +1,6 @@
 // MIDI map mode in the Faders view (MAP in Music Controls): every fader of a slider is outlined, and a click on one
-// learns a knob of the MIDI controller for it, as its knob button does, instead of moving it. Escape ends the mode.
+// learns a knob of the MIDI controller for it instead of moving it. A fader that has a knob gets the new one: only its
+// own knob button takes a knob off. Escape ends the mode.
 import { post } from './dom.ts';
 
 /** Listens on the strips; returns how to turn the mode on or off. */

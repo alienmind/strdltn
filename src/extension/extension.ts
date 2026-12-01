@@ -199,7 +199,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 			return !!session;
 		},
 		evaluate: evaluateIfPlaying,
-		learnKnob: (document, from) => knobs.learn(document, from, true),
+		learnKnob: (document, from, toggle) => knobs.learn(document, from, toggle),
 		transport: (document, action) => {
 			if (action === 'renderMidi') return void midiExport.render(document, {});
 			const session = [...sessions].find((s) => s.document === document && s.ready);

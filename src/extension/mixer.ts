@@ -23,8 +23,8 @@ export interface MixerActions {
 	moveSlider(document: vscode.TextDocument, index: number, from: number | undefined, value: string): boolean;
 	/** Evaluates the song again when it is playing, so a mute or solo is heard at once. */
 	evaluate(document: vscode.TextDocument): void;
-	/** MIDI learn for the slider whose number starts at `from`. */
-	learnKnob(document: vscode.TextDocument, from: number): Promise<void>;
+	/** MIDI learn for the slider whose number starts at `from`; `toggle` takes a knob that is there off instead. */
+	learnKnob(document: vscode.TextDocument, from: number, toggle?: boolean): Promise<void>;
 	/** Plays, stops, records or renders the song, as the buttons of Music Controls ask. */
 	transport(document: vscode.TextDocument, action: Exclude<TransportAction, 'undo' | 'redo'>): void;
 	isPlaying(document: vscode.TextDocument): boolean;
@@ -296,7 +296,7 @@ export class MixerView implements Surface {
 			}
 			case 'knob': {
 				const slider = this.model?.sliders[message.index];
-				if (this.document && slider) void this.actions.learnKnob(this.document, slider.from);
+				if (this.document && slider) void this.actions.learnKnob(this.document, slider.from, message.toggle);
 				return;
 			}
 			case 'toggle':

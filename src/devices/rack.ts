@@ -156,25 +156,27 @@ export class RackPanel {
 			// A firmware panel inside stops or starts drawing with the Rack.
 			this.changed();
 		});
-		for (const component of COMPONENTS) if (component.head) this.head.appendChild(component.head(drawing));
-		this.head.appendChild(this.mapButton());
 		this.head.appendChild(el('span', 'swatch'));
 		this.head.appendChild(el('span', 'rack-tag', 'RACK'));
+		this.head.appendChild(el('span', 'rack-sep', '|'));
 		const name = this.head.appendChild(el('button', 'name rack-part', view.name || view.song.replace(/\.strudel$/, '')));
 		name.title = `${view.label ? `${view.label}: ` : ''}click to show the part in the code. The Rack follows the part clicked in the Faders view or under the cursor.`;
 		name.addEventListener('click', () => this.post({ type: 'rackReveal' }));
+		this.head.appendChild(el('span', 'rack-sep', '|'));
 		this.head.appendChild(el('span', 'where', `${view.song}${view.playing ? '' : ' - stopped: knobs on plain numbers are heard on the next play'}`));
 		this.head.appendChild(el('span', 'gap'));
 		if (view.stale) this.head.appendChild(el('span', 'note', 'code does not parse, showing the last good state'));
 		// Strudel sends a `.midi()` part's notes out and plays no sound for it: its audio effects do nothing.
 		if (view.midi?.out) this.head.appendChild(el('span', 'note', 'sent to MIDI: the audio effects make no sound'));
-		const add = this.head.appendChild(el('button', 'tool rack-add', '+ Add effect'));
-		add.title = 'Append an effect to the part, with its default values';
+		for (const component of COMPONENTS) if (component.head) this.head.appendChild(component.head(drawing));
+		this.head.appendChild(this.mapButton());
+		const add = this.head.appendChild(el('button', 'head-btn rack-add', '+'));
+		add.title = 'Add an effect to the end of the part, with its default values';
 		add.addEventListener('click', () => this.openAdd(add));
 	}
 
 	private mapButton(): HTMLElement {
-		const button = el('button', `tool rack-map${this.mapping ? ' on' : ''}`, 'C');
+		const button = el('button', `head-btn rack-map${this.mapping ? ' on' : ''}`, 'C');
 		button.title = this.mapping ? 'Map mode: click a knob, then move a knob of your MIDI controller. Click C or press Escape to end' : 'Map knobs to a MIDI controller';
 		button.addEventListener('click', () => this.setMapping(!this.mapping));
 		return button;

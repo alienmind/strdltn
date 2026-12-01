@@ -270,8 +270,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Stacked, a Rack is as tall as its cards; the column scrolls. */
 .racks > .panel.rack { flex: none; }
 .racks > .panel.rack .rack-body { flex: none; }
-/* Folded, a Rack is a slice at the left of the column, so the panels to its right move left. */
-.racks > .panel.rack.folded { align-self: flex-start; }
+/* Folded, a Rack is a slice at the left of the column, so the panels to its right move left. It grows to the
+   column's height, as tall as a folded firmware panel beside it. */
+.racks > .panel.rack.folded { align-self: flex-start; flex: 1 0 auto; }
 .racks-more { font-size: 11px; color: var(--vscode-descriptionForeground); padding: 2px 8px; }
 .panel.rack { min-width: 260px; max-width: none; }
 .panel.rack.stale .rack-body { opacity: .55; }
@@ -279,15 +280,27 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack-part:hover { text-decoration: underline; }
 .panel.rack .note { font-size: 11px; color: var(--strdltn-warn); }
 .panel.rack .gap { flex: 1; }
-.rack-add {
-	height: 22px;
-	padding: 0 7px;
+.rack-sep { color: var(--vscode-descriptionForeground); opacity: .6; }
+/* The buttons at the right of a Rack's head (MIDI, C, +): one square each, as the M, S and C buttons in the margin of
+   the code. */
+.head-btn {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
 	border-radius: 3px;
+	border: 1px solid var(--strdltn-neutral-medium);
+	background: var(--strdltn-surface-recessed);
+	color: var(--vscode-descriptionForeground);
 	font-size: 11px;
-	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .2));
+	font-weight: 700;
+	line-height: 1;
 }
-.rack-add:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
+.head-btn:hover { color: var(--vscode-foreground); border-color: var(--vscode-focusBorder); }
+.rack-add { font-size: 14px; font-weight: 400; }
 .rack-body { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 3px; padding: 4px 6px 6px; overflow: auto; }
 .rack-section { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .rack-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--vscode-descriptionForeground); }

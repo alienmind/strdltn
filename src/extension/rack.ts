@@ -225,10 +225,14 @@ export class RackHost {
 		this.followSpectrum();
 	}
 
-	/** The chosen parts found again in the song as it is now: by name, else by place; the first part when none is. */
+	/**
+	 * The chosen parts found again in the song as it is now: at its place when the name there is the same (two parts
+	 * may share a name), else by name, else by place; the first part when none is.
+	 */
 	private resolve(document: vscode.TextDocument, model: MixerModel): number[] {
 		const chosen = this.selections.filter((s) => s.uri === document.uri.toString());
 		const found = chosen.flatMap((s) => {
+			if (model.chains[s.chain]?.name === s.name) return [s.chain];
 			const byName = model.chains.findIndex((c) => c.name === s.name);
 			return byName >= 0 ? [byName] : s.chain < model.chains.length ? [s.chain] : [];
 		});

@@ -238,7 +238,7 @@ export class GuidedTour implements vscode.Disposable {
 	}
 
 	private callout(step: TourStep, more: Partial<TourCallout> = {}): TourCallout {
-		const section = STEPS[this.progress.step].section;
+		const section = STEPS[this.progress.step]?.section;
 		const document = this.songDocument();
 		const offset = step.target.line && document ? lineOffset(lf(document.getText()), step.target.line) : undefined;
 		const hasTarget = offset !== undefined || !!step.target.selector;
@@ -246,7 +246,7 @@ export class GuidedTour implements vscode.Disposable {
 			step: step.id,
 			number: this.progress.step + 1,
 			count: STEPS.length,
-			section: section.title,
+			section: section?.title ?? '',
 			say: step.say,
 			watch: step.watch,
 			...(step.target.selector ? { selector: step.target.selector } : {}),

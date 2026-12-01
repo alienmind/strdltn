@@ -14,7 +14,7 @@ const CRC_TABLE = (() => {
 
 export function crc32(bytes: Uint8Array): number {
 	let c = 0xffffffff;
-	for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8);
+	for (const b of bytes) c = (CRC_TABLE[(c ^ b) & 255] ?? 0) ^ (c >>> 8);
 	return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -34,7 +34,7 @@ export function rgb565ToPng(px: Uint16Array, width: number, height: number): Uin
 	for (let y = 0; y < height; y++) {
 		let o = y * (1 + width * 3) + 1; // the filter byte of the row stays 0: none
 		for (let x = 0; x < width; x++) {
-			const v = px[y * width + x];
+			const v = px[y * width + x] ?? 0;
 			raw[o++] = Math.round((((v >> 11) & 31) * 255) / 31);
 			raw[o++] = Math.round((((v >> 5) & 63) * 255) / 63);
 			raw[o++] = Math.round(((v & 31) * 255) / 31);

@@ -60,7 +60,7 @@ export class Performance {
 		const now = this.read();
 		if (!now) return [];
 		const keys = sliderKeys(now.model);
-		return now.model.sliders.map((s, i) => ({ key: keys[i], min: s.min, max: s.max, step: s.step, index: s.index }));
+		return now.model.sliders.map((s, i) => ({ key: keys[i] ?? '', min: s.min, max: s.max, step: s.step, index: s.index }));
 	}
 
 	/** The value of every slider by name: a live move of the last moments, else the number in the code. */

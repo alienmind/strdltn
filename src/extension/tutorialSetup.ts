@@ -90,7 +90,7 @@ function registerCommands(d: TutorialDeps, tutorial: TutorialGame, tour: GuidedT
 			if (!id) {
 				const progress = tutorial.state().progress.stages;
 				const pick = await vscode.window.showQuickPick(
-					STAGES.map((s) => ({ label: `${s.chapter}.${s.index} ${s.title}`, description: progress[s.id] ? '*'.repeat(progress[s.id].stars) : tour.unlocked(s.chapter) ? '' : 'locked', detail: s.brief, id: s.id })),
+					STAGES.map((s) => ({ label: `${s.chapter}.${s.index} ${s.title}`, description: progress[s.id] ? '*'.repeat(progress[s.id]?.stars ?? 0) : tour.unlocked(s.chapter) ? '' : 'locked', detail: s.brief, id: s.id })),
 					{ title: 'strdltn: Play a tutorial stage', matchOnDetail: true },
 				);
 				id = pick?.id;

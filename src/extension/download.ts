@@ -32,7 +32,7 @@ async function fetchChecked(offer: DownloadOffer): Promise<Uint8Array> {
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (!bytes.length) throw new Error('the download is empty');
 	if (offer.integrity) {
-		const [algorithm, expected] = offer.integrity.split(/-(.*)/s);
+		const [algorithm = '', expected] = offer.integrity.split(/-(.*)/s);
 		const got = createHash(algorithm).update(bytes).digest('base64');
 		if (got !== expected) throw new Error(`the checksum does not match (${algorithm})`);
 	}

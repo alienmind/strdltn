@@ -129,6 +129,7 @@ export class KnobLearn implements vscode.Disposable {
 		const { textEditor: editor, selections, kind } = event;
 		if (kind !== vscode.TextEditorSelectionChangeKind.Mouse || selections.length !== 1 || !editor.document.uri.path.endsWith('.strudel')) return;
 		const [selection] = selections;
+		if (!selection) return;
 		const wholeLine =
 			selection.start.character === 0 &&
 			((selection.end.line === selection.start.line + 1 && selection.end.character === 0) ||

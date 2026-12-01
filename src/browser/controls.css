@@ -10,26 +10,30 @@
 	container-type: inline-size;
 }
 
-/* The transport row and the readout row as one table: the readout is as wide as the transport pill above it, Bars
-   and BPM are two equal cells, and BPM ends under LIM. The rows' own boxes step aside (display: contents) so their
-   items sit in this grid. */
+/* The transport and the readout as one table: the pill over the bar.beat readout (as wide as the pill), BPM over Bars,
+   and at the right a block over both rows: Undo and Redo, MIDI MAP, MAPPINGS. The rows' own boxes step aside
+   (display: contents) so their items sit in this grid. */
 .controls-table {
 	display: grid;
-	grid-template-columns: max-content 1fr 1fr;
+	grid-template-columns: max-content 1fr max-content;
 	align-items: center;
 	gap: 5px;
 }
 .controls-table > .controls-transport, .controls-table > .controls-hud { display: contents; }
-.controls-table .transport-pill { grid-column: 1; }
-.controls-table .transport-utils { grid-column: 2 / 4; justify-self: end; }
-.controls-table .beat-hud { grid-column: 1; justify-self: stretch; }
-.controls-table .song-length { grid-column: 2; }
-.controls-table .bpm { grid-column: 3; margin-left: 0; }
+.controls-table .transport-pill { grid-column: 1; grid-row: 1; }
+.controls-table .bpm { grid-column: 2; grid-row: 1; margin-left: 0; }
+.controls-table .beat-hud { grid-column: 1; grid-row: 2; justify-self: stretch; }
+.controls-table .song-length { grid-column: 2; grid-row: 2; }
+.controls-table .transport-utils { grid-column: 3; grid-row: 1 / 3; flex-direction: column; align-items: stretch; justify-content: space-between; align-self: stretch; }
+.transport-utils .history { display: flex; gap: 3px; justify-content: space-between; }
+.transport-utils .history button { flex: 1; }
+.controls .transport-utils button.word-btn { height: 18px; }
 
-/* Too narrow for three cells: the rows wrap as plain rows. */
-@container (max-width: 230px) {
+/* Too narrow for the block at the right: the rows wrap as plain rows, and the block is a row of its own. */
+@container (max-width: 330px) {
 	.controls-table { display: flex; flex-direction: column; }
 	.controls-table > .controls-transport, .controls-table > .controls-hud { display: flex; }
+	.controls-table .transport-utils { flex-direction: row; align-items: center; }
 }
 
 .controls-transport {

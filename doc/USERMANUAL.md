@@ -276,7 +276,8 @@ The **Controls** pane at the top of the Browser holds:
 | Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
 | BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
 | Render .mid (note) | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
-| MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). Click MAP again, or press Escape, to end. Right-click: the song's MIDI mappings, or remove them all |
+| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). Click MIDI MAP again, or press Escape, to end |
+| MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
 | REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
 | Song bar | The length of the song (from `// @length` or `arrange(...)`), with its sections. A click jumps there while it plays |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |

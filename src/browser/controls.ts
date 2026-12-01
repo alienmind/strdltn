@@ -76,10 +76,13 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	);
 	renderMidi.addEventListener('click', () => post({ type: 'transport', action: 'renderMidi' }));
 
+	// The block at the right: Undo and Redo, then the two MIDI mapping buttons, one under the other.
 	const utils = transportRow.appendChild(document.createElement('div'));
 	utils.className = 'transport-utils';
+	const history = utils.appendChild(document.createElement('div'));
+	history.className = 'history';
 	const undo = makeBtn(
-		utils,
+		history,
 		'undo',
 		'Undo last edit to the song',
 		'<path d="M4.5 6.5h5a3.5 3.5 0 1 1 0 7H7M4.5 6.5 7 4M4.5 6.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -87,7 +90,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	undo.disabled = true;
 	undo.addEventListener('click', () => post({ type: 'transport', action: 'undo' }));
 	const redo = makeBtn(
-		utils,
+		history,
 		'redo',
 		'Redo edit to the song',
 		'<path d="M11.5 6.5h-5a3.5 3.5 0 1 0 0 7H9M11.5 6.5 9 4M11.5 6.5 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -97,14 +100,16 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 
 	const midiMap = utils.appendChild(document.createElement('button'));
 	midiMap.className = 'word-btn map-btn';
-	midiMap.textContent = 'MAP';
+	midiMap.textContent = 'MIDI MAP';
 	midiMap.addEventListener('click', () => post({ type: 'midiMap', on: !state.midiMap }));
-	midiMap.addEventListener('contextmenu', (event) => {
+	const mappings = utils.appendChild(document.createElement('button'));
+	mappings.className = 'word-btn mappings-btn';
+	mappings.textContent = 'MAPPINGS';
+	mappings.title = 'The MIDI mappings of the song: every knob of a controller and what it moves. Right-click: remove them all';
+	mappings.addEventListener('click', () => post({ type: 'midiMapMenu', action: 'list' }));
+	mappings.addEventListener('contextmenu', (event) => {
 		event.preventDefault();
-		showMenuUnder(midiMap.getBoundingClientRect(), [
-			{ label: 'MIDI mappings of the song...', run: () => post({ type: 'midiMapMenu', action: 'list' }) },
-			{ label: 'Remove every MIDI knob mapping', run: () => post({ type: 'midiMapMenu', action: 'clear' }) },
-		]);
+		showMenuUnder(mappings.getBoundingClientRect(), [{ label: 'Remove every MIDI knob mapping', run: () => post({ type: 'midiMapMenu', action: 'clear' }) }], 'end');
 	});
 
 	// Row 2: Live BAR / BEAT HUD + 4-dot beat LEDs on left, centered BPM with Tap Tempo + vertical drag.
@@ -304,8 +309,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		redo.disabled = !next.canRedo;
 		midiMap.classList.toggle('on', !!next.midiMap);
 		midiMap.title = next.midiMap
-			? 'MIDI map mode: click a knob of a Rack in Devices or a fader in Faders, then move a knob of your MIDI controller. Click MAP or press Escape to end. Right-click: the mappings'
-			: 'MIDI map mode: map knobs of the Racks and the faders to knobs of a MIDI controller. Right-click: the mappings of the song, or remove them all';
+			? 'MIDI map mode: click a knob of a Rack in Devices or a fader in Faders, then move a knob of your MIDI controller. Click MIDI MAP or press Escape to end'
+			: 'MIDI map mode: map knobs of the Racks and the faders to knobs of a MIDI controller';
 		statusDot.className = `status-dot ${next.recording || next.error ? 'err' : next.playing ? 'play' : 'idle'}`;
 		statusDot.title = next.recording ? 'Recording' : next.error ? 'Error in code' : next.playing ? 'Playing' : 'Stopped';
 		song.textContent = next.song ?? 'No song';

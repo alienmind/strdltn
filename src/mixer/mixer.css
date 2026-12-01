@@ -430,26 +430,9 @@ button:disabled { cursor: default; opacity: .35; }
 }
 .color-actions button:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .35)); }
 
-/* "Show MIDI Mappings", as Live's MIDI Mappings: a table on a dimmed panel. */
-.modal-back { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-start; justify-content: center; padding-top: 24px; background: rgba(0, 0, 0, .35); }
-.modal { min-width: 320px; max-width: calc(100vw - 40px); max-height: calc(100vh - 48px); overflow: auto; border: 1px solid var(--vscode-panel-border, #555); border-radius: 5px; background: var(--vscode-editorWidget-background, var(--vscode-editor-background, #252526)); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
-.modal-head { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--vscode-panel-border, #555); }
-.modal-head .title { flex: 1; font-weight: 600; }
-.modal-head .close { font-size: 16px; line-height: 1; padding: 0 4px; }
-.modal .note { padding: 10px; color: var(--vscode-descriptionForeground); max-width: 360px; }
-table.mappings { border-collapse: collapse; width: 100%; font-size: 12px; }
-table.mappings th { text-align: left; font-weight: 600; padding: 4px 10px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--vscode-panel-border, #555); }
-table.mappings td { padding: 3px 10px; border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .2)); }
-table.mappings td.cc, table.mappings td.line { font-family: var(--vscode-editor-font-family, monospace); font-variant-numeric: tabular-nums; white-space: nowrap; }
-table.mappings td.code { font-family: var(--vscode-editor-font-family, monospace); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-table.mappings .remove { padding: 1px 8px; border: 1px solid var(--vscode-panel-border, #555); border-radius: 2px; font-size: 11px; }
-table.mappings .remove:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .3)); }
-
 .fader.unused { opacity: .45; }
 .fader.unused .detail { font-style: italic; }
 .fader.shared .detail { color: var(--strdltn-solo); }
-.modal .note.warn { color: var(--strdltn-warn); max-width: none; padding: 6px 10px; }
-table.mappings tr.twice td.cc { color: var(--strdltn-warn); font-weight: 700; }
 
 .fader, .meter-well { position: relative; }
 .ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--vscode-foreground, #ccc); opacity: .35; pointer-events: none; transition: top 40ms linear; }

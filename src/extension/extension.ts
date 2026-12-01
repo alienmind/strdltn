@@ -498,7 +498,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const isStrudel = (editor: vscode.TextEditor | undefined): editor is vscode.TextEditor => editor?.document.languageId === 'strudel';
 	const viewModes = new ViewModes({ frontPage: activeEditorSession, pageOf: (uri) => find(uri, 'editor'), toggleEditor: () => toggleMode(), toggleDetail: () => void vscode.commands.executeCommand('strdltn.clip.open') });
 	context.subscriptions.push(registerFunctionHelp(() => browser.functionDocs()));
-	context.subscriptions.push(viewModes, registerMappings(activeEditorSession), new PartShading({ foldInPage: (fold) => !!activeEditorSession()?.foldParts(fold) }));
+	context.subscriptions.push(viewModes, ...registerMappings({ front: () => mixer.front(), pageOf: (document) => [...sessions].find((s) => s.document === document && s.mode === 'editor' && s.panel.visible), knobs }), new PartShading({ foldInPage: (fold) => !!activeEditorSession()?.foldParts(fold) }));
 	/**
 	 * The session of the tab in front: the Strudel editor or the stage that is active, or
 	 * the stage of the native editor that is active. Undefined in any other tab.

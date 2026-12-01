@@ -30,7 +30,7 @@ export type ToMixer =
 	/** The slider whose number starts at `from` waits for a CC: its knob button is red. Undefined: none waits. */
 	| { type: 'knobLearning'; from?: number }
 	/** An action of the view's title bar that the page carries out. */
-	| { type: 'title'; action: 'expand' | 'collapse' | 'mappings' }
+	| { type: 'title'; action: 'expand' | 'collapse' }
 	/** The speaker guard is on or off: the LIM button of the Master strip. */
 	| { type: 'limiter'; on: boolean }
 	/** MIDI map mode (MAP in Music Controls): a click on a fader learns a MIDI knob for it. */
@@ -42,14 +42,12 @@ export type FromMixer =
 	| { type: 'limiter'; on: boolean }
 	| { type: 'mapMode'; on: boolean }
 	/** Which actions of the view's title bar apply now, after each draw. */
-	| { type: 'title'; canFold: boolean; allOpen: boolean; canSaveColors: boolean; hasKnobs: boolean }
+	| { type: 'title'; canFold: boolean; allOpen: boolean; canSaveColors: boolean }
 	/**
 	 * MIDI learn for a slider. `toggle`: the fader's own knob button, which takes a knob that is there off. A click in
 	 * map mode has none: it maps, also over a knob that is there, as map mode does on a Rack knob.
 	 */
 	| { type: 'knob'; index: number; toggle?: boolean }
-	/** "Remove all knobs": every `.knob(...)` and the snippet out of the song. */
-	| { type: 'unmapKnobs' }
 	/** Put the cursor of the editor at the start of a chain. */
 	| { type: 'reveal'; chain: number }
 	/** A cable from the duck jack of `from` dropped on the strip of `to`. `move`: the orbit of a cable pulled off another strip. */

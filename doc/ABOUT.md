@@ -152,8 +152,8 @@ it because the scope grew beyond a VS Code extension.
   slider's value, and a dim second handle on the fader shows where your knob is until then.
 - The mapping is plain code, `.knob(74)` after the slider, so it stays with the song. On
   strudel.cc the song plays without the knob.
-- "Show MIDI Mappings" in the Faders view lists every knob with its line of code; "Reset MIDI
-  Mappings" removes them all.
+- MAPPINGS in Music Controls lists every knob with its line of code; its right-click removes
+  them all.
 - `.midi('device')` plays a synth or a drum machine in time with the sound; `midin()` and
   `midikeys()` read a controller or a keyboard. The Library lists your devices. Desktop
   only.
@@ -214,7 +214,7 @@ version bump.
   Capture: Cropped Faders bottom panel (~1440x360).
   Workspace / Song: strdltn-template/demo.strudel playing.
   UI State:
-    - Left utility column visible (blue > and < unfold/fold buttons, Reset MIDI Mappings, Show MIDI Mappings, Show MIDI Routing).
+    - Title bar actions visible (Expand all, Collapse all, write colors).
     - Master strip first with active stereo green meter and peak dB readout.
     - Chain strips side by side (kick, bass unfolded showing inner blue faders, pad, hats, vocals, etc.), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
   Must show: Master strip, unfolded inner blue faders, stereo level meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.

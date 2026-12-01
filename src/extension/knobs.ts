@@ -2,7 +2,7 @@
 // plus host-side MIDI learn shared across both editors, the Mixer, and Ctrl+Alt+K.
 // Uses the same `lineActionMap` and badge visuals as the Strudel editor so both views stay 1:1.
 import * as vscode from 'vscode';
-import { knobEdits, sliderAt, unmapKnobEdits } from '../shared/knob';
+import { knobEdits, removeKnobEdits, sliderAt, unmapKnobEdits } from '../shared/knob';
 import { type LineAction, lineActionMap, lineActionStateKey, lineActionSvg } from '../shared/lineActions';
 import { lf, lineColumn } from '../shared/sync';
 import type { MidiBridge } from './midi';
@@ -193,6 +193,15 @@ export class KnobLearn implements vscode.Disposable {
 		if (!edits) return this.say('warning', 'That slider has no knob any more');
 		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
 		this.say('check', 'Knob taken off the slider');
+	}
+
+	/** Every knob and the snippet out of the song: the right-click of MAPPINGS in Music Controls. */
+	async unmapAll(document: vscode.TextDocument): Promise<void> {
+		const text = lf(document.getText());
+		const edits = removeKnobEdits(text);
+		if (!edits.length) return this.say('check', 'The song has no MIDI knob mappings');
+		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
+		this.say('check', 'Every MIDI knob mapping taken out of the song');
 	}
 
 	/** Offsets of `text` (`\n` line ends), as one edit, then the song is evaluated again where it plays. */

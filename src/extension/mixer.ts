@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, unduckEdits } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
-import { removeKnobEdits } from '../shared/knob';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
@@ -284,11 +283,6 @@ export class MixerView implements Surface {
 			}
 			case 'slider':
 				return this.moveSlider(message.index, message.value);
-			case 'unmapKnobs': {
-				if (!this.document) return;
-				const text = lf(this.document.getText());
-				return void this.writeAll(this.document, text, { edits: removeKnobEdits(text) });
-			}
 			case 'knob': {
 				const slider = this.model?.sliders[message.index];
 				if (this.document && slider) void this.actions.learnKnob(this.document, slider.from, message.toggle);

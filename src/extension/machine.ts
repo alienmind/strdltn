@@ -32,7 +32,7 @@ export class MachineControls {
 		for (const setting of [this.mapMode, this.overdub, this.recordInput, this.armed] as Setting<unknown>[]) setting.onChange(() => this.changed());
 	}
 
-	/** Music Controls changes one: Map mode's menu runs the Faders view's MIDI mappings commands. */
+	/** Music Controls changes one: MAPPINGS and its right-click run the MIDI mappings commands (src/extension/mappings.ts). */
 	control(message: MachineControl): void {
 		switch (message.type) {
 			case 'midiMap':
@@ -44,7 +44,7 @@ export class MachineControls {
 				void this.memento.update(INPUT_KEY, message.input);
 				return this.recordInput.set(recordInputOf(message.input, this.inputs));
 			case 'midiMapMenu':
-				if (message.action === 'clear') return void vscode.commands.executeCommand('strdltn.mixer.resetMidi');
+				if (message.action === 'clear') return void vscode.commands.executeCommand('strdltn.mappings.clear');
 				void vscode.commands.executeCommand('strdltn.mappings.show');
 				return;
 		}

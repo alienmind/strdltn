@@ -145,3 +145,11 @@ test('a bent ramp is written as saw.pow(k) and read back with its bend', () => {
 	// The value at the middle of the bent ramp: 0.5^2.5.
 	assert.ok(Math.abs((valueAt(segmentPoints(segments), 2) ?? 0) - 0.5 ** 2.5) < 1e-9);
 });
+
+test('a bend on a segment after a hold or after a ramp is read back', () => {
+	const afterHold = 'arrange([4, "0.2"], [4, saw.pow(2).range(0.2, 0.8).slow(4)], [8, "0.8"])';
+	assert.deepEqual(segmentPoints(parseCurve(afterHold)!), [[0, 0.2], [4, 0.2, 2], [8, 0.8], [16, 0.8]]);
+	assert.equal(curveExpression(curveSegments(segmentPoints(parseCurve(afterHold)!), 16)), afterHold);
+	const afterRamp = 'arrange([4, saw.range(0, 0.5).slow(4)], [4, saw.pow(0.5).range(0.5, 1).slow(4)], [8, "1"])';
+	assert.equal(curveExpression(curveSegments(segmentPoints(parseCurve(afterRamp)!), 16)), afterRamp);
+});

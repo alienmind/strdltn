@@ -72,7 +72,8 @@ const app = document.getElementById('app')!;
 const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with s("vibefm1:<id>") shows its device here while it plays.'));
 const row = app.appendChild(el('div', 'panels'));
 // The Racks sit first in the row: each part's whole chain. A firmware is one device of it, so its panel goes inside the
-// Rack of the part that plays it, and only the panels of parts without a Rack shown follow in the row.
+// Rack of the part that plays it, in line with the part's other devices. A panel of a part that is not selected is not
+// shown: a row of them beside the Racks lined up with nothing. Only when no Rack is shown do the panels stand in the row.
 const rack = new RackStack(post, () => refresh(), {
 	has: (key) => cardsFolded.has(key),
 	toggle: (key) => {
@@ -84,6 +85,8 @@ row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
 let devices: ViewDevice[] = [];
+/** How many Racks the host asked for: none, and the panels stand in the row. */
+let racksShown = 0;
 /** What this page is, from the host: a tab with one device (`only`), the devices in tabs (`out`). */
 let page: { only?: string; out: string[] } = { out: [] };
 /** The panel that fills the view, by `<engine>/<key>`. */
@@ -143,6 +146,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 		show();
 	} else if (message.type === 'frame') paint(message);
 	else if (message.type === 'racks') {
+		racksShown = page.only ? 0 : message.racks.length;
 		rack.set(page.only ? [] : message.racks, page.only ? 0 : message.more);
 		empty.hidden = message.racks.length > 0 || devices.length > 0;
 	} else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
@@ -160,21 +164,23 @@ function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden) return false;
 	if (page.only) return page.only === key;
-	if (panel.root.closest('.panel.rack.folded')) return false;
+	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded')) return false;
 	if (page.out.includes(key) || foldOf(panel.device.key) !== 'open') return false;
 	return !maximized || maximized === key;
 }
 
 /**
- * Each panel goes in the Rack of the part that plays it while that Rack is drawn, else in the row after the Racks. A
- * maximized panel stays in the row, which is what fills the view. The node moves; it is not built again.
+ * Each panel goes in the Rack of the part that plays it while that Rack is drawn. A panel whose part has no Rack shown
+ * is taken out of the page, unless no Rack is shown at all: then it stands in the row. A maximized panel stays in the
+ * row, which is what fills the view. The node moves or waits; it is not built again.
  */
 function place(): void {
 	for (const [key, panel] of panels) {
 		const { song, chain } = panel.device;
 		const inRack = !page.only && maximized !== key && chain !== undefined ? rack.slot(song, chain) : undefined;
-		const host = inRack ?? row;
-		if (panel.root.parentElement !== host) host.appendChild(panel.root);
+		const host = inRack ?? (page.only || maximized === key || !racksShown ? row : undefined);
+		if (!host) panel.root.remove();
+		else if (panel.root.parentElement !== host) host.appendChild(panel.root);
 	}
 }
 

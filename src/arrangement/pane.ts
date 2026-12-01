@@ -8,8 +8,16 @@ import { fitCanvas, pixelRatio, themeColors } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 import { ClipEditor } from './clipEditing.ts';
 import { AutomationEditor } from './editing.ts';
-import { autoAt, autoHeight, autoTops, contentHeight, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
+import { autoAt, autoBoxes, autoHeight, contentHeight, editable, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
 import { drawLayer, drawPlayhead, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
+import type { AutoShow } from '../shared/arrangementSaved.ts';
+
+/** The three ways automation shows, as the toolbar names them. */
+const AUTO_SHOW_LABELS: Record<AutoShow, [string, string]> = {
+	lanes: ['Lanes', 'Automation in lanes of its own under the parts'],
+	parts: ['On parts', 'Automation drawn over its part, as Live does: edit it there (a click on a clip row edits the curve)'],
+	off: ['Hide', 'Automation hidden: only the parts and their clips'],
+};
 
 const PROBES = ['bg', 'raised', 'fg', 'dim', 'bar', 'beat', 'shade', 'section', 'section-fg', 'play', 'warn', 'focus', 'border', 'rec', 'editor'] as const;
 
@@ -18,6 +26,8 @@ export class TimelinePane {
 	readonly tools = el('span', 'toolbar');
 	readonly root = el('div', 'arrangement');
 	private readonly snapButton: HTMLButtonElement;
+	/** How automation shows: Lanes, On parts, Off. */
+	private readonly autoButtons: HTMLButtonElement[];
 	private readonly followButton: HTMLButtonElement;
 	private readonly headInner: HTMLElement;
 	private readonly timeline: HTMLElement;
@@ -47,6 +57,11 @@ export class TimelinePane {
 			button.addEventListener('click', onClick);
 			return button;
 		};
+		this.autoButtons = (['lanes', 'parts', 'off'] as const).map((show) => {
+			const button = tool(AUTO_SHOW_LABELS[show][0], AUTO_SHOW_LABELS[show][1], () => this.setAutoShow(show));
+			button.dataset.show = show;
+			return button;
+		});
 		this.snapButton = tool('Snap', 'Snap automation breakpoints to the grid: a beat when beats show, else a bar', () => this.setSnap(!host.state.snap));
 		this.followButton = tool('Follow', 'Keep the playhead in sight while the song plays (F)', () => this.setFollow(!host.state.follow));
 		tool('-', 'Zoom out (-, or Ctrl+wheel)', () => this.zoomBy(1 / 1.5));
@@ -72,6 +87,7 @@ export class TimelinePane {
 		this.resize.observe(this.timeline);
 		this.setFollow(host.state.follow);
 		this.setSnap(host.state.snap);
+		this.setAutoShow(host.state.autoShow);
 	}
 
 	get width(): number {
@@ -125,6 +141,15 @@ export class TimelinePane {
 		this.followButton.classList.toggle('on', on);
 		this.host.keep();
 		this.invalidate();
+	}
+
+	private setAutoShow(show: AutoShow): void {
+		const state = this.host.state;
+		state.autoShow = show;
+		for (const button of this.autoButtons) button.classList.toggle('on', button.dataset.show === show);
+		state.scrollY = Math.min(state.scrollY, Math.max(0, contentHeight(state) - Math.max(0, this.height - RULER - OVERVIEW)));
+		this.host.keep();
+		this.render();
 	}
 
 	private setSnap(on: boolean): void {
@@ -230,8 +255,8 @@ export class TimelinePane {
 			this.overviewTo(x);
 			return;
 		}
-		const hit = autoAt(state, y, this.height);
-		if (hit && state.zoom && !state.folded.has(hit.lane.key) && event.button === 0) {
+		const hit = autoAt(state, y, this.height, x);
+		if (hit && state.zoom && editable(state, hit) && event.button === 0) {
 			state.clipPick = undefined;
 			return this.editor.start(event, hit, x, y);
 		}
@@ -246,7 +271,7 @@ export class TimelinePane {
 		const y = event.clientY - rect.top;
 		if (y < RULER) return this.fit(true);
 		if (y >= this.height - OVERVIEW) return;
-		const hit = autoAt(state, y, this.height);
+		const hit = autoAt(state, y, this.height, x);
 		if (hit) return this.editor.removeAt(hit, x, y);
 		// A double click on a clip opens its part's piano roll or step sequencer, from the clip's first bar (the code, for a
 		// part made by code); on empty space of a part lane it draws an empty clip there.
@@ -313,7 +338,11 @@ export class TimelinePane {
 			s.title = 'Solo: the label gets an S';
 			s.addEventListener('click', () => this.host.post({ type: 'toggle', chain: index, button: 'solo' }));
 		});
-		for (const lane of this.host.state.automation.lanes) this.headInner.appendChild(this.automationHead(lane));
+		// A lane drawn over its part's row has no head of its own; a hidden one has none.
+		const boxes = autoBoxes(this.host.state);
+		this.host.state.automation.lanes.forEach((lane, i) => {
+			if (boxes[i] && !boxes[i].onPart) this.headInner.appendChild(this.automationHead(lane));
+		});
 	}
 
 	private automationHead(lane: AutomationLaneView): HTMLElement {
@@ -388,8 +417,7 @@ export class TimelinePane {
 			sections: state.sections,
 			lanes: state.lanes,
 			automation: state.automation.lanes,
-			autoTops: autoTops(state),
-			autoHeight: (lane) => autoHeight(state, lane),
+			autoBoxes: autoBoxes(state),
 			pointsOf: (lane) => pointsOf(state, lane),
 			valueY,
 			folded: state.folded,

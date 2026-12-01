@@ -5,12 +5,13 @@
 //   .gain(VOL/*auto off arrange([4, saw.range(0.2, 0.8).slow(4)], [12, "0.8"])*/)  off: the slider plays, the curve waits
 //
 // `arrange` plays each segment's own first N cycles over its N cycles (@strudel/core 1.2.6 `pattern.mjs`), so
-// `saw.range(a, b).slow(n)` is one straight ramp from a to b and a quoted number holds. Measured with fractional
+// `saw.range(a, b).slow(n)` is one straight ramp from a to b, `saw.pow(k).range(a, b).slow(n)` the same ramp bent (the value
+// goes as t^k; `pow` is a pattern operator of @strudel/core 1.2.6 `pattern.mjs`), and a quoted number holds. Measured with fractional
 // lengths too. The segments add up to the song's length, so the curve loops with the song. A number is quoted because
 // `arrange` calls `.fast()` on each segment, which a bare number does not have and a mini-notation string does.
 //
 // To change the behavior, add a case to autoCode.test.ts first.
-import { cleanPoints, type Point, simplify, sliderKeys, valueAt } from './automation.ts';
+import { cleanBend, cleanPoints, type Point, simplify, sliderKeys, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
 import { markKeys, type Placed, placeMarks, sliderSiteEdits, sortEdits, sourceRange } from './marks.ts';
 
@@ -23,11 +24,12 @@ export const CODE_TOLERANCE = 0.01;
 /** The most segments a recorded curve keeps, so the line stays readable. A curve drawn by hand may have more. */
 export const MAX_SEGMENTS = 16;
 
-/** A stretch of a curve: `cycles` long, from `from` to `to` in a straight line, or a hold when the two are equal. */
+/** A stretch of a curve: `cycles` long, from `from` to `to` in a straight line (or bent by `bend`), a hold when they are equal. */
 export interface Segment {
 	cycles: number;
 	from: number;
 	to: number;
+	bend?: number;
 }
 
 const round = (n: number, decimals = 4) => Math.round(n * 10 ** decimals) / 10 ** decimals || 0;
@@ -38,7 +40,7 @@ const text = (n: number) => String(round(n));
  * share a cycle, and a hold after the last to `length`. Points past `length` are cut there. Cycles go to CURVE_GRID.
  */
 export function curveSegments(points: readonly Point[], length?: number): Segment[] {
-	let clean = cleanPoints(points.map(([c, v]): Point => [Math.round(c / CURVE_GRID) * CURVE_GRID, v]));
+	let clean = cleanPoints(points.map(([c, v, bend]): Point => [Math.round(c / CURVE_GRID) * CURVE_GRID, v, bend]));
 	if (!clean.length) return [];
 	if (length && length > 0) {
 		const inside = clean.filter((p) => p[0] < length);
@@ -46,14 +48,14 @@ export function curveSegments(points: readonly Point[], length?: number): Segmen
 		clean = cleanPoints([...(inside.length ? inside : [[0, clean[0][1]] as Point]), [length, end]]);
 	}
 	const segments: Segment[] = [];
-	const push = (cycles: number, from: number, to: number) => {
+	const push = (cycles: number, from: number, to: number, bend?: number) => {
 		if (!(cycles > 0)) return;
 		const last = segments[segments.length - 1];
 		if (last && last.from === last.to && from === to && last.to === from) last.cycles = round(last.cycles + cycles);
-		else segments.push({ cycles: round(cycles), from: round(from), to: round(to) });
+		else segments.push({ cycles: round(cycles), from: round(from), to: round(to), ...(from !== to && cleanBend(bend) ? { bend: cleanBend(bend) } : {}) });
 	};
 	if (clean[0][0] > 0) push(clean[0][0], clean[0][1], clean[0][1]);
-	for (let i = 0; i + 1 < clean.length; i++) push(clean[i + 1][0] - clean[i][0], clean[i][1], clean[i + 1][1]);
+	for (let i = 0; i + 1 < clean.length; i++) push(clean[i + 1][0] - clean[i][0], clean[i][1], clean[i + 1][1], clean[i][2]);
 	const last = clean[clean.length - 1];
 	const end = length && length > 0 ? length : Math.max(1, Math.ceil(last[0]));
 	if (end > last[0]) push(end - last[0], last[1], last[1]);
@@ -65,7 +67,7 @@ export function segmentPoints(segments: readonly Segment[]): Point[] {
 	const points: Point[] = [];
 	let at = 0;
 	for (const segment of segments) {
-		points.push([round(at), segment.from]);
+		points.push(segment.bend ? [round(at), segment.from, segment.bend] : [round(at), segment.from]);
 		at += segment.cycles;
 		points.push([round(at), segment.to]);
 	}
@@ -74,14 +76,15 @@ export function segmentPoints(segments: readonly Segment[]): Point[] {
 
 /** `arrange([4, saw.range(0.2, 0.8).slow(4)], [12, "0.8"])`. */
 export function curveExpression(segments: readonly Segment[]): string {
-	const parts = segments.map((s) => `[${text(s.cycles)}, ${s.from === s.to ? `"${text(s.from)}"` : `saw.range(${text(s.from)}, ${text(s.to)}).slow(${text(s.cycles)})`}]`);
+	const ramp = (s: Segment) => `saw${s.bend ? `.pow(${text(s.bend)})` : ''}.range(${text(s.from)}, ${text(s.to)}).slow(${text(s.cycles)})`;
+	const parts = segments.map((s) => `[${text(s.cycles)}, ${s.from === s.to ? `"${text(s.from)}"` : ramp(s)}]`);
 	return `arrange(${parts.join(', ')})`;
 }
 
 const NUMBER = String.raw`\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*`;
 const CURVE = String.raw`arrange\((?:\s*\[[^\[\]]*\]\s*,?)*\s*\)`;
 const HOLD = new RegExp(String.raw`^\[${NUMBER},\s*"${NUMBER}"\s*\]$`);
-const RAMP = new RegExp(String.raw`^\[${NUMBER},\s*saw\.range\(${NUMBER},${NUMBER}\)(?:\.slow\(${NUMBER}\))?\s*\]$`);
+const RAMP = new RegExp(String.raw`^\[${NUMBER},\s*saw(?:\.pow\(${NUMBER}\))?\.range\(${NUMBER},${NUMBER}\)(?:\.slow\(${NUMBER}\))?\s*\]$`);
 
 /** The segments of `arrange(...)` as curveExpression writes it. Undefined when a segment is in another form. */
 export function parseCurve(curve: string): Segment[] | undefined {
@@ -97,10 +100,11 @@ export function parseCurve(curve: string): Segment[] | undefined {
 		}
 		const ramp = item.match(RAMP);
 		const cycles = Number(ramp?.[1]);
-		const slow = ramp?.[4] === undefined ? 1 : Number(ramp[4]);
+		const slow = ramp?.[5] === undefined ? 1 : Number(ramp[5]);
 		// A saw slowed to another length than its segment is not one ramp.
 		if (!ramp || Math.abs(slow - cycles) > 1e-6) return undefined;
-		segments.push({ cycles, from: Number(ramp[2]), to: Number(ramp[3]) });
+		const bend = cleanBend(ramp[2] === undefined ? undefined : Number(ramp[2]));
+		segments.push({ cycles, from: Number(ramp[3]), to: Number(ramp[4]), ...(bend ? { bend } : {}) });
 	}
 	return segments.length && segments.every((s) => s.cycles > 0 && Number.isFinite(s.from) && Number.isFinite(s.to)) ? segments : undefined;
 }

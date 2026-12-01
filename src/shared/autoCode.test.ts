@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { autoWriteEdits, curveExpression, curveSegments, MAX_SEGMENTS, parseCurve, readAutoLanes, readAutoMarks, reduceForCode, segmentPoints } from './autoCode.ts';
-import type { Point } from './automation.ts';
+import { type Point, valueAt } from './automation.ts';
 import { type Edits, readChains } from './chains.ts';
 
 function apply(code: string, result: Edits): string {
@@ -132,4 +132,16 @@ test('a hand drag up and down, a little uneven, is written as a few ramps', () =
 	const down: Point[] = Array.from({ length: 10 }, (_, i) => [2.05 + i / 20, Math.round((0.9 - (0.6 * (i + 1)) / 10) * 100) / 100]);
 	const segments = curveSegments(reduceForCode([...up, ...down], 1, 8), 8);
 	assert.ok(segments.length <= 5, curveExpression(segments));
+});
+
+test('a bent ramp is written as saw.pow(k) and read back with its bend', () => {
+	const points: Point[] = [[0, 0, 2.5], [4, 1], [8, 1]];
+	const segments = curveSegments(points, 8);
+	assert.deepEqual(segments, [{ cycles: 4, from: 0, to: 1, bend: 2.5 }, { cycles: 4, from: 1, to: 1 }]);
+	const code = curveExpression(segments);
+	assert.equal(code, 'arrange([4, saw.pow(2.5).range(0, 1).slow(4)], [4, "1"])');
+	assert.deepEqual(parseCurve(code), segments);
+	assert.deepEqual(segmentPoints(segments), [[0, 0, 2.5], [4, 1], [8, 1]]);
+	// The value at the middle of the bent ramp: 0.5^2.5.
+	assert.ok(Math.abs((valueAt(segmentPoints(segments), 2) ?? 0) - 0.5 ** 2.5) < 1e-9);
 });

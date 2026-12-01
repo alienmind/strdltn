@@ -321,7 +321,7 @@ export class Automation implements vscode.Disposable {
 		const read = this.read(document);
 		const lanes = read.lanes.map((lane) => {
 			const color = lane.chain === undefined ? undefined : read.model?.chains[lane.chain]?.color;
-			return { key: lane.key, points: lane.points, on: lane.on, min: lane.min, max: lane.max, ...(color ? { color } : {}) };
+			return { key: lane.key, points: lane.points, on: lane.on, min: lane.min, max: lane.max, ...(color ? { color } : {}), ...(lane.chain === undefined ? {} : { chain: lane.chain }) };
 		});
 		return { lanes, armed: this.armed, recording: this.armed && song.playing, overridden: lanes.some((lane) => !lane.on) };
 	}

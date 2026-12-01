@@ -4,8 +4,29 @@
 // builds is only read, for its one-time import. See "Automation" in doc/ARCHITECTURE.md.
 import type { MixerModel } from './chains.ts';
 
-/** A breakpoint: the cycle of the song (from its start, after the `arrange()` loop is taken off) and the slider's value. */
-export type Point = [cycle: number, value: number];
+/**
+ * A breakpoint: the cycle of the song (from its start, after the `arrange()` loop is taken off) and the slider's value.
+ * `bend` shapes the segment from this point to the next: the value goes as t^bend over it (t from 0 to 1), so 1 or none
+ * is straight, under 1 rises early, over 1 late. The song writes it `saw.pow(bend)` (autoCode.ts).
+ */
+export type Point = [cycle: number, value: number, bend?: number];
+
+/** The bends a segment may take: a curve steeper than this reads as a step. */
+export const MIN_BEND = 1 / 16;
+export const MAX_BEND = 16;
+
+/** A bend to 2 decimals inside its range, or undefined for a straight segment (or a bend that is not a number). */
+export function cleanBend(bend: unknown): number | undefined {
+	if (typeof bend !== 'number' || !Number.isFinite(bend) || bend <= 0) return undefined;
+	const clamped = Math.min(MAX_BEND, Math.max(MIN_BEND, bend));
+	return Math.abs(Math.log2(clamped)) < 0.05 ? undefined : Math.round(clamped * 100) / 100;
+}
+
+/** A copy of a point, with its bend when it has one. */
+export function copyPoint(p: Point): Point {
+	const bend = cleanBend(p[2]);
+	return bend === undefined ? [p[0], p[1]] : [p[0], p[1], bend];
+}
 
 export interface AutomationLane {
 	/** Sorted by cycle. Two points on one cycle are a step: the value jumps there. */
@@ -36,8 +57,8 @@ export function automationPath(songPath: string): string {
 }
 
 /** Rounded for the file: a cycle to 1/10000 (0.2 ms at 0.5 cps), a value to 4 decimals. Also turns -0 into 0. */
-export function roundPoint([cycle, value]: Point): Point {
-	return [Math.round(cycle * 1e4) / 1e4 || 0, Math.round(value * 1e4) / 1e4 || 0];
+export function roundPoint([cycle, value, bend]: Point): Point {
+	return copyPoint([Math.round(cycle * 1e4) / 1e4 || 0, Math.round(value * 1e4) / 1e4 || 0, bend]);
 }
 
 /**
@@ -58,7 +79,8 @@ export function valueAt(points: readonly Point[], cycle: number): number | undef
 	const a = points[low];
 	const b = points[low + 1];
 	if (!b || b[0] === a[0]) return a[1];
-	return a[1] + ((b[1] - a[1]) * (cycle - a[0])) / (b[0] - a[0]);
+	const t = (cycle - a[0]) / (b[0] - a[0]);
+	return a[1] + (b[1] - a[1]) * (a[2] ? t ** a[2] : t);
 }
 
 /**
@@ -84,9 +106,9 @@ export function thin(points: readonly Point[], minGap: number): Point[] {
  * points.
  */
 export function simplify(points: readonly Point[], tolerance: number): Point[] {
-	if (points.length <= 2) return points.map((p) => [p[0], p[1]]);
-	const keep = new Array<boolean>(points.length).fill(false);
-	keep[0] = keep[points.length - 1] = true;
+	if (points.length <= 2) return points.map(copyPoint);
+	// A point that starts a curve, and the one that ends it, are never on a straight line: they stay.
+	const keep = points.map((p, i) => i === 0 || i === points.length - 1 || !!p[2] || !!points[i - 1]?.[2]);
 	const stack: [number, number][] = [[0, points.length - 1]];
 	while (stack.length) {
 		const [first, last] = stack.pop()!;
@@ -108,7 +130,7 @@ export function simplify(points: readonly Point[], tolerance: number): Point[] {
 			stack.push([first, at], [at, last]);
 		}
 	}
-	return points.filter((_, i) => keep[i]).map((p) => [p[0], p[1]]);
+	return points.filter((_, i) => keep[i]).map(copyPoint);
 }
 
 /** Sorted by cycle (stable, so a step keeps its order), finite only, rounded, without repeats, at most two points per cycle. */
@@ -248,23 +270,23 @@ export function addPoint(points: readonly Point[], point: Point): { points: Poin
 	const p = roundPoint(point);
 	let index = points.findIndex((q) => q[0] > p[0]);
 	if (index < 0) index = points.length;
-	const out = points.map((q): Point => [q[0], q[1]]);
+	const out = points.map(copyPoint);
 	out.splice(index, 0, p);
 	return { points: out, index };
 }
 
 /** Moves point `index`, held between its neighbours in time so the order stays. */
 export function movePoint(points: readonly Point[], index: number, point: Point): Point[] {
-	if (index < 0 || index >= points.length) return points.map((q) => [q[0], q[1]]);
+	if (index < 0 || index >= points.length) return points.map(copyPoint);
 	const low = index > 0 ? points[index - 1][0] : 0;
 	const high = index < points.length - 1 ? points[index + 1][0] : Infinity;
-	const out = points.map((q): Point => [q[0], q[1]]);
-	out[index] = roundPoint([Math.min(high, Math.max(low, point[0])), point[1]]);
+	const out = points.map(copyPoint);
+	out[index] = roundPoint([Math.min(high, Math.max(low, point[0])), point[1], points[index][2]]);
 	return out;
 }
 
 export function removePoint(points: readonly Point[], index: number): Point[] {
-	return points.filter((_, i) => i !== index).map((q) => [q[0], q[1]]);
+	return points.filter((_, i) => i !== index).map(copyPoint);
 }
 
 /** The value as the slider takes it: inside its range, on its step when it has one, at most 4 decimals. */
@@ -284,8 +306,9 @@ export interface AutomationLaneView {
 	/** The slider's range; for a lane whose slider is not in the song, the range of its points. */
 	min: number;
 	max: number;
-	/** The color of the first part that uses the slider. */
+	/** The color of the first part that uses the slider, and that part's index: the row it is drawn on over the parts. */
 	color?: string;
+	chain?: number;
 }
 
 export interface AutomationView {

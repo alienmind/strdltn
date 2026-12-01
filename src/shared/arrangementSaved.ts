@@ -8,7 +8,12 @@ export interface ArrangementSaved {
 	snap: boolean;
 	/** Automation lanes folded by hand, by name. */
 	folded: string[];
+	/** How automation shows: in lanes of its own under the parts, drawn over its part's row (as Live does), or not. */
+	autoShow: AutoShow;
 }
+
+export type AutoShow = 'lanes' | 'parts' | 'off';
+const AUTO_SHOWS: readonly string[] = ['lanes', 'parts', 'off'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
@@ -22,5 +27,6 @@ export function readArrangementSaved(value: unknown): ArrangementSaved {
 		follow: typeof saved.follow === 'boolean' ? saved.follow : true,
 		snap: typeof saved.snap === 'boolean' ? saved.snap : true,
 		folded,
+		autoShow: typeof saved.autoShow === 'string' && AUTO_SHOWS.includes(saved.autoShow) ? (saved.autoShow as AutoShow) : 'lanes',
 	};
 }

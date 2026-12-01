@@ -51,18 +51,28 @@ export class TimelinePane {
 		/** The panel's element: it holds the color probes and gives the canvas its font. */
 		private readonly panel: HTMLElement,
 	) {
+		// Each group of the toolbar says what it is about: a name, its buttons, a bar between groups.
+		let into: HTMLElement = this.tools;
+		const group = (name: string, title: string, segmented = false) => {
+			if (this.tools.childElementCount) this.tools.appendChild(el('span', 'tool-sep'));
+			this.tools.appendChild(el('span', 'tool-label', name)).title = title;
+			into = segmented ? this.tools.appendChild(el('span', 'segmented')) : this.tools;
+		};
 		const tool = (text: string, title: string, onClick: () => void) => {
-			const button = this.tools.appendChild(el('button', 'tool', text));
+			const button = into.appendChild(el('button', 'tool', text));
 			button.title = title;
 			button.addEventListener('click', onClick);
 			return button;
 		};
+		group('Automation', 'Where the automation curves are drawn', true);
 		this.autoButtons = (['lanes', 'parts', 'off'] as const).map((show) => {
 			const button = tool(AUTO_SHOW_LABELS[show][0], AUTO_SHOW_LABELS[show][1], () => this.setAutoShow(show));
 			button.dataset.show = show;
 			return button;
 		});
+		group('Grid', 'How breakpoints and clips land on the timeline');
 		this.snapButton = tool('Snap', 'Snap automation breakpoints to the grid: a beat when beats show, else a bar', () => this.setSnap(!host.state.snap));
+		group('View', 'What the timeline shows');
 		this.followButton = tool('Follow', 'Keep the playhead in sight while the song plays (F)', () => this.setFollow(!host.state.follow));
 		tool('-', 'Zoom out (-, or Ctrl+wheel)', () => this.zoomBy(1 / 1.5));
 		tool('+', 'Zoom in (+, or Ctrl+wheel)', () => this.zoomBy(1.5));

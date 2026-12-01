@@ -2760,7 +2760,7 @@ straight pieces. One message per gesture, on mouse-up (`automationPoints {key, p
 into the song (no points: the slider goes back); the page draws its own copy until the host's lane comes back. A folds
 or shows every lane. The lane redraws on every change of the song's text.
 
-The toolbar's Lanes, On parts and Hide (`autoShow` in the saved view state) say where automation is drawn
+The toolbar is in named groups with a bar between them: AUTOMATION (Lanes, On parts, Hide, one switch), GRID (Snap), VIEW (Follow, zoom out, zoom in, Fit). Lanes, On parts and Hide (`autoShow` in the saved view state) say where automation is drawn
 (`autoBoxes` in `src/arrangement/state.ts`): in lanes of its own under the parts; over the row of its part, as Live's
 automation mode, with no head and no area of its own (the host gives each lane its part, `chain`; a lane of no part keeps
 its own lane); or not at all. Over a part, a press edits the curve, not the clips, and on a row with several curves the

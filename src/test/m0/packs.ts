@@ -5,9 +5,9 @@ import { type Ctx, EDITOR, sleep } from './context';
 /** A GitHub pack and an https pack listed, cached and served from the cache. */
 export async function runPacks(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, until, has, problems, last } = t;
-	// VSTRUDEL_TEST_QUICK=1 leaves out the two long parts, the pack download and the
+	// STRDLTN_TEST_QUICK=1 leaves out the two long parts, the pack download and the
 	// play of every template file. For a change that does not touch them.
-	const quick = process.env.VSTRUDEL_TEST_QUICK === '1';
+	const quick = process.env.STRDLTN_TEST_QUICK === '1';
 	steps.quick = quick;
 
 	// 7a. A song that loads a pack from GitHub: its sounds are listed before it has

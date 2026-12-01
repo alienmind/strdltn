@@ -39,8 +39,8 @@ export interface RackActions {
 	catalog(): readonly CatalogItem[];
 	/** MIDI map mode of every Rack: the MAP button of Music Controls turns it on and off, Escape in the page off. */
 	mapMode: Switch;
-	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load. */
-	captureCC(): Promise<number | 'noMidi' | undefined>;
+	/** The next CC of any MIDI input, for map mode; undefined after the wait, 'noMidi' where MIDI does not load, 'cancelled' when map mode ended or another learn started. */
+	captureCC(): Promise<number | 'noMidi' | 'cancelled' | undefined>;
 	/**
 	 * Upstream's reference of every function (`dist/functions.json`): the Rack gives a call it has no component for a
 	 * card with a control per declared argument. Every read and write takes the same list, so a card id means one card.
@@ -431,8 +431,13 @@ export class RackHost {
 
 	/** Map mode: waits for a CC (10 s), then pins and maps the knob in one edit. */
 	private async map(document: vscode.TextDocument, chain: number, card: string, param: string): Promise<RackWrite | undefined> {
-		vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
+		const waiting = vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
 		const cc = await this.actions.captureCC();
+		if (cc === 'cancelled') {
+			// Another learn took over or map mode ended: no message of ours, the page only gets its state again.
+			waiting.dispose();
+			return void this.send();
+		}
 		if (cc === 'noMidi' || cc === undefined) {
 			vscode.window.setStatusBarMessage(`strdltn: ${cc === 'noMidi' ? 'no MIDI here: knobs need MIDI support, on desktop VS Code' : 'no knob moved: nothing mapped'}`, 5000);
 			this.send();

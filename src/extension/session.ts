@@ -789,8 +789,8 @@ export class Session {
 	.dock-slot input[type=range] { flex: 1; max-width: 320px; accent-color: var(--vscode-focusBorder, #3794ff); }
 	.dock-slot output { width: 64px; font-family: var(--vscode-editor-font-family, monospace); font-variant-numeric: tabular-nums; opacity: .85; }
 	/* Line actions (track color bar + M / S / C), left of the line numbers (main.ts, lineActions). */
-	.strdltn-actions .cm-gutterElement { padding: 0 3px 0 3px; display: flex; align-items: center; }
-	.strdltn-act-row { display: inline-grid; grid-template-columns: 3px 15px 15px 15px 15px; gap: 2px; align-items: center; }
+	.strdltn-actions .cm-gutterElement { padding: 0 6px 0 4px; display: flex; align-items: center; }
+	.strdltn-act-row { display: inline-grid; grid-template-columns: 3px 15px 15px 15px 15px; gap: 3px; align-items: center; } .strdltn-act-row > .strdltn-act-color { margin-right: 3px; }
 	.strdltn-act-color { display: inline-block; width: 3px; height: 100%; min-height: 15px; border-radius: 1px; background: transparent; }
 	.strdltn-act-gap { display: inline-block; width: 15px; height: 15px; }
 	.strdltn-act { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px;

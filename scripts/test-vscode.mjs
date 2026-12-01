@@ -183,7 +183,22 @@ const KEYS = {
 	ArrowDown: { code: 'ArrowDown', keyCode: 40 },
 	Home: { code: 'Home', keyCode: 36 },
 	End: { code: 'End', keyCode: 35 },
+	Escape: { code: 'Escape', keyCode: 27 },
+	Delete: { code: 'Delete', keyCode: 46 },
+	Tab: { code: 'Tab', keyCode: 9 },
 };
+
+/** DevTools' modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
+const modifiersOf = (action) => (action.alt ? 1 : 0) | (action.ctrl ? 2 : 0) | (action.shift ? 8 : 0);
+
+/** One key, down and up, to the window: it goes where the focus is. */
+async function sendKey(workbench, name, modifiers = 0) {
+	const known = KEYS[name] ?? { code: `Key${name.toUpperCase()}`, keyCode: name.toUpperCase().charCodeAt(0) };
+	const base = { key: name, code: known.code, windowsVirtualKeyCode: known.keyCode, modifiers };
+	const typed = known.text && !(modifiers & 2);
+	await workbench.send('Input.dispatchKeyEvent', { type: typed ? 'keyDown' : 'rawKeyDown', ...base, ...(typed ? { text: known.text } : {}) });
+	await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+}
 
 /**
  * The test hook of our page. The DevTools target of a webview is VS Code's outer page; ours
@@ -239,12 +254,7 @@ async function runInputs(targets) {
 			writeFileSync(file.replace(/\.input$/, '.done'), JSON.stringify({ error: 'no Strudel editor in front' }));
 			continue;
 		}
-		const key = async (name, ctrl = false) => {
-			const known = KEYS[name] ?? { code: `Key${name.toUpperCase()}`, keyCode: name.toUpperCase().charCodeAt(0) };
-			const base = { key: name, code: known.code, windowsVirtualKeyCode: known.keyCode, modifiers: ctrl ? 2 : 0 };
-			await workbench.send('Input.dispatchKeyEvent', { type: known.text && !ctrl ? 'keyDown' : 'rawKeyDown', ...base, ...(known.text && !ctrl ? { text: known.text } : {}) });
-			await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
-		};
+		const key = (name, ctrl = false) => sendKey(workbench, name, ctrl ? 2 : 0);
 		for (const action of actions) {
 			if ('click' in action) {
 				await evaluate(frame.session, `${HOOK}.reveal(${action.click})`);
@@ -281,6 +291,98 @@ async function runInputs(targets) {
 		const head = await evaluate(frame.session, `${HOOK}.head()`);
 		frame.session.close();
 		writeFileSync(file.replace(/\.input$/, '.done'), JSON.stringify({ log, text, head }));
+	}
+	workbench.close();
+}
+
+// ---- real mouse gestures on any webview element -----------------------------------------
+//
+// The test drops `<name>.gesture` = { selector, nth?, actions, read? } (src/test/m0/gesture.ts). The runner finds the
+// first webview whose page has a visible element for the selector, maps its middle into the window and sends real
+// input there. Actions: { click, dx?, dy?, ctrl?, shift?, alt? }, { dblclick, dx?, dy? }, { rightclick },
+// { drag: up, dx?, shift?, ctrl? } (pixels up and right), { wheel: dy, dx?, ctrl?, shift? }, { hover },
+// { key: 'Escape', ctrl?, shift? } (to the focus), { wait: ms }. The answer `<name>.gestured` holds where it pressed,
+// the element's text after, and `read`: for each element of `read.selector` (the gesture's selector by default; the
+// first one only unless `read.all`), its box, classes, text and the computed styles of `read.styles`.
+
+/** The document of our page inside a webview's DevTools target: the frame inside VS Code's outer page. */
+const INNER = `(() => { const f = document.querySelector('iframe'); try { return f ? f.contentDocument : document } catch { return null } })()`;
+
+/** The element `nth` of `selector` in a webview, scrolled into view, and its middle in the window; or undefined. */
+async function gestureTarget(targets, workbench, selector, nth) {
+	for (const target of targets) {
+		if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl) continue;
+		const session = await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined);
+		if (!session) continue;
+		const facts = await evaluate(session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); const f = document.querySelector('iframe'); const o = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return { x: r.left + r.width / 2 + o.left, y: r.top + r.height / 2 + o.top, width: innerWidth, height: innerHeight, visible: r.width > 0 && r.height > 0 } })()`);
+		const box = facts?.visible && (await evaluate(workbench, `(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.width > 0 && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`));
+		if (box) return { session, x: box.left + facts.x, y: box.top + facts.y };
+		session.close();
+	}
+	return undefined;
+}
+
+/** One action of a gesture at (x, y) of the window. */
+async function gestureAction(workbench, x, y, action) {
+	const mouse = (type, extra = {}) => workbench.send('Input.dispatchMouseEvent', { type, x, y, modifiers: modifiersOf(action), ...extra });
+	const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+	if ('drag' in action) {
+		await mouse('mouseMoved');
+		await mouse('mousePressed', { button: 'left', clickCount: 1 });
+		for (let i = 1; i <= 10; i++) {
+			await mouse('mouseMoved', { x: x + ((action.dx ?? 0) * i) / 10, y: y - (action.drag * i) / 10, button: 'left', buttons: 1 });
+			await pause(20);
+		}
+		await mouse('mouseReleased', { x: x + (action.dx ?? 0), y: y - action.drag, button: 'left', clickCount: 1 });
+	} else if ('wheel' in action) {
+		await mouse('mouseWheel', { deltaX: action.dx ?? 0, deltaY: action.wheel });
+	} else if ('dblclick' in action || 'click' in action) {
+		const at = { x: x + (action.dx ?? 0), y: y + (action.dy ?? 0) };
+		await mouse('mouseMoved', at);
+		for (const clickCount of 'dblclick' in action ? [1, 2] : [1]) {
+			await mouse('mousePressed', { ...at, button: 'left', clickCount });
+			await mouse('mouseReleased', { ...at, button: 'left', clickCount });
+		}
+	} else if ('rightclick' in action) {
+		await mouse('mouseMoved');
+		await mouse('mousePressed', { button: 'right', clickCount: 1 });
+		await mouse('mouseReleased', { button: 'right', clickCount: 1 });
+	} else if ('hover' in action) {
+		await mouse('mouseMoved');
+	} else if ('key' in action) {
+		await sendKey(workbench, action.key, modifiersOf(action));
+	} else if ('wait' in action) await pause(action.wait);
+	await pause(120);
+}
+
+/** What the elements of `read` look like now: box, classes, text and the computed styles asked for. */
+const readScript = (selector, nth, read = {}) => `(() => {
+	const d = ${INNER};
+	const all = [...(d ? d.querySelectorAll(${JSON.stringify(read.selector ?? selector)}) : [])];
+	const picked = ${read.all ? 'all' : `all.slice(${read.selector ? 0 : nth}, ${read.selector ? 1 : nth + 1})`};
+	return { count: all.length, elements: picked.map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, classes: [...e.classList], text: (e.textContent ?? '').trim().slice(0, 200), styles: Object.fromEntries(${JSON.stringify(read.styles ?? [])}.map((name) => [name, s.getPropertyValue(name)])) }; }) };
+})()`;
+
+async function runGestures(targets) {
+	const requests = readdirSync(shots).filter((file) => file.endsWith('.gesture'));
+	if (!requests.length) return;
+	const page = targets.find((target) => target.type === 'page' && target.url.startsWith('vscode-file://'));
+	if (!page?.webSocketDebuggerUrl) return;
+	const workbench = await cdpSession(page.webSocketDebuggerUrl);
+	for (const request of requests) {
+		const file = join(shots, request);
+		const { selector, nth = 0, actions = [], read } = JSON.parse(readFileSync(file, 'utf8'));
+		rmSync(file, { force: true });
+		const found = await gestureTarget(targets, workbench, selector, nth);
+		if (!found) {
+			writeFileSync(file.replace(/\.gesture$/, '.gestured'), JSON.stringify({ error: `no visible ${selector}` }));
+			continue;
+		}
+		for (const action of actions) await gestureAction(workbench, found.x, found.y, action);
+		const after = await evaluate(found.session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; return e ? e.textContent : null })()`);
+		const facts = await evaluate(found.session, readScript(selector, nth, read));
+		found.session.close();
+		writeFileSync(file.replace(/\.gesture$/, '.gestured'), JSON.stringify({ x: found.x, y: found.y, after, read: facts }));
 	}
 	workbench.close();
 }
@@ -338,6 +440,7 @@ let running = true;
 			await sizeWindow(targets);
 			await takeRequestedShots(targets);
 			await runInputs(targets);
+			await runGestures(targets);
 			for (const target of targets) {
 				if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl) continue;
 				// Look first without a gesture. An evaluation with userGesture gives the

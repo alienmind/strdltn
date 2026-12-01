@@ -17,6 +17,8 @@ import { runDropRelay } from './m0/dropRelay';
 import { runEditor } from './m0/editor';
 import { runEditorFeatures } from './m0/editorFeatures';
 import { runFiles } from './m0/files';
+import { runGesturesDevices } from './m0/gesturesDevices';
+import { runGesturesViews } from './m0/gesturesViews';
 import { runFirmware } from './m0/firmware';
 import { runMacros } from './m0/macros';
 import { runMidiClips } from './m0/midiClips';
@@ -52,6 +54,8 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['rackMore', runRackMore],
 	['typing', runTyping],
 	['editorFeatures', runEditorFeatures],
+	['gesturesDevices', runGesturesDevices],
+	['gesturesViews', runGesturesViews],
 	['browser', runBrowser],
 	['transport', runTransport],
 	['nativeEditor', runNativeEditor],

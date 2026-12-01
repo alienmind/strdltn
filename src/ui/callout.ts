@@ -97,13 +97,21 @@ class Callout {
 		const callout = this.callout;
 		if (!callout) return;
 		const box = this.target(callout);
-		this.report(callout, !!box);
-		if (!box && !callout.docked) return void this.remove();
+		if (!box && !callout.docked) {
+			this.report(callout, false);
+			return void this.remove();
+		}
 		if (!this.bubble.isConnected) document.body.append(this.ring, this.bubble);
+		// A bubble that can only sit on its target would hide what it asks to click (a Rack card in a low panel): the page
+		// says it did not place it, the host docks it in the song's tab, and this page keeps the ring.
+		const placeable = !box || this.fits(box);
+		this.report(callout, !!box && placeable && !callout.ringOnly);
+		this.bubble.hidden = !!box && (!placeable || !!callout.ringOnly);
 		this.ring.hidden = !box;
 		this.bubble.classList.toggle('docked', !box);
 		if (!box) return this.dock();
 		Object.assign(this.ring.style, { left: `${box.left - 3}px`, top: `${box.top - 3}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
+		if (this.bubble.hidden) return;
 		const width = this.bubble.offsetWidth;
 		const height = this.bubble.offsetHeight;
 		// Under the target when it fits, else over it, else beside it: a panel is often lower than a fader or a Rack card
@@ -119,6 +127,17 @@ class Callout {
 		this.arrow.hidden = false;
 		this.arrow.className = `tour-arrow ${below ? 'up' : 'down'}`;
 		this.arrow.style.left = `${Math.min(Math.max(12, middle - left), width - 12)}px`;
+	}
+
+	/** Under, over, right of or left of the target, without covering it. */
+	private fits(box: Box): boolean {
+		const width = this.bubble.offsetWidth;
+		const height = this.bubble.offsetHeight;
+		const under = innerHeight - MARGIN - (box.top + box.height + GAP) >= height;
+		const over = box.top - GAP - MARGIN >= height;
+		const right = box.left + box.width + GAP + width <= innerWidth - MARGIN;
+		const left = box.left - GAP - width >= MARGIN;
+		return under || over || right || left;
 	}
 
 	/** Right of the target when it fits, else left of it, at the height of its top, inside the page. No arrow: the ring shows it. */

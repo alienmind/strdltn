@@ -1,14 +1,17 @@
 // The step sequencer of the drum parts: every drum part of the song as a group of rows (one per sound), each showing
 // the clip it plays in one scene, the part the editor was opened on highlighted, and an Euclid ring for the selected
-// row. DOM and SVG: few cells, and each takes focus and a tooltip. Every change sends the whole new grid of that part
+// row, with the row's own length, rate, direction and swing under it (rowTools.ts). DOM and SVG: few cells, and each
+// takes focus and a tooltip. Every change sends the whole new grid of that part
 // to the host, which writes it into the song as one undoable edit; a step of another part makes that part the selected
 // one.
 import type { DrumGroup } from '../shared/drumScene.ts';
 import { euclid } from '../shared/euclid.ts';
 import { cycleChance, type Drums, ringOf, ringSizes, setEuclid, setSteps, STEP_COUNTS, toggleStep } from '../shared/steps.ts';
+import { rowBadge, rowRate, setLength } from '../shared/stepRows.ts';
 import { el, svgEl } from '../ui/dom.ts';
-import { createKnob } from '../ui/knob.ts';
-import { type ClipHost, clipPosition, toolButton } from './state.ts';
+import { rowGestures } from '../ui/stepDrag.ts';
+import { rowTools, stepKnob } from './rowTools.ts';
+import { type ClipHost, clipCycles, clipPosition, toolButton } from './state.ts';
 
 const RING = 160;
 const R = 64;
@@ -19,6 +22,8 @@ interface Drawn {
 	cells: HTMLElement[][];
 	leds: HTMLElement[];
 	hits: number[][];
+	/** Steps a cycle of each row: the grid's, or the row's own rate. */
+	rates: number[];
 }
 
 export class StepSequencer {
@@ -28,6 +33,7 @@ export class StepSequencer {
 	private readonly ringSvg = this.ringPanel.appendChild(svgEl('svg', { viewBox: `0 0 ${RING} ${RING}`, width: RING, height: RING, class: 'ring' }));
 	private readonly knobs = this.ringPanel.appendChild(el('div', 'knobs'));
 	private readonly ringPill = this.ringPanel.appendChild(el('span', 'pill', 'Euclid'));
+	private readonly rowBox = this.ringPanel.appendChild(el('div', 'row-box'));
 	private needle: SVGLineElement | undefined;
 	/** The selected part's drums, as the last gesture left them. */
 	private drums: Drums | undefined;
@@ -104,51 +110,63 @@ export class StepSequencer {
 		head.title = `${group.label || group.name}${group.clip ? `, clip ${group.clip}` : ''}${group.bank ? ` (${group.bank})` : ''}${group.note ? `: ${group.note}` : ''}`;
 		const rows = box.appendChild(el('div', 'part-rows'));
 		const drums = this.drumsOf(g);
-		const drawn: Drawn = { steps: drums?.steps ?? 16, cells: [], leds: [], hits: [] };
+		const drawn: Drawn = { steps: drums?.steps ?? 16, cells: [], leds: [], hits: [], rates: [] };
 		if (!drums?.rows.length) {
 			rows.appendChild(el('div', 'empty', group.note ?? 'No sounds to show.'));
 			return drawn;
 		}
-		rows.style.setProperty('--cell', drums.steps > 16 ? '18px' : '22px');
+		// A row longer than the grid widens every row of its part, so the columns stay one under the other.
+		const columns = Math.max(drums.steps, ...drums.rows.map((row) => row.hits.length));
+		rows.style.setProperty('--cell', columns > 16 ? '18px' : '22px');
 		drums.rows.forEach((row, r) => {
-			const line = this.drawRow(rows, g, drums, row, r);
+			const line = this.drawRow(rows, g, drums, r, columns);
 			drawn.cells.push(line.cells);
 			drawn.leds.push(line.led);
 			drawn.hits.push(row.hits);
+			drawn.rates.push(rowRate(row, drums.steps));
 		});
 		return drawn;
 	}
 
-	private drawRow(parent: HTMLElement, g: number, drums: Drums, row: Drums['rows'][number], r: number): { cells: HTMLElement[]; led: HTMLElement } {
+	private drawRow(parent: HTMLElement, g: number, drums: Drums, r: number, columns: number): { cells: HTMLElement[]; led: HTMLElement } {
 		const editable = this.editable(g);
+		const row = drums.rows[r];
 		const line = parent.appendChild(el('div', `row${g === this.ring.group && r === this.ring.row ? ' selected' : ''}`));
 		const head = line.appendChild(el('button', 'head'));
 		const led = head.appendChild(el('span', 'led'));
 		head.appendChild(el('span', 'sound', row.sound));
-		head.title = `${row.sound}: select for the Euclid ring`;
+		const badge = rowBadge(row, drums.steps);
+		if (badge) head.appendChild(el('span', 'meter', badge));
+		head.title = `${row.sound}${badge ? ` (${badge})` : ''}: select for the Euclid ring and the row's length, rate, direction and swing`;
 		head.addEventListener('click', () => {
 			this.ring = { group: g, row: r };
 			this.draw();
 		});
 		const strip = line.appendChild(el('div', 'cells'));
-		const cells = row.hits.map((h, s) => {
-			const cell = strip.appendChild(el('button', 'cell'));
-			if (s % 4 === 0 && s) cell.classList.add('group');
-			if (s % Math.max(1, drums.steps / 4) === 0) cell.classList.add('beat');
-			if (h > 0) cell.classList.add('on');
-			if (h > 0 && h < 1) cell.classList.add('chance');
-			cell.style.setProperty('--v', String(h));
-			cell.dataset.step = String(s);
-			cell.title = `${row.sound} step ${s + 1}${h > 0 ? (h < 1 ? `: plays ${Math.round(h * 100)}% of the time` : ': on') : ''}${editable ? '. Click: on/off, right-click: chance' : ''}`;
-			cell.disabled = !editable;
-			cell.addEventListener('click', () => this.commit(g, toggleStep(drums, r, s)));
-			cell.addEventListener('contextmenu', (event) => {
-				event.preventDefault();
-				if (editable) this.commit(g, cycleChance(drums, r, s));
-			});
-			return cell;
-		});
+		const cells = Array.from({ length: columns }, (_, s) => this.drawCell(strip, row, s, drums.steps, editable, () => this.commit(g, cycleChance(drums, r, s))));
+		rowGestures(strip, cells, row.hits.length, { step: (s) => this.commit(g, toggleStep(drums, r, s)), length: (n) => this.commit(g, setLength(drums, r, n)) });
 		return { cells, led };
+	}
+
+	/** Step `s` of a row; past the row's end it is drawn `beyond`, and a click there makes the row that long. */
+	private drawCell(strip: HTMLElement, row: Drums['rows'][number], s: number, steps: number, editable: boolean, chance: () => void): HTMLElement {
+		const h = row.hits[s] ?? 0;
+		const cell = strip.appendChild(el('button', 'cell'));
+		if (s % 4 === 0 && s) cell.classList.add('group');
+		if (s % Math.max(1, steps / 4) === 0) cell.classList.add('beat');
+		if (s >= row.hits.length) cell.classList.add('beyond');
+		if (h > 0) cell.classList.add('on');
+		if (h > 0 && h < 1) cell.classList.add('chance');
+		cell.style.setProperty('--v', String(h));
+		cell.dataset.step = String(s);
+		const what = s >= row.hits.length ? ': past the end of the row' : h > 0 ? (h < 1 ? `: plays ${Math.round(h * 100)}% of the time` : ': on') : '';
+		cell.title = `${row.sound} step ${s + 1}${what}${editable ? '. Click: on/off, right-click: chance, drag: the row ends there' : ''}`;
+		cell.disabled = !editable;
+		cell.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			if (editable && s < row.hits.length) chance();
+		});
+		return cell;
 	}
 
 	/** Steps the recording heard, outlined in the selected part's grid. */
@@ -182,6 +200,7 @@ export class StepSequencer {
 	private drawRing(): void {
 		this.ringSvg.replaceChildren();
 		this.knobs.replaceChildren();
+		this.rowBox.replaceChildren();
 		const { group: g, row: r } = this.ring;
 		const drums = this.drumsOf(g);
 		const row = drums?.rows[r];
@@ -192,18 +211,20 @@ export class StepSequencer {
 		const ring = ringOf(drums, r);
 		this.ringPill.classList.toggle('on', ring.euclid);
 		this.ringPill.title = ring.euclid ? `Written as ${row.sound}(${ring.k},${ring.n}${ring.r ? `,${ring.r}` : ''})` : 'Plain steps: turn a knob to make it an Euclid rhythm';
-		// A row that is no Euclid rhythm shows its own hits on the whole grid; the knobs then start from its hit count.
-		const plain = !ring.euclid && ring.n === drums.steps && ring.r === 0;
+		// A row that is no Euclid rhythm shows its own hits on the whole row; the knobs then start from its hit count.
+		const length = row.hits.length;
+		const plain = !ring.euclid && ring.n === length && ring.r === 0;
 		this.drawRingShape(plain ? row.hits.map((h) => h > 0) : euclid(ring.k, ring.n, ring.r));
 		const editable = this.editable(g);
-		const sizes = ringSizes(drums.steps);
+		const sizes = ringSizes(length);
 		const write = (k: number, n: number, rot: number) => this.commit(g, setEuclid(drums, r, k, n, rot));
 		this.knobs.append(
-			ringKnob('hits', ring.k, range(0, ring.n), (v) => write(v, ring.n, ring.r), editable),
-			// Only step counts that divide the grid: `bd(5,12)` cannot be drawn on 16 steps.
-			ringKnob('steps', ring.n, sizes.length ? sizes : [drums.steps], (n) => write(Math.min(ring.k, n), n, ring.r % n), editable),
-			ringKnob('rotate', ring.r, range(0, Math.max(0, ring.n - 1)), (v) => write(ring.k, ring.n, v), editable),
+			stepKnob('hits', ring.k, range(0, ring.n), (v) => write(v, ring.n, ring.r), editable),
+			// Only step counts that divide the row: `bd(5,12)` cannot be drawn on 16 steps.
+			stepKnob('steps', ring.n, sizes.length ? sizes : [length], (n) => write(Math.min(ring.k, n), n, ring.r % n), editable),
+			stepKnob('rotate', ring.r, range(0, Math.max(0, ring.n - 1)), (v) => write(ring.k, ring.n, v), editable),
 		);
+		this.rowBox.appendChild(rowTools(drums, r, editable, (next) => this.commit(g, next)));
 	}
 
 	private drawRingShape(pattern: boolean[]): void {
@@ -230,12 +251,15 @@ export class StepSequencer {
 			this.needle.style.display = position === undefined ? 'none' : '';
 			if (position !== undefined) this.needle.setAttribute('transform', `rotate(${position * 360} ${RING / 2} ${RING / 2})`);
 		}
-		// Steps of 64ths, so groups of 16 and 32 steps move together.
-		const now = position === undefined ? -1 : Math.floor(position * 64 + 1e-9);
+		// Steps of 64ths since the clip's first cycle, so groups of 16 and 32 steps move together, and a row with its
+		// own length finds its place in its loop.
+		const cycles = clipCycles(this.host.state);
+		const now = cycles === undefined ? -1 : Math.floor(cycles * 64 + 1e-9);
 		if (now === this.lastStep) return;
 		for (const drawn of this.drawn) {
-			const step = now < 0 ? -1 : Math.floor((now * drawn.steps) / 64);
 			drawn.cells.forEach((cells, r) => {
+				const length = drawn.hits[r]?.length ?? 1;
+				const step = now < 0 ? -1 : Math.floor((now * drawn.rates[r]) / 64) % length;
 				cells.forEach((cell, s) => cell.classList.toggle('now', s === step));
 				drawn.leds[r]?.classList.toggle('lit', step >= 0 && (drawn.hits[r]?.[step] ?? 0) > 0);
 			});
@@ -246,18 +270,3 @@ export class StepSequencer {
 
 const range = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
-/** A knob of the ring: the value is written when the hand lets go, as one edit. */
-function ringKnob(name: string, value: number, values: number[], set: (value: number) => void, enabled: boolean): HTMLElement {
-	return createKnob({
-		label: name,
-		title: `${name}: drag up or down, wheel or arrows`,
-		min: values[0] ?? 0,
-		max: values[values.length - 1] ?? 0,
-		values,
-		value,
-		size: 36,
-		enabled,
-		wheelPause: 350,
-		onChange: (next) => next !== value && set(next),
-	}).root;
-}

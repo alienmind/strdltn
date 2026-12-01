@@ -3,7 +3,7 @@ import test from 'node:test';
 import { round, upstreamEvents, upstreamSong } from '../test/upstream.ts';
 import { type ClipSource, readClipSource, type TextEdit } from './clip.ts';
 import { type Drums, drumEdits, readDrums, setEuclid, setSteps, toggleStep, writeDrumCode, writeDrums } from './steps.ts';
-import { reverseRow, setDir, setLength, setRate, setSwing } from './stepRows.ts';
+import { reverseRow, rowBadge, setDir, setLength, setRate, setSwing } from './stepRows.ts';
 
 function apply(code: string, edits: TextEdit[]): string {
 	return [...edits].sort((a, b) => b.from - a.from).reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
@@ -140,4 +140,10 @@ test('a stack of strings is a drum part, without a bank too', () => {
 	assert.equal(s.literal, undefined);
 	assert.deepEqual(s.drumStrings?.strings.map((x) => [x.literal.text, x.calls.map((c) => c.name)]), [['bd*4', []], ['hh*8', ['swingBy']]]);
 	assert.deepEqual(drums('$d: s(stack("bd*4", "hh*8".swingBy(0.2, 8)))').rows[1].swing, { by: 0.2, every: 8 });
+});
+
+test('a row says its own meter and way of playing in a badge', () => {
+	const d = setSwing(setDir(setRate(setLength(drums(BEAT), 0, 5), 0, 32), 0, 'pingpong'), 0, 0.2);
+	assert.equal(rowBadge(d.rows[0], d.steps), '5/32 ⇄ sw');
+	assert.equal(rowBadge(d.rows[1], d.steps), '');
 });

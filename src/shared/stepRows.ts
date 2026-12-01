@@ -61,6 +61,16 @@ export function normalRow(row: DrumRow, steps: number): DrumRow {
 	return plain;
 }
 
+/** The row's own meter and way of playing, short: `5/16`, a ping-pong arrow, `?` for random, `sw`. Empty for a plain row. */
+export function rowBadge(row: DrumRow, steps: number): string {
+	const parts: string[] = [];
+	if (ownMeter(row, steps)) parts.push(`${row.hits.length}/${rowRate(row, steps)}`);
+	if (row.dir === 'pingpong') parts.push('\u21c4');
+	if (row.dir === 'random') parts.push('?');
+	if (row.swing) parts.push('sw');
+	return parts.join(' ');
+}
+
 /** The calls after a row's own string. */
 export function callsText(row: DrumRow, steps: number): string {
 	let out = '';

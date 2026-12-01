@@ -28,6 +28,7 @@ import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
 import { runRack } from './m0/rack';
 import { runRackMore } from './m0/rackMore';
+import { runRackPictures } from './m0/rackPictures';
 import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
 import { runTyping } from './m0/typing';
@@ -52,6 +53,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['tutorial', runTutorial],
 	['rack', runRack],
 	['rackMore', runRackMore],
+	['rackPictures', runRackPictures],
 	['typing', runTyping],
 	['editorFeatures', runEditorFeatures],
 	['gesturesDevices', runGesturesDevices],

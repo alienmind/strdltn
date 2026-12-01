@@ -527,3 +527,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sampler-box.no-sample .waveform-wrap { opacity: .4; }
 .sampler-note { flex: none; font-size: 10px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sampler-box.no-sample .sampler-note { white-space: normal; line-height: 1.2; }
+/* The pictures of the pattern and send cards (arp.ts, off.ts, swing.ts, fast.ts, struct.ts, delay.ts, room.ts): a strip of a cycle or a tail, left of the knobs. */
+.arp-box, .off-box, .swing-box, .fast-box, .struct-box, .delay-box, .room-box { width: 120px; }
+.arp-box.empty { opacity: .4; }

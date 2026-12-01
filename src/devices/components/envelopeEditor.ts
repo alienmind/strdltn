@@ -7,16 +7,11 @@ import { cardEnvelope, type CardEnvelope, envelopeChanges } from '../../shared/r
 import type { RackCard, RackChange } from '../../shared/rack/types.ts';
 import { drawEnvelope, envelopeAt, envelopePixels } from '../../ui/envelope.ts';
 import { plotBox, type PlotBox } from '../../ui/plot.ts';
+import { withValues } from './picture.ts';
 import type { RackContext } from './types.ts';
 
 /** How near a corner the hand must press, in pixels. */
 const REACH = 10;
-
-/** `card` with the values a hand moved, as if the code wrote them. */
-function withValues(card: RackCard, values: ReadonlyMap<string, number>): RackCard {
-	if (!values.size) return card;
-	return { ...card, params: card.params.map((p) => (values.has(p.name) ? { ...p, value: values.get(p.name), kind: p.kind === 'missing' ? 'literal' : p.kind } : p)) };
-}
 
 /** The corners the hand may take: a corner whose stages are all on a pattern or a signal is not. */
 function handlesOf({ free }: CardEnvelope): number[] {
@@ -50,7 +45,6 @@ class EnvelopeEditor {
 			this.moved.set(param.name, value);
 			this.plot.redraw();
 		});
-		ctx.onDispose(this.plot.dispose);
 	}
 
 	private envelope(): CardEnvelope {
@@ -116,6 +110,6 @@ class EnvelopeEditor {
 }
 
 /** The envelope picture of `card`, its corners under the hand. */
-export function envelopeEditor(card: RackCard, defaults: Adsr, ctx: RackContext, prefix = ''): HTMLElement {
-	return new EnvelopeEditor(card, defaults, ctx, prefix).plot.root;
+export function envelopeEditor(card: RackCard, defaults: Adsr, ctx: RackContext, prefix = ''): PlotBox {
+	return new EnvelopeEditor(card, defaults, ctx, prefix).plot;
 }

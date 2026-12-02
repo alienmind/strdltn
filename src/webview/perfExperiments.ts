@@ -59,6 +59,47 @@ export function perfMetersOff(): boolean {
 	return perfFlag('meters-off');
 }
 
+// Every AudioBuffer the page decodes or creates, held weakly, so a measurement can add up decoded audio: superdough's
+// own cache is private to its module.
+const buffers: { ref: WeakRef<AudioBuffer>; kind: string }[] = [];
+const decode = BaseAudioContext.prototype.decodeAudioData;
+BaseAudioContext.prototype.decodeAudioData = function (this: BaseAudioContext, ...args: Parameters<BaseAudioContext['decodeAudioData']>) {
+	const promise = decode.apply(this, args);
+	promise.then((buffer) => buffers.push({ ref: new WeakRef(buffer), kind: 'decoded' }), () => undefined);
+	return promise;
+};
+const create = BaseAudioContext.prototype.createBuffer;
+BaseAudioContext.prototype.createBuffer = function (this: BaseAudioContext, ...args: Parameters<BaseAudioContext['createBuffer']>) {
+	const buffer = create.apply(this, args);
+	buffers.push({ ref: new WeakRef(buffer), kind: 'created' });
+	return buffer;
+};
+
+function bufferSummary(): Record<string, unknown> {
+	const out: Record<string, { count: number; mb: number; seconds: number; mono: number; stereo: number; rates: Record<number, number> }> = {};
+	for (const { ref, kind } of buffers) {
+		const buffer = ref.deref();
+		if (!buffer) continue;
+		const e = (out[kind] ??= { count: 0, mb: 0, seconds: 0, mono: 0, stereo: 0, rates: {} });
+		e.count++;
+		e.mb += (buffer.length * buffer.numberOfChannels * 4) / 1048576;
+		e.seconds += buffer.duration;
+		if (buffer.numberOfChannels === 1) e.mono++;
+		else e.stereo++;
+		e.rates[buffer.sampleRate] = (e.rates[buffer.sampleRate] ?? 0) + 1;
+	}
+	for (const e of Object.values(out)) {
+		e.mb = Math.round(e.mb * 10) / 10;
+		e.seconds = Math.round(e.seconds);
+	}
+	return out;
+}
+
+/** For the measurement harness: the scheduler and the decoded audio. Read only. */
+export function perfHook(scheduler: () => unknown): Record<string, () => unknown> {
+	return { scheduler, buffers: bufferSummary };
+}
+
 let suspendTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**

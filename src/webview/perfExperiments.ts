@@ -34,6 +34,7 @@ type Tick = () => void;
  */
 export function perfSchedulerTimers(): { setInterval?: (fn: Tick, ms: number) => unknown; clearInterval?: (id: unknown) => void } {
 	const tick = Number(perfValue('tick'));
+	if (perfFlag('tick-switch')) return { setInterval: switchableInterval, clearInterval: (h) => clearInterval((h as { id?: number } | undefined)?.id) };
 	if (tick > 0) return { setInterval: (fn) => setInterval(fn, tick), clearInterval: (id) => clearInterval(id as number) };
 	const workerTick = Number(perfValue('worker-tick'));
 	if (!(workerTick > 0)) return {};
@@ -49,6 +50,28 @@ export function perfSchedulerTimers(): { setInterval?: (fn: Tick, ms: number) =>
 	};
 }
 
+const runtime = window as unknown as { __strdltnPerfTick?: number; __strdltnPerfMetersOff?: boolean };
+
+/**
+ * `tick-switch`: a plain setInterval at the period the clock asks for (100 ms), re-armed at the period in
+ * `window.__strdltnPerfTick` when a measurement sets one, so one page can be measured with both periods in turn.
+ */
+function switchableInterval(fn: Tick, ms: number): { id?: number } {
+	const handle: { id?: number; period?: number } = {};
+	const wanted = () => Number(runtime.__strdltnPerfTick) || ms;
+	const arm = () => {
+		clearInterval(handle.id);
+		handle.period = wanted();
+		handle.id = window.setInterval(tick, handle.period);
+	};
+	const tick = () => {
+		fn();
+		if (wanted() !== handle.period) arm();
+	};
+	arm();
+	return handle;
+}
+
 /** `latency-extra=<s>`: every note a fixed time later than the scheduler asks, for more room before it is due. */
 export function perfExtraLatency(): number {
 	return Number(perfValue('latency-extra')) || 0;
@@ -56,7 +79,7 @@ export function perfExtraLatency(): number {
 
 /** `meters-off`: no per-chain meter nodes and no meter reads. */
 export function perfMetersOff(): boolean {
-	return perfFlag('meters-off');
+	return perfFlag('meters-off') || runtime.__strdltnPerfMetersOff === true;
 }
 
 // Every AudioBuffer the page decodes or creates, held weakly, so a measurement can add up decoded audio: superdough's

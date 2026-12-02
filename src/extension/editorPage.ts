@@ -178,6 +178,7 @@ export function editorPageHtml(webview: vscode.Webview, extensionUri: vscode.Uri
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="strdltn-perf" content="${(process.env.STRDLTN_PERF_FLAGS ?? '').replace(/[^\w,=.-]/g, '')}">
 <style>
 ${PAGE_STYLE}</style>
 <link rel="stylesheet" href="${styles}">

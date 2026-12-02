@@ -167,12 +167,25 @@ document.addEventListener('visibilitychange', () => {
 	rack.visibility();
 });
 
+/**
+ * The firmware screens in the view's sight. A panel in a Rack low in the column is out of sight in a short bottom panel,
+ * and each of its frames (480 x 320 RGB565, about 300 KB) costs the engine, the host, the workbench and this page.
+ */
+const inSight = new Set<Element>();
+const sight = new IntersectionObserver((entries) => {
+	for (const entry of entries) {
+		if (entry.isIntersecting) inSight.add(entry.target);
+		else inSight.delete(entry.target);
+	}
+	refresh();
+});
+
 /** A panel's screen draws while it can be seen: open (not its knobs only, not a slice), not in a tab, the page shown, and not behind a maximized one. */
 function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden || perf.has('no-firmware')) return false;
 	if (page.only) return page.only === key;
-	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded')) return false;
+	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded') || !inSight.has(panel.canvas)) return false;
 	if (page.out.includes(key) || foldOf(panel.device.key) !== 'open') return false;
 	return !maximized || maximized === key;
 }
@@ -213,6 +226,8 @@ function show(): void {
 	for (const [key, panel] of panels) {
 		if (wanted.has(key)) continue;
 		clearTimeout(panel.ledTimer);
+		sight.unobserve(panel.canvas);
+		inSight.delete(panel.canvas);
 		panel.root.remove();
 		panels.delete(key);
 		if (maximized === key) maximized = undefined;
@@ -225,7 +240,11 @@ function show(): void {
 			syncHeader(known.root, device);
 			continue;
 		}
-		known?.root.remove();
+		if (known) {
+			sight.unobserve(known.canvas);
+			inSight.delete(known.canvas);
+			known.root.remove();
+		}
 		panels.set(key, build(device));
 	}
 	empty.hidden = list.length > 0 || rack.shown();
@@ -312,6 +331,7 @@ function build(device: ViewDevice): Panel {
 	});
 	const body = root.appendChild(el('div', 'body'));
 	const { canvas, image } = buildScreen(device, body, led);
+	sight.observe(canvas);
 	const knobs = device.params.length ? buildParams(device, body.appendChild(el('div', 'params-pane'))) : new Map<number, ParamKnob>();
 	return { device, root, canvas, image, led, knobs, frames: 0, drawing: false };
 }

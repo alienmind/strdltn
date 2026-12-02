@@ -1,0 +1,150 @@
+{
+  "title": "[str]dltn Live[code] 0.7 - from editor to DAW",
+  "language": "en",
+  "recording": "daw",
+  "song": "examples/12-video.strudel",
+  "status": "Draft 1 for the maintainer to refine (2026-12-02). Not voiced, not captured, not rendered. Each scene: do one thing in a visual view, then zoom into the code lines it changed.",
+  "scenes": [
+    {
+      "id": "01-hook",
+      "voice": "This is [str]dltn Live[code]. Version 0.7 turns your code editor into a DAW for Strudel. Everything you do with the mouse writes the song's code. And that code still plays on strudel.cc.",
+      "screen": "examples/12-video.strudel playing in the Strudel editor: the code lights up, the Faders in the panel move.",
+      "steps": [
+        "Open examples/12-video.strudel in the Strudel editor, play it from the start of the drop.",
+        "Hold on the whole window; the title fades in (composition)."
+      ],
+      "zoom": "The whole window, then the lit code.",
+      "code": "The $kick and $bass lines with their highlight."
+    },
+    {
+      "id": "02-four-views",
+      "voice": "One song, four ways to look at it. The code. Plain text. An arrangement. And a session grid. Switch any time; the music keeps going.",
+      "screen": "The song tab's title bar: Strudel, Text, Arrangement, Session. Click through them, then Tab between Arrangement and Session.",
+      "steps": [
+        "Click Arrangement, then Session, then Tab twice, then Strudel."
+      ],
+      "zoom": "The title bar buttons, then each view.",
+      "code": "Back on the code: the same lines as before."
+    },
+    {
+      "id": "03-session",
+      "voice": "In the session, every part has its clips. Launch one, and it comes in on the next bar, while the rest plays on. A clip is just a named string, and the song picks them in order.",
+      "screen": "Session view: the bass row; launch clip Drop in a later scene row; it lands on the bar.",
+      "steps": [
+        "Show the Session; click the bass's Drop cell; wait for the next bar."
+      ],
+      "zoom": "The bass row, the launched cell blinking, then landing.",
+      "code": "const BASS = { Intro: ..., Drop: ... } and \"<~@10 Intro@16 ...>\".pickRestart(BASS)."
+    },
+    {
+      "id": "04-arrangement",
+      "voice": "In the arrangement, draw a clip, drag it, stretch it, copy it. The code follows every move of the hand.",
+      "screen": "Arrangement: on the snare lane, drag the Roll clip two bars right, stretch it, Ctrl+D to duplicate it.",
+      "steps": [
+        "Switch to the Arrangement, scroll to the snare lane.",
+        "Drag the Roll clip by two bars; stretch its end; duplicate it."
+      ],
+      "zoom": "The clip under the hand, then the code.",
+      "code": "The snare's selector string: Roll@8 moves and grows in \"<~@10 Intro@16 Beat@16 Roll@8 ...>\"."
+    },
+    {
+      "id": "05-clip-code",
+      "voice": "Every clip knows where it lives. Double click it to see its code, and one more click takes you right there.",
+      "screen": "Double click a vocals clip: the popup with its code; click it: the code view at that line; Back returns to the Arrangement.",
+      "steps": [
+        "Double click the vocals' Phrase clip; click the popup; press Back."
+      ],
+      "zoom": "The popup, then the line in the code.",
+      "code": "The VOCALS entry of the clip."
+    },
+    {
+      "id": "06-clip-editors",
+      "voice": "Open a clip to edit its notes. Draw in the piano roll, and lock it to the song's scale. Drums get a step sequencer, where each row can have its own length and swing.",
+      "screen": "The piano roll popup over the song tab on a bass clip: draw two notes; Scale lock on. Then the step sequencer on the hats: drag a row's length, set its swing.",
+      "steps": [
+        "Open the bass clip Verse in the piano roll; draw two notes; click Scale lock.",
+        "Open the step sequencer; drag the hats row to 12 steps; pick a swing."
+      ],
+      "zoom": "The notes under the pencil, then the row; then the code.",
+      "code": "The BASS clip string with its new notes as scale degrees; the hats row written as plain Strudel."
+    },
+    {
+      "id": "07-rack",
+      "voice": "Every part gets a device rack, like Live's. Turn a knob, drag the filter curve, shape an envelope by hand. Switch a device off, and it simply turns into a comment.",
+      "screen": "strdltn::Devices with the Rack of $acid: the filter curve with the live spectrum; drag its node; drag a corner of the Amp Envelope; bypass the delay card.",
+      "steps": [
+        "Put the cursor on $acid: its Rack shows in Devices.",
+        "Drag the filter node; drag the envelope's decay corner; click the delay card's power button."
+      ],
+      "zoom": "Each card under the hand, then the code.",
+      "code": ".lpf(...) and .lpq(...) numbers change; .decay(...) changes; the delay calls inside /* */."
+    },
+    {
+      "id": "08-midi",
+      "voice": "Want to play it yourself? Pick a MIDI keyboard on the rack, and the part follows your fingers, its own notes waiting in a comment. Record a take straight into a clip. Or export the whole song as a MIDI file.",
+      "screen": "The MIDI button of the Rack: pick MIDI Keyboard; a scripted melody plays (a small keyboard drawn in a corner lights its keys); Record into a clip; then Render .mid in Music Controls.",
+      "steps": [
+        "Click MIDI on the Rack of $bass, pick MIDI Keyboard; play the melody through the test API.",
+        "Arm the part, record four bars; stop.",
+        "Click Render .mid in Music Controls."
+      ],
+      "zoom": "The Rack's MIDI menu, the clip filling with notes, the .mid file name in the notification.",
+      "code": ".midiin('MIDI Keyboard') and note(\"~\"/*off \"...\"*/); the recorded clip string."
+    },
+    {
+      "id": "09-automation",
+      "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the arrangement, where you can bend it into a curve. In the code, that is an arrange curve. It plays anywhere.",
+      "screen": "Record Automation on; ride a gain fader in the Faders view for four bars; stop. The lane in the Arrangement; drag a point, bend a segment.",
+      "steps": [
+        "Click the automation record button; drag the vocals' gain fader up and down; stop.",
+        "Show the lane in the Arrangement; bend one segment."
+      ],
+      "zoom": "The fader, then the lane, then the code.",
+      "code": ".gain(arrange([...])/*auto VOL*/) with its new points."
+    },
+    {
+      "id": "10-faders",
+      "voice": "The mixer has macros and snapshots. One knob can drive a whole build-up. Store a snapshot, and morph back to it. All of it is kept in the song.",
+      "screen": "The Faders view: macro knob BUILDUP turning two parameters; store snapshot 1; change things; morph back to 1.",
+      "steps": [
+        "Turn the macro knob; store snapshot 1; move two faders; morph to snapshot 1."
+      ],
+      "zoom": "The macro knob, the snapshot buttons, then the code.",
+      "code": "const BUILD_SWEEP = slider(...), its .range(...) uses, and the // @snapshot 1 line."
+    },
+    {
+      "id": "11-code",
+      "voice": "And the code itself got friendlier. Rest the pointer on a function to see what it does. Jump to a section from the bar above the code. Fold the parts into colored blocks, and a long song stays easy to read.",
+      "screen": "The Strudel editor: hover .lpf: its help; type .rib( : the signature help; click a section in the bar over the code; Collapse all: the parts fold into tinted bars; Expand.",
+      "steps": [
+        "Hover .lpf on $acid; type .rib( on a scratch line and undo it.",
+        "Click the section Melodic in the bar over the code.",
+        "Click Collapse in the title bar, then Expand."
+      ],
+      "zoom": "The help popup, the section bar, the folded colored parts.",
+      "code": "The tinted blocks and the // @color comments."
+    },
+    {
+      "id": "12-learn",
+      "voice": "New to Strudel? A guided tour walks you through every view. And a little game teaches the language one level at a time.",
+      "screen": "The guided tour's bubble on the song tab, two steps; then the tutorial game's HUD with a stage and its Verify button.",
+      "steps": [
+        "Run strdltn: Start the guided tour; take two steps; skip.",
+        "Open the tutorial game's first stage; click Verify."
+      ],
+      "zoom": "The tour bubble, then the game's HUD.",
+      "code": "none"
+    },
+    {
+      "id": "13-close",
+      "voice": "[str]dltn Live[code] 0.7. No hidden files: the code is the song. Free, in the VS Code marketplace.",
+      "screen": "The whole window with the song playing; the end card over it.",
+      "steps": [
+        "Back to the code view of the song, playing; hold."
+      ],
+      "zoom": "The whole window, then the end card.",
+      "code": "none",
+      "extra": 5
+    }
+  ]
+}

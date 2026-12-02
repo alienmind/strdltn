@@ -55,9 +55,11 @@ export class RackStack {
 		this.applyCap(views);
 		for (const view of views) {
 			const panel = this.panels.get(view.chain) ?? this.add(view.chain);
-			this.root.appendChild(panel.root);
 			panel.set(view);
 		}
+		// Moved only when the order changed: a node taken out and put back is laid out again.
+		const nodes = views.flatMap((view) => this.panels.get(view.chain)?.root ?? []);
+		if (nodes.some((node, i) => this.root.children[i] !== node)) this.root.replaceChildren(...nodes);
 		this.root.hidden = !views.length;
 		// Several Racks: each one shorter, so they fit on screen together.
 		this.root.classList.toggle('multi', views.length > 1);

@@ -5,7 +5,8 @@
 import type * as vscode from 'vscode';
 import type { Answers } from '../shared/answers';
 import type { ClipHap, FromWebview } from '../shared/protocol';
-import type { Switch } from '../shared/switch';
+import type { MixerShow } from '../shared/mixer';
+import type { Setting, Switch } from '../shared/switch';
 import type { ArrangementView } from './arrangement';
 import type { Automation } from './automation';
 import type { BrowserView } from './browser';
@@ -75,6 +76,8 @@ export interface Parts {
 	limiter: Switch;
 	automation: Automation;
 	mixer: MixerView;
+	/** The Faders view's options: cables, scopes, meters shown or hidden. */
+	mixerShow: Setting<MixerShow>;
 	mixerPlace: Place;
 	devices: DevicesView;
 	rack: RackHost;

@@ -4,7 +4,7 @@ import { controlEdits, isSongControl, type SongControl } from '../shared/control
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
 import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
 import { liveChains, liveEdits } from '../shared/midiIn';
-import type { FromMixer, ToMixer } from '../shared/mixer';
+import type { FromMixer, MixerShow, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
 import { songScaleView } from '../shared/songScale';
@@ -14,7 +14,7 @@ import { setPage, type Surface } from './surface';
 import { Performance } from './performance';
 import { applyEdits } from './textEdits';
 import { setMixerTitle } from './mixerTitle';
-import type { Switch } from '../shared/switch';
+import type { Setting, Switch } from '../shared/switch';
 import type { MachineControls } from './machine';
 
 export interface MixerActions {
@@ -35,6 +35,8 @@ export interface MixerActions {
 	controls(state: ControlsState): void;
 	/** The speaker guard: the LIM button of the Master strip. */
 	limiter?: Switch;
+	/** The view options of the page: cables, scopes, meters (src/extension/mixerShow.ts). */
+	show?: Setting<MixerShow>;
 	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
 	machine?: MachineControls;
 	/** A of a strip: arms the part's recording with no editor open, or ends the take. */
@@ -105,6 +107,7 @@ export class MixerView implements Surface {
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
+		actions.show?.onChange((show) => this.post({ type: 'view', ...show }));
 		actions.machine?.onChange(() => (this.sendControls(), this.sendParts()));
 		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
 		context.subscriptions.push(
@@ -366,6 +369,8 @@ export class MixerView implements Surface {
 	/** A page came: it gets the model and the state of every button. */
 	private ready(): void {
 		this.pages++;
+		// Before the model, so the first draw already leaves out what is hidden.
+		if (this.actions.show) this.post({ type: 'view', ...this.actions.show.value });
 		this.send();
 		this.post({ type: 'playing', on: this.playing });
 		// A page made by a move between dock and float starts with every strip folded.
@@ -468,7 +473,7 @@ export class MixerView implements Surface {
 	setScopes(document: vscode.TextDocument, scopes: ScopeFrame[]): void {
 		if (document !== this.document) return;
 		const line = this.scopes.add(scopes, Date.now());
-		this.post({ type: 'scopes', scopes });
+		if (!this.actions.show?.value.perf?.includes('nomsg')) this.post({ type: 'scopes', scopes });
 		if (line) this.output.appendLine(line);
 	}
 

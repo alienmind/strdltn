@@ -6,6 +6,7 @@ import { lf } from '../shared/sync';
 import { Automation } from './automation';
 import { KnobLearn } from './knobs';
 import { MixerView, type MixerActions } from './mixer';
+import { mixerShow, registerMixerShow } from './mixerShow';
 import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { Place } from './surface';
@@ -21,7 +22,8 @@ export function setupMixer(p: Parts): vscode.Disposable[] {
 	p.limiter.onChange((on) => sessions.all.forEach((session) => session.setLimiter(on)));
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	p.automation = new Automation(context, output, { evaluate });
-	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p) });
+	p.mixerShow = mixerShow(context);
+	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p), show: p.mixerShow });
 	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
 	return [p.knobs, p.automation];
 }
@@ -90,5 +92,6 @@ export function registerMixer(p: Parts): vscode.Disposable[] {
 		vscode.commands.registerCommand('strdltn.mixer.float', () => p.mixerPlace.float()),
 		vscode.commands.registerCommand('strdltn.mixer.dock', () => p.mixerPlace.dock()),
 		...registerMixerTitle(p.mixer),
+		...registerMixerShow(p.mixerShow),
 	];
 }

@@ -5,7 +5,20 @@ import type { Lfo, LfoInCode } from './lfo.ts';
 import type { SongPerformance } from './macros.ts';
 import type { ScopeFrame } from './protocol.ts';
 
+/**
+ * What the Faders page shows of its optional parts: view state of this machine, never in the song. A part that is off
+ * draws nothing and runs no loop. `perf`: switches of a performance experiment, from `STRDLTN_FADERS_PERF`.
+ */
+export interface MixerShow {
+	cables: boolean;
+	scopes: boolean;
+	meters: boolean;
+	perf?: string[];
+}
+
 export type ToMixer =
+	/** What the page shows of its optional parts. Sent on `ready` and on a change. */
+	| ({ type: 'view' } & MixerShow)
 	/**
 	 * The song in front and its model. `model` is undefined when no song was in front yet.
 	 * `error` says the code does not parse right now; `model` is then the last one that did. `lfos`: the LFO chips.

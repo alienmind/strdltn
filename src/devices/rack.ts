@@ -38,6 +38,14 @@ function sideScroller(node: HTMLElement): HTMLElement | undefined {
 	return undefined;
 }
 
+/** Offsets into the code: an edit above the part moves them and nothing the Rack draws. */
+const OFFSET_KEYS = new Set(['from', 'to', 'at']);
+const withoutOffsets = (key: string, value: unknown) => (OFFSET_KEYS.has(key) ? undefined : value);
+
+function sameView(a: RackView, b: RackView): boolean {
+	return JSON.stringify(a, withoutOffsets) === JSON.stringify(b, withoutOffsets);
+}
+
 export class RackPanel {
 	readonly root = el('section', 'panel rack');
 	private readonly head = this.root.appendChild(el('header'));
@@ -102,7 +110,11 @@ export class RackPanel {
 			this.later = view;
 			return;
 		}
+		// The same cards again (a second's poll, an edit elsewhere in the song): only the code's offsets moved, so the drawing
+		// stays and keeps its knobs, pictures and loops.
+		const same = !!view && !!this.view && sameView(this.view, view);
 		this.view = view;
+		if (same) return;
 		this.folded = !!view && (this.folds.has(this.foldKey(view)) || this.capped);
 		this.root.hidden = !view;
 		closeMenu();

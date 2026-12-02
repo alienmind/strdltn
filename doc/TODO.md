@@ -131,6 +131,25 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
   the measures of `doc/PERFORMANCE.md` first; then a spike of `supradough` as the engine (does it play
   `demo.strudel`, what does it cost, what is missing: orbits, effects, our meters and firmware host); a native
   rewrite only if upstream goes that way, and then as a contribution upstream, not as our own engine.
+- **One MIDI interface with two back ends.** Asked by the maintainer on 2026-12-02: the native binding
+  (`@julusian/midi`, a downloaded binary, notes sent through the extension host) is not wanted in the long run, and
+  a standalone app must be able to use WebMIDI without a rewrite. Today the code talks to `MidiBridge`
+  (`src/extension/midi.ts`) and its worker directly. To do: one interface in `src/shared/` for everything the rest
+  of the code needs from MIDI (list ports and hear them change, send a timed message, receive input, SysEx for the
+  FM-1 flasher), with the native binding as its first back end and WebMIDI as a second one that runs in a page.
+  Callers (the engine page, the Rack's MIDI button, knob learn, the Browser's hardware preview, the flasher) use
+  only the interface. Nothing changes for a song: `.midi()` stays upstream's. WebMIDI does not work in a VS Code
+  webview (measured on 1.130, "WebMIDI in the webview" in the drawer), so inside VS Code the native back end stays
+  until that changes: spike M1 checks 1.148 and the web build.
+- **strdltn outside VS Code, far future.** Asked by the maintainer on 2026-12-02. Three levels, none built, the
+  numbers are from `doc/PERFORMANCE.md`: (A) openvscode-server in a container with strdltn and a workspace
+  installed: no port, but it has a backend; (B) the web build of Code - OSS as static files with strdltn as a web
+  extension: no backend, but the extension host becomes a Web Worker, so every Node part (the MIDI, flasher and
+  preview workers, the sample cache on disk) must be written again, and the playing cost stays; (C) a page of our
+  own that mounts the engine page and the views without VS Code: the smallest, about what strudel.cc costs (0.8 GB
+  against 1.8 GB, and none of the 17-25 points of a core VS Code adds while playing), with WebMIDI. C needs the
+  host classes to stop using the `vscode` API directly, which the shared engine of 0.8.0 and the MIDI interface
+  above both prepare.
 - **Ideas** ("Noted for later" at the end).
 
 ## Decisions waiting for the maintainer
@@ -174,6 +193,7 @@ the spike. None is started.
 | E3 | Later | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
 | E4 | 0.8.0 | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | `demo.strudel` against the editor's engine | "Engine" in `doc/ARCHITECTURE.md` |
 | E5 | 0.8.0 | Does one click in the Browser keep its `AudioContext` running across side bar switches, minimize, one hour? | Click once, play from a command at those points | "Starting audio" in `doc/ARCHITECTURE.md` |
+| M1 | Later | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |
 | W1-W4 | Later | Welcome screen video: codec (VP9 `.webm`), size, first-start state, VS Code walkthrough | A test clip in `pnpm test:vscode` | `doc/NEW_FEATURES.md` section 4 |

@@ -2228,7 +2228,7 @@ function readMeters(): Map<string, [number | null, number | null]> {
 // The filter curve of the Rack draws the selected part's spectrum under it. It reads the two analysers of that part's
 // meter (fftSize 2048, so 1024 bins), the louder of the two per bin, cut into 64 log bands: no new node in the graph.
 // The same frame carries 128 points of the left analyser's wave, for the Rack's scope card. Only while the Rack is
-// shown, about 20 times a second, so about 4 KB a second goes to the host.
+// shown, 10 times a second per part in sight.
 
 let spectrumChains: string[] = [];
 let spectrumTimer: ReturnType<typeof setInterval> | undefined;
@@ -2244,7 +2244,7 @@ function setSpectrum(chains: string[]): void {
 	if (!chains.length) return;
 	spectrumTimer = setInterval(() => {
 		for (const chain of spectrumChains) postSpectrum(chain);
-	}, 50);
+	}, 100);
 }
 
 /** One frame of a part's spectrum and wave. */

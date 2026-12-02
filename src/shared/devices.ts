@@ -152,7 +152,8 @@ export type FromDevices =
 	/** A type picked on the Distort card: `.disttype("<type>")`. */
 	| { type: 'rackDistType'; card: string; distType: string; chain?: number }
 	/** The filter curve is shown (or not): the host asks the engine for the part's spectrum. */
-	| { type: 'rackSpectrum'; on: boolean }
+	/** `chains`: the parts whose Rack can be seen now; without it, every Rack shown. */
+	| { type: 'rackSpectrum'; on: boolean; chains?: number[] }
 	/** A click on the part's name: the cursor goes there. */
 	| { type: 'rackReveal'; chain?: number }
 	/** A generator card's Expand: the part's piano roll or step sequencer over the view. */

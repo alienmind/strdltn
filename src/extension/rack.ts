@@ -112,6 +112,8 @@ export class RackHost {
 	/** The page shows the filter curve and wants the spectrum. */
 	private spectrumOn = false;
 	private spectrumLabels: string[] = [];
+	/** The parts whose Rack the page can see now: only they get frames. Undefined: every Rack shown. */
+	private spectrumChains?: number[];
 	private spectrumFrames = 0;
 	private lastBins: number[] = [];
 	/** What the page drew last, and the last write. For the integration test. */
@@ -350,7 +352,8 @@ export class RackHost {
 	private followSpectrum(): void {
 		const model = this.model;
 		// One label per Rack, in the Racks' order: a frame finds its Rack by the place of its label.
-		const labels = this.spectrumOn && model ? this.racks.map((rack) => engineLabel(model, rack.chain) ?? '') : [];
+		const seen = (chain: number) => !this.spectrumChains || this.spectrumChains.includes(chain);
+		const labels = this.spectrumOn && model ? this.racks.map((rack) => (seen(rack.chain) ? (engineLabel(model, rack.chain) ?? '') : '')) : [];
 		this.spectrumLabels = labels;
 		const wanted = PERF_FLAGS.includes('engine-nospectrum') ? [] : labels.filter((label) => label);
 		this.actions.spectrum(wanted.length ? this.document : undefined, wanted);
@@ -362,6 +365,7 @@ export class RackHost {
 		switch (message.type) {
 			case 'rackSpectrum':
 				this.spectrumOn = message.on;
+				this.spectrumChains = message.chains;
 				return void this.followSpectrum();
 			case 'rackReveal': {
 				const target = this.racks.find((r) => r.chain === message.chain) ?? this.rack;

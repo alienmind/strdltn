@@ -52,6 +52,12 @@ export class RackPanel {
 	private drawing?: RackDrawing;
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
+	/** Whether the Rack is in the view's sight (not scrolled away): only then are its spectrum and wave asked for. */
+	private inSight = false;
+	private readonly sight = new IntersectionObserver((entries) => {
+		this.inSight = entries.some((entry) => entry.isIntersecting);
+		this.followSpectrum();
+	});
 	private dragging = false;
 	private later?: RackView;
 	private wheelTimer?: ReturnType<typeof setTimeout>;
@@ -66,6 +72,7 @@ export class RackPanel {
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
+		this.sight.observe(this.root);
 		this.listenForMap();
 		window.addEventListener('pointerup', () => {
 			if (!this.dragging) return;
@@ -136,7 +143,7 @@ export class RackPanel {
 
 	private followSpectrum(): void {
 		// The scope card is in every Rack, so the frames are wanted whenever the Rack can be seen.
-		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden;
+		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden && this.inSight;
 		if (want === this.spectrumWanted) return;
 		this.spectrumWanted = want;
 		if (!want) this.spectrum([], []);

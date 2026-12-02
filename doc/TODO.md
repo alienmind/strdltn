@@ -80,7 +80,7 @@ Still to build for 0.7.0:
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
 6. **A corpus test of other authors' songs** (asked on 2026-12-02): the songs collected from public sources in
-   `src/test/corpus/` and the plan in `doc/EXAMPLES_CRAWLING_TESTSUITE.md`. To build after the performance waves: an
+   `src/test/corpus/` and the plan in `doc/CORPUS.md`. To build after the performance waves: an
    automated run (`pnpm test:corpus`, not part of `test:vscode`) that loads and plays every song in a test window and
    records, per song, evaluation errors, sound, parts, clips, the Arrangement and the Session, the Rack, the Faders,
    the clip editors (editable or refused, and why), round-trip safety of an edit through each view, and the engine

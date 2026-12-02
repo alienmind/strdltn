@@ -1776,7 +1776,6 @@ function seekCycle(cycle: number): void {
 
 /** A visible Faders view shows this song: only then are the analysers read and `scopes` posted. */
 let metersWanted = false;
-let meterTick = 0;
 
 function sendLevels(): void {
 	if (!mirror?.repl?.scheduler?.started) {
@@ -1799,9 +1798,7 @@ function sendLevels(): void {
 			levels.set(hit.chain, Math.max(levels.get(hit.chain) ?? 0, hit.level));
 			return false;
 		});
-		// Meters at 10 Hz: every other tick of the 50 ms timer.
-		meterTick = (meterTick + 1) % 2;
-		if (!metersWanted || meterTick) return;
+		if (!metersWanted) return;
 		const peaks = readMeters();
 		const chains = new Set([...levels.keys(), ...peaks.keys()]);
 		post({

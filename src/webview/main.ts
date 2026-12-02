@@ -41,12 +41,20 @@ import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
 import { FrameGate } from './frameGate';
+import { IdleAudio } from './idleAudio';
 import { vscodeApi } from '../ui/dom';
 import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
 const REPL_ID = 'strdltn';
 /** The render loop of hydra-synth: closed while the song is stopped (see frameGate.ts). */
 const hydraFrames = new FrameGate();
+const idleAudio = new IdleAudio({
+	context: () => strudelWebaudio.getAudioContext(),
+	busy: () => !!mirror?.repl?.scheduler?.started || renderingNow || takes.recording(),
+	log: (level, message) => log(level, message),
+	asleep: () => pauseSpectrum(),
+	awake: () => setSpectrum(spectrumChains),
+});
 const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
@@ -180,6 +188,8 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			mirror?.stop();
 			break;
 		case 'device':
+			// A knob of a firmware turned with the song stopped: its worklet runs again, and its screen with it.
+			if (idleAudio.asleep) void idleAudio.wake().then(() => idleAudio.stopped());
 			deviceRequest(message.request);
 			break;
 		case 'record':
@@ -394,6 +404,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 				// play evaluates the song again, which starts them again.
 				strudelDraw.cleanupDraw(false);
 				hydraFrames.close();
+				idleAudio.stopped();
 				stopFm1Transport();
 				dropLaunch();
 				midiStopped();
@@ -881,6 +892,7 @@ function slashComment() {
  */
 async function withAudio(action: () => unknown): Promise<void> {
 	const context: AudioContext = strudelWebaudio.getAudioContext();
+	await idleAudio.wake();
 	await Promise.race([strudelWebaudio.initAudio(), new Promise((resolve) => setTimeout(resolve, 3000))]);
 	if (context.state !== 'running') {
 		// initAudio() does not resume the context by itself. resume() stays pending for
@@ -895,6 +907,8 @@ async function withAudio(action: () => unknown): Promise<void> {
 		return;
 	}
 	await action();
+	// A preview with the song stopped: suspend again once it rang out.
+	if (!mirror?.repl?.scheduler?.started) idleAudio.stopped();
 }
 
 function play(): Promise<void> {
@@ -2075,6 +2089,7 @@ async function renderSong(cycles: number): Promise<void> {
 	try {
 		if (takes.recording()) takes.stop(false);
 		mirror.stop();
+		await idleAudio.wake();
 		if (context.state !== 'running') await Promise.race([context.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
 		if (context.state !== 'running') throw new Error('audio is not on yet: click once in the editor, then press Render again');
 		tap = (strudelWebaudio.getSuperdoughAudioController() as any).output?.destinationGain as AudioNode | undefined;
@@ -2251,9 +2266,17 @@ function setSpectrum(chains: string[]): void {
 	clearInterval(spectrumTimer);
 	spectrumTimer = undefined;
 	if (!chains.length) return;
+	if (idleAudio.asleep) return pauseSpectrum();
 	spectrumTimer = setInterval(() => {
 		for (const chain of spectrumChains) postSpectrum(chain);
 	}, 50);
+}
+
+/** The audio sleeps: one flat frame per part, so the Rack goes flat, and nothing more until it wakes. */
+function pauseSpectrum(): void {
+	clearInterval(spectrumTimer);
+	spectrumTimer = undefined;
+	for (const chain of spectrumChains) post({ type: 'spectrum', chain, bins: new Array(64).fill(0) });
 }
 
 /** One frame of a part's spectrum and wave. */

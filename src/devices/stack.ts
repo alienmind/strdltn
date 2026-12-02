@@ -3,6 +3,7 @@
 // once for all of them.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
 import { el } from '../ui/dom.ts';
+import { perf } from './perf.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
 
 /** The messages of a Rack that are not about its part. */
@@ -23,6 +24,8 @@ export class RackStack {
 	private spectrumAsked = '';
 	/** MIDI map mode, for every Rack at once: the host says, Escape ends it. */
 	private mapping = false;
+	/** The chains, the Rack opened last first: past the cap, the oldest open ones are folded. */
+	private order: number[] = [];
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
@@ -46,6 +49,10 @@ export class RackStack {
 			this.panels.delete(chain);
 			this.wanting.delete(chain);
 		}
+		this.order = this.order.filter((chain) => views.some((v) => v.chain === chain));
+		for (const view of views) if (!this.order.includes(view.chain)) this.order.push(view.chain);
+		for (const view of views) if (!this.panels.has(view.chain)) this.add(view.chain);
+		this.applyCap(views);
 		for (const view of views) {
 			const panel = this.panels.get(view.chain) ?? this.add(view.chain);
 			this.root.appendChild(panel.root);
@@ -87,8 +94,33 @@ export class RackStack {
 		return { ...(first ? { rack: first.state() } : {}), racks: this.panels.size };
 	}
 
+	/** At most `cap=N` (a perf switch) Racks open; the others fold to their chain row. A Rack folded by hand takes no place. */
+	private applyCap(views: RackView[]): void {
+		const flag = [...perf].find((f) => f.startsWith('cap='));
+		const cap = flag ? Number(flag.slice(4)) : Infinity;
+		let open = 0;
+		for (const chain of this.order) {
+			const panel = this.panels.get(chain);
+			const view = views.find((v) => v.chain === chain);
+			if (!panel || !view) continue;
+			const byHand = panel.foldedByHand(view);
+			panel.setCapped(!byHand && open >= cap);
+			if (!byHand) open++;
+		}
+	}
+
+	/** A capped Rack opened by the hand: it becomes the newest, and the oldest open one past the cap folds. */
+	private promote(chain: number): void {
+		this.order = [chain, ...this.order.filter((c) => c !== chain)];
+		this.applyCap(this.views());
+	}
+
+	private views(): RackView[] {
+		return [...this.panels.values()].flatMap((panel) => panel.current() ?? []);
+	}
+
 	private add(chain: number): RackPanel {
-		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds);
+		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds, () => this.promote(chain));
 		this.panels.set(chain, panel);
 		panel.setMapping(this.mapping);
 		return panel;

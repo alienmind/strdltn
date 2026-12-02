@@ -47,6 +47,8 @@ export class RackPanel {
 	private readonly body = this.main.appendChild(el('div', 'rack-body'));
 	private view?: RackView;
 	private folded = false;
+	/** Folded by the page's cap on open Racks, not by the hand: a click on the arrow opens it and folds the oldest open one. */
+	private capped = false;
 	/** MIDI map mode (MAP in Music Controls): a click on a knob maps it to the next CC instead of turning it. */
 	private mapping = false;
 	private drawing?: RackDrawing;
@@ -69,6 +71,7 @@ export class RackPanel {
 		private readonly post: (message: FromDevices) => void,
 		private readonly changed: () => void,
 		private readonly folds: CardFolds,
+		private readonly promote?: () => void,
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
@@ -89,6 +92,10 @@ export class RackPanel {
 		return !this.root.hidden;
 	}
 
+	current(): RackView | undefined {
+		return this.view;
+	}
+
 	/** New cards from the host. While a knob or a node is held they wait, so the redraw does not pull it from the hand. */
 	set(view: RackView | undefined): void {
 		if (this.dragging) {
@@ -96,7 +103,7 @@ export class RackPanel {
 			return;
 		}
 		this.view = view;
-		this.folded = !!view && this.folds.has(this.foldKey(view));
+		this.folded = !!view && (this.folds.has(this.foldKey(view)) || this.capped);
 		this.root.hidden = !view;
 		closeMenu();
 		this.draw();
@@ -237,8 +244,30 @@ export class RackPanel {
 		return `${view.name}/rack`;
 	}
 
+	/** Whether the hand folded this Rack: such a Rack takes no place under the cap. */
+	foldedByHand(view: RackView): boolean {
+		return this.folds.has(this.foldKey(view));
+	}
+
+	/** Folds or opens the Rack for the cap. Before the first view, only the flag: `set` then draws it so. */
+	setCapped(on: boolean): void {
+		if (this.capped === on) return;
+		this.capped = on;
+		this.root.classList.toggle('capped', on);
+		if (this.view) this.applyFold(this.folds.has(this.foldKey(this.view)) || on);
+	}
+
 	private setFolded(view: RackView, folded: boolean): void {
+		if (!folded && this.capped) {
+			this.capped = false;
+			this.root.classList.remove('capped');
+			this.promote?.();
+		}
 		if (folded !== this.folds.has(this.foldKey(view))) this.folds.toggle(this.foldKey(view));
+		this.applyFold(folded);
+	}
+
+	private applyFold(folded: boolean): void {
 		const was = this.folded;
 		this.folded = folded;
 		this.root.classList.toggle('folded', folded);

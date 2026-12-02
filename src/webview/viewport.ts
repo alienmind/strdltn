@@ -22,6 +22,8 @@ export interface ViewportOptions {
 	editor(): EditorView | undefined;
 	/** The saved view state of the panel (zoom, follow, folds). */
 	state: { get(): unknown; set(value: unknown): void };
+	/** The code was covered or shown again: nothing needs to draw under the Arrangement or the Session. */
+	onMode?(mode: PageMode): void;
 }
 
 export class Viewport {
@@ -44,6 +46,7 @@ export class Viewport {
 		const song = mode !== 'strudel';
 		this.options.code.hidden = song;
 		this.box.hidden = !song;
+		this.options.onMode?.(mode);
 		if (!song) {
 			this.options.editor()?.focus();
 			return;

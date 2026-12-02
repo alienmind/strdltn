@@ -1554,8 +1554,8 @@ measured sum, cut off M, S, the scope and the jacks once the strip grew a color 
 The meters show the real audio, not the notes (the pump meter under the faders still shows the notes). superdough plays
 each note through its own nodes and ends with `orbit.connectToOutput(post)`; `post` is that note's last node, after
 its own effects and before the orbit's shared room and delay. superdough calls `getOrbit` before its first `await`
-(read in superdough 1.3.0), so while our `defaultOutput` runs it the note's chain is still known (`meterChain`, from
-the chain tag of the pump meter). `meterOrbits` wraps the controller's `getOrbit` to hand back the orbit through a
+(read in superdough 1.3.0), so while our `defaultOutput` runs it the note's chain is still known (`ChainMeters.current`
+in `src/webview/chainMeters.ts`, from the chain tag of the pump meter). `wrapOrbits` wraps the controller's `getOrbit` to hand back the orbit through a
 `Proxy` whose `connectToOutput` also feeds the chain's meter: a gain, a channel splitter and two `AnalyserNode`s. A
 song's own `.scope()` and `analyze` are untouched, which a per-chain `analyze` would not be (see the drawer, "Per-chain
 scopes from the analysers"). A firmware's node joins its orbit outside superdough, so `trigger` feeds the meter of the
@@ -3267,6 +3267,66 @@ Read from the 1.2.6 / 1.3.0 packages in `node_modules`:
   We do not use it.
 - `initHydra()` creates its own canvas through `getDrawContext` and takes a `src` option
   for where to load `hydra-synth` from.
+
+## Performance of a playing song
+
+How the engine page keeps its cost down while a song plays, and does almost nothing when it does not. The
+measurements, the method and what is still to build are in `doc/PERFORMANCE.md`.
+
+### Stutter probe
+
+`__strdltnTest.perf` (`src/webview/testHook.ts`) has `start()` and `read()`: a `StutterProbe`
+(`src/webview/stutterProbe.ts`) counts, over the window `start()` opens, how late the scheduler wakes up, the 50 ms
+slots it drops, the lead of each wake-up's first note, long tasks and the output underruns of Chrome's
+`AudioContext.playbackStats`. Upstream's Cyclist reads `pattern` once per slot it queries, right after setting
+`lastTick` to the slot's phase, and skips the read for a slot that is already late; an accessor on the instance sees
+every queried slot, and a gap between two phases is the slots dropped in between (`src/shared/stutter.ts`, tested).
+Nothing is installed until `start()`. The measuring harness and the integration test use it.
+
+### Streams only to a view in sight
+
+Every webview message crosses the workbench renderer, about 5 points of a core per 100 messages a second, so the
+engine sends nothing a view in sight does not read:
+
+| Stream | Who asks | Page side |
+|---|---|---|
+| `scopes` (meters, 20 a second) | `meters {on}`: a Faders view in sight that shows this song (`src/extension/meterFollow.ts`, on `Place.onDidChangeVisible` and on a change of the Faders' song) | `LevelStream` (`src/webview/levelStream.ts`): with metering off no note is counted and no meter read; the 50 ms timer still drives the limiter and the clock |
+| `spectrum` (20 a second per Rack) | `spectrum {chains}`: the Racks of a Devices view in sight; the Devices page is not retained, so a hide is `RackHost.pageGone` and the page loaded again on show asks again | `SpectrumStream`: frames only while the song plays; on Stop one flat frame per part |
+| `clock`, `sliderLive` to the Faders | Posted by `MixerView` only while its view is in sight; `shown()` sends the clock again | - |
+| `controls` to the Browser | Posted only while the Library is in sight, again on show | - |
+
+`EngineWants` (`src/shared/engineWants.ts`, tested) keeps what a page is asked for (activity, meters, spectrum),
+sends only changes, and tells a page all of it when it becomes ready. `Place` (`src/extension/surface.ts`) fires
+`onDidChangeVisible` only on a change of sight, also for a view that VS Code resolves already in sight (it sends no
+visibility event then) and for a floating tab (whose view state also changes with the focus).
+
+A note is tapped into its part's meter (`ChainMeters`, `src/webview/chainMeters.ts`) only while its part is read:
+metering on, or the part in the spectrum list. The master tap leaves the graph when metering goes off. Firmware
+nodes stay metered (they join once, at start).
+
+### Drawing
+
+`DrawClock` (`src/webview/drawClock.ts`) runs every painter (`.scope()`, `.pianoroll()`, `all(...)`) and the
+highlight on one animation frame loop. It replaces `Pattern.prototype.draw` with upstream's logic (the frame step is
+`src/shared/drawFrame.ts`, tested) and starts and stops the Drawer's Framer on its loop; upstream's
+`cleanupDraw(clear, replId)` never stopped the painters of `all(...)`, which have the default id 1. On an
+evaluation the painters the new code draws again replace the old ones; those it no longer draws end only when the
+evaluation went well, so a typo while the song plays keeps the visuals. On Stop every painter ends.
+
+`Visuals` (`src/webview/visuals.ts`) decides with `visualsGate` (`src/shared/visualsGate.ts`): nothing draws while
+the Arrangement or the Session covers the code (`Viewport.onMode`), and Hydra rests while the song is stopped.
+Hydra's render loop cannot be reached from outside (hydra-synth keeps its own `requestAnimationFrame` and no loop
+handle), so `initHydra` runs inside `FrameGate.during` (`src/webview/frameGate.ts`): the bundle takes the gate as its
+`requestAnimationFrame`, and a closed gate parks the callback, which keeps the last picture on the canvas.
+
+### Audio at rest
+
+`IdleAudio` (`src/webview/idleAudio.ts`) suspends the `AudioContext` 5 s after Stop, when nothing else needs it
+(a render, a recording), so no worklet renders silence. Every way to a sound wakes it first: Play and Ctrl+Enter
+(`withAudio`), a preview, a render, and a firmware knob turned while stopped (`param` and `control` requests of the
+firmware host, which then rest again). `resume()` needs no new click: the page has had one (sticky activation). MIDI
+keys sound only while the song plays (`midikeys`, `getIsStarted`), so a rest loses none. The integration step
+`idle` checks the rest, the replay without a click, and that no meter frame reaches a hidden Faders view.
 
 ## Measured
 

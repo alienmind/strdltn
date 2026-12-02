@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
-import { assignMissingColorEdits, colorEdit, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, unduckEdits } from '../shared/chains';
+import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
-import { type LfoInCode, lfoEdits, lfoRemoveEdits, lfoUpdateEdits, readLfos } from '../shared/lfo';
-import { liveChains, liveEdits } from '../shared/midiIn';
+import { type LfoInCode, readLfos } from '../shared/lfo';
+import { liveChains } from '../shared/midiIn';
+import { mixerSongEdits, type SongEdit } from '../shared/mixerSongEdits';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
@@ -49,10 +50,13 @@ export interface MixerActions {
 	automation?(document: vscode.TextDocument | undefined, action: 'record' | 'reenable'): void;
 	/** What the automation buttons of Music Controls show for a song. */
 	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
+	/** The Faders view can be seen. The streams that only animate it (clock, live sliders, meters) are not posted otherwise. */
+	visible?(): boolean;
+	/** The song the Faders show changed. */
+	frontChanged?(): void;
 }
 
 /** A message of the page that is an edit of the song, read from the text as it is now: one undo step. */
-type SongEdit = Extract<FromMixer, { type: 'lfo' | 'lfoEdit' | 'duck' | 'unduck' | 'live' | 'setColor' | 'assignColors' }>;
 
 /** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
 const WRITE_PAUSE = 150;
@@ -207,7 +211,16 @@ export class MixerView implements Surface {
 		if (document !== this.document) return;
 		this.clock = clock;
 		this.sendControls();
-		this.post({ type: 'clock', clock });
+		if (this.seen()) this.post({ type: 'clock', clock });
+	}
+
+	private seen(): boolean {
+		return this.actions.visible?.() ?? true;
+	}
+
+	/** The view came into sight: what was not posted while hidden comes now. The next meter frame follows within 50 ms. */
+	shown(): void {
+		if (this.playing && this.clock) this.post({ type: 'clock', clock: this.clock });
 	}
 
 	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
@@ -451,7 +464,7 @@ export class MixerView implements Surface {
 		if (document !== this.document) return;
 		const slider = this.model?.sliders.find((s) => s.from === from);
 		if (slider) this.recent.set(slider.index, { value, at: Date.now() });
-		this.post({ type: 'sliderLive', from, value });
+		if (this.seen()) this.post({ type: 'sliderLive', from, value });
 	}
 
 	/** Where a knob that waits for pickup is: a dim second handle on its fader. */
@@ -503,29 +516,7 @@ export class MixerView implements Surface {
 		const document = this.document;
 		if (!document) return;
 		const text = lf(document.getText());
-		await this.writeAll(document, text, this.songEdits(text, message));
-	}
-
-	/** The edits a message of the page makes, on `text`. L: `.midiin` on REC IN's port, or taken away. */
-	private songEdits(text: string, message: SongEdit): Edits {
-		switch (message.type) {
-			case 'lfo':
-				return lfoEdits(text, message.slider, message.lfo, message.chain);
-			case 'lfoEdit':
-				return message.lfo ? lfoUpdateEdits(text, message.index, message.lfo) : lfoRemoveEdits(text, message.index);
-			case 'duck':
-				return duckEdits(text, message.from, message.to, message.move);
-			case 'unduck':
-				return unduckEdits(text, message.from, message.orbit);
-			case 'live':
-				return liveEdits(text, message.chain, this.actions.machine?.recordInput.value ?? 'all');
-			case 'assignColors':
-				return { edits: assignMissingColorEdits(text) };
-			case 'setColor': {
-				const edit = colorEdit(text, message.chain, message.color);
-				return { edits: edit ? [edit] : [] };
-			}
-		}
+		await this.writeAll(document, text, mixerSongEdits(text, message, this.actions.machine?.recordInput.value ?? 'all'));
 	}
 
 	/** For the integration test: the LFOs with their part and text, and what the page drew. */
@@ -562,6 +553,7 @@ export class MixerView implements Surface {
 		this.lfos = [];
 		this.recent.clear();
 		this.performance.refresh(undefined, true);
+		this.actions.frontChanged?.();
 		this.playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: this.playing });
 		this.read();

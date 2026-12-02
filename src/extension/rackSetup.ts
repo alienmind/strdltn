@@ -27,5 +27,8 @@ export function setupRack(p: Parts): vscode.Disposable[] {
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
 	});
 	p.devices.setRack(p.rack);
+	// A page that is not retained goes with its hidden view without a word: the spectrum it asked for stops here, and
+	// the page loaded again on show asks for it again.
+	p.devices.place.onDidChangeVisible((visible) => visible || p.rack.pageGone());
 	return [p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), vscode.window.registerWebviewViewProvider('strdltn.devices', p.devices.place)];
 }

@@ -25,8 +25,6 @@ import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, t
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { type LineAction, lineActionMap } from '../shared/lineActions';
-import { spectrumBins } from '../shared/filterCurve';
-import { scopeWave } from '../shared/scope';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
@@ -42,6 +40,10 @@ import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
 import { vscodeApi } from '../ui/dom';
 import { StutterProbe } from './stutterProbe';
+import { ChainMeters } from './chainMeters';
+import { IdleAudio } from './idleAudio';
+import { LevelStream, SpectrumStream } from './levelStream';
+import { Visuals } from './visuals';
 import { installTestHook } from './testHook';
 import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
@@ -149,9 +151,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			receiveChanges(message.updates);
 			break;
 		case 'reset':
-			sync = new SyncClient(message.version, syncId);
-			pushing = false;
-			applyFromHost({ from: 0, to: mirror.editor.state.doc.length, insert: message.text });
+			resetFromHost(message.version, message.text);
 			break;
 		case 'firmware':
 			registerFirmware(message.firmware);
@@ -173,12 +173,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void play();
 			break;
 		case 'stop':
-			stopFirmwarePreview();
-			stopFm1Preview();
-			stopFm1Transport();
-			mirror?.stop();
+			stopEverything();
 			break;
 		case 'device':
+			// A knob of a firmware turned with the song stopped: its worklet runs again for a moment, and its screen with it.
+			if (idleAudio.asleep && (message.request.action === 'param' || message.request.action === 'control')) void idleAudio.briefly();
 			deviceRequest(message.request);
 			break;
 		case 'record':
@@ -277,7 +276,10 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void verifyFromPage();
 			break;
 		case 'spectrum':
-			setSpectrum(message.chains ?? []);
+			spectrumStream.set(message.chains ?? []);
+			break;
+		case 'meters':
+			levelStream.setMetering(message.on);
 			break;
 		case 'activity':
 			activityWanted = message.on;
@@ -287,6 +289,21 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 });
 
 post({ type: 'ready' });
+
+/** Stop from the host: the song, the previews and the firmwares' own transport. */
+function stopEverything(): void {
+	stopFirmwarePreview();
+	stopFm1Preview();
+	stopFm1Transport();
+	mirror?.stop();
+}
+
+/** The host's text replaces ours, at its version. */
+function resetFromHost(version: number, text: string): void {
+	sync = new SyncClient(version, syncId);
+	pushing = false;
+	applyFromHost({ from: 0, to: mirror.editor.state.doc.length, insert: text });
+}
 
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
 	mode = initialMode;
@@ -315,15 +332,15 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		initialCode: text,
 		// Every note passes here on its way to superdough: the Mixer's pump meter counts it.
 		defaultOutput: (hap: any, deadline: number, duration: number, cps: number, t: number) => {
-			noteHit(hap, t);
-			// superdough reaches getOrbit before its first await, so while this call runs the note's chain is known
-			// there: see meterOrbits.
-			meterOrbits();
-			meterChain = String(hap?.value?.[CHAIN_KEY] ?? '');
+			levelStream.hit(hap?.value, t);
+			// superdough reaches getOrbit before its first await, so while this call runs the note's part is known
+			// there: see chainMeters.ts.
+			chainMeters.wrapOrbits();
+			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
 			try {
 				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
 			} finally {
-				meterChain = undefined;
+				chainMeters.current = undefined;
 			}
 		},
 		getTime: () => strudelWebaudio.getAudioContext().currentTime,
@@ -347,7 +364,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 					// Last, so that it replaces the `samples` of @strudel/webaudio in the song's scope.
 					// `firmware` is ours: VIBE FM firmwares from an address, for `vibefm1`.
 					// MIDI goes through the extension host (src/webview/midi.ts).
-					{ samples: taggedSamples, firmware: addFirmware, ...midiScope },
+					{ samples: taggedSamples, firmware: addFirmware, initHydra: visuals.wrapInitHydra(strudelHydra.initHydra), ...midiScope },
 				),
 				strudelWebaudio.registerSynthSounds(),
 				strudelWebaudio.registerZZFXSounds(),
@@ -366,11 +383,13 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		},
 		// StrudelMirror 1.3.0 calls this without arguments, so the code comes from the mirror.
 		beforeEval: () => {
+			visuals.beforeEval();
 			collecting.clear();
 			tagChains();
 			if (mode === 'stage') prepareDock(mirror.code);
 		},
 		afterEval: ({ meta }: { meta: { widgets?: unknown[] } }) => {
+			visuals.afterEval(true);
 			evaluations++;
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
@@ -384,21 +403,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			activityStale = true;
 			if (activityWanted) sampleActivitySoon();
 		},
-		onToggle: (started: boolean) => {
-			// The firmwares follow the transport of the song.
-			transport(started);
-			if (!started) {
-				stopFm1Transport();
-				dropLaunch();
-				midiStopped();
-			} else {
-				syncMasterLimiter();
-				postClock();
-			}
-			sendLevels();
-			postState();
-		},
+		onToggle: transportChanged,
 		onEvalError: (error: Error & { pos?: unknown }) => {
+			visuals.afterEval(false);
 			log('error', `eval: ${error.message}`);
 			const place = locateError(mirror.code, error);
 			lastEvalError = { message: String(error.message), from: place?.from };
@@ -406,6 +413,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
 		},
 	});
+
+	visuals.install(mirror.drawer);
 
 	// Send every local change to the document. appendConfig because StrudelMirror
 	// builds the editor state itself and takes no extra extensions.
@@ -475,6 +484,24 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		postState();
 		if (action) void withAudio(action);
 	});
+	postState();
+}
+
+/** The song started or stopped: the firmwares, the visuals, the streams and the audio follow. */
+function transportChanged(started: boolean): void {
+	transport(started);
+	visuals.setPlaying(started);
+	if (!started) {
+		idleAudio.stopped();
+		stopFm1Transport();
+		dropLaunch();
+		midiStopped();
+	} else {
+		syncMasterLimiter();
+		postClock();
+	}
+	levelStream.update();
+	spectrumStream.update();
 	postState();
 }
 
@@ -823,6 +850,7 @@ function slashComment() {
  */
 async function withAudio(action: () => unknown): Promise<void> {
 	const context: AudioContext = strudelWebaudio.getAudioContext();
+	await idleAudio.wake();
 	await Promise.race([strudelWebaudio.initAudio(), new Promise((resolve) => setTimeout(resolve, 3000))]);
 	if (context.state !== 'running') {
 		// initAudio() does not resume the context by itself. resume() stays pending for
@@ -837,6 +865,8 @@ async function withAudio(action: () => unknown): Promise<void> {
 		return;
 	}
 	await action();
+	// A preview with the song stopped: the context rests again once it rang out.
+	if (!playing()) idleAudio.stopped();
 }
 
 function play(): Promise<void> {
@@ -1361,13 +1391,31 @@ function mapSliders(changes: { mapPos(position: number, assoc?: number): number 
  * it sounds; a timer sends each chain's level, which jumps on a note and then decays.
  */
 const CHAIN_KEY = 'strdltnChain';
-/** Notes waiting for their moment, by chain. */
-let pendingHits: { chain: string; at: number; level: number }[] = [];
-const levels = new Map<string, number>();
-let levelTimer: ReturnType<typeof setInterval> | undefined;
-let levelTime = 0;
-/** Seconds for a level to fall to half. */
-const HALF_LIFE = 0.12;
+const playing = (): boolean => !!mirror?.repl?.scheduler?.started;
+const chainMeters = new ChainMeters(
+	() => strudelWebaudio.getAudioContext(),
+	() => strudelWebaudio.getSuperdoughAudioController(),
+);
+const levelStream = new LevelStream(
+	{
+		meters: chainMeters,
+		playing,
+		now: () => strudelWebaudio.getAudioContext().currentTime,
+		post: (scopes) => post({ type: 'scopes', scopes }),
+		tick: () => {
+			syncMasterLimiter();
+			if (Date.now() - lastClockSent >= 400) postClock();
+		},
+	},
+	CHAIN_KEY,
+);
+const spectrumStream = new SpectrumStream({ meters: chainMeters, playing, post: (chain, frame) => post({ type: 'spectrum', chain, ...frame }) });
+const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], (message) => log('warn', message));
+const idleAudio = new IdleAudio({
+	context: () => strudelWebaudio.getAudioContext(),
+	busy: () => playing() || renderingNow || takes.recording(),
+	log: (level, message) => log(level, message),
+});
 
 /**
  * Wraps upstream's `.p(label)` for this evaluation (the repl puts a fresh one in place just
@@ -1395,16 +1443,7 @@ function labelNotes(label: string, pattern: any): any {
 	return pattern.withValue((value: unknown) => (value && typeof value === 'object' ? { ...(value as object), [CHAIN_KEY]: label } : value));
 }
 
-/** A note on its way to superdough: its chain's level jumps by its gain when it sounds. */
-function noteHit(hap: any, at: number): void {
-	const value = hap?.value;
-	if (!value || typeof value !== 'object') return;
-	const gain = Number(value.gain ?? 1) * Number(value.velocity ?? 1);
-	pendingHits.push({ chain: String(value[CHAIN_KEY] ?? ''), at, level: Math.max(0, Math.min(1.5, Number.isFinite(gain) ? gain : 1)) });
-	sendLevels();
-}
-
-/** About 20 times a second while the song plays: each chain's level, decayed and lifted by the notes that sounded. */
+/** The clock goes to the host at least every 400 ms while the song plays, and on every change of the transport. */
 let lastClockSent = 0;
 function postClock(): void {
 	const scheduler = mirror?.repl?.scheduler;
@@ -1722,36 +1761,6 @@ function seekCycle(cycle: number): void {
 	postClock();
 }
 
-function sendLevels(): void {
-	if (!mirror?.repl?.scheduler?.started) {
-		clearInterval(levelTimer);
-		levelTimer = undefined;
-		pendingHits = [];
-		levels.clear();
-		return;
-	}
-	levelTimer ??= setInterval(() => {
-		if (!mirror?.repl?.scheduler?.started) return sendLevels();
-		syncMasterLimiter();
-		if (Date.now() - lastClockSent >= 400) postClock();
-		const now = strudelWebaudio.getAudioContext().currentTime;
-		const decay = levelTime ? Math.pow(0.5, (now - levelTime) / HALF_LIFE) : 0;
-		levelTime = now;
-		for (const [chain, level] of levels) levels.set(chain, level * decay);
-		pendingHits = pendingHits.filter((hit) => {
-			if (hit.at > now) return true;
-			levels.set(hit.chain, Math.max(levels.get(hit.chain) ?? 0, hit.level));
-			return false;
-		});
-		const peaks = readMeters();
-		const chains = new Set([...levels.keys(), ...peaks.keys()]);
-		post({
-			type: 'scopes',
-			scopes: [...chains].map((chain) => ({ chain, level: Math.round((levels.get(chain) ?? 0) * 1000) / 1000, ...(peaks.has(chain) ? { peak: peaks.get(chain) } : {}) })),
-		});
-	}, 50);
-}
-
 function dockGroup(title: string): HTMLElement {
 	const group = document.createElement('section');
 	group.className = 'dock-group';
@@ -1967,6 +1976,7 @@ function viewport(): Viewport {
 		host: document.body,
 		post,
 		editor: () => mirror?.editor,
+		onMode: (shown) => visuals.setCodeShown(shown === 'strudel'),
 		state: { get: () => (vscode.getState() as { arrangement?: unknown } | undefined)?.arrangement, set: (value) => vscode.setState({ ...(vscode.getState() as object | undefined), arrangement: value }) },
 	});
 	return songViewport;
@@ -2017,6 +2027,7 @@ async function renderSong(cycles: number): Promise<void> {
 	try {
 		if (takes.recording()) takes.stop(false);
 		mirror.stop();
+		await idleAudio.wake();
 		if (context.state !== 'running') await Promise.race([context.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
 		if (context.state !== 'running') throw new Error('audio is not on yet: click once in the editor, then press Render again');
 		tap = (strudelWebaudio.getSuperdoughAudioController() as any).output?.destinationGain as AudioNode | undefined;
@@ -2076,148 +2087,8 @@ async function renderSong(cycles: number): Promise<void> {
 	}
 }
 
-// ---- level meters ----------------------------------------------------------------------
-//
-// The Mixer's meters show each chain's real audio, as Live's do. superdough plays a note through its own nodes and
-// ends with `orbit.connectToOutput(post)`, where `post` is that note's last node, after its own effects and before
-// the orbit's shared ones. superdough gets the orbit with `getOrbit` before its first await, so while defaultOutput
-// runs it the note's chain is known (`meterChain`): the controller's getOrbit is wrapped to hand back the orbit with a
-// connectToOutput that also feeds the chain's meter. Nothing in the song changes, unlike a per-chain `analyze`, which
-// a song's own `.scope()` takes over (see the drawer, "Per-chain scopes from the analysers"). Chains on one orbit get
-// meters of their own; the orbit's shared room and delay are not in them. Firmwares are metered where their node
-// joins the orbit (`meter` of the firmware host).
-
-/** The chain of the note superdough is being given right now, or undefined. */
-let meterChain: string | undefined;
-
-interface Meter {
-	context: BaseAudioContext;
-	input: GainNode;
-	left: AnalyserNode;
-	right: AnalyserNode;
-}
-const meters = new Map<string, Meter>();
-let masterMeter: Meter | undefined;
-const METER_BUFFER = new Float32Array(2048);
-
-function makeMeter(context: BaseAudioContext): Meter {
-	const input = context.createGain();
-	// A note without pan is mono; mixed up to two channels, it shows on both bars, not on the left alone (measured:
-	// the right bar of a plain sawtooth read silence).
-	input.channelCount = 2;
-	input.channelCountMode = 'explicit';
-	input.channelInterpretation = 'speakers';
-	const split = context.createChannelSplitter(2);
-	const left = context.createAnalyser();
-	const right = context.createAnalyser();
-	left.fftSize = right.fftSize = 2048;
-	input.connect(split);
-	split.connect(left, 0);
-	split.connect(right, 1);
-	return { context, input, left, right };
-}
-
-/** The meter of a chain in the current AudioContext. A render makes a new context, so meters follow it. */
-function meterFor(chain: string): Meter | undefined {
-	const context = strudelWebaudio.getAudioContext();
-	if (context instanceof OfflineAudioContext) return undefined;
-	let meter = meters.get(chain);
-	if (!meter || meter.context !== context) meters.set(chain, (meter = makeMeter(context)));
-	return meter;
-}
-
-/** Wraps getOrbit of superdough's controller once per controller. */
-function meterOrbits(): void {
-	const controller = strudelWebaudio.getSuperdoughAudioController() as any;
-	if (!controller || controller.strdltnMeters) return;
-	controller.strdltnMeters = true;
-	const getOrbit = controller.getOrbit.bind(controller);
-	controller.getOrbit = (orbitNum: number, channels?: number) => {
-		const orbit = getOrbit(orbitNum, channels);
-		const chain = meterChain;
-		if (chain === undefined) return orbit;
-		return new Proxy(orbit, {
-			get(target, prop) {
-				if (prop === 'connectToOutput')
-					return (node: AudioNode) => {
-						target.connectToOutput(node);
-						const meter = meterFor(chain);
-						if (meter) node.connect(meter.input);
-					};
-				const value = Reflect.get(target, prop, target);
-				return typeof value === 'function' ? value.bind(target) : value;
-			},
-		});
-	};
-}
-
-function readPeak(analyser: AnalyserNode): number | null {
-	analyser.getFloatTimeDomainData(METER_BUFFER);
-	let peak = 0;
-	for (const sample of METER_BUFFER) peak = Math.max(peak, Math.abs(sample));
-	return peak > 1e-6 ? Math.round(2000 * Math.log10(peak)) / 100 : null;
-}
-
-/** Each chain's peak of the last 2048 samples (about 43 ms) in dBFS, and the whole mix's as `@master`. */
-function readMeters(): Map<string, [number | null, number | null]> {
-	const out = new Map<string, [number | null, number | null]>();
-	const context = strudelWebaudio.getAudioContext();
-	for (const [chain, meter] of meters) if (meter.context === context) out.set(chain, [readPeak(meter.left), readPeak(meter.right)]);
-	const tap = (strudelWebaudio.getSuperdoughAudioController() as any)?.output?.destinationGain as AudioNode | undefined;
-	if (tap && !(context instanceof OfflineAudioContext)) {
-		if (!masterMeter || masterMeter.context !== context) {
-			masterMeter = makeMeter(context);
-			tap.connect(masterMeter.input);
-		}
-		out.set('@master', [readPeak(masterMeter.left), readPeak(masterMeter.right)]);
-	}
-	return out;
-}
-
-// ---- the Rack's spectrum ------------------------------------------------------------------
-//
-// The filter curve of the Rack draws the selected part's spectrum under it. It reads the two analysers of that part's
-// meter (fftSize 2048, so 1024 bins), the louder of the two per bin, cut into 64 log bands: no new node in the graph.
-// The same frame carries 128 points of the left analyser's wave, for the Rack's scope card. Only while the Rack is
-// shown, about 20 times a second, so about 4 KB a second goes to the host.
-
-let spectrumChains: string[] = [];
-let spectrumTimer: ReturnType<typeof setInterval> | undefined;
-const SPECTRUM_LEFT = new Uint8Array(1024);
-const SPECTRUM_RIGHT = new Uint8Array(1024);
-/** The left analyser's time-domain samples, for the Rack's scope card. */
-const SCOPE_SAMPLES = new Float32Array(2048);
-
-function setSpectrum(chains: string[]): void {
-	spectrumChains = chains;
-	clearInterval(spectrumTimer);
-	spectrumTimer = undefined;
-	if (!chains.length) return;
-	spectrumTimer = setInterval(() => {
-		for (const chain of spectrumChains) postSpectrum(chain);
-	}, 50);
-}
-
-/** One frame of a part's spectrum and wave. */
-function postSpectrum(chain: string): void {
-	const context = strudelWebaudio.getAudioContext();
-	const meter = meters.get(chain);
-	let bins: number[];
-	let wave: number[] | undefined;
-	if (!meter || meter.context !== context) bins = new Array(64).fill(0);
-	else {
-		meter.left.getFloatTimeDomainData(SCOPE_SAMPLES);
-		wave = scopeWave(SCOPE_SAMPLES);
-		meter.left.getByteFrequencyData(SPECTRUM_LEFT);
-		meter.right.getByteFrequencyData(SPECTRUM_RIGHT);
-		SPECTRUM_LEFT.forEach((left, i) => (SPECTRUM_LEFT[i] = Math.max(left, SPECTRUM_RIGHT[i] ?? 0)));
-		bins = spectrumBins(SPECTRUM_LEFT, context.sampleRate);
-	}
-	post({ type: 'spectrum', chain, bins, ...(wave ? { wave } : {}) });
-}
-
-/** For the firmware host: the input of a chain's meter, where a firmware's node joins in too. */
+/** For the firmware host: the input of a part's meter, where a firmware's node joins in too. */
 function meterInput(value: any): AudioNode | undefined {
 	const chain = value?.[CHAIN_KEY];
-	return chain === undefined ? undefined : meterFor(String(chain))?.input;
+	return chain === undefined ? undefined : chainMeters.input(String(chain));
 }

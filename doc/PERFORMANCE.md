@@ -2,9 +2,9 @@
 
 What strdltn costs while a song plays, where the cost comes from, and the list of changes that lower it,
 ranked. Measured on 2026-12-02 on the branch `feature/arrangement` (build `v0.7.0-beta1-7-ga834674`), with
-the released 0.6.1 and stock strudel.cc measured beside it. Nothing in this file is built on
-`feature/arrangement` yet: each change exists as an experiment on a local branch (see "Branches"), and the
-maintainer decides which ones go in.
+the released 0.6.1 and stock strudel.cc measured beside it. The changes are being built in waves on
+`feature/arrangement`, each measured on top of the ones before ("Built, measured in combination"); what is not
+built yet exists as an experiment on a local branch (see "Branches").
 
 The order of importance, set by the maintainer: first no stutters in the music, then CPU, then memory.
 
@@ -29,6 +29,55 @@ The order of importance, set by the maintainer: first no stutters in the music, 
   scheduler skips about 80% of the song. Visible pages are not affected. Numbers for hidden engine pages in
   this file come from runs without `--mute-audio`, muted at the Windows mixer instead. The integration test
   has the same flag: its hidden-stage steps do not play the whole song.
+
+## Built, measured in combination
+
+Each wave is measured with the same fixed set, one measurement at a time on a machine left alone, unmuted (the
+window muted at the Windows mixer, so hidden pages are not throttled), the full demo seeked to the final drop, 3
+runs per scenario, medians with min-max. VS Code 1.149. `w0` is `feature/arrangement` before the waves, with only
+the stutter probe added; it replaces the study's baseline. The harness is `.strdltn/tmp/perf/waves/` (`measure-wave.sh`,
+`table.mjs`). A difference under 10% is noise.
+
+| Wave | What | Built |
+|---|---|---|
+| w0 | The stutter probe on the test hook | 2026-12-02 |
+| w1 | C1 no drawing under the Arrangement and the Session, C2 Stop stops everything, C3 streams only to a view in sight, C10 meter taps only while read | 2026-12-02 |
+
+Total CPU, percent of one core:
+
+| Scenario | w0 | w1 |
+|---|---|---|
+| Song tab | 187 (186-192) | 158 (158-159) |
+| Faders shown | 228 (219-233) | 222 (220-222) |
+| ... the Faders page | 36 | 34 |
+| Rack, 1 part | 210 (205-213) | 168 (159-176) |
+| Rack, all 11 parts | 300 (293-305) | 325 (298-338) |
+| Rack, all parts, stopped | 154 | 8 |
+| Rack, all parts, typing | 114 | 41 |
+| Arrangement | 194 (190-202) | 77 (76-83) |
+| Session | 209 (206-209) | 90 (89-92) |
+| Stage (native editor) | 178 (177-191) | 149 (146-191) |
+| Everything shown | 251 (238-253) | 234 (228-236) |
+| Views opened, then hidden | 206 (199-209) | 158 (151-159) |
+| Stopped after a play | 68 (64-94) | 3 (3-3) |
+| Typing, stopped | 45 (38-46) | 25 (25-28) |
+| Typing, playing | 269 (265-273) | 262 (261-264) |
+| Vanilla demo, visible / hidden / stopped (strudel.cc: 128 / 36 / 14.5) | 196 / 85 / 70 | 153 / 50 / 3 |
+| Memory MB, song tab / everything | 1955 / 2270 | 1851 / 2206 |
+
+Stutters, the stutter set (everything shown, typing 5 edits a second, the first window dropped as warm-up):
+
+| | w0 | w1 |
+|---|---|---|
+| Dropped slots, no load, 3 windows | 12, 21, 8; worst gap 658 ms; 8 underruns | 0, 0, 0; worst 200 ms; 0 |
+| Dropped slots, 8 busy cores, 3 windows | 78, 19, 113; worst gap 9.1 s; 1 underrun | 5, 2, 2; worst 426 ms; 0 |
+
+What held: Stop now costs 3 (was 68; strudel.cc stopped 14.5), the Arrangement and the Session lost 60%, the
+song tab 15%, hidden views 23%, the Rack stopped and typing 95% and 64%, and the stutter set no longer drops a slot
+on an unloaded machine. Not changed: everything shown and typing while playing (all views read their streams
+there), the Faders on screen (C7 is for that). The Rack with all 11 parts reads 325 against 300, within the spread of
+both: no change, and C6 is for that. The machine was 156-486% busy in the main sets (the maintainer's own VS Code
+and other sessions ran), so single scenarios are noisy.
 
 ## Baseline of 0.7.0
 
@@ -193,18 +242,16 @@ off: 2-3 points of render capacity, not worth it.
 
 ### For CPU
 
+Built: C1, C2, C3 and C10 (wave 1, see "Built, measured in combination").
+
 | # | Change | Before -> after | Effort | State |
 |---|---|---|---|---|
-| C1 | No drawing in the engine page while the Arrangement or the Session covers the code (`pause=1` on `perf/engine-draw`) | Arrangement: 201 -> 101. Session: 212 -> 116 | S | Measured. Nothing visible changes |
-| C2 | Stop stops everything: `cleanupDraw(false)`, Hydra's loop parked, spectrum off, AudioContext suspended 5 s after Stop (`perf/stop-idle`) | Stopped: 67 -> 2.8. Playing unchanged. Play again needs no click (3 of 3) | S | Measured. Hydra freezes on Stop (on strudel.cc it keeps moving); a firmware screen freezes until a knob moves |
-| C3 | Meters and spectrum only while a page shows them, gated in the host and in the engine (`perf/gate-streams`) | Song tab only: 188 -> 159. Views hidden: 199 -> 157. Rack shown: 203 -> 176. Vanilla song: 194 -> 150, hidden 81 -> 52. Nothing when all is visible | S-M | Measured |
 | C4 | A frame-rate cap for painters, highlight and Hydra, as a setting (`fps=30`) | Song tab: 186 -> 140. Stage: 167 -> 127 | S | Measured. Visible: scopes and Hydra at 30 frames a second |
 | C5 | Painters and highlight query the pattern once per quarter cycle, not once per frame (`chunk=0.25`) | Song tab: 186 -> 144 (script time of the page 75% -> 41%) | M | Measured. Nothing visible should change; the pictures still need a look |
 | C6 | Rack: firmware screen, spectrum and signal dots only for Racks in sight; a folded Rack builds only its head; a Rack with the same cards keeps its drawing (`perf/rack`) | All 11 parts playing: 372 -> 186. Stopped: 151 -> 70. Typing: 113 -> 39. 2621 -> 2178 MB | M | Measured, 2 runs. The Devices page ran 0 animation frames in these windows: look at the screenshots before merging |
 | C7 | Faders draw only what changed: meters once per frame, cables from cached positions with a CSS pulse, scopes in a module (`perf/faders-draw`) | Faders shown: 224 -> 178. Faders page 28-34 -> 19, GPU 54 -> 27. The cable fix alone: 224 -> 198 | M | Measured |
 | C8 | The full-page Strudel canvas at pixel ratio 1 (`tcdpr=1`) | Song tab: 186 -> 173. Stage: 167 -> 155 | S | Measured, at the edge of the noise. Hydra reads that canvas at ratio 1 anyway |
 | C9 | Host: one acorn tree per song text, views read an edit only while shown, lanes and gutter icons after a pause in typing (`perf/host-parse`, steps 1-4) | Typing, stopped: 48 -> 35. Typing while playing: no change | M | Measured |
-| C10 | Meter nodes in the audio graph only while something reads them | About 3 points with the page hidden | S | Measured as a switch (`nometer` on `perf/engine-gap`), inside the noise |
 
 The engine-page changes together (`ed-best`: C1, C4 at 30, C5, pixel ratio 1 for the whole page), measured:
 song tab 186 -> 113, stage 167 -> 101, Arrangement 201 -> 104, Session 212 -> 114, GPU process 26-30 -> 18.

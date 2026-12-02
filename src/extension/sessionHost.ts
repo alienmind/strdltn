@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { findFunction } from '../shared/functionHelp';
 import { removeMapping } from './mappings';
+import { metersWanted } from './meterFollow';
 import type { Parts } from './parts';
 import { saveAudio } from './render';
 import type { Session, SessionHost } from './session';
@@ -49,6 +50,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		},
 		onActivity: (document, report) => p.arrangement.setActivity(document, report),
 		activityWanted: () => p.sessions.activityWanted,
+		metersWanted: (session) => metersWanted(p, session),
 		onJump: (document, jump) => p.arrangement.setJump(document, jump),
 		onClipLaunches: (document, launches) => p.arrangement.setClipLaunches(document, launches),
 		limiterEnabled: () => p.limiter.on,

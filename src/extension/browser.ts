@@ -21,6 +21,7 @@ import { availableFirmware, HARDWARE_FM1_PROFILES, type HubFirmware, type Instal
 import type { SoundInfo } from '../shared/protocol';
 import { filterItems } from '../shared/search';
 import { setSnippetTags } from '../shared/snippet';
+import { indexTags, snippetWords } from '../shared/tagEdits';
 import { NEW_TRACK, renamedFile, starterTrack, uniqueTrackName } from '../shared/songFiles';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
@@ -213,6 +214,7 @@ export class BrowserView {
 				});
 				view.webview.onDidReceiveMessage((message: FromBrowser) => void this.handle(message, page));
 				view.onDidDispose(() => this.views.get(page) === view && this.views.delete(page));
+				view.onDidChangeVisibility(() => view.visible && this.controls && void view.webview.postMessage({ type: 'controls', state: this.controls } satisfies ToBrowser));
 			},
 		};
 	}
@@ -380,9 +382,11 @@ export class BrowserView {
 	/** What Music Controls show, kept for a Library page that starts later. */
 	private controls?: ControlsState;
 
+	/** Music Controls are posted only to a Library in sight; the last state comes when it shows again. */
 	setControls(state: ControlsState): void {
 		this.controls = state;
-		this.post({ type: 'controls', state }, 'library');
+		const view = this.views.get('library');
+		if (view?.visible) void view.webview.postMessage({ type: 'controls', state } satisfies ToBrowser);
 	}
 
 	/**
@@ -700,25 +704,17 @@ export class BrowserView {
 		for (const id of ids) {
 			const item = this.item(id);
 			const snippet = item?.kind === 'snippet' ? this.snippets.find(id.slice('snippet:'.length)) : undefined;
-			const free = (tags: string[]) => tags.filter((tag) => tag.startsWith('Tag/'));
 			if (snippet && item) {
-				const words = new Set(free(item.tags).map((tag) => tag.slice(4)));
-				free(add).forEach((tag) => words.add(tag.slice(4)));
-				free(remove).forEach((tag) => words.delete(tag.slice(4)));
 				const document = await vscode.workspace.openTextDocument(snippet.uri);
 				const before = document.getText();
-				const after = setSnippetTags(before, [...words]);
+				const after = setSnippetTags(before, snippetWords(item.tags, add, remove));
 				if (after !== before) {
 					edit.replace(snippet.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
 					editsFiles = true;
 				}
 			}
-			const rest = (tags: string[]) => (snippet ? tags.filter((tag) => !tag.startsWith('Tag/')) : tags);
 			const entry = (this.user.items[id] ??= {});
-			const tags = new Set(entry.tags ?? []);
-			rest(add).forEach((tag) => tags.add(tag));
-			rest(remove).forEach((tag) => tags.delete(tag));
-			entry.tags = [...tags].sort();
+			entry.tags = indexTags(entry.tags, add, remove, !!snippet);
 		}
 		if (editsFiles) {
 			await vscode.workspace.applyEdit(edit);

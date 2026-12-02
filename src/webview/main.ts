@@ -13,7 +13,7 @@ import * as strudelSoundfonts from '@strudel/soundfonts';
 import * as strudelTonal from '@strudel/tonal';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { perfAudioContext, perfExtraLatency, perfMetersOff, perfSchedulerTimers, perfTransport } from './perfExperiments';
+import { perfAudioContext, perfExtraLatency, perfHook, perfMetersOff, perfSchedulerTimers, perfTransport } from './perfExperiments';
 import { type ActivityReport, audible, type BarActivity, type ChainActivity, launchBar, launchTarget, MAX_HITS_PER_BAR, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
@@ -448,6 +448,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	// For the integration test, which clicks and types with real input through the DevTools
 	// protocol: where a character is on screen, and what the editor holds. Read only.
 	(window as unknown as { __strdltnTest: unknown }).__strdltnTest = {
+		perf: perfHook(() => mirror?.repl?.scheduler),
 		mode: () => mode,
 		reveal: (position: number) => mirror.editor.dispatch({ effects: EditorView.scrollIntoView(position, { y: 'center' }) }),
 		coords: (position: number) => {

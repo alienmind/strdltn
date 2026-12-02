@@ -100,6 +100,8 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
 - **`orbit()` as a jack in the Rack** (`doc/NEW_FEATURES.md` section 15, set for 0.7.1 by the maintainer on 2026-12-02):
   a plug hole with an animated cable to the Rack of the orbit it sends to; a drag writes `.orbit()`. The Faders' jack
   and cable taken out into `src/ui/` first, one copy for both views.
+- **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15, set for 0.7.1 by the maintainer on
+  2026-12-02): find why, then draw the notes as the Arrangement's clips do, one shared routine in `src/ui/`.
 
 ## 0.8.0 - planned
 
@@ -117,10 +119,9 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 ## Later - not scheduled
 
-- **Rack pictures and cables** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, not for 0.7.1): the Notes card
-  draws nothing (find why, then draw the notes as the Arrangement's clips do, one shared routine); a folded Rack
-  whose calls are spaced, colored blocks with their knobs inside; the `s` card as "Sound" with a select, layers and
-  "Arrange" (on the mini-notation picture of 0.7.1).
+- **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, not for 0.7.1): a
+  folded Rack whose calls are spaced, colored blocks with their knobs inside; the `s` card as "Sound" with a select,
+  layers and "Arrange" (on the mini-notation picture of 0.7.1).
 - **Ableton Push as a controller** ("Ableton Push" below).
 - **The engine as a browser page** (`DAW-7`, `doc/NEW_FEATURES.md` section 11): WebMIDI in Codespaces. Spike E3 first.
 - **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,

@@ -486,7 +486,7 @@ A first batch, if the maintainer agrees: the envelope curve in `adsr`, `sine` fo
 
 ## 15. Rack: the Notes picture, `orbit()` as a jack, a readable folded chain, the Sound card (asked by the maintainer on 2026-12-02)
 
-Planned, not built. The mini-notation picture and `orbit()` as a jack are set for 0.7.1; the rest is not scheduled.
+Planned, not built. The mini-notation picture, `orbit()` as a jack and the empty Notes card are set for 0.7.1; the rest is not scheduled.
 
 ### Notes card shows nothing
 

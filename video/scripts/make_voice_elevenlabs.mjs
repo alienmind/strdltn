@@ -4,6 +4,7 @@
 //   node scripts/make_voice_elevenlabs.mjs                  promo (video/script.json) -> tmp/promo/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs walkthrough      walkthrough.json         -> tmp/walkthrough/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs fm1              fm1.json                 -> tmp/fm1/voice/<voice>/
+//   node scripts/make_voice_elevenlabs.mjs daw              daw.json                 -> tmp/daw/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs voices           lists the account's premade voices, makes no speech
 //
 // The key: ELEVENLABS_API_KEY, from the environment or from the .env at the repository root that
@@ -40,7 +41,7 @@ if (what === 'voices') {
 }
 
 if (!settings.voiceId) throw new Error('Set elevenlabs.voiceId in video/video.config.json');
-const SCRIPTS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json' };
+const SCRIPTS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json', daw: 'daw.json' };
 const scriptFile = SCRIPTS[what] ?? 'script.json';
 const assets = join(root, 'tmp', SCRIPTS[what] ? what : 'promo');
 const out = join(assets, 'voice', config.voice);

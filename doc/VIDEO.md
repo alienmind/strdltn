@@ -39,7 +39,16 @@ are irrelevant to what the videos show.
 ## The 0.7.0 video: from editor to DAW (plan)
 
 Asked by the maintainer on 2026-11-30. The next video run uses this storyline in place of the walkthrough's: what 0.7.0
-added to turn the IDE into a DAW. Not scripted yet; this is the plan to script from.
+added to turn the IDE into a DAW. Draft 1 of the script is `video/daw.json` (2026-12-02, asked by the maintainer to refine it
+before anything is voiced or rendered): 13 scenes, the 10 below plus the clip editors' step rows, recording and
+Render .mid, help under the pointer and the sections bar, and the guided tour and the tutorial game. The song is
+`examples/12-video.strudel`, which is already written as clips per part and automation curves, so the scenes work on
+a full track instead of building one from nothing. Each scene has a `code` field: the lines the zoom shows.
+
+Commands, as for the FM-1 video: `pnpm --dir video run voice:daw` (ElevenLabs), `pnpm --dir video run capture:daw`,
+`render:daw-draft`, `render:daw`, or `pnpm daw` at the root for capture and render. The steps of the capture
+(`video/scripts/scenes-daw.cjs`) are a placeholder that holds on the window: they are written when the script is final.
+Not voiced, not captured, not rendered.
 
 **The idea of every scene.** Do one thing in a visual view (Arrangement, Session, Rack, piano roll, faders), the way a
 Live user would, then zoom into the code and show the lines that changed: the code is the song, and the picture and the

@@ -2,6 +2,7 @@ import { Composition, staticFile } from 'remotion';
 import config from '../video.config.json';
 import script from '../script.json';
 import fm1 from '../fm1.json';
+import daw from '../daw.json';
 import walkthrough from '../walkthrough.json';
 import { Promo, type PromoProps, type SceneData } from './Promo';
 import { Showcase, type ShowcaseProps } from './Showcase';
@@ -94,6 +95,17 @@ export const Root = () => (
     durationInFrames={config.fps * 60}
     defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
     calculateMetadata={() => oneTake(fm1.scenes, { endSeconds: 5, subtitle: 'FM-1 features', chapters: false })}
+  />
+  {/* The 0.7 video, from editor to DAW: one take of the video song, rendered with --public-dir=../tmp/daw. */}
+  <Composition
+    id="Daw"
+    component={Walkthrough}
+    fps={config.fps}
+    width={config.width}
+    height={config.height}
+    durationInFrames={config.fps * 60}
+    defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
+    calculateMetadata={() => oneTake(daw.scenes, { endSeconds: 5, subtitle: 'From editor to DAW', chapters: false })}
   />
   </>
 );

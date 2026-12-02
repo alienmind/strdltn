@@ -213,7 +213,7 @@ export class DevicesView implements Surface {
 		}
 		switch (message.type) {
 			case 'ready':
-				void page.webview.postMessage({ type: 'perf', flags: PERF_FLAGS } satisfies ToDevices);
+				void page.webview.postMessage({ type: 'perf', flags: perfFlags() } satisfies ToDevices);
 				this.sendPage(page);
 				void page.webview.postMessage(this.devicesMessage(this.all()));
 				if (!page.only) this.rack?.pageReady();
@@ -309,7 +309,7 @@ export class DevicesView implements Surface {
 }
 
 /** Performance experiment: switches for the Devices page and the Rack host. */
-export const PERF_FLAGS = (process.env.STRDLTN_RACK_FLAGS ?? '').split(',').map((f) => f.trim()).filter(Boolean);
+export const perfFlags = (): string[] => (process.env.STRDLTN_RACK_FLAGS ?? '').split(',').map((f) => f.trim()).filter(Boolean);
 
 function split(id: string): [string, string] {
 	const at = id.indexOf('/');

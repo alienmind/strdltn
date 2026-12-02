@@ -144,6 +144,8 @@ export class MixerView implements Surface {
 
 	/** What Music Controls were sent last. For the integration test. */
 	lastControls?: ControlsState;
+	/** What Music Controls got last, as JSON: the same state is not sent twice. */
+	private sentControls?: string;
 
 	/** Unfolds the named strips and folds the others, and returns what the page reports after it has drawn. */
 	async show(unfold: string[]): Promise<Extract<FromMixer, { type: 'state' }> | undefined> {
@@ -255,6 +257,9 @@ export class MixerView implements Surface {
 			...this.actions.machine?.state(),
 			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),
 		};
+		const sent = JSON.stringify(this.lastControls);
+		if (sent === this.sentControls) return;
+		this.sentControls = sent;
 		this.actions.controls(this.lastControls);
 	}
 

@@ -1343,14 +1343,33 @@ const CLIP_MELODY_ICON =
 const CLIP_DRUMS_ICON =
 	'<svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor"><rect x="0.5" y="0.5" width="2.6" height="2.6" rx="0.5"/><rect x="4.2" y="0.5" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="7.9" y="0.5" width="2.6" height="2.6" rx="0.5"/><rect x="0.5" y="4.2" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="4.2" y="4.2" width="2.6" height="2.6" rx="0.5"/><rect x="7.9" y="4.2" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="0.5" y="7.9" width="2.6" height="2.6" rx="0.5"/><rect x="4.2" y="7.9" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="7.9" y="7.9" width="2.6" height="2.6" rx="0.5"/></svg>';
 
+/** The gutter's actions are read again this long after the last keystroke, not on every one. */
+const GUTTER_PAUSE = 250;
+const gutterReadEffect = StateEffect.define<null>();
+
 function lineActions() {
-	let cachedText = '';
+	let readDoc: unknown;
+	let waitingDoc: unknown;
 	let cachedMap = new Map<number, LineAction>();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const read = (view: EditorView) => {
+		readDoc = view.state.doc;
+		cachedMap = lineActionMap(view.state.doc.toString());
+	};
+	// The first read is at once; while typing, the icons stay as they were until a pause. This page schedules the
+	// music: a parse per keystroke here is time taken from the scheduler.
 	const actionsFor = (view: EditorView) => {
-		const text = view.state.doc.toString();
-		if (text !== cachedText) {
-			cachedText = text;
-			cachedMap = lineActionMap(text);
+		const doc = view.state.doc;
+		if (readDoc === undefined) read(view);
+		else if (doc !== readDoc && doc !== waitingDoc) {
+			waitingDoc = doc;
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				waitingDoc = undefined;
+				if (view.state.doc === readDoc) return;
+				read(view);
+				view.dispatch({ effects: gutterReadEffect.of(null) });
+			}, GUTTER_PAUSE);
 		}
 		return cachedMap;
 	};
@@ -1364,7 +1383,7 @@ function lineActions() {
 				const learning = learningFrom !== undefined && action.sliderFrom !== undefined && learningFrom >= docLine.from && learningFrom <= docLine.to;
 				return new LineActionsMarker(action, learning);
 			},
-			lineMarkerChange: (update) => update.docChanged || update.transactions.some((t) => t.effects.some((e) => e.is(learningEffect))),
+			lineMarkerChange: (update) => update.docChanged || update.transactions.some((t) => t.effects.some((e) => e.is(learningEffect) || e.is(gutterReadEffect))),
 			initialSpacer: () => new LineActionsMarker({ chain: 0, sliderFrom: 0, clip: 'melody' }),
 			domEventHandlers: {
 				mousedown(view, _line, event) {

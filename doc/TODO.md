@@ -74,6 +74,17 @@ Still to build for 0.7.0:
 4. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
    2026-12-01: each `mixerShow` of the integration test waits its full 6 s). Either a strip is missing on the page or
    the host counts one too many; not looked at yet. A1 (12-video sampled with clips) also failed once in three runs.
+5. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
+   `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
+   write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
+   (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
+   `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
+6. **A corpus test of other authors' songs** (asked on 2026-12-02): the songs collected from public sources in
+   `src/test/corpus/` and the plan in `doc/EXAMPLES_CRAWLING_TESTSUITE.md`. To build after the performance waves: an
+   automated run (`pnpm test:corpus`, not part of `test:vscode`) that loads and plays every song in a test window and
+   records, per song, evaluation errors, sound, parts, clips, the Arrangement and the Session, the Rack, the Faders,
+   the clip editors (editable or refused, and why), round-trip safety of an edit through each view, and the engine
+   page's CPU; a JSON per song and one summary table. Then the design changes the results call for.
 
 ## 0.7.1 - planned
 

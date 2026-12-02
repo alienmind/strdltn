@@ -233,7 +233,7 @@ export type FromWebview =
 	| { type: 'cacheFiles'; id: number; base: string; files: string[] }
 	| { type: 'sounds'; sounds: SoundInfo[] }
 	/** The level of each chain while the song plays, about 20 times a second, for the Mixer. */
-	| { type: 'scopes'; scopes: ScopeFrame[]; clock?: { cycle: number; cps: number; at: number } }
+	| { type: 'scopes'; scopes: ScopeFrame[] }
 	/** The firmware copies that run, for the Devices view. Sent when one starts or ends. */
 	| { type: 'devices'; devices: DeviceInfo[] }
 	/** A display frame (480 x 320 RGB565) and the parameters' values of a copy a panel shows. */

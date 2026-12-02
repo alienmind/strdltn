@@ -385,6 +385,8 @@ export class MixerView implements Surface {
 		if (this.unfolded) this.post({ type: 'show', unfold: this.unfolded });
 		this.post({ type: 'limiter', on: this.actions.limiter?.on ?? false });
 		this.post({ type: 'mapMode', on: this.actions.machine?.mapMode.on ?? false });
+		// A page made again after it was hidden (not kept) gets the clock at once, not at the next tick.
+		this.shown();
 	}
 
 	/** The macro bar's knobs and snapshot slots. */

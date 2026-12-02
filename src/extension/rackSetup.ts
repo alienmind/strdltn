@@ -25,6 +25,7 @@ export function setupRack(p: Parts): vscode.Disposable[] {
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		signatures: () => p.browser.functionDocs(),
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
+		visible: () => p.devices.visible,
 	});
 	p.devices.setRack(p.rack);
 	return [p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), vscode.window.registerWebviewViewProvider('strdltn.devices', p.devices.place)];

@@ -213,6 +213,8 @@ export class BrowserView {
 				});
 				view.webview.onDidReceiveMessage((message: FromBrowser) => void this.handle(message, page));
 				view.onDidDispose(() => this.views.get(page) === view && this.views.delete(page));
+				// Music Controls are not posted while the view is hidden: the last state comes when it shows again.
+				view.onDidChangeVisibility(() => view.visible && this.controls && void view.webview.postMessage({ type: 'controls', state: this.controls } satisfies ToBrowser));
 			},
 		};
 	}
@@ -382,7 +384,7 @@ export class BrowserView {
 
 	setControls(state: ControlsState): void {
 		this.controls = state;
-		this.post({ type: 'controls', state }, 'library');
+		for (const [id, view] of this.views) if (id === 'library' && view.visible) void view.webview.postMessage({ type: 'controls', state } satisfies ToBrowser);
 	}
 
 	/**

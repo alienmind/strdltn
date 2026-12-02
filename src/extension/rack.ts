@@ -54,6 +54,8 @@ export interface RackActions {
 	signatures(): readonly FunctionDoc[];
 	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
 	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
+	/** The Devices view can be seen. Live knob moves and the spectrum are not posted otherwise. */
+	visible?(): boolean;
 }
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
@@ -330,14 +332,14 @@ export class RackHost {
 	sliderLive(document: vscode.TextDocument, from: number, value: number): void {
 		if (document !== this.document) return;
 		const slider = this.model?.sliders.find((s) => s.from === from);
-		if (slider) this.actions.post({ type: 'rackLive', slider: slider.index, value });
+		if (slider && (this.actions.visible?.() ?? true)) this.actions.post({ type: 'rackLive', slider: slider.index, value });
 	}
 
 	/** The engine sent the spectrum and wave of a part: passed on when it is the Rack's part of the Rack's song. */
 	spectrumFrame(document: vscode.TextDocument, chain: string, bins: number[], wave?: number[]): void {
 		const index = this.spectrumLabels.indexOf(chain);
 		const rack = this.racks[index];
-		if (!this.spectrumOn || document !== this.document || !rack) return;
+		if (!this.spectrumOn || document !== this.document || !rack || !(this.actions.visible?.() ?? true)) return;
 		if (index === 0) {
 			this.spectrumFrames++;
 			this.lastBins = bins;

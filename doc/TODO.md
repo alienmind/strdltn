@@ -85,6 +85,14 @@ Still to build for 0.7.0:
    records, per song, evaluation errors, sound, parts, clips, the Arrangement and the Session, the Rack, the Faders,
    the clip editors (editable or refused, and why), round-trip safety of an edit through each view, and the engine
    page's CPU; a JSON per song and one summary table. Then the design changes the results call for.
+7. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
+   features of 0.7.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
+   added by the performance waves) and fix or add what changed; its screenshots come from the integration test's
+   `docShots` step.
+8. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out of
+   date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
+   history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
+   parts first. The house rules for writing apply. Do it after the performance waves, so the new parts go in once.
 
 ## 0.7.1 - planned
 

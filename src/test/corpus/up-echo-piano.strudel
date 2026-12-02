@@ -1,0 +1,20 @@
+// @title Echo piano
+// @by Felix Roos
+// @license CC BY-NC-SA 4.0
+// @source https://codeberg.org/uzu/strudel/src/branch/main/website/src/repl/tunes.mjs
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels toplevel-expr scale layering visual js-functions color-call tonejs-legacy mini-euclid mini-nested<>[]
+// The original code follows, unchanged.
+
+// "Echo piano"
+// @license CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+// @by Felix Roos
+
+n("<0 2 [4 6](3,4,2) 3*2>").color('salmon')
+.off(1/4, x=>x.add(n(2)).color('green'))
+.off(1/2, x=>x.add(n(6)).color('steelblue'))
+.scale('D minor')
+.echo(4, 1/8, .5)
+.clip(.5)
+.piano()
+.pianoroll()

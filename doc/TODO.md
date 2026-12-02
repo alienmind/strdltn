@@ -119,9 +119,11 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 ## Later - not scheduled
 
-- **A MIDI file dropped into the code** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02): one `$name:` line per
-  instrument of the file, its notes as mini-notation, `.s("sine")` by default, drums as General MIDI names. Method
-  from `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`.
+- **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02): a `.mid` makes
+  one `$name:` line per instrument (notes as mini-notation, `.s("sine")`, drums as General MIDI names; method from
+  `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into
+  `samples/` and played as a clip. Into the code, the Arrangement, the Session and the clip editors. Spike D1 first:
+  does a file dragged from the Explorer or the OS reach a webview.
 - **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, not for 0.7.1): a
   folded Rack whose calls are spaced, colored blocks with their knobs inside; the `s` card as "Sound" with a select,
   layers and "Arrange" (on the mini-notation picture of 0.7.1).

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { InsertArgument } from '../shared/context';
 import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
+import { spliceOf } from '../shared/listSplice';
 import {
 	type CatalogItem,
 	type FunctionDoc,
@@ -116,6 +117,9 @@ export class BrowserView {
 	private pushTimer?: ReturnType<typeof setTimeout>;
 	/** When the list went to the pages last: a pack that loads for seconds sends it at most once a second. */
 	private lastPush = 0;
+	/** The version of the list the pages were sent last, and its items as JSON, for the next splice. */
+	private itemsVersion = 0;
+	private postedKeys: string[] = [];
 	/** The engine's last sound list, as JSON: the same list again (another engine, a reload) rebuilds nothing. */
 	private soundsSeen = '';
 	/** Listeners notified when catalog items or user tags change (e.g. Synths Gallery tab). */
@@ -374,7 +378,7 @@ export class BrowserView {
 		this.pushTimer = setTimeout(() => {
 			this.pushTimer = undefined;
 			this.lastPush = Date.now();
-			this.post({ type: 'items', items: this.items });
+			this.pushItems();
 			for (const listener of this.itemsListeners) listener();
 		}, Math.max(150, this.lastPush + 1000 - Date.now()));
 	}
@@ -421,6 +425,8 @@ export class BrowserView {
 		switch (message.type) {
 			case 'ready':
 				return this.pageReady(page);
+			case 'needItems':
+				return this.post({ type: 'items', items: this.items, version: this.itemsVersion }, page);
 			case 'play':
 				return playRow(rows, message, page);
 			case 'insert':
@@ -457,6 +463,17 @@ export class BrowserView {
 	}
 
 	/** A view is ready: it gets the items, the user's colors and tags, the filter and Music Controls. */
+	/** The list to the pages: what changed since the last push when that is less than half of it, else all of it. */
+	private pushItems(): void {
+		const keys = this.items.map((item) => JSON.stringify(item));
+		const base = this.itemsVersion;
+		const splice = spliceOf(this.postedKeys, this.items, keys);
+		this.itemsVersion++;
+		this.postedKeys = keys;
+		if (base && splice.items.length < this.items.length / 2) this.post({ type: 'itemsSplice', base, version: this.itemsVersion, ...splice });
+		else this.post({ type: 'items', items: this.items, version: this.itemsVersion });
+	}
+
 	private pageReady(page: BrowserPage): void {
 		// The first view: the pictures get their webview URLs now.
 		if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
@@ -464,7 +481,10 @@ export class BrowserView {
 		// previews are ready even before firmwares are downloaded.
 		this.actions.wantFirmware();
 		const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
-		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
+		// A new version for this page: another page that missed it asks for the whole list at its next splice.
+		this.postedKeys = this.items.map((item) => JSON.stringify(item));
+		this.itemsVersion++;
+		this.post({ type: 'init', page, items: this.items, itemsVersion: this.itemsVersion, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
 		if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
 	}
 

@@ -48,8 +48,10 @@ export const scoped = (items: CatalogItem[], filter: BrowserFilterState): Catalo
 	filter.scope && filter.category === 'all' ? items.filter((item) => pageOf(item) === filter.scope) : items;
 
 export type ToBrowser =
-	| { type: 'init'; page: BrowserPage; items: CatalogItem[]; user: UserIndex; preview: boolean; filter: BrowserFilterState; flashEnabled?: boolean }
-	| { type: 'items'; items: CatalogItem[] }
+	| { type: 'init'; page: BrowserPage; items: CatalogItem[]; itemsVersion?: number; user: UserIndex; preview: boolean; filter: BrowserFilterState; flashEnabled?: boolean }
+	| { type: 'items'; items: CatalogItem[]; version?: number }
+	/** The items of version `base` with `items` put in place of `deleteCount` at `start` make version `version`. */
+	| { type: 'itemsSplice'; base: number; version: number; start: number; deleteCount: number; items: CatalogItem[] }
 	| { type: 'user'; user: UserIndex }
 	| { type: 'preview'; on: boolean }
 	| { type: 'focusSearch' }
@@ -85,6 +87,8 @@ export interface HotSwapState {
 
 export type FromBrowser =
 	| { type: 'ready' }
+	/** A splice came for a version this page does not have: the whole list again. */
+	| { type: 'needItems' }
 	/** Play, Stop or BPM of Music Controls. */
 	| FromControls
 	/** `index` picks a numbered variation of a sound. */

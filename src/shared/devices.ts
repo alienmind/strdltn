@@ -72,7 +72,9 @@ export type ToDevices =
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
 	| { type: 'rackLive'; slider: number; value: number }
 	/** MIDI map mode, for every Rack: the MAP button of Music Controls. */
-	| { type: 'rackMapMode'; on: boolean };
+	| { type: 'rackMapMode'; on: boolean }
+	/** Performance experiment: switches from STRDLTN_RACK_FLAGS of the extension host's environment. */
+	| { type: 'perf'; flags: string[] };
 
 /** What the Rack shows: the part's cards, and the song and whether it plays. */
 export interface RackView extends Rack {

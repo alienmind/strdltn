@@ -530,13 +530,65 @@ section of the song) shows a card titled `s` with the raw string cut off, which 
 - Layers: the card is a list of sounds, one select per layer, and "+" adds one. Layers are written with the
   mini-notation comma, which plays them together: `s("sawtooth,supersaw")`. Removing a layer takes its name and
   its comma out. One undo step each, the code stays the only record.
-- A string that changes over time (`<a@10 b@16>`, `"a b"`) shows the names in order instead of one select, and a
-  button "Arrange": it opens a small arrangement of this one sound as a popup, closer to the clip view than to the
-  Arrangement: one row, a block per name with its length in cycles, drag to move or stretch, to reorder the parts
-  of this instrument. It writes the `<name@len ...>` string back. Reuse the clip editor popup
-  (`src/webview/clipEditorPopup.ts`) and the block drawing of the Arrangement, no third timeline.
-- The pure work (read the names and their lengths from the string, write them back, add and remove a layer) goes in
-  `src/shared/` with unit tests against upstream `@strudel/mini`, as the step rows do (`stepRows.test.ts`).
+- A string that does more than name one sound (layers, a change over time, anything) shows the mini-notation
+  picture below, with the sound select as its leaf. "Arrange" opens the same picture as a popup, wide.
 
-Open question: a string that mixes both (`"<a b>,c"`): the layers first, each with its own Arrange.
+### One picture for any mini-notation string
+
+Asked on 2026-12-02 after the Sound card above: special cases (layers, `<a@10 b@16>`) would not cover what
+mini-notation can say, and would break on the next combination. So one picture for every string, in every place a
+string is shown (the Sound card, the Notes card, the step rows, the clip popups), with only the leaf changing by
+context.
+
+What mini-notation can say (read in `@strudel/mini` 1.2.6, `krill.pegjs` and `mini.mjs`). Every construct is one of
+four things, and the picture has one way to show each:
+
+| What it does | Syntax | How the picture shows it |
+|---|---|---|
+| Divides a time span among children | `a b c`, `[ ]`, `@n` and `_` (weights), `!n` (repeat), `.` (feet) | Boxes side by side, widths by weight |
+| Layers children over the same time | `,` inside `" "`, `[ ]`, `< >` or `{ }`; `{ }%n` (polymeter, each layer its own step) | Lanes, one under the other |
+| Picks one child per cycle | `< >` (in turn, weights in cycles), `|` (at random, seeded) | Blocks along the cycles; random ones with a dice mark |
+| Changes time or presence of a child | `*n`, `/n` (also with a pattern: `*<2 3>`), `(k,n,r)` Euclid, `?` and `?0.3` (chance, seeded), `~` and `-` (rest) | A badge on the box; rests as gaps; chance as a faded event |
+| Builds a value | `:` (`bd:3`, `c:maj`), `..` (`0..3`), `^` (step marker) | The leaf's label |
+
+The picture is drawn from two things, never from a copy of the rules:
+
+1. **What plays**, from upstream: the string queried as a pattern by `@strudel/mini` over its period (`period()` in
+   `src/shared/mini.ts`, capped at 64 cycles). Each event carries the places in the string of the words that made it
+   (`withLoc`, `context.locations`). This is the truth for every construct, also the ones we cannot write, also
+   random ones (Strudel's randomness is seeded by the cycle, so a query gives the same answer each time).
+2. **The tree**, from upstream's parser (`mini2ast`), with the place in the string of every node.
+
+Joined by place: a node of the tree owns the events whose words lie inside its text. From that, with no rule of
+Strudel written again:
+
+- **Lanes**: a layer (`,`) owns its events, so each layer gets its lane, nested layers nested lanes.
+- **Blocks**: a node that owns events for one cycle or more is drawn as a block over those cycles (the arrangement
+  level: `<Count@10 Intro@16>` gives a block of 10 cycles and one of 16). A node inside one cycle is drawn as boxes
+  inside the cycle (the pattern level). One zoom, two levels of detail: blocks when zoomed out, steps when zoomed in.
+- **Events**: small marks in the boxes, colored by the word that made them; hovering a word lights its events and
+  the other way round.
+- **Badges** for what changes time or presence (`*2`, `/4`, `(3,8)`, `?`, dice), read from the tree.
+
+Editing is a separate, smaller layer: only gestures whose effect on the text is exact, each one a text edit at the
+place of the node it touches, so a construct the edit does not know survives untouched:
+
+- the leaf: replace one word (the sound select, a note, a number), always allowed;
+- a layer: add (`,x` at the end of that stack) or remove (the word and its comma);
+- a block of `< >` or a box of a sequence: drag its edge (writes its `@n`), drag it to reorder (swaps two texts),
+  delete it;
+- a badge: change its number (`*2` to `*3`).
+
+Anything else is shown but not edited there, with the reason on hover and a click to the code, as the clip editors
+already do with what `src/shared/mini.ts` refuses. The leaf is the only part that knows the context: a sound select
+in the Sound card, a pitch in the Notes card, a bar height for numbers (`gain`, `pan`), a chord name for `chord`.
+
+What lies outside the string (`.slow(4)`, `.every(...)`, `arrange(...)`, a `slider`) changes what is heard but not
+the string. The picture shows the string as written; a toggle "as played" queries the whole part instead, read only.
+
+Risks and the spike to run first (MN1): that every event of a real string maps to at least one word (an argument
+pattern such as `*<2 3>` adds its own location), that node spans built from events stay right for rests and `?`,
+and the cost of querying 64 cycles of a long string on each edit. Run it in Node on every string of
+`strdltn-template/` and `strdltn-template/reference/` (the same corpus as `mini.test.ts`). Our own reader
+`src/shared/mini.ts` stays for the clip editors that write whole strings; the picture does not use it for drawing.
 

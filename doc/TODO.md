@@ -99,7 +99,7 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
   animated cable between Racks, from the Faders' jack and cable taken out into `src/ui/`; a folded Rack whose
   calls are spaced, colored blocks with their knobs inside, a click on a name unfolding that device only; the
   `s` card as "Sound": a select of the sound, layers written with the comma, and "Arrange" for a sound that
-  changes over the song.
+  changes over the song. All of it on one picture for any mini-notation string (section 15, spike MN1 first).
 
 ## 0.8.0 - planned
 

@@ -617,7 +617,6 @@ export class Session {
 				return true;
 			case 'scopes':
 				this.host.onScopes?.(this.document, message.scopes);
-				if (message.clock) this.host.onClock?.(this.document, message.clock);
 				return true;
 			case 'clock':
 				this.host.onClock?.(this.document, { cycle: message.cycle, cps: message.cps, at: message.at });

@@ -484,7 +484,7 @@ signals, tremolo, pw), a transfer curve (compressor, shape), a beat or cycle str
 A first batch, if the maintainer agrees: the envelope curve in `adsr`, `sine` for modulated values, `chord`, `scale`,
 `degradeBy`, `every`, `arp`, `begin` (sample), `compressor`, `shape`.
 
-## 15. Rack: the Notes picture, `orbit()` as a jack, a readable folded chain (asked by the maintainer on 2026-12-02)
+## 15. Rack: the Notes picture, `orbit()` as a jack, a readable folded chain, the Sound card (asked by the maintainer on 2026-12-02)
 
 Planned, not built. To be done after the performance round.
 
@@ -518,4 +518,25 @@ functional notation: `s(...) . lpf( [cutoff] [q] ) . room( [size] )`. A click on
 and keeps the rest of the chain folded, as the partial fold of the Rack does now. The knobs write the code as the
 Rack's knobs do (`src/devices/` knob pieces), no second knob. Open question: how wide a row may get before it
 wraps; the Devices panel is often 150-250 px high.
+
+### Sound card: name, layers, and a small arrangement
+
+Seen on 2026-12-02: a melody part whose `s` is a pattern over time (`s("<Count@10 Intro@16 ...>")`, a sample per
+section of the song) shows a card titled `s` with the raw string cut off, which says nothing. Wanted:
+
+- Title "Sound", not `s` (the code name stays in the tooltip and in the folded chain).
+- Inside, the sample or synth name, in a select box that lists the sounds of the Browser (`p.browser.all()`, the
+  catalog the Rack already gets): picking one rewrites the name in the string, as a drop from the Browser does.
+- Layers: the card is a list of sounds, one select per layer, and "+" adds one. Layers are written with the
+  mini-notation comma, which plays them together: `s("sawtooth,supersaw")`. Removing a layer takes its name and
+  its comma out. One undo step each, the code stays the only record.
+- A string that changes over time (`<a@10 b@16>`, `"a b"`) shows the names in order instead of one select, and a
+  button "Arrange": it opens a small arrangement of this one sound as a popup, closer to the clip view than to the
+  Arrangement: one row, a block per name with its length in cycles, drag to move or stretch, to reorder the parts
+  of this instrument. It writes the `<name@len ...>` string back. Reuse the clip editor popup
+  (`src/webview/clipEditorPopup.ts`) and the block drawing of the Arrangement, no third timeline.
+- The pure work (read the names and their lengths from the string, write them back, add and remove a layer) goes in
+  `src/shared/` with unit tests against upstream `@strudel/mini`, as the step rows do (`stepRows.test.ts`).
+
+Open question: a string that mixes both (`"<a b>,c"`): the layers first, each with its own Arrange.
 

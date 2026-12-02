@@ -54,6 +54,8 @@ export interface RackActions {
 	signatures(): readonly FunctionDoc[];
 	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
 	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
+	/** The Devices view can be seen. Hidden, it has no page (not retained): an edit is read when the page says `ready`. */
+	visible(): boolean;
 }
 
 /** What a write of the Rack did, for the integration test: the part's line after it, or why it was refused. */
@@ -104,6 +106,8 @@ export class RackHost {
 	/** The MIDI ports of this machine, for the MIDI button. */
 	private ports: { outputs: string[]; inputs: string[]; missing?: boolean } = { outputs: [], inputs: [] };
 	private stale = false;
+	/** The song changed while the view was hidden: read on `ready`, on a message, or for the API. */
+	private unread = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	/** The version of the song the cards were read from, for the poll below. */
 	private readVersion?: number;
@@ -128,7 +132,7 @@ export class RackHost {
 		// version the cards were read from. Cheap: nothing is read unless it changed.
 		const poll = setInterval(() => {
 			const front = this.actions.front();
-			if (front && (front !== this.document || front.version !== this.readVersion)) this.refresh();
+			if (front && (front !== this.document || front.version !== this.readVersion)) this.refreshIfSeen();
 		}, POLL_MS);
 		context.subscriptions.push({ dispose: () => clearInterval(poll) });
 		context.subscriptions.push(
@@ -154,7 +158,18 @@ export class RackHost {
 
 	private schedule(wait: number): void {
 		clearTimeout(this.timer);
-		this.timer = setTimeout(() => this.refresh(), wait);
+		this.timer = setTimeout(() => this.refreshIfSeen(), wait);
+	}
+
+	/** A refresh that only marks the cards old while nobody can see them. */
+	private refreshIfSeen(): void {
+		if (this.actions.visible()) return this.refresh();
+		clearTimeout(this.timer);
+		this.unread = true;
+	}
+
+	private fresh(): void {
+		if (this.unread) this.refresh();
 	}
 
 	/** The part under `offset` of a song (a click on a strip's name) becomes the Rack's part. */
@@ -199,6 +214,7 @@ export class RackHost {
 	/** Reads the part again from the text and sends its cards to the page. */
 	refresh(): void {
 		clearTimeout(this.timer);
+		this.unread = false;
 		const document = this.actions.front();
 		this.document = document;
 		if (!document) {
@@ -292,7 +308,7 @@ export class RackHost {
 		if (document !== this.document || bar === this.bar) return;
 		this.bar = bar;
 		const following = this.racks.some((rack) => this.drums.get(rack.chain)?.sequence.clips && !this.clipChoice.has(this.clipKey(document, rack.name)));
-		if (following) this.refresh();
+		if (following) this.refreshIfSeen();
 	}
 
 	/** The MIDI ports of this machine changed: the MIDI button offers them. */
@@ -357,6 +373,7 @@ export class RackHost {
 
 	/** A message of the Rack's page. */
 	async handle(message: FromDevices): Promise<RackWrite | undefined> {
+		this.fresh();
 		const document = this.document ?? this.actions.front();
 		switch (message.type) {
 			case 'rackSpectrum':
@@ -556,6 +573,7 @@ export class RackHost {
 
 	/** The filter curve as the host computes it: 64 points, and each band's dB at its own cutoff. */
 	curve(): { spec?: Rack['filter']; points: { freq: number; db: number }[]; atCutoff: { type: string; freq: number; db: number }[] } {
+		this.fresh();
 		const spec = this.rack?.filter;
 		if (!spec) return { points: [], atCutoff: [] };
 		return {
@@ -576,6 +594,7 @@ export class RackHost {
 		spectrum: { on: boolean; label?: string; frames: number; nonzero: number };
 		lastWrite?: RackWrite;
 	} {
+		this.fresh();
 		return {
 			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
 			part: this.rack?.name,

@@ -66,6 +66,8 @@ export class ArrangementView {
 	private document?: vscode.TextDocument;
 	private chains: MixerChain[] = [];
 	private stale = false;
+	/** The song changed while no page showed the view: read on the next show, `ready` or `current()`. */
+	private unread = false;
 	private timer?: ReturnType<typeof setTimeout>;
 	/** The last sampling of each song, by URI, so a song brought back to the front shows its clips at once. */
 	private readonly reports = new Map<string, ActivityReport>();
@@ -120,6 +122,7 @@ export class ArrangementView {
 		if (post) this.pageSurfaces.set(key, post);
 		else this.pageSurfaces.delete(key);
 		this.wantActivity();
+		if (post && this.unread) this.read();
 	}
 
 	/** A message of a page's viewport. */
@@ -175,12 +178,13 @@ export class ArrangementView {
 
 	/** The automation of a song changed: the view draws its lanes again. */
 	automationChanged(uri: vscode.Uri | undefined): void {
-		if (!this.document || (uri && uri.toString() !== this.document.uri.toString())) return;
+		if (!this.visible || !this.document || (uri && uri.toString() !== this.document.uri.toString())) return;
 		this.post({ type: 'automation', automation: this.actions.automation(this.document) });
 	}
 
 	/** What the view shows, for the integration test. */
 	current(): { song?: string; launches: ClipLaunchView[]; sections: string[]; tracks: string[]; lanes: { chain: string; clips: number; keys?: string[]; runs?: string[] }[]; sampled: boolean; ms?: number; state?: Extract<FromArrangement, { type: 'state' }>; jumps: JumpState[]; pages: number; automationLanes: number; automationPoints: number } {
+		if (this.unread) this.readNow();
 		const report = this.report();
 		const lanes = this.lanes();
 		const automation = this.document ? this.actions.automation(this.document) : undefined;
@@ -221,6 +225,7 @@ export class ArrangementView {
 	}
 
 	private handle(message: FromArrangement): void {
+		if (this.unread) this.readNow();
 		switch (message.type) {
 			case 'ready': {
 				this.pages++;
@@ -424,16 +429,28 @@ export class ArrangementView {
 
 	private read(): void {
 		if (!this.document) return;
+		// Nothing shows the view: an edit costs no read; the next show, `ready`, message or `current()` reads.
+		if (!this.visible) {
+			this.unread = true;
+			return;
+		}
+		this.readNow();
+		this.send();
+	}
+
+	private readNow(): void {
+		this.unread = false;
+		if (!this.document) return;
 		const result = readChains(lf(this.document.getText()));
 		if ('error' in result) this.stale = true;
 		else {
 			this.chains = result.chains;
 			this.stale = false;
 		}
-		this.send();
 	}
 
 	private send(): void {
+		if (!this.visible) return;
 		const report = this.report();
 		this.post({
 			type: 'model',

@@ -94,12 +94,9 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
 - Parts as blocks: the Faders view's fold arrow folding the code.
 - Map mode on firmware knobs.
 - Firmware runtime (section 5): transport sync on SLOOP, `.vp()` in a render.
-- Rack (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02; release not decided): the Notes card draws nothing
-  (find why, then draw the notes as the Arrangement's clips do, one shared routine); `orbit()` as a jack with an
-  animated cable between Racks, from the Faders' jack and cable taken out into `src/ui/`; a folded Rack whose
-  calls are spaced, colored blocks with their knobs inside, a click on a name unfolding that device only; the
-  `s` card as "Sound": a select of the sound, layers written with the comma, and "Arrange" for a sound that
-  changes over the song. All of it on one picture for any mini-notation string (section 15, spike MN1 first).
+- **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1
+  by the maintainer): drawn from upstream's query and parse tree, edits only where the text edit is exact, the leaf
+  by context. Spike MN1 first.
 
 ## 0.8.0 - planned
 
@@ -117,6 +114,11 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 
 ## Later - not scheduled
 
+- **Rack pictures and cables** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, not for 0.7.1): the Notes card
+  draws nothing (find why, then draw the notes as the Arrangement's clips do, one shared routine); `orbit()` as a
+  jack with an animated cable between Racks, from the Faders' jack and cable taken out into `src/ui/`; a folded Rack
+  whose calls are spaced, colored blocks with their knobs inside; the `s` card as "Sound" with a select, layers and
+  "Arrange" (on the mini-notation picture of 0.7.1).
 - **Ableton Push as a controller** ("Ableton Push" below).
 - **The engine as a browser page** (`DAW-7`, `doc/NEW_FEATURES.md` section 11): WebMIDI in Codespaces. Spike E3 first.
 - **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,
@@ -191,6 +193,7 @@ the spike. None is started.
 
 | # | For | Question | How | Write the answer in |
 |---|---|---|---|---|
+| MN1 | Mini-notation picture (0.7.1) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
 | J1 | 0.8.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
 | J2 | 0.8.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
 | J4 | 0.8.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |

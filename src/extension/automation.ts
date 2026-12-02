@@ -23,6 +23,8 @@ const JUMP = 0.5;
 
 /** A song's old automation file was offered for import once: its path is kept here so the offer is not made again. */
 const OFFERED = 'strdltn.automation.offered';
+/** A pause after typing before the lanes are read again, as the Faders view waits. */
+const PAUSE = 300;
 
 interface Take {
 	/** The closed runs of each slider, in order. */
@@ -75,6 +77,9 @@ export class Automation implements vscode.Disposable {
 	/** A lane, the arming, or a take changed: Music Controls and the Arrangement view draw again. */
 	readonly onDidChange = this.changed.event;
 	private writing: Promise<unknown> = Promise.resolve();
+	/** The view last announced per song, so an edit that leaves the lanes as they were announces nothing. */
+	private readonly announced = new Map<string, string>();
+	private textTimer?: ReturnType<typeof setTimeout>;
 	/** For the integration test. */
 	overrides = 0;
 	takes = 0;
@@ -86,12 +91,30 @@ export class Automation implements vscode.Disposable {
 	) {
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document.uri.path.endsWith('.strudel') && event.contentChanges.length) this.changed.fire(event.document.uri);
+				if (!event.document.uri.path.endsWith('.strudel') || !event.contentChanges.length) return;
+				const document = event.document;
+				clearTimeout(this.textTimer);
+				this.textTimer = setTimeout(() => this.textChanged(document), PAUSE);
+			}),
+			vscode.workspace.onDidCloseTextDocument((document) => {
+				this.announced.delete(document.uri.toString());
+				this.reads.delete(document.uri.toString());
 			}),
 		);
 	}
 
+	/** The text of a song changed: its lanes are told only when what the views draw of them changed. */
+	private textChanged(document: vscode.TextDocument): void {
+		if (document.isClosed) return;
+		const uri = document.uri.toString();
+		const seen = JSON.stringify(this.view(document));
+		if (this.announced.get(uri) === seen) return;
+		this.announced.set(uri, seen);
+		this.changed.fire(document.uri);
+	}
+
 	dispose(): void {
+		clearTimeout(this.textTimer);
 		clearInterval(this.timer);
 		this.changed.dispose();
 	}

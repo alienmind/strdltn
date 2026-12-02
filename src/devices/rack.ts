@@ -171,6 +171,8 @@ export class RackPanel {
 		this.root.classList.toggle('stale', !!view.stale);
 		this.root.classList.toggle('midi-out', !!view.midi?.out);
 		this.drawHead(view, this.drawing);
+		// A folded Rack is its head and chain row only: no card is built, so nothing of it draws, listens or asks for frames.
+		if (this.folded) return;
 		this.drawCards(view, this.drawing);
 		this.drawCcBadges(view);
 		this.drawMuteSolo(view);
@@ -237,8 +239,10 @@ export class RackPanel {
 
 	private setFolded(view: RackView, folded: boolean): void {
 		if (folded !== this.folds.has(this.foldKey(view))) this.folds.toggle(this.foldKey(view));
+		const was = this.folded;
 		this.folded = folded;
 		this.root.classList.toggle('folded', folded);
+		if (was !== folded) this.draw();
 		this.followSpectrum();
 		// A firmware panel inside stops or starts drawing with the Rack.
 		this.changed();

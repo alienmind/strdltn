@@ -4,6 +4,7 @@
 import { Annotation, Prec, StateEffect, Transaction, type EditorSelection } from '@codemirror/state';
 import { gotoLine, openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { EditorView, gutter, GutterMarker } from '@codemirror/view';
+import { installDrawPerf, perf, prepareTestCanvas, stopPainters, wrapInitHydra } from './drawPerf';
 import * as strudelCodemirror from '@strudel/codemirror';
 import * as strudelCore from '@strudel/core';
 import * as strudelDraw from '@strudel/draw';
@@ -307,6 +308,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	});
 	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput, cps: () => mirror?.repl?.scheduler?.cps ?? 0.5 });
 
+	prepareTestCanvas();
 	mirror = new strudelCodemirror.StrudelMirror({
 		id: REPL_ID,
 		root: document.getElementById('editor'),
@@ -345,7 +347,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 					// Last, so that it replaces the `samples` of @strudel/webaudio in the song's scope.
 					// `firmware` is ours: VIBE FM firmwares from an address, for `vibefm1`.
 					// MIDI goes through the extension host (src/webview/midi.ts).
-					{ samples: taggedSamples, firmware: addFirmware, ...midiScope },
+					{ samples: taggedSamples, firmware: addFirmware, ...midiScope, initHydra: wrapInitHydra(strudelHydra.initHydra) },
 				),
 				strudelWebaudio.registerSynthSounds(),
 				strudelWebaudio.registerZZFXSounds(),
@@ -364,6 +366,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		},
 		// StrudelMirror 1.3.0 calls this without arguments, so the code comes from the mirror.
 		beforeEval: () => {
+			stopPainters();
 			collecting.clear();
 			tagChains();
 			if (mode === 'stage') prepareDock(mirror.code);
@@ -386,6 +389,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			// The firmwares follow the transport of the song.
 			transport(started);
 			if (!started) {
+				stopPainters();
 				stopFm1Transport();
 				dropLaunch();
 				midiStopped();
@@ -404,6 +408,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
 		},
 	});
+
+	installDrawPerf(mirror, { isStage: () => mode === 'stage', codeHidden: () => !!document.getElementById('editor')?.hidden });
+	if (perf.text) log('info', `draw perf: ${perf.text}`);
 
 	// Send every local change to the document. appendConfig because StrudelMirror
 	// builds the editor state itself and takes no extra extensions.

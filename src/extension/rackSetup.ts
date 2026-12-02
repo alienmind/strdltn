@@ -28,5 +28,7 @@ export function setupRack(p: Parts): vscode.Disposable[] {
 		visible: () => p.devices.visible,
 	});
 	p.devices.setRack(p.rack);
+	// A page that is not retained goes with its view without a word: the spectrum it asked for stops here.
+	p.devices.place.onDidChangeVisible((visible) => visible || p.rack.pageGone());
 	return [p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), vscode.window.registerWebviewViewProvider('strdltn.devices', p.devices.place)];
 }

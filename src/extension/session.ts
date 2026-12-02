@@ -88,6 +88,8 @@ export interface SessionHost {
 	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
 	/** Whether a song tab shows the Arrangement or the Session, sent when a webview becomes ready. */
 	activityWanted?(): boolean;
+	/** Whether a visible Faders view shows this engine's song, sent when a webview becomes ready. */
+	metersWanted?(session: Session): boolean;
 	/** Initial Master safety limiter state sent when a webview becomes ready. */
 	limiterEnabled?(): boolean;
 	/** A VIBE firmware starts in this engine: the files it stored before (`.strdltn/firmware-store/<firmware>/`). */
@@ -264,6 +266,14 @@ export class Session {
 	}
 
 	private activityWanted = false;
+	private metersWanted = false;
+
+	/** A visible Faders view shows this song: the engine reads its meters and sends `scopes`. */
+	wantMeters(on: boolean): void {
+		if (this.metersWanted === on) return;
+		this.metersWanted = on;
+		if (this.ready) this.post({ type: 'meters', on });
+	}
 	/** The part whose spectrum the Rack wants, by the label its notes carry. */
 	private spectrumWanted: string[] = [];
 
@@ -531,6 +541,8 @@ export class Session {
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
 		this.activityWanted = !!this.host.activityWanted?.();
 		if (this.activityWanted) this.post({ type: 'activity', on: true });
+		this.metersWanted = !!this.host.metersWanted?.(this);
+		if (this.metersWanted) this.post({ type: 'meters', on: true });
 		if (this.spectrumWanted.length) this.post({ type: 'spectrum', chains: this.spectrumWanted });
 		this.ready = true;
 		this.host.onState(this);

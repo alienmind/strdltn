@@ -49,6 +49,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		},
 		onActivity: (document, report) => p.arrangement.setActivity(document, report),
 		activityWanted: () => p.sessions.activityWanted,
+		metersWanted: (session) => metersWanted(p, session),
 		onJump: (document, jump) => p.arrangement.setJump(document, jump),
 		onClipLaunches: (document, launches) => p.arrangement.setClipLaunches(document, launches),
 		limiterEnabled: () => p.limiter.on,
@@ -65,6 +66,16 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
 		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
 	};
+}
+
+/** The engine's meters are read only for a Faders view that can be seen and shows its song. */
+function metersWanted(p: Parts, session: Session): boolean {
+	return p.mixerPlace.visible && p.mixer.front() === session.document;
+}
+
+/** The Faders view came into sight or went, or shows another song: each engine is told whether to send its levels. */
+export function followMeters(p: Parts): void {
+	for (const session of p.sessions.all) session.wantMeters(metersWanted(p, session));
 }
 
 /** What the page of a song asks: a clip editor, a view mode, help, a drop. */

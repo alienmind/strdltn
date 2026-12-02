@@ -8,6 +8,7 @@ import { KnobLearn } from './knobs';
 import { MixerView, type MixerActions } from './mixer';
 import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
+import { followMeters } from './sessionHost';
 import { Place } from './surface';
 import { transportOn } from './transport';
 
@@ -23,12 +24,15 @@ export function setupMixer(p: Parts): vscode.Disposable[] {
 	p.automation = new Automation(context, output, { evaluate });
 	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p) });
 	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
-	p.mixerPlace.onDidChangeVisible((visible) => visible && p.mixer.shown());
+	p.mixerPlace.onDidChangeVisible((visible) => {
+		followMeters(p);
+		if (visible) p.mixer.shown();
+	});
 	return [p.knobs, p.automation];
 }
 
 /** What the Mixer asks of the song it shows: its engine, its text, the cursor. */
-function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'evaluate' | 'learnKnob' | 'isPlaying' | 'busy' | 'hasError' | 'dropItem' | 'pointerEntered' | 'armPart' | 'visible'> {
+function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'evaluate' | 'learnKnob' | 'isPlaying' | 'busy' | 'hasError' | 'dropItem' | 'pointerEntered' | 'armPart' | 'visible' | 'frontChanged'> {
 	const sessions = p.sessions;
 	return {
 		reveal: (document, offset) => {
@@ -53,6 +57,7 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 		pointerEntered: (document) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, lf(document.getText()).length, {})),
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		visible: () => p.mixerPlace?.visible ?? false,
+		frontChanged: () => p.mixerPlace && followMeters(p),
 	};
 }
 

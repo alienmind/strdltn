@@ -277,6 +277,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'spectrum':
 			setSpectrum(message.chains ?? []);
 			break;
+		case 'meters':
+			metersWanted = message.on;
+			break;
 		case 'activity':
 			activityWanted = message.on;
 			if (activityWanted && activityStale && chainPatterns.size + (mirror?.repl?.scheduler?.pattern ? 1 : 0) > 0) sampleActivitySoon();
@@ -1771,6 +1774,9 @@ function seekCycle(cycle: number): void {
 	postClock();
 }
 
+/** A visible Faders view shows this song: only then are the analysers read and `scopes` posted. */
+let metersWanted = false;
+
 function sendLevels(): void {
 	if (!mirror?.repl?.scheduler?.started) {
 		clearInterval(levelTimer);
@@ -1792,6 +1798,7 @@ function sendLevels(): void {
 			levels.set(hit.chain, Math.max(levels.get(hit.chain) ?? 0, hit.level));
 			return false;
 		});
+		if (!metersWanted) return;
 		const peaks = readMeters();
 		const chains = new Set([...levels.keys(), ...peaks.keys()]);
 		post({
@@ -2242,7 +2249,12 @@ function setSpectrum(chains: string[]): void {
 	clearInterval(spectrumTimer);
 	spectrumTimer = undefined;
 	if (!chains.length) return;
+	let flat = false;
 	spectrumTimer = setInterval(() => {
+		// Stopped: one flat frame so the Rack's scope goes quiet, then nothing until the song plays again.
+		const playing = !!mirror?.repl?.scheduler?.started;
+		if (!playing && flat) return;
+		flat = !playing;
 		for (const chain of spectrumChains) postSpectrum(chain);
 	}, 50);
 }

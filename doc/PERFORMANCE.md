@@ -198,21 +198,29 @@ off: 2-3 points of render capacity, not worth it.
 | C1 | No drawing in the engine page while the Arrangement or the Session covers the code (`pause=1` on `perf/engine-draw`) | Arrangement: 201 -> 101. Session: 212 -> 116 | S | Measured. Nothing visible changes |
 | C2 | Stop stops everything: `cleanupDraw(false)`, Hydra's loop parked, spectrum off, AudioContext suspended 5 s after Stop (`perf/stop-idle`) | Stopped: 67 -> 2.8. Playing unchanged. Play again needs no click (3 of 3) | S | Measured. Hydra freezes on Stop (on strudel.cc it keeps moving); a firmware screen freezes until a knob moves |
 | C3 | Meters and spectrum only while a page shows them, gated in the host and in the engine (`perf/gate-streams`) | Song tab only: 188 -> 159. Views hidden: 199 -> 157. Rack shown: 203 -> 176. Vanilla song: 194 -> 150, hidden 81 -> 52. Nothing when all is visible | S-M | Measured |
-| C4 | A frame-rate cap for painters, highlight and Hydra, as a setting (`fps=30`) | Song tab: 190 -> 140. Stage: 199 -> 127 | S | Measured. Visible: scopes and Hydra at 30 frames a second |
-| C5 | Painters and highlight query the pattern once per quarter cycle, not once per frame (`chunk=0.25`) | Song tab: 190 -> 144 | M | Measured. Nothing visible should change; the pictures still need a look. With C4 together: not measured, expect less than the sum |
+| C4 | A frame-rate cap for painters, highlight and Hydra, as a setting (`fps=30`) | Song tab: 186 -> 140. Stage: 167 -> 127 | S | Measured. Visible: scopes and Hydra at 30 frames a second |
+| C5 | Painters and highlight query the pattern once per quarter cycle, not once per frame (`chunk=0.25`) | Song tab: 186 -> 144 (script time of the page 75% -> 41%) | M | Measured. Nothing visible should change; the pictures still need a look |
 | C6 | Rack: firmware screen, spectrum and signal dots only for Racks in sight; a folded Rack builds only its head; a Rack with the same cards keeps its drawing (`perf/rack`) | All 11 parts playing: 372 -> 186. Stopped: 151 -> 70. Typing: 113 -> 39. 2621 -> 2178 MB | M | Measured, 2 runs. The Devices page ran 0 animation frames in these windows: look at the screenshots before merging |
 | C7 | Faders draw only what changed: meters once per frame, cables from cached positions with a CSS pulse, scopes in a module (`perf/faders-draw`) | Faders shown: 224 -> 178. Faders page 28-34 -> 19, GPU 54 -> 27. The cable fix alone: 224 -> 198 | M | Measured |
-| C8 | The full-page Strudel canvas at pixel ratio 1 (`tcdpr=1`); no highlight in the stage (`hlstage=1`) | Stage: 199 -> 155, and 199 -> 172. Song tab: 190 -> 173 | S | Measured. Hydra reads that canvas at ratio 1 anyway |
+| C8 | The full-page Strudel canvas at pixel ratio 1 (`tcdpr=1`) | Song tab: 186 -> 173. Stage: 167 -> 155 | S | Measured, at the edge of the noise. Hydra reads that canvas at ratio 1 anyway |
 | C9 | Host: one acorn tree per song text, views read an edit only while shown, lanes and gutter icons after a pause in typing (`perf/host-parse`, steps 1-4) | Typing, stopped: 48 -> 35. Typing while playing: no change | M | Measured |
 | C10 | Meter nodes in the audio graph only while something reads them | About 3 points with the page hidden | S | Measured as a switch (`nometer` on `perf/engine-gap`), inside the noise |
 
+The engine-page changes together (`ed-best`: C1, C4 at 30, C5, pixel ratio 1 for the whole page), measured:
+song tab 186 -> 113, stage 167 -> 101, Arrangement 201 -> 104, Session 212 -> 114, GPU process 26-30 -> 18.
+The floor with no visuals drawn at all is 86 and 93, so the combination is within about 15-25 points of it.
+The base for the stage is 167 (a control run from the same worktree); the first base run of the stage from
+the main checkout read 199 under load and is not used.
+
 Dropped, with the reason:
 
-- Highlight only on change, at 20 Hz, or off: 190 -> 183-189. The highlight costs nothing we can measure.
-- One shared animation frame for all painters, alone: 190 -> 188.
-- Hydra's texture upload every other frame: 190 -> 180. C4 covers it.
-- Pixel ratio 1 for the whole engine page: 190 -> 140, but the inline widgets get blurry. C8 takes the part
-  that cannot be seen.
+- Highlight only on change, at 20 Hz, off, or off in the stage: within 4 points of the control. The highlight
+  costs nothing we can measure.
+- One shared animation frame for all painters, alone: 186 -> 188. The cost is the pattern queries, not the
+  number of callbacks (870 a second down to 62 saves nothing).
+- Hydra's texture upload every other frame: 186 -> 180. C4 covers it.
+- Pixel ratio 1 for the whole engine page: song tab 186 -> 140 (noisy), stage 167 -> 157, but the inline
+  widgets get blurry. C8 takes the part that cannot be seen.
 - Meters at 10 Hz instead of 20: 227 -> 213, inside the noise, and the meters look choppy.
 - The Browser catalog throttled at the start (`perf/host-parse` step 5): 145 against 148, no effect.
 - The clip launcher wrap and the label copy on every note: 0 points (see the strudel.cc section).
@@ -294,8 +302,8 @@ of upstream's `supradough` (already in `node_modules`, unused), which renders in
 4. C4 (frame-rate setting) and C8. Then C5 after a look at the pictures, also as the first upstream PR.
 5. C9 and C10 as code hygiene.
 
-Expected, not measured together: a song tab playing with hidden views at about 110-120 instead of 200 after
-steps 1 and 4, against 128 for the same visuals on strudel.cc at full frame rate.
+Measured for the engine page alone: 186 -> 113 with its changes together. Expected, not measured: about 90
+with C3 on top, against 128 for the same visuals on strudel.cc at full frame rate.
 
 ## Branches
 

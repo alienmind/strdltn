@@ -5,6 +5,7 @@
 // by our rules: picking something shows Contents alone below Controls, at full height. One view, because VS Code gives
 // an extension no way to fold one of its views (measured in 1.147). See "Browser" in doc/ARCHITECTURE.md.
 import './browser.css';
+import { applySplice } from '../shared/listSplice.ts';
 import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, type HotSwapState, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
 import { CATEGORIES, type CatalogItem, COLOR_COUNT, colorsOf, emptyUserIndex, inCategory, opens, parentOf, PLACES, type SavedSearch, soundCode, tagsOf, type UserIndex } from '../shared/catalog.ts';
 import { DROP_MIME, dropLine } from '../shared/drop.ts';
@@ -51,6 +52,8 @@ type Pane = keyof BrowserPanes;
 
 const saved = (vscode.getState() as Saved | undefined) ?? undefined;
 let items: CatalogItem[] = [];
+/** Which list of the host `items` is, for its splices. */
+let itemsVersion = 0;
 let user: UserIndex = emptyUserIndex();
 let preview = true;
 let filter: BrowserFilterState = { category: 'all', query: '', chips: [] };
@@ -1625,6 +1628,7 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 		case 'init':
 			filter = message.filter;
 			items = message.items;
+			itemsVersion = message.itemsVersion ?? 0;
 			user = message.user;
 			preview = message.preview;
 			flashEnabled = !!message.flashEnabled;
@@ -1635,6 +1639,12 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 			return update();
 		case 'items':
 			items = message.items;
+			itemsVersion = message.version ?? 0;
+			return update();
+		case 'itemsSplice':
+			if (message.base !== itemsVersion) return post({ type: 'needItems' });
+			items = applySplice(items, message);
+			itemsVersion = message.version;
 			return update();
 		case 'user':
 			user = message.user;

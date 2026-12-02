@@ -19,7 +19,8 @@ export class RackStack {
 	private readonly panels = new Map<number, RackPanel>();
 	/** The Racks whose page can be seen, by chain: the spectrum is on while one is. */
 	private readonly wanting = new Set<number>();
-	private spectrumOn = false;
+	/** The chains last asked for, so an unchanged set sends nothing. */
+	private spectrumAsked = '';
 	/** MIDI map mode, for every Rack at once: the host says, Escape ends it. */
 	private mapping = false;
 
@@ -104,9 +105,10 @@ export class RackStack {
 	}
 
 	private followSpectrum(): void {
-		const on = this.wanting.size > 0;
-		if (on === this.spectrumOn) return;
-		this.spectrumOn = on;
-		this.post({ type: 'rackSpectrum', on });
+		const chains = [...this.wanting].sort((a, b) => a - b);
+		const asked = chains.join(',');
+		if (asked === this.spectrumAsked) return;
+		this.spectrumAsked = asked;
+		this.post({ type: 'rackSpectrum', on: chains.length > 0, chains });
 	}
 }

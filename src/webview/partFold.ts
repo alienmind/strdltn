@@ -2,22 +2,32 @@
 // its track color with its name and how many lines it hides, and the lines of a part are tinted in that color. The
 // blocks come from src/shared/partBlocks.ts. View state only: nothing is written to the song.
 import { codeFolding, foldAll, foldEffect, foldGutter, foldKeymap, foldService, unfoldAll } from '@codemirror/language';
-import { type Extension, RangeSetBuilder, type EditorState } from '@codemirror/state';
+import { type Extension, RangeSetBuilder, type EditorState, StateEffect } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { type PartBlock, partBlocks } from '../shared/partBlocks';
 import './partFold.css';
 
 export type PartShading = 'tint' | 'box' | 'off';
 
+/** The blocks are read again this long after the last keystroke: this page schedules the music. */
+const PAUSE = 250;
+const blocksReadEffect = StateEffect.define<null>();
+
 /** The blocks of the document, read once per version of the text. */
 const cache = new WeakMap<EditorState['doc'], PartBlock[]>();
-function blocksOf(state: EditorState): PartBlock[] {
+/** The blocks of the last text read: the folds and the tint keep them while typing goes on, until the pause. */
+let lastBlocks: PartBlock[] | undefined;
+function freshBlocks(state: EditorState): PartBlock[] {
 	let blocks = cache.get(state.doc);
 	if (!blocks) {
 		blocks = partBlocks(state.doc.toString());
 		cache.set(state.doc, blocks);
 	}
+	lastBlocks = blocks;
 	return blocks;
+}
+function blocksOf(state: EditorState): PartBlock[] {
+	return cache.get(state.doc) ?? lastBlocks ?? freshBlocks(state);
 }
 
 /** The range a part folds: the end of its `$name:` line to the end of its last line. */
@@ -54,11 +64,23 @@ function shadingPlugin(shading: PartShading): Extension {
 	return ViewPlugin.fromClass(
 		class {
 			decorations: DecorationSet;
+			private timer?: ReturnType<typeof setTimeout>;
 			constructor(view: EditorView) {
 				this.decorations = build(view);
 			}
 			update(update: ViewUpdate) {
-				if (update.docChanged) this.decorations = build(update.view);
+				if (update.docChanged) {
+					this.decorations = this.decorations.map(update.changes);
+					clearTimeout(this.timer);
+					const view = update.view;
+					this.timer = setTimeout(() => {
+						freshBlocks(view.state);
+						view.dispatch({ effects: blocksReadEffect.of(null) });
+					}, PAUSE);
+				} else if (update.transactions.some((t) => t.effects.some((e) => e.is(blocksReadEffect)))) this.decorations = build(update.view);
+			}
+			destroy() {
+				clearTimeout(this.timer);
 			}
 		},
 		{ decorations: (plugin) => plugin.decorations },
@@ -99,7 +121,7 @@ export function foldParts(view: EditorView, fold: boolean): void {
 		unfoldAll(view);
 		return;
 	}
-	const effects = blocksOf(view.state).flatMap((block) => {
+	const effects = freshBlocks(view.state).flatMap((block) => {
 		const range = foldRange(view.state, block);
 		return range ? [foldEffect.of(range)] : [];
 	});

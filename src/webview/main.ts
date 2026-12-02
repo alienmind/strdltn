@@ -40,10 +40,13 @@ import { applyEditorSettings } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
+import { FrameGate } from './frameGate';
 import { vscodeApi } from '../ui/dom';
 import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
 const REPL_ID = 'strdltn';
+/** The render loop of hydra-synth: closed while the song is stopped (see frameGate.ts). */
+const hydraFrames = new FrameGate();
 const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
@@ -345,7 +348,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 					// Last, so that it replaces the `samples` of @strudel/webaudio in the song's scope.
 					// `firmware` is ours: VIBE FM firmwares from an address, for `vibefm1`.
 					// MIDI goes through the extension host (src/webview/midi.ts).
-					{ samples: taggedSamples, firmware: addFirmware, ...midiScope },
+					{ samples: taggedSamples, firmware: addFirmware, initHydra: (options: unknown) => hydraFrames.during(() => strudelHydra.initHydra(options)), ...midiScope },
 				),
 				strudelWebaudio.registerSynthSounds(),
 				strudelWebaudio.registerZZFXSounds(),
@@ -386,10 +389,16 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			// The firmwares follow the transport of the song.
 			transport(started);
 			if (!started) {
+				// Upstream stops the loops of this REPL's id only; a `.scope()` or `.pianoroll()` outside the code keeps the
+				// default id 1 and would draw on forever. Without an id cleanupDraw stops every Pattern.draw loop; the next
+				// play evaluates the song again, which starts them again.
+				strudelDraw.cleanupDraw(false);
+				hydraFrames.close();
 				stopFm1Transport();
 				dropLaunch();
 				midiStopped();
 			} else {
+				hydraFrames.open();
 				syncMasterLimiter();
 				postClock();
 			}

@@ -8,9 +8,9 @@
 // without a line here. See "Rack" in doc/ARCHITECTURE.md.
 //
 // To change the behavior, add a case to rack.test.ts or generic.test.ts first.
-import { type Comment, parse } from 'acorn';
+import type { Comment } from 'acorn';
 import { chainStatements, expressionOf, type MixerModel, readChains } from '../chains.ts';
-import { type AstNode as Node, SONG_PARSE } from '../ast.ts';
+import { type AstNode as Node, parseSongWithComments } from '../ast.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SOURCE, SOURCE_TEXT } from './calls.ts';
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
@@ -45,10 +45,10 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 	const part = model.chains[chain];
 	const statement = chainStatements(code)[chain];
 	if (!part || !statement) return undefined;
-	const comments: Comment[] = [];
+	let comments: Comment[];
 	let program: Node;
 	try {
-		program = parse(code, { ...SONG_PARSE, onComment: comments }) as unknown as Node;
+		({ program, comments } = parseSongWithComments(code));
 	} catch {
 		// readChains parsed it: unreachable, and a Rack of nothing is the answer anyway.
 		return undefined;

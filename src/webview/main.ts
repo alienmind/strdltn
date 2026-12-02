@@ -1459,13 +1459,19 @@ function noteHit(hap: any, at: number): void {
 /** About 20 times a second while the song plays: each chain's level, decayed and lifted by the notes that sounded. */
 let lastClockSent = 0;
 function postClock(): void {
+	const clock = clockNow();
+	if (clock) post({ type: 'clock', ...clock });
+}
+
+/** The scheduler's clock now, marked as sent. */
+function clockNow(): { cycle: number; cps: number; at: number } | undefined {
 	const scheduler = mirror?.repl?.scheduler;
-	if (!scheduler?.started) return;
+	if (!scheduler?.started) return undefined;
 	const cycle = typeof scheduler.now === 'function' ? Number(scheduler.now()) : 0;
 	const cps = Number(scheduler.cps ?? 0.5);
-	if (!Number.isFinite(cycle) || !Number.isFinite(cps) || cps <= 0) return;
+	if (!Number.isFinite(cycle) || !Number.isFinite(cps) || cps <= 0) return undefined;
 	lastClockSent = Date.now();
-	post({ type: 'clock', cycle, cps, at: lastClockSent });
+	return { cycle, cps, at: lastClockSent };
 }
 
 /** Each part's pattern of the last evaluation that went well, by the label its notes carry. */
@@ -1788,7 +1794,9 @@ function sendLevels(): void {
 	levelTimer ??= setInterval(() => {
 		if (!mirror?.repl?.scheduler?.started) return sendLevels();
 		syncMasterLimiter();
-		if (Date.now() - lastClockSent >= 400) postClock();
+		// With the meters on, the clock rides in the same message: one post per tick.
+		const clockDue = Date.now() - lastClockSent >= 400;
+		if (clockDue && !metersWanted) postClock();
 		const now = strudelWebaudio.getAudioContext().currentTime;
 		const decay = levelTime ? Math.pow(0.5, (now - levelTime) / HALF_LIFE) : 0;
 		levelTime = now;
@@ -1801,8 +1809,10 @@ function sendLevels(): void {
 		if (!metersWanted) return;
 		const peaks = readMeters();
 		const chains = new Set([...levels.keys(), ...peaks.keys()]);
+		const clock = clockDue ? clockNow() : undefined;
 		post({
 			type: 'scopes',
+			...(clock ? { clock } : {}),
 			scopes: [...chains].map((chain) => ({ chain, level: Math.round((levels.get(chain) ?? 0) * 1000) / 1000, ...(peaks.has(chain) ? { peak: peaks.get(chain) } : {}) })),
 		});
 	}, 50);

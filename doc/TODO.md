@@ -97,7 +97,9 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
 - Rack (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02; release not decided): the Notes card draws nothing
   (find why, then draw the notes as the Arrangement's clips do, one shared routine); `orbit()` as a jack with an
   animated cable between Racks, from the Faders' jack and cable taken out into `src/ui/`; a folded Rack whose
-  calls are spaced, colored blocks with their knobs inside, a click on a name unfolding that device only.
+  calls are spaced, colored blocks with their knobs inside, a click on a name unfolding that device only; the
+  `s` card as "Sound": a select of the sound, layers written with the comma, and "Arrange" for a sound that
+  changes over the song.
 
 ## 0.8.0 - planned
 

@@ -50,6 +50,9 @@ export class Place implements vscode.WebviewViewProvider {
 	private panel?: vscode.WebviewPanel;
 	private view?: vscode.WebviewView;
 	private attached?: vscode.Disposable;
+	private readonly visibility = new vscode.EventEmitter<boolean>();
+	/** Fires with `visible` when the surface comes into sight or goes out of it, docked or floating. */
+	readonly onDidChangeVisible = this.visibility.event;
 
 	constructor(
 		private readonly surface: Surface,
@@ -69,6 +72,7 @@ export class Place implements vscode.WebviewViewProvider {
 
 	resolveWebviewView(view: vscode.WebviewView): void {
 		this.view = view;
+		view.onDidChangeVisibility(() => this.visibility.fire(this.visible));
 		view.onDidDispose(() => {
 			if (this.view !== view) return;
 			this.view = undefined;
@@ -84,6 +88,7 @@ export class Place implements vscode.WebviewViewProvider {
 			const panel = vscode.window.createWebviewPanel(this.options.tabType, this.options.title, this.options.column ?? vscode.ViewColumn.Active, { retainContextWhenHidden: this.options.retain ?? true });
 			this.panel = panel;
 			this.use(panel.webview);
+			panel.onDidChangeViewState(() => this.visibility.fire(this.visible));
 			panel.onDidDispose(() => {
 				if (this.panel !== panel) return;
 				this.panel = undefined;

@@ -49,6 +49,8 @@ export interface MixerActions {
 	automation?(document: vscode.TextDocument | undefined, action: 'record' | 'reenable'): void;
 	/** What the automation buttons of Music Controls show for a song. */
 	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
+	/** The Faders view can be seen. The streams that only animate it (levels, clock, live sliders) are not posted otherwise. */
+	visible?(): boolean;
 }
 
 /** A message of the page that is an edit of the song, read from the text as it is now: one undo step. */
@@ -207,7 +209,16 @@ export class MixerView implements Surface {
 		if (document !== this.document) return;
 		this.clock = clock;
 		this.sendControls();
-		this.post({ type: 'clock', clock });
+		if (this.seen()) this.post({ type: 'clock', clock });
+	}
+
+	private seen(): boolean {
+		return this.actions.visible?.() ?? true;
+	}
+
+	/** The view came into sight: what was not posted while hidden comes now. The next levels frame follows within 50 ms. */
+	shown(): void {
+		if (this.playing && this.clock) this.post({ type: 'clock', clock: this.clock });
 	}
 
 	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
@@ -451,7 +462,7 @@ export class MixerView implements Surface {
 		if (document !== this.document) return;
 		const slider = this.model?.sliders.find((s) => s.from === from);
 		if (slider) this.recent.set(slider.index, { value, at: Date.now() });
-		this.post({ type: 'sliderLive', from, value });
+		if (this.seen()) this.post({ type: 'sliderLive', from, value });
 	}
 
 	/** Where a knob that waits for pickup is: a dim second handle on its fader. */
@@ -466,7 +477,7 @@ export class MixerView implements Surface {
 
 	/** The waves of the scopes of a song, passed on when it is the song the Mixer shows. */
 	setScopes(document: vscode.TextDocument, scopes: ScopeFrame[]): void {
-		if (document !== this.document) return;
+		if (document !== this.document || !this.seen()) return;
 		const line = this.scopes.add(scopes, Date.now());
 		this.post({ type: 'scopes', scopes });
 		if (line) this.output.appendLine(line);

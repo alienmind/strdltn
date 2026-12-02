@@ -592,3 +592,38 @@ and the cost of querying 64 cycles of a long string on each edit. Run it in Node
 `strdltn-template/` and `strdltn-template/reference/` (the same corpus as `mini.test.ts`). Our own reader
 `src/shared/mini.ts` stays for the clip editors that write whole strings; the picture does not use it for drawing.
 
+## 16. A MIDI file dropped into the code (asked by the maintainer on 2026-12-02)
+
+Planned, not built, not scheduled.
+
+A `.mid` file dropped from the Explorer (or the Browser) into a song makes one part per instrument of the file, each
+a `$name:` line with the notes as mini-notation and a default sound: `$piano: note("c4 [e4,g4] ~ c5@2").s("sine")`.
+A drum track (channel 10) becomes `s("bd ~ sd ~, hh*8")` with the General MIDI names. The code is the only record:
+nothing of the file is kept beside the song.
+
+What exists already:
+
+- `src/shared/smf.ts` `readSmf` parses a file (format 0 and 1, running status, SysEx), written for the tests of
+  Render to `.mid`. `src/shared/gmDrums.ts` maps drum words to General MIDI notes; the reverse map is the same table.
+- `src/shared/mini.ts` and the clip editors write notes on a grid as mini-notation for one part.
+- The sibling project `m4l-gugelhupf` (same author, same AGPL-3.0 license) turns a Live MIDI clip into mini-notation
+  in `src/lib/mini/unparse.ts`, `eventsToMini`: notes quantized to `grid` steps a bar, notes on one step stacked
+  `[a,b]`, empty steps `~`, a held note `name@k`, one token per step; round trip tested in
+  `src/lib/mini/__tests__/roundtrip.test.ts`. Take the method, written again in our style under `src/shared/`, with
+  our note names (`src/shared/` pitch helpers) and our tests.
+
+Steps:
+
+1. Split the file into instruments: by track, and within a track by channel; a track with a name gives the part its
+   name (`$piano`), else `$midi1`, `$midi2`.
+2. Length and grid: the tempo (`FF 51`) and the time signature (`FF 58`) give the bars and `setcps` if the song has
+   none; the grid is the coarsest of 4, 8, 16, 32 steps a bar that keeps every note within a tolerance of its time.
+   A file longer than a few bars becomes `<bar1 bar2 ...>` with one bar per step of the alternation, or `@n` blocks
+   for repeated bars.
+3. Write: chords with `,`, held notes with `@k`, rests with `~`; velocity as `.velocity("...")` only when it varies.
+4. Insert at the drop point, one line per instrument, as one undo step, through the existing drop path of the editor
+   (`DROP_MIME`, `src/shared/drop.ts`).
+
+Open questions: what to do with a piano track of hundreds of bars (a cap and a message, or `arrange()`); polyphony
+that overlaps across steps (split into two lines, or `legato`); whether the default sound is `sine` or the
+General MIDI program of the track mapped to a sound of the Browser.

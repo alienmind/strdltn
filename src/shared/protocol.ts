@@ -155,6 +155,7 @@ export type ToWebview =
 	| ({ type: 'launchClip' } & ClipLaunch)
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
 	| { type: 'activity'; on: boolean }
+	| { type: 'meters'; on: boolean }
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
 	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }
 	/** The clip editor popup over the viewport: open it on a part (`title`), a message for it, or take it away. */

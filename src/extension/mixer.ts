@@ -51,6 +51,8 @@ export interface MixerActions {
 	automationState?(document: vscode.TextDocument | undefined): { armed: boolean; overridden: boolean };
 	/** The Faders view can be seen. The streams that only animate it (levels, clock, live sliders) are not posted otherwise. */
 	visible?(): boolean;
+	/** The song in front changed. */
+	frontChanged?(): void;
 }
 
 /** A message of the page that is an edit of the song, read from the text as it is now: one undo step. */
@@ -573,6 +575,7 @@ export class MixerView implements Surface {
 		this.lfos = [];
 		this.recent.clear();
 		this.performance.refresh(undefined, true);
+		this.actions.frontChanged?.();
 		this.playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: this.playing });
 		this.read();

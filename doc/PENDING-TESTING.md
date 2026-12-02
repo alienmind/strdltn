@@ -11,6 +11,24 @@ Target: **desktop VS Code, Extension Development Host launched with F5**, worksp
 submodule; run `git submodule update --init` once after pulling). "A new song" means a new `.strudel` file in that
 workspace, deleted after the check.
 
+## Smoke test of the performance round (do this first)
+
+The performance work changes how the engine page draws, when it sends meters and spectrum, and when the audio runs.
+A break shows as silence, a frozen picture or a view that stops moving. Run these before the other sections. Each
+wave of the round adds its rows here when it is built.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| PF1 | Play `demo.strudel` to the drop, press Stop, wait 10 s, press Play (no click in the page) | On Stop the scopes, pianorolls and Hydra keep their last picture. About 5 s later Output > strdltn says `audio suspended while idle`. Play starts the song at once, with sound, and Hydra moves again |
+| PF2 | While the demo plays, switch the song tab to the Arrangement, then the Session, then back to the code | The music goes on without a gap. Back on the code, the highlight, the scopes and Hydra move at once, at the place the song is |
+| PF3 | Stop the demo, wait 10 s, then: turn a knob of the OBERVAVE Rack; play a sound preview in the Browser; press Ctrl+Enter in the song | Each sounds at once, without a click. The firmware screen draws while the knob turns |
+| PF4 | Play the demo with the Faders in the panel; close the panel for a few seconds, open it again; float the Faders into a tab, switch tabs away and back | The meters move again within a moment of every show. Pump levels, LFO playheads and the clock readout follow the song |
+| PF5 | Show the Rack of `$acid` while the demo plays, scroll the Devices view, press Stop, play again | The filter curve and the scope card move while it plays; on Stop they go flat at once; on Play they move again |
+| PF6 | Stop the demo, wait 10 s, Record for 5 s, then Render 4 cycles | Both make a file with sound; nothing waits for a click |
+| PF7 | Open a second song, play both, Stop all, play the demo alone | Both play together; Stop all is silent; the demo plays alone with its visuals |
+| PF8 | Play `examples/04-hydra-visuals.strudel`, Stop, Play | Hydra freezes on Stop and moves again on Play |
+| PF9 | Native editor: open the demo with VS Code's text editor, play it with the stage in strdltn::Visuals, close the panel for 30 s, open it again | The music never stops or thins out while the panel is closed; the stage draws again when shown |
+
 ## Music Controls and MIDI mapping
 
 | # | Do this | Should happen |

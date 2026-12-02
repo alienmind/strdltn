@@ -18,6 +18,7 @@ import type { PageMode } from '../shared/viewHistory';
 import type { FunctionDoc } from '../shared/catalog';
 import { Answers } from '../shared/answers';
 import { editorPageHtml } from './editorPage';
+import { EngineWants } from '../shared/engineWants';
 import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
 
 /** What a session needs from the extension, and what it tells it. */
@@ -88,6 +89,8 @@ export interface SessionHost {
 	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
 	/** Whether a song tab shows the Arrangement or the Session, sent when a webview becomes ready. */
 	activityWanted?(): boolean;
+	/** Whether a Faders view in sight shows this engine's song, sent when a webview becomes ready. */
+	metersWanted?(session: Session): boolean;
 	/** Initial Master safety limiter state sent when a webview becomes ready. */
 	limiterEnabled?(): boolean;
 	/** A VIBE firmware starts in this engine: the files it stored before (`.strdltn/firmware-store/<firmware>/`). */
@@ -120,6 +123,8 @@ export class Session {
 	/** True while a write is on its way into the document. */
 	private writing = false;
 	private playWhenReady = false;
+	/** What the page is asked to stream: activity, meters, spectrum. */
+	private readonly wants = new EngineWants((message) => this.post(message), () => this.ready);
 	private readonly disposables: vscode.Disposable[] = [];
 	/** False until the webview has its content. */
 	ready = false;
@@ -263,22 +268,19 @@ export class Session {
 		if (this.ready) this.post({ type: 'seek', cycle });
 	}
 
-	private activityWanted = false;
-	/** The part whose spectrum the Rack wants, by the label its notes carry. */
-	private spectrumWanted: string[] = [];
-
 	/** The Racks shown are of parts `chains` (`$lead`, `$#0`): the engine sends their spectrum and wave. Empty stops it. */
 	spectrum(chains: string[]): void {
-		if (this.spectrumWanted.join('\n') === chains.join('\n')) return;
-		this.spectrumWanted = [...chains];
-		if (this.ready) this.post({ type: 'spectrum', chains });
+		this.wants.setSpectrum(chains);
 	}
 
 	/** A song tab shows the Arrangement or the Session: the engine samples its parts after each evaluation. */
 	wantActivity(on: boolean): void {
-		if (this.activityWanted === on) return;
-		this.activityWanted = on;
-		if (this.ready) this.post({ type: 'activity', on });
+		this.wants.setActivity(on);
+	}
+
+	/** A Faders view in sight shows this song: the engine reads its meters and sends `scopes`. */
+	wantMeters(on: boolean): void {
+		this.wants.setMeters(on);
 	}
 
 	private readonly cursors = new Answers<number>();
@@ -529,9 +531,7 @@ export class Session {
 		this.writes = new DocumentWrites(this.sync.text);
 		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings() });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
-		this.activityWanted = !!this.host.activityWanted?.();
-		if (this.activityWanted) this.post({ type: 'activity', on: true });
-		if (this.spectrumWanted.length) this.post({ type: 'spectrum', chains: this.spectrumWanted });
+		this.wants.replay(!!this.host.activityWanted?.(), !!this.host.metersWanted?.(this));
 		this.ready = true;
 		this.host.onState(this);
 		void this.sendPacks();

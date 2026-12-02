@@ -132,6 +132,10 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			results.launched = await until(() => api.arrangement().launches.some((l) => l.clip === 'B'), 8000);
 			await evaluation();
 			results.launches = api.arrangement().launches;
+			// The meters flow only to a Faders view in sight: show it, then read a frame that came after.
+			await api.mixerShow([]);
+			const framesBefore = api.mixer().scopeFrames;
+			await until(() => api.mixer().scopeFrames > framesBefore + 2, 3000);
 			results.bassLevel = api.mixer().meterPeaks['$bass'];
 			results.afterLaunch = healthy();
 			partClipChecks(t, results);

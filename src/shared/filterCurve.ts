@@ -172,12 +172,20 @@ export function formants(vowel: string | undefined): [number, number, number] | 
 	return vowel ? FORMANTS[vowel.trim().toLowerCase()] : undefined;
 }
 
+/** The bands of a spectrum frame of the Rack. */
+export const SPECTRUM_BANDS = 64;
+
+/** A spectrum frame of silence. */
+export function flatSpectrum(): number[] {
+	return new Array<number>(SPECTRUM_BANDS).fill(0);
+}
+
 /**
  * An AnalyserNode's `getByteFrequencyData` (frequencyBinCount values, bin k at k * rate / fftSize) cut into `count`
  * bands evenly spaced on the log axis from 20 Hz to 20 kHz: the loudest bin of each band. A band narrower than one
  * bin (the low ones, about 23 Hz a bin at fftSize 2048 and 48 kHz) takes the bin its middle falls in.
  */
-export function spectrumBins(data: ArrayLike<number>, rate: number, count = 64): number[] {
+export function spectrumBins(data: ArrayLike<number>, rate: number, count = SPECTRUM_BANDS): number[] {
 	const n = data.length;
 	const binHz = rate / (2 * n);
 	const out: number[] = [];

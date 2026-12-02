@@ -13,6 +13,7 @@ import * as strudelSoundfonts from '@strudel/soundfonts';
 import * as strudelTonal from '@strudel/tonal';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
+import { perfAudioContext, perfExtraLatency, perfMetersOff, perfSchedulerTimers, perfTransport } from './perfExperiments';
 import { type ActivityReport, audible, type BarActivity, type ChainActivity, launchBar, launchTarget, MAX_HITS_PER_BAR, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
@@ -287,6 +288,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 post({ type: 'ready' });
 
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
+	perfAudioContext(strudelWebaudio);
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	reportEnvironment();
@@ -319,12 +321,13 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			meterOrbits();
 			meterChain = String(hap?.value?.[CHAIN_KEY] ?? '');
 			try {
-				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
+				return strudelWebaudio.webaudioOutput(hap, deadline + perfExtraLatency(), duration, cps, t + perfExtraLatency());
 			} finally {
 				meterChain = undefined;
 			}
 		},
 		getTime: () => strudelWebaudio.getAudioContext().currentTime,
+		...perfSchedulerTimers(),
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],
@@ -385,6 +388,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onToggle: (started: boolean) => {
 			// The firmwares follow the transport of the song.
 			transport(started);
+			perfTransport(started, strudelWebaudio);
 			if (!started) {
 				stopFm1Transport();
 				dropLaunch();
@@ -2178,7 +2182,7 @@ function meterFor(chain: string): Meter | undefined {
 /** Wraps getOrbit of superdough's controller once per controller. */
 function meterOrbits(): void {
 	const controller = strudelWebaudio.getSuperdoughAudioController() as any;
-	if (!controller || controller.strdltnMeters) return;
+	if (!controller || controller.strdltnMeters || perfMetersOff()) return;
 	controller.strdltnMeters = true;
 	const getOrbit = controller.getOrbit.bind(controller);
 	controller.getOrbit = (orbitNum: number, channels?: number) => {
@@ -2210,6 +2214,7 @@ function readPeak(analyser: AnalyserNode): number | null {
 /** Each chain's peak of the last 2048 samples (about 43 ms) in dBFS, and the whole mix's as `@master`. */
 function readMeters(): Map<string, [number | null, number | null]> {
 	const out = new Map<string, [number | null, number | null]>();
+	if (perfMetersOff()) return out;
 	const context = strudelWebaudio.getAudioContext();
 	for (const [chain, meter] of meters) if (meter.context === context) out.set(chain, [readPeak(meter.left), readPeak(meter.right)]);
 	const tap = (strudelWebaudio.getSuperdoughAudioController() as any)?.output?.destinationGain as AudioNode | undefined;

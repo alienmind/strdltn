@@ -10,6 +10,9 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 - **In work:** 0.7.0 on the branch `feature/arrangement`, pull request #18. Decided by the maintainer on 2026-12-01:
   everything planned for 0.7.1 goes into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
   frozen; it closes when the list below is built and the maintainer's test pass is done.
+- **Waiting for the maintainer, performance:** `doc/PERFORMANCE.md` has the measured cost of a playing song and a
+  ranked list of changes (stutters first, then CPU, then memory). Each change is an experiment on a local branch
+  `perf/*`, not pushed. The maintainer picks which ones go into 0.7.0; nothing of it is built on this branch yet.
 - **After that:** 0.7.1, a maintenance release for bug fixing, on a new branch.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with

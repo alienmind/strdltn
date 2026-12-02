@@ -1,0 +1,321 @@
+# Performance: CPU, memory and stutters
+
+What strdltn costs while a song plays, where the cost comes from, and the list of changes that lower it,
+ranked. Measured on 2026-12-02 on the branch `feature/arrangement` (build `v0.7.0-beta1-7-ga834674`), with
+the released 0.6.1 and stock strudel.cc measured beside it. Nothing in this file is built on
+`feature/arrangement` yet: each change exists as an experiment on a local branch (see "Branches"), and the
+maintainer decides which ones go in.
+
+The order of importance, set by the maintainer: first no stutters in the music, then CPU, then memory.
+
+## How it was measured
+
+- Machine: Intel Core Ultra 7 258V, 8 logical cores, 31.5 GB, Windows 11. VS Code 1.148.0 (Electron 43.8.10,
+  Chrome 150). Window 1920x1200 physical pixels at display scale 2.
+- Song: `src/test/workspace/demo.strudel`, played from the FINAL DROP (cycle 74): most parts, the OBERVAVE
+  firmware, Hydra with `feedStrudel`, 9 inline scopes, 3 inline pianorolls.
+- Every number is the median of 3 launches of a fresh VS Code, a 20 s window each, unless a run count is
+  given. "CPU" is percent of one core, summed over all processes of that VS Code (100 = one core busy).
+  Memory is private bytes.
+- The harness is `.strdltn/tmp/perf/` on the maintainer's disk (gitignored, not in the repo): `measure.mjs`
+  starts VS Code as the integration test does, reads CPU time per process from the OS and counters from each
+  page through DevTools. `README.md` there explains it, `BASELINE.md` has the full baseline tables.
+- Noise: several experiments were measured on the same machine during the same hours, one at a time behind a
+  lock, but builds and other agents ran in between. The machine was 200-490% busy in most windows. A
+  difference under about 10% of a value means nothing. Each experiment was compared with a base run made in
+  the same hours, and those base runs agree with the first baseline within 3%.
+- A fault of the harness, found during the work: Chromium's `--mute-audio` makes a HIDDEN engine page count as
+  silent. Its timers then run once a second and its process gets the Windows priority class Idle, so the
+  scheduler skips about 80% of the song. Visible pages are not affected. Numbers for hidden engine pages in
+  this file come from runs without `--mute-audio`, muted at the Windows mixer instead. The integration test
+  has the same flag: its hidden-stage steps do not play the whole song.
+
+## Baseline of 0.7.0
+
+| Scenario | Total CPU | Engine page | GPU | Workbench | Ext host | Faders | Devices | Total MB | Engine MB |
+|---|---|---|---|---|---|---|---|---|---|
+| Idle, song open, never played | 6 | 0 | 0 | 2 | 2 | - | - | 1233 | 60 |
+| Playing, song tab only | 188 | 138 | 30 | 4 | 4 | 10 (hidden) | - | 2070 | 516 |
+| Playing, Faders shown | 221 | 132 | 47 | 5 | 5 | 29 | - | 2310 | 512 |
+| Playing, Rack shown, 1 part | 202 | 129 | 34 | 13 | 5 | 11 (hidden) | 8 | 2103 | 524 |
+| Playing, Rack shown, all 11 parts | 372 | 149 | 51 | 37 | 20 | - | 92 | 2621 | - |
+| Playing, Arrangement | 194 | 141 | 32 | 6 | 3 | 12 (hidden) | - | 2056 | 514 |
+| Playing, Session | 207 | 147 | 39 | 5 | 3 | 11 (hidden) | - | 2068 | 522 |
+| Playing, native editor, stage in the panel | 173 | 122 | 30 | 5 | 3 | 11 (hidden) | - | 1977 | 480 |
+| Playing, native editor, stage hidden (unmuted, vanilla demo, no seek) | 49 | 24 | 6 | - | - | - | - | 1850 | 302 |
+| Playing, everything shown | 248 | 126 | 51 | 13 | 6 | 26 | 8 | 2290 | 531 |
+| Playing, views opened then hidden | 203 | 139 | 28 | 13 | 5 | 13 (hidden) | - | 2215 | 518 |
+| Stopped after a play | 67 | 33 | 17 | 6 | 3 | 0 | 3 | 2162 | 418 |
+| Typing, stopped | 49 | 10 | 6 | 10 | 9 | 0 | 4 | 1709 | 105 |
+| Typing, playing | 254 | 132 | 53 | 18 | 9 | 27 | 10 | 2360 | 516 |
+
+Each webview is a renderer process of its own (measured in every run). The Faders column has a value where the
+Faders are not on screen because the first play reveals strdltn::Faders, and the page is kept from then on.
+
+## Where the cost comes from
+
+1. **Drawing in the engine page while the song plays: about 100 points of a core.** The engine page takes 138
+   with its visuals and 24-52 hidden, where it only makes sound. Its main thread is 77-91% busy. The profile:
+   Hydra's `texSubImage2D` (the copy of the Strudel canvas into a texture, every frame) 19-21%, and pattern
+   queries (`queryArc`, Fraction arithmetic) made by every painter on every frame: 872 `requestAnimationFrame`
+   callbacks a second at 62 frames a second, 14 loops per frame. Our own code is under 1% of the profile.
+2. **Stop does not stop: 67 against 6 idle.** After Stop the `all(...)` painters and Hydra keep drawing at 62
+   frames a second, the spectrum keeps flowing, the AudioContext keeps running.
+3. **Streams to pages nobody sees: 17-42 points.** The engine posts meters (`scopes`, 20/s) and spectrum
+   (20/s per Rack) whether a view shows them or not. A hidden Faders page costs 10-15, the workbench 6-13 for
+   passing the messages on, the GPU process about 8. The workbench costs about 5 points per 100 messages a
+   second, whatever their size.
+4. **The Faders page on screen: 28-34 points and 20 more of GPU.** It redraws meters, cables and scopes on
+   every frame.
+5. **The Rack with many parts: +157 points and +457 MB for all 11 parts against one.** A firmware screen that
+   is scrolled out of sight still gets its frames (2.5 MB a second through three processes), every Rack gets
+   20 spectrum messages a second also when it is out of sight or the song is stopped, and every Rack is built
+   in full.
+6. **Audio: 36 points on strudel.cc at the final drop, 45-48 here.** That is the page hidden, sound only.
+   The AudioWorklet thread is 26-39 of it, the reverb threads 7-8. About 5 of our extra points are our meter
+   nodes (C10); the rest is not in our code.
+7. **Typing: about +9 points.** The extension host is at 6-10 while typing. The host parses the song several
+   times per edit, and the Browser gets its whole catalog (1 MB) again and again at the start.
+8. **Memory: 2.0-2.4 GB in all.** VS Code with one empty window is 1.2 GB of that. The engine page is 480-530
+   MB while playing; strudel.cc's page is 428 MB with the same song, so this is upstream's (decoded samples
+   are only 2.5-5 MB of it). Each view page is 50-70 MB.
+
+## The same song on strudel.cc and on 0.6.1
+
+The demo without the firmware (`.strdltn/tmp/perf/vanilla/demo-vanilla.strudel`: no MIDI, superdough and
+samples only, the same visuals) on strudel.cc in Chrome 158 and in 0.7.0, both seeked to cycle 74. "Gated" is
+0.7.0 with change C3 below. Full reports: `.strdltn/tmp/perf/STRUDELCC.md`, `V061.md`,
+`experiments/engine-gap.md`.
+
+| At cycle 74 | strudel.cc | strdltn 0.7.0 | 0.7.0 gated |
+|---|---|---|---|
+| Playing, visible, total | 128 | 194 | 150 |
+| ... the page that plays | 104 | 136 | 129 |
+| ... GPU | 20 | 32 | 18 |
+| ... everything else | 0 | 27 | 5 |
+| Playing, page hidden, total | 36 | 81 | 52 |
+| ... the page that plays | 36 | 48 | 45 |
+| Playing, the song without its visuals, visible | 63 | 92 | - |
+| Stopped, 30 s after Stop (no seek) | 14.5 | 69 | - |
+| Idle, never played | 16 | 7 | - |
+| Memory of the page, playing (no seek) | 428 MB | 408 MB | - |
+| Memory of all processes, playing (no seek) | 0.8 GB | 1.8 GB | - |
+
+0.6.1 has no seek, so it was compared with 0.7.0 from the start of the song (13 scenarios, 3 runs each):
+
+| No seek | 0.6.1 | 0.7.0 |
+|---|---|---|
+| Playing, song tab only | 136 (101-153) | 132 |
+| Playing, drawing page hidden | 35 | 33 |
+| Stopped after a play | 61 | 69 |
+| Hidden Faders page while playing | 8 | 7 |
+| Typing, stopped | 15 | 42 |
+| Playing, everything shown: workbench | 7 | 12 |
+
+What this says:
+
+- The floor is strudel.cc: 128 with this song's visuals, 63 without, 36 for the sound alone. The visuals of the
+  song cost about 65 points on strudel.cc itself.
+- 0.6.1 and 0.7.0 cost the same while playing; both lockfiles pin the same `@strudel/*` versions. The first
+  complaint came from a user of 0.6.1: the views of 0.7.0 are not the cause. What that user feels is the
+  drawing in the engine page, Stop that does not stop, and the Faders. One thing is worse in 0.7.0: typing
+  while stopped (15 -> 42), because the spectrum flows to the Devices page also when nothing plays.
+- The Strudel code view against VS Code's native editor: 188 against 173 on the full demo. The code view is
+  not the problem.
+- What is ours: 66 points while playing (27 around the engine, 12 of GPU, about 30 in the engine page) and 55
+  after Stop. C3 removes the 27 and the GPU part. C2 removes the 55.
+- The 25 points left in the engine page (129 against 104) are not in our code: with the clip launcher wrap,
+  the label copy and the meter nodes switched off, the visible number does not move (130), and the hidden one
+  drops from 46 to 40. Not separated: `@strudel/core` 1.2.6 from npm against the newer build strudel.cc
+  serves, or Chrome 150 in Electron against Chrome 158. To measure again after the next Strudel release.
+- Memory: about 1 GB more than strudel.cc, all of it VS Code. The engine page is the same size on both.
+
+## Stutters
+
+Measured with a hook in the engine page (branch `perf/audio-memory`): how late each scheduler tick is, the
+slots the scheduler drops (`skip query: too late`, one slot is 50 ms of every part), output underruns from
+`AudioContext.playbackStats`, long tasks. Full report: `.strdltn/tmp/perf/experiments/audio-memory.md`.
+
+| Scenario | Engine main thread | Tick late p95 / worst | Slots dropped | Underruns |
+|---|---|---|---|---|
+| Hidden stage, sound only (2 runs) | 12-14% | 12 / 59-246 ms | 0-2 | 0 |
+| Song tab (5 runs) | 77-91% | 13-24 / 41-410 ms | 0 (0-8) | 0 (0-22) |
+| Everything shown (3 runs) | 65-77% | 16 / 48-158 ms | 0 (0-1) | 0 |
+| Typing while playing (3 runs) | 70-72% | 17 / 45-74 ms | 0 | 0 |
+
+Under a load made on purpose (8 busy cores, the song tab playing, typing), two windows each:
+
+| Variant | Slots dropped | Audio render capacity used |
+|---|---|---|
+| As it is (priority class Normal) | 5 and 2 | 47-51% |
+| Engine renderer at High (`os.setPriority` from the extension host) | 0 and 0 | 27% |
+| Tick every 25 ms instead of 100 ms | Not fewer | Each note 35-60 ms earlier in the queue |
+| The hidden stage, which only plays | 0 | - |
+
+- Upstream's scheduler (`Cyclist` in `@strudel/core`) runs on the main thread of the page that also draws. It
+  ticks every 100 ms. A tick more than about 100 ms late drops a slot. Its latency of 0.1 s is fixed; `repl`
+  does not pass it on.
+- With an idle machine nothing drops. The stutters are single events under load: stalls of 300-470 ms, with no
+  single long task over 101 ms in the page. So it is several heavy frames in a row, or the renderer waiting
+  for a core. Typing and evaluation never dropped a slot.
+- The cause is the drawing in the song tab together with machine load. The cures are less drawing on that
+  thread, and priority for that process.
+- The AudioWorklet thread runs at Chromium's "semi-realtime" priority, one step above normal, not real-time.
+- A hidden engine page whose output is silent is throttled to one tick a second and the priority class Idle
+  (measured with a silent song). The demo's 4 silent bars did not trigger it; its reverb tails keep the page
+  audible. Expected, not measured: a song with a long true silence in a hidden stage loses notes after it.
+  The shared engine of 0.8.0 must solve this, because its page is always hidden.
+- VS Code's `argv.json` cannot pass Chromium switches that turn throttling off (read in the source of 1.148).
+- Audio CPU of the hidden stage at the final drop: AudioWorklet thread 26-39, main thread 13-17, reverb
+  threads 7-8. The OBERVAVE firmware is 0.4-0.5 of that, the meters 2-3 at most.
+- Memory of the engine page (Chromium's memory dump, 460 MB private): 236 MB is Blink's buffer partition,
+  which grows with the music and is not freed after Stop; decoded samples are 1.4-4.2 MB. Who owns the 236 MB
+  needs native heap profiling. strudel.cc's page is the same size.
+
+## Changes, ranked
+
+Gain is in points of a core unless it says otherwise. Effort: S is under a day, M is days, L is a week or
+more. "Measured" means the experiment branch was measured against a base run of the same hours.
+
+### For stutters
+
+| # | Change | Gain | Effort | State |
+|---|---|---|---|---|
+| S1 | Raise the priority of the engine's renderer process to High from the extension host (`os.setPriority`), behind a setting | Under full load: 5 and 2 dropped slots -> 0 and 0 | S-M | Measured as a switch on `perf/audio-memory`. To build: find the process id from the host (ask the page to spin 200 ms and compare CPU times of the renderer children), apply again after show and hide (Chromium resets the class). Risk: VS Code's own input competes with it |
+| S2 | Less drawing on the engine's main thread: C1, C4, C5 below | Main thread 77-91% busy -> room for the scheduler | - | CPU measured; dropped slots with these changes not measured |
+| S3 | Scheduler tick every 25 ms (our `setInterval` passed to StrudelMirror, no upstream change) | 35-60 ms more lead per note. Does not save a 300 ms stall | S | Measured |
+| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage | S | Not built. Needed for the shared engine |
+| S5 | The shared engine of 0.8.0 (`DAW-6`): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Upper bound measured with the hidden stage |
+
+A scheduler in a Worker or driven from the AudioWorklet does not help against a busy main thread: Web Audio
+nodes can only be created on the main thread, so the notes wait for it anyway (assessed, not built). Meters
+off: 2-3 points of render capacity, not worth it.
+
+### For CPU
+
+| # | Change | Before -> after | Effort | State |
+|---|---|---|---|---|
+| C1 | No drawing in the engine page while the Arrangement or the Session covers the code (`pause=1` on `perf/engine-draw`) | Arrangement: 201 -> 101. Session: 212 -> 116 | S | Measured. Nothing visible changes |
+| C2 | Stop stops everything: `cleanupDraw(false)`, Hydra's loop parked, spectrum off, AudioContext suspended 5 s after Stop (`perf/stop-idle`) | Stopped: 67 -> 2.8. Playing unchanged. Play again needs no click (3 of 3) | S | Measured. Hydra freezes on Stop (on strudel.cc it keeps moving); a firmware screen freezes until a knob moves |
+| C3 | Meters and spectrum only while a page shows them, gated in the host and in the engine (`perf/gate-streams`) | Song tab only: 188 -> 159. Views hidden: 199 -> 157. Rack shown: 203 -> 176. Vanilla song: 194 -> 150, hidden 81 -> 52. Nothing when all is visible | S-M | Measured |
+| C4 | A frame-rate cap for painters, highlight and Hydra, as a setting (`fps=30`) | Song tab: 190 -> 140. Stage: 199 -> 127 | S | Measured. Visible: scopes and Hydra at 30 frames a second |
+| C5 | Painters and highlight query the pattern once per quarter cycle, not once per frame (`chunk=0.25`) | Song tab: 190 -> 144 | M | Measured. Nothing visible should change; the pictures still need a look. With C4 together: not measured, expect less than the sum |
+| C6 | Rack: firmware screen, spectrum and signal dots only for Racks in sight; a folded Rack builds only its head; a Rack with the same cards keeps its drawing (`perf/rack`) | All 11 parts playing: 372 -> 186. Stopped: 151 -> 70. Typing: 113 -> 39. 2621 -> 2178 MB | M | Measured, 2 runs. The Devices page ran 0 animation frames in these windows: look at the screenshots before merging |
+| C7 | Faders draw only what changed: meters once per frame, cables from cached positions with a CSS pulse, scopes in a module (`perf/faders-draw`) | Faders shown: 224 -> 178. Faders page 28-34 -> 19, GPU 54 -> 27. The cable fix alone: 224 -> 198 | M | Measured |
+| C8 | The full-page Strudel canvas at pixel ratio 1 (`tcdpr=1`); no highlight in the stage (`hlstage=1`) | Stage: 199 -> 155, and 199 -> 172. Song tab: 190 -> 173 | S | Measured. Hydra reads that canvas at ratio 1 anyway |
+| C9 | Host: one acorn tree per song text, views read an edit only while shown, lanes and gutter icons after a pause in typing (`perf/host-parse`, steps 1-4) | Typing, stopped: 48 -> 35. Typing while playing: no change | M | Measured |
+| C10 | Meter nodes in the audio graph only while something reads them | About 3 points with the page hidden | S | Measured as a switch (`nometer` on `perf/engine-gap`), inside the noise |
+
+Dropped, with the reason:
+
+- Highlight only on change, at 20 Hz, or off: 190 -> 183-189. The highlight costs nothing we can measure.
+- One shared animation frame for all painters, alone: 190 -> 188.
+- Hydra's texture upload every other frame: 190 -> 180. C4 covers it.
+- Pixel ratio 1 for the whole engine page: 190 -> 140, but the inline widgets get blurry. C8 takes the part
+  that cannot be seen.
+- Meters at 10 Hz instead of 20: 227 -> 213, inside the noise, and the meters look choppy.
+- The Browser catalog throttled at the start (`perf/host-parse` step 5): 145 against 148, no effect.
+- The clip launcher wrap and the label copy on every note: 0 points (see the strudel.cc section).
+- The Strudel code view replaced by the native editor: 15 points, and the stage has the same drawing cost.
+- A setting "do not reveal the Faders on play": after C3 a hidden Faders page costs no CPU and about 40 MB.
+- A cap on open Racks for speed: after C6 it adds nothing in CPU (196 against 186) and saves about 25 MB.
+- MIDI off: idle 5.8 -> 5.2.
+
+### For memory
+
+| # | Change | Gain | Effort | State |
+|---|---|---|---|---|
+| M1 | Faders page not kept while hidden (`perf/gate-streams`, step 4) | About 40 MB, no CPU change, no delay seen on show (112-120 ms both ways) | S | Measured. Loses scroll position, an open LFO drawer, the knob-learn mark |
+| M2 | The same for the Browser and the Gallery | About 50 MB each. Costs 1 MB of items posted on every show | S | Assessed |
+| M3 | Rack in sight (C6) | 440 MB with all parts selected | - | With C6 |
+| M4 | One panel that mounts one view at a time | 50-120 MB, no CPU | L | Not worth it, see "Ideas of the maintainer" |
+
+The large numbers are not ours: 1.2 GB is VS Code, 400-500 MB is the Strudel page on any host. A sample cache
+that can be freed would give 1-4 MB. The only way under 1 GB is strdltn outside VS Code (`doc/TODO.md`,
+"Later").
+
+## Ideas of the maintainer
+
+1. **Cables optional, with a toggle.** Built on `perf/faders-draw`: an eye button "Show" in the Faders toolbar
+   with Cables, Pump scopes, Level meters, stored in `globalState` (`strdltn.mixer.show`). Cables are most of
+   the Faders cost today (224 -> 188 with cables hidden). After C7 hiding all three saves about 4 points of
+   the page, so the toggle is a matter of taste more than of CPU.
+2. **Scopes behind a monitor button, and one place for show and hide in every view.** Proposal: the same eye
+   button "Show" at the same place in the toolbar of every view (Faders, Devices, Visuals, Arrangement), each
+   with its own list, each stored per view. A feature that is off runs no timer and gets no messages. The
+   frame-rate setting of C4 belongs in the Visuals one.
+3. **Rack animations.** Signal dots at 20 fps, spectrum at 10 Hz, firmware screen: all only in sight (C6).
+   After that nothing is left to save with a toggle.
+4. **A maximum of open Racks.** `cap=N` on `perf/rack`: at most N Racks open, the rest folded to their chain
+   row; opening one folds the one opened longest ago. Measured: no CPU gain on top of C6, about 25 MB and
+   fewer nodes (6994 -> 4071). Worth having only if the maintainer wants it for the look. A production
+   version opens the part under the cursor first.
+5. **One panel for all views, and a second copy.** Each view is 50-70 MB; one page for all saves 50-120 MB and
+   no CPU, because a hidden view draws nothing already and its streams are gone with C3. The stage cannot be
+   unmounted (it is the engine for the native editor). Module-level state blocks mounting a view twice
+   (`src/mixer/main.ts` 16 `let`, `src/webview/main.ts` 40). A second copy can only be a WebviewPanel; "Dock
+   and float" already moves a view to a tab or a window. Verdict: not for performance.
+6. **The shared engine of 0.8.0.** It helps stutters (S5), not CPU: the drawing still has to happen
+   somewhere. S1 gives the same protection today for a fraction of the work. Two findings for its design: a
+   hidden silent engine is throttled (S4), and highlight events sent through the host at 60 a second would
+   cost each editor about 30 points (estimated from the 10-13 of the `scopes` stream at 21 a second).
+7. **Code view against native editor.** Not the culprit (15 points).
+8. **0.6.1.** Same as 0.7.0 while playing (see the tables above).
+9. **OS priorities.** Possible for the process (S1), not for a single thread, and not through `argv.json`.
+10. **A trimmed VS Code in the browser, or a page of our own.** Noted in `doc/TODO.md` under "Later" with the
+    MIDI interface it needs. Only a page of our own gets under VS Code's 1 GB and 17-25 points.
+
+## Upstream
+
+Changes that would help every user of strudel.cc and remove a wrapper of ours. Ordered by what we measured.
+
+| Change in `codeberg.org/uzu/strudel` | Why it helps strudel.cc | What it removes here | Size |
+|---|---|---|---|
+| Painters share one pattern query per time chunk instead of one per painter per frame (`Pattern.draw` in `@strudel/draw`) | The demo's visuals cost 60 points on strudel.cc; our experiment took 46 off | The replacement of `Pattern.prototype.draw` (C5) | M |
+| `cleanupDraw` stops every draw loop on Stop, also the ones from `all(...)` | Their Stop already stops them on the site's build; the npm build we pin does not. To check against main first | The call in C2 | S |
+| A handle to pause Hydra's loop (`@strudel/hydra`), and `feedStrudel` uploads only when the canvas changed | `texSubImage2D` is 19% of the main thread on strudel.cc | The rAF gate of C2 | S |
+| Scheduler options: tick period and lookahead passed through `repl`; the worker clock (`neocyclist.mjs`, `clockworker.js` are in `@strudel/core` 1.2.6) as an option | Fewer dropped slots on any busy page | S3's timer replacement | S-M |
+| A seek on the scheduler, a per-pattern output tap for meters, a slider value API, sound-map events in batches, errors with a code position, TypeScript types | Tooling for every host of Strudel | Our wrappers for each | M each |
+| A sample cache that can be freed | Page memory 430 MB on strudel.cc | Nothing yet | M |
+
+Is it worth the maintainer's time: yes for the first three. They are small, measured, and the numbers from
+strudel.cc itself make the case. Send them one at a time, each with its before and after from the vanilla
+demo. The rest are larger design talks; open an issue first.
+
+A native engine (Rust or C in WebAssembly) is noted in `doc/TODO.md` under "Later". The first step is a spike
+of upstream's `supradough` (already in `node_modules`, unused), which renders in the worklet.
+
+## Suggested order
+
+1. C2 (Stop), C3 (streams), C1 (no drawing under the Arrangement and Session): small, measured, nothing
+   visible changes. Stopped 67 -> 3; song tab 188 -> 159; Arrangement 201 -> 101.
+2. S1 (priority) and S3 (tick): the stutter fixes that need no redesign.
+3. C6 (Rack in sight) and C7 (Faders drawing): the two views that cost most when shown.
+4. C4 (frame-rate setting) and C8. Then C5 after a look at the pictures, also as the first upstream PR.
+5. C9 and C10 as code hygiene.
+
+Expected, not measured together: a song tab playing with hidden views at about 110-120 instead of 200 after
+steps 1 and 4, against 128 for the same visuals on strudel.cc at full frame rate.
+
+## Branches
+
+All local, not pushed, based on `a834674`. Worktrees are under `c:\Users\jaime\src\strdltn-perf\`. Their
+`node_modules` (and `src/test/workspace/.strdltn/cache`) are junctions to the main checkout: unlink them with
+`cmd /c rmdir <path>` before any `git worktree remove`, or the main `node_modules` is emptied. Do not run pnpm
+in them; run the tools directly (`node node_modules/typescript/bin/tsc --noEmit`, `node scripts/build.mjs`).
+
+| Branch | Holds | Report in `.strdltn/tmp/perf/experiments/` |
+|---|---|---|
+| `perf/stop-idle` | C2: `src/webview/frameGate.ts`, `src/webview/idleAudio.ts` | `stop-idle.md` |
+| `perf/gate-streams` | C3 (5a02471, 0b893e7, b8bd53f), M1 (d1aaed3) | `gate-streams.md` |
+| `perf/faders-draw` | C7 and the Show menu | `faders-draw.md`; results `fd-*.json` |
+| `perf/rack` | C6, and the cap as a switch (`STRDLTN_RACK_FLAGS`) | `rack.md`; results `rack-fix.json` |
+| `perf/engine-draw` | C1, C4, C5, C8 as build switches (`STRDLTN_PERF`, `src/webview/drawPerf.ts`) | none; results `ed-*.json` |
+| `perf/host-parse` | C9. Drop `3223484` (a counter for the harness) and step 5 (`6515b3d`); `0e58a9e` is not measured | none; results `hp-*.json` |
+| `perf/audio-memory` | The stutter hook, S1 and S3 as switches (`STRDLTN_PERF_FLAGS`) | `audio-memory.md` |
+| `perf/engine-gap` | C10 and the switches for our layers around patterns (`src/webview/gapPerf.ts`), on top of `perf/gate-streams` | `engine-gap.md` |
+
+The experiments are proofs, not production code: switches, module-level state and `main.ts` over its size
+limit. A production version of each follows the code standards in `CLAUDE.md`. The integration test reads
+meters and spectrum in steps where the view may be hidden after C3 (`src/test/m0/docShots.ts:24`,
+`clips.ts:135`, `rack.ts:59-64`): those steps need the view shown first.

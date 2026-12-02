@@ -423,9 +423,45 @@
 				"command": "strdltn.parts.expand",
 				"title": "strdltn: Expand all parts",
 				"icon": "$(expand-all)"
+			},
+			{
+				"command": "strdltn.mixer.toggle.cables",
+				"title": "Cables",
+				"toggled": "strdltn.mixer.show.cables"
+			},
+			{
+				"command": "strdltn.mixer.toggle.scopes",
+				"title": "Pump scopes",
+				"toggled": "strdltn.mixer.show.scopes"
+			},
+			{
+				"command": "strdltn.mixer.toggle.meters",
+				"title": "Level meters",
+				"toggled": "strdltn.mixer.show.meters"
+			}
+		],
+		"submenus": [
+			{
+				"id": "strdltn.mixer.show",
+				"label": "Show",
+				"icon": "$(eye)"
 			}
 		],
 		"menus": {
+			"strdltn.mixer.show": [
+				{
+					"command": "strdltn.mixer.toggle.cables",
+					"group": "1_parts@1"
+				},
+				{
+					"command": "strdltn.mixer.toggle.scopes",
+					"group": "1_parts@2"
+				},
+				{
+					"command": "strdltn.mixer.toggle.meters",
+					"group": "1_parts@3"
+				}
+			],
 			"editor/lineNumber/context": [
 				{
 					"command": "strdltn.muteChainLine",
@@ -514,6 +550,11 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "activeWebviewPanelId == strdltn.mixerTab",
 					"group": "navigation@3"
+				},
+				{
+					"submenu": "strdltn.mixer.show",
+					"when": "activeWebviewPanelId == strdltn.mixerTab",
+					"group": "navigation@4"
 				}
 			],
 			"view/title": [
@@ -556,6 +597,11 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@3"
+				},
+				{
+					"submenu": "strdltn.mixer.show",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@4"
 				}
 			],
 			"commandPalette": [
@@ -641,6 +687,18 @@
 				},
 				{
 					"command": "strdltn.mixer.saveColors",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.toggle.cables",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.toggle.scopes",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.toggle.meters",
 					"when": "false"
 				}
 			]

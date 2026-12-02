@@ -39,6 +39,9 @@ interface Cable extends CableSpec {
 	pill?: SVGRectElement;
 	text?: SVGTextElement;
 	pulseUntil: number;
+	pulseTimer?: ReturnType<typeof setTimeout>;
+	/** The jack centers, measured when something moved (`wake`), not on every frame. */
+	ends?: { from: Point; to: Point };
 }
 
 const SAG_RATIO = 0.18;
@@ -59,6 +62,11 @@ export class CableLayer {
 	private restFrames = 0;
 	private lastTime = 0;
 	private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+	/** The jacks may have moved since they were measured. */
+	private stale = true;
+	private shown = true;
+	/** `old-cables`: jacks measured on every frame and a pulse that runs the spring loop. For a measurement. */
+	legacy = false;
 
 	/** `container` is the scrolling element the jacks live in. The layer scrolls with it and is clipped by it. */
 	constructor(private readonly container: HTMLElement) {
@@ -84,8 +92,32 @@ export class CableLayer {
 		this.wake();
 	}
 
-	/** Briefly brightens/thickens outgoing sidechain cables from `chainIndex` when that chain fires. */
+	/** Hidden cables run no loop and no pulse; the layer keeps its cables, so showing it again draws them at once. */
+	show(on: boolean): void {
+		this.shown = on;
+		this.svg.style.display = on ? '' : 'none';
+		if (on) this.wake();
+	}
+
+	/**
+	 * Briefly brightens/thickens outgoing sidechain cables from `chainIndex` when that chain fires. A class and a timer:
+	 * the pulse moves no jack, so it does not wake the spring loop (which would measure the jacks on every frame).
+	 */
 	pulseFrom(chainIndex: number): void {
+		if (!this.shown) return;
+		if (this.legacy) return this.pulseLegacy(chainIndex);
+		for (const cable of this.cables.values()) {
+			if (cable.kind !== 'sidechain' || cable.fromChain !== chainIndex) continue;
+			if (!cable.pulseTimer) cable.group.classList.add('pulsing');
+			clearTimeout(cable.pulseTimer);
+			cable.pulseTimer = setTimeout(() => {
+				cable.pulseTimer = undefined;
+				cable.group.classList.remove('pulsing');
+			}, 140);
+		}
+	}
+
+	private pulseLegacy(chainIndex: number): void {
 		const until = performance.now() + 140;
 		let hit = false;
 		for (const cable of this.cables.values()) {
@@ -105,7 +137,8 @@ export class CableLayer {
 	/** Something moved: a fold, a resize. The loop runs until the springs rest again. */
 	wake(): void {
 		this.restFrames = 0;
-		if (!this.frame) {
+		this.stale = true;
+		if (!this.frame && this.shown) {
 			this.lastTime = performance.now();
 			this.frame = requestAnimationFrame((time) => this.step(time));
 		}
@@ -148,6 +181,12 @@ export class CableLayer {
 		return { x: box.left + box.width / 2 - origin.left + this.container.scrollLeft, y: box.top + box.height / 2 - origin.top + this.container.scrollTop };
 	}
 
+	/** The jack centers of a cable: measured again only after a wake, since a layout read per frame forces a layout. */
+	private ends(cable: Cable): { from: Point; to: Point } {
+		if (this.legacy || this.stale || !cable.ends) cable.ends = { from: this.center(cable.from), to: this.center(cable.to) };
+		return cable.ends;
+	}
+
 	private step(time: number): void {
 		const dt = Math.min((time - this.lastTime) / 1000, 1 / 30);
 		this.lastTime = time;
@@ -161,8 +200,7 @@ export class CableLayer {
 					moving = true;
 				}
 			}
-			const from = this.center(cable.from);
-			const to = this.center(cable.to);
+			const { from, to } = this.ends(cable);
 			const distance = Math.hypot(to.x - from.x, to.y - from.y);
 			const target = Math.min(distance * SAG_RATIO, SAG_MAX);
 			if (cable.last) {
@@ -207,6 +245,7 @@ export class CableLayer {
 				}
 			}
 		}
+		this.stale = false;
 		this.restFrames = moving ? 0 : this.restFrames + 1;
 		this.frame = this.restFrames < REST_FRAMES ? requestAnimationFrame((next) => this.step(next)) : 0;
 	}

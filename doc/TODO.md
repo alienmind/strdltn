@@ -117,6 +117,20 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 - **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
 - **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
   history.
+- **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
+  the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
+  `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a
+  rewrite does not touch. The audio is about 60 points: superdough builds a chain of browser audio nodes per note,
+  and one synth in a single AudioWorklet would be cheaper and could schedule notes on the audio thread, which is
+  what keeps a busy page from making the music stutter. Upstream already has that engine in JavaScript:
+  `supradough` ("a reimplementation of superdough", `dough-worklet.mjs`; version 1.2.4 is in our `node_modules` as a
+  dependency of upstream, we do not use it). The pattern engine (`@strudel/core`, with `fraction.js` at 16% of the
+  page's main thread in the profile) could be faster in WebAssembly, but a song is JavaScript that calls it with
+  its own functions, so every call would cross the boundary, and the song must still play on strudel.cc (the golden
+  rule). A rewrite of ours would also be a fork, against "Strudel comes from upstream npm, pinned". So the order is:
+  the measures of `doc/PERFORMANCE.md` first; then a spike of `supradough` as the engine (does it play
+  `demo.strudel`, what does it cost, what is missing: orbits, effects, our meters and firmware host); a native
+  rewrite only if upstream goes that way, and then as a contribution upstream, not as our own engine.
 - **Ideas** ("Noted for later" at the end).
 
 ## Decisions waiting for the maintainer

@@ -31,6 +31,7 @@ import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
+import { gap } from './gapPerf';
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { Viewport } from './viewport';
@@ -316,7 +317,9 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		initialCode: text,
 		// Every note passes here on its way to superdough: the Mixer's pump meter counts it.
 		defaultOutput: (hap: any, deadline: number, duration: number, cps: number, t: number) => {
-			noteHit(hap, t);
+			if (gap.plainOut) return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
+			if (!gap.noHit) noteHit(hap, t);
+			if (gap.noMeter) return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
 			// superdough reaches getOrbit before its first await, so while this call runs the note's chain is known
 			// there: see meterOrbits.
 			meterOrbits();
@@ -1430,13 +1433,14 @@ const HALF_LIFE = 0.12;
 function tagChains(): void {
 	const prototype = strudelCore.Pattern.prototype as any;
 	const original = prototype.p;
-	if (typeof original !== 'function' || original.strdltnWrapped) return;
+	if (typeof original !== 'function' || original.strdltnWrapped || gap.noTag) return;
 	let anonymous = 0;
 	const wrapped = function (this: any, id: unknown) {
 		const label = typeof id === 'string' ? (id === '$' ? `$#${anonymous++}` : id) : String(id);
 		// Kept before upstream drops a muted part (`_$kick` plays silence): the Arrangement shows its clips, dimmed.
 		collecting.set(label, this);
-		return original.call(clipLauncher.wrap(label, labelNotes(label, this)), id);
+		const labeled = gap.noLabel ? this : labelNotes(label, this);
+		return original.call(gap.noClip ? labeled : clipLauncher.wrap(label, labeled), id);
 	};
 	(wrapped as any).strdltnWrapped = true;
 	prototype.p = wrapped;
@@ -1900,6 +1904,7 @@ function postState(): void {
 
 /** Records the platform facts (codecs, isolation, audio state) in the log. */
 function reportEnvironment(): void {
+	if (gap.text) log('info', `perf switches: ${gap.text}`);
 	const audio = document.createElement('audio');
 	const codecs = {
 		wav: 'audio/wav',
@@ -2280,5 +2285,5 @@ function postSpectrum(chain: string): void {
 /** For the firmware host: the input of a chain's meter, where a firmware's node joins in too. */
 function meterInput(value: any): AudioNode | undefined {
 	const chain = value?.[CHAIN_KEY];
-	return chain === undefined ? undefined : meterFor(String(chain))?.input;
+	return chain === undefined || gap.noMeter ? undefined : meterFor(String(chain))?.input;
 }

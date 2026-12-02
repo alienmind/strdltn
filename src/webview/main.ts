@@ -2196,7 +2196,7 @@ function meterOrbits(): void {
 					return (node: AudioNode) => {
 						target.connectToOutput(node);
 						const meter = meterFor(chain);
-						if (meter) node.connect(meter.input);
+						if (meter && !perfMetersOff()) node.connect(meter.input);
 					};
 				const value = Reflect.get(target, prop, target);
 				return typeof value === 'function' ? value.bind(target) : value;

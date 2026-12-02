@@ -14,19 +14,58 @@ import { perf } from '../perf.ts';
 import { type Knob, knobArc, knobPoint } from '../../ui/knob.ts';
 
 const CPS = 0.5;
+/** Redraws a second at most: the dot runs 0.5 cycles a second, 20 steps a second look smooth and cost a third of 60. */
+const FPS = 20;
 
-/** The dots that run, each until its knob leaves the page; one animation frame loop for all of them. */
-const running = new Set<(cycle: number) => boolean>();
-
-function tick(): void {
-	const cycle = (performance.now() / 1000) * CPS;
-	for (const step of running) if (!step(cycle)) running.delete(step);
-	if (running.size) requestAnimationFrame(tick);
+interface Dot {
+	root: Element;
+	place(cycle: number): void;
+	made: number;
+	shown: boolean;
 }
 
-function run(step: (cycle: number) => boolean): void {
-	running.add(step);
-	if (running.size === 1) requestAnimationFrame(tick);
+/**
+ * The dots that run, each until its knob leaves the page. One loop for all of them, and only while one of them can be
+ * seen: a knob scrolled away, in a folded card or a folded Rack (display: none) or on a hidden page does not count, and
+ * with none in sight the loop stops until the observer sees one again.
+ */
+const running = new Set<Dot>();
+const inSight = new Set<Element>();
+const observer = new IntersectionObserver((entries) => {
+	for (const entry of entries) {
+		if (entry.isIntersecting) inSight.add(entry.target);
+		else inSight.delete(entry.target);
+	}
+	schedule();
+});
+let scheduled = false;
+
+function schedule(): void {
+	if (scheduled || document.hidden || ![...running].some((dot) => inSight.has(dot.root) || !dot.shown)) return;
+	scheduled = true;
+	setTimeout(() => requestAnimationFrame(tick), 1000 / FPS);
+}
+
+function tick(): void {
+	scheduled = false;
+	const cycle = (performance.now() / 1000) * CPS;
+	for (const dot of running) {
+		dot.shown ||= dot.root.isConnected;
+		if (!dot.root.isConnected && (dot.shown || performance.now() - dot.made > 2000)) {
+			running.delete(dot);
+			inSight.delete(dot.root);
+			observer.unobserve(dot.root);
+		} else if (inSight.has(dot.root)) dot.place(cycle);
+	}
+	schedule();
+}
+
+document.addEventListener('visibilitychange', schedule);
+
+function run(dot: Dot): void {
+	running.add(dot);
+	observer.observe(dot.root);
+	schedule();
 }
 
 /** Draws the signal of `param` on `knob`, when its text is a signal readSignal knows. Returns true when it did. */
@@ -50,14 +89,6 @@ export function signalKnob(knob: Knob, param: RackParam, playing: boolean): bool
 	};
 	place(0);
 	// A knob is made before its card is in the page: it stops once it was in the page and left it.
-	let shown = false;
-	const made = performance.now();
-	if (playing && !perf.has('no-sine'))
-		run((cycle) => {
-			shown ||= knob.root.isConnected;
-			if (!knob.root.isConnected && (shown || performance.now() - made > 2000)) return false;
-			place(cycle);
-			return true;
-		});
+	if (playing && !perf.has('no-sine')) run({ root: knob.root, place, made: performance.now(), shown: false });
 	return true;
 }

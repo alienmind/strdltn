@@ -17,7 +17,8 @@ import { buildColorEdit, findColorComment, nextUnusedColor } from './colors.ts';
 import { visualLabel } from './context.ts';
 import { readSliders } from './chainSliders.ts';
 import { numberOf, walk } from './chainWalk.ts';
-import { type AstNode as Node, parseSong } from './ast.ts';
+import { type AstNode as Node, parseCounter, parseSong } from './ast.ts';
+import { textMemo } from './textMemo.ts';
 import { must } from './must.ts';
 
 export { isReference, isSliderCall, numberOf, walk } from './chainWalk.ts';
@@ -468,8 +469,32 @@ export function expressionOf(statement: Node): Node {
 	return (statement.type === 'LabeledStatement' ? statement.body.expression : statement.expression) as Node;
 }
 
-/** The model of a song, or the error of the parser when the code does not parse (half typed). */
+/**
+ * The model of a song, or the error of the parser when the code does not parse (half typed). One model per text is
+ * shared by every reader: it is read-only (frozen under the unit tests, so a reader that writes into it fails there).
+ */
 export function readChains(code: string): MixerModel | { error: string } {
+	parseCounter.models++;
+	return chainsMemo(code);
+}
+
+const UNDER_TEST = !!(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.NODE_TEST_CONTEXT;
+
+const chainsMemo = textMemo((code: string) => {
+	parseCounter.modelRuns++;
+	const model = readChainsOnce(code);
+	return UNDER_TEST ? deepFreeze(model) : model;
+}, 8);
+
+function deepFreeze<T>(value: T): T {
+	if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+		Object.freeze(value);
+		for (const inner of Object.values(value)) deepFreeze(inner);
+	}
+	return value;
+}
+
+function readChainsOnce(code: string): MixerModel | { error: string } {
 	let program: Node;
 	try {
 		program = parseSong(code);

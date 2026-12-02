@@ -114,6 +114,10 @@ export class BrowserView {
 	private user: UserIndex = readUserIndex(undefined);
 	private preview: boolean;
 	private pushTimer?: ReturnType<typeof setTimeout>;
+	/** When the list went to the pages last: a pack that loads for seconds sends it at most once a second. */
+	private lastPush = 0;
+	/** The engine's last sound list, as JSON: the same list again (another engine, a reload) rebuilds nothing. */
+	private soundsSeen = '';
 	/** Listeners notified when catalog items or user tags change (e.g. Synths Gallery tab). */
 	private readonly itemsListeners = new Set<() => void>();
 	private readonly userListeners = new Set<(user: UserIndex) => void>();
@@ -168,6 +172,9 @@ export class BrowserView {
 	}
 
 	setSounds(sounds: SoundInfo[]): void {
+		const seen = JSON.stringify(sounds);
+		if (seen === this.soundsSeen) return;
+		this.soundsSeen = seen;
 		this.sounds = sounds;
 		this.rebuild();
 	}
@@ -361,12 +368,15 @@ export class BrowserView {
 		const webview = [...this.views.values()][0]?.webview;
 		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()])) : {};
 		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
-		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
-		clearTimeout(this.pushTimer);
+		// A pack loads hundreds of sounds one by one, and each change would send 2000 items (about 1 MB): one push at a
+		// time, at least a second apart, with the items as they are when it goes.
+		if (this.pushTimer) return;
 		this.pushTimer = setTimeout(() => {
+			this.pushTimer = undefined;
+			this.lastPush = Date.now();
 			this.post({ type: 'items', items: this.items });
 			for (const listener of this.itemsListeners) listener();
-		}, 150);
+		}, Math.max(150, this.lastPush + 1000 - Date.now()));
 	}
 
 	/** The MIDI ports of the machine, from the MIDI bridge. Empty in a Codespace, where the host cannot see them. */

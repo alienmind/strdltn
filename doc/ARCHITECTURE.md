@@ -3270,6 +3270,24 @@ Read from the 1.2.6 / 1.3.0 packages in `node_modules`:
 
 ## Measured
 
+**Cost of a playing song, and the platform facts found while measuring it** (2026-12-02, VS Code 1.148, Chrome
+150; the numbers and the method are in `doc/PERFORMANCE.md`):
+
+- Every webview is a renderer process of its own. A view page is 50-70 MB.
+- The workbench renderer costs about 5 points of a core per 100 webview messages a second, whatever their size:
+  every message of a page crosses it.
+- A hidden webview runs no `requestAnimationFrame`, but its `document.visibilityState` still says `visible`, and
+  its timers and message handlers run.
+- A hidden webview whose audio output is silent gets its timers throttled to one a second and its process the
+  Windows priority class Idle. Chromium's `--mute-audio` (the integration test uses it) counts as silent, so a
+  hidden engine in the test plays about one slot in five.
+- `os.setPriority` from the extension host works on a webview's renderer process. Chromium sets the class again
+  when the page is shown or hidden.
+- `argv.json` passes only a fixed list of Chromium switches; none of the throttling switches is in it.
+- The AudioWorklet thread of a webview runs one priority step above normal, not real-time.
+- Upstream's `cleanupDraw(clearScreen, id)` stops only the draw loops of that id, and hydra-synth keeps no handle
+  to its loop: after Stop the `all(...)` painters and Hydra keep drawing.
+
 In VS Code 1.130.0 on Windows (Electron 42, Chrome 148), with `pnpm test:vscode`:
 
 | What | Result |

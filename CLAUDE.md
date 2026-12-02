@@ -28,6 +28,7 @@ grew beyond a VS Code extension.
 | `doc/TODO.md` | Concise live pointer list of remaining work, open spikes, and decisions waiting for the maintainer |
 | `doc/NEW_FEATURES.md` | Detailed pending architecture and designs for UNBUILT features only (shrinks as TODO items land) |
 | `doc/PENDING-TESTING.md` | Live, branch-agnostic checklist of features waiting for the maintainer's batched manual test run |
+| `doc/PERFORMANCE.md` | What a playing song costs in CPU and memory, measured, and the ranked list of changes that lower it, with the experiment branches |
 | `doc/DRAWER_OF_FAILED_IDEAS.md` | What we tried or designed and dropped, with the reason. Read it before a spike |
 | `doc/VIDEO.md` | How to make the promo video: script, voice, scripted capture of a VS Code window, Remotion |
 

@@ -80,6 +80,8 @@ export class Place implements vscode.WebviewViewProvider {
 		});
 		// The view is hidden while floating, but VS Code may still resolve it once.
 		if (!this.panel) this.use(view.webview);
+		// A view resolved in sight sends no visibility change: say it here.
+		this.visibility.fire(this.visible);
 	}
 
 	/** Takes the surface out of the panel into an editor tab, and that tab into a new window when `window` is set. */
@@ -89,6 +91,7 @@ export class Place implements vscode.WebviewViewProvider {
 			this.panel = panel;
 			this.use(panel.webview);
 			panel.onDidChangeViewState(() => this.visibility.fire(this.visible));
+			queueMicrotask(() => this.visibility.fire(this.visible));
 			panel.onDidDispose(() => {
 				if (this.panel !== panel) return;
 				this.panel = undefined;

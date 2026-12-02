@@ -1,0 +1,77 @@
+// @title Rise and Fall
+// @by Egor P. (Sunset Sequence course)
+// @license CC0-1.0
+// @source https://github.com/paramonovea-lang/sunsetsequence/blob/main/content/course-source/tracks.html
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 stack arrange mask scale chords signals struct-euclid chop-ply-seg tempo variables mini-colon
+// The original code follows, unchanged.
+
+// RISE & FALL · transition demo · D minor · 128 BPM · 72 bars (about 2:15)
+setcpm(128/4)
+
+const prog = "<Dm Bb F C>"   // one chord per bar
+
+// ---------- music layers ----------
+const kick    = s("bd*4").bank("RolandTR909")
+const clap    = s("~ cp ~ cp").bank("RolandTR909").gain(.7)
+const hats    = s("[~ oh]*4, hh*16").bank("RolandTR909").gain(.4)
+const bass    = chord(prog).rootNotes(2).struct("[~ x]*4")
+  .s("sawtooth").lpf(500).decay(.15).sustain(0).gain(.7)
+const arp     = n("[0 1 2 3]*4").chord(prog).voicing()
+  .s("sawtooth").lpf(2500).clip(.5).delay(.3).delaytime(.35).gain(.4)
+const pad     = chord(prog).voicing().s("gm_pad_warm").gain(.4)
+const strings = chord(prog).voicing().s("gm_string_ensemble_1").room(.6).gain(.5)
+
+// ---------- ↑ ascending: tension before a new block ----------
+// noise sweep: the filter opens and the volume grows over 8 bars
+const noiseUp = s("white*16").decay(.06).sustain(0)
+  .lpf(saw.slow(8).range(300, 12000)).gain(saw.slow(8).range(0, .4))
+// pitch riser: a scale run climbing two octaves over 8 bars
+const pitchUp = n(saw.slow(8).range(0, 14).round().segment(8)).scale("D3:minor")
+  .s("supersaw").decay(.12).sustain(0).lpf(4000).gain(saw.slow(8).range(.1, .4))
+// snare roll: 8ths, then 16ths, then 32nds, getting louder
+const roll    = s("sd*8").bank("RolandTR909")
+  .ply("<1 1 1 1 2 2 4 4>").gain(saw.slow(8).range(.1, .7))
+// reverse cymbal: swells up into the drop (last bar of the build)
+const revCym  = note("<~!7 c4>").s("gm_reverse_cymbal").gain(.8)
+
+// ---------- ↓ descending: arrival and release ----------
+// impact: crash + a deep boom whose pitch falls, on the first beat of the drop
+const impact  = stack(
+  s("<cr ~!15>").bank("RolandTR909"),
+  note("<d1 ~!15>").s("sbd").penv(36).pdecay(1).decay(1.5).room(.4)
+)
+// downlifter: noise that closes and fades over the last 2 bars of the drop
+const noiseDown = s("white*16").decay(.06).sustain(0)
+  .lpf(isaw.slow(2).range(300, 10000)).gain(isaw.slow(2).range(0, .35))
+  .mask("<0!14 1!2>")
+// sub drop: a long falling boom that opens the breakdown
+const subDrop = note("<d1 ~!7>").s("sbd").penv(48).pdecay(3).decay(3.5).room(.6)
+// falling run: a scale run sliding down two octaves in the last 2 bars of the outro
+const pitchDown = n(isaw.slow(2).range(0, 14).round().segment(8)).scale("D3:minor")
+  .s("supersaw").decay(.12).sustain(0).lpf(3000).gain(.3)
+  .mask("<0!6 1!2>")
+
+// ---------- blocks ----------
+// intro: the arp fades in as its filter opens (↑)
+const intro     = stack(kick, hats, pad, arp.lpf(saw.slow(8).range(200, 2500)))
+// build: all risers (↑) while a high-pass filter thins out the music (↑)
+const build     = stack(noiseUp, pitchUp, roll, revCym,
+  stack(hats, pad).hpf(saw.slow(8).range(20, 1500)))
+// drop: impact on beat 1 (↓), downlifter at the end (↓)
+const drop      = stack(impact, kick, clap, hats, bass, arp, pad, noiseDown)
+// breakdown: opens with the sub drop (↓), no drums
+const breakdown = stack(subDrop, pad, strings, arp.lpf(900).gain(.25))
+// outro: the whole mix closes down (↓) and ends with a falling run (↓)
+const outro     = stack(stack(kick, hats, pad, arp).lpf(isaw.slow(8).range(200, 8000)), pitchDown)
+
+// ---------- the track ----------
+$: arrange(
+  [8,  intro],
+  [8,  build],
+  [16, drop],
+  [8,  breakdown],
+  [8,  build],
+  [16, drop],
+  [8,  outro]
+)

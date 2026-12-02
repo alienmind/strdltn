@@ -1,0 +1,18 @@
+// @title palindrome arch form
+// @by nukleas
+// @license AGPL-3.0
+// @source https://github.com/nukleas/cycletron/blob/main/corpus/form/palindrome-arch.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels toplevel-expr tempo
+// The original code follows, unchanged.
+
+// Palindromic motif: the phrase reads the same forwards and backwards.
+// Base motif "c4 e4 g4 b4" reflected around its last note — a symmetric
+// arch form. Mirroring is one of total-serialism's transforms.
+setbpm(96);
+
+note("c4 e4 g4 b4 g4 e4 c4")
+  .s("triangle")
+  .attack(0.01)
+  .release(0.3)
+  .gain(0.6)

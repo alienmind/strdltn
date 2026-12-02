@@ -1,0 +1,227 @@
+// @title Nocturno 108
+// @by AdalbertoCV
+// @license MIT
+// @source https://github.com/AdalbertoCV/nocturno-108/blob/main/pattern.js
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:21 mask chords signals chance struct-euclid tempo js-functions variables mini-@-in-<> mini-nested<>[] mini-colon
+// The original code follows, unchanged.
+
+// ─────────────────────────────────────────────────────────
+//  Nocturno 108 · pattern.js      jazz bailable (acid jazz / broken beat)
+//  Cm9 → Fm9 → Bb9 → Eb^9 / Db9      (forma de 16 compases)
+//
+//  1-4    base + piano agudo          · crash en el 1
+//  4      fill suave                  ← anuncia el saxo
+//  3-8    coro "oh oh"
+//  5-8    saxo: tema de notas largas  · crash en el 5
+//  8      fill de toms                ← anuncia el SOLO
+//  9-16   saxo: SOLO + clavinet funk  · crash en el 9
+//  13-16  vuelve el coro
+//  4·8·12·16  scratch de transición  ·  16: backspin
+//  crujido de vinilo en toda la pista
+// ─────────────────────────────────────────────────────────
+
+setcpm(108/4)         // 108 BPM ─ ya se puede bailar
+
+// swing de semicorchea (el "arrastre" tipo Dilla)
+const groove = x => x.swingBy(1/6, 8)
+
+// ═══ BATERÍA ═════════════════════════════════════════════
+
+// bombo ─ pulso firme en 1 y 3 + dos síncopas.
+// El 1 y el 3 son lo bailable; la "a" del 2 y la "e" del 4, lo jazz
+$: s("bd [~ ~ ~ bd] bd [~ bd ~ ~]")
+  .bank("tr808").dec(.5).gain(.92)
+  .apply(groove)
+
+// caja ─ 2 y 4. El backbeat es lo que te dice dónde pisar
+$: s("~ sd ~ sd")
+  .bank("sp12").dec(.4).room(.34).gain(.62)
+  .apply(groove)
+
+// ghost notes de rimshot ─ casi susurradas
+$: s("~ [~ rim] ~ [rim ~]")
+  .bank("sp12").dec(.1).gain(.16)
+  .apply(groove)
+
+// ride ─ 4 golpes, libre el 2. Ahora empuja un poco más
+$: s("rd ~ rd [rd@2 rd]")
+  .bank("tr909").dec(.26).gain(.32).pan(.62)
+
+// hi-hats ─ 3 por compás, nunca en el pulso
+$: s(`
+    [~ ~ hh ~] [~ hh ~ ~] [~ ~ ~ ~]  [~ ~ hh ~]
+    [~ ~ ~ ~]  [~ ~ hh ~] [~ hh ~ ~] [~ ~ ~ hh]
+  `).slow(2)
+  .bank("sp12").dec(.022).lpf(7200)
+  .gain(perlin.range(.13, .26))
+  .pan(.34)
+  .apply(groove)
+
+// hi-hat abierto
+$: s("~ ~ ~ [~ ~ ~ oh]")
+  .bank("sp12").dec(.16).lpf(8000).gain(.28).pan(.34)
+  .apply(groove)
+
+// ═══ FILLS Y CRASHES ═════════════════════════════════════
+
+// fill suave ─ compás 4, anuncia el saxo
+$: s("~ ~ ~ [~ sd sd sd]")
+  .bank("sp12").dec(.18).gain(.34).room(.4)
+  .mask("<0!3 1 0!12>")
+  .apply(groove)
+
+// fill de toms ─ compás 8, anuncia el SOLO
+$: s("~ ~ [~ ~ sd sd] [lt lt mt ht]")
+  .bank("sp12").dec(.3).gain(.46).room(.35)
+  .mask("<0!7 1 0!8>")
+  .apply(groove)
+
+// crash ─ arranque de sección: compases 1, 5 y 9
+$: s("cr ~ ~ ~")
+  .bank("tr909").dec(1.4).gain(.3).room(.5).pan(.5)
+  .mask("<1 0!3 1 0!3 1 0!7>")
+
+// ═══ SCRATCHES DE DJ ═════════════════════════════════════
+// Fuente: "numbers" = voz hablada, lo que scratchea un DJ.
+// begin/end recortan un trocito; speed negativo = el disco
+// girando al revés (Strudel invierte el buffer de verdad).
+
+// baby scratch ─ último tiempo de los compases 4, 8, 12 y 16
+$: s("~ ~ ~ [numbers:1*4]")
+  .speed("[2 -2 3 -1.5]*4")       // adelante · atrás · adelante · atrás
+  .begin(.08).end(.3)
+  .hpf(320).room(.2)
+  .gain(.45).pan(.3)
+  .mask("<0!3 1 0!3 1 0!3 1 0!3 1>")
+
+// backspin ─ sólo el compás 16, para tirar la vuelta al 1
+$: s("~ ~ ~ [~ numbers:3 ~ ~]")
+  .speed(-.6)                     // lento y al revés = el disco frenando
+  .begin(0).end(.7)
+  .room(.55).size(4)
+  .gain(.4).pan(.5)
+  .mask("<0!15 1>")
+
+// stab de scratch ─ un golpe por compás durante el solo
+$: s("~ [~ ~ ~ numbers:6] ~ ~")
+  .speed("<-2 3 -1.5 2.5>")
+  .begin(.12).end(.26)
+  .crush(8).hpf(400)
+  .gain(.3).pan(.22)
+  .mask("<0!8 1!8>")
+  .apply(groove)
+
+// crujido de vinilo ─ constante, debajo de todo
+$: s("white*32")
+  .att(.001).dec(.004).sus(0)
+  .hpf(1400)
+  .degradeBy(.6)                  // borra el 60% al azar = irregular
+  .gain(rand.range(0, .05))
+  .pan(rand)
+
+// sub 808 ─ peso en el 1
+$: note("<c1 f1 bf0 [ef1 df1]>")
+  .struct("x ~ ~ ~")
+  .s("sine").dec(.45).sus(0).gain(.7)
+
+// ═══ BAJO ─ raíz · 5ª · nota de paso ═════════════════════
+$: note(`<
+    [c2 ~ c2 g2 ~ c2 ~ bf1]
+    [f2 ~ f2 c3 ~ f2 ~ ef2]
+    [bf1 ~ bf1 f2 ~ bf1 ~ af1]
+    [ef2 ~ ef2 bf2 df2 ~ df2 c2]
+  >`)
+  .s("sawtooth")
+  .lpf(750).resonance(6)
+  .att(.005).dec(.18).sus(.25).rel(.06)
+  .shape(.25).gain(.75)
+  .apply(groove)
+
+// ═══ PIANO ─ EL PROTAGONISTA ═════════════════════════════
+// Comping de jazz: frase de DOS compases, nunca la misma célula
+// dos veces. Casi todos los golpes caen antes del tiempo
+// (anticipación) — es lo que empuja hacia adelante.
+$: chord("<Cm9 Fm9 Bb9 [Eb^9 Db9]>")
+  .voicing().anchor("c4")
+  .struct(`<
+      [[~ x ~ x] [~ ~ x ~] [x ~ ~ x] [~ x ~ ~]]
+      [[~ x ~ ~] [x ~ x ~] [~ ~ x x] [~ x ~ ~]]
+    >`)
+  .s("piano")
+  .rel(.2).room(.2).size(2)
+  .gain(perlin.range(.62, .88))     // dinámica de mano humana
+  .pan(.46)
+  .apply(groove)
+
+// ═══ PIANO AGUDO ─ mano derecha, primera parte (1-4) ═════
+$: note(`<
+    [g5 ~ bf5 c6 ~ bf5 ~ d6]
+    [af5 ~ c6 ef6 ~ c6 ~ f6]
+    [f5 ~ bf5 d6 ~ bf5 ~ c6]
+    [g5 ~ bf5 ef6 ~ df6 ~ c6]
+  >`)
+  .s("piano")
+  .rel(.12).room(.4).size(4)
+  .gain(perlin.range(.3, .48))
+  .pan(.7)
+  .mask("<1!4 0!12>")
+  .apply(groove)
+
+// ═══ CLAVINET FUNK ─ acompaña al solo (compases 9-16) ════
+$: note(`<
+    [~ c3 ~ ~] [ef3 ~ ~ g3]  [~ ~ bf3 ~] [g3 ~ ef3 ~]
+    [~ f3 ~ ~] [af3 ~ ~ c4]  [~ ~ ef4 ~] [c4 ~ af3 ~]
+    [~ bf2 ~ ~] [d3 ~ ~ f3]  [~ ~ af3 ~] [f3 ~ d3 ~]
+    [~ ef3 ~ ~] [g3 ~ ~ bf3] [~ ~ f3 ~]  [df3 ~ af3 ~]
+  >`)
+  .s("square")
+  .lpf(900).lpq(14)
+  .lpenv(3.2).lpa(.005).lpd(.09)
+  .att(.004).dec(.1).sus(0).rel(.05)
+  .hpf(190).shape(.3)
+  .gain(.36).pan(.28)
+  .mask("<0!8 1!8>")
+  .apply(groove)
+
+// ═══ SAXO ─ TEMA (compases 5-8) ══════════════════════════
+$: note("<[g4@3 bf4] c5 [d5@2 c5@2] [ef5@2 df5@2]>")
+  .s("sax_vib")
+  .clip(1)
+  .att(.04).rel(.35)
+  .lpf(4200).room(.55).size(4)
+  .pan(.6).gain(.6)
+  .mask("<0!4 1!4 0!8>")
+
+// ═══ SAXO ─ SOLO (compases 9-16) ═════════════════════════
+$: note(`<
+    [~ [g4 bf4] [c5 ef5] [d5 c5]]
+    [~ [c5 ef5] [f5 g5]  [f5 ef5]]
+    [d5 [c5 bf4] ~ [af4 bf4]]
+    [ef5 [d5 ef5] [f5 ef5] df5]
+    [[g4 bf4] [c5 ef5] g5 [f5 ef5]]
+    [c5 [af4 c5] [ef5 f5] [g5 af5]]
+    [f5 [ef5 d5] [c5 bf4] af4]
+    [[bf4 c5] ef5 ~ [df5 bf4]]
+  >`)
+  .s("sax")
+  .clip(.85)
+  .att(.015).rel(.18)
+  .lpf(4600).room(.45).size(3)
+  .pan(.58)
+  .gain(perlin.range(.48, .68))
+  .mask("<0!8 1!8>")
+  .apply(groove)
+
+// ═══ CORO "OH OH" ════════════════════════════════════════
+$: note("[c5 c5] ~ ~ [<g4 ef5> <g4 c5>]")
+  .s("sawtooth")
+  .vowel("o")
+  .unison(3).detune(.18)
+  .att(.03).dec(.25).sus(.55).rel(.25)
+  .lpf(2600).vib(5.5).vibmod(.12)
+  .room(.65).size(5)
+  .delay(.35).delaytime(.375).delayfeedback(.35)
+  .gain(.46).pan(.38)
+  .mask("<0!2 1!6 0!4 1!4>")
+  .apply(groove)

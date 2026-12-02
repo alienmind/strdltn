@@ -1,0 +1,29 @@
+// @title build and reveal
+// @by shubhamgags
+// @license AGPL-3.0
+// @source https://github.com/shubhamgags/strudel-cookbook/blob/main/recipes/arrangement/build-and-reveal/pattern.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 stack arrange tempo variables mini-patterned-arg
+// The original code follows, unchanged.
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Strudel Cookbook contributors.
+setcpm(24)
+
+const motif = note("[60 63 67 [65,58]]*2").s("piano").gain(.55)
+
+$: arrange(
+  // Four cycles: open the filter and increase hi-hat density.
+  [4, stack(
+    motif.lpf("<500 1000 2000 5000>"),
+    s("hh*<2 4 8 16>").gain(.08)
+  )],
+  // Four cycles: the unfiltered motif meets a full beat and bass.
+  [4, stack(
+    motif,
+    note("<36 32 39 34>").s("triangle").gain(.22),
+    s("bd*4").gain(.4),
+    s("~ rim ~ rim").gain(.2),
+    s("hh*8").gain("[.12 .06]*4")
+  )]
+)

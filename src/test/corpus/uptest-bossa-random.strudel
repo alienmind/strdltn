@@ -1,0 +1,18 @@
+// @title bossaRandom
+// @by Strudel contributors
+// @license AGPL-3.0-or-later
+// @source https://codeberg.org/uzu/strudel/src/branch/main/test/testtunes.mjs
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels toplevel-expr stack chords struct-euclid visual variables tonejs-legacy mini-random| mini-?
+// The original code follows, unchanged.
+
+const chords = "<Am7 Am7 Dm7 E7>"
+const roots = chords.rootNotes(2)
+
+stack(
+  chords.voicings('lefthand').struct(
+  ` x@2   ~ x ~ ~ ~ x |
+    x?  ~ ~ x@3   ~ x |
+    x?  ~ ~ x ~ x@3`),
+  roots.struct("x [~ x?0.2] x [~ x?] | x!4 | x@2 ~ ~ ~ x x x").transpose("0 7")
+).slow(2).pianoroll().note().piano()

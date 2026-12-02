@@ -1,0 +1,49 @@
+// @title W04-02
+// @by Aalok Sud
+// @license CC BY-NC-SA 4.0 (file header), repo MIT
+// @source https://github.com/aalokok/LiveCoding/blob/main/Week04/02-fav.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels toplevel-expr stack mask scale chords signals chance layering samples github-samples tempo visual js-functions variables color-call mini-euclid mini-? mini-colon
+// The original code follows, unchanged.
+
+// @title W04-02submit
+// @license CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+// @by AalokSud
+// @date feb 5, 2026
+// og is 172, idky 168 sounds more accurate to me 
+// Army of Me [BJORK] Baseline 
+// Method: Played on guitar[STANDARD TUNING], used BOSS OC-5 for an octave down, used BOSS-DS1 for crush, EHX LPB3 for lpf. RECREATED ON STRUDEL.
+// TABS: https://tabs.ultimate-guitar.com/tab/503005
+
+samples('github:tidalcycles/dirt-samples')
+setcpm(168/4)
+
+let Bassline = note("[bb1 c1 bb1 ab2 gb2 bb1 c1@2]") 
+  .s("gm_lead_2_sawtooth").scale("c:locrian")
+  .distort(0.5).distvol(0.3).crush(10) 
+  .lpf(1200).lpq(16)
+  .gain(0.8)
+  .room(0.5).color("cyan")._pianoroll()
+.color("cyan")
+
+
+let voice = chord("c [eb f] gb ~ ab [bb c] ~ eb f ~ [gb f eb] db c bb ~ ab gb f ~ eb [db c] bb")
+  .slow(16).sometimes(x => x.fast(4).jux(rev)).gain(0.65)
+  .s("gm_rock_organ").room(1.5).pan(sine)
+
+let click = s("hh27(16,16)").pan(sine)
+
+let kick = s("reverbkick:1*4").room("2").gain(0.35).lpf(2600).crush(7).color("cyan")._pianoroll().color("cyan")
+
+let oh = s("~ 808oh ~ oh").fast(2).gain(0.10).room(0.8).speed("1").rarely(x=>x.speed("-1")).pan(cosine)
+
+let snare = s("~ ~ ~ 808sd:1?").gain(0.2).crush(4).room(0.5)
+
+stack( 
+  Bassline.mask("<0!8 1!999>"),
+  voice,
+  kick.mask("<0!6 1!18>"),
+  click.mask("<0!4 1!16>"),
+  oh,
+  snare.mask("<0!8 1!12>")
+)

@@ -1,0 +1,32 @@
+// @title beat switcher idiom
+// @by lestrrat
+// @license MIT
+// @source https://github.com/lestrrat/strudel-gen/blob/main/data/idioms/beat-switcher.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels stack struct-euclid variables
+// The original code follows, unchanged.
+
+// @name: beat-switcher
+// @cat: live-performance
+// @desc: Array of beat variations with index selector for live switching
+// @notes: Change `beat` index live to switch patterns. Use struct() with t/~ for readable rhythms.
+// @tags: beat, variation, switch, live, drums
+// @functions: s, struct, stack
+
+const beat = 0
+const beats = [
+  stack(
+    s("bd").struct("t ~ t ~"),
+    s("sd").struct("~ t ~ t"),
+  ),
+  stack(
+    s("bd").struct("t ~ [t t] ~"),
+    s("sd").struct("~ t ~ t"),
+  ),
+  stack(
+    s("bd").struct("t [~ t] [~ t] ~"),
+    s("sd").struct("~ t ~ t"),
+  ),
+]
+
+beats[beat]

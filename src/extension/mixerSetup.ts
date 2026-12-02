@@ -23,7 +23,7 @@ export function setupMixer(p: Parts): vscode.Disposable[] {
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	p.automation = new Automation(context, output, { evaluate });
 	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p) });
-	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
+	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating', retain: false });
 	p.mixerPlace.onDidChangeVisible((visible) => {
 		followMeters(p);
 		if (visible) p.mixer.shown();
@@ -87,8 +87,8 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 
 export function registerMixer(p: Parts): vscode.Disposable[] {
 	return [
-		// The Mixer keeps its page too, so its strips stay unfolded behind the Terminal tab.
-		vscode.window.registerWebviewViewProvider('strdltn.mixer', p.mixerPlace, { webviewOptions: { retainContextWhenHidden: true } }),
+		// The page is not kept while hidden: it keeps its folds with vscode.setState, and the host sends the rest on `ready`.
+		vscode.window.registerWebviewViewProvider('strdltn.mixer', p.mixerPlace),
 		vscode.commands.registerCommand('strdltn.automation.record', () => p.automation.setArmed(!p.automation.armed)),
 		vscode.commands.registerCommand('strdltn.automation.reenable', () => {
 			const document = p.mixer.front();

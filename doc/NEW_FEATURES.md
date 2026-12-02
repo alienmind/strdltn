@@ -483,3 +483,39 @@ Shared drawings to make once and reuse: an envelope curve (adsr, lpenv, penv, wt
 signals, tremolo, pw), a transfer curve (compressor, shape), a beat or cycle strip (swing, every, struct, delay taps).
 A first batch, if the maintainer agrees: the envelope curve in `adsr`, `sine` for modulated values, `chord`, `scale`,
 `degradeBy`, `every`, `arp`, `begin` (sample), `compressor`, `shape`.
+
+## 15. Rack: the Notes picture, `orbit()` as a jack, a readable folded chain (asked by the maintainer on 2026-12-02)
+
+Planned, not built. To be done after the performance round.
+
+### Notes card shows nothing
+
+Seen on 2026-12-02 in the Rack of a part of `demo.strudel` with the song stopped: the Notes card is an empty black
+box. `src/devices/components/note.ts` is meant to draw the part's notes as small bars in the track color, so either
+the generator carries no notes for this part (a `note()` built from a variable or a signal, not a literal) or the
+canvas is drawn before it has a size. Find which first. The picture to aim for is the clip body of the Arrangement
+(`drawClipBody` in `src/arrangement/timeline.ts`): each note at its place in the cycle and its height in the
+part's range. Take that drawing out into `src/ui/` as one shared routine and use it in both, no second copy. Where
+the notes come only from the engine (no literal), read them as the clip editors do (`clipQuery`), for one cycle or
+the part's loop length.
+
+### `orbit()` as a jack between Racks
+
+An `orbit(n)` card shows a plug hole, as the strips of the Faders do. With several Racks in sight, a cable runs from
+the jack of one Rack to the Rack of the orbit it sends to, animated as in the Faders (the swing of the cable, the
+pulse while sound flows). Dragging a cable to another Rack writes the `orbit` of the part, as a cable does in the
+Faders (`duckEdits` and the orbit edits in `src/shared/chains.ts`): the code stays the only record. To do first:
+take the jack and the cable out of the Faders (`src/mixer/cables.ts` and the jack drawing in `src/mixer/main.ts`)
+into `src/ui/` so the Faders and the Devices view use the same pieces. The pulse follows the meter stream only while
+the view is in sight (the rule of the performance round).
+
+### Folded Rack: a readable chain
+
+Today a folded Rack is one line, the chain as code with a dot between calls (`src/devices/chainRow.ts`). Wanted:
+each call a small block of its own with more space between, in the part's color, its name on top as in the code
+(`.lpf(`), and its parameters as small knobs inside the brackets, each with its name, so the row still reads as
+functional notation: `s(...) . lpf( [cutoff] [q] ) . room( [size] )`. A click on a name unfolds that one device
+and keeps the rest of the chain folded, as the partial fold of the Rack does now. The knobs write the code as the
+Rack's knobs do (`src/devices/` knob pieces), no second knob. Open question: how wide a row may get before it
+wraps; the Devices panel is often 150-250 px high.
+

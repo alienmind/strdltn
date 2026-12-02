@@ -90,6 +90,8 @@ const builds = [
 		// ESM so that upstream `import(src)` (Hydra from a CDN) and `import.meta.url` keep working.
 		format: 'esm',
 		target: 'es2022',
+		// Experiment switches of the draw cost (src/webview/drawPerf.ts), from the environment of the build.
+		define: { __STRDLTN_PERF__: JSON.stringify(process.env.STRDLTN_PERF ?? '') },
 	},
 	{
 		...shared,

@@ -97,6 +97,9 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
 - **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1
   by the maintainer): drawn from upstream's query and parse tree, edits only where the text edit is exact, the leaf
   by context. Spike MN1 first.
+- **`orbit()` as a jack in the Rack** (`doc/NEW_FEATURES.md` section 15, set for 0.7.1 by the maintainer on 2026-12-02):
+  a plug hole with an animated cable to the Rack of the orbit it sends to; a drag writes `.orbit()`. The Faders' jack
+  and cable taken out into `src/ui/` first, one copy for both views.
 
 ## 0.8.0 - planned
 
@@ -115,8 +118,7 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
 ## Later - not scheduled
 
 - **Rack pictures and cables** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, not for 0.7.1): the Notes card
-  draws nothing (find why, then draw the notes as the Arrangement's clips do, one shared routine); `orbit()` as a
-  jack with an animated cable between Racks, from the Faders' jack and cable taken out into `src/ui/`; a folded Rack
+  draws nothing (find why, then draw the notes as the Arrangement's clips do, one shared routine); a folded Rack
   whose calls are spaced, colored blocks with their knobs inside; the `s` card as "Sound" with a select, layers and
   "Arrange" (on the mini-notation picture of 0.7.1).
 - **Ableton Push as a controller** ("Ableton Push" below).

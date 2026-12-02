@@ -14,6 +14,7 @@ import {
 	paramGroups,
 } from '../shared/deviceParams.ts';
 import { IdleBoxes } from './idleBoxes.ts';
+import { perf } from './perf.ts';
 import { RackStack } from './stack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
@@ -157,6 +158,7 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
 	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
 	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
+	else if (message.type === 'perf') for (const flag of message.flags) perf.add(flag);
 });
 
 // A hidden view stops the drawing; shown again, the open panels ask for frames again.
@@ -168,7 +170,7 @@ document.addEventListener('visibilitychange', () => {
 /** A panel's screen draws while it can be seen: open (not its knobs only, not a slice), not in a tab, the page shown, and not behind a maximized one. */
 function visible(panel: Panel): boolean {
 	const key = id(panel.device);
-	if (document.hidden) return false;
+	if (document.hidden || perf.has('no-firmware')) return false;
 	if (page.only) return page.only === key;
 	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded')) return false;
 	if (page.out.includes(key) || foldOf(panel.device.key) !== 'open') return false;

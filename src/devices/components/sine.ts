@@ -10,6 +10,7 @@ import { toNorm } from '../../shared/knobMath.ts';
 import { readSignal, signalAt, signalBounds, signalName } from '../../shared/rack/signal.ts';
 import type { RackParam } from '../../shared/rack/types.ts';
 import { svgEl } from '../../ui/dom.ts';
+import { perf } from '../perf.ts';
 import { type Knob, knobArc, knobPoint } from '../../ui/knob.ts';
 
 const CPS = 0.5;
@@ -51,7 +52,7 @@ export function signalKnob(knob: Knob, param: RackParam, playing: boolean): bool
 	// A knob is made before its card is in the page: it stops once it was in the page and left it.
 	let shown = false;
 	const made = performance.now();
-	if (playing)
+	if (playing && !perf.has('no-sine'))
 		run((cycle) => {
 			shown ||= knob.root.isConnected;
 			if (!knob.root.isConnected && (shown || performance.now() - made > 2000)) return false;

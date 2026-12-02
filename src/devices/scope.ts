@@ -2,6 +2,7 @@
 // (src/shared/scope.ts cuts it to 128 points); stopped, the line lies flat.
 import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { perf } from './perf.ts';
 
 export class ScopeView {
 	readonly root = el('div', 'scope-box');
@@ -22,6 +23,7 @@ export class ScopeView {
 	}
 
 	setWave(wave: number[]): void {
+		if (perf.has('no-scope')) return;
 		this.wave = wave;
 		if (wave.length) this.frames++;
 		this.draw();

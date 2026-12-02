@@ -8,6 +8,7 @@ import { FILTER_BANDS } from '../shared/rack/components/lpf.ts';
 import type { RackCard, RackChange, RackParam } from '../shared/rack/types.ts';
 import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { perf } from './perf.ts';
 
 /** The Q axis of the curve's nodes, bottom to top. */
 const Q_MAX = 24;
@@ -79,6 +80,7 @@ export class FilterCurve {
 	}
 
 	setBins(bins: number[]): void {
+		if (perf.has('no-curve')) return;
 		this.bins = bins;
 		this.frames++;
 		this.draw();

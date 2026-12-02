@@ -592,7 +592,7 @@ and the cost of querying 64 cycles of a long string on each edit. Run it in Node
 `strdltn-template/` and `strdltn-template/reference/` (the same corpus as `mini.test.ts`). Our own reader
 `src/shared/mini.ts` stays for the clip editors that write whole strings; the picture does not use it for drawing.
 
-## 16. A MIDI file dropped into the code (asked by the maintainer on 2026-12-02)
+## 16. MIDI and audio files dropped into a song (asked by the maintainer on 2026-12-02)
 
 Planned, not built, not scheduled.
 
@@ -627,3 +627,36 @@ Steps:
 Open questions: what to do with a piano track of hundreds of bars (a cap and a message, or `arrange()`); polyphony
 that overlaps across steps (split into two lines, or `legato`); whether the default sound is `sine` or the
 General MIDI program of the track mapped to a sound of the Browser.
+
+### An audio file
+
+A `.wav` (and `.mp3`, `.ogg`, `.flac`) dropped into a song makes a part that plays it as a clip:
+`$vox: s("vox").slow(4)`, the file once every 4 cycles at its own speed, 4 being its length in bars at the song's
+tempo, rounded up. The file is copied into the project's `samples/` folder (the name made safe and unique) and added
+to `samples/strudel.json`, so the sound has a name and the song still plays on strudel.cc once the folder is pushed,
+as `demo.strudel` does with its vocals. A file already inside `samples/` is used where it is.
+
+Open question: which form a clip takes. `.slow(n)` keeps the pitch and drifts from the bars when the tempo changes;
+`.loopAt(n)` follows the tempo and changes the pitch; `.fit()` and `.splice()` cut it into slices. A menu at the drop
+point, with `.slow` as the default, is the likely answer.
+
+### Where a file can be dropped
+
+| Target | MIDI file | Audio file |
+|---|---|---|
+| The code (Strudel editor) | One line per instrument at the drop point | One line playing the file |
+| The code (native text editor) | The same, through VS Code's `DocumentDropEditProvider` | The same |
+| The Arrangement, on a lane at a bar | The notes of the file as a clip of that part from that bar (`<~@k ...@n>`); on empty space below the lanes, new parts | The file as a clip of that part from that bar, or a new part on empty space |
+| The Session, on a cell | A clip of that part in that cell | A clip of that part in that cell |
+| A clip editor (piano roll, step grid) | The notes into the clip shown, from the bar under the pointer | Its sound replaces the clip's sound |
+
+Each is one undo step and writes only code (the golden rule). The Arrangement and the Session write through the clip
+edits they already have (`src/shared/clipEdit.ts`, `src/shared/clipLaunch.ts`); the converters (MIDI to
+mini-notation, audio to a clip) are shared by every target.
+
+A spike first (D1): whether a file dragged from VS Code's Explorer or from the OS reaches a webview at all. Measured
+on 2026-11-29: a drag from the Browser does not reach the Strudel editor's page with a real mouse (every webview is a
+renderer of its own), which is why the drop relay exists ("Drop relay" in `doc/ARCHITECTURE.md`). A drag from the
+Explorer carries a file, not a Browser item, so the relay does not know what was dragged. Ways to try: VS Code's
+webview drop with Shift held, the `DocumentDropEditProvider` for the native editor, and "Insert into song" in the
+Explorer's context menu as the way that always works.

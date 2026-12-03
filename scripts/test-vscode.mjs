@@ -15,7 +15,8 @@ import { join, resolve } from 'node:path';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 
 const root = resolve(import.meta.dirname, '..');
-execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--test'], { cwd: root, stdio: 'inherit' });
+// --no-build: the corpus run (scripts/test-corpus.mjs) builds once and starts several windows on the same dist/.
+if (!process.argv.includes('--no-build')) execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--test'], { cwd: root, stdio: 'inherit' });
 
 // Set VSCODE_EXE to test against a VS Code you already have. Otherwise the stable
 // build is downloaded once into .vscode-test/. We do not default to the installed one:
@@ -32,11 +33,17 @@ env.STRDLTN_TEST_OUT = out;
 // --smoke (pnpm test:smoke): the smoke suite of src/test/m0.ts, without the long parts as --quick.
 const smoke = process.argv.includes('--smoke');
 if (smoke) env.STRDLTN_TEST_SMOKE = '1';
+// --corpus (pnpm test:corpus): only the corpus step (src/test/m0/corpus.ts), over the songs of src/test/corpus/.
+const corpus = process.argv.includes('--corpus');
+if (corpus) {
+	env.STRDLTN_TEST_ONLY = 'corpus';
+	env.STRDLTN_TEST_CORPUS = '1';
+}
 const quick = smoke || process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
 if (quick) env.STRDLTN_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
 // They end up as .strdltn/tmp/shots/<name>.png, for a person or an agent to look at.
-const shots = join(root, '.strdltn', 'tmp', 'shots');
+const shots = process.env.STRDLTN_SHOTS_DIR ?? join(root, '.strdltn', 'tmp', 'shots');
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 const strdltnIgnore = join(root, '.strdltn', '.gitignore');
@@ -65,7 +72,7 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible'].includes(argument)),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--no-build'].includes(argument)),
 	// The test's own copy of the template, so a change to the template does not change what the test plays.
 	join(root, 'src', 'test', 'workspace'),
 ];
@@ -74,7 +81,8 @@ const args = [
 // doc/ARCHITECTURE.md). The extension shows a "Click to enable audio" overlay for that.
 // Nobody is there to click in a test, so we click the overlay through the Chrome
 // DevTools Protocol. `userGesture: true` makes the browser treat it as a real click.
-const DEBUG_PORT = 9339;
+// Several corpus windows run side by side, each on its own port.
+const DEBUG_PORT = Number(process.env.STRDLTN_TEST_PORT ?? 9339);
 args.unshift(`--remote-debugging-port=${DEBUG_PORT}`);
 // Silent unless --audible is given: Chromium's own switch. The engine runs as always (the meters, scopes and spectrum
 // get their frames), only the output of the window is silent, so the test records the same facts. It goes in front:
@@ -501,7 +509,7 @@ const listTargets = async () => (await fetch(`http://127.0.0.1:${DEBUG_PORT}/jso
 const child = spawn(executable, args, { env, stdio: 'inherit' });
 // A guard for a window that hangs: each step has its own limit (src/test/m0.ts), the full run with every example
 // played is well inside this.
-const timeout = setTimeout(() => child.kill(), 30 * 60 * 1000);
+const timeout = setTimeout(() => child.kill(), (corpus ? 6 * 60 : 30) * 60 * 1000);
 child.on('exit', (code) => {
 	running = false;
 	clearTimeout(timeout);

@@ -12,6 +12,12 @@ whether it holds for how other people write Strudel, including generative music 
   track found (stored or not), its source URL, author, licence, a style guess, its length and its techniques.
 - **How much.** 292 tracks or pages found on 2026-12-02. 107 stored, 185 listed but not stored (184 tracks and one
   forum thread of about 12 patterns). 291 tracks were read and tagged.
+- **Adapted and written tracks (2026-12-03, branch `exp/corpus-model`).** For each of the 184 tracks without a
+  licence and the forum thread, an adapted song of our own keeps its techniques with new melodies and rhythms
+  (`adapted-<slug>.strudel`, 188 files, `// @credits` the author), and 25 `tech-*.strudel` songs give each technique of
+  "Techniques found" at least 3 songs. With the 107 stored tracks the corpus has 320 songs. Listed in `INDEX.md`,
+  "Adapted and written for the corpus". The fetch-and-eval of MangoMindset is replaced by an inline helper library; 19
+  adapted songs keep the early-Strudel `.piano()` of their originals and are expected to fail.
 - **Licence rule.** A file is stored only with a licence that allows redistribution. Stored: MIT 36,
   CC BY-NC-SA 4.0 34, AGPL-3.0 24, CC0-1.0 7, Apache-2.0 4, CC BY-SA 4.0 2. Each file has a header with title, author,
   licence, source URL and date fetched; the code below it is unchanged. Tracks without a licence (eefano's 91 songs,
@@ -135,6 +141,78 @@ Counts are tracks out of the 291 read, by grep (see `INDEX.md` for the tags and 
 | Mouse or keyboard read by the song (`document.onmousemove`, key toggles) | 2 plus MangoMindset's key library | `club-pattern-thread` (yaxu's break slicer) |
 | APIs of early Strudel that 1.2.6 no longer has: `.tone()`, `Tone.*`, `.piano()`, `voicings('lefthand')`, `.out()` | 25 | `uptest-caverave-tone`, `up-barry-harris` |
 | Csound | 2 | `up-csound-demo`, `up-lounge-sponge` |
+
+## Techniques counted, corpus against template
+
+Counted on 2026-12-03 by `node scripts/corpus-techniques.mjs` over the 295 stored and adapted songs (`corpus`), the 25
+songs written for rare techniques (`fillers`, left out of the majority) and the 11 songs of the test workspace
+(`template`, the control group). A match on the code with comments taken out, not an evaluation: approximate, as the
+tags of `INDEX.md` (the plain-label row also catches object keys at the start of a line).
+
+Songs: corpus 295, fillers 25, template 11.
+
+| Question | Technique | Corpus | Fillers | Template |
+|---|---|---|---|---|
+| parts | no label: one expression, mostly a top-level stack(...) | 122 | 4 | 1 |
+| parts | anonymous `$:` parts | 130 | 10 | 0 |
+| parts | named `$name:` parts | 26 | 11 | 10 |
+| parts | plain JavaScript labels (`c:`, `drums:`) | 39 | 1 | 0 |
+| parts | muted `_$:` parts | 11 | 1 | 0 |
+| parts | solo `S$:` | 0 | 2 | 0 |
+| parts | `.p("name")` | 1 | 2 | 0 |
+| parts | const blocks `const X = stack(...)` | 21 | 4 | 0 |
+| clips | strdltn's form, object selector `"<A@4 B@8>".pickRestart({...}|NAME)` | 4 | 5 | 2 |
+| clips | array selector `"<0@8 1@4>".pickRestart([...])` | 55 | 2 | 0 |
+| clips | selector string as a const shared by parts (`song.pickRestart`) | 25 | 0 | 0 |
+| clips | selector slowed with `/N` | 20 | 0 | 0 |
+| clips | several clips at once in a selector `[0,1]@n` | 13 | 2 | 0 |
+| clips | own `register('pickRestart')` | 1 | 0 | 0 |
+| clips | mask string per part `.mask("<0!3 1>")` | 25 | 4 | 0 |
+| clips | phrases joined with `cat(...)` / `seq(...)` | 27 | 0 | 0 |
+| clips | generated notes (`irand`, `perlin`, `rand`, `chooseCycles`) | 67 | 4 | 4 |
+| sections | `arrange()` anywhere | 46 | 2 | 2 |
+| sections | `arrange()` with named constants as bar counts | 11 | 2 | 0 |
+| sections | `arrange()` nested in a const | 11 | 0 | 2 |
+| sections | mask strings per part as the form | 22 | 2 | 0 |
+| sections | `every`, `when`, `whenmod`, `chunk`, `iter`, `lastOf`, `firstOf` | 32 | 0 | 2 |
+| sections | no form: no arrange, no selector, no mask run | 163 | 11 | 9 |
+| effects | `all(x => ...)` on every part | 45 | 0 | 4 |
+| effects | effects after the `)` of a whole-song `stack(...)` | 76 | 2 | 0 |
+| effects | `.orbit()` / `.duck()` sends | 32 | 0 | 8 |
+| effects | layering with functions `jux`, `off`, `superimpose`, `layer`, `echoWith` | 71 | 0 | 3 |
+| effects | effects only per part (no `all`, nothing after a stack) | 138 | 22 | 7 |
+| mini | `@` inside `< >` | 125 | 7 | 2 |
+| mini | `/` slow in mini-notation | 114 | 2 | 0 |
+| mini | `|` random choice | 25 | 2 | 0 |
+| mini | `..` range | 2 | 2 | 0 |
+| mini | `{ }` polymeter | 3 | 0 | 0 |
+| mini | Euclid `(3,8)` | 26 | 1 | 4 |
+| sound | `.scale()` | 128 | 19 | 6 |
+| sound | `chord()` / `voicing()` / `.arp()` | 95 | 1 | 6 |
+| sound | signals on controls (`sine.range`, `perlin`, `saw.slow`) | 55 | 9 | 3 |
+| sound | `register(...)` of the song's own functions | 53 | 0 | 3 |
+| sound | `slider()` | 51 | 0 | 5 |
+| sound | `.midi()` | 4 | 0 | 2 |
+| samples | `samples(...)` | 48 | 0 | 2 |
+| samples | visuals `.pianoroll()` `.scope()` `.punchcard()` `.spiral()` | 77 | 0 | 8 |
+| samples | Hydra | 2 | 0 | 2 |
+| samples | early-Strudel APIs (`.piano()`, `.tone()`, `Tone.`) | 24 | 0 | 0 |
+| samples | Csound | 2 | 0 | 0 |
+
+Majority per question (corpus songs):
+
+- **How a part is named.** Anonymous `$:` parts (130) and no label with one top-level `stack(...)` (122) are about
+  even; named `$name:` parts, our form, are 26. So a part is a `$:` line or a stack member, named by a comment.
+- **How clips are written.** Most songs write no clips (generated notes, 67). Of the written forms the array selector
+  `"<0@8 1@4>".pickRestart([...])` leads (55), often from a selector string shared by parts (25) and slowed with
+  `/N` (20). An object of clips picked by a selector, near our form: 4. Phrases with `cat`/`seq`: 27.
+- **How sections are written.** Most songs have no form (163). Of the rest `arrange()` leads (46) over mask strings
+  per part (22).
+- **How effects are grouped.** Most songs keep effects per part (138). Of the shared forms, effects after the `)` of
+  a whole-song `stack(...)` lead (76) over `all(...)` (45).
+
+The template uses the minority form on every question: named parts (10 of 11), our object clips, `arrange` sections
+and `.orbit()` sends.
 
 ## What may break, read from the code
 

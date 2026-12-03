@@ -2465,6 +2465,51 @@ export to `arrange()`, a Stop All button, a launch quantization chooser (always 
 names and colors of their own, the copied clip as text on the system clipboard, and a run cut in two that goes on from
 the middle of its clip. These stay in `doc/NEW_FEATURES.md` section 9.
 
+### Parts and clips in other authors' forms
+
+Built on the branch `exp/corpus-model` from the corpus run (`doc/CORPUS.md`), by the maintainer's decisions there: our
+views read the code as other people write it and edit it only when the user acts, in the smallest span and in the
+author's form.
+
+- **Stack members are parts** (`src/shared/songParts.ts`). A labeled part is a part, and so is each member of a part's
+  top-level `stack(...)` (two members or more). A member is named by the comment on the line above it, or at the end of
+  its line when it starts the line, else as the Faders view names it. Its lane key is its chain's engine key and its
+  place: `/0` for the first member of a song without labels, `$#0/2` for the third member of the first `$:`.
+- **The engine samples members alone** (`src/webview/stackTags.ts`). Before each evaluation the page wraps the
+  evaluation scope's global `stack`, so each member's notes carry their place (`strdltnStack`, a list: a nested stack
+  adds its place first, the outer one last). Upstream's own functions (`layer`, `superimpose`) call their imported
+  `stack` and are not wrapped. The sampling queries the part once and counts each note for the part and for its member
+  (`countBar`). Expected cost: one more `withValue` per member and a copy of each note's value; not measured.
+- **Tracks and lanes per part** (`src/shared/partLanes.ts`). The Arrangement and the Session get one track and one
+  lane per part; the page's lane index is the part's index. The host (`src/extension/arrangement.ts`) maps a message's
+  lane back to its part: M and S of a member write `.hush()` (`memberToggleEdits`, as the Faders view); a launch of a
+  member alone is refused (the engine launches by label); a double click on a member's clip shows its code.
+- **Clips in other authors' forms** (`src/shared/runSelector.ts`, `src/shared/partRuns.ts`). A selector string is read
+  as runs in bars when it is one `< >` of plain steps with `@n` or `!n`, slowed with `/N` or sped up with `*N`: an array
+  selector `"<~@8 0@4 1@4>".pickRestart([...])`, a selector at the head of the part, a selector held in a `const` shared
+  by parts, stacked steps `[0,1]@12`, and masks of 0 and 1 runs `.mask("<0!3 1 0!12>")`. A step that is a sequence of
+  its own (`[~@3 1]`) is not a run, and the part has no form we edit. Our own form stays with `partClips.ts`.
+- **Edits in the author's form** (`src/shared/runGestures.ts`). Move, resize, delete, duplicate and draw rewrite only
+  the selector string: a run keeps `@` or `!` as written (`A!3` restarts the clip every bar, `A@3` plays it once over
+  three, so the style is part of what plays), a rest keeps `~` or `-`, `/N` stays, the spaces and line breaks between
+  steps stay. A selector shorter than the song is repeated to the song's length first, so the other bars play the same
+  (the maintainer's decision on M20 and M21). A selector shared by parts moves all of them. Copy, paste, add and rename
+  are refused for these forms. Each case has a test that the text outside the selector is unchanged.
+- **First cut of a part with no form.** A part that says nowhere when it plays (a plain string, code, a member) plays
+  for the whole song. Its first cut or insert appends `.mask("<1@4 0@4 1@24>")` to that part and nothing else. A plain
+  part is no longer turned into our object form.
+- **Endless songs.** A song without `arrange()`, `// @length` or selectors is shown as one section `Endless` of 32 bars
+  (`FALLBACK_BARS`, 8 before), the last quarter of the timeline fading out (CSS on `.arrangement.endless`). Its first cut
+  writes a mask of those 32 bars; the song then has a length from the selectors (`selectorBounds`, which now also reads
+  array selectors and masks; a selector sped up with `*N` gives no sections). Render to `.mid` of such a song is 32 bars
+  long now.
+- **The bus of a stack in the Faders view** (`stackBuses` in `songParts.ts`, `src/mixer/bus.ts`). The calls after a
+  part's `stack(...)` closing `)` are listed as chips titled "Bus" in the group's own strip, the box around the member
+  strips. They are shown, not edited there; the Rack of the part edits them.
+
+Not built: a Rack per stack member (the Rack reads a chain's spine; the cursor in a member selects the whole part), a
+clip editor on a member or on an array clip, copy and paste of array clips, `@` and `/` inside `< >` in `parseMini`.
+
 ## Clip editors
 
 The clip editor of a part is a large popup over the central viewport of the song's tab (24 px from each edge), one at a

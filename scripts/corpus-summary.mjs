@@ -25,9 +25,13 @@ function counted(list) {
 
 function groupTable(title, songs, before) {
 	const now = tally(songs);
-	const old = before && tally(before);
-	const lines = [`### ${title} (${songs.length} songs)`, '', `| Check | ${VERDICTS.join(' | ')} |${old ? ' Pass before | Pass after |' : ''}`, `|---|${VERDICTS.map(() => '---|').join('')}${old ? '---|---|' : ''}`];
-	for (const c of CHECKS) lines.push(`| ${c} | ${VERDICTS.map((v) => now[c][v]).join(' | ')} |${old ? ` ${old[c].P} | ${now[c].P} |` : ''}`);
+	// Before and after are compared on the songs both runs have.
+	const both = before && new Set(before.map((s) => s.slug).filter((slug) => songs.some((s) => s.slug === slug)));
+	const old = before && tally(before.filter((s) => both.has(s.slug)));
+	const same = before && tally(songs.filter((s) => both.has(s.slug)));
+	const head = old ? ` Pass before | Pass after (the ${both.size} songs of both runs) |` : '';
+	const lines = [`### ${title} (${songs.length} songs)`, '', `| Check | ${VERDICTS.join(' | ')} |${head}`, `|---|${VERDICTS.map(() => '---|').join('')}${old ? '---|---|' : ''}`];
+	for (const c of CHECKS) lines.push(`| ${c} | ${VERDICTS.map((v) => now[c][v]).join(' | ')} |${old ? ` ${old[c].P} | ${same[c].P} |` : ''}`);
 	return lines.join('\n');
 }
 

@@ -1,0 +1,150 @@
+// @title Stress loop (Sea of Souls, bars 25 and 50)
+// @by AlienMind & ElaDark (voices)
+// @license CC BY-NC-SA 4.0
+// @credits Switch Angel for acid and the trance gate
+// @details An 8 bar loop of the two moments of demo-vanilla.strudel where the sound breaks up first on a slow
+// machine, with every part and every visual on, for stress tests. Bars 1-4: the VERSE as it starts at bar 27,
+// with the trance gate on the pad that comes in at bar 24. Bars 5-8: the DROP at bar 51. The clap and the FM
+// part play in both halves, the trance gate too, so no part ever rests: this is heavier than any bar of the song.
+//
+// Tempo 133 bpm at 4/4: one cycle is one bar
+setCps(133/60/4)
+
+samples('github:alienmind/strdltn-template/d2fb81373ed250d5f71e1bedbfccebb59730dbd9/samples')
+
+const BEAT = 60 / 133
+
+register('acid', (amount, pat) => pat.s("sawtooth").lpenv(amount).lpd(.14).lpq(11))
+
+register('trancegate', (density, seed, length, x) => {
+  density = reify(density).add(.5)
+  return x.struct(rand.mul(density).round().seg(16).rib(seed, length)).clip(.7)
+})
+
+// The levels of the song
+const KICK_VOL=slider(0.31,0,1)
+const SNARE_VOL=slider(0.248,0,1)
+const HH_VOL=slider(0.161,0,1)
+const HHR_VOL=slider(0.099,0,1)
+const VOCALS_VOL=slider(0.557,0,1)
+const BASS_VOL=slider(0.178,0,1)
+const ACID_VOL=slider(0.293,0,1)
+const CLAP_VOL=slider(0.174,0,1)
+const PAD_VOL=slider(0.241,0,1)
+const RISER_VOL=slider(0.62,0,1)
+const FM_VOL=slider(0.6,0,1)
+
+const BASS_SQUELCH=slider(1,0,2)
+const BASS_CUTOFF_MUL=slider(1.208,.5,2)
+const ACID_DRIVE=slider(1.128,0,6)
+const HATS_OPEN=slider(1,.2,1.5)
+const VOCALS_ECHO=slider(1,0,1.5)
+const RISER_OPEN=slider(1,.5,2)
+const PAD_OPEN=slider(1,.5,2)
+const PAD_SPACE=slider(.8,0,1)
+
+// Each part: clip A for the 4 bars of the VERSE, clip B for the 4 bars of the DROP, and the curves hold the
+// value they have at those bars in the song.
+
+const VOCALS = {
+  Phrase: "<<sos-vocals:0 sos-vocals:1 sos-vocals:2 [sos-vocals:3 sos-vocals:4] sos-vocals:5 sos-vocals:6 sos-vocals:7 sos-vocals:8 sos-vocals:9 sos-vocals:10> ~>",
+  Final: "<sos-vocals:0 sos-vocals:1 sos-vocals:2 [sos-vocals:3 sos-vocals:4] sos-vocals:5 sos-vocals:6 sos-vocals:7 sos-vocals:8 sos-vocals:9 sos-vocals:10>",
+}
+// @color coral
+$vocals: s("<Phrase@4 Final@4>".pickRestart(VOCALS))
+  .juxBy(.5, x => x.late(1/32))
+  .delay(arrange([4, "0.3"], [4, "0.25"]).mul(VOCALS_ECHO)).delaytime(BEAT * .75).delayfeedback(.45)
+  .room(.3)
+  .orbit(6)
+  .gain(VOCALS_VOL)._pianoroll()._scope()
+
+// @color orange
+$kick: s("[bd]*4").bank("tr909")
+  .gain(KICK_VOL)
+.duck("2:3:4:5:7").duckattack(.2).duckdepth(.8)._scope()
+
+// @color amber
+$snare: s("~ sd ~ sd").bank("tr909").room(.2).gain(SNARE_VOL)
+
+// @color yellow
+$clap: s("~ cp ~ cp").bank("tr909").pan(.6).gain(CLAP_VOL)
+
+// @color lime
+$hh: s("hh*16").bank("tr909")
+  .velocity("[.4 .65 .5 1]*4")
+  .pan(sine.slow(2).range(.3, .7)).gain(HH_VOL)._scope()
+
+// @color green
+$hhr: s("hh!16").bank("yamaharm50").velocity("[1 .6 .8 .6]*4")
+  .lpf(arrange([8, "8000"]).mul(HATS_OPEN))
+  .jux(rev).gain(HHR_VOL)._scope()
+
+const BASS = {
+  Verse: "[-13 0 -13 1]*4",
+  Drop: "<[-13 0 1 13]*4 [-6 7 8 20]*4 [-8 5 6 18]*4 [-7 6 7 19]*4>",
+}
+// @color teal
+$bass: n("<Verse@4 Drop@4>".pickRestart(BASS)).scale("f2:phrygian")._pianoroll()
+  .acid(arrange([4, "2"], [4, "4"]).mul(BASS_SQUELCH))
+  .lpf(arrange([4, "250"], [4, "600"]).mul(BASS_CUTOFF_MUL))
+  .gain(BASS_VOL)
+  .orbit(2)._scope()
+
+// @color cyan
+$acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._pianoroll()
+  .rib(10,4)
+  .dist(ACID_DRIVE).distvol(.3)
+  .s("sawtooth").lpf(perlin.slow(4).range(150, 380))
+  .lpenv(arrange([4, "2"], [4, "3"]))
+  .lpq(perlin.slow(8).early(3).range(10, 15)).gain(ACID_VOL)
+  .orbit(3)._scope()
+
+// The riser rests at velocity 0 in these bars of the song; here it is heard, so its voices count.
+// @color sky
+$riser: s("pulse").seg(16).dec(.1).fm(time).fmh(time)
+  .hpf(arrange([4, "200"], [4, "200"]).mul(RISER_OPEN))
+  .lpf(20000).pan(sine.fast(2))
+  .delay(.4).delaytime(BEAT * .5).delayfeedback(.5).room(.5)
+  .orbit(4)
+  .velocity(.3)
+  .gain(RISER_VOL)._scope()
+
+const PAD = {
+  Main: "[0,2,4]",
+  Drop: "<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>",
+}
+// @color blue
+$pad: n("<Main@4 Drop@4>".pickRestart(PAD)).scale("f3:phrygian")
+  .s("supersaw").detune(.6).attack(.5).release(2)
+  .trancegate(1.5, 45, 1).attack(.01).release(.1)
+  .lpf(arrange([4, "2400"], [4, "1200"]).mul(PAD_OPEN))
+  .room(PAD_SPACE)
+  .orbit(5)
+  .gain(PAD_VOL)._scope()
+
+// @color indigo
+$fm: n("<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>").scale("f3:phrygian")
+  .s("sawtooth").gain(FM_VOL).velocity(FM_VOL)
+  .orbit(7)._scope()
+
+await initHydra({ feedStrudel: 1})
+src(s0)
+  .kaleid(H("<4 5 6>"))
+  .modulateScale(osc(2,-0.25,1))
+  .color(
+      H("<0.4 0 0>"),
+      H("<0 0.4 0>"),
+      H("<0 0 0.4>")
+  )
+  .layer(
+      src(s0).luma(0.5, 0.01)
+  )
+  .out()
+
+all(x=>x.fft(4).scope({pos:0,smear:.95}))
+
+// This work is licensed under a Creative Commons
+// Attribution-NonCommercial-ShareAlike 4.0 International License.
+//
+// To view a copy of this license, visit:
+// http://creativecommons.org/licenses/by-nc-sa/4.0/

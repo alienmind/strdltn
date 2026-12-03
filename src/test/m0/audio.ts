@@ -1,0 +1,75 @@
+// Step of the integration test: `strdltn: Measure audio` on the stress loop (src/test/stress/), with the Faders in
+// sight, for 8 bars. A functional check only: the report comes back with its fields filled. The numbers depend on the
+// machine and on what else runs on it, so no check judges them; they are recorded for a reader.
+import * as vscode from 'vscode';
+import type { AudioReport } from '../../shared/audioReport';
+import type { Ctx } from './context';
+
+const BARS = 8;
+
+export async function runAudio(t: Ctx): Promise<void> {
+	const { api, steps, folder, openSong } = t;
+	const results: Record<string, unknown> = {};
+	steps.audio = results;
+	const extension = vscode.extensions.getExtension('alienmind.strdltn');
+	if (!extension) throw new Error('the extension is not installed in the test window');
+	const song = vscode.Uri.joinPath(folder, 'zz-audio-stress.strudel');
+	await vscode.workspace.fs.writeFile(song, await vscode.workspace.fs.readFile(vscode.Uri.joinPath(extension.extensionUri, 'src', 'test', 'stress', 'stress-25-50.strudel')));
+	try {
+		await openSong(song, undefined, true);
+		await api.mixerShow([]);
+		const report = await vscode.commands.executeCommand<AudioReport | undefined>('strdltn.measureAudio', { bars: BARS });
+		record(results, report);
+		check(t, report);
+	} finally {
+		await vscode.commands.executeCommand('strdltn.stop');
+		await t.closeTabs(song);
+		await vscode.workspace.fs.delete(song).then(undefined, () => undefined);
+		results.reportFilesRemoved = await removeReports(folder);
+	}
+}
+
+function record(results: Record<string, unknown>, report: AudioReport | undefined): void {
+	if (!report) return;
+	const { page, summary, rows, window } = report.measurement;
+	results.host = report.host;
+	results.page = page;
+	results.window = window;
+	results.summary = summary;
+	results.rows = rows;
+	// Which numbers this Electron cannot give: a reader of the result sees it without reading the code.
+	results.nullFields = Object.entries(summary)
+		.filter(([, value]) => value === null)
+		.map(([key]) => key);
+}
+
+function check(t: Ctx, report: AudioReport | undefined): void {
+	const summary = report?.measurement.summary;
+	t.expectTrue('AUDIO', 'Measure audio returns a report', !!report);
+	t.expect('AUDIO', 'it measured the bars asked for', summary?.bars, BARS);
+	t.expect('AUDIO', 'it has a row per bar', report?.measurement.rows.length, BARS);
+	t.expect('AUDIO', 'the measurement ran to its last bar', report?.measurement.page.ended, 'done');
+	t.expectTrue('AUDIO', 'it counted the notes that started', (summary?.starts ?? 0) > 0);
+	t.expectTrue('AUDIO', 'it has the lead of the notes', typeof summary?.leadMs.p5 === 'number');
+	t.expect('AUDIO', 'the bars come from the scheduler', report?.measurement.page.barSource, 'scheduler');
+	t.expect('AUDIO', 'it watched the long tasks', report?.measurement.page.sources.longTasks, true);
+	t.expectTrue('AUDIO', 'the report names the Faders as in sight', report?.host?.views.includes('Faders') ?? false);
+	t.expectTrue('AUDIO', 'the report has the CPU and the Chromium version', (report?.host?.cpus ?? 0) > 0 && !!report?.host?.chrome);
+}
+
+/** The report files the command wrote, in the workspace's .strdltn/ folder or beside the song. */
+async function removeReports(folder: vscode.Uri): Promise<number> {
+	let removed = 0;
+	for (const dir of [vscode.Uri.joinPath(folder, '.strdltn'), folder]) {
+		const entries = await vscode.workspace.fs.readDirectory(dir).then(
+			(list) => list,
+			// No .strdltn/ folder: the report went beside the song.
+			() => [] as [string, vscode.FileType][],
+		);
+		for (const [name] of entries.filter(([name]) => /^strdltn-audio-.*\.json$/.test(name))) {
+			await vscode.workspace.fs.delete(vscode.Uri.joinPath(dir, name));
+			removed++;
+		}
+	}
+	return removed;
+}

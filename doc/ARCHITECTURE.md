@@ -2495,15 +2495,30 @@ author's form.
   steps stay. A selector shorter than the song is repeated to the song's length first, so the other bars play the same
   (the maintainer's decision on M20 and M21). A selector shared by parts moves all of them. Copy, paste, add and rename
   are refused for these forms. Each case has a test that the text outside the selector is unchanged.
-- **First cut of a part with no form.** A part that says nowhere when it plays (a plain string, code, a member) plays
-  for the whole song. Its first cut or insert appends `.mask("<1@4 0@4 1@24>")` to that part and nothing else. A plain
-  part is no longer turned into our object form. No lane is read-only any more: the Session's striped "code" cells of a part made by code
-  are gone, its cells launch like any other part's (check C14 of the integration test).
+- **First cut of a part with no form** (`src/shared/arrangeCut.ts`, `runGestures.ts`). A part that says nowhere when it
+  plays (a plain string, code, a stack member) plays for the whole song. Its first cut or insert is written as the
+  setting `strdltn.arrangementStyle` says. `arrange` (the default, the maintainer's choice of 2026-12-03, the form most
+  corpus songs with sections use): the part's expression moves into a `const` named after the part, declared on a line
+  of its own above the part's statement (above the comment lines over it, so `// @color` and a naming comment stay
+  with the part, and with the statement's indent and the file's line ending), and the part becomes
+  `arrange([4, bass], [4, silence], [24, bass])`. The name comes from the part's name (`$bass` gives `bass`, an
+  anonymous `$:` the comment above it, a stack member its comment or sound); a name the code already uses as a
+  variable, or one the song or the transpiler calls (`s`, `note`, `silence`, `arrange`...), gets `Part`, `Part2`... A
+  member's `const` goes above the whole statement of its stack. `mask`: `.mask("<1@4 0@4 1@24>")` at the end of the
+  part and nothing else. Later gestures on either form rewrite only the arrange's entries (with the author's separator
+  between them) or the mask string, and the unit tests check that nothing outside that span changes. An `arrange` of
+  bar counts and names (also one written by hand, such as `arrange([16, kick1], [16, drums1])`) is read as the part's
+  clips, keyed by the names. One that plays one name is the part's form, not the song's sections: `parseArrangement`
+  leaves it out and `selectorBounds` takes the song's length from it. `arrange` starts its pattern again in each entry,
+  as `pickRestart` does: after a cut, a pattern that changes from cycle to cycle (`<a b c>`) starts over in the next
+  entry; the mask keeps the song's own cycle. A plain part is no longer turned into our object form. No lane is
+  read-only any more: the Session's striped "code" cells of a part made by code are gone, its cells launch like any
+  other part's (check C14 of the integration test).
 - **Endless songs.** A song without `arrange()`, `// @length` or selectors is shown as one section `Endless` of 32 bars
   (`FALLBACK_BARS`, 8 before), the last quarter of the timeline fading out (CSS on `.arrangement.endless`). Its first cut
-  writes a mask of those 32 bars; the song then has a length from the selectors (`selectorBounds`, which now also reads
-  array selectors and masks; a selector sped up with `*N` gives no sections). Render to `.mid` of such a song is 32 bars
-  long now.
+  writes an arrange (or a mask) of those 32 bars; the song then has a length from it (`selectorBounds`, which also reads
+  array selectors, masks and a part's arrange; a selector sped up with `*N` gives no sections). Render to `.mid` of such
+  a song is 32 bars long now.
 - **The bus of a stack in the Faders view** (`stackBuses` in `songParts.ts`, `src/mixer/bus.ts`). The calls after a
   part's `stack(...)` closing `)` are listed as chips titled "Bus" in the group's own strip, the box around the member
   strips. They are shown, not edited there; the Rack of the part edits them.

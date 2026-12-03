@@ -88,11 +88,12 @@ For M20 and M21 (converting a plain part to clips, and a gesture on a selector s
 what plays) the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the
 same, then edit.
 
-- **Bug: the template's sample pack does not load in upstream Strudel.** `samples('github:alienmind/strdltn-template/<sha>/samples')`
-  plays in strdltn but 404s in upstream Strudel 1.3.0: upstream takes the base from the URL without its last slash
-  (`new URL('.', url).href.replace(/\/$/, '')` in superdough) and asks for `.../samplessos-vocals/00-silence.mp3`.
-  `samples/strudel.json` has no `_base`. Fix in the template (a `_base`, or paths that start with `/`) and make our
-  pack loader resolve exactly as upstream does, so a song that plays here plays on strudel.cc (golden rule).
+- **Bug: the template's sample pack does not load in upstream Strudel.**
+  `samples('github:alienmind/strdltn-template/<sha>/samples')` plays in strdltn but 404s in upstream Strudel 1.3.0:
+  upstream takes the base from the URL without its last slash (`new URL('.', url).href.replace(//$/, '')` in
+  superdough) and asks for `.../samplessos-vocals/00-silence.mp3`. `samples/strudel.json` has no `_base`. Fix in
+  the template (a `_base`, or paths that start with `/`) and make our pack loader resolve exactly as upstream does,
+  so a song that plays here plays on strudel.cc (golden rule).
 
 Found by the maintainer on 2026-12-03 in the tour and the tutorial:
 

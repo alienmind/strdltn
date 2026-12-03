@@ -3313,6 +3313,15 @@ highlight on one animation frame loop. It replaces `Pattern.prototype.draw` with
 evaluation the painters the new code draws again replace the old ones; those it no longer draws end only when the
 evaluation went well, so a typo while the song plays keeps the visuals. On Stop every painter ends.
 
+The loop draws at most `strdltn.visuals.frameRate` frames a second (60, 30 or 15; default 60; `frameDue` in
+`src/shared/drawFrame.ts`), sent to the page with the editor settings; Hydra gets the same cap through the global
+`fps` that hydra-synth reads on every tick. Painters and the highlight do not query the pattern on every frame: an
+`AheadQuery` fetches a quarter cycle of onset haps at a time and hands them out as the frames reach them, so a painter
+asks the pattern about 8 times a second instead of 60 (the Drawer's frame is written again in
+`src/webview/drawerFrame.ts` for that, as its closure cannot be reached). The full-page Strudel canvas (`#test-canvas`,
+where `all(...)` painters draw and which Hydra's `feedStrudel` reads) is made at pixel ratio 1 before upstream makes
+it at the display's; the inline widgets keep theirs at full resolution.
+
 `Visuals` (`src/webview/visuals.ts`) decides with `visualsGate` (`src/shared/visualsGate.ts`): nothing draws while
 the Arrangement or the Session covers the code (`Viewport.onMode`), and Hydra rests while the song is stopped.
 Hydra's render loop cannot be reached from outside (hydra-synth keeps its own `requestAnimationFrame` and no loop

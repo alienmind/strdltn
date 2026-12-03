@@ -146,7 +146,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
-			applyEditorSettings(message.settings, mirror, log);
+			applyEditorSettings(message.settings, mirror, log, visuals);
 			break;
 		case 'cachedFiles':
 			fileQuestions.get(message.id)?.(message.base);
@@ -313,7 +313,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	reportEnvironment();
-	applyEditorSettings(settings, mirror, log);
+	applyEditorSettings(settings, mirror, log, visuals);
 
 	initFirmware({
 		log,
@@ -419,7 +419,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		},
 	});
 
-	visuals.install(mirror.drawer);
+	visuals.install(mirror);
 
 	// Send every local change to the document. appendConfig because StrudelMirror
 	// builds the editor state itself and takes no extra extensions.

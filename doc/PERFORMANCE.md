@@ -140,7 +140,7 @@ note lateness at the audio output and underruns, against upstream in the same Ch
 8 bar loop `src/test/stress/stress-25-50.strudel`.
 
 The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" buttons per view and a cap on open Racks
-(see "Ideas of the maintainer"); the shared engine (S5) is back to 0.8.0. From `w0` to `w5`: the song tab
+(see "Ideas of the maintainer"); the shared engine (S5) left the round (now planned for 0.9.0, `doc/TODO.md`). From `w0` to `w5`: the song tab
 187 -> 105, everything shown 251 -> 159, typing while playing 269 -> 165, stopped 68 -> 3, the vanilla demo 196 ->
 101 (strudel.cc: 128), and no dropped slot with 8 busy cores (w0: 19-113 a window).
 
@@ -171,6 +171,50 @@ What one functional run showed (dev PC, test window, 8 bars just after the first
 loading, so not a result): no late starts at all, 9 notes skipped by superdough and 19 slots dropped in 5 glitch bars,
 lead 5th percentile 127 ms. This matches superdough 1.3.0, which drops a note whose time has passed rather than start
 it late: on our engine a stutter shows as `skipped` and `slots`, and a shrinking lead is the warning before it.
+
+## Shared engine
+
+The prototype of `DAW-6` (branch `exp/shared-engine` at `c3cb44f`, not merged, `strdltn.experimental.sharedEngine`,
+"Engine" in ARCHITECTURE.md), measured on 2026-12-03 with the wave set (`main` and the stutter set, 3 runs each,
+unmuted and muted at the Windows mixer, dev PC), the setting off and on, one after the other on a machine left alone.
+`eng-off` is the branch with the setting off; `eng-on` the setting on with the hidden stage drawing its visuals;
+`eng-on2` with the stage's visuals paused while a Strudel editor draws the song. VS Code 1.149. A difference under 10%
+is noise; the machine was 165-471% busy in these sets.
+
+Measured with the engine priority S1 on, as `w5` was. S1 is off by default since the listening round, so these numbers
+need measuring again before they are compared with a build of today.
+
+| Scenario | w5 | eng-off | eng-on | eng-on2 |
+|---|---|---|---|---|
+| Song tab | 105 (103-107) | 102 (100-102) | 142 (141-148) | 148 (144-150) |
+| Faders shown | 134 (125-137) | 139 (132-149) | 157 (153-193) | 159 (156-159) |
+| Rack, 1 part | 105 (102-111) | 109 (107-111) | 119 (112-123) | 123 (118-164) |
+| Arrangement | 75 (74-81) | 78 (74-82) | 91 (89-134) | 103 (92-105) |
+| Session | 94 (89-104) | 104 (92-104) | 116 (108-140) | 117 (111-117) |
+| Stage (native editor) | 95 (92-101) | 96 (90-99) | 103 (103-104) | 98 (95-102) |
+| Everything shown | 159 (148-172) | 158 (145-163) | 201 (169-216) | 171 (168-179) |
+| Views opened, then hidden | 101 (98-102) | 103 (102-110) | 117 (114-119) | 109 (107-120) |
+| Stopped after a play | 3 | 3 (2-3) | 3 (3-4) | 2 (2-3) |
+| Typing, stopped | 14 (14-16) | 16 (15-16) | 17 (14-18) | 16 (16-20) |
+| Typing, playing | 165 (155-169) | 172 (152-174) | 231 (223-237) | 225 (220-231) |
+| Memory MB, song tab / everything | 1809 / 2207 | 1787 / 2202 | 2035 / 2302 | 2042 / 2277 |
+| Dropped slots, no load, 3 windows (the page that plays) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 7, 0, 0; 9 underruns in the first |
+| Dropped slots, 8 busy cores, 3 windows | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+
+Per page, `eng-off` against `eng-on2`, song tab: the Strudel editor that plays and draws 72; with the shared engine the
+mirror that draws 28 and the hidden stage that plays 89. With the Faders, everything shown or the views hidden the stage
+reads 52-55; with the song tab alone and while typing 89-98. Why the hidden stage costs 35 points more in those two
+layouts is not known (not profiled).
+
+- The setting off changes nothing: `eng-off` is `w5` within the noise.
+- The shared engine costs CPU, it does not save it: +46 points with the song tab alone, +53 while typing, +12-20
+  elsewhere, and about 250 MB more (two engine pages instead of one). The song is evaluated twice and plays in a second
+  renderer.
+- It did not lower the dropped slots, because with S1 on the song tab already dropped none with 8 busy cores. With S1
+  off this may differ: not measured.
+- So the shared engine is for the music not stopping on a switch and one click per window, and its cost has to come
+  down before it is on by default: find the extra cost of the hidden stage, and let the mirror skip what only an
+  engine needs.
 
 ## Baseline of 0.7.0
 
@@ -305,8 +349,9 @@ Under a load made on purpose (8 busy cores, the song tab playing, typing), two w
 - The AudioWorklet thread runs at Chromium's "semi-realtime" priority, one step above normal, not real-time.
 - A hidden engine page whose output is silent is throttled to one tick a second and the priority class Idle
   (measured with a silent song). The demo's 4 silent bars did not trigger it; its reverb tails keep the page
-  audible. Expected, not measured: a song with a long true silence in a hidden stage loses notes after it.
-  The shared engine of 0.8.0 must solve this, because its page is always hidden.
+  audible. Measured on `exp/shared-engine`: a song with 15 s of true silence in a hidden stage was throttled (10-20
+  scheduler ticks in 30 s, 93-205 slots dropped). S4 below is the cure; any shared engine needs it, because its page
+  is always hidden.
 - VS Code's `argv.json` cannot pass Chromium switches that turn throttling off (read in the source of 1.148).
 - Audio CPU of the hidden stage at the final drop: AudioWorklet thread 26-39, main thread 13-17, reverb
   threads 7-8. The OBERVAVE firmware is 0.4-0.5 of that, the meters 2-3 at most.
@@ -327,11 +372,13 @@ is removed.
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|
 | S2 | Less drawing on the engine's main thread: C1, C4, C5 below | Main thread 77-91% busy -> room for the scheduler | - | CPU measured; dropped slots with these changes not measured |
-| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage | S | Not built. Needed for the shared engine |
-| S5 | The shared engine of 0.8.0 (`DAW-6`): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Upper bound measured with the hidden stage |
+| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage: a hidden stage with 15 s of silence dropped 93 and 205 slots in 30 s without it, 0 with it (one stall in a first window, see "Engine" in ARCHITECTURE.md) | S | A 10 Hz tone at -66 dBFS while playing; built on `exp/shared-engine` only, not merged |
+| S5 | The shared engine (`DAW-6`, 0.9.0): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Prototype on `exp/shared-engine`. Measured with S1 on ("Shared engine" above): no fewer drops, and +12-53 points |
 
-A scheduler in a Worker or driven from the AudioWorklet does not help against a busy main thread: Web Audio
-nodes can only be created on the main thread, so the notes wait for it anyway (assessed, not built). Meters
+A scheduler in a Worker does not help against a busy main thread: Web Audio nodes can only be created on the main
+thread, so the notes wait for it anyway. Measured in spike E4: a worker clock's messages arrived as late as a
+main-thread timer (p95 22 against 25 ms). A scheduler driven from the AudioWorklet needs an engine in the worklet
+(0.9.0, "Engine replacement" in `doc/NEW_FEATURES.md`). Meters
 off: 2-3 points of render capacity, not worth it.
 
 ### For CPU

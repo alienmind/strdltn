@@ -1,6 +1,7 @@
 // Steps of the integration test: every template file plays, and Hydra.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
+import { gesture, look } from './gesture';
 
 /** Every snippet and example plays; the Devices view while OBERVAVE plays; Hydra. */
 export async function runFiles(t: Ctx): Promise<void> {
@@ -35,12 +36,14 @@ export async function runFiles(t: Ctx): Promise<void> {
 			// A firmware screen gets frames only in the view's sight: the Rack of the part that plays it is shown.
 			const firmwarePart = /^(\$\w+):[^$]*?vibefm1/m.exec(lf(await (await vscode.workspace.openTextDocument(file)).getText()))?.[1];
 			if (firmwarePart) await rackShow(file, firmwarePart);
+			const scrolled = await scrollToScreen(t);
 			const framesAt = api.devices().frames;
 			await until(() => api.devices().frames > framesAt + 30, 15000);
 			const now = api.devices();
 			steps.devices = {
 				list: now.devices.map((d) => `${d.key} params=${d.params.length}`),
 				frames: now.frames - framesAt,
+				scrolled,
 				panels: now.state?.panels,
 			};
 			await shot('devices');
@@ -98,4 +101,27 @@ export async function runFiles(t: Ctx): Promise<void> {
 	await shot('hydra');
 	await vscode.commands.executeCommand('strdltn.stop');
 	}
+}
+
+const RACK = '.panel.rack:has(.panel:not(.rack))';
+
+/**
+ * The firmware slot may sit past the right edge of its Rack in a short panel, where its screen gets no frames: the Rack
+ * is scrolled right, as a hand would, until the screen is inside it. The wheel goes over a section title, which turns
+ * no knob. Resolves to an error, or true.
+ */
+async function scrollToScreen(t: Ctx): Promise<string | true> {
+	const inside = async () => {
+		const body = (await look(t, `${RACK} .rack-body`)).read?.elements[0]?.rect;
+		const screen = (await look(t, `${RACK} .screen canvas`)).read?.elements[0]?.rect;
+		if (!body || !screen) return 'no firmware screen in a Rack';
+		return screen.x >= body.x && screen.x + screen.w <= body.x + body.w;
+	};
+	for (let step = 0; step < 30; step++) {
+		const now = await inside();
+		if (now !== false) return now;
+		const moved = await gesture(t, `${RACK} .rack-label`, [{ wheel: 0, dx: 120 }]);
+		if (moved.error) return moved.error;
+	}
+	return 'the screen did not come inside the Rack';
 }

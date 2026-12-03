@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { sharedEngineOn } from './sharedEngine';
 
 /** What a Session needs of the place its page lives: an editor tab, or the Visuals view of the panel. */
 export interface SessionSurface {
@@ -7,6 +8,8 @@ export interface SessionSurface {
 	readonly active: boolean;
 	readonly visible: boolean;
 	readonly viewColumn?: vscode.ViewColumn;
+	/** The surface holds a page that played another song and can load this one (the shared engine). */
+	readonly loadedPage?: boolean;
 	readonly onDidChangeViewState: vscode.Event<unknown>;
 	readonly onDidDispose: vscode.Event<void>;
 	reveal(viewColumn?: vscode.ViewColumn, preserveFocus?: boolean): void;
@@ -26,10 +29,14 @@ export class VisualsView implements vscode.WebviewViewProvider {
 	private view?: vscode.WebviewView;
 	private waiting: ((view: vscode.WebviewView) => void)[] = [];
 	private current?: VisualsSurface;
+	/** The view holds a stage page that a new song may take over: only with the shared engine. */
+	private hasPage = false;
 
 	resolveWebviewView(view: vscode.WebviewView): void {
 		this.view = view;
+		this.hasPage = false;
 		view.onDidDispose(() => {
+			this.hasPage = false;
 			if (this.view === view) this.view = undefined;
 			this.current?.release();
 		});
@@ -47,9 +54,10 @@ export class VisualsView implements vscode.WebviewViewProvider {
 			view = await resolved;
 		}
 		view.show(true);
-		const surface = new VisualsSurface(view, () => {
+		const surface = new VisualsSurface(view, this.hasPage && sharedEngineOn(), () => {
 			if (this.current === surface) this.current = undefined;
 		});
+		this.hasPage = true;
 		this.current = surface;
 		return surface;
 	}
@@ -64,7 +72,11 @@ class VisualsSurface implements SessionSurface {
 	private readonly view: vscode.WebviewView;
 	private readonly onRelease: () => void;
 
-	constructor(view: vscode.WebviewView, onRelease: () => void) {
+	constructor(
+		view: vscode.WebviewView,
+		readonly loadedPage: boolean,
+		onRelease: () => void,
+	) {
 		this.view = view;
 		this.onRelease = onRelease;
 		this.onDidChangeViewState = view.onDidChangeVisibility;

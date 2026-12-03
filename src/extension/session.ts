@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
-import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
+import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorAction, type EngineState, type FromWebview, type Mode, type PageRole, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
 import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
 import type { PackCache } from './packs';
 import type { FirmwareCache } from './firmware';
 import { PageResources } from './pageResources';
+import { evalProblem } from './evalProblem';
 import { sharedEngineOn } from './sharedEngine';
 import { editorSettings } from './editorSettings';
 import { isMidiMessage, type MidiBridge } from './midi';
@@ -166,7 +167,10 @@ export class Session {
 		this.sync = new SyncHost(lf(document.getText()));
 		this.writes = new DocumentWrites(this.sync.text);
 		const workspaceFolders = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri);
-		panel.webview.options = {
+		// A stage page that played another song loads this one: no new page, so no new click. Its resource roots hold
+		// the workspace folders already.
+		const reuse = !!panel.loadedPage && !!vscode.workspace.getWorkspaceFolder(document.uri);
+		if (!reuse) panel.webview.options = {
 			enableScripts: true,
 			localResourceRoots: [
 				vscode.Uri.joinPath(context.extensionUri, 'dist'),
@@ -175,7 +179,8 @@ export class Session {
 				...workspaceFolders,
 			],
 		};
-		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
+		if (reuse) setTimeout(() => void this.pageReady(), 0);
+		else panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
 		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
@@ -625,23 +630,8 @@ export class Session {
 	 */
 	private showError(error?: { message: string; from?: number; to?: number }): void {
 		this.error = error?.message;
-		if (!error) {
-			this.host.diagnostics.delete(this.document.uri);
-		} else {
-			const placed = error.from !== undefined && error.to !== undefined && error.to <= this.document.getText().length;
-			const range = placed
-				? (() => {
-						// The offsets are in the webview's text with `\n` line endings. Line and column fit the document whatever its line endings.
-						const text = lf(this.document.getText());
-						const from = lineColumn(text, error.from!);
-						const to = lineColumn(text, error.to!);
-						return new vscode.Range(from.line, from.character, to.line, to.character);
-					})()
-				: this.document.lineAt(0).range;
-			const diagnostic = new vscode.Diagnostic(range, error.message, vscode.DiagnosticSeverity.Error);
-			diagnostic.source = 'strdltn';
-			this.host.diagnostics.set(this.document.uri, [diagnostic]);
-		}
+		if (error) this.host.diagnostics.set(this.document.uri, [evalProblem(this.document, error)]);
+		else this.host.diagnostics.delete(this.document.uri);
 		this.host.onState(this);
 	}
 

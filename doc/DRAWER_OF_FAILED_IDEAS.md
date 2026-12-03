@@ -440,14 +440,6 @@ at the end of the part) and an `arrange`, but no corpus song writes it. Dropped:
 arrange over a `const` of the part (the default) or a mask string (setting `strdltn.arrangementStyle`); see "Parts and
 clips in other authors' forms" in `doc/ARCHITECTURE.md`.
 
-## A 25 ms scheduler tick
-
-Built in 0.7.0 betas (S3): our own `setInterval` passed to the scheduler, waking it every 25 ms instead of upstream's
-100 ms, so a stall of about 175 ms passes before a slot is lost. Measured on 2026-12-03: no fewer dropped slots under
-load, each note 35-60 ms earlier in the queue. Dropped the same day: four times the wake-ups on the engine's main
-thread for no measured gain, while upstream on its 100 ms played the demo clean on a slower test PC where our betas
-stuttered by ear.
-
 ## Evaluating the song in a Web Worker for the shared engine
 
 Tried (spike E4, 2026-12-03, branch `exp/shared-engine`). Upstream's core evaluates `demo.strudel` without a DOM once
@@ -493,3 +485,11 @@ Asked on 2026-12-03, not built: compile the foreign function interface to WebAss
 page itself. WebAssembly in a page has no system calls and cannot call a Windows DLL, and the renderer runs in
 Chromium's sandbox with a token that may not change thread priorities anyway. A thread priority can only be set from
 outside the renderer.
+
+## Raising the engine's whole process (S1)
+
+Built in the 0.7.0 betas as `strdltn.engine.highPriority`: the renderer process of a playing engine at High, found by
+its CPU time while the page spun a Worker (PowerShell's process list on Windows). Removed on 2026-12-03: on 4 cores it
+took the underruns of the demo from 603 to 382 only, it found the page late (about bar 38), and its search started
+PowerShell while the song played. The audio thread and the main thread raised by name do what it was for (603 to 0),
+and the setting now switches that on (`doc/ARCHITECTURE.md` "Audio thread of the engine").

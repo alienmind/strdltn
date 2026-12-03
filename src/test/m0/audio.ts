@@ -3,11 +3,25 @@
 // machine and on what else runs on it, so no check judges them; they are recorded for a reader.
 import * as vscode from 'vscode';
 import type { AudioReport } from '../../shared/audioReport';
-import type { Ctx } from './context';
+import { type Ctx, sleep } from './context';
 
 const BARS = Number(process.env.STRDLTN_AUDIO_BARS ?? 8);
 const GAUGE_SONG = process.env.STRDLTN_AUDIO_SONG;
 const FADERS = process.env.STRDLTN_AUDIO_FADERS !== '0';
+/** Every view opened once, then out of sight: what a session leaves behind, for a memory reading. */
+const VIEWS_HIDDEN = process.env.STRDLTN_AUDIO_VIEWS === 'hidden';
+
+async function openViewsThenHide(t: Ctx): Promise<void> {
+	await t.api.browserShow({});
+	await vscode.commands.executeCommand('strdltn.openSynthsGallery');
+	await t.api.mixerShow([]);
+	await vscode.commands.executeCommand('strdltn.devices.focus');
+	// The views draw their first page after their ready message; nothing reports that all of them have.
+	await sleep(4000);
+	await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+	await vscode.commands.executeCommand('workbench.action.closePanel');
+	await vscode.commands.executeCommand('workbench.view.explorer');
+}
 
 export async function runAudio(t: Ctx): Promise<void> {
 	const { api, steps, folder, openSong } = t;
@@ -20,10 +34,17 @@ export async function runAudio(t: Ctx): Promise<void> {
 	const settings = JSON.parse(process.env.STRDLTN_AUDIO_SETTINGS ?? '{}') as Record<string, unknown>;
 	for (const [key, value] of Object.entries(settings)) await vscode.workspace.getConfiguration('strdltn').update(key, value, vscode.ConfigurationTarget.Global);
 	try {
+		if (VIEWS_HIDDEN) await openViewsThenHide(t);
 		await openSong(song, undefined, true);
 		if (FADERS) await api.mixerShow([]);
+		// A song that starts brings the Faders to the front: without them, the panel is closed again after Play.
+		else await vscode.commands.executeCommand('workbench.action.closePanel');
 		const report = await vscode.commands.executeCommand<AudioReport | undefined>('strdltn.measureAudio', { bars: BARS });
 		record(results, report);
+		// The extension host's own memory at the end of the measurement: the part of the extension host that is ours.
+		const usage = process.memoryUsage();
+		results.audioThreads = api.audioThreads();
+		results.extensionHostMB = Object.fromEntries(Object.entries(usage).map(([key, bytes]) => [key, Math.round(bytes / 1048576)]));
 		check(t, report);
 	} finally {
 		await vscode.commands.executeCommand('strdltn.stop');

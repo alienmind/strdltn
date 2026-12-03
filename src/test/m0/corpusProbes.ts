@@ -123,7 +123,7 @@ export async function roundTrip(t: Ctx, uri: vscode.Uri, gesture: Gesture): Prom
 
 /** CPU of the engine's renderer over 4 s, percent of one core; undefined when the renderer is not known. */
 export async function engineCpu(t: Ctx): Promise<number | undefined> {
-	const pid = t.api.enginePriority()[0]?.pid;
+	const pid = t.api.audioThreads().find((thread) => thread.kind === 'audio')?.pid;
 	if (!pid || process.platform !== 'win32') return undefined;
 	const read = () => Number(execFileSync('powershell', ['-NoProfile', '-Command', `[math]::Round((Get-Process -Id ${pid}).TotalProcessorTime.TotalMilliseconds)`], { encoding: 'utf8' }).trim());
 	try {

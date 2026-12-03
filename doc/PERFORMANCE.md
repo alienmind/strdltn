@@ -180,6 +180,33 @@ What it says:
   version (one row up) needed 3-5 s to start, and a locked-down machine may block it; it was not shipped.
 - Not measured yet: the slower PC with the helper, macOS and Linux.
 
+### The dropped changes measured again with the helper
+
+Asked on 2026-12-03: with the cause found, do the changes dropped in the listening round help after all? Every CPU
+wave (C1-C10) had stayed in; only S1 and S3 were taken out, and the memory changes M1 and M2 were never built. Same
+song and harness as above, the helper on, 64 bars a run, private bytes of every process sampled every 5 s.
+
+| Variant | Runs | Underruns | Dropped slots | Memory, total |
+|---|---|---|---|---|
+| Helper, 2 cores | 4 | 0, 1, 10, 0 | 20, 5, 11, 14 | 2040-2075 MB |
+| Helper and S3, 2 cores | 4 | 0, 0, 0, 0 | 3, 12, 7, 12 | 2066-2093 MB |
+| Helper, 8 cores, Faders shown | 2 | 0, 1 | 0, 0 | 2063-2088 MB, 4 renderers |
+| Every view opened, then hidden, 8 cores | 2 | 1, 1 | 0, 0 | 1928, 1948 MB, 3 renderers |
+| The same with the Faders, Browser and Gallery not kept while hidden (M1, M2) | 2 | 0, 0 | 0, 0 | 1915, 1903 MB, 2 renderers |
+
+- S3 is back: no underrun in 4 runs and fewer dropped slots, at no CPU we could see (the 2 cores are full either way).
+  The gain is small against the spread.
+- S1 is gone: the setting `strdltn.engine.highPriority` now switches the helper (drawer, "Raising the engine's whole
+  process").
+- M1 and M2 save about 30-50 MB, inside the spread of the total, and lose the state of a view each time it hides. Not
+  built.
+- Where the memory is, playing, 8 cores, Faders shown: the song page 463 MB, of which 31 MB is JavaScript heap, the rest
+  Chromium (strudel.cc's tab is about the same size in Chrome); the GPU process 420; the workbench 269; the extension
+  host 206, of which 54 MB heap; VS Code's other Node services 383; the Faders and Browser pages about 70 each; the rest
+  180. The samples of the demo decode to under 1 MB. What is ours above VS Code and Strudel is about 150 MB of views and
+  some of the extension host. Getting under 1 GB still means leaving VS Code ("Our own build of Code-OSS" in
+  `doc/TODO.md`).
+
 The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" buttons per view and a cap on open Racks
 (see "Ideas of the maintainer"); the shared engine (S5) left the round (now planned for 0.9.0, `doc/TODO.md`). From `w0` to `w5`: the song tab
 187 -> 105, everything shown 251 -> 159, typing while playing 269 -> 165, stopped 68 -> 3, the vanilla demo 196 ->
@@ -407,8 +434,9 @@ more. "Measured" means the experiment branch was measured against a base run of 
 
 ### For stutters
 
-Built: S1 and S3 (wave 2, see "Built, measured in combination"). After the listening round S1 is off by default and S3
-is removed.
+Built: S1 and S3 (wave 2, see "Built, measured in combination"). After the listening round S1 was turned off and S3
+removed; with the audio helper S3 is back and S1 is replaced by the helper ("The dropped changes measured again with
+the helper").
 
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|
@@ -453,8 +481,8 @@ Dropped, with the reason:
 
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|
-| M1 | Faders page not kept while hidden (`perf/gate-streams`, step 4) | About 40 MB, no CPU change, no delay seen on show (112-120 ms both ways) | S | Measured. Loses scroll position, an open LFO drawer, the knob-learn mark |
-| M2 | The same for the Browser and the Gallery | About 50 MB each. Costs 1 MB of items posted on every show | S | Assessed |
+| M1 | Faders page not kept while hidden (`perf/gate-streams`, step 4) | About 40 MB, no CPU change, no delay seen on show (112-120 ms both ways) | S | Measured. Loses scroll position, an open LFO drawer, the knob-learn mark. Not built: with M2, 30-50 MB in all, inside the noise (2026-12-03) |
+| M2 | The same for the Browser and the Gallery | About 50 MB each. Costs 1 MB of items posted on every show | S | Measured with M1, see M1 |
 | M3 | Rack in sight (C6) | 440 MB with all parts selected | - | With C6 |
 | M4 | One panel that mounts one view at a time | 50-120 MB, no CPU | L | Not worth it, see "Ideas of the maintainer" |
 

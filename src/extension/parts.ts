@@ -15,7 +15,6 @@ import type { ClipSlot } from './clipSlot';
 import type { DevicesView } from './devices';
 import type { AudioHelper } from './audioHelper';
 import type { AudioThread } from './audioThread';
-import type { EnginePriority } from './enginePriority';
 import type { SongList } from './files';
 import type { FirmwareCache, FirmwareLibrary } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
@@ -53,9 +52,7 @@ export interface Parts {
 	/** Version, build and mode, for the log and for Show Version. */
 	identity: string;
 	sessions: SongSessions;
-	/** The renderer of a playing engine at High priority (strdltn.engine.highPriority). */
-	enginePriority: EnginePriority;
-	/** The audio thread of a playing engine at real-time priority (strdltn.engine.realtimeAudio). */
+	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
 	audioThread: AudioThread;
 	/** The downloaded binary that audioThread needs (Windows only). */
 	audioHelper: AudioHelper;

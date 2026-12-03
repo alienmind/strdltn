@@ -1,4 +1,4 @@
-// The audio thread of a playing engine page at real-time priority (strdltn.engine.realtimeAudio), as a top-level
+// The audio thread of a playing engine page at real-time priority (strdltn.engine.highPriority), as a top-level
 // page has it in Chromium and a webview has not, and its main thread, where the scheduler runs, above the other
 // pages. Why, and what it measured: src/shared/audioThread.ts.
 //
@@ -11,7 +11,7 @@ import type { AudioHelper } from './audioHelper';
 import type { Session } from './session';
 import { WindowsThreads } from './windowsThreads';
 
-export const REALTIME_AUDIO_SETTING = 'strdltn.engine.realtimeAudio';
+export const HIGH_PRIORITY_SETTING = 'strdltn.engine.highPriority';
 
 /** The page makes its worklet thread with its first sound: the first look comes this long after Play, ms. */
 const FIRST_LOOK_MS = 1000;
@@ -25,8 +25,8 @@ const priorityName = (value: number) => PRIORITY_NAMES[value] ?? String(value);
 export class AudioThread implements vscode.Disposable {
 	/** The sessions whose threads were raised, or were looked for as often as it is worth. */
 	private done = new WeakSet<Session>();
-	/** The audio threads already raised: a look finds them again while other songs start. */
-	private raised = new Set<number>();
+	/** The threads raised, by thread id: a look finds them again while other songs start. */
+	private raised = new Map<number, { pid: number; kind: 'audio' | 'main' }>();
 	private threads: WindowsThreads | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private tries = 0;
@@ -40,7 +40,7 @@ export class AudioThread implements vscode.Disposable {
 	) {}
 
 	private get enabled(): boolean {
-		return !this.disposed && !this.failed && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(REALTIME_AUDIO_SETTING, true);
+		return !this.disposed && !this.failed && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
 	}
 
 	/** Something played or stopped: a song that plays and was not done yet gets a look. */
@@ -53,6 +53,11 @@ export class AudioThread implements vscode.Disposable {
 	/** A page loaded again has new threads. */
 	forget(session: Session): void {
 		this.done.delete(session);
+	}
+
+	/** For the integration test: the threads raised, with their process. A thread of a page that closed may still be listed. */
+	state(): { pid: number; tid: number; kind: 'audio' | 'main' }[] {
+		return [...this.raised].map(([tid, thread]) => ({ tid, ...thread }));
 	}
 
 	dispose(): void {
@@ -108,8 +113,8 @@ export class AudioThread implements vscode.Disposable {
 				const result = threads.setPriority(lift.tid, lift.priority);
 				const ok = result?.after === lift.priority;
 				if (ok && lift.kind === 'audio') audio++;
-				if (lift.kind === 'audio' && ok && this.raised.has(lift.tid)) continue;
-				if (lift.kind === 'audio' && ok) this.raised.add(lift.tid);
+				if (ok && this.raised.has(lift.tid)) continue;
+				if (ok) this.raised.set(lift.tid, { pid: lift.pid, kind: lift.kind });
 				const was = result ? priorityName(result.before) : 'not readable';
 				this.output.appendLine(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid} was ${was}, ${ok ? `is ${priorityName(lift.priority)} now` : 'could not be raised'}`);
 			}

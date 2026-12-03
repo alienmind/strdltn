@@ -1,5 +1,5 @@
-// The OS priority of a process: of this extension host (strdltn.midi.highPriority) or of an engine's renderer
-// (strdltn.engine.highPriority). Raising needs rights a normal user may not have on macOS and Linux.
+// The OS priority of this extension host (strdltn.midi.highPriority). Raising needs rights a normal user may not have
+// on macOS and Linux.
 import os from 'node:os';
 
 export const { PRIORITY_HIGH, PRIORITY_NORMAL } = os.constants.priority;

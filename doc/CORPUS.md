@@ -298,7 +298,7 @@ It builds on what exists:
 | Piece | Use |
 |---|---|
 | `src/test/m0/context.ts` (`Ctx`, `EDITOR`), `wait.ts` (`until`, `changes`, `renewed`) | Open the file in the Strudel editor, wait for the engine, no fixed sleeps |
-| `src/test/m0/transport.ts`, `idle.ts` | Play and Stop, engine priority, the CPU of the renderer (`enginePriority`, `src/shared/processTimes.ts`) |
+| `src/test/m0/transport.ts`, `idle.ts` | Play and Stop, the raised audio threads, the CPU of the renderer (`audioThreads`) |
 | `src/test/m0/arrangement.ts`, `clips.ts`, `clipReading.ts` | Show the Arrangement and the Session, open a clip editor, read its state |
 | `src/test/m0/rack.ts`, `rackComponents.ts`, `mixer.ts` | Select a part's Rack, read its cards, show the Faders and their stacks |
 | `src/test/m0/gesture.ts`, `docShots.ts` | Gestures with `until`, screenshots into `.strdltn/tmp/shots/corpus/<slug>/` |

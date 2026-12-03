@@ -121,8 +121,8 @@ async function readViews(t: Ctx, song: Song, record: SongRecord): Promise<void> 
 	record.rack = await racksOf(t, song.uri, chains.length);
 	record.clipEditors = await clipEditorsOf(t, song.uri, chains.map((c) => c.label));
 	record.roundTrip = await roundTrips(t, song.uri, arrangement.lanes);
-	// The renderer of the engine is found by its spin a while after Play (src/extension/enginePriority.ts).
-	await t.until(() => t.api.enginePriority().length > 0, 6000);
+	// The engine's renderer is known once the audio helper has raised its audio thread, about 1 s after Play.
+	await t.until(() => t.api.audioThreads().some((thread) => thread.kind === 'audio'), 6000);
 	record.cpu = await engineCpu(t);
 }
 

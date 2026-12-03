@@ -28,7 +28,6 @@ wave of the round adds its rows here when it is built.
 | PF7 | Open a second song, play both, Stop all, play the demo alone | Both play together; Stop all is silent; the demo plays alone with its visuals |
 | PF8 | Play `examples/04-hydra-visuals.strudel`, Stop, Play | Hydra freezes on Stop and moves again on Play |
 | PF9 | Native editor: open the demo with VS Code's text editor, play it with the stage in strdltn::Visuals, close the panel for 30 s, open it again | The music never stops or thins out while the panel is closed; the stage draws again when shown |
-| PF10 | Set `strdltn.engine.highPriority` on, play the demo, open Task Manager > Details, find the Code.exe whose CPU follows the song (the engine page); Stop | While it plays its Base priority is High; after Stop it is Normal. Output > strdltn names the process (`engine priority: the engine of demo.strudel runs in process N`) |
 | PF12 | Play the demo with every view shown while the computer is busy (a big build, a game) | No gaps or crackle in the music |
 | PF13 | Devices docked in a short bottom panel (about 156 px), play the demo, show the Rack of a part with a `sine.range` knob and a filter | The dots move, the spectrum and the scope card move, a firmware screen in the Rack in sight draws |
 | PF14 | Select all parts in the code, scroll the column of Racks, then fold a Rack and open it again from its chain row | A Rack scrolled away stands still and moves again a moment after it comes back. Folded it shows only its row; opened, it marks the card |
@@ -53,7 +52,7 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | AT1 | Open the music folder | The Welcome tab opens by itself. Under the header, "Optional downloads" lists the audio helper and MIDI support, each with Download... |
 | AT2 | Click Download... on the audio helper; read the dialog, then click Download | The dialog names Koffi, its author, the MIT license, the npm URL and the folder. After Download the row says Installed. If the corporate PC blocks it, say what the error says |
 | AT3 | Play `demo-vanilla.strudel` with the Faders shown, run "strdltn: Measure audio", pick 64 bars | Output > strdltn has two "audio thread:" lines, about 1 s after Play: the audio thread now TimeCritical, the main thread now Highest. The table's underruns are near 0, and no stutter by ear at bars 47-51 |
-| AT4 | Set `strdltn.engine.realtimeAudio` off, reload the window, repeat AT3 | No "audio thread:" lines; the underruns come back (hundreds on that PC) |
+| AT4 | Set `strdltn.engine.highPriority` off, reload the window, repeat AT3 | No "audio thread:" lines; the underruns come back (hundreds on that PC) |
 | AT5 | Close VS Code, open it again, tick "Do not show me this again", close and open once more | The Welcome tab opens on the second start, not on the third |
 | AM1 | Open the song, show the Faders in the panel, press Play, run "strdltn: Measure audio", pick 32 bars, do not touch anything until it ends (about a minute) | A notification says it measures until the end; then Output > strdltn shows the table (one line per bar, GLITCH on the bad ones) and says where the JSON was saved; the JSON is on the clipboard |
 | AM2 | Compare AM1 with your ear | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |

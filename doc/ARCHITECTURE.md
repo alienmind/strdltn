@@ -3561,7 +3561,7 @@ AboveNormal (9), as our webview does. Numbers in `doc/PERFORMANCE.md` "Audio thr
 
 `AudioThread` (`src/extension/audioThread.ts`) gives both threads back what a browser tab has, from the extension host,
 while a song plays. The audio thread goes to TimeCritical, as Chromium sets it for a top-level page. The main thread goes
-to Highest. Setting `strdltn.engine.realtimeAudio`, default on, Windows only. It needs the audio helper below:
+to Highest. Setting `strdltn.engine.highPriority`, default on, Windows only. It needs the audio helper below:
 
 - `WindowsThreads` (`src/extension/windowsThreads.ts`) calls kernel32 through Koffi's binary, loaded with `require`
   from global storage: a Toolhelp snapshot lists the processes whose parent is VS Code's main process (the extension
@@ -3582,45 +3582,14 @@ MIDI support, so every test plays with the threads raised. The audio step of the
 `STRDLTN_AUDIO_BARS`, `STRDLTN_AUDIO_FADERS=0` and `STRDLTN_AUDIO_SETTINGS` (JSON of `strdltn.*` settings) from the
 environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 
-### Priority of the engine
-
-`EnginePriority` (`src/extension/enginePriority.ts`) raises the renderer process of every playing engine page to
-High with `os.setPriority`, and gives it back the priority it had when no engine in it plays, on dispose, and when
-the setting `strdltn.engine.highPriority` (default off) goes off. Measured: with it, the stutter set (every view shown,
-typing, 8 busy cores) dropped no slot in 2 launches; without it, 40-77 slots a window and the page nearly stopped.
-It is off by default because on a slower test PC the betas with it stuttered more by ear than the build before it,
-while upstream Strudel in a browser played the same song clean. Dropped slots are not what is heard; the guess, not
-tested, is that a High renderer can starve Chromium's audio process, and the search (PowerShell, a 700 ms spin) is
-itself a burst of CPU while the song plays.
-
-No API names the renderer of a webview, so the host finds it by its CPU time:
-
-- The candidates are the renderer processes (`--type=renderer` in the command line) under VS Code's main process, the
-  extension host's parent; on Linux they sit one level down, under the zygote. Read with PowerShell's `Win32_Process`
-  on Windows, `/proc` on Linux, `ps` on macOS (`src/shared/processTimes.ts`, tested).
-- The page keeps a Worker busy for 700 ms (`spin`, `src/webview/spin.ts`). The Worker is in the same renderer, so
-  its CPU time grows, and the main thread, where the scheduler runs, stays free.
-- The renderer whose CPU rate grew most against a quiet interval just before, by half again as much as any other,
-  wins (`spinner`): a playing engine and the workbench are busy anyway, so the growth counts, not the total.
-- It must win two spins in a row. On a machine busy with typing and drawing views one spin raised the wrong renderer
-  once (measured).
-- Up to three tries; an engine not found is looked for again every 15 s while it plays. A song that stops ends the
-  search.
-
-A run happens only when the set of playing engines changes: the page reports its state on every evaluation, five
-times a second while typing, and a process listing costs about a second of CPU on Windows (WMI). A first version
-listed the processes on every report, and the listing itself made the song stutter (measured). A pid kept from an
-earlier play is used again while the process exists. Chromium sets the class again when a page is shown or hidden,
-so every 5 s while a song plays the class is read and raised again. Only a refusal for lack of rights (macOS, Linux
-without `CAP_SYS_NICE`) turns the feature off for the session. Several song tabs share one renderer; it stays raised
-while any of them plays. Nothing happens in a remote window: the renderer is on another machine. The integration
-step `idle` checks that the renderer is High while the song plays and back after Stop.
-
 ### Scheduler tick
 
-The scheduler (`Cyclist` with zyklus, `@strudel/core` 1.2.6) runs on upstream's own timers: a wake-up every 100 ms,
-a lookahead of 200 ms in 50 ms slots; a wake-up more than about 100 ms late drops a slot. A 25 ms tick was tried and
-dropped (`doc/DRAWER_OF_FAILED_IDEAS.md`).
+The scheduler (`Cyclist` with zyklus, `@strudel/core` 1.2.6) asks for a wake-up every 100 ms and fills a lookahead
+of 200 ms in 50 ms slots; a wake-up more than about 100 ms late drops a slot. `src/webview/schedulerTick.ts` hands
+StrudelMirror timers that wake it every 25 ms instead, so a stall of about 175 ms passes before a slot is lost. Nothing
+is heard earlier or later: the latency of 0.1 s is unchanged. Measured with the audio helper on 2 cores, 4 runs each of
+`demo-vanilla.strudel`: underruns 0 in every run against 0-10, dropped slots 3-12 against 5-20, no CPU difference
+seen. Small, inside the spread of a single run; kept because it costs nothing measured.
 
 ### Audio at rest
 

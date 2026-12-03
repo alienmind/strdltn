@@ -4,7 +4,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 
 /** Every snippet and example plays; the Devices view while OBERVAVE plays; Hydra. */
 export async function runFiles(t: Ctx): Promise<void> {
-	const { api, steps, hydra, quick, save, session, until, has, problems, lf, last, shot, restore } = t;
+	const { api, steps, hydra, quick, save, session, until, has, problems, lf, last, shot, restore, rackShow } = t;
 	// 7b. Every snippet and example of the template plays. This is what catches a
 	// function or a sound name that the pinned Strudel version does not have.
 	const files = (await vscode.workspace.findFiles('{lib,examples}/**/*.strudel')).sort((a, b) => a.path.localeCompare(b.path));
@@ -32,6 +32,9 @@ export async function runFiles(t: Ctx): Promise<void> {
 		// reached the view, and a picture. Then one panel maximized, and taken out into a tab and back.
 		if (file.path.endsWith('07-vibefm1-obervave.strudel')) {
 			await vscode.commands.executeCommand('strdltn.devices.focus');
+			// A firmware screen gets frames only in the view's sight: the Rack of the part that plays it is shown.
+			const firmwarePart = /^(\$\w+):[^$]*?vibefm1/m.exec(lf(await (await vscode.workspace.openTextDocument(file)).getText()))?.[1];
+			if (firmwarePart) await rackShow(file, firmwarePart);
 			const framesAt = api.devices().frames;
 			await until(() => api.devices().frames > framesAt + 30, 15000);
 			const now = api.devices();

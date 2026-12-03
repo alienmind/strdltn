@@ -98,6 +98,11 @@ async function firmwareBox(t: Ctx, out: Results): Promise<void> {
 	expect('FWBOX2', 'unmuted, the pad gets its copy', started, true);
 	expect('FWBOX2', 'and the box is gone', api.devices().state?.idle?.some((i) => i.part === 'pad') ?? false, false);
 	await vscode.commands.executeCommand('strdltn.stop');
+	// Its firmware copies and its Rack would stay in the Devices view and push the screens of later steps out of sight,
+	// where they get no frames: the song is closed, which ends its engine.
+	await vscode.commands.executeCommand('vscode.openWith', file, EDITOR);
+	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+	await until(() => !api.devices().state?.panels.some((panel) => panel.where.includes('zz-fwbox')), 10000);
 }
 
 export async function runStepsRows(t: Ctx): Promise<void> {

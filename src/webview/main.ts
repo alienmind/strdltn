@@ -193,6 +193,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'engineTransport':
 			followEngine(message);
 			break;
+		case 'engineDraws':
+			// The stage's visuals pause while a Strudel editor draws its song (the shared engine): the same gate as code
+			// covered by the Arrangement.
+			visuals.setCodeShown(message.on);
+			break;
 		case 'stop':
 			stopEverything();
 			break;
@@ -331,6 +336,7 @@ function followEngine(message: unknown): void {
 	const event = readEngineEvent(message);
 	if (!drawOnly.on || !event) return;
 	if (event.type === 'engineClock') return drawOnly.setClock(event.clock);
+	if (event.type !== 'engineTransport') return;
 	if (event.started && !mirror.repl.scheduler.started) void drawSilently();
 	if (!event.started) drawOnly.stopHere?.();
 }

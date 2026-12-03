@@ -14,7 +14,9 @@ export type EngineEvent =
 	/** Where the engine is in time. Sent while it plays, at least every 400 ms and on every change of the transport. */
 	| { type: 'engineClock'; clock: EngineClock }
 	/** The engine started or stopped the song. A drawing page starts or stops drawing with it. */
-	| { type: 'engineTransport'; started: boolean };
+	| { type: 'engineTransport'; started: boolean }
+	/** To the engine page: whether it draws the song. Off while a mirror draws it, so the hidden engine only plays. */
+	| { type: 'engineDraws'; on: boolean };
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -31,6 +33,7 @@ export function readEngineEvent(value: unknown): EngineEvent | undefined {
 	if (!value || typeof value !== 'object') return undefined;
 	const message = value as Record<string, unknown>;
 	if (message.type === 'engineTransport' && typeof message.started === 'boolean') return { type: 'engineTransport', started: message.started };
+	if (message.type === 'engineDraws' && typeof message.on === 'boolean') return { type: 'engineDraws', on: message.on };
 	if (message.type !== 'engineClock') return undefined;
 	const clock = readEngineClock(message.clock);
 	return clock && { type: 'engineClock', clock };

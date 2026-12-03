@@ -67,6 +67,7 @@ export class SharedEngine {
 
 	/** An engine page went away (its stage was closed or taken by another song): its mirrors stop drawing. */
 	forget(session: Session): void {
+		if (session.role === 'mirror') this.drawing(session.document);
 		if (session.role !== 'engine' || session.mode !== 'stage') return;
 		const key = session.document.uri.toString();
 		if (!this.playing.get(key)) return;
@@ -76,10 +77,17 @@ export class SharedEngine {
 
 	/** A mirror opened while its song plays: it starts drawing at the engine's time. */
 	ready(session: Session): void {
+		this.drawing(session.document);
 		if (session.role !== 'mirror' || !this.playing.get(session.document.uri.toString())) return;
 		const clock = this.clocks.get(session.document.uri.toString());
 		if (clock) session.post({ type: 'engineClock', clock });
 		session.post({ type: 'engineTransport', started: true });
+	}
+
+	/** The engine of a song draws only while no mirror draws the song: the song is drawn once, in the page that shows it. */
+	private drawing(document: vscode.TextDocument): void {
+		const engine = this.p.sessions.find(document.uri, 'stage');
+		if (engine?.ready && engine.role === 'engine') engine.post({ type: 'engineDraws', on: this.mirrorsOf(document).length === 0 });
 	}
 
 	private mirrorsOf(document: vscode.TextDocument): Session[] {

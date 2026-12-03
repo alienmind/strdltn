@@ -579,8 +579,7 @@ came late or were dropped and the gaps in the sound, and copies the report for a
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
-| `strdltn.engine.realtimeAudio` | On Windows, with the audio helper installed: give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
-| `strdltn.engine.highPriority` | While a song plays, run its engine at high priority, so the music does not stutter when the computer is busy. Desktop only. Default off |
+| `strdltn.engine.highPriority` | On Windows, with the audio helper installed: give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |
 | `strdltn.experimental.fm1Flash` | Experimental (off by default, USE AT YOUR OWN RISK): enable USB-MIDI SysEx flashing of `.fwsc` firmwares to M-VAVE FM-1 hardware. No responsibility for damaged hardware |

@@ -48,8 +48,8 @@ import { wrapDuckTargets } from '../shared/duckTargets';
 import { IdleAudio } from './idleAudio';
 import { LevelStream, SpectrumStream } from './levelStream';
 import { Visuals } from './visuals';
-import { Spinner } from './spin';
 import { dockGroup, dockRow } from './dockRows';
+import { schedulerTimers } from './schedulerTick';
 import { installTestHook } from './testHook';
 import { recorder } from './recorder';
 
@@ -59,7 +59,6 @@ const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
 const functionHelp = new FunctionHelp(post);
 const lineActions = new LineActionsGutter(post);
-const spinner = new Spinner();
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
 
 const unlockElement = document.getElementById('unlock')!;
@@ -126,7 +125,7 @@ initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || spinner.message(message) || firmwareStore.message(message) || audioProbe.message(message)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -336,6 +335,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}
 		},
 		getTime: () => strudelWebaudio.getAudioContext().currentTime,
+		...schedulerTimers,
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],

@@ -16,7 +16,6 @@ import { MachineControls } from './machine';
 import { MeasureAudio } from './measureAudio';
 import { AudioHelper } from './audioHelper';
 import { AudioThread } from './audioThread';
-import { EnginePriority } from './enginePriority';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
@@ -99,7 +98,6 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		sounds: new SoundMemory(context, output),
 		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
-		enginePriority: new EnginePriority(output, () => sessions.all),
 		audioHelper,
 		audioThread: new AudioThread(audioHelper, output, () => sessions.all),
 	} as Parts;
@@ -107,7 +105,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 	p.transport = new Transport(p);
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
-	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.enginePriority, audioHelper, p.audioThread);
+	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, audioHelper, p.audioThread);
 	void showSideBarOnFirstOpen(context);
 	return p;
 }

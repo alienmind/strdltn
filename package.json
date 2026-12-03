@@ -799,11 +799,6 @@
 				},
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
-					"default": false,
-					"description": "Desktop only, not in a remote window. While a song plays, run the process of its engine page at high priority, so the music does not stutter when the computer is busy. Off: the process keeps the priority Chromium gives it."
-				},
-				"strdltn.engine.realtimeAudio": {
-					"type": "boolean",
 					"default": true,
 					"description": "Windows desktop only, not in a remote window, and only with the audio helper installed (strdltn: Download the audio helper...). Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code."
 				},

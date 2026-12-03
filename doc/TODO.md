@@ -289,9 +289,6 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Decisions waiting for the maintainer
 
-- **Remove `strdltn.engine.highPriority`?** It raises the whole engine process, finds it late (about bar 38 in the
-  measurement) and helped little (603 underruns to 382 on 4 cores), against 603 to 0 for the audio helper. It also
-  starts PowerShell to list processes. Off by default since the listening round.
 
 - **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open

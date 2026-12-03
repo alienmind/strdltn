@@ -166,6 +166,20 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | LA3 | MIDI MAP on, click a Drum Rack pad, hit a pad on the controller; a second pad; then play the drum part with L | `// @pads sd=40` (your note) above the part and the pad shows E1; the second adds its own; with L your pads play those sounds |
 | LA4 | MIDI MAP on with a song that has `.knob(cc)` sliders; after playing notes into an L part run "strdltn: Diagnostics" | Purple "CC n" badges on the mapped Rack knobs and Faders knob buttons; Diagnostics has a "MIDI in latency" line. Say how late your playing feels |
 
+## Shared engine experiment
+
+Only with the setting `strdltn.experimental.sharedEngine` on (Settings, then reopen the song). Off, nothing of this changes.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SE1 | Open `demo.strudel` in the Strudel editor, press Play | strdltn::Visuals shows once with "Click to enable audio"; one click there and the song plays. The code highlights and the pianorolls move with the music |
+| SE2 | While it plays, Ctrl+Alt+M to the text editor, wait, Ctrl+Alt+M back | The music goes on without a gap through both switches, no new click. Back in the Strudel editor the highlight is on the notes you hear |
+| SE3 | Type a change in the Strudel editor and press Ctrl+Enter at once | You hear the change: the engine plays the text you see |
+| SE4 | Press Stop in the Strudel editor (its title button) | The music stops and the highlight stops |
+| SE5 | Play a song with a long silence (for example `note("c4").s("sine").mask("<1 0@15>")` at `setCps(1)`), close the panel, listen for 2 minutes | Every note comes on time; nothing hums or clicks (a 10 Hz tone at -66 dBFS keeps the hidden engine awake) |
+
+Expected still broken: playing a second song asks for a click again (one stage page per song); a Browser preview in the Strudel editor asks for a click there; `.scope()` in the Strudel editor stays flat; record and render from the Strudel editor do not work.
+
 ## Hardware
 
 | # | Do this | Should happen |

@@ -15,6 +15,9 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
   built, and the shared engine stays in 0.8.0. Results in `doc/PERFORMANCE.md`.
+- **Experiment, shared engine:** the branch `exp/shared-engine` holds the spikes of 0.8.0 item 1 (answers in
+  `doc/ARCHITECTURE.md` "Engine"), refactors that change nothing for a user, and a prototype behind
+  `strdltn.experimental.sharedEngine` (off by default). Not merged: the maintainer decides.
 - **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03. Then 0.7.5, the
   clip and Arrangement model the corpus calls for, before the shared engine of 0.8.0.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
@@ -170,7 +173,12 @@ In this order:
    each webview has its own engine, so switching the song tab between the Strudel editor and Text stops the song, and
    the new page needs a click before it may play again. Asked by the maintainer on 2026-11-30. The options: one
    long-lived engine (in the Browser view or a hidden page) with the editors drawing from its events, or restarting at
-   the same cycle in the new page. Spikes E1, E2, E4 and E5 decide (see "Spikes").
+   the same cycle in the new page. Spikes E1, E2, E4, E5 and S4 ran on 2026-12-03 ("Engine" in
+   `doc/ARCHITECTURE.md`): the engine stays in the stage of strdltn::Visuals, the Strudel editor draws from its own
+   evaluation and the engine's clock, no worker. A prototype is on the branch `exp/shared-engine` behind
+   `strdltn.experimental.sharedEngine`. Left for 0.8.0: one stage page for every song (one click per window, not per
+   song), previews, record and render through the engine, `.scope()` in the mirror from the engine's audio, the stage
+   drawing only when nothing else shows the song.
 2. **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
 3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2
 and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
@@ -270,11 +278,7 @@ the spike. None is started.
 | A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | A2 | 0.7.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
-| E1 | 0.8.0 | Does a webview view with `retainContextWhenHidden` keep playing and keep timers when hidden? | Play in the Browser, switch to Explorer, log tick times | "Engine" in `doc/ARCHITECTURE.md` |
-| E2 | 0.8.0 | Can the editor highlight and draw from events sent by another webview? | Feed engine events to a silent `StrudelMirror` | "Engine" in `doc/ARCHITECTURE.md` |
 | E3 | 0.9.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
-| E4 | 0.8.0 | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | `demo.strudel` against the editor's engine | "Engine" in `doc/ARCHITECTURE.md` |
-| E5 | 0.8.0 | Does one click in the Browser keep its `AudioContext` running across side bar switches, minimize, one hour? | Click once, play from a command at those points | "Starting audio" in `doc/ARCHITECTURE.md` |
 | M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |

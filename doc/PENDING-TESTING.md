@@ -66,6 +66,7 @@ the numbers: "Measuring what is heard" in `doc/PERFORMANCE.md`.
 | MC3 | New song with `const A = slider(.5, 0, 1).knob(74)`, `const B = slider(.5, 0, 1).knob(74)`, `const C = slider(.5, 0, 1).knob(20)` and a part using them. Click MAPPINGS; Remove on row 2, then on row 3; Escape; open the song in the text editor and click MAPPINGS; right-click MAPPINGS > Remove every MIDI knob mapping, then Ctrl+Z | A popup over the code: CC, line, code and Remove per row, the two CC 74 rows in the warning color. Each Remove takes that `.knob(cc)` off and the list redraws, no "move a knob" message. Escape closes it. In the text editor: a list; picking a row opens the song at that line. Remove every mapping takes all of them and the `register('knob', ...)` line out; one Ctrl+Z brings them back |
 | MC4 | Look at the title bar of strdltn::Faders, then float the view and look at its tab | Expand all (or Collapse all) and the palette; no plug or unplug icons. The same in the floated tab |
 | MC5 | With a MIDI controller: play `examples/11-fm1-synths.strudel`, click MIDI MAP, click the kick fader, turn a knob; click the same fader again and turn another knob; click a Rack knob, then another Rack knob before turning anything, then turn; click a fader, press Escape, turn a knob | Mapped faders and knobs get a purple outline. First: `.knob(cc)` on the kick line. Second: the fader gets the new CC (not removed). Rack: the second clicked knob gets the CC, no "No knob moved" message. After Escape nothing is written |
+| MC7 | Open `examples/11-fm1-synths.strudel`, open the clip editor of `$bassline`, click Rec, play a few notes after the count-in, then click Stop in Music Controls; wait 3 s | The notes are written into the part and the song stays stopped |
 | MC6 | With a MIDI keyboard plugged in, pick it in REC IN; close VS Code, unplug it, start again | REC IN lists All MIDI inputs, Computer keyboard and the port while plugged. Unplugged it shows All MIDI inputs, and a recording takes every input; plugged again the port comes back |
 
 ## Arrangement and Session
@@ -115,6 +116,7 @@ the numbers: "Measuring what is heard" in `doc/PERFORMANCE.md`.
 |---|---------|---------------|
 | FD1 | Play `demo.strudel`, click LIM in the Master strip's footer twice, reload the window | On: amber, the tooltip says the speaker guard is on, the mix is limited (you hear it). Off: gray. The state is kept after the reload |
 | FD2 | In the Faders view: click Assign in the macro bar; right-click a fader, Modulate (LFO)...; store snapshot 1 | Assign reads Assigning M1 while on. The LFO popover's playhead moves with the song. The stored slot turns green |
+| FD10 | Play `demo.strudel` from the start, look at Output > strdltn for 20 s | No line `duck target orbit N does not exist`; the pads and the bass pump with the kick as before |
 | FD9 | Open AR9's song, show the Faders, unfold the stack group | The group strip shows "Bus room .3" under its fold button; the member strips are inside the group box |
 
 ## Editors

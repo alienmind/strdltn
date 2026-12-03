@@ -44,6 +44,7 @@ import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { ChainMeters } from './chainMeters';
+import { wrapDuckTargets } from '../shared/duckTargets';
 import { IdleAudio } from './idleAudio';
 import { LevelStream, SpectrumStream } from './levelStream';
 import { Visuals } from './visuals';
@@ -277,7 +278,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 post({ type: 'ready' });
 
 /** Stop from the host: the song, the previews and the firmwares' own transport. */
+/** Counts the Stops, so a play whose evaluation was still running when Stop came does not start the song after it. */
+const stops = { count: 0 };
+
 function stopEverything(): void {
+	stops.count++;
 	stopFirmwarePreview();
 	stopFm1Preview();
 	stopFm1Transport();
@@ -322,6 +327,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			// superdough reaches getOrbit before its first await, so while this call runs the note's part is known
 			// there: see chainMeters.ts.
 			chainMeters.wrapOrbits();
+			wrapDuckTargets(strudelWebaudio.getSuperdoughAudioController());
 			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
 			try {
 				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
@@ -858,8 +864,12 @@ async function withAudio(action: () => unknown): Promise<void> {
 
 function play(): Promise<void> {
 	if (!mirror) return Promise.resolve();
+	const stopsBefore = stops.count;
 	return withAudio(async () => {
 		await evaluateUpstream();
+		// A Stop can come while the evaluation runs (Stop during a clip take ends the take, and its edit evaluates the
+		// song again): the Stop wins.
+		if (stops.count !== stopsBefore) mirror?.stop();
 		postState();
 		report();
 	});

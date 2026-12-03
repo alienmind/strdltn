@@ -93,7 +93,7 @@ export type ToWebview =
 	/** From the engine that plays the song, for a page that only draws it. See src/shared/engineEvents.ts. */
 	| EngineEvent
 	/** `text` with `\n` line endings, as every text and offset between the two sides. `version` starts the sync, see src/shared/sync.ts. */
-	| { type: 'init'; text: string; version: number; mode: Mode; role?: PageRole; samples: SampleMap; firmware: FirmwareInfo[]; settings: EditorSettings }
+	| { type: 'init'; text: string; version: number; mode: Mode; role?: PageRole; keepAudible?: boolean; samples: SampleMap; firmware: FirmwareInfo[]; settings: EditorSettings }
 	| { type: 'settings'; settings: EditorSettings }
 	/** Changes the host accepted, in order: the webview's own, confirmed, and everyone else's. */
 	| { type: 'changes'; updates: SyncUpdate[] }

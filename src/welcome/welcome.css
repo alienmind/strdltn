@@ -297,6 +297,43 @@ body,
 }
 
 /* ---- Footer ---- */
+/* ---- Optional downloads ---- */
+.setup-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.setup-title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.setup-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 10px 14px;
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-line));
+	border-radius: 8px;
+	background: var(--vscode-sideBar-background);
+}
+
+.setup-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 12.5px;
+}
+
+.setup-done {
+	font-size: 12px;
+	opacity: 0.7;
+	white-space: nowrap;
+}
+
 .welcome-footer {
 	padding-top: 8px;
 	border-top: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-line));

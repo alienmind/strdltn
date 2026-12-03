@@ -14,6 +14,8 @@ import { hotSwapAtCursor, setupHotSwap } from './hotSwapSetup';
 import { registerKnobCommands } from './knobCommands';
 import { MachineControls } from './machine';
 import { MeasureAudio } from './measureAudio';
+import { AudioHelper } from './audioHelper';
+import { AudioThread } from './audioThread';
 import { EnginePriority } from './enginePriority';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
@@ -59,6 +61,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(p.identity)),
 		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all),
 		...p.measureAudio.commands(),
+		...p.audioHelper.commands(),
 		...watchFolders(p),
 		...setupWelcome(p),
 		...p.status.register(),
@@ -77,6 +80,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 	const firmwareCache = new FirmwareCache(output);
 	const midi = createMidi(context, output);
 	const sessions = new SongSessions();
+	const audioHelper = new AudioHelper(context.globalStorageUri.fsPath, output);
 	// Partial until activate() returns: see parts.ts.
 	const p = {
 		context,
@@ -96,12 +100,14 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
 		enginePriority: new EnginePriority(output, () => sessions.all),
+		audioHelper,
+		audioThread: new AudioThread(audioHelper, output, () => sessions.all),
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);
 	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
-	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.enginePriority);
+	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.enginePriority, audioHelper, p.audioThread);
 	void showSideBarOnFirstOpen(context);
 	return p;
 }

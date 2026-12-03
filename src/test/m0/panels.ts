@@ -5,13 +5,16 @@ import { type Ctx, EDITOR, sleep } from './context';
 /** Welcome once, .gain(0) on a firmware line, and UX-12. */
 export async function runPanels(t: Ctx): Promise<void> {
 	const { api, steps, folder, demo, save, session, until, has, started, text, restore } = t;
-	// 2a3d. The Welcome tab opens by itself once, then never again (it opened on every start before).
+	// 2a3d. The Welcome tab opens by itself once per start: a second call in the same start does not open it again.
 	{
 		const at = api.welcome();
 		const first = api.welcomeStartup();
 		await until(() => api.welcome().shown, 3000);
 		const second = api.welcomeStartup();
 		steps.welcomeOnce = { before: at, first, second, after: api.welcome() };
+		// The page draws after its ready message is answered; nothing reports that it has drawn.
+		await sleep(1500);
+		await t.shot('welcome');
 		const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => /Welcome to/.test(tab.label));
 		await vscode.window.tabGroups.close(open, true);
 		save();

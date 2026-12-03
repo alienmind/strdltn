@@ -136,7 +136,7 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ---
 
-## 11. Shared Engine (`DAW-6`) & Browser Page Engine (`DAW-7`)
+## 11. Shared Engine (`DAW-6`, 0.9.0) & Browser Page Engine (`DAW-7`, 0.8.0)
 
 ### One Shared Engine (`DAW-6`, 0.9.0)
 
@@ -157,13 +157,26 @@ section writes into the same strings through the same writers (`src/shared/piano
 - **Unlocks:** sound continues across Strudel <-> native editor switches, one audio unlock per VS Code window, a
   shared clock across decks, and Stage dock/float.
 
-### Engine as a Browser Page (`DAW-7` - Phase 7)
+### Engine as a Browser Page (`DAW-7`, 0.8.0)
 
-- Serve the engine bundle + workspace files from a small host server and connect editor, Browser,
-  and Mixer over WebSocket.
-- Opened in the user's real browser (via forwarded port in Codespaces), giving **WebMIDI in
-  Codespaces** and real output device selection (`setSinkId`) with upstream `@strudel/midi`
-  unchanged. Gated by Spike E3.
+- Why, measured on 2026-12-03: Chromium gives the audio thread real-time priority only in a top-level page, and a
+  webview is an iframe (`doc/PERFORMANCE.md` "Audio thread in a webview"). An engine in a top-level page gets it by
+  itself on every OS; the audio helper of 0.7.0 does it on Windows only, from outside.
+- Where the page can live: VS Code's integrated browser if it is a top-level view (spike E6), else a tab of the user's
+  browser (`vscode.env.openExternal`). The old Simple Browser is an iframe and does not help.
+- How: the extension host serves the engine page (superdough, the scheduler, the sample loader, no UI but a status
+  line) and the workspace's files and pack cache from `127.0.0.1`, with a WebSocket. The page needs one click per
+  session for sound. The song webview keeps the editor, widgets and visuals and makes no sound.
+- Messages, host to engine: the code to evaluate, Play and Stop, slider and fader values, Rec and render. Engine to
+  host: state and errors, the notes with their times (highlight, piano rolls), meter levels, scope and spectrum
+  frames, rendered files. The highlight needs a clock shared by the two pages (as E2 for the shared engine).
+- Gains: real-time audio on every OS; the engine leaves the editor's process; WebMIDI and `setSinkId` work in a real
+  browser tab (**WebMIDI in Codespaces**, spike E3); Stop can close the engine, so no audio stream stays open.
+- Costs: a second window to keep open; the visuals fed over a socket (some lag); background tab throttling (tabs that
+  play sound are exempt in Chrome, to measure, E7); every feature that reaches into the audio graph from the page
+  (meters, Faders, recording, render, the audio probe, clip takes) moves to messages. About 1-2 weeks to parity
+  after a 1 day spike, estimated.
+- The same transport serves the shared engine (`DAW-6`, 0.9.0): one engine, every view a mirror.
 
 ---
 

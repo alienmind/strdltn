@@ -20,6 +20,7 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.sessions.all.delete(session);
 			p.enginePriority.forget(session);
 			p.enginePriority.follow();
+			p.audioThread.forget(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -130,6 +131,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.clips.setPlaying(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
 	p.enginePriority.follow();
+	p.audioThread.follow();
 	if (p.status.stateChanged(session) && !p.arrangement.visible && !p.devices.visible) void p.mixerPlace.reveal();
 }
 

@@ -331,7 +331,7 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "strdltn" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders, Devices and Visuals first). The Welcome tab opens the Profiles editor (`workbench.profiles.actions.manageProfiles`) with the file's URI in the clipboard, for its Import Profile... box: VS Code has no command that imports a profile (measured on VS Code 1.10x: the profile commands are create, createFromCurrentProfile, createTemporaryProfile, delete, export, switch, manage, help, newWindowWithProfile, cleanup, resetWorkspaces; `workbench.profiles.actions.importProfile` is not one, and Import is only in the editor), and a new profile is saved only by Create in that editor; the user manual documents `code --profile "strdltn" <folder>` and a Windows file association with `code --profile "strdltn" "%1"`. A profile installs the extension from the Marketplace and cannot choose the active side bar, which VS Code keeps per workspace: so the extension activates on `workspaceContains:strdltn.code-profile` or a top-level `.strudel`, and the first time a music folder opens it puts the strdltn side bar in front (`src/extension/firstOpen.ts`, once per workspace). Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
 
-**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on first install (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself once: `strdltn.welcomeShown` in `globalState` records that it did (before, it opened on every start until the box was ticked). A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
+**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on each start of the extension (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Optional downloads** strip under the header (MIDI support and the audio helper, see "Native downloads"), an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself on every start until that box is ticked, once per start (`WelcomeScreen.started`): the extension activates only in a music folder, so a window for other code does not get it. A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
 **Sound hot-swap (`UX-4`, built 2026-11-30).** As the hot-swap of Ableton Live: `strdltn.hotSwap` (Ctrl+Alt+H in either
 editor, or the Hot-swap button beside the search) locks the Browser to the sound under the cursor, and Up and Down put the
@@ -3548,6 +3548,40 @@ resizes, folds or moves, the window, the fonts) instead of reading the layout ev
 a CSS class for 140 ms, not a frame loop. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
+### Audio thread of the engine
+
+Chromium renders a page's whole audio graph on one AudioWorklet thread once the page has a worklet, and superdough
+always has one. That thread gets real-time priority only when the page is the outermost main frame
+(`AudioWorkletMessagingProxy::CreateWorkletThreadWithConstraints` in Chromium). In any iframe it is the
+"Semi-Realtime AudioWorklet thread" at a display priority, and a VS Code webview is an iframe. The page's main thread
+(`CrRendererMain`), where the scheduler runs, is at Normal in a webview, one step below the other pages of the window.
+Measured on 2026-12-03 (Core Ultra 7 258V, Chrome 158, VS Code 1.149 with Electron 43 / Chrome 150): strudel.cc as a
+top-level tab has its audio thread at TimeCritical (15); the same site inside an iframe in the same Chrome has it at
+AboveNormal (9), as our webview does. Numbers in `doc/PERFORMANCE.md` "Audio thread in a webview".
+
+`AudioThread` (`src/extension/audioThread.ts`) gives both threads back what a browser tab has, from the extension host,
+while a song plays. The audio thread goes to TimeCritical, as Chromium sets it for a top-level page. The main thread goes
+to Highest. Setting `strdltn.engine.realtimeAudio`, default on, Windows only. It needs the audio helper below:
+
+- `WindowsThreads` (`src/extension/windowsThreads.ts`) calls kernel32 through Koffi's binary, loaded with `require`
+  from global storage: a Toolhelp snapshot lists the processes whose parent is VS Code's main process (the extension
+  host's parent) and their threads, `GetThreadDescription` reads each thread's name, `SetThreadPriority` sets it. No
+  child process and no PowerShell, so a machine that blocks scripts runs it. A snapshot took 64 ms with 505 processes.
+- `liftPlan` (`src/shared/audioThread.ts`, tested) picks, in every process with a thread whose name holds
+  `AudioWorklet`, that thread and its `CrRendererMain`. It needs no detection of which page plays: only a page with
+  sound has a worklet thread.
+- The first look is 1 s after Play (the thread exists from the first sound), then every 2 s, up to 6 looks, until each
+  playing song has a raised audio thread. The threads live as long as the page's `AudioContext`, so each song is done
+  once; a page loaded again is done again on its next play.
+- macOS does not let a process touch another's threads without root or a debugger entitlement (`task_for_pid`), and
+  VS Code's hardened runtime blocks it. Linux could do it through rtkit (D-Bus), not tried; Chromium's source says its
+  sandboxed renderers do not get real-time there either, so a browser tab on Linux may have no lead to make up.
+
+The integration test copies the helper from the repo's `node_modules` (`api.audioHelperInstallForTest()`) as it does
+MIDI support, so every test plays with the threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,
+`STRDLTN_AUDIO_BARS`, `STRDLTN_AUDIO_FADERS=0` and `STRDLTN_AUDIO_SETTINGS` (JSON of `strdltn.*` settings) from the
+environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
+
 ### Priority of the engine
 
 `EnginePriority` (`src/extension/enginePriority.ts`) raises the renderer process of every playing engine page to
@@ -4233,7 +4267,7 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
 
 ## Native downloads
 
-The extension ships no third-party binary. Two native programs are downloaded by the user,
+The extension ships no third-party binary. Three native programs are downloaded by the user,
 on request, each after the same modal warning (`askAndDownload` in `src/extension/download.ts`).
 The warning names what it is, its author and license, the exact URL and the folder it goes to,
 and says to accept only if you trust that URL. Its buttons are Download and Cancel; nothing is
@@ -4242,6 +4276,7 @@ fetched before the click, and the choice is logged to Output > strdltn (`[downlo
 | What | From | Checked | Kept in (`globalStorageUri`) | Asked for by |
 |---|---|---|---|---|
 | MIDI support: the `.node` of `@julusian/midi` (Julian Waller and contributors, MIT) for this platform | `https://registry.npmjs.org/@julusian/midi/-/midi-<version>.tgz`, the version bundled in the workers | sha512 against the `integrity` of `pnpm-lock.yaml`, built in | `native/midi-<version>/midi-<platform>-<arch>/node-napi-v7.node` | `strdltn.midi.download`, the Rack's MIDI menu, a song that uses MIDI, knob learn, a recording, FM-1 flashing |
+| The audio helper: `koffi.node` of Koffi (Niels Martignene, MIT) for `win32-x64` or `win32-arm64`, about 1.3 MB | `https://registry.npmjs.org/@koromix/koffi-<platform>/-/koffi-<platform>-<version>.tgz`, the version of the dev dependencies `@koromix/koffi-win32-x64` and `-arm64` | sha512 against `pnpm-lock.yaml`, built in (`__AUDIO_HELPER_INTEGRITY__`) | `native/koffi-<version>/<platform>/koffi.node` | The Welcome tab's "Optional downloads", `strdltn.audioHelper.download` |
 | `fm1-live` (Joakim Eriksson's fm1-emu, MIT) | The fm1-emu GitHub release `v0.5.1` asset for the platform (`FM1_NATIVE_TARGETS` in `src/shared/nativeFm1.ts`) | Not empty, and the archive holds the binary | `firmware/native/v0.5.1/<platform>-<arch>/` | Run Native |
 
 - The MIDI version and its integrity are read at build time from
@@ -4252,6 +4287,12 @@ fetched before the click, and the choice is logged to Output > strdltn (`[downlo
   Linux with musl takes `linux-x64-musl` (no `glibcVersionRuntime` in `process.report`).
 - After the download, `MidiNative.onInstalled` makes the bridge list the ports again: MIDI
   works without a reload.
+- The Welcome tab offers MIDI support and the audio helper under "Optional downloads", each with its state
+  (installed, a Download... button, or why it is not for this machine). The button runs the same modal; the tab
+  draws again after it. Nothing is offered on the first Play.
+- The audio helper is the platform package of Koffi, not the `koffi` package itself: that one has an install script
+  (cnoke) and an optional dependency per platform, while the two Windows packages hold only the binary and a one-line
+  `index.js`. The raw binary exports Koffi's whole API (`load`, `struct`, `decode`...), measured on 2026-12-03.
 - The offer: an information message "MIDI support is not installed..." with the button
   "Download MIDI support...". A song that uses `.midi(`, `.midiin(`, `.knob(`, `midin(` or
   `midikeys(` (`songUsesMidi`) shows it once per window when it is opened or plays; a click on a

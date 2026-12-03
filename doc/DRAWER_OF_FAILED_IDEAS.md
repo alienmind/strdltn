@@ -441,3 +441,11 @@ the part's code written twice, or moved into a `const`, which is the conversion 
 `.mask(arrange([4, "1"], [4, "0"]))` is surgical but a form no corpus song writes. The first cut writes
 `.mask("<1@4 0@4 1@24>")` on the one part instead: one span, a form 22 corpus songs use. `firstCutGesture` in
 `src/shared/runGestures.ts` is the one place to change if the maintainer wants the arrange.
+
+## A 25 ms scheduler tick
+
+Built in 0.7.0 betas (S3): our own `setInterval` passed to the scheduler, waking it every 25 ms instead of upstream's
+100 ms, so a stall of about 175 ms passes before a slot is lost. Measured on 2026-12-03: no fewer dropped slots under
+load, each note 35-60 ms earlier in the queue. Dropped the same day: four times the wake-ups on the engine's main
+thread for no measured gain, while upstream on its 100 ms played the demo clean on a slower test PC where our betas
+stuttered by ear.

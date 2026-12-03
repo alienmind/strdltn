@@ -740,7 +740,7 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.render.cycles` | Length of a render when the song has no `@length` |
 | `strdltn.render.mp3Bitrate` | Quality of the `.mp3` of Record and Render |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
-| `strdltn.engine.highPriority` | While a song plays, run its engine at high priority, so the music does not stutter when the computer is busy. Desktop only. Default on |
+| `strdltn.engine.highPriority` | While a song plays, run its engine at high priority, so the music does not stutter when the computer is busy. Desktop only. Default off |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.midi.debug` | Write every MIDI message to the Output |
 | `strdltn.midi.highPriority` | Raise VS Code's priority while MIDI plays |

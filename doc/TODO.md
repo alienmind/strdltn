@@ -99,13 +99,10 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
   ping-pong menu item) fails after the other steps and passes alone. LAT1 failed the same way: fixed by playing
   notes until Diagnostics counts them, passes alone, not yet seen in a full run. R10 ("Stop stops the song") was
   seen on 2026-12-01, not since. Find which earlier step leaves state behind.
-- **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): test tooling only, so it
-  comes early and its results decide 0.7.5. An automated run (`pnpm test:corpus`, not part of `test:vscode`) that
-  loads and plays every song of `src/test/corpus/` in a test window and records, per song, evaluation errors,
-  sound, parts, clips, the Arrangement and the Session, the Rack, the Faders, the clip editors (editable or
-  refused, and why), round-trip safety of an edit through each view, and the engine page's CPU; a JSON per song
-  and one summary table. The template songs are a separate control group. Before the run: adapted versions of
-  the tracks without a licence, their techniques and not their melodies, to grow the corpus (asked on 2026-12-03).
+- **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): built on the branch
+  `exp/corpus-model` (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
+  adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a
+  baseline run of the model the branch started with. Waits for the maintainer's choice of what to merge.
 - **Remove the import of `<song>.arrangement.json`** (decided by the maintainer on 2026-12-03): only builds of
   `feature/arrangement` wrote that file.
 
@@ -149,7 +146,10 @@ Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
 The clip and Arrangement model the corpus run of 0.7.1 calls for, set by the maintainer on 2026-12-03 as its own
 release so it is tested apart from the shared engine of 0.8.0.
 
-- **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`): keep the author's form and edit
+- **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`; a first build on the branch
+  `exp/corpus-model`, "Parts and clips in other authors' forms" in `doc/ARCHITECTURE.md`, not merged; still open there:
+  a Rack per stack member, a clip editor on a member or an array clip, `@` and `/` inside `< >` in `parseMini`,
+  sections from named constants, and whether the first cut writes a mask or an `arrange`): keep the author's form and edit
   only, and surgically, when the user acts in one of our tools; stack members are parts; the effects after a
   stack's closing `)` are bus effects, shown as a parent box in the Faders view; no read-only mode: a song without
   `arrange` shows every part for its whole length, an endless Arrangement fading out to the right, and the first

@@ -660,3 +660,118 @@ renderer of its own), which is why the drop relay exists ("Drop relay" in `doc/A
 Explorer carries a file, not a Browser item, so the relay does not know what was dragged. Ways to try: VS Code's
 webview drop with Shift held, the `DocumentDropEditProvider` for the native editor, and "Insert into song" in the
 Explorer's context menu as the way that always works.
+
+---
+
+## 17. Engine replacement (0.9.0)
+
+Research for replacing superdough with an engine that renders every voice in one AudioWorklet, done on 2026-12-03.
+Nothing here was played or measured: "read" means read in code, "expected" means it follows from the code but was not
+run. This section holds research only, no patch text: upstream Strudel's `AGENTS.md` says that code, docs, issues and
+pull requests must not be written by LLM agents, so any contribution upstream is written by the maintainer.
+
+### State upstream
+
+- **supradough is deleted.** Commit `f440d7869c` "remove supradough" (2026-10-15) on `codeberg.org/uzu/strudel` main
+  removes `packages/supradough/` and `packages/webaudio/supradough.mjs`. npm `supradough@1.2.4` (2025-11-12) is the
+  last release, and it lacks the fix for an unstable filter (#1593, merged the same day after the publish:
+  `TwoPoleFilter.update` has no clamp on `c`). No change to supradough can be sent upstream.
+- **Its successor is `dough-synth`**, a C engine compiled to WASM (`codeberg.org/uzu/dough`, npm `dough-synth` 0.5.1 of
+  2026-12-02), wired into Strudel by a new package `@strudel/dough` (`Pattern.prototype.dough()`,
+  `pat.onSchedule(doughOutput)`), which is not on npm yet. `dough-synth` was not analysed: its README asks AI agents not
+  to process it, so the maintainer reads it.
+- **`defaultOutput` becomes `onSchedule`** (commit `4a0d9de664`, not on npm yet), with or without a new engine; see
+  `doc/TODO.md` 0.7.1.
+
+So 0.9.0 is not planned on supradough. The checklist below was made from supradough 1.2.4 against superdough 1.3.0,
+and holds for any engine that replaces superdough, `dough-synth` included.
+
+### Checklist for a replacement engine
+
+What strdltn and `demo.strudel` use, and what supradough 1.2.4 lacked (read). Sizes: S under a day, M a few days, L a
+week or more, all estimates. "Outside" means from our own glue, without a patch or a fork.
+
+| # | Gap in supradough | What it needs | Size | Outside? |
+|---|---|---|---|---|
+| G1 | No orbits: `orbit` is never read, one output for every voice | One sum and one output per orbit | M | Expected yes: one worklet node per orbit, routed by `orbit` in our glue |
+| G2 | Nothing per part to tap (Faders, Rack spectrum, `chainMeters.ts`) | Follows from G1 if a part has its own orbit | S after G1 | Partly: one node per part |
+| G3 | No reverb (`room`, `size`, `fade`, `lp`, `dim`, `ir`) | A reverb per orbit | L | Yes after G1: Web Audio `ConvolverNode` sends per node |
+| G4 | One global delay set by the last voice; no `delaysync`, no feedback clamp | Delay per orbit, `delaysync` from `cps`, clamp at 0.98 | S-M | Partly: sync and clamp in the glue; per orbit needs G1 |
+| G5 | No duck (`duckorbit`, `duckonset`, `duckattack`, `duckdepth`) | A gain ramp on an orbit's sum | S after G1 | Yes: a `GainNode` per orbit node |
+| G6 | No `djf`, `dry`, `bus`, `busgain`, `bmod` | Per-orbit filter and sends | S each after G1 | Yes with per-orbit nodes |
+| G7 | No analyser (`.scope()`, `analyze`, the scopes stream) | An analyser send per orbit | S | Yes after G1/G2 |
+| G8 | Filters: one 2-pole SVF, no `ftype`, q on another scale, own envelope formulas, `fanchor` unused, no filter LFOs, no #1593 fix | superdough's filter maths | M | No |
+| G9 | No FM matrix (`fmi2`...), vowel, phaser, tremolo, compressor, `shape`, `distorttype`, `lfo`/`env` modulators | Per-voice DSP for each | M-L | No |
+| G10 | Synths: no wavetables, no zzfx, supersaw params ignored and a stereo bug, levels scaled by 0.2 | Inside the voice | M | No |
+| G11 | No sound registry: soundfonts (`gm_*`), our firmwares (`vibefm1`, `fm1`), custom sounds | Register a buffer set or an outside source | M | Partly: soundfonts decoded by us and sent as samples (expected); firmwares stay outside |
+| G12 | First hit of each `s:n` is silent: the note is sent before its sample is decoded | Wait for the buffer, or a preload call | S | Yes: the glue awaits the decode or preloads after evaluation |
+| G13 | No `begin`, `end`, `loop`, `loopBegin`, `cut`, `clip` semantics, negative `speed` | In the sample player and the gate | M | No |
+| G14 | Every sample is cut at the hap's end (superdough plays it whole unless `clip`, `loop` or `release`) | Gate samples as `sampler.mjs` does | S | Partly: the glue sets the duration to the sample length (expected) |
+| G15 | No polyphony limit (superdough: 128); O(n) queue insert and voice removal | Cap voices; a heap or ring buffer | S | No |
+| G16 | No one-off play (Browser previews on orbit 99) and no list of loaded sounds | Export a `play(value, time)` and the list | S | Yes: our own glue |
+| G17 | The processor listens only to `this.port` | Accept a transferred `MessagePort` | S | Yes with our own processor ("Worker to worklet" below) |
+
+Also read: supradough has a chorus superdough lacks; its pan, `coarse`, `crush`, pitch envelope and vibrato are close;
+its ADSR and filter envelope curves differ (expected to sound different). It hard clips to -1..1 before our limiter
+(expected harmless at normal levels). An offline render becomes possible, since the engine runs without Web Audio. If
+gaps were raised upstream, the order would be G1 first (everything per orbit depends on it), then G12 and G14 (songs
+sound wrong without them), G17, G4, G15, then G8, G9, G10, G13, last G11.
+
+### What strdltn changes to switch
+
+Every place that calls superdough internals or relies on its graph (read in our code):
+
+| Place | What it uses | With a worklet engine |
+|---|---|---|
+| `defaultOutput` in `src/webview/main.ts` | `webaudioOutput` per hap, `chainMeters.wrapOrbits()` | Our own glue posts each note (and sample loads) to our node; under the `onSchedule` name |
+| `src/webview/chainMeters.ts` | Wraps `controller.getOrbit`, proxies `connectToOutput` | Meters on our per-orbit or per-part nodes (G1, G2) |
+| `src/webview/limiter.ts`, Record, Render, master meter in `main.ts` | `controller.output.destinationGain` | Works while superdough's controller stays the destination path; else our own master node |
+| `src/webview/streamBus.ts`, `fm1/index.ts`, `vibe/index.ts` | `getOrbit(orbit).summingNode`, `getReverb`, `getDelay` | Our own per-orbit bus with its own reverb and delay (G3) |
+| `fm1/index.ts`, `vibe/index.ts` | `registerSound`, `soundMap.setKey` | The glue routes firmware names to the firmware host before the engine (G11) |
+| Sound list in `main.ts`, `diagnose.ts` | nanostores `soundMap` | Our own list of loaded and known sounds (G16) |
+| Previews in `main.ts` and `src/browser/preview.ts` | `superdough(value, at, duration)` on orbit 99 | A one-off note on our node (G16) |
+| `samples(...)`, `registerSamplesPrefix`, `aliasBank` in `main.ts` | superdough's sampler and our cache URLs | Resolved URLs to our loader; `bank` and `n` joined into `s:n` keys by the glue |
+| `registerSoundfonts` in `main.ts` | `@strudel/soundfonts` on superdough | Decode soundfont buffers ourselves (G11), or drop `gm_*` |
+| `src/shared/rack/*`, `filterCurve.ts`, `envelope.ts`, `waveform.ts` | Draw superdough's curves and ranges | Redrawn for the new engine's curves (G8, G10) |
+| `src/shared/chains.ts` | Writes `.duck()` and `.orbit()` code | No change; the sound of `.duck()` needs G5 |
+| `src/shared/audioProbe.ts`, the stutter probe | Count late and dropped notes at the superdough call | The count moves to our glue; drops inside the worklet are not visible |
+
+`@strudel/webaudio` 1.3.0 already registers the supradough worklet module, so our pages load it today without using it
+(read); a later `@strudel/webaudio` will not.
+
+### Worker to worklet
+
+Can a Web Worker evaluate the song and send notes into an AudioWorklet over a `MessageChannel`, with no note passing
+the page's main thread? With superdough no: every note builds Web Audio nodes, and those exist only on the main thread
+(read; spike E4 measured that a worker does not help it). With an engine that renders in a worklet, feasible in
+principle (expected, nothing built or measured). It needs:
+
+1. Our own worklet processor that takes a port transferred in (the page makes a `MessageChannel` and posts one end to
+   the worklet through `node.port`, the other to the worker). With supradough this was possible without a patch:
+   `dough.mjs` exports `Dough` and has no imports.
+2. A clock from the worklet: the worker cannot read `currentTime`, so the worklet posts it (or its sample count) every
+   few ms, and the worker schedules ahead from it as the Cyclist does with `getTime`.
+3. Decoding: `decodeAudioData` exists only on an `AudioContext`, so decoding stays on the main thread (once per
+   sample, not per note), or moves to WebCodecs `AudioDecoder` in the worker (expected available in VS Code's
+   Electron, not checked). Decoded channels go to the worklet once, transferred.
+4. Every call a song makes on the page still forwarded (sliders, scopes, pianorolls, Hydra, MIDI out, firmwares): E4
+   found 10 kinds for the demo. Firmware notes still go to the page.
+
+The gain would be that the main thread no longer builds a graph per note, not a better clock (E4: a worker clock is as
+late as a main-thread timer). Whether a worklet engine costs less than superdough's node graph is not measured, and
+with the gaps open a song would sound different, so a comparison is not like for like. For `dough-synth` (WASM in a
+worklet, and a `dough-sab.wasm` that suggests a SharedArrayBuffer build) the same question is open.
+
+### Open questions for upstream
+
+For the maintainer to ask on the Strudel community channels or Codeberg:
+
+1. Is `dough-synth` with `@strudel/dough` the planned replacement for superdough in the REPL, and when? Will
+   superdough keep getting releases meanwhile?
+2. Will `@strudel/dough` be published on npm, and will it pin `dough-synth`?
+3. Does `dough-synth` have, or plan, orbits with their own outputs, reverb, duck and analyser taps, so a host can meter
+   each orbit?
+4. Can a host register its own sounds (soundfonts, outside sources) with it?
+5. Is feeding it from a Web Worker over a `MessagePort` or a SharedArrayBuffer a supported use?
+6. When do the `defaultOutput` -> `onSchedule` rename and the `@strudel/pattern` split reach npm?
+7. Is our name fine with them (the naming question under "Decisions waiting for the maintainer" in `doc/TODO.md`)?

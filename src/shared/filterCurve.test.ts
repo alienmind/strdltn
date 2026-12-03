@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bandDb, bandQ, curvePoints, formants, freqToUnit, ghostSpecs, ladderDb, rbjDb, responseDb, spectrumBins, unitToFreq } from './filterCurve.ts';
+import { bandDb, bandQ, curvePoints, curveReport, formants, freqToUnit, ghostSpecs, ladderDb, rbjDb, responseDb, spectrumBins, unitToFreq } from './filterCurve.ts';
 import { must } from './must.ts';
 
 const near = (actual: number, expected: number, tolerance = 0.05) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not ${expected} +- ${tolerance}`);
@@ -91,4 +91,15 @@ test('the spectrum is cut into 64 log bands with the loudest bin of each', () =>
 	const lowBins = spectrumBins(low, 48000);
 	assert.ok(lowBins.slice(0, 12).some((v) => v === 90));
 	assert.equal(lowBins.slice(20).filter((v) => v > 0).length, 0);
+});
+
+test('the curve report has its points and each band at its cutoff, rounded', () => {
+	const band = { type: 'lowpass', freq: 1000, q: 1 } as const;
+	const report = curveReport({ bands: [band], slope: '12db' }, 4);
+	assert.equal(report.points.length, 4);
+	assert.equal(report.points[0]?.freq, 20);
+	assert.equal(report.points[3]?.freq, 20000);
+	const at = must(report.atCutoff[0], 'the band');
+	assert.deepEqual([at.type, at.freq], ['lowpass', 1000]);
+	assert.equal(at.db, Math.round(bandDb(band, '12db', 1000) * 100) / 100);
 });

@@ -11,10 +11,10 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   everything planned for 0.7.1 goes into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
   frozen; it closes when the list below is built and the maintainer's test pass is done.
 - **In work, performance:** every change of `doc/PERFORMANCE.md` planned for 0.7.0, built in waves on this branch and
-  measured after each (decided by the maintainer on 2026-12-02). Built: waves 0-4 (the stutter probe; C1, C2,
-  C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas). `v0.7.0-beta2` is
-  tagged after wave 3. Next: waves 5-6. Then the shared engine on a local branch, not pushed until it
-  is proven not to break anything and to pay off; where it lands is the maintainer's call.
+  measured after each (decided by the maintainer on 2026-12-02). Built and measured: waves 0-5 (the stutter probe; C1, C2,
+  C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
+  maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
+  built, and the shared engine stays in 0.8.0. Results in `doc/PERFORMANCE.md`.
 - **After that:** 0.7.1, a maintenance release for bug fixing, on a new branch.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with

@@ -1,6 +1,7 @@
 // The edits of the song that Music Controls ask for: the BPM box, the scale control and the Bars field. The host reads
 // the song, calls this and writes the result as one undo step.
-import { type Edits, tempoEdit } from './chains.ts';
+import type { Edits } from './chains.ts';
+import { tempoEdit } from './tempo.ts';
 import type { FromControls } from './controls.ts';
 import { songLengthEdits } from './songLength.ts';
 import { followSongScaleEdits, songScaleEdits } from './songScale.ts';

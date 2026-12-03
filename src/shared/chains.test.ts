@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DEFAULT_BPM, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, tempoEdit, toggledLabel, unduckEdits } from './chains.ts';
+import { DEFAULT_BPM, duckEdits, type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit, toggledLabel, unduckEdits } from './chains.ts';
+import { tempoEdit } from './tempo.ts';
 import { must } from './must.ts';
 
 function model(code: string): MixerModel {

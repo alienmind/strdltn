@@ -279,6 +279,8 @@ export class DevicesView implements Surface {
 	}
 
 	private send(): void {
+		// No page: nothing to tell, and a page that comes asks for everything on `ready`.
+		if (!this.pages.size) return;
 		const devices = this.all();
 		const message = this.devicesMessage(devices);
 		for (const page of this.pages) void page.webview.postMessage(message);

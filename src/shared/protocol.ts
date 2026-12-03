@@ -17,6 +17,12 @@ import type { EngineClock, EngineEvent } from './engineEvents';
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
 
+/**
+ * 'engine': the page plays the song. 'mirror': the page draws it and plays nothing; another page is its engine
+ * (`strdltn.experimental.sharedEngine`, src/extension/sharedEngine.ts).
+ */
+export type PageRole = 'engine' | 'mirror';
+
 /** Sound name -> list of absolute URLs, the shape upstream `samples()` accepts. */
 export type SampleMap = Record<string, string[]>;
 
@@ -87,7 +93,7 @@ export type ToWebview =
 	/** From the engine that plays the song, for a page that only draws it. See src/shared/engineEvents.ts. */
 	| EngineEvent
 	/** `text` with `\n` line endings, as every text and offset between the two sides. `version` starts the sync, see src/shared/sync.ts. */
-	| { type: 'init'; text: string; version: number; mode: Mode; samples: SampleMap; firmware: FirmwareInfo[]; settings: EditorSettings }
+	| { type: 'init'; text: string; version: number; mode: Mode; role?: PageRole; samples: SampleMap; firmware: FirmwareInfo[]; settings: EditorSettings }
 	| { type: 'settings'; settings: EditorSettings }
 	/** Changes the host accepted, in order: the webview's own, confirmed, and everyone else's. */
 	| { type: 'changes'; updates: SyncUpdate[] }
@@ -226,6 +232,9 @@ export interface ScopeFrame {
 
 export type FromWebview =
 	| { type: 'ready' }
+	/** A mirror page was asked to play or stop by a key or a button inside it: the engine of its song does it. */
+	| { type: 'enginePlay' }
+	| { type: 'engineStop' }
 	/** A message of the Arrangement or Session drawn in the viewport, for strdltn::Arrangement's host. */
 	| { type: 'arrangement'; message: FromArrangement }
 	/** The pointer rests on a name in the Strudel editor: its help, if it is a function. */

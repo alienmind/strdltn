@@ -20,6 +20,7 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.sessions.all.delete(session);
 			p.enginePriority.forget(session);
 			p.enginePriority.follow();
+			p.sharedEngine.forget(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -44,6 +45,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		// Every engine loads the same packs, so the list of the engine that spoke last is the list.
 		onScopes: (document, scopes) => p.mixer.setScopes(document, scopes),
 		onClock: (document, clock) => {
+			p.sharedEngine.clock(document, clock);
 			p.clips.setClock(document, clock);
 			p.rack.clockTick(document, clock.cycle);
 			p.mixer.setClock(document, clock);
@@ -84,7 +86,9 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onArrangement: (_session, message) => p.arrangement.fromPage(message),
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
+		onEngineAsked: (session, action) => p.sharedEngine.asked(session, action),
 		onReady: (session) => {
+			p.sharedEngine.ready(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
 			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.uri);
 			p.clipSlot.pageReady(session);
@@ -129,6 +133,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.clips.setPlaying(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
 	p.enginePriority.follow();
+	p.sharedEngine.stateChanged(session);
 	if (p.status.stateChanged(session) && !p.arrangement.visible && !p.devices.visible) void p.mixerPlace.reveal();
 }
 

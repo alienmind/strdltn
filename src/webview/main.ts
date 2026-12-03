@@ -49,6 +49,8 @@ import { dockGroup, dockRow } from './dockRows';
 import { schedulerTimers } from './schedulerTick';
 import { installTestHook } from './testHook';
 import { recorder } from './recorder';
+import { DrawOnly, silentReplOptions } from './drawOnly';
+import { readEngineEvent } from '../shared/engineEvents';
 
 const REPL_ID = 'strdltn';
 const vscode = vscodeApi<FromWebview>();
@@ -99,6 +101,8 @@ let mode: Mode = 'editor';
 let sync: SyncClient;
 /** Marks a change that came from the host, so it is not sent back as ours. */
 const fromHost = Annotation.define<boolean>();
+/** Set in a page that draws a song another page plays. */
+const drawOnly = new DrawOnly();
 /** A push waits for the host's answer before the next one. */
 let pushing = false;
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -144,6 +148,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
+			drawOnly.on = message.role === 'mirror';
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
@@ -175,7 +180,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void loadPacks(message.packs);
 			break;
 		case 'play':
-			void play();
+			void (drawOnly.on ? drawSilently() : play());
+			break;
+		case 'engineClock':
+		case 'engineTransport':
+			followEngine(message);
 			break;
 		case 'stop':
 			stopEverything();
@@ -294,6 +303,31 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 
 post({ type: 'ready' });
 
+/** A mirror page takes its time from the engine, and Stop inside it stops the engine too. */
+function followAsMirror(): void {
+	drawOnly.follow(mirror.repl.scheduler);
+	const stopHere = mirror.stop.bind(mirror);
+	drawOnly.stopHere = stopHere;
+	mirror.stop = () => {
+		post({ type: 'engineStop' });
+		return stopHere();
+	};
+}
+
+/** A mirror page evaluates its code to draw it, without sound and without asking for a click. */
+async function drawSilently(): Promise<void> {
+	await evaluateUpstream();
+	postState();
+}
+
+function followEngine(message: unknown): void {
+	const event = readEngineEvent(message);
+	if (!drawOnly.on || !event) return;
+	if (event.type === 'engineClock') return drawOnly.setClock(event.clock);
+	if (event.started && !mirror.repl.scheduler.started) void drawSilently();
+	if (!event.started) drawOnly.stopHere?.();
+}
+
 /** Stop from the host: the song, the previews and the firmwares' own transport. */
 function stopEverything(): void {
 	stopFirmwarePreview();
@@ -334,21 +368,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		id: REPL_ID,
 		root: document.getElementById('editor'),
 		initialCode: text,
-		// Every note passes here on its way to superdough: the Mixer's pump meter counts it.
-		defaultOutput: (hap: any, deadline: number, duration: number, cps: number, t: number) => {
-			levelStream.hit(hap?.value, t);
-			// superdough reaches getOrbit before its first await, so while this call runs the note's part is known
-			// there: see chainMeters.ts.
-			chainMeters.wrapOrbits();
-			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
-			try {
-				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
-			} finally {
-				chainMeters.current = undefined;
-			}
-		},
-		getTime: () => strudelWebaudio.getAudioContext().currentTime,
-		...schedulerTimers,
+		...(drawOnly.on ? silentReplOptions : engineReplOptions()),
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],
@@ -468,7 +488,8 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	// (upstream starts audio on a click only): after a reload the song ran silent. So it goes through play(), as the play
 	// button does; a key press is a user gesture, so resume() is allowed there.
 	evaluateUpstream = mirror.evaluate.bind(mirror);
-	mirror.evaluate = () => play();
+	mirror.evaluate = () => (drawOnly.on ? post({ type: 'enginePlay' }) : play());
+	if (drawOnly.on) followAsMirror();
 
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions.extension()) });
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(), signatureHelp((name) => functionHelp.ask(name))]) });
@@ -490,6 +511,27 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		if (action) void withAudio(action);
 	});
 	postState();
+}
+
+/** How the page that plays a song schedules and sounds its notes. */
+function engineReplOptions() {
+	return {
+		// Every note passes here on its way to superdough: the Mixer's pump meter counts it.
+		defaultOutput: (hap: any, deadline: number, duration: number, cps: number, t: number) => {
+			levelStream.hit(hap?.value, t);
+			// superdough reaches getOrbit before its first await, so while this call runs the note's part is known
+			// there: see chainMeters.ts.
+			chainMeters.wrapOrbits();
+			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
+			try {
+				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
+			} finally {
+				chainMeters.current = undefined;
+			}
+		},
+		getTime: () => strudelWebaudio.getAudioContext().currentTime,
+		...schedulerTimers,
+	};
 }
 
 /** The song started or stopped: the firmwares, the visuals, the streams and the audio follow. */
@@ -1283,7 +1325,7 @@ function labelNotes(label: string, pattern: any): any {
 let lastClockSent = 0;
 function postClock(): void {
 	const scheduler = mirror?.repl?.scheduler;
-	if (!scheduler?.started) return;
+	if (!scheduler?.started || drawOnly.on) return;
 	const cycle = typeof scheduler.now === 'function' ? Number(scheduler.now()) : 0;
 	const cps = Number(scheduler.cps ?? 0.5);
 	if (!Number.isFinite(cycle) || !Number.isFinite(cps) || cps <= 0) return;

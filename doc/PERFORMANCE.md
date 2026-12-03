@@ -44,35 +44,37 @@ the stutter probe added; it replaces the study's baseline. The harness is `.strd
 | w1 | C1 no drawing under the Arrangement and the Session, C2 Stop stops everything, C3 streams only to a view in sight, C10 meter taps only while read | 2026-12-02 |
 | w2 | S1 the engine's renderer at High priority (setting `strdltn.engine.highPriority`, default on), S3 the scheduler woken every 25 ms | 2026-12-03 |
 | w3 | C6 the Rack draws only what is in sight (dots, spectrum at 10 a second, firmware screens), a folded Rack builds only its head, a Rack with the same cards keeps its drawing; C7 the Faders draw meters, cables and scopes only on change | 2026-12-03 |
+| w4a | C4 a frame-rate cap for painters, highlight and Hydra (setting `strdltn.visuals.frameRate`, 60, 30 or 15, default 60), C8 the full-page canvas at pixel ratio 1 | 2026-12-03 |
+| w4b | C5 painters and highlight query the pattern a quarter cycle ahead (`AheadQuery`), not on every frame | 2026-12-03 |
 
 Total CPU, percent of one core:
 
-| Scenario | w0 | w1 | w2 | w3 |
-|---|---|---|---|---|
-| Song tab | 187 (186-192) | 158 (158-159) | 159 (154-159) | 159 (153-166) |
-| Faders shown | 228 (219-233) | 222 (220-222) | 230 (209-232) | 188 (187-191) |
-| ... the Faders page | 36 | 34 | 37 | 20 |
-| Rack, 1 part | 210 (205-213) | 168 (159-176) | 168 (159-176) | 156 (142-156) |
-| Rack, all 11 parts | 300 (293-305) | 325 (298-338) | 344 (280-353) | 156 (155-199) |
-| Rack, all parts, stopped | 154 | 8 | 30 (9-30) | 6 (5-9) |
-| Rack, all parts, typing | 114 | 41 | 55 (43-63) | 24 (23-27) |
-| Arrangement | 194 (190-202) | 77 (76-83) | 79 (76-89) | 85 (80-90) |
-| Session | 209 (206-209) | 90 (89-92) | 93 (90-94) | 97 (92-99) |
-| Stage (native editor) | 178 (177-191) | 149 (146-191) | 145 (144-147) | 147 (144-150) |
-| Everything shown | 251 (238-253) | 234 (228-236) | 239 (228-246) | 194 (183-202) |
-| Views opened, then hidden | 206 (199-209) | 158 (151-159) | 163 (159-163) | 160 (155-163) |
-| Stopped after a play | 68 (64-94) | 3 (3-3) | 3 (2-3) | 3 (2-3) |
-| Typing, stopped | 45 (38-46) | 25 (25-28) | 28 (27-32) | 25 (23-27) |
-| Typing, playing | 269 (265-273) | 262 (261-264) | 270 (252-272) | 219 (216-225) |
-| Vanilla demo, visible / hidden / stopped (strudel.cc: 128 / 36 / 14.5) | 196 / 85 / 70 | 153 / 50 / 3 | 157 / 54 / 2 | 149 / 52 / 2 |
-| Memory MB, song tab / everything | 1955 / 2270 | 1851 / 2206 | 1842 / 2207 | 1834 / 2179 |
+| Scenario | w0 | w1 | w2 | w3 | w4a | w4b |
+|---|---|---|---|---|---|---|
+| Song tab | 187 (186-192) | 158 (158-159) | 159 (154-159) | 159 (153-166) | 142 (141-143) | 103 (102-110) |
+| Faders shown | 228 (219-233) | 222 (220-222) | 230 (209-232) | 188 (187-191) | 181 (179-182) | 139 (139-139) |
+| ... the Faders page | 36 | 34 | 37 | 20 | 21 | 20 |
+| Rack, 1 part | 210 (205-213) | 168 (159-176) | 168 (159-176) | 156 (142-156) | 148 (145-154) | 107 (105-113) |
+| Rack, all 11 parts | 300 (293-305) | 325 (298-338) | 344 (280-353) | 156 (155-199) | 151 (145-153) | 125 (116-156) |
+| Rack, all parts, stopped | 154 | 8 | 30 (9-30) | 6 (5-9) | 5 (4-7) | 6 (3-7) |
+| Rack, all parts, typing | 114 | 41 | 55 (43-63) | 24 (23-27) | 24 (24-26) | 25 (24-26) |
+| Arrangement | 194 (190-202) | 77 (76-83) | 79 (76-89) | 85 (80-90) | 77 (74-81) | 82 (76-87) |
+| Session | 209 (206-209) | 90 (89-92) | 93 (90-94) | 97 (92-99) | 97 (92-101) | 91 (90-105) |
+| Stage (native editor) | 178 (177-191) | 149 (146-191) | 145 (144-147) | 147 (144-150) | 136 (131-141) | 99 (91-102) |
+| Everything shown | 251 (238-253) | 234 (228-236) | 239 (228-246) | 194 (183-202) | 195 (185-201) | 146 (143-164) |
+| Views opened, then hidden | 206 (199-209) | 158 (151-159) | 163 (159-163) | 160 (155-163) | 137 (135-143) | 102 (91-113) |
+| Stopped after a play | 68 (64-94) | 3 (3-3) | 3 (2-3) | 3 (2-3) | 3 (3-3) | 3 (3-4) |
+| Typing, stopped | 45 (38-46) | 25 (25-28) | 28 (27-32) | 25 (23-27) | 25 (24-26) | 23 (23-25) |
+| Typing, playing | 269 (265-273) | 262 (261-264) | 270 (252-272) | 219 (216-225) | 214 (211-220) | 170 (170-172) |
+| Vanilla demo, visible / hidden / stopped (strudel.cc: 128 / 36 / 14.5) | 196 / 85 / 70 | 153 / 50 / 3 | 157 / 54 / 2 | 149 / 52 / 2 | 139 / 52 / 3 | 104 / 54 / 3 |
+| Memory MB, song tab / everything | 1955 / 2270 | 1851 / 2206 | 1842 / 2207 | 1834 / 2179 | 1790 / 2219 | 1779 / 2231 |
 
 Stutters, the stutter set (everything shown, typing 5 edits a second, the first window dropped as warm-up):
 
-| | w0 | w1 | w2, S1 on (2 launches) | w2, S1 off (2 launches) | w3, S1 on / off |
-|---|---|---|---|---|---|
-| Dropped slots, no load, 3 windows | 12, 21, 8; worst gap 658 ms; 8 underruns | 0, 0, 0; worst 200 ms; 0 | 0, 0, 0 and 0, 0, 0; worst 142 ms; 0 | 9, 20, 12 and 7, 6, 5; worst 789 ms; 36 | 0, 0, 0; worst 180 ms / 4, 3, 5; 429 ms; 19 underruns |
-| Dropped slots, 8 busy cores, 3 windows | 78, 19, 113; worst gap 9.1 s; 1 underrun | 5, 2, 2; worst 426 ms; 0 | 0, 0, 0 and 0, 0, 0; worst 142 ms; 0 | 41-77 a window, about 40 slots played in 25 s; worst 7.8 s | 0, 0, 0; worst 170 ms / 106, 92, 68; worst 10.4 s |
+| | w0 | w1 | w2, S1 on (2 launches) | w2, S1 off (2 launches) | w3, S1 on / off | w4a | w4b |
+|---|---|---|---|---|---|---|---|
+| Dropped slots, no load, 3 windows | 12, 21, 8; worst gap 658 ms; 8 underruns | 0, 0, 0; worst 200 ms; 0 | 0, 0, 0 and 0, 0, 0; worst 142 ms; 0 | 9, 20, 12 and 7, 6, 5; worst 789 ms; 36 | 0, 0, 0; worst 180 ms / 4, 3, 5; 429 ms; 19 underruns | 0, 0, 0; worst 158 ms; 0 | 0, 0, 0; worst 133 ms; 0 |
+| Dropped slots, 8 busy cores, 3 windows | 78, 19, 113; worst gap 9.1 s; 1 underrun | 5, 2, 2; worst 426 ms; 0 | 0, 0, 0 and 0, 0, 0; worst 142 ms; 0 | 41-77 a window, about 40 slots played in 25 s; worst 7.8 s | 0, 0, 0; worst 170 ms / 106, 92, 68; worst 10.4 s | 0, 0, 0; worst 196 ms; 0 | 0, 0, 0; worst 157 ms; 0 |
 
 What held: Stop now costs 3 (was 68; strudel.cc stopped 14.5), the Arrangement and the Session lost 60%, the
 song tab 15%, hidden views 23%, the Rack stopped and typing 95% and 64%, and the stutter set no longer drops a slot
@@ -95,6 +97,27 @@ page 19); everything shown 239 -> 194; typing while playing 270 -> 219. The Rack
 The song tab, the Arrangement and the stage do not change (no Rack or Faders shown there); the Arrangement and the
 Session read 6-8% above w2, inside the noise. The stutter set again dropped no slot with S1 on and stopped under load
 with it off.
+
+Wave 4, at the default of 60 frames a second: C5 is the largest single gain of the round. The song tab 142 -> 103,
+the stage 136 -> 99, everything shown 195 -> 146, typing while playing 214 -> 170, the Faders on screen 181 -> 139, the
+Rack of one part 148 -> 107, hidden views 137 -> 102, the vanilla demo 139 -> 104 (strudel.cc: 128). C4 and C8 alone
+(w4a at 60) took 5-15% off the song tab, the stage and hidden views, near the noise; their part is the pixel ratio,
+since at 60 the cap does nothing. The Arrangement and the Session do not draw (C1) and do not change. C5 changes no
+picture we could see in the doc screenshot; the check against seeks and section changes is PF20 in
+`doc/PENDING-TESTING.md`. No slot was dropped in the stutter set with or without load.
+
+The frame-rate setting at 30 (`STRDLTN_PERF_SETTINGS`, sets `main30` and `vanilla30`), total CPU:
+
+| Scenario | w4a at 60 | w4a at 30 | w4b at 60 | w4b at 30 |
+|---|---|---|---|---|
+| Song tab | 142 | 116 (111-120) | 103 | 94 (93-111) |
+| Stage | 136 | 117 (106-118) | 99 | 96 (91-101) |
+| Everything shown | 195 | 166 (156-182) | 146 | 147 (143-149) |
+| Typing, playing | 214 | 196 (194-200) | 170 | 169 (159-180) |
+| Vanilla demo, visible | 139 | 113 (103-158) | 104 | 93 (92-125) |
+
+With C5 the cap at 30 saves 0-11 points: most of a frame's cost was the queries, and those no longer grow with the
+frame rate. The setting stays for slow machines and for Hydra, which draws every frame it is given.
 
 ## Baseline of 0.7.0
 
@@ -259,13 +282,10 @@ off: 2-3 points of render capacity, not worth it.
 
 ### For CPU
 
-Built: C1, C2, C3 and C10 (wave 1), C6 and C7 (wave 3); see "Built, measured in combination".
+Built: C1, C2, C3 and C10 (wave 1), C6 and C7 (wave 3), C4, C5 and C8 (wave 4); see "Built, measured in combination".
 
 | # | Change | Before -> after | Effort | State |
 |---|---|---|---|---|
-| C4 | A frame-rate cap for painters, highlight and Hydra, as a setting (`fps=30`) | Song tab: 186 -> 140. Stage: 167 -> 127 | S | Measured. Visible: scopes and Hydra at 30 frames a second |
-| C5 | Painters and highlight query the pattern once per quarter cycle, not once per frame (`chunk=0.25`) | Song tab: 186 -> 144 (script time of the page 75% -> 41%) | M | Measured. Nothing visible should change; the pictures still need a look |
-| C8 | The full-page Strudel canvas at pixel ratio 1 (`tcdpr=1`) | Song tab: 186 -> 173. Stage: 167 -> 155 | S | Measured, at the edge of the noise. Hydra reads that canvas at ratio 1 anyway |
 | C9 | Host: one acorn tree per song text, views read an edit only while shown, lanes and gutter icons after a pause in typing (`perf/host-parse`, steps 1-4) | Typing, stopped: 48 -> 35. Typing while playing: no change | M | Measured |
 
 The engine-page changes together (`ed-best`: C1, C4 at 30, C5, pixel ratio 1 for the whole page), measured:

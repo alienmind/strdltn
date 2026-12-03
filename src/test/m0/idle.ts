@@ -43,6 +43,11 @@ export async function runIdle(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.stop');
 	await until(() => session('editor', demo)?.started === false, 3000);
 
+	const visuals = vscode.workspace.getConfiguration('strdltn.visuals');
+	await visuals.update('frameRate', 30, vscode.ConfigurationTarget.Global);
+	results.frameRateApplied = await until(() => count('fps=30') > 0, 5000);
+	await visuals.update('frameRate', undefined, vscode.ConfigurationTarget.Global);
+
 	t.expect('PERF', 'the engine renderer runs at High while the song plays', results.raised, true);
 	t.expect('PERF', 'it goes back on Stop', results.loweredOnStop, true);
 	t.expectTrue('PERF', 'the meters flow while the Faders show the song', results.metersShown);
@@ -50,4 +55,5 @@ export async function runIdle(t: Ctx): Promise<void> {
 	t.expect('PERF', 'the audio rests some seconds after Stop', results.suspended, true);
 	t.expect('PERF', 'Play after the rest starts the song', results.replayed, true);
 	t.expect('PERF', 'Play after the rest needs no click', results.clickNeeded, 0);
+	t.expect('PERF', 'the page takes the frame rate of the visuals from the setting', results.frameRateApplied, true);
 }

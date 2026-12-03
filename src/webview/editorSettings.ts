@@ -15,7 +15,7 @@ interface SettingsTarget {
  * editor starts with them. An editor that exists is told as well. `isAutoCompletionEnabled` is upstream's completion of
  * function names, with their reference beside the list, and chord symbols.
  */
-export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTarget | undefined, log: (level: 'info', message: string) => void): void {
+export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTarget | undefined, log: (level: 'info', message: string) => void, visuals?: { setFrameRate(fps: number): void }): void {
 	const theme = settings.theme in strudelCodemirror.themes ? settings.theme : 'strudelTheme';
 	const { fontFamily, fontSize, autocomplete } = settings;
 	try {
@@ -29,5 +29,6 @@ export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTa
 		mirror.setFontFamily(fontFamily);
 		mirror.setAutocompletionEnabled(autocomplete);
 	}
-	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete}`);
+	visuals?.setFrameRate(settings.frameRate);
+	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete} fps=${settings.frameRate}`);
 }

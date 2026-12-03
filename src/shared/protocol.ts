@@ -61,6 +61,8 @@ export interface EditorSettings {
 	fontSize: number;
 	/** Upstream's completion list while typing (`strdltn.editor.autocomplete`). */
 	autocomplete: boolean;
+	/** Frames a second of the visuals: 60, 30 or 15 (`strdltn.visuals.frameRate`). */
+	frameRate: number;
 }
 
 /** What a webview is doing, for the status bar. */

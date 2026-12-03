@@ -181,7 +181,7 @@ export class Session {
 			host.packs.onDidChange((what) => void this.sendPacks(what === 'cached')),
 			host.firmwareCache.onDidChange(() => void this.sendFirmwareCache()),
 			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
+				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('strdltn.visuals') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
 				this.post({ type: 'settings', settings: editorSettings() });
 			}),
 			panel.onDidChangeViewState(() => {

@@ -37,6 +37,8 @@ wave of the round adds its rows here when it is built.
 | PF16 | Faders shown with a song that has a ducker and `._scope()` on a part: play, Stop, click a peak number | The meters move smoothly, peaks update, clipping shows orange; on Stop the bars drop and the scope lines go flat within about 0.5 s; a click sets the peak to -Inf |
 | PF17 | Resize the panel, fold and unfold a strip, open and close a group, drag a cable from a jack | The cable ends stay on their jacks; a dragged cable follows the pointer and swings; a duck cable flashes on the hits |
 | PF18 | Switch between a dark and a light theme while the demo plays with the Faders shown | The meter ticks and colors and the scope lines follow within about 2 s |
+| PF19 | Set `strdltn.visuals.frameRate` to 30, then 15, while the demo plays in the Strudel editor; then back to 60 | The scopes, piano rolls, the highlight and Hydra move at that rate (15 is visibly steppy); the music does not change. The change applies without reopening the song |
+| PF20 | Play the demo and `examples/12-video.strudel` and watch the inline scopes, the `_pianoroll()` of `$acid` and the full-page painters through a section change and after a seek with Music Controls | Notes appear where they sound, none missing or doubled at a section change or after the seek; the highlight follows the code as before |
 
 ## Music Controls and MIDI mapping
 

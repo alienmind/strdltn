@@ -778,6 +778,13 @@
 					"default": false,
 					"description": "Desktop only. While a song uses MIDI, run the extension host at high process priority. It removes MIDI notes that come 20 to 80 ms late, but every other extension in the same host gets the higher priority too."
 				},
+				"strdltn.visuals.frameRate": {
+					"type": "number",
+					"enum": [60, 30, 15],
+					"default": 60,
+					"enumDescriptions": ["Every frame of the display", "Half the frames: less CPU while a song with Hydra or many visuals plays", "A quarter of the frames: the least CPU, the visuals move in steps"],
+					"description": "Frames a second of the visuals of a song in the Strudel editor and the stage: scopes, piano rolls, the highlight of the code and Hydra."
+				},
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
 					"default": true,

@@ -417,3 +417,27 @@ spin raised another renderer. Now a Worker spins (its own thread), only renderer
 measured against a quiet interval, and a pick must win twice. Also dropped: listing the processes on every state
 report to check that the pid still lived. Reports come with every evaluation, and the WMI listing made the song stutter
 by itself; the pid is checked with `os.getPriority` instead.
+
+## Mini-notation built with backtick `${}` in a song
+
+Tried on 2026-12-03 while writing the corpus songs `tech-string-mini-*`. Upstream's transpiler (1.2.6) reads a
+template literal with an expression as mini-notation before the expression is filled in: `` s(`bd*${n}`) `` fails
+with `[mini] parse error`, and `` s(`bd ${k}`) `` plays one event a cycle. Strings built with `+` must be given to
+`m(...)` and written in single quotes (a double-quoted string is parsed as mini-notation before the `+` runs, which
+also breaks `.p("name")`: it needs `.p('name')`). The corpus keeps the technique with `m('...' + n)`.
+
+## Running fetched code in adapted corpus songs
+
+Dropped on 2026-12-03. MangoMindset's songs start with `eval(await (await fetch(url)).text())` of a helper library
+without a licence. An adapted song that keeps the fetch would run unlicensed code at every test run and depend on the
+network, so the adapted songs carry a small helper library of our own, inline, instead. The technique stays counted in
+`src/test/corpus/INDEX.md` for the original tracks.
+
+## A song-level arrange as the first cut of a song without form
+
+Weighed and not built on 2026-12-03 (branch `exp/corpus-model`). The maintainer's decision 4 in `doc/CORPUS.md` says the
+first cut or insert in the Arrangement puts an `arrange` in place. A song-level `arrange([4, X], [4, silence], ...)` needs
+the part's code written twice, or moved into a `const`, which is the conversion to our form that decision 2 rules out.
+`.mask(arrange([4, "1"], [4, "0"]))` is surgical but a form no corpus song writes. The first cut writes
+`.mask("<1@4 0@4 1@24>")` on the one part instead: one span, a form 22 corpus songs use. `firstCutGesture` in
+`src/shared/runGestures.ts` is the one place to change if the maintainer wants the arrange.

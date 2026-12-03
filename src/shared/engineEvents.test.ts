@@ -10,11 +10,12 @@ test('engineEvents: a clock is read only with finite numbers and a speed above z
 	assert.equal(readEngineClock(null), undefined);
 });
 
-test('engineEvents: an event is one of the two kinds, else nothing', () => {
+test('engineEvents: an event is one of the three kinds, else nothing', () => {
 	assert.deepEqual(readEngineEvent({ type: 'engineTransport', started: true }), { type: 'engineTransport', started: true });
 	assert.deepEqual(readEngineEvent({ type: 'engineClock', clock: { cycle: 2, cps: 1, at: 5 } }), { type: 'engineClock', clock: { cycle: 2, cps: 1, at: 5 } });
 	assert.equal(readEngineEvent({ type: 'engineClock', clock: { cycle: 2 } }), undefined);
 	assert.equal(readEngineEvent({ type: 'engineTransport', started: 'yes' }), undefined);
+	assert.deepEqual(readEngineEvent({ type: 'engineDraws', on: false }), { type: 'engineDraws', on: false });
 	assert.equal(readEngineEvent({ type: 'play' }), undefined);
 	assert.equal(readEngineEvent('engineClock'), undefined);
 });

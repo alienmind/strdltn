@@ -24,6 +24,9 @@ const JUMP = 0.5;
 /** A song's old automation file was offered for import once: its path is kept here so the offer is not made again. */
 const OFFERED = 'strdltn.automation.offered';
 
+/** A pause after typing before the lanes are read again, as the Faders view waits. */
+const PAUSE = 300;
+
 interface Take {
 	/** The closed runs of each slider, in order. */
 	runs: Map<string, TakeRun[]>;
@@ -75,6 +78,10 @@ export class Automation implements vscode.Disposable {
 	/** A lane, the arming, or a take changed: Music Controls and the Arrangement view draw again. */
 	readonly onDidChange = this.changed.event;
 	private writing: Promise<unknown> = Promise.resolve();
+	/** What the views draw of each song's lanes, as last announced: an edit that leaves them as they were announces nothing. */
+	private readonly announced = new Map<string, string>();
+	/** The pause after typing, per song. */
+	private readonly textTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	/** For the integration test. */
 	overrides = 0;
 	takes = 0;
@@ -86,12 +93,35 @@ export class Automation implements vscode.Disposable {
 	) {
 		context.subscriptions.push(
 			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (event.document.uri.path.endsWith('.strudel') && event.contentChanges.length) this.changed.fire(event.document.uri);
+				if (!event.document.uri.path.endsWith('.strudel') || !event.contentChanges.length) return;
+				const document = event.document;
+				const uri = document.uri.toString();
+				clearTimeout(this.textTimers.get(uri));
+				this.textTimers.set(uri, setTimeout(() => this.textChanged(document), PAUSE));
+			}),
+			vscode.workspace.onDidCloseTextDocument((document) => {
+				const uri = document.uri.toString();
+				clearTimeout(this.textTimers.get(uri));
+				this.textTimers.delete(uri);
+				this.announced.delete(uri);
+				this.reads.delete(uri);
 			}),
 		);
 	}
 
+	/** The text of a song changed: its lanes are announced only when what the views draw of them changed. */
+	private textChanged(document: vscode.TextDocument): void {
+		const uri = document.uri.toString();
+		this.textTimers.delete(uri);
+		if (document.isClosed) return;
+		const drawn = JSON.stringify(this.lanesOf(this.read(document)));
+		if (this.announced.get(uri) === drawn) return;
+		this.announced.set(uri, drawn);
+		this.changed.fire(document.uri);
+	}
+
 	dispose(): void {
+		for (const timer of this.textTimers.values()) clearTimeout(timer);
 		clearInterval(this.timer);
 		this.changed.dispose();
 	}
@@ -318,12 +348,16 @@ export class Automation implements vscode.Disposable {
 	/** What the Arrangement view and Music Controls show for a song. */
 	view(document: vscode.TextDocument): AutomationView {
 		const song = this.song(document);
-		const read = this.read(document);
-		const lanes = read.lanes.map((lane) => {
+		const lanes = this.lanesOf(this.read(document));
+		return { lanes, armed: this.armed, recording: this.armed && song.playing, overridden: lanes.some((lane) => !lane.on) };
+	}
+
+	/** The lanes as the views draw them, each in its part's color. */
+	private lanesOf(read: Read): AutomationView['lanes'] {
+		return read.lanes.map((lane) => {
 			const color = lane.chain === undefined ? undefined : read.model?.chains[lane.chain]?.color;
 			return { key: lane.key, points: lane.points, on: lane.on, min: lane.min, max: lane.max, ...(color ? { color } : {}), ...(lane.chain === undefined ? {} : { chain: lane.chain }) };
 		});
-		return { lanes, armed: this.armed, recording: this.armed && song.playing, overridden: lanes.some((lane) => !lane.on) };
 	}
 
 	// ---- the old file -------------------------------------------------------------------------------------------------

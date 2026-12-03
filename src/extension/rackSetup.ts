@@ -25,6 +25,7 @@ export function setupRack(p: Parts): vscode.Disposable[] {
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		signatures: () => p.browser.functionDocs(),
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
+		visible: () => p.devices.visible,
 	});
 	p.devices.setRack(p.rack);
 	// A page that is not retained goes with its hidden view without a word: the spectrum it asked for stops here, and

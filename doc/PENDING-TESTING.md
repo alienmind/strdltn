@@ -39,6 +39,9 @@ wave of the round adds its rows here when it is built.
 | PF18 | Switch between a dark and a light theme while the demo plays with the Faders shown | The meter ticks and colors and the scope lines follow within about 2 s |
 | PF19 | Set `strdltn.visuals.frameRate` to 30, then 15, while the demo plays in the Strudel editor; then back to 60 | The scopes, piano rolls, the highlight and Hydra move at that rate (15 is visibly steppy); the music does not change. The change applies without reopening the song |
 | PF20 | Play the demo and `examples/12-video.strudel` and watch the inline scopes, the `_pianoroll()` of `$acid` and the full-page painters through a section change and after a seek with Music Controls | Notes appear where they sound, none missing or doubled at a section change or after the seek; the highlight follows the code as before |
+| PF21 | In the Strudel editor, press Enter above an existing part and at once click its M, then its fold arrow (or Ctrl+Shift+[); type a new part `$x: s("bd")` line by line | While typing, the M/S/C icons, the tint and the fold arrows stay on their parts' lines, the new empty line has none; M mutes the right part and the fold takes that part only. About a quarter second after the last key the new part gets its icons, tint and fold arrow |
+| PF22 | Hide the panel with the Devices view, keep the song tab on the code, type in a part; then show the Devices view, and switch the song tab to the Arrangement | The Rack and the Arrangement show the edit at once: the new part or the changed call is there |
+| PF23 | Record an automation lane, then type in another part of the song with the Arrangement shown | The lane stays drawn and does not flicker while typing; Music Controls keep their state |
 
 ## Music Controls and MIDI mapping
 

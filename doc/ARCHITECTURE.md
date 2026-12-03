@@ -3398,6 +3398,31 @@ firmware host, which then rest again). `resume()` needs no new click: the page h
 keys sound only while the song plays (`midikeys`, `getIsStarted`), so a rest loses none. The integration step
 `idle` checks the rest, the replay without a click, and that no meter frame reaches a hidden Faders view.
 
+### Reading the song while typing
+
+After one keystroke about ten readers on the host (Faders, Rack, Arrangement, automation, clips, Devices) read the
+same text, and the editor page reads it for its gutter and its part blocks. Measured on the experiment branch
+`perf/host-parse`: typing with the song stopped 48 -> 35 points of a core; typing while it plays, no change.
+
+- `textMemo` (`src/shared/textMemo.ts`, tested) keeps the last results of a pure function of the text, keyed by the
+  text itself, errors included. `parseSong` and `parseSongWithComments` (`src/shared/ast.ts`) and `readChains`
+  (`src/shared/chains.ts`) go through it, so every reader of one version shares one acorn tree and one model. They
+  are shared read-only: under `node --test` (`NODE_TEST_CONTEXT`) they are frozen, deeply, so a reader that writes
+  into one fails in its unit test.
+- The Arrangement (`ArrangementView`), the Rack (`RackHost`) and the Devices list read an edit only while a page
+  shows them. Hidden, an edit marks them unread; the next show, `ready`, message from the page or test API call
+  (`current()`, `curve()`) reads first.
+- Automation announces a song's lanes 300 ms after typing stops, and only when what the views draw of them changed.
+  The Faders send Music Controls a state only when it differs from the last one; the Browser keeps the last state
+  for a Library page that comes later.
+- In the Strudel editor the line-action gutter (`src/webview/lineActionsGutter.ts`) and the part blocks
+  (`src/webview/partFold.ts`) read the text through `PausedRead` (`src/webview/pausedRead.ts`, tested): once, then
+  250 ms after the last edit, with an effect of its own that the gutter, the tint and the fold arrows
+  (`foldingChanged`) redraw on. Between readings a state field keeps the changes since the last one: a line of the
+  text now is looked up as the line it was then (both its ends must map back to that line's ends, so a line typed
+  since has no buttons), and a fold range of the reading is mapped forward. The tint moves with the text. A click on
+  a gutter button and Fold all (Collapse in the title bar) read the text as it is, never the drawn buttons.
+
 ## Measured
 
 **Cost of a playing song, and the platform facts found while measuring it** (2026-12-02, VS Code 1.148, Chrome

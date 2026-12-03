@@ -3,7 +3,7 @@
 // or widget in a later @strudel release arrives with a version bump.
 import { Annotation, Prec, StateEffect, Transaction, type EditorSelection } from '@codemirror/state';
 import { gotoLine, openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
-import { EditorView, gutter, GutterMarker } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import * as strudelCodemirror from '@strudel/codemirror';
 import * as strudelCore from '@strudel/core';
 import * as strudelDraw from '@strudel/draw';
@@ -24,13 +24,13 @@ import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
-import { type LineAction, lineActionMap } from '../shared/lineActions';
 import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
+import { LineActionsGutter } from './lineActionsGutter';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
@@ -55,6 +55,7 @@ const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
 const functionHelp = new FunctionHelp(post);
+const lineActions = new LineActionsGutter(post);
 const spinner = new Spinner();
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
 
@@ -220,8 +221,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'mappings':
 			return mappingsPopup.show(message.rows);
 		case 'knobLearning':
-			learningFrom = message.from;
-			if (mirror && mode === 'editor') mirror.editor.dispatch({ effects: learningEffect.of(message.from) });
+			lineActions.setLearning(message.from, mirror && mode === 'editor' ? mirror.editor : undefined);
 			break;
 		case 'knobLearn':
 			if (mirror && mode === 'editor') post({ type: 'knobLearnAt', from: sliderAt(mirror.editor.state.doc.toString(), mirror.editor.state.selection.main.head) });
@@ -470,7 +470,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	evaluateUpstream = mirror.evaluate.bind(mirror);
 	mirror.evaluate = () => play();
 
-	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions()) });
+	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(lineActions.extension()) });
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(), signatureHelp((name) => functionHelp.ask(name))]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
@@ -1209,175 +1209,6 @@ onControlChange((cc, value) => {
 		}
 	}
 });
-
-/**
- * Line actions: a column left of the line numbers (`Prec.highest` puts it before upstream's
- * gutters) with aligned M (Mute), S (Solo), and C (MIDI Capture) buttons and tooltips.
- * CodeMirror lays the gutter out per line, so inline scopes/widgets leave a gap here too and
- * every button stays beside its line number.
- */
-
-/** The slider waiting for a CC (its C button is red), by where its number starts. The host says. */
-let learningFrom: number | undefined;
-const learningEffect = StateEffect.define<number | undefined>();
-
-class LineActionsMarker extends GutterMarker {
-	readonly chain: number | undefined;
-	readonly muted: boolean;
-	readonly solo: boolean;
-	readonly color: string | undefined;
-	readonly sliderFrom: number | undefined;
-	readonly cc: number | undefined;
-	readonly learning: boolean;
-	readonly clip: LineAction['clip'];
-
-	constructor(action: LineAction, learning = false) {
-		super();
-		this.chain = action.chain;
-		this.muted = !!action.muted;
-		this.solo = !!action.solo;
-		this.color = action.color;
-		this.sliderFrom = action.sliderFrom;
-		this.cc = action.cc;
-		this.learning = learning;
-		this.clip = action.clip;
-	}
-
-	eq(other: LineActionsMarker): boolean {
-		return (
-			other.chain === this.chain &&
-			other.muted === this.muted &&
-			other.solo === this.solo &&
-			other.color === this.color &&
-			other.sliderFrom === this.sliderFrom &&
-			other.cc === this.cc &&
-			other.learning === this.learning &&
-			other.clip === this.clip
-		);
-	}
-
-	toDOM(): Node {
-		const row = document.createElement('span');
-		row.className = 'strdltn-act-row';
-
-		const bar = document.createElement('span');
-		bar.className = 'strdltn-act-color';
-		if (this.color) bar.style.background = this.color;
-		row.appendChild(bar);
-
-		if (this.chain !== undefined) {
-			const m = document.createElement('span');
-			m.className = `strdltn-act strdltn-act-m${this.muted ? ' on' : ''}`;
-			m.textContent = 'M';
-			m.dataset.chain = String(this.chain);
-			m.title = this.muted ? 'Unmute chain (M)' : 'Mute chain (M)';
-			row.appendChild(m);
-
-			const s = document.createElement('span');
-			s.className = `strdltn-act strdltn-act-s${this.solo ? ' on' : ''}`;
-			s.textContent = 'S';
-			s.dataset.chain = String(this.chain);
-			s.title = this.solo ? 'Unsolo chain (S)' : 'Solo chain (S)';
-			row.appendChild(s);
-		} else {
-			const gapM = document.createElement('span');
-			gapM.className = 'strdltn-act-gap';
-			const gapS = document.createElement('span');
-			gapS.className = 'strdltn-act-gap';
-			row.append(gapM, gapS);
-		}
-
-		if (this.sliderFrom !== undefined) {
-			const c = document.createElement('span');
-			c.className = `strdltn-act strdltn-act-c${this.learning ? ' learning' : this.cc === undefined ? '' : ' on'}`;
-			c.textContent = 'C';
-			c.dataset.from = String(this.sliderFrom);
-			c.title = this.learning
-				? 'MIDI Capture (C): listening... turn a knob on your MIDI controller'
-				: this.cc === undefined
-					? 'MIDI Capture (C): click, then turn a knob on your MIDI controller to map this slider'
-					: `MIDI Capture (CC ${this.cc}): mapped - click to unmap`;
-			row.appendChild(c);
-		} else {
-			const gapC = document.createElement('span');
-			gapC.className = 'strdltn-act-gap';
-			row.appendChild(gapC);
-		}
-
-		if (this.clip && this.chain !== undefined) {
-			const e = document.createElement('span');
-			e.className = `strdltn-act strdltn-act-e`;
-			e.dataset.chain = String(this.chain);
-			// Drawn, not a letter: the column already has M, S and C, and a note or a pad grid says more than a fourth letter.
-			e.innerHTML = this.clip === 'melody' ? CLIP_MELODY_ICON : CLIP_DRUMS_ICON;
-			e.title = this.clip === 'melody' ? 'Open the piano roll of this part' : 'Open the step sequencer of this part';
-			row.appendChild(e);
-		} else {
-			const gapE = document.createElement('span');
-			gapE.className = 'strdltn-act-gap';
-			row.appendChild(gapE);
-		}
-
-		return row;
-	}
-}
-
-/** Three notes at different heights and lengths: a piano roll. */
-const CLIP_MELODY_ICON =
-	'<svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor"><rect x="0.5" y="7" width="4" height="2" rx="0.6"/><rect x="3.5" y="4" width="3.5" height="2" rx="0.6"/><rect x="6.5" y="1.5" width="4" height="2" rx="0.6"/></svg>';
-/** A 3 x 3 grid of steps, some lit: a step sequencer. */
-const CLIP_DRUMS_ICON =
-	'<svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor"><rect x="0.5" y="0.5" width="2.6" height="2.6" rx="0.5"/><rect x="4.2" y="0.5" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="7.9" y="0.5" width="2.6" height="2.6" rx="0.5"/><rect x="0.5" y="4.2" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="4.2" y="4.2" width="2.6" height="2.6" rx="0.5"/><rect x="7.9" y="4.2" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="0.5" y="7.9" width="2.6" height="2.6" rx="0.5"/><rect x="4.2" y="7.9" width="2.6" height="2.6" rx="0.5" opacity=".35"/><rect x="7.9" y="7.9" width="2.6" height="2.6" rx="0.5"/></svg>';
-
-function lineActions() {
-	let cachedText = '';
-	let cachedMap = new Map<number, LineAction>();
-	const actionsFor = (view: EditorView) => {
-		const text = view.state.doc.toString();
-		if (text !== cachedText) {
-			cachedText = text;
-			cachedMap = lineActionMap(text);
-		}
-		return cachedMap;
-	};
-	return Prec.highest(
-		gutter({
-			class: 'strdltn-actions',
-			lineMarker(view, line) {
-				const docLine = view.state.doc.lineAt(line.from);
-				const action = actionsFor(view).get(docLine.number - 1);
-				if (!action) return null;
-				const learning = learningFrom !== undefined && action.sliderFrom !== undefined && learningFrom >= docLine.from && learningFrom <= docLine.to;
-				return new LineActionsMarker(action, learning);
-			},
-			lineMarkerChange: (update) => update.docChanged || update.transactions.some((t) => t.effects.some((e) => e.is(learningEffect))),
-			initialSpacer: () => new LineActionsMarker({ chain: 0, sliderFrom: 0, clip: 'melody' }),
-			domEventHandlers: {
-				mousedown(view, _line, event) {
-					const target = (event.target as HTMLElement | null)?.closest('.strdltn-act') as HTMLElement | null;
-					if (!target) return false;
-					if (target.classList.contains('strdltn-act-m') && target.dataset.chain !== undefined) {
-						post({ type: 'toggleChain', chain: Number(target.dataset.chain), button: 'mute' });
-						return true;
-					}
-					if (target.classList.contains('strdltn-act-s') && target.dataset.chain !== undefined) {
-						post({ type: 'toggleChain', chain: Number(target.dataset.chain), button: 'solo' });
-						return true;
-					}
-					if (target.classList.contains('strdltn-act-c') && target.dataset.from !== undefined) {
-						post({ type: 'knobLearnAt', from: Number(target.dataset.from), toggle: true });
-						return true;
-					}
-					if (target.classList.contains('strdltn-act-e') && target.dataset.chain !== undefined) {
-						post({ type: 'openClip', chain: Number(target.dataset.chain), cursor: view.state.selection.main.head });
-						return true;
-					}
-					return false;
-				},
-			},
-		}),
-	);
-}
 
 /** Writes for sliders typed since the last evaluation, which have no id yet. */
 let pendingWrites: LiveSlider[] = [];

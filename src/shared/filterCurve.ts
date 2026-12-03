@@ -137,6 +137,14 @@ export function curvePoints(spec: FilterSpec, count = 128, rate = DEFAULT_RATE):
 	return points;
 }
 
+/** The curve in numbers, rounded: `count` points and each band's dB at its own cutoff. What the host reports to the test. */
+export function curveReport(spec: FilterSpec, count = 64): { points: CurvePoint[]; atCutoff: { type: FilterType; freq: number; db: number }[] } {
+	return {
+		points: curvePoints(spec, count).map((p) => ({ freq: Math.round(p.freq * 10) / 10, db: Math.round(p.db * 100) / 100 })),
+		atCutoff: spec.bands.map((band) => ({ type: band.type, freq: band.freq, db: Math.round(bandDb(band, spec.slope, band.freq) * 100) / 100 })),
+	};
+}
+
 /** The curves drawn dashed: one per ghost of each band, the other bands where they are. */
 export function ghostSpecs(spec: FilterSpec): FilterSpec[] {
 	const out: FilterSpec[] = [];

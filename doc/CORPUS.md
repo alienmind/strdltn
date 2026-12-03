@@ -275,16 +275,29 @@ Ranked by how many of the 291 tracks they touch. All are design proposals from r
     the M button as launch. This works today as mute; the open question is whether a launch should write the label.
     Evidence: `lmorv-class-jam-mar10`, `rennokki-*`.
 
+## Decisions of the maintainer
+
+Taken on 2026-12-03. Not built yet.
+
+1. **The corpus stays in the repo, original or adapted.** The CC BY-NC-SA 4.0 tracks stay as they are. A track
+   without a licence is not stored as it is: we write an adapted version of our own that keeps its techniques (how it
+   splits parts, writes clips, sections, mini-notation, sound, effects) and not its melodies, and the corpus grows
+   with them. The header of an adapted file names the techniques and the track it learned them from, as
+   `// @credits <name>`.
+2. **An edit keeps the author's form.** Our views give an interpretation of the code; they never change it on their
+   own. The code changes only when the user acts in one of our tools, and then the edit is surgical: an array stays an
+   array, a mask stays a mask, and the rest of the code is left as it was. No part is converted to our object form.
+3. **Stack members are parts**, in every view. Which part owns the effects after a whole-song `stack(...)`'s
+   closing `)` (the group strip or a master) is still open.
+4. **No read-only mode for generative or live-jam songs.** Whether a song is one cannot be told in advance. The views
+   render faithfully what the code says: a song with no `arrange` has every part playing for its whole length, and
+   with no declared length the Arrangement shows it as endless, the lanes fading out to the right. The first cut or
+   insert in the Arrangement puts an `arrange` in place.
+
 ## Open questions for the maintainer
 
-1. Should a view that edits someone else's song keep their form (an array stays an array, a mask stays a mask), or
-   may the first edit convert the part to our object form, as a plain part converts today?
-2. Are stack members parts? If yes, which part owns `.gain()` after the closing `)`: the group strip (as in the
-   Faders today) or a master?
-3. Is a read-only view of a song (lanes and clips from the sampling, no editing) a pass for a generative or live-jam
-   song, or do we want something editable for them too?
-4. Do we store CC BY-NC-SA 4.0 tracks in the repo? The licence allows it with credit and no commercial use; the
-   extension is free. 34 stored tracks depend on the answer, most of upstream's tunes among them.
-5. Should the corpus also hold the maintainer's style (the template songs) as a control group, so the report shows the
+1. Which part owns the effects after the closing `)` of a whole-song `stack(...)`: the group strip (as in the Faders
+   today) or a master?
+2. Should the corpus also hold the maintainer's style (the template songs) as a control group, so the report shows the
    same checks passing there?
-6. Which share links does the maintainer want added by hand from Discord or Reddit, where automated reads failed?
+3. Which share links does the maintainer want added by hand from Discord or Reddit, where automated reads failed?

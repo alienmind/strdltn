@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { DEFAULT_RENDER_CYCLES, renderCycles } from '../shared/render';
 import type { Parts } from './parts';
 import { Session } from './session';
+import { sharedEngineOn } from './sharedEngine';
 import { EDITOR_VIEW_TYPE, isStrudel } from './songSessions';
 
 export type TransportAction = 'play' | 'stop' | 'record' | 'render';
@@ -26,7 +27,9 @@ export class Transport {
 	constructor(private readonly p: Parts) {}
 
 	/** Stops the previews, a clip take (what was heard is written) and the engines given. */
-	stopAll(...stopped: (Session | undefined)[]): void {
+	stopAll(...asked: (Session | undefined)[]): void {
+		// A mirror plays nothing: the engine of its song is what stops.
+		const stopped = asked.flatMap((s) => (s?.role === 'mirror' ? [s, this.p.sessions.find(s.document.uri, 'stage')] : [s]));
 		this.p.browser.stopPreview();
 		this.p.gallery.stopPreview();
 		this.p.midi.stopPreview();
@@ -79,11 +82,17 @@ export class Transport {
 	 * The stage of another file that had the view stops. The focus goes back to the code.
 	 */
 	private async openStage(editor: vscode.TextEditor): Promise<Session> {
+		const session = await this.openStageFor(editor.document);
+		await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
+		return session;
+	}
+
+	/** A stage for a song in strdltn::Visuals. Showing the view the first time takes the focus: the caller gives it back. */
+	async openStageFor(document: vscode.TextDocument): Promise<Session> {
 		const surface = await this.p.visuals.take();
-		const session = new Session(this.p.context, editor.document, surface, 'stage', this.p.host);
+		const session = new Session(this.p.context, document, surface, 'stage', this.p.host);
 		this.p.sessions.all.add(session);
 		this.p.status.update();
-		await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
 		return session;
 	}
 
@@ -133,9 +142,10 @@ export class Transport {
 			{
 				resolveCustomTextEditor: (document, panel) => {
 					// The Strudel editor replaces the stage of the same file. Two engines on
-					// one file would play the pattern twice.
-					this.p.sessions.find(document.uri, 'stage')?.panel.dispose();
-					this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
+					// one file would play the pattern twice. With the shared engine the stage stays and the tab draws only.
+					const shared = sharedEngineOn();
+					if (!shared) this.p.sessions.find(document.uri, 'stage')?.panel.dispose();
+					this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host, shared ? 'mirror' : 'engine'));
 					this.p.status.update();
 				},
 			},
@@ -162,7 +172,11 @@ export class Transport {
 				if (!document) return void vscode.window.showInformationMessage('strdltn: open a .strudel song to render it to .mid.');
 				return this.p.midiExport.render(document, { part: arg?.part, cycles: arg?.cycles });
 			}),
-			vscode.commands.registerCommand('strdltn.play', async () => (await this.commandSession())?.play()),
+			vscode.commands.registerCommand('strdltn.play', async () => {
+				const session = await this.commandSession();
+				if (session?.role === 'mirror') return this.p.sharedEngine.play(session);
+				session?.play();
+			}),
 			// Stop is for the song in front. With nothing playing there, it is for the song
 			// that plays in another tab, so the key always ends a sound you hear.
 			vscode.commands.registerCommand('strdltn.stop', () => {

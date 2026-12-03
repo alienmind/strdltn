@@ -38,6 +38,7 @@ import type { SoundMemory } from './soundMemory';
 import type { SongStatus } from './statusBar';
 import type { Place } from './surface';
 import type { GuidedTour } from './tour';
+import type { SharedEngine } from './sharedEngine';
 import type { Transport } from './transport';
 import type { TutorialGame } from './tutorial';
 import type { ViewModes } from './viewModes';
@@ -63,6 +64,8 @@ export interface Parts {
 	machine: MachineControls;
 	edits: SongEdits;
 	transport: Transport;
+	/** One engine per song across the Strudel editor and VS Code's text editor (experimental, off by default). */
+	sharedEngine: SharedEngine;
 	status: SongStatus;
 	sounds: SoundMemory;
 	diagnostics: vscode.DiagnosticCollection;

@@ -25,6 +25,7 @@ import { SongEdits } from './songEdits';
 import { SongSessions } from './songSessions';
 import { SoundMemory } from './soundMemory';
 import { SongStatus } from './statusBar';
+import { SharedEngine } from './sharedEngine';
 import { Transport } from './transport';
 import { setupTutorials } from './tutorialSetup';
 import { VISUALS_VIEW, VisualsView } from './visuals';
@@ -97,6 +98,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);
+	p.sharedEngine = new SharedEngine(p);
 	p.host = createSessionHost(p);
 	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.enginePriority);
 	void showSideBarOnFirstOpen(context);

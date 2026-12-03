@@ -826,6 +826,11 @@
 					"default": false,
 					"description": "Experimental (USE AT YOUR OWN RISK): enables direct USB-MIDI SysEx firmware flashing (.fwsc) to M-VAVE FM-1 hardware from the Browser and Command Palette. The [str]dltn authors take no responsibility for bricked or damaged hardware."
 				},
+				"strdltn.experimental.sharedEngine": {
+					"type": "boolean",
+					"default": false,
+					"description": "Experimental: one engine per song in strdltn::Visuals that keeps playing across a switch between the Strudel editor and the text editor. The Strudel editor then draws the song and plays nothing. Applies to songs opened after the change."
+				},
 				"strdltn.libFolder": {
 					"type": "string",
 					"default": "lib",

@@ -54,14 +54,18 @@ export class SongSessions {
 		return this.all.size === 1 ? [...this.all][0] : undefined;
 	}
 
-	/** The engine of a song whose page is loaded. */
+	/** The engine of a song whose page is loaded. A page that only draws the song (a mirror) comes last. */
 	ready(document: vscode.TextDocument): Session | undefined {
-		return [...this.all].find((s) => s.document === document && s.ready);
+		return this.enginesFirst().find((s) => s.document === document && s.ready);
 	}
 
 	/** The engine of a song that is loaded and plays: a launch needs the clock running. */
 	readyAndPlaying(document: vscode.TextDocument): Session | undefined {
-		return [...this.all].find((s) => s.document === document && s.ready && s.started);
+		return this.enginesFirst().find((s) => s.document === document && s.ready && s.started);
+	}
+
+	private enginesFirst(): Session[] {
+		return [...this.all].sort((a, b) => Number(a.role === 'mirror') - Number(b.role === 'mirror'));
 	}
 
 	isPlaying(document: vscode.TextDocument): boolean {

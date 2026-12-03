@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorAction, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
+import { type ClipHap, type EditorAction, type EngineState, type FromWebview, type Mode, type PageRole, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
 import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
 import type { PackCache } from './packs';
 import type { FirmwareCache } from './firmware';
@@ -98,6 +98,8 @@ export interface SessionHost {
 	onFirmwareStore?(session: Session, firmware: string, name: string, data: Uint8Array | null): void;
 	/** The page has its content: a tutorial file gets its HUD now. */
 	onReady?(session: Session): void;
+	/** A key or button of a mirror page asked to play or stop: its song's engine does it. */
+	onEngineAsked?(session: Session, action: 'play' | 'stop'): void;
 	/** A button of the tutorial HUD. */
 	onTutorial?(session: Session, action: TutorialAction): void;
 	/** The answer to `tutorialQuery`. */
@@ -135,6 +137,11 @@ export class Session {
 	get started(): boolean {
 		return this.state.started;
 	}
+	/** The text the page holds, as far as the host knows (`
+` line endings). */
+	get text(): string {
+		return this.sync.text;
+	}
 	/** Everything the webview logged. Read by the integration test through the extension API. */
 	readonly logs: string[] = [];
 	/** Record is on in this engine. */
@@ -152,6 +159,8 @@ export class Session {
 		readonly panel: SessionSurface,
 		readonly mode: Mode,
 		private readonly host: SessionHost,
+		/** 'mirror': the page draws the song and another session's page plays it. */
+		readonly role: PageRole = 'engine',
 	) {
 		this.sync = new SyncHost(lf(document.getText()));
 		this.writes = new DocumentWrites(this.sync.text);
@@ -420,6 +429,7 @@ export class Session {
 	async receive(message: FromWebview): Promise<void> {
 		if (isMidiMessage(message)) return this.host.midi.receive(this.midiId, (m) => this.post(m), message);
 		if (message.type === 'ready') return this.pageReady();
+		if (message.type === 'enginePlay' || message.type === 'engineStop') return this.host.onEngineAsked?.(this, message.type === 'enginePlay' ? 'play' : 'stop');
 		if (this.relayPage(message) || this.relayPlayback(message)) return;
 		switch (message.type) {
 			case 'push':
@@ -491,7 +501,7 @@ export class Session {
 		const firmware = await this.resources.firmware();
 		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
-		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings() });
+		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, role: this.role, samples, firmware, settings: editorSettings() });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
 		this.wants.replay(!!this.host.activityWanted?.(), !!this.host.metersWanted?.(this));
 		this.ready = true;

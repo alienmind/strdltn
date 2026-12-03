@@ -3,7 +3,6 @@
 // (midi-worker.ts). The worker starts with the first MIDI message of a song, so a song
 // without MIDI never loads the native module. The native module is downloaded on request
 // (midiNative.ts); until then the worker does not start.
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import * as vscode from 'vscode';
@@ -13,6 +12,7 @@ import { MIDI_BINARY_ENV } from '../shared/midiNative';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import type { FromMidiWorker, ToMidiWorker } from './midi-worker';
 import type { MidiNative } from './midiNative';
+import { changePriority, PRIORITY_HIGH } from './processPriority';
 
 type MidiMessage = Extract<FromWebview, { type: 'midiPing' | 'midiOut' | 'midiListen' | 'midiPanic' }>;
 
@@ -83,11 +83,10 @@ export class MidiBridge implements vscode.Disposable {
 		const want = !!this.worker && vscode.workspace.getConfiguration('strdltn.midi').get<boolean>('highPriority', false);
 		try {
 			if (want && this.priorityBefore === undefined) {
-				this.priorityBefore = os.getPriority();
-				os.setPriority(os.constants.priority.PRIORITY_HIGH);
+				this.priorityBefore = changePriority(undefined, PRIORITY_HIGH);
 				this.output.appendLine('[midi] the extension host runs at high priority');
 			} else if (!want && this.priorityBefore !== undefined) {
-				os.setPriority(this.priorityBefore);
+				changePriority(undefined, this.priorityBefore);
 				this.priorityBefore = undefined;
 				this.output.appendLine('[midi] the extension host is back to its own priority');
 			}

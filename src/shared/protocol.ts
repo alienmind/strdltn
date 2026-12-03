@@ -157,6 +157,8 @@ export type ToWebview =
 	| { type: 'activity'; on: boolean }
 	/** A Faders view in sight shows this song (`on`): read the meters and send `scopes`. Otherwise no meter is read. */
 	| { type: 'meters'; on: boolean }
+	/** Keep the main thread busy for `ms`: the host finds this page's process by its CPU time. */
+	| { type: 'spin'; ms: number }
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
 	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }
 	/** The clip editor popup over the viewport: open it on a part (`title`), a message for it, or take it away. */

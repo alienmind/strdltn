@@ -28,6 +28,9 @@ wave of the round adds its rows here when it is built.
 | PF7 | Open a second song, play both, Stop all, play the demo alone | Both play together; Stop all is silent; the demo plays alone with its visuals |
 | PF8 | Play `examples/04-hydra-visuals.strudel`, Stop, Play | Hydra freezes on Stop and moves again on Play |
 | PF9 | Native editor: open the demo with VS Code's text editor, play it with the stage in strdltn::Visuals, close the panel for 30 s, open it again | The music never stops or thins out while the panel is closed; the stage draws again when shown |
+| PF10 | Play the demo, open Task Manager > Details, find the Code.exe whose CPU follows the song (the engine page); Stop | While it plays its Base priority is High; after Stop it is Normal. Output > strdltn names the process (`engine priority: the engine of demo.strudel runs in process N`) |
+| PF11 | Set `strdltn.engine.highPriority` off, play the demo | Nothing is raised; the song plays as before |
+| PF12 | Play the demo with every view shown while the computer is busy (a big build, a game) | No gaps or crackle in the music |
 
 ## Music Controls and MIDI mapping
 

@@ -3319,6 +3319,45 @@ Hydra's render loop cannot be reached from outside (hydra-synth keeps its own `r
 handle), so `initHydra` runs inside `FrameGate.during` (`src/webview/frameGate.ts`): the bundle takes the gate as its
 `requestAnimationFrame`, and a closed gate parks the callback, which keeps the last picture on the canvas.
 
+### Priority of the engine
+
+`EnginePriority` (`src/extension/enginePriority.ts`) raises the renderer process of every playing engine page to
+High with `os.setPriority`, and gives it back the priority it had when no engine in it plays, on dispose, and when
+the setting `strdltn.engine.highPriority` (default on) goes off. Measured: with it, the stutter set (every view shown,
+typing, 8 busy cores) dropped no slot in 2 launches; without it, 40-77 slots a window and the page nearly stopped.
+
+No API names the renderer of a webview, so the host finds it by its CPU time:
+
+- The candidates are the renderer processes (`--type=renderer` in the command line) under VS Code's main process, the
+  extension host's parent; on Linux they sit one level down, under the zygote. Read with PowerShell's `Win32_Process`
+  on Windows, `/proc` on Linux, `ps` on macOS (`src/shared/processTimes.ts`, tested).
+- The page keeps a Worker busy for 700 ms (`spin`, `src/webview/spin.ts`). The Worker is in the same renderer, so
+  its CPU time grows, and the main thread, where the scheduler runs, stays free.
+- The renderer whose CPU rate grew most against a quiet interval just before, by half again as much as any other,
+  wins (`spinner`): a playing engine and the workbench are busy anyway, so the growth counts, not the total.
+- It must win two spins in a row. On a machine busy with typing and drawing views one spin raised the wrong renderer
+  once (measured).
+- Up to three tries; an engine not found is looked for again every 15 s while it plays. A song that stops ends the
+  search.
+
+A run happens only when the set of playing engines changes: the page reports its state on every evaluation, five
+times a second while typing, and a process listing costs about a second of CPU on Windows (WMI). A first version
+listed the processes on every report, and the listing itself made the song stutter (measured). A pid kept from an
+earlier play is used again while the process exists. Chromium sets the class again when a page is shown or hidden,
+so every 5 s while a song plays the class is read and raised again. Only a refusal for lack of rights (macOS, Linux
+without `CAP_SYS_NICE`) turns the feature off for the session. Several song tabs share one renderer; it stays raised
+while any of them plays. Nothing happens in a remote window: the renderer is on another machine. The integration
+step `idle` checks that the renderer is High while the song plays and back after Stop.
+
+### Scheduler tick
+
+The scheduler (`Cyclist` with zyklus, `@strudel/core` 1.2.6) asks for a wake-up every 100 ms and fills a lookahead of
+200 ms in 50 ms slots; a wake-up more than about 100 ms late drops a slot. StrudelMirror passes our `setInterval` to
+it (`src/webview/schedulerTick.ts`), which wakes it every 25 ms: the same window is refilled more often, nothing is
+heard earlier or later (the latency of 0.1 s is unchanged), and a stall of about 175 ms passes before a slot is lost.
+The stutter probe groups slots by wake-up, so with a 25 ms tick its "lateness" is measured against 100 ms and reads
+negative; the gap between wake-ups is the number to compare.
+
 ### Audio at rest
 
 `IdleAudio` (`src/webview/idleAudio.ts`) suspends the `AudioContext` 5 s after Stop, when nothing else needs it

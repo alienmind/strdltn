@@ -18,6 +18,8 @@ export function createSessionHost(p: Parts): SessionHost {
 		diagnostics: p.diagnostics,
 		onDispose: (session) => {
 			p.sessions.all.delete(session);
+			p.enginePriority.forget(session);
+			p.enginePriority.follow();
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -126,6 +128,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.arrangement.setPlaying(document, started);
 	p.clips.setPlaying(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
+	p.enginePriority.follow();
 	if (p.status.stateChanged(session) && !p.arrangement.visible && !p.devices.visible) void p.mixerPlace.reveal();
 }
 

@@ -88,6 +88,18 @@ For M20 and M21 (converting a plain part to clips, and a gesture on a selector s
 what plays) the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the
 same, then edit.
 
+Found by the maintainer on 2026-12-03 in the tour and the tutorial:
+
+- **Tour: "click here to enable sound" while it plays.** The first time `tour.strudel` opens, Ctrl+Enter plays at
+  once and the unlock button still shows. Check whether the tour page has two `AudioContext`s, or the button is
+  only not hidden after the resume.
+- **Tutorial: a Solution button on each callout** that writes the whole expected line, for a learner who changed
+  more than the exercise asked.
+- **Tutorial 7/23, `rim()`:** written after the mini-notation string and before the sound closes, it is not
+  understood. Check the expected answer and what the stage teaches.
+- **Tutorial: Check runs the code.** Check evaluates as Ctrl+Enter does, and passes only when the code parses and
+  sounds. Today the comparison passes when the expected text is found anywhere in the line, also in a wrong line.
+
 Moved from 0.7.0 by the maintainer on 2026-12-03:
 
 - **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in

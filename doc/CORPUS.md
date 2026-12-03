@@ -214,6 +214,43 @@ Majority per question (corpus songs):
 The template uses the minority form on every question: named parts (10 of 11), our object clips, `arrange` sections
 and `.orbit()` sends.
 
+## Run results
+
+Measured on 2026-12-03 with `pnpm test:corpus` (3 windows side by side, about 25 s a song), branch `exp/corpus-model`.
+"Before" is the model the branch started with (318 of the 331 songs: the run was stopped for agent 2's performance
+measurements, the last 13 songs in alphabetical order are missing); "after" is the model of "Parts and clips in other
+authors' forms" in `doc/ARCHITECTURE.md`. Passes counted on the songs of both runs; verdict rules in
+`src/test/m0/corpusVerdicts.ts`.
+
+| Check | Corpus before | Corpus after (307 songs) | Control before | Control after (11 songs) |
+|---|---|---|---|---|
+| evaluates | 246 | 246 | 6 | 7 |
+| sounds | 227 | 240 | 6 | 7 |
+| parts | 185 | 270 | 11 | 11 |
+| clips | 39 | 240 | 1 | 10 |
+| sections | 257 | 257 | 11 | 11 |
+| session | 272 | 272 | 11 | 11 |
+| rack | 150 | 150 | 5 | 5 |
+| faders | 271 | 271 | 11 | 11 |
+| clipEditors | 45 | 45 | 7 | 7 |
+| roundTrip | 23 | 34 | 4 | 7 |
+| cpu (read at all) | 27 | 53 | 0 | 0 |
+
+- **Edits through the Arrangement:** before, 87 wrote nothing and 23 edits (20 corpus songs, 3 template songs) changed
+  text outside the part (a plain part turned into `const X_CLIPS = {...}` above it). After, 277 of 280 corpus edits and 11 of 11
+  template edits wrote only inside their part (a selector or a new mask). No edit of any view changed text outside its
+  part. One song (`adapted-rennokki-motionless_in_white-another_life-showcase`) reported an error after its edit; the
+  edited code evaluates in Node, so the error is expected to be one of the song's samples, not checked.
+- **Read-only lanes:** 172 before, none after.
+- **What stays partial:** the clip editors (151 parts are still "built by code (stack)": no clip editor opens on a stack
+  member or an array clip), the Rack (generic cards; no Rack per member), and edits through the Rack where no card has a
+  plain number (134).
+- **CPU:** the engine's renderer is found for only some songs within one song's time; the column is a record, not a
+  verdict.
+- **Proposals** (`src/test/corpus/proposals/`, after only): the five template songs in the majority forms play the same
+  events as the originals; the views read them as well as the originals on parts, clips, sections, Session and Faders.
+  The stack forms lose the clip editor and some Rack knobs (no clip editor and no Rack per stack member yet).
+
 ## What may break, read from the code
 
 Found by reading our code, not by running the corpus. Each line names the code it comes from.

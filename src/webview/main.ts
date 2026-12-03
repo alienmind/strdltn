@@ -149,6 +149,10 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || spinner.message(message)) return;
 	switch (message.type) {
 		case 'init':
+			if (mirror) {
+				loadSong(message);
+				break;
+			}
 			sync = new SyncClient(message.version, syncId);
 			drawOnly.on = message.role === 'mirror';
 			keepAudible.enabled = !!message.keepAudible;
@@ -337,6 +341,19 @@ function stopEverything(): void {
 	stopFm1Preview();
 	stopFm1Transport();
 	mirror?.stop();
+}
+
+/** The stage page of the shared engine takes another song: it stops, takes the new text and its samples, and keeps its audio. */
+function loadSong(message: Extract<ToWebview, { type: 'init' }>): void {
+	stopEverything();
+	keepAudible.enabled = !!message.keepAudible;
+	resetFromHost(message.version, message.text);
+	void loadLocalSamples(message.samples);
+	registerFirmware(message.firmware);
+	registerFm1Firmware(message.firmware);
+	applyEditorSettings(message.settings, mirror, log, visuals);
+	log('info', `local samples: ${Object.keys(message.samples).join(', ') || 'none'} (another song in the same page)`);
+	postState();
 }
 
 /** The host's text replaces ours, at its version. */

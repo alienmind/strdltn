@@ -26,14 +26,18 @@ export class SharedEngine {
 		return this.p.sessions.find(document.uri, 'stage') ?? this.p.transport.openStageFor(document);
 	}
 
-	/** Play from a mirror: the engine plays the text the mirror shows, and the mirror draws it. */
+	/** Play from a mirror: the engine plays the text the mirror shows. */
 	async play(mirror: Session): Promise<void> {
 		const engine = await this.engineFor(mirror.document);
 		if (mirror.panel.active === false) mirror.panel.reveal(mirror.panel.viewColumn, false);
 		// An edit typed just before the key is on its way into the document: the engine gets it from there.
 		for (let i = 0; i < 50 && lf(mirror.document.getText()) !== mirror.text; i++) await pause(20);
+		// The mirror starts drawing when the engine reports that it plays (stateChanged). Started here, its state would
+		// bring the Faders to the front while the stage's page is still loading, and a view hidden before its page loads
+		// does not load it. A song that already plays is evaluated again in both.
+		const playing = engine.started;
 		engine.play();
-		mirror.play();
+		if (playing) mirror.play();
 	}
 
 	stop(document: vscode.TextDocument): void {
@@ -55,7 +59,8 @@ export class SharedEngine {
 	stateChanged(session: Session): void {
 		if (session.role !== 'engine') return;
 		const key = session.document.uri.toString();
-		if (this.playing.get(key) === session.started) return;
+		// A page that loads reports itself stopped: that is no change for a mirror that is about to draw.
+		if ((this.playing.get(key) ?? false) === session.started) return;
 		this.playing.set(key, session.started);
 		for (const mirror of this.mirrorsOf(session.document)) mirror.post({ type: 'engineTransport', started: session.started });
 	}

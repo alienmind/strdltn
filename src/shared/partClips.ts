@@ -12,6 +12,7 @@
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { type Literal, miniOf, spine } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
 import { placeSelector } from './runSelector.ts';
 
@@ -328,6 +329,13 @@ export function selectorBounds(code: string): { bounds: number[]; at: number } |
 		if (!runs) return;
 		at ??= node.start;
 		for (const run of placeRuns(runs)) bounds.add(run.start + run.bars);
+	});
+	walk(program, [], (node) => {
+		if (node.type !== 'CallExpression' || !isPartArrange(code, node)) return;
+		const runs = arrangeForm(code, node)?.runs ?? [];
+		if (!runs.every((run) => Number.isInteger(run.bars))) return;
+		at = Math.min(at ?? node.start, node.start);
+		for (const run of placeSelector(runs)) bounds.add(run.start + run.bars);
 	});
 	for (const found of songSelectors(code)) {
 		// A selector sped up (`<0 1>*2`) changes inside a bar: its runs are no sections of whole bars.

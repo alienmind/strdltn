@@ -7,7 +7,8 @@ import { lf } from '../shared/sync';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
-import { partExpression, partLanes, type PartLanes } from '../shared/partLanes';
+import { partLanes, type PartLanes, partSpan } from '../shared/partLanes';
+import type { ArrangementStyle } from '../shared/arrangeCut';
 import { partRunGesture } from '../shared/runGestures';
 import { applyEdits } from './textEdits';
 
@@ -318,8 +319,9 @@ export class ArrangementView {
 		const total = songBars(songSections(parseArrangement(text).sections));
 		const ours = part.member === undefined && partForms(text)[part.chain]?.form === 'clips';
 		if (gesture.op === 'copy') return ours ? this.copy(document, text, part.chain, gesture) : undefined;
-		const expression = ours ? undefined : partExpression(text, part);
-		const result = ours ? clipGesture(text, part.chain, gesture, total, this.pasted(document)) : expression ? partRunGesture(text, { expression }, gesture, total) : { refused: 'the code does not parse right now' };
+		const span = ours ? undefined : partSpan(text, part);
+		const style = vscode.workspace.getConfiguration('strdltn').get<ArrangementStyle>('arrangementStyle', 'arrange');
+		const result = ours ? clipGesture(text, part.chain, gesture, total, this.pasted(document)) : span ? partRunGesture(text, span, gesture, total, style === 'mask' ? 'mask' : 'arrange') : { refused: 'the code does not parse right now' };
 		if (!('refused' in result) && result.code === text) return;
 		this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };

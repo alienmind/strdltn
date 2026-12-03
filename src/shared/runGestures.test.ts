@@ -26,7 +26,7 @@ const member = (code: string, index: number) => expressionOf(chainStatements(cod
 
 /** The gesture's result, and the check every edit has: nothing outside the selector (or the part's end) changed. */
 function edit(code: string, expression: ReturnType<typeof part>, gesture: ClipGesture, total: number, inside: { from: number; to: number }) {
-	const result = partRunGesture(code, { expression }, gesture, total);
+	const result = partRunGesture(code, { expression }, gesture, total, 'mask');
 	assert.ok(!('refused' in result), JSON.stringify(result));
 	const change = singleEdit(code, result.code);
 	assert.ok(change.from >= inside.from && change.to <= inside.to, `changed ${change.from}-${change.to} outside ${inside.from}-${inside.to}`);
@@ -66,7 +66,7 @@ test('a stack member with a mask is edited in its mask, with ! as the author wro
 	assert.match(code, /\.mask\("<0!3 1 0!4 1!4 0!4>"\)/);
 });
 
-test('the first cut of a part with no form adds a mask at the end of that part only', () => {
+test('with the mask style, the first cut of a part with no form adds a mask at the end of that part only', () => {
 	const hats = member(MASK, 1);
 	const code = edit(MASK, hats, { op: 'delete', start: 4, bars: 4 }, 16, { from: hats.end, to: hats.end });
 	assert.match(code, /s\("hh\*8"\)\.mask\("<1@4 0@4 1@8>"\),/);
@@ -75,7 +75,7 @@ test('the first cut of a part with no form adds a mask at the end of that part o
 
 test('a gesture that changes nothing writes nothing', () => {
 	const hats = member(MASK, 1);
-	const result = partRunGesture(MASK, { expression: hats }, { op: 'draw', start: 0, bars: 4 }, 16);
+	const result = partRunGesture(MASK, { expression: hats }, { op: 'draw', start: 0, bars: 4 }, 16, 'mask');
 	assert.deepEqual(result, { code: MASK });
 });
 

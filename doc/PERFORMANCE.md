@@ -442,10 +442,11 @@ that can be freed would give 1-4 MB. The only way under 1 GB is strdltn outside 
    unmounted (it is the engine for the native editor). Module-level state blocks mounting a view twice
    (`src/mixer/main.ts` 16 `let`, `src/webview/main.ts` 40). A second copy can only be a WebviewPanel; "Dock
    and float" already moves a view to a tab or a window. Verdict: not for performance.
-6. **The shared engine of 0.8.0.** It helps stutters (S5), not CPU: the drawing still has to happen
+6. **The shared engine (0.9.0).** It helps stutters (S5), not CPU: the drawing still has to happen
    somewhere. S1 gives the same protection today for a fraction of the work. Two findings for its design: a
    hidden silent engine is throttled (S4), and highlight events sent through the host at 60 a second would
-   cost each editor about 30 points (estimated from the 10-13 of the `scopes` stream at 21 a second).
+   cost each editor about 30 points (estimated from the 10-13 of the `scopes` stream at 21 a second). Its
+   prototype was measured since: +12-53 points ("Shared engine" above).
 7. **Code view against native editor.** Not the culprit (15 points).
 8. **0.6.1.** Same as 0.7.0 while playing (see the tables above).
 9. **OS priorities.** Possible for the process (S1), not for a single thread, and not through `argv.json`.

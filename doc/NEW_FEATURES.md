@@ -136,20 +136,26 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ---
 
-## 11. Shared Browser Engine (`DAW-6`) & Browser Page Engine (`DAW-7`)
+## 11. Shared Engine (`DAW-6`) & Browser Page Engine (`DAW-7`)
 
-### One Shared Engine in the Browser (`DAW-6` - Phase 6)
+### One Shared Engine (`DAW-6`, 0.9.0)
 
-- Move Strudel's `AudioContext` + `superdough` into the long-lived Browser webview
-  (`retainContextWhenHidden`) and run code evaluation + clock + `queryArc` lookahead in a
-  dedicated Web Worker (matching `m4l-gugelhupf`).
-- Editors and Stage become lightweight views receiving highlight/draw events through the host.
-- Until then a switch between the Strudel editor and the native editor stops the sound, as
+- What VS Code allows is measured ("Engine" in `doc/ARCHITECTURE.md`): a hidden retained webview view keeps playing
+  while it is audible (E1), a 10 Hz tone at -66 dBFS keeps it audible through silence (S4), one click keeps an
+  `AudioContext` for good (E5), an editor draws from its own evaluation and the engine's clock within about 7 ms (E2),
+  and a Web Worker does not help superdough (E4, drawer).
+- A prototype is kept on `exp/shared-engine` (`c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`): the
+  stage in strdltn::Visuals plays, the Strudel editor is a mirror. It costs 12-53 points of a core and about 250 MB
+  more, because the song is evaluated twice (`doc/PERFORMANCE.md` "Shared engine", measured with S1 on).
+- Depends on the engine replacement (section 17): with an engine in a worklet the scheduler could leave the main
+  thread, which changes where the engine lives and what a mirror must evaluate.
+- Open: the cost (the hidden stage's extra 35 points with the song tab alone, the double evaluation); Browser and
+  Gallery previews, record and render through the engine; `.scope()` in the mirror from the engine's audio; the
+  Faders, Devices and Rack following the engine of a song shown in a mirror.
+- Until it ships a switch between the Strudel editor and the native editor stops the sound, as
   today (maintainer, 2026-11-29: keep it stopping until `DAW-6`).
-- **Unlocks:** sound continues seamlessly across Strudel <-> native editor switches, one audio
-  unlock per VS Code window, exact shared clock across decks, and Stage dock/float.
-- **Gated by spikes:** E1 (hidden webview audio/timers), E2 (remote highlighting/drawing in
-  editor), E4 (worker evaluation + superdough timing), E5 (long-lived `AudioContext` stability).
+- **Unlocks:** sound continues across Strudel <-> native editor switches, one audio unlock per VS Code window, a
+  shared clock across decks, and Stage dock/float.
 
 ### Engine as a Browser Page (`DAW-7` - Phase 7)
 
@@ -170,7 +176,7 @@ section writes into the same strings through the same writers (`src/shared/piano
 | **Batch C1 (Track DSP UI)** | Built: `UX-7` Rack and `UX-8` filter curve with spectrum (0.7.0 step 7) | - | - |
 | **Batch C2 (Mixer & DJ)** | Built: `#6b` stacks. Left: `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
 | **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
-| **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Spikes E1-E5 |
+| **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Engine replacement (section 17); spike E3 |
 
 ## 13. Devices as the place where a part is made (maintainer's review of 0.7.0 on 2026-11-30)
 

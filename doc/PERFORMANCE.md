@@ -262,8 +262,8 @@ Under a load made on purpose (8 busy cores, the song tab playing, typing), two w
 - The AudioWorklet thread runs at Chromium's "semi-realtime" priority, one step above normal, not real-time.
 - A hidden engine page whose output is silent is throttled to one tick a second and the priority class Idle
   (measured with a silent song). The demo's 4 silent bars did not trigger it; its reverb tails keep the page
-  audible. Expected, not measured: a song with a long true silence in a hidden stage loses notes after it.
-  The shared engine of 0.8.0 must solve this, because its page is always hidden.
+  audible. Measured on `exp/shared-engine`: a song with 15 s of true silence in a hidden stage was throttled (10-20
+  scheduler ticks in 30 s, 93-205 slots dropped). S4 is the cure the shared engine uses.
 - VS Code's `argv.json` cannot pass Chromium switches that turn throttling off (read in the source of 1.148).
 - Audio CPU of the hidden stage at the final drop: AudioWorklet thread 26-39, main thread 13-17, reverb
   threads 7-8. The OBERVAVE firmware is 0.4-0.5 of that, the meters 2-3 at most.
@@ -283,8 +283,8 @@ Built: S1 and S3 (wave 2, see "Built, measured in combination").
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|
 | S2 | Less drawing on the engine's main thread: C1, C4, C5 below | Main thread 77-91% busy -> room for the scheduler | - | CPU measured; dropped slots with these changes not measured |
-| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage | S | Not built. Needed for the shared engine |
-| S5 | The shared engine of 0.8.0 (`DAW-6`): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Upper bound measured with the hidden stage |
+| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage: a hidden stage with 15 s of silence dropped 93 and 205 slots in 30 s without it, 0 with it (one stall in a first window, see "Engine" in ARCHITECTURE.md) | S | Built on `exp/shared-engine` for the shared engine only (`src/webview/keepAudible.ts`, a 10 Hz tone at -66 dBFS while playing) |
+| S5 | The shared engine of 0.8.0 (`DAW-6`): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Prototype on `exp/shared-engine` behind `strdltn.experimental.sharedEngine`; measured below ("Shared engine") |
 
 A scheduler in a Worker or driven from the AudioWorklet does not help against a busy main thread: Web Audio
 nodes can only be created on the main thread, so the notes wait for it anyway (assessed, not built). Meters

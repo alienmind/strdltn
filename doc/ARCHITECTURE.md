@@ -134,8 +134,9 @@ The toggle command (`strdltn.toggleMode`, title bar button, Ctrl+Alt+M) runs
 `vscode.openWith` on the same file with the other editor type. Opening the Strudel
 editor closes the stage of that file, so one file never has two engines.
 
-Each webview has its own engine today. Switching layout destroys one webview and creates
-another, so the sound stops on a switch. See `doc/TODO.md` for the open question.
+Each webview has its own engine. Switching layout destroys one webview and creates
+another, so the sound stops on a switch. With `strdltn.experimental.sharedEngine` on (off by default) the
+stage plays the song in both layouts and the Strudel editor only draws it; see "Engine".
 
 **VS Code's keys in the Strudel editor.** A key that CodeMirror does not handle leaves the
 webview, and VS Code runs whatever is bound to it. Measured by hand on 2026-11-22 (desktop,
@@ -1245,6 +1246,122 @@ click plays, online and offline.
 
 Not measured: whether a real key press in the native editor counts as a gesture for the
 stage. The test sends commands, which is not a key press.
+
+The click is per `AudioContext`, and a context that had it keeps playing notes started later without a gesture,
+also while its webview view is hidden or the window minimized (spike E5, 26 minutes, "Engine" below).
+
+## Engine
+
+What one long-lived engine across the Strudel editor and the text editor needs (`DAW-6`, 0.8.0 item 1), measured on
+2026-12-03 in throwaway windows of VS Code 1.149.0 (Electron 43, Chrome 150) on the maintainer's Windows machine, unmuted
+and muted at the Windows mixer (Chromium's `--mute-audio` makes every page count as silent, see "Performance of a
+playing song"). The spike scripts were under `.strdltn/tmp/spikes/` on branch `exp/shared-engine`.
+
+### Hidden webview views (spike E1)
+
+A probe in the Browser view (a webview view with `retainContextWhenHidden`): its own `AudioContext` with a tone, and a
+scheduler like upstream's Cyclist (a tick every 50 ms, notes 200 ms ahead on the audio clock, a slot every 250 ms).
+One click started the context. Then the view was hidden four ways, for 15-40 s each:
+
+| Output of the page | Explorer in front | Side bar closed | Window minimized |
+|---|---|---|---|
+| A tone at -14 dBFS | 20 ticks/s, 0 of 161 slots dropped, worst tick 93 ms | 20/s, 0 of 121, 69 ms | 20/s, 0 of 120, 66 ms |
+| Silent | 8 ticks/s, 74 dropped, worst 1012 ms | 1.1 ticks/s, 64 dropped, worst 2292 ms | 18/s, 4 dropped, worst 943 ms |
+
+So a hidden view keeps playing and keeps its timers as long as it makes sound. The page inside the frame reports
+`document.visibilityState` "visible" while the view is hidden (VS Code hides the frame, the inner document is not told),
+and "hidden" only when the window is minimized. The renderer of a silent hidden page drops to the Windows priority class
+Idle within about 10 s; an audible one stays Normal, also minimized.
+
+### Keeping a hidden engine audible (spike S4)
+
+Chromium counts a page as silent below about -72 dBFS (`kSilenceThresholdDBFS` of its `AudioStreamMonitor`). In the
+same probe, with the beeps off and only a quiet tone: a 220 Hz tone at -66 dBFS and a 10 Hz tone at -66 dBFS each kept
+20 ticks a second and 0 dropped slots hidden in all four ways, priority Normal; at -80 dBFS the page was throttled like a
+silent one (1.1 ticks a second, 121 slots dropped in 30 s with the side bar closed). `src/webview/keepAudible.ts` plays
+the 10 Hz tone at -66 dBFS straight to the destination while the song plays, in the engine of the shared engine
+experiment only. Measured in the engine: a song of one 1-second note every 16 cycles (15 s of true silence) in a hidden stage (panel closed), two 30 s windows each. Without the tone the page was throttled: 10 and 20 scheduler ticks in 30 s, 93 and 205 slots dropped, worst tick 7.3 s late. With it: 475 and 491 ticks, 23 and 0 slots dropped; the 23 came from one stall of 2.3 s in the first window, not explained (once, not seen again).
+
+### Notes from a command (spike E5)
+
+A context that had its one click plays notes started later with no gesture (the probe started a note from DevTools
+without user activation; `navigator.userActivation.hasBeenActive` stays true, `isActive` false): it played after the
+Explorer, a closed side bar, a minimized window and another view container. A new `AudioContext` made in the same page
+without a gesture stays "suspended": the click is per context, and keeping one context alive is what saves the click.
+The hour was shortened to 26 minutes: one click, then every 4.3 minutes the view was hidden another way (the Explorer, the side bar closed, the window minimized, the Search view) and a note started from DevTools without a gesture; at all 6 checks the context was "running" and its clock had moved with the wall clock (1544 s of audio time at 25.7 minutes, with the 10 Hz keep-audible tone of S4 on). The run stopped there because the spike's own window restore hung, not the page.
+
+### Evaluating in a Web Worker (spike E4)
+
+Two halves. Evaluation: `@strudel/core`, `mini`, `tonal` and `transpiler` 1.2.6 evaluate `demo.strudel` with no DOM and
+no `AudioContext` (in a Node worker thread, bundled with esbuild) in 42 ms, once these calls are forwarded to a page,
+since they need it: `samples` (1), `firmware` (1), `slider` (20, as `sliderWithID`), `._scope`/`.scope` (10),
+`._pianoroll` (3), and Hydra's `initHydra`, `src`, `osc`, `H` (8). A hap's value crosses `postMessage` (plain data); our
+labels on notes and upstream's `onTrigger` contexts (functions) do not. One scheduler tick's query at the FINAL DROP
+costs 1.9 ms at p50, 3.9 ms at p95 for a 25 ms tick (9% of the tick), 2.0 ms for a 100 ms tick.
+
+Timing: in the engine page playing the demo with its visuals, a clock in a Web Worker (a message every 25 ms) against a
+25 ms timer on the page's main thread, 20 s each:
+
+| | Worker message, delay p50 / p95 / p99 / worst | Main-thread timer, late p50 / p95 / p99 / worst | Dropped slots |
+|---|---|---|---|
+| No load | 0.1 / 22 / 61 / 118 ms | 0.1 / 25 / 62 / 120 ms | 0 of 402 |
+| 8 busy cores | 0.1 / 23 / 49 / 93 ms | 0.1 / 34 / 69 / 96 ms | 0 of 402 |
+
+A worker's message is handled on the page's main thread, so it arrives as late as a timer there; and superdough makes
+its Web Audio nodes on the main thread. A worker saves the query time (about 2 ms a tick) and nothing on lateness. Not
+worth it for the shared engine: the engine page that does not draw (below) is what frees its main thread. Upstream's
+`neocyclist.mjs` with `clockworker.js` puts only the clock in a SharedWorker, talks over a `BroadcastChannel` and still
+queries on the main thread; across webviews it cannot work, each webview is its own origin.
+
+### Drawing from another page's engine (spike E2)
+
+Events are not sent. A page that draws a song another page plays (a mirror) evaluates the same code itself, so the
+highlight, the painters, Hydra and the inline widgets come from its own pattern, and only the engine's clock crosses:
+`{ cycle, cps, at }` with `at` in `Date.now()` milliseconds, which every process of the machine shares. The engine
+already posts that clock at least every 400 ms while it plays; the host forwards it as `engineClock`. Measured with the
+prototype below and `demo.strudel` at the FINAL DROP: 2.5 clock messages a second into the mirror, and the mirror's
+`now()` against the engine's at the same wall time, 30 samples: median 0.3 ms, range -5.7 to 6.3 ms; after a switch to
+the text editor and back, a new mirror: median -1 ms, range -7.3 to 6.3 ms (the range includes the skew of reading two
+pages through DevTools). Highlight events at 60 a second would have cost about 30 points of a core per page (estimated
+in `doc/PERFORMANCE.md`). What a mirror cannot draw from its own pattern: `.scope()` reads the audio of the page, and a
+mirror has none, so its scopes stay flat (expected from the code, not looked at).
+
+### Where the engine lives
+
+The stage in strdltn::Visuals (a webview view in the panel), not the Browser view and not a hidden page of its own. E1 and
+S4 hold for any retained webview view, so the side bar is no better than the panel; the stage already is a complete
+engine page (the same bundle as the Strudel editor, in `stage` layout), already plays VS Code's text editor, and the
+Faders, Devices and Arrangement already follow it. The Browser page would need the whole engine bundle and has a job of
+its own. A page of its own would be a third kind of page and still a webview view. The costs: the first play shows the
+Visuals view once (a view is only made by showing it), and while the panel shows it the stage draws its visuals too.
+
+### The shared engine experiment
+
+Behind `strdltn.experimental.sharedEngine` (off by default). With it on:
+
+- A song opened in the Strudel editor gets a page in role `mirror` (`init.role`, `src/webview/drawOnly.ts`): its repl has no
+  output, the wall clock instead of an `AudioContext`, and no tick loop (upstream's Cyclist only schedules on its ticks;
+  drawing reads `now()` and the pattern). Its scheduler's `now()` follows the engine's clock. It asks for no click.
+- Play in the Strudel editor (the command, Ctrl+Enter, the title button) goes to `SharedEngine.play`
+  (`src/extension/sharedEngine.ts`): the stage of the song in strdltn::Visuals is opened if it has none, waits until the
+  document holds the text the mirror shows (an edit typed just before the key is still on its way), plays, and the
+  mirror evaluates the same text to draw. Stop of either stops the engine; the engine's start and stop reach the mirrors
+  as `engineTransport`.
+- Opening the Strudel editor no longer closes the stage of that file. A switch to the text editor closes the mirror and
+  the stage plays on; a switch back makes a new mirror, which starts drawing at the engine's last clock.
+- `SongSessions.ready` and `readyAndPlaying` take an engine before a mirror, so a launch, a seek or a clip query goes to
+  the page that plays.
+
+Messages: `engineClock {clock}` and `engineTransport {started}` host -> mirror (`src/shared/engineEvents.ts`, read as
+`unknown` and checked); `enginePlay` and `engineStop` mirror -> host. Measured with demo.strudel (one window): one click
+on the stage's overlay at the first play, none after a switch to the text editor and back; the engine's cycle moved 3.0
+cycles in 5.4 s across the switch (0.554 cycles a second, the song's speed), and Stop in the Strudel editor stopped both.
+
+Not done in the experiment: the stage is a page per song, so playing another song makes a new stage page and asks for a
+click again (one click per song, not per window); previews of the Browser and the Gallery still play in the page in front,
+which for a mirror means a click overlay there; the Faders, Devices and Rack of a song shown in the Strudel editor follow
+the stage only where they already looked a song up through `SongSessions.ready`; record and render ask the mirror;
+`.scope()` in the Strudel editor stays flat; the stage draws its visuals as well when the panel shows it.
 
 ## The stage
 

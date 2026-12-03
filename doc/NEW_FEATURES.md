@@ -140,16 +140,18 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ### One Shared Engine in the Browser (`DAW-6` - Phase 6)
 
-- Move Strudel's `AudioContext` + `superdough` into the long-lived Browser webview
-  (`retainContextWhenHidden`) and run code evaluation + clock + `queryArc` lookahead in a
-  dedicated Web Worker (matching `m4l-gugelhupf`).
-- Editors and Stage become lightweight views receiving highlight/draw events through the host.
-- Until then a switch between the Strudel editor and the native editor stops the sound, as
+- The engine is the stage in strdltn::Visuals (a retained webview view), playing every song; the Strudel editor is a
+  mirror that evaluates the same code to draw and takes only the engine's clock. No Web Worker. Decided from spikes E1,
+  E2, E4, E5 and S4 on 2026-12-03 ("Engine" in `doc/ARCHITECTURE.md`, "Evaluating the song in a Web Worker" in the
+  drawer). A prototype is on `exp/shared-engine` behind `strdltn.experimental.sharedEngine`.
+- Until it ships a switch between the Strudel editor and the native editor stops the sound, as
   today (maintainer, 2026-11-29: keep it stopping until `DAW-6`).
+- Left to build: one stage page for every song (the page loads a new song instead of being made again, so the click
+  is once per window); Browser and Gallery previews, record and render through the engine; `.scope()` in the mirror
+  from the engine's audio (the `scopes` stream exists); the stage draws only while no Strudel editor shows its song;
+  the Faders, Devices and Rack follow the engine of a song shown in a mirror.
 - **Unlocks:** sound continues seamlessly across Strudel <-> native editor switches, one audio
   unlock per VS Code window, exact shared clock across decks, and Stage dock/float.
-- **Gated by spikes:** E1 (hidden webview audio/timers), E2 (remote highlighting/drawing in
-  editor), E4 (worker evaluation + superdough timing), E5 (long-lived `AudioContext` stability).
 
 ### Engine as a Browser Page (`DAW-7` - Phase 7)
 

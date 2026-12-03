@@ -417,3 +417,25 @@ spin raised another renderer. Now a Worker spins (its own thread), only renderer
 measured against a quiet interval, and a pick must win twice. Also dropped: listing the processes on every state
 report to check that the pid still lived. Reports come with every evaluation, and the WMI listing made the song stutter
 by itself; the pid is checked with `os.getPriority` instead.
+
+## Evaluating the song in a Web Worker for the shared engine
+
+Tried (spike E4, 2026-12-03, branch `exp/shared-engine`). Upstream's core evaluates `demo.strudel` without a DOM once
+ten kinds of calls are forwarded to the page (`samples`, `firmware`, sliders, scopes, pianorolls, Hydra), and a tick's
+query costs about 2 ms. But a worker's message is handled on the page's main thread, and superdough makes its nodes
+there: in the engine page playing the demo, a worker clock's messages arrived as late as a main-thread timer (p95 22 ms
+against 25, worst 118 against 120; with 8 busy cores 23 against 34, worst 93 against 96). It saves the query time and
+nothing on lateness. The page that plays and does not draw is what frees the main thread. Numbers in "Engine" in
+ARCHITECTURE.md.
+
+## Highlight events sent from the engine to the editor
+
+Designed, dropped for the clock. Sending the active events of every frame through the host would cost each editor
+about 30 points of a core at 60 a second (estimated from the `scopes` stream). The editor evaluates the same code and
+takes only the engine's clock, 2.5 messages a second, and draws within a few milliseconds of the engine (spike E2).
+
+## Upstream's NeoCyclist and clock worker across webviews
+
+Designed, from the code of `@strudel/core` 1.2.6. `neocyclist.mjs` gets its ticks from `clockworker.js` in a
+SharedWorker over a `BroadcastChannel`. Both are bound to one origin, and every VS Code webview has an origin of its
+own, so two webviews cannot share that clock. It also queries on the main thread, like the Cyclist.

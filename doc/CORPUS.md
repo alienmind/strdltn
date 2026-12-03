@@ -287,17 +287,18 @@ Taken on 2026-12-03. Not built yet.
 2. **An edit keeps the author's form.** Our views give an interpretation of the code; they never change it on their
    own. The code changes only when the user acts in one of our tools, and then the edit is surgical: an array stays an
    array, a mask stays a mask, and the rest of the code is left as it was. No part is converted to our object form.
-3. **Stack members are parts**, in every view. Which part owns the effects after a whole-song `stack(...)`'s
-   closing `)` (the group strip or a master) is still open.
+3. **Stack members are parts**, in every view. The effects after a `stack(...)`'s closing `)` are bus effects of
+   that stack, not necessarily the master bus: the Faders view shows the stack as a parent box around its members'
+   strips, and the box holds those effects. How it looks is to design.
 4. **No read-only mode for generative or live-jam songs.** Whether a song is one cannot be told in advance. The views
    render faithfully what the code says: a song with no `arrange` has every part playing for its whole length, and
    with no declared length the Arrangement shows it as endless, the lanes fading out to the right. The first cut or
    insert in the Arrangement puts an `arrange` in place.
+5. **The template songs are a control group**, kept apart from the corpus, so the report shows the same checks on the
+   maintainer's own style.
 
 ## Open questions for the maintainer
 
-1. Which part owns the effects after the closing `)` of a whole-song `stack(...)`: the group strip (as in the Faders
-   today) or a master?
-2. Should the corpus also hold the maintainer's style (the template songs) as a control group, so the report shows the
-   same checks passing there?
-3. Which share links does the maintainer want added by hand from Discord or Reddit, where automated reads failed?
+1. Discord and Reddit. Reddit refused the crawler's automated reads, and a web search found no thread there with a
+   share link it could decode. Discord was not tried: its servers are read only when logged in. Both could be read
+   through the maintainer's own browser, logged in, if wanted.

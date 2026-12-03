@@ -1,0 +1,19 @@
+// @title Scrubbed Tunnel
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "AmenBreak1" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/AmenBreak1.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: register()ed scrub helper built from irand().div().seg(), setcps(bpm/2048), await samples('github:...') break pack, no-label top-level stack() with a commented-out variant, s("amen*2").fit().scrub("<16 positions with [ ] pairs>")
+// @credits MangoMindset
+
+register ('scrubGrid', (x, pat) => pat.scrub(irand(2*x).div(2*x).seg(x)))
+setcps(164/2048)
+
+await samples('github:yaxu/clean-breaks/main/')
+
+stack(
+//  s("amen*2").fit().scrubGrid(8).rib("3",0.5),
+  s("amen*2").fit().scrub("0.25 0.25 [0.0625 0.5] 0.6875 0.125 0.375 [0.9375 0.875] 0.1875 0.5 0.5625 0.25 [0.8125 0.0625] 0.625 0.3125 0.75 [0.4375 0.9375]"),
+  //sound("hh:1*8")
+)

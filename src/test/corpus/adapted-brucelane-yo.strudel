@@ -1,0 +1,35 @@
+// @title Muted Rack
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "yo.strudel" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/yo.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), samples('github:...') packs, three muted _$: parts and one named $drums: part (the original mutes all four; the drums are live here so the file gives haps), .spiral() and .color(), arrange([n, "bare string"]).note().sound(), six-section bass arrange with "x@4 ~ ~", stack() with beat("0,7?,10",16) "?" inside, duck("3"), "hh:4!8", commented-out .rib()
+// @credits brucelane
+
+setcpm(172/4)
+samples('github:switchangel/breaks')
+samples('github:switchangel/pad')
+samples('github:tidalcycles/uzu-drumkit')
+_$: sound("bd hh sd hh bd bd sd hh oh").spiral().color("green")
+
+  _$: arrange(
+  [3, "e2 g3 b3 d4 e4 b2 g3 a3 b3"]
+).note().sound("gm_electric_guitar_jazz").spiral().color("yellow")
+
+  _$: arrange(
+  [2, "e1@4 ~ ~ ~ ~ "],
+  [1, "e1@4 ~ ~ ~ g1 "],
+  [1, "a1 c2@4 ~ ~ ~ "],
+  [2, "c2@4 ~ ~ ~ ~ "],
+  [1, "c2@4 ~ ~ ~ b1 "],
+  [1, "b1 e1@4 ~ ~ ~ "],
+).note().sound("gm_electric_bass_finger").spiral().color("magenta")
+
+$drums: stack(
+  s("bd:2").beat("0,6?,11",16).duck("3"),
+  s("sd:1").beat("4,12",16),
+  s("hh:3!8")
+
+  )
+  // .rib(2,1/4)

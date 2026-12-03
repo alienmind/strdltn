@@ -1,0 +1,26 @@
+// @title Two on the Floor
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: anonymous $: parts, two soloed anonymous parts S$: (the drums play alone), a muted _$: part, a part named by a comment above, setcpm
+
+// Hip hop in A minor at 96 bpm. Both drum parts are soloed with S$: to check the groove
+setcpm(96/4)
+
+// Kick and snare
+S$: s("bd ~ ~ bd ~ ~ bd ~, ~ sd").bank("RolandTR808")
+
+// Hats, loud and soft
+S$: s("hh*8").bank("RolandTR808").gain("[.5 .3]*4")
+
+// Bass
+$: note("<a1 a1 d2 [e2 g1]>").s("gm_synth_bass_1").gain(.8)
+
+// Keys
+$: note("<[a3,c4,e4,g4] [d3,f3,a3,c4]>").s("gm_epiano1").room(.4).gain(.4)
+
+// Music box, muted for now
+_$: n("0 ~ 2 4 ~ 7 ~ ~").scale("a4:minor pentatonic").s("gm_music_box").delay(.4).gain(.4)
+
+// Vinyl crackle stand-in: quiet noise
+$: s("pink").gain(.04)

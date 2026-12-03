@@ -1,0 +1,56 @@
+// @title Iron Valley With Drums
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "rammstein-deutschland-with-drums" by rennokki, https://github.com/rennokki/strudel-experimental-songs/blob/main/songs/rammstein/deutschland/with-drums.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), one $: part and two muted _$: parts with a comment naming the player, note() of nested <<..>>*16 in backticks, two chained .trans() calls, struct with patterned fast "[<1@2 1@2>]*<4@2 8@1 16@0.5 32@0.5>", stack() of backtick sound() lanes each with ._punchcard(), shared visOptions
+// @credits rennokki
+
+setcpm(124/4)
+
+const visOptions = { labels: true, cycles: 1, playhead: 0.2 }
+
+// Synth
+$: note(`<
+    <G3 G3 D4 G3>
+    <D4 G3 G3 G3>
+    <G3 D4 D4 G3>
+    <G3 G3 G3 D4>
+>*16`)
+  .trans(-7)
+  .legato(0.7)
+  .sound("sawtooth")
+  .trans(`<
+     <0 0 5 0>
+     <2 0 0 3>
+     <0 5 0 0>
+     <3 0 2 0>
+  >*16`)
+  ._punchcard(visOptions)
+
+// Drums
+// TODO: the ramp feels late
+_$: sound(`<
+  linn9000_sd
+>`)
+.struct(`[<1@2 1@2>]*<4@2 8@1 16@0.5 32@0.5>`)
+._punchcard(visOptions)
+_$: stack(
+  sound(`<linn9000_sd>`)
+    .struct(`[<1@2 1@2>]*2`)
+    ._punchcard(visOptions),
+
+  sound(`s50_oh`)
+    .struct(`<1>*4`)
+    .gain(0.12)
+    .pan(0.7)
+    .sustain(0.6)
+    .decay(.4)
+    .legato(2)
+    ._punchcard(visOptions),
+
+  sound(`<linn9000_bd>`)
+  .struct(`[<1@2 1@2>]*4`)
+  ._punchcard(visOptions),
+)

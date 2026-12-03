@@ -1,0 +1,30 @@
+// @title The Waiting Room
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Strudelman will eat you" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/strudelman.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels die:, doom:, pain:, setcps(1), very long .late(666) and .late(333) offsets, .bank(irand(4).pick([...])) random drum machine, loop/loopBegin/loopEnd with rand.range, s(irand(30).pick([...numbers:n...])) random spoken numbers, sample preload trick with every name in a stack and gain(0), color('black')
+// @credits eefano
+
+// "The waiting room is never empty"
+setcps(1)
+
+die: s("cr/10").late(555)
+  .bank(irand(4).pick(["Linn9000","RolandTR707","SequentialCircuitsDrumtracks","RolandS50"]))
+  .clip(rand.range(1,2.5))
+  .loop(1).loopBegin(.15)
+  .loopEnd(rand.range(.2,.35))
+  .speed(rand.range(.05,.09))
+  .pan(rand.range(.35,.65))
+  .gain(.2).attack(.6).release(3).color('black')
+
+doom: note("e1/8").late(222)
+  .s(irand(24).pick(["numbers:9","numbers:8","numbers:7","numbers:6","numbers:5",
+                     "numbers:4","numbers:3","numbers:2","numbers:1","numbers:0","~"]))
+  .speed(rand.range(.18,.28))
+  .gain(.3).color('black')
+
+pain: s(`<[Linn9000_cr,RolandTR707_cr,SequentialCircuitsDrumtracks_cr,RolandS50_cr,
+         numbers:0,numbers:1,numbers:2,numbers:3,numbers:4,
+         numbers:5,numbers:6,numbers:7,numbers:8,numbers:9] ~@555>`).gain(0).color('black')

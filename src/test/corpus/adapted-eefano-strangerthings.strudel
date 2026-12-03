@@ -1,0 +1,20 @@
+// @title Odd Signals
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "strangerthings" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/strangerthings.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels p1:, p2:, setcps with a semicolon, arpeggio of scale degrees on supersaw with distort, superimpose with detune("<0.5>"), lpenv and lpf from perlin.slow().range(), "<a b>/8" bass with .clip().struct("x*8").note()
+// @credits eefano
+
+setcps(0.65);
+
+p1: n("0 4 2 5 4 7 5 2")
+  .scale("<d3:minor>/2")
+  .s("supersaw")
+  .distort(0.6)
+  .superimpose((x) => x.detune("<0.4>"))
+  .lpenv(perlin.slow(4).range(1, 4))
+  .lpf(perlin.slow(3).range(150, 2200))
+  .gain(0.3);
+p2: "<d2 bb1>/8".clip(0.8).struct("x*8").s("supersaw").note();

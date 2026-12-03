@@ -1,0 +1,14 @@
+// @title Low Stoop Nod
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "DaRockwilder" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/DaRockwilder.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/8), two anonymous $: parts, a bare mini string with .note().sound() for a gm bass, @ elongation, a commented-out hat part, sound(...).fast(2)
+// @credits MangoMindset
+
+setcpm(92/8)
+$: "D2 - [F2 -] D2 C2 [- C2] - A1".note().sound("gm_electric_bass_pick")
+
+//$: sound("hh!3 -@2 hh!5 -").fast(2)
+$: sound("bd@2 bd@2 - bd@3").fast(2)

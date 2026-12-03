@@ -1,0 +1,86 @@
+// @title Exchange Square
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Piazza Degli Affari" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/piazzadegliaffari.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels synth:, clean:, disto:, bassg:, voice:, drums:, setcpm with a doubled tempo, nk arrow helper n(x).scale(['X3','minor']), shared const lines of degrees with _ holds and @ inside < >, long multi-line form strings per part like "<~@26 0@72 ...>".pickRestart({0:...,1:...}) with [0,1] stacked indexes, gain and pan driven by pickRestart of the same form, penv/patt, transpose("[-12,-5]") stacked octaves, v/vmod and vib/vibmod, delay with dt and dfb, struct on a chord line, rand2.range on speed, linndrum bank, all(x=>x.room()) with a commented-out ribbon, color()
+// @credits eefano
+
+// "Exchange Square"
+// total length: 16 + 128 x 2 + 40 = 312
+setcpm(96*2)
+const nk = x=>n(x).scale(['A3','minor'])
+
+const line = "<~ 4 4 3 _ 2 2 0 _ 1 2 4 6 _ 5 4 2 3 4 _ 7 6 4 5 _ 2 3 _ 1 0 1 2 4 3 2 1 0 _ 4 1@4>*2"
+const chrs = "<5*2 4@6 5*2 3@4 3*2 4@6 2*2 4@4 4*2 5@6 3*2 4@4 7@8>"
+const melo = "<~ 2 0 4 5 3 <[7 6 4 _ 2 _] [8 7 5 _ 7 _]>@6 >/2"
+const mel1 = "<~ ~ 7*2 6 9*2 7 4 ~ ~ 8*2 7 9>"
+const mel2 = "<7@3 6 5 4 3 2 1@4 2@12 ~@100>*2"
+
+const sthp = `<0@48 ~@16 ~@64
+                    2@40 1@24 ~@64
+                    2@4 [0,2]@36 1@40 0@40 ~@8>`
+synth: sthp.pickRestart({
+  0: stack(nk("<~ ~ 12 ~ 11 14 _ 13>/2").clip("<.95@7 3>/2"),
+           nk("<4@12 ~@4>").penv(12).patt(.7))
+    .hpf(500).gain(sthp.pickRestart(["<.4 .32 .26 .2 .12>/16"])).pan(sthp.pickRestart(["<.35 .65>/16"])),
+  1: nk(chrs).transpose("[-12,-7]").lpf(3000).gain(.4),
+  2: nk("-14*4").clip(.4).lpf(400).gain(.8)
+}).s("sawtooth").release(.05)
+
+clean: `<~@16 0@48 ~@56 0*4@8
+              0@48 0@16 ~@56 0*4@8
+              0@40 ~@40 0*4@8 ~@32 ~@8>`.pickRestart({
+  0:nk(line)
+  }).s("gm_electric_guitar_clean").hpf(1000).v(5).vmod(.2).gain(.95).color('yellow')
+
+disto: `<~@16 2@48 0@40 1@8 2@16
+              2@48 0@40 1@8 2@16
+              2@40 3@40 4@16 ~@32 ~@8>`.pickRestart({
+  0:nk(chrs).clip(.5).release("<.5 5@6 .5 3@4>".mul(.38)).velocity(.8).transpose("[-12,-19]").lpf(4000),
+  1:nk("<4@4 3@4>").velocity(.7).transpose("[-12,-19]").lpf(4000),
+  2:nk("<4@16>").clip(.2).release(8).velocity(.6).transpose("[-24,-19]").lpf(3000),
+  3:nk(`< ~ ~ 4 _ 5 _ 7 _  [6 5]*6@4 9@7 4 _ 3 _ 6 _ 5@4 4@3 
+          [7 8 9 7 11 9 14 11 14 11 12 11]@11 
+          [9 8] [7 8] 9 7 [6 5] [4 5] 6 4>`).delay(.35).dt(.6).dfb(.2).vib(5).vibmod(.2).lpf(3000),
+  4:nk("<4 ~ ~>/8").release(5).vib(6).vibmod(.2)
+  }).s("gm_overdriven_guitar:3").gain(.9).color('red')
+
+bassg: `<~@16 0@48 1@40 2@24
+              0@48 1@40 2@24
+              3@40 1@40 2@16 ~@32 ~@8>`.pickRestart({
+  0:nk("<0 0 ~ 0@2 ~ 0@6 ~ 4 7>*2"),
+  1:nk(chrs.struct("<x@2 x*2 ~ x*2 x*2 ~ x@2 x*2 x*2 ~>")),
+  2:nk("<4@4 3@4 0*4@8>"), 
+  3:nk("<0 7b 7 0 0 14b 14 0 _ 0 [7,9]@2 [7b,9]@2 0>*2")
+  }).transpose(-24).s("gm_electric_bass_pick").clip(.85).hpf(50).lpf(2000).gain(1.1).color('blue')
+
+voice: `<~@16 ~@48 [0,1]@40 [2,3]@16 [4,5]@8
+              ~@48 [0,1]@40 [2,3]@16 [4,5]@8 
+              ~@40 [0,6]@40 ~@16 ~@32 ~@8>`.pickRestart({
+  0:nk(melo).pan(".42").velocity(.8), 1:nk(melo.sub(5)).pan(".58").velocity(.8),
+  2:nk(mel1).pan(".42").clip(.95), 3:nk(mel1.sub(7)).pan(".58").clip(.95),
+  4:nk(mel2).pan(".42").clip(.95), 5:nk(mel2.sub(5)).pan(".58").clip(.95).velocity(.8),
+  6:nk(line).pan(".58").clip(.8),
+  }).s("square").delay(.25).dt(.6).dfb(.15).hpf(200).lpf(4000).gain(.85).color('cyan')
+
+drums: `<5@16 [0,3,6]@48 [0,3,7]@40 1@8 [2,3]*2@4 [3,4]@12
+              [0,3,6]@48 [0,3,7]@40 1@8 [2,3]*2@4 [3,4]@12 
+              [0,3,6]@40 1@40 [2,3]*3@16 ~@32 ~@8>`.pickRestart({
+  0: stack(
+    s("hh*4").speed("1*4".add(rand2.range(-.12,.12))).clip(.5).velocity(.22).hpf(5000),
+    s("sd:1").struct("<[~ x] x [~ x] <x*2 x> x [~ x] x <[~ x] ~>>").speed(1.08).hpf(400),
+    s("<bd [bd bd] sd [~ bd]>/2")),
+  1: s("<[bd,lt] mt*2 ~ bd bd ~ ~ [bd,lt] mt*2 ~ bd ~>"),
+  2: s("<bd@4>"), 3: s("<cr@4 ~@100>").speed(1.05).velocity(.3),
+  4: stack(
+    s("sd:1").struct("<x x ~ x x x>*2").speed(1.08).velocity(.6).hpf(400),
+    s("<[bd bd] ~ bd>, <~@8 lt*2 mt*2>")),
+  5:s("<mt ~ lt@4 mt@4 ~ [mt ~] lt mt ~ lt ~ mt ht*4@4>"),
+  6:s("<~@28 lt*4 mt*4>/2"), 7:s("<~@40 mt ht>/2")
+  }).bank("linndrum").gain(.4)
+
+all(x=>x.room(.4)
+ //.ribbon(16 + 48 + 40, 8 + 16)
+)

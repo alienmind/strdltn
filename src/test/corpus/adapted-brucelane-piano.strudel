@@ -1,0 +1,14 @@
+// @title Random Triads
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "piano.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/piano.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: one anonymous $: part, "[..] | [..] | [..]" random choice of note groups, .scale("X:mode"), sometimesBy(p, x => x.set(n().scale())), fast("3.5") as a string, legacy .piano() from early Strudel (1.2.6 lacks it, expected to fail)
+// @credits brucelane
+
+$: n("[2 4 6] | [1 4 6] | [0 2 5]")
+  .scale("G:dorian")
+    .sometimesBy(0.15, x=>x.set(n("9").scale("G:dorian")))
+  .fast("2.5")
+  .piano()

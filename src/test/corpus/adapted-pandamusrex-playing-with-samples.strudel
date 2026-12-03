@@ -1,0 +1,46 @@
+// @title Sampler Afternoon
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "playing-with-samples" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/playing-with-samples.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), gain sliders wrapped in arrow functions (const gain1 = () => slider(v)), samples('github:...') without await (dirt-samples instead of the original's own pack), no-label top-level stack() of seven parts with a commented-out alternative, "[...]/4" sample sequences, multi-line backtick note("<...>") lines with nested [ ], ~ and a bare @, transpose() on sawtooth and triangle, rolandcompurhythm1000 / rolandtr909 banks, .scope() on the stack
+// @credits pandamusrex
+
+// Sampler Afternoon
+
+setcpm(124/4)
+
+const gain1 = () => slider(0.4);
+const gain2 = () => slider(0);
+
+samples('github:tidalcycles/dirt-samples')
+
+stack(
+  n("[0 ~ 0 ~]/4").s("rave").gain(0.2),
+
+  note(`<
+    [[g2@ a2 g2] [g2 g2 bb2 g2] [a2 g2 g2 f2] [g2 g2 g2 d2]]
+    [[g2@ a2 g2] [g2 g2 bb2 g2] [a2 g2 g2 f2] [g2 g2 g2 d2]]
+    [[eb2@ f2 eb2] [eb2 eb2 g2 eb2] [f2 eb2 eb2 d2] [eb2 eb2 eb2 c2]]
+    [[eb2@ f2 eb2] [eb2 eb2 g2 eb2] [f2 eb2 eb2 d2] [eb2 eb2 eb2 c2]]
+    >`).transpose(12).s("sawtooth").lpf(4500).gain(gain2()),
+
+  // sound("[numbers:3 numbers:1 numbers:4 numbers:2]/4").gain(gain1()),
+  n("[3 1 4 2]/4").sound("numbers").gain(gain1()),
+
+  sound("[~ [bd bd] ~ ~]").bank("rolandcompurhythm1000").lpf(1200).gain(gain2()),
+  sound("[~ hh]*8").gain(gain2()),
+  sound("[bd bd ~ bd]").bank("rolandtr909").gain(gain2()),
+
+  note(`<
+    [[g1 ~ g1 ~] [g1 ~ ~ g1] [g1 ~ g1 ~] [~]]
+    [[g1 ~ g1 ~] [g1 ~ ~ g1] [g1 ~ g1 ~] [~]]
+    [[eb1 ~ eb1 ~] [eb1 ~ ~ eb1] [eb1 ~ eb1 ~] [~]]
+    [[eb1 ~ eb1 ~] [eb1 ~ ~ eb1] [eb1 ~ eb1 ~] [~]]
+    [[c1 ~ c1 ~] [c1 ~ ~ c1] [c1 ~ c1 ~] [~]]
+    [[c1 ~ c1 ~] [c1 ~ ~ c1] [c1 ~ c1 ~] [~]]
+    [[d1 ~ d1 ~] [d1 ~ ~ d1] [d1 ~ d1 ~] [~]]
+    [[d1 ~ d1 ~] [d1 ~ ~ d1] [d1 ~ d1 ~] [~]]
+    >`).transpose(24).s("triangle").gain(gain2()),
+).scope()

@@ -1,0 +1,45 @@
+// @title Restless Nights
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "sweet-dreams" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/sweet-dreams.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), three named parts $kick: $boom: $osc:, rolandtr505 kick with lpf/room, backtick note("<...>") lines with ~ rests, .add(note("0,.2")) for a detuned double, saw with full ADSR, patterned pan("[...]"), room()
+// @credits pandamusrex
+
+// Restless Nights
+
+setcpm(120/4)
+
+$kick: sound("[bd ~ bd bd]")
+  .bank("rolandtr505")
+  .lpf(1800)
+  .room(0.2)
+
+$boom: note(`<
+  [~ ~ ~ ~ d1 d1 ~ ~]
+  [d1 ~ ~ ~ ~ ~ ~ ~]
+  [~ ~ ~ ~ d1 d1 ~ ~]
+  [~ ~ ~ ~ ~ ~ ~ ~]
+  >`)
+  .add(note("0,.2"))
+  .sound("saw")
+  .gain(1.2)
+  .release(0.1)
+  .room(0.3)
+
+$osc: note(`<
+    [d2 d3 f3 d3 a2 a3 d4 a3]
+    [bb2 bb3 d4 bb3 f2 f3 a3 f3]
+    [d2 d3 f3 d3 a2 a3 d4 a3]
+    [c3 c4 e4 c4 a2 a3 c#4 e4]
+  >`)
+  .add(note("0,.2"))
+  .sound("saw")
+  .attack(0.08)
+  .decay(0.25)
+  .sustain(0.3)
+  .release(0.05)
+  .lpf(5000)
+  .pan("[0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7]")
+  .room(0.2)

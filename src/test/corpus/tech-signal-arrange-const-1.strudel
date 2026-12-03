@@ -1,0 +1,29 @@
+// @title Tide Charts
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: song-level arrange([INTRO, intro], [GROOVE, groove], ...) whose bar counts are named constants, sections as const stack(...), signals as automation on several parts (.lpf(sine.range(400, 2000).slow(16)), .gain(saw.range(...)), .pan(cosine...)), setcpm
+
+// Progressive house in B minor at 124 bpm
+setcpm(124/4)
+
+const INTRO = 8
+const GROOVE = 16
+const BREAK = 8
+const PEAK = 16
+
+const kick = s("bd*4").bank("RolandTR909")
+const hats = s("[~ hh]*4, hh*16").bank("RolandTR909").gain(saw.range(.2, .45).fast(4))
+const bass = note("<b1 b1 g1 a1>").struct("[~ x x x]*2").s("sawtooth")
+  .lpf(sine.range(400, 2000).slow(16)).decay(.15).sustain(.1).gain(.6)
+const pad = note("<[b3,d4,f#4] [g3,b3,d4] [d4,f#4,a4] [a3,c#4,e4]>").s("supersaw")
+  .lpf(sine.range(600, 3000).slow(32)).attack(.3).release(.8).gain(.25).pan(cosine.range(.3, .7).slow(8))
+const lead = n("<[0 ~ 2 4] [5 ~ 4 2] [4 ~ 2 0] [2 ~ ~ ~]>").scale("b4:minor").s("square")
+  .lpf(sine.range(1000, 4000).slow(8)).delay(.3).gain(.3)
+
+const intro = stack(pad, hats)
+const groove = stack(kick, hats, bass, pad)
+const breakdown = stack(pad, lead.gain(.25))
+const peak = stack(kick, hats, bass, pad, lead)
+
+$: arrange([INTRO, intro], [GROOVE, groove], [BREAK, breakdown], [PEAK, peak])

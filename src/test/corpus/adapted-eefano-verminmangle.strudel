@@ -1,0 +1,38 @@
+// @title Rodent Wrangle
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Vermin Mangle" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/verminmangle.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: anonymous $: parts (4), setcps, const song = "< i@8 j@27 >" section string with melody and chord dictionaries picked by pickRestart({...}), .apply(song.pickRestart({i: x=>..., j: x=>...})) to switch the instrument function per section, chord().anchor().voicing().layer(x=>..., x=>...) with struct, n("[0 ~ ~]").chord().mode('root').voicing() bass in 3/4, vib/vibmod and delay with dt and dfb, gm_ soundfonts, s("a,b") percussion pair, all(x => x.room())
+// @credits eefano
+
+// "Rodent Wrangle" (sketch)
+setcps(56 / 60)
+const song = `< i@8 j@24 >`
+const melody = {
+  i: "<d4 ~ a4@3 ~ f4@2 e4 ~ d4 ~ g4@2 f4 ~ e4 ~ c4 ~ a3@2 ~@2 >*6",
+  j: `<a4@2 [g4@2 f4] e4 [d4 f4 a4] [d5@2 c5] bb4 a4 [g4@2 f4 e4@2 f4] g4 a4
+       [bb4 a4 g4 f4] e4 d4 [a3@3 d4 f4@2] [e4 d4 c#4] [d4 e4 f4] g4!2 a4 [d4@2 a4] d5@2 ~@100>`,
+}
+const ch0rds = {
+  i: "<Dm@2 A7@2>",
+  j: "<Dm@2 A7@2 Dm@2 Gm C F Bb A7 Dm G C F Bb Gm A Dm Bb C Dm@2 A7@2>",
+}
+
+$: note(song.pickRestart(melody)).clip(.98)
+  .apply(song.pickRestart(
+    { i: x=>x.s("gm_trumpet").pan(.35).gain(.6),
+      j: x=>x.s("gm_vibraphone:4").vib(8).vibmod(.08).delay(.35).dt(.2).dfb(.12).gain(.7).dec(2)
+    }))
+     
+$: chord(song.pickRestart(ch0rds)).anchor('D4').voicing()
+  .layer(x=>x.s("gm_accordion:2").struct("[~ x x]").clip(.6).pan(.42).gain(.4),
+         x=>x.transpose(12).s("gm_string_ensemble_2:2").pan(.55).gain(.4))
+
+$: n("[0 ~ ~]").chord(song.pickRestart(ch0rds)).mode('root').anchor('f1').voicing()
+  .s("gm_tuba:3").gain(1)
+
+$: s("bassdrum2:2,tambourine:0").struct("[x ~ x]").clip(1.5).gain(1.4)
+
+all(x => x.room(.75))

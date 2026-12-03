@@ -1,0 +1,23 @@
+// @title Dice on the Pier
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "playing-with-randomness" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/playing-with-randomness.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), let foo = chooseCycles() of three "root:mode" scales shared by three parts, no-label top-level stack() of six parts, random | between whole "[...]/2" phrases, transpose().scale(foo), room().rsize() on each melodic part, slider() gains, random | choice of crow / gm_seashore / rolandcompurhythm1000 patterns
+// @credits pandamusrex
+
+// Dice on the Pier
+
+setcpm(100/4)
+
+let foo = chooseCycles("d:dorian","g:dorian","a:minor")
+
+stack(
+  note("[0 1 2 4 2 1 0 -1]/2 | [2 4 5 4]/2 | [0 4 2 1]/2").transpose(7).scale(foo).s("piano").room(.7).rsize(4),
+  note("0").transpose(2).scale(foo).s("sine").gain(slider(0,0,1)).room(.7).rsize(4),
+  note("0").transpose(-14).scale(foo).s("gm_electric_bass_finger").lpf(450).gain(slider(1,0,1)).room(.7).rsize(4),
+  s("~ | ~ | crow | ~").gain(0.2),
+  s("~ | gm_seashore | ~ | ~").gain(4),
+  s("[bd ~ ~ bd] | [~ bd bd ~]").bank("rolandcompurhythm1000").gain(0.5)
+)

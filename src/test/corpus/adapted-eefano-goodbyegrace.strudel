@@ -1,0 +1,23 @@
+// @title Farewell Mabel
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Goodbye Grace" Solo by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/goodbyegrace.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), one const chord string c of 48 bars with _ holds and [a b] splits shared by three anonymous $: parts, offbeat comp by struct("<[~ x]!72 [x ~]!24>"), root bass n("0").chord(c).mode('root').voicing(), long multi-line degree solo with # accidentals and ~ rests, .layer(x => x.transpose("<~@68 12@28>").velocity(), x => x.velocity()) octave doubling only at the end, saw lead with delay, all(x => x.room().roomsize())
+// @credits eefano
+setcpm(172)
+
+const c = `<E _ C#m A E D C E _ G#m D A E G#m D _ C#m A E D C E _ G#m D A E G#m D _ C#m _ [C#m E] E _ _
+          G#m D A E D [D G#m] B _ [G#m A] [A C#m] E ~>/2`
+
+$: chord(c).anchor("b4").voicing().struct("<[~ x]!72 [x ~]!24>").s("tri").att(.02).gain(.4).clip(.6).rel(.02)
+$: n("0").chord(c).mode('root').anchor("c2").voicing().s("pulse").lpf(1000).gain(1).clip(.6).rel(.02)
+
+$: n(`<4 _ 2 0 1 3 4 6 5# 4 2 1 0 2 4 ~ 4 4 1 1 2 ~ 3 4 6 4 2 1 0 ~
+           0 0 2 4 5 4 3# 2 0 1 2 4 3 ~ 3 3 6 6 2 ~ 4 2 0 -1 1 2 0 ~ 0!2 ~ 0!3 -1 -2 -3@2 -3@4
+       4 4 0 0 4 6 5# 4 2 1 1 -1 -2 0# 2 3 4 2 1 0 6 4 ~ ~>`)
+  .scale("e3:major").layer(x => x.transpose("<~@68 12@28>").velocity(.3), x => x.velocity(.55))
+  .s("saw").att(.025).rel(.01).gain(.95).delay(.15).dt(.4).dfb(.1)
+
+all(x => x.room(.3).roomsize(1))

@@ -1,0 +1,47 @@
+// @title Tempest Drift
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "experimental" by IljaN, https://github.com/IljaN/schmerzeditor/blob/main/experimental.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), object map pad name -> MIDI note, four anonymous $: parts each a stack() (one a bare string stack sent with .withValue().note().midi()), sometimesBy(p, x => x.struct("t(3,8)")), swingBy, struct("t(5,16,17)") euclid with rotation, sine/tri .range() signals, .orbit() with duckorbit("2:3")/duckattack/duckdepth, wavetable sounds, "c2/2" slow step, "@[c3, c5]" weight, bpq pattern, fast(tri.range().slow()), commented-out lane, a comment naming the last part
+// @credits IljaN
+
+setcpm(122/4)
+
+let tempestPads = {
+  A1: 67,  A2: 52,  A3: 41,  A4: 38,
+  A5: 46,  A6: 50,  A7: 47,  A8: 43,
+  A9: 77,  A10: 39, A11: 37, A12: 36,
+  A13: 42, A14: 51, A15: 49, A16: 55,
+
+  B1: 127, B2: 126, B3: 123, B4: 121,
+  B5: 120, B6: 125, B7: 118, B8: 122,
+  B9: 124, B10: 119, B11: 112, B12: 117,
+  B13: 115, B14: 116, B15: 111, B16: 114,
+}
+
+$: stack(
+  "A12*4".early(0.1).sometimesBy(0.15, x => x.struct("t(5,8)")),
+  "A14*8".early(0.125),
+).withValue(x => tempestPads[x]).note().midi('Strudel2BW', { midichannel: 12})
+
+$: stack(
+    //s("circuitsdrumtracks_bd*4").sometimesBy(0.2, x => x.struct("t(5,8)")),
+  s("ace_hh*8").gain(0.6).swingBy(0.2, 4),
+  s("sakatadpm48_oh*2").struct("t(5,8)").lpf(sine.range(800, 9000)).swingBy(0.3, 4).gain(0.5),
+  s("sakatadpm48_cp*4").gain(0.8).sometimesBy(0.2, x => x.fast(2).gain(0.4)),
+   s("gm_woodblock*1").struct("t(7,16,3)").bpf(500).gain(2.2),
+).gain(1.3).orbit(1).duckorbit("2:3").duckattack("<0.1, 0.05>").duckdepth(0.4)
+
+$: stack(
+   s("wt_digital_basique*4").note("d2 a1/2 f2").slow(4),
+   s("piano*16")
+  .bpf(1100).bpq("<2 4 1 6>")
+  .note("[f2 e3*3] @[a3, d5]").fast(2)
+).gain(0.7).orbit(2)
+
+// Wobble
+$: s("wt_digital_curses*8")
+  .clip(12).fast(2)
+  .early(.25).fast(tri.range(-8, 12).slow(6)).gain(0.5).orbit(3)

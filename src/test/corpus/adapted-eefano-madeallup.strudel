@@ -1,0 +1,69 @@
+// @title Paper Kingdom
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Made All Up (wip)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/madeallup.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels orch:, choir:, drums:, register()ed split helper that splits a chord:n:t value into several patterns passed to a callback, setCps, one section string "<a@38 b@38 ...>" shared by every part with pickRestart({a:...,b:...}) dictionaries, chord().anchor(pickRestart per section).voicing(), n().chord().mode('root').anchor().voicing() bass, .superimpose, mode1/mode2 arrow functions with adsr([..]) and superimposed octaves, drum pattern names picked with pickOut({bd:s('bd')...}).bank("Linn9000"), color(), orbit(), rsize, @ and ! inside < >, : inside chord names, commented-out pdec
+// @credits eefano
+
+// "Paper Kingdom" (sketch)
+const split = register('split', (deflt, callback, pat) => callback(deflt.map((d,i)=> pat.withValue((v)=>{
+  const isobj = v.value !== undefined; const value = isobj ? v.value : v;
+  const result = Array.isArray(value)?(i<value.length?value[i]:d):(i==0?value:d);
+  return (i==0 && isobj) ? {...v,value:result} : result; }))));
+setCps(126/60)
+const sequence = "<a@32 b@32 c@24 d@16 e@24 a@32 b@32 c@24 e@24>";
+orch: sequence.pickRestart({
+  a: `<Dm!2 [Dm C] C [C Bb] Bb!2       Gm!2 [Gm F] F [F A] A
+       Bb!2 [Bb C] [C@3 Dm]@2 Dm A     Dm!2 [Dm Bb] [Bb@3 C]@2 C>`,
+  b: `<Em!2 [Em D] D [D C] C!2         Am!2 [Am G] G [G B] B
+       C!2 [C D] [D@3 Em]@2 Em B       Em!2 [Em C] [C@3 D]@2 D>`,
+  c: `<F@6 C!2>`,
+  d: `<Bb@6 Gm!2 F@6 C!2 >`,
+  e: `<[A F D]@6 [[[A:1 ~]!2 [A:1:-3 ~]!2 [A:1:-5 ~]!2]!3]@18>`
+}).split([0,0,0],t=>stack(
+ 
+  chord(t[0])
+  .anchor(sequence.pickRestart(
+    {a:"<a4@8 c5@8 bb4@8 d5@8>",
+     b:"<b4@8 d5@8 c5@8 e5@8>",
+     c:"<c4>",d:"<d4>",e:"<a5>"
+    })).voicing().s("gm_piano").room(.4).gain(.8).color('yellow')
+  .superimpose(x=>x.late(0.12).attack(.1).velocity(.6).pan(.25).hpf(200)), 
+
+  n(t[1].pickRestart(["<0>/8","<[0 ~]>"])).chord(t[0]).mode('root').anchor('d1').voicing()
+  .transpose(t[2]).s("gm_electric_bass_finger").lpf(220).gain(1.4).color('cyan')
+).rsize(6).orbit(1)
+)
+const choirline = note(`<d4@2 d4!3 e4 f4@2 e4 d4 [c4!2]@4
+                   [a3!2]@4 bb3!2 c4@2 d4 f4 e4@2
+                   [g4!2]@4 f4 d4 [e4!2]@4
+                   f4@2 e4@2 d4 c4 bb3@2 a3@2 d4@8 ~@16>*2`);
+const mode1 = x => x.adsr([0,.12,.8,0]).clip("0.9")
+  .superimpose(x=>x.transpose(12).velocity(.8).speed(1.002).pan(.4),
+               x=>x.transpose(24).velocity(.4).speed(.998).pan(.6));
+const mode2 = x => x.attack(.05).release(.03).clip("0.85");
+choir: sequence.pickRestart({
+  a: mode1(choirline),
+  b: mode1(choirline.transpose(2)),
+  c: mode2(note(`<~ c5@2 a4@2 g4@2 f4 ~ a4@2 c5@2 e5@2 d5
+       ~ c5@2 g4@2 a4@2 f4 ~ e4@2 g4@2 c5@2 ~>`)),
+  d: mode2(note(`<~ d5@2 bb4@2 g4@2 a4 ~ f4@2 g4@2 d4@2 ~>`)),
+  e: mode2(note(`<~ e5@2 f5@2 e5@6 ~@14 >`))
+}).s("triangle").gain(0.9).lpf(4500).color('magenta').room(.3).rsize(3).orbit(2)//.pdec("<0@23 1@15>")
+  
+const tricky = "<0@5 0@7 0@3 0@5 0@8 0@4>"
+    .pickRestart(["<cr,<bd [bd sd] [~ bd] [sd@3 bd] bd [sd sd] sd>>"]);
+drums: sequence.pickRestart({
+  a: tricky, 
+  b: tricky,
+  c:"<cr/16,rd*2,<[bd <~ bd>] [~ sd]>>",
+  d:"<cr/16,rd*2,<[bd <~ bd>] [~ sd]>>",
+  e:"<[rd!2]@4 sd!16 sd*8@4>"  
+}).pickOut({
+  bd: s('bd').lpf(900).velocity(1.1),
+  sd: s('sd').velocity(.7),
+  rd: s('rd').velocity(0.3).hpf(8000),
+  cr: s('cr').speed(0.75).velocity(0.12).hpf(6000),
+}).bank("Linn9000").room(0.6).gain(0.5).rsize(2).orbit(3)

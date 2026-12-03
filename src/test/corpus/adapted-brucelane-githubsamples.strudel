@@ -1,0 +1,11 @@
+// @title Own Kit Check
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "githubsamples.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/githubsamples.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: samples() of a strudel.json URL with a ?v= cache buster, one top-level s() line of the custom sample names with ._punchcard()
+// @credits brucelane
+
+samples('https://raw.githubusercontent.com/brucelane/strudelpatches/main/strudel.json?v=2')
+s("blbd blbd blsd [~ blbd]")._punchcard()

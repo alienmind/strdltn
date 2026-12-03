@@ -447,3 +447,27 @@ Built in 0.7.0 betas (S3): our own `setInterval` passed to the scheduler, waking
 load, each note 35-60 ms earlier in the queue. Dropped the same day: four times the wake-ups on the engine's main
 thread for no measured gain, while upstream on its 100 ms played the demo clean on a slower test PC where our betas
 stuttered by ear.
+
+## Evaluating the song in a Web Worker for the shared engine
+
+Tried (spike E4, 2026-12-03, branch `exp/shared-engine`). Upstream's core evaluates `demo.strudel` without a DOM once
+ten kinds of calls are forwarded to the page (`samples`, `firmware`, sliders, scopes, pianorolls, Hydra), and a tick's
+query costs about 2 ms. But a worker's message is handled on the page's main thread, and superdough makes its nodes
+there: in the engine page playing the demo, a worker clock's messages arrived as late as a main-thread timer (p95 22 ms
+against 25, worst 118 against 120; with 8 busy cores 23 against 34, worst 93 against 96). It saves the query time and
+nothing on lateness. The page that plays and does not draw is what frees the main thread. A worker only helps with an
+engine that runs in an AudioWorklet ("Engine replacement" in `doc/NEW_FEATURES.md`). Numbers in "Engine" in
+ARCHITECTURE.md.
+
+## Highlight events sent from the engine to the editor
+
+Designed, dropped for the clock (2026-12-03). Sending the active events of every frame through the host would cost
+each editor about 30 points of a core at 60 a second (estimated from the `scopes` stream). The editor evaluates the
+same code and takes only the engine's clock, 2.2-2.5 messages a second, and draws within about 7 ms of the engine
+(spike E2).
+
+## Upstream's NeoCyclist and clock worker across webviews
+
+Designed, from the code of `@strudel/core` 1.2.6. `neocyclist.mjs` gets its ticks from `clockworker.js` in a
+SharedWorker over a `BroadcastChannel`. Both are bound to one origin, and every VS Code webview has an origin of its
+own, so two webviews cannot share that clock. It also queries on the main thread, like the Cyclist.

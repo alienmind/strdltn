@@ -178,7 +178,9 @@ Only with the setting `strdltn.experimental.sharedEngine` on (Settings, then reo
 | SE4 | Press Stop in the Strudel editor (its title button) | The music stops and the highlight stops |
 | SE5 | Play a song with a long silence (for example `note("c4").s("sine").mask("<1 0@15>")` at `setCps(1)`), close the panel, listen for 2 minutes | Every note comes on time; nothing hums or clicks (a 10 Hz tone at -66 dBFS keeps the hidden engine awake) |
 
-Expected still broken: playing a second song asks for a click again (one stage page per song); a Browser preview in the Strudel editor asks for a click there; `.scope()` in the Strudel editor stays flat; record and render from the Strudel editor do not work.
+| SE6 | After SE1, open another song in the Strudel editor and press Play | It plays with no new click; the first song stops |
+
+Expected still broken: a Browser preview in the Strudel editor asks for a click there; `.scope()` in the Strudel editor stays flat; record and render from the Strudel editor do not work.
 
 ## Hardware
 

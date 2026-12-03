@@ -176,8 +176,7 @@ In this order:
    the same cycle in the new page. Spikes E1, E2, E4, E5 and S4 ran on 2026-12-03 ("Engine" in
    `doc/ARCHITECTURE.md`): the engine stays in the stage of strdltn::Visuals, the Strudel editor draws from its own
    evaluation and the engine's clock, no worker. A prototype is on the branch `exp/shared-engine` behind
-   `strdltn.experimental.sharedEngine`. Left for 0.8.0: one stage page for every song (one click per window, not per
-   song), previews, record and render through the engine, `.scope()` in the mirror from the engine's audio, the stage
+   `strdltn.experimental.sharedEngine`. Left for 0.8.0: previews, record and render through the engine, `.scope()` in the mirror from the engine's audio, the stage
    drawing only when nothing else shows the song.
 2. **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
 3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2

@@ -1322,7 +1322,8 @@ already posts that clock at least every 400 ms while it plays; the host forwards
 prototype below and `demo.strudel` at the FINAL DROP: 2.5 clock messages a second into the mirror, and the mirror's
 `now()` against the engine's at the same wall time, 30 samples: median 0.3 ms, range -5.7 to 6.3 ms; after a switch to
 the text editor and back, a new mirror: median -1 ms, range -7.3 to 6.3 ms (the range includes the skew of reading two
-pages through DevTools). Highlight events at 60 a second would have cost about 30 points of a core per page (estimated
+pages through DevTools). A second run on a machine busy with three other test windows: median -2 ms (-7 to 2.7) and -0.3 ms
+(-5.3 to 4), 2.2 clock messages a second. Highlight events at 60 a second would have cost about 30 points of a core per page (estimated
 in `doc/PERFORMANCE.md`). What a mirror cannot draw from its own pattern: `.scope()` reads the audio of the page, and a
 mirror has none, so its scopes stay flat (expected from the code, not looked at).
 
@@ -1344,8 +1345,9 @@ Behind `strdltn.experimental.sharedEngine` (off by default). With it on:
   drawing reads `now()` and the pattern). Its scheduler's `now()` follows the engine's clock. It asks for no click.
 - Play in the Strudel editor (the command, Ctrl+Enter, the title button) goes to `SharedEngine.play`
   (`src/extension/sharedEngine.ts`): the stage of the song in strdltn::Visuals is opened if it has none, waits until the
-  document holds the text the mirror shows (an edit typed just before the key is still on its way), plays, and the
-  mirror evaluates the same text to draw. Stop of either stops the engine; the engine's start and stop reach the mirrors
+  document holds the text the mirror shows (an edit typed just before the key is still on its way), plays; the
+  mirror evaluates the same text and draws once the engine reports that it plays (a song that already plays is
+  evaluated again in both). Stop of either stops the engine; the engine's start and stop reach the mirrors
   as `engineTransport`.
 - Opening the Strudel editor no longer closes the stage of that file. A switch to the text editor closes the mirror and
   the stage plays on; a switch back makes a new mirror, which starts drawing at the engine's last clock.
@@ -1357,8 +1359,15 @@ Messages: `engineClock {clock}` and `engineTransport {started}` host -> mirror (
 on the stage's overlay at the first play, none after a switch to the text editor and back; the engine's cycle moved 3.0
 cycles in 5.4 s across the switch (0.554 cycles a second, the song's speed), and Stop in the Strudel editor stopped both.
 
-Not done in the experiment: the stage is a page per song, so playing another song makes a new stage page and asks for a
-click again (one click per song, not per window); previews of the Browser and the Gallery still play in the page in front,
+The stage keeps its page from song to song: a new stage session on the same view sends `init` to the page that is there
+(`SessionSurface.loadedPage`), and the page loads the song instead of being made again (`loadSong` in
+`src/webview/main.ts`): it stops, takes the text, the samples and the firmwares, and keeps its `AudioContext`. Measured:
+a second song opened in the Strudel editor and played needed no click, and its mirror drew at the engine's time
+(median 2.3 ms, range -3.3 to 6.4 ms). A mirror starts drawing only when the engine reports that it plays: started
+at once, its state brought the Faders to the front while the stage's page was still loading, and a webview view hidden
+before its page loads does not load it (seen three times on a loaded machine, the engine never started).
+
+Not done in the experiment: previews of the Browser and the Gallery still play in the page in front,
 which for a mirror means a click overlay there; the Faders, Devices and Rack of a song shown in the Strudel editor follow
 the stage only where they already looked a song up through `SongSessions.ready`; record and render ask the mirror;
 `.scope()` in the Strudel editor stays flat; the stage draws its visuals as well when the panel shows it.

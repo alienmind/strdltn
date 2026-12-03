@@ -189,7 +189,8 @@ Set by the maintainer on 2026-12-03, in this order:
   directly, which the shared engine of 0.8.0 prepares.
 - **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the browser
   page above needs it): the native binding (`@julusian/midi`, a downloaded binary, notes sent through the extension
-  host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today the code talks to `MidiBridge`
+  host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today
+  the code talks to `MidiBridge`
   (`src/extension/midi.ts`) and its worker directly. To do: one interface in `src/shared/` for everything the rest
   of the code needs from MIDI (list ports and hear them change, send a timed message, receive input, SysEx for the
   FM-1 flasher), with the native binding as its first back end and WebMIDI as a second one that runs in a page.
@@ -207,7 +208,8 @@ Set by the maintainer on 2026-12-03, in this order:
   and one synth in a single AudioWorklet would be cheaper and could schedule notes on the audio thread, which is
   what keeps a busy page from making the music stutter. Upstream already has that engine in JavaScript:
   `supradough` ("a reimplementation of superdough", `dough-worklet.mjs`; set for 0.9.0 as an experiment, see there).
-  The pattern engine (`@strudel/core`, with `fraction.js` at 16% of the page's main thread in the profile) could be faster in WebAssembly, but a song is JavaScript that calls it with
+  The pattern engine (`@strudel/core`, with `fraction.js` at 16% of the page's main thread in the profile) could be
+  faster in WebAssembly, but a song is JavaScript that calls it with
   its own functions, so every call would cross the boundary, and the song must still play on strudel.cc (the golden
   rule). A rewrite of ours would also be a fork, against "Strudel comes from upstream npm, pinned". So the order is:
   the measures of `doc/PERFORMANCE.md` first; then a spike of `supradough` as the engine (does it play

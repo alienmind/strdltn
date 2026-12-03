@@ -1,7 +1,7 @@
 // Cases for the level meter state in meter.ts. Run with `pnpm test:unit`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearHold, emptyMeter, feedMeter, METER_FALL, PEAK_HOLD_MS } from './meter.ts';
+import { clearHold, emptyMeter, feedMeter, holdText, METER_FALL, meterPicture, PEAK_HOLD_MS } from './meter.ts';
 
 test('the first peak sets the bars and the holds', () => {
 	const state = emptyMeter();
@@ -36,4 +36,33 @@ test('above 0 dB is a clip, kept until a click', () => {
 	clearHold(state);
 	assert.equal(state.clipped, false);
 	assert.equal(state.hold, -Infinity);
+});
+
+test('meterPicture changes only when the drawing would', () => {
+	const state = emptyMeter();
+	const silent = meterPicture(state);
+	feedMeter(state, [-12, -12], 1000);
+	const loud = meterPicture(state);
+	assert.notEqual(loud, silent);
+	state.left = -12.05;
+	assert.equal(meterPicture(state), loud, 'less than a quarter of a dB draws the same');
+	state.left = -12.5;
+	assert.notEqual(meterPicture(state), loud);
+	state.left = -80;
+	state.right = -Infinity;
+	assert.equal(meterPicture(state).split(':').slice(0, 2).join(':'), '-1:-1', 'below the floor is one picture');
+});
+
+test('meterPicture shows a clip', () => {
+	const state = emptyMeter();
+	const before = meterPicture(state);
+	state.clipped = true;
+	assert.notEqual(meterPicture(state), before);
+});
+
+test('holdText is -Inf before any sound, then two decimals', () => {
+	const state = emptyMeter();
+	assert.equal(holdText(state), '-Inf');
+	feedMeter(state, [-3.456, -9], 1000);
+	assert.equal(holdText(state), '-3.46');
 });

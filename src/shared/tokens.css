@@ -33,6 +33,14 @@
 	--strdltn-overlay: rgba(18, 20, 24, 0.85);
 	/* A level meter's peak hold past 0 dB. */
 	--strdltn-over: #f0a23a;
+	/* A level meter of the Faders, drawn on a canvas: the clip LED when off, the well, the gaps between the LED
+	   segments, the 0 dB and -6 dB hairlines, and the peak tick below -6 dB. */
+	--strdltn-meter-cap: rgba(0, 0, 0, 0.55);
+	--strdltn-meter-well: rgba(0, 0, 0, 0.48);
+	--strdltn-meter-segment: rgba(0, 0, 0, 0.38);
+	--strdltn-meter-zero: rgba(255, 255, 255, 0.28);
+	--strdltn-meter-six: rgba(229, 160, 13, 0.35);
+	--strdltn-meter-hold: #b7f5be;
 	/* A sample's waveform (src/ui/waveform.css): its begin and end handles, the loop, the bars outside the part that plays. */
 	--strdltn-trim: var(--strdltn-amber);
 	--strdltn-trim-hot: #ffd166;

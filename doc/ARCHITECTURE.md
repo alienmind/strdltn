@@ -3291,7 +3291,7 @@ engine sends nothing a view in sight does not read:
 | Stream | Who asks | Page side |
 |---|---|---|
 | `scopes` (meters, 20 a second) | `meters {on}`: a Faders view in sight that shows this song (`src/extension/meterFollow.ts`, on `Place.onDidChangeVisible` and on a change of the Faders' song) | `LevelStream` (`src/webview/levelStream.ts`): with metering off no note is counted and no meter read; the 50 ms timer still drives the limiter and the clock |
-| `spectrum` (20 a second per Rack) | `spectrum {chains}`: the Racks of a Devices view in sight; the Devices page is not retained, so a hide is `RackHost.pageGone` and the page loaded again on show asks again | `SpectrumStream`: frames only while the song plays; on Stop one flat frame per part |
+| `spectrum` (10 a second per Rack) | `spectrum {chains}`: the Racks of a Devices view in sight, and of those only the ones in the view's sight (the page sends `rackSpectrum {on, chains}` when that set changes; `chainsInSight` checks it on the host); the Devices page is not retained, so a hide is `RackHost.pageGone` and the page loaded again on show asks again | `SpectrumStream`: frames only while the song plays; on Stop one flat frame per part |
 | `clock`, `sliderLive` to the Faders | Posted by `MixerView` only while its view is in sight; `shown()` sends the clock again | - |
 | `controls` to the Browser | Posted only while the Library is in sight, again on show | - |
 
@@ -3318,6 +3318,28 @@ the Arrangement or the Session covers the code (`Viewport.onMode`), and Hydra re
 Hydra's render loop cannot be reached from outside (hydra-synth keeps its own `requestAnimationFrame` and no loop
 handle), so `initHydra` runs inside `FrameGate.during` (`src/webview/frameGate.ts`): the bundle takes the gate as its
 `requestAnimationFrame`, and a closed gate parks the callback, which keeps the last picture on the canvas.
+
+### Drawing in the Devices view
+
+`Sight` (`src/ui/sight.ts`) is an `IntersectionObserver` with the page's document as its root: an element is in sight
+when part of it shows in the webview, after the scrolling boxes above it cut it (the column of Racks, a Rack's row of
+cards), and the page is not hidden. The root is the document, not the top window, which is behind VS Code's nested
+cross-process frames. What depends on it: the signal dots of a knob on a signal (`SignalDots`, one per Rack drawing,
+at most 20 steps a second), the spectrum and wave of a Rack (each Rack watches its root), and a firmware screen (no
+frames are asked of the firmware host for a screen out of sight; a screen taken out into a tab always draws). A
+folded Rack builds only its head and chain row. A Rack sent again whose view differs only in code offsets
+(`sameRackView`, `src/shared/rack/sameView.ts`, tested: the offsets of calls, params, inserts and comments) keeps its
+drawing, so typing elsewhere does not rebuild the cards under the hand. Observers are released with their drawing.
+
+### Drawing in the Faders view
+
+The meters (`src/mixer/meters.ts`) draw at most once a frame and only a canvas whose picture changed (`meterPicture`
+in `src/shared/meter.ts`: the levels to a quarter dB and the clip mark); a peak number is written only when its text
+changes; sizes come from a `ResizeObserver`; colors from tokens (`--strdltn-meter-*`) read once and again on a theme
+change. The cables (`src/mixer/cables.ts`) keep the jack positions measured after a change of layout (a strip that
+resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
+a CSS class for 140 ms, not a frame loop. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
+`src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
 ### Priority of the engine
 

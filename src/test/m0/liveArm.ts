@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
 import { gesture, look, lookUntil } from './gesture';
+import { until } from './wait';
 
 type Results = Record<string, unknown>;
 const PORT = 'strdltn test';
@@ -135,6 +136,14 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 	await api.browserMessage({ type: 'midiMap', on: false });
 }
 
+/** The MIDI in latency line of a new Diagnostics report, which Diagnostics copies to the clipboard when it is done. */
+async function latencyReport(): Promise<string | undefined> {
+	await vscode.env.clipboard.writeText('');
+	await vscode.commands.executeCommand('strdltn.diagnostics');
+	await until(async () => (await vscode.env.clipboard.readText()) !== '', 5000);
+	return (await vscode.env.clipboard.readText()).split('\n').find((line) => line.includes('MIDI in latency'));
+}
+
 /** LAT1: notes played into a part with `.midiin` are measured, and Diagnostics says how late they were. */
 async function latency(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { api, until, session, expectMatch } = t;
@@ -142,21 +151,21 @@ async function latency(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await api.rackMessage({ type: 'rackLive', chain: 0 });
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('editor', file)?.started, 20000);
-	// The part's .midiin takes notes once the song has played its first cycle (2 s at 0.5 cps).
-	await sleep(2500);
-	for (const pitch of [60, 64, 67, 72]) {
-		await hit(t, pitch);
-		// Notes a player's distance apart.
-		await sleep(250);
-	}
+	await until(async () => (await t.lineOf(file, '$lead'))?.includes('.midiin(') === true, 5000);
 	out.latencyLine = await t.lineOf(file, '$lead');
-	const clipboardBefore = await vscode.env.clipboard.readText();
-	await vscode.commands.executeCommand('strdltn.diagnostics');
-	// Diagnostics copies its report to the clipboard when it is done.
-	await until(async () => (await vscode.env.clipboard.readText()) !== clipboardBefore, 5000);
-	const report = await vscode.env.clipboard.readText();
-	out.latency = report.split('\n').find((line) => line.includes('MIDI in latency'));
-	expectMatch('LAT1', 'Diagnostics says how late the notes played into the part were', out.latency, /MIDI in latency over the last \d+ notes: to the sound scheduled median \d+ ms/);
+	// The part's .midiin takes notes only after the song with it has been evaluated and has played a while, which
+	// nothing reports: notes are played until Diagnostics counts them.
+	let latency: string | undefined;
+	await until(async () => {
+		for (const pitch of [60, 64, 67, 72]) {
+			await hit(t, pitch);
+			// Notes a player's distance apart.
+			await sleep(250);
+		}
+		latency = await latencyReport();
+		return !latency?.includes('no note played');
+	}, 30000);
+	expectMatch('LAT1', 'Diagnostics says how late the notes played into the part were', (out.latency = latency), /MIDI in latency over the last \d+ notes: to the sound scheduled median \d+ ms/);
 	await api.rackMessage({ type: 'rackLive', chain: 0 });
 }
 

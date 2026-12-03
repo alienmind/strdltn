@@ -381,6 +381,11 @@ browser.
   extension does not ship: the first song that uses MIDI, the MIDI menu of a Rack, or
   "strdltn: Download MIDI support..." offers it, and a warning shows where it comes from (the
   npm registry) before anything is downloaded. Accept only if you trust that URL.
+- **Audio helper (Windows).** Inside VS Code a song's sound runs at a lower priority than in a
+  browser tab, and breaks up first when the computer is busy. The audio helper (Koffi, MIT, about
+  1.3 MB) lets strdltn give it the browser's priority back. The Welcome tab offers it under
+  "Optional downloads", with MIDI support; so does "strdltn: Download the audio helper...". The
+  same warning shows where it comes from before anything is downloaded.
 - **Line actions (`M` / `S` / `C`)** left of the line numbers in the Strudel editor: click
   `M` to mute a chain, `S` to solo it, or `C` (MIDI Capture) on any `slider(...)` line to
   map a physical MIDI knob, each with hover tooltips. A fourth button on a melody or drum
@@ -574,6 +579,7 @@ came late or were dropped and the gaps in the sound, and copies the report for a
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
+| `strdltn.engine.realtimeAudio` | On Windows, with the audio helper installed: give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
 | `strdltn.engine.highPriority` | While a song plays, run its engine at high priority, so the music does not stutter when the computer is busy. Desktop only. Default off |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |

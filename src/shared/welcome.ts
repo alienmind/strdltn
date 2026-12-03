@@ -12,7 +12,13 @@ export type WelcomeAction =
 	| 'tryMidi'
 	| 'tryRender'
 	| 'importProfile'
-	| 'openManual';
+	| 'openManual'
+	/** The downloads the extension does not ship, each after its own warning. */
+	| 'installMidi'
+	| 'installAudioHelper';
+
+/** A download the Welcome tab offers: there already, to download, or not for this machine. */
+export type HelperState = 'installed' | 'missing' | 'unavailable';
 
 export interface WelcomeCard {
 	id: string;
@@ -96,6 +102,7 @@ export type ToWelcome = {
 	images: Record<string, string>;
 	hasDemo: boolean;
 	hasProfile: boolean;
+	helpers: { midi: HelperState; audio: HelperState };
 };
 
 export type FromWelcome =
@@ -103,7 +110,7 @@ export type FromWelcome =
 	| { type: 'action'; action: WelcomeAction }
 	| { type: 'setDismissed'; dismissed: boolean };
 
-/** Pure gate for the first-install auto-open: once, never after "Do not show me this again", never in a test host. */
-export function shouldAutoShowWelcome(dismissed: boolean, shown: boolean, isTestHost: boolean): boolean {
-	return !dismissed && !shown && !isTestHost;
+/** Pure gate for the auto-open: on every start, never after "Do not show me this again", never in a test host. */
+export function shouldAutoShowWelcome(dismissed: boolean, isTestHost: boolean): boolean {
+	return !dismissed && !isTestHost;
 }

@@ -48,6 +48,10 @@ From editor to DAW. Built, waiting for the manual test pass:
 - Render to `.mid`, MIDI recording into clips, the LFO drawer, the sound hot-swap, songs as files, the firmware runtime,
   the tutorial game (20 code-only stages).
 - MIDI support and fm1-live downloaded only after a consent dialog; one universal `.vsix`.
+- The audio helper (Windows): a playing song's audio thread and scheduler get the priority a browser tab has, the
+  cause of the stutter found on 2026-12-03 (`doc/PERFORMANCE.md` "Audio thread in a webview"). Downloaded after the
+  same consent dialog, offered with MIDI support on the Welcome tab, which now opens on every start until dismissed.
+  Waits for the slower PC (`doc/PENDING-TESTING.md` AT1-AT4).
 - "strdltn: Diagnostics" for bug reports.
 - The music template in its own repository, `alienmind/strdltn-template`, held here as the submodule
   `strdltn-template/`; the tests play their own copy in `src/test/workspace/` ("The music template" in
@@ -202,6 +206,12 @@ and J4 first (see "Spikes"). The sound card output picker is blocked in a webvie
 Split-Mono Cue is the way around it. Two decks were planned on the shared engine, now in 0.9.0: whether the decks wait
 for it or start as two engines is for the maintainer (below).
 
+2. **The engine in a top-level page** (`DAW-7` widened, asked by the maintainer on 2026-12-03; design in
+   `doc/NEW_FEATURES.md` section 11). The sound of a song runs in a page that is not an iframe, so Chromium gives its
+   audio thread real-time priority by itself, on every OS. The audio helper of 0.7.0 does that on Windows only.
+   Same messages as the shared engine of 0.9.0 (one engine, the views as mirrors), so the two are one design:
+   build the transport here, put the shared engine on it later. Spikes E6 and E7 first.
+
 Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 
 - **Ableton Push as a controller** ("Ableton Push" below).
@@ -268,9 +278,20 @@ Set by the maintainer on 2026-12-03, in this order:
   the measures of `doc/PERFORMANCE.md` first; then upstream's worklet engine as the engine (0.9.0, "Engine
   replacement"). Upstream is now writing a native engine itself, so a rewrite of ours is not needed; a contribution
   upstream is written by the maintainer (their `AGENTS.md` does not accept LLM-written code).
+- **Our own build of Code-OSS** (asked by the maintainer on 2026-12-03). code-server (Coder), openvscode-server
+  (Gitpod) and `code serve-web` serve VS Code from a container to a browser. Hosting alone does not fix the audio:
+  extension webviews are still iframes in the workbench page. A build of our own could run the engine in the
+  workbench's top-level page (web) or a hidden window of its own (desktop), on every OS, with only our extension
+  and what it needs. The cost: a rebase on every monthly VS Code release, Open VSX instead of the Microsoft
+  Marketplace (no Copilot, Pylance, Remote or Live Share), and installers, signing and updates of our own. To weigh
+  against the engine in a top-level page (0.8.0) once its spikes are done.
 - **Ideas** ("Noted for later" at the end).
 
 ## Decisions waiting for the maintainer
+
+- **Remove `strdltn.engine.highPriority`?** It raises the whole engine process, finds it late (about bar 38 in the
+  measurement) and helped little (603 underruns to 382 on 4 cores), against 603 to 0 for the audio helper. It also
+  starts PowerShell to list processes. Off by default since the listening round.
 
 - **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
@@ -311,6 +332,8 @@ the spike. None is started.
 | A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | A2 | 0.7.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
+| E6 | 0.8.0 | Is VS Code's integrated browser a top-level page (an Electron view of its own) or an iframe? If top-level, the engine can live there instead of the user's browser | Open a page with an AudioWorklet in it and read the name of its audio thread ("Realtime" or "Semi-Realtime") | "Engine" in `doc/ARCHITECTURE.md` |
+| E7 | 0.8.0 | How does an engine page in the user's browser hold up: a click per session, background tab throttling, how late the highlight and the scopes are when fed over a socket from the host? | A bare engine page served by the extension host, driven by `demo-vanilla.strudel` | "Engine" in `doc/ARCHITECTURE.md` |
 | E3 | 0.9.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
 | M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |

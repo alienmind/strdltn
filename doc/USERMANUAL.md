@@ -554,7 +554,8 @@ follows once you play.
   support...**; the MIDI menu of a Rack and the command **strdltn: Download MIDI support...** offer
   it too. A warning then shows what will be downloaded, the URL on the npm registry and the
   folder it goes to. Accept only if you trust that URL. MIDI works at once, without a reload.
-  In a Codespace there is no MIDI: it needs desktop VS Code.
+  In a Codespace there is no MIDI: it needs desktop VS Code. The Welcome tab offers the same
+  download under **Optional downloads**.
 - **Play a synth or a drum machine:** `.midi('name')` sends the notes of a pattern to a MIDI
   device, in time with the sound. See `examples/09-midi-out.strudel`.
 - **Read a controller:** `const cc = await midin('MPK mini 3')`, then `cc(74)` is a pattern
@@ -740,6 +741,7 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.render.cycles` | Length of a render when the song has no `@length` |
 | `strdltn.render.mp3Bitrate` | Quality of the `.mp3` of Record and Render |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
+| `strdltn.engine.realtimeAudio` | On Windows, with the audio helper installed: give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
 | `strdltn.engine.highPriority` | While a song plays, run its engine at high priority, so the music does not stutter when the computer is busy. Desktop only. Default off |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.midi.debug` | Write every MIDI message to the Output |
@@ -758,7 +760,7 @@ On a Mac, Cmd in place of Ctrl.
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
 | MIDI device not found | Run "strdltn: Download MIDI support..." if you have not. The Library's MIDI category lists the exact names; MIDI is desktop only |
-| The music stutters | While it plays, run "strdltn: Measure audio": it lists the bars with late or dropped notes and gaps in the sound, and copies the report to paste into an issue |
+| The music stutters | On Windows, install the audio helper first (Welcome tab, Optional downloads, or "strdltn: Download the audio helper..."). If it still stutters, while it plays run "strdltn: Measure audio": it lists the bars with late or dropped notes and gaps in the sound, and copies the report to paste into an issue |
 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),
 not to the Strudel project.

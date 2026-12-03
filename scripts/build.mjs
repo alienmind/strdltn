@@ -27,6 +27,12 @@ const lockEntry = readFileSync('pnpm-lock.yaml', 'utf8').split(`'@julusian/midi@
 const midiIntegrity = /^\s+resolution: \{integrity: (sha512-[^}\s]+)\}/.exec(lockEntry)?.[1];
 if (!midiIntegrity) throw new Error(`no integrity for @julusian/midi@${midiVersion} in pnpm-lock.yaml`);
 
+// The audio helper is Koffi's Windows binary, downloaded the same way (src/extension/audioHelper.ts).
+const integrityOf = (name) => /^\s+resolution: \{integrity: (sha512-[^}\s]+)\}/.exec(readFileSync('pnpm-lock.yaml', 'utf8').split(`'${name}':`)[1] ?? '')?.[1];
+const audioHelperVersion = JSON.parse(readFileSync('node_modules/@koromix/koffi-win32-x64/package.json', 'utf8')).version;
+const audioHelperIntegrity = Object.fromEntries(['win32-x64', 'win32-arm64'].map((key) => [key, integrityOf(`@koromix/koffi-${key}@${audioHelperVersion}`)]));
+for (const [key, value] of Object.entries(audioHelperIntegrity)) if (!value) throw new Error(`no integrity for @koromix/koffi-${key}@${audioHelperVersion} in pnpm-lock.yaml`);
+
 /** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
 const midiLoader = {
 	name: 'midi-loader',
@@ -51,7 +57,7 @@ const builds = [
 		format: 'cjs',
 		target: 'node20',
 		external: ['vscode'],
-		define: { __BUILD__: JSON.stringify(stamp), __MIDI_VERSION__: JSON.stringify(midiVersion), __MIDI_INTEGRITY__: JSON.stringify(midiIntegrity) },
+		define: { __BUILD__: JSON.stringify(stamp), __MIDI_VERSION__: JSON.stringify(midiVersion), __MIDI_INTEGRITY__: JSON.stringify(midiIntegrity), __AUDIO_HELPER_VERSION__: JSON.stringify(audioHelperVersion), __AUDIO_HELPER_INTEGRITY__: JSON.stringify(audioHelperIntegrity) },
 	},
 	{
 		...shared,

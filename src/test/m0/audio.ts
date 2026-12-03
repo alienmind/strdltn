@@ -5,7 +5,9 @@ import * as vscode from 'vscode';
 import type { AudioReport } from '../../shared/audioReport';
 import type { Ctx } from './context';
 
-const BARS = 8;
+const BARS = Number(process.env.STRDLTN_AUDIO_BARS ?? 8);
+const GAUGE_SONG = process.env.STRDLTN_AUDIO_SONG;
+const FADERS = process.env.STRDLTN_AUDIO_FADERS !== '0';
 
 export async function runAudio(t: Ctx): Promise<void> {
 	const { api, steps, folder, openSong } = t;
@@ -14,10 +16,12 @@ export async function runAudio(t: Ctx): Promise<void> {
 	const extension = vscode.extensions.getExtension('alienmind.strdltn');
 	if (!extension) throw new Error('the extension is not installed in the test window');
 	const song = vscode.Uri.joinPath(folder, 'zz-audio-stress.strudel');
-	await vscode.workspace.fs.writeFile(song, await vscode.workspace.fs.readFile(vscode.Uri.joinPath(extension.extensionUri, 'src', 'test', 'stress', 'stress-25-50.strudel')));
+	await vscode.workspace.fs.writeFile(song, await vscode.workspace.fs.readFile(GAUGE_SONG ? vscode.Uri.file(GAUGE_SONG) : vscode.Uri.joinPath(extension.extensionUri, 'src', 'test', 'stress', 'stress-25-50.strudel')));
+	const settings = JSON.parse(process.env.STRDLTN_AUDIO_SETTINGS ?? '{}') as Record<string, unknown>;
+	for (const [key, value] of Object.entries(settings)) await vscode.workspace.getConfiguration('strdltn').update(key, value, vscode.ConfigurationTarget.Global);
 	try {
 		await openSong(song, undefined, true);
-		await api.mixerShow([]);
+		if (FADERS) await api.mixerShow([]);
 		const report = await vscode.commands.executeCommand<AudioReport | undefined>('strdltn.measureAudio', { bars: BARS });
 		record(results, report);
 		check(t, report);

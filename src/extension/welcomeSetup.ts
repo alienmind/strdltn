@@ -28,6 +28,7 @@ export function setupWelcome(p: Parts): vscode.Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
 		hasDemo: () => p.songs.all().some(isDemo),
 		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
+		helpers: () => ({ midi: p.midi.supportState(), audio: p.audioHelper.state() }),
 		runAction: (action) => runAction(p, action),
 	});
 	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open())];
@@ -90,6 +91,10 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 			return tryRender(p);
 		case 'importProfile':
 			return importProfile();
+		case 'installMidi':
+			return void (await p.midi.installSupport());
+		case 'installAudioHelper':
+			return void (await p.audioHelper.install());
 		case 'openManual':
 			void vscode.env.openExternal(vscode.Uri.parse('https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf'));
 			return;

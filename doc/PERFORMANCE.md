@@ -139,6 +139,47 @@ stay: they carry the largest measured CPU gains, and nothing heard points at the
 note lateness at the audio output and underruns, against upstream in the same Chromium, on the slower PC, with the
 8 bar loop `src/test/stress/stress-25-50.strudel`.
 
+The stress loop did not reproduce it: beta10 played it on the slower PC with 3 output underruns (30 ms) and no stutter
+by ear, while the full demo on the same build had 67 underruns, clustered where sections change (bars 16, 25, 49-51).
+The loop runs at one load all the time; the stutter comes with the jumps. The loop is kept for functional checks only.
+
+### Audio thread in a webview
+
+Found on 2026-12-03 by bisecting with the audio probe on the fast PC (Core Ultra 7 258V, 8 cores). One song,
+`demo-vanilla.strudel`, never edited, 64 bars from the start, every run audible on the speakers. The fast PC plays it
+clean, so the processes were pinned to fewer cores (`start /affinity`) until a difference showed. Underruns are the
+output underruns of `AudioContext.playbackStats`; dropped slots are scheduler slots that came too late.
+
+| Run | Cores | Underruns (time) | Dropped slots | Notes not started | Long tasks |
+|---|---|---|---|---|---|
+| strudel.cc, top-level Chrome tab | 8 | 0-2 (0-20 ms), 3 runs | 0 | 0-5 | 0 |
+| strdltn, Faders shown | 8 | 1-3 (10-26 ms), 3 runs | 0 | 0-6 | 0-6 |
+| strudel.cc, top-level tab | 2 | 5 (49 ms) | 25 | 10 | 69 |
+| strudel.cc inside an iframe, same Chrome | 2 | 415 (4.2 s), bars 45-51 the worst | 26 | 7 | 11 |
+| strdltn | 2 | 3780 (39 s), every bar | 1011 | 294 | 561 |
+| strdltn | 4 | 603 (6.0 s) | 221 | 61 | 287 |
+| strdltn, process at High (`strdltn.engine.highPriority`) | 4 | 382 (3.9 s) | 279 | 103 | 287 |
+| strdltn, audio thread raised | 4 | 4 (40 ms) | 252 | 74 | 289 |
+| strdltn, audio and main thread raised (PowerShell) | 4 | 10 (98 ms), 7 of them in bars 6-8 | 17 | 15 | 34 |
+| strdltn, audio and main thread raised (the audio helper, as shipped) | 4 | 0 | 0 | 13 | 22 |
+
+"Notes not started" are superdough's skips. In the last row they are one every second bar in bars 6-26: the first
+play of each vocal phrase while its file still loads, as on strudel.cc (0-5 there, with the files already cached).
+
+What it says:
+
+- The cost is not our page: strudel.cc itself breaks up the same way once it is framed. Chromium gives the audio thread
+  real-time priority only in a top-level page (`doc/ARCHITECTURE.md` "Audio thread of the engine"). Read per thread:
+  strudel.cc's audio thread at TimeCritical (15) in a tab, AboveNormal (9) in an iframe and in our webview.
+- CPU is not the gap: over 60 s at 8 cores, strudel.cc took 131% of a core (page 107, GPU 22) and strdltn 165% (the
+  engine page 81, GPU 46, the workbench and other views 38). Memory: about 0.9 GB against 1.95 GB, as before.
+- Raising the whole process (`strdltn.engine.highPriority`) helps little: it found the page only at about bar 38, and
+  the drop at bars 48-49 still had 51 underruns after. Raising the threads themselves removes the underruns; the main
+  thread as well removes the dropped slots, which come from the scheduler starving behind the other pages.
+- The last row runs inside the extension host, 1 s after Play, so even the first bars are covered. The PowerShell
+  version (one row up) needed 3-5 s to start, and a locked-down machine may block it; it was not shipped.
+- Not measured yet: the slower PC with the helper, macOS and Linux.
+
 The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" buttons per view and a cap on open Racks
 (see "Ideas of the maintainer"); the shared engine (S5) left the round (now planned for 0.9.0, `doc/TODO.md`). From `w0` to `w5`: the song tab
 187 -> 105, everything shown 251 -> 159, typing while playing 269 -> 165, stopped 68 -> 3, the vanilla demo 196 ->

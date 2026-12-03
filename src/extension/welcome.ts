@@ -1,24 +1,25 @@
 import * as vscode from 'vscode';
-import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
+import { type FromWelcome, type HelperState, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
 
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
-/** Set the first time the tab opens by itself: without it the tab opens on every start. */
-const WELCOME_SHOWN_KEY = 'strdltn.welcomeShown';
 
 export interface WelcomeHost {
 	hasDemo(): boolean;
 	hasProfile(): boolean;
+	helpers(): { midi: HelperState; audio: HelperState };
 	runAction(action: WelcomeAction): Promise<void>;
 }
 
 /**
- * Colorful First-Install Welcome Screen tab (`Welcome to [str]dltn Live[code]`, UX-5).
- * Opens automatically once on first install (unless dismissed or inside an automated test host)
- * and can be reopened anytime via `strdltn: Open Welcome Screen`.
+ * The Welcome tab (`Welcome to [str]dltn Live[code]`, UX-5). Opens by itself once per start of the extension (unless
+ * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. It also
+ * offers the downloads the extension does not ship.
  */
 export class WelcomeScreen implements vscode.Disposable {
 	private panel?: vscode.WebviewPanel;
+	/** The tab opened by itself in this start already. */
+	private started = false;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -29,17 +30,17 @@ export class WelcomeScreen implements vscode.Disposable {
 		return this.context.globalState.get<boolean>(WELCOME_DISMISSED_KEY, false);
 	}
 
-	/** Whether the tab already opened once by itself. */
+	/** Whether the tab already opened by itself in this start. */
 	get shown(): boolean {
-		return this.context.globalState.get<boolean>(WELCOME_SHOWN_KEY, false);
+		return this.started;
 	}
 
 	/** Whether a start outside a test host would open the tab now. For the integration test. */
 	wouldAutoShow(): boolean {
-		return shouldAutoShowWelcome(this.dismissed, this.shown, false);
+		return !this.started && shouldAutoShowWelcome(this.dismissed, false);
 	}
 
-	/** Opens once on first install, unless dismissed, and never inside an automated test host. */
+	/** Opens once per start, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
 		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
 		this.startup(isTestHost);
@@ -47,8 +48,8 @@ export class WelcomeScreen implements vscode.Disposable {
 
 	/** The start-up decision; returns whether the tab opened. The integration test calls it as a start outside a test host. */
 	startup(isTestHost: boolean): boolean {
-		if (!shouldAutoShowWelcome(this.dismissed, this.shown, isTestHost)) return false;
-		void this.context.globalState.update(WELCOME_SHOWN_KEY, true);
+		if (this.started || !shouldAutoShowWelcome(this.dismissed, isTestHost)) return false;
+		this.started = true;
 		this.open();
 		return true;
 	}
@@ -96,6 +97,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			images,
 			hasDemo: this.host.hasDemo(),
 			hasProfile: this.host.hasProfile(),
+			helpers: this.host.helpers(),
 		};
 		void webview.postMessage(message);
 	}
@@ -110,6 +112,8 @@ export class WelcomeScreen implements vscode.Disposable {
 				return;
 			case 'action':
 				await this.host.runAction(message.action);
+				// A download changes what the setup strip shows.
+				if (message.action === 'installMidi' || message.action === 'installAudioHelper') this.sendInit();
 				return;
 		}
 	}

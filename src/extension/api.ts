@@ -25,6 +25,7 @@ import type { ClipEditors } from './clips';
 import type { ClipOpener } from './clipOpener';
 import type { FromClip } from '../shared/clipView';
 import type { DevicesView } from './devices';
+import type { AudioHelper } from './audioHelper';
 import type { EnginePriority } from './enginePriority';
 import type { MidiBridge } from './midi';
 import type { MidiExport, MidiRenderResult } from './midiExport';
@@ -52,6 +53,8 @@ export interface StrdltnApi extends TutorialApi {
 	midi(): Promise<{ ports?: MidiPorts; stats?: { sent: number; late: { p50: number; max: number } } }>;
 	/** MIDI support from the repo's node_modules, without the download and its warning. Test and development hosts only. */
 	midiInstallForTest(): boolean;
+	/** The audio helper from the repo's node_modules, without the download and its warning. Test and development hosts only. */
+	audioHelperInstallForTest(): boolean;
 	/** How many sounds the list holds that is kept for the next start. */
 	rememberedSounds(): Promise<number>;
 	sounds(): SoundInfo[];
@@ -284,6 +287,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	screen: FirmwareScreen;
 	sessions: Set<Session>;
 	enginePriority: EnginePriority;
+	audioHelper: AudioHelper;
 	snippets: SnippetLibrary;
 	songs: SongList;
 	status: vscode.StatusBarItem;
@@ -367,10 +371,11 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'enginePriority' 
 	};
 }
 
-function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiInstallForTest' | 'midiRender' | 'midiInject' | 'midiSend'> {
+function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiInstallForTest' | 'audioHelperInstallForTest' | 'midiRender' | 'midiInject' | 'midiSend'> {
 	return {
 	midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
 	midiInstallForTest: () => d.context.extensionMode !== vscode.ExtensionMode.Production && d.midi.installForTest(d.context.extensionPath),
+	audioHelperInstallForTest: () => d.context.extensionMode !== vscode.ExtensionMode.Production && d.audioHelper.installForTest(d.context.extensionPath),
 	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
 	midiInject: (port, bytes) => d.midi.inject(port, bytes),
 	midiSend: (port, bytes) => d.midi.sendNow(port, bytes),

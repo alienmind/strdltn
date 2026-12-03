@@ -10,6 +10,7 @@ import { describeMidi, epochNow, type MidiOut, type MidiPorts } from '../shared/
 import { ANY_INPUT } from '../shared/midiIn';
 import { MIDI_BINARY_ENV } from '../shared/midiNative';
 import type { FromWebview, ToWebview } from '../shared/protocol';
+import type { HelperState } from '../shared/welcome';
 import type { FromMidiWorker, ToMidiWorker } from './midi-worker';
 import type { MidiNative } from './midiNative';
 import { changePriority, PRIORITY_HIGH } from './processPriority';
@@ -342,6 +343,17 @@ export class MidiBridge implements vscode.Disposable {
 	/** For the integration test: MIDI support from the repo's node_modules, without the download's warning. */
 	installForTest(repo: string): boolean {
 		return this.native.installForTest(repo);
+	}
+
+	/** Whether MIDI support is installed, missing, or cannot be installed here (a remote window). For the Welcome tab. */
+	supportState(): HelperState {
+		if (vscode.env.remoteName) return 'unavailable';
+		return this.native.binary() ? 'installed' : 'missing';
+	}
+
+	/** The download with its warning, as the command. True when MIDI support is there after it. */
+	installSupport(): Promise<boolean> {
+		return this.native.install();
 	}
 
 	private start(): boolean {

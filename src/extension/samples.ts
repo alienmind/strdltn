@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { SampleMap } from '../shared/protocol';
+import type { PageAddresses } from './pageResources';
 
 const AUDIO = /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff)$/i;
 
@@ -11,7 +12,7 @@ const AUDIO = /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff)$/i;
  * Uses `workspace.fs` and `asWebviewUri` rather than Node `fs` and a local HTTP server,
  * so the same code serves files from a Codespaces remote to a webview in the browser.
  */
-export async function scanSamples(folder: vscode.Uri, webview: vscode.Webview): Promise<SampleMap> {
+export async function scanSamples(folder: vscode.Uri, webview: PageAddresses): Promise<SampleMap> {
 	const map: SampleMap = {};
 	let entries: [string, vscode.FileType][];
 	try {

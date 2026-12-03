@@ -50,6 +50,7 @@ import { schedulerTimers } from './schedulerTick';
 import { installTestHook } from './testHook';
 import { recorder } from './recorder';
 import { DrawOnly, silentReplOptions } from './drawOnly';
+import { KeepAudible } from './keepAudible';
 import { readEngineEvent } from '../shared/engineEvents';
 
 const REPL_ID = 'strdltn';
@@ -103,6 +104,7 @@ let sync: SyncClient;
 const fromHost = Annotation.define<boolean>();
 /** Set in a page that draws a song another page plays. */
 const drawOnly = new DrawOnly();
+const keepAudible = new KeepAudible(() => strudelWebaudio.getAudioContext());
 /** A push waits for the host's answer before the next one. */
 let pushing = false;
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -149,6 +151,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
 			drawOnly.on = message.role === 'mirror';
+			keepAudible.enabled = !!message.keepAudible;
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
@@ -538,6 +541,7 @@ function engineReplOptions() {
 function transportChanged(started: boolean): void {
 	transport(started);
 	visuals.setPlaying(started);
+	keepAudible.playing(started);
 	if (!started) {
 		idleAudio.stopped();
 		stopFm1Transport();

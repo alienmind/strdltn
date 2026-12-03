@@ -5,6 +5,7 @@ import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
 import type { PackCache } from './packs';
 import type { FirmwareCache } from './firmware';
 import { PageResources } from './pageResources';
+import { sharedEngineOn } from './sharedEngine';
 import { editorSettings } from './editorSettings';
 import { isMidiMessage, type MidiBridge } from './midi';
 import type { InsertArgument } from '../shared/context';
@@ -501,7 +502,7 @@ export class Session {
 		const firmware = await this.resources.firmware();
 		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
-		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, role: this.role, samples, firmware, settings: editorSettings() });
+		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, role: this.role, keepAudible: this.mode === 'stage' && sharedEngineOn(), samples, firmware, settings: editorSettings() });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
 		this.wants.replay(!!this.host.activityWanted?.(), !!this.host.metersWanted?.(this));
 		this.ready = true;

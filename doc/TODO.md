@@ -100,8 +100,13 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
   (`src/mixer/meters.ts`, `src/extension/editorPage.ts`'s inline styles) are not tokens yet.
 - **Integration test, the checks that fail only in the full run** (run of 2026-12-03, 346 of 348): STEPS3 (the
   ping-pong menu item) fails after the other steps and passes alone. LAT1 failed the same way: fixed by playing
-  notes until Diagnostics counts them, passes alone, not yet seen in a full run. R10 ("Stop stops the song") was
-  seen on 2026-12-01, not since. Find which earlier step leaves state behind.
+  notes until Diagnostics counts them, passes alone, still failed in the full run of 2026-12-03 (353 of 356). Find
+  which earlier step leaves state behind.
+- **Bug: Stop during a recording starts the song again.** R10 now waits for Stop and checks that the song stays
+  stopped; it fails every time, alone too, also on ba2ffde (before the corpus merge), so it is not new. The take is
+  written after Stop (`finishRecording` from `ClipActions.setPlaying`), and something plays the song again: the
+  write's `evaluateIfPlaying` looks safe (it checks `started`), so the suspect is the page evaluating the changed
+  text while it still thinks it plays. The old check read `started` once, right after Stop, and passed by luck.
 - **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): built on the branch
   `exp/corpus-model` (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
   adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a

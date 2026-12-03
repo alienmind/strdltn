@@ -296,9 +296,4 @@ Taken on 2026-12-03. Not built yet.
    insert in the Arrangement puts an `arrange` in place.
 5. **The template songs are a control group**, kept apart from the corpus, so the report shows the same checks on the
    maintainer's own style.
-
-## Open questions for the maintainer
-
-1. Discord and Reddit. Reddit refused the crawler's automated reads, and a web search found no thread there with a
-   share link it could decode. Discord was not tried: its servers are read only when logged in. Both could be read
-   through the maintainer's own browser, logged in, if wanted.
+6. **No Reddit or Discord.** Reddit refused automated reads and Discord needs a login; the corpus does without both.

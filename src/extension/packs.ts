@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { cacheSegments, hasOwnBases, packAddress, packFiles, remoteFolder, unsafeFile, type PackInfo } from '../shared/packs';
 import { ensureStrdltnDir, strdltnCacheDir } from './workspace';
+import type { PageAddresses } from './pageResources';
 
 interface PackState {
 	source: string;
@@ -73,7 +74,7 @@ export class PackCache {
 	}
 
 	/** What a webview needs to play `source` from the cache, or only the name when it is not cached yet. */
-	async info(source: string, workspaceFolder: vscode.Uri, webview: vscode.Webview): Promise<PackInfo> {
+	async info(source: string, workspaceFolder: vscode.Uri, webview: PageAddresses): Promise<PackInfo> {
 		const place = PackCache.place(source, workspaceFolder);
 		if (!place) return { source };
 		try {

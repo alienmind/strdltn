@@ -2,11 +2,9 @@ import * as vscode from 'vscode';
 import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorAction, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
 import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
-import { findPackSources } from '../shared/packs';
 import type { PackCache } from './packs';
-import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
-import { type FirmwareCache, scanFirmware } from './firmware';
-import { scanSamples } from './samples';
+import type { FirmwareCache } from './firmware';
+import { PageResources } from './pageResources';
 import { editorSettings } from './editorSettings';
 import { isMidiMessage, type MidiBridge } from './midi';
 import type { InsertArgument } from '../shared/context';
@@ -19,6 +17,7 @@ import type { FunctionDoc } from '../shared/catalog';
 import { Answers } from '../shared/answers';
 import { editorPageHtml } from './editorPage';
 import { EngineWants } from '../shared/engineWants';
+import { readEngineClock } from '../shared/engineEvents';
 import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
 
 /** What a session needs from the extension, and what it tells it. */
@@ -126,6 +125,8 @@ export class Session {
 	/** What the page is asked to stream: activity, meters, spectrum. */
 	private readonly wants = new EngineWants((message) => this.post(message), () => this.ready);
 	private readonly disposables: vscode.Disposable[] = [];
+	/** The samples, firmwares and packs the page loads. */
+	private readonly resources: PageResources;
 	/** False until the webview has its content. */
 	ready = false;
 	state: EngineState = { started: false, audio: 'suspended', needsClick: false };
@@ -165,6 +166,7 @@ export class Session {
 			],
 		};
 		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
+		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
 			panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
@@ -178,8 +180,8 @@ export class Session {
 			}),
 			// A pack downloaded: the webview plays it from the cache. The cache emptied: the webview goes back to the
 			// network, and nothing is downloaded again until the song is opened or edited.
-			host.packs.onDidChange((what) => void this.sendPacks(what === 'cached')),
-			host.firmwareCache.onDidChange(() => void this.sendFirmwareCache()),
+			host.packs.onDidChange((what) => void this.resources.sendPacks(what === 'cached')),
+			host.firmwareCache.onDidChange(() => void this.resources.sendFirmwareCache()),
 			vscode.workspace.onDidChangeConfiguration((event) => {
 				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('strdltn.visuals') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
 				this.post({ type: 'settings', settings: editorSettings() });
@@ -191,7 +193,7 @@ export class Session {
 		);
 		panel.onDidDispose(() => {
 			this.disposables.forEach((d) => d.dispose());
-			clearTimeout(this.packsTimer);
+			this.resources.dispose();
 			host.diagnostics.delete(document.uri);
 			host.midi.forget(this.midiId);
 			host.onDispose(this);
@@ -339,56 +341,16 @@ export class Session {
 		if (this.ready) this.post({ type: 'launch', section });
 	}
 
-	private packsTimer: ReturnType<typeof setTimeout> | undefined;
-	/** After an edit, wait until the typing stops. A half typed `samples('github:...` is not a pack. */
-	private sendPacksSoon(): void {
-		clearTimeout(this.packsTimer);
-		this.packsTimer = setTimeout(() => {
-			void this.sendPacks();
-			void this.sendFirmwareCache();
-		}, 1500);
-	}
-
-	/**
-	 * Tells the webview which remote packs the song loads, with the cached copy of the
-	 * ones we have, and starts the download of the others. The webview registers them at
-	 * once, so their sounds are in the Sounds view before the song has played.
-	 */
-	private async sendPacks(download = true): Promise<void> {
-		const folder = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-		if (!this.ready || !folder) return;
-		const sources = findPackSources(this.document.getText());
-		const packs = await Promise.all(sources.map((source) => this.host.packs.info(source, folder, this.panel.webview)));
-		this.post({ type: 'packs', packs });
-		if (download) for (const pack of packs) if (!pack.cached) void this.host.packs.ensure(pack.source, folder);
-	}
-
-	/**
-	 * Tells the webview which firmware addresses of the song are cached, with the URL of each copy, and starts the
-	 * download of the others. The webview loads a cached one from the copy and the rest from the network.
-	 */
-	private async sendFirmwareCache(): Promise<void> {
-		const folder = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-		if (!this.ready || !folder) return;
-		const map: FirmwareCacheMap = {};
-		for (const url of findFirmwareUrls(this.document.getText())) {
-			const cached = await this.host.firmwareCache.cached(url, folder, this.panel.webview);
-			if (cached) map[url] = cached;
-			else void this.host.firmwareCache.ensure(url, folder);
-		}
-		this.post({ type: 'firmwareCache', map });
-	}
-
 	/** Scans the samples folder again, after files were added or removed. */
 	async refreshSamples(): Promise<void> {
 		if (!this.ready) return;
-		this.post({ type: 'samples', samples: await scanSamples(await this.samplesFolder(), this.panel.webview) });
+		this.post({ type: 'samples', samples: await this.resources.samples() });
 	}
 
 	/** Scans the firmware folder again, after files were added or removed. */
 	async refreshFirmware(): Promise<void> {
 		if (!this.ready) return;
-		this.post({ type: 'firmware', firmware: await scanFirmware(await this.firmwareFolder(), this.panel.webview) });
+		this.post({ type: 'firmware', firmware: await this.resources.firmware() });
 	}
 
 	play(): void {
@@ -525,8 +487,8 @@ export class Session {
 
 	/** The page has loaded: it gets the song, the samples, the firmwares and the state it missed. */
 	private async pageReady(): Promise<void> {
-		const samples = await scanSamples(await this.samplesFolder(), this.panel.webview);
-		const firmware = await scanFirmware(await this.firmwareFolder(), this.panel.webview);
+		const samples = await this.resources.samples();
+		const firmware = await this.resources.firmware();
 		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
 		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings() });
@@ -534,8 +496,8 @@ export class Session {
 		this.wants.replay(!!this.host.activityWanted?.(), !!this.host.metersWanted?.(this));
 		this.ready = true;
 		this.host.onState(this);
-		void this.sendPacks();
-		void this.sendFirmwareCache();
+		void this.resources.sendPacks();
+		void this.resources.sendFirmwareCache();
 		if (this.playWhenReady) {
 			this.playWhenReady = false;
 			this.post({ type: 'play' });
@@ -606,9 +568,11 @@ export class Session {
 			case 'scopes':
 				this.host.onScopes?.(this.document, message.scopes);
 				return true;
-			case 'clock':
-				this.host.onClock?.(this.document, { cycle: message.cycle, cps: message.cps, at: message.at });
+			case 'clock': {
+				const clock = readEngineClock(message);
+				if (clock) this.host.onClock?.(this.document, clock);
 				return true;
+			}
 			case 'activity':
 				this.host.onActivity?.(this.document, message.report);
 				return true;
@@ -671,37 +635,6 @@ export class Session {
 	}
 
 	/**
-	 * The samples folder nearest to the file: beside it, or in a parent folder, up to
-	 * the workspace root. A song in a subfolder of a bigger repo then still finds the
-	 * samples that belong to it.
-	 */
-	private samplesFolder(): Promise<vscode.Uri> {
-		return this.nearestFolder(vscode.workspace.getConfiguration('strdltn').get<string>('samplesFolder', 'samples'));
-	}
-
-	/** The firmware folder nearest to the file, found the same way as the samples. */
-	private firmwareFolder(): Promise<vscode.Uri> {
-		return this.nearestFolder(vscode.workspace.getConfiguration('strdltn').get<string>('firmwareFolder', 'firmware'));
-	}
-
-	private async nearestFolder(name: string): Promise<vscode.Uri> {
-		const root = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-		let folder = vscode.Uri.joinPath(this.document.uri, '..');
-		for (;;) {
-			const candidate = vscode.Uri.joinPath(folder, name);
-			try {
-				const stat = await vscode.workspace.fs.stat(candidate);
-				if (stat.type & vscode.FileType.Directory) return candidate;
-			} catch {
-				// Not here, look one folder up.
-			}
-			const parent = vscode.Uri.joinPath(folder, '..');
-			if (!root || folder.toString() === root.toString() || parent.toString() === folder.toString()) return candidate;
-			folder = parent;
-		}
-	}
-
-	/**
 	 * Changes typed in the webview. Taken when they start from the version the host is at;
 	 * otherwise dropped, and the webview sends them again after it has received what it
 	 * missed. Each one is confirmed to the webview at once and written into the document
@@ -713,7 +646,7 @@ export class Session {
 		this.post({ type: 'changes', updates: accepted.map((a) => a.update) });
 		for (const { changes } of accepted) this.writes.add(changes);
 		void this.write();
-		this.sendPacksSoon();
+		this.resources.sendSoon();
 	}
 
 	/** Writes what is queued into the document, one write at a time. A refused write is queued again. */
@@ -741,7 +674,7 @@ export class Session {
 		const outside = this.writes.changed(text, edits);
 		if (outside) {
 			this.post({ type: 'changes', updates: [this.sync.change(outside)] });
-			this.sendPacksSoon();
+			this.resources.sendSoon();
 		}
 		void this.write();
 	}

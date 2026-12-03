@@ -27,10 +27,11 @@ export function clipEditorChecks(t: Ctx, results: Results): void {
 export function partClipChecks(t: Ctx, results: Results): void {
 	const { expectTrue, expect } = t;
 	const lines = (key: string) => ((results[key] as string[] | undefined) ?? []).join('\n');
-	expectTrue('C1', 'Delete on a plain part adds a mask at its end and nothing else', /^\$bass: note\("c2 eb2 g2 bb2"\)\.s\("sawtooth"\)\.lpf\(800\)\.gain\(\.5\)\.mask\("<1@4 0@4>"\)$/.test(lines('converted')));
+	const bass = 'const bass = note("c2 eb2 g2 bb2").s("sawtooth").lpf(800).gain(.5)';
+	expect('C1', 'Delete on a plain part moves it into a const and puts an arrange in its place', lines('converted'), `${bass}\n$bass: arrange([4, bass], [4, silence])`);
 	expectTrue('C1', 'the part is not turned into an object of clips', !/const BASS/.test(lines('converted') + lines('moved') + lines('added')));
-	expectTrue('C3', 'a drag rewrites only the mask, in whole bars', /\.mask\("<0@2 1@4 0@2>"\)$/.test(lines('moved')));
-	expectTrue('C10', 'a new clip on a plain part is refused: the line stays', lines('added') === lines('moved'));
+	expect('C3', "a drag rewrites only the arrange's entries, in whole bars", lines('moved'), `${bass}\n$bass: arrange([2, silence], [4, bass], [2, silence])`);
+	expectTrue('C10', 'a new clip on a plain part is refused: the lines stay', lines('added') === lines('moved'));
 	expect('C8', 'the Session shows', at(results.session, 'mode'), 'session');
 	expect('C9', 'a clip cell launches the clip', results.launched, true);
 	expect('C9', 'the song plays the launch without an error', at(results.afterLaunch, 'error'), undefined);

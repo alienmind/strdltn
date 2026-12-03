@@ -8,7 +8,9 @@ import { chainStatements, expressionOf, type MixerModel } from './chains.ts';
 import type { ArrangementSection } from './controls.ts';
 import { generatedClips } from './generatedClips.ts';
 import { partForms } from './partClips.ts';
+import { arrangeForm } from './arrangeCut.ts';
 import { partRuns } from './partRuns.ts';
+import { placeSelector, repeatRuns } from './runSelector.ts';
 import { playingRuns } from './runGestures.ts';
 import { type SongPart, songParts } from './songParts.ts';
 
@@ -16,6 +18,13 @@ export interface PartLanes {
 	parts: SongPart[];
 	tracks: ArrangementTrack[];
 	lanes: Lane[];
+}
+
+/** What a gesture needs of a part: its expression, where its top-level statement starts, and its name. */
+export function partSpan(code: string, part: SongPart): { expression: Node; statement: number; name: string } | undefined {
+	const expression = partExpression(code, part);
+	const statement = expression && chainStatements(code)[part.chain];
+	return statement ? { expression, statement: statement.start, name: part.name } : undefined;
 }
 
 /** The expression of a part: its chain's, or its member's. Undefined when the code does not parse. */
@@ -61,6 +70,12 @@ function lane(code: string, part: SongPart, form: ReturnType<typeof partForms>[n
 		const placed = playingRuns(runs, total).map((r) => ({ ...r, start: r.start, bars: r.bars }));
 		const ours = runLane(part.key, placed, sections, report?.sampled ?? [], report && match(report.chains));
 		return { ...ours, form: 'runs', keys: runs.keys };
+	}
+	const arranged = expression ? arrangeForm(code, expression) : undefined;
+	if (arranged) {
+		const length = Math.max(total, arranged.runs.reduce((sum, r) => sum + r.bars, 0));
+		const placed = placeSelector(repeatRuns(arranged.runs, length)).flatMap((r) => (r.key ? [{ key: r.key, start: r.start, bars: r.bars }] : []));
+		return { ...runLane(part.key, placed, sections, report?.sampled ?? [], report && match(report.chains)), form: 'runs', keys: arranged.keys };
 	}
 	const sampled = match(built);
 	if (!expression) return { ...(sampled ?? { chain: part.key, clips: [] }), reason: 'the code does not parse right now' };

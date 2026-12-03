@@ -1,6 +1,7 @@
 // Music Controls: Play, Stop, Record, Render, Beat-Synced Transport HUD, Arrangement bar,
 // Tap Tempo, BPM drag, and MIDI map mode. Both sides import this file.
 import { type AstNode as AnyNode, parseSong } from './ast.ts';
+import { isPartArrange } from './arrangeCut.ts';
 import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
 
@@ -192,7 +193,8 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 			if (!node || typeof node !== 'object') return;
 			// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
 			const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
-			if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
+			// An `arrange` that places one part in time (arrangeCut.ts) is that part's form, not the song's sections.
+			if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange' && !isPartArrange(code, node)) {
 				const found = arrangeSections(code, node, numberLists);
 				if (found.length > best.length) best = found;
 			}

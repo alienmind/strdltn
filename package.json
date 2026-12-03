@@ -790,6 +790,13 @@
 					"default": false,
 					"description": "Desktop only, not in a remote window. While a song plays, run the process of its engine page at high priority, so the music does not stutter when the computer is busy. Off: the process keeps the priority Chromium gives it."
 				},
+				"strdltn.arrangementStyle": {
+					"type": "string",
+					"enum": ["arrange", "mask"],
+					"default": "arrange",
+					"enumDescriptions": ["The part moves into a const and its line becomes an arrange over it: const bass = note(...) and $bass: arrange([4, bass], [4, silence], [24, bass])", "The part gets a mask of 1 and 0 runs at its end: .mask(\"<1@4 0@4 1@24>\")"],
+					"description": "How the first cut or insert in the Arrangement is written on a part that does not say yet when it plays. A part that already has a form (clips, an arrange, a mask) keeps it."
+				},
 				"strdltn.render.cycles": {
 					"type": "number",
 					"default": 16,

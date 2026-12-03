@@ -94,18 +94,19 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 	}
 }
 
-/** A plain part edited in the Arrangement in its own form, a mask, then launched from the Session. */
+/** A plain part placed by an arrange from the Arrangement, then launched from the Session. */
 export async function runPartClips(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, changes, has, problems, textLf, shot, evaluation } = t;
-	// 2a3h2. A plain part edited from the Arrangement: its first cut puts a mask at its end (it is never turned into an
-	// object of clips), a drag rewrites the mask, a new clip is refused, and the part launched from the Session. We
+	// 2a3h2. A plain part edited from the Arrangement: its first cut moves it into a const with an arrange over it in its
+	// place (strdltn.arrangementStyle "arrange", the default), a drag rewrites the arrange's entries, a new clip is
+	// refused, and the part launched from the Session. We
 	// record the line after each write, the runs the view draws, the launch, and that the song still plays.
 	{
 		const results: Record<string, unknown> = {};
 		steps.partClips = results;
 		const file = vscode.Uri.joinPath(folder, 'zz-part-clips.strudel');
 		const song = ['setcpm(120/4)', '// @length 8', '$bass: note("c2 eb2 g2 bb2").s("sawtooth").lpf(800).gain(.5)', '$drums: s("bd*4, hh*8")', ''].join('\n');
-		const text = async () => (await textLf(file)).split('\n').filter((line) => /^(const BASS|\$bass)/.test(line));
+		const text = async () => (await textLf(file)).split('\n').filter((line) => /^(const (BASS|bass)|\$bass)/.test(line));
 		const healthy = () => {
 			const s = session('editor', file);
 			return { started: s?.started, error: s?.error, problems: problems('editor', file).slice(-5) };

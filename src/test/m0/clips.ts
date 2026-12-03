@@ -94,12 +94,12 @@ export async function runClipEditors(t: Ctx): Promise<void> {
 	}
 }
 
-/** A part turned into clip form by a gesture in the Arrangement, then launched from the Session. */
+/** A plain part edited in the Arrangement in its own form, a mask, then launched from the Session. */
 export async function runPartClips(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, changes, has, problems, textLf, shot, evaluation } = t;
-	// 2a3h2. Several clips per part (step 5 of the redesign): a plain part turned into clip form by its first gesture in
-	// the Arrangement, a run moved, a clip added with no run and launched from the Session. We record the line after each
-	// write, the runs the view draws, the launch, and that the song still plays without an error.
+	// 2a3h2. A plain part edited from the Arrangement: its first cut puts a mask at its end (it is never turned into an
+	// object of clips), a drag rewrites the mask, a new clip is refused, and the part launched from the Session. We
+	// record the line after each write, the runs the view draws, the launch, and that the song still plays.
 	{
 		const results: Record<string, unknown> = {};
 		steps.partClips = results;
@@ -128,8 +128,8 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			results.afterEdits = healthy();
 			await shot('arrangement-clips');
 			results.session = await api.arrangementShow('session');
-			api.arrangementMessage({ type: 'launchClip', chain: 0, clip: 'B' });
-			results.launched = await until(() => api.arrangement().launches.some((l) => l.clip === 'B'), 8000);
+			api.arrangementMessage({ type: 'launchClip', chain: 0, section: 0 });
+			results.launched = await until(() => api.arrangement().launches.some((l) => l.chain === '$bass'), 8000);
 			await evaluation();
 			results.launches = api.arrangement().launches;
 			// The meters flow only to a Faders view in sight: show it, then read a frame that came after.

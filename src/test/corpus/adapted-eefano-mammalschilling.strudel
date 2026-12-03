@@ -1,0 +1,78 @@
+// @title Otters Resting
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Mammals Chilling" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/mammalschilling.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels orch:, melo:, trom:, drums:, register()ed split helper on chord:anchor:bassanchor:style values, setCps, form strings like "<a b@2 ...>/40".pickRestart({...}) per part, n(pickRestart({...})).chord().anchor().mode('above').voicing() for pizzicato and nylon guitar, staggered strums with [~@2 2@40] inside stacks, scale('x:major') degrees with # accidentals, n:penv values split into n and penv, form string of stacked letters for drums with pickRestart then pickOut({...}) of percussion samples, adsr([..]) on brown noise, velocity on whole sections, color(), @ and nested [] inside < >, : inside values
+// @credits eefano
+
+// "Otters Resting" version 1.0
+const split = register('split', (deflt, callback, pat) => callback(deflt.map((d,i)=> pat.withValue((v)=>{
+  const isobj = v.value !== undefined; const value = isobj ? v.value : v;
+  const result = Array.isArray(value)?(i<value.length?value[i]:d):(i==0?value:d);
+  return (i==0 && isobj) ? {...v,value:result} : result; }))));
+setCps(148/60)
+
+orch: "<a b@2 a [b@10 ~]@2 c e d c>/40".pickRestart({
+  a: "<<G:g3:g1:h A7:e3:a1:i> ~>/5",
+  b: "<G:g3:g1:h@8 Am7:c4:a1:i@12 D:f#3:d1:i@8 E7:g#3:e1:h@12>",
+  c: "<Cmaj7:c4:c2:j@8 Am7:c4:a1:k@8 G:g3:b1:j@8 D:f#3:d1:k@8 A7:e3:a1:j@4 A7:e3:a1:l@4>".velocity(1.4),
+  d: "<Cmaj7:c4:c2:j@8 Am7:c4:a1:k@8 G:g3:b1:k@8 D:f#3:d1:k@8 E7:e3:g#1:j@8 >".velocity(1.5),
+  e: "<<G:g3:g1:h Am7:c4:a1:i D:f#3:d1:h E7:g#3:e1:i> ~>/5".velocity(1.3),
+}).split([0,0,0,0],s=>stack(
+   n(s[3].pickRestart({
+     h:"<~ [<1@2 0 2>@3 ~]>*2", i:"<~ [<2@2 3 0>@3]>*2",
+     j:"<2 0>/2", k:"<3 <1 0>>/2", l:"<0 ~>/8"
+  })).chord(s[0]).anchor(s[2]).mode('above').voicing()
+    .s("gm_pizzicato_strings:4").gain(1.3).color('green'),
+  
+   n(s[3].pickRestart(
+     {h:"<[[3,[~ 2@40],[~@2 1@40],[~@3 0@40]] ~@2]>/2",
+      i:"<[[0,[~ 1@40],[~@2 2@40],[~@3 3@40]] ~@2]>/2",
+      j:"<[[~ 1@3],[~@1 0@3],[~@2 <3 2>@2],[~@3 <2 3>]]>/2",
+      k:"<[[~ 2@3],[~@1 3@3],[~@2 <0 1>@2],[~@3 <1 0>]]>/2",
+      l:"<[[2,[~ 1@30],[~@2 0@30],[~ 3]]]>/4"}))
+  .chord(s[0]).anchor(s[1]).mode('above').voicing()
+    .s("gm_acoustic_guitar_nylon").gain(.65).color('yellow')
+)).room(.2)
+
+melo: "<~ a b ~@2 c d e ~ d>/40".pickRestart({
+  a: n(`<~ 2 4 ~ 3 2 ~ 0 1*3 ~@2 4 4 3 ~ 5 ~ 4 2 4 ~ 1 ~@5 5 ~ 3*3 ~@5 4 ~ 0*3 ~ [5*3]@2 
+      4 2 1 ~ 0 ~ 4 ~ 3 ~@3 2 ~ 1#!2 [1 3 1]@2 2# ~ 3 ~ 4!2 1# ~ 2 ~ 4!2 3!2 0 ~@6>*2`).late(.1),
+  b: n(`<~@4 4 ~ 2 ~ 1 ~@7 3# ~@5 6 ~ 7 ~@15 8*2 7 ~@14 7*2 5 ~@10 [2*3]@4 ~@6>*2`),
+  c: n(`<6 [8 11 10@2]@3 ~@2 [7 9 11 8 6 5]@4 ~@8 [11 9 8 7 5 4]@4 ~@8 [5 7 8 11 10 8]@4 ~@6>`),
+  d: n(`< ~ [~ 4] [~ 2] [~ 5] ~@5 [~ 7] [~ 6] [~ 4] ~@8 [8*2 7] ~@7 [7*2 5] 
+       ~@3 7*2 8*3 9#*4 8*5 5*3 5*4 4*5 ~>`),
+  e: n(`<~@10 11 11 10 ~ 8 ~ 11 8 11 ~ ~@32 [11 9 8 7 5 4]@8 ~@100>*2`).velocity(.5).pan(.3)
+}).scale('g4:major').s("gm_marimba").room(.2).gain("<.7 .8 .65>").color('cyan')
+
+trom: "<~@2 b ~ a c d e ~ d>/40".pickRestart({
+  a: `<~ [4 ~] [2:1 ~] [0 ~] ~ [4 ~] [3:1 ~] [1 ~] [2@4 1# 2]@3  
+         [0 ~] [1# ~] ~ [2 3] [3# ~] [4 ~] 6*2 5*2 4*2 [2 5:2@3]@2 3@3 
+         ~ 2*2 [1# 1] 0 ~ 4*2 [3# 3] 2 [1# 4 3@2]@3 0 [2 4 3@2]@3 >`.clip(.9),
+  b: `< ~ 4:3@5 2 ~ 1 ~ ~@4 3:3@2 0@6 7:1 ~ 6 ~ ~@6 8:1 7 ~@14 7:1 5 ~@10 [[1# ~]*3]@4 ~@20>*2`.clip(.9),
+  c: `<~@10 [[[0 ~] [2 ~] 4 [-1 ~] [1# ~] ~]!2]@8 ~@4 
+            [[[4 ~] [1 ~] -1 [0 ~] [3 ~] ~]!2]@8 ~@6 >`.clip(.9),
+  d: `<[4:3@5 2]@3 [~ 1#] [~@5 3:3@2 0@6 6]@7 [~ 7] ~@4 [8:1 7] ~@7 [7:1 5] 
+       ~@7 0 1 2# 3:2 -2 ~ -3 ~>`.clip(.9),
+  e: `<~@30 1!2 0!2 -1!2 -2 0:2@3 -2@2 ~@10 [4 1 0 -1 0 2]@8 ~@100 >*2`.velocity(.5).pan(.7).clip(.4)
+}).split([0,0],t=>n(t[0]).scale('g3:major').penv(t[1]))
+  .s("gm_trombone:4").room(.2).gain(.85).color('magenta')
+
+drums: `<[a,c]@4 [a,c,e]@6 [a,c,e,f]@2 [v,a,b]@4 [[a,b,d]@10 g]@8 [v,a]@4 [~ a]!2 [~ h]!2 [a,k]@4 a@4>/10`
+.pickRestart({
+  a:"<sk sh ~ sk ~ sh sk ~ sh sk sh ~ sk ~ sh sk ~ sh sk sh>*2",
+  b:"<~@6 [cw ~]!4>", c:"<~@6 [~ cw]!4>",
+  d:"<[<~ cm@3> [<~ cl>,<~ bd@7>]]>", e:"<<[<cl ~>@3 <cm,<bd ~> ~@3>]>@2>",
+  f:"<~@4 [[cj*2]!3]@6>",g:"<[cj!4 ~@2 wh@6]@8>", h:"<cl*2 cj*2 wx*2 ~ vi>",
+  k:"<se@6 ~@4>",v:"<vi@40>"
+}).pickOut({
+  sh: s("shaker_small:0").velocity(3), sk: s("shaker_small:1").velocity(2),
+  cl: s("clave").velocity(7),          cm: s("clave").velocity(4).speed(.96),
+  bd: s("bongo:3").velocity(5),        cj: s("agogo").velocity(7),
+  cw: s("cowbell").velocity(1.2).pan("<.3 .7>/10"),
+  wh: s("ballwhistle"), wx: s("ballwhistle:1"),
+  vi: s("vibraslap").velocity(.9),
+  se: s("brown").adsr([1,0,1,1]).speed("<1.3 1.6>/10").pan("<.35 .65>/10")
+}).room(.2).gain(1)

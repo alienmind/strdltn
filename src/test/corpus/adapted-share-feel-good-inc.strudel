@@ -1,0 +1,66 @@
+// @title Easy Afternoon
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Gorillaz - Feel Good Inc (cover)" by MariaAreadne, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: title comment with @by, setcpm(decimal), four anonymous $: parts and one named $drums: part, a crackle bed part, cat() of sixteen note() bars with @ lengths and ~@n rests then .scale("X4:minor"), chord("<..>").dict("ireal").voicing() with lpf(slider()), root-note bass on a guitar sound, .color() and ._pianoroll(), drum stack() with .s(bank_name) and orbit(0.5), commented-out chained call inside the stack
+// @credits MariaAreadne
+
+// "Easy Afternoon" @by strdltn
+
+setcpm(31.5)
+
+$: sound("crackle")
+
+$: cat(
+
+  note("g4@4 a4@2 bb4@2 c5@4 d5@4"),
+  note("d5@2 c5@2 bb4@4 a4@4 ~@4"),
+  note("f4@2 g4@4 a4@2 bb4@4 a4@4"),
+  note("g4@8 ~@4 d4@4"),
+
+  note("g4@4 a4@2 bb4@2 c5@4 d5@4"),
+  note("d5@2 f5@2 d5@4 c5@4 bb4@4"),
+  note("a4@2 g4@4 f4@2 g4@4 a4@4"),
+  note("g4@12 d4@4"),
+
+  note("bb4@4 c5@4 d5@2 c5@2 bb4@4"),
+  note("a4@2 bb4@2 c5@4 ~@4 a4@4"),
+  note("g4@4 a4@4 bb4@2 a4@2 g4@4"),
+  note("f4@4 g4@4 a4@4 ~@4"),
+
+  note("g4@4 a4@2 bb4@2 c5@4 d5@4"),
+  note("d5@2 c5@2 bb4@4 a4@2 ~@2 bb4@4"),
+  note("a4@4 g4@4 f4@4 d4@4"),
+  note("g4@16")
+)
+.scale("G4:minor").s("gm_overdriven_guitar")
+.lpq(5).room(0.4).delay(0.3).delaytime(0.25)
+.delayfeedback(0.3).gain(0.7).color("orange")._pianoroll()
+
+
+
+$: chord("<Gm Eb Cm7 D7>")
+   .dict("ireal")
+   .voicing()
+   .s("supersaw")
+   .lpf(slider(2600,0, 3000))
+   .room(0.6)
+   .gain(0.3)._pianoroll()
+
+
+$: note("<g2 eb2 c2 d2>")
+   .s("gm_electric_guitar_jazz")
+   .lpf(6000)
+   .gain(1.0)
+   .room(0.15).delay(0.3)._pianoroll()
+
+
+$drums:
+stack(
+  s("bd ~ bd ~ ~ bd ~ ~").s("dr550_bd").gain(0.9).lpf(5000).orbit(0.5),
+  s("~ ~ ~ ~ sd ~ ~ sd").s("dr550_sd").gain(0.75).room(0.2).lpf(6000),
+  s("hh*8").s("rm50_hh").gain(0.4).late(0.01).lpf(3000),
+  //.gain(0.15).lpf(3000)
+)._pianoroll()

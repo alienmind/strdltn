@@ -1,0 +1,31 @@
+// @title A Small Hum
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "acertainbuzz" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/acertainbuzz.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60/4), register()ed toscale helper that turns "Xm" chord names into [root, 'minor'] for .scale(), const song = "<0@6 1@6>/4" section string shared by parts via song.pickRestart([...]), chord-root pattern fed to scale(), nested pickRestart (section then phrase), four anonymous $: parts, bank("tr909"), all(x => x.room())
+// @credits eefano
+
+setcps(160 / 60 / 4)
+
+const toscale = register('toscale', (pat) => pat.withValue((v) =>
+  v.endsWith('m') ? [v.substring(0, v.length - 1), 'minor'] : [v, 'major']));
+
+const song = "<0@6 1@6>/4";
+
+const ch0rds = song.pickRestart(["< G2 <A2m C3> >", "< E2m C2 D2 B1m>"]);
+
+$: n(song.pickRestart(["<0*2 <[0 2] [4 ~]>>*2", "<1*2 3*2 2*2 0*2>*2"]))
+  .s('supersaw').scale(ch0rds.toscale()).attack(.08).clip(.9).gain(.5).early(.01)
+
+$: s("<[~@2 1 1] 0@3 [1 0] 0@4 [0@2 1@2]>/4"
+  .pickRestart(["<bd ~ ~ sd bd bd sd ~>*8", "<[bd sd]!2>*4"])).bank("tr909").gain(.4)
+
+$: s("hh:2*8").gain(.4)
+
+$: n(song.pickRestart(["<~ 0 ~ ~ 1 ~ >/4", "<~ ~ 2 0@2>/4"])
+  .pickRestart(["<~ [7 9] [8 ~ ] >*4", "<10*2 9*3 ~>*2", "<[6 8] [9 ~] [8 7] [7 6]!2 ~>*4"]))
+  .scale(ch0rds.toscale()).transpose(24).s('triangle').clip(.9).vib(8).vibmod(.4).gain(.5)
+
+all(x => x.room(.35))

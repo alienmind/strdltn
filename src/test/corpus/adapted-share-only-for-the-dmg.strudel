@@ -1,0 +1,129 @@
+// @title Pocket Console Anthem
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Only for the DMG 101 (In Flames cover)" by santi.codes, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: prebake-style header comment, const = register('ratchet', ...), register()ed fade(start, end, mult, section, pat) and bassenv helpers, instrument on/off consts used as gain multipliers, section length consts (one per song section) shared by every arrange, const clips as backtick note(`<[bar] ...>`) with a separate clip string "<[1@7 2] [1]>", clips reused under new names for repeated sections, eight named $ parts plus one plain JS label (bass:), one arrange([SECTION, clip.fade(...)], ...) per part with silence rows, lpenv/lpf/lpq/orbit after each arrange, DnB drums with beat("0, 10", 16), noise "pink(<7>,16)" euclid, n().scale("C6:major") startup jingle; shortened from 494 lines to fewer sections
+// @credits santi.codes
+
+// Prebake script: helpers loaded before the song.
+const ratchet = register('ratchet', (pat) => pat.sometimes(ply(2)))
+
+/*
+  @title Pocket Console Anthem
+  @author strdltn
+*/
+
+setcpm(172/4)
+
+register('fade', (start, end, mult, section, pat) => pat.gain(saw.range(start, end).slow(section).mul(mult)))
+
+register('bassenv', (pat) => pat.lpf(220).lpenv(3).lpq(10).orbit(2))
+
+// Instruments
+const LEAD_GUITAR = 1
+const RHYTHM_GUITAR = 1
+const BASS = 1
+const DRUMS = 1
+const FX = 1
+// 34 cycles
+const CONSOLE_NOISE = 1
+const CONSOLE_PAUSE = 1
+const INTRO         = 4
+const VERSE         = 4
+const PRECHORUS     = 4
+const CHORUS        = 8
+const FADEOUT       = 4
+const END = 8
+
+// LEAD GUITAR
+
+// Intro
+const leadGuitarIntroNotes = note(`<
+   [a3 c4 e4 c4 d3 d4 e4 f4] [~ e4 d4 c4@2 b3 g3 a3]
+   [a3 c4 e4 g4 f4 e4 d4 b3] [~ c4@2 a3@5]
+>`)
+const leadGuitarIntroClip = "<[1@6 3 1] [1]>"
+const leadGuitarIntro = leadGuitarIntroNotes.clip(leadGuitarIntroClip).sound("pulse")
+
+// Verse
+const leadGuitarVerse = note(`<
+  [a2 [a2,e3,a3] a2 [a2,e3,a3] [a2 a2] [g3 a3] a2 [a2,e3,a3]]
+  [f2 [f2,c3,f3] f2 [f2,c3,f3] [g2 g2] [g2,d3,g3] [e2 e2] [e2,b2,e3]]
+>`).sound("pulse")
+
+// Prechorus
+const leadGuitarPrechorusNotes = note(`<
+  [~@2 [a4 b4] c5 [b4 c5 b4] [a4 g4] e4 ~]
+  [~@3 d5 e5 [d5 e5 c5] b4@2]
+>`)
+const leadGuitarPrechorusClip = "[1@7 <4 2>]"
+const leadGuitarPrechorus = leadGuitarPrechorusNotes.clip(leadGuitarPrechorusClip).sound("pulse")
+
+// Chorus is the intro, faster
+const leadGuitarChorus = leadGuitarIntro.ratchet()
+
+// RHYTHM GUITAR
+const rhythmGuitarChorus = note(`<
+  [[a2, e3, a3]*4 [d3, a3, d4]*4]
+  [[f2, c3, f3]*4 [e2, b2, e3]*4]
+>`).sound("pulse").clip(0.9)
+const rhythmGuitarVerse = leadGuitarVerse.clip("[0.9@7 <0.9 1.8>]")
+
+// BASS
+const bassIntro = note("<[a1*4 d2*4] [f1*4 e1*4]>").sound("supersaw").bassenv()
+const bassVerse = note("<[a1*8] [f1*4 e1*4]>").sound("supersaw").bassenv()
+const bassPrechorus = note("<[f1 f1 f1 f1 g1 g1 g1 e1] [d1*4 e1*4]>").sound("supersaw").bassenv()
+
+// DnB drums
+const bass_drum = s("bd:2").beat("0, 6, 11", 16)
+const snare_drum = s("sd:1").beat("4, 12", 16)
+const high_hat_fast = s("white!2 ~ white ~ white!2 ~").bassenv()
+
+// FX
+const noiseFx = s("pink(<5>,16)")
+const consoleStartup = n("<[4 0@7 ~@8] [~] [~] [~]>").scale("C6:major").sound("pulse").fade(0.6, 0, 1, 1)
+
+// LEAD GUITAR ARRANGEMENT
+
+$leadGuitar: arrange(
+  [CONSOLE_NOISE, silence], [CONSOLE_PAUSE, silence],
+  [INTRO,         leadGuitarIntro.fade(1, 1, LEAD_GUITAR, INTRO)],
+  [VERSE,         leadGuitarVerse.fade(1, 1, LEAD_GUITAR, VERSE)],
+  [PRECHORUS,     leadGuitarPrechorus.fade(1, 1, LEAD_GUITAR, PRECHORUS)],
+  [CHORUS,        leadGuitarChorus.fade(1, 1, LEAD_GUITAR, CHORUS)],
+  [FADEOUT,       leadGuitarChorus.fade(1, 0, LEAD_GUITAR, FADEOUT)],
+  [END, silence]
+).lpenv(3).lpf(2200).lpq(2).orbit(2)
+
+$rhythmGuitar: arrange(
+  [CONSOLE_NOISE, silence], [CONSOLE_PAUSE, silence],
+  [INTRO,         rhythmGuitarChorus.fade(0.8, 0.8, RHYTHM_GUITAR, INTRO)],
+  [VERSE,         rhythmGuitarVerse.fade(0.8, 0.8, RHYTHM_GUITAR, VERSE)],
+  [PRECHORUS,     silence],
+  [CHORUS,        rhythmGuitarChorus.fade(0.8, 0.8, RHYTHM_GUITAR, CHORUS)],
+  [FADEOUT,       rhythmGuitarChorus.fade(0.8, 0, RHYTHM_GUITAR, FADEOUT)],
+  [END,           silence]
+).lpenv(3).lpf(2200).lpq(2).orbit(2)
+
+bass: arrange(
+  [CONSOLE_NOISE, silence], [CONSOLE_PAUSE, silence],
+  [INTRO,         bassIntro.fade(1.2, 1.2, BASS, INTRO)],
+  [VERSE,         bassVerse.fade(1.2, 1.2, BASS, VERSE)],
+  [PRECHORUS,     bassPrechorus.fade(1.2, 1.2, BASS, PRECHORUS)],
+  [CHORUS,        bassIntro.fade(1.2, 1.2, BASS, CHORUS)],
+  [FADEOUT,       bassIntro.fade(1.2, 0, BASS, FADEOUT)],
+  [END,           silence]
+).lpenv(3).lpf(260).lpq(2).orbit(2)
+
+// DRUMS ARRANGEMENT
+
+$bassDrum: arrange([CONSOLE_NOISE + CONSOLE_PAUSE, silence], [28, bass_drum.fade(1, 1, DRUMS, 28)], [4, bass_drum.fade(1, 0, DRUMS, 4)], [END, silence])
+$snareDrum: arrange([CONSOLE_NOISE + CONSOLE_PAUSE, silence], [28, snare_drum.fade(1, 1, DRUMS, 28)], [4, snare_drum.fade(1, 0, DRUMS, 4)], [END, silence])
+$highHat: arrange([CONSOLE_NOISE + CONSOLE_PAUSE, silence], [28, high_hat_fast.fade(1, 1, DRUMS, 28)], [4, high_hat_fast.fade(1, 0, DRUMS, 4)], [END, silence])
+
+// FX ARRANGEMENT
+
+$noiseFx: arrange([CONSOLE_NOISE + CONSOLE_PAUSE, silence], [28, noiseFx.fade(0.8, 0.8, FX, 28)], [4, noiseFx.fade(0.8, 0, FX, 4)], [END, silence])
+$consoleStartup: arrange([1, consoleStartup], [33, silence], [END, silence])

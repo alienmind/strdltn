@@ -1,0 +1,35 @@
+// @title Function Call Groove
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "js-patterns" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/js-patterns.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), gain sliders wrapped in arrow functions (const gain1 = () => slider(v)) and called per part, no-label top-level stack() of ten parts with a commented-out alternative, anvil and numbers samples, "[...]/4" slow sequences, rolandcompurhythm1000 / rolandtr909 banks, tri/saw/supersaw notes with slider(0,0,1), a multi-line backtick "<...>" bass, .scope() on the stack
+// @credits pandamusrex
+
+// JavaScript functions as sliders
+
+setcpm(122/4)
+
+const gain1 = () => slider(0.3);
+const gain2 = () => slider(0.7);
+
+stack(
+  sound("[~ ~ anvil ~]").gain(gain1()),
+  // sound("[numbers:4 numbers:3 numbers:2 numbers:1]/4").gain(gain1()),
+  n("[4 3 2 1]/4").sound("numbers").gain(gain1()),
+
+  sound("[~ ~ [bd bd] ~]").bank("rolandcompurhythm1000").lpf(1200).gain(gain2()),
+  sound("[hh ~]*8").gain(gain2()),
+  sound("[bd ~ bd bd]").bank("rolandtr909").gain(gain2()),
+
+  sound("tri").gain(slider(0,0,1)),
+  note("[a3 c4 a3 e4 a3 c4 g3 e4]").sound("tri").gain(slider(0,0,1)),
+
+  note("[~ ~ [a1 a1] ~]").sound("saw").gain(slider(0.01,0,1)),
+
+  note(`<
+  [a2 ~ ~ a2 ~ a2 ~ ~]
+  [g1 ~ ~ g1 ~ g1 ~ ~]
+  >`).sound("supersaw").gain(slider(0,0,1))
+).scope()

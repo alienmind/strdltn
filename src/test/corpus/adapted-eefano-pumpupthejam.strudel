@@ -1,0 +1,47 @@
+// @title Lift The Floor
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Pump Up The Jam" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/pumpupthejam.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack("~", ...) with .cpm() and .room(), register()ed pickRestart shadowing upstream's and register()ed as helper, section strings like "<~@8 0@4 1@4 ~@8>".pickRestart([...]) per part, vowel letters into .vowel() on z_sawtooth, n:penv values via .as("n:penv") with patt, scale("x:minor"), delay with dfb and dt(60/128), adsr("a:d:s:r") string, .layer(x=>..., x=>...) with lpe/lpa/lpd/lpr filter envelope, cumulative drum stacks "<0@4 [0,1]@12 ...>" picking RolandTR909 lines, gain from run(32) ramp, color()
+// @credits eefano
+
+// "Lift The Floor" - sketch
+const pickRestart = register('pickRestart', (arr, pat) => pat.pick(arr.map((x)=>x.restart(pat.collect().fmap(v=>v+1)))))
+const as = register('as', (mapping, pat) => { mapping = Array.isArray(mapping) ? mapping : [mapping];
+  return pat.fmap((v) => { v = Array.isArray(v) ? v : [v, 0];
+    return Object.fromEntries(mapping.map((prop, i) => [prop, v[i]])); }); });
+stack("~"
+,"<~@8 0@4 1@4 ~@8>".pickRestart(
+  ["[a [e i] o [a u] [e ~] [o a] [u i] [e@3 a] ~ [i o] [u a] [e@3 o] [~ a@2 i] [o o] [a e] [u@3 a]]/4"
+  ,"~ [o a] [e ~ ~ i] [a u@2 e]"
+]).vowel().s("z_sawtooth").clip(0.8).gain(1.4)
+             
+,"<~@16 0@8>".pickRestart(
+  ["[ ~@2 2 [4:1 ~] ~ [~ 1] [5:-1@5 4:1@2 3]@2 ~ [2@3:1 4 4@3 3 1@3 2 0:1@3 4 4@2 1:2@2]@5 [~ ~ 3@2 ~ 1@2 -1:-3]@2 ]/4"
+]).as("n:penv").scale("d4:minor").clip(0.9).patt("0.15").s("square").delay(0.3).dfb(0.3).dt(60/128).gain(0.7)
+            
+,"<0@32>".pickRestart(
+  ["[~@12 [[~@3 [0,2,4]@2 ~]@3 [-1,1,3] [0,2,4]!2]@4 ]/4"
+]).scale("d4:minor").note().clip(0.7).s("z_sawtooth").color("red").adsr("0.06:.1:0.6:0.1").gain(0.5)
+
+,"<0@12 1 0 ~@2 2@8>".pickRestart(
+  ["[0 ~@23]/2"
+  ,"~@2 [[0 ~] ~] [~ [4 3]]"
+  ,"[0 ~ 0 ~ ~ 0 ~ 0] <[[4 ~] [~ [3 2]]] ~>"
+]).scale("d2:minor").note().clip(0.9)
+      .layer(x=>x.s("z_sawtooth").delay(0.6).dfb(0.5).dt(60/125*3/4).pan(0.55).gain(0.8)
+            ,x=>x.s("z_square").lpf(300).lpe(2).lpa(-1.5).lpd(0.1).lpr(0.05).pan(0.45).gain(1)).color("green")
+
+,"<0@4 [0,1]@12 [0,1,2]@4 [0,1,2,3]@4>".pickRestart(
+ [stack(s("hh*16").pan(0.45).gain("[0.16 0.08]*4").release(0),s("oh*2").pan(0.7).gain(0.2))
+ ,s("bd*4").lpf(160).gain(1)
+ ,s("[~ cp ~ cp]").gain(0.5).pan(0.3)
+ ,s("[rd ~]*4").gain(0.15).release(0).hpf(1500).pan(0.7)
+ ,s("[sd ~ sd sd]!4 [sd*8]!4").slow(2).gain(run(32).slow(2).mul(1/31).add(0.1).mul(0.4))
+ ,s("cr").gain(0.2)
+ ,s("bd").gain(0.8)
+ ]).bank("RolandTR909").color("yellow").velocity(0.7)
+ 
+).cpm(122/4).room(0.3)

@@ -1,0 +1,29 @@
+// @title Even Steps
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Odd Even" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/oddeven.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .cpm() and a commented-out pianoroll, setDefaultVoicings('legacy'), const k strum offset, n(stack(...)) of four voices each .late(k*i) on chord("<...>".slow(2)).voicing(), backtick bass line with @ and nested [] inside < > using .scale("x:lydian").note(), gm_ soundfonts
+// @credits eefano
+
+// "Even Steps" (sketch)
+setDefaultVoicings('legacy')
+const k = 0.012;
+
+stack(
+ 
+  n(stack("0 0@2 2 0@2 2 3",
+          "1 1@2 3 1@2 3 2".late(k),
+          "2 2@2 0 2@2 0 1".late(k*2),
+          "3 3@2 1 3@2 1 0".late(k*3)))
+     .chord("<D [F#m B] [D@3 A]>".slow(2)).voicing()
+     .s("gm_electric_guitar_jazz").clip(1).release(0.2).gain(0.5),
+     
+     
+     `< ~!4
+       [0 2 [4 ~] [3 ~] 1@2 0@2]
+       [0 2 [4 ~] [5 ~] 6@2 4@2]
+     >`.scale("d2:lydian").note().s("gm_bassoon")
+
+).cpm(112/4)//.pianoroll()

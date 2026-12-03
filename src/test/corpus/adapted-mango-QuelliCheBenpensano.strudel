@@ -1,0 +1,60 @@
+// @title Bars Nine to Twelve
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "QuelliCheBenpensano" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/QuelliCheBenpensano.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, per-bar comments, let melodie/bass = cat() of two bar strings with @ weights and - rests, kick/snare/hat as cat() of 16-step x/- grids, let drums = stack(kick.s(), snare.s(), hat.s()), no-label top-level stack() of note().s() parts with mute(slider()) gains, tempo as .cpm(bpm/4) on the stack
+// @credits MangoMindset
+
+// Loop over bars 9-12, D minor, 4/4, 96 BPM
+// Rests are "-" (a "." is a subdivision shorthand in mini-notation)
+// @ is elongation by weight: "d5@3 - c5 a4 - - g4" -> weights 3+1+1+1+1+1+1 = 8 eighths
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+// ---- Melody: lead voice (eighth-note grid per bar) ----
+let melodie = cat(
+  "d5@3 - c5 a4 - g4",   // bar 9/11: D5 held, C5, A4, G4
+  "f4@2 - a4@3 bb4 a4"   // bar 10/12: F4, A4 held, Bb4, A4
+);
+
+// ---- Bass: acoustic bass (eighth-note grid per bar) ----
+let bass = cat(
+  "d2@3 - a2 - f2 a2",   // bar 9/11: D2, A2, F2, A2
+  "bb1@2 - f2 - c2@2 -"  // bar 10/12: Bb1, F2, C2
+);
+
+// ---- Drums: sixteenth-note grid per bar (cat = bar 9, bar 10) ----
+let kick = cat(
+  "x - - x - - - - x - x - - - - -",  // bar 9
+  "x - - - - - x - x - - - - x - -"   // bar 10
+);
+let snare = cat(
+  "- - - - x - - - - - - - x - - x",  // backbeat plus a pickup
+  "- - - - x - - - - - - - x - x -"
+);
+let hat = cat(
+  "x x - x x x - x x x - x x x - x",  // skipping sixteenths
+  "x x - x x x - x x x - x x - x x"
+);
+let drums = stack(
+  kick.s("bd"),
+  snare.s("sd"),
+  hat.s("hh")
+);
+
+// ---- Loop ----
+stack(
+  melodie.note().s("gm_tenor_sax").gain(mute(slider(0.5),'k')),
+  bass.note().s("gm_acoustic_bass").gain(mute(slider(0.55),'j')),
+  drums.gain(mute(slider(0.65),'#'))
+).cpm(96 / 4)  // 96 BPM, 4/4: one cycle is one bar

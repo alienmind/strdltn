@@ -1,0 +1,25 @@
+// @title Seven Coins
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "money.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/money.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: comment with title, meter and tempo, setcpm(x/4), two anonymous $: parts, arrange([n, "seven steps"]) of bare strings then .note().sound().slow(2)._pianoroll(), arrange of sound() patterns with a silent intro, 7-step bars, all(x => x.lpf(slider().pow(2)))
+// @credits brucelane
+
+// seven coins 7/4 116
+setcpm(116/4)
+
+$: arrange(
+  [12, "e2 [e3 b1] g2 e2 a2 [b2 d3] e3"],
+  [2, "c3 c3 [g2 c2] e2 g2 c3 b2"],
+  [2, "d3 a2 [d2 f#2] a2 b2 a2 f#2"],
+
+).note().sound("gm_synth_bass_2").slow(2)._pianoroll()
+
+$: arrange(
+  [4, sound("~ ~ ~ ~ ~ ~ ~")],
+  [24, sound("bd ~ hh bd hh oh hh")]
+).slow(2)
+
+all(x => x.lpf(slider(52.5,10,100).pow(2)))

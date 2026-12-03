@@ -1,0 +1,95 @@
+// @title Float And Drift Like A Ray
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Swim And Sleep Like A Shark" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/swimandsleep.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .room(), setCps, Pattern.prototype.enumerate and Pattern.prototype.warp defined in the song (Hap, Fraction, zoom, outerJoin) to give tab steps uneven lengths, tablature() function stacking six string lines with .add(open-string midi), parts dictionary of tablature clips with .warp("t@2 t!4 ...").slow(), register()ed split helper, song form "<~@2 intro@16 verse@66 ...>".pickRestart({...}) of section strings, part:transpose values split into pickRestart(parts).transpose(), scale("e:major") melody with b accidental, Linn9000 drums, color()
+// @credits eefano
+
+// "Float And Drift Like A Ray" (sketch)
+setCps(116/60)
+Pattern.prototype.enumerate = function () {
+  const pat = this.sortHapsByPart()
+  return new Pattern(state => {
+    const haps = pat.query(state.withSpan(span => span.begin.wholeCycle()))
+    const chunks = haps.length
+    return haps.map((hap, i) => new Hap(hap.whole, hap.part.intersection(state.span), [hap.value, i, chunks])
+                  ).filter(hap => hap.part != undefined)
+  }).splitQueries()
+}
+Pattern.prototype.warp = function (tpat) {
+  const pat = this;
+  return tpat.enumerate().withValue(v => pat.zoom(Fraction(v[1]).div(v[2]), 
+                                                  Fraction(v[1]).add(1).div(v[2])) ).outerJoin()}
+function tablature(te,tB,tG,tD,tA,tE)
+  { return stack(te.add(64),tB.add(59),tG.add(55),tD.add(50),tA.add(45),tE.add(40)); }
+
+const parts = 
+{theme: tablature(
+"~ ~ ~ ~ ~ ~ ~  ~ ~ ~ ~  ~  ~ 10 ~  ~",
+"5 ~ 7 5 ~ 8 ~  7 5 ~ 3 ~  5  ~ 8  7",
+"~ ~ ~ ~ ~ ~ ~  ~ ~ 4 ~  ~  ~  ~ ~  ~",
+"~ ~ ~ ~ ~ ~ ~  ~ ~ ~ ~  ~  ~  ~ ~  ~",
+"3 ~ 3 ~ 5 ~ 3  ~ 2 ~ ~  7  7  ~ 5  ~",
+"~ ~ ~ ~ ~ ~ ~  ~ ~ ~ ~  ~  ~  ~ ~  ~",
+).warp("t@3 t!3 [t!2]@4 t!2 [t!3]@6 t@2 t!3 t@4").slow(16)
+,arp1: tablature(
+"~ ~ 0 ~ ~ ~ 0 ~ ~ ~ ~ 0",
+"~ ~ ~ ~ ~ 1 ~ ~ ~ ~ 3 ~",
+"~ 2 ~ ~ ~ ~ ~ ~ ~ 2 ~ ~",
+"~ ~ ~ 2 ~ ~ ~ 3 ~ ~ ~ ~",
+"0 ~ ~ ~ 3 ~ ~ ~ 2 ~ ~ ~",
+"~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",).slow(6)
+,chords: tablature(
+"0 ~ 3",
+"1 3 0",
+"2 2 0",
+"2 0 0",
+"0 ~ 2",
+"~ 3 3",).warp("t@2 t@2 t@4").slow(8)
+,arp2: tablature(
+"~ ~ 3 ~ ~ ~ ~ 2 ~ ~ ~ 0 ~",
+"~ 3 ~ ~ 3 ~ ~ ~ 3 ~ 1 ~ ~",
+"~ ~ ~ ~ ~ 2 ~ ~ ~ 2 ~ ~ ~",
+"~ ~ ~ 2 ~ ~ ~ ~ ~ ~ ~ ~ 2",
+"~ ~ ~ ~ ~ ~ 3 ~ ~ ~ ~ ~ ~",
+"3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",).warp("t@2 t!3 t@2 t!5 t@2 t").slow(8)
+,lick1: tablature(
+" ~ 15  ~  ~ 15  ~",
+"15  ~ 13  ~  ~ 15",
+" ~  ~  ~  ~  ~  ~",
+" ~  ~  ~  ~  ~  ~",
+" ~  ~  ~ 15  ~  ~",
+" ~  ~  ~  ~  ~  ~",).warp("t!2 t@2 t!3").slow(4)
+,coda: tablature(
+"~ ~ ~ ~ ~ ~ ~ ~",
+"5 7 8 7 5 3 5 1",
+"~ ~ ~ ~ ~ ~ ~ ~",
+"~ ~ ~ ~ ~ ~ ~ ~",
+"3 5 7 5 3 2 3 0",
+"~ ~ ~ ~ ~ ~ ~ ~",).warp("t@2 t!2 t@3 t!2 t@4 t").slow(8)
+}; // end of parts
+
+const split = register('split', (deflt, callback, pat) => 
+  callback(deflt.map((d,i)=>pat.withValue((v)=>Array.isArray(v)?(i<v.length?v[i]:d):(i==0?v:d)))));
+
+stack(
+  "<~@2 intro@16 verse@44 intro@16 verse@44 solo@24 verse@44 ~@4>".pickRestart(
+  {intro: "<theme@16>", 
+   verse: "<arp1@6 chords@8 arp2@8 arp1@6 chords@8 arp2@8>",
+   solo: "<lick1 lick1:2 lick1:-3 lick1:-5 coda@2>/4"}).split([0,0],(x)=>x[0].pickRestart(parts).transpose(x[1]))
+  .note().s("gm_electric_guitar_jazz:0").clip(1).release(0.4).gain(0.6).color('yellow'),
+
+  "<~@2 ~@16 0@44 ~@16 0@44 ~@24 0@44 ~@4>".pickRestart([
+    `<4@2 2 4 5@2 4@2 2@2 1@2 0@2 1 2 4@2 5@6 ~@2 
+    2@2 3b@4 2 1 0 1@5 2 4@2 5@4 4@4 2@3 1 0@6 ~@8
+    7@2 6@4 4@4 5@4 4@6 ~@7
+    2@3 [1@4 2 1]@8 [0 1 2 4 2 1]@8 0@6 ~@10>*2`]).scale("a:major").transpose(12)
+  .note().s("gm_ocarina").gain(0.6).color('green'),
+  
+  "<0@2 1@16 1@44 1@16 1@44 1@24 1@44 ~@4>".pickRestart([
+    "<lt sd*2 sd mt>*2",
+    "<bd [~ bd] bd ~>,<~ sd>,hh*4"])
+  .s().bank("Linn9000").clip(1).gain(0.08).color('cyan')  
+).room(0.3)

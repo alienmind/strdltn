@@ -1,0 +1,46 @@
+// @title Scrubbed Breaks
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "tuto2_switch_angel.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/tuto2_switch_angel.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), samples('github:...') packs, eight parts with seven muted _$: and one live $:, s("breaks/2").fit().scrub(irand().div().seg().rib()), coarse(slider()), beat("a,b",16) kick and snare, white noise with decay(tri.range().fast()), struct(rand.mul().round().seg(16).rib()), swpad scrub "0@5 0@3".add("<..@3 ..>"), fm(time).fmh(time), scrub(perlin.range().fast().seg("8 4 4 8").rib()), sometimesBy(p, x => x.speed("-1")), delay(rand.fast()), commented-out all(x => x.rib())
+// @credits brucelane
+
+// breaks tutorial notes
+
+setcpm(174/4)
+samples('github:switchangel/breaks')
+samples('github:switchangel/pad')
+samples('github:tidalcycles/uzu-drumkit')
+
+_$: s("breaks/2").fit()
+  .scrub(irand(8).div(8).seg(8).rib(7,.5))
+  .orbit(3).dist("2:.4").decay(.12)
+  .coarse(slider(8,0,50))
+
+
+_$: s("bd:3").beat("0,6,11",16)
+
+_$: s("sd:1").beat("4,12,14",16)
+
+_$: s("white!16").decay(tri.range(0.02,0.08).fast(4)).gain(0.5)
+
+_$: s("rim:2").struct(rand.mul(.7).round().seg(16).rib(9,1)).gain(0.4)
+
+$: s("swpad").scrub("0@3 0@5".add("<.15@3 .4>")).gain(0.5)
+  .att(.4)
+
+_$: s("pulse!16").fm(time).fmh(time).room(.8).gain(0.4)
+
+_$: s("gm_synth_bass_2:2")
+  .scrub(perlin.range(.1, .25)
+  .fast(2).seg("4 8 8 4").rib(13,2))
+  .lpf(slider(1400,400,4000))
+  .sometimesBy(.2, x => x.speed("-1"))
+  .phaser(.6).dist("2:.4")
+  .delay(rand.fast(2))
+  .delaytime(rand)
+  .gain(0.25)
+
+// all(x => x.rib(4,1/2))

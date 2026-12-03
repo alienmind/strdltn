@@ -1,0 +1,47 @@
+// @title Stone Stairs
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Pyramid Song (wip)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/pyramidsong.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels piano:, ooooh:, drums:, setcps with a per-bar tempo expression, register()ed split helper, let dictionary of named voicings as comma-separated notes picked with pickOut, "<[i1 i2 i3 i4] ...>/8".pickRestart({...}) form with named clips, chord:velocity values split into pickOut and velocity, legacy .piano() (missing in Strudel 1.2.6), note:penv values split for a triangle voice with vib/vmod, drum form with .pick([...]) then pickOut({bd:s('bd').bank(...)}) across Linn9000 and RolandMT32 banks, @ and nested [] inside < >
+// @credits eefano
+
+// "Stone Stairs" (sketch)
+setcps(96/60/4)
+const split = register('split', (deflt, callback, pat) => callback(deflt.map((d,i)=> pat.withValue((v)=>{
+  const isobj = v.value !== undefined; const value = isobj ? v.value : v;
+  const result = Array.isArray(value)?(i<value.length?value[i]:d):(i==0?value:d);
+  return (i==0 && isobj) ? {...v,value:result} : result; }))));
+
+let chr = {X:"d2,a2,f3,a3,d4", Y:"bb1,f2,d3,f3,a3", Z:"c2,g2,e3,g3,c4", J:"g1,d2,bb2,d3,g3", K:"a1,e2,c#3,e3,a3",
+           V:"f2,c3,a3,c4,f4", W:"e2,b2,g3,b3,e4"}
+
+piano: "<[i1 i2 i3 i4] ooooh [v1 v2]!3 ooooh@2 [v1 v3]!2 [v3 v2] [i1 i2 i3 i2] end>/8".pickRestart(
+ {i1:`<[[X:.7 X:.5]@3 Z:.5@2 [Y:.6 Y:.4]@3]>/2`, i2: `<[[Y:.4 Z:.4]@3 J:.3@2 [K:.6 K:.9]@3]>/2`, 
+  i3:`<[[X:.8 Y:.6]@3 Z:.5@2 [J:.5 K:.5]@3]>/2`, i4: `<[[Y:.4 Z:.4]@3 Z:.4@2 [K:.4 K:.7]@3]>/2`,
+  ooooh:`<[[X X]@3 Z@2 [Y Y]@3] [[Y Z]@3 J@2 [K K]@3] [[X Y]@3 Z@2 [Y Y]@3] [[J K]@3 K@2 [X X]@3]>/2`,
+  v1:`<[[X Z]@3 Y@2 [Y Y]@3] [[J J]@3 K@2 [X X]@3]>/2`,
+  v2:`<[[V V]@3 Z@2 [W W]@3] [[K K]@3 K@2 [X X]@3]>/2`,
+  v3:`<[[V W]@3 W@2 [Z Z]@3] [[Y Y]@3 J@2 [K K]@3]>/2`,
+  end:`<X:1>/8`, 
+ }).split([0,.5],(x)=>x[0].pickOut(chr).velocity(x[1])).note().piano().gain(0.8).room(.6)
+
+ooooh: "<~ 0 ~@3 0@2 ~@6>/8".pickRestart([
+  "<a5@9 g5:-2 bb5:3 f5:-3 [e5:2 ~] [~ f5 g5] a5@4 c6 bb5 a5 g5 f5@5 ~@3>*4"
+  ]).split([0,0],(x)=>x[0].penv(x[1])).patt(0.05).s("triangle").attack(.08).release(.08).note().vmod(.1).vib(5).gain(0.3).lpf(2000).room(1.5)
+
+drums: "<~@5 [~@12 0@16 1@4] [2,3]@6 3>/8".pick([
+  "<[bd,rd] ~ ~ [~ sf*2] [bd,rd] [~ sf*3] ~ [bd,rd] ~ [~ sf*2] [bd,rd] ~ [~ sf*3] ~ [bd,rd] [~ sf*2]>*8",
+  "<[sf sd sd] [bd sf sd]>*4",
+  "<[rd*4],[<~ bd ~ ~ bd ~ ~ bd ~ bd ~ bd ~ ~ bd ~> <~!12 sf!4> <sd ~ ~ sd bd sd ~ sd ~ ~ sd bd ~ sd ~ sd>]*4>",
+  "<cr,bd>/8",
+]).pickOut({
+  bd: s('bd').bank('Linn9000').lpf(1000),
+  sd: s('sd').bank('RolandMT32').velocity(.5),
+  sf: s('sd').bank('RolandMT32').velocity(.2),
+  rd: s('rd').bank('Linn9000').velocity(0.3).hpf(8000),
+  mt: s('mt').bank('RolandMT32'),
+  lt: s('lt').bank('RolandMT32'),
+  cr: s('cr').bank('Linn9000').speed(0.45).velocity(0.3).hpf(4000),
+}).room(.2).gain(0.5)

@@ -1,0 +1,21 @@
+// @title Four Lane Roller
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "dnb2.strudel" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/dnb2.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), samples('github:...') packs, four anonymous $: parts, beat("a,b",16) kick and snare with colon sample index, white noise with decay(tri.range().fast()), struct(rand.mul().round().seg(16).rib()) rim
+// @credits brucelane
+
+setcpm(174/4)
+samples('github:switchangel/breaks')
+samples('github:switchangel/pad')
+samples('github:tidalcycles/uzu-drumkit')
+
+$: s("bd:2").beat("0,3,11",16)
+
+$: s("sd:3").beat("4,12",16)
+
+$: s("white!16").decay(tri.range(0.02,0.07).fast(4)).gain(0.5)
+
+$: s("rim:2").struct(rand.mul(.7).round().seg(16).rib(7,4))

@@ -1,0 +1,43 @@
+// @title Mayday Lighthouse
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "sos" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/sos.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), five anonymous $: parts most muted with gain(0), random | between drum names and between chord shapes [a,b,c,d] in backtick strings, a "<4 scales>" string repeated in three parts, arp("[0 1 2 3]"), random | choice of gm_voice_oohs / piano / vibraphone_soft, a backtick "<...>" sine motif, layered sample stack "name:N?p, ..." with ?, sine/supersaw/supersaw? stack, detune, slider(v,min,max) on lpf, color("purple") and .scope({thickness})
+// @credits pandamusrex
+
+// Song: Mayday Lighthouse
+
+setcpm(118/4)
+
+$:sound(`[bd ~ spacedrum_bd bd | bd spacedrum_bd]`)
+  .lpf(450)
+  .gain(0)
+
+$:n(`[0,2,4,2] | [4,2,0,2] | [2,4,4,0] `)
+  .scale("<f:minor f:minor db:major eb:major>")
+  .arp("[0 1 2 3]")
+  .sound("piano | gm_voice_oohs | vibraphone_soft")
+  .gain(0)
+
+$:note(`<[[f4 ~] [f4 f4] ~ ~] [f4 ~ f4 f4] [[f4 ~] [f4 f4] ~ ~] ~>`)
+  .transpose(12)
+  .sound("sine")
+  .gain(0.3)
+
+$:n("0")
+  .scale("<f:minor f:minor db:major eb:major>")
+  .sound("gm_seashore:9?0.7, gm_seashore:12?0.8, gm_seashore:13?0.9, [sine? gm_bird_tweet:3?0.8]")
+  .lpf(slider(2000, 0, 3000))
+  .gain(0)
+
+$:n(`[0,2,4]`)
+  .scale("<f:minor f:minor db:major eb:major>")
+  .sound("sine, supersaw, supersaw?")
+  .detune(.5)
+  .lpf(slider(1100,0,1800))
+  .room(.5)
+  .gain(0)
+  .color("purple")
+  .scope({thickness:10})

@@ -1,0 +1,29 @@
+// @title Gravel Lung
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Mouth Breather" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/mouthbreather.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels g:, b:, d:, setcps with a doubled tempo expression, shared transpose pattern const xposes = "<...>/48", "<0@5 1 ...>/48".pickRestart([...]) per part to place clips in the form, stack() of two lines with .add("<0,5>") power chords and .struct("<x!4 ~!2 ...>"), penv/patt pitch drop, distort("10:.17") with a colon value, gm_ soundfonts, drum stack of s() lines with /2 and /12, color(), commented-out all(x=>x.scope()) and _pianoroll
+// @credits eefano
+
+// "Gravel Lung" (sketch)
+setcps(200/60*2)
+
+const xposes = "<0@8 -3 -5 0@4 ~ 0@2 -3 -5 ~@4>/48"
+g:"<0@4 1 0 1 0@4 ~@2 0 ~ 0@4 ~@2 >/48".pickRestart(
+  [stack("<e3@8 f3 e3@3>","<b3@2 a3 b3@3 a3 b3 c4 b3 a3>".add("<0,7>")).struct("<x!3 ~ x!2 ~!2 x!8 x@3 x!5>")
+  ,"<[e3,b3,e4]@6 ~@42>".add(-2).penv(-4).patt(1)
+  ]).note().transpose(xposes).s("gm_electric_guitar_clean:2").distort("9:.18").room(.1)
+
+b:"<~@2 0@3 ~ 0 ~ 0@5 ~ 0@4 ~@2 >/48".pickRestart(["<e2!2 e2@2 ~ e2!4 <[f2 a2 f2] [e2 g2 b2]>@3>"])
+  .note().transpose(xposes).s("gm_electric_bass_pick").release(.06).distort("5:.3").room(.2).color('green')
+
+d:"<~ 0@13 ~ 0@7>/48".pickRestart(
+  [stack(s("<bd bd ~ ~ bd ~ bd ~!2 bd bd ~ ~ bd ~!2 bd ~ bd bd ~!2 bd>"),
+        s("<~!2 sd ~!5 sd ~!4 sd ~ ~ sd ~!4 sd ~>").gain(1.4),
+        s("<oh>/2").speed(1.04).gain(.3).pan(.4),
+        s("<cr>/12").speed(1.08).gain(.2).pan(.6))])
+  .room(.8).color('cyan')
+
+// all((x)=>x.scope({scale:.05})) //._pianoroll({minMidi:10,maxMidi:60,autorange:false})

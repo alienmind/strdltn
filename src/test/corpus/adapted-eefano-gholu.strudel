@@ -1,0 +1,35 @@
+// @title Grit Lane
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Gholu" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/gholu.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), one const section string named s (shadowing the s() function) shared by eight anonymous $: parts via s.pickRestart([...]), instrument functions drums and bass applied with .apply(), drums layered on two banks (akailinn, linn9000) with .layer(y=>..., y=>...), string-of-sound-words turned into sounds by .s(), superimpose octave double, patt/penv pitch swoop, .mask("<~@22 x@76 ~@8>/4"), crow sample, all(x=>x.dist("2:0.35").room().roomsize())
+// @credits eefano
+setcpm(208)
+const s = "<0@2 1@16 2@4 1@16 2@4 1@16 2@4 3@2 ~@6>/4"
+const drums = (x) => x.s().layer(y=>y.bank("akailinn").pan(.35),y=>y.bank("linn9000").pan(.75).speed(.99))
+const bass = (x) => x.note().s("gm_electric_bass_finger").pan(.55)
+
+$: s.pickRestart(["<e5>/8","~","~","~"]).note().s("supersaw").patt(3).penv(-24).vib("7").vmod(".4").gain(.5)
+
+$: s.pickRestart(["~","<e1!7 a1@9 g1@16>*2","<a1!7 g1@3 g1@2 g1 d2@3 d2 b1@3>*2","[e5,d#5]*3"])
+  .note().superimpose(x=>x.transpose(12).velocity(.18)).s("gm_overdriven_guitar:6").pan(.45).gain(10)
+
+$: s.pickRestart(["~","<e1!7 a1@9 g1@16>*2","<a1!7 g1@3 g1@2 g1 d2@3 d2 b1@3>*2","<e1 ~@15>"]).apply(bass).gain(20)
+$: s.pickRestart(["~","<~@12 d3 e3!5 d3 e3!6 g2!3 a2!4>*2","~","~"]).mask("<~@20 x@72 ~@8>/4").clip(.95).apply(bass).hpf(50).gain(2)
+
+$: s.pickRestart(["~","<oh!6 oh@2 ~ oh!7>","<oh!2 oh@3 ~!7>","<oh ~@15>"])
+  .gain(.1).hpf(4000).apply(drums)
+
+$: s.pickRestart(["~","<cr@7 cr@25>*2","<cr@9 cr@4 cr@6 cr@5>*2","~"])
+  .gain(.14).hpf(4000).apply(drums)
+
+$: s.pickRestart(["~","<bd bd sd [bd bd] [sd ~] bd sd [~ sd] bd [bd <~ sd>] sd ~ bd sd [bd bd] [sd sd]>",
+                     "<[bd bd] sd bd [bd sd] sd [bd ~] [sd sd] bd [[bd,[~ sd@3]] sd] ~ [sd bd] ~ >","<bd ~@15>"])
+  .gain(.45).apply(drums)
+
+$: s.pickRestart(["~","<~@6 <e2 e2*2 e2 e2>!2 e2*2 e2 e2!2 [e2 <g2 ~ g2 g2>] <~ e2 ~ ~>>","~"])
+  .mask("<~@20 x@72 ~@8>/4").note().s("crow").gain(1).delay(.35).dfb(.1).dt(.25)
+
+all(x=>x.dist("2:0.35").room(.35).roomsize(1))

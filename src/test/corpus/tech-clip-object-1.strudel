@@ -1,0 +1,31 @@
+// @title Harbour Lights
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, clips as an object of named patterns inside the first call (s("<Main@12 Break@4>".pickRestart({Main: "...", Break: "..."}))), multi-line clip objects, no song-level arrange, setcpm
+
+// Deep house at 122 bpm, one cycle is one bar, 32 bars round
+setcpm(122/4)
+
+// Kick: four on the floor, the last beat left out in the break
+$kick: s("<Main@12 Break@4 Main@16>".pickRestart({Main: "bd*4", Break: "<bd*4!3 [bd bd bd ~]>"}))
+  .bank("RolandTR909").gain(.9)
+
+// Hats: off-beats first, then eighths that end on an open hat
+$hats: s("<~@4 Off@12 Roll@16>".pickRestart({Off: "[~ hh]*4", Roll: "hh!7 oh"}))
+  .bank("RolandTR909").gain(.45)
+
+// Clap on 2 and 4 from bar 5
+$clap: s("<~@4 Back@28>".pickRestart({Back: "~ cp ~ cp"})).bank("RolandTR909").room(.2).gain(.6)
+
+// Bass: a root riff, then a walk up each chord
+$bass: note("<Root@8 Walk@8 Root@8 Walk@8>".pickRestart({
+  Root: "<[a1 ~ a1 a2] [f1 ~ f1 f2] [c2 ~ c2 c3] [g1 ~ g1 g2]>",
+  Walk: "<[a1 c2 e2 a2] [f1 a1 c2 f2] [c2 e2 g2 c3] [g1 b1 d2 g2]>"
+})).s("sawtooth").lpf(700).decay(.2).sustain(0).gain(.7)
+
+// Chords: off-beat stabs from bar 9, held sevenths in the last 8 bars
+$chords: note("<~@8 Stab@16 Pad@8>".pickRestart({
+  Stab: "<[~ [a3,c4,e4]]*2 [~ [f3,a3,c4]]*2 [~ [c4,e4,g4]]*2 [~ [g3,b3,d4]]*2>",
+  Pad: "<[a3,c4,e4,g4] [f3,a3,c4,e4] [c4,e4,g4,b4] [g3,b3,d4,f4]>"
+})).s("gm_epiano1").room(.4).gain(.5)

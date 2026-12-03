@@ -1,0 +1,21 @@
+// @title Room With a Stack
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: no labels, the song is one top-level stack(...), a comment naming each member, effects after the closing ) of the whole stack (.room(.3).cpm(124/4)), tempo set with .cpm() on the stack
+
+// Nu disco in A minor at 124 bpm
+stack(
+  // kick
+  s("bd*4").bank("RolandTR909"),
+  // clap
+  s("~ cp ~ cp").bank("RolandTR909").gain(.6),
+  // hats
+  s("[~ hh]*4, [~ ~ ~ oh]").bank("RolandTR909").gain(.4),
+  // bass: octave disco
+  note("<[a1 a2]*4 [f1 f2]*4 [d1 d2]*4 [e1 e2]*4>").s("gm_synth_bass_2").gain(.8),
+  // strings
+  note("<[a3,c4,e4] [f3,a3,c4] [d3,f3,a3] [e3,g#3,b3]>").s("gm_string_ensemble_1").attack(.2).gain(.35),
+  // lead guitar
+  n("<[0 ~ 2 4] [5 4 ~ 2] [3 ~ 2 0] [-1 ~ ~ ~]>").scale("a4:minor").s("gm_electric_guitar_clean").gain(.45)
+).room(.3).delay(.15).delaytime(.36).cpm(124/4)

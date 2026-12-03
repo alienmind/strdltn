@@ -1,0 +1,30 @@
+// @title Paper Switches
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: anonymous $: parts named by a comment, mask strings per part as the whole form (.mask("<0!4 1!8 0!4>")), the form strings kept as named consts shared by parts, setcpm
+
+// Funk in Bb major at 104 bpm, 24 bars round: intro 4, verse 8, chorus 8, tag 4
+setcpm(104/4)
+
+const ALL = "<1!24>"
+const NOT_INTRO = "<0!4 1!20>"
+const CHORUS = "<0!12 1!8 0!4>"
+const VERSE_ON = "<0!4 1!8 0!8 1!4>"
+
+// Drums
+$: s("bd ~ ~ bd ~ bd ~ ~, ~ sd ~ sd").bank("RolandTR808").mask(NOT_INTRO)
+$: s("hh*16").bank("RolandTR808").gain("[.4 .2 .3 .2]*4").mask(ALL)
+
+// Slap bass
+$: note("<[bb1 ~ bb2 ~ f1 ~ ab1 bb1] [eb2 ~ eb3 ~ bb1 ~ db2 eb2]>").s("gm_acoustic_bass").gain(.9).mask(NOT_INTRO)
+
+// Guitar scratch in the verses
+$: note("<[bb3,d4,f4] [eb4,g4,bb4]>").struct("[~ x]*8").s("gm_electric_guitar_muted").gain(.4).mask(VERSE_ON)
+
+// Horns in the chorus
+$: note("<[d5 ~ f5 ~ bb5 ~ ~ ~] [g5 ~ f5 eb5 ~ d5 ~ ~]>").s("gm_lead_2_sawtooth").lpf(3000).gain(.35).mask(CHORUS)
+
+// Keys all through, quieter in the intro
+$: note("<[bb3,d4,f4,ab4] [eb3,g3,bb3,db4]>").struct("x ~ ~ x ~ ~ x ~").s("gm_epiano1").room(.3).gain(.4)
+  .mask("<1!4 1!20>")

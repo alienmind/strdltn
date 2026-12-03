@@ -1,0 +1,69 @@
+// @title Ash And Rapture
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Magic And Ecstasy (Exorcist II OST)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/magicandecstasy.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels orchestra:, tamb:, drums:, setcps, one form string of stacked letters "<[b,x] [b,o]@2 ...>/24" with pickRestart({...}) dictionaries per part, note:clip values with .as("note:clip"), .layer(x=>..., x=>...) of several gm_ soundfonts, legacy .piano() (missing in Strudel 1.2.6), fm/fmh/fmwave on supersaw, patt/penv pitch envelopes, gm_gunshot hits, nested pickRestart of drum patterns then pickOut({bd:s('bd')...}).bank('linn9000'), all(x => x.room().postgain()) with a commented-out ribbon, color(), @ and nested [] inside < >, : inside notes
+// @credits eefano
+
+// "Ash And Rapture" (sketch)
+setcps(138/60)
+const song ="<[b,x] [b,o]@2 [b,c]@2 [b,f]@2 [b,c]@2 [b,o]@2 [b,f]@2 [b,c]@2>/24"
+  
+orchestra: song.pickRestart(
+{b:`<[e2 [e2 g2] e2 [e2 a2] e2 [e2 b2] [c3 b2] [a2 g2] c3 [b2 a2] [g2 a2] [b2 a2]]!2
+     [[e2:.9 f#2:.9] [g2:.9 a2@3]@2 b2 [c3:.9 b2:.9] [a2:.9 g2@3]@2 e2
+      [e2:.9 g2:.9] [a2:.9 b2@3]@2 c3 b2 a2 e2@2 g2 a2 b2 a2 g2@2 e2@2]@2 >/12`
+  .as("note:clip").release(.05)
+  .layer(x=>x.s("gm_overdriven_guitar:6").hpf(450).lpf(2600).gain(1.1).pan(.52),
+         x=>x.s("gm_electric_bass_finger").transpose(-12).lpf(380).gain(.9).pan(.48))
+
+,o: stack(note(`<[~ e4] [g4 f#4] e4 b3 c4 d4 e4 g4 a4 g4 f#4 e4 
+                 [[b4 a4] e4] g4 a4 b4 c5 b4 a4 g4 e5 d5 [[c5 b4] g4] a4 
+                 b4 c5 e5 [[d5 c5] b4] a4 g4 e4 g4 b4 a4 g4 e4>`)
+           .layer(x=>x.piano().gain(.7),
+                  x=>x.s("gm_dulcimer").gain(.15),
+                  x=>x.s("gm_piccolo").gain(.22).transpose(12),
+                  x=>x.s("gm_violin").gain(.4)),
+          note("<~ ~ [~ e3]!10 ~ [~ e3]!12 ~ [~ e3]!14>").piano().gain(.5),
+          note("<e2>/12").fm(3).fmh(2).fmwave("sine").s("supersaw").speed(1.1).attack(.1).release(.1).gain(.25)
+        ).transpose(12).color('cyan')
+
+,c: stack(note("<[c5@2 b4@2 a4@7 ~]!2 [c5@2 b4@2 g4@2 a4 ~ b4@2 c5@2] [b4@2 e4@10]>/12")
+          .layer(x=>x.s("gm_choir_aahs:1").patt(.1).penv(2).gain(1).pan(.42),
+                 x=>x.s("gm_choir_aahs:0").patt(100).penv(.2).gain(.9).pan(.58)).hpf(600)
+     ,note("<~@6 e3@6 ~@6 e3@6 ~@12 e3@12>").early(.05).s("gm_gunshot:3").hpf(1000).gain(2)).color('yellow')
+
+,f: note(`<<[[e4 b4] [a4 g4] a4 [g4@6 ~ e4]@2 [g4@6 ~ e4]@2 [g4@2 ~ b4] a4@3 ~]
+            [[e4 c5] [b4 a4] b4 [a4@2 c5@4 ~ e4]@2 [b4@6 ~ e4]@2 [b4@2 ~ e4] g4@3 ~]>
+            [[g4 b4] [a4 g4] e4 [f#4@2 e4@4 ~ g4]@2 [e4@6 ~ b4]@2 [a4@2 ~ g4] e4@3 ~]>/12`)
+    .layer(x=>x.s("gm_flute:0").gain(.7).pan(.6),
+           x=>x.s("gm_flute:1").gain(.7).patt(1000).penv(-.5),
+           x=>x.s("gm_piccolo").gain(.2).transpose(12).pan(.4)).release(.05).hpf(500).color('magenta')
+,x:"~"})
+tamb: s("tambourine*4").velocity(.6)
+drums: song.pickRestart(
+  {b:"~",x:"<0@8 1@4 0@12>",o:"<2@16 3@8 2@16 4@8>",c:"<0@20 1@4 5@16 4@8>",f:"<0@16 3@8 0@16 4@8>"})
+  .pickRestart(
+  ["<cr@24,[~ <oh ~ ~ oh oh ~ oh ~ oh oh ~ oh>],<~ sd>,<[bd bd] ~ bd ~>>"
+  ,"<[sd sd] [ht [mt lt]]>"
+  ,"<cr@24,<[rd rd]>,<~ [sd <[~ sx] ~>]>,<bd [~ bd]>>"
+  ,"<cr@4,<[sd bd] [ht sd] [mt ht] [lt [lt mt]]>>"
+  ,"<cr@8,<[sd@3 bd] bd*2 [ht@3 sd] sd*2 [mt@3 ht] ht*2 [lt@3 mt] [bd lt]>>"
+  ,"<cr!2 oh@3 oh@3>*2,<[bd bd] sd [bd ~] [sd sd]>"
+  ]).pickOut({
+          bd:s('bd').velocity(.65).lpf(800),
+          sd:s('sd').velocity(.55).hpf(200),
+          sx:s('sd').velocity(.35).hpf(200),
+          cr:s('cr').velocity(.12).pan(.55),
+          rd:s('rd').velocity(.15).pan(.45),
+          oh:s('oh').velocity(.08).pan(.55),
+          ht:s('ht').velocity(.4).pan(.4),
+          mt:s('mt').velocity(.4).pan(.55),
+          lt:s('lt').velocity(.3).pan(.6).hpf(100)})
+  .speed(.95).bank('linn9000').gain(.6)
+
+all(x => x.room(.3).postgain(1.5)
+    //.ribbon(9*24,1*48)
+    )

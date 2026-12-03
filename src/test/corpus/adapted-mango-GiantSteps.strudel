@@ -1,0 +1,39 @@
+// @title Stairwell in Thirds
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "GiantSteps" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/GiantSteps.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: let melody = seq(4 strings).note() used only as anchor, no-label top-level stack() with a comment naming each part, a commented-out melody part with color(), seq() of chord symbol strings .chord().dict('lefthand').anchor(melody).mode('duck').voicing().color().gain(0), seq() bass of note names with color(), gm nylon guitar, swung hats, whole stack .slow(8).pianoroll({fold:1})
+// @credits MangoMindset
+
+let melody = seq(
+  "[D5 F5] E5 [C5 A4] [B4 G4]",
+  "C5 [E5 D5] [A4 F#4] G4",
+  "[F4 A4] C5 [Bb4 G4] E4",
+  "[D5 C5] A4 [G#4 B4] [E5 E5]",
+).note()
+
+stack(
+  // melody
+//  melody.color('#F8E71C'),
+  // chords
+  seq(
+    "[Dm7 G7] C^7 [Am7 D7] [Gm7 C7]",
+    "F^7 [Bm7 E7] Am7 [Dm7 G7]",
+    "[Gm7 C7] F^7 [Bb7 Eb^7] [Em7 A7]",
+    "[Dm7 G7] [Em7 A7] Dm7 [Bm7 E7]"
+  ).chord().dict('lefthand')
+  .anchor(melody).mode('duck')
+  .voicing().color('#7ED321').gain(0),
+  // bass
+  seq(
+    "[D2 G2] [C2 G2] [A2 D2] [G2 C2]",
+    "[F2 C2] [B1 E2] [A2 E2] [D2 G2]",
+    "[G2 C2] [F2 C2] [Bb1 Eb2] [E2 A2]",
+    "[D2 G2] [E2 A2] [D2 A2] [B1 E2]"
+  ).note().color('#00B8D4')
+  .sound("gm_acoustic_guitar_nylon"),
+  sound("[[hh hh] hh]*32").swing(64).gain(0.3)
+).slow(8)
+.pianoroll({fold:1})

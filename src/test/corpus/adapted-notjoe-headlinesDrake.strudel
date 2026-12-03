@@ -1,0 +1,113 @@
+// @title Front Page Glow
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "headlinesDrake" by NotJoeMartinez, https://github.com/NotJoeMartinez/strudel-beats/blob/main/beats/headlinesDrake.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header with @title/@by, setcpm(bpm/4), UPPERCASE and lowercase consts of multi-line backtick note(`<...>*4`) with !N repeats and [a,b] chords, ._punchcard() on every const, drum consts as backtick sound(`<...>*4`) with comma-stacked rows of [ ] bars, arrange() of drum sections into DRUMS, an unused BASS arrange of n() note names, no-label top-level stack() of single-part arrange([N, X]) and arrange([2,silence],[18,X]) entries
+// @credits NotJoeMartinez
+
+/*
+  @title Front Page Glow
+  @by strdltn corpus (adapted)
+*/
+setcpm(84/4)
+
+const PLUCK_1 =  note(`<
+[a3 c4 e4 a3]
+[c4 e4 a3 c4]
+[f3 a3 c4 f3]
+[a3 c4 f3 a3]
+[g3 b3 d4 g3]
+[b3 d4 g3 b3]
+[e3 g#3 b3 e3]
+[g#3 b3 e3 g#3]
+>*4`).sound("piano").decay(0.6)
+._punchcard()
+
+const PLUCK_2 = note(`<
+[e6 e6 e6 e6]!2
+[c6 c6 c6 c6]!2
+[d6 d6 d6 d6]!2
+[b5 b5 b5 b5]!2
+>*4`).sound("piano").decay(0.6)
+._punchcard()
+
+const BRASS = note(`<
+[[a4,a5] [a4,a5] [a4,a5] [a4,a5]]!2
+[[f4,f5] [f4,f5] [f4,f5] [f4,f5]]!2
+[[g4,g5] [g4,g5] [g4,g5] [g4,g5]]!2
+[[e4,e5] [e4,e5] [e4,e5] [e4,e5]]!2
+>*4`).sound("piano")
+._punchcard()
+
+const trombone = note(`<
+[[A4,E4,A3]!4]!2
+[[F4,C4,F3]!4]!2
+[[G4,D4,G3]!4]!2
+[[E4,B3,E3]!4]!2
+>*4`).sound("gm_trombone")
+._punchcard()
+
+const strings = note(`<
+[e6!4]!2
+[f6!4]!2
+[d6!4]!2
+[e6!4]!2
+    >*4`).sound("piano").gain(0.2)
+._punchcard()
+
+const groove1 = sound(`<
+[hh - hh hh] [- hh - hh] [hh - hh hh] [- hh hh hh],
+[- sd - - ] [sd - - sd] [- sd - - ] [sd - sd - ],
+[- cp - - ] [- - - - ] [- cp - - ] [- - - - ],
+[bd - bd - ] [- - - bd] [bd - - - ] [bd bd - - ]
+>*4`)
+._punchcard()
+const fill1 = sound(`<
+[- - - - ] [- - - - ] [- - - - ] [[mt rd] - -],
+[hh - hh hh] [- hh - hh] [hh - hh hh] [- - - - ],
+[- sd - - ] [sd - - sd] [- sd - - ] [[sd sd] [sd sd] sd sd],
+[bd - bd - ] [- - - bd] [bd - - - ] [- - - - ]
+>*4`)
+._punchcard()
+
+const groove2 = sound(`<
+[hh - hh - ] [hh - hh - ] [hh - hh - ] [hh hh hh hh],
+[- - sd - ] [- - sd - ] [- - sd - ] [- - sd sd],
+[bd bd - - ] [bd - - bd ] [- bd - - ] [bd - bd - ]
+>*4`)
+._punchcard()
+
+const fill2 = sound(`<
+[-!4]!3 [- - sd -]
+[-!4]!3 [- - - hh]
+[-!4]!3 [bd - - -]
+>*4`)
+._punchcard()
+
+const DRUMS = arrange(
+  [7,groove1],
+  [1,fill1],
+  [4,groove2],
+  [1,fill2]
+)._punchcard()
+const bassIntro = n("<[-!4]!3 [a2 ~ ~ a2]>*4").s("piano")
+const bass1 = n(`<
+  <[a2 a2 a2 a2] [a2 a2 g2 g2]>
+  <[f2 f2 f2 f2] [f2 f2 e2 e2]>
+>*4`).sound("piano")
+
+const BASS = arrange(
+  [1, bassIntro],
+  [2, bass1]
+)
+
+stack(
+  arrange([20, BRASS]),
+  arrange([2,silence], [18,trombone]),
+  arrange([2,silence], [18,strings]),
+  arrange([20, PLUCK_1]),
+  arrange([2,silence], [18, PLUCK_2]),
+  arrange([4, silence], [16, DRUMS])
+)

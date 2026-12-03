@@ -1,0 +1,30 @@
+// @title Night Bus
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: sections as an object of stacks picked by one selector on an anonymous $: part ("<intro@4 roll@8 breakdown@4 roll@8>".pickRestart({...})), each section a const stack, setcps
+
+// Drum and bass in B minor at 172 bpm
+setcps(172/60/4)
+
+const reese = note("<b0 b0 g0 a0>").s("supersaw").lpf(400).lpq(4).gain(.5)
+const pad = note("<[b2,d3,f#3] [g2,b2,d3] [a2,c#3,e3] [f#2,a2,c#3]>").s("gm_string_ensemble_1").attack(.5).room(.6).gain(.35)
+
+const intro = stack(
+  pad,
+  s("hh*8").bank("RolandTR909").gain(.25)
+)
+
+const roll = stack(
+  s("bd ~ ~ ~ ~ ~ bd ~, ~ ~ sd ~ ~ ~ sd ~").bank("RolandTR909"),
+  s("hh*8").bank("RolandTR909").gain(.35),
+  reese,
+  pad.gain(.25)
+)
+
+const breakdown = stack(
+  pad,
+  n("<[0 2 4 ~] [4 ~ 2 ~]>").scale("b4:minor").s("gm_music_box").delay(.5).delayfeedback(.5).gain(.4)
+)
+
+$: "<intro@4 roll@8 breakdown@4 roll@8>".pickRestart({intro, roll, breakdown})

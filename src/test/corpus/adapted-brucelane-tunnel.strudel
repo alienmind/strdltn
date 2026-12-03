@@ -1,0 +1,27 @@
+// @title Long Corridor
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "tunnel.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/tunnel.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: title comment, setcpm(16), three anonymous $: parts, .spiral() and .color() on every part, arrange([n, "bare string"]) then .note().sound(), bass arrange of six sections with "x@4 ~ ~" held notes
+// @credits brucelane
+
+// Corridor
+
+setcpm(18)
+
+$: sound("bd hh hh bd hh hh sd hh hh").spiral().color("green")
+
+  $: arrange(
+  [3, "g2 b3 d4 a3 g3 b2 d3 a3 b3"]
+).note().sound("gm_electric_guitar_clean").spiral().color("yellow")
+
+  $: arrange(
+  [2, "g1@4 ~ ~ ~ ~ "],
+  [1, "g1@4 ~ ~ ~ a1 "],
+  [1, "b1 c2@4 ~ ~ ~ "],
+  [2, "e1@4 ~ ~ ~ ~ "],
+  [1, "e1@4 ~ ~ ~ d1 "],
+  [1, "d1 g1@4 ~ ~ ~ "],
+).note().sound("gm_electric_bass_finger").spiral().color("magenta")

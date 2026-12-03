@@ -1,0 +1,28 @@
+// @title Sideboard
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Cabinet" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/cabinet.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, setDefaultVoicings('legacy'), arr(p, l) JS helper that returns [l, p.slow(l)] for arrange(), three chord sections as backtick strings with @ lengths, const chords = arrange(h1, h2, h3), one top-level stack with rootNotes(3) bass, organ voicing, sleighbells struct("x*6"), .cpm(bpm/8).pianoroll() after the stack
+// @credits eefano
+
+setDefaultVoicings('legacy')
+function arr(p,l) { return [l,p.slow(l)]; }
+
+const h1 = arr(`G@6 C D@5`,22/2);
+const h2 = arr(`Em@4 B C@3 G@2 D A@2 Em@5 F#m D@2 E Bm@2 C#m@3 A F#@2`,56/2);
+const h3 = arr(`F@6 Bb C@2 Am Dm Gm@2 C@3 F Bb@3 Eb Ab Db@2 Gb@3 B E@3 A@2 D G@2 C@3 F Bb@2`,72/2);
+
+const chords = arrange(h1,h2,h3);
+
+
+stack(
+  chord(chords).rootNotes(3).s('triangle').lpf(450).gain(0.6),
+  chord(chords).anchor("D5").voicing().s('gm_drawbar_organ').gain(0.35),
+
+  s("sleighbells").struct("x*6").gain(3),
+  s("[bd ~ sd bd ~ sd]").gain(0.4).room(2),
+  s("hh*6").gain(0.02)
+
+).cpm(126/8).pianoroll()

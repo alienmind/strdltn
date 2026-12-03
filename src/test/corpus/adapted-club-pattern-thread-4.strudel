@@ -1,0 +1,42 @@
+// @title Thread Sketches
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Strudel pattern thread (13 posts, about 12 patterns)" by yaxu, froos and others, https://club.tidalcycles.org/t/strudel-pattern-thread/4044, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: file 4 of 4 from the thread; one top-level stack() of shorter sketches: a scale-degree line from saw.range(0,7).floor().slow(2) with struct(seq("x", "x(3,8)".slow(2))), superimpose() of three arrow functions, degradeBy then echo then scale(cat('C major', ['D dorian', 'G mixolydian']).slow(4)) with space-separated scale names, velocity(".5 .6 .7".fast(7)), transpose; a drum line with chunk(4, x => ...), every(2, ...), iter(4), a "x*8".add(saw.mul(n).slow(m)).degradeBy() line; pure harmonic ratios with seq(2,[3,4,5]).mul(100).div(cat(...).slow(8)).freq(); a blues with "<1 6 1@2 ...>/2" transpose; .tone() synths and .piano() of the thread replaced by sound names; reset("<x@7 x(3,8)>"); .slow() on the whole stack as tempo
+// @credits yaxu, froos and others
+
+stack(
+  // degree line
+  saw.range(0,7).floor().slow(2)
+    .struct(seq("x", "x(5,8)".slow(2)))
+    .superimpose(
+      x=>x.add("2 4").slow(2),
+      x=>x.add("4").late(.25).slow(2),
+      x=>x.sub("7").slow(4),
+    )
+    .degradeBy(0.25)
+    .echo(3,"<.25 .125>",.5)
+    .scale(cat('A minor',['F lydian','E phrygian']).slow(4))
+    .velocity(".6 .5 .7 .4".fast(5))
+    .transpose(-2)
+    .note().s('piano'),
+  // drum line
+  "36*2 [~ 38]".chunk(4, x => x.add("2").fast(2))
+    .note().s('triangle').decay(.1),
+  "x ~ x x".every(3, x => x.fast(2)).iter(4).s('white').decay(.05).gain(.3),
+  "e4*8".add(saw.mul(7).slow(2.5)).degradeBy(0.1).note().s('square').decay(.04).gain(.3),
+  // harmonic ratios
+  seq(2,[3,5,6,7]).mul(110)
+    .div(cat(2,3,2.5,9/4).slow(8))
+    .freq()
+    .velocity(cat(.6,.4,.3,.2))
+    .fast(2)
+    .s('sawtooth').attack(.05).decay(.03).sustain(.4)
+    .cutoff(sine.range(600,1800).slow(12)).gain(.3),
+  // blues
+  "[a1 <<e2!3 [e2 ~ f#2]> e1>]*2"
+    .transpose("<0 5 0@2 5@2 0@2 7 5 0 7>/2")
+    .note().s('gm_acoustic_bass').reset("<x@7 x(3,8)>"),
+).slow(2)

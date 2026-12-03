@@ -1,0 +1,28 @@
+// @title Attic Light
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Up In Annie's Room" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/anniesroom.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60), register()ed split helper that spreads "note:penv" pairs into a callback, plain JS labels c: and v: (no $:), "<0@32 1@24>/2".pickRestart of long chord strings, .layer() of three chord voicings (reed organ, church organ root, staggered [~@n x@20] guitar arpeggio), note:penv pairs in mini notation, .patt(), gm_choir_aahs:5, commented-out third part
+// @credits eefano
+
+setcps(84/60)
+
+const split = register('split', (deflt, callback, pat) =>
+  callback(deflt.map((d,i)=>pat.withValue((v)=>Array.isArray(v)?(i<v.length?v[i]:d):(i==0?v:d)))));
+
+c: "<0@32 1@24>/2".pickRestart([
+"<Dm@3 Bb F C F Gm Bb@2 C F Gm A Dm C>/2",
+"<Am E F C G D Em C@3 Bb Gm Dm Am F G Dm C F C F C F C>/2"])
+ .layer(x=>x.chord().anchor('a4').voicing().s("gm_reed_organ").attack(0.1).release(1.5).room(1).rsize(4).gain(0.4),
+        x=>n("<0!32 [0,1,2,3,4]!24>/2").chord(x).anchor('g1').mode('root').voicing().s("gm_church_organ").room(1).rsize(4).gain(0.4),
+        x=>n("<[0,[~ 2@20],[~@2 1@20],[~@3 4@20],[~@4 3@20]]>/2").chord(x).anchor('d4').voicing().s("gm_acoustic_guitar_nylon").room(0.6).gain(0.5))
+
+v: "<0@16 1@16 2@24>/2".pickRestart([
+  "<a3 ~ f3 ~ g3 a3 ~ c4 ~ bb3:-2 ~ a3@7 ~@14 f3@2 ~ d3 ~ e3 ~ f3@7 ~@18>*2",
+  "<a4 ~ c5 ~ bb4 a4 ~ g4@4 f4:-3@7 ~@14 e4@2 ~ d4 ~ f4 ~ a4@7 ~@18>*2","<~>*2"])
+  .split([0,0],(x)=>note(x[0]).penv(x[1]))
+  .patt('0.4').s("gm_choir_aahs:5").room(1).gain(1)
+
+//d: s("<hh>")

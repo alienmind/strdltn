@@ -1,0 +1,30 @@
+// @title Brother Bell Stadium Mix
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "fra martino coldplayaro" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/framartinocoldplayaro.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), four anonymous $: parts, a round-style tune as a multi-line backtick degree string with _ holds and [a b] splits, .scale("g5:major"), .pianoroll({ labels: true, ... }) on one part, chord("<...>/4").voicing() played with early-Strudel .piano() (missing in 1.2.6 so this song is expected to fail), bank("linn") drums, bass from degrees .struct("x").add("<0 7>/2") then scale
+// @credits eefano
+setcpm(116)
+
+$: n(`<4 3 2 _ 4 3 2 _
+       0 0 1 1 2 _ 2 _
+       [2 3] [4 3] 2 1 [2 3] [4 3] 2 1
+       4 0 4 _ 4 0 4 _ >`)
+
+  .scale("g5:major")
+  .s('gm_recorder')
+  .gain(.6)
+  .pianoroll({ labels: true, fold: false, minMidi: 55, maxMidi: 95, cycles: 20 })
+
+$: chord("<G Em C D Cm>/4").voicing().piano().gain(.7)
+
+$: s("<[bd bd] sd>/2").bank("linn").gain(.5)
+
+$: n("<0 -2 3 4 -3>/4"
+  .struct("x")
+  .add("<0 7>/2")
+)
+  .scale("g1:major")
+  .s("gm_electric_bass_finger")

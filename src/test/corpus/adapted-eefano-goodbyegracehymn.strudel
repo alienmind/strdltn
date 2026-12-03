@@ -1,0 +1,23 @@
+// @title Farewell Mabel (hymn)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Goodbye Grace" Solo (Hymn Version) by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/goodbyegracehymn.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), one const chord string c with _ holds shared by three anonymous $: parts, sustained cello voicing with no struct, n("0/2") slow root bass with mode('root'), long multi-line degree solo with _ holds and # accidentals, .layer(x => x.transpose("<~@68 12@28>").velocity(), x => x.velocity()), gm_oboe:2 with clip above 1, all(x => x.room().roomsize())
+// @credits eefano
+setcpm(84)
+
+const c = `<E _ C#m A E D C E _ G#m D A E G#m D _ C#m A E D C E _ G#m D A E G#m D _ C#m _ [C#m E] E _ _
+          G#m D A E D [D G#m] B _ [G#m A] [A C#m] E ~>/2`
+
+$: chord(c).anchor("e5").voicing().s("gm_cello").att(.2).gain(.45).rel(.5).hpf(200)
+$: n("0/2").chord(c).mode('root').anchor("c2").voicing().s("gm_contrabass:2").att(.2).lpf(1000).gain(.7).rel(.2)
+
+$: n(`<4 _ 2 0 1 3 4 6 5# 4 2 1 0 2 4 _ 4 4 1 1 2 _ 3 4 6 4 2 1 0 _
+           0 0 2 4 5 4 3# 2 0 1 2 4 3 _ 3 3 6 6 2 _ 4 2 0 -1 1 2 0 ~ 0!2 ~ 0!3 -1 -2 -3@2 -3@4
+       4 4 0 0 4 6 5# 4 2 1 1 -1 -2 0# 2 3 4 2 1 0 6 4 ~ ~>`)
+  .scale("e3:major").layer(x => x.transpose("<~@68 12@28>").velocity(.3), x => x.velocity(.55))
+  .s("gm_oboe:2").att(.025).rel(.01).gain(2).clip(1.1).delay(.15).dt(.4).dfb(.1)
+
+all(x => x.room(.8).roomsize(1))

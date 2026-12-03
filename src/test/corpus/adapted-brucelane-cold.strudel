@@ -1,0 +1,31 @@
+// @title Frost Line
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "cold.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/cold.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: samples('github:...') packs, register()ed rlpf and acidenv helpers, setcpm(x/4), unused const slider(), four anonymous $: parts, "sawtooth!16" with diode and acidenv(slider()), duck("3:4").duckdepth, .o() orbit shorthand, irand().add() melody with .scope(), white noise with dec(tri.fast().mul()), all(x => x.mul(postgain()))
+// @credits brucelane
+
+samples('github:switchangel/breaks')
+samples('github:switchangel/pad')
+samples('github:tidalcycles/uzu-drumkit')
+
+register('rlpf', (x,pat) => {return pat.lpf(pure(x).mul(12).pow(4))})
+register('acidenv', (x,pat) => {return pat.lpf(100)
+  .lpenv(x * 9).lps(0.1).lpd(.1).lpq(2)})
+setcpm(128/4)
+const lpf = slider(8.2,0,40)
+
+$: s("sawtooth!16")
+  .diode("3:.5")
+  .note("<a1 a1 c2 g1>")
+  .acidenv(slider(0.4)).o(3)
+
+$: s("bd!4").duck("3:4").duckdepth(.7).o(2)
+
+$: note(irand(24).add(45)).s("triangle").scope()
+
+$: s("white!8").dec(tri.fast(2).mul(.15)).o(2)
+
+all(x => x.mul(postgain(0.85)))

@@ -1,0 +1,62 @@
+// @title Cold Breeze Of Autumn
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Il Vento Caldo Dell'Estate (wip)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/ventocaldo.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels synt:, bass:, wind:, voic:, drums:, register()ed split helper, setCps, per-part form strings like "<a@27 b@70 ...>".pickRestart({a:...,b:...}) chained into a second pickRestart([...]), note:clip values split into note and clip, chord:anchor:flag values split into chord().anchor().mode('above').voicing(), superimpose(u=>u.when(flag, ...)) conditional layer, sections played faster with .fast(1.2), stacked drum letters "<a@27 [a,b]@24 [a,b,c]@5 ...>" with pickRestart({...}) then pickOut({bd:s('bd')...}).bank("Linn9000"), color()
+// @credits eefano
+
+// "Cold Breeze Of Autumn" (sketch)
+const split = register('split', (deflt, callback, pat) => callback(deflt.map((d,i)=> pat.withValue((v)=>{
+  const isobj = v.value !== undefined; const value = isobj ? v.value : v;
+  const result = Array.isArray(value)?(i<value.length?value[i]:d):(i==0?value:d);
+  return (i==0 && isobj) ? {...v,value:result} : result; }))));
+setCps(108/60)
+
+synt: "<a@24 b@56 b@56 ~@48 b@56 ~@48 ~@60 ~@8>".pickRestart({
+  a: "<0@5 0@7 0@6 0@8 0@6 0@10 0@6>*2",
+  b: "<0@7 0@5 0@7 0@6 0@8 0@6 0@7 0@5 0@8 0@6 0@8 0@10 0@8 0@10 0@7>*2"
+    
+}).pickRestart(["<2 0 4 7 9 7 11 9 12 14>*2"])
+  .scale("eb4:major").note().s("gm_drawbar_organ:4").room(.3).lpf(1300).gain(0.7).color('yellow')
+
+bass: "<a@136 b@48 a@56 b@48 c@60 ~@8>".pickRestart({
+  a: "<[<eb2:1!18 [eb2:.9 eb2:.8] > <eb3:1!4 [eb3:.9 eb3:.8]>]>".s("gm_electric_bass_finger:2"),
+  b: "<~@2 c2:1@4 ab1:1@2 bb1:1@6 eb2:1@2 g1:1@8 f2:1@8 bb1:1@8 g2:1@8>".s("triangle"),
+  c: "<~@2 [[eb2!6 c2!8 ab1!6 bb1!8 g1!8 f2!8 eb2!6]!2]@100>".fast(1.2).s("gm_electric_bass_finger:2"),
+}).split([0,.6],s=>note(s[0]).clip(s[1])).lpf(420).gain(1.5).color('cyan')
+
+wind: "<~@136 a@48 ~@56 a@48 b@60 ~@8>".pickRestart({
+  a: "<~@2 Cm:g2@4 Ab:ab2@2 Bb:f2@6 Eb:g2@2 Gm:g2@8 Fm:f2@8 Bb7:d2@8 Gm:g2@8>",
+  b: "<~@2 [[Eb:g2:1@6 Cm:g2:1@8 Ab:ab2:1@6 Bb:bb2:1@8 Gm:d3:1@8 Fm:c3:1@8 Eb:g2:1@6]!2]@100>".fast(1.2)
+     
+}).split([0,0,0],s=>
+   n(s[2].pickRestart(["<0,1,2,3>/8","<[0,2,1,3]*3>/2"]))
+  .chord(s[0]).anchor(s[1]).mode('above').voicing().s("gm_church_organ").gain(0.7)
+  .superimpose(u=>u.when(s[2],w=>
+   n("<5 4 6 5 7 8 6 7 5>*8").chord(s[0]).anchor(s[1])).mode('above').voicing().s("sawtooth").gain(0.6))
+  ).room(.7).color('green')
+
+voic: "<~@136 a@48 ~@56 a@48 b@60 ~@8>".pickRestart({
+    a: note(`<~ g4 f4@2 eb4@2 [d4 eb4] [f4 g4] bb4@2 g4@2 ~ [~ f4] [eb4 d4] [c4 d4] eb4 bb3@5
+         ~ [~ g4] ab4@2 g4@2 f4 eb4 ~ [~ g4] bb4@2 [ab4 g4] [f4 eb4] f4@2
+         ~ [~ eb4] g4@2 f4@2 [eb4@3 d4@3]@3 eb4@9 >`)
+      .s("gm_oboe").gain(1.6).lpf(3000).release(.1),
+    b: note(`<~@2 [[g4@2 f4@2 [eb4 f4] [g4 bb4] g4@2 [f4@6 ~ eb4]@4 [d4 eb4] [f4 g4] f4 
+         [bb3@8 ~ eb4]@5 g4@2 f4@2 eb4 [d4@4 ~ eb4]@3 g4@2 ab4@2 g4@3
+         [~ f4] eb4@2 d4@2 eb4@2 f4 eb4@8 [~ <g4 ~>]]!2]@100 >`).fast(1.2)
+      .s("gm_distortion_guitar:2").gain(1).lpf(3000).release(.1)
+}).color('purple').room(.2)
+                              
+drums: `<a@24 [a,b]@16 [a,b,c]@4 [a,d]@48 [a,d,e]@2 [a,d]@22 [a,d,f]@2 [a,d]@18 [a,d,g]@2 [a,d]@10 
+        ~@48 [a,d]@104 ~@48 h@60 ~@8>`.pickRestart({
+  a: "<bd,hh*2>", b: "<~ sd ~ ~>", c:"<[sd*2 ~] ~@3>", d:"<~ sd>", e:"<~ [sd*2 ~]>", 
+  f:"<~ [[sd ~] [~ sd]]>", g:"<~ [sd ~]>", 
+  h:"<[[[sd,[~ sd@11]] sd] sd]@2 [[bd [~ bd] sd bd]!24]@96 bd@8>".fast(1.2)
+}).pickOut({
+  bd: s('bd').lpf(850).velocity(1.1),
+  sd: s('sd').velocity(.7),
+  hh: s('hh').velocity(0.1).hpf(8000),
+  cr: s('cr').speed(0.75).velocity(0.1).hpf(6000),
+}).bank("Linn9000").room(0.2).gain(0.8).rsize(4)

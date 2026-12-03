@@ -1,0 +1,50 @@
+// @title Odd Hallway Lights
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "stranger-things" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/stranger-things.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), no-label top-level stack() of four parts with long synth-patch comments before each part, an eight-note backtick arpeggio *2 on tri, a commented-out hat, RolandTR909 kick in a backtick string, a backtick "<[a,b,c] _ ...>" pad with _ holds on gm_pad_warm, a "<x@7 y ...>*4" bass with @ inside < >, room() and .scope() on the whole stack
+// @credits pandamusrex
+
+// Odd Hallway Lights
+
+setcpm(88/4)
+
+stack(
+  // Arpeggio
+  // A mono synth patch works best here
+  // OSC1 Saw, narrow pulse, full gain, a little detune down
+  //  + Sub at half gain
+  // OSC2 Square, mid pulse, LFO on pitch, sine
+  // Filter
+  //   Cutoff about half
+  //   Resonance low
+  //   Env amount high
+  //   Short decay, no sustain
+  // Amp
+  //   Short decay, no sustain
+  // Reverb
+  //   Plenty
+  note(`[a2 c3 e3 a3 e3 c3 g3 e3]*2`).sound("tri"),
+  // *2 = the eight notes play twice per cycle, so sixteenths
+
+  //s("[~ hh ~ ~]"),
+
+  // Kick on 1, then a pushed kick before 3
+  s(`[bd] [~ ~ bd ~] [~] [bd ~ ~ ~]`).bank("RolandTR909").gain(0.3),
+
+  // Pad
+  // A slow-attack chord bed that sits under the arpeggio.
+  // A:minor (2 bars)
+  // F:major (2 bars)
+  note(`<[a2,c3,e3] _ [f2,a2,c3] _>`).sound("gm_pad_warm").gain(0.5),
+  // four elements, one per cycle
+
+  // Bass
+  // Four bars/cycles long
+  note(`<a1@6 g1@2 f1@6 e1@2>*4`).sound("gm_lead_8_bass_lead").gain(0.5)
+  // *4 = the sixteen steps fit in four cycles
+)
+.room(0.9)
+.scope()

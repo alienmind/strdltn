@@ -1,0 +1,27 @@
+// @title Lights in Rows
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, mask strings per part as the whole form (.mask("<0!4 1!8 0!4>"), a 0/1 run per part over 32 bars), no arrange, setcpm
+
+// Techno in F# minor at 128 bpm. The form is the masks: read the column of each bar down the parts.
+// 32 bars: intro 8, groove 8, break 4, peak 8, outro 4
+setcpm(128/4)
+
+$kick: s("bd*4").bank("RolandTR909")
+  .mask("<1!16 0!4 1!8 1!4>")
+
+$hats: s("[~ hh]*4").bank("RolandTR909").gain(.4)
+  .mask("<0!4 1!12 0!4 1!8 1!2 0!2>")
+
+$clap: s("~ cp ~ cp").bank("RolandTR909").room(.2)
+  .mask("<0!8 1!8 0!4 1!8 0!4>")
+
+$bass: note("<[f#1 ~ f#2 ~]*2 [d1 ~ d2 ~]*2>").s("sawtooth").lpf(800).decay(.15).sustain(0).gain(.6)
+  .mask("<0!8 1!8 0!4 1!8 0!4>")
+
+$pad: note("<[f#3,a3,c#4] [d3,f#3,a3] [e3,g#3,b3] [c#3,e3,g#3]>").s("supersaw").lpf(1400).attack(.5).gain(.25)
+  .mask("<1!8 0!8 1!12 1!4>")
+
+$lead: n("<[0 2 4 ~] [7 ~ 4 2] [4 ~ 2 ~] [0 ~ ~ ~]>").scale("f#4:minor").s("triangle").delay(.3).gain(.4)
+  .mask("<0!16 1!4 1!8 0!4>")

@@ -1,0 +1,28 @@
+// @title Lazy Arrangement
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: anonymous $: parts named by a comment above, random form with a mask per part (.mask("x | ~".slow(16))), random choice | in the mask, different slow amounts so parts change at different times, setcpm
+
+// Minimal techno in A minor at 126 bpm. The mask picks on or off at random for a block of bars
+setcpm(126/4)
+
+// Kick: on, or off for a block of 8 bars now and then
+$: s("bd*4").bank("RolandTR909").mask("x | x | ~".slow(8))
+
+// Rim
+$: s("~ rim ~ [~ rim]").bank("RolandTR909").gain(.5).mask("x | ~".slow(4))
+
+// Hats
+$: s("hh*16").bank("RolandTR909").gain("[.4 .2]*8").mask("x | ~".slow(16))
+
+// Bass
+$: note("[a1 ~ a1 ~] [a1 c2 ~ a1]").s("sawtooth").lpf(sine.range(300, 900).slow(16)).decay(.15).sustain(0).gain(.6)
+  .mask("x | x | ~".slow(16))
+
+// Pad
+$: note("<[a3,c4,e4] [f3,a3,c4] [d3,f3,a3] [e3,g#3,b3]>").s("supersaw").lpf(1000).attack(.5).release(1).gain(.2)
+  .mask("x | ~".slow(16))
+
+// Bleep
+$: n("0 ~ ~ 4 ~ 2 ~ ~").scale("a5:minor").s("sine").delay(.5).delayfeedback(.6).gain(.3).mask("x | ~".slow(2))

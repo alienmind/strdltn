@@ -1,0 +1,100 @@
+// @title Pocket Prebake
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "prebake (function library)" by Switch Angel, https://github.com/switchangel/strudel-scripts/blob/main/prebake.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: prebake function library written as our own shorter code: window.* globals, register()ed helpers of the same kinds (postgain shortcut, 303 filter envelope, orbit solo/mute with hush(), random trance gate with seg().rib(), delay amount with mask(), hap-extending fill built on Pattern/TimeSpan/Hap, value filter with when(), smoothing square), Pattern.prototype methods (col with pick() of a color list, sf timestretch with scrub(saw.seg())), window.DX fm voice, setGainCurve, usage comments with an example per helper, then a short song: stack() of parts named with .p('name'), "<0 1>".pick(), cat(), mask("<0!3 1>"), .scale(), signals, euclid struct; the original has no song (1342 lines of helpers only)
+// @credits Switch Angel
+
+// Helpers first, the song is at the end.
+
+window.registerFunc = (name, func) => {
+  // reachable from plain code and from mini-notation words
+  window[name] = func
+}
+
+// postgain shortcut: s("bd").pg(.8)
+register('pg', (amount, x) => x.mul(postgain(amount)))
+
+// one fm voice with an envelope: DX(6, 3, 1.5).note("c3")
+window.DX = (env = 6, fm = 3, harm = 1.5) => s("sine")
+  .fm(fm).fmenv(env).fmh(harm).fmdecay(.15)
+
+// 303 style filter envelope, x from 0 to 1
+register('acidenv', (x, pat) => pat.lpf(120)
+  .lpenv(x * 8).lps(.25).lpd(.1).lpq(3)
+)
+
+setGainCurve(x => Math.pow(x, 2))
+
+// solo and mute by orbit: solo(2) then .o(2) on each part
+window.soloedOrbits = []
+window.mutedOrbits = []
+window.solo = (...orbits) => { window.soloedOrbits = orbits }
+window.mute = (...orbits) => { window.mutedOrbits = orbits }
+register('o', (orbit, pat) => {
+  pat = pat.orbit(orbit)
+  if (window.mutedOrbits.includes(orbit)) return pat.hush()
+  if (!window.soloedOrbits.length || window.soloedOrbits.includes(orbit)) return pat
+  return pat.hush()
+})
+
+// color by index: .col("<0 3>")
+Pattern.prototype.col = function (index) {
+  const palette = ["#4fc3f7", "#f06292", "#aed581", "#ba68c8", "#ffb74d"]
+  return this.color(pick(palette, reify(index)))
+}
+
+// each hap lasts until the next onset: s("supersaw").struct("x ~ ~ x").fill()
+register('fill', (pat) => new Pattern((state) => {
+  const wide = state.withSpan((span) => new TimeSpan(span.begin.sub(1), span.end.add(1)))
+  const haps = pat.query(wide).filter((h) => h.whole)
+  const starts = haps.map((h) => h.whole.begin).sort((a, b) => a.compare(b))
+  return haps.flatMap((h) => {
+    const next = starts.find((t) => t.gt(h.whole.begin))
+    if (!next || next.lte(state.span.begin) || h.whole.begin.gte(state.span.end)) return []
+    const whole = new TimeSpan(h.whole.begin, next)
+    const part = new TimeSpan(whole.begin.max(state.span.begin), whole.end.min(state.span.end))
+    return [new Hap(whole, part, h.value, h.context)]
+  })
+}))
+
+// random gate: density 0..1, seed, loop length in cycles: .gate(.6, 3, 2)
+register('gate', (density, seed, length, pat) =>
+  pat.struct(rand.mul(reify(density).add(.5)).round().seg(16).rib(seed, length)).fill().clip(.75))
+
+// delay that also raises feedback; 1 or more turns the dry sound off: .dly(.4)
+register('dly', (amt, x) => {
+  amt = reify(amt)
+  return x.delay(amt.mul(.7)).delayfeedback(amt.pow(2)).mask(amt.floor().inv())
+})
+
+// apply func only where a control has a value: .filtval("s", "bd", x => x.gain(1.2))
+register('filtval', (key, val, func, pat) => pat.when(pat.fmap((v) => v[key] === val), func))
+
+// square a 0..1 knob so it feels smoother
+register('sq', (pat) => pat.fmap((v) => v * v))
+
+// old school timestretch over n cycles: s("breaks").sf(2)
+Pattern.prototype.sf = function (cycles, segments = 8) {
+  cycles = reify(cycles)
+  return this.scrub(saw.seg(cycles.mul(segments))).slow(cycles).sustain(1)
+}
+
+// The song
+
+setcpm(132/4)
+
+stack(
+  s("bd*4, [~ cp]*2, hh*8").bank("RolandTR909")
+    .filtval("s", "bd", x => x.gain(1.1)).pg(.9).o(1).p('drums'),
+  note("<a1 a1 c2 g1>*8").s("sawtooth")
+    .acidenv(sine.range(.2, .7).slow(8).sq()).o(2).col(1).p('acid'),
+  "<0 1>".pick([
+    n("0 2 4 7").scale("A:minor"),
+    n("[0,2,4] ~ [1,3,5] ~").scale("A:minor"),
+  ]).s("supersaw").gate(.5, 4, 2).dly(.3).o(3).p('lead'),
+  cat(DX(5, 2, 2).note("a3(3,8)"), DX(3, 4, 1).note("e3(5,8)"))
+    .mask("<0!3 1>").o(4).p('bell'),
+)

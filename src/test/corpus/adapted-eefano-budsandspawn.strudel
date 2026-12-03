@@ -1,0 +1,30 @@
+// @title Seeds and Shoots
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Buds And Spawn" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/budsandspawn.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, instrument functions const i_x = x => x.s(...) applied with .apply(), a defined but unused i_piano using early-Strudel .piano(), shared clip constants with p.rev() reuse, a stackme(scale, chords, lead, drums) JS function that returns stack(), scale names with colons ("d:major", "e:whole:tone"), sections as const s1..s4, one top-level arrange([n, s], [1/1.2, s.fast(1.2)], ...) with fractional lengths and tempo changes, .cpm(bpm/4) after arrange
+// @credits eefano
+
+const i_chords = x => x.s("recorder_tenor_sus").clip(1).decay(1.0).sustain(0).release(0.5)
+const i_sax    = x => x.s("sax").gain(0.3).clip(1).release(0)
+const i_bass   = x => x.s("triangle").clip(1).release(0.1)
+const i_drums  = x => x.bank("YamahaRY30").clip(1).gain(0.08)
+const i_piano  = x => x.piano().gain(0.2)
+
+const I_chord = n("[0,2,4]")
+const p_up = n("[-4@0.5 -2 -3 [-1 0] 2 1 3@0.5]").clip(0.7)
+const p_dw = p_up.rev()
+
+function stackme(sc, chordpart, saxpart, drumpart) {
+  return stack(chordpart.scale(sc).apply(i_chords), saxpart.scale(sc).apply(i_sax), s(drumpart).apply(i_drums))
+}
+
+const s1=stackme("d:major"     ,I_chord,p_up,"bd,cr")
+const s2=stackme("g:major"     ,I_chord,p_dw,"[bd bd sd bd sd bd*2 sd]")
+const s3=stackme("e:whole:tone",I_chord,p_up,"[lt@0.5 lt sd [ht sd] ht bd bd@0.5]")
+const s4=stackme("d:major"     ,I_chord,p_dw,"[bd [~ sd] bd sd [bd bd] sd],hh*4")
+
+arrange([2,s1],[1/1.25,s2.fast(1.25)],[1/1.5,s3.fast(1.5)],[3,s4]).cpm(150/4)
+  //.pianoroll()

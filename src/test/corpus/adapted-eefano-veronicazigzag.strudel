@@ -1,0 +1,24 @@
+// @title Monica Zigzag
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "veronicazigzag" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/veronicazigzag.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .cpm() then legacy .piano() (missing in Strudel 1.2.6), setDefaultVoicings('legacy'), chord string and long nested-bracket melody both reversed with .rev(), .slow(11), chord().anchor().voicing().struct("<...!8 ...>"), n("0").chord().mode("root:c3").voicing() bass, room and rsize driven by slider()
+// @credits eefano
+
+
+setDefaultVoicings('legacy')
+const chrds = "<D [A C] [Eb Bb] [F E] [G C] [D E] [Am C#] [G C] [C# Am] [G A] [G A]>".rev();
+const meldy = `[[d6]*3 [e6 [~ ~ d6]]]  [[c6 d6 c6] [[b5 c6 ~] a5]]
+               [[bb5 bb5 [c6 d6]] [[eb6 ~ bb5] bb5]]  [[a5 g5 [a5 b5]] [c6 e6 b5]]
+               [[g5 [ ~ ~ a5]]  [[b5 c6] d6 d6]]  [[e6]*3 [d6 b5 g5]]
+               [[e5 [ ~ ~ g5]] [[a5 c#6] e6 c#6]]  [[b5 c6 d6] [e6 d6 c6]]
+               [[c#6 a5 e5] [[g5 ~] g5]] ~ [~@3 [~ ~ d6]]`.slow(11).rev();
+stack(
+  meldy.clip(0.9).note(),
+  chord(chrds).anchor("A4").voicing().struct("<[[x ~ x] [x x@2] [x ~ ~] x]!8 [x!4] [x ~ x ~]!2>").gain(0.55),
+  n("0").chord(chrds).mode("root:d3").voicing().struct("<[x ~ x@2]*2!9 [x ~ [~ x ~] ~]!2>").gain(0.7),
+).cpm(100/4).piano()
+.room(    slider(1.6,0,10))
+.rsize(   slider(3,0,8,1))

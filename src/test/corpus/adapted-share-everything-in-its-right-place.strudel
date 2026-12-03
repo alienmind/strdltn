@@ -1,0 +1,33 @@
+// @title Every Chair In Its Row
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Radiohead - Everything in its right place" by codester, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(n), capitalised comment naming each block, let variables for melody, drums and an FM layer, chord steps written as "[a, b, c]" inside < >, .bank("RolandTR909"), fm("<..>"), one top-level stack(melody, drums, fmLayer)._punchcard()
+// @credits codester
+
+setcpm(110)
+
+// MELODY + VISUALIZER
+let melody =
+  note("<[e g] [b e] [a, c, e, e] [a, c, e, e, g] [f, a, c, e] [d, f, a, c] [d, f, a, c, c] [g, b, d] [g, b, e]>")
+  .sound("piano")
+
+// DRUMS
+let drums =
+  sound("bd [~ bd]")
+  .bank("RolandTR909")
+
+// FM SYNTH LAYER + VISUALIZER
+let fmLayer =
+  note("<[e g] [b d]>")
+  .fm("<1 3 0 6>")
+  .gain(0.5)
+
+// STACK THEM
+stack(
+  melody,
+  drums,
+  fmLayer
+)._punchcard()

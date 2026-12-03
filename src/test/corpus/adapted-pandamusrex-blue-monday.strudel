@@ -1,0 +1,29 @@
+// @title Grey Tuesday
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "blue-monday" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/blue-monday.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60/4), no-label top-level stack() of three parts, RolandTR808 kick with "<[...] ...*4>" and nested [bd*4], multi-line backtick note() strings of four bars in < > with @ inside [ ], two sawtooth parts with slider(v,0,1) gains, .scope() on the stack
+// @credits pandamusrex
+
+// Grey Tuesday, an octave-bass dance loop
+
+setcps(126/60/4)
+
+stack(
+  s("<[bd*2 bd [bd*2] bd] [bd bd bd*2 bd]>").bank("RolandTR808").gain(1),
+  note(`<
+     [a3 a3 c4 a3 e3 e3 g3 e3]
+     [f3@2 f3 f3 f3@2 e3@2]
+     [a3 a3 c4 a3 e3 e3 g3 e3]
+     [g3@2 g3 g3@2 g3 a3@2]
+     >`).s("sawtooth").gain(slider(0.3,0,1)),
+  note(`<
+     [a1 a2 a1 a2 e1 e2 e1 e2]
+     [f1 f2 f1 f2 f1 f2 f1 f2]
+     [c1 c2 c1 c2 e1 e2 e1 e2]
+     [g1 g2 g1 g2 g1 g2 g1 g2]
+     >`).s("sawtooth").gain(slider(0.5,0,1)),
+)
+.scope()

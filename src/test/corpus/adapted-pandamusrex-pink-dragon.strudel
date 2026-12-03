@@ -1,0 +1,41 @@
+// @title Teal Salamander
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "pink-dragon" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/pink-dragon.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), no-label top-level stack() of three note parts with a commented-out drum line, multi-line backtick note("<...>") strings with nested [ ] and ~ rests, an octave-jump saw bass, a default-synth arpeggio with decay(), an eight-bar lead with @2 holds and empty [~] bars, decay()
+// @credits pandamusrex
+
+// Song: Teal Salamander
+
+setcpm(120/4)
+
+stack(
+  //sound("[bd ~ [hh bd] [hh ~ ~ ~]]"),
+
+  note(`<
+    [a2 [~ a1 ~ ~] a2 ~]
+    [f2 [~ f1 ~ ~] f2 ~]
+    [d2 [~ d1 ~ ~] d2 ~]
+    [e2 [~ e1 ~ ~] e2 ~]
+  >`).sound("saw").gain(1.1),
+
+  note(`<
+    [a3 e4 c4 e4 a3 c4 e3 c4]
+    [f3 c4 a3 c4 f3 a3 c3 a3]
+    [d3 a3 f3 a3 d3 f3 a3 d4]
+    [e3 b3 g#3 b3 e3 g#3 b3 e4]
+    >`).decay(0.2),
+
+  note(`<
+    [[c6 ~] [~ c6 ~ ~] [e6@2 ~ c6] ~]
+    [[~ a5] [a5 ~ ~ ~] [~ c6 a5 ~] [g5 ~ ~ ~]]
+    [f5]
+    [~]
+    [~ [a5 ~] ~ [c6]]
+    [[e6 ~ ~ e6] [~ e6 ~ e6] [d6 ~] [c6 b5]]
+    [~]
+    [[a5 ~] [c6 b5] [~ g#5] ~]
+    >`).decay(0.5)
+)

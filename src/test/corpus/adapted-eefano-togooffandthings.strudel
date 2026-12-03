@@ -1,0 +1,82 @@
+// @title To Wander Off And Such
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "To Go Off And Things" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/togooffandthings.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: anonymous $: parts (5), setcps, one long multi-line form string per part like "<0@28 1@14 ...>".pickRestart([...]) with [3,4] stacked indexes, irand(15).seg(1) as a clip, .sub()/.add() on clips, b accidentals in degrees, .struct("[x*2 ...]/7"), scale("x:whole:tone") with a three-part scale name, gm_ soundfonts, drum clips that mix stacks and sequences with ,, all(x=>x.room()) with a commented-out ribbon
+// @credits eefano
+
+// "To Wander Off And Such"
+setcps(220/60)
+
+$: `<0@24 1@12 2@12 1@12 2@12 3@24 1@12 2@12 3@24 4@24 
+     ~@24 5@48 6@12 ~@20 7@20 ~@2 1@12 2@12 3@18 [3,4]@6 0@3 ~@40>`
+  .pickRestart([
+  "<[0,4]@6 ~>",
+  "<[5 6 7 8 7 6 5 4 5 6 7 <8 ~>]@6 ~>",
+  "<[7 9 8]@6 9 10@5 ~@2>",
+  "<[-1 [<3b 3 3b>@2 ~]!3]*3@6 ~ >",
+  irand(14).seg(1),
+  "<0@6 1@8 -1@6 -2@8>".sub(4),
+  "<-4@6 ~>",
+  "<~ 6 ~ 8 ~ 8 ~ 6 ~ ~ 7 ~ 6 ~ ~ 8 8 ~ 6 6 ~ 9 ~ 7 >"
+]).n().scale("e5:whole:tone").s("gm_synth_strings_1").gain(.9)
+
+$: `<0@24 0@24 1@24 0@24 1@24 2@24 1@24 
+     3@72 4@12 5@20 6@20 7@2 8@12 9@18 ~ 10@6 0@24 1@24 [8!5 ~]@3 ~@40>`
+  .pickRestart([
+  "<4*12@6 ~>",
+  "<[[2,4,6b] [2,4b,6] [2,4,6b]]@6 ~>",
+  "<[1,3b,5]@6 ~>",
+  "<5@3 6 7@3 8 5@3 6 7@3 8 7 8 7 6 5 ~ 7 8 7 6 5 ~ >*2".add("<2 3 4@2 [4,6]@2 >/12"),
+  "<8 7 6 5 8 7 6 5 8 7 6 5 ~ ~>*2".add("4,6"),
+  "<1*2 [1,3b,5] -1*2 [-1,5,1b] 3*2 [3,5,7b]>",
+  "<0*2 [0,4b,2] -2*2 [-2,4,2b] 2*2 [2,4,6b]>",
+  "<[3,5,1b] [4,6,2b]>",
+  "[0,4]".struct("[x [x*2 x] x*2 [x*2]!3 ~]/7"),
+  irand(10).add(6).seg(2),
+  "<10 ~ 10 12 ~ 12 ~ ~ 14!3 11 ~ ~>*2",
+]).n().scale("e3:whole:tone").s("gm_distortion_guitar:3").clip(.96).rel(.02).gain(1).pan(.46)
+
+$: `<0@24 ~@24 1@24 ~@24 1@24 2@24 3@24 
+     ~@72 ~@12 ~@20 ~@20 ~@2 0@24 1@24 [0!5 ~]@3 ~@40>`
+  .pickRestart([
+  "<[0,4]@6 ~>",
+  "<[~ 4!3 ~ 4b!3 ~ 4!3]@6 ~>",
+  "<4!6 4*2 5!6 5*2 7!6 7*2 5!6 5*2>",
+  irand(10).seg(2).add(2)
+]).n().scale("e3:whole:tone").s("gm_baritone_sax").clip(.85).rel(.02).gain(.9).pan(.54)
+
+$: `<0@24 0@24 1@24 0@24 1@24 0@24 2@24 
+     3@48 0@12 ~@20 4@20 5@2 0@18 6@6 0@24 1@24 0@3 ~@40>`
+  .pickRestart([
+  "<4*12@6 ~>",
+  "<[2 6 2]@6 ~>",
+  "<[4@3 4]!5 [4 4 ~ 4@3 ~ 4]@2>/2",
+  "4".add("<0@6 1@8 -1@6 -2@8>"),
+  "<5 0 3 1b 3 <3 0b 3 0b>>",
+  "<3 4>",
+  "<4 ~ 4 6 ~ 6 ~ ~ 8!3 5 ~ ~>*2"
+]).n().scale("e2:whole:tone").s("gm_electric_bass_finger:7").pan(.5).lpf(800).gain(1)
+
+$: `<0@21 1@3 0@21 1@3 2@24 0@21 1@3 2@24 3@21 1@3 2@21 1@3 
+     4@66 5@6 3@9 1@3 8 ~@16 6@4 7@20 8@2 0@21 9@3 0@21 1@3 2@24 10@3 11@27 ~@16>`
+  .pickRestart([
+  "<oh!6 ~,bd [~ bd] sd bd [bd ~] sd ~>",
+  "<[oh,bd sd] sd*4@3>",
+  "<cr,rd!6,bd [~ bd] sd bd [bd ~] sd [sd ~]>",
+  "<oh!7,bd [~ bd] sd bd [bd ~] sd sd*2>",
+  "hh*2,<bd sd>",
+  "<[sd,oh]@2 bd>*2",
+  "<[~ [mt mt*3]] [mt*2 lt]>/2",
+  "<oh!8,bd [~ bd] sd bd sd <sd ~ ~ sd> >",
+  "cr,bd",
+  "<[bd,oh bd] sd*2 ~>",
+  "<sd*2 [oh,bd] sd*2>",
+  "<hh,hh ~ hh!2 ~ hh!2 ~ hh hh ~ hh>*2"
+]).s().clip(1).rel(.15).gain(.55)
+
+all(x=>x.room(.15)
+ // .ribbon(12*18 + 20*2 + 2  ,24*4)
+)

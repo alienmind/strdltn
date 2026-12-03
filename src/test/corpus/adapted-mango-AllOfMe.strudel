@@ -1,0 +1,49 @@
+// @title Harbor Lights at Seven
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "AllOfMe" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/AllOfMe.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute, alternate over ref()) instead of fetch+eval, register()ed acidenv, setcpm(x/4), array of bassline strings picked by toggle(), cat() of 16 chord symbols, chord().layer(x=>n(...).set(x).mode("root:g2").voicing()), alternate() gains shared by drums and metronome, no-label top-level stack(), .when(toggle([...]), x=>x.rib(2,4)), | ? /2 and nested < > [ ] in mini-notation, slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+const alternate = (main, alt, key) => ({ main: toggle([main, 0], key), alt: toggle([0, alt], key) })
+
+register('acidenv', (x, pat) => pat.lpf(120)
+  .lpenv(x * 8).lps(.25).lpd(.1).lpq(4)
+)
+setcpm(112/4)
+const basslines = [
+  "[0 ~ [0 1]?0.3 ~]",
+  "[[0 ~ 1 [~ 0]] <[0 ~ 0 1] [0 [1|2] 0 ~]>]/2",
+  "[0 0 ~ ~]"]
+const chords = cat(
+    "Bb^7", "G7", "Cm7", "F7",
+  "Dm7", "G7", "Cm7", "[Cm7 F7]",
+  "Eb^7", "Ab7", "Bb^7", "G7",
+  "[Cm7 F7]", "[Dm7 G7]", "[Eb^7 Ab7]", "[Bb6 Db7 Cm7 F7]"
+)
+const alt_drums = alternate(slider(0.31),slider(0.45), '#')
+stack(
+chords.chord().layer(
+//Bass
+x=>n(toggle(basslines, 'y')).set(x).mode("root:g2").voicing()
+  .s('gm_slap_bass_1')
+  .bpf(650).bpq(0.5)
+  .acidenv(slider(0.38))
+.gain(mute(slider(0.7),'j')),
+),
+//Drums
+sound("[bd ~] [hh sd] [~ bd] [hh*2 sd]").bank("R8").gain(alt_drums.main),
+//Metronome
+sound("rim*4").gain(alt_drums.alt)
+).when(toggle(["1","0"],'<'),x=>x.rib(2,4))

@@ -1,0 +1,28 @@
+// @title Ah
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Oh" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/oh.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .cpm() and .room() and a commented-out pianoroll, setDefaultVoicings('legacy'), const ln length and a saw.range().slow() crescendo used in gain(add(...)), long chord and melody strings as const with .slow(ln), chord().anchor("C4".transpose(run(12).slow(ln))).voicing() rising anchor, n("[...]*1.7").chord().voicing() arpeggio, rootNotes("[1 2]!2").struct("x*8") bass, AkaiLinn bank drums, tri.range signal, color()
+// @credits eefano
+
+// "Ah" (sketch)
+setDefaultVoicings('legacy')
+const ln = 24;
+const cresc = saw.range(0.35,0.7).slow(ln*2);
+const chrds = "Bb@4 Gm@2 Eb@3 F C@2 Dm Bb@2 C F@4 C Bb@4 Gm Eb Ab Db Gb Cb@2 Bb Eb@2 F Ab@6 Bb@2 F@4".slow(ln);
+const meldy = "[f5@4 g5@2 f5@3 d5 bb4@2 c5 d5@2 eb5 f5@4 d5 c5@4 bb4 g5 c5 f5 ab4 eb5 [db5@3 f5] gb5 eb5@2 f5 bb4 ab5@3 g5 c6@4 bb5@3]".slow(ln);
+stack(     
+  meldy.note().s('gm_piccolo').velocity(.9).gain(add(cresc,0.1)).color("yellow"), 
+  
+  chord(chrds).anchor("D4".transpose(run(12).slow(ln))).voicing().s('gm_choir_aahs').velocity(.8).pan(0.62).gain(add(cresc,tri.range(0,0.1).slow(ln))),
+  chord(chrds).anchor("D5".transpose(run(12).slow(ln))).voicing().s('gm_string_ensemble_2').pan(0.38).gain(add(cresc,tri.range(0,0.1).slow(ln))),
+  
+  n("[0 2 1 3 2 4 3 2 1 3 2 1 0 2]*1.6").chord(chrds).anchor("D6").voicing().s('gm_oboe').room(0.5).gain(0.2),
+  chrds.rootNotes("[2 1]!2").struct("x*8").clip(0.9).note().s('gm_electric_bass_finger').lpf(300).gain(0.5),
+
+  s("[bd ~ bd bd]*2").bank("AkaiLinn").lpf(300).gain(0.15),
+  s("<~ sd>*4").bank("AkaiLinn").hpf(250).lpf(3500).gain(0.3),
+  s("hh*8").hpf(8000).gain(0.08) 
+).cpm(84/4).room(0.75) //.pianoroll()

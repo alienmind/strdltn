@@ -1,0 +1,36 @@
+// @title Kites Over the Allotment (coda)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "A Balloon For Bertie's Party (coda)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/balloon4berties.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm*3/4), const anchor lookup object keyed by chord name used as chrd.pickRestart(anch) for .anchor(), section strings "<0@4 0@31 ...>".pickRestart([...]) for chords and melody, three anonymous $: parts, .mask("<~@8 x@31 [~ ~ x] ...>") to cut phrases, [a _ b] triplet notes, lyrics as label() words in pickRestart strings shown by .pianoroll({ labels: true, ... }), all(x=>x.roomsize())
+// @credits eefano
+
+setcpm(96*3/4)
+const anch = { A:"C#3", Am:"C3", F:"C3", D:"A2", 'E':"B2",'C#m':"C#3", C:"C3", 'Bm':"B2", G:"B2"}
+const chrd = "<0@4 0@4 0@24 0@24 0@12 1@4 ~@6>".pickRestart([
+  "<A Am A Am A F D E D E D E C#m E D E D A C Bm G E C#m E D E C#m E D E D >","<E D>"])
+
+$: n("0,[~ 1,2] ~").chord(chrd).anchor(chrd.pickRestart(anch))
+  .mode('above').voicing().s("gm_vibraphone").gain(.25).room(.6)
+
+$: note("<~@8 0@24 0@24 0@12 ~@10>".pickRestart([
+        `<a3 e4 a3 e4 [c#4 _ e4] [f#4 _ e4] [a3 _ c#4] [e3 _ g#3] [b3 _ g#3]
+         [e3 _ b3] [a3 _ f#3] [g#3 _ b3] [c#4 _ a3] [g#3 _ e3] a3@2 ~
+         [a2 _ e3] [c3 _ e3] [d3 _ b2] [d3 ~ d3] [e3 _ g#3] [b3 _ c#4]
+         [e3 _ g#3] [a3 _ f#3] [g#3 _ b3] [b3 _ e3] [e3 _ g#3] a3@2 ~ >`]))
+  .mask("<~@8 x@24 x@6 ~@2 [~ ~ x] x@4 x@10 x@12 ~@10>")
+  .s("saw").clip(.6).att(.02).rel(.25).vib(4).vmod(.1).hpf(450).lpf(1500).room(.2).gain(.33)
+
+$: label("<~@8 0@13 1@11 2@13 1@11 3@12 ~@10>".pickRestart([
+`<string and [pa per] [fly _ ing] [high _ a] [bove _ the] [beans _ and]
+[sheds _ we] [run _ un] [til _ the] [wind _ gives] out@2 ~>`,
+`<[tails go] [round _ and] [round _ and] [down _ to] [where _ the] [rain _ was] out@2 ~>`,
+`<hold the line [hold _ it] [tight _ now] [dont _ let] [go _ yet] ~ ~
+[~ ~ hold] [it _ till] [sun _ goes] down@2 ~>`,
+`<put them [in the] [shed _ a] [gain _ and] [wait _ for] [sun _ day] [next _ year] home@2 ~>`,`~`
+])).s('hh').note(30).end(0)
+.pianoroll({ labels: true, fold: false, minMidi: 30, maxMidi: 35, cycles: 4 })
+
+all(x=>x.roomsize(2))

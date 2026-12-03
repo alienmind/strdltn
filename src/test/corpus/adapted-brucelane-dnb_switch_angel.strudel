@@ -1,0 +1,28 @@
+// @title Rolling Grid DnB
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "dnb_switch_angel.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/dnb_switch_angel.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: register()ed rlpf helper, setcpm(x/4), unused const slider(), three named parts ($drums:, $bass:, $riser:), stack() with beat("0,7?,10",16) step lists and "?" inside, duck("3"), "hh:4!8" colon and !, commented-out .rib(), .orbit() per part, ._scope(), "<..>/2".sub(12) slow note line, rlpf(slider()) with lpenv, fm(time).fmh(time) riser
+// @credits brucelane
+
+// rolling grid
+register('rlpf', (x,pat) => {return pat.lpf(pure(x).mul(12).pow(4))})
+setcpm(172/4)
+const lpf = slider(600,400,4000)
+
+$drums: stack(
+  s("bd:1").beat("0,6,9?",16).duck("3"),
+  s("sd:2").beat("4,12,15?",16),
+  s("hh:3!8")
+
+  )
+  //.rib(2,1/4)
+  .orbit(2)._scope()
+
+$bass: s("supersaw!8")
+.note("<f g# [c# d#] c>/2".sub(12)).orbit(3)
+.rlpf(slider(0.6)).lpenv("3")
+
+$riser: s("pulse!8").dec(.15).fm(time).fmh(time).orbit(5)

@@ -1,0 +1,28 @@
+// @title Sick Day Roll Call
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "ferris-bueller-cough-barf" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/ferris-bueller-cough-barf.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), samples('github:...') without await, one named $samples1: part, pitched vocal samples via note() over a multi-line backtick "<[...] ...>" with ~ rests, a parallel backtick .s("<[name:N] ...>") choosing the sample index per bar (dirt-samples rave pack instead of the original's own pack)
+// @credits pandamusrex
+
+// Anyone? Anyone at all?
+
+setcpm(180/4)
+
+samples('github:tidalcycles/dirt-samples')
+
+$samples1: note(`<
+  [e2 ~ g2]
+  [a2 a2 ~]
+  [g2 ~ e2]
+  [d2 ~ ~]
+  >`)
+  .s(`<
+    [rave:2]
+    [rave:2]
+    [rave:5]
+    [rave:5]
+  >`)
+  .gain(0.7)

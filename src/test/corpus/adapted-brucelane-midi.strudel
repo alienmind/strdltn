@@ -1,0 +1,45 @@
+// @title Knob Break
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "midi.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/midi.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), samples('github:...') packs, let cc = await midin(port) with commented alternatives, a top-level note("{...}%8".add("{...}%8")) expression with lpf(cc(n).range()), three anonymous $: parts, s("breaks:5/2").fit().scrub(irand().div().seg().rib()), n(irand().rib()), almostNever(ply("2 | 4")), commented-out part, swpad scrub with phaser, "<..@2>/2" with struct("1@5 1@3"), all(x => x.lpf(slider().pow(2)))
+// @credits brucelane
+
+// midi knobs + breaks
+setcpm(172/4)
+samples('github:switchangel/breaks')
+samples('github:switchangel/pad')
+samples('github:tidalcycles/uzu-drumkit')
+
+// let cc = await midin('Some MIDI device') midichan(number)
+let cc = await midin('LoopBe Internal MIDI') //.midichan(1)
+//note("d f a c").lpf(cc(41).range(200, 2000)).sound("sawtooth")
+note("{d d f d c4}%8".add("{0 12 5 0}%8")).lpf(cc(41).range(200, 1500))
+  .lpq(cc(41).range(2, 8))
+.s("supersaw").dist("3:.3")
+
+
+$: s("breaks:3/2").fit()
+  .scrub(irand(8).div(8).seg(8)
+  .rib("<30>",2)
+  )
+  .n(irand(3).rib(11,1))
+  .almostNever(ply("2 | 3"))
+  .orbit(2)
+  // .dist("3:.4")
+
+// $: s("white!16")
+//   .decay(cc(41))
+//   .gain(.3)
+//   ._punchcard()
+
+$: s("swpad").scrub("0 .15 .5 .35").n(2).gain(.7).phaser(.3).hpf(4)
+
+$: note("<d2 bb1@2 c2>/2")
+  .struct("1@3 1@5")
+  .lpenv(2)
+.lpa(1).s("supersaw").lpf(120).dist("3:.4")
+
+all(x => x.lpf(slider(12,10,100).pow(2)))

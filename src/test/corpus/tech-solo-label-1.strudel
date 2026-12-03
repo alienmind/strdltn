@@ -1,0 +1,29 @@
+// @title Bass Under Glass
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, solo label S$bass: among them (only the soloed part plays), signal on the filter, chords with .struct, setcpm
+
+// House in E minor at 118 bpm. The bass is soloed while it is being worked on: take the S away
+// to hear the band again
+setcpm(118/4)
+
+// Kick
+$kick: s("bd*4").bank("RolandTR909")
+
+// Hats: off-beats over quiet sixteenths
+$hats: s("[~ hh]*4, hh*16").bank("RolandTR909").gain(.35)
+
+// Clap
+$clap: s("~ cp ~ cp").bank("RolandTR909").room(.2)
+
+// Bass: octave jumps, the filter opens and closes every 4 bars
+S$bass: note("<[e1 e2]*4 [c1 c2]*4 [g1 g2]*4 [d1 d2]*4>").s("sawtooth")
+  .lpf(sine.range(400, 1600).slow(4)).lpq(6).decay(.15).sustain(0).gain(.7)
+
+// Chords on the off-beats
+$chords: note("<[e3,g3,b3] [c3,e3,g3] [g3,b3,d4] [d3,f#3,a3]>").struct("~ x ~ x")
+  .s("gm_epiano1").room(.3).gain(.5)
+
+// Lead
+$lead: n("<0 2 4 [5 4]>*2").scale("e4:minor").s("triangle").delay(.25).gain(.4)

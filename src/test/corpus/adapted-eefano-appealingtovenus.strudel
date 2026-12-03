@@ -1,0 +1,44 @@
+// @title Call to the Harbour
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Appealing to Venus" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/appealingtovenus.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, setDefaultVoicings('legacy'), const chords template string with @ weights and [x ~] splits, one top-level stack of five voices with .cpm() and .room() after it, two long multi-line backtick note strings with @ durations and *3 speed, second voice that rests ~@150 then harmonizes, chords.rootNotes(2) bassoon bass, chord(chords).anchor().voicing().struct("x").piano() (early-Strudel .piano(), missing in 1.2.6 so this song is expected to fail), drawbar organ pad
+// @credits eefano
+
+setDefaultVoicings('legacy')
+const chords = `<Dm@2 Bb@2 Eb@2 Dm G C D@2 G C D@2 G C F Em [Dm Em] [F ~] F Em [Dm Em] [F ~]
+                D@2 Bb F Bb B F# C# Eb Dm [Cm Dm] [Eb ~] Eb Dm [Cm Dm] [Eb ~]>/2`
+stack(
+  // melody
+  `<
+     ~@2 a4 f5@2 e5 d5@3 f5@2 a4@3 d5@8 ~@2
+   ~@2 bb4 d5@2 g5 f5@3 eb5@2 d5@3
+   g5@3 f5@3 e5@3 d5@3 b5@3 a5@6 g5 f#5@4
+   ~ f#5 g5@2 b5@3 a5@3 g5@3 e5@6 d5 c#5@4
+   ~ d5 e5@2 f#5@3 g5@3 a5@3
+   b5@7 a5@6 g5@3 f#5@3 a5@6
+   ~@24
+
+    f#5@2 g5@3 a5@3 b5@3 a5@3 g5@3 f#5@3 d6@3
+    c#6@3 b5@3 a#5@3 f#5@3 [e5 f#5 e5@3]@3 c#5@3 g#5@3 a#5@3
+    a#5@7 f5@6 eb5@3 f5@3 g5@6
+    ~@24
+   >*3`.note().clip(0.95).s('gm_oboe').gain(0.5)
+  ,
+  // second voice
+  `<
+    ~@150
+
+    d5@2 e5@3 f#5@3 g5@3 f#5@3 e5@3 d5@3 b5@3
+    a5@3 g#5@3 f#5@3 c#5@3 [c#5 d#5 c#5@3]@3 a#4@3 f5@3 f#5@3
+    f5@7 c#5@6 c5@3 c#5@3 eb5@6
+    ~@24
+   >*3`.note().clip(0.95).s('gm_oboe').gain(0.5)
+  ,
+  chords.rootNotes(2).note().s('gm_bassoon').lpf(400).gain(0.5),
+  chord(chords).anchor("D5").voicing().struct("x").piano().gain(0.4),
+  chord(chords).anchor("F5").voicing().s('gm_drawbar_organ').gain(0.15),
+
+).cpm(112).room(0.5)//.pianoroll()

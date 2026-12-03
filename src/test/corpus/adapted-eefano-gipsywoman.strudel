@@ -1,0 +1,45 @@
+// @title Wanderer of the Ring Road (wip)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Gipsy Woman" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/gipsywoman.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), register()ed split helper for "note:patt:penv" tuples, four anonymous $: parts, five-note degree stacks with b accidentals and struct("<x x*4@3>"), .layer() of organ and piano each with its own long .mask("<...>/32") form, const vox section string driving vox.pickRestart([...]) and vox.pick([gains]), sax vocal line with pitch bends, house drums as section .pickRestart of word stacks with "-" rests then .pickOut({bd:..., hh:..., h2:...}), bank("tr909"), all(x=>x.roomsize().room())
+// @credits eefano
+setcpm(124)
+const split = register('split', (deflt, callback, pat) =>
+  callback(deflt.map((d,i)=>pat.withValue((v)=>Array.isArray(v)?(i<v.length?v[i]:d):(i==0?v:d)))));
+
+$: n(`<[[-2,2,4,6,7]@2 [-3,2,4,5,7]@3]
+      <[[-1,3,5,6,8]@2 [0,2,4,6b,7]@3] [[2,6,8,11b,12]@2 [1,5,7,9,11]@3]>
+       [0,2,4,6,[7@3 6@2]]!2 >/4`)
+  .struct("<x*4@3 x>").scale("g4:minor").clip(.85).hpf(200).lpf(2200).layer(
+    x=>x.s("gm_percussive_organ:1").mask("<x@6 ~ ~ ~ x x x [~ [x ~]]>/32").gain(.6),
+    x=>x.transpose(-12).s("gm_piano:2").mask("<~@6 x@5 ~ ~ [[~ x] x]>/32").rel(.15).gain(.8))
+
+$: n(`<[2 6 4 [7 4]] <[5 2 6 [5 2]] [6 4b 7 [4 7]]> [2 6 2 [7 4]] [2 6 2 [5 3]]>/4`)
+  .scale("g1:minor").s("gm_acoustic_bass").lpf(320).clip(.7).rel(.2).gain(.8).mask("<~@2 x@6 ~ x@3 [x ~] x [~ x]>/32")
+
+const vox = "<~ [0@30 1@25 2@40 ~]@3 [3@30 1@25 2@40 ~]@3 ~ [1@20 2@44 ~]@2 [~@60 2@35 ~]@3 ~>/32"
+$: vox.pickRestart([
+  `<~ 7 7 8 7 6:.1:-1 7 ~ 7 8 ~ 6 7 6 4 _ 5 _ 4 ~@3 7:.1 8:.1 6 _ 4 ~@5
+    ~ 6 7 7 8 7 6 7 6:.1:-1 _ ~ 4 5 _ 7 _ 6 _ 4 ~@2 [~ 6] 7*2 _ 6 _ 4 ~@5>*2`,
+  `<~ 7 8 ~ 7 7 6 8:.1 7 _ _ ~ 4 ~ 5 _ 6:.1 _ 4 ~@3 7:.1 _ 6 _ 5 ~@5
+    ~ ~ 8 7:.1:-1 8 7 ~ ~ 8 7 6:.1:-1 7 6:.1:-1 _  >*2`,
+  `<2 2 4:.05 _ 2:.3 _ -1:.05 _ >*2`,
+  `<~ ~ 9 8 9 7 8 7 8:.1 7 ~ ~ 8:.1 7 ~ 6 7:.2 6:.2:-1 _ _ _ _ ~@10
+    ~ 8 7 7 8 7 8 ~ 8 7:.1:-1 _ 7 8:.1 ~ 8 6 7:.1 6 _ _ ~ ~ 8 7 8:.1 6 _ _ ~@2>*2`,
+  ]).split([0,0,1],(x)=>note(x[0]).patt(x[1]).penv(x[2])).att(.04).scale("g3:minor").rel(.05)
+  .s("gm_alto_sax").gain(vox.pick(["1.3","1.3","1.6","1.3"])).delay(.25).dt(1).dfb(.00001)
+
+$: "<~ ~ [~@3 0] 0 [0,1] [[0,1]@3 2] [2 [0,1]@3] [0,1] [[0,1]@11 ~@21] [0,1]@2 [[0,1]@3 0] [0,1] [2 [0,1]]>/32"
+  .pickRestart([
+  "bd,<~ oh>*2,<~ [hh - hh -] [- - hh -] hh>,<~ cp>","<[h2 h3 h2 h3],<~ [~@3 ht] ~ ~>>",
+  "<~ [h2 - h3 h2] [h2 - - h3] h2>"
+    ]).pickOut({
+    bd:s("bd").velocity(1), cp:s("cp").velocity(1), ht:s("ht:1").speed(2).velocity(.6),
+    hh:s("hh").velocity(.5), oh:s("oh").velocity(.3),
+    h2:s("hh:2").velocity(.25), h3:s("hh:2").velocity(.15)
+    }).bank("tr909").gain(.65)
+
+all(x=>x.roomsize(1).room(.5))

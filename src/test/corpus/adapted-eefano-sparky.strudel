@@ -1,0 +1,25 @@
+// @title Little Ember
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "sparky" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/sparky.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .cpm(), await samples({...}, 'github:tidalcycles/Dirt-Samples/master/') for one guitar sample, instrument arrow functions (melodia, guitar, accordi, basso, ritmo) applied with .apply(), scale string with [ ] pairs inside < > shared by every line, chord degrees [0,2,4] with .struct("[x ~]*4"), AlesisHR16 bank, color(2)
+// @credits eefano
+
+await samples({'gtr': 'gtr/0001_cleanC.wav'}, 'github:tidalcycles/Dirt-Samples/master/');
+
+const melodia   = x => x.note().s("ocarina").gain(0.6).clip(1).release(0.1).color(2)
+const guitar    = x => x.note().s("gtr").room(1).gain(0.2).clip(1).release(0.3)
+const accordi   = x => x.note().s("recorder_bass_sus").gain(1.5).clip(1).release(0.5)
+const basso     = x => x.note().s("gm_electric_bass_pick").gain(0.8).clip(1).sustain(0.8)
+const ritmo     = x => x.bank("AlesisHR16").clip(1).gain(0.08)
+
+const scala = "<a3:major [d4:major g3:major] [e4:minor c4:major] [f4:major d4:minor] [b3:minor e4:major]>"
+  stack(
+ "<[0,2,4]*2>".struct("[~ x]*4").scale(scala).apply(accordi),
+ "<[0 4 2 4]*2 >".scale(scala).transpose(-12).apply(guitar),
+ "<[2 4 3 1]>".scale(scala).apply(melodia),
+ "0".struct("[x x ~ x]*2").scale(scala).transpose(-24).apply(basso),
+s("[bd,hh*2] [sd,hh*2]").apply(ritmo),
+).cpm(112/4)

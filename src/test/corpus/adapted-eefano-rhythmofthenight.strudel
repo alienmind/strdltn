@@ -1,0 +1,47 @@
+// @title Pulse After Dark
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "The Rhythm Of The Night" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/rhythmofthenight.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .cpm(), setDefaultVoicings('legacy'), register()ed as helper, const crdpart = "<~ 0@10 1@24 0@19>".pickRestart([...]) chord sections with .slow(), section strings with pickRestart([...]) per part, n:penv values via .as("n:penv") with patt, scale("x:minor") degrees, n().chord(crdpart).anchor(crdpart.rootNotes(2)).voicing() bass, delay with dfb and dt(60/128), stacked drum indexes "<[2,3] ~@10 0@6 [0,1]@2 ...>" picking RolandTR909 lines, snare roll with gain from run(32), color()
+// @credits eefano
+
+// "Pulse After Dark" - sketch
+setDefaultVoicings('legacy')
+const as = register('as', (mapping, pat) => { mapping = Array.isArray(mapping) ? mapping : [mapping];
+  return pat.fmap((v) => { v = Array.isArray(v) ? v : [v, 0];
+    return Object.fromEntries(mapping.map((prop, i) => [prop, v[i]])); }); });
+
+const crdpart = "<~ 0@8 1@16 0@16>".pickRestart(
+["Em C G D@2".slow(5)
+,"C@3 D@3 Bm@2".slow(8)
+]);
+stack 
+("<0 1@4 0 1@4 ~@6 2 3@5 2 3@5 0 1@4 0 1@4>".pickRestart(
+  ["~ [2@3 ~]!3 4:3 5 4 2"
+  ,"4:-2 2:-1 ~@4 5:2 4:-1 2 1:2 ~@4 [2:1 4]@3 ~@6 5 7:4 6 [5@2 ~] [4:-1 2@3]@2 0 ~@2".slow(4)
+  ,"~@6 [4 ~]!2"
+  ,"4 5@0.5 [4 ~] [2 ~]!2 [1 ~] 2:2@1.5 ~@7 7@2 6:2 [4 ~ ]!2 5 4@2 2 1 0:-2 ~@7 [2 4]@3 5@2 4 7:3 6:-3 ~ 4 2 1 2 ~ 0 0:2@2 ~@7".slow(7)
+]).as("n:penv").scale("e4:minor").patt("0.07").s("gm_lead_1_square").room(0.4).delay(0.3).dfb(0.35).dt(60/128).gain(0.85)
+
+,crdpart.chord().anchor("G4").voicing().s("gm_synth_strings_1").color("blue").gain(0.4)
+
+,"<~@9 1@15 ~ 0@15>".pickRestart(
+  ["0 ~ 0 ~@2 0 ~@2 0 ~ 0 ~@3 0 ~"
+  ,"[0 ~ 0 0 ~@2 0 ~]!2"
+]).n().chord(crdpart).anchor(crdpart.rootNotes(2)).voicing().s("gm_synth_bass_1").lpf(1400).room(0.5).color("green").gain(0.9)
+
+,"<~@9 1@6 ~@10 0@15>".pickRestart(
+  ["<4 2 3 0!2> ~ 7 ~ 9 ~ ~ 11 ~ 9 ~ 7 ~ 8 6 ~"
+  ,"<2!3 4!3 3!2> ~ 7 ~ 8 ~ ~ 9 ~ 11 ~ 9 ~ 7 4 ~"
+]).scale("e3:minor").note().s("gm_lead_2_sawtooth").room(0.3).delay(0.3).dfb(0.5).dt(60/128*2).color("red").gain(0.6)
+
+,"<[2,3] ~@8 0@6 [0,1]@2 [0,2] 0@5 [0,1]@2 [0,2] 0@4 [2,3] 0@6 [0,1]@2 [0,2] 0@6>".pickRestart(
+ [stack(s("bd*4").gain(0.8),s("[~ oh]*4").gain(0.14),s("hh*8").gain(0.1),s("[~ cp ~ ~]*2").gain(0.4))
+ ,s("[sd ~ sd sd]!4 [sd*8]!4").slow(2).gain(run(32).slow(2).mul(1/31).add(0.1).mul(0.4))
+ ,s("cr").gain(0.2)
+ ,s("bd").gain(0.8)
+ ]).bank("RolandTR909").room(0.2).color("yellow").velocity(1)
+ 
+).cpm(126/4)

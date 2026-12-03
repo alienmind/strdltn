@@ -1,0 +1,42 @@
+// @title Lamplight Procedure
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "MindnightMethod" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/MindnightMethod.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, setcpm(x/16), register()ed acidenv, riff string with !N, *4/3 and [a,b]@4 chords, "<...>" additions added through toggle(["0",adds]), anonymous $: stack() of tuba, rolands50 cymbals with when("...", x=>x.bpf("a:q|b:q|c:q")), decayed hats, .swing(32), second anonymous $: silent color('red') clock
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+setcpm(88/16)
+register('acidenv', (x, pat) => pat.lpf(110)
+        .lpenv(x * 8).lps(.25).lpd(.1)
+)
+const riffA = "[[0 -] 2]!4 [4 -@2]!3*4/3 [3 -] [[2 0] -]!4 [0,7]@4"
+const adds = "<0 3 5 [0 [2 4]]>"
+$:stack(
+n(riffA.add(toggle(["0",adds],'y')))
+  .scale("d1:minor")
+  .sound("gm_tuba")
+  .diode(0.8)
+  .room(0.35)
+  .acidenv(slider(0.25))
+  .gain(mute(slider(0.65),'l'))
+,
+sound("[- oh] -@2 [cr - oh -]")
+  .bank("rolands50")
+  .gain(mute(slider(0.26,0,1),'#'))
+  .when("[0 1 0@2] 0@3", x=>x.bpf("6000:2|3000:3|10000:1")),
+sound("- hh:2*2!3").decay(0.08)
+).swing(32)
+
+$:riffA.add(adds).gain(0).color('red')

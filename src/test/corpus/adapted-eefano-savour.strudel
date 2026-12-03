@@ -1,0 +1,46 @@
+// @title Taste Twice
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Savour" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/savour.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels reed:, bass:, guit:, melo:, piano: plus one anonymous $: part, setcpm, const song = "<0@24 ...>" section string shared by every part with pickRestart([...]), chords constant from the same song string, chord().mode('above').layer(x=>x.anchor().voicing()..., x=>...), anchor and gain picked per section, n().chord().mode("root").voicing().transpose("<0@61 [0,12] ...>") stacked octaves, note:penv values via .as("note:penv"), adsr([..]), vib/vibmod, ~@10000 tail rests, all(x=>x.roomsize()) with a commented-out ribbon
+// @credits eefano
+
+// "Taste Twice" (sketch)
+setcpm(124 / 2)
+
+const song = "<0@24 0@24 1@20 2@24>"
+const ch0rds = song.pickRestart([
+  "<Am E F C Am D Am [F C] Am D Am E>/2",
+  "<C@2 G@2 D A F# C# Eb Bb F# C# Eb C#@4 C#@3 Dm>",
+  "<A G A G A G F [C Eb] Ab C Am D>/2"
+]);
+
+reed: chord(ch0rds).mode('above')
+  .layer(x => x.anchor('d3').voicing().s("gm_bandoneon").hpf(200).lpf(4000).gain(.25).room(.25),
+    x => x.anchor(song.pickRestart(["e4", "g4", "d4"])).voicing().struct("x").clip(.8)
+      .s("gm_cello").att(.15).gain(song.pickRestart([".18",".22",".16"])).rel(.3).hpf(200).room(1.6))
+
+bass: n(song.pickRestart(["[0@3 0 0 0]/2", "0", "[0@4 0 0]/2"])).chord(ch0rds).anchor("e1")
+  .clip(.9).mode("root").voicing().transpose("<0@60 [0,12] [-2,10] [-4,8] [-5,7] [0,12] [-2,10] [-4,8] 0@24>")
+  .s("gm_electric_bass_finger:2").lpf(260).gain(.6)
+
+guit: n(song.pickRestart(["[0 ~ 2 1 2 ~]/2", "1*2", "[~ 0 _ ~ 2 _]"]))
+  .chord(ch0rds).mode('root').anchor('c3').voicing().s("gm_electric_guitar_clean:2").release(.5).hpf(400).gain(.5)
+
+melo: song.pickRestart([
+  `<e4 [[e4@2 g4] a4] b4 [[b4@2 a4] g4] e4 [[e4@2 d4] c4] d4 [[d4@2 e4] f#4]
+    e4 [[e4@2 c4] b3] a3 [a3@2 e4] e4 [e4@2 g4] a4 f#4 e4@2 a3@2 ~@10000  >`,
+  "<[g4*4]@4 [a4:-2@2 g4] [g4@2 e4] [d4@2 g4] [b4@2 a4] [g4@2 g4] [d4@2 ~] [a4@2 b4] [g4@2 e4] [d4@2 d4] g4:-2@2 ~@1000>",
+  "< ~@8 [a4 b4 c#5]@2 [c#5 d5 e5]@2 a4 f5 e5 d5 c5 _ e5:3 _ ~@1000 >"
+]).as("note:penv").layer(x => x.s("saw").clip(.85).adsr([0.05, .1, .7, .05]).gain(.55),
+  x => x.transpose(12).s("saw").gain(.2).att(.4).rel(.4)).vib(8).vibmod(.05).hpf(400).lpf(5000).room(.4)
+
+piano: note("<[e6 c6 a5] ~@86 e6 c6 a5 _>").gain("<0@87 .7@4>").clip(.2).rel(.7).s("gm_vibraphone:3").room(.3)
+
+$: s("rd*4").gain(.22).speed(1.02).hpf(9000).room(.1)
+
+all(x => x.roomsize(6)
+//   .ribbon(86,10)
+)

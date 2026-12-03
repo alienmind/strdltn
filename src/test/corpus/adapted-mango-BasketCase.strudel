@@ -1,0 +1,42 @@
+// @title Laundry Day Riot
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "BasketCase" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/BasketCase.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle over ref()) instead of fetch+eval, setcpm(20), parts as chord("<...>") with @ inside < > and [ ], chord(cat(...)) with nested [ ]@n, arrange([2,partC],[8,partA],[7,partB]), one anonymous $: part with a commented alternative, n().set(toggle([form,...])).voicing().trans(-24), gm bass, ._punchcard()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+
+setcpm(22)
+const partA = chord("<[A@9 E@7] [F#m@9 D@7] [D@7 A@9] E>")
+const partB = chord(cat(
+                        "D@9 E@7", "A", "D@9 E@7", "F#m",
+                        "D@9 E@7", "[A@3 C#m@4]@7 Bm@9",
+                        "D@9 E@7",
+  ))
+const partC = chord("[A@4 E@3]@9 [D@5 E@4]@7")
+
+const form = arrange(
+  [2, partC],
+  [8, partA],
+  [7, partB],
+)
+
+$:
+//n("0 0@0.5 0@1.5 0 0")
+n("0@1.5 0*2 0 0@0.5 0!2 [0 0] 0")
+  .set(toggle([form,partA,partB],'<')).voicing()
+  .trans(-24)
+  .s('gm_electric_bass_finger')
+._punchcard()
+
+//$: s("hh:1*8")

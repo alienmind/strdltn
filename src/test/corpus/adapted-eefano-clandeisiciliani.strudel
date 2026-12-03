@@ -1,0 +1,47 @@
+// @title The Palermo Ledger (wip)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "The Sicilian Clan" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/clandeisiciliani.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), samples({...}) one jew harp sample from a URL, custom voicing dictionary object passed to .dict(dic), "Chord:Anchor" tuples in one section string split with withValue(v=>v[0]) and withValue(v=>v[1]), *8/6 speed inside < >, eight anonymous $: parts with .color() per part, chr.rootNotes(2) as anchor, patterned transpose("<~@16 -12@24 [-12,0]@24>") octave doubling, rim and ride lines on bank("AlesisHR16") and bank("AkaiLinn"), all(x=>x.room()) with a commented ribbon
+// @credits eefano
+setcpm(112/4)
+samples({'jewharp': {'d2': 'https://cdn.freesound.org/previews/518/518645_8956746-lq.mp3'}})
+const dic = {
+    '': ['0 4 7', '4 7 12', '7 12 16'], // major chords (no symbol)
+    m: ['0 3 7', '3 7 12', '7 12 15'], // minor chords via 'm'
+    dim: ['0 3 6', '3 6 12', '6 12 15'], // diminished
+    7: ['4 7 10'], // upper 7th
+  };
+const har = "<1@2 0@12 1@20 1@20>".pickRestart([
+"<Dm:A4@3 A:A4 Adim:A4@2 G:G4@3 Gdim:G4 A7:G4@2 Dm:F4@3 [E:E4@2 Eb:Eb4]@3 D:D4@2 Dm:D4@2 A:C#4@2 Dm:D4@4>*2",
+"<Dm:A4 Bb:Bb4 Gm:G4 A7:A3 Dm:D4 Edim:E4 A:A4 A7:G4 Dm:F4 Gdim:G4 [E:E4 Eb:Eb4] Dm:D4>/2"
+])
+const chr = har.withValue(v=>v[0])
+const anc = har.withValue(v=>v[1])
+
+$: n("<~@2 0@10 1@2 2@20 3@2 2@20 3@2>".pickRestart([
+  "<[0 ~ 1 2 1@2]!10 [0 ~ 2 1 2@2] [1 ~ 2 0 1@2]>*8/6","<1 ~>","[[0 ~ 1 2 1@2]!2@2 ~]/2","[0 ~ 1 2 1@2 0 ~ 2 1 0@4 ~@2]/2"
+  ])).chord(chr).dict(dic).anchor(anc).voicing().s("gm_electric_guitar_jazz").gain(0.8).color('red')
+
+$: n("0@2 ~ 1 2@2 ~ 1")
+  .chord(chr).dict(dic).anchor(chr.rootNotes(2)).voicing().s("gm_electric_bass_finger").lpf(200).gain(1).color('blue')
+
+$: "<~@2 0@12 ~@20 ~@20>".pickRestart(["<D5@2 F5 E5 D5@2 C#5@3 D5 F5 A5 G5@2 F5@2 E5 D5@2 C#5@2 E5 D5 C#5 D5@2 ~@2>*2"])
+  .note().s("gm_oboe").gain(0.4).color('green')
+
+$: chord(chr).dict(dic).anchor("C5").voicing().struct("x*4").s("gm_synth_strings_2").gain(0.25).color('yellow')
+
+$: "<~@2 ~@12 0@20 0@20>".pickRestart([
+  `<A5@6 G5 F5 G5 A5@7 D5@5 F5 A5 G5 E5 F5@5 G5 A5 Bb5@6 A5 _ G5 F5@4 E5 G5 F5 E5@4 D5 _ C#5 _ E5 D5@5
+    F5 E5 D5@6 C#5 D5 E5 F5@4 G5 A5 G5 F5@4 E5 _ D5 C#5 E5 D5@4 ~@4>*4`
+  ]).note().s("gm_string_ensemble_1").transpose("<~@14 -12@20 [-12,0]@20>").att(.15).rel(.2).hpf(200).gain(.7).color('cyan')
+
+$: s("[rim ~ ~ rim]*2").bank("AlesisHR16").gain(0.35)
+$: s("rd*8").note(42).bank("AkaiLinn").gain(0.08)
+$: s("<~@2 ~@10 [jewharp ~ jewharp jewharp]@2 ~@3 jewharp ~@15 jewharp ~@3 jewharp ~@15 jewharp>").begin(.1).gain(.5)
+
+all(x=>x.room(0.8)
+ //.ribbon(12+15,20)
+)

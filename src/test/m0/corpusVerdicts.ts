@@ -14,7 +14,7 @@ export interface LaneRecord {
 
 export interface SongRecord {
 	slug: string;
-	group: 'corpus' | 'control';
+	group: 'corpus' | 'control' | 'proposal';
 	evaluated: boolean;
 	error?: string;
 	problems: string[];

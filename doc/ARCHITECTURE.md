@@ -1327,6 +1327,19 @@ pages through DevTools). A second run on a machine busy with three other test wi
 in `doc/PERFORMANCE.md`). What a mirror cannot draw from its own pattern: `.scope()` reads the audio of the page, and a
 mirror has none, so its scopes stay flat (expected from the code, not looked at).
 
+### supradough (read, not run)
+
+For the 0.9.0 spike, from the code of `supradough` 1.2.4 and `@strudel/webaudio` 1.3.0 only; nothing was played or
+measured. upstream wires it per pattern: `.supradough()` sends each note's value to one AudioWorklet (`dough-processor`),
+which renders every voice and one shared delay in JavaScript and clamps the sum. What `demo.strudel` uses and it does
+not have: `room` (4 parts; no reverb at all), `duck` (1; no compressor), `orbit` (6; read and ignored, so no bus per
+orbit, and the delay time and feedback are taken from whichever voice sounded last); soundfonts (`gm_*`). Samples are
+fetched and decoded on the first hit of each one and posted to the worklet, so that first note is silent. Our meters
+(`chainMeters` taps each orbit of superdough) and the inline scopes (analysers) have nothing to tap: the worklet has one
+output. The firmware host (`vibefm1`, `fm1`) is a worklet of its own and is not touched. So it cannot play the demo as
+it sounds today; a spike should start with a song of synths and samples without room, duck and soundfonts, and measure
+the page's audio thread against superdough.
+
 ### Where the engine lives
 
 The stage in strdltn::Visuals (a webview view in the panel), not the Browser view and not a hidden page of its own. E1 and
@@ -1354,6 +1367,10 @@ Behind `strdltn.experimental.sharedEngine` (off by default). With it on:
 - `SongSessions.ready` and `readyAndPlaying` take an engine before a mirror, so a launch, a seek or a clip query goes to
   the page that plays.
 
+The stage pauses its visuals while a mirror of its song exists (`engineDraws {on}` host -> engine, the same gate as code
+covered by the Arrangement), so the song is drawn once. Cost, measured with the wave set (`doc/PERFORMANCE.md`, "Shared
+engine"): 12 to 53 points of a core more than the setting off and about 250 MB more, no fewer dropped slots.
+
 Messages: `engineClock {clock}` and `engineTransport {started}` host -> mirror (`src/shared/engineEvents.ts`, read as
 `unknown` and checked); `enginePlay` and `engineStop` mirror -> host. Measured with demo.strudel (one window): one click
 on the stage's overlay at the first play, none after a switch to the text editor and back; the engine's cycle moved 3.0
@@ -1370,7 +1387,7 @@ before its page loads does not load it (seen three times on a loaded machine, th
 Not done in the experiment: previews of the Browser and the Gallery still play in the page in front,
 which for a mirror means a click overlay there; the Faders, Devices and Rack of a song shown in the Strudel editor follow
 the stage only where they already looked a song up through `SongSessions.ready`; record and render ask the mirror;
-`.scope()` in the Strudel editor stays flat; the stage draws its visuals as well when the panel shows it.
+`.scope()` in the Strudel editor stays flat.
 
 ## The stage
 

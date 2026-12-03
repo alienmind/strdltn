@@ -18,6 +18,7 @@ import { RackStack } from './stack.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { createKnob, type Knob } from '../ui/knob.ts';
 import { showMenu } from '../ui/menu.ts';
+import { Sight } from '../ui/sight.ts';
 import '../ui/callout.ts';
 
 const vscode = vscodeApi<FromDevices>();
@@ -85,6 +86,11 @@ const rack = new RackStack(post, () => refresh(), {
 });
 row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
+/**
+ * The firmware screens in the view's sight. A panel in a Rack low in the column is out of sight in a short panel, and
+ * each of its frames (480 x 320 RGB565, about 300 KB) costs the engine, the host, the workbench and this page.
+ */
+const screens = new Sight(() => refresh());
 /** Firmware parts with no copy running: a box each where the panel would be. */
 const idle = new IdleBoxes();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
@@ -165,12 +171,15 @@ document.addEventListener('visibilitychange', () => {
 	rack.visibility();
 });
 
-/** A panel's screen draws while it can be seen: open (not its knobs only, not a slice), not in a tab, the page shown, and not behind a maximized one. */
+/**
+ * A panel's screen draws while it can be seen: open (not its knobs only, not a slice), not in a tab, the page shown, in
+ * the view's sight (not scrolled away), and not behind a maximized one.
+ */
 function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden) return false;
 	if (page.only) return page.only === key;
-	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded')) return false;
+	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded') || !screens.has(panel.canvas)) return false;
 	if (page.out.includes(key) || foldOf(panel.device.key) !== 'open') return false;
 	return !maximized || maximized === key;
 }
@@ -211,6 +220,7 @@ function show(): void {
 	for (const [key, panel] of panels) {
 		if (wanted.has(key)) continue;
 		clearTimeout(panel.ledTimer);
+		screens.forget(panel.canvas);
 		panel.root.remove();
 		panels.delete(key);
 		if (maximized === key) maximized = undefined;
@@ -223,7 +233,10 @@ function show(): void {
 			syncHeader(known.root, device);
 			continue;
 		}
-		known?.root.remove();
+		if (known) {
+			screens.forget(known.canvas);
+			known.root.remove();
+		}
 		panels.set(key, build(device));
 	}
 	empty.hidden = list.length > 0 || rack.shown();
@@ -310,6 +323,7 @@ function build(device: ViewDevice): Panel {
 	});
 	const body = root.appendChild(el('div', 'body'));
 	const { canvas, image } = buildScreen(device, body, led);
+	screens.watch(canvas);
 	const knobs = device.params.length ? buildParams(device, body.appendChild(el('div', 'params-pane'))) : new Map<number, ParamKnob>();
 	return { device, root, canvas, image, led, knobs, frames: 0, drawing: false };
 }

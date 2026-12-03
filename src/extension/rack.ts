@@ -15,6 +15,7 @@ import { generatorToggleEdits, liveEdits, midiInEdits, readMidiIn } from '../sha
 import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
 import { padsEdits, readPads } from '../shared/padMap';
 import { rackMapEdits } from '../shared/rackMap';
+import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
 import { lf, lineColumn } from '../shared/sync';
@@ -108,11 +109,14 @@ export class RackHost {
 	/** The version of the song the cards were read from, for the poll below. */
 	private readVersion?: number;
 	private caretTimer?: ReturnType<typeof setTimeout>;
-	/** The page shows the filter curve and wants the spectrum. */
+	/** The page shows the filter curve and wants the spectrum, of the parts whose Rack is in sight (undefined: every Rack). */
 	private spectrumOn = false;
+	private spectrumChains?: number[];
 	private spectrumLabels: string[] = [];
 	private spectrumFrames = 0;
+	/** The bins of the first Rack, in the Racks' order, that frames came for; `binsRack` is its place. */
 	private lastBins: number[] = [];
+	private binsRack = Infinity;
 	/** What the page drew last, and the last write. For the integration test. */
 	private page?: RackPageState;
 	private lastWrite?: RackWrite;
@@ -338,21 +342,25 @@ export class RackHost {
 		const index = this.spectrumLabels.indexOf(chain);
 		const rack = this.racks[index];
 		if (!this.spectrumOn || document !== this.document || !rack) return;
-		if (index === 0) {
-			this.spectrumFrames++;
-			this.lastBins = bins;
-		}
+		this.spectrumFrames++;
+		if (index <= this.binsRack) [this.binsRack, this.lastBins] = [index, bins];
 		this.actions.post({ type: 'spectrum', chain: rack.chain, bins, ...(wave ? { wave } : {}) });
 	}
 
 	/** Asks the engine for the spectrum of the Racks' parts while the page shows them, and for none otherwise. */
 	private followSpectrum(): void {
 		const model = this.model;
-		// One label per Rack, in the Racks' order: a frame finds its Rack by the place of its label.
-		const labels = this.spectrumOn && model ? this.racks.map((rack) => engineLabel(model, rack.chain) ?? '') : [];
+		const chains = this.racks.map((rack) => rack.chain);
+		const labels = this.spectrumOn && model ? spectrumLabels(chains, this.spectrumChains, (chain) => engineLabel(model, chain)) : [];
 		this.spectrumLabels = labels;
 		const wanted = labels.filter((label) => label);
 		this.actions.spectrum(wanted.length ? this.document : undefined, wanted);
+	}
+
+	private setSpectrum(on: boolean, chains: number[] | undefined): void {
+		this.spectrumOn = on;
+		this.spectrumChains = chains;
+		this.followSpectrum();
 	}
 
 	/** A message of the Rack's page. */
@@ -360,8 +368,7 @@ export class RackHost {
 		const document = this.document ?? this.actions.front();
 		switch (message.type) {
 			case 'rackSpectrum':
-				this.spectrumOn = message.on;
-				return void this.followSpectrum();
+				return void this.setSpectrum(message.on, chainsInSight(message.chains));
 			case 'rackReveal': {
 				const target = this.racks.find((r) => r.chain === message.chain) ?? this.rack;
 				const part = target && this.model?.chains[target.chain];
@@ -582,7 +589,7 @@ export class RackHost {
 			rack: this.view(),
 			page: this.page,
 			racks: this.racks.length,
-			spectrum: { on: this.spectrumOn, label: this.spectrumLabels[0], frames: this.spectrumFrames, nonzero: this.lastBins.filter((v) => v > 0).length },
+			spectrum: { on: this.spectrumOn, label: this.spectrumLabels.find((label) => label), frames: this.spectrumFrames, nonzero: this.lastBins.filter((v) => v > 0).length },
 			lastWrite: this.lastWrite,
 		};
 	}

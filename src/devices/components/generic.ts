@@ -10,7 +10,7 @@ import { createKnob, type Knob } from '../../ui/knob.ts';
 import { showMenu } from '../../ui/menu.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
-import { signalKnob } from './sine.ts';
+import { type SignalDots, signalKnob } from './sine.ts';
 
 /** What a generic card needs of its Rack. */
 export interface GenericHost {
@@ -21,6 +21,8 @@ export interface GenericHost {
 	hold(): void;
 	/** A knob was made: the Rack keeps it so a slider moved elsewhere turns it. */
 	knobAdded(card: RackCard, param: RackParam, control: Knob): void;
+	/** The loop of the signal dots of this drawing. */
+	readonly dots: SignalDots;
 }
 
 function shown(value: number, param: RackParam): string {
@@ -104,7 +106,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 			]),
 	});
 	control.root.dataset.param = param.name;
-	signalKnob(control, param, host.view.playing);
+	signalKnob(control, param, host.view.playing ? host.dots : undefined);
 	host.knobAdded(card, param, control);
 	return control.root;
 }

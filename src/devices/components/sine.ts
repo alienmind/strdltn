@@ -10,26 +10,58 @@ import { toNorm } from '../../shared/knobMath.ts';
 import { readSignal, signalAt, signalBounds, signalName } from '../../shared/rack/signal.ts';
 import type { RackParam } from '../../shared/rack/types.ts';
 import { svgEl } from '../../ui/dom.ts';
+import { Sight } from '../../ui/sight.ts';
 import { type Knob, knobArc, knobPoint } from '../../ui/knob.ts';
 
 const CPS = 0.5;
+/** Steps a second at most: the dot runs half a cycle a second, and 20 steps look smooth at a third of the cost of 60. */
+const FRAME_MS = 1000 / 20;
 
-/** The dots that run, each until its knob leaves the page; one animation frame loop for all of them. */
-const running = new Set<(cycle: number) => boolean>();
+/**
+ * The running dots of one drawing of a Rack, on one loop, which runs only while one of them can be seen: a knob scrolled
+ * away, in a folded card or on a hidden page costs nothing. The drawing disposes of it when it goes.
+ */
+export class SignalDots {
+	private readonly dots = new Map<Element, (cycle: number) => void>();
+	private readonly sight = new Sight(() => this.schedule());
+	private waiting = false;
+	private readonly onVisibility = () => this.schedule();
 
-function tick(): void {
-	const cycle = (performance.now() / 1000) * CPS;
-	for (const step of running) if (!step(cycle)) running.delete(step);
-	if (running.size) requestAnimationFrame(tick);
+	constructor() {
+		document.addEventListener('visibilitychange', this.onVisibility);
+	}
+
+	add(knob: Element, place: (cycle: number) => void): void {
+		this.dots.set(knob, place);
+		this.sight.watch(knob);
+	}
+
+	dispose(): void {
+		this.dots.clear();
+		this.sight.disconnect();
+		document.removeEventListener('visibilitychange', this.onVisibility);
+	}
+
+	private schedule(): void {
+		if (this.waiting || document.hidden || !this.sight.any()) return;
+		this.waiting = true;
+		// The pause keeps the rate down; the animation frame puts the step on a paint.
+		setTimeout(() => requestAnimationFrame(() => this.tick()), FRAME_MS);
+	}
+
+	private tick(): void {
+		this.waiting = false;
+		const cycle = (performance.now() / 1000) * CPS;
+		for (const [knob, place] of this.dots) if (this.sight.has(knob)) place(cycle);
+		this.schedule();
+	}
 }
 
-function run(step: (cycle: number) => boolean): void {
-	running.add(step);
-	if (running.size === 1) requestAnimationFrame(tick);
-}
-
-/** Draws the signal of `param` on `knob`, when its text is a signal readSignal knows. Returns true when it did. */
-export function signalKnob(knob: Knob, param: RackParam, playing: boolean): boolean {
+/**
+ * Draws the signal of `param` on `knob`, when its text is a signal readSignal knows. Returns true when it did. The dot
+ * runs on `dots` while the song plays; without it, it rests at the signal's start.
+ */
+export function signalKnob(knob: Knob, param: RackParam, dots: SignalDots | undefined): boolean {
 	const signal = param.kind === 'modulated' ? readSignal(param.text ?? '') : undefined;
 	const svg = knob.root.querySelector('svg');
 	if (!signal || !svg) return false;
@@ -48,15 +80,6 @@ export function signalKnob(knob: Knob, param: RackParam, playing: boolean): bool
 		dot.setAttribute('cy', y.toFixed(2));
 	};
 	place(0);
-	// A knob is made before its card is in the page: it stops once it was in the page and left it.
-	let shown = false;
-	const made = performance.now();
-	if (playing)
-		run((cycle) => {
-			shown ||= knob.root.isConnected;
-			if (!knob.root.isConnected && (shown || performance.now() - made > 2000)) return false;
-			place(cycle);
-			return true;
-		});
+	dots?.add(knob.root, place);
 	return true;
 }

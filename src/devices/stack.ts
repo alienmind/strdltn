@@ -2,6 +2,7 @@
 // Each Rack sends its messages with its part's chain, so the host writes the right part; the spectrum is asked for
 // once for all of them.
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
+import { chainsKey } from '../shared/rack/sight.ts';
 import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
 
@@ -17,9 +18,10 @@ function aboutAPart(message: FromDevices): message is PartMessage {
 export class RackStack {
 	readonly root = el('div', 'racks');
 	private readonly panels = new Map<number, RackPanel>();
-	/** The Racks whose page can be seen, by chain: the spectrum is on while one is. */
+	/** The Racks in sight, by chain: only their parts' spectrum and wave are asked for. */
 	private readonly wanting = new Set<number>();
-	private spectrumOn = false;
+	/** The chains asked for last (`chainsKey`), so the same set is not sent again. */
+	private spectrumAsked = '';
 	/** MIDI map mode, for every Rack at once: the host says, Escape ends it. */
 	private mapping = false;
 
@@ -40,16 +42,17 @@ export class RackStack {
 	set(views: RackView[]): void {
 		for (const [chain, panel] of this.panels) {
 			if (views.some((v) => v.chain === chain)) continue;
-			panel.set(undefined);
-			panel.root.remove();
+			panel.dispose();
 			this.panels.delete(chain);
 			this.wanting.delete(chain);
 		}
-		for (const view of views) {
+		const nodes = views.map((view) => {
 			const panel = this.panels.get(view.chain) ?? this.add(view.chain);
-			this.root.appendChild(panel.root);
 			panel.set(view);
-		}
+			return panel.root;
+		});
+		// Put back only when the order changed: a node taken out and put back is laid out again.
+		if (nodes.some((node, i) => this.root.children[i] !== node)) this.root.replaceChildren(...nodes);
 		this.root.hidden = !views.length;
 		// Several Racks: each one shorter, so they fit on screen together.
 		this.root.classList.toggle('multi', views.length > 1);
@@ -104,9 +107,9 @@ export class RackStack {
 	}
 
 	private followSpectrum(): void {
-		const on = this.wanting.size > 0;
-		if (on === this.spectrumOn) return;
-		this.spectrumOn = on;
-		this.post({ type: 'rackSpectrum', on });
+		const asked = chainsKey(this.wanting);
+		if (asked === this.spectrumAsked) return;
+		this.spectrumAsked = asked;
+		this.post({ type: 'rackSpectrum', on: this.wanting.size > 0, chains: [...this.wanting] });
 	}
 }

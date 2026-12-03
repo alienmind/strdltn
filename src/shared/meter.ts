@@ -61,3 +61,17 @@ export function clearHold(state: MeterState): void {
 	state.hold = state.holdL = state.holdR = -Infinity;
 	state.clipped = false;
 }
+
+/**
+ * What a meter shows, as a key: the bars and the ticks to a quarter of a dB, and the clip mark. Two states with the same
+ * key draw the same pixels, so a meter is drawn again only when its key changed.
+ */
+export function meterPicture(state: MeterState): string {
+	const q = (db: number) => (db > METER_FLOOR ? Math.round(db * 4) : -1);
+	return `${q(state.left)}:${q(state.right)}:${q(state.holdL)}:${q(state.holdR)}:${state.clipped ? 1 : 0}`;
+}
+
+/** The peak number as the meter shows it: dB to two decimals, "-Inf" before any sound. */
+export function holdText(state: MeterState): string {
+	return Number.isFinite(state.hold) ? state.hold.toFixed(2) : '-Inf';
+}

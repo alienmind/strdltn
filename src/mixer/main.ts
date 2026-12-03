@@ -19,6 +19,7 @@ import { MASTER, masterStrip } from './master.ts';
 import { listenForMidiMap } from './midiMap.ts';
 import { Meters } from './meters.ts';
 import { MacroBar, openLfo } from './perform.ts';
+import { PumpScopes } from './scopes.ts';
 import { StripButtons } from './stripButtons.ts';
 
 interface Saved {
@@ -54,7 +55,8 @@ const postTitle = () =>
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
-const meters = new Meters(strips, (label) => chainOf(label));
+const meters = new Meters((label) => chainOf(label));
+const pumpScopes = new PumpScopes();
 const setMidiMap = listenForMidiMap(strips);
 const stripButtons = new StripButtons();
 // The Macro bar under the toolbar: 8 macro knobs, 8 snapshot slots and Morph.
@@ -320,10 +322,6 @@ function draw(): void {
 
 let scopesIdle: ReturnType<typeof setTimeout> | undefined;
 
-/** The last levels of each chain, newest last: the pump meter scrolls them from right to left. */
-const HISTORY = 48;
-const histories = new Map<string, number[]>();
-
 /** The strip of a chain by the label its notes carry: `$kick`, `$#1` for the second `$:`, empty for a bare song. */
 function chainOf(label: string): number {
 	if (!model) return -1;
@@ -332,16 +330,12 @@ function chainOf(label: string): number {
 	return model.chains.findIndex((chain) => chain.label === label);
 }
 
-/** Each chain's level joins its history, pulses its activity LED and duck cables, and redraws its scope. */
+/** Each chain's level goes to its meter, its activity LED, its duck cables and its scope. */
 function drawScopes(frames: ScopeFrame[]): void {
 	if (!model) return;
 	meters.feed(frames);
 	for (const frame of frames) {
 		if (frame.chain === '@master') continue;
-		const history = histories.get(frame.chain) ?? [];
-		history.push(frame.level);
-		if (history.length > HISTORY) history.shift();
-		histories.set(frame.chain, history);
 		const chain = chainOf(frame.chain);
 		if (chain < 0) continue;
 		const led = strips.querySelector<HTMLElement>(`.activity-led[data-chain="${chain}"]`);
@@ -353,62 +347,20 @@ function drawScopes(frames: ScopeFrame[]): void {
 		if (frame.level > 0.2 && model.chains[chain]?.ducks?.length) {
 			cables.pulseFrom(chain);
 		}
-		if (!model.chains[chain]?.scope) continue;
-		const canvas = strips.querySelector<HTMLCanvasElement>(`canvas.scope[data-chain="${chain}"]`);
-		if (canvas) drawWave(canvas, history);
+		pumpScopes.push(frame.chain, frame.level);
 	}
 	// No frames for a while (stopped): the lines go flat.
 	clearTimeout(scopesIdle);
 	scopesIdle = setTimeout(clearScopes, 500);
 }
 
-/** A pump line with a soft vertical gradient fill beneath it, from the bottom up. */
-function drawWave(canvas: HTMLCanvasElement, history: number[]): void {
-	if (!canvas.isConnected) return;
-	const style = getComputedStyle(canvas);
-	const width = (canvas.width = Math.max(1, canvas.clientWidth * devicePixelRatio));
-	const height = (canvas.height = Math.max(1, canvas.clientHeight * devicePixelRatio));
-	const g = canvas.getContext('2d')!;
-	g.clearRect(0, 0, width, height);
-	const color = style.color;
-	const points = history.length > 1 ? history : [0, 0];
-	const bottom = height - 2 * devicePixelRatio;
-	const coords = points.map((value, i) => ({
-		x: width - ((points.length - 1 - i) / (HISTORY - 1)) * width,
-		y: bottom - Math.min(1, value) * (bottom - 2 * devicePixelRatio),
-	}));
-	const first = coords[0];
-	const last = coords.at(-1);
-	if (history.length > 1 && first && last) {
-		g.beginPath();
-		g.moveTo(first.x, bottom);
-		coords.forEach((p) => g.lineTo(p.x, p.y));
-		g.lineTo(last.x, bottom);
-		g.closePath();
-		const fill = g.createLinearGradient(0, 0, 0, bottom);
-		fill.addColorStop(0, color);
-		fill.addColorStop(1, 'transparent');
-		g.save();
-		g.globalAlpha = 0.28;
-		g.fillStyle = fill;
-		g.fill();
-		g.restore();
-	}
-	g.strokeStyle = color;
-	g.lineWidth = 1.5 * devicePixelRatio;
-	g.beginPath();
-	coords.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-	g.stroke();
-}
-
 function clearScopes(): void {
-	histories.clear();
+	pumpScopes.flat();
 	meters.silence();
 	strips.querySelectorAll<HTMLElement>('.activity-led').forEach((led) => {
 		led.classList.remove('lit');
 		led.style.opacity = '';
 	});
-	strips.querySelectorAll<HTMLCanvasElement>('canvas.scope').forEach((canvas) => drawWave(canvas, []));
 }
 
 // ---- cable drags ------------------------------------------------------------------------
@@ -700,7 +652,7 @@ function stripScope(strip: HTMLElement, m: MixerModel, chain: MixerChain, index:
 	scope.dataset.chain = String(index);
 	scope.title = chain.scope ? 'Scope of the chain (._scope()). Click to take it out of the code' : 'No scope. Click to add ._scope() to the chain';
 	scope.addEventListener('click', () => post({ type: 'toggle', chain: index, button: 'scope' }));
-	requestAnimationFrame(() => drawWave(scope, []));
+	pumpScopes.add(scope, chain.scope ? chain.label : undefined);
 }
 
 /** The strip's jack: its duck cables start here, the cables that duck it end here. */

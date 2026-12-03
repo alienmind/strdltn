@@ -149,8 +149,11 @@ export type FromDevices =
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
 	/** A type picked on the Distort card: `.disttype("<type>")`. */
 	| { type: 'rackDistType'; card: string; distType: string; chain?: number }
-	/** The filter curve is shown (or not): the host asks the engine for the part's spectrum. */
-	| { type: 'rackSpectrum'; on: boolean }
+	/**
+	 * The Racks in sight want their part's spectrum and wave (or none does). `chains`: the parts of the Racks in sight;
+	 * without it, every Rack shown (the integration test's switch).
+	 */
+	| { type: 'rackSpectrum'; on: boolean; chains?: number[] }
 	/** A click on the part's name: the cursor goes there. */
 	| { type: 'rackReveal'; chain?: number }
 	/** A generator card's Expand: the part's piano roll or step sequencer over the view. */

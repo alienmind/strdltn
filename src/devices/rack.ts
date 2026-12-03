@@ -6,11 +6,13 @@
 import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
 import { melodyClaims } from '../shared/rack/calls.ts';
 import type { ChainPiece } from '../shared/rack/summary.ts';
+import { sameRackView } from '../shared/rack/sameView.ts';
 import type { RackChange, RackSection } from '../shared/rack/types.ts';
 import { isScopeCall } from '../shared/scope.ts';
 import { el } from '../ui/dom.ts';
 import { liveArmButtons } from '../ui/liveArm.ts';
 import { closeMenu, type MenuEntry, showMenuUnder } from '../ui/menu.ts';
+import { Sight } from '../ui/sight.ts';
 import { chainRow } from './chainRow.ts';
 import { outputCard } from './components/_scope.ts';
 import { RackDrawing } from './components/context.ts';
@@ -52,6 +54,8 @@ export class RackPanel {
 	private drawing?: RackDrawing;
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
+	/** Whether the Rack is in the view's sight, not scrolled away in the column: only then are its spectrum and wave asked for. */
+	private readonly sight = new Sight(() => this.followSpectrum());
 	private dragging = false;
 	private later?: RackView;
 	private wheelTimer?: ReturnType<typeof setTimeout>;
@@ -66,6 +70,7 @@ export class RackPanel {
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
+		this.sight.watch(this.root);
 		this.listenForMap();
 		window.addEventListener('pointerup', () => {
 			if (!this.dragging) return;
@@ -82,13 +87,24 @@ export class RackPanel {
 		return !this.root.hidden;
 	}
 
+	/** The Rack leaves the page: nothing of it keeps watching or drawing. */
+	dispose(): void {
+		this.dragging = false;
+		this.set(undefined);
+		this.sight.disconnect();
+		this.root.remove();
+	}
+
 	/** New cards from the host. While a knob or a node is held they wait, so the redraw does not pull it from the hand. */
 	set(view: RackView | undefined): void {
 		if (this.dragging) {
 			this.later = view;
 			return;
 		}
+		// The same cards again (the host's poll, an edit in another part): the drawing stays, with its knobs and loops.
+		const same = !!view && !!this.view && sameRackView(this.view, view);
 		this.view = view;
+		if (same) return;
 		this.folded = !!view && this.folds.has(this.foldKey(view));
 		this.root.hidden = !view;
 		closeMenu();
@@ -136,7 +152,7 @@ export class RackPanel {
 
 	private followSpectrum(): void {
 		// The scope card is in every Rack, so the frames are wanted whenever the Rack can be seen.
-		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden;
+		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden && this.sight.has(this.root);
 		if (want === this.spectrumWanted) return;
 		this.spectrumWanted = want;
 		if (!want) this.spectrum([], []);
@@ -148,6 +164,7 @@ export class RackPanel {
 	private draw(): void {
 		const view = this.view;
 		this.head.replaceChildren();
+		this.ms.replaceChildren();
 		this.body.replaceChildren();
 		this.drawing?.dispose();
 		this.drawing = undefined;
@@ -164,6 +181,8 @@ export class RackPanel {
 		this.root.classList.toggle('stale', !!view.stale);
 		this.root.classList.toggle('midi-out', !!view.midi?.out);
 		this.drawHead(view, this.drawing);
+		// Folded, a Rack is its head and chain row: no card is built, so nothing of it draws, listens or asks for frames.
+		if (this.folded) return;
 		this.drawCards(view, this.drawing);
 		this.drawCcBadges(view);
 		this.drawMuteSolo(view);
@@ -230,8 +249,10 @@ export class RackPanel {
 
 	private setFolded(view: RackView, folded: boolean): void {
 		if (folded !== this.folds.has(this.foldKey(view))) this.folds.toggle(this.foldKey(view));
+		const was = this.folded;
 		this.folded = folded;
 		this.root.classList.toggle('folded', folded);
+		if (was !== folded) this.draw();
 		this.followSpectrum();
 		// A firmware panel inside stops or starts drawing with the Rack.
 		this.changed();

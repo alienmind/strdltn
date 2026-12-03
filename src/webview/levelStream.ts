@@ -1,6 +1,6 @@
 // The two streams the engine page sends about the sound, each only while the song plays and a view reads it:
 // - levels: each part's pump level and meter peaks about 20 times a second, for a Faders view that shows this song;
-// - spectrum: the spectrum and wave of the Rack's parts about 20 times a second, for a Devices view in sight.
+// - spectrum: the spectrum and wave of the parts of the Racks in sight 10 times a second, for a Devices view in sight.
 // The host says what is read (`meters`, `spectrum`); when nothing is, no timer runs for it.
 import { hitOf, type PendingHit, stepLevels } from '../shared/meterLevels';
 import type { ScopeFrame } from '../shared/protocol';
@@ -8,6 +8,8 @@ import { flatSpectrum } from '../shared/filterCurve';
 import type { ChainMeters } from './chainMeters';
 
 const FRAME_MS = 50;
+/** The filter curve's bars and the scope card: 10 pictures a second read as live, and each frame crosses four processes. */
+const SPECTRUM_MS = 100;
 
 export interface LevelStreamDeps {
 	meters: ChainMeters;
@@ -92,7 +94,7 @@ export class SpectrumStream {
 
 	constructor(private readonly deps: SpectrumStreamDeps) {}
 
-	/** The parts the Rack in sight shows; none when the Devices view is hidden. */
+	/** The parts of the Racks in sight; none when the Devices view is hidden. */
 	set(parts: string[]): void {
 		this.parts = parts;
 		this.deps.meters.setSpectrumParts(parts);
@@ -105,7 +107,7 @@ export class SpectrumStream {
 		if (run) {
 			this.timer ??= setInterval(() => {
 				for (const part of this.parts) this.deps.post(part, this.deps.meters.spectrum(part));
-			}, FRAME_MS);
+			}, SPECTRUM_MS);
 			return;
 		}
 		if (this.timer === undefined) return;

@@ -31,6 +31,12 @@ wave of the round adds its rows here when it is built.
 | PF10 | Play the demo, open Task Manager > Details, find the Code.exe whose CPU follows the song (the engine page); Stop | While it plays its Base priority is High; after Stop it is Normal. Output > strdltn names the process (`engine priority: the engine of demo.strudel runs in process N`) |
 | PF11 | Set `strdltn.engine.highPriority` off, play the demo | Nothing is raised; the song plays as before |
 | PF12 | Play the demo with every view shown while the computer is busy (a big build, a game) | No gaps or crackle in the music |
+| PF13 | Devices docked in a short bottom panel (about 156 px), play the demo, show the Rack of a part with a `sine.range` knob and a filter | The dots move, the spectrum and the scope card move, a firmware screen in the Rack in sight draws |
+| PF14 | Select all parts in the code, scroll the column of Racks, then fold a Rack and open it again from its chain row | A Rack scrolled away stands still and moves again a moment after it comes back. Folded it shows only its row; opened, it marks the card |
+| PF15 | Hold a Rack knob while typing in another part; scroll the OBERVAVE panel out of sight and back | The knob stays in the hand, no flicker. The screen stops, then goes on |
+| PF16 | Faders shown with a song that has a ducker and `._scope()` on a part: play, Stop, click a peak number | The meters move smoothly, peaks update, clipping shows orange; on Stop the bars drop and the scope lines go flat within about 0.5 s; a click sets the peak to -Inf |
+| PF17 | Resize the panel, fold and unfold a strip, open and close a group, drag a cable from a jack | The cable ends stay on their jacks; a dragged cable follows the pointer and swings; a duck cable flashes on the hits |
+| PF18 | Switch between a dark and a light theme while the demo plays with the Faders shown | The meter ticks and colors and the scope lines follow within about 2 s |
 
 ## Music Controls and MIDI mapping
 

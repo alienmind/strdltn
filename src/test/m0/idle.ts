@@ -16,8 +16,9 @@ export async function runIdle(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('editor', demo)?.started, 20000);
 
+	// Finding the renderer takes two spins of about 4 s each, up to three tries, on a machine busy with the song.
 	const high = os.constants.priority.PRIORITY_HIGH;
-	results.raised = await until(() => api.enginePriority().some((e) => e.priority === high), 20000);
+	results.raised = await until(() => api.enginePriority().some((e) => e.priority === high), 45000);
 	results.priorities = api.enginePriority();
 
 	await api.mixerShow([]);

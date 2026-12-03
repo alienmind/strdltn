@@ -144,6 +144,34 @@ The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" butto
 187 -> 105, everything shown 251 -> 159, typing while playing 269 -> 165, stopped 68 -> 3, the vanilla demo 196 ->
 101 (strudel.cc: 128), and no dropped slot with 8 busy cores (w0: 19-113 a window).
 
+## Measuring what is heard
+
+The method from 2026-12-03 on, after the listening round above. The numbers come from the slow PC where the stutter
+is heard, not from the dev PC, and our extension is gauged against upstream Strudel with the same probe in the same
+Chromium family. How the probe works and what each number means: "Audio probe" in `doc/ARCHITECTURE.md`.
+
+- **Song:** `src/test/stress/stress-25-50.strudel`, the 8 bar loop of bars 25 and 50 with every part and visual on.
+  32 bars a run (4 loops), after one warm-up bar.
+- **In strdltn:** install the .vsix, open the song, show the Faders as the maintainer plays (song tab on the code,
+  Faders in the panel), press Play, run `strdltn: Measure audio`, pick 32 bars, keep the hands off until it ends. The
+  report goes to Output > strdltn, the clipboard and `.strdltn/strdltn-audio-<time>.json`.
+- **In upstream:** `strdltn: Copy the audio probe for the browser`, open upstream's page (strudel.cc, or a `pnpm dev`
+  of upstream), paste the song, open DevTools (F12) > Console, paste the probe (Chrome asks to type `allow pasting`
+  the first time), press Play, then `strdltnAudio.start(32)`. `copy(strdltnAudio.json())` puts the report on the
+  clipboard.
+- **Runs:** ABAB (strdltn, upstream, strdltn, upstream...), at least 3 runs each, the machine otherwise idle. Report
+  the median and the spread (lowest to highest) of each number.
+- **Main number:** glitch bars of 32 (a bar with a late, skipped or slot-dropped note, or an output underrun). Then
+  skipped notes, the 5th percentile of the lead, output underruns and peak load where the browser has them. The
+  scheduler slots dropped and the long tasks stay as secondary numbers: they explain a glitch, they are not one.
+- **Not a measurement:** the integration test step `audio` runs the command for 8 bars on the dev PC with the
+  window muted. It checks that the report comes back filled; its numbers are not compared.
+
+What one functional run showed (dev PC, test window, 8 bars just after the first play, the sample pack still
+loading, so not a result): no late starts at all, 9 notes skipped by superdough and 19 slots dropped in 5 glitch bars,
+lead 5th percentile 127 ms. This matches superdough 1.3.0, which drops a note whose time has passed rather than start
+it late: on our engine a stutter shows as `skipped` and `slots`, and a shrinking lead is the warning before it.
+
 ## Baseline of 0.7.0
 
 | Scenario | Total CPU | Engine page | GPU | Workbench | Ext host | Faders | Devices | Total MB | Engine MB |

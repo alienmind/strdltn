@@ -44,6 +44,9 @@ import { ChainMeters } from './chainMeters';
 import { IdleAudio } from './idleAudio';
 import { LevelStream, SpectrumStream } from './levelStream';
 import { Visuals } from './visuals';
+import { Spinner } from './spin';
+import { dockGroup, dockRow } from './dockRows';
+import { schedulerTimers } from './schedulerTick';
 import { installTestHook } from './testHook';
 import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
@@ -52,6 +55,7 @@ const vscode = vscodeApi<FromWebview>();
 const post = (message: FromWebview) => vscode.postMessage(message);
 /** Help on a function under the pointer, asked of the host. */
 const functionHelp = new FunctionHelp(post);
+const spinner = new Spinner();
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
 
 const unlockElement = document.getElementById('unlock')!;
@@ -135,7 +139,7 @@ initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || spinner.message(message)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -344,6 +348,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}
 		},
 		getTime: () => strudelWebaudio.getAudioContext().currentTime,
+		...schedulerTimers,
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],
@@ -1759,26 +1764,6 @@ function seekCycle(cycle: number): void {
 	scheduler.num_ticks_since_cps_change = 0;
 	scheduler.num_cycles_at_cps_change = target;
 	postClock();
-}
-
-function dockGroup(title: string): HTMLElement {
-	const group = document.createElement('section');
-	group.className = 'dock-group';
-	group.appendChild(document.createElement('h2')).textContent = title;
-	return group;
-}
-
-function dockRow(label: { text: string; rule: string }, kind: string): { row: HTMLElement; slot: HTMLElement } {
-	const row = document.createElement('div');
-	row.className = 'dock-row';
-	const name = row.appendChild(document.createElement('div'));
-	name.className = 'dock-label';
-	name.title = `${label.text}\n(${kind}, named from: ${label.rule})`;
-	name.appendChild(document.createElement('span')).textContent = label.text;
-	name.appendChild(document.createElement('small')).textContent = kind;
-	const slot = row.appendChild(document.createElement('div'));
-	slot.className = 'dock-slot';
-	return { row, slot };
 }
 
 /**

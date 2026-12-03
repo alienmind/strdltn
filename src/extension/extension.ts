@@ -13,6 +13,7 @@ import { showSideBarOnFirstOpen } from './firstOpen';
 import { hotSwapAtCursor, setupHotSwap } from './hotSwapSetup';
 import { registerKnobCommands } from './knobCommands';
 import { MachineControls } from './machine';
+import { EnginePriority } from './enginePriority';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
@@ -92,11 +93,12 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		sounds: new SoundMemory(context, output),
 		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
+		enginePriority: new EnginePriority(output, () => sessions.all),
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);
 	p.host = createSessionHost(p);
-	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics);
+	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.enginePriority);
 	void showSideBarOnFirstOpen(context);
 	return p;
 }

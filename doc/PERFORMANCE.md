@@ -42,35 +42,36 @@ the stutter probe added; it replaces the study's baseline. The harness is `.strd
 |---|---|---|
 | w0 | The stutter probe on the test hook | 2026-12-02 |
 | w1 | C1 no drawing under the Arrangement and the Session, C2 Stop stops everything, C3 streams only to a view in sight, C10 meter taps only while read | 2026-12-02 |
+| w2 | S1 the engine's renderer at High priority (setting `strdltn.engine.highPriority`, default on), S3 the scheduler woken every 25 ms | 2026-12-03 |
 
 Total CPU, percent of one core:
 
-| Scenario | w0 | w1 |
-|---|---|---|
-| Song tab | 187 (186-192) | 158 (158-159) |
-| Faders shown | 228 (219-233) | 222 (220-222) |
-| ... the Faders page | 36 | 34 |
-| Rack, 1 part | 210 (205-213) | 168 (159-176) |
-| Rack, all 11 parts | 300 (293-305) | 325 (298-338) |
-| Rack, all parts, stopped | 154 | 8 |
-| Rack, all parts, typing | 114 | 41 |
-| Arrangement | 194 (190-202) | 77 (76-83) |
-| Session | 209 (206-209) | 90 (89-92) |
-| Stage (native editor) | 178 (177-191) | 149 (146-191) |
-| Everything shown | 251 (238-253) | 234 (228-236) |
-| Views opened, then hidden | 206 (199-209) | 158 (151-159) |
-| Stopped after a play | 68 (64-94) | 3 (3-3) |
-| Typing, stopped | 45 (38-46) | 25 (25-28) |
-| Typing, playing | 269 (265-273) | 262 (261-264) |
-| Vanilla demo, visible / hidden / stopped (strudel.cc: 128 / 36 / 14.5) | 196 / 85 / 70 | 153 / 50 / 3 |
-| Memory MB, song tab / everything | 1955 / 2270 | 1851 / 2206 |
+| Scenario | w0 | w1 | w2 |
+|---|---|---|---|
+| Song tab | 187 (186-192) | 158 (158-159) | 159 (154-159) |
+| Faders shown | 228 (219-233) | 222 (220-222) | 230 (209-232) |
+| ... the Faders page | 36 | 34 | 37 |
+| Rack, 1 part | 210 (205-213) | 168 (159-176) | 168 (159-176) |
+| Rack, all 11 parts | 300 (293-305) | 325 (298-338) | 344 (280-353) |
+| Rack, all parts, stopped | 154 | 8 | 30 (9-30) |
+| Rack, all parts, typing | 114 | 41 | 55 (43-63) |
+| Arrangement | 194 (190-202) | 77 (76-83) | 79 (76-89) |
+| Session | 209 (206-209) | 90 (89-92) | 93 (90-94) |
+| Stage (native editor) | 178 (177-191) | 149 (146-191) | 145 (144-147) |
+| Everything shown | 251 (238-253) | 234 (228-236) | 239 (228-246) |
+| Views opened, then hidden | 206 (199-209) | 158 (151-159) | 163 (159-163) |
+| Stopped after a play | 68 (64-94) | 3 (3-3) | 3 (2-3) |
+| Typing, stopped | 45 (38-46) | 25 (25-28) | 28 (27-32) |
+| Typing, playing | 269 (265-273) | 262 (261-264) | 270 (252-272) |
+| Vanilla demo, visible / hidden / stopped (strudel.cc: 128 / 36 / 14.5) | 196 / 85 / 70 | 153 / 50 / 3 | 157 / 54 / 2 |
+| Memory MB, song tab / everything | 1955 / 2270 | 1851 / 2206 | 1842 / 2207 |
 
 Stutters, the stutter set (everything shown, typing 5 edits a second, the first window dropped as warm-up):
 
-| | w0 | w1 |
-|---|---|---|
-| Dropped slots, no load, 3 windows | 12, 21, 8; worst gap 658 ms; 8 underruns | 0, 0, 0; worst 200 ms; 0 |
-| Dropped slots, 8 busy cores, 3 windows | 78, 19, 113; worst gap 9.1 s; 1 underrun | 5, 2, 2; worst 426 ms; 0 |
+| | w0 | w1 | w2, S1 on (2 launches) | w2, S1 off (2 launches) |
+|---|---|---|---|---|
+| Dropped slots, no load, 3 windows | 12, 21, 8; worst gap 658 ms; 8 underruns | 0, 0, 0; worst 200 ms; 0 | 0, 0, 0 and 0, 0, 0; worst 142 ms; 0 | 9, 20, 12 and 7, 6, 5; worst 789 ms; 36 |
+| Dropped slots, 8 busy cores, 3 windows | 78, 19, 113; worst gap 9.1 s; 1 underrun | 5, 2, 2; worst 426 ms; 0 | 0, 0, 0 and 0, 0, 0; worst 142 ms; 0 | 41-77 a window, about 40 slots played in 25 s; worst 7.8 s |
 
 What held: Stop now costs 3 (was 68; strudel.cc stopped 14.5), the Arrangement and the Session lost 60%, the
 song tab 15%, hidden views 23%, the Rack stopped and typing 95% and 64%, and the stutter set no longer drops a slot
@@ -78,6 +79,14 @@ on an unloaded machine. Not changed: everything shown and typing while playing (
 there), the Faders on screen (C7 is for that). The Rack with all 11 parts reads 325 against 300, within the spread of
 both: no change, and C6 is for that. The machine was 156-486% busy in the main sets (the maintainer's own VS Code
 and other sessions ran), so single scenarios are noisy.
+
+Wave 2: no CPU change, as expected (S1 and S3 do not lower the load, they protect the sound); the Rack with all
+parts, stopped (30, range 9-30) and typing (55) read higher than w1 inside a wide spread, to look at again in w3.
+The stutter set under load is not stable from one launch to the next: the page either keeps up (about 780 slots a
+window) or nearly stops (about 40), and w0 stopped where w1 kept up. So S1 was measured on and off in 2 launches each
+of the same build: on, no slot dropped in any of the 14 windows and the worst gap 142 ms; off, the page stopped under
+load in both launches. A first version of S1 listed the processes on every state report and made the song stutter
+by itself, and its detection once raised the wrong renderer; both are fixed (`doc/DRAWER_OF_FAILED_IDEAS.md`).
 
 ## Baseline of 0.7.0
 
@@ -228,11 +237,11 @@ more. "Measured" means the experiment branch was measured against a base run of 
 
 ### For stutters
 
+Built: S1 and S3 (wave 2, see "Built, measured in combination").
+
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|
-| S1 | Raise the priority of the engine's renderer process to High from the extension host (`os.setPriority`), behind a setting | Under full load: 5 and 2 dropped slots -> 0 and 0 | S-M | Measured as a switch on `perf/audio-memory`. To build: find the process id from the host (ask the page to spin 200 ms and compare CPU times of the renderer children), apply again after show and hide (Chromium resets the class). Risk: VS Code's own input competes with it |
 | S2 | Less drawing on the engine's main thread: C1, C4, C5 below | Main thread 77-91% busy -> room for the scheduler | - | CPU measured; dropped slots with these changes not measured |
-| S3 | Scheduler tick every 25 ms (our `setInterval` passed to StrudelMirror, no upstream change) | 35-60 ms more lead per note. Does not save a 300 ms stall | S | Measured |
 | S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage | S | Not built. Needed for the shared engine |
 | S5 | The shared engine of 0.8.0 (`DAW-6`): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Upper bound measured with the hidden stage |
 

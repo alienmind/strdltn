@@ -1,5 +1,7 @@
 // Step of the integration test: what a song costs when nobody looks or nothing plays. The meters flow only to a Faders
-// view in sight; after Stop the engine suspends its audio, and Play starts it again without a click.
+// view in sight; after Stop the engine suspends its audio, and Play starts it again without a click. While a song
+// plays its renderer runs at High priority, and goes back after Stop.
+import os from 'node:os';
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
 
@@ -14,6 +16,10 @@ export async function runIdle(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('editor', demo)?.started, 20000);
 
+	const high = os.constants.priority.PRIORITY_HIGH;
+	results.raised = await until(() => api.enginePriority().some((e) => e.priority === high), 20000);
+	results.priorities = api.enginePriority();
+
 	await api.mixerShow([]);
 	const shownFrom = api.mixer().scopeFrames;
 	results.metersShown = (await until(() => api.mixer().scopeFrames > shownFrom + 5, 4000)) && api.mixer().scopeFrames - shownFrom;
@@ -26,6 +32,7 @@ export async function runIdle(t: Ctx): Promise<void> {
 	results.metersHidden = api.mixer().scopeFrames - hiddenFrom;
 
 	await vscode.commands.executeCommand('strdltn.stop');
+	results.loweredOnStop = await until(() => api.enginePriority().length === 0, 5000);
 	results.suspended = await until(() => count('audio suspended while idle') > 0, 10000);
 	const clicksBefore = count('a click inside the webview is needed');
 	await vscode.commands.executeCommand('strdltn.play');
@@ -35,6 +42,8 @@ export async function runIdle(t: Ctx): Promise<void> {
 	await vscode.commands.executeCommand('strdltn.stop');
 	await until(() => session('editor', demo)?.started === false, 3000);
 
+	t.expect('PERF', 'the engine renderer runs at High while the song plays', results.raised, true);
+	t.expect('PERF', 'it goes back on Stop', results.loweredOnStop, true);
 	t.expectTrue('PERF', 'the meters flow while the Faders show the song', results.metersShown);
 	t.expect('PERF', 'no meter frame while the Faders are hidden', results.metersHidden, 0);
 	t.expect('PERF', 'the audio rests some seconds after Stop', results.suspended, true);

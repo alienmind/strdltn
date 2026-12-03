@@ -406,3 +406,14 @@ Designed, never started. A hover on each drum machine bank in the Browser (134 b
 show a drawing of the machine seen from above, all at one size. Photos by others need a license, so it meant our own SVG
 drawing per device, and possibly a question to each maker about drawing their product. Dropped by the maintainer on
 2026-11-30: a lot of drawing work for a hover that adds little to making music.
+
+## Finding the engine's renderer by one spin of its main thread
+
+Tried on 2026-12-02 for the engine priority (S1). The page spun its main thread for 400 ms and the host raised the
+child of VS Code's main process whose CPU time grew most. Three problems, each measured: a 400 ms block of the main
+thread is longer than the scheduler's 200 ms lookahead, so the first play of every song dropped notes; with a song
+playing the GPU process grows about as much, and the pick failed; on a busy machine (every view shown, typing) a single
+spin raised another renderer. Now a Worker spins (its own thread), only renderers are candidates, the growth is
+measured against a quiet interval, and a pick must win twice. Also dropped: listing the processes on every state
+report to check that the pid still lived. Reports come with every evaluation, and the WMI listing made the song stutter
+by itself; the pid is checked with `os.getPriority` instead.

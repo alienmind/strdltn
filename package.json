@@ -778,6 +778,11 @@
 					"default": false,
 					"description": "Desktop only. While a song uses MIDI, run the extension host at high process priority. It removes MIDI notes that come 20 to 80 ms late, but every other extension in the same host gets the higher priority too."
 				},
+				"strdltn.engine.highPriority": {
+					"type": "boolean",
+					"default": true,
+					"description": "Desktop only, not in a remote window. While a song plays, run the process of its engine page at high priority, so the music does not stutter when the computer is busy. Off: the process keeps the priority Chromium gives it."
+				},
 				"strdltn.render.cycles": {
 					"type": "number",
 					"default": 16,
@@ -1006,6 +1011,7 @@
 		"promo": "pnpm --dir video run capture && pnpm --dir video run render",
 		"walkthrough": "pnpm --dir video run capture:walkthrough && pnpm --dir video run render:walkthrough",
 		"fm1": "pnpm --dir video run capture:fm1 && pnpm --dir video run render:fm1",
+		"daw": "pnpm --dir video run capture:daw && pnpm --dir video run render:daw",
 		"manual": "node scripts/manual-pdf.mjs",
 		"reference": "node scripts/build-reference.mjs",
 		"tutorial": "node scripts/build-tutorial.mjs",

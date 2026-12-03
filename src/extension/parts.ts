@@ -13,6 +13,7 @@ import type { ClipOpener } from './clipOpener';
 import type { ClipEditors } from './clips';
 import type { ClipSlot } from './clipSlot';
 import type { DevicesView } from './devices';
+import type { EnginePriority } from './enginePriority';
 import type { SongList } from './files';
 import type { FirmwareCache, FirmwareLibrary } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
@@ -49,6 +50,8 @@ export interface Parts {
 	/** Version, build and mode, for the log and for Show Version. */
 	identity: string;
 	sessions: SongSessions;
+	/** The renderer of a playing engine at High priority (strdltn.engine.highPriority). */
+	enginePriority: EnginePriority;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
 	firmwareLibrary: FirmwareLibrary;

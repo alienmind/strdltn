@@ -25,6 +25,7 @@ import type { ClipEditors } from './clips';
 import type { ClipOpener } from './clipOpener';
 import type { FromClip } from '../shared/clipView';
 import type { DevicesView } from './devices';
+import type { EnginePriority } from './enginePriority';
 import type { MidiBridge } from './midi';
 import type { MidiExport, MidiRenderResult } from './midiExport';
 import type { MidiPorts } from '../shared/midi';
@@ -41,6 +42,8 @@ import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialA
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
 export interface StrdltnApi extends TutorialApi {
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
+	/** The renderer processes raised for playing engines, each with the priority the OS reports now. */
+	enginePriority(): { pid: number; priority: number | undefined }[];
 	/** What the status bar item shows, or undefined while it is hidden. */
 	status(): { text: string; tooltip: string } | undefined;
 	/** What the caches of the open workspace folders hold. */
@@ -280,6 +283,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	rack: RackHost;
 	screen: FirmwareScreen;
 	sessions: Set<Session>;
+	enginePriority: EnginePriority;
 	snippets: SnippetLibrary;
 	songs: SongList;
 	status: vscode.StatusBarItem;
@@ -323,10 +327,11 @@ export function createApi(d: ApiDeps): StrdltnApi {
 
 // One function per area, so each stays short and reads alone.
 
-function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'status' | 'packCache' | 'rememberedSounds' | 'sounds' | 'snippets' | 'files' | 'identity' | 'snippetDetails' | 'editorMessage' | 'controls' | 'welcome' | 'welcomeStartup' | 'panelsShown' | 'revealText' | 'packs' | 'previewSounds'> {
+function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'enginePriority' | 'status' | 'packCache' | 'rememberedSounds' | 'sounds' | 'snippets' | 'files' | 'identity' | 'snippetDetails' | 'editorMessage' | 'controls' | 'welcome' | 'welcomeStartup' | 'panelsShown' | 'revealText' | 'packs' | 'previewSounds'> {
 	return {
 	sessions: () =>
 		[...d.sessions].map((s) => ({ mode: s.mode, uri: s.document.uri.toString(), started: s.started, error: s.error, logs: [...s.logs] })),
+	enginePriority: () => d.enginePriority.state(),
 	status: () => (d.statusVisible() ? { text: d.status.text, tooltip: String(d.status.tooltip ?? '') } : undefined),
 	packCache: () => d.packs.usage(d.workspaceUris()),
 	rememberedSounds: async () => {

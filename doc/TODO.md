@@ -97,6 +97,9 @@ Found by the maintainer on 2026-12-03 in the tour and the tutorial:
   more than the exercise asked.
 - **Tutorial 7/23, `rim()`:** written after the mini-notation string and before the sound closes, it is not
   understood. Check the expected answer and what the stage teaches.
+- **Tutorial: the callout covers the code.** It must never overlap the lines; place it beside them, or over the
+  strdltn Browser if there is no room.
+- **Tutorial: Play and Stop on the callout**, to try the code quickly.
 - **Tutorial: Check runs the code.** Check evaluates as Ctrl+Enter does, and passes only when the code parses and
   sounds. Today the comparison passes when the expected text is found anywhere in the line, also in a wrong line.
 

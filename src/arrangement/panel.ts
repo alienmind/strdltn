@@ -143,6 +143,8 @@ export class ArrangementPanel {
 		state.lanes = message.lanes;
 		state.sampled = message.sampled;
 		state.stale = !!message.stale;
+		// A song that says nowhere how long it is plays on: its lanes fade out to the right.
+		this.pane.root.classList.toggle('endless', !!message.endless);
 		// The clips as written now: a dragged clip's outline gives way to the clip itself.
 		if (!this.pane.draggingClip) state.ghost = undefined;
 		if (message.automation) this.setAutomation(message.automation);

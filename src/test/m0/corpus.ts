@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { readChains } from '../../shared/chains';
+import { songParts } from '../../shared/songParts';
 import { type Ctx, EDITOR } from './context';
 import { arrangementOf, clipEditorsOf, engineCpu, loudest, racksOf, roundTrip, sessionOf } from './corpusProbes';
 import { type SongRecord, verdicts } from './corpusVerdicts';
@@ -145,7 +146,7 @@ async function roundTrips(t: Ctx, uri: vscode.Uri, lanes: Lanes): Promise<SongRe
 	const laneIndex = lanes.findIndex((l) => l.spans.length > 0);
 	const span = /^(\d+)\+(\d+)$/.exec(lanes[laneIndex]?.spans[0] ?? '');
 	if (span) {
-		const owner = model.chains[laneIndex] ?? chain;
+		const owner = model.chains[songParts(text)[laneIndex]?.chain ?? 0] ?? chain;
 		const gesture = { op: 'delete' as const, start: Number(span[1]), bars: Number(span[2]) };
 		out.push(await roundTrip(t, uri, { view: 'arrangement', allowed: { from: owner.from, to: owner.to }, act: async () => t.api.arrangementMessage({ type: 'clipEdit', chain: laneIndex, gesture }) }));
 	} else out.push({ view: 'arrangement', ok: false, refused: 'no clip drawn' });

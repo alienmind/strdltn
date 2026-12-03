@@ -9,6 +9,7 @@ import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
 import { songScaleView } from '../shared/songScale';
+import { stackBuses } from '../shared/songParts';
 import { lf, lineColumn } from '../shared/sync';
 import { SongHistory } from './songHistory';
 import { setPage, type Surface } from './surface';
@@ -582,7 +583,7 @@ export class MixerView implements Surface {
 
 	private send(): void {
 		const song = this.document?.uri.path.split('/').pop();
-		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos });
+		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: this.document ? stackBuses(lf(this.document.getText())) : undefined });
 		// The names of the sliders come with the model.
 		this.performance.refresh(this.model);
 		this.sendControls();

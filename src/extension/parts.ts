@@ -22,6 +22,7 @@ import type { SynthsGallery } from './gallery';
 import type { HotSwap } from './hotSwap';
 import type { KnobLearn } from './knobs';
 import type { MachineControls } from './machine';
+import type { MeasureAudio } from './measureAudio';
 import type { FirmwareMarket } from './market';
 import type { MidiBridge } from './midi';
 import type { MidiExport } from './midiExport';
@@ -88,6 +89,8 @@ export interface Parts {
 	clips: ClipEditors;
 	clipOpener: ClipOpener;
 	midiExport: MidiExport;
+	/** `strdltn: Measure audio`, and the answers of the engines to it. */
+	measureAudio: MeasureAudio;
 	tutorial: TutorialGame;
 	tour: GuidedTour;
 	/** Answers of the engines to `tutorialQuery`, by id. */

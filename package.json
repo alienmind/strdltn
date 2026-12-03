@@ -249,6 +249,14 @@
 				"title": "strdltn: Diagnostics (copy a report for a bug)"
 			},
 			{
+				"command": "strdltn.measureAudio",
+				"title": "strdltn: Measure audio (late notes and dropouts, bar by bar)"
+			},
+			{
+				"command": "strdltn.copyAudioProbe",
+				"title": "strdltn: Copy the audio probe for the browser"
+			},
+			{
 				"command": "strdltn.focusSearch",
 				"title": "strdltn: Search the Browser",
 				"icon": "$(search)"

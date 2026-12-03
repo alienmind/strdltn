@@ -57,6 +57,8 @@ export interface SessionHost {
 	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
 	/** The answer to `midiQuery`, for Render to .mid. */
 	onMidiHaps?(session: Session, answer: Extract<FromWebview, { type: 'midiHaps' }>): void;
+	/** The answer to `measureAudio`, for `strdltn: Measure audio`. */
+	onAudioMeasured?(answer: Extract<FromWebview, { type: 'audioMeasured' }>): void;
 	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
 	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
 	/** A slider of the song moved live, for the Mixer and for automation. */
@@ -398,12 +400,6 @@ export class Session {
 		this.playWhenReady = true;
 	}
 
-	/** Asks the page for its diagnostics lines, which come back through its log (src/webview/diagnose.ts). */
-	diagnose(): boolean {
-		if (this.ready) this.post({ type: 'diagnose' });
-		return this.ready;
-	}
-
 	stop(): void {
 		// Stop also ends a recording, as Live's Stop does: the take so far is kept.
 		if (this.recording) this.record(false);
@@ -563,6 +559,9 @@ export class Session {
 				return true;
 			case 'midiHaps':
 				this.host.onMidiHaps?.(this, message);
+				return true;
+			case 'audioMeasured':
+				this.host.onAudioMeasured?.(message);
 				return true;
 			case 'knobLearnAt':
 				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);

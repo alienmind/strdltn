@@ -147,6 +147,17 @@ const builds = [
 	},
 	{
 		...shared,
+		// The audio probe alone, pasted into the console of upstream Strudel's page to compare with `strdltn: Measure
+		// audio`. Shipped in the .vsix: `strdltn: Copy the audio probe for the browser` puts it on the clipboard.
+		entryPoints: ['src/webview/audioProbeConsole.ts'],
+		outfile: 'dist/strdltn-audio-probe.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+		sourcemap: false,
+	},
+	{
+		...shared,
 		// Loaded with audioWorklet.addModule() from beside webview.js. A worklet scope has no modules to import.
 		entryPoints: ['src/webview/vibe/worklet.ts'],
 		outfile: 'dist/vibe-worklet.js',

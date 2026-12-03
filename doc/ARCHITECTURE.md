@@ -3354,8 +3354,12 @@ a CSS class for 140 ms, not a frame loop. The pump scopes (`src/mixer/scopes.ts`
 
 `EnginePriority` (`src/extension/enginePriority.ts`) raises the renderer process of every playing engine page to
 High with `os.setPriority`, and gives it back the priority it had when no engine in it plays, on dispose, and when
-the setting `strdltn.engine.highPriority` (default on) goes off. Measured: with it, the stutter set (every view shown,
+the setting `strdltn.engine.highPriority` (default off) goes off. Measured: with it, the stutter set (every view shown,
 typing, 8 busy cores) dropped no slot in 2 launches; without it, 40-77 slots a window and the page nearly stopped.
+It is off by default because on a slower test PC the betas with it stuttered more by ear than the build before it,
+while upstream Strudel in a browser played the same song clean. Dropped slots are not what is heard; the guess, not
+tested, is that a High renderer can starve Chromium's audio process, and the search (PowerShell, a 700 ms spin) is
+itself a burst of CPU while the song plays.
 
 No API names the renderer of a webview, so the host finds it by its CPU time:
 
@@ -3382,12 +3386,9 @@ step `idle` checks that the renderer is High while the song plays and back after
 
 ### Scheduler tick
 
-The scheduler (`Cyclist` with zyklus, `@strudel/core` 1.2.6) asks for a wake-up every 100 ms and fills a lookahead of
-200 ms in 50 ms slots; a wake-up more than about 100 ms late drops a slot. StrudelMirror passes our `setInterval` to
-it (`src/webview/schedulerTick.ts`), which wakes it every 25 ms: the same window is refilled more often, nothing is
-heard earlier or later (the latency of 0.1 s is unchanged), and a stall of about 175 ms passes before a slot is lost.
-The stutter probe groups slots by wake-up, so with a 25 ms tick its "lateness" is measured against 100 ms and reads
-negative; the gap between wake-ups is the number to compare.
+The scheduler (`Cyclist` with zyklus, `@strudel/core` 1.2.6) runs on upstream's own timers: a wake-up every 100 ms,
+a lookahead of 200 ms in 50 ms slots; a wake-up more than about 100 ms late drops a slot. A 25 ms tick was tried and
+dropped (`doc/DRAWER_OF_FAILED_IDEAS.md`).
 
 ### Audio at rest
 

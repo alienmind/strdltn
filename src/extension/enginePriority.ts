@@ -88,7 +88,7 @@ export class EnginePriority implements vscode.Disposable {
 	}
 
 	private get enabled(): boolean {
-		return !this.refused && !this.disposed && vscode.env.remoteName === undefined && vscode.workspace.getConfiguration().get<boolean>(ENGINE_PRIORITY_SETTING, true);
+		return !this.refused && !this.disposed && vscode.env.remoteName === undefined && vscode.workspace.getConfiguration().get<boolean>(ENGINE_PRIORITY_SETTING, false);
 	}
 
 	/** Something played or stopped: the engines that play now get their renderer at High, the others what they had. */

@@ -42,7 +42,7 @@ the stutter probe added; it replaces the study's baseline. The harness is `.strd
 |---|---|---|
 | w0 | The stutter probe on the test hook | 2026-12-02 |
 | w1 | C1 no drawing under the Arrangement and the Session, C2 Stop stops everything, C3 streams only to a view in sight, C10 meter taps only while read | 2026-12-02 |
-| w2 | S1 the engine's renderer at High priority (setting `strdltn.engine.highPriority`, default on), S3 the scheduler woken every 25 ms | 2026-12-03 |
+| w2 | S1 the engine's renderer at High priority (setting `strdltn.engine.highPriority`, default on, off after the listening round), S3 the scheduler woken every 25 ms | 2026-12-03 |
 | w3 | C6 the Rack draws only what is in sight (dots, spectrum at 10 a second, firmware screens), a folded Rack builds only its head, a Rack with the same cards keeps its drawing; C7 the Faders draw meters, cables and scopes only on change | 2026-12-03 |
 | w4a | C4 a frame-rate cap for painters, highlight and Hydra (setting `strdltn.visuals.frameRate`, 60, 30 or 15, default 60), C8 the full-page canvas at pixel ratio 1 | 2026-12-03 |
 | w4b | C5 painters and highlight query the pattern a quarter cycle ahead (`AheadQuery`), not on every frame | 2026-12-03 |
@@ -123,6 +123,21 @@ frame rate. The setting stays for slow machines and for Hydra, which draws every
 Wave 5 is for typing: typing with the song stopped 23 -> 14, and with the Rack of all parts open 25 -> 15. Typing
 while playing (170 -> 165) and the other scenarios do not change beyond the noise; everything shown reads 159
 against 146, inside the spread of both runs (143-164 and 148-172). No slot was dropped in the stutter set.
+
+### Listening round on a slower PC
+
+On 2026-12-03 the maintainer played demo-vanilla.strudel with the song tab and the Faders shown on a second, slower
+PC, one build per wave (releases v0.7.0-beta1 to beta8, each with the same song). By ear, up to the first stutter:
+0.6.1 stutters at about bar 30; the 0.7.0 features before the waves (w0) play to bar 25 with slower Faders graphs;
+from w1 on every build stutters at bar 25, w3 worst, w4 better, w5 as w1. Upstream Strudel (the source of
+`@strudel/repl` 1.3.0, run with `pnpm dev` in a browser) played the same song clean past bar 40 on that PC.
+
+So the song fits the machine and the stutter is what VS Code and our views add on top. The harness measured the
+opposite for the waves (fewer dropped slots, less CPU) because it counted scheduler slots and CPU on a fast PC, not
+what is heard. Taken from it: S1 off by default and S3 removed (`doc/DRAWER_OF_FAILED_IDEAS.md`). C1, C5 and C7
+stay: they carry the largest measured CPU gains, and nothing heard points at them alone. The next harness measures
+note lateness at the audio output and underruns, against upstream in the same Chromium, on the slower PC, with the
+8 bar loop `src/test/stress/stress-25-50.strudel`.
 
 The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" buttons per view and a cap on open Racks
 (see "Ideas of the maintainer"); the shared engine (S5) is back to 0.8.0. From `w0` to `w5`: the song tab
@@ -278,7 +293,8 @@ more. "Measured" means the experiment branch was measured against a base run of 
 
 ### For stutters
 
-Built: S1 and S3 (wave 2, see "Built, measured in combination").
+Built: S1 and S3 (wave 2, see "Built, measured in combination"). After the listening round S1 is off by default and S3
+is removed.
 
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|

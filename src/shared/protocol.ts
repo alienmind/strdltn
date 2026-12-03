@@ -12,6 +12,7 @@ import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { FromClipPopup, ToClipPopup } from './clipView';
+import type { EngineClock, EngineEvent } from './engineEvents';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -83,6 +84,8 @@ export interface MappingRow {
 }
 
 export type ToWebview =
+	/** From the engine that plays the song, for a page that only draws it. See src/shared/engineEvents.ts. */
+	| EngineEvent
 	/** `text` with `\n` line endings, as every text and offset between the two sides. `version` starts the sync, see src/shared/sync.ts. */
 	| { type: 'init'; text: string; version: number; mode: Mode; samples: SampleMap; firmware: FirmwareInfo[]; settings: EditorSettings }
 	| { type: 'settings'; settings: EditorSettings }
@@ -282,7 +285,7 @@ export type FromWebview =
 	/** Engine asks the host to fetch/cache `fm1_web.wasm` on demand for `.fwsc` playback. */
 	| { type: 'wantEmuWasm' }
 	/** Live scheduler clock snapshot for the Browser Transport HUD (`BAR / BEAT` and arrangement progress). */
-	| { type: 'clock'; cycle: number; cps: number; at: number }
+	| ({ type: 'clock' } & EngineClock)
 	/** What each part plays in each bar, sampled after an evaluation, for the Arrangement view. */
 	| { type: 'activity'; report: ActivityReport }
 	/**

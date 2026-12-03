@@ -13,7 +13,8 @@ import * as strudelSoundfonts from '@strudel/soundfonts';
 import * as strudelTonal from '@strudel/tonal';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { type ActivityReport, audible, type BarActivity, type ChainActivity, launchBar, launchTarget, MAX_HITS_PER_BAR, pitchOf, sampleBars, songSections } from '../shared/arrangement';
+import { type ActivityReport, audible, type BarActivity, launchBar, launchTarget, pitchOf, sampleBars, songSections } from '../shared/arrangement';
+import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
 import { toggleComment } from '../shared/comment';
@@ -391,6 +392,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			visuals.beforeEval();
 			collecting.clear();
 			tagChains();
+			tagStacks(globalThis as unknown as Record<string, unknown>, (value) => strudelCore.reify(value));
 			if (mode === 'stage') prepareDock(mirror.code);
 		},
 		afterEval: ({ meta }: { meta: { widgets?: unknown[] } }) => {
@@ -1326,12 +1328,15 @@ async function sampleActivity(run: number): Promise<void> {
 	// A song without labels plays its last expression: the scheduler's pattern is its one part.
 	const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : jumpInner ?? scheduler?.pattern ? [['', jumpInner ?? scheduler.pattern]] : [];
 	const cps = Number(scheduler?.cps ?? 0.5);
-	const chains: ChainActivity[] = [];
+	// A part made of `stack(...)` is sampled once; its notes say which member plays them (stackTags.ts).
+	const members = memberCounts(code);
+	const out = new Map<string, BarActivity[]>();
+	const failed = new Set<string>();
 	let work = 0;
 	let slice = performance.now();
 	for (const [chain, pattern] of patterns) {
-		const bars: BarActivity[] = [];
-		let failed = false;
+		const count = members.get(chain) ?? 0;
+		for (const key of [chain, ...Array.from({ length: count }, (_, i) => `${chain}/${i}`)]) out.set(key, []);
 		for (const bar of sampled) {
 			if (performance.now() - slice > 6) {
 				work += performance.now() - slice;
@@ -1339,28 +1344,15 @@ async function sampleActivity(run: number): Promise<void> {
 				if (run !== activityRun) return;
 				slice = performance.now();
 			}
-			let haps: any[];
 			try {
-				haps = pattern.queryArc(bar, bar + 1, { _cps: cps });
+				countBar(pattern.queryArc(bar, bar + 1, { _cps: cps }), bar, chain, count, out, pitchOf);
 			} catch {
-				failed = true;
+				failed.add(chain);
 				break;
 			}
-			let count = 0;
-			const hits: BarActivity['hits'] = [];
-			for (const hap of haps) {
-				if (!hap?.hasOnset?.() || !audible(hap.value)) continue;
-				count++;
-				if (hits.length < MAX_HITS_PER_BAR) {
-					const p = pitchOf(hap.value);
-					const t = Math.round((Number(hap.whole.begin) - bar) * 1000) / 1000;
-					hits.push(p === undefined ? { t } : { t, p: Math.round(p * 10) / 10 });
-				}
-			}
-			if (count) bars.push({ bar, count, hits });
 		}
-		chains.push(failed ? { chain, bars: [], failed } : { chain, bars });
 	}
+	const chains = activities(out, failed);
 	work += performance.now() - slice;
 	if (run !== activityRun) return;
 	const report: ActivityReport = { sections, sampled, chains, ms: Math.round(work) };

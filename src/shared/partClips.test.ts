@@ -96,3 +96,9 @@ test('the bounds of a song in clip form are where any selector changes run', () 
 	assert.deepEqual(selectorBounds(SONG)?.bounds, [4, 12, 20]);
 	assert.equal(selectorBounds('$a: s("bd")\n'), undefined);
 });
+
+test('the selectors of other authors give a song without arrange its sections: an array selector and a mask', () => {
+	assert.deepEqual(selectorBounds('const song = "<0@6 1@6>/4"\n$: n(song.pickRestart(["0 1", "2 3"]))\n')?.bounds, [24, 48]);
+	assert.deepEqual(selectorBounds('stack(s("bd*4").mask("<0!3 1 0!4>"), s("hh*8"))\n')?.bounds, [3, 4, 8]);
+	assert.equal(selectorBounds('$: n("<0 1>*2".pickRestart(["0", "1"]))\n'), undefined);
+});

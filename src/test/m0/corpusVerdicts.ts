@@ -80,7 +80,7 @@ function clipsVerdict(r: SongRecord): Verdict {
 }
 
 function sectionsVerdict(r: SongRecord): Verdict {
-	const named = r.sections.filter((s) => !/^(Loop|S\d+)@/.test(s));
+	const named = r.sections.filter((s) => !/^(Loop|Endless|S\d+)@/.test(s));
 	if (r.codeHasArrange) return r.sections.length > 1 ? (named.length ? 'P' : 'p') : 'F';
 	return 'P';
 }

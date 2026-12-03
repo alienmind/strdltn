@@ -33,7 +33,7 @@ const sections = [
 ];
 
 test('songSections falls back to one loop, songBars sums the sections', () => {
-	assert.deepEqual(songSections([]), [{ label: 'Loop', start: 0, cycles: 8 }]);
+	assert.deepEqual(songSections([]), [{ label: 'Endless', start: 0, cycles: 32 }]);
 	assert.equal(songSections(sections), sections);
 	assert.equal(songBars(sections), 14);
 	assert.equal(songBars([]), 0);

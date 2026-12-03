@@ -16,8 +16,13 @@ export const MAX_SONG_BARS = 1024;
 export const MAX_HITS_PER_BAR = 16;
 /** Notes kept per clip for its preview. */
 export const MAX_CLIP_NOTES = 256;
-/** A song without `arrange()` or `// @length` is shown as one loop of this many bars. */
-export const FALLBACK_BARS = 8;
+/**
+ * A song without `arrange()`, `// @length` or selectors says nowhere how long it is: it plays on and on. The
+ * Arrangement shows it as one endless section of this many bars, fading out to the right, and its first cut gives it
+ * this length (src/shared/runGestures.ts).
+ */
+export const FALLBACK_BARS = 32;
+export const ENDLESS_LABEL = 'Endless';
 
 /** One hap that makes a sound: where in its bar it starts (0 to 1), and its pitch as a MIDI number when it has one. */
 export interface Hit {
@@ -89,9 +94,9 @@ export interface Lane {
 	high?: number;
 }
 
-/** The sections to show: the song's own, or one loop of `FALLBACK_BARS` when it has none. */
+/** The sections to show: the song's own, or one endless section of `FALLBACK_BARS` when it has none. */
 export function songSections(sections: ArrangementSection[] | undefined): ArrangementSection[] {
-	return sections?.length ? sections : [{ label: 'Loop', start: 0, cycles: FALLBACK_BARS }];
+	return sections?.length ? sections : [{ label: ENDLESS_LABEL, start: 0, cycles: FALLBACK_BARS }];
 }
 
 /** The song's length in bars (one bar is one cycle, as Music Controls count). */
@@ -345,7 +350,7 @@ export type ToArrangement =
 	 * The song in front. `lanes[i]` belongs to `tracks[i]`. `sampled` is false while no engine has played this version
 	 * of the song: the lanes are empty then. `stale`: the code does not parse, the tracks are the last good ones.
 	 */
-	| { type: 'model'; song?: string; tracks: ArrangementTrack[]; sections: ArrangementSection[]; lanes: Lane[]; sampled: boolean; ms?: number; stale?: boolean; automation?: AutomationView }
+	| { type: 'model'; song?: string; tracks: ArrangementTrack[]; sections: ArrangementSection[]; lanes: Lane[]; sampled: boolean; ms?: number; stale?: boolean; automation?: AutomationView; endless?: boolean }
 	/** The song's automation lanes changed (a take, an edit, an override, the file changed on disk). */
 	| { type: 'automation'; automation: AutomationView }
 	| { type: 'clock'; cycle: number; cps: number; at: number }

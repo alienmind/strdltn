@@ -13,3 +13,6 @@ src/test/workspace/firmware/
 /firmware/
 # Local secrets written by `elevenlabs onboard`
 /.env
+
+# Copies of the corpus songs that pnpm test:corpus plays.
+src/test/workspace/corpus/

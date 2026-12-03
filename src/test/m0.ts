@@ -12,6 +12,7 @@ import { runClipReading } from './m0/clipReading';
 import { runClipEditors, runPartClips } from './m0/clips';
 import { createContext, type Ctx } from './m0/context';
 import { type Snapshot, snapshotSongs } from './m0/workspaceSnapshot';
+import { runCorpus } from './m0/corpus';
 import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
 import { runDocShots } from './m0/docShots';
 import { runDropRelay } from './m0/dropRelay';
@@ -76,6 +77,8 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['firmware', runFirmware],
 	['files', runFiles],
 	['docShots', runDocShots],
+	// Only when named (pnpm test:corpus): it plays every song of src/test/corpus/.
+	['corpus', runCorpus],
 ];
 
 /**
@@ -87,7 +90,7 @@ const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangeme
 
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;
-const LONG_STEPS: Record<string, number> = { files: 20 * 60_000 };
+const LONG_STEPS: Record<string, number> = { files: 20 * 60_000, corpus: 6 * 60 * 60_000 };
 
 function withinLimit(work: Promise<void>, name: string): Promise<void> {
 	const ms = LONG_STEPS[name] ?? STEP_LIMIT_MS;
@@ -119,7 +122,7 @@ export async function run(): Promise<void> {
 		// STRDLTN_TEST_SMOKE=1 (pnpm test:smoke) runs the smoke suite.
 		const named = process.env.STRDLTN_TEST_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
 		const only = named?.length ? named : process.env.STRDLTN_TEST_SMOKE === '1' ? SMOKE : undefined;
-		for (const [name, step] of STEPS.filter(([n]) => !only?.length || only.includes(n))) {
+		for (const [name, step] of STEPS.filter(([n]) => (only?.length ? only.includes(n) : n !== 'corpus'))) {
 			// A step that throws, or waits past its limit, is recorded and the next one runs: one broken area does not hide
 			// the others, and a promise that never settles does not hang the run.
 			console.log(`test: step ${name}`);

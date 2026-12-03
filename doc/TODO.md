@@ -14,9 +14,12 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   measured after each (decided by the maintainer on 2026-12-02). Built and measured: waves 0-5 (the stutter probe; C1, C2,
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
-  built, and the shared engine stays in 0.8.0. Results in `doc/PERFORMANCE.md`.
+  built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
+- **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
+  engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
+  behavior-neutral refactor is already on `exp/corpus-model` (`2e4b289`).
 - **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03. Then 0.7.5, the
-  clip and Arrangement model the corpus calls for, before the shared engine of 0.8.0.
+  clip and Arrangement model the corpus calls for.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
@@ -105,6 +108,10 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
   baseline run of the model the branch started with. Waits for the maintainer's choice of what to merge.
 - **Remove the import of `<song>.arrangement.json`** (decided by the maintainer on 2026-12-03): only builds of
   `feature/arrangement` wrote that file.
+- **`defaultOutput` becomes `onSchedule` upstream:** Strudel main renamed the repl option (commit `4a0d9de664`, not on
+  npm yet) and makes `defaultOutput` throw. Our hook in `init()` of `src/webview/main.ts` (about line 320, the Mixer's
+  pump meter and `chainMeters`) breaks on the next `@strudel/*` update: rename it in the same change as that update.
+  Read in the upstream commit list only, not in the code.
 
 Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; none is needed for 0.7.0):
 
@@ -144,7 +151,7 @@ Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
 ## 0.7.5 - planned
 
 The clip and Arrangement model the corpus run of 0.7.1 calls for, set by the maintainer on 2026-12-03 as its own
-release so it is tested apart from the shared engine of 0.8.0.
+release so it is tested apart from the shared engine (now 0.9.0).
 
 - **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`; a first build on the branch
   `exp/corpus-model`, "Parts and clips in other authors' forms" in `doc/ARCHITECTURE.md`, not merged; still open there:
@@ -165,19 +172,15 @@ release so it is tested apart from the shared engine of 0.8.0.
 
 ## 0.8.0 - planned
 
-In this order:
+The shared engine (`DAW-6`), item 1 here until 2026-12-03, moved to 0.9.0: it depends on the engine replacement.
 
-1. **One engine that keeps playing across a mode switch** (`DAW-6`, design in `doc/NEW_FEATURES.md` section 11). Today
-   each webview has its own engine, so switching the song tab between the Strudel editor and Text stops the song, and
-   the new page needs a click before it may play again. Asked by the maintainer on 2026-11-30. The options: one
-   long-lived engine (in the Browser view or a hidden page) with the editors drawing from its events, or restarting at
-   the same cycle in the new page. Spikes E1, E2, E4 and E5 decide (see "Spikes").
-2. **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
+1. **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
 3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2
 and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
-Split-Mono Cue is the way around it. Two decks build on the shared engine of step 1.
+Split-Mono Cue is the way around it. Two decks were planned on the shared engine, now in 0.9.0: whether the decks wait
+for it or start as two engines is for the maintainer (below).
 
-Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the two above:
+Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 
 - **Ableton Push as a controller** ("Ableton Push" below).
 - **Import sample packs** from the file system ("Importing sample packs" below).
@@ -198,6 +201,13 @@ Set by the maintainer on 2026-12-03, in this order:
   supradough on 2026-10-15; its successor is `dough-synth` (WASM), wired by `@strudel/dough`, not on npm yet. Which
   engine is a decision for the maintainer (below). The checklist G1-G17 says what any replacement must have for our
   songs, meters and firmware host. Background under "A native engine" in "Later".
+- **One engine that keeps playing across a mode switch** (`DAW-6`, `doc/NEW_FEATURES.md` section 11; moved here from
+  0.8.0 on 2026-12-03 because it depends on the engine replacement above). Today each webview has its own engine, so
+  switching the song tab between the Strudel editor and Text stops the song, and the new page needs a click before it
+  may play again. Asked by the maintainer on 2026-11-30. Spikes E1, E2, E4, E5 and S4 answered what VS Code allows
+  ("Engine" in `doc/ARCHITECTURE.md`). A prototype stays on `exp/shared-engine` (`c3cb44f`, not merged, behind
+  `strdltn.experimental.sharedEngine`); it costs 12-53 points of a core and about 250 MB more, because the song is
+  evaluated twice (engine and mirror), measured with S1 on (`doc/PERFORMANCE.md` "Shared engine").
 - **The engine as a browser page, which is strdltn outside VS Code** (`DAW-7`, `doc/NEW_FEATURES.md` section 11;
   the two items merged by the maintainer on 2026-12-03). One page that mounts the engine and the views without
   VS Code; inside VS Code it serves WebMIDI in Codespaces. Spike E3 first. The levels weighed on 2026-12-02 (from
@@ -207,7 +217,7 @@ Set by the maintainer on 2026-12-03, in this order:
   cache on disk) must be written again, and the playing cost stays; (C) a page of our own: the smallest, about
   what strudel.cc costs (0.8 GB against 1.8 GB, and none of the 17-25 points of a core VS Code adds while
   playing), with WebMIDI. C is the one this item builds. It needs the host classes to stop using the `vscode` API
-  directly, which the shared engine of 0.8.0 prepares.
+  directly, which the shared engine above prepares.
 - **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the browser
   page above needs it): the native binding (`@julusian/midi`, a downloaded binary, notes sent through the extension
   host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today
@@ -234,13 +244,20 @@ Set by the maintainer on 2026-12-03, in this order:
   its own functions, so every call would cross the boundary, and the song must still play on strudel.cc (the golden
   rule). A rewrite of ours would also be a fork, against "Strudel comes from upstream npm, pinned". So the order is:
   the measures of `doc/PERFORMANCE.md` first; then upstream's worklet engine as the engine (0.9.0, "Engine
-  replacement"); a native rewrite of our own never: upstream is going that way, and a contribution upstream is
-  written by the maintainer (their `AGENTS.md` does not accept LLM-written code).
+  replacement"). Upstream is now writing a native engine itself, so a rewrite of ours is not needed; a contribution
+  upstream is written by the maintainer (their `AGENTS.md` does not accept LLM-written code).
 - **Ideas** ("Noted for later" at the end).
 
 ## Decisions waiting for the maintainer
 
-None.
+- **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
+  `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
+  questions for upstream in `doc/NEW_FEATURES.md` section 17.
+- **Ask the Strudel community about our name?** Their `AGENTS.md` asks projects not to use "strudel" in their name
+  without their blessing. Ours is `strdltn` ([str]dltn Live[code]), and "Strudel" is only used for the language and
+  the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
+- **DJ before or after the shared engine.** The two decks of 0.8.0 were planned on the shared engine, which moved to
+  0.9.0.
 
 ## Open questions
 
@@ -272,11 +289,7 @@ the spike. None is started.
 | A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | A2 | 0.7.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
-| E1 | 0.8.0 | Does a webview view with `retainContextWhenHidden` keep playing and keep timers when hidden? | Play in the Browser, switch to Explorer, log tick times | "Engine" in `doc/ARCHITECTURE.md` |
-| E2 | 0.8.0 | Can the editor highlight and draw from events sent by another webview? | Feed engine events to a silent `StrudelMirror` | "Engine" in `doc/ARCHITECTURE.md` |
 | E3 | 0.9.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
-| E4 | 0.8.0 | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | `demo.strudel` against the editor's engine | "Engine" in `doc/ARCHITECTURE.md` |
-| E5 | 0.8.0 | Does one click in the Browser keep its `AudioContext` running across side bar switches, minimize, one hour? | Click once, play from a command at those points | "Starting audio" in `doc/ARCHITECTURE.md` |
 | M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |

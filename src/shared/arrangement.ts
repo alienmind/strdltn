@@ -76,9 +76,10 @@ export interface Lane {
 	clips: Clip[];
 	/**
 	 * How the part's clips are edited: `clips`, the clip form of src/shared/partClips.ts, whose runs are the clips drawn;
-	 * `plain`, one string that its first edit turns into clip form. Without it the lane is read-only for `reason`.
+	 * `runs`, a selector or mask of another author's form (partRuns.ts), or no form yet, which the first cut writes as a
+	 * mask (runGestures.ts); `plain`, one string, edited as `runs`. Without it the lane is read-only for `reason`.
 	 */
-	form?: 'clips' | 'plain';
+	form?: 'clips' | 'plain' | 'runs';
 	reason?: string;
 	/**
 	 * The part is made by code (src/shared/generatedClips.ts): its clips are drawn read-only, and a double click on one

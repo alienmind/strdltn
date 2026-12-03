@@ -1,0 +1,81 @@
+// The tracks and lanes of the Arrangement and the Session, one per part of the song (songParts.ts): a labeled part,
+// or a member of a part's `stack(...)`. A part's clips come from the code where it says when it plays (our clip form,
+// partClips.ts; the forms of other authors, partRuns.ts), else from what the engine sampled. Every lane can be edited:
+// a part with no form gets one on its first cut (runGestures.ts). Only code that does not parse leaves a lane alone.
+import { type ActivityReport, type ArrangementTrack, buildLanes, type Lane, laneKey, runLane, songBars } from './arrangement.ts';
+import type { AstNode as Node } from './ast.ts';
+import { chainStatements, expressionOf, type MixerModel } from './chains.ts';
+import type { ArrangementSection } from './controls.ts';
+import { generatedClips } from './generatedClips.ts';
+import { partForms } from './partClips.ts';
+import { partRuns } from './partRuns.ts';
+import { playingRuns } from './runGestures.ts';
+import { type SongPart, songParts } from './songParts.ts';
+
+export interface PartLanes {
+	parts: SongPart[];
+	tracks: ArrangementTrack[];
+	lanes: Lane[];
+}
+
+/** The expression of a part: its chain's, or its member's. Undefined when the code does not parse. */
+export function partExpression(code: string, part: SongPart): Node | undefined {
+	let statement: Node | undefined;
+	try {
+		statement = chainStatements(code)[part.chain];
+	} catch {
+		return undefined;
+	}
+	if (!statement) return undefined;
+	const expression = expressionOf(statement);
+	if (part.member === undefined) return expression;
+	let found: Node | undefined;
+	const visit = (node: Node) => {
+		if (found || !node || typeof node !== 'object') return;
+		if (node.start === part.from && node.end === part.to && typeof node.type === 'string' && node.type !== 'ExpressionStatement') found = node;
+		for (const key in node) if (key !== 'type' && key !== 'start' && key !== 'end') [node[key]].flat().forEach((child) => child && typeof child.type === 'string' && visit(child));
+	};
+	visit(expression);
+	return found;
+}
+
+function track(model: MixerModel, part: SongPart): ArrangementTrack {
+	const chain = model.chains[part.chain]!;
+	if (part.member === undefined) return { label: chain.label, name: chain.name, color: chain.color, muted: chain.muted, solo: chain.solo };
+	const member = model.members[part.member];
+	return { label: part.key, name: part.name, color: chain.color, muted: chain.muted || !!member?.muted, solo: false };
+}
+
+/** The lane of one part. */
+function lane(code: string, part: SongPart, form: ReturnType<typeof partForms>[number] | undefined, sections: ArrangementSection[], report: ActivityReport | undefined, built: Lane[]): Lane {
+	const match = <T extends { chain: string }>(list: T[]) => list.find((l) => l.chain === part.key) ?? list.find((l) => laneKey(l.chain) === laneKey(part.key));
+	const total = songBars(sections);
+	if (part.member === undefined && form?.form === 'clips') {
+		const { runs, clips, total: bars } = form.clips;
+		const ours = runLane(part.key, runs, sections, report?.sampled ?? [], report && match(report.chains));
+		return { ...ours, form: 'clips', keys: clips.map((c) => c.key), ...(bars !== total ? { mismatch: bars } : {}) };
+	}
+	const expression = partExpression(code, part);
+	const runs = expression && partRuns(code, expression);
+	if (runs) {
+		const placed = playingRuns(runs, total).map((r) => ({ ...r, start: r.start, bars: r.bars }));
+		const ours = runLane(part.key, placed, sections, report?.sampled ?? [], report && match(report.chains));
+		return { ...ours, form: 'runs', keys: runs.keys };
+	}
+	const sampled = match(built);
+	if (!expression) return { ...(sampled ?? { chain: part.key, clips: [] }), reason: 'the code does not parse right now' };
+	const clips = sampled ? sampled.clips : part.member === undefined ? generatedClips(code, part.chain, sections, total) : generatedClips('', 0, sections, total);
+	return { ...(sampled ?? {}), chain: part.key, clips, form: form?.form === 'plain' && part.member === undefined ? 'plain' : 'runs' };
+}
+
+/** Tracks and lanes of every part, matched to the engine's sampling by key. */
+export function partLanes(code: string, model: MixerModel, sections: ArrangementSection[], report: ActivityReport | undefined): PartLanes {
+	const parts = songParts(code);
+	const forms = partForms(code);
+	const built = report ? buildLanes(report) : [];
+	return {
+		parts,
+		tracks: parts.map((part) => track(model, part)),
+		lanes: parts.map((part) => lane(code, part, forms[part.chain], sections, report, built)),
+	};
+}

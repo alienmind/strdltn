@@ -4,13 +4,14 @@ import type { ClockSnapshot } from './controls.ts';
 import type { Lfo, LfoInCode } from './lfo.ts';
 import type { SongPerformance } from './macros.ts';
 import type { ScopeFrame } from './protocol.ts';
+import type { BusCall } from './songParts.ts';
 
 export type ToMixer =
 	/**
 	 * The song in front and its model. `model` is undefined when no song was in front yet.
 	 * `error` says the code does not parse right now; `model` is then the last one that did. `lfos`: the LFO chips.
 	 */
-	| { type: 'model'; song?: string; model?: MixerModel; error?: string; lfos?: LfoInCode[] }
+	| { type: 'model'; song?: string; model?: MixerModel; error?: string; lfos?: LfoInCode[]; buses?: Record<number, BusCall[]> }
 	/** The song's macros and snapshots, and the name of each slider of the model (`sliderKeys`), by index. */
 	| { type: 'performance'; performance: SongPerformance; keys: string[]; morph?: { slot: number; amount: number } }
 	/** The scheduler's clock of the song in front, for the LFO preview. Undefined when it stops. */

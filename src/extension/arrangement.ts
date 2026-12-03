@@ -1,26 +1,14 @@
 import * as vscode from 'vscode';
-import {
-	type ActivityReport,
-	type ArrangementMode,
-	type ArrangementTrack,
-	buildLanes,
-	runLane,
-	songBars,
-	type FromArrangement,
-	type JumpState,
-	type Lane,
-	laneKey,
-	songSections,
-	type ToArrangement,
-} from '../shared/arrangement';
+import { type ActivityReport, type ArrangementMode, songBars, type FromArrangement, type JumpState, type Lane, songSections, type ToArrangement } from '../shared/arrangement';
 import type { AutomationView, Point } from '../shared/automation';
-import { type MixerChain, readChains } from '../shared/chains';
+import { memberToggleEdits, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { lf } from '../shared/sync';
 import type { ClipLaunch, ClipLaunchView } from '../shared/clipLaunch';
 import { type ClipGesture, type CopiedClip, clipGesture, copyClip, singleEdit, soloClipCode } from '../shared/clipEdit';
-import { generatedClips } from '../shared/generatedClips';
 import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
+import { partExpression, partLanes, type PartLanes } from '../shared/partLanes';
+import { partRunGesture } from '../shared/runGestures';
 import { applyEdits } from './textEdits';
 
 export interface ArrangementActions {
@@ -64,7 +52,6 @@ const PAUSE = 300;
  */
 export class ArrangementView {
 	private document?: vscode.TextDocument;
-	private chains: MixerChain[] = [];
 	private stale = false;
 	/** The song changed while no page showed the view: read on the next show, `ready`, message or `current()`. */
 	private unread = false;
@@ -102,7 +89,6 @@ export class ArrangementView {
 				this.clocks.delete(document.uri.toString());
 				if (document !== this.document) return;
 				this.document = undefined;
-				this.chains = [];
 				this.send();
 			}),
 		);
@@ -192,7 +178,7 @@ export class ArrangementView {
 			song: this.document && vscode.workspace.asRelativePath(this.document.uri),
 			launches: [...this.launches],
 			sections: this.sections().map((s) => `${s.label}@${s.start}+${s.cycles}`),
-			tracks: this.tracks().map((t) => t.label),
+			tracks: this.partLanes().tracks.map((t) => t.label),
 			lanes: lanes.map((lane) => ({ chain: lane.chain, clips: lane.clips.length, spans: lane.clips.map((c) => `${c.start}+${c.bars}`), form: lane.form, generated: lane.generated, reason: lane.reason, ...(lane.keys ? { keys: lane.keys, runs: lane.clips.map((c) => `${c.key}@${c.start}+${c.bars}`) } : {}) })),
 			sampled: !!report,
 			ms: report?.ms,
@@ -260,7 +246,7 @@ export class ArrangementView {
 				void this.renameClip(message.chain, message.key);
 				return;
 			case 'toggle':
-				if (this.document) void this.actions.toggleChain(this.document, message.chain, message.button);
+				void this.toggle(message.chain, message.button);
 				return;
 			case 'openClip':
 				return this.openClip(message.chain, message.bar, message.clip);
@@ -286,8 +272,13 @@ export class ArrangementView {
 	private launchClip(chain: number, section: number | undefined, clip: string | undefined): void {
 		const document = this.document;
 		if (!document) return;
-		const label = this.lanes()[chain]?.chain;
-		if (!label) return;
+		const { parts, lanes } = this.partLanes();
+		const part = parts[chain];
+		const label = lanes[chain]?.chain;
+		if (!label || !part) return;
+		// The engine knows its parts by label: a member of a stack has none to launch alone.
+		if (part.member !== undefined) return void vscode.window.setStatusBarMessage('strdltn: a member of a stack is launched with its stack', 3000);
+		chain = part.chain;
 		let launch: ClipLaunch = { chain: label, ...(section === undefined ? {} : { section }) };
 		if (clip !== undefined) {
 			const text = lf(document.getText());
@@ -308,10 +299,10 @@ export class ArrangementView {
 		const document = this.document;
 		if (!document) return;
 		const text = lf(document.getText());
-		if (partForms(text)[chain]?.form !== 'other') return this.actions.openClip(document, chain, bar, clip);
-		const model = readChains(text);
-		const part = 'error' in model ? undefined : model.chains[chain];
-		if (part) this.actions.reveal(document, part.from);
+		const part = this.partLanes().parts[chain];
+		if (!part) return;
+		if (part.member === undefined && partForms(text)[part.chain]?.form !== 'other') return this.actions.openClip(document, part.chain, bar, clip);
+		this.actions.reveal(document, part.from);
 	}
 
 	/**
@@ -322,8 +313,13 @@ export class ArrangementView {
 		const document = this.document;
 		if (!document) return;
 		const text = lf(document.getText());
-		if (gesture.op === 'copy') return this.copy(document, text, chain, gesture);
-		const result = clipGesture(text, chain, gesture, songBars(songSections(parseArrangement(text).sections)), this.pasted(document));
+		const part = this.partLanes().parts[chain];
+		if (!part) return;
+		const total = songBars(songSections(parseArrangement(text).sections));
+		const ours = part.member === undefined && partForms(text)[part.chain]?.form === 'clips';
+		if (gesture.op === 'copy') return ours ? this.copy(document, text, part.chain, gesture) : undefined;
+		const expression = ours ? undefined : partExpression(text, part);
+		const result = ours ? clipGesture(text, part.chain, gesture, total, this.pasted(document)) : expression ? partRunGesture(text, { expression }, gesture, total) : { refused: 'the code does not parse right now' };
 		if (!('refused' in result) && result.code === text) return;
 		this.output.appendLine(`arrangement: ${gesture.op} on part ${chain}: ${'refused' in result ? result.refused : 'written'}`);
 		const edits = 'refused' in result ? result : { edits: [singleEdit(text, result.code)] };
@@ -356,6 +352,16 @@ export class ArrangementView {
 		if (name && name !== key) await this.clipEdit(chain, { op: 'rename', key, to: name });
 	}
 
+	/** M or S of a lane: the label of its part, or `.hush()` on a member of a stack, as the Faders view writes it. */
+	private async toggle(lane: number, button: 'mute' | 'solo'): Promise<void> {
+		const document = this.document;
+		const part = this.partLanes().parts[lane];
+		if (!document || !part) return;
+		if (part.member === undefined) return this.actions.toggleChain(document, part.chain, button);
+		const text = lf(document.getText());
+		await applyEdits(document, text, memberToggleEdits(text, part.member, button));
+	}
+
 	private report(): ActivityReport | undefined {
 		return this.document && this.reports.get(this.document.uri.toString());
 	}
@@ -368,40 +374,16 @@ export class ArrangementView {
 		return songSections(this.document ? parseArrangement(lf(this.document.getText())).sections : undefined);
 	}
 
-	private tracks(): ArrangementTrack[] {
-		return this.chains.map((chain) => ({ label: chain.label, name: chain.name, color: chain.color, muted: chain.muted, solo: chain.solo }));
+	/** The parts of the song and their tracks and lanes (src/shared/partLanes.ts). */
+	private partLanes(): PartLanes {
+		const text = this.document ? lf(this.document.getText()) : '';
+		const model = readChains(text);
+		if ('error' in model) return { parts: [], tracks: [], lanes: [] };
+		return partLanes(text, model, this.sections(), this.report());
 	}
 
-	/**
-	 * One lane per chain of the text, matched to the engine's parts by label (`$:` parts by their order, `$#0`, `$#1`), and
-	 * then without mute and solo marks: right after an M click the text says `_$kick` and the last sampling `$kick`.
-	 */
 	private lanes(): Lane[] {
-		const report = this.report();
-		const built = report ? buildLanes(report) : [];
-		const text = this.document ? lf(this.document.getText()) : '';
-		const forms = partForms(text);
-		const sections = this.sections();
-		let anonymous = 0;
-		return this.chains.map((chain, index) => {
-			const label = chain.label === '$' ? `$#${anonymous++}` : chain.label;
-			const match = <T extends { chain: string }>(list: T[]) => list.find((lane) => lane.chain === label) ?? list.find((lane) => laneKey(lane.chain) === laneKey(label));
-			const form = forms[index];
-			if (form?.form === 'clips') {
-				// A part in clip form draws its runs as the code says them, before and between samplings.
-				const { runs, clips, total } = form.clips;
-				const lane = runLane(label, runs, sections, report?.sampled ?? [], report && match(report.chains));
-				return { ...lane, form: 'clips', keys: clips.map((c) => c.key), ...(total !== songBars(sections) ? { mismatch: total } : {}) };
-			}
-			const sampled = match(built);
-			if (form?.form === 'other') {
-				// A generated part: where the engine heard it, else where its code says it plays.
-				const clips = sampled ? sampled.clips : generatedClips(text, index, sections, songBars(sections));
-				return { ...(sampled ?? {}), chain: label, clips, generated: true, reason: form.reason };
-			}
-			const lane = sampled ?? { chain: label, clips: [] };
-			return form?.form === 'plain' ? { ...lane, form: 'plain' } : { ...lane, reason: 'the code does not parse right now' };
-		});
+		return this.partLanes().lanes;
 	}
 
 	private follow(): void {
@@ -419,7 +401,6 @@ export class ArrangementView {
 
 	private use(document: vscode.TextDocument): void {
 		this.document = document;
-		this.chains = [];
 		this.read();
 		const playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: playing });
@@ -441,24 +422,21 @@ export class ArrangementView {
 	private readNow(): void {
 		this.unread = false;
 		if (!this.document) return;
-		const result = readChains(lf(this.document.getText()));
-		if ('error' in result) this.stale = true;
-		else {
-			this.chains = result.chains;
-			this.stale = false;
-		}
+		this.stale = 'error' in readChains(lf(this.document.getText()));
 	}
 
 	/** The model for the pages. Nothing is built while none shows the view: lanes and sections cost a parse each. */
 	private send(): void {
 		if (!this.visible) return;
 		const report = this.report();
+		const { tracks, lanes } = this.partLanes();
 		this.post({
 			type: 'model',
 			song: this.document?.uri.path.split('/').pop(),
-			tracks: this.tracks(),
+			tracks,
 			sections: this.sections(),
-			lanes: this.lanes(),
+			lanes,
+			endless: this.document ? !parseArrangement(lf(this.document.getText())).sections.length : undefined,
 			sampled: !!report,
 			ms: report?.ms,
 			stale: this.stale || undefined,

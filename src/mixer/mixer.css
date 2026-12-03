@@ -526,6 +526,10 @@ button:disabled { cursor: default; opacity: .35; }
 	white-space: nowrap;
 }
 .group-toggle:hover { color: var(--vscode-foreground); background: var(--strdltn-neutral-line); }
+/* The bus of a stack: the calls after its closing ), in the group strip that stands for the whole stack. */
+.bus { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 5px 3px; font-size: 10px; }
+.bus-title { color: var(--vscode-descriptionForeground); font-weight: 600; }
+.bus-call { padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 18%, transparent); white-space: nowrap; }
 .strip.member { width: calc(var(--strip) - 8px); }
 .strip.member.open { width: auto; }
 .strip.member .member-bar { height: 3px; opacity: .7; cursor: default; }

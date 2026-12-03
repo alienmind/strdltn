@@ -8,10 +8,12 @@ import { TRACK_PALETTE } from '../shared/colors.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';
 import { DROP_MIME } from '../shared/drop.ts';
 import type { LfoInCode } from '../shared/lfo.ts';
+import type { BusCall } from '../shared/songParts.ts';
 import type { ToMixer } from '../shared/mixer.ts';
 import { must } from '../shared/must.ts';
 import type { ScopeFrame } from '../shared/protocol.ts';
-import { type CableSpec, CableLayer } from './cables.ts';
+import { busBox, formatValue } from './bus.ts';
+import { type CableSpec, CableLayer, jackSymbols } from './cables.ts';
 import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
 import { post, vscode } from './dom.ts';
@@ -120,6 +122,8 @@ let limiter = false;
 let error: string | undefined;
 /** The LFOs of the song, sent with the model: a chip each on its part's strip. */
 let lfos: LfoInCode[] = [];
+/** The bus effects of each stack part, by chain index. */
+let buses: Record<number, BusCall[]> = {};
 /** The engine's clock of the song in front: the LFO drawer's playhead. */
 let clock: ClockSnapshot | undefined;
 /**
@@ -138,27 +142,22 @@ const release = () => {
 window.addEventListener('pointerup', release);
 window.addEventListener('pointercancel', release);
 
-/**
- * The number as it goes into the code: rounded to the step, so a drag writes `0.607` and
- * not `0.6070000000000001`. The step is the slider's own, or a thousandth of its range,
- * which is what upstream's slider uses.
- */
-function formatValue(value: number, slider: MixerSlider): string {
-	const step = slider.step ?? (slider.max - slider.min) / 1000;
-	const decimals = step > 0 ? Math.max(0, Math.min(6, Math.ceil(-Math.log10(step)))) : 3;
-	return String(Number(value.toFixed(decimals)));
+
+function setModel(message: Extract<ToMixer, { type: 'model' }>): void {
+	song = message.song;
+	model = message.model;
+	error = message.error;
+	lfos = message.lfos ?? [];
+	buses = message.buses ?? {};
+	if (dragging) drawLater = true;
+	else draw();
 }
 
 window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 	const message = event.data;
 	switch (message.type) {
 		case 'model':
-			song = message.song;
-			model = message.model;
-			error = message.error;
-			lfos = message.lfos ?? [];
-			if (dragging) drawLater = true;
-			else draw();
+			setModel(message);
 			break;
 		case 'playing':
 			if (!message.on) clearScopes();
@@ -468,6 +467,8 @@ function groupBox(m: MixerModel, chain: MixerChain, index: number, group: StackG
 		draw();
 	});
 	strip.insertBefore(toggle, strip.querySelector('.body'));
+	const bus = buses[index];
+	if (bus) strip.insertBefore(busBox(bus), strip.querySelector('.body'));
 	if (open) box.appendChild(membersBox(m, chain, index, group));
 	return box;
 }
@@ -850,18 +851,6 @@ function report(): void {
 	);
 }
 
-/** The drawing of doc/jack.svg as symbols, once per page. Gradients are gray tones that work on dark and light themes. */
-function jackSymbols(): string {
-	return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<linearGradient id="jack-bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9aa0a8"/><stop offset="0.5" stop-color="#5c6168"/><stop offset="1" stop-color="#2a2d31"/></linearGradient>
-<linearGradient id="jack-bevel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25282c"/><stop offset="1" stop-color="#7d838b"/></linearGradient>
-<radialGradient id="jack-hole" cx="0.62" cy="0.62" r="0.7"><stop offset="0" stop-color="#000"/><stop offset="0.55" stop-color="#050506"/><stop offset="0.85" stop-color="#1b1d20"/><stop offset="1" stop-color="#3a3e44"/></radialGradient>
-<radialGradient id="jack-shadow" cx="0.5" cy="0.5" r="0.5"><stop offset="0.7" stop-color="#000" stop-opacity="0.45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-<radialGradient id="jack-shine" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.45"/></radialGradient>
-<g id="jack-socket"><circle r="11.5" fill="url(#jack-shadow)" transform="translate(1 1.2)"/><circle r="10" fill="url(#jack-bezel)"/><circle r="7.6" fill="url(#jack-bevel)"/><circle r="5.6" fill="url(#jack-hole)"/><circle r="5.6" fill="none" stroke="#000" stroke-opacity="0.6" stroke-width="0.6"/><path d="M -6.6 -3.2 A 7.4 7.4 0 0 1 -1.8 -7.2" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="0.8" stroke-linecap="round"/></g>
-<g id="jack-plug"><circle r="7.2" fill="currentColor"/><circle r="7.2" fill="url(#jack-shine)"/><circle r="4.6" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="0.7"/><circle r="2.4" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="0.7"/></g>
-</defs></svg>`;
-}
 
 /** The rows under the track of a fader that has no slider (a meter alone), so it lines up with the others. */
 function blankRows(box: HTMLElement): void {

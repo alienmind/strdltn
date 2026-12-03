@@ -68,6 +68,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onEvaluated: (session) => p.clips.evaluated(session.document),
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
 		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
+		onAudioMeasured: (answer) => p.measureAudio.answer(answer),
 	};
 }
 

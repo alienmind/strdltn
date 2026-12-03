@@ -101,6 +101,10 @@ export type ToWebview =
 	| { type: 'play' }
 	/** `strdltn: Diagnostics`: the page logs its browser and audio state (src/webview/diagnose.ts). */
 	| { type: 'diagnose' }
+	/** `strdltn: Measure audio`: measures `bars` bars of the song as it plays (src/webview/audioProbePage.ts). Answered with `audioMeasured`. */
+	| { type: 'measureAudio'; id: number; bars: number }
+	/** Ends the measurement that runs now, with the whole bars it has. */
+	| { type: 'measureAudioStop' }
 	| { type: 'stop' }
 	| { type: 'preview'; name: string; index: number }
 	/** `bare` replaces `text` when the cursor is inside a string: the name alone, not a call. `bank` adds/updates `.bank("...")` when inserting inside `s("...")`. */
@@ -299,6 +303,8 @@ export type FromWebview =
 	| { type: 'cursor'; id: number; offset: number }
 	/** A VIBE firmware starts: the files it stored in an earlier session, from `.strdltn/firmware-store/<firmware>/`. */
 	| { type: 'firmwareStoreRead'; id: number; firmware: string }
+	/** The answer to `measureAudio`: an AudioMeasurement (src/shared/audioReport.ts) that the host checks, or why there is none. */
+	| { type: 'audioMeasured'; id: number; measurement?: unknown; error?: string }
 	/** A firmware wrote a file with `vibe_host_store` (`data` null: it deleted it). The host keeps it on disk. */
 	| { type: 'firmwareStore'; firmware: string; name: string; data: Uint8Array | null }
 	/** A button of the tutorial HUD. Verify comes after the page has played the code (the click is the gesture audio needs). */

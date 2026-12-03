@@ -1,12 +1,5 @@
 import { emptyStutter, recordSlot, type StutterState, type StutterSummary, summarizeStutter } from '../shared/stutter';
-
-/** The part of upstream's Cyclist the probe reads. */
-interface Scheduler {
-	lastTick: number;
-	latency?: number;
-	pattern: unknown;
-	clock?: { duration?: number };
-}
+import { type SlotScheduler, watchSlots } from './slotWatch';
 
 interface PlaybackStats {
 	underrunEvents?: number;
@@ -22,30 +15,31 @@ export interface StutterReport extends StutterSummary {
 
 /**
  * For the integration test and the measuring harness: how late the scheduler wakes up, the slots it drops and the
- * output underruns, over a window that start() opens. Nothing is installed until start() is called.
- *
- * Upstream's Cyclist reads `pattern` once per slot that it queries, right after it sets `lastTick` to the slot's
- * phase, and skips the read for a slot that is already late. An accessor on the instance therefore sees every queried
- * slot without a change to the scheduler.
+ * output underruns, over a window that start() opens. Nothing is installed until start() is called. The slots come
+ * from src/webview/slotWatch.ts.
  */
 export class StutterProbe {
 	private state: StutterState = emptyStutter();
-	private watched: Scheduler | undefined;
+	private watched: SlotScheduler | undefined;
+	private unwatch: (() => void) | undefined;
 	private startedAt = 0;
 	private underrunsAtStart: number | undefined;
 	private longTasks: number[] = [];
 	private observer: PerformanceObserver | undefined;
-	private lastSeen = -1;
 
 	constructor(
-		private readonly scheduler: () => Scheduler | undefined,
+		private readonly scheduler: () => SlotScheduler | undefined,
 		private readonly audio: () => AudioContext,
 	) {}
 
 	start(): boolean {
 		const scheduler = this.scheduler();
 		if (!scheduler) return false;
-		if (this.watched !== scheduler) this.watch(scheduler);
+		if (this.watched !== scheduler) {
+			this.unwatch?.();
+			this.watched = scheduler;
+			this.unwatch = watchSlots(scheduler, (phase) => this.slot(scheduler, phase));
+		}
 		this.state = emptyStutter();
 		this.longTasks = [];
 		this.startedAt = performance.now();
@@ -64,26 +58,7 @@ export class StutterProbe {
 		};
 	}
 
-	private watch(scheduler: Scheduler): void {
-		this.watched = scheduler;
-		let pattern = scheduler.pattern;
-		Object.defineProperty(scheduler, 'pattern', {
-			configurable: true,
-			get: () => {
-				this.slot(scheduler);
-				return pattern;
-			},
-			set: (value: unknown) => {
-				pattern = value;
-			},
-		});
-	}
-
-	private slot(scheduler: Scheduler): void {
-		const phase = scheduler.lastTick;
-		// setPattern and other readers outside a slot read `pattern` too: the same phase is not a new slot.
-		if (phase === this.lastSeen) return;
-		this.lastSeen = phase;
+	private slot(scheduler: SlotScheduler, phase: number): void {
 		const margin = phase + (scheduler.latency ?? 0.1) - this.audio().currentTime;
 		recordSlot(this.state, phase, scheduler.clock?.duration ?? 0.05, margin, performance.now());
 	}

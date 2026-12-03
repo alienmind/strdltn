@@ -2497,7 +2497,8 @@ author's form.
   are refused for these forms. Each case has a test that the text outside the selector is unchanged.
 - **First cut of a part with no form.** A part that says nowhere when it plays (a plain string, code, a member) plays
   for the whole song. Its first cut or insert appends `.mask("<1@4 0@4 1@24>")` to that part and nothing else. A plain
-  part is no longer turned into our object form.
+  part is no longer turned into our object form. No lane is read-only any more: the Session's striped "code" cells of a part made by code
+  are gone, its cells launch like any other part's (check C14 of the integration test).
 - **Endless songs.** A song without `arrange()`, `// @length` or selectors is shown as one section `Endless` of 32 bars
   (`FALLBACK_BARS`, 8 before), the last quarter of the timeline fading out (CSS on `.arrangement.endless`). Its first cut
   writes a mask of those 32 bars; the song then has a length from the selectors (`selectorBounds`, which now also reads

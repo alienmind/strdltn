@@ -66,7 +66,7 @@ async function codePopup(t: Ctx, out: Results): Promise<void> {
 	api.clipCloseAll();
 }
 
-/** A10, A11 and C14 in the Session of the demo: a cell launches and stops its part; a code cell is read-only. */
+/** A10, A11 and C14 in the Session of the demo: a cell launches and stops its part; no part has read-only code cells. */
 async function session(t: Ctx, out: Results): Promise<void> {
 	const { api, until, shot, expect, expectTrue } = t;
 	await api.arrangementShow('session');
@@ -75,7 +75,8 @@ async function session(t: Ctx, out: Results): Promise<void> {
 	const clip = elements.findIndex((e) => e.classes.includes('filled') && !e.classes.includes('code'));
 	const code = elements.findIndex((e) => e.classes.includes('code'));
 	out.slots = { count: slots.read?.count, clip, code };
-	expectTrue('C14', 'acid has striped code cells', code >= 0);
+	// No read-only mode (doc/CORPUS.md, decision 4): a part made by code, acid, has cells like any other part.
+	expect('C14', 'acid has no read-only code cells', code, -1);
 	if (clip >= 0) {
 		await gesture(t, '.slot', [{ click: true }], { nth: clip });
 		const launched = await until(() => api.arrangement().launches.length > 0, 8000);

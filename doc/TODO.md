@@ -15,7 +15,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
   built, and the shared engine stays in 0.8.0. Results in `doc/PERFORMANCE.md`.
-- **After that:** 0.7.1, a maintenance release for bug fixing, on a new branch.
+- **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
@@ -99,7 +99,7 @@ Still to build for 0.7.0:
 
 ## 0.7.1 - planned
 
-A maintenance release for bug fixing: what the maintainer's test of 0.7.0 finds, and the bugs of the review of
+Bug fixing first: what the maintainer's test of 0.7.0 finds, and the bugs of the review of
 2026-12-01 that were not fixed in 0.7.0 (the report "strdltn 0.7.0 - review of feature/arrangement"): the checks of
 page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24, the duplicates D2 to D9 and the size warnings.
 
@@ -127,6 +127,22 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
 - **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15, set for 0.7.1 by the maintainer on
   2026-12-02): find why, then draw the notes as the Arrangement's clips do, one shared routine in `src/ui/`.
 
+Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
+
+- **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02): a `.mid` makes
+  one `$name:` line per instrument (notes as mini-notation, `.s("sine")`, drums as General MIDI names; method from
+  `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into
+  `samples/` and played as a clip. Into the code, the Arrangement, the Session and the clip editors. Spike D1 first:
+  does a file dragged from the Explorer or the OS reach a webview.
+- **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1 by
+  the maintainer on 2026-12-03): a folded Rack whose calls are spaced, colored blocks with their knobs inside; the
+  `s` card as "Sound" with a select, layers and "Arrange" (on the mini-notation picture of 0.7.1).
+- **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,
+  the download offered from the Library.
+- **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
+- **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
+  history.
+
 ## 0.8.0 - planned
 
 In this order:
@@ -141,42 +157,39 @@ In this order:
 and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
 Split-Mono Cue is the way around it. Two decks build on the shared engine of step 1.
 
-## Later - not scheduled
+Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the two above:
 
-- **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02): a `.mid` makes
-  one `$name:` line per instrument (notes as mini-notation, `.s("sine")`, drums as General MIDI names; method from
-  `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into
-  `samples/` and played as a clip. Into the code, the Arrangement, the Session and the clip editors. Spike D1 first:
-  does a file dragged from the Explorer or the OS reach a webview.
-- **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, not for 0.7.1): a
-  folded Rack whose calls are spaced, colored blocks with their knobs inside; the `s` card as "Sound" with a select,
-  layers and "Arrange" (on the mini-notation picture of 0.7.1).
 - **Ableton Push as a controller** ("Ableton Push" below).
-- **The engine as a browser page** (`DAW-7`, `doc/NEW_FEATURES.md` section 11): WebMIDI in Codespaces. Spike E3 first.
-- **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,
-  the download offered from the Library.
 - **Import sample packs** from the file system ("Importing sample packs" below).
 - **Wave editor** on AudioMass ("Wave editor" below).
-- **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
-- **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
-  history.
-- **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
-  the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
-  `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a
-  rewrite does not touch. The audio is about 60 points: superdough builds a chain of browser audio nodes per note,
-  and one synth in a single AudioWorklet would be cheaper and could schedule notes on the audio thread, which is
-  what keeps a busy page from making the music stutter. Upstream already has that engine in JavaScript:
-  `supradough` ("a reimplementation of superdough", `dough-worklet.mjs`; version 1.2.4 is in our `node_modules` as a
-  dependency of upstream, we do not use it). The pattern engine (`@strudel/core`, with `fraction.js` at 16% of the
-  page's main thread in the profile) could be faster in WebAssembly, but a song is JavaScript that calls it with
-  its own functions, so every call would cross the boundary, and the song must still play on strudel.cc (the golden
-  rule). A rewrite of ours would also be a fork, against "Strudel comes from upstream npm, pinned". So the order is:
-  the measures of `doc/PERFORMANCE.md` first; then a spike of `supradough` as the engine (does it play
-  `demo.strudel`, what does it cost, what is missing: orbits, effects, our meters and firmware host); a native
-  rewrite only if upstream goes that way, and then as a contribution upstream, not as our own engine.
-- **One MIDI interface with two back ends.** Asked by the maintainer on 2026-12-02: the native binding
-  (`@julusian/midi`, a downloaded binary, notes sent through the extension host) is not wanted in the long run, and
-  a standalone app must be able to use WebMIDI without a rewrite. Today the code talks to `MidiBridge`
+- **Import from Ableton Live sets** (asked on 2026-12-03, no design yet): a Rack from the device chain of a Live
+  track, and a Session from a Live set's clips and scenes (`.als`, gzipped XML). Each Live device maps to the
+  Strudel calls nearest to it, and what has no Strudel form is left out and listed; the result is plain code
+  (golden rule). First step: a spike on a few real `.als` files of the maintainer, what is in them and what maps.
+
+## 0.9.0 - planned
+
+Set by the maintainer on 2026-12-03, in this order:
+
+- **Experimental `supradough` support** (set for 0.9.0 by the maintainer on 2026-12-03): upstream's reimplementation
+  of superdough in one AudioWorklet (`dough-worklet.mjs`, 1.2.4 in our `node_modules` as a dependency of upstream,
+  not used by us), as an engine to opt into. One synth on the audio thread could cost less than a chain of audio
+  nodes per note and keep a busy page from making the music stutter (expected from the performance study, not
+  measured). Spike first: does it play `demo.strudel`, what does it cost, what is missing (orbits, effects, our
+  meters and the firmware host). Background under "A native engine" in "Later".
+- **The engine as a browser page, which is strdltn outside VS Code** (`DAW-7`, `doc/NEW_FEATURES.md` section 11;
+  the two items merged by the maintainer on 2026-12-03). One page that mounts the engine and the views without
+  VS Code; inside VS Code it serves WebMIDI in Codespaces. Spike E3 first. The levels weighed on 2026-12-02 (from
+  `doc/PERFORMANCE.md`): (A) openvscode-server in a container with strdltn and a workspace installed: no port, but
+  it has a backend; (B) the web build of Code - OSS as static files with strdltn as a web extension: no backend,
+  the extension host becomes a Web Worker, so every Node part (the MIDI, flasher and preview workers, the sample
+  cache on disk) must be written again, and the playing cost stays; (C) a page of our own: the smallest, about
+  what strudel.cc costs (0.8 GB against 1.8 GB, and none of the 17-25 points of a core VS Code adds while
+  playing), with WebMIDI. C is the one this item builds. It needs the host classes to stop using the `vscode` API
+  directly, which the shared engine of 0.8.0 prepares.
+- **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the browser
+  page above needs it): the native binding (`@julusian/midi`, a downloaded binary, notes sent through the extension
+  host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today the code talks to `MidiBridge`
   (`src/extension/midi.ts`) and its worker directly. To do: one interface in `src/shared/` for everything the rest
   of the code needs from MIDI (list ports and hear them change, send a timed message, receive input, SysEx for the
   FM-1 flasher), with the native binding as its first back end and WebMIDI as a second one that runs in a page.
@@ -184,15 +197,22 @@ Split-Mono Cue is the way around it. Two decks build on the shared engine of ste
   only the interface. Nothing changes for a song: `.midi()` stays upstream's. WebMIDI does not work in a VS Code
   webview (measured on 1.130, "WebMIDI in the webview" in the drawer), so inside VS Code the native back end stays
   until that changes: spike M1 checks 1.148 and the web build.
-- **strdltn outside VS Code, far future.** Asked by the maintainer on 2026-12-02. Three levels, none built, the
-  numbers are from `doc/PERFORMANCE.md`: (A) openvscode-server in a container with strdltn and a workspace
-  installed: no port, but it has a backend; (B) the web build of Code - OSS as static files with strdltn as a web
-  extension: no backend, but the extension host becomes a Web Worker, so every Node part (the MIDI, flasher and
-  preview workers, the sample cache on disk) must be written again, and the playing cost stays; (C) a page of our
-  own that mounts the engine page and the views without VS Code: the smallest, about what strudel.cc costs (0.8 GB
-  against 1.8 GB, and none of the 17-25 points of a core VS Code adds while playing), with WebMIDI. C needs the
-  host classes to stop using the `vscode` API directly, which the shared engine of 0.8.0 and the MIDI interface
-  above both prepare.
+
+## Later - not scheduled
+
+- **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
+  the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
+  `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a
+  rewrite does not touch. The audio is about 60 points: superdough builds a chain of browser audio nodes per note,
+  and one synth in a single AudioWorklet would be cheaper and could schedule notes on the audio thread, which is
+  what keeps a busy page from making the music stutter. Upstream already has that engine in JavaScript:
+  `supradough` ("a reimplementation of superdough", `dough-worklet.mjs`; set for 0.9.0 as an experiment, see there).
+  The pattern engine (`@strudel/core`, with `fraction.js` at 16% of the page's main thread in the profile) could be faster in WebAssembly, but a song is JavaScript that calls it with
+  its own functions, so every call would cross the boundary, and the song must still play on strudel.cc (the golden
+  rule). A rewrite of ours would also be a fork, against "Strudel comes from upstream npm, pinned". So the order is:
+  the measures of `doc/PERFORMANCE.md` first; then a spike of `supradough` as the engine (does it play
+  `demo.strudel`, what does it cost, what is missing: orbits, effects, our meters and firmware host); a native
+  rewrite only if upstream goes that way, and then as a contribution upstream, not as our own engine.
 - **Ideas** ("Noted for later" at the end).
 
 ## Decisions waiting for the maintainer
@@ -234,10 +254,10 @@ the spike. None is started.
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | E1 | 0.8.0 | Does a webview view with `retainContextWhenHidden` keep playing and keep timers when hidden? | Play in the Browser, switch to Explorer, log tick times | "Engine" in `doc/ARCHITECTURE.md` |
 | E2 | 0.8.0 | Can the editor highlight and draw from events sent by another webview? | Feed engine events to a silent `StrudelMirror` | "Engine" in `doc/ARCHITECTURE.md` |
-| E3 | Later | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
+| E3 | 0.9.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
 | E4 | 0.8.0 | Can a Web Worker evaluate a song and feed superdough in the Browser page on time? | `demo.strudel` against the editor's engine | "Engine" in `doc/ARCHITECTURE.md` |
 | E5 | 0.8.0 | Does one click in the Browser keep its `AudioContext` running across side bar switches, minimize, one hour? | Click once, play from a command at those points | "Starting audio" in `doc/ARCHITECTURE.md` |
-| M1 | Later | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
+| M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |
 | W1-W4 | Later | Welcome screen video: codec (VP9 `.webm`), size, first-start state, VS Code walkthrough | A test clip in `pnpm test:vscode` | `doc/NEW_FEATURES.md` section 4 |

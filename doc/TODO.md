@@ -15,7 +15,8 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
   built, and the shared engine stays in 0.8.0. Results in `doc/PERFORMANCE.md`.
-- **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03.
+- **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03. Then 0.7.5, the
+  clip and Arrangement model the corpus calls for, before the shared engine of 0.8.0.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
@@ -56,43 +57,21 @@ their own length, rate, direction and swing; Expand all and Collapse all per Rac
 not running; L (Live) and A (Arm) per part, drum pads mapped by MIDI note in `// @pads`; CC badges in map mode; the
 MIDI in latency in Diagnostics; publishing on Open VSX (waits for the token, "Now").
 
-Still to build for 0.7.0:
+Still to build for 0.7.0 (the rest moved to 0.7.1 by the maintainer on 2026-12-03):
 
-1. **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in
-   `doc/NEW_FEATURES.md` section 14), and the filter envelope curve in the Filter device (`cardEnvelope` is ready).
-   The Rack's pictures run at 0.5 cycles a second: the host should send the song's cps in `RackView`.
-2. **Code health, the rest:** the 12 size warnings of `pnpm lint` left are the pages that keep their state in module
-   variables (`src/browser/main.ts`, `src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`,
-   `src/browser/preview.ts`): each needs turning into a class or factory before it can be split. The FM-1 worklet's
-   `process` stays one function, for the render loop. The color literals of the canvas draws in `.ts` files
-   (`src/mixer/meters.ts`, `src/extension/editorPage.ts`'s inline styles) are not tokens yet.
-
-3. **Integration test, last 3 of 333 checks** (run of 2026-12-01): LAT1 (no MIDI in latency is measured for notes
-   injected by the test into a `.midiin` part; the cause is after the clock sync, not found yet), R10 ("Stop stops the
-   song" passes alone and fails in the full run) and STEPS3 (the ping-pong menu item, the same). Check LAT1 by hand
-   (LA4 of the manual list) before deciding it is a test problem.
-4. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
+1. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
    2026-12-01: each `mixerShow` of the integration test waits its full 6 s). Either a strip is missing on the page or
    the host counts one too many; not looked at yet. A1 (12-video sampled with clips) also failed once in three runs.
-5. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
+2. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
    write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
-6. **A corpus test of other authors' songs** (asked on 2026-12-02): the songs collected from public sources in
-   `src/test/corpus/` and the plan in `doc/CORPUS.md`. To build after the performance waves: an
-   automated run (`pnpm test:corpus`, not part of `test:vscode`) that loads and plays every song in a test window and
-   records, per song, evaluation errors, sound, parts, clips, the Arrangement and the Session, the Rack, the Faders,
-   the clip editors (editable or refused, and why), round-trip safety of an edit through each view, and the engine
-   page's CPU; a JSON per song and one summary table. Then the design changes the results call for, by the
-   maintainer's decisions of 2026-12-03 in `doc/CORPUS.md` (keep the author's form, stack members are parts, no
-   read-only mode, an endless Arrangement for a song without `arrange`). Before the run: adapted versions of the
-   tracks without a licence, their techniques and not their melodies, to grow the corpus (asked on 2026-12-03).
-7. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
+3. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
    features of 0.7.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
    added by the performance waves) and fix or add what changed; its screenshots come from the integration test's
    `docShots` step.
-8. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out of
+4. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out of
    date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
    history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
    parts first. The house rules for writing apply. Do it after the performance waves, so the new parts go in once.
@@ -102,6 +81,33 @@ Still to build for 0.7.0:
 Bug fixing first: what the maintainer's test of 0.7.0 finds, and the bugs of the review of
 2026-12-01 that were not fixed in 0.7.0 (the report "strdltn 0.7.0 - review of feature/arrangement"): the checks of
 page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24, the duplicates D2 to D9 and the size warnings.
+For M20 and M21 (converting a plain part to clips, and a gesture on a selector shorter than the song, can change
+what plays) the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the
+same, then edit.
+
+Moved from 0.7.0 by the maintainer on 2026-12-03:
+
+- **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in
+  `doc/NEW_FEATURES.md` section 14), and the filter envelope curve in the Filter device (`cardEnvelope` is ready).
+  The Rack's pictures run at 0.5 cycles a second: the host should send the song's cps in `RackView`.
+- **Code health, the rest:** the 12 size warnings of `pnpm lint` left are the pages that keep their state in module
+  variables (`src/browser/main.ts`, `src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`,
+  `src/browser/preview.ts`): each needs turning into a class or factory before it can be split. The FM-1 worklet's
+  `process` stays one function, for the render loop. The color literals of the canvas draws in `.ts` files
+  (`src/mixer/meters.ts`, `src/extension/editorPage.ts`'s inline styles) are not tokens yet.
+- **Integration test, the checks that fail only in the full run** (run of 2026-12-03, 346 of 348): STEPS3 (the
+  ping-pong menu item) fails after the other steps and passes alone. LAT1 failed the same way: fixed by playing
+  notes until Diagnostics counts them, passes alone, not yet seen in a full run. R10 ("Stop stops the song") was
+  seen on 2026-12-01, not since. Find which earlier step leaves state behind.
+- **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): test tooling only, so it
+  comes early and its results decide 0.7.5. An automated run (`pnpm test:corpus`, not part of `test:vscode`) that
+  loads and plays every song of `src/test/corpus/` in a test window and records, per song, evaluation errors,
+  sound, parts, clips, the Arrangement and the Session, the Rack, the Faders, the clip editors (editable or
+  refused, and why), round-trip safety of an edit through each view, and the engine page's CPU; a JSON per song
+  and one summary table. The template songs are a separate control group. Before the run: adapted versions of
+  the tracks without a licence, their techniques and not their melodies, to grow the corpus (asked on 2026-12-03).
+- **Remove the import of `<song>.arrangement.json`** (decided by the maintainer on 2026-12-03): only builds of
+  `feature/arrangement` wrote that file.
 
 Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; none is needed for 0.7.0):
 
@@ -129,11 +135,6 @@ Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; 
 
 Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
 
-- **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02): a `.mid` makes
-  one `$name:` line per instrument (notes as mini-notation, `.s("sine")`, drums as General MIDI names; method from
-  `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into
-  `samples/` and played as a clip. Into the code, the Arrangement, the Session and the clip editors. Spike D1 first:
-  does a file dragged from the Explorer or the OS reach a webview.
 - **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1 by
   the maintainer on 2026-12-03): a folded Rack whose calls are spaced, colored blocks with their knobs inside; the
   `s` card as "Sound" with a select, layers and "Arrange" (on the mini-notation picture of 0.7.1).
@@ -142,6 +143,24 @@ Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
 - **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
 - **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
   history.
+
+## 0.7.5 - planned
+
+The clip and Arrangement model the corpus run of 0.7.1 calls for, set by the maintainer on 2026-12-03 as its own
+release so it is tested apart from the shared engine of 0.8.0.
+
+- **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`): keep the author's form and edit
+  only, and surgically, when the user acts in one of our tools; stack members are parts; the effects after a
+  stack's closing `)` are bus effects, shown as a parent box in the Faders view; no read-only mode: a song without
+  `arrange` shows every part for its whole length, an endless Arrangement fading out to the right, and the first
+  cut or insert adds an `arrange`. Then what the run's results add. The demo song may be rewritten in the
+  majority technique if the results show one.
+- **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02; moved
+  here from 0.7.1 on 2026-12-03 because it writes clips): a `.mid` makes one `$name:` line per instrument (notes as
+  mini-notation, `.s("sine")`, drums as General MIDI names; method from
+  `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into
+  `samples/` and played as a clip. Into the code, the Arrangement, the Session and the clip editors. Spike D1 first:
+  does a file dragged from the Explorer or the OS reach a webview.
 
 ## 0.8.0 - planned
 
@@ -219,10 +238,7 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Decisions waiting for the maintainer
 
-- **M20, M21 of the review:** converting a plain part to clips, and a gesture on a selector shorter than the song,
-  can change what plays. Refuse those cases, or repeat the runs to the song's length?
-- **The import of an old `<song>.arrangement.json`:** only builds of this branch wrote that file. Kept until the
-  maintainer says it can go.
+None.
 
 ## Open questions
 

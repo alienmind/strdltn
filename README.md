@@ -559,6 +559,9 @@ underlined in the native editor, listed in the Problems view, and the status bar
 turns red with the message. The item also says whether the song plays, and a click on it
 plays or stops.
 
+If the music stutters, run "strdltn: Measure audio" while the song plays: it lists, bar by bar, the notes that
+came late or were dropped and the gaps in the sound, and copies the report for an issue.
+
 ### Settings
 
 | Setting | Does |

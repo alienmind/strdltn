@@ -758,6 +758,7 @@ On a Mac, Cmd in place of Ctrl.
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
 | MIDI device not found | Run "strdltn: Download MIDI support..." if you have not. The Library's MIDI category lists the exact names; MIDI is desktop only |
+| The music stutters | While it plays, run "strdltn: Measure audio": it lists the bars with late or dropped notes and gaps in the sound, and copies the report to paste into an issue |
 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),
 not to the Strudel project.

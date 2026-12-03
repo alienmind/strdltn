@@ -42,7 +42,11 @@ function hostFacts(identity: string, midi: MidiBridge): HostFacts {
 
 async function songFacts(sessions: readonly Session[]): Promise<SongFacts[]> {
 	const before = sessions.map((session) => session.logs.length);
-	const asked = sessions.map((session) => session.diagnose());
+	// Each page answers through its log (src/webview/diagnose.ts).
+	const asked = sessions.map((session) => {
+		if (session.ready) session.post({ type: 'diagnose' });
+		return session.ready;
+	});
 	if (asked.some(Boolean)) await new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS));
 	return sessions.map((session, i) => ({
 		file: path.basename(session.document.uri.path),

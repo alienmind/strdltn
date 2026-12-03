@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import type { StrdltnApi } from '../extension/extension';
 import { runArrangement } from './m0/arrangement';
+import { runAudio } from './m0/audio';
 import { runAutomation } from './m0/automation';
 import { runBatchB } from './m0/batchB';
 import { runBrowser } from './m0/browser';
@@ -72,6 +73,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['browser', runBrowser],
 	['transport', runTransport],
 	['idle', runIdle],
+	['audio', runAudio],
 	['nativeEditor', runNativeEditor],
 	['packs', runPacks],
 	['firmware', runFirmware],

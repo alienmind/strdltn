@@ -3342,7 +3342,54 @@ slots it drops, the lead of each wake-up's first note, long tasks and the output
 `AudioContext.playbackStats`. Upstream's Cyclist reads `pattern` once per slot it queries, right after setting
 `lastTick` to the slot's phase, and skips the read for a slot that is already late; an accessor on the instance sees
 every queried slot, and a gap between two phases is the slots dropped in between (`src/shared/stutter.ts`, tested).
-Nothing is installed until `start()`. The measuring harness and the integration test use it.
+Nothing is installed until `start()`. The slot accessor is `watchSlots` (`src/webview/slotWatch.ts`), shared with the
+audio probe below: one accessor serves every listener, and the plain property comes back when the last one goes. The
+measuring harness and the integration test use it.
+
+### Audio probe
+
+`strdltn: Measure audio` (`src/extension/measureAudio.ts`) measures what a listener hears, bar by bar, in the song
+tab that plays (or plays the song in front first). It posts `measureAudio {id, bars}` to the page;
+`AudioProbePage` (`src/webview/audioProbePage.ts`) runs an `AudioProbe` (`src/webview/audioProbe.ts`) and answers
+`audioMeasured {id, measurement}`, which the host checks as `unknown` (`checkMeasurement` in
+`src/shared/audioReport.ts`). Cancel on the progress posts `measureAudioStop`: the page answers with the whole bars
+it has. The host adds where it ran (VS Code, Electron and Chromium versions, CPU count and model, the strdltn views in
+sight, `strdltn.engine.highPriority` and `strdltn.visuals.frameRate`), writes the table to the output channel, the
+JSON to the clipboard and to `strdltn-audio-<time>.json` in the workspace's `.strdltn/` (or beside the song). The
+numbers are pure functions with tests (`src/shared/audioProbe.ts`); the browser hooks are `src/webview/audioHooks.ts`,
+each one installed for the measurement and taken away after it.
+
+A bar is one cycle of upstream's Cyclist: the cycle heard at audio time T is Cyclist's own `targetTime` formula solved
+for the cycle, `(T - latency - seconds_at_cps_change) * cps + num_cycles_at_cps_change`. The first whole bar is a
+warm-up and is left out. What each column means:
+
+| Number | Source | Meaning |
+|---|---|---|
+| notes, lead | `start()` of every `AudioScheduledSourceNode` on the engine's context, patched on the prototypes (`AudioBufferSourceNode` declares its own `start`, where the samples start) | `when - currentTime` at the call. Under 0 the node starts at once, late (heard); under 20 ms it is at risk (the render thread may pass `when` before the start reaches it). Starts without a time (`start()`, superdough's modulators and noise) are counted apart, not as notes; starts over 1 s ahead are not notes (superdough parks a released node 5 s ahead) |
+| skipped | superdough's own log: `skip hap`, `took too long` (the `strudel.log` event) and `cannot schedule sounds in the past` (`console.warn`) | A note superdough dropped because its time had passed when its async trigger got there. Upstream's logger drops a repeat of the same line within 1 s, so this is a lower bound |
+| slots | `watchSlots` (`src/webview/slotWatch.ts`) with `recordSlot` of `src/shared/stutter.ts` | 50 ms of every part the scheduler skipped as too late |
+| load, late quanta | `AudioContext.renderCapacity` (Chromium, `update` every 0.25 s) | Peak load of the audio thread and the share of render quanta that missed their deadline. Null where the context has none |
+| underruns | `AudioContext.playbackStats` deltas | Output underruns (gaps at the device). Null where absent |
+| long task | `PerformanceObserver` `longtask` | The longest main thread task in the bar: a cause, not something heard |
+
+A bar glitched when a note was late, skipped or in a dropped slot, or the output underran. Lateness is the heard
+number because superdough's trigger is async: the scheduler asks 100 to 300 ms ahead, then superdough awaits the
+sample buffer and starts the node; a main thread stall in between eats that lead. In superdough 1.3.0 a note whose time
+has passed is almost never started late: `superdough()` checks `t < currentTime` before and after `await onTrigger`,
+and the sampler checks again after its `await getSampleBufferSource`, and each drops the note instead (with the log
+lines above). So on our engine the heard errors show as `skipped` and `slots`, with a shrinking lead before them; a
+late start shows only for a source outside superdough's checks. Measured once in the integration test step `audio`
+(Electron 43, Chromium 150, 2026-12-03): `renderCapacity` is absent (load and late quanta null), `playbackStats`,
+long tasks and the scheduler are there.
+
+The same `AudioProbe` is bundled alone into `dist/strdltn-audio-probe.js` (`src/webview/audioProbeConsole.ts`, an
+entry of `scripts/build.mjs`), shipped in the .vsix; `strdltn: Copy the audio probe for the browser` puts it on the
+clipboard. Pasted into the DevTools console of upstream's page it installs `strdltnAudio.start(bars, cps)`,
+`stop()` and `json()`. Upstream's website keeps its editor in `window.strudelMirror`
+(`website/src/repl/useReplContext.jsx`), whose `repl.scheduler` is the same Cyclist; with the website's sync setting
+on the scheduler is a NeoCyclist in a worker, and the probe counts bars from the audio clock and the `cps` given
+(default 133/60/4), with no slot count. The context is `getAudioContext()` of the song's scope, or the context of the
+first node that starts.
 
 ### Streams only to a view in sight
 

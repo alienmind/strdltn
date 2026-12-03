@@ -13,6 +13,7 @@ import { showSideBarOnFirstOpen } from './firstOpen';
 import { hotSwapAtCursor, setupHotSwap } from './hotSwapSetup';
 import { registerKnobCommands } from './knobCommands';
 import { MachineControls } from './machine';
+import { MeasureAudio } from './measureAudio';
 import { EnginePriority } from './enginePriority';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
@@ -57,6 +58,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		...registerFirmwareCommands(p),
 		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(p.identity)),
 		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all),
+		...p.measureAudio.commands(),
 		...watchFolders(p),
 		...setupWelcome(p),
 		...p.status.register(),
@@ -97,6 +99,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);
+	p.measureAudio = new MeasureAudio(p);
 	p.host = createSessionHost(p);
 	context.subscriptions.push(output, p.firmwareLibrary, midi, p.songs, p.diagnostics, p.enginePriority);
 	void showSideBarOnFirstOpen(context);

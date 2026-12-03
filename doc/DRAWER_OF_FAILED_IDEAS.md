@@ -433,14 +433,12 @@ without a licence. An adapted song that keeps the fetch would run unlicensed cod
 network, so the adapted songs carry a small helper library of our own, inline, instead. The technique stays counted in
 `src/test/corpus/INDEX.md` for the original tracks.
 
-## A song-level arrange as the first cut of a song without form
+## `.mask(arrange([4, "1"], [4, "0"]))` as the first cut
 
-Weighed and not built on 2026-12-03 (branch `exp/corpus-model`). The maintainer's decision 4 in `doc/CORPUS.md` says the
-first cut or insert in the Arrangement puts an `arrange` in place. A song-level `arrange([4, X], [4, silence], ...)` needs
-the part's code written twice, or moved into a `const`, which is the conversion to our form that decision 2 rules out.
-`.mask(arrange([4, "1"], [4, "0"]))` is surgical but a form no corpus song writes. The first cut writes
-`.mask("<1@4 0@4 1@24>")` on the one part instead: one span, a form 22 corpus songs use. `firstCutGesture` in
-`src/shared/runGestures.ts` is the one place to change if the maintainer wants the arrange.
+Weighed on 2026-12-03 for the first cut or insert in the Arrangement on a part with no form. It is surgical (one call
+at the end of the part) and an `arrange`, but no corpus song writes it. Dropped: the first cut writes either the
+arrange over a `const` of the part (the default) or a mask string (setting `strdltn.arrangementStyle`); see "Parts and
+clips in other authors' forms" in `doc/ARCHITECTURE.md`.
 
 ## A 25 ms scheduler tick
 

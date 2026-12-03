@@ -408,7 +408,9 @@ Taken on 2026-12-03. Not built yet.
 4. **No read-only mode for generative or live-jam songs.** Whether a song is one cannot be told in advance. The views
    render faithfully what the code says: a song with no `arrange` has every part playing for its whole length, and
    with no declared length the Arrangement shows it as endless, the lanes fading out to the right. The first cut or
-   insert in the Arrangement puts an `arrange` in place.
+   insert in the Arrangement puts an `arrange` in place. Decided on 2026-12-03 how: the part moves into a `const` named after it and
+   its place becomes an `arrange` over that `const`; a mask at the end of the part is the alternative, chosen with the
+   setting `strdltn.arrangementStyle` (built on `exp/corpus-model`).
 5. **The template songs are a control group**, kept apart from the corpus, so the report shows the same checks on the
    maintainer's own style.
 6. **No Reddit or Discord.** Reddit refused automated reads and Discord needs a login; the corpus does without both.

@@ -149,7 +149,8 @@ release so it is tested apart from the shared engine of 0.8.0.
 - **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`; a first build on the branch
   `exp/corpus-model`, "Parts and clips in other authors' forms" in `doc/ARCHITECTURE.md`, not merged; still open there:
   a Rack per stack member, a clip editor on a member or an array clip, `@` and `/` inside `< >` in `parseMini`,
-  sections from named constants, and whether the first cut writes a mask or an `arrange`): keep the author's form and edit
+  sections from named constants; the first cut writes an `arrange` over a `const` of the part, or a mask with the
+  setting `strdltn.arrangementStyle`): keep the author's form and edit
   only, and surgically, when the user acts in one of our tools; stack members are parts; the effects after a
   stack's closing `)` are bus effects, shown as a parent box in the Faders view; no read-only mode: a song without
   `arrange` shows every part for its whole length, an endless Arrangement fading out to the right, and the first

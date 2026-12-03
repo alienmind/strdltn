@@ -124,6 +124,8 @@ export class Session {
 	/** True while a write is on its way into the document. */
 	private writing = false;
 	private playWhenReady = false;
+	/** Stop was sent and the page has not reported it yet: a report sent before the page got Stop is stale. */
+	private stopping = false;
 	/** What the page is asked to stream: activity, meters, spectrum. */
 	private readonly wants = new EngineWants((message) => this.post(message), () => this.ready);
 	private readonly disposables: vscode.Disposable[] = [];
@@ -356,6 +358,7 @@ export class Session {
 	}
 
 	play(): void {
+		this.stopping = false;
 		if (this.ready) return this.post({ type: 'play' });
 		// A page that never loads takes every Play here and stays silent: the line is the trace of that.
 		this.host.output.appendLine(`[${this.mode}] play waits for the page to load`);
@@ -368,6 +371,7 @@ export class Session {
 		// Stopped from now on: an edit that lands before the page reports it (a clip take written by the same Stop)
 		// must not play the song again through evaluateIfPlaying.
 		this.state = { ...this.state, started: false };
+		this.stopping = true;
 		this.post({ type: 'stop' });
 	}
 
@@ -422,7 +426,10 @@ export class Session {
 				this.applyPush(message.version, message.updates);
 				break;
 			case 'state':
-				this.state = message.state;
+				// The page reports its state on every evaluation; one sent while Stop was on its way says it still
+				// plays, and an edit landing then (the take that Stop writes) would play the song again.
+				if (!message.state.started) this.stopping = false;
+				this.state = this.stopping ? { ...message.state, started: false } : message.state;
 				this.host.onState(this);
 				break;
 			case 'evaluated':

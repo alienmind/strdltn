@@ -3597,6 +3597,25 @@ firmware host, which then rest again). `resume()` needs no new click: the page h
 keys sound only while the song plays (`midikeys`, `getIsStarted`), so a rest loses none. The integration step
 `idle` checks the rest, the replay without a click, and that no meter frame reaches a hidden Faders view.
 
+### Stop wins over a play on its way
+
+A play is asynchronous in the page (the evaluation awaits the transpiler and the sounds), and the host may send one
+just before a Stop: Stop during a clip take ends the take, ending the take turns the part's monitor off, and that
+evaluates the song again. The page counts its Stops (`stops` in `src/webview/main.ts`), and a play whose evaluation
+ends after a Stop stops the song again. The host side (`Session.stopping`) treats a state report that says "playing"
+as stale until the page has reported the Stop, so the take written by the same Stop does not play the song through
+`evaluateIfPlaying`. Measured: R10 (`src/test/m0/recordStop.ts`) waited for the stop and failed every time without
+both, alone too; with both, 6 of 6 runs passed.
+
+### Duck targets made on first use
+
+superdough 1.3.0's `duck()` logs "duck target orbit N does not exist" and ducks nothing for an orbit no note has
+played on yet. A kick that ducks a part that comes in later (the demo's kick ducks orbit 7, the FM part from bar
+75) logged an error on every kick until then: 164 lines in the steps `editor`, `idle` and `audio`, 734 in a full
+integration run. `wrapDuckTargets` (`src/shared/duckTargets.ts`, tested) wraps the controller's `duck` once, next
+to `wrapOrbits`, and calls `getOrbit` for a target that does not exist yet, which is what the part's first note
+would do. The songs keep their literal `.duck("2:3:4:5:7")`, which the Faders read for the sidechain cables.
+
 ### Reading the song while typing
 
 After one keystroke about ten readers on the host (Faders, Rack, Arrangement, automation, clips, Devices) read the

@@ -40,6 +40,8 @@ import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
 import { vscodeApi } from '../ui/dom';
 import { StutterProbe } from './stutterProbe';
+import { AudioProbePage } from './audioProbePage';
+import { FirmwareStoreReads } from './firmwareStoreReads';
 import { ChainMeters } from './chainMeters';
 import { IdleAudio } from './idleAudio';
 import { LevelStream, SpectrumStream } from './levelStream';
@@ -114,32 +116,15 @@ function requestEmuWasm(): Promise<string | undefined> {
 	});
 }
 
-/** Answers of the host to `firmwareStoreRead`, by id. */
-const storeWaiters = new Map<number, (files: Record<string, Uint8Array>) => void>();
-let storeAsks = 0;
-/** The files a firmware stored before. Without an answer in 3 s (no workspace folder), it starts with none. */
-function readFirmwareStore(firmware: string): Promise<Record<string, Uint8Array>> {
-	const id = ++storeAsks;
-	return new Promise((resolve) => {
-		const timer = setTimeout(() => {
-			storeWaiters.delete(id);
-			resolve({});
-		}, 3000);
-		storeWaiters.set(id, (files) => {
-			clearTimeout(timer);
-			storeWaiters.delete(id);
-			resolve(files);
-		});
-		post({ type: 'firmwareStoreRead', id, firmware });
-	});
-}
+const firmwareStore = new FirmwareStoreReads(post);
+const audioProbe = new AudioProbePage(() => mirror?.repl?.scheduler, () => strudelWebaudio.getAudioContext(), post);
 
 captureErrors(log);
 initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || spinner.message(message)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || spinner.message(message) || firmwareStore.message(message) || audioProbe.message(message)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -255,9 +240,6 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'askCursor':
 			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });
 			break;
-		case 'firmwareStoreFiles':
-			storeWaiters.get(message.id)?.(message.files);
-			break;
 		case 'clipEditorOpen':
 		case 'clipEditor':
 		case 'clipEditorClose':
@@ -324,7 +306,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		devices: (devices) => post({ type: 'devices', devices }),
 		meter: meterInput,
 		frame: (key, px, values) => post({ type: 'frame', key, px, values }),
-		storeFiles: readFirmwareStore,
+		storeFiles: (firmware) => firmwareStore.read(firmware),
 		store: (firmware, name, data) => post({ type: 'firmwareStore', firmware, name, data }),
 	});
 	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput, cps: () => mirror?.repl?.scheduler?.cps ?? 0.5 });

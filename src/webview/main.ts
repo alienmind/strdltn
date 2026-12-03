@@ -46,7 +46,6 @@ import { LevelStream, SpectrumStream } from './levelStream';
 import { Visuals } from './visuals';
 import { Spinner } from './spin';
 import { dockGroup, dockRow } from './dockRows';
-import { schedulerTimers } from './schedulerTick';
 import { installTestHook } from './testHook';
 import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
@@ -348,7 +347,6 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			}
 		},
 		getTime: () => strudelWebaudio.getAudioContext().currentTime,
-		...schedulerTimers,
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],

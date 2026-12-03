@@ -1,6 +1,6 @@
 // Step of the integration test: what a song costs when nobody looks or nothing plays. The meters flow only to a Faders
 // view in sight; after Stop the engine suspends its audio, and Play starts it again without a click. While a song
-// plays its renderer runs at High priority, and goes back after Stop.
+// plays with strdltn.engine.highPriority on, its renderer runs at High priority, and goes back after Stop.
 import os from 'node:os';
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
@@ -13,6 +13,9 @@ export async function runIdle(t: Ctx): Promise<void> {
 	const count = (text: string) => logs().filter((line) => line.includes(text)).length;
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 	await until(() => has('editor', demo, 'local samples'), 30000);
+	// Off by default: the step turns it on to check that it raises and gives back.
+	const engine = vscode.workspace.getConfiguration('strdltn.engine');
+	await engine.update('highPriority', true, vscode.ConfigurationTarget.Global);
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('editor', demo)?.started, 20000);
 
@@ -34,6 +37,7 @@ export async function runIdle(t: Ctx): Promise<void> {
 
 	await vscode.commands.executeCommand('strdltn.stop');
 	results.loweredOnStop = await until(() => api.enginePriority().length === 0, 5000);
+	await engine.update('highPriority', undefined, vscode.ConfigurationTarget.Global);
 	results.suspended = await until(() => count('audio suspended while idle') > 0, 10000);
 	const clicksBefore = count('a click inside the webview is needed');
 	await vscode.commands.executeCommand('strdltn.play');

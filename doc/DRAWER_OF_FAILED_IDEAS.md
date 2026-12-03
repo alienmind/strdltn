@@ -417,3 +417,11 @@ spin raised another renderer. Now a Worker spins (its own thread), only renderer
 measured against a quiet interval, and a pick must win twice. Also dropped: listing the processes on every state
 report to check that the pid still lived. Reports come with every evaluation, and the WMI listing made the song stutter
 by itself; the pid is checked with `os.getPriority` instead.
+
+## A 25 ms scheduler tick
+
+Built in 0.7.0 betas (S3): our own `setInterval` passed to the scheduler, waking it every 25 ms instead of upstream's
+100 ms, so a stall of about 175 ms passes before a slot is lost. Measured on 2026-12-03: no fewer dropped slots under
+load, each note 35-60 ms earlier in the queue. Dropped the same day: four times the wake-ups on the engine's main
+thread for no measured gain, while upstream on its 100 ms played the demo clean on a slower test PC where our betas
+stuttered by ear.

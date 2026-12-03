@@ -297,3 +297,6 @@ Taken on 2026-12-03. Not built yet.
 5. **The template songs are a control group**, kept apart from the corpus, so the report shows the same checks on the
    maintainer's own style.
 6. **No Reddit or Discord.** Reddit refused automated reads and Discord needs a login; the corpus does without both.
+7. **The demo song may change form.** If the corpus run shows that most songs use another technique than ours (named
+   `$name:` parts, clips as `pickRestart`), the maintainer is open to rewriting `demo.strudel` in that technique. Only on
+   the evidence of the run, and only by the maintainer's call.

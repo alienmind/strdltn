@@ -7,12 +7,13 @@ import { join } from 'node:path';
 
 const CHECKS = ['evaluates', 'sounds', 'parts', 'clips', 'sections', 'session', 'rack', 'faders', 'clipEditors', 'roundTrip', 'cpu'];
 const VERDICTS = ['P', 'p', 'F', '-'];
+const ORDER = ['control', 'proposal', 'corpus'];
 
 const read = (dir) =>
 	readdirSync(dir)
 		.filter((f) => f.endsWith('.json'))
 		.map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')))
-		.sort((a, b) => (a.group === b.group ? a.slug.localeCompare(b.slug) : a.group === 'control' ? -1 : 1));
+		.sort((a, b) => (a.group === b.group ? a.slug.localeCompare(b.slug) : ORDER.indexOf(a.group) - ORDER.indexOf(b.group)));
 
 const tally = (songs) => Object.fromEntries(CHECKS.map((c) => [c, Object.fromEntries(VERDICTS.map((v) => [v, songs.filter((s) => s.verdicts?.[c] === v).length]))]));
 
@@ -54,6 +55,8 @@ const md = [
 	groupTable('Corpus', pick(songs, 'corpus'), pick(before, 'corpus')),
 	'',
 	groupTable('Control group (the template songs)', pick(songs, 'control'), pick(before, 'control')),
+	'',
+	groupTable('Proposals (template songs in the majority forms, src/test/corpus/proposals/)', pick(songs, 'proposal'), pick(before, 'proposal')),
 	'',
 	'## Reasons',
 	'',

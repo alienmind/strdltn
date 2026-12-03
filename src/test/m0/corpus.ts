@@ -51,7 +51,12 @@ function corpusSongs(t: Ctx, root: string): Song[] {
 		{ slug: 'control-demo', group: 'control', uri: t.demo },
 		...examples.map((f): Song => ({ slug: `control-${f.replace(/\.strudel$/, '')}`, group: 'control', uri: vscode.Uri.joinPath(t.folder, 'examples', f) })),
 	];
-	let songs = [...control, ...corpus];
+	const proposalsDir = join(corpusDir, 'proposals');
+	const proposals: Song[] = (existsSync(proposalsDir) ? readdirSync(proposalsDir) : [])
+		.filter((f) => f.endsWith('.strudel'))
+		.sort()
+		.map((f) => ({ slug: `proposal-${f.replace(/.strudel$/, '')}`, group: 'proposal', uri: vscode.Uri.joinPath(copies, `proposal-${f}`), source: join(proposalsDir, f) }));
+	let songs = [...control, ...proposals, ...corpus];
 	const only = process.env.STRDLTN_CORPUS_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
 	if (only?.length) songs = songs.filter((s) => only.includes(s.slug));
 	const from = process.env.STRDLTN_CORPUS_FROM;
@@ -116,6 +121,8 @@ async function readViews(t: Ctx, song: Song, record: SongRecord): Promise<void> 
 	record.rack = await racksOf(t, song.uri, chains.length);
 	record.clipEditors = await clipEditorsOf(t, song.uri, chains.map((c) => c.label));
 	record.roundTrip = await roundTrips(t, song.uri, arrangement.lanes);
+	// The renderer of the engine is found by its spin a while after Play (src/extension/enginePriority.ts).
+	await t.until(() => t.api.enginePriority().length > 0, 6000);
 	record.cpu = await engineCpu(t);
 }
 

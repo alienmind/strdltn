@@ -43,6 +43,20 @@ wave of the round adds its rows here when it is built.
 | PF22 | Hide the panel with the Devices view, keep the song tab on the code, type in a part; then show the Devices view, and switch the song tab to the Arrangement | The Rack and the Arrangement show the edit at once: the new part or the changed call is there |
 | PF23 | Record an automation lane, then type in another part of the song with the Arrangement shown | The lane stays drawn and does not flicker while typing; Music Controls keep their state |
 
+## Audio measurement
+
+On the **slower test PC**, with the beta .vsix installed in its own VS Code (no repo needed). Song:
+`stress-25-50.strudel` (copy it from `src/test/stress/` into a folder with the template). Method and how to report
+the numbers: "Measuring what is heard" in `doc/PERFORMANCE.md`.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| AM1 | Open the song, show the Faders in the panel, press Play, run "strdltn: Measure audio", pick 32 bars, do not touch anything until it ends (about a minute) | A notification says it measures until the end; then Output > strdltn shows the table (one line per bar, GLITCH on the bad ones) and says where the JSON was saved; the JSON is on the clipboard |
+| AM2 | Compare AM1 with your ear | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |
+| AM3 | Run "strdltn: Measure audio" with no song playing and a `.strudel` file in front | The song starts and is measured; with no song open a warning says to open one |
+| AM4 | Press Cancel on the notification half way | The table comes back with the whole bars so far and says STOPPED EARLY |
+| AM5 | Run "strdltn: Copy the audio probe for the browser". In upstream Strudel (strudel.cc or its `pnpm dev`) paste the song, open DevTools (F12) > Console, paste (type `allow pasting` if Chrome asks), press Play, type `strdltnAudio.start(32)` | The console prints the same table after about a minute; `copy(strdltnAudio.json())` copies the report. Paste both reports (ours and upstream's) into the issue |
+
 ## Music Controls and MIDI mapping
 
 | # | Do this | Should happen |

@@ -146,8 +146,7 @@ section writes into the same strings through the same writers (`src/shared/piano
   drawer). A prototype is on `exp/shared-engine` behind `strdltn.experimental.sharedEngine`.
 - Until it ships a switch between the Strudel editor and the native editor stops the sound, as
   today (maintainer, 2026-11-29: keep it stopping until `DAW-6`).
-- Left to build: one stage page for every song (the page loads a new song instead of being made again, so the click
-  is once per window); Browser and Gallery previews, record and render through the engine; `.scope()` in the mirror
+- Left to build: Browser and Gallery previews, record and render through the engine; `.scope()` in the mirror
   from the engine's audio (the `scopes` stream exists); the stage draws only while no Strudel editor shows its song;
   the Faders, Devices and Rack follow the engine of a song shown in a mirror.
 - **Unlocks:** sound continues seamlessly across Strudel <-> native editor switches, one audio

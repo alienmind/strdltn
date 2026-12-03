@@ -12,6 +12,8 @@
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { type Literal, miniOf, spine } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+import { songSelectors } from './partRuns.ts';
+import { placeSelector } from './runSelector.ts';
 
 /** A run of the selector: `key` for `X@n`, none for `~@n`. */
 export interface Run {
@@ -307,8 +309,9 @@ export function selectorsPicking(code: string, name: string): Literal[] {
 }
 
 /**
- * Where the clip-form selectors of a song change from one run to the next, for a song with no `arrange()` and no
- * `// @length`: the bar numbers, the song's length last, and where the first selector is written.
+ * Where the selectors of a song change from one run to the next, for a song with no `arrange()` and no `// @length`:
+ * the bar numbers, the song's length last, and where the first selector is written. Our clip form, and the forms of
+ * other authors (partRuns.ts): array and head-of-chain selectors, and masks of 0 and 1 runs.
  */
 export function selectorBounds(code: string): { bounds: number[]; at: number } | undefined {
 	let program: Node;
@@ -326,6 +329,12 @@ export function selectorBounds(code: string): { bounds: number[]; at: number } |
 		at ??= node.start;
 		for (const run of placeRuns(runs)) bounds.add(run.start + run.bars);
 	});
+	for (const found of songSelectors(code)) {
+		// A selector sped up (`<0 1>*2`) changes inside a bar: its runs are no sections of whole bars.
+		if (!found.selector.runs.every((run) => Number.isInteger(run.bars))) continue;
+		at = Math.min(at ?? found.at, found.at);
+		for (const run of placeSelector(found.selector.runs)) bounds.add(run.start + run.bars);
+	}
 	if (at === undefined) return undefined;
 	return { bounds: [...bounds].sort((a, b) => a - b), at };
 }

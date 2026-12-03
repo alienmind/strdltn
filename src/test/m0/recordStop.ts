@@ -54,9 +54,14 @@ export async function stopDuringRecord(t: Ctx, file: vscode.Uri, clip: (label: s
 	await api.browserMessage({ type: 'transport', action: 'stop' });
 	await until(() => clip('$lead')?.record.phase === 'off', 5000);
 	await until(async () => /g4/.test((await lineOf(file, '$lead')) ?? '') && api.controls()?.armed === undefined, 4000);
-	out.afterRecordStop = { line: await lineOf(file, '$lead'), result: clip('$lead')?.record.result, armed: api.controls()?.armed, started: session('editor', file)?.started };
+	const stopped = await until(() => session('editor', file)?.started === false, 3000);
+	// A check that nothing happens: the take written after Stop must not start the song again.
+	await sleep(1500);
+	const stayed = session('editor', file)?.started === false;
+	out.afterRecordStop = { line: await lineOf(file, '$lead'), result: clip('$lead')?.record.result, armed: api.controls()?.armed, stopped, stayed };
 	expect('R10', 'Stop during the recording writes what was played (g4)', /g4/.test((await lineOf(file, '$lead')) ?? ''), true);
-	expect('R10', 'and stops the song', session('editor', file)?.started, false);
+	expect('R10', 'and stops the song', stopped, true);
+	expect('R10', 'and the song stays stopped after the take is written', stayed, true);
 	expect('R10', 'Armed goes from Music Controls', api.controls()?.armed, undefined);
 	return out;
 }

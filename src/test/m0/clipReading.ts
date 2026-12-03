@@ -27,10 +27,10 @@ export function clipEditorChecks(t: Ctx, results: Results): void {
 export function partClipChecks(t: Ctx, results: Results): void {
 	const { expectTrue, expect } = t;
 	const lines = (key: string) => ((results[key] as string[] | undefined) ?? []).join('\n');
-	expectTrue('C1', 'Delete on a clip turns the part into clip form', /const BASS = \{ A: "c2 eb2 g2 bb2" \}/.test(lines('converted')) && /pickRestart\(BASS\)/.test(lines('converted')));
-	expectTrue('C1', 'the deleted bars are a rest in the selector', /"<A@4 ~@4>"/.test(lines('converted')));
-	expectTrue('C3', 'a drag moves the clip in whole bars', /"<~@2 A@4 ~@2>"/.test(lines('moved')));
-	expectTrue('C10', 'a new clip with no run goes into BASS', /B: "g2 bb2 c3 bb2"/.test(lines('added')));
+	expectTrue('C1', 'Delete on a plain part adds a mask at its end and nothing else', /^\$bass: note\("c2 eb2 g2 bb2"\)\.s\("sawtooth"\)\.lpf\(800\)\.gain\(\.5\)\.mask\("<1@4 0@4>"\)$/.test(lines('converted')));
+	expectTrue('C1', 'the part is not turned into an object of clips', !/const BASS/.test(lines('converted') + lines('moved') + lines('added')));
+	expectTrue('C3', 'a drag rewrites only the mask, in whole bars', /\.mask\("<0@2 1@4 0@2>"\)$/.test(lines('moved')));
+	expectTrue('C10', 'a new clip on a plain part is refused: the line stays', lines('added') === lines('moved'));
 	expect('C8', 'the Session shows', at(results.session, 'mode'), 'session');
 	expect('C9', 'a clip cell launches the clip', results.launched, true);
 	expect('C9', 'the song plays the launch without an error', at(results.afterLaunch, 'error'), undefined);

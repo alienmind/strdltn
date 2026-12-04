@@ -213,6 +213,11 @@ for it or start as two engines is for the maintainer (below).
    build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
    ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
    for the fallback only (VS Code for the Web, a VS Code without the integrated browser).
+   Stage 1 is built on the branch `feature/engine-page`, behind `strdltn.engine.host` (default `webview`): the page,
+   its server and the transport in the extension, Play, Stop, live edits, song switch and samples ("Engine page" in
+   `doc/ARCHITECTURE.md`, checks EP1-EP10). Next: stage 2, the gestures that move a playing song without an evaluation
+   (map A in `doc/NEW_FEATURES.md` section 11), then stage 3 (the streams to the views) and stage 4 (Record, Render,
+   the default flips).
 
 Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 

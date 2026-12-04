@@ -159,30 +159,101 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ### Engine as a Browser Page (`DAW-7`, 0.8.0)
 
-- Why, measured on 2026-12-03: Chromium gives the audio thread real-time priority only in a top-level page, and a
-  webview is an iframe (`doc/PERFORMANCE.md` "Audio thread in a webview"). An engine in a top-level page gets it by
-  itself on every OS; the audio helper of 0.7.0 does it on Windows only, from outside.
-- Where the page lives: VS Code's integrated browser, opened with `workbench.action.browser.open`. It is a top-level
-  view and its audio thread is real-time (measured, "Integrated browser as the engine's page" in
-  `doc/ARCHITECTURE.md`). It refuses WebMIDI, so MIDI stays in the extension host. Where there is no integrated
-  browser (VS Code for the Web, an older VS Code): a tab of the user's browser (`vscode.env.openExternal`), or the
-  webview with the audio helper. The old Simple Browser is an iframe and does not help.
-- A first engine page and the host class that sends it the song exist on the branch `exp/standalone`
-  (`standalone/engine/`, `src/extension/remoteEngine.ts`), with what is still missing listed in
-  `standalone/README.md` there: levels and spectrum back to the views, clip launch, seek, sliders, firmware devices.
-- How: the extension host serves the engine page (superdough, the scheduler, the sample loader, no UI but a status
-  line) and the workspace's files and pack cache from `127.0.0.1`, with a WebSocket. The page needs one click per
-  session for sound. The song webview keeps the editor, widgets and visuals and makes no sound.
-- Messages, host to engine: the code to evaluate, Play and Stop, slider and fader values, Rec and render. Engine to
-  host: state and errors, the notes with their times (highlight, piano rolls), meter levels, scope and spectrum
-  frames, rendered files. The highlight needs a clock shared by the two pages (as E2 for the shared engine).
-- Gains: real-time audio on every OS; the engine leaves the editor's process; WebMIDI and `setSinkId` work in a real
-  browser tab (**WebMIDI in Codespaces**, spike E3); Stop can close the engine, so no audio stream stays open.
-- Costs: a second window to keep open; the visuals fed over a socket (some lag); background tab throttling (tabs that
-  play sound are exempt in Chrome, to measure, E7); every feature that reaches into the audio graph from the page
-  (meters, Faders, recording, render, the audio probe, clip takes) moves to messages. About 1-2 weeks to parity
-  after a 1 day spike, estimated.
-- The same transport serves the shared engine (`DAW-6`, 0.9.0): one engine, every view a mirror.
+Stage 1 is built (`strdltn.engine.host` = `browser`, default `webview`; "Engine page" in `doc/ARCHITECTURE.md`): the
+song's sound runs in a top-level page in VS Code's integrated browser, served by the extension host, and the song's
+webview evaluates silently for the highlight, the widgets and the clocks of the views. What is left is everything that
+moves the engine or reads from it without an evaluation. The map below is read from the code of this branch; the
+stages after it move each item to the page.
+
+Why, measured: Chromium gives the audio thread real-time priority only in a top-level page, and a webview is an iframe
+(`doc/PERFORMANCE.md` "Audio thread in a webview"). The integrated browser refuses WebMIDI, so MIDI stays in the
+extension host. VS Code for the Web has no integrated browser: there the webview stays the engine (spike E7 is for that
+fallback only).
+
+#### A. What changes the engine of a playing song without an evaluation
+
+Today each of these acts on the song's webview (`src/webview/main.ts` unless named) and so, in browser mode, on the
+silent webview only: the page goes on with what it evaluated last.
+
+| Gesture | Host side, message | In the webview, what it calls |
+|---|---|---|
+| Session clip launch | `Session.launchClip` (`src/extension/session.ts`) from `ArrangementView` (`arrangement.ts`, `arrangementSetup.ts`), `launchClip` | `ClipLauncher.launch` (`src/webview/clipLauncher.ts`): wraps each part's pattern, evaluates a clip's own code beside the song |
+| Session scene launch, Arrangement jump to a section | `Session.launch`, `launch` | `launchSection` -> `jumpPattern` on `scheduler.pattern` at the next bar |
+| Arrangement seek (click in the ruler, Music Controls) | `Session.seek`, `seek` | `seekCycle`: sets `lastBegin`, `lastEnd`, `num_cycles_at_cps_change` of upstream's Cyclist |
+| Slider, Faders fader, Rack knob, macro and snapshot morph | `Session.moveSlider` from `mixerSetup.ts` (Faders, Rack), `performance.ts` (macros, morph), `sliderValue` | `moveSlider`: `cm-slider` window message to upstream's `sliderWithID` value, then a text write after a pause (no evaluation) |
+| MIDI-mapped knob (`.knob(cc)`, MIDI learn) | `midiIn` from `src/extension/midi.ts` | `onControlChange` -> pickup -> the same live slider value, `sliderLive` back |
+| `midin()` CC values in a song | `midiIn` | `src/webview/midi.ts`: `ccs` read by `ref()` at each query |
+| MIDI keyboard into a part (`midikeys`, `.midiin`, an armed part) | `midiIn`, `midiMonitor` (`clipSetup.ts`) | `src/webview/midi.ts` `triggerKeys`: superdough at once, outside the scheduler |
+| Master limiter | `Session.setLimiter` from `mixerSetup.ts`, `limiter` | `setMasterLimiter` (`src/webview/limiter.ts`) on the audio graph |
+| Firmware knob, screen, program | `Session.device` from `src/extension/devices.ts`, `device` | `deviceRequest` (`src/webview/vibe/index.ts`), FM-1 in `src/webview/fm1/` |
+| Sound preview while the song plays | `Session.preview` from `browser.ts`, `preview` | `preview`: superdough on the next beat |
+| Record, Render | `Session.record`, `Session.render`, `record`, `render` | `recordTake` (`recorder.ts`), `renderSong` (offline context) |
+| Stop | `Session.stop`, `stop` | `stopEverything`; in browser mode the page also gets `stop` (built) |
+
+Mute and solo, tempo, automation curves (`arrange()` in the code), clip and step edits, the macro bar's writes and the
+Arrangement's clip gestures all write the song and evaluate it: they reach the page today.
+
+#### B. What the views read from the engine
+
+| Stream | Made by | Message, rate | Read by |
+|---|---|---|---|
+| Clock: cycle, cps, wall time | `postClock`, on every evaluation and toggle and at least every 400 ms while playing | `clock` (`readEngineClock`, `src/shared/engineEvents.ts`) | `sessionHost.ts` `onClock`: clips, Rack, Faders, Arrangement, automation, the bar counter |
+| Started, audio state, needs a click | `postState` | `state` | `SongStatus`, Faders, Arrangement, `RemoteEngine` |
+| Pump levels and meter peaks per part | `LevelStream` and `ChainMeters` (`levelStream.ts`, `chainMeters.ts`), from `defaultOutput` and analysers on each orbit | `scopes`, 20 a second, only while a Faders view shows the song (`meters`) | `MixerView.setScopes` |
+| Spectrum and wave per part | `SpectrumStream` | `spectrum`, 10 a second, only for Racks in sight (`spectrum`) | `RackHost.spectrumFrame` |
+| What each part plays per bar | `sampleActivity` (queries the patterns) | `activity`, when asked (`activity`) | Arrangement |
+| Jump queued, landed, dropped; clip launches | `launchSection`, `ClipLauncher` | `jump`, `clipLaunches` | Arrangement, Session |
+| Live slider values, ghost of a knob waiting for pickup | `moveSlider`, knobs | `sliderLive`, `knobGhost` | Rack, Faders, automation recording |
+| Haps for the highlight, inline widgets, piano rolls, Hydra | the webview's own pattern and scheduler | none (drawn in the page) | the song's editor |
+| Clip haps, MIDI haps, tutorial haps | pattern queries | `clipHaps`, `midiHaps`, `tutorialHaps` on request | clip editors, Render to .mid, the tutorial |
+| Firmware devices and screens | `src/webview/vibe/`, `fm1/` | `devices`, `frame` | Devices view |
+| Measure audio | `AudioProbePage` | `audioMeasured` | `MeasureAudio`; in browser mode the page measures (built) |
+| Record, Render | `recorder.ts`, `renderSong` | `audio` (a WAV) | `audioCameBack` in `sessionHost.ts` |
+
+The highlight, the widgets and the queries come from the webview's own evaluation and need no stream (spike E2): only
+the clock must agree. In browser mode the webview's silent scheduler runs on `performance.now()` and starts a few tens of
+ms (first play: the page's boot, about 1.5 s) apart from the page's, so everything clocked by the webview trails or
+leads the sound by that much (not measured).
+
+#### C. MIDI
+
+- Out: `.midi()` in the webview (`src/webview/midi.ts`) queues `midiOut` with a host time per note; the extension host
+  (`src/extension/midi.ts`, `midi-worker.ts`, native `@julusian/midi`) sends at that time. A silent webview has no
+  running AudioContext, so its host time is its scheduler's clock (built). The engine page sends no MIDI (its `.midi()`
+  is a no-op, `src/engine/pageScope.ts`), so notes are not doubled; they follow the webview's clock, not the page's.
+- In: ports listed and opened in the extension host (`midiListen`), bytes to the webview (`midiIn`): CC values for
+  `midin()` and mapped knobs, notes for `midikeys` and recording into a clip (`clipRecorder.ts`), the clock ping.
+- What must stay in the extension host: every port (the integrated browser refuses WebMIDI and no API grants it), the
+  native helper, the timing worker, MIDI learn and the mappings. What can move: the scheduling of `.midi()` notes from
+  the page's haps, so that MIDI follows the clock that is heard.
+
+#### Next stages
+
+Measured after stage 1 ("Engine page" in `doc/ARCHITECTURE.md`): on two E-cores the page keeps the sound whole (0
+underruns) but its scheduler drops about 5 slots a bar, where the webview with the audio helper drops 3 in 64 bars. The
+cores are full; the silent webview still runs a scheduler and draws, and VS Code's main process took 40 percent there
+(not explained). Taking the webview's own scheduler off (it follows the page's clock instead, stage 2) is the first
+thing that should lower it; measure again after it.
+
+1. **Stage 2, A through the transport.** The page gets the same handlers as the webview for every row of A, as commands
+   on the channel: `seek`, `launch`, `launchClip`, `slider` (live value by slider id), `ccs`, `limiter`, `preview`,
+   `midiIn` notes. Start by taking `seekCycle`, `launchSection` and `ClipLauncher` out of `src/webview/main.ts` into
+   modules that take a scheduler, so both pages run them, and by sending each A message to the page beside the webview
+   (`RemoteEngine` forwards what `Session` posts). Firmware devices last: their worklets and screens are the largest
+   piece. Biggest risk: the two schedulers drift apart (a launch lands at the next bar in each, by its own clock); the
+   webview should follow the page's clock (`{ cycle, cps, at }`, as the shared-engine prototype's mirror does).
+2. **Stage 3, B back to the views.** The page sends `clock`, `state`, `scopes`, `spectrum`, `jump`, `clipLaunches` up the
+   channel; the host sends them to the same `SessionHost` handlers as the webview's. `ChainMeters` and `LevelStream`
+   move to the page (they hang on superdough's orbits). The webview stops sending them in browser mode. Biggest risk:
+   the rate: 20 meter frames a second per song as POSTs; a WebSocket would need a dependency (none in `package.json`
+   today), so measure the POST cost first.
+3. **Stage 4, Record, Render, Measure in the page; the default flips.** `recorder.ts` and `renderSong` run in the page
+   and the WAV comes back over `POST`; Measure audio is there already. The silent webview stops drawing Hydra (the page
+   shows it). Then `strdltn.engine.host` defaults to `browser` where the integrated browser exists, and the integration
+   test runs every song both ways. Biggest risk: a render is an offline context of minutes of audio, tens of MB to send
+   back; and the visuals: the song's editor loses its Hydra background if only the page draws it.
+
+The shared engine of 0.9.0 (one engine, every view a mirror) uses the same channel: the page is that one engine.
 
 ---
 

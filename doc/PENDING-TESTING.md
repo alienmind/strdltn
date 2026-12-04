@@ -206,11 +206,33 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | IN3 | Delete `firmware\native\v0.5.1` in the same folder, Run Native on SHRUB.fwsc in Plugins > FM-1 Synths | The same kind of modal for fm1-live 0.5.1 (Joakim Eriksson, MIT); Download starts SHRUB in fm1-live |
 | IN4 | In a Codespace: open `examples/09-midi-out.strudel`, run "strdltn: Download MIDI support...", open a Rack's MIDI menu | No offer when the song opens; the command and the menu say hardware MIDI needs desktop VS Code |
 
+## Engine page in the integrated browser
+
+Target: **desktop VS Code 1.149 or later, F5**, setting `strdltn.engine.host` set to `browser` (user settings). The
+integration step `enginePage` covers opening, playing, Stop, a song switch, a live edit, an error and closing the tab,
+muted; these are by ear and by eye. Expected not to work yet: the Faders and Rack meters (they stay at -Inf), Session
+clip launches, Arrangement jumps, slider and knob moves between evaluations, firmware parts, Record, Render, previews
+(they still need a click in the song), MIDI keyboards played into a part.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| EP1 | Open `examples/02-acid-techno.strudel`, press Play in Music Controls, no click anywhere | A tab `strdltn engine` opens behind the song in the same group, the song stays in front with the focus; sound within about 2 s; the highlight and the bar counter move with the music |
+| EP2 | While it plays, set `setcpm(132/4)` to `setcpm(140/4)`, Ctrl+Enter; then a typo, Ctrl+Enter | The tempo changes without a gap; on the typo the error shows in the editor and the music goes on |
+| EP3 | Open `examples/01-chords-and-bass.strudel`, press Play | The first song stops, the second starts from its first bar |
+| EP4 | Click the `strdltn engine` tab, look, go back to the song; open a file from the Explorer with one click | The page is black with Hydra or the painters while a song plays, and a status line at the bottom left. The page tab stays open (it is not a preview tab) |
+| EP5 | Close the `strdltn engine` tab while a song plays, then press Play | The music stops when the tab closes and the song shows stopped; Play opens the page again and plays |
+| EP6 | Play a song, run Developer: Reload Window | The music stops with the reload. After it, the restored `strdltn engine` tab says "ready" and Play plays in it (no second tab) |
+| EP7 | Open a second VS Code window on another folder with the same setting; play a song in each | Each window opens its own page and plays its own song; Stop in one stops only that one |
+| EP8 | Play `examples/09-midi-out.strudel` with a MIDI synth on its port | Each note sounds once, in time with the drums of the page (say how far off, if it is) |
+| EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used) |
+| EP10 | Set the setting back to `webview` while a song plays | The song stops; Play plays in the song tab as before |
+
 ## Standalone app
 
 Target: **the standalone app**, `pnpm install` then `pnpm standalone` in the repo (first run downloads Electron and the
 VSCodium server into `.strdltn/tmp/standalone/`). Two windows open: the workbench `strdltn` and the stage
-`strdltn stage`. What is expected not to work there is listed in `standalone/README.md`.
+`strdltn stage`, the extension's own engine page (the stage window shows an error page until the extension has
+started, then loads it). What is expected not to work there is listed in `standalone/README.md`.
 
 | # | Do this | Should happen |
 |---|---------|---------------|

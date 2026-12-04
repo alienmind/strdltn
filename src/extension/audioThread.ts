@@ -9,6 +9,7 @@
 import * as vscode from 'vscode';
 import { isAudioThread, liftPlan, type NamedThread, type ThreadLift } from '../shared/audioThread';
 import { type EngineThread, engineThreadLines } from '../shared/engineThreads';
+import type { ThreadOutcome, ThreadStatus } from '../shared/performanceCheck';
 import type { Session } from './session';
 
 export const HIGH_PRIORITY_SETTING = 'strdltn.engine.highPriority';
@@ -60,6 +61,10 @@ export class AudioThread implements vscode.Disposable {
 	private tries = 0;
 	/** A look for a playing song ended with fewer audio threads raised than songs play. Cleared by the next raise. */
 	private missed = false;
+	/** The last raise of each kind of thread, for the performance check. */
+	private readonly outcomes = new Map<'audio' | 'main', ThreadOutcome>();
+	/** A song's threads were looked for to the end at least once. */
+	private lookedOnce = false;
 	private failed = false;
 	private disposed = false;
 	private readonly looked = new vscode.EventEmitter<void>();
@@ -100,6 +105,20 @@ export class AudioThread implements vscode.Disposable {
 	/** Whether a song played and its looks ended without its audio thread raised. */
 	notFound(): boolean {
 		return this.missed;
+	}
+
+	/** What happened to the threads so far, and why nothing could happen, for the performance check. */
+	status(): ThreadStatus {
+		return {
+			setting: vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true),
+			...(vscode.env.remoteName ? { remote: vscode.env.remoteName } : {}),
+			elsewhere: this.elsewhere(),
+			available: this.source.available && !this.failed,
+			missing: this.failed ? 'the thread helper did not load' : this.source.missing().replace(/^engine threads: not listed, /, ''),
+			played: this.lookedOnce,
+			notFound: this.missed,
+			...Object.fromEntries(this.outcomes),
+		};
 	}
 
 	/** For the integration test: every thread of VS Code's renderers named for an audio worklet, only read. Undefined without a host. */
@@ -163,6 +182,7 @@ export class AudioThread implements vscode.Disposable {
 		if (lifted >= playing || this.tries >= TRIES) {
 			for (const session of waiting) this.done.add(session);
 			this.missed = lifted < playing;
+			this.lookedOnce = true;
 			if (this.missed) this.output.appendLine(`audio thread: ${lifted} of ${playing} playing songs have a raised audio thread after ${TRIES} looks${await this.scanOf(host)}`);
 			this.looked.fire();
 			this.follow();
@@ -185,6 +205,7 @@ export class AudioThread implements vscode.Disposable {
 			for (const lift of liftPlan(await host.threads())) {
 				const result = await host.raise(lift);
 				const ok = !!result?.ok;
+				this.outcomes.set(lift.kind, { ok, level: (ok ? result?.after : result?.before) ?? 'not read', pid: lift.pid, tid: lift.tid, ...(result?.error ? { error: result.error } : {}) });
 				if (ok && lift.kind === 'audio') audio++;
 				if (ok && this.raised.has(lift.tid)) continue;
 				if (ok) this.raised.set(lift.tid, { pid: lift.pid, kind: lift.kind });

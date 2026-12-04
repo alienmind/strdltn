@@ -266,8 +266,12 @@
 				"title": "strdltn: Show MIDI messages in the Output (on or off)"
 			},
 			{
+				"command": "strdltn.performanceCheck",
+				"title": "strdltn: Performance check (what helps a song play smoothly)..."
+			},
+			{
 				"command": "strdltn.linuxPerformance",
-				"title": "strdltn: Linux performance (what helps a song play smoothly)..."
+				"title": "strdltn: Linux performance (the performance check)..."
 			},
 			{
 				"command": "strdltn.refreshBrowser",
@@ -569,7 +573,7 @@
 			"commandPalette": [
 				{
 					"command": "strdltn.linuxPerformance",
-					"when": "isLinux"
+					"when": "false"
 				},
 				{
 					"command": "strdltn.knobLearn",
@@ -810,7 +814,7 @@
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
 					"default": true,
-					"description": "Desktop VS Code on Windows (x64 and arm64) and on Linux (as far as your account's limits allow: strdltn: Linux performance...), not in a remote window. Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.experimental.engineHost set to browser, where the page has that priority by itself."
+					"description": "Desktop VS Code on Windows (x64 and arm64) and on Linux (as far as your account's limits allow: strdltn: Performance check...), not in a remote window. Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.experimental.engineHost set to browser, where the page has that priority by itself."
 				},
 				"strdltn.engine.latency": {
 					"anyOf": [

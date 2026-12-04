@@ -3,8 +3,8 @@
 // signal's name under the knob. The knob still does not turn: the signal is edited in the code. Generic cards call
 // this for each modulated knob (generic.ts).
 //
-// The page has no clock of the song, so the dot runs at Strudel's default 0.5 cycles a second while the song plays:
-// its speed and phase are a picture of the signal, not the song's.
+// The dot runs at the song's cycles a second (`RackView.cps`, from the engine's clock) while the song plays; its phase
+// is the page's own, so it is a picture of the signal, not of the song's place.
 import type { KnobRange } from '../../shared/knobMath.ts';
 import { toNorm } from '../../shared/knobMath.ts';
 import { readSignal, signalAt, signalBounds, signalName } from '../../shared/rack/signal.ts';
@@ -13,8 +13,7 @@ import { svgEl } from '../../ui/dom.ts';
 import { Sight } from '../../ui/sight.ts';
 import { type Knob, knobArc, knobPoint } from '../../ui/knob.ts';
 
-const CPS = 0.5;
-/** Steps a second at most: the dot runs half a cycle a second, and 20 steps look smooth at a third of the cost of 60. */
+/** Steps a second at most: 20 steps look smooth at a third of the cost of 60. */
 const FRAME_MS = 1000 / 20;
 
 /**
@@ -27,7 +26,7 @@ export class SignalDots {
 	private waiting = false;
 	private readonly onVisibility = () => this.schedule();
 
-	constructor() {
+	constructor(private readonly cps: number) {
 		document.addEventListener('visibilitychange', this.onVisibility);
 	}
 
@@ -51,7 +50,7 @@ export class SignalDots {
 
 	private tick(): void {
 		this.waiting = false;
-		const cycle = (performance.now() / 1000) * CPS;
+		const cycle = (performance.now() / 1000) * this.cps;
 		for (const [knob, place] of this.dots) if (this.sight.has(knob)) place(cycle);
 		this.schedule();
 	}

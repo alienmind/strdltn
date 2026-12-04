@@ -419,8 +419,9 @@ the library replaces the generic card of the calls it claims with a picture of w
 the functions of `@strudel/reference` (the build's `dist/functions.json`: controls.mjs 203, pattern.mjs 159, signal.mjs
 61, pick.mjs 13, euclid.mjs 5, tonal, voicings, midi, scope and others) and proposes components, each named after the
 method it is about, with what it claims, what it draws, and the device it stands for in Live or another DAW. Built today:
-`lpf`, `adsr`, `delay`, `room`, `duck`, `midi`, `shape`, `distort`, `tremolo`, `compressor`, `phaser` (as factored knob
-cards), `note`, `euclid`, `s` (Drum Rack, firmware slot), `_scope`. Priority 1 is the most useful for a player.
+`lpf` (with its envelope), `adsr`, `delay`, `room`, `duck`, `midi`, `shape`, `distort`, `tremolo`, `compressor`, `phaser` (as
+factored knob cards), `note`, `euclid`, `s` (Drum Rack, firmware slot), `_scope`, `fmi`, `detune`, `penv`, `pan`, `orbit` (the parts that
+share it; the jack is section 15). Priority 1 is the most useful for a player.
 
 ### Sound sources
 
@@ -428,11 +429,8 @@ cards), `note`, `euclid`, `s` (Drum Rack, firmware slot), `_scope`. Priority 1 i
 |---|---|---|---|---|
 | `begin` (sample) | begin, end, loop, loopBegin, loopEnd, speed, accelerate, clip, cut, unit, stretch | The sample's waveform with begin and end handles and the loop region dragged on it; speed as a knob with a direction arrow | Live's Simpler (Classic mode) | 1 |
 | `slice` (slicer) | chop, striate, slice, splice, loopAt, fit (pattern.mjs) | The waveform cut into its slices, numbered; the slices the pattern plays lit as it plays | Simpler (Slice mode), Ableton's Slice to MIDI | 2 |
-| `fmi` (FM) | fmi, fmh, fmwave, fmenv, fmattack, fmdecay, fmsustain, fmrelease | Two operators (carrier and modulator) as boxes with the ratio (fmh) between them, the index as a knob, the modulator's envelope as a curve | Live's Operator (two operators) | 1 |
 | `wt` (wavetable) | wt, wtenv, wtattack..wtrelease, wtrate, wtsync, wtdepth, wtshape, wtdc, wtskew, wtphaserand, warp* | The wavetable as stacked frames with the playing position, the warp mode as a select, its own envelope and LFO small | Live's Wavetable, Serum | 2 |
-| `detune` (unison) | detune, unison, spread | A fan of voices spread in pitch and stereo, like a supersaw's spread | Serum unison, Wavetable's unison | 2 |
 | `pw` (pulse) | pw, pwrate, pwsweep | The pulse wave with its width, moving with its rate | Analog / Drift's shape | 3 |
-| `penv` (pitch envelope) | penv, pattack, pdecay, prelease, pcurve, panchor | A pitch curve over time from the start pitch to the note, in semitones | Operator's pitch envelope, 808 tuning sweep | 2 |
 | `noise` | noise | A colour bar from the oscillator to noise | Drift's noise mix | 3 |
 | `vib` (vibrato) | vib, vibmod | A small sine with its rate and depth in semitones | Any synth's vibrato LFO | 3 |
 | `progNum` | progNum (with an `s("vibefm1:...")` part) | The firmware's preset by number and name, picked from a list; inside the firmware's panel | A synth's preset browser | 2 |
@@ -442,7 +440,6 @@ cards), `note`, `euclid`, `s` (Drum Rack, firmware slot), `_scope`. Priority 1 i
 | Component | Claims | Draws | Like | Priority |
 |---|---|---|---|---|
 | `lpf` (built) | adds lprate, lpsync, lpdepth, lpdepthfrequency, lpshape, lpdc, lpskew (and hp*, bp*) | The filter LFO on the curve: the node swinging between its depths, its wave small | Auto Filter's LFO | 1 |
-| `lpenv` (filter envelope) | lpenv, lpattack, lpdecay, lpsustain, lprelease (and hp*, bp*) | An envelope curve whose height is the amount, inside the Filter card | Auto Filter's envelope, any synth's filter envelope | 1 |
 | `adsr` (built) | attack, decay, sustain, release, gain, velocity, adsr | The envelope as a drawn curve with draggable corners, above the four knobs | Every synth's amp envelope | 1 |
 | `djf` | djf | One big knob with the low-pass and high-pass sides marked and the curve drawn | A DJ mixer's filter, Live's Auto Filter in DJ mode | 2 |
 | `sine` (modulated value) | a signal as an argument: sine, saw, square, tri, perlin, rand, with range, rangex, slow, fast, segment | Instead of "modulated": the wave, its range on the knob's arc as a moving band, its rate. Shared with the LFO drawer of the Faders view | Bitwig modulators, Live's LFO modulation | 1 |
@@ -467,8 +464,6 @@ cards), `note`, `euclid`, `s` (Drum Rack, firmware slot), `_scope`. Priority 1 i
 | `phaser` (built as knobs) | phaser, phasersweep, phasercenter, phaserdepth | The notches of the phaser sweeping over a spectrum line | Live's Phaser-Flanger | 3 |
 | `tremolo` (built as knobs) | tremolo, tremolosync, tremolodepth, tremoloskew, tremolophase, tremoloshape | The volume wave with its depth | Live's Auto Pan in tremolo mode | 3 |
 | `leslie` | leslie, lrate, lsize | A rotating speaker drawing that spins at the rate | Logic's Rotor Cabinet | 3 |
-| `pan` | pan, jux, juxBy | A stereo field: a dot for pan; for jux two dots, left original and right transformed, with the function's name | Live's mixer pan, Utility's width | 2 |
-| `orbit` (sends) | orbit, bus, busgain | The send or bus as a chip with the color of what else shares it, a click shows the Faders view's cable | Live's Sends and Return tracks | 2 |
 
 ### Time, rhythm and chance (pattern FX)
 

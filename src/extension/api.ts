@@ -40,6 +40,7 @@ import type { WelcomeScreen } from './welcome';
 import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialApi';
 import { type EngineApi, engineApi } from './engineApi';
 import type { RemoteEngine } from './remoteEngine';
+import type { VisualsView } from './visuals';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
 export interface StrdltnApi extends TutorialApi, EngineApi {
@@ -285,6 +286,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	sessions: Set<Session>;
 	audioThread: AudioThread;
 	remoteEngine: RemoteEngine;
+	visuals: VisualsView;
 	snippets: SnippetLibrary;
 	songs: SongList;
 	status: vscode.StatusBarItem;

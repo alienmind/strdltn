@@ -26,14 +26,32 @@ export class VisualsView implements vscode.WebviewViewProvider {
 	private view?: vscode.WebviewView;
 	private waiting: ((view: vscode.WebviewView) => void)[] = [];
 	private current?: VisualsSurface;
+	/** What the page in the view said last, whoever owns it: its scheduler runs, and when it last posted its clock. */
+	private heard: { started: boolean; clockAt?: number } = { started: false };
 
 	resolveWebviewView(view: vscode.WebviewView): void {
 		this.view = view;
+		view.webview.onDidReceiveMessage((message: unknown) => this.listen(message));
 		view.onDidDispose(() => {
 			if (this.view === view) this.view = undefined;
 			this.current?.release();
 		});
 		for (const resolve of this.waiting.splice(0)) resolve(view);
+	}
+
+	/** What the page in the view does, for the integration test: a stage owns it, its scheduler runs, how old its last clock is. */
+	page(): { owned: boolean; started: boolean; clockAgeMs?: number } {
+		const { started, clockAt } = this.heard;
+		return { owned: !!this.current, started, ...(clockAt === undefined ? {} : { clockAgeMs: Date.now() - clockAt }) };
+	}
+
+	private listen(message: unknown): void {
+		if (typeof message !== 'object' || message === null || !('type' in message)) return;
+		if (message.type === 'clock') this.heard = { ...this.heard, clockAt: Date.now() };
+		if (message.type === 'state' && 'state' in message) {
+			const state = message.state as { started?: unknown } | undefined;
+			this.heard = { ...this.heard, started: state?.started === true };
+		}
 	}
 
 	/** The view for a new stage. The stage that had it is released first. Showing a view the first time takes the focus: the caller gives it back. */

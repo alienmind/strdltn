@@ -30,6 +30,7 @@ import { runMacros } from './m0/macros';
 import { runMidiClips } from './m0/midiClips';
 import { runMixerButtons, runMixerModel, runMixerPlaces } from './m0/mixer';
 import { runNativeEditor } from './m0/nativeEditor';
+import { runOneEngine } from './m0/oneEngine';
 import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
 import { runRack } from './m0/rack';
@@ -77,6 +78,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['audio', runAudio],
 	['enginePage', runEnginePage],
 	['nativeEditor', runNativeEditor],
+	['oneEngine', runOneEngine],
 	['packs', runPacks],
 	['firmware', runFirmware],
 	['files', runFiles],
@@ -90,7 +92,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
  * (load, play, an error and its fix), Music Controls, the Faders model as its buttons edit it, the Arrangement and
  * Session, the clip editors, the tour and the Rack. They run in the order of STEPS, each leaving the demo playing for the next.
  */
-const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack', 'idle'];
+const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangement', 'clipEditors', 'tour', 'rack', 'idle', 'oneEngine'];
 
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;

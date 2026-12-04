@@ -5,6 +5,7 @@ import { engineTabs } from './enginePage';
 import type { ToWebview } from '../shared/protocol';
 import type { RemoteEngine } from './remoteEngine';
 import type { Session } from './session';
+import type { VisualsView } from './visuals';
 
 export interface EnginePageReading {
 	/** The songs sound in the engine page now. */
@@ -34,9 +35,11 @@ export interface EngineApi {
 	audioWorkletThreads(): Promise<NamedThread[] | undefined>;
 	/** Sends the editor of `uri` a message as the host's views do (a seek, a launch, the limiter, a preview); false without that editor. */
 	engineSongMessage(uri: string, message: ToWebview): boolean;
+	/** The page in strdltn::Visuals, whoever owns it: a stage owns it, its scheduler runs, how old its last clock is. */
+	visualsPage(): ReturnType<VisualsView['page']>;
 }
 
-export function engineApi(d: { remoteEngine: RemoteEngine; audioThread: AudioThread; sessions: Iterable<Session> }): EngineApi {
+export function engineApi(d: { remoteEngine: RemoteEngine; audioThread: AudioThread; sessions: Iterable<Session>; visuals: VisualsView }): EngineApi {
 	return {
 		enginePage: () => ({ active: d.remoteEngine.active, ...d.remoteEngine.page.status(), tabs: engineTabs().length }),
 		engineState: () => d.remoteEngine.page.state(),
@@ -47,5 +50,6 @@ export function engineApi(d: { remoteEngine: RemoteEngine; audioThread: AudioThr
 			session?.post(message);
 			return !!session;
 		},
+		visualsPage: () => d.visuals.page(),
 	};
 }

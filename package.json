@@ -877,6 +877,22 @@
 					"default": "webview",
 					"description": "Experimental: where the songs make their sound. The engine page stays experimental until its scheduler keeps time on a computer with 2 slow cores; until then the songs play in their tabs with the priority helper (strdltn.engine.highPriority)."
 				},
+				"strdltn.experimental.samplePrefetch": {
+					"type": "boolean",
+					"default": false,
+					"description": "Experimental tryout: while a song plays, the samples of its next 4 bars are fetched and decoded in idle time, so a sample's first hit is not dropped or late while it loads. The song's webview only."
+				},
+				"strdltn.experimental.renderAhead": {
+					"type": "string",
+					"enum": ["off", "1bar", "2bars"],
+					"enumDescriptions": [
+						"Every note is computed while it plays, as always.",
+						"While nothing live is in use, the song is rendered one bar ahead, off the audio thread, and the rendered audio plays.",
+						"The same, two bars at a time."
+					],
+					"default": "off",
+					"description": "Experimental spike: render the song ahead into buffers and play those, so a busy computer needs enough CPU on average over the stretch, not at every moment. Edits take effect one to two segments later. Not used while recording or when the song uses MIDI in or out or a firmware. The Faders' part meters and the inline scopes do not follow the rendered audio. The song's webview only, not the engine page."
+				},
 				"strdltn.arrangementStyle": {
 					"type": "string",
 					"enum": ["arrange", "mask"],

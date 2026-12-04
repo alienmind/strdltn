@@ -23,6 +23,8 @@ export interface ProbeOptions {
 	cps: number;
 	/** The `latencyHint` the page made its context with; none on upstream's page. */
 	latencyHint?: () => string | undefined;
+	/** One line on how the page makes its sound (render-ahead's mode and counts), added to the notes at the end. */
+	mode?: () => string;
 }
 
 /** How often the probe looks at the clock, ms. */
@@ -200,7 +202,7 @@ export class AudioProbe {
 			cps: clock?.cps ?? this.options.cps,
 			sources: { ...this.tally.sources },
 			ended,
-			...(this.notes.length ? { notes: [...this.notes] } : {}),
+			...(this.notes.length || this.options.mode ? { notes: [...this.notes, ...(this.options.mode ? [this.options.mode()] : [])] } : {}),
 		};
 	}
 }

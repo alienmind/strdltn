@@ -71,6 +71,10 @@ export interface EditorSettings {
 	silent?: boolean;
 	/** The output buffer of the page's AudioContext (`strdltn.engine.latency`), taken when the page makes it. */
 	latency: LatencyHint;
+	/** `strdltn.experimental.renderAhead`: 'off', or the quantization the song is rendered ahead by (src/webview/renderAhead.ts). */
+	renderAhead?: string;
+	/** `strdltn.experimental.samplePrefetch`: the samples of the next bars are loaded before their first hit (src/webview/samplePrefetch.ts). */
+	samplePrefetch?: boolean;
 }
 
 /** What a webview is doing, for the status bar. */

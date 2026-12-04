@@ -2976,7 +2976,7 @@ no side file.
 |---|---|---|
 | Curves in code | `src/shared/autoCode.ts` | `curveSegments` and `segmentPoints` (points to `arrange()` segments and back), `curveExpression`, `parseCurve`, `readAutoMarks`, `readAutoLanes`, `autoWriteEdits`, `reduceForCode`. Tests in `autoCode.test.ts` |
 | In-place marks | `src/shared/marks.ts` | What the LFO drawer, automation and macros share: `placeMarks` (the part and the call of a mark, none inside a string), `sliderSiteEdits` (where a slider is used), `markKeys`, `sourceRange`, `sortEdits`. Tests through `lfo.test.ts`, `autoCode.test.ts`, `macroCode.test.ts` |
-| Points | `src/shared/automation.ts` | `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, the edits of the lanes, and `parseAutomation` for the import of an old file. Tests in `automation.test.ts` |
+| Points | `src/shared/automation.ts` | `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, and the edits of the lanes. Tests in `automation.test.ts` |
 | Host | `src/extension/automation.ts`, `Automation` | Arming, takes, override, the edits of the lanes, the import |
 | View | `src/arrangement/pane.ts`, `editing.ts`, `timeline.ts` `drawAutomation` | The lanes under the parts, their heads (name, LED, fold), the editing gestures |
 | Music Controls | `src/browser/controls.ts` | Record Automation (empty red circle beside Record, lit while armed) and Re-enable (circular arrow, lit amber when a lane is off) |
@@ -3045,9 +3045,9 @@ moved.
 
 ### The old file
 
-Builds of this branch before the curves kept lanes in `<song>.arrangement.json`. When a song is first read and such a
-file has lanes, one message offers Import (once per file, kept in `workspaceState` under `strdltn.automation.offered`):
-every lane whose slider the song has is written as code, one edit. The file is then no longer read and can be deleted.
+Builds of `feature/arrangement` before the curves kept lanes in `<song>.arrangement.json`. That file is not read: the
+import was removed before 0.7.0, as no release wrote it. The key `strdltn.automation.offered` may remain in an old
+`workspaceState` and is not used.
 
 ### Lanes in the Arrangement view
 

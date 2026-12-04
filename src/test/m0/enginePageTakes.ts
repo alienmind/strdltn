@@ -4,6 +4,7 @@
 // the page over ends there and is written next to the song it was made of.
 import * as vscode from 'vscode';
 import type { EngineState } from '../../shared/engineControl';
+import type { MidiRenderResult } from '../../extension/midiExport';
 import { readWav } from '../../extension/render';
 import { type Ctx, EDITOR } from './context';
 import { sleep } from './wait';
@@ -57,6 +58,12 @@ async function render(t: Ctx, song: vscode.Uri, stem: string, results: Record<st
 	results.renderErrors = t.problems('editor', song).filter((line) => /render|record/.test(line));
 }
 
+/** Render to .mid needs no audio: the silent webview's own evaluation is queried, as in webview mode. */
+async function renderMidi(song: vscode.Uri, results: Record<string, unknown>): Promise<void> {
+	const result = await vscode.commands.executeCommand<MidiRenderResult | undefined>('strdltn.renderMidi', { uri: song.toString(), cycles: 2 });
+	results.midi = result && { tracks: result.tracks, error: result.error };
+}
+
 /** Recording, then another song plays: the take ends and lands next to the song it was made of. */
 async function switchWhileRecording(t: Ctx, song: vscode.Uri, stem: string, results: Record<string, unknown>): Promise<void> {
 	const folder = vscode.Uri.joinPath(song, '..');
@@ -76,12 +83,13 @@ async function switchWhileRecording(t: Ctx, song: vscode.Uri, stem: string, resu
 export async function runPageTakes(t: Ctx, song: vscode.Uri, replace: (text: string) => Promise<void>, results: Record<string, unknown>): Promise<void> {
 	const folder = vscode.Uri.joinPath(song, '..');
 	const stem = (song.path.split('/').pop() ?? '').replace(/\.strudel$/, '');
-	const made = async () => (await vscode.workspace.fs.readDirectory(folder)).map(([name]) => name).filter((name) => name.startsWith(`${stem}.`) && /\.(wav|mp3)$/.test(name));
+	const made = async () => (await vscode.workspace.fs.readDirectory(folder)).map(([name]) => name).filter((name) => name.startsWith(`${stem}.`) && /\.(wav|mp3|mid)$/.test(name));
 	const existing = await made();
 	try {
 		await replace(RENDER_SONG);
 		await record(t, song, stem, results);
 		await render(t, song, stem, results);
+		await renderMidi(song, results);
 		await switchWhileRecording(t, song, stem, results);
 	} finally {
 		for (const name of await made()) if (!existing.includes(name)) await vscode.workspace.fs.delete(vscode.Uri.joinPath(folder, name)).then(undefined, () => undefined);
@@ -94,5 +102,7 @@ export function checkPageTakes(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'Render plays the song in the page', r.renderPlaysInPage, true);
 	t.expect('ENGINE', 'Render in browser mode writes the song, its tail and the pre-roll', r.renderLength, true);
 	t.expect('ENGINE', 'the song stops after a render', r.stoppedAfterRender, true);
+	const midi = r.midi as { tracks?: unknown[]; error?: string } | undefined;
+	t.expectTrue('ENGINE', 'Render .mid works in browser mode', !midi?.error && (midi?.tracks?.length ?? 0) > 0);
 	t.expectTrue('ENGINE', 'a recording ends when another song takes the page over, next to its own song', !!r.recordedOnSwitch);
 }

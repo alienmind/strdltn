@@ -31,6 +31,11 @@ export class RemoteEngine implements vscode.Disposable {
 		this.takes = new PageTakes({ send: (command) => this.sendTake(command), owner: () => this.owner, output });
 		this.disposables.push(
 			page.onLost(() => this.lost()),
+			// A page that comes back to a host that plays nothing (a window reloaded within the page's grace) stops: no
+			// song plays on with no way to stop it.
+			page.onConnected(() => {
+				if (!this.owner) void page.stop();
+			}),
 			page.onReport((report) => {
 				if (report.type === 'clock') this.clock(report.clock);
 				if (report.type === 'post') this.relay.fromPage(report.message);

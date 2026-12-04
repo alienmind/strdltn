@@ -92,3 +92,21 @@ test('a command goes down the event stream and its answer comes back up', async 
 	assert.equal((await get(`/${TOKEN}/report`, {}, 'POST', '{"type":"nonsense"}')).status, 400);
 	events.destroy();
 });
+
+test('a take comes as raw parts and one last POST, and reaches the host as a WAV', async () => {
+	const reports: unknown[] = [];
+	const stop = server.channel.onReport((report) => reports.push(report));
+	const part = (i: number, bytes: string) => get(`/${TOKEN}/take?take=7&part=${i}`, { 'content-type': 'application/octet-stream' }, 'POST', bytes);
+	assert.equal((await part(0, 'abcdefgh')).status, 200);
+	assert.equal((await part(1, 'ijkl')).status, 200);
+	assert.equal((await get(`/${TOKEN}/take?take=7&done=1&kind=record&frames=3&rate=48000&peak=0.5&seconds=1`, {}, 'POST')).status, 200);
+	stop();
+	const take = reports.find((r) => (r as { type: string }).type === 'take') as { take: number; result: { ok: boolean; wav: Uint8Array; kind: string } };
+	assert.equal(take.take, 7);
+	assert.equal(take.result.ok, true);
+	assert.equal(take.result.kind, 'record');
+	assert.equal(take.result.wav.length, 44 + 12);
+	assert.equal(new TextDecoder().decode(take.result.wav.slice(44)), 'abcdefghijkl');
+	assert.equal((await get(`/${TOKEN}/take?take=8&part=1`, {}, 'POST', 'xxxx')).status, 400);
+	assert.equal((await get(`/${TOKEN}/take?nothing=1`, {}, 'POST')).status, 400);
+});

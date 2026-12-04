@@ -4,10 +4,12 @@
 // read here from `unknown`.
 import { type EngineClock, readEngineClock } from './engineEvents.ts';
 import { type FromPage, readFromPage, readToPage, type ToPage } from './engineRelay.ts';
+import type { PagePerf } from './diagnostics.ts';
 import type { FirmwareCacheMap } from './firmware';
 import type { PackInfo } from './packs';
 import type { FirmwareInfo, SampleMap } from './protocol';
 import { readStageCode, type StageCodeView } from './stageCode.ts';
+import type { TakeKind, TakeResult } from './takeAssembly.ts';
 
 /**
  * The workspace's sounds for the song that plays: its samples folder, the remote packs it names, the firmwares of its
@@ -30,7 +32,11 @@ export type EngineCommand =
 	/** A message of the song's webview that the page handles too (src/shared/engineRelay.ts). */
 	| { type: 'relay'; id: number; message: ToPage }
 	/** What "Code on stage" shows (src/shared/stageCode.ts). */
-	| { type: 'code'; id: number; view: StageCodeView };
+	| { type: 'code'; id: number; view: StageCodeView }
+	/** Record of the song that plays: on starts take `take`, off ends it and sends it (src/shared/takeAssembly.ts). */
+	| { type: 'record'; id: number; take: number; on: boolean }
+	/** Render: `code` from its first cycle for `cycles`, speakers off, recorded as take `take`. */
+	| { type: 'render'; id: number; take: number; code: string; cycles: number };
 
 /** A command as the host writes it, before the channel gives it its id. */
 export type EngineCommandBody = EngineCommand extends infer C ? (C extends { id: number } ? Omit<C, 'id'> : never) : never;
@@ -65,6 +71,15 @@ function readPacks(value: unknown): PackInfo[] | undefined {
 	return packs.every((pack) => pack !== undefined) ? (packs as PackInfo[]) : undefined;
 }
 
+const isTake = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
+
+function readTakeCommand(value: Record<string, unknown>, id: number): EngineCommand | undefined {
+	const { take, on, code, cycles } = value;
+	if (!isTake(take)) return undefined;
+	if (value.type === 'record') return typeof on === 'boolean' ? { type: 'record', id, take, on } : undefined;
+	return typeof code === 'string' && typeof cycles === 'number' && cycles > 0 && Number.isFinite(cycles) ? { type: 'render', id, take, code, cycles } : undefined;
+}
+
 /** A command from the event stream, checked. Undefined for anything that is not one. */
 export function readCommand(value: unknown): EngineCommand | undefined {
 	if (!isRecord(value)) return undefined;
@@ -94,6 +109,9 @@ export function readCommand(value: unknown): EngineCommand | undefined {
 			const view = readStageCode(value.view);
 			return view && { type, id, view };
 		}
+		case 'record':
+		case 'render':
+			return readTakeCommand(value, id);
 		default:
 			return undefined;
 	}
@@ -106,6 +124,20 @@ export interface EngineAudio {
 	outputLatency: number | null;
 	/** The `latencyHint` the page made its AudioContext with (`?latency=` of its address). */
 	latencyHint?: string;
+	/** `playbackStats.underrunEvents` since the context was made, and the seconds it has run; Chromium only. */
+	underruns?: number;
+	playedS?: number;
+}
+
+/** The page's output as the performance check reads a webview's (src/shared/diagnostics.ts, `pagePerf`). */
+export function enginePerf(audio: EngineAudio | undefined): PagePerf {
+	if (!audio) return {};
+	const ms = (seconds: number | null) => (seconds === null ? undefined : Math.round(seconds * 1000));
+	return {
+		...(ms(audio.baseLatency) === undefined ? {} : { baseLatencyMs: ms(audio.baseLatency) }),
+		...(ms(audio.outputLatency) === undefined ? {} : { outputLatencyMs: ms(audio.outputLatency) }),
+		...(audio.underruns === undefined ? {} : { underruns: audio.underruns, playedS: Math.round(audio.playedS ?? 0) }),
+	};
 }
 
 export interface EngineState {
@@ -145,8 +177,26 @@ export interface PlayResult {
 	needsClick?: boolean;
 }
 
-/** Up from the page: the answer to a command, its state, or where its song is in time (`clock`, while it plays). */
-export type PageReport = { type: 'answer'; id: number; result: unknown } | { type: 'state'; state: EngineState } | { type: 'clock'; clock: EngineClock } | { type: 'post'; message: FromPage };
+/**
+ * Up from the page: the answer to a command, its state, where its song is in time (`clock`, while it plays), a message
+ * for the views, or the end of a take. A take's file comes by its own route (src/shared/takeAssembly.ts); a take that
+ * failed comes here.
+ */
+export type PageReport =
+	| { type: 'answer'; id: number; result: unknown }
+	| { type: 'state'; state: EngineState }
+	| { type: 'clock'; clock: EngineClock }
+	| { type: 'post'; message: FromPage }
+	| { type: 'take'; take: number; result: TakeResult };
+
+const TAKE_KINDS = new Set<unknown>(['record', 'render']);
+
+/** A take that failed, as the page reports it. */
+function readFailedTake(value: Record<string, unknown>): PageReport | undefined {
+	const result = value.result;
+	if (!isTake(value.take) || !isRecord(result) || result.ok !== false || !TAKE_KINDS.has(result.kind) || typeof result.error !== 'string') return undefined;
+	return { type: 'take', take: value.take, result: { ok: false, kind: result.kind as TakeKind, error: result.error } };
+}
 
 /**
  * A report of the page, checked. The state is checked for the fields the host acts on (booted, started, cycle, the
@@ -163,6 +213,7 @@ export function readReport(value: unknown): PageReport | undefined {
 		const clock = readEngineClock(value.clock);
 		return clock && { type: 'clock', clock };
 	}
+	if (value.type === 'take') return readFailedTake(value);
 	if (value.type !== 'state' || !isRecord(value.state)) return undefined;
 	const state = value.state;
 	const ok = typeof state.booted === 'boolean' && typeof state.started === 'boolean' && typeof state.cycle === 'number' && isRecord(state.audio) && typeof state.audio.state === 'string';

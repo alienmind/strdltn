@@ -529,7 +529,11 @@ section of the song) shows a card titled `s` with the raw string cut off, which 
 - The basic waveforms (`sawtooth`, `square`, `triangle`, `sine`, and the others upstream knows by shape) draw as a
   synth with one operator: the waveform's shape with its name in it. Asked by the maintainer on 2026-12-04. Any
   other synth or sample with a name (`supersaw`, a firmware, a bank sample) shows only its name in the select, no
-  shape. So only the known forms have a picture; everything else is text.
+  shape. So only the known forms have a picture; everything else is text. The shape has to be one a user knows at a
+  glance, as on the waveform selector of a hardware synth: a ramp with a vertical drop for saw, a square step, a
+  triangle, a smooth sine, a jagged line for noise. Look at how synths and pictures on the web draw them, then draw
+  our own path (a canvas routine in `src/ui/`, one copy for every view that shows a waveform); a picture from the web
+  goes in only with a license that allows it (house rule "Other people's work").
 
 ### One picture for any mini-notation string
 

@@ -1,11 +1,11 @@
-// "Linux performance": what the machine does for a playing song and what would help (src/shared/linuxAdvice.ts), as
-// a block of `strdltn: Diagnostics`, the command `strdltn: Linux performance...`, a row of the Welcome tab and one
-// notification per window after the first song played. Commands that need root are only shown and copied: the user
+// The Linux part of `strdltn: Performance check` (src/extension/performanceCheck.ts): the facts of the machine and
+// what would help (src/shared/linuxAdvice.ts), the action buttons of the check's dialog, a row of the Welcome tab and
+// one notification per window after the first song played. Commands that need root are only shown and copied: the user
 // runs them. The power profile and PipeWire's buffer change the whole desktop, so they run only on a click, are logged,
 // and are offered for undo, also in a later window, until the user keeps them.
 import * as vscode from 'vscode';
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
-import { adviceLines, type LinuxAction, type LinuxAdvice, linuxAdvice } from '../shared/linuxAdvice';
+import { type LinuxAction, type LinuxAdvice, type LinuxFacts, linuxAdvice } from '../shared/linuxAdvice';
 import { copyText } from '../shared/linuxSetup';
 import { type AudioThread, HIGH_PRIORITY_SETTING } from './audioThread';
 import { gatherLinuxFacts } from './linuxGather';
@@ -16,6 +16,12 @@ const DONT_ASK_KEY = 'strdltn.linuxPerformance.dontAsk';
 /** The desktop-wide changes strdltn made on a click, with their undo, until the user undoes or keeps them. */
 const APPLIED_KEY = 'strdltn.linuxPerformance.applied';
 
+/** The performance check's dialog and its Copy, which the notification offers. */
+export interface CheckDialog {
+	show(): Promise<void>;
+	copy(): Promise<void>;
+}
+
 type ToolAction = Extract<LinuxAction, { run: unknown }>;
 interface Applied {
 	id: ToolAction['id'];
@@ -25,7 +31,7 @@ interface Applied {
 
 export class LinuxPerformance implements vscode.Disposable {
 	private readonly threads = new LinuxThreads();
-	private last: LinuxAdvice | undefined;
+	private last: { facts: LinuxFacts; advice: LinuxAdvice } | undefined;
 	private asked = false;
 	private readonly listeners: vscode.Disposable[];
 	private readonly changed = new vscode.EventEmitter<void>();
@@ -36,30 +42,30 @@ export class LinuxPerformance implements vscode.Disposable {
 		private readonly context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly audioThread: AudioThread,
+		private readonly check: CheckDialog,
 	) {
 		this.listeners = [audioThread.onLooked(() => void this.afterPlay().catch((error: unknown) => this.output.appendLine(`linux: the report failed (${String(error)})`)))];
 	}
 
 	/** At activation: the first report for the Welcome tab, and the reminder of a change still in effect. */
 	start(): void {
-		void this.advice()
+		void this.gather()
 			.then(() => this.remindApplied())
 			.catch((error: unknown) => this.output.appendLine(`linux: the report failed (${String(error)})`));
 	}
 
 	/** For the Welcome tab: the state and one sentence, or undefined before the first report. */
 	welcome(): { state: string; summary: string } | undefined {
-		return this.last && { state: this.last.state, summary: this.last.summary };
+		return this.last && { state: this.last.advice.state, summary: this.last.advice.summary };
 	}
 
-	/** The "Linux performance" block of Diagnostics. */
-	async report(): Promise<string[]> {
-		const lines = adviceLines(await this.advice());
-		for (const entry of this.applied()) lines.push(`  changed by strdltn on a click, not undone yet: ${entry.label} (undo: ${[entry.undo[0], ...entry.undo[1]].join(' ')})`);
-		return lines;
+	/** The desktop-wide changes made on a click and not undone, for Diagnostics and the check's Copy. */
+	appliedLines(): string[] {
+		return this.applied().map((entry) => `changed by strdltn on a click, not undone yet: ${entry.label} (undo: ${[entry.undo[0], ...entry.undo[1]].join(' ')})`);
 	}
 
-	async advice(): Promise<LinuxAdvice> {
+	/** The facts of the machine now, with their advice. */
+	async gather(): Promise<{ facts: LinuxFacts; advice: LinuxAdvice }> {
 		const config = vscode.workspace.getConfiguration();
 		const raised = this.audioThread.state();
 		const facts = await gatherLinuxFacts(this.threads, {
@@ -68,27 +74,30 @@ export class LinuxPerformance implements vscode.Disposable {
 			missed: this.audioThread.notFound(),
 			...(raised.length ? { raised: { audio: raised.filter((t) => t.kind === 'audio').length, main: raised.filter((t) => t.kind === 'main').length } } : {}),
 		});
-		this.last = linuxAdvice(facts);
+		this.last = { facts, advice: linuxAdvice(facts) };
 		this.changed.fire();
 		return this.last;
 	}
 
-	/** The details, with a button per thing to do. */
-	async showDetails(): Promise<void> {
-		const advice = await this.advice();
-		const lines = adviceLines(advice);
-		for (const line of lines) this.output.appendLine(line);
-		const applied = this.applied();
-		const actions = advice.actions.filter((a) => !applied.some((x) => x.id === a.id));
-		const buttons = [...(advice.root.length ? ['Copy commands'] : []), ...actions.map((a) => a.label), ...applied.map((a) => `Undo: ${a.label}`)];
-		const chosen = await vscode.window.showInformationMessage(advice.summary, { modal: true, detail: lines.slice(1).join('\n') }, ...buttons);
+	/** The buttons of the check's dialog: the root commands to copy, each action not applied yet, and each undo. */
+	buttons(advice: LinuxAdvice): string[] {
+		return [...(advice.root.length ? ['Copy commands'] : []), ...this.pending(advice).map((a) => a.label), ...this.applied().map((a) => `Undo: ${a.label}`)];
+	}
+
+	/** What each action button does, for the dialog: they change the whole desktop. */
+	buttonLines(advice: LinuxAdvice): string[] {
+		return this.pending(advice).map((a) => `Button "${a.label}": ${a.what}`);
+	}
+
+	/** Runs the button the user chose in the check's dialog; nothing for a button that is not one of these. */
+	async choose(advice: LinuxAdvice, chosen: string | undefined): Promise<void> {
 		if (chosen === 'Copy commands') {
 			await vscode.env.clipboard.writeText(copyText(advice.root));
 			void vscode.window.showInformationMessage('strdltn: the commands are in the clipboard. Paste them into a terminal; each one asks for your password.');
 		}
-		const action = actions.find((a) => a.label === chosen);
+		const action = this.pending(advice).find((a) => a.label === chosen);
 		if (action) await this.apply(action);
-		const undo = applied.find((a) => `Undo: ${a.label}` === chosen);
+		const undo = this.applied().find((a) => `Undo: ${a.label}` === chosen);
 		if (undo) await this.undo(undo);
 	}
 
@@ -97,15 +106,21 @@ export class LinuxPerformance implements vscode.Disposable {
 		this.changed.dispose();
 	}
 
+	private pending(advice: LinuxAdvice): LinuxAction[] {
+		const applied = this.applied();
+		return advice.actions.filter((a) => !applied.some((x) => x.id === a.id));
+	}
+
 	/** After the first song of this window played: one notification when something would help. */
 	private async afterPlay(): Promise<void> {
 		if (this.asked || this.context.globalState.get<boolean>(DONT_ASK_KEY)) return;
 		this.asked = true;
-		const advice = await this.advice();
-		for (const line of adviceLines(advice)) this.output.appendLine(line);
+		const { advice } = await this.gather();
+		this.output.appendLine(`linux: ${advice.state}; ${advice.summary}`);
 		if (!advice.notify) return;
-		const chosen = await vscode.window.showInformationMessage(advice.summary, 'Show details', "Don't ask again");
-		if (chosen === 'Show details') await this.showDetails();
+		const chosen = await vscode.window.showInformationMessage(advice.summary, 'Show details', 'Copy', "Don't ask again");
+		if (chosen === 'Show details') await this.check.show();
+		if (chosen === 'Copy') await this.check.copy();
 		if (chosen === "Don't ask again") await this.context.globalState.update(DONT_ASK_KEY, true);
 	}
 

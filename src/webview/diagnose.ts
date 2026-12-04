@@ -24,6 +24,8 @@ export function diagnoseMessage(message: ToWebview, log: Log): boolean {
 	const context: AudioContext = strudelWebaudio.getAudioContext();
 	// userActivation is missing in older Chromium; unknown is a fact worth reporting too.
 	const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+	// Chromium only; counted since the context was made, and currentTime stops while it is suspended, so the two give a rate.
+	const stats = (context as AudioContext & { playbackStats?: { underrunEvents?: number } }).playbackStats;
 	const lines = pageLines({
 		userAgent: navigator.userAgent,
 		audio: context.state,
@@ -35,6 +37,7 @@ export function diagnoseMessage(message: ToWebview, log: Log): boolean {
 		activated: activation?.hasBeenActive,
 		visibility: document.visibilityState,
 		sounds: Object.keys(strudelWebaudio.soundMap.get() ?? {}).length,
+		...(typeof stats?.underrunEvents === 'number' ? { underruns: stats.underrunEvents, playedS: context.currentTime } : {}),
 	});
 	for (const line of lines) log('info', line);
 	return true;

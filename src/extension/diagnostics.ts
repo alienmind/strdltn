@@ -40,7 +40,7 @@ function hostFacts(identity: string, midi: MidiBridge): HostFacts {
 	};
 }
 
-async function songFacts(sessions: readonly Session[]): Promise<SongFacts[]> {
+export async function songFacts(sessions: readonly Session[]): Promise<SongFacts[]> {
 	const before = sessions.map((session) => session.logs.length);
 	// Each page answers through its log (src/webview/diagnose.ts).
 	const asked = sessions.map((session) => {

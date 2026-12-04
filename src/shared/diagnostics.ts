@@ -49,6 +49,18 @@ export interface PageFacts {
 	activated?: boolean;
 	visibility: string;
 	sounds: number;
+	/** `playbackStats.underrunEvents`: output underruns since the AudioContext was made. Undefined outside Chromium. */
+	underruns?: number;
+	/** `currentTime`: seconds the AudioContext has run, which stops while it is suspended. */
+	playedS?: number;
+}
+
+/** What the performance check reads from a page's lines. */
+export interface PagePerf {
+	baseLatencyMs?: number;
+	outputLatencyMs?: number;
+	underruns?: number;
+	playedS?: number;
 }
 
 /** The lines a page logs, each starting with PAGE_PREFIX so the host can pick them out of the log. */
@@ -60,7 +72,23 @@ export function pageLines(facts: PageFacts): string[] {
 		`user agent ${facts.userAgent}`,
 		`audio ${facts.audio}, ${facts.sampleRate ?? '?'} Hz, latency hint ${facts.latencyHint ?? 'interactive (superdough\'s)'}, base latency ${ms(facts.baseLatency)}, output latency ${ms(facts.outputLatency)}, AudioWorklet ${facts.audioWorklet ? 'yes' : 'no'}`,
 		`clicked ${facts.activated === undefined ? 'unknown' : facts.activated ? 'yes' : 'no'}, ${facts.visibility}, ${facts.sounds} sounds loaded`,
+		facts.underruns === undefined ? 'output underruns not reported (no playbackStats)' : `output underruns ${facts.underruns} in ${Math.round(facts.playedS ?? 0)} s of sound`,
 	].map((line) => PAGE_PREFIX + line);
+}
+
+/** The numbers of pageLines back, from a page's lines with or without PAGE_PREFIX; a missing one stays undefined. */
+export function pagePerf(lines: readonly string[]): PagePerf {
+	const text = lines.join('\n');
+	const number = (pattern: RegExp) => {
+		const match = pattern.exec(text);
+		return match?.[1] === undefined ? undefined : Number(match[1]);
+	};
+	const underruns = /output underruns (\d+) in (\d+) s of sound/.exec(text);
+	return {
+		baseLatencyMs: number(/base latency (\d+) ms/),
+		outputLatencyMs: number(/output latency (\d+) ms/),
+		...(underruns ? { underruns: Number(underruns[1]), playedS: Number(underruns[2]) } : {}),
+	};
 }
 
 export function diagnosticsReport(host: HostFacts, songs: readonly SongFacts[], threads: readonly string[] = []): string[] {

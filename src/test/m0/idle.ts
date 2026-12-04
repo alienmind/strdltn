@@ -19,6 +19,10 @@ export async function runIdle(t: Ctx): Promise<void> {
 	// The first look is 1 s after Play; the page may still be loading its sounds, so a few looks.
 	results.raised = process.platform !== 'win32' || (await until(() => ['audio', 'main'].every((kind) => api.audioThreads().some((thread) => thread.kind === kind)), 15000));
 	results.threads = api.audioThreads();
+	// The performance check's rows without its dialog: a modal would wait for a click.
+	const check = await vscode.commands.executeCommand<{ rows: { label: string; state: string; value: string }[] } | undefined>('strdltn.performanceCheck', { show: false });
+	const rowOf = (label: string) => check?.rows.find((row) => row.label === label);
+	results.check = check?.rows.map((row) => `${row.state} ${row.label}: ${row.value}`);
 
 	await api.mixerShow([]);
 	const shownFrom = api.mixer().scopeFrames;
@@ -47,6 +51,12 @@ export async function runIdle(t: Ctx): Promise<void> {
 	await visuals.update('frameRate', undefined, vscode.ConfigurationTarget.Global);
 
 	t.expect('PERF', 'the audio and main threads of the playing page are raised (Windows)', results.raised, true);
+	if (process.platform === 'win32') {
+		t.expect('PERF', 'the performance check marks the audio thread ok after Play (Windows)', rowOf('Audio thread')?.state, 'ok');
+		t.expect('PERF', 'the performance check marks the main thread ok after Play (Windows)', rowOf('Main thread')?.state, 'ok');
+		t.expectTrue('PERF', 'the performance check has the power plan, read or skipped (Windows)', ['ok', 'warn', 'skip'].includes(rowOf('Power profile')?.state ?? ''));
+	}
+	t.expectTrue('PERF', 'the performance check reads the output latency of the playing song', /output latency \d+ ms/.test(rowOf('Engine output buffer')?.value ?? ''));
 	t.expectTrue('PERF', 'the meters flow while the Faders show the song', results.metersShown);
 	t.expect('PERF', 'no meter frame while the Faders are hidden', results.metersHidden, 0);
 	t.expect('PERF', 'the audio rests some seconds after Stop', results.suspended, true);

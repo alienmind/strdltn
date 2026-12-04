@@ -45,6 +45,11 @@ the cause ("Audio thread in a webview").
 | WebMIDI inside VS Code | Refused in a webview and in the integrated browser |
 | Swap in GPU memory, as proposed for an 8 GB NUC | Intel graphics share system RAM and have no CUDA; swap breaks audio anyway |
 
+**Beta7 measured on Windows (2026-12-04):** on 2 E-cores the webview with the helper underran once in 64 bars and
+dropped no slots (about 900 underruns without the helper); the engine page never underran but dropped 13-37 slots, for
+about 10 points of a core less and 150-250 MB more. Unpinned both are clean ("Beta7 on Windows: webview against the
+engine page").
+
 **Where it stands.** Fine on 4 cores or more with the helper. On 2 slow cores it plays with a few dropped slots. Below
 that, as on the slow Linux PC, the limit is CPU time: strudel.cc breaks there too. Memory is about 2-2.3 GB for VS
 Code with a song and every view, most of it VS Code's.
@@ -384,6 +389,59 @@ What it says:
 - Memory: the page uses about 310-350 MB more than the webview (2312-2355 against 2001).
 - Record and Render cost nothing while they are off; a take's parts are read in a few ms each (1 MB, 262144 frames),
   not measured inside a song.
+
+### Beta7 on Windows: webview against the engine page
+
+The automated test round of v0.7.0-beta7, measured on 2026-12-04 on the dev PC (Core Ultra 7 258V, Windows 11). The
+release's `strdltn.vsix` installed in VS Code 1.149.0 from `.vscode-test/` with its own `--user-data-dir` and
+`--extensions-dir` (Diagnostics: `build v0.7.0-beta7, production`), workspace a copy of the test template. Song
+`demo-vanilla.strudel` of the release, 64 bars from the start through `strdltn: Measure audio`, the song tab on the
+code, the Faders in the panel or the panel closed. Settled 90 s before Play. Muted at the Windows mixer, never
+`--mute-audio`. `C0` is `start /affinity C0` (2 E-cores), "all" is unpinned. CPU is percent of one core over the
+measured bars and private MB of every process of that VS Code, by a sampler every 3 s that is not pinned. Two runs per
+row, one launch at a time, the runs of a phase interleaved; the machine had no other test window open. Phase 1 is the
+default (`strdltn.experimental.engineHost` = `webview`), phase 2 the engine page (`browser`); the helper
+(`strdltn.engine.highPriority`) was set at each launch, and in `browser` mode it has nothing to raise.
+
+| Cores | Faders | Helper | Host | Underruns | Dropped slots | Skipped | Long tasks | CPU % | Private MB |
+|---|---|---|---|---|---|---|---|---|---|
+| `C0` | shown | on | webview | 1, 1 | 0, 0 | 3, 3 | 37, 56 | 167, 168 | 1857, 1881 |
+| `C0` | shown | on | page | 0, 0 | 28, 28 | 1, 1 | 200, 182 | 156, 156 | 2030, 2033 |
+| `C0` | shown | off | webview | 930, 899 | 5, 3 | 0, 0 | 129, 126 | 134, 134 | 1835, 1832 |
+| `C0` | shown | off | page | 0, 0 | 24, 23 | 6, 1 | 231, 191 | 155, 159 | 1918, 2016 |
+| `C0` | hidden | on | webview | 1, 1 | 0, 0 | 5, 5 | 28, 12 | 162, 159 | 1795, 1770 |
+| `C0` | hidden | on | page | 0, 0 | 14, 13 | 0, 0 | 176, 143 | 155, 158 | 2018, 2013 |
+| `C0` | hidden | off | webview | 431, 812 | 17, 1 | 0, 2 | 79, 104 | 113, 121 | 1811, 1726 |
+| `C0` | hidden | off | page | 0, 0 | 19, 37 | 1, 1 | 224, 221 | 157, 155 | 2018, 2049 |
+| all | shown | on | webview | 0, 0 | 0, 0 | 0, 1 | 0, 0 | 132, 132 | 1852, 1848 |
+| all | shown | on | page | 0, 0 | 0, 0 | 0, 1 | 0, 0 | 116, 119 | 1901, 1981 |
+| all | shown | off | webview | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 136, 139 | 1864, 1823 |
+| all | shown | off | page | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 116, 116 | 1928, 1951 |
+| all | hidden | on | webview | 0, 1 | 0, 0 | 0, 0 | 0, 0 | 113, 110 | 1765, 1796 |
+| all | hidden | on | page | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 115, 117 | 2047, 2011 |
+| all | hidden | off | webview | 0, 1 | 0, 0 | 0, 1 | 1, 0 | 114, 107 | 1755, 1799 |
+| all | hidden | off | page | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 118, 119 | 1901, 2037 |
+
+Per process on `C0` with the Faders shown and the helper on: the webview's renderer that plays took 93-95 points, GPU
+42-44; the engine page's renderer 72-74, GPU 31-32, the song tab's silent webview about 30.
+
+What it says:
+
+- The helper still carries the webview: on 2 E-cores about 900 underruns with the Faders shown and 430-810 hidden turn
+  into 1. It costs CPU, 30-45 points more, because the raised threads get their work done instead of losing it.
+- The engine page never underran: 0 in all 16 runs, with or without the helper, which it does not use. On `C0` it
+  dropped 13-37 slots with 0-6 skipped notes and 143-231 long tasks, where the webview with the helper dropped none.
+  The governor stepped the page's visuals down in every `C0` run.
+- Hiding the Faders changed little in either host. In `browser` mode the gauge finished every run with the Faders
+  hidden, which stage 3 could not.
+- Unpinned, both hosts played clean; the page took 115-119 points against the webview's 107-139.
+- Memory: the page used about 150-250 MB more (1901-2049 against 1726-1881).
+- Against stage 4, same PC and method: the webview with the helper underran once a run instead of 18, and the page's
+  dropped slots were in the same range (13-37 against 18-24). The machine had no other agent's window this time.
+- The underrun count of the performance check covers the whole play, not the measured bars: on `C0` with the helper,
+  1 underrun in the 64 bars became 8 and 42 by the time the performance check and Diagnostics had run right after the
+  measurement, in two of four runs. And one performance check run at once after the measurement had no answer from
+  the page yet ("not reported (no playbackStats)", base latency `?`); Diagnostics a few seconds later had both.
 
 ### The dropped changes measured again with the helper
 

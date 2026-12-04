@@ -42,6 +42,7 @@ import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { playNote, prebakeEngine } from './engineScope';
+import { probeBrowser } from './browserProbes';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
 import { SongMeters } from './songMeters';
@@ -1293,29 +1294,7 @@ function reportEnvironment(): void {
 		if (context.state === 'running') audioUnlocked();
 		postState();
 	});
-	void probe('midi', async () => {
-		const access = await (navigator as any).requestMIDIAccess();
-		return `outputs=[${[...access.outputs.values()].map((port: any) => port.name).join(', ')}] inputs=[${[...access.inputs.values()].map((port: any) => port.name).join(', ')}]`;
-	});
-	// Which sound cards can the engine send its sound to? Labels are empty until the
-	// page may use a microphone, so the count is the first thing to look at.
-	void probe('audio outputs', async () => {
-		const devices = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audiooutput');
-		return `${devices.length} [${devices.map((device) => device.label || '(no label)').join(', ')}] setSinkId=${'setSinkId' in AudioContext.prototype}`;
-	});
-	void probe('webgpu', async () => {
-		const adapter = await (navigator as any).gpu.requestAdapter();
-		return adapter ? `adapter ok, fallback=${adapter.isFallbackAdapter ?? adapter.info?.isFallbackAdapter}` : 'no adapter';
-	});
-}
-
-/** Tries one browser capability and logs what happened. A request that never answers is reported too. */
-async function probe(name: string, attempt: () => Promise<string>): Promise<void> {
-	const outcome = await Promise.race([
-		attempt().catch((error: Error) => `refused: ${error?.name}: ${error?.message}`),
-		new Promise<string>((resolve) => setTimeout(() => resolve('no answer after 5 s'), 5000)),
-	]);
-	log('info', `${name}: ${outcome}`);
+	probeBrowser(log);
 }
 
 /** True while renderSong makes a render: firmwares hear that the song plays. */

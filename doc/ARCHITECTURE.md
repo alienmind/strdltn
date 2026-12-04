@@ -1077,6 +1077,18 @@ a prefix (`registerSamplesPrefix('github:', ...)`): a cached pack is answered fr
 workspace, any other is fetched as upstream would. An `https://` map has no such hook,
 so `taggedSamples` hands the cached map to upstream itself.
 
+**The addresses are upstream's.** Upstream's `samples()` (superdough 1.3.0) gives a map
+without `_base` the folder of the map WITHOUT its trailing slash as base (`getBaseURL`),
+and glues base and file name as they are. A map whose paths do not start with `/` then
+asks for `.../samplessos-vocals/...` and 404s on strudel.cc. The rules are copied in
+`src/shared/packs.ts` (`mapFolder`, `resolveBase`, `sampleUrl`, `packFileUrls`), and the
+cache downloads exactly the addresses upstream fetches, so a pack that fails upstream
+fails here too. Each file is stored at its path below the pack's folder (or below its
+`_base`'s folder when that is elsewhere), and the copy of the map is written relocated
+(`relocateMap`: those paths, no `_base`), played with the cache folder as base. The
+template's own `samples/strudel.json` writes its paths with a leading `/`, which works at
+any commit a song pins; a `_base` would name one branch.
+
 ### A map in the song with a remote base
 
 The host cannot read this from the text: the map is code. So the question is asked when
@@ -1113,11 +1125,10 @@ and the `.gitignore` of the project is not touched.
 
 - A pack with more files than `strdltn.remoteSamples.maxFiles` (default 600).
 - A map where a sound names its own `_base`. Its files do not sit below one folder.
-- A map that names a file by a full address, by an absolute path, or with `..` in the
-  path (`unsafeFile`). The map comes from the network, and such a path would put a file
-  outside the cache folder.
-- A base that is not an `https://` folder ending in `/`. Upstream joins base and path
-  as they are, and only then is the file below our folder.
+- A map with a file whose upstream address is not `https://`, or whose path below the
+  cache folder is unsafe (`unsafeFile`: a full address, a leading `/` after a base that
+  ends in `/`, or `..`). The map comes from the network, and such a path would put a
+  file outside the cache folder.
 - An address with a query, for example what `shabda:` resolves to. Its answer is made on
   request.
 - Anything while `strdltn.remoteSamples.cache` is off.

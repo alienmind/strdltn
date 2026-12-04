@@ -148,6 +148,12 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | BR4 | Open `examples/07-vibefm1-obervave.strudel`, save a pattern on OBERVAVE's screen (F5, then confirm as its screen asks); close VS Code, start again, play | The saved pattern is still in OBERVAVE |
 | BR5 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; FM-1 Synths still lists the firmwares and their pictures come back |
 
+## Sample packs
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SP1 | Once the template's `fix/sample-pack-base` is on its `main`: "strdltn: Clear sample pack cache", play `demo.strudel` to the vocals; then paste the demo into strudel.cc and play it | The vocals sound in both. Output > strdltn says `cached 13 files` for `github:alienmind/strdltn-template/main/samples` |
+
 ## Guided tour
 
 | # | Do this | Should happen |

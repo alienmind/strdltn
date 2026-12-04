@@ -123,3 +123,15 @@ export async function firmwareRow(host: RowHost, type: 'install' | 'screen' | 'o
 	if (type === 'runNative') return host.actions.runNative(firmware);
 	return host.actions.flashHardware(firmware);
 }
+
+/** Copy of a row: the code or the path it stands for, on the clipboard. */
+export async function copyRow(rows: RowHost, id: string, index?: number): Promise<void> {
+	const item = rows.item(id);
+	const text = item && copyText(item, index);
+	if (text) await vscode.env.clipboard.writeText(text);
+}
+
+export async function openRow(rows: RowHost, id: string): Promise<void> {
+	const item = rows.item(id);
+	if (item) await rows.open(item);
+}

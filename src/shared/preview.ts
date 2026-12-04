@@ -80,3 +80,25 @@ export function playedShareOf(sliceSeconds: number, playSeconds: number): number
 	if (!(sliceSeconds > 0) || !(playSeconds > 0)) return 1;
 	return Math.min(1, playSeconds / sliceSeconds);
 }
+
+/** The fields of upstream's Cyclist (cyclist.mjs, @strudel/core 1.2.6) that place a cycle in audio time. */
+export interface PreviewClock {
+	cps: number;
+	latency: number;
+	num_cycles_at_cps_change: number;
+	seconds_at_cps_change: number;
+}
+
+/**
+ * When a preview starts while the song plays: on the next beat that is still at least 50 ms away (a sound could not
+ * start sooner), four beats to a cycle. The scheduler's `latency` is in the formula: the song is heard that much after
+ * the scheduler's own `now()`. `at` is in the audio time of `currentTime`; `beat` counts from 1.
+ */
+export function previewBeat(clock: PreviewClock, currentTime: number): { at: number; beat: number } {
+	const beats = 4;
+	const timeOf = (c: number) => (c - clock.num_cycles_at_cps_change) / clock.cps + clock.seconds_at_cps_change + clock.latency;
+	const heard = (currentTime - clock.latency - clock.seconds_at_cps_change) * clock.cps + clock.num_cycles_at_cps_change;
+	let next = Math.ceil(heard * beats) / beats;
+	while (timeOf(next) < currentTime + 0.05) next += 1 / beats;
+	return { at: timeOf(next), beat: (Math.round(next * beats) % beats) + 1 };
+}

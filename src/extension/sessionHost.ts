@@ -16,9 +16,11 @@ export function createSessionHost(p: Parts): SessionHost {
 		firmwareCache: p.firmwareCache,
 		midi: p.midi,
 		diagnostics: p.diagnostics,
+		engineSilent: () => p.remoteEngine.active,
 		onDispose: (session) => {
 			p.sessions.all.delete(session);
 			p.audioThread.forget(session);
+			p.remoteEngine.closed(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -28,7 +30,10 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.browser.setSounds(list);
 			p.sounds.rememberSoon(list);
 		},
-		onState: (session) => stateChanged(p, session),
+		onState: (session) => {
+			p.remoteEngine.state(session);
+			stateChanged(p, session);
+		},
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
 		...playbackReports(p),
 		...pageReports(p),
@@ -55,16 +60,21 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onJump: (document, jump) => p.arrangement.setJump(document, jump),
 		onClipLaunches: (document, launches) => p.arrangement.setClipLaunches(document, launches),
 		limiterEnabled: () => p.limiter.on,
-		onSliderLive: (document, from, value) => {
+		onSliderLive: (document, from, value, id) => {
+			if (id !== undefined) p.remoteEngine.slider(document, id, value);
 			p.rack.sliderLive(document, from, value);
 			p.mixer.sliderLive(document, from, value);
 			p.automation.sliderLive(document, from, value);
 		},
 		onKnobGhost: (document, from, value) => p.mixer.knobGhost(document, from, value),
+		onPost: (session, message) => p.remoteEngine.forward(session, message),
 		onKnobLearn: (document, from, toggle) => p.knobs.learn(document, from, toggle),
 		onMappingRemove: (session, cc, line) => removeMapping(session, p.knobs, cc, line),
 		onToggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
-		onEvaluated: (session) => p.clips.evaluated(session.document),
+		onEvaluated: (session, ok, code) => {
+			p.remoteEngine.evaluated(session, ok, code);
+			p.clips.evaluated(session.document);
+		},
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
 		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
 		onAudioMeasured: (answer) => p.measureAudio.answer(answer),

@@ -289,6 +289,7 @@ The **Controls** pane at the top of the Browser holds:
 | REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
+| Visuals in editor | Off: a playing song's Strudel editor draws no Hydra, scopes, piano rolls or highlight (setting `strdltn.visuals.inEditor`) |
 | Colors, Built-in and Filter | Seven color filter dots, the Built-in / Not built-in / All switch, and the Filter button. The tags you picked show as pills under them |
 
 ### Search, colors, categories

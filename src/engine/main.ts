@@ -1,0 +1,138 @@
+// The engine page: a top-level page that plays the song, served by the extension host (src/extension/engineServer.ts)
+// and opened in VS Code's integrated browser. A webview is an iframe, and Chromium gives the audio thread real-time
+// priority only in a top-level page. The page is also the stage: Hydra and the painters draw on it while it is in
+// sight. `?visuals=0` keeps them from drawing; they draw at most 30 frames a second (`?fps=60` or `?fps=15` for
+// another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not).
+import { type EngineCommand, type EngineState, keepLast } from '../shared/engineControl';
+import { AudioStart } from './audioStart';
+import { ClockReport } from './clockReport';
+import { timingFrom } from '../shared/pageTiming';
+import { Control } from './control';
+import { Engine } from './engine';
+import './engine.css';
+
+const MAX_WARNINGS = 30;
+const MAX_FAILED_FILES = 30;
+
+class EnginePage {
+	private readonly warnings: string[] = [];
+	private readonly failedFiles: { url: string; status: number }[] = [];
+	private readonly params = new URLSearchParams(location.search);
+	private readonly visuals = this.params.get('visuals') !== '0';
+	private readonly status = document.getElementById('status');
+	private booted = false;
+	/** How often the page went in and out of sight: VS Code shows a hidden browser view for a moment to take its picture. */
+	private visibilityChanges = 0;
+	private readonly engine: Engine;
+	private readonly audio: AudioStart;
+	private readonly control: Control;
+	private readonly clock: ClockReport;
+
+	constructor() {
+		this.watchErrors();
+		document.addEventListener('visibilitychange', () => this.visibilityChanges++);
+		const changed = () => this.changed();
+		const stage = { shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0' };
+		this.clock = new ClockReport(
+			() => this.engine.clock(),
+			(clock) => this.control.reportClock(clock),
+		);
+		this.engine = new Engine(stage, { warn: this.warn, changed, toggled: (started) => this.clock.toggled(started), evaluated: () => this.clock.now(), post: (message) => this.control.reportPost(message), cachedFolder: (base, files) => this.cachedFolder(base, files) }, timingFrom(this.params));
+		this.audio = new AudioStart(document.getElementById('unlock')!, changed);
+		this.control = new Control({ handle: (command) => this.handle(command), state: () => this.state(), lost: () => this.lost(), warn: this.warn });
+		void this.engine.prebaked.then(() => {
+			this.booted = true;
+			changed();
+		});
+	}
+
+	private readonly warn = (message: string): void => {
+		console.warn(message);
+		keepLast(this.warnings, message, MAX_WARNINGS);
+	};
+
+	private changed(): void {
+		this.control?.reportState();
+		if (this.status) this.status.textContent = this.engine?.started ? `playing, cycle ${Math.floor(this.engine.cycle)}` : this.booted ? 'ready' : 'loading sounds';
+	}
+
+	private async handle(command: EngineCommand): Promise<unknown> {
+		switch (command.type) {
+			case 'play':
+				return this.play(command.code);
+			case 'stop':
+				this.engine.stop();
+				return { ok: true };
+			case 'state':
+				return this.state();
+			case 'ping':
+				return { ok: true, at: Date.now() };
+			case 'measure':
+				return this.engine.measure(command.bars);
+			case 'relay':
+				return (await this.engine.relay(command.message)) ?? { ok: true };
+			case 'sounds':
+				await this.engine.setSounds(command);
+				return { ok: true };
+		}
+	}
+
+	private async play(code: string): Promise<unknown> {
+		await this.engine.prebaked;
+		let result: unknown = { ok: false };
+		const ran = await this.audio.run(async () => {
+			result = await this.engine.play(code);
+		});
+		return ran ? result : { ok: false, needsClick: true, error: 'the sound waits for a click in the engine page' };
+	}
+
+	/** Nothing drives the page any more: a song must not play on with no way to stop it. */
+	private lost(): void {
+		if (this.engine.started) this.engine.stop();
+	}
+
+	private async cachedFolder(base: string, files: string[]): Promise<string | undefined> {
+		const answer = await this.control.ask({ type: 'cacheFiles', base, files });
+		const folder = answer && typeof answer === 'object' && 'base' in answer ? answer.base : undefined;
+		return typeof folder === 'string' ? folder : undefined;
+	}
+
+	private state(): EngineState {
+		const engine = this.engine;
+		return {
+			booted: this.booted,
+			started: engine.started,
+			cycle: engine.cycle,
+			cps: engine.cps,
+			...(engine.error ? { error: engine.error } : {}),
+			evaluations: engine.evaluations,
+			needsClick: this.audio.needsClick,
+			visuals: this.visuals,
+			stage: engine.stage.budget,
+			audio: engine.audio(),
+			moves: engine.moves,
+			visibilityChanges: this.visibilityChanges,
+			visibility: document.visibilityState,
+			failedFiles: [...this.failedFiles],
+			warnings: [...this.warnings],
+		};
+	}
+
+	/** Upstream's logger, uncaught errors, and every fetched file that answered with an error (a sample that 404s). */
+	private watchErrors(): void {
+		document.addEventListener('strudel.log', (event) => {
+			const detail = (event as CustomEvent<{ message?: unknown; type?: unknown }>).detail;
+			if (detail?.type === 'error' || detail?.type === 'warning') this.warn(`strudel: ${String(detail.message)}`);
+		});
+		window.addEventListener('error', (event) => this.warn(`error: ${event.message}`));
+		window.addEventListener('unhandledrejection', (event) => this.warn(`unhandled: ${String((event.reason as Error)?.message ?? event.reason)}`));
+		new PerformanceObserver((list) => {
+			for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
+				const status = entry.responseStatus;
+				if (status >= 400 && this.failedFiles.length < MAX_FAILED_FILES) this.failedFiles.push({ url: entry.name, status });
+			}
+		}).observe({ type: 'resource', buffered: true });
+	}
+}
+
+new EnginePage();

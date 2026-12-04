@@ -7,7 +7,7 @@ import { FrameGate } from './frameGate';
 export class Visuals {
 	private readonly clock: DrawClock;
 	private readonly hydra = new FrameGate();
-	private readonly state: VisualsState = { playing: false, codeShown: true };
+	private readonly state: VisualsState = { playing: false, codeShown: true, wanted: true };
 	private fps = 60;
 
 	constructor(core: DrawCore, warn: (message: string) => void) {
@@ -58,6 +58,13 @@ export class Visuals {
 	setPlaying(playing: boolean): void {
 		this.state.playing = playing;
 		if (!playing) this.clock.stopPainters();
+		this.apply();
+	}
+
+	/** `strdltn.visuals.inEditor`: off, nothing draws and nothing runs for it. */
+	setWanted(wanted: boolean): void {
+		if (this.state.wanted === wanted) return;
+		this.state.wanted = wanted;
 		this.apply();
 	}
 

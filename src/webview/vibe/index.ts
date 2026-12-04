@@ -3,7 +3,6 @@
 // value like any other and can change per step: `s("vibefm1:<obervave sloop>")`. A number picks by position, as
 // `bd:3` does for samples. A firmware is a whole synth, often with its own sequencer, so it runs as one
 // AudioWorkletNode per firmware and orbit, and each hap only sends it notes.
-import { register } from '@strudel/core';
 import * as strudelWebaudio from '@strudel/webaudio';
 import { createStreamBus, type OrbitLike, type StreamBus } from '../streamBus';
 import { unzipSync } from 'fflate';
@@ -13,6 +12,7 @@ import { type FirmwareCacheMap, firmwareIdFromUrl } from '../../shared/firmware'
 import type { FirmwareInfo } from '../../shared/protocol';
 import type { VibeEvent } from './core';
 import type { FromVibeWorklet, ToVibeWorklet } from './worklet';
+import './vp';
 
 export interface VibeHost {
 	log(level: 'info' | 'warn' | 'error', message: string): void;
@@ -297,18 +297,6 @@ let announceTimer: ReturnType<typeof setTimeout> | undefined;
 function announceSoon(): void {
 	announceTimer ??= setTimeout(announce, 500);
 }
-
-/**
- * `.vp(id, value)`: a firmware parameter at each hap, so code (and a slider in it) moves a knob of the firmware. `id`
- * is the parameter's index, id or name. Patterned like any control: `.vp("a_cutoff", "<20 90>")`. Only a `vibefm1`
- * part reads it; on another sound it does nothing. Registered on load, so every song has it.
- */
-register('vp', (id: unknown, value: unknown, pat: any) =>
-	pat.withValue((v: any) => {
-		const base = v !== null && typeof v === 'object' ? v : { value: v };
-		return { ...base, vp: { ...(base.vp ?? {}), [String(id)]: value } };
-	}),
-);
 
 /** The param events of a hap's `.vp(...)`, at the note's frame. A name the firmware does not have is said once. */
 function paramEvents(instance: Instance, value: any, frame: number): VibeEvent[] {

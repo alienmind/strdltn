@@ -11,11 +11,12 @@ import { getAudioContext } from '@strudel/webaudio';
 import { ClockOffset, epochNow, findPort, hapMessages, type KnobOptions, knobOptions, MIDI_DEFAULTS, unifyMap, type MidiConfig, type MidiMap, type MidiOut, type MidiPorts } from '../shared/midi';
 import { PAGE_PREFIX } from '../shared/diagnostics';
 import { GM_DRUMS, type PadMap } from '../shared/gmDrums';
-import { ANY_INPUT, type MidiMonitor, midiInTranspiled } from '../shared/midiIn';
+import { ANY_INPUT, type MidiMonitor, transpileWithMidiIn } from '../shared/midiIn';
 import { LatencyStats, latencyLine, LOG_EVERY } from '../shared/midiLatency';
 import { drumRowFor } from '../shared/midiRecord';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import { routeMidi } from './vibe';
+import { sound } from './sound';
 
 let post: (message: FromWebview) => void = () => undefined;
 let log: (level: 'info' | 'warn' | 'error', message: string) => void = () => undefined;
@@ -97,9 +98,11 @@ function portList(): Promise<MidiPorts> {
 /**
  * Host time of an AudioContext time, as heard: `getOutputTimestamp` says which context
  * time the speakers play at which performance time, so MIDI lines up with the sound and
- * not with the moment superdough schedules it.
+ * not with the moment superdough schedules it. A silent page (the song sounds in the engine page) has no running
+ * context: its scheduler's clock is the page's own, in seconds of `performance.now()`.
  */
 function hostTime(audioTime: number): number {
+	if (!sound.here) return performance.timeOrigin + audioTime * 1000 + clock.offset;
 	const ac = getAudioContext();
 	const stamp = ac.getOutputTimestamp?.();
 	const perf =
@@ -110,7 +113,8 @@ function hostTime(audioTime: number): number {
 }
 
 function queue(events: MidiOut[]): void {
-	if (muted) return;
+	// A silent page draws the song the engine page plays: the notes leave from there.
+	if (muted || !sound.here) return;
 	if (!outbox.length) {
 		// The haps of one scheduler tick go in one message.
 		queueMicrotask(() => {
@@ -165,7 +169,7 @@ function nameOf(value: unknown): unknown {
 			// `.midi("vibefm1:<id>")`: a VIBE firmware of this engine takes the MIDI, on the audio clock it plays on.
 			const firmware = typeof port === 'string' ? /^vibefm1:(.+)$/i.exec(port.trim())?.[1] : undefined;
 			if (firmware) {
-				if (!muted) void routeMidi(firmware, Number(value.orbit ?? 1), messages.map((m) => ({ bytes: m.bytes, at: targetTime + m.offset / 1000 })));
+				if (!muted && sound.here) void routeMidi(firmware, Number(value.orbit ?? 1), messages.map((m) => ({ bytes: m.bytes, at: targetTime + m.offset / 1000 })));
 				return;
 			}
 			const at = hostTime(targetTime) + config.latencyMs;
@@ -355,10 +359,7 @@ const KEYS = 'strdltnKeys';
 
 /** Upstream's transpiler, then the parts with `.midiin('Port')` made to play that input. */
 export function withMidiIn<T extends { output: string }>(transpile: (code: string, options?: unknown) => T): (code: string, options?: unknown) => T {
-	return (code, options) => {
-		const result = transpile(code, options);
-		return code.includes('.midiin(') || monitor ? { ...result, output: midiInTranspiled(code, result.output, KEYS, monitor) } : result;
-	};
+	return transpileWithMidiIn(transpile, KEYS, () => monitor);
 }
 
 /**

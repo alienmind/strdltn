@@ -39,7 +39,8 @@ export interface HostAudioFacts {
 	song: string;
 	/** The strdltn views in sight while it measured: each one draws while the song plays. */
 	views: string[];
-	settings: { highPriority: unknown; frameRate: unknown };
+	/** `engineHost`: where the song sounded, its webview or the engine page (missing in reports before it). */
+	settings: { highPriority: unknown; frameRate: unknown; visualsInEditor?: unknown; engineHost?: string };
 }
 
 export interface AudioReport {
@@ -103,7 +104,7 @@ function hostLines(host: HostAudioFacts): string[] {
 		`${host.identity}, VS Code ${host.vscode}, Electron ${host.electron ?? '?'}, Chromium ${host.chrome ?? '?'}`,
 		`${host.platform}, ${host.cpus} x ${host.cpuModel}`,
 		`song ${host.song}, views in sight: ${host.views.join(', ') || 'none'}`,
-		`strdltn.engine.highPriority ${String(host.settings.highPriority)}, strdltn.visuals.frameRate ${String(host.settings.frameRate)}`,
+		`strdltn.engine.highPriority ${String(host.settings.highPriority)}, strdltn.visuals.frameRate ${String(host.settings.frameRate)}, strdltn.experimental.engineHost ${host.settings.engineHost ?? 'webview'}`,
 	];
 }
 

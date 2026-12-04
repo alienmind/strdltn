@@ -18,7 +18,7 @@ import { rackMapEdits } from '../shared/rackMap';
 import { chainsInRanges } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
 import { lf, lineColumn } from '../shared/sync';
-import { PERF_FLAGS } from './devices';
+import { perfFlags } from './devices';
 import type { MachineControls } from './machine';
 import type { MidiBridge } from './midi';
 
@@ -338,7 +338,7 @@ export class RackHost {
 	spectrumFrame(document: vscode.TextDocument, chain: string, bins: number[], wave?: number[]): void {
 		const index = this.spectrumLabels.indexOf(chain);
 		const rack = this.racks[index];
-		if (!this.spectrumOn || document !== this.document || !rack || PERF_FLAGS.includes('host-nospectrum')) return;
+		if (!this.spectrumOn || document !== this.document || !rack || perfFlags().includes('host-nospectrum')) return;
 		if (index === 0) {
 			this.spectrumFrames++;
 			this.lastBins = bins;
@@ -352,7 +352,7 @@ export class RackHost {
 		// One label per Rack, in the Racks' order: a frame finds its Rack by the place of its label.
 		const labels = this.spectrumOn && model ? this.racks.map((rack) => engineLabel(model, rack.chain) ?? '') : [];
 		this.spectrumLabels = labels;
-		const wanted = PERF_FLAGS.includes('engine-nospectrum') ? [] : labels.filter((label) => label);
+		const wanted = perfFlags().includes('engine-nospectrum') ? [] : labels.filter((label) => label);
 		this.actions.spectrum(wanted.length ? this.document : undefined, wanted);
 	}
 

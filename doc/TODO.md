@@ -96,21 +96,6 @@ same, then edit.
   template branch `fix/sample-pack-base`, not pushed. Until it is on the template's `main`, `demo.strudel`'s
   `sos-vocals` and `blip` fail here as they do on strudel.cc, because our loader now resolves as upstream does.
 
-Found by the maintainer on 2026-12-03 in the tour and the tutorial:
-
-- **Tour: "click here to enable sound" while it plays.** The first time `tour.strudel` opens, Ctrl+Enter plays at
-  once and the unlock button still shows. Check whether the tour page has two `AudioContext`s, or the button is
-  only not hidden after the resume.
-- **Tutorial: a Solution button on each callout** that writes the whole expected line, for a learner who changed
-  more than the exercise asked.
-- **Tutorial 7/23, `rim()`:** written after the mini-notation string and before the sound closes, it is not
-  understood. Check the expected answer and what the stage teaches.
-- **Tutorial: the callout covers the code.** It must never overlap the lines; place it beside them, or over the
-  strdltn Browser if there is no room.
-- **Tutorial: Play and Stop on the callout**, to try the code quickly.
-- **Tutorial: Check runs the code.** Check evaluates as Ctrl+Enter does, and passes only when the code parses and
-  sounds. Today the comparison passes when the expected text is found anywhere in the line, also in a wrong line.
-
 Moved from 0.7.0 by the maintainer on 2026-12-03:
 
 - **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in

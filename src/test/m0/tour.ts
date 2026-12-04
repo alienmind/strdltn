@@ -1,6 +1,7 @@
-// Steps of the integration test: the guided tour. Its song from scratch, a code step met by an edit, a click step met
-// by the message the view sends (through the API, and once by a real click in Devices), Skip, Back, the bubble drawn in
-// the Strudel editor, Devices and the Faders view, and a finished section that opens its chapter of the game.
+// Steps of the integration test: the guided tour. Its song from scratch, a code step met by an edit and a play, a click
+// step met by the message the view sends (through the API, and once by a real click in Devices), Skip, Back, Solution,
+// a wrong line that does not pass, the bubble drawn in the Strudel editor beside the code, Devices and the Faders view,
+// and a finished section that opens its chapter of the game.
 import * as vscode from 'vscode';
 import { TOUR_SONG } from '../../shared/tourSteps';
 import { type Ctx, sleep } from './context';
@@ -34,11 +35,22 @@ async function start(t: Ctx, out: Results): Promise<vscode.Uri | undefined> {
 	const bubble = await look(t, '.tour-callout .tour-say');
 	out.bubble = bubble.read?.elements.map((e) => e.text);
 	expectTrue('TOUR1', 'the bubble says what to do', !!bubble.read?.elements.some((e) => e.text.includes('Ctrl+Enter')));
+	await besideCode(t, out);
 	await shot('tour-editor');
 	return opened ? vscode.Uri.parse(opened.uri) : undefined;
 }
 
-/** TOUR2 and TOUR3: the play step by the editor's message, the words step by an edit, the Browser step by its message. */
+/** TOUR10: the bubble in the editor sits right of the text of the code lines it is level with, or it went to the Browser. */
+async function besideCode(t: Ctx, out: Results): Promise<void> {
+	const bubble = (await look(t, '.tour-callout:not([hidden])')).read?.elements[0]?.rect;
+	const spans = (await look(t, '.cm-content .cm-line span')).read?.elements ?? [];
+	const level = spans.filter((s) => bubble && s.rect.y < bubble.y + bubble.h && s.rect.y + s.rect.h > bubble.y);
+	const right = Math.max(0, ...level.map((s) => s.rect.x + s.rect.w));
+	out.besideCode = { bubble, right, browser: t.api.tourState().shown.browser };
+	t.expectTrue('TOUR10', 'the bubble does not cover the code: right of its text, or docked in the Browser', bubble ? bubble.x >= right : t.api.tourState().shown.browser?.found === true);
+}
+
+/** TOUR2 and TOUR3: the play step by the editor's message, the words step by an edit and a play, the Browser step by its message. */
 async function meet(t: Ctx, song: vscode.Uri, out: Results): Promise<void> {
 	const { api, expect, expectTrue } = t;
 	api.tourHeard('editor', { type: 'state', state: { started: true, audio: 'running', needsClick: false } });
@@ -50,9 +62,13 @@ async function meet(t: Ctx, song: vscode.Uri, out: Results): Promise<void> {
 	const at = text.indexOf('s("bd")');
 	edit.replace(song, new vscode.Range(document.positionAt(at), document.positionAt(at + 's("bd")'.length)), 's("bd sd")');
 	await vscode.workspace.applyEdit(edit);
-	const after = await stepIs(t, 'browser');
+	// Nothing to wait for: the check is that an edit alone does not pass the step.
+	await sleep(1500);
+	expect('TOUR2', 'an edit alone does not pass a code step: it waits for a play', api.tourState().step, 'words');
+	await api.tourAction('play');
+	const after = await stepIs(t, 'browser', 30000);
 	out.afterWords = after;
-	expect('TOUR2', 'an edit that matches meets the code step', after.step, 'browser');
+	expect('TOUR2', 'Play on the bubble runs the code and meets the code step', after.step, 'browser');
 	expectTrue('TOUR2', 'the step counts as met, not skipped', after.progress.met.includes('words'));
 	api.tourHeard('browser', { type: 'play', id: 'sound:bd' });
 	const done = await stepIs(t, 'star');
@@ -85,6 +101,28 @@ async function skipAndDevices(t: Ctx, song: vscode.Uri, out: Results): Promise<v
 	// Nothing to wait for: the check is that the step does not move on by itself.
 	await sleep(800);
 	expect('TOUR5', 'Back does not pass the step again by itself', api.tourState().step, 'sequence');
+}
+
+/** TOUR8 and TOUR9: a rim written after the string does not pass and says why; Solution writes the line; Play passes it. */
+async function solution(t: Ctx, song: vscode.Uri, out: Results): Promise<void> {
+	const { api, expect, expectTrue, expectMatch, textLf } = t;
+	await api.tourAction('skip');
+	await stepIs(t, 'euclid');
+	const document = await vscode.workspace.openTextDocument(song);
+	const line = document.lineAt(t.lf(document.getText()).split('\n').findIndex((l) => l.startsWith('$drums:')));
+	const edit = new vscode.WorkspaceEdit();
+	edit.replace(song, line.range, '$drums: s("bd*2 sd", rim(3,8))');
+	await vscode.workspace.applyEdit(edit);
+	await api.tourAction('play');
+	await t.until(() => !!api.tourState().note, 30000);
+	out.wrongNote = api.tourState().note;
+	expect('TOUR9', 'rim() after the string does not pass the Euclid step', api.tourState().step, 'euclid');
+	expectTrue('TOUR9', 'the bubble says why', !!api.tourState().note);
+	await api.tourAction('solution');
+	expectMatch('TOUR8', 'Solution writes the whole expected line', await textLf(song), /^\$drums: s\("bd\*2 sd, rim\(3,8\)"\)$/m);
+	await api.tourAction('play');
+	expect('TOUR9', 'the written line plays and passes the step', (await stepIs(t, 'scale', 30000)).step, 'scale');
+	await api.tourAction('halt');
 }
 
 /** TOUR6: skipped to the fader step, the Faders view draws the bubble at the fader of the bass. */
@@ -121,6 +159,7 @@ export async function runTour(t: Ctx): Promise<void> {
 		if (!uri) return;
 		await meet(t, uri, out);
 		await skipAndDevices(t, uri, out);
+		await solution(t, uri, out);
 		await faders(t, out);
 		out.end = api.tourState();
 	} finally {

@@ -161,6 +161,9 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | GT1 | Welcome tab: click "Start the guided tour" (or the palette: "strdltn: Start the guided tour"); follow the first section; in Browser > Reference > Tutorial look at the chapters | `tutorial/tour.strudel` opens with a bubble "Tour 1/23 - Sounds" pointing at `$drums`; Ctrl+Enter shows "Done." in green and the next step; finishing Sounds opens chapter 1 of the game with a toast, chapters 2 to 5 read locked |
 | GT2 | Go through the tour, using Skip and Back once each; on the Rack, Faders, Arrangement and Session steps do what the bubble says | Each bubble sits next to its target and is readable (in a low bottom panel it sits beside the card, without an arrow); Skip writes the code and goes on; Back shows the step again; the title bar steps are docked in the song tab with "Where: ... title bar" |
 | GT3 | Open a locked stage of the game from Reference > Tutorial | A message names the tour section that opens it, with a "Start the guided tour" button |
+| GT4 | Close VS Code, start it, open `tutorial/tour.strudel` (tour running) and press Ctrl+Enter at once | The song plays and "click here to enable sound" is not over it (if it shows for a moment, it goes by itself) |
+| GT5 | On a code step (Tour 2/23) make the edit, wait; then press Play on the bubble; on 6/23 write `s("bd*2 sd", rim(3,8))` and press Play | The edit alone does not pass; Play plays the song and passes the step. On 6/23 the bubble says why it did not pass; Solution writes `$drums: s("bd*2 sd, rim(3,8)")` and Play passes it. Stop on the bubble stops the song |
+| GT6 | Walk the code steps with the song tab wide, then narrow it (side bar wide, or the editor split) | The bubble sits right of the code's text and never over a line; with no room it shows in the strdltn Browser (or at the top of the song tab when the Browser is not open) and the line keeps its ring |
 
 ## New Rack devices
 

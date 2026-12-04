@@ -190,9 +190,27 @@ function savePlace(): void {
 }
 
 export function initTutorial(d: TutorialDeps): void {
-	// The guided tour's bubble points at a line of the code by its offset.
-	locateCallout((offset) => d.editor()?.coordsAtPos(Math.min(offset, d.editor()?.state.doc.length ?? 0)));
+	// The guided tour's bubble points at a line of the code by its offset, and stays right of the code's text.
+	locateCallout(
+		(offset) => d.editor()?.coordsAtPos(Math.min(offset, d.editor()?.state.doc.length ?? 0)),
+		() => codeRight(d.editor()),
+	);
 	deps = d;
+}
+
+/** The right edge of the text of the code lines on screen; 0 while the editor is hidden (the Arrangement or Session shows). */
+function codeRight(view: EditorView | undefined): number {
+	if (!view || !(view.dom as HTMLElement).offsetParent) return 0;
+	let right = 0;
+	for (const { from, to } of view.visibleRanges) {
+		for (let pos = from; pos <= to; ) {
+			const line = view.state.doc.lineAt(pos);
+			const end = view.coordsAtPos(line.to);
+			if (end && end.bottom > 0 && end.top < innerHeight) right = Math.max(right, end.right);
+			pos = line.to + 1;
+		}
+	}
+	return right;
 }
 
 function action(name: TutorialAction): void {

@@ -45,3 +45,23 @@ test('the helper comes from the npm tarball of its platform package', () => {
 	assert.equal(audioHelperTarEntry('win32-arm64'), 'package/win32_arm64/koffi.node');
 	assert.deepEqual(audioHelperStoreParts('3.4.0', 'win32-x64'), ['native', 'koffi-3.4.0', 'win32-x64', 'koffi.node']);
 });
+
+test('liftPlan on Linux: the 15-character names, and the main thread by its id', () => {
+	const plan = liftPlan([
+		{ pid: 4000, tid: 4000, name: 'code-oss' },
+		{ pid: 4000, tid: 4010, name: 'Compositor' },
+		{ pid: 4000, tid: 4020, name: 'Semi-Realtime A' },
+		{ pid: 5000, tid: 5000, name: 'electron' },
+		{ pid: 6000, tid: 6000, name: 'chrome' },
+		{ pid: 6000, tid: 6030, name: 'Realtime AudioW' },
+	]);
+	assert.deepEqual(
+		plan.map((l) => [l.pid, l.tid, l.kind]),
+		[
+			[4000, 4000, 'main'],
+			[4000, 4020, 'audio'],
+			[6000, 6000, 'main'],
+			[6000, 6030, 'audio'],
+		],
+	);
+});

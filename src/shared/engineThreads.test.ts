@@ -33,3 +33,18 @@ test('a long process is cut, a renamed audio thread is a warning, none at all is
 	assert.equal(priorityName(15), 'TimeCritical');
 	assert.equal(priorityName(7), '7');
 });
+
+test('on Linux the block takes the cut names, the main thread by its id, and the level as text', () => {
+	const lines = engineThreadLines(
+		[
+			{ pid: 4000, tid: 4010, name: 'Compositor', label: 'nice 0' },
+			{ pid: 4000, tid: 4000, name: 'code-oss', label: 'SCHED_RR 7' },
+			{ pid: 4000, tid: 4020, name: 'Semi-Realtime A', label: 'SCHED_RR 8' },
+		],
+		new Set([4020, 4000]),
+	);
+	assert.equal(lines[0], 'engine threads (process 4000):');
+	assert.match(lines[1] ?? '', /^ {2}tid 4020 +Semi-Realtime A +SCHED_RR 8 +raised by strdltn$/);
+	assert.match(lines[2] ?? '', /^ {2}tid 4000 +code-oss +SCHED_RR 7 +raised by strdltn$/);
+	assert.equal(lines.length, 4, 'no warning for the cut name');
+});

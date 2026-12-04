@@ -2,17 +2,45 @@
 // page has it in Chromium and a webview has not, and its main thread, where the scheduler runs, above the other
 // pages. Why, and what it measured: src/shared/audioThread.ts.
 //
-// Needs the audio helper (src/extension/audioHelper.ts); without it a song plays as before. The threads live as long
-// as the page's AudioContext, so a song is done once; a page loaded again has new threads and is done again on its
-// next play. Nothing happens in a remote window: the renderer is on another machine than this extension host.
+// The OS part is a ThreadHost: on Windows the audio helper (src/extension/windowsThreads.ts), on Linux `/proc` and
+// `chrt` (src/extension/linuxThreads.ts). Without one a song plays as before. The threads live as long as the page's
+// AudioContext, so a song is done once; a page loaded again has new threads and is done again on its next play.
+// Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import * as vscode from 'vscode';
-import { liftPlan, type NamedThread } from '../shared/audioThread';
-import { engineThreadLines, priorityName } from '../shared/engineThreads';
-import type { AudioHelper } from './audioHelper';
+import { isAudioThread, liftPlan, type NamedThread, type ThreadLift } from '../shared/audioThread';
+import { type EngineThread, engineThreadLines } from '../shared/engineThreads';
 import type { Session } from './session';
-import { WindowsThreads } from './windowsThreads';
 
 export const HIGH_PRIORITY_SETTING = 'strdltn.engine.highPriority';
+
+/** One thread raised: its level before and after, as text, and whether it reached the target. */
+export interface RaiseResult {
+	before: string;
+	after: string;
+	ok: boolean;
+	/** Why it failed, when a call said so. */
+	error?: string;
+}
+
+/** What raises the threads on one OS. */
+export interface ThreadHost {
+	/** The named threads of VS Code's renderers. */
+	threads(): Promise<NamedThread[]>;
+	/** Raises one thread; undefined when it cannot be opened or read. */
+	raise(lift: ThreadLift): Promise<RaiseResult | undefined>;
+	/** The threads with their level now, for Diagnostics. */
+	levels(threads: readonly NamedThread[]): Promise<EngineThread[]>;
+}
+
+/** Where the ThreadHost of this machine comes from, and why there is none. */
+export interface ThreadSource {
+	/** Whether this machine can have one at all. */
+	readonly available: boolean;
+	/** The host, made on first use. Undefined while it cannot be made; throws when it does not load. */
+	load(): ThreadHost | undefined;
+	/** The Diagnostics line when there is no host. */
+	missing(): string;
+}
 
 /** The page makes its worklet thread with its first sound: the first look comes this long after Play, ms. */
 const FIRST_LOOK_MS = 1000;
@@ -20,20 +48,22 @@ const FIRST_LOOK_MS = 1000;
 const RETRY_MS = 2000;
 const TRIES = 6;
 
-
 export class AudioThread implements vscode.Disposable {
 	/** The sessions whose threads were raised, or were looked for as often as it is worth. */
 	private done = new WeakSet<Session>();
 	/** The threads raised, by thread id: a look finds them again while other songs start. */
 	private raised = new Map<number, { pid: number; kind: 'audio' | 'main' }>();
-	private threads: WindowsThreads | undefined;
+	private host: ThreadHost | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private tries = 0;
 	private failed = false;
 	private disposed = false;
+	private readonly looked = new vscode.EventEmitter<void>();
+	/** A song's threads were looked for and raised as far as they could be. */
+	readonly onLooked = this.looked.event;
 
 	constructor(
-		private readonly helper: AudioHelper,
+		private readonly source: ThreadSource,
 		private readonly output: vscode.OutputChannel,
 		private readonly sessions: () => Iterable<Session>,
 		/** True while the songs sound in the engine page, a top-level page whose audio thread needs no help. */
@@ -41,11 +71,13 @@ export class AudioThread implements vscode.Disposable {
 	) {}
 
 	private get enabled(): boolean {
-		return !this.disposed && !this.failed && !this.elsewhere() && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
+		return !this.disposed && !this.failed && !this.elsewhere() && this.source.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
 	}
 
 	/** Something played or stopped: a song that plays and was not done yet gets a look. */
 	follow(): void {
+		// With nothing to raise a song still played: the Linux report waits for that, not for a raise.
+		if (!this.enabled && !this.disposed && this.waiting().length) this.looked.fire();
 		if (!this.enabled || this.timer || !this.waiting().length) return;
 		this.tries = 0;
 		this.schedule(FIRST_LOOK_MS);
@@ -56,27 +88,24 @@ export class AudioThread implements vscode.Disposable {
 		this.done.delete(session);
 	}
 
-	/** For the integration test: the threads raised, with their process. A thread of a page that closed may still be listed. */
+	/** The threads raised, with their process. A thread of a page that closed may still be listed. */
 	state(): { pid: number; tid: number; kind: 'audio' | 'main' }[] {
 		return [...this.raised].map(([tid, thread]) => ({ tid, ...thread }));
 	}
 
-	/** For the integration test: every thread of VS Code's renderers named for an AudioWorklet, only read. Undefined without the helper. */
-	workletThreads(): NamedThread[] | undefined {
-		const threads = this.helper.available ? this.load() : undefined;
-		return threads?.childThreads(process.ppid).filter((thread) => thread.name.includes('AudioWorklet'));
+	/** For the integration test: every thread of VS Code's renderers named for an audio worklet, only read. Undefined without a host. */
+	async workletThreads(): Promise<NamedThread[] | undefined> {
+		const host = this.source.available ? this.load() : undefined;
+		return (await host?.threads())?.filter((thread) => isAudioThread(thread.name));
 	}
 
 	/** The "engine threads" block of Diagnostics, or one line saying why there is none. */
-	report(): string[] {
-		if (process.platform !== 'win32') return ['engine threads: not listed, the audio helper is for Windows only'];
+	async report(): Promise<string[]> {
 		if (vscode.env.remoteName) return [`engine threads: not listed in a remote window (${vscode.env.remoteName}): the pages run on another machine`];
-		if (!this.helper.available || !this.helper.binary()) return ['engine threads: not listed, the audio helper is not installed (strdltn: Download the audio helper...)'];
-		const threads = this.load();
-		if (!threads) return ['engine threads: not listed, the audio helper did not load (see the lines "audio thread:" above)'];
+		const host = this.source.available ? this.load() : undefined;
+		if (!host) return [this.failed ? 'engine threads: not listed, the thread helper did not load (see the lines "audio thread:" above)' : this.source.missing()];
 		try {
-			const listed = threads.childThreads(process.ppid).map((t) => ({ ...t, priority: threads.priorityOf(t.tid) }));
-			return engineThreadLines(listed, new Set(this.raised.keys()));
+			return engineThreadLines(await host.levels(await host.threads()), new Set(this.raised.keys()));
 		} catch (error) {
 			return [`engine threads: not listed, ${String(error)}`];
 		}
@@ -85,6 +114,7 @@ export class AudioThread implements vscode.Disposable {
 	dispose(): void {
 		this.disposed = true;
 		clearTimeout(this.timer);
+		this.looked.dispose();
 	}
 
 	private waiting(): Session[] {
@@ -94,51 +124,50 @@ export class AudioThread implements vscode.Disposable {
 	private schedule(ms: number): void {
 		this.timer = setTimeout(() => {
 			this.timer = undefined;
-			this.look();
+			void this.look();
 		}, ms);
 	}
 
-	/** The helper, loaded on first use. Undefined while it is not installed or when it does not load. */
-	private load(): WindowsThreads | undefined {
-		if (this.threads) return this.threads;
-		const binary = this.helper.binary();
-		if (!binary) return undefined;
+	/** The host, made on first use. Undefined while it cannot be made or when it does not load. */
+	private load(): ThreadHost | undefined {
+		if (this.host || this.failed) return this.host;
 		try {
-			this.threads = new WindowsThreads(binary);
+			this.host = this.source.load();
 		} catch (error) {
 			this.failed = true;
-			this.output.appendLine(`audio thread: the audio helper did not load (${String(error)}); songs play without it`);
+			this.output.appendLine(`audio thread: the thread helper did not load (${String(error)}); songs play without it`);
 		}
-		return this.threads;
+		return this.host;
 	}
 
-	private look(): void {
+	private async look(): Promise<void> {
 		const waiting = this.waiting();
-		const threads = this.enabled && waiting.length ? this.load() : undefined;
-		if (!threads) return;
+		const host = this.enabled && waiting.length ? this.load() : undefined;
+		if (!host) return;
 		this.tries++;
-		const lifted = this.lift(threads);
+		const lifted = await this.lift(host);
 		// No call says which page a thread belongs to: with an audio thread raised per playing song, each one has its own.
 		const playing = [...this.sessions()].filter((s) => s.started && s.ready).length;
 		if (lifted >= playing || this.tries >= TRIES) {
 			for (const session of waiting) this.done.add(session);
-			if (lifted < playing) this.output.appendLine(`audio thread: ${lifted} of ${playing} playing songs have a real-time audio thread after ${TRIES} looks`);
+			if (lifted < playing) this.output.appendLine(`audio thread: ${lifted} of ${playing} playing songs have a raised audio thread after ${TRIES} looks`);
+			this.looked.fire();
 			this.follow();
 		} else if (!this.disposed) this.schedule(RETRY_MS);
 	}
 
-	/** Raises the threads of every page that plays; returns how many audio threads are real-time now. */
-	private lift(threads: WindowsThreads): number {
+	/** Raises the threads of every page that plays; returns how many audio threads are raised now. */
+	private async lift(host: ThreadHost): Promise<number> {
 		let audio = 0;
 		try {
-			for (const lift of liftPlan(threads.childThreads(process.ppid))) {
-				const result = threads.setPriority(lift.tid, lift.priority);
-				const ok = result?.after === lift.priority;
+			for (const lift of liftPlan(await host.threads())) {
+				const result = await host.raise(lift);
+				const ok = !!result?.ok;
 				if (ok && lift.kind === 'audio') audio++;
 				if (ok && this.raised.has(lift.tid)) continue;
 				if (ok) this.raised.set(lift.tid, { pid: lift.pid, kind: lift.kind });
-				const was = result ? priorityName(result.before) : 'not readable';
-				this.output.appendLine(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid} was ${was}, ${ok ? `is ${priorityName(lift.priority)} now` : 'could not be raised'}`);
+				const now = ok ? `is ${result?.after} now` : `could not be raised${result?.error ? ` (${result.error})` : ''}`;
+				this.output.appendLine(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid} was ${result?.before ?? 'not readable'}, ${now}`);
 			}
 		} catch (error) {
 			this.output.appendLine(`audio thread: ${String(error)}`);

@@ -25,6 +25,12 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   governor that steps them down on underruns in the song's webview too; the cables toggle (`doc/PERFORMANCE.md`
   "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown, and the governor
   watching dropped slots for the engine page.
+- **Decided by the maintainer on 2026-12-04:** the engine page (stages 1 to 4) is the shared engine; it is finished
+  now and stays gated behind `strdltn.experimental.engineHost` until the maintainer turns it on by default. The default
+  stays the per-tab webview engines, fixed so one song never plays in two engines; in Codespaces and wherever there
+  is no integrated browser they are the only engine. The webview prototype below is parked indefinitely. Manual
+  testing stops until everything in work is merged; then one last beta, tested automatically on the Linux PC and on
+  Windows.
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.

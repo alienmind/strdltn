@@ -35,7 +35,7 @@ export function setupEngine(p: Parts): vscode.Disposable[] {
 		p.stageCode,
 		page.onConnected(() => p.stageCode.resend()),
 		vscode.workspace.onDidChangeConfiguration((event) => {
-			if (event.affectsConfiguration(ENGINE_HOST_SETTING)) page.settingChanged();
+			if (event.affectsConfiguration(ENGINE_HOST_SETTING)) page.settingChanged(true);
 		}),
 		page.onDidChangeHost((host) => {
 			p.transport.stopAll(...p.sessions.all);

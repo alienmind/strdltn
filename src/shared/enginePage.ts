@@ -18,6 +18,8 @@ export interface HostFacts {
 	web: boolean;
 	/** A remote window (SSH, a container, Codespaces): the extension host's 127.0.0.1 is not the desktop's. */
 	remote: boolean;
+	/** The browser's command ran but no page connected, or it threw: what happened. Then this window uses the webviews. */
+	failed?: string;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface HostFacts {
 export const BROWSER_SINCE = '1.109';
 
 /** Why the songs sound in their editors although `strdltn.experimental.engineHost` asks for the browser. */
-export type NoBrowser = 'web' | 'remote' | 'old';
+export type NoBrowser = 'web' | 'remote' | 'old' | 'failed';
 
 /** Where the songs sound, and why not in the browser when that was asked for and cannot be. */
 export function engineHost(facts: HostFacts): { host: EngineHostSetting; why?: string; reason?: NoBrowser } {
@@ -35,15 +37,30 @@ export function engineHost(facts: HostFacts): { host: EngineHostSetting; why?: s
 	if (facts.web) return { host: 'webview', reason: 'web', why: 'VS Code for the Web has no integrated browser' };
 	if (facts.remote) return { host: 'webview', reason: 'remote', why: 'a remote window cannot reach the engine server on 127.0.0.1 (not built yet)' };
 	if (!facts.hasBrowser) return { host: 'webview', reason: 'old', why: `this VS Code has no integrated browser (${BROWSER_OPEN_COMMAND})` };
+	if (facts.failed) return { host: 'webview', reason: 'failed', why: `the integrated browser did not open the engine page: ${facts.failed}` };
 	return { host: 'browser' };
 }
 
-/** The notification of a window where the browser was asked for and cannot be: which case, and where the song plays. */
-export function noBrowserNotice(reason: NoBrowser, version: string): string {
+/** True when version `a` (`1.138.0`, `1.149.0-insider`) is `b` (`1.109`) or later. */
+export function atLeast(a: string, b: string): boolean {
+	const parts = (v: string) => v.split(/[.-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0);
+	const [x, y] = [parts(a), parts(b)];
+	for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+	return true;
+}
+
+/**
+ * The notification of a window where the browser was asked for and cannot be: which case, and where the song plays.
+ * Whether a build has the browser is decided by its command alone, never by its name or version: a Code - OSS build
+ * of a version that came with the browser may be built without it. The version only chooses the advice.
+ */
+export function noBrowserNotice(reason: NoBrowser, version: string, app = 'VS Code', detail = ''): string {
+	const missing = atLeast(version, BROWSER_SINCE) ? `${app} ${version} has no integrated browser (the command ${BROWSER_OPEN_COMMAND} is missing: a build without it, or turned off)` : `${app} ${version} has no integrated browser (it came with ${BROWSER_SINCE}; update VS Code to use it)`;
 	const cause = {
 		web: 'VS Code for the Web has no integrated browser',
 		remote: 'in a remote window the integrated browser cannot reach the engine of this extension',
-		old: `VS Code ${version} has no integrated browser (it came with ${BROWSER_SINCE}; update VS Code to use it)`,
+		old: missing,
+		failed: `the integrated browser did not open the engine page${detail ? ` (${detail})` : ''}`,
 	}[reason];
 	return `strdltn.experimental.engineHost is "browser", but ${cause}. Songs play in their editors instead.`;
 }

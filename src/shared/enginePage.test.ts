@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { engineHost, noBrowserNotice, fileAddress, loopbackRequest, pathBelowToken, readFilePath, relativeBelow, sameSecret } from './enginePage.ts';
+import { engineHost, noBrowserNotice, fileAddress, loopbackRequest, pageQuery, pathBelowToken, readFilePath, relativeBelow, sameSecret } from './enginePage.ts';
 
 const desktop = { setting: 'browser', hasBrowser: true, web: false, remote: false };
 
@@ -75,4 +75,11 @@ test('a window without the browser is told which case it is and where the song p
 	assert.match(noBrowserNotice('web', '1.149.0'), /VS Code for the Web/);
 	assert.match(noBrowserNotice('remote', '1.149.0'), /remote window/);
 	for (const reason of ['old', 'web', 'remote'] as const) assert.match(noBrowserNotice(reason, '1.0.0'), /Songs play in their editors instead.$/);
+});
+
+test('the page address carries the latency after a measurement query, which wins', () => {
+	assert.equal(pageQuery(undefined, 'balanced'), '?latency=balanced');
+	assert.equal(pageQuery('lead=0.2&latency=playback', '0.05'), '?lead=0.2&latency=playback&latency=0.05');
+	assert.equal(new URLSearchParams(pageQuery('latency=playback', 'balanced')).get('latency'), 'playback');
+	assert.equal(pageQuery('a b', 'balanced'), '?latency=balanced');
 });

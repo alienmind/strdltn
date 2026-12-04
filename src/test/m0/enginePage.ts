@@ -43,9 +43,9 @@ async function playAndRead(t: Ctx, song: vscode.Uri, results: Record<string, unk
 	for (let i = 0; i < 5; i++) pings.push(await api.enginePing());
 	results.pingMs = pings.map((ms) => (ms === undefined ? null : Math.round(ms * 10) / 10));
 	// The worklet thread starts with the first sound; the helper reads its name.
-	const named = () => api.audioWorkletThreads()?.map((thread) => thread.name);
-	await until(() => (named() ?? ['none']).some((name) => name.startsWith('Realtime')), 5000);
-	results.workletThreads = named() ?? 'no audio helper';
+	const named = async () => (await api.audioWorkletThreads())?.map((thread) => thread.name);
+	await until(async () => ((await named()) ?? ['none']).some((name) => name.startsWith('Realtime')), 5000);
+	results.workletThreads = (await named()) ?? 'no audio helper';
 	results.sounds = api.enginePage().sounds;
 	const state = await pageState(t);
 	results.pageErrors = { error: state?.error, warnings: state?.warnings, failedFiles: state?.failedFiles };

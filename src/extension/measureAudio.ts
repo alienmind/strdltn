@@ -6,6 +6,7 @@ import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { Answers } from '../shared/answers';
 import { type AudioReport, audioReportLines, checkMeasurement, type HostAudioFacts } from '../shared/audioReport';
+import { latencyLabel, latencyOf } from '../shared/latency';
 import type { FromWebview } from '../shared/protocol';
 import type { Parts } from './parts';
 import type { Session } from './session';
@@ -111,7 +112,7 @@ export class MeasureAudio {
 			cpuModel: cpus[0]?.model.trim() ?? '?',
 			song: `${session.document.uri.path.split('/').pop()} (${session.mode})`,
 			views: views.filter(([, visible]) => visible).map(([view]) => view),
-			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), visualsInEditor: config.get('visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview' },
+			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), visualsInEditor: config.get('visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(config.get('engine.latency'))) },
 		};
 	}
 

@@ -80,6 +80,8 @@ export interface EngineAudio {
 	sampleRate: number;
 	baseLatency: number | null;
 	outputLatency: number | null;
+	/** The `latencyHint` the page made its AudioContext with (`?latency=` of its address). */
+	latencyHint?: string;
 }
 
 export interface EngineState {

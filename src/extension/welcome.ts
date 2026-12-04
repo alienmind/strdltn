@@ -75,6 +75,11 @@ export class WelcomeScreen implements vscode.Disposable {
 		this.panel = panel;
 	}
 
+	/** What the setup strip shows changed: an open tab shows it again. */
+	refresh(): void {
+		this.sendInit();
+	}
+
 	dispose(): void {
 		this.panel?.dispose();
 		this.panel = undefined;
@@ -113,7 +118,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			case 'action':
 				await this.host.runAction(message.action);
 				// A download changes what the setup strip shows.
-				if (message.action === 'installMidi' || message.action === 'installAudioHelper') this.sendInit();
+				if (message.action === 'installMidi' || message.action === 'installAudioHelper' || message.action === 'linuxPerformance') this.sendInit();
 				return;
 		}
 	}

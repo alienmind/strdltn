@@ -3,15 +3,18 @@
 // machine it shows what was found, what was raised and what was missed; a thread Chromium renamed shows as a warning.
 //
 // To change the behavior, add a case to engineThreads.test.ts first.
-import { isAudioThread, type NamedThread } from './audioThread.ts';
+import { isAudioThread, isMainThread, LINUX_AUDIO_THREAD_NAMES, type NamedThread } from './audioThread.ts';
 
 /** A thread as the block lists it: its name and its priority now, undefined when it cannot be read. */
 export interface EngineThread extends NamedThread {
+	/** The Windows priority. */
 	priority?: number;
+	/** The level as text, in place of the Windows priority: `SCHED_RR 8`, `nice -10` on Linux. */
+	label?: string;
 }
 
-/** The names Chromium gives the audio thread: in a frame (a webview), and in a top-level page. */
-export const AUDIO_THREAD_NAMES: readonly string[] = ['Semi-Realtime AudioWorklet thread', 'Realtime AudioWorklet thread'];
+/** The names Chromium gives the audio thread: in a frame (a webview), and in a top-level page; Linux cuts them. */
+export const AUDIO_THREAD_NAMES: readonly string[] = ['Semi-Realtime AudioWorklet thread', 'Realtime AudioWorklet thread', ...LINUX_AUDIO_THREAD_NAMES];
 
 /** At most this many threads a process: a renderer has about 30, so a longer list is cut to stay readable. */
 export const MAX_THREADS = 40;
@@ -32,7 +35,7 @@ export function renamedAudioThread(name: string): boolean {
 export function engineThreadLines(threads: readonly EngineThread[], raised: ReadonlySet<number>, max = MAX_THREADS): string[] {
 	const pids = [...new Set(threads.filter((t) => isAudioThread(t.name)).map((t) => t.pid))];
 	if (!pids.length) return ['engine threads: no renderer process has an AudioWorklet thread (no song has played since its page loaded)'];
-	const rank = (t: EngineThread) => (isAudioThread(t.name) ? 0 : t.name === 'CrRendererMain' ? 1 : 2);
+	const rank = (t: EngineThread) => (isAudioThread(t.name) ? 0 : isMainThread(t) ? 1 : 2);
 	const lines: string[] = [];
 	for (const pid of pids) {
 		const own = threads.filter((t) => t.pid === pid).sort((a, b) => rank(a) - rank(b) || a.tid - b.tid);
@@ -40,7 +43,7 @@ export function engineThreadLines(threads: readonly EngineThread[], raised: Read
 		const width = Math.max(...own.slice(0, max).map((t) => (t.name || '(no name)').length));
 		for (const t of own.slice(0, max)) {
 			const name = (t.name || '(no name)').padEnd(width);
-			const priority = (t.priority === undefined ? 'not readable' : priorityName(t.priority)).padEnd(12);
+			const priority = (t.label ?? (t.priority === undefined ? 'not readable' : priorityName(t.priority))).padEnd(12);
 			lines.push(`  tid ${String(t.tid).padEnd(6)} ${name}  ${priority}${raised.has(t.tid) ? '  raised by strdltn' : ''}`.trimEnd());
 		}
 		if (own.length > max) lines.push(`  ... ${own.length - max} more threads`);

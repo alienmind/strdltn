@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { frameRateOf } from '../shared/drawFrame';
+import { LATENCY_SETTING, latencyOf } from '../shared/latency';
 import type { EditorSettings } from '../shared/protocol';
 
 /**
@@ -16,6 +17,7 @@ export function editorSettings(silent = false): EditorSettings {
 		autocomplete: ours.get('autocomplete', true),
 		frameRate: frameRateOf(vscode.workspace.getConfiguration('strdltn.visuals').get('frameRate', 60)),
 		visualsInEditor: vscode.workspace.getConfiguration('strdltn.visuals').get<boolean>('inEditor', true),
+		latency: latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)),
 		...(silent ? { silent: true } : {}),
 	};
 }

@@ -111,26 +111,36 @@ interface SetupRow {
 	unavailable: string;
 }
 
+/** On Linux, in place of the audio helper: what the performance helper found, and its details. */
+function linuxRow(section: HTMLElement, linux: NonNullable<ToWelcome['helpers']['linux']>): void {
+	const line = section.appendChild(el('div', 'setup-row'));
+	const copy = line.appendChild(el('div', 'setup-copy'));
+	copy.appendChild(el('strong', '', `Linux performance: ${linux.state}`));
+	copy.appendChild(el('span', '', linux.summary));
+	const button = line.appendChild(el('button', 'btn-hero-secondary', 'Details...'));
+	button.title = 'What strdltn found on this computer and what would help, with commands to copy';
+	button.addEventListener('click', () => post({ type: 'action', action: 'linuxPerformance' }));
+}
+
 /** The downloads the extension does not ship: what each is for and a button, or that it is there. */
 function setup(section: HTMLElement, helpers: ToWelcome['helpers']): void {
-	section.appendChild(el('h2', 'setup-title', 'Optional downloads'));
-	const rows: SetupRow[] = [
-		{
-			title: 'Audio helper',
-			text: 'Gives a playing song the audio priority a browser tab has, so the sound does not break up on a busy computer. About 1.3 MB.',
-			state: helpers.audio,
-			action: 'installAudioHelper',
-			unavailable: 'Only for desktop VS Code on Windows.',
-		},
-		{
-			title: 'MIDI support',
-			text: 'Hardware MIDI out and in, knob mapping and recording from a keyboard. About 1 MB.',
-			state: helpers.midi,
-			action: 'installMidi',
-			unavailable: 'Hardware MIDI needs desktop VS Code.',
-		},
-	];
-	for (const row of rows) {
+	section.appendChild(el('h2', 'setup-title', helpers.linux ? 'Optional setup' : 'Optional downloads'));
+	if (helpers.linux) linuxRow(section, helpers.linux);
+	const audio: SetupRow = {
+		title: 'Audio helper',
+		text: 'Gives a playing song the audio priority a browser tab has, so the sound does not break up on a busy computer. About 1.3 MB.',
+		state: helpers.audio,
+		action: 'installAudioHelper',
+		unavailable: 'Only for desktop VS Code on Windows.',
+	};
+	const midi: SetupRow = {
+		title: 'MIDI support',
+		text: 'Hardware MIDI out and in, knob mapping and recording from a keyboard. About 1 MB.',
+		state: helpers.midi,
+		action: 'installMidi',
+		unavailable: 'Hardware MIDI needs desktop VS Code.',
+	};
+	for (const row of helpers.linux ? [midi] : [audio, midi]) {
 		const line = section.appendChild(el('div', 'setup-row'));
 		const copy = line.appendChild(el('div', 'setup-copy'));
 		copy.appendChild(el('strong', '', row.title));

@@ -15,7 +15,6 @@ import { registerKnobCommands } from './knobCommands';
 import { MachineControls } from './machine';
 import { MeasureAudio } from './measureAudio';
 import { AudioHelper } from './audioHelper';
-import { AudioThread } from './audioThread';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
@@ -33,6 +32,7 @@ import { setupTutorials } from './tutorialSetup';
 import { VISUALS_VIEW, VisualsView } from './visuals';
 import { watchFolders } from './watchers';
 import { setupWelcome } from './welcomeSetup';
+import { createAudioThread, setupThreads, threadReport } from './threadSetup';
 
 export type { StrdltnApi };
 
@@ -60,9 +60,10 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		...registerCacheCommands(p),
 		...registerFirmwareCommands(p),
 		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(p.identity)),
-		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all, () => p.audioThread.report()),
+		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all, () => threadReport(p)),
 		...p.measureAudio.commands(),
 		...p.audioHelper.commands(),
+		...setupThreads(p),
 		...watchFolders(p),
 		...setupWelcome(p),
 		...p.status.register(),
@@ -102,7 +103,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		status: new SongStatus(sessions),
 		audioHelper,
 		// In the engine page the audio thread is real-time already: the helper has nothing to do there.
-		audioThread: new AudioThread(audioHelper, output, () => sessions.all, () => !!p.remoteEngine?.active),
+		audioThread: createAudioThread(audioHelper, output, () => sessions.all, () => !!p.remoteEngine?.active),
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);

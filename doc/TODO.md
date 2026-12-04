@@ -309,7 +309,10 @@ Set by the maintainer on 2026-12-03, in this order:
   - First data point, by the maintainer on 2026-12-04 on a slow Linux PC (Code OSS, Chrome): `demo-vanilla.strudel`
     collapses a few bars in under strdltn beta5, and on strudel.cc in Chrome right before the first trancegate (with
     no samples: the template's pack 404s upstream). `sudo chrt -r -p 8` on Chrome's `Realtime AudioW` thread did not
-    move the collapse. On that PC the limit is CPU time, not the audio thread's priority.
+    move the collapse. The same on the renderer's main thread as well (its TID is the process ID) turned the hang into
+    many stutters: the song kept going. Judged by ear, not measured. So on Linux the main thread, where the
+    scheduler runs, matters at least as much as the audio thread, and a Linux helper raises both, as the Windows one
+    does. What is left on that PC is CPU time.
 
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing

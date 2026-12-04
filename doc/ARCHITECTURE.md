@@ -1545,7 +1545,12 @@ with the page in front, hides with the setting off and comes back. Stage 4 (`src
 `enginePageSwitch.ts`): Record writes a take of about its length, Render plays in the page and writes the song, its
 tail and the pre-roll (5.86 s for 2 cycles at 0.5 cps) and the song stops after it, Render .mid works, a recording
 ends when another song takes the page over and lands next to its own song, and the song plays on in the page across
-a switch to the text editor and back, its cycle advancing. In this muted test, with the page out of sight, the
+a switch to the text editor and back, its cycle advancing. The step opens the page with `drops=0`: muted, the hidden
+page's timers run once a second and its scheduler drops most slots, which the governor would answer by slowing the
+meters to a frame every 600 ms. On 2026-12-04 the step passed 45 of 47 on this branch; the two that fail ("the song's
+pack plays from the cache", "the page loads workspace sample files") fail the same way on `feature/arrangement`
+(`e6e5c38`): the `github:` pack's files are asked for at `.../main/samplessos-vocals/...`, without a slash. Not
+looked into here. In this muted test, with the page out of sight, the
 Faders got about 3 frames in 6 s instead of 120; Chromium's timer throttling of a hidden page that is not audible is
 the likely cause, not proven.
 

@@ -7,22 +7,21 @@ can reach, a restart. Everything else is asserted by the integration test (`pnpm
 This file is live and branch-agnostic: a feature change adds, edits or removes its checks here, and a check the
 maintainer reports as passed is deleted. Report results by id, with the Output > strdltn lines when something fails.
 
-The list has two parts. Part 1 is for now: the priority helper on the slower PC, the Linux performance helper and the
-audio output buffer on the slow Linux PC, and how the extension edits
-and shows a song, which the work in progress does not change. Part 2 waits until the engine page, the 0.7.0
-extras (tutorial, tour, Rack devices, page refactors, the thread list in Diagnostics) and the bundled native
-binaries are merged into 0.7.0: it depends on the engine, timing by ear, MIDI hardware through the native module,
-or code that is being changed.
+Everything is merged into 0.7.0 and in the newest beta. The list has three parts, in the order to run them.
 
-Targets:
+- **Part 1, first:** the priority helper on the slower PC, the Linux performance helper and the audio output buffer
+  on the slow Linux PC, and how the extension edits and shows a song.
+- **Part 2, next:** sound and timing by ear, MIDI hardware, the tutorial and the tour, the new Rack pictures, the code
+  health split.
+- **Part 3, experimental:** the engine page in the integrated browser (`strdltn.experimental.engineHost`) and the
+  standalone app. Not needed for 0.7.0 to close.
 
-- **Part 1:** the beta `.vsix` installed in its own VS Code (`strdltn.vsix` of the newest `v0.7.0-beta*` release),
-  workspace a copy of the template (`strdltn-template`). "A new song" means a new `.strudel` file in that workspace,
-  deleted after the check. The audio checks are for the slower test PC.
-- **Part 2:** desktop VS Code, Extension Development Host launched with F5, workspace `strdltn-template/` (the
-  template submodule; run `git submodule update --init` once after pulling), or the beta that has the merges.
+Target: the beta `.vsix` installed in its own VS Code (`strdltn.vsix` of the newest `v0.7.0-beta*` release),
+workspace a copy of the template (`strdltn-template`), unless a section names another. "A new song" means a new
+`.strudel` file in that workspace, deleted after the check. The audio checks are for the slower test PCs. The same
+checks run on desktop VS Code with F5 and the template submodule (`git submodule update --init` once after pulling).
 
-## Part 1: now
+## Part 1: first
 
 ### Priority helper on the slower PC
 
@@ -157,7 +156,7 @@ New song with `// @drums oh` above `$beat: s("bd*4, ~ sd ~ sd, hh*8").bank("Rola
 | SQ1 | In the Rack's Sequence drag from bd's first cell to its fifth; listen; right-click hh > Ping-pong, then Forward | `{bd ~ ~ ~ bd}%16`, bd shows 5/16, the playhead loops in its 5 cells and you hear the polyrhythm; Ping-pong splits hh out as `"hh*8".palindrome()` in a `stack(...)`, Forward joins it back |
 | SQ2 | Expand on the Sequence: the popup; select sd, press %8; select bd, turn swing to 20%; Reverse a row | An empty oh row shows; sd plays at the slower rate; bd swings (`.swingBy(0.2, 8)`); the row turns around. Say whether the row tools under the ring are easy to reach |
 
-## Part 2: after the merges into 0.7.0
+## Part 2: next
 
 ### Smoke test of the performance round
 
@@ -309,7 +308,21 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | IN3 | Delete `firmware\native\v0.5.1` in the same folder, Run Native on SHRUB.fwsc in Plugins > FM-1 Synths | The same kind of modal for fm1-live 0.5.1 (Joakim Eriksson, MIT); Download starts SHRUB in fm1-live |
 | IN4 | In a Codespace: open `examples/09-midi-out.strudel`, open a Rack's MIDI menu | No offer or dialog when the song opens; the menu says hardware MIDI needs desktop VS Code |
 
-## Engine page in the integrated browser
+### Code health split
+
+The Browser's previews, Music Controls, the Faders page and the Strudel editor's page styles were split into smaller
+pieces without a change of behavior meant. The integration test covers most of it; these are the parts it does not.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| CH1 | With no song playing, preview in the Browser: a sample (watch its waveform's playhead), a wavetable, sine, pink noise, a supersaw, a VIBE FM firmware and an FM-1 firmware; click another while one plays | Each sounds for one loop and fades; a new one cuts the last without a click; the playhead runs on the sample |
+| CH2 | Music Controls: tap BPM four times, drag the BPM number up and down, type 133 and Enter, double click it; Undo, Redo, MIDI MAP, right-click MAPPINGS | The tempo follows as before; the BAR.BEAT counter and its LEDs run while the demo plays |
+| CH3 | Faders: drop a Browser sound on the strips; open a strip's color picker, pick a color, press Escape on a second one; drag a duck cable to another strip and off again | A new part appears; the color is written; the cable writes and removes `.duck(...)`, green and red as before |
+| CH4 | The Strudel editor: the stage dock over Hydra, the M/S/C buttons, an error toast with Jump to error, the "Enable Audio" overlay after a reload | They look as before |
+
+## Part 3: experimental
+
+### Engine page in the integrated browser
 
 Target: **desktop VS Code 1.149 or later, F5**, setting `strdltn.experimental.engineHost` set to `browser` (user settings). The
 integration step `enginePage` covers opening, playing, Stop, a song switch, a live edit, an error and closing the tab,
@@ -343,7 +356,7 @@ the code; these are by ear and by eye. Expected not to work yet: Record and Rend
 | EP21 | On the stage: Ctrl and the wheel, `+` and `-`, then `c`; untick and tick "Code on stage" in the library view | The code grows and shrinks and keeps its size after a reload of the page; `c` hides it and the chip goes off (and `strdltn.stage.showCode` in Settings); the chip shows it again |
 | EP22 | Move the `strdltn engine` tab to a new window (right click, Move into New Window) on a second screen | The code and the visuals play on there; the code follows the song in front of the main window |
 
-## Standalone app
+### Standalone app
 
 Target: **the standalone app**, `pnpm install` then `pnpm standalone` in the repo (first run downloads Electron and the
 VSCodium server into `.strdltn/tmp/standalone/`). Two windows open: the workbench `strdltn` and the stage
@@ -357,18 +370,6 @@ started, then loads it). What is expected not to work there is listed in `standa
 | SA3 | Press Stop; open `examples/01-chords-and-bass.strudel`, press Play | Stop is silent at once; the new song starts from its first bar, the old one is not heard |
 | SA4 | Cover the stage window with the workbench, play `examples/03-melodic-techno.strudel` for a few minutes and listen | No crackles, no slowing down |
 | SA5 | Close the workbench window | Both windows close; Task Manager shows no `electron.exe` and no `node.exe` of the app left |
-
-## Code health split
-
-The Browser's previews, Music Controls, the Faders page and the Strudel editor's page styles were split into smaller
-pieces without a change of behavior meant. The integration test covers most of it; these are the parts it does not.
-
-| # | Do this | Should happen |
-|---|---------|---------------|
-| CH1 | With no song playing, preview in the Browser: a sample (watch its waveform's playhead), a wavetable, sine, pink noise, a supersaw, a VIBE FM firmware and an FM-1 firmware; click another while one plays | Each sounds for one loop and fades; a new one cuts the last without a click; the playhead runs on the sample |
-| CH2 | Music Controls: tap BPM four times, drag the BPM number up and down, type 133 and Enter, double click it; Undo, Redo, MIDI MAP, right-click MAPPINGS | The tempo follows as before; the BAR.BEAT counter and its LEDs run while the demo plays |
-| CH3 | Faders: drop a Browser sound on the strips; open a strip's color picker, pick a color, press Escape on a second one; drag a duck cable to another strip and off again | A new part appears; the color is written; the cable writes and removes `.duck(...)`, green and red as before |
-| CH4 | The Strudel editor: the stage dock over Hydra, the M/S/C buttons, an error toast with Jump to error, the "Enable Audio" overlay after a reload | They look as before |
 
 ## Covered by tests
 

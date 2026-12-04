@@ -4,13 +4,17 @@ import * as strudelCore from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
 import type { AudioMeasurement } from '../shared/audioReport';
+import type { EngineClock } from '../shared/engineEvents';
 import type { EngineAudio, EngineSounds, PlayResult } from '../shared/engineControl';
-import { transpileWithMidiIn } from '../shared/midiIn';
+import type { FromPage, ToPage } from '../shared/engineRelay';
 import { AudioProbe, type ProbeScheduler } from '../webview/audioProbe';
 import { playNote, prebakeEngine } from '../webview/engineScope';
-import { schedulerTimers } from '../webview/schedulerTick';
+import { withMidiIn } from '../webview/midi';
 import { SongSounds } from '../webview/songSounds';
-import { KEYS, pageScope } from './pageScope';
+import type { PageClockOptions } from '../shared/pageTiming';
+import { PageClock } from './pageClock';
+import { pageScope } from './pageScope';
+import { type ControlledScheduler, SongControls } from './songControls';
 import { Sliders, Stage, type StageOptions } from './stage';
 
 const REPL_ID = 'strdltn';
@@ -25,6 +29,12 @@ interface Repl {
 export interface EngineHooks {
 	warn(message: string): void;
 	changed(): void;
+	/** The song started or stopped. */
+	toggled(started: boolean): void;
+	/** An evaluation went well. */
+	evaluated(): void;
+	/** A message for the views, as the song's webview would send it (src/shared/engineRelay.ts). */
+	post(message: FromPage): void;
 	/** The host's cached folder of a remote base (the webview's `cacheFiles`), or undefined. */
 	cachedFolder(base: string, files: string[]): Promise<string | undefined>;
 }
@@ -35,6 +45,10 @@ export class Engine {
 	private readonly sounds: SongSounds;
 	private readonly repl: Repl;
 	private readonly probe: AudioProbe;
+	private readonly controls: SongControls;
+	private readonly time: PageClock;
+	/** The code that plays: the last evaluation that went well. */
+	private code = '';
 	private readonly said = new Set<string>();
 	readonly prebaked: Promise<void>;
 	evaluations = 0;
@@ -43,28 +57,37 @@ export class Engine {
 	constructor(
 		stage: StageOptions,
 		private readonly hooks: EngineHooks,
+		timing: PageClockOptions,
 	) {
+		this.time = new PageClock(() => strudelWebaudio.getAudioContext(), timing);
 		this.stage = new Stage(REPL_ID, stage, hooks.warn, () => strudelWebaudio.getAudioContext());
 		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
 		this.prebaked = this.prebake();
+		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn });
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
 			id: REPL_ID,
 			defaultOutput: playNote,
-			getTime: () => strudelWebaudio.getAudioContext().currentTime,
-			...schedulerTimers,
-			transpiler: transpileWithMidiIn(transpiler, KEYS, () => undefined),
+			getTime: this.time.getTime,
+			...this.time.timers,
+			transpiler: withMidiIn(transpiler),
 			onToggle: (started: boolean) => {
 				this.stage.toggled(started, this.repl.scheduler);
+				if (started) this.controls.sync();
+				else this.controls.stopped();
+				hooks.toggled(started);
 				hooks.changed();
 			},
 			beforeEval: async () => {
 				await this.prebaked;
 				this.stage.beforeEval();
+				this.controls.beforeEval();
 			},
 			afterEval: ({ pattern }: { pattern: { getPainters(): unknown[] } }) => {
 				this.evaluations++;
 				this.error = undefined;
 				this.stage.afterEval(pattern, this.repl.scheduler);
+				this.controls.sync();
+				hooks.evaluated();
 			},
 			onEvalError: (error: Error) => {
 				this.error = String(error?.message ?? error);
@@ -97,7 +120,14 @@ export class Engine {
 	/** Evaluates `code` and starts the scheduler. The result says whether the evaluation went well. */
 	async play(code: string): Promise<PlayResult> {
 		await this.repl.evaluate(code);
-		return this.error ? { ok: false, error: this.error } : { ok: true };
+		if (this.error) return { ok: false, error: this.error };
+		this.code = code;
+		return { ok: true };
+	}
+
+	/** A message of the song's webview that changes the playing song here too. */
+	relay(message: ToPage): Promise<unknown> | unknown {
+		return this.controls.handle(message);
 	}
 
 	stop(): void {
@@ -114,11 +144,25 @@ export class Engine {
 	}
 
 	get cycle(): number {
-		return this.started ? Number(this.repl.scheduler.now()) : 0;
+		// What is heard: the scheduler's clock runs `lead` ahead of it.
+		return this.started ? Number(this.repl.scheduler.now()) - this.time.options.lead * this.cps : 0;
+	}
+
+	/** Where the song is now, by the wall clock every process shares; undefined while stopped. */
+	clock(): EngineClock | undefined {
+		if (!this.started) return undefined;
+		const cycle = this.cycle;
+		const cps = this.cps;
+		return Number.isFinite(cycle) && cps > 0 ? { cycle, cps, at: Date.now() } : undefined;
 	}
 
 	get cps(): number {
 		return Number(this.repl.scheduler.cps);
+	}
+
+	/** What the page's song controls did last, by kind. */
+	get moves(): Record<string, unknown> {
+		return this.controls.seen;
 	}
 
 	audio(): EngineAudio {

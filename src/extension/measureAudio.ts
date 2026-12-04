@@ -111,7 +111,7 @@ export class MeasureAudio {
 			cpuModel: cpus[0]?.model.trim() ?? '?',
 			song: `${session.document.uri.path.split('/').pop()} (${session.mode})`,
 			views: views.filter(([, visible]) => visible).map(([view]) => view),
-			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview' },
+			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), visualsInEditor: config.get('visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview' },
 		};
 	}
 

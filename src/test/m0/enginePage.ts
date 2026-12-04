@@ -1,4 +1,4 @@
-// Step of the integration test: a song with `strdltn.engine.host` set to `browser`. Play opens the engine page in
+// Step of the integration test: a song with `strdltn.experimental.engineHost` set to `browser`. Play opens the engine page in
 // VS Code's integrated browser behind the song, the page plays the song (its AudioContext runs, its scheduler's cycle
 // advances) while the song's webview stays silent and asks for no click, the template's samples and the song's pack
 // load there, and Stop stops it. Closing the page's tab while it plays stops the song, and the next Play opens the page
@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import type { EngineState } from '../../shared/engineControl';
 import { type Ctx, EDITOR } from './context';
+import { checkPageMoves, MOVES_SONG, runPageMoves, runVisualsToggle } from './enginePageMoves';
 
 /** The template's pack and the workspace's samples folder, from the first beat. */
 const SAMPLES_SONG = ["samples('github:alienmind/strdltn-template/main/samples')", '$v: s("sos-vocals:1 blip").slow(2)', '$k: s("bd*4")', ''].join('\n');
@@ -86,6 +87,11 @@ async function liveEdits(t: Ctx, song: vscode.Uri, results: Record<string, unkno
 	const after = await pageState(t);
 	results.errorKeepsPlaying = after?.started === true && after.evaluations === updated?.evaluations;
 	await replace(SAMPLES_SONG);
+	const moving = (await pageState(t))?.evaluations ?? 0;
+	await replace(MOVES_SONG);
+	await until(async () => ((await pageState(t))?.evaluations ?? 0) > moving, 8000);
+	await runPageMoves(t, song, results);
+	await runVisualsToggle(t, song, results);
 }
 
 /** The tab closed while the song plays: the song stops; the next Play opens the page again. */
@@ -106,7 +112,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 	const other = vscode.Uri.joinPath(folder, 'zz-engine-page.strudel');
 	await vscode.workspace.fs.writeFile(other, new TextEncoder().encode(SAMPLES_SONG));
 	const config = vscode.workspace.getConfiguration('strdltn');
-	await config.update('engine.host', 'browser', vscode.ConfigurationTarget.Global);
+	await config.update('experimental.engineHost', 'browser', vscode.ConfigurationTarget.Global);
 	try {
 		results.active = await until(() => api.enginePage().active, 3000);
 		await vscode.commands.executeCommand('vscode.openWith', song, EDITOR);
@@ -121,7 +127,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		await closeWhilePlaying(t, other, results);
 	} finally {
 		await vscode.commands.executeCommand('strdltn.stop');
-		await config.update('engine.host', undefined, vscode.ConfigurationTarget.Global);
+		await config.update('experimental.engineHost', undefined, vscode.ConfigurationTarget.Global);
 		results.webviewAfter = !api.enginePage().active;
 		results.pageStoppedAfter = await until(async () => (await pageState(t))?.started !== true, 5000);
 		await closeEngineTabs();
@@ -157,4 +163,5 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'closing the page tab stops the song', r.songStoppedOnClose, true);
 	t.expect('ENGINE', 'the next Play opens the page again and plays', r.playsAgain, true);
 	t.expect('ENGINE', 'back to webview: the page stops', r.pageStoppedAfter, true);
+	checkPageMoves(t, r);
 }

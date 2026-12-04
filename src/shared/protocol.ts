@@ -64,6 +64,8 @@ export interface EditorSettings {
 	autocomplete: boolean;
 	/** Frames a second of the visuals: 60, 30 or 15 (`strdltn.visuals.frameRate`). */
 	frameRate: number;
+	/** "Visuals in editor" (`strdltn.visuals.inEditor`): off, the song's tab draws no Hydra, no painters and no highlight. */
+	visualsInEditor: boolean;
 	/** The song sounds in the engine page of the standalone app, not here: the page evaluates and draws but makes no sound. */
 	silent?: boolean;
 }
@@ -161,9 +163,9 @@ export type ToWebview =
 	/**
 	 * One clip of the Session grid: part `chain` loops `section` from the next bar line, or stops there (nothing given).
 	 * A clip `clip` of a part in clip form loops its run `span` of the song, or plays from `solo`, code evaluated beside
-	 * the song when the clip has no run.
+	 * the song when the clip has no run. `at`: the bar the engine page chose, for a silent webview that follows it.
 	 */
-	| ({ type: 'launchClip' } & ClipLaunch)
+	| ({ type: 'launchClip'; at?: number } & ClipLaunch)
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
 	| { type: 'activity'; on: boolean }
 	/** A Faders view in sight shows this song (`on`): read the meters and send `scopes`. Otherwise no meter is read. */
@@ -267,8 +269,11 @@ export type FromWebview =
 	| { type: 'midiPanic' }
 	/** A knob that waits for pickup is at `value` (slider units); undefined once it caught the slider. For the Mixer's dim handle. */
 	| { type: 'knobGhost'; from: number; value?: number }
-	/** A slider's value changed live (a drag, a knob, a fader): `from` is where its number is now. For the Mixer. */
-	| { type: 'sliderLive'; from: number; value: number }
+	/**
+	 * A slider's value changed live (a drag, a knob, a fader): `from` is where its number is now. For the Mixer. `id` is
+	 * the slider's id in the evaluated code (`slider_<offset>`), which the engine page moves.
+	 */
+	| { type: 'sliderLive'; from: number; value: number; id?: string }
 	/** MIDI learn for the slider whose number starts at `from` (undefined: no slider there). The host does the learn. */
 	| { type: 'knobLearnAt'; from?: number; toggle?: boolean }
 	/** Remove in the MIDI mappings popup: the knob off the slider of this row. The host posts `mappings` again after it. */

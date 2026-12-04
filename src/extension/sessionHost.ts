@@ -60,12 +60,14 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onJump: (document, jump) => p.arrangement.setJump(document, jump),
 		onClipLaunches: (document, launches) => p.arrangement.setClipLaunches(document, launches),
 		limiterEnabled: () => p.limiter.on,
-		onSliderLive: (document, from, value) => {
+		onSliderLive: (document, from, value, id) => {
+			if (id !== undefined) p.remoteEngine.slider(document, id, value);
 			p.rack.sliderLive(document, from, value);
 			p.mixer.sliderLive(document, from, value);
 			p.automation.sliderLive(document, from, value);
 		},
 		onKnobGhost: (document, from, value) => p.mixer.knobGhost(document, from, value),
+		onPost: (session, message) => p.remoteEngine.forward(session, message),
 		onKnobLearn: (document, from, toggle) => p.knobs.learn(document, from, toggle),
 		onMappingRemove: (session, cc, line) => removeMapping(session, p.knobs, cc, line),
 		onToggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),

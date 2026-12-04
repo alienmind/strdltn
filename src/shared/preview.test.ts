@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_PREVIEW_BPM, playedShareOf, previewCycleSeconds, previewPlan } from './preview.ts';
+import { DEFAULT_PREVIEW_BPM, playedShareOf, previewBeat, previewCycleSeconds, previewPlan } from './preview.ts';
 
 test('samples play their file, wrapped like superdough', () => {
 	const bd = { name: 'bd', type: 'sample', count: 2, urls: ['https://example/bd0.wav', 'https://example/bd1.wav'] };
@@ -36,4 +36,13 @@ test('the playhead runs over the share of the slice the preview plays', () => {
 	assert.equal(playedShareOf(10, 2), 0.2);
 	assert.equal(playedShareOf(1, 2), 1);
 	assert.equal(playedShareOf(0, 2), 1);
+});
+
+test('a preview while the song plays starts on the next beat at least 50 ms away', () => {
+	const clock = { cps: 0.5, latency: 0.1, num_cycles_at_cps_change: 0, seconds_at_cps_change: 10 };
+	// At 0.5 cycles a second a beat is 0.5 s. At audio time 10.6 the song is heard at cycle 0.25: beat 2 starts now.
+	assert.deepEqual(previewBeat(clock, 10.6), { at: 11.1, beat: 3 });
+	const close = previewBeat(clock, 11.07);
+	assert.equal(close.beat, 4, 'beat 3 is 30 ms away: too close');
+	assert.ok(Math.abs(close.at - 11.6) < 1e-9);
 });

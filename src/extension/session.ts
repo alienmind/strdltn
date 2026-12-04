@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
+import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
+import { songErrorDiagnostic } from './songError';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
 import { PageResources } from './pageResources';
@@ -323,6 +324,7 @@ export class Session {
 
 	post(message: ToWebview): void {
 		void this.panel.webview.postMessage(message);
+		this.host.onPost?.(this, message);
 	}
 
 	/** A message of the page. Public so the integration test can send what the page would. */
@@ -500,7 +502,7 @@ export class Session {
 				return true;
 			}
 			case 'sliderLive':
-				this.host.onSliderLive?.(this.document, message.from, message.value);
+				this.host.onSliderLive?.(this.document, message.from, message.value, message.id);
 				return true;
 			case 'knobGhost':
 				this.host.onKnobGhost?.(this.document, message.from, message.value);
@@ -522,30 +524,11 @@ export class Session {
 		}
 	}
 
-	/**
-	 * Shows the error of an evaluation as a problem of the document, or takes the old
-	 * one away after a good evaluation. An error we could not place goes on the first
-	 * line: the Problems view needs a line, and the message is what matters.
-	 */
+	/** The error of an evaluation as a problem of the document, or the old one taken away after a good evaluation. */
 	private showError(error?: { message: string; from?: number; to?: number }): void {
 		this.error = error?.message;
-		if (!error) {
-			this.host.diagnostics.delete(this.document.uri);
-		} else {
-			const placed = error.from !== undefined && error.to !== undefined && error.to <= this.document.getText().length;
-			const range = placed
-				? (() => {
-						// The offsets are in the webview's text with `\n` line endings. Line and column fit the document whatever its line endings.
-						const text = lf(this.document.getText());
-						const from = lineColumn(text, error.from!);
-						const to = lineColumn(text, error.to!);
-						return new vscode.Range(from.line, from.character, to.line, to.character);
-					})()
-				: this.document.lineAt(0).range;
-			const diagnostic = new vscode.Diagnostic(range, error.message, vscode.DiagnosticSeverity.Error);
-			diagnostic.source = 'strdltn';
-			this.host.diagnostics.set(this.document.uri, [diagnostic]);
-		}
+		if (!error) this.host.diagnostics.delete(this.document.uri);
+		else this.host.diagnostics.set(this.document.uri, [songErrorDiagnostic(this.document, error)]);
 		this.host.onState(this);
 	}
 

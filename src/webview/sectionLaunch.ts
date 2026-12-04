@@ -1,0 +1,142 @@
+// Moves a playing song in time without an evaluation: a scene launch (to a section, at the next bar line) and a seek
+// (at once). Upstream's Cyclist (@strudel/core 1.2.6) has no API for either, so both set the fields it reads on its next
+// tick. The same code runs where the song sounds: the song's webview, or the engine page (src/engine/), which a silent
+// webview follows by its clock.
+import { launchBar, launchTarget, songSections } from '../shared/arrangement';
+import { parseArrangement } from '../shared/controls';
+import type { FromWebview } from '../shared/protocol';
+
+/** The members of upstream's pattern this file uses. The package ships no types. */
+interface Pat {
+	queryArc(begin: unknown, end: unknown, controls?: unknown): unknown[];
+	early(cycles: number): Pat;
+}
+
+/** The fields of upstream's Cyclist that a launch and a seek read and set. */
+export interface MovableScheduler {
+	started?: boolean;
+	now(): number;
+	pattern: Pat;
+	lastBegin: unknown;
+	lastEnd: unknown;
+	num_ticks_since_cps_change: number;
+	num_cycles_at_cps_change: unknown;
+}
+
+export interface SectionLaunchDeps {
+	scheduler(): MovableScheduler | undefined;
+	/** The code that plays: the last evaluation went well, or there would be nothing to launch. */
+	code(): string;
+	post(message: Extract<FromWebview, { type: 'jump' }>): void;
+	/** A scene launches the whole row: every part follows the song again. */
+	clearClips(): void;
+	/** The scheduler moved: its clock goes out again. */
+	moved(): void;
+	/** True while the song sounds in the engine page: it moves there, and this scheduler follows its clock. */
+	follows?(): boolean;
+}
+
+type Jump = { section: number; at: number; to: number };
+
+export class SectionLaunch {
+	/** A launch waiting for its bar: from cycle `at` of the scheduler's timeline the song plays from cycle `to`. */
+	private pending: Jump | undefined;
+	/** The scheduler's own pattern, kept behind its property `pattern` once a launch was asked for. */
+	private inner: Pat | undefined;
+	private view: { inner: Pat; view: Pat } | undefined;
+	private readonly deps: SectionLaunchDeps;
+
+	constructor(deps: SectionLaunchDeps) {
+		this.deps = deps;
+	}
+
+	/** The song's own pattern behind the scheduler's, once a launch was asked for: what a query of the song reads. */
+	get songPattern(): Pat | undefined {
+		return this.inner;
+	}
+
+	/**
+	 * Jumps to a section at the next bar line, as a scene launch of Live's Session view does. A seek moves at once and
+	 * cuts into a beat; this lands on the bar. The cyclist asks `this.pattern.queryArc(begin, end)` once a tick and times
+	 * each hap by `hap.whole.begin` against its anchor. So for the one tick whose span holds the bar line, the pattern
+	 * answers with the old place up to the bar and the new section after it, shifted onto the old timeline: every hap is
+	 * on time. After that tick the scheduler is moved to the new place, as `seek` does, and the next tick goes on from
+	 * there. The property `pattern` stays a getter, so an evaluation while the launch waits keeps it.
+	 */
+	launch(section: number): void {
+		const scheduler = this.deps.scheduler();
+		if (!scheduler?.started) return;
+		if (this.deps.follows?.()) return this.deps.clearClips();
+		if (this.pending) this.deps.post({ type: 'jump', state: 'dropped', ...this.pending });
+		this.pending = undefined;
+		this.deps.clearClips();
+		const at = launchBar(Number(scheduler.now()), Number(scheduler.lastEnd));
+		const to = launchTarget(songSections(parseArrangement(this.deps.code()).sections), section, at);
+		if (to === undefined) return;
+		this.pending = { section, at, to };
+		this.watch(scheduler);
+		this.deps.post({ type: 'jump', state: 'queued', ...this.pending });
+	}
+
+	/** A stop drops the launch that waits: the next play starts from bar 1, as it always does. */
+	drop(): void {
+		if (!this.pending) return;
+		this.deps.post({ type: 'jump', state: 'dropped', ...this.pending });
+		this.pending = undefined;
+	}
+
+	/**
+	 * Cyclist queries from `lastEnd` and, on the tick after `num_ticks_since_cps_change` is 0, re-anchors itself at
+	 * `lastEnd` and that tick's time. Setting only the anchor left the next query to begin where it was and run to the
+	 * anchor plus all the ticks since the last tempo change: a click went to the wrong bar.
+	 */
+	seek(cycle: number): void {
+		const scheduler = this.deps.scheduler();
+		if (!scheduler?.started || !Number.isFinite(cycle) || this.deps.follows?.()) return;
+		moveTo(scheduler, Math.max(0, cycle), Math.max(0, cycle));
+		this.deps.moved();
+	}
+
+	private watch(scheduler: MovableScheduler): void {
+		if (Object.getOwnPropertyDescriptor(scheduler, 'pattern')?.get) return;
+		this.inner = scheduler.pattern;
+		Object.defineProperty(scheduler, 'pattern', {
+			configurable: true,
+			get: () => (this.pending && this.inner ? this.jumpPattern(scheduler, this.inner) : this.inner),
+			set: (value: Pat) => {
+				this.inner = value;
+			},
+		});
+	}
+
+	/** The scheduler's pattern with `queryArc` answering across the bar line of the pending launch. */
+	private jumpPattern(scheduler: MovableScheduler, inner: Pat): Pat {
+		if (this.view && this.view.inner === inner) return this.view.view;
+		const view = Object.create(inner) as Pat;
+		view.queryArc = (begin: unknown, end: unknown, controls?: unknown) => {
+			const jump = this.pending;
+			if (!jump || Number(end) <= jump.at) return inner.queryArc(begin, end, controls);
+			this.pending = undefined;
+			const offset = jump.to - jump.at;
+			const before = Number(begin) < jump.at ? inner.queryArc(begin, jump.at, controls) : [];
+			// `early(offset)` plays at cycle c what the song plays at c + offset: the section, on the old timeline.
+			const after = inner.early(offset).queryArc(Math.max(Number(begin), jump.at), end, controls);
+			// After the cyclist has timed this tick's haps by its anchors, not before.
+			queueMicrotask(() => {
+				moveTo(scheduler, Number(begin) + offset, Number(end) + offset);
+				this.deps.post({ type: 'jump', state: 'landed', ...jump });
+				this.deps.moved();
+			});
+			return [...before, ...after];
+		};
+		this.view = { inner, view };
+		return view;
+	}
+}
+
+function moveTo(scheduler: MovableScheduler, begin: number, end: number): void {
+	scheduler.lastBegin = begin;
+	scheduler.lastEnd = end;
+	scheduler.num_ticks_since_cps_change = 0;
+	scheduler.num_cycles_at_cps_change = end;
+}

@@ -797,20 +797,25 @@
 					"enumDescriptions": ["Every frame of the display", "Half the frames: less CPU while a song with Hydra or many visuals plays", "A quarter of the frames: the least CPU, the visuals move in steps"],
 					"description": "Frames a second of the visuals of a song in the Strudel editor and the stage: scopes, piano rolls, the highlight of the code and Hydra."
 				},
+				"strdltn.visuals.inEditor": {
+					"type": "boolean",
+					"default": true,
+					"description": "Visuals in editor: Hydra, scopes, piano rolls and the highlight of the code behind a song in its Strudel editor. Off: none of them draws or runs there, which saves CPU; the engine page of strdltn.experimental.engineHost browser keeps its own stage. The toggle Visuals in editor of the strdltn Browser view sets this."
+				},
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
 					"default": true,
-					"description": "Windows desktop only, not in a remote window, and only with the audio helper installed (strdltn: Download the audio helper...). Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.engine.host set to browser, where the page has that priority by itself."
+					"description": "Windows desktop only, not in a remote window, and only with the audio helper installed (strdltn: Download the audio helper...). Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.experimental.engineHost set to browser, where the page has that priority by itself."
 				},
-				"strdltn.engine.host": {
+				"strdltn.experimental.engineHost": {
 					"type": "string",
 					"enum": ["webview", "browser"],
 					"enumDescriptions": [
 						"Each song sounds in its own Strudel editor tab.",
-						"Songs sound in one engine page in VS Code's integrated browser, a top-level page whose audio thread gets real-time priority on every system. Play opens it as a tab behind the song. Desktop VS Code with the integrated browser only; elsewhere the songs sound in their tabs. Not yet: Faders and Rack meters, Session clip launches, Arrangement jumps, live slider moves, firmware devices, Record and Render."
+						"Songs sound in one engine page in VS Code's integrated browser, a top-level page whose audio thread gets real-time priority on every system. Play opens it as a tab behind the song. Desktop VS Code with the integrated browser only; elsewhere the songs sound in their tabs. Not yet: Faders and Rack meters, firmware devices, Record and Render."
 					],
 					"default": "webview",
-					"description": "Where the songs make their sound."
+					"description": "Experimental: where the songs make their sound. The engine page stays experimental until its scheduler keeps time on a computer with 2 slow cores; until then the songs play in their tabs with the audio helper (strdltn.engine.highPriority)."
 				},
 				"strdltn.arrangementStyle": {
 					"type": "string",

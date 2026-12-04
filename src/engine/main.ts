@@ -5,6 +5,8 @@
 // another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not).
 import { type EngineCommand, type EngineState, keepLast } from '../shared/engineControl';
 import { AudioStart } from './audioStart';
+import { ClockReport } from './clockReport';
+import { timingFrom } from '../shared/pageTiming';
 import { Control } from './control';
 import { Engine } from './engine';
 import './engine.css';
@@ -19,15 +21,23 @@ class EnginePage {
 	private readonly visuals = this.params.get('visuals') !== '0';
 	private readonly status = document.getElementById('status');
 	private booted = false;
+	/** How often the page went in and out of sight: VS Code shows a hidden browser view for a moment to take its picture. */
+	private visibilityChanges = 0;
 	private readonly engine: Engine;
 	private readonly audio: AudioStart;
 	private readonly control: Control;
+	private readonly clock: ClockReport;
 
 	constructor() {
 		this.watchErrors();
+		document.addEventListener('visibilitychange', () => this.visibilityChanges++);
 		const changed = () => this.changed();
 		const stage = { shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0' };
-		this.engine = new Engine(stage, { warn: this.warn, changed, cachedFolder: (base, files) => this.cachedFolder(base, files) });
+		this.clock = new ClockReport(
+			() => this.engine.clock(),
+			(clock) => this.control.reportClock(clock),
+		);
+		this.engine = new Engine(stage, { warn: this.warn, changed, toggled: (started) => this.clock.toggled(started), evaluated: () => this.clock.now(), post: (message) => this.control.reportPost(message), cachedFolder: (base, files) => this.cachedFolder(base, files) }, timingFrom(this.params));
 		this.audio = new AudioStart(document.getElementById('unlock')!, changed);
 		this.control = new Control({ handle: (command) => this.handle(command), state: () => this.state(), lost: () => this.lost(), warn: this.warn });
 		void this.engine.prebaked.then(() => {
@@ -59,6 +69,8 @@ class EnginePage {
 				return { ok: true, at: Date.now() };
 			case 'measure':
 				return this.engine.measure(command.bars);
+			case 'relay':
+				return (await this.engine.relay(command.message)) ?? { ok: true };
 			case 'sounds':
 				await this.engine.setSounds(command);
 				return { ok: true };
@@ -98,6 +110,9 @@ class EnginePage {
 			visuals: this.visuals,
 			stage: engine.stage.budget,
 			audio: engine.audio(),
+			moves: engine.moves,
+			visibilityChanges: this.visibilityChanges,
+			visibility: document.visibilityState,
 			failedFiles: [...this.failedFiles],
 			warnings: [...this.warnings],
 		};

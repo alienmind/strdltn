@@ -1,9 +1,13 @@
-// What the engine page plays (`strdltn.engine.host` = `browser`, src/extension/enginePage.ts). The songs' webviews still
+// What the engine page plays (`strdltn.experimental.engineHost` = `browser`, src/extension/enginePage.ts). The songs' webviews still
 // evaluate (highlight, widgets, the clocks of the views) with their sound off (`silent` in the editor settings); this
 // class passes what they evaluate and their stops on to the page.
 import * as vscode from 'vscode';
+import type { EngineClock } from '../shared/engineEvents';
+import type { ToWebview } from '../shared/protocol';
 import { remoteStep, type RemoteSend } from '../shared/remoteEngine';
 import type { EnginePage } from './enginePage';
+import type { MidiBridge } from './midi';
+import { PageRelay } from './pageRelay';
 import type { Session } from './session';
 
 export class RemoteEngine implements vscode.Disposable {
@@ -13,12 +17,31 @@ export class RemoteEngine implements vscode.Disposable {
 	/** One request at a time, in order: a stop must not overtake the play before it. */
 	private queue: Promise<void> = Promise.resolve();
 	private readonly disposables: vscode.Disposable[] = [];
+	private readonly relay: PageRelay;
 
 	constructor(
 		readonly page: EnginePage,
 		private readonly output: vscode.OutputChannel,
+		deps: { midi(): MidiBridge | undefined; limiterOn(): boolean },
 	) {
-		this.disposables.push(page.onLost(() => this.lost()));
+		this.relay = new PageRelay({ relay: (message) => page.relay(message), owner: () => this.owner, output, ...deps });
+		this.disposables.push(
+			page.onLost(() => this.lost()),
+			page.onReport((report) => {
+				if (report.type === 'clock') this.clock(report.clock);
+				if (report.type === 'post') this.relay.fromPage(report.message);
+			}),
+		);
+	}
+
+	/** A message the host sent a song's webview: the page takes those that change the song it plays. */
+	forward(session: Session, message: ToWebview): void {
+		if (this.active) this.relay.forward(session, message);
+	}
+
+	/** A slider of `document` moved live (its id in the evaluated code). */
+	slider(document: vscode.TextDocument, id: string, value: number): void {
+		if (this.active) this.relay.slider(document, id, value);
 	}
 
 	/** True when the songs sound in the engine page. */
@@ -64,10 +87,22 @@ export class RemoteEngine implements vscode.Disposable {
 		this.disposables.forEach((d) => d.dispose());
 	}
 
+	/**
+	 * The page's clock: the song's webview draws in it (it runs no scheduler of its own while silent), and the views that
+	 * follow the clock get it as they got the webview's.
+	 */
+	private clock(clock: EngineClock): void {
+		const owner = this.owner;
+		if (!owner) return;
+		owner.post({ type: 'engineClock', clock });
+		void owner.receive({ type: 'clock', ...clock });
+	}
+
 	/** The page went away while it played (its tab closed): the song stops, and the next Play opens the page again. */
 	private lost(): void {
 		const owner = this.owner;
 		this.owner = undefined;
+		this.relay.gone();
 		if (!owner) return;
 		this.output.appendLine('engine page: closed while a song played; the song stops');
 		owner.stop();
@@ -81,6 +116,7 @@ export class RemoteEngine implements vscode.Disposable {
 		try {
 			if (message.type === 'stop') return await this.page.stop();
 			await this.page.play(message.code, session.document, () => refocus(session));
+			this.relay.started();
 		} catch (error) {
 			this.output.appendLine(`engine page: ${message.type} failed: ${(error as Error).message}`);
 		}

@@ -16,7 +16,7 @@ import { LatencyStats, latencyLine, LOG_EVERY } from '../shared/midiLatency';
 import { drumRowFor } from '../shared/midiRecord';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import { routeMidi } from './vibe';
-import { sound } from './editorSettings';
+import { sound } from './sound';
 
 let post: (message: FromWebview) => void = () => undefined;
 let log: (level: 'info' | 'warn' | 'error', message: string) => void = () => undefined;
@@ -113,7 +113,8 @@ function hostTime(audioTime: number): number {
 }
 
 function queue(events: MidiOut[]): void {
-	if (muted) return;
+	// A silent page draws the song the engine page plays: the notes leave from there.
+	if (muted || !sound.here) return;
 	if (!outbox.length) {
 		// The haps of one scheduler tick go in one message.
 		queueMicrotask(() => {
@@ -168,7 +169,7 @@ function nameOf(value: unknown): unknown {
 			// `.midi("vibefm1:<id>")`: a VIBE firmware of this engine takes the MIDI, on the audio clock it plays on.
 			const firmware = typeof port === 'string' ? /^vibefm1:(.+)$/i.exec(port.trim())?.[1] : undefined;
 			if (firmware) {
-				if (!muted) void routeMidi(firmware, Number(value.orbit ?? 1), messages.map((m) => ({ bytes: m.bytes, at: targetTime + m.offset / 1000 })));
+				if (!muted && sound.here) void routeMidi(firmware, Number(value.orbit ?? 1), messages.map((m) => ({ bytes: m.bytes, at: targetTime + m.offset / 1000 })));
 				return;
 			}
 			const at = hostTime(targetTime) + config.latencyMs;

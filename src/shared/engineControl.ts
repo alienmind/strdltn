@@ -2,6 +2,8 @@
 // webview. Down, host to page, over Server-Sent Events: commands, each with an id the page answers. Up, page to host,
 // with POST: answers, the page's state, and questions the host answers in the response. Everything that crosses is
 // read here from `unknown`.
+import { type EngineClock, readEngineClock } from './engineEvents.ts';
+import { type FromPage, readFromPage, readToPage, type ToPage } from './engineRelay.ts';
 import type { PackInfo } from './packs';
 import type { SampleMap } from './protocol';
 
@@ -17,7 +19,9 @@ export type EngineCommand =
 	| { type: 'state'; id: number }
 	| { type: 'ping'; id: number }
 	| { type: 'measure'; id: number; bars: number }
-	| ({ type: 'sounds'; id: number } & EngineSounds);
+	| ({ type: 'sounds'; id: number } & EngineSounds)
+	/** A message of the song's webview that the page handles too (src/shared/engineRelay.ts). */
+	| { type: 'relay'; id: number; message: ToPage };
 
 /** A command as the host writes it, before the channel gives it its id. */
 export type EngineCommandBody = EngineCommand extends infer C ? (C extends { id: number } ? Omit<C, 'id'> : never) : never;
@@ -57,6 +61,10 @@ export function readCommand(value: unknown): EngineCommand | undefined {
 			return { type, id };
 		case 'measure':
 			return typeof bars === 'number' && Number.isInteger(bars) && bars > 0 ? { type, id, bars } : undefined;
+		case 'relay': {
+			const message = readToPage(value.message);
+			return message && { type, id, message };
+		}
 		case 'sounds': {
 			const samples = readSamples(value.samples);
 			const packs = readPacks(value.packs);
@@ -94,6 +102,12 @@ export interface EngineState {
 	failedFiles: { url: string; status: number }[];
 	/** Warnings and errors from upstream's logger and ours, the last ones. */
 	warnings: string[];
+	/** The last message of each kind of src/shared/engineRelay.ts and what it did in the page. */
+	moves?: Record<string, unknown>;
+	/** How often the page went in and out of sight since it loaded. */
+	visibilityChanges?: number;
+	/** `document.visibilityState` of the page now. */
+	visibility?: string;
 }
 
 /** The answer to `play`: whether the evaluation went well, and whether the sound waits for a click in the page. */
@@ -103,7 +117,8 @@ export interface PlayResult {
 	needsClick?: boolean;
 }
 
-export type PageReport = { type: 'answer'; id: number; result: unknown } | { type: 'state'; state: EngineState };
+/** Up from the page: the answer to a command, its state, or where its song is in time (`clock`, while it plays). */
+export type PageReport = { type: 'answer'; id: number; result: unknown } | { type: 'state'; state: EngineState } | { type: 'clock'; clock: EngineClock } | { type: 'post'; message: FromPage };
 
 /**
  * A report of the page, checked. The state is checked for the fields the host acts on (booted, started, cycle, the
@@ -112,6 +127,14 @@ export type PageReport = { type: 'answer'; id: number; result: unknown } | { typ
 export function readReport(value: unknown): PageReport | undefined {
 	if (!isRecord(value)) return undefined;
 	if (value.type === 'answer') return typeof value.id === 'number' && Number.isInteger(value.id) ? { type: 'answer', id: value.id, result: value.result } : undefined;
+	if (value.type === 'post') {
+		const message = readFromPage(value.message);
+		return message && { type: 'post', message };
+	}
+	if (value.type === 'clock') {
+		const clock = readEngineClock(value.clock);
+		return clock && { type: 'clock', clock };
+	}
 	if (value.type !== 'state' || !isRecord(value.state)) return undefined;
 	const state = value.state;
 	const ok = typeof state.booted === 'boolean' && typeof state.started === 'boolean' && typeof state.cycle === 'number' && isRecord(state.audio) && typeof state.audio.state === 'string';

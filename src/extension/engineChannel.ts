@@ -53,12 +53,12 @@ export class EngineChannel {
 		}, timeoutMs);
 	}
 
-	/** A report from the page, as it came: an answer settles its command, a state is kept, listeners hear both. */
+	/** A report from the page, as it came: an answer settles its command, a state is kept, listeners hear every one. */
 	report(value: unknown): boolean {
 		const report = readReport(value);
 		if (!report) return false;
 		if (report.type === 'answer') this.answers.answer(report.id, report.result);
-		else {
+		else if (report.type === 'state') {
 			this.lastState = report.state;
 			this.lastStateAt = Date.now();
 		}

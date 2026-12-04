@@ -313,6 +313,11 @@ Set by the maintainer on 2026-12-03, in this order:
     many stutters: the song kept going. Judged by ear, not measured. So on Linux the main thread, where the
     scheduler runs, matters at least as much as the audio thread, and a Linux helper raises both, as the Windows one
     does. What is left on that PC is CPU time.
+  - That PC (CachyOS, kernel `cachyos-rt-bore`, i7-8550U at 15 W, PipeWire 1.6, the user in `realtime` and `audio`
+    with rtprio 98 and nice -11, no rtkit) ran at about 20% of its top clock in the power saver profile. Setting
+    `powerprofilesctl set performance` helped clearly, by ear; not yet clean. Chrome had also set a covered tab's
+    renderer to nice 5. For the user manual: a "song stutters on Linux" note with the power profile, keeping the
+    window in sight, and the `audio` group.
 
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing

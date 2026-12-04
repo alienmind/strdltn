@@ -22,7 +22,7 @@ export class RemoteEngine implements vscode.Disposable {
 	constructor(
 		readonly page: EnginePage,
 		private readonly output: vscode.OutputChannel,
-		deps: { midi(): MidiBridge | undefined; limiterOn(): boolean },
+		deps: { midi(): MidiBridge | undefined; limiterOn(): boolean; showCode(on: boolean): void },
 	) {
 		this.relay = new PageRelay({ relay: (message) => page.relay(message), owner: () => this.owner, output, ...deps });
 		this.disposables.push(
@@ -47,6 +47,11 @@ export class RemoteEngine implements vscode.Disposable {
 	/** True when the songs sound in the engine page. */
 	get active(): boolean {
 		return this.page.browser;
+	}
+
+	/** The song the page plays. */
+	get playing(): vscode.TextDocument | undefined {
+		return this.owner?.document;
 	}
 
 	/** True when `session` is the song the page plays. */

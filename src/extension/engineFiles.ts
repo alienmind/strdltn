@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { byteRange } from '../shared/byteRange.ts';
+import { bytesReplacer } from '../shared/bytesJson.ts';
 
 const TYPES: Record<string, string> = {
 	'.html': 'text/html; charset=utf-8',
@@ -20,6 +21,9 @@ const TYPES: Record<string, string> = {
 	'.aac': 'audio/aac',
 	'.aif': 'audio/aiff',
 	'.aiff': 'audio/aiff',
+	// Firmwares: WebAssembly.compileStreaming wants this type; a package is a zip; an FM-1 update is bytes.
+	'.wasm': 'application/wasm',
+	'.zip': 'application/zip',
 };
 
 /** Every answer: never cached (a token in the path changes per session, files change on disk), never framed. */
@@ -27,7 +31,7 @@ const COMMON = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff
 
 export function sendJson(response: ServerResponse, status: number, body: unknown): void {
 	response.writeHead(status, { ...COMMON, 'content-type': 'application/json; charset=utf-8' });
-	response.end(JSON.stringify(body));
+	response.end(JSON.stringify(body, bytesReplacer));
 }
 
 export function sendText(response: ServerResponse, type: string, text: string): void {
@@ -55,8 +59,8 @@ export async function sendFile(request: IncomingMessage, response: ServerRespons
 	createReadStream(file, { start, end }).pipe(response);
 }
 
-/** The body of a request as text, refused past `max` bytes. */
-export async function readBody(request: IncomingMessage, max: number): Promise<string> {
+/** The body of a request as bytes, refused past `max` bytes. */
+export async function readRaw(request: IncomingMessage, max: number): Promise<Buffer> {
 	const chunks: Buffer[] = [];
 	let size = 0;
 	for await (const chunk of request as AsyncIterable<Buffer>) {
@@ -64,7 +68,12 @@ export async function readBody(request: IncomingMessage, max: number): Promise<s
 		if (size > max) throw new Error('body too large');
 		chunks.push(chunk);
 	}
-	return Buffer.concat(chunks).toString('utf8');
+	return Buffer.concat(chunks);
+}
+
+/** The body of a request as text, refused past `max` bytes. */
+export async function readBody(request: IncomingMessage, max: number): Promise<string> {
+	return (await readRaw(request, max)).toString('utf8');
 }
 
 /** The body as JSON, or undefined when it is not JSON: the caller reads it as `unknown` either way. */

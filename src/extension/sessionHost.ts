@@ -74,6 +74,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onEvaluated: (session, ok, code) => {
 			p.remoteEngine.evaluated(session, ok, code);
 			p.clips.evaluated(session.document);
+			p.stageCode.follow();
 		},
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
 		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
@@ -101,7 +102,10 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
 		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
-		onCaret: (session, offset, anchor) => p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]),
+		onCaret: (session, offset, anchor) => {
+			p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]);
+			p.stageCode.caret(session.document, offset, anchor);
+		},
 	};
 }
 
@@ -139,6 +143,7 @@ function stateChanged(p: Parts, session: Session): void {
 	p.clips.setPlaying(document, started);
 	p.automation.setPlaying(document, p.sessions.isPlaying(document));
 	p.audioThread.follow();
+	p.stageCode.follow();
 	if (p.status.stateChanged(session) && !p.arrangement.visible && !p.devices.visible) void p.mixerPlace.reveal();
 }
 

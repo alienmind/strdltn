@@ -11,7 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), 'strdltn-engine-'));
 writeFileSync(join(dir, 'kick.wav'), 'RIFF....WAVE');
 writeFileSync(join(dir, 'secret.txt'), 'no');
 writeFileSync(join(dir, 'engine.js'), '// page');
-const server = new EngineServer({ port: 0, token: TOKEN, pageDir: dir, roots: () => [dir], ask: async (q) => ({ asked: q.base }) });
+const server = new EngineServer({ port: 0, token: TOKEN, pageDir: dir, roots: () => [dir], ask: async (q) => ({ asked: q.type === 'cacheFiles' ? q.base : q.type }) });
 
 before(() => server.listen());
 after(async () => {

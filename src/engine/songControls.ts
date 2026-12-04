@@ -1,5 +1,5 @@
 // What changes the page's playing song without an evaluation (src/shared/engineRelay.ts): a seek, a scene launch, a
-// clip launch, a slider's live value, the limiter, a preview, MIDI in. The handlers are the song's webview's own
+// clip launch, a slider's live value, the limiter, a preview, MIDI in, a firmware's knob; and which streams a view reads. The handlers are the song's webview's own
 // modules, given this page's scheduler; what they report (a jump, the clip launches, MIDI out) goes up to the host,
 // which routes it as the webview's. The page decides the bar of a launch, and a silent webview follows its clock.
 import * as strudelCore from '@strudel/core';
@@ -10,6 +10,7 @@ import { initLimiter, setMasterLimiter, syncMasterLimiter } from '../webview/lim
 import { initMidi, midiMessage, midiStopped } from '../webview/midi';
 import { labelNotes, type TaggedPattern, tagParts } from '../webview/partTags';
 import { type MovableScheduler, SectionLaunch } from '../webview/sectionLaunch';
+import { previewFirmwares } from '../webview/songFirmware';
 import { playPreview, type PreviewScheduler } from '../webview/songPreview';
 import type { Sliders } from './stage';
 
@@ -23,6 +24,8 @@ export interface SongControlsDeps {
 	sliders: Sliders;
 	/** The scheduler moved: the page's clock goes out at once. */
 	moved(): void;
+	/** A firmware's knob, or which of the sound's streams a view reads (src/engine/pageAudio.ts). */
+	audio(message: Extract<ToPage, { type: 'device' | 'meters' | 'spectrum' }>): unknown;
 	warn(message: string): void;
 }
 
@@ -89,7 +92,11 @@ export class SongControls {
 			case 'limiter':
 				return setMasterLimiter(message.on);
 			case 'preview':
-				return playPreview(message.name, message.index, { scheduler: this.deps.scheduler, log: (line) => console.info(line) });
+				return playPreview(message.name, message.index, { scheduler: this.deps.scheduler, log: (line) => console.info(line), firmware: previewFirmwares });
+			case 'device':
+			case 'meters':
+			case 'spectrum':
+				return this.deps.audio(message);
 			default:
 				return midiMessage(message);
 		}

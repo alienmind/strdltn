@@ -26,6 +26,7 @@ import type { KnobLearn } from './knobs';
 import type { MachineControls } from './machine';
 import type { MeasureAudio } from './measureAudio';
 import type { RemoteEngine } from './remoteEngine';
+import type { StageCodeHost } from './stageCode';
 import type { FirmwareMarket } from './market';
 import type { MidiBridge } from './midi';
 import type { MidiExport } from './midiExport';
@@ -62,6 +63,7 @@ export interface Parts {
 	linux?: LinuxPerformance;
 	/** The engine page in the integrated browser, which plays the songs when `strdltn.experimental.engineHost` is `browser`. */
 	remoteEngine: RemoteEngine;
+	stageCode: StageCodeHost;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
 	firmwareLibrary: FirmwareLibrary;

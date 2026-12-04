@@ -40,3 +40,60 @@ body {
 #unlock[hidden] {
 	display: none;
 }
+
+/* Code on stage: a read-only copy of the song's code over the visuals (src/engine/stageCode.ts). The editor is clear so
+   the visuals show through, and each line's text sits on the theme's line background, as on strudel.cc. Nothing on it
+   takes the pointer. */
+#code {
+	position: fixed;
+	inset: 0;
+	z-index: 3;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#code[hidden] {
+	display: none;
+}
+
+#code .cm-editor {
+	height: 100%;
+	background: transparent !important;
+}
+
+#code .cm-scroller {
+	overflow: hidden;
+	font-family: inherit;
+}
+
+#code .cm-gutters {
+	background: transparent !important;
+}
+
+#code .cm-line > * {
+	background: var(--lineBackground);
+}
+
+/* CodeMirror shows the cursor only in a focused editor; this one never has the focus. */
+#code .cm-cursorLayer .cm-cursor {
+	display: block;
+}
+
+.code-error {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 24px;
+	z-index: 4;
+	padding: 6px 12px;
+	border-top: 2px solid var(--strdltn-error-line);
+	background: var(--strdltn-error-glass);
+	color: var(--strdltn-error-text);
+	font: 13px ui-monospace, monospace;
+	white-space: pre-wrap;
+	pointer-events: none;
+}
+
+.code-error[hidden] {
+	display: none;
+}

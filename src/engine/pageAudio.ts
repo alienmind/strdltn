@@ -14,6 +14,8 @@ export interface PageAudioDeps {
 	frame(key: string, px: Uint8Array, values: number[]): void;
 	ask(question: PageQuestion): Promise<unknown>;
 	warn(message: string): void;
+	/** `?meters=` of the page's address: ms between the Faders' frames, 0 for none. For a measurement. */
+	meterMs?: number;
 }
 
 const field = (answer: unknown, name: string): unknown => (answer && typeof answer === 'object' ? (answer as Record<string, unknown>)[name] : undefined);
@@ -31,6 +33,7 @@ export class PageAudio {
 			// The page's clock and limiter have their own timers (clockReport.ts, songControls.ts).
 			tick: () => undefined,
 			here: () => true,
+			frameMs: deps.meterMs,
 		});
 		initSongFirmware({
 			log: (level, message) => (level === 'info' ? console.info(message) : deps.warn(message)),

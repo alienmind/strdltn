@@ -16,6 +16,8 @@ export interface SongMetersDeps {
 	tick(): void;
 	/** This page makes the song's sound. */
 	here(): boolean;
+	/** Milliseconds between the Faders' frames; 50 when not given, 0 reads no meters at all. */
+	frameMs?: number;
 }
 
 type Output = (hap: { value?: Record<string, unknown> } | undefined, deadline: number, duration: number, cps: number, t: number) => unknown;
@@ -32,7 +34,7 @@ export class SongMeters {
 			() => strudelWebaudio.getAudioContext(),
 			() => strudelWebaudio.getSuperdoughAudioController(),
 		);
-		this.levels = new LevelStream({ meters: this.chains, playing: deps.playing, now: () => strudelWebaudio.getAudioContext().currentTime, post: deps.scopes, tick: deps.tick }, CHAIN_KEY);
+		this.levels = new LevelStream({ meters: this.chains, playing: deps.playing, now: () => strudelWebaudio.getAudioContext().currentTime, post: deps.scopes, tick: deps.tick, frameMs: deps.frameMs || undefined }, CHAIN_KEY);
 		this.spectra = new SpectrumStream({ meters: this.chains, playing: deps.playing, post: deps.spectrum });
 	}
 
@@ -51,7 +53,7 @@ export class SongMeters {
 	/** What is read follows whether this page makes the sound: called again when that changes. */
 	apply(): void {
 		const here = this.deps.here();
-		this.levels.setMetering(this.metersWanted && here);
+		this.levels.setMetering(this.metersWanted && here && this.deps.frameMs !== 0);
 		this.spectra.set(here ? this.spectrumWanted : []);
 	}
 

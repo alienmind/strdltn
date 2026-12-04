@@ -320,7 +320,8 @@ Set by the maintainer on 2026-12-03, in this order:
     window in sight, and the `audio` group.
   - On the same PC `pw-top` showed Chrome's stream at 512 frames (10.7 ms) with no errors, so the breaks are inside
     Chrome's renderer. A bigger PipeWire buffer (`pw-metadata -n settings 0 clock.force-quantum 1024`) still helped
-    clearly, the best result there so far by ear, not clean. Lessons: that PC may be below what Strudel needs, and both
+    clearly, the best result there so far by ear, not clean. The last 2-3 of these runs had no visuals at all, so what
+    is left is the audio work alone. Lessons: that PC may be below what Strudel needs, and both
     raised threads and a bigger output buffer help.
 - **A bigger audio buffer from inside the extension** (from the Linux test of 2026-12-04, not built, not measured):
   superdough makes its context with `new AudioContext()`, so Chromium picks its smallest output buffer

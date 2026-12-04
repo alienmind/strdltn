@@ -9,6 +9,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from 'node:path';
 import { type EngineCommandBody, type EngineState, type PageQuestion, readQuestion } from '../shared/engineControl.ts';
 import { ENGINE_PAGE_TITLE, loopbackRequest, pathBelowToken, readFilePath } from '../shared/enginePage.ts';
+import { MAX_PART_BYTES, readTakeInfo, readTakePart, TakeAssembly } from '../shared/takeAssembly.ts';
 import { EngineChannel } from './engineChannel.ts';
 import { readBody, readJson, readRaw, sendFile, sendJson, sendText } from './engineFiles.ts';
 
@@ -41,6 +42,7 @@ type Route = (request: IncomingMessage, response: ServerResponse, url: URL) => P
 
 export class EngineServer {
 	readonly channel = new EngineChannel();
+	private readonly takes = new TakeAssembly();
 	private readonly options: EngineServerOptions;
 	private readonly server: Server;
 	private readonly routes: Record<string, Route>;
@@ -141,6 +143,18 @@ export class EngineServer {
 				const px = new Uint8Array(await readRaw(request, MAX_FRAME));
 				this.channel.post({ type: 'frame', key, px, values });
 				sendJson(response, 200, {});
+			},
+			// A take of Record or Render: its samples as raw bodies in order, then the POST that says what the file is.
+			'POST take': async (request, response, url) => {
+				const info = readTakeInfo(url.searchParams);
+				if (info) {
+					this.channel.take(info.take, this.takes.finish(info.take, info));
+					return sendJson(response, 200, {});
+				}
+				const part = readTakePart(url.searchParams);
+				if (!part) return sendJson(response, 400, { error: 'not a take' });
+				const why = this.takes.add(part.take, part.part, new Uint8Array(await readRaw(request, MAX_PART_BYTES)));
+				sendJson(response, why ? 400 : 200, why ? { error: why } : {});
 			},
 			'POST play': async (request, response) => answer(response, this.play(await readBody(request, MAX_BODY))),
 			'POST stop': (_request, response) => answer(response, this.stop()),

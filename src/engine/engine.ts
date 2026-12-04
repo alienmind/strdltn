@@ -10,12 +10,16 @@ import type { FromPage, ToPage } from '../shared/engineRelay';
 import { AudioProbe, type ProbeScheduler } from '../webview/audioProbe';
 import type { AudioOutput } from '../webview/audioOutput';
 import { playNote, prebakeEngine } from '../webview/engineScope';
+import { initLimiter } from '../webview/limiter';
 import { withMidiIn } from '../webview/midi';
 import { SongSounds } from '../webview/songSounds';
 import type { PageClockOptions } from '../shared/pageTiming';
 import type { PageQuestion } from '../shared/engineControl';
+import type { TakeInfo, TakeKind } from '../shared/takeAssembly';
+import type { TakeScheduler } from '../webview/songTakes';
 import { PageAudio } from './pageAudio';
 import { PageClock } from './pageClock';
+import { PageTakes } from './pageTakes';
 import { pageScope } from './pageScope';
 import { type ControlledScheduler, SongControls } from './songControls';
 import { Sliders, Stage, type StageOptions } from './stage';
@@ -43,6 +47,10 @@ export interface EngineHooks {
 	/** A firmware's screen frame, for a panel of the Devices view. */
 	frame(key: string, px: Uint8Array, values: number[]): void;
 	ask(question: PageQuestion): Promise<unknown>;
+	/** A take's file, a part at a time, then what it is (src/shared/takeAssembly.ts); true when the host took it. */
+	takePart(take: number, part: number, bytes: Uint8Array): Promise<boolean>;
+	takeDone(take: number, info: TakeInfo): Promise<boolean>;
+	takeFailed(take: number, kind: TakeKind, error: string): void;
 }
 
 export class Engine {
@@ -54,6 +62,8 @@ export class Engine {
 	private readonly controls: SongControls;
 	private readonly time: PageClock;
 	private readonly sound: PageAudio;
+	/** Record and Render of the song that plays here. */
+	readonly takes: PageTakes;
 	/** The code that plays: the last evaluation that went well. */
 	private code = '';
 	readonly prebaked: Promise<void>;
@@ -67,11 +77,12 @@ export class Engine {
 		private readonly output: AudioOutput,
 	) {
 		this.time = new PageClock(() => strudelWebaudio.getAudioContext(), timing);
-		this.stage = new Stage(REPL_ID, stage, { warn: hooks.warn, context: () => strudelWebaudio.getAudioContext(), slowMeters: (factor) => this.sound.meters.slow(factor), note: (line) => hooks.post({ type: 'log', level: 'warn', message: line }) });
+		this.stage = new Stage(REPL_ID, stage, { warn: hooks.warn, context: () => strudelWebaudio.getAudioContext(), slowMeters: (factor) => this.sound.meters.slow(factor), note: (line) => hooks.post({ type: 'log', level: 'warn', message: line }), scheduler: () => this.repl?.scheduler });
 		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
 		this.sound = new PageAudio({ clock: () => this.firmwareClock(), post: hooks.post, frame: hooks.frame, ask: hooks.ask, warn: hooks.warn, meterMs: stage.meterMs });
 		this.prebaked = this.prebake();
 		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn, audio: (message) => this.sound.handle(message) });
+		this.takes = this.pageTakes(hooks);
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
 			id: REPL_ID,
 			defaultOutput: this.sound.meters.output(playNote),
@@ -81,7 +92,10 @@ export class Engine {
 			onToggle: (started: boolean) => {
 				this.stage.toggled(started, this.repl.scheduler);
 				if (started) this.controls.sync();
-				else this.controls.stopped();
+				else {
+					this.controls.stopped();
+					this.takes.stopped();
+				}
 				this.sound.toggled(started);
 				hooks.toggled(started);
 				hooks.changed();
@@ -107,6 +121,22 @@ export class Engine {
 		});
 		// The tempo only counts without a scheduler, which there always is once a song was evaluated.
 		this.probe = new AudioProbe({ scheduler: () => this.repl.scheduler, context: () => strudelWebaudio.getAudioContext(), cps: 0.5, latencyHint: () => output.label() });
+	}
+
+	/** Record and Render here; while a render plays with the speakers off, the limiter stays out (src/webview/limiter.ts). */
+	private pageTakes(hooks: EngineHooks): PageTakes {
+		const takes = new PageTakes({
+			scheduler: () => this.repl?.scheduler as unknown as TakeScheduler | undefined,
+			code: () => this.code,
+			play: (code) => this.play(code),
+			stop: () => this.stop(),
+			warn: hooks.warn,
+			part: hooks.takePart,
+			done: hooks.takeDone,
+			failed: hooks.takeFailed,
+		});
+		initLimiter(() => takes.rendering);
+		return takes;
 	}
 
 	private async prebake(): Promise<void> {
@@ -145,7 +175,8 @@ export class Engine {
 	/** Where a firmware's own sequencer is: the scheduler's cycle, as in the song's webview. */
 	private firmwareClock(): { cycle: number; cps: number; playing: boolean } {
 		const scheduler = this.repl?.scheduler;
-		const playing = !!scheduler?.started;
+		// During a render the song plays from cycle 0 and its tail rings on after the stop: a firmware is told so.
+		const playing = !!scheduler?.started || this.takes.rendering;
 		return { cycle: playing ? Number(scheduler.now()) : 0, cps: Number(scheduler?.cps ?? 0.5), playing };
 	}
 
@@ -181,6 +212,8 @@ export class Engine {
 
 	audio(): EngineAudio {
 		const context: AudioContext = strudelWebaudio.getAudioContext();
-		return { state: context.state, sampleRate: context.sampleRate, baseLatency: context.baseLatency ?? null, outputLatency: context.outputLatency ?? null, latencyHint: this.output.label() };
+		const stats = (context as AudioContext & { playbackStats?: { underrunEvents?: number } }).playbackStats;
+		const underruns = typeof stats?.underrunEvents === 'number' ? { underruns: stats.underrunEvents, playedS: context.currentTime } : {};
+		return { state: context.state, sampleRate: context.sampleRate, baseLatency: context.baseLatency ?? null, outputLatency: context.outputLatency ?? null, latencyHint: this.output.label(), ...underruns };
 	}
 }

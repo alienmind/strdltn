@@ -1,7 +1,7 @@
 // Cases for the WAV of a take in wav.ts. Run with `pnpm test:unit`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { joinFrames, peakOf, scaleFrames, wavOf } from './wav.ts';
+import { joinFrames, pcmParts, peakOf, scaleFrames, wavHeader, wavOf } from './wav.ts';
 
 const f32 = (...values: number[]) => Float32Array.from(values);
 
@@ -30,4 +30,23 @@ test('wavOf writes a 16-bit stereo header and clips above full scale', () => {
 	assert.equal(view.getUint32(24, true), 48000);
 	assert.equal(view.getUint32(40, true), 8);
 	assert.deepEqual([view.getInt16(44, true), view.getInt16(46, true), view.getInt16(48, true), view.getInt16(50, true)], [0, -32767, 32767, 16384]);
+});
+
+test('pcmParts reads the frames asked for across blocks, in parts, as the WAV holds them', () => {
+	const left = [f32(0.1, 0.2), f32(0.3), f32(0.4, -0.9)];
+	const right = [f32(-0.1, -0.2), f32(-0.3), f32(-0.4, 0.5)];
+	const parts = [...pcmParts(left, right, 1, 3, 2)];
+	assert.deepEqual(parts.map((p) => p.bytes.length), [8, 4]);
+	assert.deepEqual(parts.map((p) => Math.round(p.peak * 10) / 10), [0.3, 0.4]);
+	const joined = new Uint8Array([...parts[0]!.bytes, ...parts[1]!.bytes]);
+	const whole = wavOf(f32(0.2, 0.3, 0.4), f32(-0.2, -0.3, -0.4), 48000);
+	assert.deepEqual([...joined], [...whole.slice(44)]);
+	assert.deepEqual([...wavHeader(3, 48000)], [...whole.slice(0, 44)]);
+});
+
+test('pcmParts to the end, and nothing for an empty range', () => {
+	const parts = [...pcmParts([f32(1, 1, 1)], [f32(0, 0, 0)], 0, Infinity, 2)];
+	assert.deepEqual(parts.map((p) => p.bytes.length), [8, 4]);
+	assert.equal([...pcmParts([f32(1)], [f32(1)], 5, 3, 2)].length, 0);
+	assert.equal([...pcmParts([f32(1)], [f32(1)], 0, 0, 2)].length, 0);
 });

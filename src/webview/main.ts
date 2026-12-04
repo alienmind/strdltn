@@ -19,11 +19,11 @@ import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
-import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
+import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previewFirmwares, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from './songFirmware';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
-import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
+import { initLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
 import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
@@ -51,7 +51,8 @@ import { Visuals } from './visuals';
 import { dockGroup, dockRow } from './dockRows';
 import { SongClock } from './songClock';
 import { installTestHook } from './testHook';
-import { recorder } from './recorder';
+import { installSilentScopes } from './silentScopes';
+import { SongTakes } from './songTakes';
 
 const REPL_ID = 'strdltn';
 const vscode = vscodeApi<FromWebview>();
@@ -172,10 +173,8 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			deviceRequest(message.request);
 			break;
 		case 'record':
-			void recordTake(message.on);
-			break;
 		case 'render':
-			void renderSong(message.cycles);
+			void take(message);
 			break;
 		case 'preview':
 			void preview(message.name, message.index);
@@ -305,7 +304,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		clock: () => {
 			const scheduler = mirror?.repl?.scheduler;
 			// During a render the song plays, offline, from cycle 0: a firmware is told so, as it is when it plays live.
-			return { cycle: scheduler?.started ? scheduler.now() : 0, cps: scheduler?.cps ?? 0.5, playing: !!scheduler?.started || renderingNow };
+			return { cycle: scheduler?.started ? scheduler.now() : 0, cps: scheduler?.cps ?? 0.5, playing: !!scheduler?.started || songTakes.rendering };
 		},
 		devices: (devices) => post({ type: 'devices', devices }),
 		meter: (value) => songMeters.input(value),
@@ -419,7 +418,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	installTestHook({
 		editor: () => mirror.editor,
 		mode: () => mode,
-		record: takes,
+		record: songTakes.takes,
 		perf: new StutterProbe(() => mirror?.repl?.scheduler, () => strudelWebaudio.getAudioContext()),
 	});
 
@@ -974,7 +973,7 @@ const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<type
 const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
-	busy: () => playing() || renderingNow || takes.recording(),
+	busy: () => playing() || songTakes.rendering || songTakes.recording,
 	log: (level, message) => log(level, message),
 });
 
@@ -1318,8 +1317,6 @@ async function probe(name: string, attempt: () => Promise<string>): Promise<void
 	log('info', `${name}: ${outcome}`);
 }
 
-/** True while renderSong makes a render: firmwares hear that the song plays. */
-let renderingNow = false;
 /** The code, the Arrangement or the Session in this page, made on the first switch away from the code. */
 let songViewport: Viewport | undefined;
 function viewport(): Viewport {
@@ -1334,109 +1331,32 @@ function viewport(): Viewport {
 	});
 	return songViewport;
 }
-initLimiter(() => renderingNow);
+initLimiter(() => songTakes.rendering);
+installSilentScopes(strudelCore.Pattern.prototype as unknown as Record<string, unknown>);
 
 const mappingsPopup = new MappingsPopup(document.body, post);
 
-/** One recorder for Record and for the test hook: both tap the same output. */
-const takes = recorder();
+/** Record and Render: the song's sound, recorded here (the engine page has its own, src/engine/pageTakes.ts). */
+const songTakes = new SongTakes({
+	scheduler: () => mirror?.repl?.scheduler,
+	play,
+	stop: () => mirror?.stop(),
+	wake: () => idleAudio.wake(),
+	log,
+	clickWhere: 'the editor',
+	done: (kind, recorded, range) => {
+		const { peak, seconds } = recorded.stop(false, range.from, range.count);
+		const wav = recorded.bytes();
+		if (!wav) throw new Error(`the ${kind} made no audio`);
+		post({ type: 'audio', kind, wav, seconds: range.seconds ?? seconds, peak });
+	},
+	failed: (kind, message) => post({ type: 'audioError', kind, message }),
+});
 
-/**
- * Record on: play the song if it does not, then record what superdough sends to the speakers. Off: stop recording and
- * send the take to the host, as heard (no scaling). The take starts when the tap is in place, so the first notes of a
- * song that was not playing may be a beat late.
- */
-async function recordTake(on: boolean): Promise<void> {
-	if (!on) {
-		if (!takes.recording()) return;
-		const { peak, seconds } = takes.stop(false);
-		const wav = takes.bytes();
-		if (wav) post({ type: 'audio', kind: 'record', wav, seconds, peak });
-		return;
-	}
-	if (!mirror?.repl?.scheduler?.started) await play();
-	// Give the output a moment to exist: superdough builds it with the first note.
-	for (let i = 0; i < 20 && !(strudelWebaudio.getSuperdoughAudioController() as any)?.output?.destinationGain; i++) await new Promise((r) => setTimeout(r, 100));
-	const started = takes.start();
-	if (!started.startsWith('recording')) post({ type: 'audioError', kind: 'record', message: `${started}. Click in the editor to enable audio, then press Record again` });
-	else log('info', `record: ${started}`);
-}
-
-/** Seconds a render goes on past the song's last cycle, for the releases, rooms and delays. */
-const RENDER_TAIL = 2;
-/** Seconds kept before the first note: the take starts a moment before the song. */
-const RENDER_PREROLL = 0.25;
-
-/**
- * Render: the song from its first cycle, played by the live engine with the speakers muted, recorded from superdough's
- * output (the recorder of Record), for its length and a tail. It takes as long as the song, and the file is what the
- * song sounds like: every effect, ducking, the firmwares, as when it plays. An offline render (upstream's
- * renderPatternAudio) was tried first and dropped: the demo came out with most notes missing (see the drawer). MIDI
- * is muted meanwhile, so a synth does not play along unheard. Stop ends the render without a file.
- */
-async function renderSong(cycles: number): Promise<void> {
-	const context: AudioContext = strudelWebaudio.getAudioContext();
-	let tap: AudioNode | undefined;
-	try {
-		if (takes.recording()) takes.stop(false);
-		mirror.stop();
-		await idleAudio.wake();
-		if (context.state !== 'running') await Promise.race([context.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
-		if (context.state !== 'running') throw new Error('audio is not on yet: click once in the editor, then press Render again');
-		tap = (strudelWebaudio.getSuperdoughAudioController() as any).output?.destinationGain as AudioNode | undefined;
-		if (!tap) throw new Error('the audio output is not there');
-		const cps = mirror.repl.scheduler.cps;
-		const rate = context.sampleRate;
-		const seconds = cycles / cps;
-		log('info', `render: ${cycles} cycles at ${(cps * 240).toFixed(1)} BPM, ${seconds.toFixed(1)} s, in real time with the speakers off`);
-		// The speakers go off. The tap feeds the destination, or the limiter when LIM is on:
-		// disconnecting from the destination alone threw then, and the render failed.
-		renderingNow = true;
-		try {
-			tap.disconnect(context.destination);
-		} catch {
-			// Not connected there.
-		}
-		detachLimiter(tap);
-		setMidiMuted(true);
-		takes.start();
-		await play();
-		const scheduler = mirror.repl.scheduler;
-		if (!scheduler.started) throw new Error('the song did not start: see the error in the editor');
-		// Nothing past the song's length plays: stopped at the end, the scheduler had already queued the first notes of
-		// the next round, and they were in the tail (measured with an 8-bar song).
-		if (scheduler.pattern?.filterHaps) scheduler.setPattern(scheduler.pattern.filterHaps((hap: any) => (hap.whole?.begin.valueOf() ?? 0) < cycles));
-		const from = Math.max(0, takes.frames() - Math.round(RENDER_PREROLL * rate));
-		const count = Math.round((seconds + RENDER_TAIL + RENDER_PREROLL) * rate);
-		// The song stops at its length, so it does not start again; the tail goes on recording what still sounds.
-		const songEnd = from + Math.round((seconds + RENDER_PREROLL) * rate);
-		let lastLog = 0;
-		while (takes.frames() < songEnd) {
-			if (!mirror.repl.scheduler.started) throw new Error('stopped before the end');
-			const done = (takes.frames() - from) / (songEnd - from);
-			if (done - lastLog >= 0.1) {
-				lastLog = done;
-				log('info', `render: ${Math.round(done * 100)}%`);
-			}
-			await new Promise((r) => setTimeout(r, 100));
-		}
-		mirror.stop();
-		while (takes.frames() < from + count) await new Promise((r) => setTimeout(r, 100));
-		const { peak } = takes.stop(false, from, count);
-		const wav = takes.bytes();
-		if (!wav) throw new Error('the render made no audio');
-		post({ type: 'audio', kind: 'render', wav, seconds, peak });
-	} catch (error) {
-		if (takes.recording()) takes.stop(false);
-		post({ type: 'audioError', kind: 'render', message: String((error as Error)?.message ?? error) });
-	} finally {
-		renderingNow = false;
-		setMidiMuted(false);
-		try {
-			if (!reattachLimiter()) tap?.connect(context.destination);
-		} catch {
-			// The context went away meanwhile.
-		}
-	}
+/** A silent page's song sounds in the engine page, which records it: here Record and Render only play the song. */
+async function take(message: { type: 'record'; on: boolean } | { type: 'render'; cycles: number }): Promise<void> {
+	if (sound.here) return message.type === 'record' ? songTakes.record(message.on) : songTakes.render(message.cycles);
+	if (message.type === 'render') mirror?.stop();
+	if (message.type === 'render' || (message.on && !playing())) await play();
 }
 

@@ -10,6 +10,7 @@ import type { EngineState } from '../../shared/engineControl';
 import { type Ctx, EDITOR } from './context';
 import { checkPageAudio, runPageAudio } from './enginePageAudio';
 import { checkPageMoves, MOVES_SONG, runPageMoves, runVisualsToggle } from './enginePageMoves';
+import { checkPageTakes, runPageTakes } from './enginePageTakes';
 
 /** The template's pack and the workspace's samples folder, from the first beat. */
 const SAMPLES_SONG = ["samples('github:alienmind/strdltn-template/main/samples')", '$v: s("sos-vocals:1 blip").slow(2)', '$k: s("bd*4")', ''].join('\n');
@@ -98,6 +99,7 @@ async function liveEdits(t: Ctx, song: vscode.Uri, results: Record<string, unkno
 	await runPageMoves(t, song, results);
 	await runVisualsToggle(t, song, results);
 	await runPageAudio(t, song, replace, results);
+	await runPageTakes(t, song, replace, results);
 }
 
 /** The tab closed while the song plays: the song stops; the next Play opens the page again. */
@@ -171,4 +173,5 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'back to webview: the page stops', r.pageStoppedAfter, true);
 	checkPageMoves(t, r);
 	checkPageAudio(t, r);
+	checkPageTakes(t, r);
 }

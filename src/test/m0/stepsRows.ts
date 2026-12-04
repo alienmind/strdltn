@@ -36,7 +36,8 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	out.menu = items;
 	const pong = items.findIndex((text) => text.includes('Ping-pong'));
 	expectTrue('STEPS3', 'the row menu offers rate, direction and swing', pong >= 0 && items.some((x) => x.includes('steps a cycle')) && items.some((x) => x === 'Reverse'));
-	const pick = () => gesture(t, '.menu .menu-item', [{ click: true }], { nth: pong });
+	// In the menu's own page: a menu an earlier step left open in another view has the same selector.
+	const pick = () => gesture(t, '.menu .menu-item', [{ click: true }], { nth: pong, ...(menu.target ? { target: menu.target } : {}) });
 	out.pong = pong >= 0 ? await changes(() => lineOf(file, '$beat'), pick, 3000) : await lineOf(file, '$beat');
 	await vscode.commands.executeCommand('workbench.action.closePanel');
 	await vscode.commands.executeCommand('strdltn.devices.focus');

@@ -84,6 +84,9 @@ extension host (Node, may be remote)          webview (browser)
 | `src/shared/diagnostic.ts` | The rules that find the place of an evaluation error in the code. `diagnostic.test.ts` holds the cases. |
 | `src/shared/protocol.ts` | Message types and `diffText`, used by both sides. |
 | `src/webview/main.ts` | Creates `StrudelMirror`, syncs text, handles play and stop, fills the stage dock. |
+| `src/webview/samplePrefetch.ts`, `src/shared/samplePrefetch.ts` | With `strdltn.experimental.samplePrefetch` (off by default): while the song plays, the bar that comes into a window of the next 4 bars is queried in idle time, and its samples that superdough has not decoded are loaded one at a time through superdough's own `getSampleBuffer`, so a sample's first hit is not lost to loading. A sample that failed is not tried again. Numbers in `doc/PERFORMANCE.md`, "Render-ahead and sample prefetch" |
+| `src/webview/browserProbes.ts` | What the page's browser can do (MIDI, sound cards, WebGPU), tried once at the start and written to Output |
+| `src/shared/quantize.ts` | The boundary math of the global launch quantization (`nextBoundary`, Live's values, `// @quantize` spelling). Not wired yet: design in `doc/NEW_FEATURES.md` section 20 |
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
 | `src/extension/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native binaries") |
 | `src/extension/download.ts` | `askAndDownload`: the modal warning before the download of fm1-live, then the download and its check. See "Native binaries" |

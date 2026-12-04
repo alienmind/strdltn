@@ -301,6 +301,10 @@ Set by the maintainer on 2026-12-03, in this order:
   Chromium's stream asks PipeWire for a larger buffer with `strdltn.engine.latency` `playback` (would make the
   forced quantum unneeded). A native Linux build of `strdltn-priority-helper` is not needed: `/proc`,
   `os.setPriority` and `chrt` cover it.
+- **Performance check, after its first test** (`doc/ARCHITECTURE.md` "Performance check", PC1-PC5 in
+  `doc/PENDING-TESTING.md`). Guesses to confirm: the underrun thresholds (0 ok, up to 2 a minute a warning); whether
+  Windows 11's power mode slider should be read beside the plan; whether the modal's proportional font makes the rows
+  hard to read (then a webview or a text document in place of the modal); inline audio widgets and Hydra as rows.
 - **The bundled binaries on the platforms not tried yet** ("Native binaries" in `doc/ARCHITECTURE.md`). Only
   win32-x64 has run with real ports (the maintainer's PC). Not tried: win32-arm64; macOS, whose binaries carry only the
   linker's ad-hoc signature and are not notarized (as upstream's npm prebuilds; whether VS Code loads them on a Mac

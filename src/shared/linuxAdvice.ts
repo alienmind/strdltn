@@ -7,8 +7,8 @@
 // `performance` and PipeWire's buffer at 1024 frames helped clearly; real-time on the main thread too.
 //
 // To change the behavior, add a case to linuxAdvice.test.ts first.
-import { type DistroFamily, niceFloor, type PipewireSettings, type ThreadLimits } from './linuxFacts.ts';
-import { linuxRaise, type LinuxRaise, raiseLabel } from './linuxRaise.ts';
+import type { DistroFamily, PipewireSettings, ThreadLimits } from './linuxFacts.ts';
+import { linuxRaise, type LinuxRaise } from './linuxRaise.ts';
 import { type LimitGroup, rootSections, type RootSection } from './linuxSetup.ts';
 
 /** Everything the report is made from. Missing parts were not found or not readable. */
@@ -52,8 +52,6 @@ export interface LinuxAdvice {
 	state: LinuxState;
 	/** One sentence for the notification and the Welcome tab. */
 	summary: string;
-	findings: string[];
-	helps: string[];
 	actions: LinuxAction[];
 	root: RootSection[];
 	/** Worth a notification: nothing can be raised, the power profile saves power, or PipeWire's buffer is small. */
@@ -71,7 +69,8 @@ export function playingQuantum(pipewire: LinuxFacts['pipewire']): { frames: numb
 	return pipewire?.stream ? { ...pipewire.stream, forced: false } : undefined;
 }
 
-const ms = (frames: number, rate: number) => `${Math.round((frames / rate) * 10000) / 10} ms`;
+/** A buffer of `frames` at `rate` as time for a person: `21.3 ms`. */
+export const frameMs = (frames: number, rate: number) => `${Math.round((frames / rate) * 10000) / 10} ms`;
 
 function stateOf(facts: LinuxFacts, audio: LinuxRaise): LinuxState {
 	if (facts.sandbox) return 'not possible';
@@ -80,27 +79,6 @@ function stateOf(facts: LinuxFacts, audio: LinuxRaise): LinuxState {
 	if (facts.notFound !== undefined) return 'not found';
 	if (audio.how === 'rr') return facts.raised?.audio ? 'raised' : 'ready';
 	return 'limited';
-}
-
-function machineLines(facts: LinuxFacts): string[] {
-	const quantum = playingQuantum(facts.pipewire);
-	const pipewire = facts.pipewire ? `, ${quantum ? `buffer ${quantum.frames} frames (${ms(quantum.frames, quantum.rate)})${quantum.forced ? ', forced' : ''}` : 'buffer unknown (no song plays)'}` : '';
-	return [
-		`${facts.distro.name} (${facts.distro.family}), kernel ${facts.kernel.release}${facts.kernel.realtime ? ', real-time' : ''}${facts.sandbox ? `, VS Code in a ${facts.sandbox === 'flatpak' ? 'Flatpak' : 'Snap'}` : ''}`,
-		`CPU ${facts.cpu.model}, ${facts.cpu.threads} threads; power profile ${facts.power ? `${facts.power.profile} (${facts.power.source})` : 'unknown'}`,
-		`sound ${facts.sound}${pipewire}`,
-		`user ${facts.user.name}, groups ${facts.user.groups.join(' ') || 'none'}; rtkit ${facts.rtkit ? 'yes' : 'no'}; chrt ${facts.tools.chrt ? 'yes' : 'no'}`,
-		facts.limits ? `limits of the ${facts.limitsOf}: real-time priority up to ${facts.limits.rtprio.soft}, nice down to ${Math.min(0, niceFloor(facts.limits))}` : 'limits: not readable',
-	];
-}
-
-function threadLines(facts: LinuxFacts, audio: LinuxRaise, main: LinuxRaise): string[] {
-	if (facts.sandbox) return [`threads: not raised, VS Code runs in a ${facts.sandbox === 'flatpak' ? 'Flatpak' : 'Snap'}, whose renderers strdltn cannot raise`];
-	if (!facts.enabled) return ['threads: not raised, strdltn.engine.highPriority is off'];
-	const plan = `audio thread ${raiseLabel(audio)}, main thread ${raiseLabel(main)}`;
-	const raised = facts.raised ? `; raised so far: ${facts.raised.audio} audio and ${facts.raised.main} main threads` : '';
-	if (facts.notFound !== undefined) return [`threads: ${plan}${raised}; a song played and no renderer with an audio thread was found`, facts.notFound];
-	return [`threads: ${plan}${raised || '; no song has played yet'}`];
 }
 
 /** The proposals for the power profile and PipeWire's buffer. */
@@ -122,7 +100,7 @@ function userActions(facts: LinuxFacts): LinuxAction[] {
 }
 
 /** Why a group the account has did not give VS Code its limits. */
-function groupLines(facts: LinuxFacts): string[] {
+export function groupLines(facts: LinuxFacts): string[] {
 	const realtime = facts.limitGroups.filter((g) => g.rtprio > 0);
 	const inSession = realtime.filter((g) => facts.user.groups.includes(g.group)).map((g) => g.group);
 	const nextLogin = realtime.filter((g) => facts.user.listedIn.includes(g.group) && !facts.user.groups.includes(g.group)).map((g) => g.group);
@@ -132,25 +110,10 @@ function groupLines(facts: LinuxFacts): string[] {
 	return lines;
 }
 
-function helpLines(facts: LinuxFacts, state: LinuxState, actions: readonly LinuxAction[], root: readonly RootSection[]): string[] {
-	const helps: string[] = [];
-	if (state === 'not possible') helps.push('Install VS Code from your distribution\'s package or the .deb/.rpm/.tar.gz of code.visualstudio.com to let strdltn raise the song\'s threads.');
-	if (state === 'needs setup') helps.push('Your account may not raise the song\'s threads.');
-	if (state === 'not found') helps.push('strdltn looked for the playing song\'s audio thread in VS Code\'s renderers and did not find it, so nothing was raised. Keep the song playing and run "strdltn: Diagnostics": the "engine threads" block lists the threads strdltn sees.');
-	if (state === 'limited') helps.push('Your account may lower the nice value of the song\'s threads but not give them real-time priority.');
-	if (state === 'needs setup' || state === 'limited') helps.push(...groupLines(facts));
-	if (root.length) helps.push('The commands below need root: run them yourself in a terminal (Copy commands).');
-	for (const action of actions) helps.push(`Button "${action.label}": ${action.what}`);
-	if (facts.power && facts.power.source !== 'powerprofilesctl' && /low-power|quiet|power-?save/.test(facts.power.profile)) helps.push(`The power profile is ${facts.power.profile}; a faster profile in your desktop's power settings lets the CPU run faster.`);
-	helps.push('Keep the song\'s window in sight: Chromium lowers the priority of a covered window.');
-	return helps;
-}
-
 /** The report for these facts. */
 export function linuxAdvice(facts: LinuxFacts): LinuxAdvice {
 	const tools = { chrt: facts.tools.chrt, rtkit: facts.rtkit && facts.tools.busctl };
 	const audio = linuxRaise('audio', facts.limits, tools);
-	const main = linuxRaise('main', facts.limits, tools);
 	const state = stateOf(facts, audio);
 	const actions = userActions(facts);
 	const root = state === 'needs setup' || state === 'limited' ? rootSections(facts.distro.family, facts.limitGroups, facts.user, state === 'needs setup' && !facts.rtkit) : [];
@@ -159,8 +122,6 @@ export function linuxAdvice(facts: LinuxFacts): LinuxAdvice {
 	return {
 		state,
 		summary: summaryOf(state, saver, quantum ? playingQuantum(facts.pipewire) : undefined),
-		findings: [...machineLines(facts), ...threadLines(facts, audio, main)],
-		helps: helpLines(facts, state, actions, root),
 		actions,
 		root,
 		notify: state === 'needs setup' || state === 'not found' || saver || !!quantum,
@@ -177,18 +138,7 @@ function summaryOf(state: LinuxState, saver: boolean, quantum: { frames: number;
 		'not possible': 'strdltn cannot raise a playing song\'s threads in a Flatpak or Snap VS Code.',
 		off: 'strdltn does not raise a playing song\'s threads (strdltn.engine.highPriority is off).',
 	}[state];
-	const more = [saver ? 'the power profile is power-saver' : '', quantum ? `PipeWire plays with a ${quantum.frames}-frame buffer (${ms(quantum.frames, quantum.rate)})` : ''].filter(Boolean);
+	const more = [saver ? 'the power profile is power-saver' : '', quantum ? `PipeWire plays with a ${quantum.frames}-frame buffer (${frameMs(quantum.frames, quantum.rate)})` : ''].filter(Boolean);
 	const lead = state === 'raised' || state === 'ready' || state === 'limited' ? 'It may still break up' : 'Also';
 	return more.length ? `${first} ${lead}: ${more.join(' and ')}. The details say what helps.` : first;
-}
-
-/** The "Linux performance" block of Diagnostics, and the text of "Show details". */
-export function adviceLines(advice: LinuxAdvice): string[] {
-	const lines = [`Linux performance: ${advice.state}`, ...advice.findings.map((line) => `  ${line}`)];
-	if (advice.helps.length) lines.push('  what would help:', ...advice.helps.map((line) => `  - ${line}`));
-	for (const section of advice.root) {
-		lines.push(`  ${section.title} (run in a terminal; each needs your password):`);
-		for (const step of section.steps) lines.push(`    ${step.command}`, `      # ${step.what} Undo: ${step.undo}`);
-	}
-	return lines;
 }

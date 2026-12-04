@@ -15,6 +15,7 @@ import type { ClipSlot } from './clipSlot';
 import type { DevicesView } from './devices';
 import type { AudioThread } from './audioThread';
 import type { LinuxPerformance } from './linuxPerformance';
+import type { PerformanceCheck } from './performanceCheck';
 import type { SongList } from './files';
 import type { FirmwareCache, FirmwareLibrary } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
@@ -56,7 +57,9 @@ export interface Parts {
 	sessions: SongSessions;
 	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
 	audioThread: AudioThread;
-	/** The Linux performance helper: its report, notification and Welcome row. Linux in a local window only. */
+	/** `strdltn: Performance check`: its dialog, Copy and Diagnostics block, on every OS. */
+	check: PerformanceCheck;
+	/** The Linux part of the check: its facts, action buttons, notification and Welcome row. Linux in a local window only. */
 	linux?: LinuxPerformance;
 	/** The engine page in the integrated browser, which plays the songs when `strdltn.experimental.engineHost` is `browser`. */
 	remoteEngine: RemoteEngine;

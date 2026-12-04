@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adviceLines, type LinuxFacts, linuxAdvice, playingQuantum } from './linuxAdvice.ts';
+import { groupLines, type LinuxFacts, linuxAdvice, playingQuantum } from './linuxAdvice.ts';
 
 /** The slow Linux PC of doc/ARCHITECTURE.md: CachyOS, rt kernel, realtime and audio groups, no rtkit, power-saver. */
 const SLOW_PC: LinuxFacts = {
@@ -44,7 +44,6 @@ test('the slow PC: raised to real-time, and the power profile and the buffer are
 	assert.deepEqual(power && 'run' in power ? [power.run, power.undo] : [], [['powerprofilesctl', ['set', 'performance']], ['powerprofilesctl', ['set', 'power-saver']]]);
 	assert.deepEqual(quantum && 'run' in quantum ? [quantum.run, quantum.undo] : [], [['pw-metadata', ['-n', 'settings', '0', 'clock.force-quantum', '1024']], ['pw-metadata', ['-n', 'settings', '0', 'clock.force-quantum', '0']]]);
 	assert.match(advice.summary, /real-time priority\. It may still break up: the power profile is power-saver and PipeWire plays with a 512-frame buffer \(10\.7 ms\)\. The details say what helps\.$/);
-	assert.ok(advice.findings.includes('threads: audio thread SCHED_RR 8 (chrt), main thread SCHED_RR 7 (chrt); raised so far: 1 audio and 1 main threads'));
 });
 
 test('a default Ubuntu: needs setup, the commands for Debian and rtkit, no buffer to force', () => {
@@ -55,7 +54,6 @@ test('a default Ubuntu: needs setup, the commands for Debian and rtkit, no buffe
 	assert.equal(advice.root.length, 2);
 	assert.equal(advice.root[0]?.steps[1]?.command, 'sudo gpasswd -a "$USER" audio');
 	assert.equal(advice.root[1]?.steps[0]?.command, 'sudo apt install rtkit');
-	assert.ok(advice.findings.includes('threads: audio thread not raised: RLIMIT_RTPRIO and RLIMIT_NICE are 0 and rtkit is not there, main thread not raised: RLIMIT_RTPRIO and RLIMIT_NICE are 0 and rtkit is not there; no song has played yet'));
 });
 
 test('rtkit there: limited, no rtkit commands, the real-time commands still offered', () => {
@@ -81,14 +79,13 @@ test('in the group, but VS Code started without the limits: no commands, the rea
 	const advice = linuxAdvice({ ...SLOW_PC, limits: { rtprio: { soft: 0, hard: 0 }, nice: { soft: 0, hard: 0 } } });
 	assert.equal(advice.state, 'needs setup');
 	assert.equal(advice.root.length, 1, 'only rtkit');
-	assert.ok(advice.helps.some((line) => line.startsWith('You are in realtime, which may use real-time priority, but VS Code did not get the limits')));
+	assert.ok(groupLines({ ...SLOW_PC, limits: { rtprio: { soft: 0, hard: 0 }, nice: { soft: 0, hard: 0 } } }).some((line) => line.startsWith('You are in realtime, which may use real-time priority, but VS Code did not get the limits')));
 });
 
 test('Flatpak or Snap: not possible, nothing to run as root', () => {
 	const advice = linuxAdvice({ ...plain, sandbox: 'flatpak' });
 	assert.equal(advice.state, 'not possible');
 	assert.deepEqual(advice.root, []);
-	assert.ok(advice.findings.some((line) => line.includes('VS Code in a Flatpak')));
 	assert.equal(linuxAdvice({ ...plain, sandbox: 'snap' }).state, 'not possible');
 });
 
@@ -100,20 +97,13 @@ test('no PipeWire, or a quantum forced already: no buffer proposal', () => {
 	assert.ok(!linuxAdvice({ ...SLOW_PC, latency: 'playback' }).actions.some((a) => a.id === 'latency'));
 });
 
-test('the setting off says so; the block lists findings, helps and commands', () => {
+test('the setting off says so', () => {
 	assert.equal(linuxAdvice({ ...SLOW_PC, enabled: false }).state, 'off');
-	const lines = adviceLines(linuxAdvice(plain));
-	assert.equal(lines[0], 'Linux performance: needs setup');
-	assert.ok(lines.includes('  what would help:'));
-	assert.ok(lines.includes('    sudo gpasswd -a "$USER" audio'));
-	assert.ok(lines.some((line) => line.startsWith('      # Adds you to the group audio')));
 });
 
 test('real-time allowed and no song raised yet: ready, not raised', () => {
 	const advice = linuxAdvice({ ...SLOW_PC, raised: undefined });
 	assert.equal(advice.state, 'ready');
-	assert.ok(advice.findings.includes('threads: audio thread SCHED_RR 8 (chrt), main thread SCHED_RR 7 (chrt); no song has played yet'));
-	assert.equal(adviceLines(advice)[0], 'Linux performance: ready');
 });
 
 test('a song played and no audio thread was found: not found, with the scan, and a notification', () => {
@@ -122,9 +112,6 @@ test('a song played and no audio thread was found: not found, with the scan, and
 	assert.equal(advice.state, 'not found');
 	assert.equal(advice.notify, true);
 	assert.equal(advice.summary, 'strdltn found no audio thread of the playing song to raise.');
-	assert.ok(advice.findings.includes('threads: audio thread SCHED_RR 8 (chrt), main thread SCHED_RR 7 (chrt); a song played and no renderer with an audio thread was found'));
-	assert.ok(advice.findings.includes(scan));
-	assert.ok(advice.helps[0]?.startsWith('strdltn looked for the playing song\'s audio thread'));
 	// No setup is offered: the account may raise, the thread was not found.
 	assert.deepEqual(advice.root, []);
 });

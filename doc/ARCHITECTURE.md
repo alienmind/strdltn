@@ -332,7 +332,7 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "strdltn" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders, Devices and Visuals first). The Welcome tab opens the Profiles editor (`workbench.profiles.actions.manageProfiles`) with the file's URI in the clipboard, for its Import Profile... box: VS Code has no command that imports a profile (measured on VS Code 1.10x: the profile commands are create, createFromCurrentProfile, createTemporaryProfile, delete, export, switch, manage, help, newWindowWithProfile, cleanup, resetWorkspaces; `workbench.profiles.actions.importProfile` is not one, and Import is only in the editor), and a new profile is saved only by Create in that editor; the user manual documents `code --profile "strdltn" <folder>` and a Windows file association with `code --profile "strdltn" "%1"`. A profile installs the extension from the Marketplace and cannot choose the active side bar, which VS Code keeps per workspace: so the extension activates on `workspaceContains:strdltn.code-profile` or a top-level `.strudel`, and the first time a music folder opens it puts the strdltn side bar in front (`src/extension/firstOpen.ts`, once per workspace). Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
 
-**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on each start of the extension (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, on Linux an **Optional setup** strip under the header with the "Linux performance" row ("Audio thread of the engine"), an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself on every start until that box is ticked, once per start (`WelcomeScreen.started`): the extension activates only in a music folder, so a window for other code does not get it. A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
+**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on each start of the extension (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, on Linux an **Optional setup** strip under the header with the "Linux performance" row ("Audio thread of the engine"; its Details... opens the performance check), an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself on every start until that box is ticked, once per start (`WelcomeScreen.started`): the extension activates only in a music folder, so a window for other code does not get it. A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
 **Sound hot-swap (`UX-4`, built 2026-11-30).** As the hot-swap of Ableton Live: `strdltn.hotSwap` (Ctrl+Alt+H in either
 editor, or the Hot-swap button beside the search) locks the Browser to the sound under the cursor, and Up and Down put the
@@ -3908,10 +3908,10 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
   clock.force-quantum 1024` (undo: the value before, 0) when PipeWire plays VS Code's stream below 1024 frames, and
   `strdltn.engine.latency` `playback` as the change that stays inside strdltn. A change not undone is kept in global
   state and named in Diagnostics, and the next window asks once to undo or keep it.
-- Where it shows: a "Linux performance" block after the engine threads in Diagnostics; one notification per window
-  after the first song's threads were looked at, when nothing could be raised, the profile is power-saver or the
-  buffer is below 1024 ("Show details", "Don't ask again"); the command `strdltn: Linux performance...` (a modal
-  with the details and a button per action); and on the Welcome tab a "Linux performance" row.
+- Where it shows: as rows of the performance check (below), whose dialog carries the action buttons; one
+  notification per window after the first song's threads were looked at, when nothing could be raised, the profile is
+  power-saver or the buffer is below 1024 ("Show details" opens the check, "Copy" copies it, "Don't ask again"); and
+  on the Welcome tab a "Linux performance" row.
 - Measured by the maintainer on 2026-12-04, by ear, on a slow Linux PC (CachyOS, `cachyos-rt-bore` kernel, i7-8550U at
   15 W, PipeWire 1.6 with its PulseAudio layer, Code OSS 1.138 on the system's Electron 42, the user in `realtime` and
   `audio` with rtprio 98 and nice -11, no rtkit): the power profile `performance` helped clearly (in power-saver the
@@ -3920,8 +3920,54 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
   helped clearly, the best so far; `pw-top` showed Chrome's stream with no errors, so the breaks are inside the
   renderer. Chrome had set a covered tab's renderer to nice 5.
 
+#### Performance check
+
+`strdltn: Performance check` (`strdltn.performanceCheck`; `strdltn.linuxPerformance` stays as an alias, hidden from the
+palette) is one list of rows for every OS, built by a pure function (`checkRows` in `src/shared/performanceCheck.ts`,
+the thread and limit rows in `src/shared/performanceThreads.ts`, tested with the slow Linux PC, its "not found" case
+and Windows with and without the helper) from facts the host gathers (`src/extension/performanceCheck.ts`). One
+formatter (`checkLines`) makes the modal's text, the text of its Copy button and the "performance check" block of
+Diagnostics, so the three never disagree.
+
+- Rows, in this order: strdltn build, editor, Electron and Chromium, OS, kernel (`[ok]` for a real-time Linux kernel,
+  else info), CPU, power profile, audio thread, main thread, on Linux `RLIMIT_RTPRIO`, `RLIMIT_NICE`, groups and
+  rtkit (one `[--]` "Limits" row elsewhere), sound server and its buffer, engine output buffer, engine host,
+  underruns, views drawing.
+- Marks: `[ok]`, `[ko]` (failed), `[wr]` (warning), `[in]` (information), `[--]` (does not apply). Two letters in
+  brackets, chosen by the maintainer: the columns line up in a monospace paste, and nothing depends on a check or a
+  cross glyph in the system font of VS Code's modal. The modal's text is not monospace, so there the values do not
+  line up exactly.
+- Every `[ko]`, and every `[wr]` the user can act on, has a hint and an explanation under it: why, "fix now" and "fix
+  for good", with the command for this machine. Linux: `sudo chrt -r -p 8 <tid>` (audio) or `7 <pid>` (main) with the
+  thread strdltn tried; when no audio thread was found, a `sudo sh -c '...'` one-liner (POSIX sh, any login shell) that
+  raises every audio thread of the renderers whose `/proc/<pid>/exe` is this VS Code's `process.execPath` (VS Code's
+  own build is `/usr/share/code/code`, not `electron`; `*electron*` when the path has odd characters); for good, the
+  per-family commands of `src/shared/linuxSetup.ts`, each with its undo as a `#` comment. Power: `powerprofilesctl set
+  performance` or Windows' `powercfg /setactive SCHEME_BALANCED`, with the undo. PipeWire below 1024 frames:
+  `pw-metadata -n settings 0 clock.force-quantum 1024`. Windows thread failures point to the setting or the engine page;
+  no `sudo` there. strdltn never runs a root command.
+- Thread rows come from `AudioThread.status()`: the setting, a remote window, the engine page (info: it has the
+  priority by itself), whether a way to raise exists (the Windows helper, Linux outside a Flatpak or Snap), and the
+  last raise of each kind (level, pid, tid, error). Before a song played the row is `[--]`, on Linux with the plan
+  ("would be SCHED_RR 8 (chrt)"), or `[ko]` when the account cannot raise at all.
+- Windows' power plan: `powercfg /getactivescheme` (some tens of ms), told by the GUID of the shipped plans so the
+  language of Windows does not matter (`src/shared/windowsPower.ts`). Windows 11's power mode slider is not in that
+  output and is not read (guess: it matters as much as the plan; no cheap API found).
+- Underruns: the song's page adds `output underruns N in S s of sound` to its Diagnostics lines, from
+  `AudioContext.playbackStats.underrunEvents` and `currentTime`; both count from when the context was made, not from
+  Play, and `currentTime` stops while the context is suspended, so N per S is a rate of the sound played. Thresholds,
+  a guess to tune by ear: 0 is `[ok]`, up to 2 a minute (over at least one minute) `[wr]`, more `[ko]`. Skipped in
+  the engine page (`strdltn: Measure audio` covers it) and outside Chromium.
+- Views drawing lists the Faders, the Rack, the Arrangement and a stage in sight (the list of `strdltn: Measure
+  audio`). Inline audio widgets and Hydra are left out: no part of the host knows them without asking each page.
+- The Copy text: `strdltn performance check`, the build, an ISO time, the rows with their hints and explanations, then
+  the "engine threads" block of Diagnostics (with the scan of `/proc` when no audio thread was found) and the
+  desktop-wide changes not undone. The notification after the first play on Linux has "Copy" too.
+
 The integration test plays with the helper of `dist/native/`, as a user does, so on Windows every test plays with the
-threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,
+threads raised. The `idle` step (smoke suite) reads the check without its dialog (`{ show: false }`) and checks, on
+Windows, the audio and main threads `[ok]` after Play and the power plan row; everywhere, the playing song's output
+latency. The audio step of the test takes `STRDLTN_AUDIO_SONG`,
 `STRDLTN_AUDIO_BARS`, `STRDLTN_AUDIO_FADERS=0` and `STRDLTN_AUDIO_SETTINGS` (JSON of `strdltn.*` settings) from the
 environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 

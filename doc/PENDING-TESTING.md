@@ -399,6 +399,16 @@ while playing; these are by ear and by eye. Expected: the editor's inline `._sco
 | EP29 | Play `demo.strudel` to the FINAL DROP, then play another song, then `demo.strudel` again | The Devices view lists OBERVAVE for demo only while demo plays, and at once after demo takes the page back |
 | EP30 | While a song plays in the page, run `strdltn: Performance check` | Audio thread `[ok]` Realtime AudioWorklet thread with its priority, in the engine page; Main thread `[in]` Normal; Engine output buffer and Underruns with numbers from the page |
 
+### Sample prefetch
+
+Target: **desktop VS Code, F5**, user setting `strdltn.experimental.samplePrefetch` on. A tryout: the numbers are in
+`doc/PERFORMANCE.md` ("Render-ahead and sample prefetch"). The first bars after Play can still miss a sample: the
+first look comes with the first bar.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SP1 | Open a song whose sounds were not played in this tab yet (a fresh tab), play it on the slow PC and listen to the bars where new sounds come in | The first hit of each new sound is there. Output > strdltn has fewer or no `still loading` and `took too long` lines than with the setting off, and on Stop one line `sample prefetch: N fetched, ...` |
+
 ### Standalone app
 
 Target: **the standalone app**, `pnpm install` then `pnpm standalone` in the repo (first run downloads Electron and the

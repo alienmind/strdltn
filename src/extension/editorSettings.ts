@@ -18,6 +18,7 @@ export function editorSettings(silent = false): EditorSettings {
 		frameRate: frameRateOf(vscode.workspace.getConfiguration('strdltn.visuals').get('frameRate', 60)),
 		visualsInEditor: vscode.workspace.getConfiguration('strdltn.visuals').get<boolean>('inEditor', true),
 		latency: latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)),
+		samplePrefetch: vscode.workspace.getConfiguration('strdltn.experimental').get<boolean>('samplePrefetch', false),
 		...(silent ? { silent: true } : {}),
 	};
 }

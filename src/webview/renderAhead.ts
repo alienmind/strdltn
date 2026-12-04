@@ -14,7 +14,7 @@
 // context. A sample not loaded yet would await a fetch; the segment's samples are loaded before, with the page's own.
 import * as strudelWebaudio from '@strudel/webaudio';
 import { nextBoundary, type Quantize, quantizeStep, readQuantize } from '../shared/quantize';
-import { handoverCycle, renderAheadVerdict, segmentDue, wholeSongLive } from '../shared/renderAhead';
+import { handoverCycle, keepsUp, onFrame, RETRY_MS, renderAheadVerdict, renderStrain, segmentDue, wholeSongLive } from '../shared/renderAhead';
 import { type Block, OfflineStream } from './offlineStream';
 import { SamplePrefetch } from './samplePrefetch';
 
@@ -81,6 +81,10 @@ export class RenderAhead {
 	private restoreDeref: (() => void) | undefined;
 	/** An offline context is being opened: the pump does not open a second one meanwhile. */
 	private starting = false;
+	/** `Date.now()` before which no run starts: the renderer did not keep up. */
+	private notBefore = 0;
+	/** The late blocks the governor was told of. */
+	private lateSeen = 0;
 	/** For the report: blocks that came after their time, segments rendered, and the switches. */
 	readonly stats = { late: 0, blocks: 0, segments: 0, switches: 0, failed: 0, renderMs: [] as number[], errors: [] as string[], lines: [] as string[] };
 
@@ -118,6 +122,16 @@ export class RenderAhead {
 			if (run && begin >= run.from && begin < run.stop) return undefined;
 			return play(hap, deadline, duration, cps, t);
 		};
+	}
+
+	/** For the sound governor: how short of time the renderer was since the last call (`renderStrain`). */
+	strain(): number {
+		const late = this.stats.late - this.lateSeen;
+		this.lateSeen = this.stats.late;
+		const run = this.run;
+		if (!run || run.until >= run.stop || !this.quantize) return late;
+		const ahead = this.timeOf(run, run.until) - this.deps.live().currentTime;
+		return renderStrain(late, ahead, quantizeStep(this.quantize) / run.cps);
 	}
 
 	/** An evaluation: the prefetch looks at the new code at once. */
@@ -165,6 +179,11 @@ export class RenderAhead {
 		const verdict = renderAheadVerdict({ enabled: true, quantize: this.quantize ?? 'none', songLive: wholeSongLive(this.deps.code()), recording: this.deps.recording(), lastControlMs: undefined, nowMs: Date.now() });
 		if (verdict.mode === 'live') return verdict.reason;
 		if (scheduler.cps !== run.cps) return 'the tempo changed';
+		const segmentMs = (quantizeStep(this.quantize ?? '1bar') / run.cps) * 1000;
+		if (!keepsUp(run.stream.renderMs, segmentMs)) {
+			this.notBefore = Date.now() + RETRY_MS;
+			return `the renderer does not keep up (${run.stream.renderMs.slice(-2).map(Math.round).join(', ')} ms for ${Math.round(segmentMs)} ms segments), again in ${RETRY_MS / 1000} s`;
+		}
 		// A seek or a scene launch moves the Cyclist's timeline under the rendered audio.
 		if (Math.abs(this.timeOf(run, run.from) - this.liveTimeOf(scheduler, run.from)) > 0.002) return 'the song moved in time';
 		if (this.timeOf(run, run.until) - run.zero > run.stream.length - TAIL - 2 * (quantizeStep(this.quantize ?? '1bar') / run.cps)) return 'the offline context is full';
@@ -173,7 +192,7 @@ export class RenderAhead {
 
 	private async maybeStart(scheduler: Scheduler, quantize: Quantize): Promise<void> {
 		const verdict = renderAheadVerdict({ enabled: true, quantize, songLive: wholeSongLive(this.deps.code()), recording: this.deps.recording(), lastControlMs: undefined, nowMs: Date.now() });
-		if (verdict.mode === 'live' || this.starting) return;
+		if (verdict.mode === 'live' || this.starting || Date.now() < this.notBefore) return;
 		this.starting = true;
 		try {
 			const live = this.deps.live();
@@ -182,7 +201,7 @@ export class RenderAhead {
 			// The first boundary at least a segment ahead of what the Cyclist queried: the first segment is rendered by then.
 			const from = nextBoundary(scheduler.now(), scheduler.lastEnd + quantizeStep(quantize) / 2, quantize);
 			const run: Run = { stream, from, zero: 0, cps, until: from, stop: Infinity, busy: true, sources: new Set() };
-			run.zero = this.liveTimeOf(scheduler, from) - PREROLL;
+			run.zero = onFrame(this.liveTimeOf(scheduler, from) - PREROLL, live.sampleRate);
 			this.installDeref();
 			this.run = run;
 			try {

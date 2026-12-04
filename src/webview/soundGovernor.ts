@@ -14,6 +14,12 @@ export interface SoundGovernorDeps {
 	apply(budget: StageBudget): void;
 	/** A line for the Output channel: the visuals stepped down, or came back. */
 	note(line: string): void;
+	/**
+	 * Trouble of the sound that is not an underrun, since the last call: render-ahead falling behind
+	 * (src/webview/renderAhead.ts). Its audio thread has little to do and never underruns, so without it the visuals
+	 * would keep the cores the renderer needs (measured: the renderer ran 1.26 times slower than the song).
+	 */
+	strain?(): number;
 }
 
 export class SoundGovernor {
@@ -54,7 +60,7 @@ export class SoundGovernor {
 	}
 
 	private look(): void {
-		const events = this.underruns?.().events ?? 0;
+		const events = (this.underruns?.().events ?? 0) + (this.deps.strain?.() ?? 0);
 		const next = nextStageBudget(this.budget, events, performance.now());
 		const before = this.budget;
 		this.budget = next;

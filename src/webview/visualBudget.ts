@@ -10,13 +10,15 @@ export interface VisualBudgetDeps {
 	visuals: { setFrameRate(fps: number): void; setWanted(wanted: boolean): void };
 	meters: { slow(factor: number): void };
 	note(line: string): void;
+	/** See SoundGovernorDeps.strain. */
+	strain?(): number;
 }
 
 export class VisualBudget {
 	private readonly governor: SoundGovernor;
 
 	constructor(private readonly deps: VisualBudgetDeps) {
-		this.governor = new SoundGovernor({ context: deps.context, apply: (budget) => this.apply(budget), note: deps.note }, undefined);
+		this.governor = new SoundGovernor({ context: deps.context, apply: (budget) => this.apply(budget), note: deps.note, strain: deps.strain }, undefined);
 	}
 
 	/** `strdltn.visuals.frameRate`: the most the visuals draw, also when the sound has room. */

@@ -16,6 +16,7 @@ import { LatencyStats, latencyLine, LOG_EVERY } from '../shared/midiLatency';
 import { drumRowFor } from '../shared/midiRecord';
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import { routeMidi } from './vibe';
+import { sound } from './editorSettings';
 
 let post: (message: FromWebview) => void = () => undefined;
 let log: (level: 'info' | 'warn' | 'error', message: string) => void = () => undefined;
@@ -97,9 +98,11 @@ function portList(): Promise<MidiPorts> {
 /**
  * Host time of an AudioContext time, as heard: `getOutputTimestamp` says which context
  * time the speakers play at which performance time, so MIDI lines up with the sound and
- * not with the moment superdough schedules it.
+ * not with the moment superdough schedules it. A silent page (the song sounds in the engine page) has no running
+ * context: its scheduler's clock is the page's own, in seconds of `performance.now()`.
  */
 function hostTime(audioTime: number): number {
+	if (!sound.here) return performance.timeOrigin + audioTime * 1000 + clock.offset;
 	const ac = getAudioContext();
 	const stamp = ac.getOutputTimestamp?.();
 	const perf =

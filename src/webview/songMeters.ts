@@ -57,6 +57,12 @@ export class SongMeters {
 		this.spectra.set(here ? this.spectrumWanted : []);
 	}
 
+	/** The meters and spectra are read `factor` times less often while the sound is short of time; 1 is the normal pace. */
+	slow(factor: number): void {
+		this.levels.slow(factor);
+		this.spectra.slow(factor);
+	}
+
 	/** The song started or stopped: the frames start or end. */
 	update(): void {
 		this.levels.update();

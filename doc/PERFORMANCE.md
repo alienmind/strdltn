@@ -28,6 +28,7 @@ the cause ("Audio thread in a webview").
 | "Visuals in editor" switch (`strdltn.visuals.inEditor`) | Off: about 112% CPU against 170% on 2 cores with the engine page |
 | Linux performance helper: raises both threads within the user's limits, proposes the power profile and a larger PipeWire buffer | Unit-tested only. On a slow Linux PC by ear: power profile, both threads raised and a 1024 buffer each helped |
 | Output buffer setting (`strdltn.engine.latency`, default `interactive`) | On Windows no hint helped a starved audio thread; for Linux, not measured yet |
+| The visuals and meters that follow the sound step down on output underruns in the song's webview too, the Faders with them; the Faders' LEDs without transitions; cables can be hidden | 2 E-cores, helper off, Faders shown: 4282-4684 underruns -> 817-1820, CPU 164-181 -> 132-148 ("Faders and the visuals that follow the sound") |
 | Experimental engine page in VS Code's integrated browser (`strdltn.experimental.engineHost`) | Real-time audio thread with no helper. 2 cores: 0 underruns, 18 dropped slots with meters, 1-7 without |
 
 **Tried and discarded**, with the reason:
@@ -48,7 +49,7 @@ the cause ("Audio thread in a webview").
 that, as on the slow Linux PC, the limit is CPU time: strudel.cc breaks there too. Memory is about 2-2.3 GB for VS
 Code with a song and every view, most of it VS Code's.
 
-**Next:** cheaper meters on the audio thread (engine page stage 4), the engine page as the default in 0.8.0, the
+**Next:** the governor watching dropped slots too (for the engine page), the engine page as the default in 0.8.0, the
 engine replacement with every voice in one worklet (0.9.0), and the two requests to upstream (scheduler options, a
 sample cache that can be freed).
 
@@ -386,6 +387,113 @@ The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" butto
 (see "Ideas of the maintainer"); the shared engine (S5) left the round (now planned for 0.9.0, `doc/TODO.md`). From `w0` to `w5`: the song tab
 187 -> 105, everything shown 251 -> 159, typing while playing 269 -> 165, stopped 68 -> 3, the vanilla demo 196 ->
 101 (strudel.cc: 128), and no dropped slot with 8 busy cores (w0: 19-113 a window).
+
+### Faders and the visuals that follow the sound
+
+The maintainer's slow Linux PC (beta6, 2026-12-04, the thread raise not working there): with the Faders shown, 0 late
+notes and 0 dropped slots but 30-48 output underruns a bar from bar 20 on and a long task of 56-114 ms in nearly every
+bar; with the panel on Output it played clean, and the Strudel editor (the webview, 9 inline `._scope()`, 3
+`._pianoroll()`, Hydra) was as bad as the Faders. Measured here the same day to find which part costs: VS Code 1.149.0
+from `.vscode-test/`, pinned to `C0` (2 E-cores), muted at the Windows mixer, settled 90 s, 64 bars of
+`demo-vanilla.strudel` in the Strudel editor, the webview engine, the priority helper OFF (the condition of the slow
+PC), the gauge of "Engine page in the integrated browser" (`STRDLTN_AUDIO_*`). CPU is percent of one core (200 is both
+cores full) over the playing part, by a sampler every 3 s that is not pinned; MB is private bytes of every process.
+The switches were test-only (`STRDLTN_FADERS_GAUGE`, a `data-gauge` on the pages' body) and were taken out again; the
+song variants are copies of the song with the calls removed.
+
+What the Faders show while a song plays, from the code:
+
+| Stage | Where | Rate | Cost, measured |
+|---|---|---|---|
+| Tap: each note's last node also feeds its part's meter (a `Proxy` of the orbit per note, one `connect`) | engine main thread | per note | with the read and the send below: no difference (`notap` against `nodraw`) |
+| Meter per part and the master: gain (2 channels) -> splitter -> 2 `AnalyserNode` of 2048 | audio thread | every 128 samples | the same |
+| `peaks()`: `getFloatTimeDomainData` of 2048 on each analyser and the largest absolute sample | engine main thread | 20 a second (webview), 10 (page) | the same |
+| `scopes` message (one entry per part: level and peak) | engine -> workbench -> extension host -> workbench -> Faders | 20 a second | the same (`nosend`) |
+| Meters: one canvas per strip, two bars with segment lines, redrawn when the picture changes; peak numbers | Faders page, GPU | up to 20 a second | about half of the Faders' cost |
+| Pump scopes: one canvas per strip (48 points, gradient fill), redrawn on every level | Faders page, GPU | 20 a second | about half of the Faders' cost |
+| Activity LEDs: class and opacity per strip per frame, with a CSS transition of 60-80 ms | Faders page | 20 a second, the transitions at the display's rate | inside the meters' share (not measured alone) |
+| Duck cable pulse: a class with a `drop-shadow` filter and a transition, per kick | Faders page, GPU | per kick | small (`nocables`) |
+
+| Run (helper off, `C0`) | Underruns | Dropped slots | Skipped | Long tasks (max ms) | CPU total | Engine | Faders | GPU | Workbench | MB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Faders shown | 4684, 4282 | 329, 175 | 56, 30 | 407 (608), 474 (514) | 164, 181 | 80, 80 | 16, 17 | 47, 63 | 9, 8 | 2164, 2104 |
+| Faders hidden | 351, 220 | 5, 17 | 3, 10 | 64 (196), 76 (293) | 164, 167 | 104, 105 | - | 36, 36 | 11, 11 | 2053, 2029 |
+| (a) the page draws nothing, frames still sent | 364, 450 | 2, 19 | 2, 2 | 67 (151), 122 (261) | 165, 165 | 101, 99 | 1, 1 | 38, 37 | 12, 12 | 2099, 2056 |
+| (b) no pump scopes | 1080, 2427 | 21, 71 | 6, 0 | 248 (217), 300 (438) | 181, 179 | 88, 89 | 18, 17 | 52, 50 | 10, 9 | 2163, 2130 |
+| (c) no cable pulse | 3510, 1321 | 34, 25 | 4, 5 | 291 (249), 221 (252) | 180, 178 | 84, 91 | 15, 15 | 59, 47 | 10, 10 | 2121, 2099 |
+| (d) no tap, no frames | 254, 237 | 5, 2 | 3, 0 | 51 (178), 41 (145) | 159, 160 | 101, 101 | 0, 1 | 40, 40 | 7, 7 | 2130, 2030 |
+| (e) tap and read, frames not sent | 348, 196 | 3, 2 | 0, 2 | 77 (220), 39 (172) | 164, 164 | 98, 107 | 1, 1 | 48, 39 | 7, 7 | 2084, 2053 |
+| Faders shown, helper on | step timed out, 0 | -, 1 | -, 5 | -, 130 (189) | 184, 186 | 99, 90 | 12, 13 | 54, 63 | 9, 9 | 2225, 2180 |
+
+The Strudel editor's own visuals, the same way with the Faders hidden (song variants):
+
+| Song (Faders hidden, helper off) | Underruns | Dropped | Skipped | Long tasks (max ms) | CPU total | Engine | GPU | MB |
+|---|---|---|---|---|---|---|---|---|
+| Every visual (the row "Faders hidden" above) | 351, 220 | 5, 17 | 3, 10 | 64 (196), 76 (293) | 164, 167 | 104, 105 | 36, 36 | 2053, 2029 |
+| No `._scope()` (9 inline scopes) | 301, 316 | 8, 6 | 0, 0 | 60 (191), 80 (166) | 165, 163 | 104, 104 | 35, 32 | 2023, 2024 |
+| `._scope()` -> `.analyze()`: the analysers stay, nothing draws them | 354, 440 | 5, 0 | 3, 6 | 58 (229), 49 (185) | 164, 167 | 103, 106 | 32, 33 | 1986, 2041 |
+| No `._pianoroll()` (3) | 317, 138 | 9, 2 | 3, 0 | 63 (267), 32 (214) | 167, 161 | 102, 108 | 34, 35 | 2027, 1972 |
+| No Hydra | 1311, 1772 | 1, 1 | 1, 4 | 41 (155), 49 (131) | 159, 160 | 98, 100 | 36, 35 | 1959, 1908 |
+| No `all(x=>x.fft(4).scope(...))` | 1963, 1243 | 8, 5 | 9, 7 | 115 (169), 98 (236) | 176, 175 | 90, 93 | 64, 66 | 2019, 2035 |
+| No visual at all | 311, 317 | 0, 0 | 2, 0 | 3 (131), 3 (75) | 110, 109 | 66, 65 | 17, 17 | 1873, 1863 |
+
+What it says:
+
+- The Faders' cost is their drawing, all of it in the Faders page and the GPU process: with the page drawing nothing
+  (a) the song plays as with the Faders hidden (364-450 underruns against 220-351), and with the drawing 4282-4684.
+  The taps, the analyser reads and the 20 messages a second through four processes cost nothing that shows: (d) and
+  (e) are inside the spread of "hidden". So a meter on the audio thread (an AudioWorklet per part instead of the
+  analysers, the idea of engine page stage 4) would not have helped here; not built (drawer, "Meters on the audio
+  thread").
+- The pump scopes are about half of it, the meters, LEDs and peak numbers most of the rest, the cable pulse little. The
+  single runs spread widely (1080-2427, 1321-3510), so the split is a guess within that.
+- The cores are full either way (164-181 of 200). What decides is who gets them: with the Faders drawing, the engine
+  page got 80 points of a core, hidden 104. The audio thread at a normal priority loses its turn to the drawing of
+  another process. With the helper the audio thread wins: 0 underruns with the Faders shown, at the same CPU.
+- On this PC the Strudel editor's visuals cost CPU (55 points: 165 against 110 with none) but not underruns (311-317
+  with none, 220-351 with all). The inline scopes' analysers cost nothing measurable either (`.analyze()` against no
+  scope). Taking out Hydra alone or the full-page scope alone made it worse (1243-1963), twice each; why is not known
+  (with no full-page scope the GPU process rose from 36 to 64). The slow Linux PC, where the editor's visuals hurt as
+  much as the Faders, draws through another GPU stack; not measured there.
+- The long tasks of the maintainer's report come with the Faders: 407-474 a run with them, 64-76 hidden, 3 with no
+  visual at all.
+
+So the fix gives way to the sound instead of guessing a frame rate per view: `SoundGovernor`
+(`doc/ARCHITECTURE.md`, "Drawing"), which the engine page already had for its stage, now also runs in the song's
+webview and slows the meters and spectra with the pictures, and the Faders draw only when a frame comes. The LEDs lost
+their transition (they changed 20 times a second, each change animated at the display's rate). The cables can be
+hidden (`strdltn.faders.cables`); what they cost alone was not separable here: without their pulse, 1321-3510
+underruns against 4282-4684, inside the spread of the other variants.
+
+After the fix, the same way (build `23fd6d3`, before the cables toggle, with the gauge switches put back and `nogov` to keep the governor off):
+
+| Run (`C0`) | Underruns | Dropped slots | Skipped | Long tasks (max ms) | CPU total | Engine | Faders | GPU | Workbench | MB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Faders shown, helper off | 817, 1820 | 6, 59 | 1, 24 | 104 (287), 243 (484) | 132, 148 | 74, 77 | 7, 7 | 31, 45 | 8, 8 | 2034, 2124 |
+| The same without the governor (only the LEDs changed) | 1517, 1990 | 33, 29 | 2, 4 | 210 (269), 252 (424) | 177, 176 | 92, 93 | 13, 12 | 46, 46 | 11, 10 | 2096, 2179 |
+| ... and the pump scopes without round corners and shadow | 1371 | 32 | 5 | 190 (438) | 176 | 91 | 12 | 48 | 11 | 2172 |
+| ... and no gain value over the scopes | 6880 | 184 | 13 | 325 (766) | 179 | 84 | 14 | 57 | 9 | 2150 |
+| Faders hidden, helper off | 302 | 11 | 1 | 72 (304) | 113 | 73 | - | 20 | 7 | 1971 |
+| Faders shown, helper on | 0, 3 | 10, 0 | 3, 1 | 83 (331), 47 (139) | 187, 172 | 95, 91 | 9, 5 | 63, 50 | 10, 11 | 2207, 2106 |
+| Engine page (`strdltn.experimental.engineHost` browser), Faders shown | 0, 0 | 45, 34 | 1, 1 | 397 (292), 287 (339) | 181, 175 | 71, 71 | - | 49, 40 | 4, 4 | 2540, 2419 |
+
+What it says:
+
+- With the Faders shown and no raise, the underruns went from 4282-4684 to 817-1820 and the CPU from 164-181 to
+  132-148; the long tasks from 407-474 to 104-243. Not yet "as hidden" (220-351): with the governor at its lowest the
+  Faders page still took 7 points of a core where the page drawing nothing took 1, and the underruns came in every bar
+  instead of in bursts. Why is not known; a guess is that the governor does not stay at its lowest step. Hidden, the
+  governor took the editor's visuals down to the CPU of a song without visuals (113 against 110) with the same
+  underruns as before (302).
+- The LEDs alone (no governor) gave 1517-1990, but one run of the same build with one more switch gave 6880: the runs
+  without the governor spread too widely to credit the LEDs with a number.
+- With the helper nothing changes (0-3 underruns, 0-10 dropped slots, as 0-1 before). The engine page, where the
+  output does not underrun, is untouched by the governor: 34-45 dropped slots at 10 meter frames a second, against
+  18 and 18 in stage 3; the governor watches underruns only, and the page's trouble is dropped
+  slots (`doc/NEW_FEATURES.md` section 11).
+- The view looks the same until the output underruns; then the Faders' meters and pump scopes and the editor's visuals
+  move in visibly slower steps, down to 5 pictures a second and a meter frame every 600 ms, and one line in Output says
+  so.
 
 ## Measuring what is heard
 

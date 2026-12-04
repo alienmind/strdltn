@@ -94,7 +94,8 @@ const SMOKE = ['editor', 'controls', 'mixerButtons', 'controlsEdits', 'arrangeme
 
 /** The longest a step may take; the full run plays every example in one step, so it gets more. */
 const STEP_LIMIT_MS = 4 * 60_000;
-const LONG_STEPS: Record<string, number> = { files: 20 * 60_000, corpus: 6 * 60 * 60_000 };
+// audio: a gauge run (STRDLTN_AUDIO_WAIT, 64 bars) waits and plays for close to 4 minutes by itself.
+const LONG_STEPS: Record<string, number> = { files: 20 * 60_000, corpus: 6 * 60 * 60_000, audio: 8 * 60_000 };
 
 function withinLimit(work: Promise<void>, name: string): Promise<void> {
 	const ms = LONG_STEPS[name] ?? STEP_LIMIT_MS;

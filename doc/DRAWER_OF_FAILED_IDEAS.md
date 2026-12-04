@@ -493,3 +493,16 @@ its CPU time while the page spun a Worker (PowerShell's process list on Windows)
 took the underruns of the demo from 603 to 382 only, it found the page late (about bar 38), and its search started
 PowerShell while the song played. The audio thread and the main thread raised by name do what it was for (603 to 0),
 and the setting now switches that on (`doc/ARCHITECTURE.md` "Audio thread of the engine").
+
+## Meters on the audio thread
+
+Designed for engine page stage 4 and asked again on 2026-12-04, not built: the peaks and a decimated scope of each part
+taken by a small AudioWorklet on the audio thread, sent to the main thread as numbers at a low rate, one source for the
+Faders, the Rack, the inline `._scope()` widgets and the stage, instead of `AnalyserNode` reads on the main thread.
+Measured the same day on 2 E-cores with the helper off (`doc/PERFORMANCE.md` "Faders and the visuals that follow the
+sound"): the taps, the analyser reads and the 20 messages a second together cost nothing that shows (237-450 underruns
+with them, without them and with the Faders hidden alike), and the nine inline scopes' analysers kept but not drawn
+cost nothing either. The cost was the drawing (4282-4684 underruns with the Faders drawing). A worklet would also add
+JavaScript to the audio thread itself, the one thread that has to keep time. What was built instead is the governor
+that slows the drawing when the output underruns (`doc/ARCHITECTURE.md` "Drawing"). For the engine page, where reading
+the meters 20 times a second did cost dropped slots (stage 3), the frames went to 10 a second.

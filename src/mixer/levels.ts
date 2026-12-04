@@ -14,6 +14,17 @@ export function chainOfLabel(model: MixerModel | undefined, label: string): numb
 	return model.chains.findIndex((chain) => chain.label === label);
 }
 
+/**
+ * A strip's activity LED at a level, written only when its look changed: a style write on every frame of every strip
+ * restyles the page 20 times a second. The brightness is kept to tenths, which the eye does not tell apart on a 6 px dot.
+ */
+function lightLed(led: HTMLElement, level: number): void {
+	const active = level > 0.05;
+	const opacity = active ? String(Math.round(Math.min(1, 0.35 + level * 0.85) * 10) / 10) : '';
+	if (led.classList.contains('lit') !== active) led.classList.toggle('lit', active);
+	if (led.style.opacity !== opacity) led.style.opacity = opacity;
+}
+
 export interface LevelParts {
 	strips: HTMLElement;
 	meters: Meters;
@@ -38,12 +49,8 @@ export class StripLevels {
 			const chain = chainOfLabel(model, frame.chain);
 			if (chain < 0) continue;
 			const led = strips.querySelector<HTMLElement>(`.activity-led[data-chain="${chain}"]`);
-			if (led) {
-				const active = frame.level > 0.05;
-				led.classList.toggle('lit', active);
-				led.style.opacity = active ? String(Math.min(1, 0.35 + frame.level * 0.85)) : '';
-			}
-			if (frame.level > 0.2 && model.chains[chain]?.ducks?.length) cables.pulseFrom(chain);
+			if (led) lightLed(led, frame.level);
+			if (cables.shown && frame.level > 0.2 && model.chains[chain]?.ducks?.length) cables.pulseFrom(chain);
 			pumpScopes.push(frame.chain, frame.level);
 		}
 		// No frames for a while (stopped): the lines go flat.

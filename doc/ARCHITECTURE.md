@@ -3888,10 +3888,24 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
   title (`SetProcessTitleFromCommandLine`, `setproctitle("-%s")`), the executable and the arguments joined by spaces,
   without NUL between them. `ps` prints it like any other command line. The first version split the cmdline at NUL
   only, so argv[0] of every renderer was the whole title and `--type=renderer` was never an argument: beta6 found no
-  renderer on that PC ("0 of 1 playing songs have a raised audio thread after 6 looks"). This is the cause as far as it
-  can be told without the machine (from Chromium's source and the fact that the exe link and uid matched); the scan
-  line below shows it on the next run. Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
+  renderer on that PC ("0 of 1 playing songs have a raised audio thread after 6 looks"). That cause comes from
+  Chromium's source, not from the machine: the build with this fix never got that far, as its walk read no process
+  ("Walk" below). Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
   and `Realtime AudioW` (top-level page); the main thread keeps the process's name.
+- Walk (`walkProc`, `src/shared/procWalk.ts`, over `procReader` of `src/extension/linuxSystem.ts`): plain Node `fs` on
+  `/proc`, each file read with a loop until a read gives 0 bytes, as `stat` reports size 0 for every `/proc` file. The
+  names of `/proc` are kept when they are all digits. A read that fails with ENOENT or ESRCH is a process that ended
+  during the walk and is only counted; any other failure is counted with the text of the first one. The pid filter of
+  0.7.0-beta6 was `/^d+$/` (a lost backslash), which no pid matches: the walk read nothing and the Output said
+  "scanned 0 processes of this user" on the maintainer's PC, with the main process not found. Every step of the walk
+  now has a unit test over a `/proc` fixture of that PC (tab-separated `status`, one-string renderer cmdlines, an
+  unreadable `exe`, kernel threads, a vanished process). The fix is expected to find the renderers there, not tested on
+  Linux yet (LX10). When no audio thread is found the scan line goes on with the walk's counts and, when a step came
+  back empty, `first empty step:` with that step: `list /proc: <error>`, `listing /proc gave N entries, none of them
+  a pid`, `no cmdline of N pids could be read (first error: ...)`, `no status of N processes could be read (first
+  error: ...)` or `own uid U; first status uid V: no status has the own uid`. The counts read `/proc listed N entries,
+  P pids, C cmdlines (K kernel threads), S statuses, M with own uid U, V ended during the walk, E read errors (first:
+  read /proc/<pid>/<file>: <error>)`.
 - Raise (`linuxRaise`, `src/shared/linuxRaise.ts`): the kernel checks the target thread's own `RLIMIT_RTPRIO` and
   `RLIMIT_NICE`, read from `/proc/<pid>/limits` of the renderer. `SCHED_RR` through `chrt -r -p <prio> <tid>` when
   the soft RLIMIT_RTPRIO reaches it: 8 for the audio thread (Chromium's value for a top-level page), 7 for the main

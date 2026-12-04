@@ -96,17 +96,7 @@ webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or t
 | VB3 | Let it play on a fast PC (or with the helper working) for a minute | No such line in Output; the visuals and the Faders move as before |
 | VB4 | On the slow PC, after VB1, stop and close everything but the native editor, play | After 20 s with no underrun a line "no underrun for 20 s: the visuals that follow the sound are back at ..." |
 | VB5 | Faders shown, song playing on any PC | The activity LEDs in the strip heads still light with the notes, without the short fade they had |
-| FC1 | Faders shown, `demo.strudel` playing (it has duck cables): click the open eye in the Faders' title bar | The cables and their flashes go, the strips grow into the room below; the eye turns closed; Settings shows `strdltn.faders.cables` off; the kick still pumps the ducked parts |
-| FC2 | Hover a jack, then drag from it | The tooltip says the cables are hidden; the drag does nothing |
-| FC3 | Click the closed eye (or tick the setting in Settings) | The cables come back, the eye opens; dragging from a jack plugs a cable again. Float the Faders into a tab: the eye is in the tab's title bar too |
 
-### Music Controls and MIDI mapping
-
-| # | Do this | Should happen |
-|---|---------|---------------|
-| MC1 | Open `demo.strudel`, look at Music Controls with the side bar at its usual width (about 370 px), then narrow it below 330 px | Row 1: transport, then BPM; row 2: the bar.beat readout as wide as the transport, then Bars, as tall as the readout; Undo, Redo, MIDI MAP and MAPPINGS at the right. Narrow, the rows wrap and nothing overflows |
-| MC3 | New song with `const A = slider(.5, 0, 1).knob(74)`, `const B = slider(.5, 0, 1).knob(74)`, `const C = slider(.5, 0, 1).knob(20)` and a part using them. Click MAPPINGS; Remove on row 2, then on row 3; Escape; open the song in the text editor and click MAPPINGS; right-click MAPPINGS > Remove every MIDI knob mapping, then Ctrl+Z | A popup over the code: CC, line, code and Remove per row, the two CC 74 rows in the warning color. Each Remove takes that `.knob(cc)` off and the list redraws, no "move a knob" message. Escape closes it. In the text editor: a list; picking a row opens the song at that line. Remove every mapping takes all of them and the `register('knob', ...)` line out; one Ctrl+Z brings them back |
-| MC4 | Look at the title bar of strdltn::Faders, then float the view and look at its tab | Expand all (or Collapse all) and the palette; no plug or unplug icons. The same in the floated tab |
 
 ### Arrangement and Session
 

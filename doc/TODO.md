@@ -306,6 +306,10 @@ Set by the maintainer on 2026-12-03, in this order:
     (`Semi-Realtime A`), the main thread keeps its process name, and renderers are children of the zygote. It runs on
     Windows only today, so nothing is broken.
   - Next: the test plan in section 6 of the report, on a real Linux box and a Mac.
+  - First data point, by the maintainer on 2026-12-04 on a slow Linux PC (Code OSS, Chrome): `demo-vanilla.strudel`
+    collapses a few bars in under strdltn beta5, and on strudel.cc in Chrome right before the first trancegate (with
+    no samples: the template's pack 404s upstream). `sudo chrt -r -p 8` on Chrome's `Realtime AudioW` thread did not
+    move the collapse. On that PC the limit is CPU time, not the audio thread's priority.
 
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing

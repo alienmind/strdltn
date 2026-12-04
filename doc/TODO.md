@@ -264,47 +264,22 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Later - not scheduled
 
-- **The audio helper on Linux and macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with
-  every source is outside the repo, `C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`).
-  - macOS: no way. Raising a thread of another process needs its task port (root or a debugger entitlement, and
-    VS Code's renderer has no `get-task-allow`). In a webview the audio thread is already at the highest QoS below
-    real time, so the loss may be smaller than on Windows (expected). The integrated-browser engine is the answer.
-  - Linux: the kernel checks the limits of the target thread (`RLIMIT_RTPRIO`, `RLIMIT_NICE`), both 0 by default, so
-    the extension host can raise the renderer's threads only for users in an `audio`, `pipewire` or `realtime`
-    group, or through rtkit (`MakeThreadHighPriorityWithPID`, nice down to -15, allowed for a local session by polkit;
-    whether it accepts a renderer that is not dumpable is unknown). No addon is needed: `/proc`, `os.setPriority`
-    and D-Bus cover it. On a default Linux desktop Chromium's own real-time request fails too, so the
-    integrated-browser engine gains nothing there (expected).
-  - `liftPlan` in `src/shared/audioThread.ts` would find nothing on Linux: thread names are cut to 15 characters
-    (`Semi-Realtime A`), the main thread keeps its process name, and renderers are children of the zygote. It runs on
-    Windows only today, so nothing is broken.
-  - Next: the test plan in section 6 of the report, on a real Linux box and a Mac.
-  - First data point, by the maintainer on 2026-12-04 on a slow Linux PC (Code OSS, Chrome): `demo-vanilla.strudel`
-    collapses a few bars in under strdltn beta5, and on strudel.cc in Chrome right before the first trancegate (with
-    no samples: the template's pack 404s upstream). `sudo chrt -r -p 8` on Chrome's `Realtime AudioW` thread did not
-    move the collapse. The same on the renderer's main thread as well (its TID is the process ID) turned the hang into
-    many stutters: the song kept going. Judged by ear, not measured. So on Linux the main thread, where the
-    scheduler runs, matters at least as much as the audio thread, and a Linux helper raises both, as the Windows one
-    does. What is left on that PC is CPU time.
-  - That PC (CachyOS, kernel `cachyos-rt-bore`, i7-8550U at 15 W, PipeWire 1.6, the user in `realtime` and `audio`
-    with rtprio 98 and nice -11, no rtkit) ran at about 20% of its top clock in the power saver profile. Setting
-    `powerprofilesctl set performance` helped clearly, by ear; not yet clean. Chrome had also set a covered tab's
-    renderer to nice 5. For the user manual: a "song stutters on Linux" note with the power profile, keeping the
-    window in sight, and the `audio` group.
-  - On the same PC `pw-top` showed Chrome's stream at 512 frames (10.7 ms) with no errors, so the breaks are inside
-    Chrome's renderer. A bigger PipeWire buffer (`pw-metadata -n settings 0 clock.force-quantum 1024`) still helped
-    clearly, the best result there so far by ear, not clean. The last 2-3 of these runs had the song's Hydra part removed,
-    so the heaviest drawing was gone; whether other painters of the song still drew is not recorded. Lessons: that PC may be below what Strudel needs, and both
-    raised threads and a bigger output buffer help.
-- **A bigger audio buffer from inside the extension** (from the Linux test of 2026-12-04, not built, not measured):
-  superdough makes its context with `new AudioContext()`, so Chromium picks its smallest output buffer
-  (`latencyHint: 'interactive'`). `setAudioContext` of `@strudel/webaudio`, which the Browser's preview already uses,
-  takes a context we make with a larger `latencyHint` (`'playback'` or seconds). That is the PipeWire test done by the
-  page, on every OS, with no user setup. Cost: every sound is later by the extra buffer, which matters for a MIDI
-  keyboard played into a part. Shape: a setting `strdltn.engine.latency` (`interactive`, `balanced`, `playback`).
-  Unknown: how much Chromium's buffer grows on Windows and macOS for each hint. First step: measure underruns on 2
-  E-cores and on the slow Linux PC with each hint.
-
+- **The audio helper on macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with every
+  source is outside the repo, `C:Usersjaimesrcstrdltn-nativeRESEARCH-PRIORITY-MAC-LINUX.md`). No way: raising
+  a thread of another process needs its task port (root or a debugger entitlement, and VS Code's renderer has no
+  `get-task-allow`). In a webview the audio thread is already at the highest QoS below real time, so the loss may be
+  smaller than on Windows (expected). The engine page in the integrated browser stays the answer on macOS. Next: the
+  macOS part of the test plan in section 6 of the report, on a Mac.
+- **Linux performance helper, after its first test** (the first version is built, `doc/ARCHITECTURE.md` "Audio thread
+  of the engine", "Linux"; it has not run on Linux yet). Left: the maintainer's run of LX1-LX9 in
+  `doc/PENDING-TESTING.md`, and what it finds. Open: whether rtkit accepts a renderer whose `/proc` entry is
+  root-owned (the rtkit route is built, not tried); whether a Flatpak VS Code's renderers are visible at all (reported as
+  "not possible" for now, as is a Snap, whose VS Code is a classic snap and might well work: guess, to check); whether
+  Chromium's stream asks PipeWire for a larger buffer with `strdltn.engine.latency` `playback` (would make the
+  forced quantum unneeded). A native Linux build of `strdltn-priority-helper` is not needed: `/proc`,
+  `os.setPriority` and `chrt` cover it.
+- **The output buffer on Linux and macOS** (`strdltn.engine.latency`, built, measured on Windows only): what each hint
+  gives on the slow Linux PC (LX9) and on a Mac, and whether the default `balanced` should differ per OS.
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
   `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a

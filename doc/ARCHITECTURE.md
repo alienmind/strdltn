@@ -3738,28 +3738,122 @@ top-level tab has its audio thread at TimeCritical (15); the same site inside an
 AboveNormal (9), as our webview does. Numbers in `doc/PERFORMANCE.md` "Audio thread in a webview".
 
 `AudioThread` (`src/extension/audioThread.ts`) gives both threads back what a browser tab has, from the extension host,
-while a song plays. The audio thread goes to TimeCritical, as Chromium sets it for a top-level page. The main thread goes
-to Highest. Setting `strdltn.engine.highPriority`, default on, Windows only. It needs the audio helper below:
+while a song plays. Setting `strdltn.engine.highPriority`, default on, Windows and Linux. The OS part is a `ThreadHost`
+(`src/extension/threadSources.ts`): on Windows the audio helper below, on Linux `/proc` and `chrt` ("Linux" below). On
+Windows the audio thread goes to TimeCritical, as Chromium sets it for a top-level page, and the main thread to Highest:
 
 - `WindowsThreads` (`src/extension/windowsThreads.ts`) calls kernel32 through Koffi's binary, loaded with `require`
   from global storage: a Toolhelp snapshot lists the processes whose parent is VS Code's main process (the extension
   host's parent) and their threads, `GetThreadDescription` reads each thread's name, `SetThreadPriority` sets it. No
   child process and no PowerShell, so a machine that blocks scripts runs it. A snapshot took 64 ms with 505 processes.
 - `liftPlan` (`src/shared/audioThread.ts`, tested) picks, in every process with a thread whose name holds
-  `AudioWorklet`, that thread and its `CrRendererMain`. It needs no detection of which page plays: only a page with
-  sound has a worklet thread.
+  `AudioWorklet` (or is one of the Linux names below), that thread and its main thread: `CrRendererMain`, or the thread
+  whose id is the process id (Linux; on Windows thread and process ids come from one table and never meet). It needs
+  no detection of which page plays: only a page with sound has a worklet thread.
 - The first look is 1 s after Play (the thread exists from the first sound), then every 2 s, up to 6 looks, until each
   playing song has a raised audio thread. The threads live as long as the page's `AudioContext`, so each song is done
   once; a page loaded again is done again on its next play.
 - macOS does not let a process touch another's threads without root or a debugger entitlement (`task_for_pid`), and
-  VS Code's hardened runtime blocks it. Linux could do it through rtkit (D-Bus), not tried; Chromium's source says its
-  sandboxed renderers do not get real-time there either, so a browser tab on Linux may have no lead to make up.
+  VS Code's hardened runtime blocks it. `threadSource` has none there.
 - `strdltn: Diagnostics` ends with an "engine threads" block (`AudioThread.report`, formatted by `engineThreadLines` of
   `src/shared/engineThreads.ts`, tested): for each renderer process with an AudioWorklet thread, its threads (at most 40,
   the audio and main thread first) with their priority now (`WindowsThreads.priorityOf`, read only) and "raised by
   strdltn" for those `AudioThread` raised; a warning line for a thread whose name holds `AudioWorklet` but is neither
-  `Semi-Realtime AudioWorklet thread` nor `Realtime AudioWorklet thread` (a Chromium rename). Off Windows, in a remote
-  window, or without the helper, one line says why there is no list.
+  `Semi-Realtime AudioWorklet thread` nor `Realtime AudioWorklet thread` (a Chromium rename). On Linux the level is
+  the policy and nice (`SCHED_RR 8`, `nice -10`). On macOS, in a remote window, or without the helper, one line says
+  why there is no list.
+
+#### Output buffer
+
+`strdltn.engine.latency` (`interactive`, `balanced`, `playback` or seconds; default `balanced`, `src/shared/latency.ts`)
+is the `latencyHint` of the page's `AudioContext`. superdough makes its own with `new AudioContext()` (interactive)
+the first time anything asks for one, so `AudioOutput` (`src/webview/audioOutput.ts`) makes it first with the hint and
+hands it over with `setAudioContext`, as the Browser's preview does: in the song's webview with the first settings
+(`init`, before `reportEnvironment`, which was the first caller), in the engine page at the top of its constructor
+from `?latency=` of its address (`pageQuery`, `src/shared/enginePage.ts`). Our nodes and superdough's are made on that
+context (orbits, meters, limiter, worklets), so a change is not swapped in under them: it applies when the page loads
+again (a song tab opened again, the engine page opened again), and the reports say "(X from the next load of this
+page)" until then. Diagnostics' page line and `strdltn: Measure audio` name the hint, `baseLatency` and `outputLatency`.
+
+Measured on 2026-12-04 on Windows (Core Ultra 7 258V, VS Code 1.149.0 from `.vscode-test/`, pinned to 2 E-cores with
+`start /affinity C0`, 64 bars of `.strdltn/demo-vanilla.strudel`, the Faders shown, `STRDLTN_AUDIO_WAIT=90`, muted at
+the Windows mixer, not with `--mute-audio`):
+
+| Hint | Helper | Base / output latency | Underruns (time) | Dropped slots | Skipped notes | Lead p50 / p5 ms |
+|---|---|---|---|---|---|---|
+| interactive | off | 10 / 40 ms | 1075 (10.8 s), 902 (9.0 s) | 17, 9 | 4, 3 | 278 / 188, 276 / 192 |
+| balanced | off | 10 / 40 and 10 / 32 ms | 2853 (28.5 s), 1977 (19.8 s) | 31, 25 | 9, 10 | 280 / 187, 264 / 156 |
+| playback | off | 20 / 40 and 20 / 48 ms | 773 (15.5 s), 1459 (29.1 s) | 42, 24 | 9, 7 | 261 / 160, 271 / 173 |
+| interactive | on | 10 / 40 ms | 1 (10 ms) | 0 | 2 | 296 / 255 |
+| balanced | on | 10 / 40 ms | 2 (20 ms) | 0 | 1 | 295 / 256 |
+| playback | on | 20 / 48 ms | 1 (10 ms) | 1 | 5 | 294 / 242 |
+
+What it says: on Windows `balanced` is the same 10 ms buffer as `interactive` (the balanced rows differ only by run
+noise), and `playback` doubles it to 20 ms, which adds 10 ms (and here up to 8 ms more output latency) to every sound.
+Neither helps when the audio thread is starved: underruns stay in the thousands without the helper, and the raised
+thread alone takes them to 0-2. So on Windows the helper is the answer and the buffer is not. The default `balanced`
+is a guess that costs nothing on Windows; on Linux and macOS what each hint gives is not measured (expected: Chromium
+asks PulseAudio/PipeWire for a larger stream with `playback`, which is what the forced PipeWire quantum did by hand on
+the slow Linux PC). The cost is the extra buffer on every sound, felt by a MIDI keyboard played into a part.
+
+#### Linux
+
+Built from Chromium's and the kernel's source and docs (the research report
+`C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`, outside the repo) and from the maintainer's tests on a
+slow Linux PC, below. Every decision is a pure function with unit tests over sample files and tool outputs; the thin
+host classes (`src/extension/linuxThreads.ts`, `linuxGather.ts`, `linuxSystem.ts`, `linuxPerformance.ts`) have
+not run on Linux yet (expected to work, not tested: `doc/PENDING-TESTING.md` LX1-LX8).
+
+- Threads: `LinuxThreads` walks `/proc`: every process of this user (`Uid` of `/proc/<pid>/status`) whose
+  `cmdline` runs VS Code's executable (`process.execPath`, resolved) with `--type=renderer`. Renderers are children of
+  Chromium's zygote, not of VS Code's main process, so the Windows rule "children of the extension host's parent" does
+  not carry over. Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
+  and `Realtime AudioW` (top-level page); the main thread keeps the process's name.
+- Raise (`linuxRaise`, `src/shared/linuxRaise.ts`): the kernel checks the target thread's own `RLIMIT_RTPRIO` and
+  `RLIMIT_NICE`, read from `/proc/<pid>/limits` of the renderer. `SCHED_RR` through `chrt -r -p <prio> <tid>` when
+  the soft RLIMIT_RTPRIO reaches it: 8 for the audio thread (Chromium's value for a top-level page), 7 for the main
+  thread, so that the audio thread still preempts it (at equal priority SCHED_RR would let the main thread finish its
+  100 ms slice). Else nice through `os.setPriority(tid, n)` (libuv's `setpriority(PRIO_PROCESS, tid)`, which takes
+  a thread id) as low as `20 - RLIMIT_NICE` allows, at most -10 for audio and -8 for main (Chromium's values). Else
+  rtkit's `MakeThreadHighPriorityWithPID` through `busctl` when rtkit's D-Bus service is installed (expected: rtkit
+  may refuse a renderer whose `/proc` entry is root-owned; not tested). Each raise is read back from
+  `/proc/<pid>/task/<tid>/stat` (policy field 41, rt_priority 40, nice 19) and logged before and after, as on Windows.
+  Only `execFile`, never a shell, and no native module.
+- Main thread on real-time is a choice (guess) from the maintainer's test: `chrt -r -p 8` on the audio thread alone did
+  nothing; on the main thread too it turned a hang into stutters. Chromium warns against real-time on a main thread; the
+  kernel's real-time throttling (95% of each period) keeps the desktop alive if a song's code loops.
+- "Linux performance" (`src/shared/linuxAdvice.ts`, `linuxSetup.ts`, `linuxFacts.ts`, all tested): facts from
+  `/etc/os-release` (family by `ID`, then `ID_LIKE`: arch, debian, fedora, other), `os.release()`, `os.version()` and
+  `/sys/kernel/realtime` (real-time kernel), `/proc/cpuinfo`, `/proc/self/status` with `/etc/group` (groups now, and
+  the groups of the next login), `/etc/security/limits.conf` and `limits.d/*.conf` (which groups get rtprio or nice),
+  the renderer's limits, rtkit's service file, the sound server (`$XDG_RUNTIME_DIR/pipewire-0`, `pw-metadata`,
+  `pactl info`), PipeWire's `settings` metadata and VS Code's stream from `pw-dump` (`node.latency` of a node of a VS
+  Code process; Chromium opens the output in its audio service process), the power profile (`powerprofilesctl get`,
+  else `/sys/firmware/acpi/platform_profile`, else the cpufreq governor), and Flatpak (`/.flatpak-info`) or Snap
+  (`SNAP`), where the raise is reported as not possible. State: raised (real-time allowed), limited (nice or rtkit only),
+  needs setup (nothing allowed), not possible, off.
+- What needs root is only shown, never run: per family the commands that give the account real-time (Arch: the
+  `realtime-privileges` package and `gpasswd -a "$USER" realtime`; Debian/Ubuntu: a limits file
+  `/etc/security/limits.d/95-strdltn-audio.conf` for `@audio` and `gpasswd -a`; a group that a limits file already
+  gives real-time, such as Fedora's `pipewire`, is joined as it is; else a `realtime` group with its own file), and
+  rtkit's package; each line with what it does and its undo, and "Copy commands" puts them on the clipboard as `sh`.
+- What changes the whole desktop runs only on a click, with `execFile`, logged, with an undo: `powerprofilesctl set
+  performance` (undo: the profile before) when the profile is not performance, `pw-metadata -n settings 0
+  clock.force-quantum 1024` (undo: the value before, 0) when PipeWire plays VS Code's stream below 1024 frames, and
+  `strdltn.engine.latency` `playback` as the change that stays inside strdltn. A change not undone is kept in global
+  state and named in Diagnostics, and the next window asks once to undo or keep it.
+- Where it shows: a "Linux performance" block after the engine threads in Diagnostics; one notification per window
+  after the first song's threads were looked at, when nothing could be raised, the profile is power-saver or the
+  buffer is below 1024 ("Show details", "Don't ask again"); the command `strdltn: Linux performance...` (a modal
+  with the details and a button per action); and on the Welcome tab a "Linux performance" row in place of the audio
+  helper's download.
+- Measured by the maintainer on 2026-12-04, by ear, on a slow Linux PC (CachyOS, `cachyos-rt-bore` kernel, i7-8550U at
+  15 W, PipeWire 1.6 with its PulseAudio layer, Code OSS 1.138 on the system's Electron 42, the user in `realtime` and
+  `audio` with rtprio 98 and nice -11, no rtkit): the power profile `performance` helped clearly (in power-saver the
+  CPU ran at about 20% of its top clock); `chrt -r -p 8` on the audio thread alone did nothing, on the main thread too it
+  turned a hang into stutters; `renice -15` on the main thread felt similar; `clock.force-quantum 1024` (from 512)
+  helped clearly, the best so far; `pw-top` showed Chrome's stream with no errors, so the breaks are inside the
+  renderer. Chrome had set a covered tab's renderer to nice 5.
 
 The integration test copies the helper from the repo's `node_modules` (`api.audioHelperInstallForTest()`) as it does
 MIDI support, so every test plays with the threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,

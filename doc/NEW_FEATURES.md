@@ -136,26 +136,48 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ---
 
-## 11. Shared Engine (`DAW-6`, 0.9.0) & Browser Page Engine (`DAW-7`, 0.8.0)
+## 11. Shared Engine (`DAW-6`) & Browser Page Engine (`DAW-7`)
 
-### One Shared Engine (`DAW-6`, 0.9.0)
+### One Shared Engine (`DAW-6`): the engine page
 
-- What VS Code allows is measured ("Engine" in `doc/ARCHITECTURE.md`): a hidden retained webview view keeps playing
-  while it is audible (E1), a 10 Hz tone at -66 dBFS keeps it audible through silence (S4), one click keeps an
-  `AudioContext` for good (E5), an editor draws from its own evaluation and the engine's clock within about 7 ms (E2),
-  and a Web Worker does not help superdough (E4, drawer).
-- A prototype is kept on `exp/shared-engine` (`c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`): the
-  stage in strdltn::Visuals plays, the Strudel editor is a mirror. It costs 12-53 points of a core and about 250 MB
-  more, because the song is evaluated twice (`doc/PERFORMANCE.md` "Shared engine", measured with S1 on).
-- Depends on the engine replacement (section 17): with an engine in a worklet the scheduler could leave the main
-  thread, which changes where the engine lives and what a mirror must evaluate.
-- Open: the cost (the hidden stage's extra 35 points with the song tab alone, the double evaluation); Browser and
-  Gallery previews, record and render through the engine; `.scope()` in the mirror from the engine's audio; the
-  Faders, Devices and Rack following the engine of a song shown in a mirror.
-- Until it ships a switch between the Strudel editor and the native editor stops the sound, as
-  today (maintainer, 2026-11-29: keep it stopping until `DAW-6`).
-- **Unlocks:** sound continues across Strudel <-> native editor switches, one audio unlock per VS Code window, a
-  shared clock across decks, and Stage dock/float.
+Decided by the maintainer on 2026-12-04: the shared engine is the engine page of stages 1 to 3 (next subsection). One
+engine per window, in a top-level page of the integrated browser; every view of a song (the Strudel editor, the stage,
+the Arrangement and Session) is a silent mirror that evaluates for the highlight, the widgets and the queries and draws
+in the page's clock. That is built and behind `strdltn.experimental.engineHost` = `browser`. What is left is making it
+the default, and it is the list of the next subsection:
+
+1. **Stage 4:** Record, Render and `strdltn: Measure audio` in the page (Measure audio already measures there when the
+   page plays the song; Record and Render still run in the silent webview and give silent files).
+2. **The Faders' meters on 2 E-cores:** reading them in the page costs dropped slots (18 at 10 frames a second, 37-95 at
+   20); the governor does not see dropped slots yet. Measured on the fast PC, to measure again on the slower PC by ear
+   (EP9), macOS and Linux.
+3. **The Devices view after a song switch:** the page sends its firmware list again on a play.
+4. **The inline audio widgets** (`._scope()`, `._spectrum()`) in a mirror are flat: the page's frames would cross three
+   processes per widget at 60 a second. At least a word in the widget.
+5. **Where the integrated browser exists:** VS Code 1.109 and later by the release notes, tried on 1.149 only. To read
+   on the maintainer's Code OSS 1.138 on Linux (`workbench.action.browser.open` there or not), which decides whether
+   that PC gets the page by default.
+6. **The song keeps playing across a mode switch**, which is what `DAW-6` was asked for: today closing the old tab's
+   view sends the page `stop` (`RemoteEngine.closed`). With the page as the engine the new view of the same song takes
+   the page over instead, its mirror starts at the page's cycle, and only the last view of a song closing stops it.
+   Small: `RemoteEngine` and the mode switch in `Transport`.
+7. **The default flips** to `browser` where the page can open, and the integration test runs every song both ways.
+
+No double evaluation is added: the mirror's evaluation is what the song tab does today, and the page evaluates the one
+playing song. The engine page needs no click in the integrated browser (the `enginePage` step measures the
+AudioContext `running` with no gesture); a webview engine needs one click in each webview that plays.
+
+Where there is no integrated browser (VS Code for the Web, Codespaces in a browser, a VS Code before 1.109, a remote
+window): today's engine per tab, each Strudel editor and the stage a webview with its own engine, with one song in one
+engine at a time ("One engine per song" in `doc/ARCHITECTURE.md`): a mode switch stops the song, and the new tab
+needs Ctrl+Enter and, the first time, a click. A single webview as the one engine for those cases, as the prototype on
+the tag `archive/exp/shared-engine` (`c3cb44f`) did with the stage in strdltn::Visuals, is a possible fallback, not planned: it worked
+(one click per window, E5; kept audible by the S4 tone) but cost 12-53 points of a core and about 250 MB more than one
+engine per tab, because the song was evaluated in the engine and again in the mirror (`doc/PERFORMANCE.md` "Shared
+engine", measured with S1 on).
+
+Estimate, a guess: items 1 to 4, 6 and 7 about two weeks of agent work, most of it Render (an offline render of minutes
+of audio sent back over `POST`) and the measurements of item 2; item 5 is one look on the maintainer's PC.
 
 ### Engine as a Browser Page (`DAW-7`, 0.8.0)
 

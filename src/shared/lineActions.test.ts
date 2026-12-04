@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lineActionMap, lineActionStateKey, lineActionSvg } from './lineActions.ts';
+import { lineActionMap, lineActionStateKey, lineActionSvg, partButtons } from './lineActions.ts';
 
 test('maps M/S on labeled chains and C on slider lines (including combined lines)', () => {
 	const code = [
@@ -99,4 +99,17 @@ test('a melody or drum part gets its clip button on its first line', () => {
 	assert.equal(map.get(0)?.clip, 'melody');
 	assert.equal(map.get(1)?.clip, 'drums');
 	assert.equal(map.get(2)?.clip, undefined);
+});
+
+test('a part line gets Mute, Solo and its clip editor as words; other lines nothing', () => {
+	assert.deepEqual(
+		partButtons({ chain: 0, clip: 'melody' }).map((b) => b.title),
+		['Mute', 'Solo', 'Piano roll'],
+	);
+	assert.deepEqual(
+		partButtons({ chain: 1, muted: true, solo: true, clip: 'drums' }).map((b) => b.title),
+		['Unmute', 'Unsolo', 'Step sequencer'],
+	);
+	assert.deepEqual(partButtons({ chain: 2 }).map((b) => b.button), ['mute', 'solo']);
+	assert.deepEqual(partButtons({ sliderFrom: 4 }), []);
 });

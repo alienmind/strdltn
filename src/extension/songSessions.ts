@@ -1,6 +1,7 @@
 // The engines of the open songs, one per Strudel editor tab or stage, and the questions every part asks about them:
 // which one is in front, which one plays, which one has a song.
 import * as vscode from 'vscode';
+import { type EngineSeat, rivalsOf, stagesWithoutTab, stopTargets } from '../shared/oneEngine';
 import type { Session } from './session';
 
 export const EDITOR_VIEW_TYPE = 'strdltn.editor';
@@ -48,6 +49,33 @@ export class SongSessions {
 	/** A song that still plays in a tab that is not in front. The one the user was in last. */
 	playingElsewhere(): Session | undefined {
 		return [...this.all].filter((s) => s.started).sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
+	}
+
+	/** The engines that play the song of `session` too, which stop because it plays now: one song, one engine. */
+	rivals(session: Session): Session[] {
+		return rivalsOf(this.seats(), session);
+	}
+
+	/** The engines Stop reaches: every one that plays the song in front, or else the song heard where the user was last. */
+	stopTargets(): Session[] {
+		const native = vscode.window.activeTextEditor;
+		const front = this.front()?.document.uri ?? (isStrudel(native) ? native.document.uri : undefined);
+		return stopTargets(this.seats(), front?.toString());
+	}
+
+	/** The stages whose song has no tab left: VS Code's text editor they play for was closed. */
+	stagesWithoutTab(): Session[] {
+		const songs = new Set<string>();
+		for (const tab of vscode.window.tabGroups.all.flatMap((group) => group.tabs)) {
+			const input = tab.input;
+			if (input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom) songs.add(input.uri.toString());
+		}
+		const stages = [...this.all].filter((s) => s.mode === 'stage').map((s) => ({ id: s, song: s.document.uri.toString() }));
+		return stagesWithoutTab(stages, songs);
+	}
+
+	private seats(): EngineSeat<Session>[] {
+		return [...this.all].map((s) => ({ id: s, song: s.document.uri.toString(), started: s.started, lastActiveAt: s.lastActiveAt }));
 	}
 
 	only(): Session | undefined {

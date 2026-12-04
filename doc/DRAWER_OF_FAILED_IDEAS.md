@@ -442,7 +442,7 @@ clips in other authors' forms" in `doc/ARCHITECTURE.md`.
 
 ## Evaluating the song in a Web Worker for the shared engine
 
-Tried (spike E4, 2026-12-03, branch `exp/shared-engine`). Upstream's core evaluates `demo.strudel` without a DOM once
+Tried (spike E4, 2026-12-03, tag `archive/exp/shared-engine`). Upstream's core evaluates `demo.strudel` without a DOM once
 ten kinds of calls are forwarded to the page (`samples`, `firmware`, sliders, scopes, pianorolls, Hydra), and a tick's
 query costs about 2 ms. But a worker's message is handled on the page's main thread, and superdough makes its nodes
 there: in the engine page playing the demo, a worker clock's messages arrived as late as a main-thread timer (p95 22 ms

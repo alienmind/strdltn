@@ -92,7 +92,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		firmwareLibrary: new FirmwareLibrary(firmwareCache),
 		midi,
 		snippets: new SnippetLibrary(),
-		visuals: new VisualsView(),
+		visuals: new VisualsView(output),
 		songs: new SongList(),
 		firmwareStore: new FirmwareStore(output),
 		machine: new MachineControls(context.globalState, () => midi.cancelCapture()),

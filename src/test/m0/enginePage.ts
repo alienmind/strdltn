@@ -10,6 +10,7 @@ import type { EngineState } from '../../shared/engineControl';
 import { type Ctx, EDITOR } from './context';
 import { checkPageAudio, runPageAudio } from './enginePageAudio';
 import { checkPageMoves, MOVES_SONG, runPageMoves, runVisualsToggle } from './enginePageMoves';
+import { checkPageSwitch, runPageSwitch } from './enginePageSwitch';
 import { checkPageTakes, runPageTakes } from './enginePageTakes';
 
 /** The template's pack and the workspace's samples folder, from the first beat. */
@@ -133,6 +134,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		await vscode.commands.executeCommand('strdltn.play');
 		await until(async () => (await pageState(t))?.started === true, 20000);
 		await closeWhilePlaying(t, other, results);
+		await runPageSwitch(t, other, results);
 	} finally {
 		await vscode.commands.executeCommand('strdltn.stop');
 		await config.update('experimental.engineHost', undefined, vscode.ConfigurationTarget.Global);
@@ -174,4 +176,5 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	checkPageMoves(t, r);
 	checkPageAudio(t, r);
 	checkPageTakes(t, r);
+	checkPageSwitch(t, r);
 }

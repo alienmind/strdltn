@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { editorSettings } from './editorSettings';
 import { ENGINE_HOST_SETTING, EnginePage } from './enginePage';
 import type { Parts } from './parts';
+import type { Session } from './session';
 import { RemoteEngine } from './remoteEngine';
 import { SHOW_CODE_SETTING } from '../shared/stageCode';
 import { StageCodeHost } from './stageCode';
@@ -17,11 +18,26 @@ function emuWasm(p: Parts): Promise<vscode.Uri | undefined> {
 	});
 }
 
+/**
+ * The song of the engine page lost its view: another view of it plays it on (its silent webview evaluates and takes the
+ * page over from its cycle). Another tab of the song, or VS Code's text editor of it, whose stage the play makes.
+ */
+function resumeElsewhere(p: Parts, document: vscode.TextDocument, gone: Session): boolean {
+	const next = [...p.sessions.all].find((session) => session !== gone && session.document === document && session.ready);
+	if (next) {
+		next.play();
+		return true;
+	}
+	if (!vscode.window.visibleTextEditors.some((editor) => editor.document === document)) return false;
+	p.sessions.play(document);
+	return true;
+}
+
 export function setupEngine(p: Parts): vscode.Disposable[] {
 	const page = new EnginePage({ context: p.context, output: p.output, packs: p.packs, firmwareCache: p.firmwareCache, firmwareStore: p.firmwareStore, emuWasm: () => emuWasm(p) });
 	// The key on the stage writes the user setting, as the Browser's chip does.
 	const showCode = (on: boolean) => void vscode.workspace.getConfiguration('strdltn').update(SHOW_CODE_SETTING, on, vscode.ConfigurationTarget.Global);
-	p.remoteEngine = new RemoteEngine(page, p.output, { midi: () => p.midi, limiterOn: () => p.limiter.on, showCode });
+	p.remoteEngine = new RemoteEngine(page, p.output, { midi: () => p.midi, limiterOn: () => p.limiter.on, showCode, resume: (document, gone) => resumeElsewhere(p, document, gone) });
 	p.stageCode = new StageCodeHost({
 		front: () => p.mixer?.front(),
 		playing: () => p.remoteEngine.playing,

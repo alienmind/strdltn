@@ -12,10 +12,30 @@ import { PageRelay } from './pageRelay';
 import { PageTakes } from './pageTakes';
 import type { Session } from './session';
 
+export interface RemoteEngineDeps {
+	midi(): MidiBridge | undefined;
+	limiterOn(): boolean;
+	showCode(on: boolean): void;
+	/**
+	 * Another view of `document` than `gone` plays it now (the Strudel editor, or the stage of VS Code's text editor
+	 * after a mode switch); false when the song is in no view any more.
+	 */
+	resume(document: vscode.TextDocument, gone: Session): boolean;
+}
+
+/** How long a song that lost its last view keeps playing in the page while another view of it comes up, ms. */
+const HANDOVER_MS = 4000;
+const HANDOVER_LOOK_MS = 250;
+
 export class RemoteEngine implements vscode.Disposable {
+	/** The song the page plays: during a handover, the view that closed. */
 	private owner: Session | undefined;
+	/** The view of the playing song closed (a mode switch): the page plays on until another view of it takes over. */
+	private handover: { timer: ReturnType<typeof setInterval>; until: number; resumed: boolean } | undefined;
 	/** Code a webview evaluated without an error, waiting for the state report that says whether it plays. */
 	private readonly fresh = new Map<Session, string>();
+	/** The views whose first state report after loading was seen. */
+	private readonly greeted = new WeakSet<Session>();
 	/** One request at a time, in order: a stop must not overtake the play before it. */
 	private queue: Promise<void> = Promise.resolve();
 	private readonly disposables: vscode.Disposable[] = [];
@@ -25,10 +45,10 @@ export class RemoteEngine implements vscode.Disposable {
 	constructor(
 		readonly page: EnginePage,
 		private readonly output: vscode.OutputChannel,
-		deps: { midi(): MidiBridge | undefined; limiterOn(): boolean; showCode(on: boolean): void },
+		private readonly deps: RemoteEngineDeps,
 	) {
-		this.relay = new PageRelay({ relay: (message) => page.relay(message), owner: () => this.owner, output, ...deps });
-		this.takes = new PageTakes({ send: (command) => this.sendTake(command), owner: () => this.owner, output });
+		this.relay = new PageRelay({ relay: (message) => page.relay(message), owner: () => this.live, output, ...deps });
+		this.takes = new PageTakes({ send: (command) => this.sendTake(command), owner: () => this.live, output });
 		this.disposables.push(
 			page.onLost(() => this.lost()),
 			// A page that comes back to a host that plays nothing (a window reloaded within the page's grace) stops: no
@@ -64,6 +84,11 @@ export class RemoteEngine implements vscode.Disposable {
 		return this.owner?.document;
 	}
 
+	/** The view that plays the page's song, none while one is being handed over. */
+	private get live(): Session | undefined {
+		return this.handover ? undefined : this.owner;
+	}
+
 	/** True when `session` is the song the page plays. */
 	owns(session: Session): boolean {
 		return this.owner === session;
@@ -86,22 +111,63 @@ export class RemoteEngine implements vscode.Disposable {
 		this.fresh.delete(session);
 		if (!this.active) return;
 		const before = this.owner;
-		const step = remoteStep(this.owner, { id: session, started: session.state.started, fresh });
+		if (this.joins(session)) return;
+		// Another view of the song that plays (after a mode switch) takes the page over without a stop: the song goes on.
+		const sameSong = !!before && before !== session && before.document === session.document;
+		const step = remoteStep(sameSong ? undefined : this.owner, { id: session, started: session.state.started, fresh });
+		if (sameSong && step.owner === undefined) return;
+		if (step.owner !== before) this.endHandover();
 		this.owner = step.owner;
 		// Another song took the page over: the firmwares that run are its own now, and the first song's Devices view empties.
-		if (before && step.owner && before !== step.owner) void before.receive({ type: 'devices', devices: [] });
+		if (before && step.owner && before !== step.owner && !sameSong) void before.receive({ type: 'devices', devices: [] });
 		for (const message of step.send) this.send(message, session);
 	}
 
-	/** A tab closed: its song stops in the engine page too. */
+	/**
+	 * A view that just loaded, of the song the page plays from another view (the Strudel editor opened while VS Code's
+	 * text editor of the song played it): it plays too, and takes the page over at the page's cycle.
+	 */
+	private joins(session: Session): boolean {
+		if (!session.ready || this.greeted.has(session)) return false;
+		this.greeted.add(session);
+		const owner = this.owner;
+		if (session.state.started || !owner || owner === session || owner.document !== session.document || !this.page.connected) return false;
+		this.output.appendLine(`engine page: ${session.document.uri.path.split('/').pop()} opened in the ${session.mode}; it takes the page over from the ${owner.mode}`);
+		session.play();
+		return true;
+	}
+
+	/**
+	 * A view closed. The song of the page plays on while another view of it comes up (a switch between the Strudel
+	 * editor and VS Code's text editor): that view plays and takes the page over from its cycle. With no other view
+	 * within HANDOVER_MS the song stops.
+	 */
 	closed(session: Session): void {
 		this.fresh.delete(session);
-		if (this.owner !== session) return;
+		if (this.owner !== session || this.handover) return;
+		const handover = { until: Date.now() + HANDOVER_MS, resumed: false, timer: setInterval(() => this.lookForView(session), HANDOVER_LOOK_MS) };
+		this.handover = handover;
+		this.output.appendLine(`engine page: the view of ${session.document.uri.path.split('/').pop()} closed; the song plays on while another view of it comes up`);
+	}
+
+	private lookForView(gone: Session): void {
+		const handover = this.handover;
+		if (!handover) return;
+		if (!handover.resumed) handover.resumed = this.deps.resume(gone.document, gone);
+		if (Date.now() < handover.until) return;
+		this.endHandover();
+		if (this.owner !== gone) return;
 		this.owner = undefined;
-		this.send({ type: 'stop' }, session);
+		this.send({ type: 'stop' }, gone);
+	}
+
+	private endHandover(): void {
+		if (this.handover) clearInterval(this.handover.timer);
+		this.handover = undefined;
 	}
 
 	dispose(): void {
+		this.endHandover();
 		this.disposables.forEach((d) => d.dispose());
 	}
 
@@ -110,7 +176,7 @@ export class RemoteEngine implements vscode.Disposable {
 	 * follow the clock get it as they got the webview's.
 	 */
 	private clock(clock: EngineClock): void {
-		const owner = this.owner;
+		const owner = this.live;
 		if (!owner) return;
 		owner.post({ type: 'engineClock', clock });
 		void owner.receive({ type: 'clock', ...clock });
@@ -118,7 +184,8 @@ export class RemoteEngine implements vscode.Disposable {
 
 	/** The page went away while it played (its tab closed): the song stops, and the next Play opens the page again. */
 	private lost(): void {
-		const owner = this.owner;
+		const owner = this.live;
+		this.endHandover();
 		this.owner = undefined;
 		this.relay.gone();
 		this.takes.lost();

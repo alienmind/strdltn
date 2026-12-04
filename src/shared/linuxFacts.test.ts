@@ -70,6 +70,7 @@ test('status and /etc/group give the group names', () => {
 	const etc = 'root:x:0:root\nrealtime:x:967:jaime\naudio:x:995:jaime\nwheel:x:998:jaime\njaime:x:1000:\n';
 	assert.deepEqual(groupNames(status.groups, etc), ['realtime', 'audio', 'wheel', 'jaime']);
 	assert.deepEqual(parseStatus('Name: x\n'), { groups: [] });
+	assert.deepEqual(parseStatus('Name:\telectron\nState:\tS (sleeping)\nTgid:\t8548\nPid:\t8548\nPPid:\t1997\nUid:\t1000\t1000\t1000\t1000\n'), { uid: 1000, ppid: 1997, groups: [] });
 });
 
 test('cpuinfo gives the model and the logical processors', () => {

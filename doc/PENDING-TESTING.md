@@ -43,20 +43,21 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 ### Linux performance helper
 
 On the **slow Linux PC** (CachyOS, Code OSS), with the next beta's .vsix installed in Code OSS. Song:
-`demo-vanilla.strudel`. Nothing of this has run on Linux yet: every decision is unit-tested, the file and tool calls
-are not. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
+`demo-vanilla.strudel`. Beta6 found no renderer on this PC; the fix (renderers told by their parent chain, the
+cmdline read as Chromium's one-string title) is unit-tested with this PC's process tree, not run on Linux yet. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| LX1 | Play the song, wait 5 s, run "strdltn: Diagnostics" | "engine threads (process N):" lists the renderer with `Semi-Realtime A` at `SCHED_RR 8` and the main thread (the process's own name, tid = pid) at `SCHED_RR 7`, both "raised by strdltn"; then "Linux performance: raised" with CachyOS (arch), the rt kernel, the CPU, the power profile, PipeWire's buffer, your groups, the renderer's limits (98, nice down to -11). Paste the block if a line is wrong |
+| LX1 | Play the song, wait 5 s, run "strdltn: Diagnostics" | "engine threads (process N):" lists the renderer with `Semi-Realtime A` at `SCHED_RR 8` and the main thread (the process's own name, tid = pid) at `SCHED_RR 7`, both "raised by strdltn" (with two songs playing, one block per renderer); then "Linux performance: raised" with CachyOS (arch), the rt kernel, the CPU, the power profile, PipeWire's buffer, your groups, the renderer's limits (98, nice down to -11). Paste the block if a line is wrong |
 | LX2 | Same play: Output > strdltn | Two lines "audio thread: the audio thread T of process P was nice 0 (or what Chromium set), is SCHED_RR 8 now" and the main thread "is SCHED_RR 7 now"; in a terminal `chrt -p T` says SCHED_RR priority 8 |
 | LX3 | First play in a new window, with the power profile power-saver | One notification: real-time is given, the sound breaks up more easily because the power profile is power-saver and PipeWire plays with a 512-frame buffer; Show details and Don't ask again. No second one in the same window |
 | LX4 | Show details | A dialog with the facts, "what would help" and buttons: Power profile: performance, PipeWire buffer: 1024, strdltn latency: playback. No root commands (your account has real-time) |
 | LX5 | Click Power profile: performance, then Undo in the message that follows | `powerprofilesctl get` says performance, then power-saver again; Output > strdltn has "linux: ran powerprofilesctl set performance" and the undo line |
 | LX6 | Show details > PipeWire buffer: 1024; play; close the window without undoing; open it again | `pw-top` shows the graph at 1024; Diagnostics names "changed by strdltn on a click, not undone yet"; the new window asks once to Undo or Keep; Undo sets `clock.force-quantum` back to 0 |
 | LX7 | Remove yourself from `realtime` and `audio` for a test user (or log in as another user without them), play, Show details, Copy commands, paste into a text file | State "needs setup"; the text is sh: comment lines with what each does and its undo, then `sudo pacman -S --needed realtime-privileges`, `sudo gpasswd -a "$USER" realtime`, and rtkit's `sudo pacman -S --needed rtkit` |
-| LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) | "Optional setup" with a row "Linux performance: raised" and its sentence, Details... opens LX4's dialog; no other row (no downloads), and no "priority helper" or "TimeCritical" words anywhere on Linux |
+| LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) after a song played | "Optional setup" with a row "Linux performance: raised" ("ready" before any song) and its sentence, Details... opens LX4's dialog; no other row (no downloads), and no "priority helper" or "TimeCritical" words anywhere on Linux |
 | LX9 | `strdltn.engine.latency` at interactive, balanced, playback, then 0.05; after each, close the song's tab, open it, play, run "strdltn: Measure audio" with 64 bars | The report's "audio:" line names the latency hint and its base and output latency; say the numbers and whether the stutter changes by ear; `pw-top` shows Chrome's stream size for each |
+| LX10 | Only if LX1 fails: Output > strdltn and Diagnostics | Output has "audio thread: 0 of 1 playing songs have a raised audio thread after 6 looks; scanned N processes of this user: R with --type=renderer, M of this VS Code (main process P), A of them with an audio thread ...; extension host /usr/lib/electron42/electron"; Diagnostics has the same scan under "engine threads" and "Linux performance: not found" with "a song played and no renderer with an audio thread was found". Paste both lines with `ps -o pid,ppid,args` of the renderers |
 
 ### Audio output buffer
 

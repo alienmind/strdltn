@@ -2,8 +2,8 @@
 // and opened in VS Code's integrated browser. A webview is an iframe, and Chromium gives the audio thread real-time
 // priority only in a top-level page. The page is also the stage: Hydra and the painters draw on it while it is in
 // sight. `?visuals=0` keeps them from drawing; they draw at most 30 frames a second (`?fps=60` or `?fps=15` for
-// another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not). `?meters=100` sends the Faders' frames every
-// 100 ms instead of 50, `?meters=0` reads no meters: for a measurement.
+// another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not). `?meters=50` sends the Faders' frames every
+// 50 ms instead of 100, `?meters=0` reads no meters: for a measurement.
 import { type EngineCommand, type EngineState, keepLast } from '../shared/engineControl';
 import { AudioStart } from './audioStart';
 import { ClockReport } from './clockReport';

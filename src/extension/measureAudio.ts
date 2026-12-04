@@ -94,12 +94,6 @@ export class MeasureAudio {
 	private hostFacts(session: Session): HostAudioFacts {
 		const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
 		const cpus = os.cpus();
-		const views: [string, boolean][] = [
-			['Faders', this.p.mixerPlace.visible],
-			['Devices (Rack)', this.p.devices.visible],
-			['Arrangement', this.p.arrangement.visible],
-			['Stage', [...this.p.sessions.all].some((s) => s.mode === 'stage')],
-		];
 		const config = vscode.workspace.getConfiguration('strdltn');
 		return {
 			at: new Date().toISOString(),
@@ -111,7 +105,7 @@ export class MeasureAudio {
 			cpus: cpus.length,
 			cpuModel: cpus[0]?.model.trim() ?? '?',
 			song: `${session.document.uri.path.split('/').pop()} (${session.mode})`,
-			views: views.filter(([, visible]) => visible).map(([view]) => view),
+			views: viewsInSight(this.p),
 			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), visualsInEditor: config.get('visuals.inEditor'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(config.get('engine.latency'))) },
 		};
 	}
@@ -141,6 +135,17 @@ export class MeasureAudio {
 			'strdltn: the audio probe is on the clipboard. In upstream Strudel open DevTools (F12) > Console, paste it, play the song, then type strdltnAudio.start(32).',
 		);
 	}
+}
+
+/** The strdltn views in sight that draw while a song plays. */
+export function viewsInSight(p: Parts): string[] {
+	const views: [string, boolean][] = [
+		['Faders', p.mixerPlace.visible],
+		['Devices (Rack)', p.devices.visible],
+		['Arrangement', p.arrangement.visible],
+		['Stage', [...p.sessions.all].some((s) => s.mode === 'stage')],
+	];
+	return views.filter(([, visible]) => visible).map(([view]) => view);
 }
 
 async function askBars(): Promise<number | undefined> {

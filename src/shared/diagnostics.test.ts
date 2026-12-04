@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { diagnosticsReport, type HostFacts, PAGE_PREFIX, pageLines } from './diagnostics.ts';
+import { diagnosticsReport, type HostFacts, PAGE_PREFIX, pageLines, pagePerf } from './diagnostics.ts';
 
 const host: HostFacts = {
 	identity: 'strdltn 0.7.0 (build abc, production)',
@@ -44,4 +44,13 @@ test('a loaded song shows its audio state and the page lines without their prefi
 test('a loaded page that does not answer is named', () => {
 	const lines = diagnosticsReport(host, [{ file: 'a.strudel', mode: 'native', ready: true, started: true, audio: 'running', needsClick: false, page: [] }]);
 	assert.ok(lines.includes('  the page did not answer'));
+});
+
+test('the performance check reads the latencies and the underruns back from the page lines', () => {
+	const lines = pageLines({ userAgent: 'UA', audio: 'running', sampleRate: 48000, baseLatency: 0.0107, outputLatency: 0.043, audioWorklet: true, visibility: 'visible', sounds: 3, underruns: 4, playedS: 95.4 });
+	assert.ok(lines.includes(`${PAGE_PREFIX}output underruns 4 in 95 s of sound`));
+	assert.deepEqual(pagePerf(lines), { baseLatencyMs: 11, outputLatencyMs: 43, underruns: 4, playedS: 95 });
+	const silent = pageLines({ userAgent: 'UA', audio: 'suspended', audioWorklet: true, visibility: 'visible', sounds: 0 });
+	assert.ok(silent.includes(`${PAGE_PREFIX}output underruns not reported (no playbackStats)`));
+	assert.deepEqual(pagePerf(silent), { baseLatencyMs: undefined, outputLatencyMs: undefined });
 });

@@ -771,17 +771,25 @@ A song breaks up when the computer cannot compute its sound in time. Try these, 
    settings).
 3. **On Windows, keep `strdltn.engine.highPriority` on** (the default). The priority helper that comes with the
    extension gives the song's sound the priority a browser tab has.
-4. **On Linux, run "strdltn: Linux performance...".** It says what strdltn found and what would help. strdltn raises
-   the song's threads by itself when your account may: members of a group with real-time limits (`realtime` on Arch,
-   `audio` on Debian and Ubuntu with JACK's limits file, `pipewire` on Fedora). If your account may not, it lists the
-   commands that allow it, for you to run with sudo in a terminal ("Copy commands"), then log out and in again. It can
-   also set the power profile and PipeWire's buffer for you, on a click, with an undo. A Flatpak VS Code cannot raise
-   the song's threads; install VS Code from your distribution or code.visualstudio.com.
+4. **Run "strdltn: Performance check..."** while the song plays, on any OS. It shows one line per thing that decides
+   whether the song keeps up: the build, the OS and kernel, the CPU, the power profile, the priority of the song's
+   audio thread and main thread, on Linux the limits and groups that allow it, the sound server and its buffer, the
+   engine's output buffer, the underruns so far and the views that draw. Each line starts with a mark: `[ok]` fine,
+   `[ko]` failed, `[wr]` a warning, `[in]` for information, `[--]` does not apply here. Under a line that failed
+   it says why and what to do, with the command for your computer ready to paste: "fix now" lasts until VS Code
+   restarts, "fix for good" gives your account the right (with its undo). strdltn never runs `sudo` itself. **Copy**
+   puts the whole check on the clipboard as text, to paste into an issue instead of a screenshot.
+
+   On Linux strdltn raises the song's threads by itself when your account may: members of a group with real-time
+   limits (`realtime` on Arch, `audio` on Debian and Ubuntu with JACK's limits file, `pipewire` on Fedora). If your
+   account may not, the check lists the commands that allow it ("Copy commands"), then log out and in again. Its
+   buttons also set the power profile and PipeWire's buffer for you, on a click, with an undo. A Flatpak VS Code cannot
+   raise the song's threads; install VS Code from your distribution or code.visualstudio.com.
 5. **Give the sound a larger buffer:** set `strdltn.engine.latency` to `playback` and open the song's tab again. Every
    sound comes later, by the size of the buffer: fine for listening, worse for playing a MIDI keyboard into a part.
 6. **Lower the load:** `strdltn.visuals.frameRate` 30, "Visuals in editor" off, or close views you do not need.
 
-If it still stutters, while it plays run "strdltn: Measure audio": it lists the bars with late or dropped notes and
+If it still stutters, copy the performance check, and while the song plays run "strdltn: Measure audio": it lists the bars with late or dropped notes and
 gaps in the sound, names the buffer in use, and copies the report to paste into an issue.
 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),

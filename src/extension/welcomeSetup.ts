@@ -98,7 +98,7 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 		case 'importProfile':
 			return importProfile();
 		case 'linuxPerformance':
-			return p.linux?.showDetails();
+			return p.check.show();
 		case 'openManual':
 			void vscode.env.openExternal(vscode.Uri.parse('https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf'));
 			return;

@@ -179,7 +179,13 @@ export class GuidedTour implements vscode.Disposable {
 		const here = this.current();
 		if (!here || here.step.until.kind !== 'code' || this.judging === here.step.id) return;
 		this.judging = here.step.id;
-		const probe = await this.actions.probe(document, 2).finally(() => (this.judging = undefined));
+		const probe = await this.actions
+			.probe(document, 2)
+			.catch((error: unknown) => {
+				this.output.appendLine(`tour: the probe of ${here.step.id} failed: ${String(error)}`);
+				return undefined;
+			})
+			.finally(() => (this.judging = undefined));
 		if (!this.active || this.meeting || this.current()?.step.id !== here.step.id) return;
 		const result = probe ? judgeCode(here.step.until, probe) : { ok: false, note: 'The engine did not answer. Press Play again.' };
 		this.output.appendLine(`tour: ${here.step.id} checked: ${result.ok ? 'met' : result.note}`);

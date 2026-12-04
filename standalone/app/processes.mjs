@@ -1,6 +1,7 @@
 // What the standalone app costs while a song plays: CPU (percent of one core over a window) and private memory of every
 // process of the app, put in groups, and the CPU of the named threads of chosen processes (the audio threads). One
-// PowerShell call takes both snapshots, so the window is timed on the same side as the counters.
+// PowerShell call takes both snapshots. Each counter carries the moment it was read: a snapshot of every process can
+// take seconds on a loaded machine, and one window for all would give a process read early more than 100 percent.
 import { execFile } from 'node:child_process';
 import { serverDir } from '../shell/fetch.mjs';
 import { electronDir } from './fetch.mjs';
@@ -27,8 +28,8 @@ $watched = @("$threadPids" -split '[^0-9]+' | Where-Object { $_ } | ForEach-Obje
 function Snapshot {
 	$cpu = @{}; $threads = @{}
 	foreach ($p in Get-Process) {
-		try { $cpu[$p.Id] = $p.TotalProcessorTime.TotalMilliseconds } catch { }
-		if ($watched -contains $p.Id) { foreach ($t in $p.Threads) { try { $threads["$($p.Id):$($t.Id)"] = $t.TotalProcessorTime.TotalMilliseconds } catch { } } }
+		try { $cpu[$p.Id] = @($p.TotalProcessorTime.TotalMilliseconds, [Diagnostics.Stopwatch]::GetTimestamp()) } catch { }
+		if ($watched -contains $p.Id) { foreach ($t in $p.Threads) { try { $threads["$($p.Id):$($t.Id)"] = @($t.TotalProcessorTime.TotalMilliseconds, [Diagnostics.Stopwatch]::GetTimestamp()) } catch { } } }
 	}
 	@{ cpu = $cpu; threads = $threads; at = [Diagnostics.Stopwatch]::GetTimestamp() }
 }
@@ -36,17 +37,18 @@ $a = Snapshot
 Start-Sleep -Seconds $seconds
 $b = Snapshot
 $ms = ($b.at - $a.at) * 1000.0 / [Diagnostics.Stopwatch]::Frequency
+function Percent($x, $y) { ($y[0] - $x[0]) / (($y[1] - $x[1]) * 1000.0 / [Diagnostics.Stopwatch]::Frequency) * 100 }
 $procs = Get-CimInstance Win32_Process | ForEach-Object {
 	$id = [int]$_.ProcessId
 	$private = try { (Get-Process -Id $id -ErrorAction Stop).PrivateMemorySize64 } catch { 0 }
-	$cpu = if ($a.cpu.ContainsKey($id) -and $b.cpu.ContainsKey($id)) { ($b.cpu[$id] - $a.cpu[$id]) / $ms * 100 } else { $null }
+	$cpu = if ($a.cpu.ContainsKey($id) -and $b.cpu.ContainsKey($id)) { Percent $a.cpu[$id] $b.cpu[$id] } else { $null }
 	[pscustomobject]@{ pid = $id; name = $_.Name; commandLine = $_.CommandLine; cpu = $cpu; privateMB = [math]::Round($private / 1MB, 1) }
 }
 $threads = foreach ($key in $b.threads.Keys) {
 	if (-not $a.threads.ContainsKey($key)) { continue }
 	$parts = $key -split ':'
 	$name = [StrdltnThreadName]::Of([int]$parts[1])
-	$cpu = ($b.threads[$key] - $a.threads[$key]) / $ms * 100
+	$cpu = Percent $a.threads[$key] $b.threads[$key]
 	if ($name -or $cpu -gt 1) { [pscustomobject]@{ pid = [int]$parts[0]; tid = [int]$parts[1]; name = $name; cpu = [math]::Round($cpu, 1) } }
 }
 ConvertTo-Json -Compress -Depth 3 -InputObject @{ ms = $ms; processes = @($procs); threads = @($threads) }

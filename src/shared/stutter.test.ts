@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyStutter, quantile, recordSlot, summarizeStutter } from './stutter.ts';
+import { droppedBetween, emptyStutter, quantile, recordSlot, summarizeStutter } from './stutter.ts';
 
 test('stutter: slots of one wake-up count as one tick, on-time wake-ups are not late', () => {
 	const state = emptyStutter();
@@ -39,4 +39,12 @@ test('stutter: a stop and a new start is not counted as dropped slots', () => {
 test('stutter: quantile of an empty list is null', () => {
 	assert.equal(quantile([], 0.5), null);
 	assert.equal(quantile([3, 1, 2], 0.5), 2);
+});
+
+test('stutter: the slots dropped between two read slots, none across a restart', () => {
+	assert.equal(droppedBetween(undefined, 1, 0.05), 0);
+	assert.equal(droppedBetween(1, 1.05, 0.05), 0);
+	assert.equal(droppedBetween(1, 1.2, 0.05), 3);
+	assert.equal(droppedBetween(1, 5, 0.05), 0);
+	assert.equal(droppedBetween(2, 1, 0.05), 0);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { engineHost, noBrowserNotice, fileAddress, loopbackRequest, pageQuery, pathBelowToken, readFilePath, relativeBelow, sameSecret } from './enginePage.ts';
+import { atLeast, engineHost, noBrowserNotice, fileAddress, loopbackRequest, pageQuery, pathBelowToken, readFilePath, relativeBelow, sameSecret } from './enginePage.ts';
 
 const desktop = { setting: 'browser', hasBrowser: true, web: false, remote: false };
 
@@ -76,7 +76,19 @@ test('a window without the browser is told which case it is and where the song p
 	assert.match(noBrowserNotice('old', '1.100.0'), /VS Code 1\.100\.0 has no integrated browser \(it came with 1\.109;/);
 	assert.match(noBrowserNotice('web', '1.149.0'), /VS Code for the Web/);
 	assert.match(noBrowserNotice('remote', '1.149.0'), /remote window/);
-	for (const reason of ['old', 'web', 'remote'] as const) assert.match(noBrowserNotice(reason, '1.0.0'), /Songs play in their editors instead.$/);
+	for (const reason of ['old', 'web', 'remote', 'failed'] as const) assert.match(noBrowserNotice(reason, '1.0.0'), /Songs play in their editors instead.$/);
+});
+
+test('a build that should have the browser by its version but lacks the command is not told to update', () => {
+	assert.match(noBrowserNotice('old', '1.138.0', 'Code - OSS'), /Code - OSS 1\.138\.0 has no integrated browser \(the command workbench\.action\.browser\.open is missing/);
+	assert.doesNotMatch(noBrowserNotice('old', '1.138.0', 'Code - OSS'), /update/);
+	assert.match(noBrowserNotice('failed', '1.149.0', 'Visual Studio Code', 'no page connected in 30 s'), /did not open the engine page \(no page connected in 30 s\)/);
+	assert.equal(engineHost({ ...desktop, failed: 'it threw' }).reason, 'failed');
+	assert.equal(engineHost({ ...desktop, failed: 'it threw' }).host, 'webview');
+	assert.equal(atLeast('1.109.0', '1.109'), true);
+	assert.equal(atLeast('1.108.3', '1.109'), false);
+	assert.equal(atLeast('1.150.0-insider', '1.109'), true);
+	assert.equal(atLeast('2.0.0', '1.109'), true);
 });
 
 test('the page address carries the latency after a measurement query, which wins', () => {

@@ -77,7 +77,11 @@ export interface CheckFacts {
 	linux?: LinuxFacts;
 	/** VS Code's executable, for the root command that raises every audio thread by hand. */
 	exe: string;
-	engine: { host: 'webview' | 'browser'; latency: string; page?: PagePerf & { song: string } };
+	/**
+	 * Where the songs sound and the playing song's output. `pageThread`: the engine page's audio thread, by its name and
+	 * level, when the songs sound there (the only renderer with an AudioWorklet thread then).
+	 */
+	engine: { host: 'webview' | 'browser'; latency: string; page?: PagePerf & { song: string }; pageThread?: { name: string; level?: string } };
 	/** The strdltn views in sight that draw while the song plays. */
 	views: string[];
 }
@@ -139,7 +143,7 @@ function soundRow(f: CheckFacts): CheckRow {
 function engineRows(f: CheckFacts): CheckRow[] {
 	const page = f.engine.page;
 	const ms = (value: number | undefined) => (value === undefined ? '?' : `${value} ms`);
-	const buffer = page ? `; base latency ${ms(page.baseLatencyMs)}, output latency ${ms(page.outputLatencyMs)} (${page.song})` : f.engine.host === 'browser' ? '; the engine page does not report it here' : '; no song plays';
+	const buffer = page ? `; base latency ${ms(page.baseLatencyMs)}, output latency ${ms(page.outputLatencyMs)} (${page.song}${f.engine.host === 'browser' ? ', in the engine page' : ''})` : '; no song plays';
 	return [
 		row('Engine output buffer', 'info', `strdltn.engine.latency ${f.engine.latency}${buffer}`),
 		row('Engine host', 'info', f.engine.host === 'browser' ? 'engine page (strdltn.experimental.engineHost browser)' : 'song webview'),
@@ -151,7 +155,6 @@ const duration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math
 
 function underrunRow(f: CheckFacts): CheckRow {
 	const page = f.engine.page;
-	if (f.engine.host === 'browser') return row('Underruns', 'skip', 'the engine page does not report them here; strdltn: Measure audio does');
 	if (!page) return row('Underruns', 'skip', 'no song plays');
 	if (page.underruns === undefined) return row('Underruns', 'skip', 'not reported (no playbackStats)');
 	const played = page.playedS ?? 0;
@@ -164,7 +167,7 @@ function underrunRow(f: CheckFacts): CheckRow {
 		hint: 'Fix the rows marked [ko] and [wr] above first.',
 		explain: [
 			'Why: an underrun is a buffer the audio thread did not fill in time: a click or a gap in the sound.',
-			'Then: a larger buffer, strdltn.engine.latency playback (from the next song tab opened); and hide the Faders and the stage while the song plays.',
+			`Then: a larger buffer, strdltn.engine.latency playback (${f.engine.host === 'browser' ? 'from the next time the engine page opens' : 'from the next song tab opened'}); and hide the Faders and the stage while the song plays.`,
 		],
 	});
 }

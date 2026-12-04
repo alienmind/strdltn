@@ -6,7 +6,7 @@
 // finds the new server there and goes on (its event stream retries every second).
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import { type EngineSounds, type PageQuestion, type PageReport, readPlayResult } from '../shared/engineControl';
+import { type EngineCommandBody, type EngineSounds, type PageQuestion, type PageReport, type PlayResult, readPlayResult } from '../shared/engineControl';
 import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
 import type { ToPage } from '../shared/engineRelay';
 import { LATENCY_SETTING, latencyOf, latencyParam } from '../shared/latency';
@@ -43,6 +43,8 @@ export class EnginePage implements vscode.Disposable {
 	private starting: Promise<EngineServer> | undefined;
 	private opening: Promise<boolean> | undefined;
 	private hasBrowser = true;
+	/** The browser's command ran in this window and no page came: the window uses the webviews from then on. */
+	private failed: string | undefined;
 	private saidWhy: string | undefined;
 	/** The notification that the browser cannot be used is shown once per window. */
 	private noticeShown = false;
@@ -65,8 +67,11 @@ export class EnginePage implements vscode.Disposable {
 	/** A page connected: it knows nothing of what the host showed the one before. */
 	readonly onConnected = this.connectedEmitter.event;
 
+	/** The look for the browser's command, which a first play waits for. */
+	private readonly checked: Promise<void>;
+
 	constructor(private readonly deps: EnginePageDeps) {
-		void this.checkBrowser();
+		this.checked = this.checkBrowser();
 		if (this.browser) void this.ensureServer();
 	}
 
@@ -78,18 +83,26 @@ export class EnginePage implements vscode.Disposable {
 			hasBrowser: this.hasBrowser,
 			web: vscode.env.uiKind === vscode.UIKind.Web,
 			remote: !!vscode.env.remoteName,
+			...(this.failed ? { failed: this.failed } : {}),
 		});
 		if (choice.why && choice.why !== this.saidWhy) this.deps.output.appendLine(`engine: the songs play in their webviews: ${choice.why}`);
 		this.saidWhy = choice.why;
 		if (choice.reason && !this.noticeShown) {
 			this.noticeShown = true;
-			void showNoBrowser(noBrowserNotice(choice.reason, vscode.version));
+			void showNoBrowser(noBrowserNotice(choice.reason, vscode.version, vscode.env.appName, this.failed));
 		}
 		return choice.host === 'browser';
 	}
 
-	/** The setting changed: the host follows, a playing page stops when the songs go back to their webviews. */
-	settingChanged(): void {
+	/**
+	 * The setting changed (`byUser`: in the settings, which also tries the browser again after it failed to open), or
+	 * what this window can do: the host follows, a playing page stops when the songs go back to their webviews.
+	 */
+	settingChanged(byUser = false): void {
+		if (byUser && this.failed) {
+			this.failed = undefined;
+			this.noticeShown = false;
+		}
 		const browser = this.browser;
 		if (browser) void this.ensureServer();
 		else void this.stop();
@@ -106,13 +119,24 @@ export class EnginePage implements vscode.Disposable {
 		return !!this.server?.channel.connected;
 	}
 
-	/** Plays `code` of `document` in the page, opening it first if it is not open. `refocus` gives the song back its place. */
-	async play(code: string, document: vscode.TextDocument, refocus: () => Thenable<unknown>): Promise<void> {
+	/**
+	 * Plays `document` in the page, or renders it, opening the page first if it is not open. `refocus` gives the song
+	 * back its place.
+	 */
+	async play(command: Extract<EngineCommandBody, { type: 'play' | 'render' }>, document: vscode.TextDocument, refocus: () => Thenable<unknown>): Promise<PlayResult> {
+		await this.checked;
+		if (!this.browser) throw new Error('the songs play in their webviews in this window');
 		const server = await this.ensureServer();
 		if (!(await this.ensureOpen(server, refocus))) this.deps.output.appendLine('engine page: not booted in time, playing anyway');
 		await this.sendSounds(server, document);
-		const result = readPlayResult(await server.play(code));
-		if (!result.ok) this.deps.output.appendLine(`engine page: play: ${result.error ?? 'failed'}`);
+		const result = readPlayResult(await (command.type === 'play' ? server.play(command.code) : server.send(command, 60_000)));
+		if (!result.ok) this.deps.output.appendLine(`engine page: ${command.type}: ${result.error ?? 'failed'}`);
+		return result;
+	}
+
+	/** A command for a page that is open; its answer, undefined without a page. */
+	command(command: EngineCommandBody): Promise<unknown> {
+		return this.connected && this.server ? this.server.send(command) : Promise.resolve(undefined);
 	}
 
 	async stop(): Promise<void> {
@@ -218,11 +242,26 @@ export class EnginePage implements vscode.Disposable {
 	 */
 	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
 		this.deps.output.appendLine('engine page: opening in the integrated browser');
-		await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)))));
+		try {
+			await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)))));
+		} catch (error) {
+			return this.openFailed(`the command failed: ${(error as Error)?.message ?? String(error)}`);
+		}
 		// A preview tab would be replaced by the next file opened with a single click, and the page would close.
 		await vscode.commands.executeCommand('workbench.action.keepEditor');
 		await refocus();
-		return server.channel.waitForBoot(BOOT_MS);
+		const booted = await server.channel.waitForBoot(BOOT_MS);
+		// The command is there but no page came (a build with the browser turned off, a page that cannot reach 127.0.0.1).
+		if (!server.channel.connected) return this.openFailed(`no page connected in ${BOOT_MS / 1000} s`);
+		return booted;
+	}
+
+	/** The browser cannot be used in this window after all: the songs go back to their webviews, with the notification. */
+	private openFailed(why: string): never {
+		this.deps.output.appendLine(`engine page: ${why}`);
+		this.failed = why;
+		this.settingChanged();
+		throw new Error(`the integrated browser did not open the engine page (${why})`);
 	}
 
 	private connectionChanged(connected: boolean): void {

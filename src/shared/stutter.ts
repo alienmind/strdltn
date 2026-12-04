@@ -30,14 +30,18 @@ export function emptyStutter(): StutterState {
 	return { slots: 0, dropped: 0, ticks: 0, lastPhase: undefined, lastSlotAt: undefined, lastTickAt: undefined, intervals: [], margins: [], tickMargin: undefined };
 }
 
+/** The slots dropped between two slots that read the pattern at `last` and `phase`; none across a stop and a new start. */
+export function droppedBetween(last: number | undefined, phase: number, duration: number): number {
+	if (last === undefined || phase <= last || phase - last >= RESTART_GAP_S || !(duration > 0)) return 0;
+	return Math.max(0, Math.round((phase - last) / duration) - 1);
+}
+
 /**
  * Records one slot that read the pattern. `phase` is the slot's time on the audio clock, `duration` the slot length,
  * `margin` its lead in seconds, `now` the wall time in ms.
  */
 export function recordSlot(state: StutterState, phase: number, duration: number, margin: number, now: number): void {
-	if (state.lastPhase !== undefined && phase > state.lastPhase && phase - state.lastPhase < RESTART_GAP_S) {
-		state.dropped += Math.max(0, Math.round((phase - state.lastPhase) / duration) - 1);
-	}
+	state.dropped += droppedBetween(state.lastPhase, phase, duration);
 	state.lastPhase = phase;
 	state.slots++;
 	if (state.lastSlotAt === undefined || now - state.lastSlotAt > SAME_TICK_MS) {

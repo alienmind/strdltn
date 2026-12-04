@@ -9,6 +9,7 @@ import type { ServerResponse } from 'node:http';
 import { Answers } from '../shared/answers.ts';
 import { type EngineCommandBody, type EngineState, type PageReport, readReport } from '../shared/engineControl.ts';
 import type { FromPage } from '../shared/engineRelay.ts';
+import type { TakeResult } from '../shared/takeAssembly.ts';
 
 /** How often an idle event stream gets a comment line, so that nothing between the two ends closes it. */
 const KEEP_ALIVE_MS = 15_000;
@@ -70,6 +71,11 @@ export class EngineChannel {
 	/** A message of the page that came by a route of its own (a firmware's screen), already checked there. */
 	post(message: FromPage): void {
 		for (const listener of this.listeners) listener({ type: 'post', message });
+	}
+
+	/** A take of the page put together from its own POSTs (src/shared/takeAssembly.ts). */
+	take(take: number, result: TakeResult): void {
+		for (const listener of this.listeners) listener({ type: 'take', take, result });
 	}
 
 	onReport(listener: (report: PageReport) => void): () => void {

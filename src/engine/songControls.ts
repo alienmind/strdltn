@@ -6,7 +6,7 @@ import * as strudelCore from '@strudel/core';
 import type { FromPage, ToPage } from '../shared/engineRelay';
 import type { FromWebview } from '../shared/protocol';
 import { ClipLauncher, type LaunchScheduler } from '../webview/clipLauncher';
-import { initLimiter, setMasterLimiter, syncMasterLimiter } from '../webview/limiter';
+import { setMasterLimiter, syncMasterLimiter } from '../webview/limiter';
 import { initMidi, midiMessage, midiStopped } from '../webview/midi';
 import { labelNotes, type TaggedPattern, tagParts } from '../webview/partTags';
 import { type MovableScheduler, SectionLaunch } from '../webview/sectionLaunch';
@@ -48,7 +48,6 @@ export class SongControls {
 		};
 		this.clips = new ClipLauncher({ scheduler: deps.scheduler, code: deps.code, post, tag: (label, pattern) => labelNotes(label, pattern as unknown as TaggedPattern) as unknown as typeof pattern, log: deps.warn });
 		this.sections = new SectionLaunch({ scheduler: deps.scheduler, code: deps.code, post, clearClips: () => this.clips.clear(), moved: deps.moved });
-		initLimiter(() => false);
 		initMidi(
 			(message) => {
 				if (MIDI_UP.has(message.type)) deps.post(message as FromPage);

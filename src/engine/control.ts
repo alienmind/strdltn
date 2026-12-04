@@ -5,6 +5,7 @@ import { bytesReplacer } from '../shared/bytesJson';
 import { type EngineCommand, type EngineState, type PageQuestion, readCommand } from '../shared/engineControl';
 import type { EngineClock } from '../shared/engineEvents';
 import type { FromPage } from '../shared/engineRelay';
+import type { TakeInfo, TakeKind } from '../shared/takeAssembly';
 
 export interface ControlHandlers {
 	handle(command: EngineCommand): Promise<unknown>;
@@ -53,6 +54,21 @@ export class Control {
 		const query = new URLSearchParams({ key, values: values.join(',') });
 		// The worklet's frame was transferred to this page: its buffer is a plain ArrayBuffer.
 		void this.send(`frame?${query.toString()}`, px as Uint8Array<ArrayBuffer>, 'application/octet-stream');
+	}
+
+	/** A part of a take: its samples as they are, in a POST of their own (src/shared/takeAssembly.ts). True when taken. */
+	async takePart(take: number, part: number, bytes: Uint8Array): Promise<boolean> {
+		return (await this.send(`take?take=${take}&part=${part}`, bytes as Uint8Array<ArrayBuffer>, 'application/octet-stream')) !== undefined;
+	}
+
+	/** The last POST of a take: what its file is. True when the host had every part. */
+	async takeDone(take: number, info: TakeInfo): Promise<boolean> {
+		const query = new URLSearchParams({ take: String(take), done: '1', kind: info.kind, frames: String(info.frames), rate: String(info.rate), peak: String(info.peak), seconds: String(info.seconds) });
+		return (await this.send(`take?${query.toString()}`, '', 'application/octet-stream')) !== undefined;
+	}
+
+	reportTakeFailed(take: number, kind: TakeKind, error: string): void {
+		void this.post('report', { type: 'take', take, result: { ok: false, kind, error } });
 	}
 
 	/** A question to the extension host; undefined when it cannot answer. */

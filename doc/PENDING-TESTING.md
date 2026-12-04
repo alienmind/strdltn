@@ -82,6 +82,9 @@ webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or t
 | VB3 | Let it play on a fast PC (or with the helper working) for a minute | No such line in Output; the visuals and the Faders move as before |
 | VB4 | On the slow PC, after VB1, stop and close everything but the native editor, play | After 20 s with no underrun a line "no underrun for 20 s: the visuals that follow the sound are back at ..." |
 | VB5 | Faders shown, song playing on any PC | The activity LEDs in the strip heads still light with the notes, without the short fade they had |
+| FC1 | Faders shown, `demo.strudel` playing (it has duck cables): click the open eye in the Faders' title bar | The cables and their flashes go, the strips grow into the room below; the eye turns closed; Settings shows `strdltn.faders.cables` off; the kick still pumps the ducked parts |
+| FC2 | Hover a jack, then drag from it | The tooltip says the cables are hidden; the drag does nothing |
+| FC3 | Click the closed eye (or tick the setting in Settings) | The cables come back, the eye opens; dragging from a jack plugs a cable again. Float the Faders into a tab: the eye is in the tab's title bar too |
 
 ### Music Controls and MIDI mapping
 

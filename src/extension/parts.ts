@@ -85,6 +85,8 @@ export interface Parts {
 	screen: FirmwareScreen;
 	knobs: KnobLearn;
 	limiter: Switch;
+	/** `strdltn.faders.cables`: the Faders draw their duck cables (src/extension/fadersCables.ts). */
+	fadersCables: Switch;
 	automation: Automation;
 	mixer: MixerView;
 	mixerPlace: Place;

@@ -3783,7 +3783,12 @@ change. The cables (`src/mixer/cables.ts`) keep the jack positions measured afte
 resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
 a CSS class for 140 ms, not a frame loop. An activity LED is written only when its look changes (lit or not, its
 brightness to a tenth), with no CSS transition: a transition on a value that changes 20 times a second animates on
-every display frame. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
+every display frame. The cables can be hidden (`strdltn.faders.cables`, a setting because it is view state and never
+goes into the song; `src/extension/fadersCables.ts` makes it a `Switch` that the eye buttons of the title bar and the
+Settings editor both change, sent to the page as `cables`). Hidden, `CableLayer` keeps the specs but builds no cable,
+observes no strip and runs no spring loop, no pulse starts, and `CableDrag` offers no drag (a cable in the hand would be
+the only one drawn); the jack's tooltip says why (`jackHint`, `src/shared/fadersView.ts`). The strips take the room
+kept for the cables. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
 ### Audio thread of the engine

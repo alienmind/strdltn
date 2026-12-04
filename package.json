@@ -296,6 +296,16 @@
 				"icon": "$(collapse-all)"
 			},
 			{
+				"command": "strdltn.faders.hideCables",
+				"title": "strdltn: Hide cables in the Faders",
+				"icon": "$(eye)"
+			},
+			{
+				"command": "strdltn.faders.showCables",
+				"title": "strdltn: Show cables in the Faders",
+				"icon": "$(eye-closed)"
+			},
+			{
 				"command": "strdltn.mixer.saveColors",
 				"title": "strdltn: Write the parts' colors into the song (// @color)",
 				"icon": "$(symbol-color)",
@@ -522,6 +532,16 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "activeWebviewPanelId == strdltn.mixerTab",
 					"group": "navigation@3"
+				},
+				{
+					"command": "strdltn.faders.hideCables",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.cables",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.faders.showCables",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.cables",
+					"group": "navigation@4"
 				}
 			],
 			"view/title": [
@@ -564,6 +584,16 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@3"
+				},
+				{
+					"command": "strdltn.faders.hideCables",
+					"when": "view == strdltn.mixer && config.strdltn.faders.cables",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.faders.showCables",
+					"when": "view == strdltn.mixer && !config.strdltn.faders.cables",
+					"group": "navigation@4"
 				}
 			],
 			"commandPalette": [
@@ -806,6 +836,11 @@
 					"type": "boolean",
 					"default": true,
 					"description": "Code on stage: with strdltn.experimental.engineHost set to browser, the engine page shows a read-only copy of the active song's code over its visuals, in the editor's theme and font. It follows typing, the cursor and the selection, and its notes light up with the sound. On the stage, Ctrl and the mouse wheel or + and - size the code, and c hides or shows it. The toggle Code on stage of the strdltn Browser view sets this."
+				},
+				"strdltn.faders.cables": {
+					"type": "boolean",
+					"default": true,
+					"description": "Draw the duck cables under the strips of the strdltn::Faders view. Off: no cable is drawn or animated and a jack offers no drag; the ducks stay in the song and keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
 				},
 				"strdltn.engine.highPriority": {
 					"type": "boolean",

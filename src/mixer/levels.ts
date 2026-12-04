@@ -50,7 +50,7 @@ export class StripLevels {
 			if (chain < 0) continue;
 			const led = strips.querySelector<HTMLElement>(`.activity-led[data-chain="${chain}"]`);
 			if (led) lightLed(led, frame.level);
-			if (frame.level > 0.2 && model.chains[chain]?.ducks?.length) cables.pulseFrom(chain);
+			if (cables.shown && frame.level > 0.2 && model.chains[chain]?.ducks?.length) cables.pulseFrom(chain);
 			pumpScopes.push(frame.chain, frame.level);
 		}
 		// No frames for a while (stopped): the lines go flat.

@@ -14,7 +14,8 @@ import { CableDrag } from './cableDrag.ts';
 import { ColorPopover } from './colorPopover.ts';
 import { chainOfLabel, StripLevels } from './levels.ts';
 import { listenForDrops } from './stripDrop.ts';
-import { type CableSpec, CableLayer, jackSymbols } from './cables.ts';
+import { type CableSpec, CableLayer, jack, jackSymbols } from './cables.ts';
+import { jackHint } from '../shared/fadersView.ts';
 import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
 import { post, vscode } from './dom.ts';
@@ -124,6 +125,11 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			break;
 		case 'limiter':
 			limiter = message.on;
+			draw();
+			break;
+		case 'cables':
+			cables.setShown(message.on);
+			strips.classList.toggle('hide-cables', !message.on);
 			draw();
 			break;
 		case 'mapMode':
@@ -465,7 +471,7 @@ function stripJack(foot: HTMLElement, m: MixerModel, chain: MixerChain, index: n
 	const said = [
 		orbitText,
 		chain.duckUnknown ? 'Ducks: orbits not readable, edit them in the code' : ducks.length ? `Ducks orbits ${ducks.join(', ')}` : '',
-		incoming ? `Ducked by ${m.chains[incoming.from]?.name} on orbit ${incoming.orbit}. Drag to pull that cable off; Alt+drag for a new cable` : 'Drag onto another strip to duck it',
+		jackHint(cables.shown, incoming && `${m.chains[incoming.from]?.name} on orbit ${incoming.orbit}`),
 	].filter(Boolean);
 	const socket = foot.appendChild(jack(sends || isDucked, said.join('.\n')));
 	socket.addEventListener('pointerdown', (event) => {
@@ -598,15 +604,6 @@ function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElemen
 		post({ type: 'slider', index: slider.index, value });
 	});
 	return box;
-}
-
-
-/** A jack: the socket of doc/jack.svg, with a plug in it when a cable ends there. */
-function jack(plugged: boolean, title: string): Element {
-	const wrap = el('span', `jack${plugged ? ' plugged' : ''}`);
-	wrap.title = title;
-	wrap.innerHTML = `<svg viewBox="-12 -12 24 24" width="24" height="24"><use href="#jack-socket"/>${plugged ? '<use href="#jack-plug"/>' : ''}</svg>`;
-	return wrap;
 }
 
 function report(): void {

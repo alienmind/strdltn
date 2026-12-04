@@ -447,6 +447,9 @@ when the kick hits.
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
   and the target gets an `.orbit()` of its own if it had none.
 - **Remove one:** drag the cable off by its end.
+- **Hide them:** the eye in the title bar of the Faders (or `strdltn.faders.cables` off). The ducks stay in the
+  code and keep working; only the drawing goes, which leaves the computer more time for the sound. While they are
+  hidden a jack offers no drag: show them again to plug or pull a cable.
 
 ### The bar above the strips
 
@@ -456,6 +459,7 @@ In the title bar of the Faders view, as icons (in the tab's title bar when the v
 |---|---|
 | Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
 | Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
+| Eye (open or closed) | Hides or shows the sidechain cables (`strdltn.faders.cables`) |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 The strips always fit the height of the panel: in a low panel the meters get shorter and the

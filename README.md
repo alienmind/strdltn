@@ -151,6 +151,34 @@ choose the configuration "[str]dltn Live[code] music (released extension)". Open
 `demo.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
 browser.
 
+## Requirements
+
+**Editor:** VS Code 1.95 or later, on the desktop, in a browser (vscode.dev) or in Codespaces. VSCodium and other
+builds of Code - OSS work too (install the `.vsix` as above). The experimental engine page
+(`strdltn.experimental.engineHost`) needs a desktop VS Code with the integrated browser, 1.109 or later (only 1.149
+was tried).
+
+**Operating system:**
+
+| System | Works | Notes |
+|---|---|---|
+| Windows 10 or 11, x64 | Yes, the system we test on | MIDI and the audio priority helper are in the extension |
+| Windows on ARM (arm64) | Expected | Its binaries are built, not tried on a device |
+| macOS, Intel or Apple silicon | Expected | MIDI is in the extension, unsigned like upstream's; the priority helper does not exist for macOS |
+| Linux x64 or arm64, glibc | Yes, tried on CachyOS | MIDI needs `libasound.so.2` (ALSA). Real-time priority needs your user in an `audio` or `realtime` group; strdltn says what to do |
+| Linux with musl (Alpine) | Partly | No MIDI |
+| Codespaces, vscode.dev | Yes | Sound plays in your browser; no MIDI hardware |
+
+**Hardware**, from what we measured with the 64-bar test song and every view open:
+
+| | Minimum | Better |
+|---|---|---|
+| CPU | 4 cores or threads at full clock | More cores. On 2 slow cores songs stutter without the priority helper |
+| Memory | 8 GB | 16 GB. VS Code with a song and every view open uses about 2-2.3 GB |
+| Power | A laptop on the performance or balanced power profile | On power saver a laptop can run at a fifth of its speed, and songs break up |
+
+What helps when a song stutters is in the user manual, "Song stutters".
+
 ## Features
 
 **Editor**

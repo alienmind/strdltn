@@ -261,6 +261,14 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Later - not scheduled
 
+- **fm1-live built and bundled like MIDI** (asked by the maintainer on 2026-12-04). fm1-live (Joakim Eriksson, MIT,
+  0.5.1) is still a download after a consent dialog. Same path as `strdltn-node-midi`: a fork under the maintainer's
+  account with an `strdltn-` prefix (the maintainer creates it), a release workflow per platform with sums and
+  attestations, an entry in `native.json`, the binaries in `dist/native/`, the download and its dialog removed, its
+  license in `THIRD-PARTY-NOTICES.txt`. First: which platforms fm1-live builds for and how (read its repository).
+- **Requirements in the README:** written on 2026-12-04 from what was measured and expected; update it when a platform
+  is tried (Windows on ARM, macOS, the oldest VS Code that works) or when a slower machine is measured.
+
 - **The priority helper on macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with every
   source is outside the repo, `C:Usersjaimesrcstrdltn-nativeRESEARCH-PRIORITY-MAC-LINUX.md`). No way: raising
   a thread of another process needs its task port (root or a debugger entitlement, and VS Code's renderer has no

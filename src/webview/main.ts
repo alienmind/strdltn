@@ -45,6 +45,8 @@ import { playNote, prebakeEngine } from './engineScope';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
 import { SongMeters } from './songMeters';
+import { sampleUrls } from '../shared/sampleUrls';
+import { VisualBudget } from './visualBudget';
 import { Visuals } from './visuals';
 import { dockGroup, dockRow } from './dockRows';
 import { SongClock } from './songClock';
@@ -131,7 +133,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			init(message.text, message.mode, message.samples, message.firmware, message.settings);
 			break;
 		case 'settings':
-			applyEditorSettings(message.settings, mirror, log, visuals);
+			applyEditorSettings(message.settings, mirror, log, visualBudget);
 			songMeters.apply();
 			break;
 		case 'cachedFiles':
@@ -295,7 +297,7 @@ function resetFromHost(version: number, text: string): void {
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
-	applyEditorSettings(settings, mirror, log, visuals);
+	applyEditorSettings(settings, mirror, log, visualBudget);
 	reportEnvironment();
 
 	initSongFirmware({
@@ -457,6 +459,7 @@ function audioUnlocked(): void {
 function transportChanged(started: boolean): void {
 	firmwareTransport(started);
 	visuals.setPlaying(started);
+	visualBudget.toggled(started && sound.here);
 	if (!started) {
 		idleAudio.stopped();
 		songClock.stopped();
@@ -492,28 +495,6 @@ let publishTimer: ReturnType<typeof setTimeout> | undefined;
 function publishSoundsSoon(): void {
 	clearTimeout(publishTimer);
 	publishTimer = setTimeout(publishSounds, 300);
-}
-
-/**
- * The files of a sound, for previews the Browser plays without the engine. superdough
- * keeps a list of full addresses, or for a pitched sound a map from notes to lists: then
- * the list of the note closest to A3, the note a preview plays.
- */
-function sampleUrls(samples: unknown): string[] | undefined {
-	const strings = (list: unknown) => (Array.isArray(list) && list.every((url) => typeof url === 'string') ? (list as string[]) : undefined);
-	if (Array.isArray(samples)) return strings(samples);
-	if (!samples || typeof samples !== 'object') return undefined;
-	const notes = Object.keys(samples).filter((key) => !key.startsWith('_'));
-	const midi = (note: string) => {
-		const match = /^([a-gA-G])([#bs]*)(-?\d+)$/.exec(note);
-		if (!match) return Number.NaN;
-		const [, letter = '', signs = '', octave = ''] = match;
-		const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[letter.toLowerCase() as 'c'] ?? 0;
-		const accidental = [...signs].reduce((sum, sign) => sum + (sign === 'b' ? -1 : 1), 0);
-		return (Number(octave) + 1) * 12 + base + accidental;
-	};
-	const closest = notes.filter((note) => !Number.isNaN(midi(note))).sort((a, b) => Math.abs(midi(a) - 57) - Math.abs(midi(b) - 57))[0];
-	return closest ? strings((samples as Record<string, unknown>)[closest]) : undefined;
 }
 
 /** Sends the engine's sound list to the Sounds view. It is read from superdough, never hardcoded. */
@@ -990,6 +971,7 @@ const songMeters = new SongMeters({
 	here: () => sound.here,
 });
 const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], (message) => log('warn', message));
+const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
 	busy: () => playing() || renderingNow || takes.recording(),

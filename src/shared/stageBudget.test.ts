@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { freshStageBudget, nextStageBudget, STAGE_RECOVER_MS } from './stageBudget.ts';
+import { budgetNote, budgetSlowdown, freshStageBudget, nextStageBudget, STAGE_RECOVER_MS, withCeiling } from './stageBudget.ts';
 
 test('stageBudget: a fresh stage draws on every frame', () => {
 	assert.equal(freshStageBudget(0).fps, 60);
 });
 
-test('stageBudget: each look with underruns takes the next lower rate, down to 15', () => {
+test('stageBudget: each look with underruns takes the next lower rate, down to 5', () => {
 	let budget = freshStageBudget(0);
 	budget = nextStageBudget(budget, 3, 1000);
 	assert.deepEqual(budget, { fps: 30, ceiling: 60, since: 1000, lowered: 1 });
 	budget = nextStageBudget(budget, 1, 2000);
 	assert.deepEqual(budget, { fps: 15, ceiling: 60, since: 2000, lowered: 2 });
 	budget = nextStageBudget(budget, 1, 3000);
-	assert.deepEqual(budget, { fps: 15, ceiling: 60, since: 3000, lowered: 2 });
+	assert.deepEqual(budget, { fps: 5, ceiling: 60, since: 3000, lowered: 3 });
+	budget = nextStageBudget(budget, 1, 4000);
+	assert.deepEqual(budget, { fps: 5, ceiling: 60, since: 4000, lowered: 3 });
 });
 
 test('stageBudget: a calm spell steps the rate back up one at a time', () => {
@@ -54,4 +56,25 @@ test('stageBudget: a ceiling is where it starts and the highest it climbs back t
 test('stageBudget: a ceiling that is not a known rate draws on every frame', () => {
 	assert.equal(freshStageBudget(0, 'fast').fps, 60);
 	assert.equal(freshStageBudget(0, 24).fps, 60);
+});
+
+test('stageBudget: the meters slow down as many times as the visuals', () => {
+	assert.equal(budgetSlowdown(freshStageBudget(0)), 1);
+	assert.equal(budgetSlowdown({ fps: 15, ceiling: 60, since: 0, lowered: 2 }), 4);
+	assert.equal(budgetSlowdown({ fps: 5, ceiling: 30, since: 0, lowered: 2 }), 6);
+});
+
+test('stageBudget: a new ceiling starts over at it and keeps the count', () => {
+	assert.deepEqual(withCeiling({ fps: 5, ceiling: 60, since: 0, lowered: 3 }, 30, 500), { fps: 30, ceiling: 30, since: 500, lowered: 3 });
+});
+
+test('stageBudget: the Output hears of the first step down and of the return, not the steps between', () => {
+	const full = freshStageBudget(0);
+	const half = nextStageBudget(full, 1, 1000);
+	const quarter = nextStageBudget(half, 1, 2000);
+	assert.match(budgetNote(full, half) ?? '', /ran short.*30 frames/);
+	assert.equal(budgetNote(half, quarter), undefined);
+	assert.equal(budgetNote(full, full), undefined);
+	const back = { ...half, since: 0 };
+	assert.match(budgetNote(back, nextStageBudget(back, 0, STAGE_RECOVER_MS)) ?? '', /back at 60/);
 });

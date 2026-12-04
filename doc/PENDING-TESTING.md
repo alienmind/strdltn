@@ -9,8 +9,8 @@ maintainer reports as passed is deleted. Report results by id, with the Output >
 
 Everything is merged into 0.7.0 and in the newest beta. The list has three parts, in the order to run them.
 
-- **Part 1, first:** the priority helper on the slower PC, the Linux performance helper and the audio output buffer
-  on the slow Linux PC, and how the extension edits and shows a song.
+- **Part 1, first:** the priority helper on the slower PC, the Linux performance helper, the audio output buffer and
+  the visuals that give way to the sound on the slow Linux PC, and how the extension edits and shows a song.
 - **Part 2, next:** sound and timing by ear, MIDI hardware, the tutorial and the tour, the new Rack pictures, the code
   health split.
 - **Part 3, experimental:** the engine page in the integrated browser (`strdltn.experimental.engineHost`) and the
@@ -68,6 +68,20 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`.
 | LT2 | Set it to playback, play the open song again, run Diagnostics | Still the old hint, with "(playback from the next load of this page)"; close and open the tab, play: "latency hint playback" |
 | LT3 | With playback, play a MIDI keyboard into a part (`midikeys`) | The notes come clearly later than with interactive; say if balanced is still fine to play along |
 | LT4 | Set `strdltn.experimental.engineHost` to browser, latency playback, close the engine tab, play | The engine page's measure report ("strdltn: Measure audio") names "latency hint playback" |
+
+### Visuals that give way to the sound
+
+On the **slow Linux PC**, the newest beta .vsix, song `demo-vanilla.strudel` opened in the Strudel editor (the
+webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or the raise not working, as found on
+2026-12-04). By ear, and with "strdltn: Measure audio", 64 bars.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| VB1 | Play from the start, watch Output > strdltn | Within a few seconds of the first crackle one line "the audio output ran short (underruns): the visuals that follow the sound ... draw at 30 frames a second"; the scopes, piano rolls, Hydra and the Faders' meters and pump scopes move in visibly slower steps; the sound plays clean or nearly, about as with the native editor and the panel on Output |
+| VB2 | Run "strdltn: Measure audio" during VB1, 64 bars | Underruns and long tasks far below the 30-48 a bar measured with beta6 from bar 20 on; paste the summary line |
+| VB3 | Let it play on a fast PC (or with the helper working) for a minute | No such line in Output; the visuals and the Faders move as before |
+| VB4 | On the slow PC, after VB1, stop and close everything but the native editor, play | After 20 s with no underrun a line "no underrun for 20 s: the visuals that follow the sound are back at ..." |
+| VB5 | Faders shown, song playing on any PC | The activity LEDs in the strip heads still light with the notes, without the short fade they had |
 
 ### Music Controls and MIDI mapping
 

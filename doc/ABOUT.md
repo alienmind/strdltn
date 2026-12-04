@@ -156,7 +156,7 @@ it because the scope grew beyond a VS Code extension.
   them all.
 - `.midi('device')` plays a synth or a drum machine in time with the sound; `midin()` and
   `midikeys()` read a controller or a keyboard. The Library lists your devices. Desktop
-  only.
+  only, on Windows, macOS and Linux, with nothing to install.
 
 **Sounds**
 

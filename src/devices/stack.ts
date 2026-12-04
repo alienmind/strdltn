@@ -7,8 +7,8 @@ import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
 
 /** The messages of a Rack that are not about its part. */
-type MachineType = 'rackSpectrum' | 'rackMapMode' | 'rackMidiDownload';
-const ABOUT_THE_MACHINE: ReadonlySet<string> = new Set<MachineType>(['rackSpectrum', 'rackMapMode', 'rackMidiDownload']);
+type MachineType = 'rackSpectrum' | 'rackMapMode';
+const ABOUT_THE_MACHINE: ReadonlySet<string> = new Set<MachineType>(['rackSpectrum', 'rackMapMode']);
 type PartMessage = Exclude<Extract<FromDevices, { type: `rack${string}` }>,{ type: MachineType }>;
 
 function aboutAPart(message: FromDevices): message is PartMessage {

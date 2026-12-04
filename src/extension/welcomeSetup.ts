@@ -28,16 +28,16 @@ export function setupWelcome(p: Parts): vscode.Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
 		hasDemo: () => p.songs.all().some(isDemo),
 		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
-		helpers: () => ({ midi: p.midi.supportState(), audio: p.audioHelper.state(), ...linuxRow(p) }),
+		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
 	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
 }
 
-/** The Linux row of the Welcome tab: the last report, or that it is still being made. */
-function linuxRow(p: Parts): { linux?: { state: string; summary: string } } {
-	if (!p.linux) return {};
-	return { linux: p.linux.welcome() ?? { state: 'checking', summary: 'strdltn is looking at what this computer allows for a playing song.' } };
+/** The Linux row of the Welcome tab: the last report, or that it is still being made. Undefined off Linux. */
+function linuxRow(p: Parts): { state: string; summary: string } | undefined {
+	if (!p.linux) return undefined;
+	return p.linux.welcome() ?? { state: 'checking', summary: 'strdltn is looking at what this computer allows for a playing song.' };
 }
 
 async function findDemoUri(p: Parts): Promise<vscode.Uri | undefined> {
@@ -97,10 +97,6 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 			return tryRender(p);
 		case 'importProfile':
 			return importProfile();
-		case 'installMidi':
-			return void (await p.midi.installSupport());
-		case 'installAudioHelper':
-			return void (await p.audioHelper.install());
 		case 'linuxPerformance':
 			return p.linux?.showDetails();
 		case 'openManual':

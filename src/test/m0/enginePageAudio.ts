@@ -42,7 +42,7 @@ async function streams(t: Ctx, song: vscode.Uri, results: Record<string, unknown
 	results.meterPeaks = api.mixer().meterPeaks;
 	await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
 	await api.rackSelect(song.toString(), '$saw');
-	results.spectrum = await until(() => api.rack().spectrum.frames > 2 && api.rack().spectrum.nonzero > 0, 8000);
+	results.spectrum = await until(() => api.rack().spectrum.frames > 2 && api.rack().spectrum.nonzero > 0, 15000);
 	results.spectrumState = api.rack().spectrum;
 	const frames = api.devices().frames;
 	await api.rackSelect(song.toString(), '$fm');

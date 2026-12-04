@@ -20,7 +20,7 @@ import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/c
 import { toggleComment } from '../shared/comment';
 import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
-import { githubBase, hasOwnBases, isRemote, packFiles, type PackInfo } from '../shared/packs';
+import { githubBase, hasOwnBases, isRemote, mapFolder, packFiles, type PackInfo } from '../shared/packs';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
@@ -599,14 +599,14 @@ function cachedFolder(base: string, files: string[]): Promise<string | undefined
 /**
  * Upstream asks this for the map of every `github:` pack (registerSamplesPrefix). A
  * cached pack is answered from the workspace. Any other is fetched the way upstream
- * does it.
+ * does it, base without a trailing slash included, so a pack that fails on strudel.cc fails here.
  */
 async function resolveGithubPack(source: string): Promise<[Record<string, unknown>, string]> {
 	const cached = cachedPacks.get(source);
 	if (cached) return [structuredClone(cached.map), cached.base];
-	const base = githubBase(source);
-	const map = await fetch(`${base}strudel.json`).then((response) => response.json());
-	return [map, map._base || base];
+	const address = `${githubBase(source)}strudel.json`;
+	const map = await fetch(address).then((response) => response.json());
+	return [map, map._base || mapFolder(address)];
 }
 
 /**

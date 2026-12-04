@@ -17,7 +17,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
-  behavior-neutral refactor is already on `exp/corpus-model` (`2e4b289`).
+  behavior-neutral refactor (`2e4b289`) is already on this branch.
 - **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03. Then 0.7.5, the
   clip and Arrangement model the corpus calls for.
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
@@ -129,7 +129,7 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
   notes until Diagnostics counts them, passes alone, still failed in the full run of 2026-12-03 (353 of 356). Find
   which earlier step leaves state behind.
 - **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): built on the branch
-  `exp/corpus-model` (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
+  `exp/corpus-model`, now all on this branch (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
   adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a
   baseline run of the model the branch started with. Waits for the maintainer's choice of what to merge.
 - **Remove the import of `<song>.arrangement.json`** (decided by the maintainer on 2026-12-03): only builds of
@@ -179,8 +179,8 @@ Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
 The clip and Arrangement model the corpus run of 0.7.1 calls for, set by the maintainer on 2026-12-03 as its own
 release so it is tested apart from the shared engine (now 0.9.0).
 
-- **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`; a first build on the branch
-  `exp/corpus-model`, "Parts and clips in other authors' forms" in `doc/ARCHITECTURE.md`, not merged; still open there:
+- **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`; a first build from the branch
+  `exp/corpus-model`, now on this branch, "Parts and clips in other authors' forms" in `doc/ARCHITECTURE.md`; still open:
   a Rack per stack member, a clip editor on a member or an array clip, `@` and `/` inside `< >` in `parseMini`,
   sections from named constants; the first cut writes an `arrange` over a `const` of the part, or a mask with the
   setting `strdltn.arrangementStyle`): keep the author's form and edit

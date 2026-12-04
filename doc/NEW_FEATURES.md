@@ -167,7 +167,7 @@ section writes into the same strings through the same writers (`src/shared/piano
   `doc/ARCHITECTURE.md`). It refuses WebMIDI, so MIDI stays in the extension host. Where there is no integrated
   browser (VS Code for the Web, an older VS Code): a tab of the user's browser (`vscode.env.openExternal`), or the
   webview with the audio helper. The old Simple Browser is an iframe and does not help.
-- A first engine page and the host class that sends it the song exist on the branch `exp/standalone`
+- A first engine page and the host class that sends it the song exist on the branch `feature/engine-page`
   (`standalone/engine/`, `src/extension/remoteEngine.ts`), with what is still missing listed in
   `standalone/README.md` there: levels and spectrum back to the views, clip launch, seek, sliders, firmware devices.
 - How: the extension host serves the engine page (superdough, the scheduler, the sample loader, no UI but a status

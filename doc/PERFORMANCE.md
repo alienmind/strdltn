@@ -556,10 +556,11 @@ with C3 on top, against 128 for the same visuals on strudel.cc at full frame rat
 
 ## Branches
 
-All local, not pushed, based on `a834674`. Worktrees are under `c:\Users\jaime\src\strdltn-perf\`. Their
-`node_modules` (and `src/test/workspace/.strdltn/cache`) are junctions to the main checkout: unlink them with
-`cmd /c rmdir <path>` before any `git worktree remove`, or the main `node_modules` is emptied. Do not run pnpm
-in them; run the tools directly (`node node_modules/typescript/bin/tsc --noEmit`, `node scripts/build.mjs`).
+Based on `a834674`. The branches are deleted; each is kept as the tag `archive/<branch>` on GitHub (for example
+`archive/perf/rack`), and `archive/perf/rack-attr` holds the switches of the Rack attribution run. To work on one
+again: `git worktree add <folder> archive/perf/<name>`. A worktree that links its `node_modules` to the main
+checkout needs the link removed with `cmd /c rmdir <path>` before `git worktree remove`, or the main
+`node_modules` is emptied.
 
 | Branch | Holds | Report in `.strdltn/tmp/perf/experiments/` |
 |---|---|---|

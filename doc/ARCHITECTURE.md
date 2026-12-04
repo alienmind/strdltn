@@ -3585,7 +3585,7 @@ environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 ### Integrated browser as the engine's page
 
 Not built: a measurement for the engine in a top-level page (`doc/NEW_FEATURES.md` section 11). Measured on
-2026-12-04 with VS Code 1.149.0 (Electron 43.8.13, Chrome 150) on Windows, on the branch `exp/standalone`, whose
+2026-12-04 with VS Code 1.149.0 (Electron 43.8.13, Chrome 150) on Windows, on the branch `feature/engine-page`, whose
 `standalone/README.md` has every run.
 
 - A page in VS Code's integrated browser is an Electron `WebContentsView`: its own CDP target of type `page`,

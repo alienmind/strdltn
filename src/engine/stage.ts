@@ -9,6 +9,7 @@ import type { Framer } from '../webview/drawClock';
 import type { DrawerState } from '../webview/drawerFrame';
 import { Visuals } from '../webview/visuals';
 import { budgetSlowdown, type StageBudget } from '../shared/stageBudget';
+import type { SlotScheduler } from '../webview/slotWatch';
 import { SoundGovernor } from '../webview/soundGovernor';
 
 /** How far back and ahead the painters of `.onPaint` see, cycles: what our webview gives StrudelMirror. */
@@ -42,6 +43,8 @@ export interface StageOptions {
 	code?: CodeMarks;
 	/** `?meters=`: ms between the Faders' frames, 0 for none (src/engine/pageAudio.ts). */
 	meterMs?: number;
+	/** Slots the scheduler drops count as trouble for the governor, as underruns do; `?drops=0` turns that off. */
+	drops: boolean;
 }
 
 export interface StageDeps {
@@ -51,6 +54,8 @@ export interface StageDeps {
 	slowMeters(factor: number): void;
 	/** A line for Output > strdltn (the governor stepped the visuals down or back up). */
 	note(line: string): void;
+	/** The page's scheduler: the slots it drops slow the visuals and the meters down too. */
+	scheduler(): SlotScheduler | undefined;
 }
 
 type Painter = (context: CanvasRenderingContext2D, time: number, haps: unknown[], drawTime: [number, number]) => void;
@@ -70,7 +75,7 @@ export class Stage {
 			this.visuals.setFrameRate(budget.fps);
 			deps.slowMeters(budgetSlowdown(budget));
 		};
-		this.governor = new SoundGovernor({ context: deps.context, apply, note: deps.note }, options.fps);
+		this.governor = new SoundGovernor({ context: deps.context, apply, note: deps.note, ...(options.drops ? { scheduler: deps.scheduler } : {}) }, options.fps);
 		this.visuals.setFrameRate(this.governor.state.fps);
 		const drawContext: CanvasRenderingContext2D = strudelDraw.getDrawContext();
 		// The callback is never called: Visuals runs the Drawer's frame itself (src/webview/drawerFrame.ts).

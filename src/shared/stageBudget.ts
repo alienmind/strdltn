@@ -58,7 +58,7 @@ export function budgetSlowdown(budget: StageBudget): number {
 /** The line for the Output channel when the budget went from `before` to `after`; none for the steps in between. */
 export function budgetNote(before: StageBudget, after: StageBudget): string | undefined {
 	if (after.fps < before.fps && before.fps === before.ceiling)
-		return `the audio output ran short (underruns): the visuals that follow the sound (scopes, piano rolls, Hydra, the Faders' meters, the Rack) draw at ${after.fps} frames a second, and less while it goes on, until the sound has room again`;
+		return `the sound ran short (output underruns, or slots the scheduler dropped): the visuals that follow the sound (scopes, piano rolls, Hydra, the Faders' meters, the Rack) draw at ${after.fps} frames a second, and less while it goes on, until the sound has room again`;
 	if (after.fps > before.fps && after.fps === after.ceiling) return `no underrun for ${STAGE_RECOVER_MS / 1000} s: the visuals that follow the sound are back at ${after.fps} frames a second`;
 	return undefined;
 }

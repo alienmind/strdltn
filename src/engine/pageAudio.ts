@@ -14,9 +14,16 @@ export interface PageAudioDeps {
 	frame(key: string, px: Uint8Array, values: number[]): void;
 	ask(question: PageQuestion): Promise<unknown>;
 	warn(message: string): void;
-	/** `?meters=` of the page's address: ms between the Faders' frames, 0 for none. For a measurement. */
+	/** `?meters=` of the page's address: ms between the Faders' frames (`METER_MS` when not given), 0 for none. */
 	meterMs?: number;
 }
+
+/**
+ * The Faders' frames from the page: 10 a second, not the webview's 20. Measured on 2 E-cores (doc/PERFORMANCE.md): at
+ * 20 a second the page dropped 37-95 slots in 64 bars, at 10 a second 18 and 18, with no meters 1 and 7. The page's
+ * main thread runs the scheduler at Normal priority, and each frame reads every part's analysers and sends a POST.
+ */
+const METER_MS = 100;
 
 const field = (answer: unknown, name: string): unknown => (answer && typeof answer === 'object' ? (answer as Record<string, unknown>)[name] : undefined);
 
@@ -33,7 +40,7 @@ export class PageAudio {
 			// The page's clock and limiter have their own timers (clockReport.ts, songControls.ts).
 			tick: () => undefined,
 			here: () => true,
-			frameMs: deps.meterMs,
+			frameMs: deps.meterMs ?? METER_MS,
 		});
 		initSongFirmware({
 			log: (level, message) => (level === 'info' ? console.info(message) : deps.warn(message)),

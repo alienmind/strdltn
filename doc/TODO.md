@@ -318,6 +318,18 @@ Set by the maintainer on 2026-12-03, in this order:
     `powerprofilesctl set performance` helped clearly, by ear; not yet clean. Chrome had also set a covered tab's
     renderer to nice 5. For the user manual: a "song stutters on Linux" note with the power profile, keeping the
     window in sight, and the `audio` group.
+  - On the same PC `pw-top` showed Chrome's stream at 512 frames (10.7 ms) with no errors, so the breaks are inside
+    Chrome's renderer. A bigger PipeWire buffer (`pw-metadata -n settings 0 clock.force-quantum 1024`) still helped
+    clearly, the best result there so far by ear, not clean. Lessons: that PC may be below what Strudel needs, and both
+    raised threads and a bigger output buffer help.
+- **A bigger audio buffer from inside the extension** (from the Linux test of 2026-12-04, not built, not measured):
+  superdough makes its context with `new AudioContext()`, so Chromium picks its smallest output buffer
+  (`latencyHint: 'interactive'`). `setAudioContext` of `@strudel/webaudio`, which the Browser's preview already uses,
+  takes a context we make with a larger `latencyHint` (`'playback'` or seconds). That is the PipeWire test done by the
+  page, on every OS, with no user setup. Cost: every sound is later by the extra buffer, which matters for a MIDI
+  keyboard played into a part. Shape: a setting `strdltn.engine.latency` (`interactive`, `balanced`, `playback`).
+  Unknown: how much Chromium's buffer grows on Windows and macOS for each hint. First step: measure underruns on 2
+  E-cores and on the slow Linux PC with each hint.
 
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing

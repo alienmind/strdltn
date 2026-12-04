@@ -64,6 +64,8 @@ export interface EditorSettings {
 	autocomplete: boolean;
 	/** Frames a second of the visuals: 60, 30 or 15 (`strdltn.visuals.frameRate`). */
 	frameRate: number;
+	/** The song sounds in the engine page of the standalone app, not here: the page evaluates and draws but makes no sound. */
+	silent?: boolean;
 }
 
 /** What a webview is doing, for the status bar. */
@@ -238,8 +240,8 @@ export type FromWebview =
 	/** The webview's unconfirmed changes, on top of `version`. Dropped by the host when it has moved on. */
 	| { type: 'push'; version: number; updates: SyncUpdate[] }
 	| { type: 'state'; state: EngineState }
-	/** An evaluation ended. Without `error` it went well. `from` and `to` are offsets in the code. */
-	| { type: 'evaluated'; error?: { message: string; from?: number; to?: number } }
+	/** An evaluation ended. Without `error` it went well. `from` and `to` are offsets in the code. `code` is what was evaluated, sent by a silent page only. */
+	| { type: 'evaluated'; error?: { message: string; from?: number; to?: number }; code?: string }
 	/** A song called `samples(map, base)` with a remote base. The host says whether it has these files. */
 	| { type: 'cacheFiles'; id: number; base: string; files: string[] }
 	| { type: 'sounds'; sounds: SoundInfo[] }

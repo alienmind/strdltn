@@ -51,7 +51,7 @@ export interface SessionHost {
 	/** The reference of a function by its name or a synonym, for the help under the pointer. */
 	functionDoc?(name: string): FunctionDoc | undefined;
 	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
-	onEvaluated?(session: Session, ok: boolean): void;
+	onEvaluated?(session: Session, ok: boolean, code?: string): void;
 	/** The answer to `clipQuery`. */
 	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
 	/** The answer to `midiQuery`, for Render to .mid. */
@@ -434,7 +434,7 @@ export class Session {
 				break;
 			case 'evaluated':
 				this.showError(message.error);
-				this.host.onEvaluated?.(this, !message.error);
+				this.host.onEvaluated?.(this, !message.error, message.code);
 				break;
 			case 'functionDoc':
 				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });

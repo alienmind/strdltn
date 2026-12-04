@@ -35,7 +35,7 @@ import { LineActionsGutter } from './lineActionsGutter';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
-import { applyEditorSettings } from './editorSettings';
+import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 import { MappingsPopup } from './mappingsPopup';
@@ -329,7 +329,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			wrapDuckTargets(strudelWebaudio.getSuperdoughAudioController());
 			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
 			try {
-				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
+				return sound.here ? strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t) : undefined;
 			} finally {
 				chainMeters.current = undefined;
 			}
@@ -391,7 +391,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			showErrorToast(undefined);
 			syncMasterLimiter();
 			postClock();
-			post({ type: 'evaluated' });
+			post({ type: 'evaluated', ...(sound.here ? {} : { code: mirror.code }) });
 			chainPatterns = new Map(collecting);
 			activityStale = true;
 			if (activityWanted) sampleActivitySoon();

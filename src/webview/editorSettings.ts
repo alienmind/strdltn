@@ -2,6 +2,9 @@
 import * as strudelCodemirror from '@strudel/codemirror';
 import type { EditorSettings } from '../shared/protocol';
 
+/** Off when the song sounds in the engine page of the standalone app (`silent`): notes then go nowhere. */
+export const sound = { here: true };
+
 /** The few methods of upstream's StrudelMirror that take a setting. */
 interface SettingsTarget {
 	setTheme(theme: string): void;
@@ -30,5 +33,6 @@ export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTa
 		mirror.setAutocompletionEnabled(autocomplete);
 	}
 	visuals?.setFrameRate(settings.frameRate);
+	sound.here = !settings.silent;
 	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete} fps=${settings.frameRate}`);
 }

@@ -1,5 +1,6 @@
 // The engine page: a top-level page with the Strudel engine and the stage, driven by its server
-// (standalone/engine/server.mjs). `?visuals=0` keeps Hydra and the painters from drawing.
+// (standalone/engine/server.mjs). `?visuals=0` keeps Hydra and the painters from drawing. They draw at most 30 frames a
+// second (`?fps=60` or `?fps=15` for another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not).
 import { type EngineCommand, type EngineState, keepLast } from '../../../src/shared/engineControl';
 import { AudioStart } from './audioStart';
 import { Control } from './control';
@@ -12,7 +13,8 @@ const MAX_FAILED_FILES = 30;
 class EnginePage {
 	private readonly warnings: string[] = [];
 	private readonly failedFiles: { url: string; status: number }[] = [];
-	private readonly visuals = new URLSearchParams(location.search).get('visuals') !== '0';
+	private readonly params = new URLSearchParams(location.search);
+	private readonly visuals = this.params.get('visuals') !== '0';
 	private booted = false;
 	private readonly engine: Engine;
 	private readonly midi: Midi;
@@ -22,7 +24,7 @@ class EnginePage {
 	constructor() {
 		this.watchErrors();
 		const changed = () => this.control?.reportState();
-		this.engine = new Engine(this.visuals, this.warn, changed);
+		this.engine = new Engine({ shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0' }, this.warn, changed);
 		this.midi = new Midi(changed);
 		this.audio = new AudioStart(document.getElementById('unlock')!, changed);
 		this.control = new Control((command) => this.handle(command), () => this.state(), this.warn);
@@ -72,6 +74,7 @@ class EnginePage {
 			evaluations: engine.evaluations,
 			needsClick: this.audio.needsClick,
 			visuals: this.visuals,
+			stage: engine.stage.budget,
 			audio: engine.audio(),
 			midi: this.midi.ports(),
 			failedFiles: [...this.failedFiles],

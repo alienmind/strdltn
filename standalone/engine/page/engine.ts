@@ -15,7 +15,7 @@ import type { EngineAudio } from '../../../src/shared/engineControl';
 import { AudioProbe, type ProbeScheduler } from '../../../src/webview/audioProbe';
 import { schedulerTimers } from '../../../src/webview/schedulerTick';
 import { loadDefaultSounds, resolveGithubPack, songSamples } from './sounds';
-import { Sliders, Stage } from './stage';
+import { Sliders, Stage, type StageOptions } from './stage';
 
 const REPL_ID = 'strdltn';
 /** The first play waits this long at most for the default packs, so that a page without network still starts. */
@@ -43,11 +43,11 @@ export class Engine {
 	error: string | undefined;
 
 	constructor(
-		visuals: boolean,
+		stage: StageOptions,
 		private readonly warn: (message: string) => void,
 		private readonly changed: () => void,
 	) {
-		this.stage = new Stage(REPL_ID, visuals, warn);
+		this.stage = new Stage(REPL_ID, stage, warn, () => strudelWebaudio.getAudioContext());
 		this.prebaked = this.prebake();
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
 			id: REPL_ID,

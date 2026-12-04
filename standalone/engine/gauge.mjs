@@ -19,10 +19,15 @@ const BOOT_TIMEOUT_MS = 90_000;
 const THREADS_AFTER_MS = 3000;
 
 function parseArgs(argv) {
-	const options = { song: undefined, bars: 0, seconds: 8, visuals: true, threads: false, screenshot: undefined, debugPort: 0, port: DEFAULT_PORT, browser: undefined, build: false, localPacks: true };
+	const options = { song: undefined, wait: 0, flags: [], profile: undefined, query: '', bars: 0, seconds: 8, visuals: true, threads: false, screenshot: undefined, debugPort: 0, port: DEFAULT_PORT, browser: undefined, build: false, localPacks: true };
 	for (const arg of argv) {
 		const [key, value = ''] = arg.startsWith('--') ? arg.slice(2).split(/=(.*)/s) : ['', arg];
 		if (!key) options.song = value;
+		// Commas, not ampersands: `cmd /c` would split the line at an ampersand.
+		else if (key === 'query') options.query = value.replaceAll(',', '&');
+		else if (key === 'profile') options.profile = resolve(value);
+		else if (key === 'flag') options.flags.push(value);
+		else if (key === 'wait') options.wait = Number(value);
 		else if (key === 'bars') options.bars = Number(value);
 		else if (key === 'seconds') options.seconds = Number(value);
 		else if (key === 'visuals') options.visuals = value !== '0';
@@ -47,11 +52,12 @@ class Run {
 	server;
 	browser;
 	profile;
+	keepProfile = false;
 	closing;
 
 	close() {
 		this.closing ??= (async () => {
-			await closeBrowser(this.browser, this.profile).catch((error) => console.error(`browser not closed: ${error.message}`));
+			await closeBrowser(this.browser, this.profile, this.keepProfile).catch((error) => console.error(`browser not closed: ${error.message}`));
 			await this.server?.close();
 		})();
 		return this.closing;
@@ -60,6 +66,7 @@ class Run {
 
 async function play(run, options, result) {
 	const code = await readFile(options.song, 'utf8');
+	await sleep(options.wait * 1000);
 	result.play = await run.server.play(code);
 	if (!result.play?.ok) return;
 	if (options.threads) {
@@ -83,10 +90,11 @@ async function gauge(run, options) {
 	const sampleRoots = options.localPacks ? defaultSampleRoots() : defaultSampleRoots().map((root) => ({ ...root, github: undefined }));
 	run.server = createEngineServer({ port: options.port, sampleRoots });
 	const origin = (await run.server.listen()).replace(/\/$/, '');
-	run.profile = await makeProfile(origin);
-	const url = `${origin}/?visuals=${options.visuals ? 1 : 0}`;
+	run.keepProfile = !!options.profile;
+	run.profile = await makeProfile(origin, options.profile);
+	const url = `${origin}/?visuals=${options.visuals ? 1 : 0}${options.query ? `&${options.query}` : ''}`;
 	const started = Date.now();
-	run.browser = launchBrowser({ path: findBrowser(options.browser), profile: run.profile, url, debugPort: options.debugPort });
+	run.browser = launchBrowser({ path: findBrowser(options.browser), profile: run.profile, url, debugPort: options.debugPort, flags: options.flags });
 	await run.server.channel.waitForPage(BOOT_TIMEOUT_MS);
 	const result = { song: resolve(options.song), visuals: options.visuals, bootMs: Date.now() - started };
 	await play(run, options, result);

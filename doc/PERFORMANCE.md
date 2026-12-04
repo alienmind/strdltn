@@ -62,6 +62,15 @@ What is known of each machine where a song broke up, so a fix can be judged agai
 | Corporate PC ("the slower PC") | The maintainer | Not recorded here | Windows, locked down: no scripts, only an installed `.vsix` | Stutters at bars 47-51 of `demo-vanilla.strudel`; target of the audio helper (checks AT1-AT6) |
 | Linux laptop | The maintainer, 2026-12-04 | i7-8550U (4 cores, 8 threads, 15 W), 15 GB RAM, UHD 620 | CachyOS, kernel `cachyos-rt-bore`, PipeWire 1.6, Code OSS 1.138 on electron42 | Collapses a few bars in, also on strudel.cc; the power profile, raised threads and a bigger PipeWire buffer each helped, by ear (`doc/TODO.md`, "The audio helper on Linux and macOS") |
 
+The machine most numbers here come from is the maintainer's development PC: Intel Core Ultra 7 258V (cores 0-3
+performance, 4-7 efficient; "2 E-cores" is the mask `C0`), Windows 11, sound through a Behringer UMC404HD USB
+interface whose driver also offers ASIO. Chromium does not use ASIO: it plays through the Windows audio engine in
+shared mode (WASAPI), so the ASIO buffer setting does not reach it, and the AudioContext reported 10 ms base and
+40-48 ms output latency there. The slow Linux laptop plays through its internal Intel sound card with PipeWire.
+`playbackStats` counts the underruns of Chromium's own renderer, which is where the measured breaks are on both
+machines (PipeWire showed no errors for the Linux stream), so the sound card should not change those numbers
+(expected). A glitch inside a USB device or its driver would be heard and not counted.
+
 On memory for the NUC: VS Code with a song playing and every view open took about 2.0-2.3 GB here, the strudel.cc
 tab about 430 MB. 8 GB holds that with room, as long as the rest of the machine leaves it. Swap is the danger: a page
 of the audio thread or the scheduler that has to come back from disk breaks the music, so on that machine the

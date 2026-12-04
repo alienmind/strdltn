@@ -11,6 +11,12 @@ Target: **desktop VS Code, Extension Development Host launched with F5**, worksp
 submodule; run `git submodule update --init` once after pulling). "A new song" means a new `.strudel` file in that
 workspace, deleted after the check.
 
+**Order for now.** Run first the checks of how the extension edits and shows a song, which the work in progress
+does not change: MC1, MC3, MC4, AR3 to AR7, AR9 to AR12, CE1, CE2, CE4, CE5, RK1 to RK3, RK5, RK7 to RK9, FD2, FD9,
+ED1 to ED4, BR2, BR3, BR5, RD1, RD2, RD6, RD7, SQ1, SQ2. The rest waits until the engine page, the 0.7.0 extras
+(tutorial, tour, Rack devices, page refactors) and the bundled native binaries are merged into 0.7.0: they
+depend on the engine, the timing by ear, MIDI hardware through the native module, or code that is being changed.
+
 ## Smoke test of the performance round (do this first)
 
 The performance work changes how the engine page draws, when it sends meters and spectrum, and when the audio runs.

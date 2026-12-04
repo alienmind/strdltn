@@ -689,3 +689,8 @@ packages unchanged.
 
 Several snippets use techniques learned from Switch Angel, and her trance gate is in
 `lib/function/trancegate.strudel` and on the demo's pad.
+
+## How it is made
+
+[str]dltn Live[code] is developed with the help of [Claude Code](https://claude.com/claude-code). The
+architecture, the design, the methodology and the code review are the maintainer's.

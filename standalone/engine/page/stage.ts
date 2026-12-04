@@ -8,6 +8,7 @@ import * as strudelHydra from '@strudel/hydra';
 import type { Framer } from '../../../src/webview/drawClock';
 import type { DrawerState } from '../../../src/webview/drawerFrame';
 import { Visuals } from '../../../src/webview/visuals';
+import { StageGovernor } from './stageGovernor';
 
 /** How far back and ahead the painters of `.onPaint` see, cycles: what our webview gives StrudelMirror. */
 const DRAW_TIME: [number, number] = [-2, 2];
@@ -26,18 +27,29 @@ interface Drawer extends DrawerState {
 	stop(): void;
 }
 type StrudelPattern = { getPainters(): unknown[] };
+/** How the stage draws: at all, at most how many frames a second, and whether it gives way to the sound. */
+export interface StageOptions {
+	shown: boolean;
+	fps: number;
+	adapt: boolean;
+}
+
 type Painter = (context: CanvasRenderingContext2D, time: number, haps: unknown[], drawTime: [number, number]) => void;
 
 export class Stage {
 	private readonly visuals: Visuals;
 	private readonly drawer: Drawer;
+	private readonly governor: StageGovernor;
 
 	constructor(
 		private readonly replId: string,
-		shown: boolean,
+		private readonly options: StageOptions,
 		warn: (message: string) => void,
+		context: () => AudioContext,
 	) {
 		this.visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], warn);
+		this.governor = new StageGovernor(context, (fps) => this.visuals.setFrameRate(fps), options.fps);
+		this.visuals.setFrameRate(this.governor.state.fps);
 		const drawContext: CanvasRenderingContext2D = strudelDraw.getDrawContext();
 		// The callback is never called: Visuals runs the Drawer's frame itself (src/webview/drawerFrame.ts).
 		this.drawer = new strudelDraw.Drawer(() => undefined, DRAW_TIME) as Drawer;
@@ -48,7 +60,7 @@ export class Stage {
 			highlight: () => undefined,
 			onDraw: (haps, time, painters) => (painters as Painter[]).forEach((painter) => painter(drawContext, time, haps, drawer.drawTime)),
 		});
-		this.visuals.setCodeShown(shown);
+		this.visuals.setCodeShown(options.shown);
 		for (const name of INLINE_WIDGETS) {
 			(strudelCore.Pattern.prototype as Record<string, unknown>)[name] = function (this: unknown) {
 				return this;
@@ -58,6 +70,11 @@ export class Stage {
 
 	/** Upstream's initHydra, with Hydra's render loop behind the visuals' gate. */
 	readonly initHydra = (options?: unknown) => this.visuals.wrapInitHydra(strudelHydra.initHydra)(options);
+
+	/** The frame rate the stage draws at now, and how often the sound made it lower it. */
+	get budget(): { fps: number; lowered: number } {
+		return this.governor.state;
+	}
 
 	beforeEval(): void {
 		strudelDraw.cleanupDraw(true, this.replId);
@@ -78,9 +95,11 @@ export class Stage {
 	toggled(started: boolean, scheduler: Scheduler): void {
 		this.visuals.setPlaying(started);
 		if (started) {
+			if (this.options.shown && this.options.adapt) this.governor.start();
 			this.drawer.start(scheduler);
 			return;
 		}
+		this.governor.stop();
 		this.drawer.stop();
 		strudelDraw.cleanupDraw(true, this.replId);
 	}

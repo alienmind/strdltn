@@ -32,19 +32,21 @@ export function findBrowser(wanted) {
 }
 
 /**
- * A new profile folder. Its preferences allow WebMIDI (with SysEx, which WebMidi.js asks for) to the engine's origin,
- * so that `requestMIDIAccess()` does not wait on a permission prompt nobody answers.
+ * A new profile folder, or `keep` when given (made the first time, used as it is after). Its preferences allow
+ * WebMIDI (with SysEx, which WebMidi.js asks for) to the engine's origin, so that `requestMIDIAccess()` does not wait
+ * on a permission prompt nobody answers.
  */
-export async function makeProfile(origin) {
-	const dir = await mkdtemp(join(tmpdir(), 'strdltn-engine-'));
+export async function makeProfile(origin, keep) {
+	const dir = keep ?? (await mkdtemp(join(tmpdir(), 'strdltn-engine-')));
+	if (keep && existsSync(join(dir, 'Default', 'Preferences'))) return dir;
 	const allow = { [`${origin},*`]: { setting: 1 } };
 	await mkdir(join(dir, 'Default'), { recursive: true });
 	await writeFile(join(dir, 'Default', 'Preferences'), JSON.stringify({ profile: { content_settings: { exceptions: { midi: allow, midi_sysex: allow } } } }));
 	return dir;
 }
 
-export function launchBrowser({ path, profile, url, debugPort }) {
-	const args = [`--user-data-dir=${profile}`, ...FLAGS, ...(debugPort ? [`--remote-debugging-port=${debugPort}`] : []), `--app=${url}`];
+export function launchBrowser({ path, profile, url, debugPort, flags = [] }) {
+	const args = [`--user-data-dir=${profile}`, ...FLAGS, ...flags, ...(debugPort ? [`--remote-debugging-port=${debugPort}`] : []), `--app=${url}`];
 	return spawn(path, args, { stdio: 'ignore', windowsHide: false });
 }
 
@@ -56,15 +58,18 @@ function powershell(script, args = []) {
 	});
 }
 
-/** The ids of every process whose command line names the profile folder, except the PowerShell that asks (its own command line names it too). */
+/**
+ * The ids of every browser process whose command line names the profile folder. Only chrome.exe and msedge.exe: the
+ * gauge, its shell and this PowerShell name the folder too when it was given with `--profile`.
+ */
 export async function profileProcesses(profile) {
 	const filter = profile.replace(/'/g, "''");
-	const out = await powershell(`@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains('${filter}') } | ForEach-Object { $_.ProcessId }) -join ','`);
+	const out = await powershell(`@(Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'chrome.exe' -or $_.Name -eq 'msedge.exe') -and $_.CommandLine -and $_.CommandLine.Contains('${filter}') } | ForEach-Object { $_.ProcessId }) -join ','`);
 	return out.trim().split(',').filter(Boolean).map(Number);
 }
 
-/** Ends the browser and everything it started, then removes the profile. Safe to call twice. */
-export async function closeBrowser(child, profile) {
+/** Ends the browser and everything it started, then removes the profile unless `keep`. Safe to call twice. */
+export async function closeBrowser(child, profile, keep = false) {
 	if (child?.pid && child.exitCode === null) {
 		await new Promise((done) => execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => done()));
 	}
@@ -76,6 +81,7 @@ export async function closeBrowser(child, profile) {
 		await powershell(`Stop-Process -Force -ErrorAction SilentlyContinue -Id ${left.join(',')}`).catch((error) => console.error(`stop: ${error.message}`));
 		await new Promise((done) => setTimeout(done, 500));
 	}
+	if (keep) return;
 	// The folder is locked until the last process is gone; a few tries.
 	for (let attempt = 0; attempt < 10; attempt++) {
 		try {

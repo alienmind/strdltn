@@ -53,6 +53,8 @@ export interface EngineState {
 	/** The AudioContext did not start without a click: the page shows its overlay. */
 	needsClick: boolean;
 	visuals: boolean;
+	/** The stage's frame rate now, and how often underruns of the sound made it lower it. */
+	stage?: { fps: number; lowered: number };
 	audio: EngineAudio;
 	midi: MidiPorts;
 	/** Files the page fetched that answered with an error status (samples, packs). */

@@ -133,7 +133,8 @@ message.
 
 The toggle command (`strdltn.toggleMode`, title bar button, Ctrl+Alt+M) runs
 `vscode.openWith` on the same file with the other editor type. Opening the Strudel
-editor closes the stage of that file, so one file never has two engines.
+editor ends the stage of that file and empties its page, so one file never has two engines
+("One engine per song" below).
 
 Each webview has its own engine. Switching layout destroys one webview and creates
 another, so the sound stops on a switch. What one shared engine would need is measured under "Engine"; the plan is in
@@ -1544,6 +1545,52 @@ stops. The view keeps its page while another panel tab is in front
 (`retainContextWhenHidden`), so the song keeps playing. Showing the view for the first time
 takes the focus; `openStage` gives it back to the code with `showTextDocument`. A second play
 while this runs waits for the same stage instead of opening another.
+
+## One engine per song
+
+In webview mode (`strdltn.experimental.engineHost` = `webview`, the default) every Strudel editor tab and the stage
+run an engine of their own, so one song could play in two of them. The rules, with the pure decisions in
+`src/shared/oneEngine.ts` (unit tests beside it) and the queries in `SongSessions`:
+
+- **A stage that ends empties its page.** A `VisualsSurface` lease that is released while the view lives sets the
+  view's HTML to a line of text (`VisualsView.silence`), and the page's engine goes with it. Before, the lease ended
+  (the Strudel editor of the same song opened, `strdltn.toggleMode`) and its Session was gone, but the page kept
+  playing in strdltn::Visuals with nothing that could reach it: Stop, closing the song and switching views did not
+  stop it, only a window reload did (the maintainer's CE1 on 2026-12-04).
+- **A song that starts in one engine stops in the others** (`rivalsOf`, called from the host's `onState`): a state
+  report that says started stops every other engine of the same song, with a line `[engines] ...` in Output > strdltn.
+  It acts on the report, so the other engine stops one evaluation later, not before.
+- **A mode switch stops the song.** The Strudel editor opening ends the stage; the stage is only opened by a Play in
+  the text editor. The new tab plays on Ctrl+Enter. Kept as the maintainer decided on 2026-11-29 until the shared
+  engine (`doc/NEW_FEATURES.md` section 11), where the song is to play on.
+- **Stop reaches the song wherever it plays** (`stopTargets`): every engine that plays the song in front, else every
+  engine of the song heard where the user was last. Music Controls' Stop and `strdltn.stopAll` stop every engine of
+  the window, with a clip take and the previews.
+- **The last tab of a song closing stops its stage** (`stagesWithoutTab`), read 500 ms after the tabs change because a
+  mode switch closes and opens the song's tab.
+- **The safety net:** `VisualsView` listens to its page whoever owns it. A page that reports started or posts its
+  clock while no stage holds the view is emptied, with one Output line. A message that was on its way from a page just
+  emptied (within 1 s) does not count.
+
+In browser mode the webviews are silent and the page plays one song (`remoteStep`); the same rules stop the silent
+engines, and a stopped owner stops the page.
+
+Checked by the integration step `oneEngine` (`src/test/m0/oneEngine.ts`, in the smoke suite): play in Text mode,
+switch to the Strudel editor, play, Stop, then the stage again and every tab of the song closed; after each it lists
+the engines that play the song, counting the Visuals page when no stage owns it and it still runs
+(`api.visualsPage()`). Before the fix (measured on 1.149.0, `f4bd896`) the Visuals page played on with no owner after
+the switch, beside the Strudel editor after its play, and after Stop; after the fix nothing plays after the switch,
+the Strudel editor alone after its play, nothing after Stop and after the song's tabs closed. The same step reads the
+Text mode's CodeLens (OE5).
+
+**Buttons in Text mode.** The song tab's title bar has the same buttons in both editors (their `when` holds
+`resourceExtname == .strudel`). The Strudel editor's margin has M, S, C and the clip button on a part's lines; VS Code's
+text editor cannot put a clickable button in the margin, so it shows the same M, S, C badges as decorations with
+their actions in the hover (`KnobLearn`), and a CodeLens above each part's first line with Mute, Solo and the part's
+piano roll or step sequencer (`PartLenses`, `src/extension/partLenses.ts`, from `lineActionMap`). The clip editor is a
+popup over the Strudel editor's page, so its lens switches the tab to the Strudel editor first, which stops a song
+that plays in the stage. Not the same: the inline widgets (sliders, scopes, piano roll visuals) need the page;
+the part's fold is VS Code's own fold arrow.
 
 ## Typing `//` over a selection
 

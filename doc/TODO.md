@@ -25,9 +25,11 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   governor that steps them down on underruns in the song's webview too; the cables toggle (`doc/PERFORMANCE.md`
   "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown, and the governor
   watching dropped slots for the engine page.
-- **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
-  engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
-  behavior-neutral refactor (`2e4b289`) is already on this branch.
+- **Shared engine = the engine page** (decided by the maintainer on 2026-12-04): one engine per window in the
+  integrated browser, every view a silent mirror, as stages 1 to 3 built it. What is left to make it the default is
+  the plan in `doc/NEW_FEATURES.md` section 11 (about two weeks, a guess); the maintainer chooses 0.7.0 or 0.8.0
+  ("Decisions waiting for the maintainer"). The webview prototype on `exp/shared-engine` (`c3cb44f`, not merged) is
+  only a possible fallback where there is no integrated browser.
 - **After that:** 0.7.5, the clip and Arrangement model the corpus calls for and the features once planned for
   0.7.1. There is no 0.7.1 plan: it comes back as a bug fixing release when bug reports arrive (decided on
   2026-12-04).
@@ -97,10 +99,19 @@ Bugs:
    template branch `fix/sample-pack-base`, not pushed. Until it is on the template's `main`, `demo.strudel`'s
    `sos-vocals` and `blip` fail here as they do on strudel.cc, because our loader now resolves as upstream does. Then
    the submodule pointer here moves to that commit.
+7. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence
+   one** (the maintainer's CE1 on 2026-12-04, `v0.7.0-beta6-14`): played in Text mode (the stage), switched the tab to
+   the Strudel editor, Ctrl+Enter there: the new edit played on top of the old, and only a window reload stopped the
+   old. The stage's session ended on the switch but its page in strdltn::Visuals kept playing with nothing that could
+   stop it. Now a stage that ends empties its page, a song that starts in one engine stops in the others, Stop reaches
+   every engine of the song, Music Controls' Stop every engine, the last tab of a song closing stops its stage, and
+   the Visuals view stops a page that plays with no stage ("One engine per song" in `doc/ARCHITECTURE.md`). Text mode
+   got the Mute, Solo and clip editor buttons as CodeLens on each part. Integration step `oneEngine` (in the smoke
+   suite); manual checks OE1-OE5.
 
 Code health:
 
-7. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
+8. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
    `src/browser/main.ts` is about 1500 lines of code with its state in module variables: it needs turning into a
    class (or a few that own the results, the tree, the menus and the search) before it can be split under 600; its
    functions are under 60 lines now. `src/webview/main.ts`: the engine page has moved its meters, firmware and
@@ -109,16 +120,16 @@ Code health:
 
 Docs and video:
 
-8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
+9. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
    write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
-9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
+10. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
    features of 0.7.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
    added by the performance waves) and fix or add what changed; its screenshots come from the integration test's
    `docShots` step.
-10. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out
+11. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out
     of date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
     history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
     parts first. The house rules for writing apply. Do it after the performance work, so the new parts go in once.
@@ -232,13 +243,10 @@ Set by the maintainer on 2026-12-03, in this order:
   supradough on 2026-10-15; its successor is `dough-synth` (WASM), wired by `@strudel/dough`, not on npm yet. Which
   engine is a decision for the maintainer (below). The checklist G1-G17 says what any replacement must have for our
   songs, meters and firmware host. Background under "A native engine" in "Later".
-- **One engine that keeps playing across a mode switch** (`DAW-6`, `doc/NEW_FEATURES.md` section 11; moved here from
-  0.8.0 on 2026-12-03 because it depends on the engine replacement above). Today each webview has its own engine, so
-  switching the song tab between the Strudel editor and Text stops the song, and the new page needs a click before it
-  may play again. Asked by the maintainer on 2026-11-30. Spikes E1, E2, E4, E5 and S4 answered what VS Code allows
-  ("Engine" in `doc/ARCHITECTURE.md`). A prototype stays on `exp/shared-engine` (`c3cb44f`, not merged, behind
-  `strdltn.experimental.sharedEngine`); it costs 12-53 points of a core and about 250 MB more, because the song is
-  evaluated twice (engine and mirror), measured with S1 on (`doc/PERFORMANCE.md` "Shared engine").
+- **One engine that keeps playing across a mode switch** (`DAW-6`): no longer waits for the engine replacement. The
+  shared engine is the engine page (decided on 2026-12-04); the plan is in `doc/NEW_FEATURES.md` section 11 and the
+  release it goes in is a decision below (0.7.0 or 0.8.0). Without an integrated browser the songs keep one engine
+  per tab, one song in one engine at a time.
 - **The engine as a browser page, which is strdltn outside VS Code** (`DAW-7`, `doc/NEW_FEATURES.md` section 11;
   the two items merged by the maintainer on 2026-12-03). One page that mounts the engine and the views without
   VS Code; inside VS Code it serves WebMIDI in Codespaces. Spike E3 first. The levels weighed on 2026-12-02 (from
@@ -351,6 +359,11 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Decisions waiting for the maintainer
 
+- **The shared engine (the engine page as the default): 0.7.0 or 0.8.0?** What is left: Record, Render and Measure
+  audio in the page, the Faders' meters on 2 E-cores, the Devices list on a song switch, the inline audio widgets, the
+  song kept playing across a mode switch, whether Code OSS 1.138 on Linux has the integrated browser, then the default
+  flips. About two weeks of agent work, a guess (`doc/NEW_FEATURES.md` section 11). In 0.7.0 it delays the release by
+  that; in 0.8.0 it goes with the meters work already planned there.
 
 - **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open

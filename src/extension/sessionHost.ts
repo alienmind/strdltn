@@ -32,6 +32,7 @@ export function createSessionHost(p: Parts): SessionHost {
 		},
 		onState: (session) => {
 			p.remoteEngine.state(session);
+			stopRivals(p, session);
 			stateChanged(p, session);
 		},
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
@@ -128,6 +129,15 @@ function deviceReports(p: Parts): Partial<SessionHost> {
 		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
 		onSpectrum: (session, chain, bins, wave) => p.rack.spectrumFrame(session.document, chain, bins, wave),
 	};
+}
+
+/** One song, one engine: a song that starts in one engine stops in every other engine that plays it. */
+function stopRivals(p: Parts, session: Session): void {
+	if (!session.started) return;
+	for (const rival of p.sessions.rivals(session)) {
+		p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(session.document.uri)}: plays in the ${session.mode} now, so it stops in the ${rival.mode}`);
+		rival.stop();
+	}
 }
 
 /**

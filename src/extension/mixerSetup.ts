@@ -72,8 +72,8 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 	return {
 		transport: (document, action) => {
 			const session = document && p.sessions.ready(document);
-			// Stop also ends a clip take and the previews, and with the song in front stopped, the song heard elsewhere.
-			if (action === 'stop') return p.transport.stopAll(session?.started ? session : p.sessions.playingElsewhere());
+			// Stop in Music Controls is the window's Stop: every engine, a clip take and the previews.
+			if (action === 'stop') return p.transport.stopAll(...p.sessions.all);
 			if (!document) return;
 			if (action === 'renderMidi') return void p.midiExport.render(document, {});
 			if (session) return transportOn(session, action);

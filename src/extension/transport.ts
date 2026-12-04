@@ -18,10 +18,13 @@ export function transportOn(session: Session, action: TransportAction): void {
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** How long the tabs must stay as they are before a stage without a tab of its song stops. */
+const TABS_SETTLE_MS = 500;
 
 export class Transport {
 	/** A stage that is being opened. A second play in the meantime waits for it instead of opening another. */
 	private openingStage: Promise<Session> | undefined;
+	private tabsTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly p: Parts) {}
 
@@ -126,18 +129,35 @@ export class Transport {
 		}
 	}
 
+	/**
+	 * The Strudel editor of a song takes over from the stage of the same song: two engines on one song would play it
+	 * twice. The stage ends and its page is emptied, so a song that played there stops; the new tab plays on Ctrl+Enter.
+	 */
+	private openEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
+		const stage = this.p.sessions.find(document.uri, 'stage');
+		if (stage?.started) this.p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(document.uri)}: opened in the Strudel editor, the stage stops`);
+		stage?.panel.dispose();
+		this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
+		this.p.status.update();
+	}
+
+	/** Closing the last tab of a song stops its stage. Read a moment after the tabs change: a mode switch closes and opens the tab. */
+	private closeStagesSoon(): void {
+		clearTimeout(this.tabsTimer);
+		this.tabsTimer = setTimeout(() => {
+			for (const stage of this.p.sessions.stagesWithoutTab()) {
+				this.p.output.appendLine(`[engines] ${vscode.workspace.asRelativePath(stage.document.uri)}: its last tab closed, the stage stops`);
+				stage.panel.dispose();
+			}
+		}, TABS_SETTLE_MS);
+	}
+
 	/** The Strudel editor of a `.strudel` file: a page with its own engine. */
 	registerEditor(): vscode.Disposable {
 		return vscode.window.registerCustomEditorProvider(
 			EDITOR_VIEW_TYPE,
 			{
-				resolveCustomTextEditor: (document, panel) => {
-					// The Strudel editor replaces the stage of the same file. Two engines on
-					// one file would play the pattern twice.
-					this.p.sessions.find(document.uri, 'stage')?.panel.dispose();
-					this.p.sessions.all.add(new Session(this.p.context, document, panel, 'editor', this.p.host));
-					this.p.status.update();
-				},
+				resolveCustomTextEditor: (document, panel) => this.openEditor(document, panel),
 			},
 			// Without retainContextWhenHidden the webview is destroyed when its tab is
 			// hidden, and the sound stops with it.
@@ -163,21 +183,20 @@ export class Transport {
 				return this.p.midiExport.render(document, { part: arg?.part, cycles: arg?.cycles });
 			}),
 			vscode.commands.registerCommand('strdltn.play', async () => (await this.commandSession())?.play()),
-			// Stop is for the song in front. With nothing playing there, it is for the song
+			// Stop is for the song in front, in every engine it plays in. With nothing playing there, it is for the song
 			// that plays in another tab, so the key always ends a sound you hear.
-			vscode.commands.registerCommand('strdltn.stop', () => {
-				const front = sessions.front();
-				this.stopAll(front?.started ? front : (sessions.playingElsewhere() ?? front));
-			}),
+			vscode.commands.registerCommand('strdltn.stop', () => this.stopAll(...sessions.stopTargets())),
 			vscode.commands.registerCommand('strdltn.stopAll', () => this.stopAll(...sessions.all)),
 			// The click on the status bar item.
 			vscode.commands.registerCommand('strdltn.togglePlay', () => {
 				const session = sessions.front() ?? (isStrudel(vscode.window.activeTextEditor) ? undefined : sessions.playingElsewhere());
-				if (session?.started) return session.stop();
+				if (session?.started) return this.stopAll(...sessions.stopTargets());
 				return vscode.commands.executeCommand('strdltn.play');
 			}),
 			vscode.commands.registerCommand('strdltn.openStage', () => this.stageForActiveTextEditor()),
 			vscode.commands.registerCommand('strdltn.toggleMode', () => this.toggleMode()),
+			vscode.window.tabGroups.onDidChangeTabs(() => this.closeStagesSoon()),
+			{ dispose: () => clearTimeout(this.tabsTimer) },
 		];
 	}
 }

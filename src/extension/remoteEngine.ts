@@ -31,6 +31,12 @@ export class RemoteEngine implements vscode.Disposable {
 		return this.owner === session;
 	}
 
+	/** `strdltn: Measure audio` in the page, once the play on its way there has arrived: the probe measures what plays. */
+	async measure(bars: number): Promise<unknown> {
+		await this.queue;
+		return this.page.measure(bars);
+	}
+
 	/** A webview evaluated; `code` is what it evaluated, sent only by a silent webview. */
 	evaluated(session: Session, ok: boolean, code: string | undefined): void {
 		if (ok && code !== undefined) this.fresh.set(session, code);

@@ -528,7 +528,7 @@ A first batch, if the maintainer agrees: the envelope curve in `adsr`, `sine` fo
 
 ## 15. Rack: the Notes picture, `orbit()` as a jack, a readable folded chain, the Sound card (asked by the maintainer on 2026-12-02)
 
-Planned, not built. The mini-notation picture, `orbit()` as a jack and the empty Notes card are set for 0.7.1; the rest is not scheduled.
+Planned, not built. The mini-notation picture and `orbit()` as a jack are set for 0.7.5, the empty Notes card is a 0.7.0 bug; the rest is not scheduled.
 
 ### Notes card shows nothing
 
@@ -723,7 +723,7 @@ pull requests must not be written by LLM agents, so any contribution upstream is
   `pat.onSchedule(doughOutput)`), which is not on npm yet. `dough-synth` was not analysed: its README asks AI agents not
   to process it, so the maintainer reads it.
 - **`defaultOutput` becomes `onSchedule`** (commit `4a0d9de664`, not on npm yet), with or without a new engine; see
-  `doc/TODO.md` 0.7.1.
+  `doc/TODO.md` "Later".
 
 So 0.9.0 is not planned on supradough. The checklist below was made from supradough 1.2.4 against superdough 1.3.0,
 and holds for any engine that replaces superdough, `dough-synth` included.

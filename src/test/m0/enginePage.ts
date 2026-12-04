@@ -63,6 +63,29 @@ async function switchSong(t: Ctx, other: vscode.Uri, results: Record<string, unk
 	results.files = api.enginePage().files;
 	const state = await pageState(t);
 	results.switchedErrors = { error: state?.error, failedFiles: state?.failedFiles };
+	await liveEdits(t, other, results);
+}
+
+/** An edit played while the song plays updates the page without a stop; an edit that does not evaluate leaves it be. */
+async function liveEdits(t: Ctx, song: vscode.Uri, results: Record<string, unknown>): Promise<void> {
+	const { until } = t;
+	const replace = async (text: string) => {
+		const document = await vscode.workspace.openTextDocument(song);
+		const edit = new vscode.WorkspaceEdit();
+		edit.replace(song, new vscode.Range(0, 0, document.lineCount, 0), text);
+		await vscode.workspace.applyEdit(edit);
+		await vscode.commands.executeCommand('strdltn.play');
+	};
+	const before = (await pageState(t))?.evaluations ?? 0;
+	await replace(SAMPLES_SONG.replace('bd*4', 'bd*8'));
+	results.liveUpdate = await until(async () => ((await pageState(t))?.evaluations ?? 0) > before, 8000);
+	const updated = await pageState(t);
+	await replace(`${SAMPLES_SONG}$broken: s("bd"`);
+	// A check that nothing comes: the webview's error goes to the host at once, and nothing follows it to the page.
+	await t.until(() => t.has('editor', song, 'eval:'), 5000);
+	const after = await pageState(t);
+	results.errorKeepsPlaying = after?.started === true && after.evaluations === updated?.evaluations;
+	await replace(SAMPLES_SONG);
 }
 
 /** The tab closed while the song plays: the song stops; the next Play opens the page again. */
@@ -128,6 +151,8 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'the page loads workspace sample files', r.filesLoaded, true);
 	t.expectTrue('ENGINE', "the page's audio thread is the real-time one (Windows, with the helper)", process.platform !== 'win32' || r.workletThreads === 'no audio helper' || threads.some((name) => name.startsWith('Realtime')));
 	t.expect('ENGINE', 'another song takes the page over', r.switched, true);
+	t.expect('ENGINE', 'a live edit updates the page', r.liveUpdate, true);
+	t.expect('ENGINE', 'an evaluation error leaves the page playing the last good code', r.errorKeepsPlaying, true);
 	t.expect('ENGINE', 'Stop stops the page', r.pageStopped, true);
 	t.expect('ENGINE', 'closing the page tab stops the song', r.songStoppedOnClose, true);
 	t.expect('ENGINE', 'the next Play opens the page again and plays', r.playsAgain, true);

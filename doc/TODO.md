@@ -104,10 +104,8 @@ Bugs:
    Arrangement's clips do, one shared routine in `src/ui/`, is the fix if the cause is that it has no picture.
 5. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
    (12-video sampled with clips) failed once in three runs.
-6. **Template sample pack, push:** the fix (paths that start with `/` in `samples/strudel.json`) is the commit on the
-   template branch `fix/sample-pack-base`, not pushed. Until it is on the template's `main`, `demo.strudel`'s
-   `sos-vocals` and `blip` fail here as they do on strudel.cc, because our loader now resolves as upstream does. Then
-   the submodule pointer here moves to that commit.
+6. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
+   blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.
 7. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence
    one** (the maintainer's CE1 on 2026-12-04, `v0.7.0-beta6-14`): played in Text mode (the stage), switched the tab to
    the Strudel editor, Ctrl+Enter there: the new edit played on top of the old, and only a window reload stopped the

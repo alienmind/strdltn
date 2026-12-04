@@ -136,12 +136,14 @@ export function schedLabel(sched: ThreadSched | undefined): string {
 	return `${sched.policy === 'other' ? '' : `SCHED_${sched.policy.toUpperCase()} `}nice ${sched.nice}`;
 }
 
-/** `/proc/<pid>/status`: the real uid and the supplementary groups. */
-export function parseStatus(text: string): { uid?: number; groups: number[] } {
+/** `/proc/<pid>/status`: the real uid, the parent (as the pid namespace of this `/proc` sees it) and the supplementary groups. */
+export function parseStatus(text: string): { uid?: number; ppid?: number; groups: number[] } {
 	const field = (name: string) => text.split(/\r?\n/).find((line) => line.startsWith(`${name}:`))?.slice(name.length + 1).trim();
-	const uid = Number(field('Uid')?.split(/\s+/)[0]);
+	const number = (value: string | undefined) => (value ? Number(value) : Number.NaN);
+	const uid = number(field('Uid')?.split(/\s+/)[0]);
+	const ppid = number(field('PPid'));
 	const groups = (field('Groups') ?? '').split(/\s+/).filter(Boolean).map(Number).filter(Number.isFinite);
-	return { ...(Number.isFinite(uid) ? { uid } : {}), groups };
+	return { ...(Number.isFinite(uid) ? { uid } : {}), ...(Number.isFinite(ppid) ? { ppid } : {}), groups };
 }
 
 /** The names of `gids` from `/etc/group`; a gid not listed there is left out. */

@@ -3,7 +3,7 @@
 // A file or tool that is missing is a fact for the report, not an error, so these return undefined for it.
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, readlink } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 
 /** How long a tool may take: they answer in milliseconds, one that hangs is not waited for. */
@@ -15,6 +15,16 @@ export async function readText(path: string): Promise<string | undefined> {
 		return await readFile(path, 'utf8');
 	} catch {
 		// Missing or not readable: the caller reports the fact as unknown.
+		return undefined;
+	}
+}
+
+/** The target of a symbolic link; undefined when it is missing or not readable (`/proc/<pid>/exe` of an undumpable process). */
+export async function readLink(path: string): Promise<string | undefined> {
+	try {
+		return await readlink(path);
+	} catch {
+		// Missing or not ours to read: the caller decides without it.
 		return undefined;
 	}
 }

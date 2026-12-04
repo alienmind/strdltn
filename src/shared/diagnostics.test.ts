@@ -33,11 +33,11 @@ test('a song whose page never loaded says so and has no page lines', () => {
 });
 
 test('a loaded song shows its audio state and the page lines without their prefix', () => {
-	const page = pageLines({ userAgent: 'UA', audio: 'suspended', sampleRate: 48000, baseLatency: 0.01, audioWorklet: true, activated: false, visibility: 'visible', sounds: 12 });
+	const page = pageLines({ userAgent: 'UA', audio: 'suspended', sampleRate: 48000, baseLatency: 0.01, latencyHint: 'balanced', audioWorklet: true, activated: false, visibility: 'visible', sounds: 12 });
 	assert.ok(page.every((line) => line.startsWith(PAGE_PREFIX)));
 	const lines = diagnosticsReport(host, [{ file: 'demo.strudel', mode: 'editor', ready: true, started: false, audio: 'suspended', needsClick: true, page }]);
 	assert.ok(lines.includes('* demo.strudel (editor): stopped, audio suspended, waits for a click'));
-	assert.ok(lines.includes('  audio suspended, 48000 Hz, base latency 10 ms, output latency ?, AudioWorklet yes'));
+	assert.ok(lines.includes('  audio suspended, 48000 Hz, latency hint balanced, base latency 10 ms, output latency ?, AudioWorklet yes'));
 	assert.ok(lines.includes('  clicked no, visible, 12 sounds loaded'));
 });
 

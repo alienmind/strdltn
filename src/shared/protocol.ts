@@ -5,6 +5,7 @@ import type { FunctionDoc } from './catalog';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { InsertArgument } from './context';
 import type { FirmwareCacheMap, FirmwareRuntime } from './firmware';
+import type { LatencyHint } from './latency';
 import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
@@ -68,6 +69,8 @@ export interface EditorSettings {
 	visualsInEditor: boolean;
 	/** The song sounds in the engine page of the standalone app, not here: the page evaluates and draws but makes no sound. */
 	silent?: boolean;
+	/** The output buffer of the page's AudioContext (`strdltn.engine.latency`), taken when the page makes it. */
+	latency: LatencyHint;
 }
 
 /** What a webview is doing, for the status bar. */

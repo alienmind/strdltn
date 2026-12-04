@@ -8,6 +8,8 @@ export interface PageAudioFacts {
 	sampleRate: number;
 	baseLatency: number | null;
 	outputLatency: number | null;
+	/** The `latencyHint` the page made its AudioContext with (`strdltn.engine.latency`); missing on upstream's page. */
+	latencyHint?: string;
 	/** Where the bars come from: upstream's scheduler, or the audio clock and a tempo given by hand. */
 	barSource: 'scheduler' | 'clock';
 	cps: number;
@@ -40,7 +42,7 @@ export interface HostAudioFacts {
 	/** The strdltn views in sight while it measured: each one draws while the song plays. */
 	views: string[];
 	/** `engineHost`: where the song sounded, its webview or the engine page (missing in reports before it). */
-	settings: { highPriority: unknown; frameRate: unknown; visualsInEditor?: unknown; engineHost?: string };
+	settings: { highPriority: unknown; frameRate: unknown; visualsInEditor?: unknown; engineHost?: string; latency?: unknown };
 }
 
 export interface AudioReport {
@@ -104,7 +106,7 @@ function hostLines(host: HostAudioFacts): string[] {
 		`${host.identity}, VS Code ${host.vscode}, Electron ${host.electron ?? '?'}, Chromium ${host.chrome ?? '?'}`,
 		`${host.platform}, ${host.cpus} x ${host.cpuModel}`,
 		`song ${host.song}, views in sight: ${host.views.join(', ') || 'none'}`,
-		`strdltn.engine.highPriority ${String(host.settings.highPriority)}, strdltn.visuals.frameRate ${String(host.settings.frameRate)}, strdltn.experimental.engineHost ${host.settings.engineHost ?? 'webview'}`,
+		`strdltn.engine.highPriority ${String(host.settings.highPriority)}, strdltn.visuals.frameRate ${String(host.settings.frameRate)}, strdltn.experimental.engineHost ${host.settings.engineHost ?? 'webview'}, strdltn.engine.latency ${String(host.settings.latency ?? 'interactive')}`,
 	];
 }
 
@@ -116,7 +118,7 @@ export function audioReportLines(report: AudioReport): string[] {
 		`audio measurement ${report.host?.at ?? new Date().toISOString()}`,
 		...(report.host ? hostLines(report.host) : []),
 		`page: ${page.userAgent}`,
-		`audio: ${page.sampleRate} Hz, base latency ${ms(page.baseLatency)}, output latency ${ms(page.outputLatency)}, bars from the ${page.barSource} at ${Math.round(page.cps * 240 * 10) / 10} bpm (4/4)${page.ended === 'stopped' ? ', STOPPED EARLY' : ''}`,
+		`audio: ${page.sampleRate} Hz, latency hint ${page.latencyHint ?? 'interactive (superdough\'s)'}, base latency ${ms(page.baseLatency)}, output latency ${ms(page.outputLatency)}, bars from the ${page.barSource} at ${Math.round(page.cps * 240 * 10) / 10} bpm (4/4)${page.ended === 'stopped' ? ', STOPPED EARLY' : ''}`,
 		`bars ${window.first + 1} to ${window.last + 1}, bar ${window.warmUp + 1} left out as warm-up`,
 		...summaryLines(summary),
 		...(page.notes ?? []).map((note) => `probe: ${note}`),

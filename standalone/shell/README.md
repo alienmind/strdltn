@@ -1,11 +1,13 @@
 # strdltn shell (spike)
 
-A launcher that runs strdltn without desktop VS Code: the open-source VSCodium web
-server (reh-web) runs the Node extension host, and the installed Chrome (or Edge) shows
-the web workbench in an app window. We own the top-level page and the browser flags,
-which desktop VS Code does not give us.
+The Code-OSS half of the standalone app (see `standalone/README.md`): the open-source
+VSCodium web server (reh-web) runs the Node extension host, and a window shows the web
+workbench. We own the top-level page and the browser flags, which desktop VS Code does
+not give us. `codeServer.mjs` starts the server and the proxy. The standalone app
+(`standalone/app/launch.mjs`, Electron) uses it, and so does `launch.mjs`, which opens
+the workbench in the installed Chrome (or Edge) and is kept as a fallback.
 
-## Run
+## Run in Chrome
 
     pnpm build
     node standalone/shell/launch.mjs
@@ -35,7 +37,8 @@ Everything lives under `.strdltn/tmp/standalone/` (gitignored):
 | `extensions/` | One junction to this repo, so `pnpm build` and a window reload are enough |
 | `server-data/` | Server state; `data/Machine/settings.json` is written by the launcher |
 | `user-data/` | Server-side user data dir |
-| `browser-profile/` | The app window's Chrome profile (user settings of the web workbench live here, in IndexedDB) |
+| `browser-profile/` | The Chrome app window's profile (user settings of the web workbench live here, in IndexedDB) |
+| `electron-45.6.1/`, `electron-profile/` | Electron and its profile, for the standalone app (`standalone/app/`) |
 
 ## How it is put together
 

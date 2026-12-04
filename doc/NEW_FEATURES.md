@@ -526,6 +526,10 @@ section of the song) shows a card titled `s` with the raw string cut off, which 
   its comma out. One undo step each, the code stays the only record.
 - A string that does more than name one sound (layers, a change over time, anything) shows the mini-notation
   picture below, with the sound select as its leaf. "Arrange" opens the same picture as a popup, wide.
+- The basic waveforms (`sawtooth`, `square`, `triangle`, `sine`, and the others upstream knows by shape) draw as a
+  synth with one operator: the waveform's shape with its name in it. Asked by the maintainer on 2026-12-04. Any
+  other synth or sample with a name (`supersaw`, a firmware, a bank sample) shows only its name in the select, no
+  shape. So only the known forms have a picture; everything else is text.
 
 ### One picture for any mini-notation string
 

@@ -72,7 +72,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/browser/main.ts` | The page of the Browser. Built as `dist/browser.js` |
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
 | `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
-| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js` |
+| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `levels.ts` (meters, activity LEDs and pump scopes from the engine's levels) |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
 | `src/shared/devices.ts` | The messages between the engine, the host and the Devices view |
@@ -401,7 +401,7 @@ the sizes it had, until "View: Reset View Locations".
 | `src/shared/browser.ts` | The messages between the host and the Browser |
 | `src/extension/browser.ts` | `BrowserView`: builds the items, keeps the project file, does what a row asks |
 | `src/extension/snippets.ts`, `src/extension/files.ts` | `SnippetLibrary` and `SongList`: the files under `lib/` and every `.strudel` file |
-| `src/browser/main.ts`, `preview.ts`, `browser.css`, `icons.ts` | The page and standalone preview engine: plain DOM and CSS with the `--vscode-*` theme variables, no framework. Built to `dist/browser.js` and `dist/browser.css` |
+| `src/browser/main.ts`, `preview.ts` (with `previewLoad.ts`, `previewSources.ts`), `browser.css`, `icons.ts` | The page and standalone preview engine: plain DOM and CSS with the `--vscode-*` theme variables, no framework. Built to `dist/browser.js` and `dist/browser.css` |
 
 **Items.** The host builds them from four sources and sends them all at once, 150 ms
 after the last change (a pack registers hundreds of sounds one by one): the engine's
@@ -991,10 +991,13 @@ var(--strdltn-blue) 45%, transparent)`, the same color as the `rgba()` it replac
 
 `pnpm lint` (oxlint, `.oxlintrc.json`) checks the rules of "Code standards" in `CLAUDE.md`: no `any` (except in the
 engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty
-block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-01 it gave no
-error and 12 such warnings, in the pages that keep their state in module variables (`src/browser/main.ts`,
-`src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`, `src/browser/preview.ts`) and in the render loop
-of `src/webview/fm1/worklet.ts`. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
+block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-04 it gives no
+error and 5 such warnings: the size of `src/browser/main.ts` (about 1500 lines of code, its state in module variables),
+the size of `src/webview/main.ts` and its two long functions (the engine page, moved apart on the branch
+`feature/engine-page`), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
+`transportPill.ts`, `beatHud.ts`, `bpmControl.ts`), the Browser's previews (`preview.ts`: `PreviewPlayer` owns the state,
+`previewLoad.ts` and `previewSources.ts`) and the Faders page (`stripDrop.ts`, `colorPopover.ts`, `cableDrag.ts`,
+`levels.ts` own theirs) were split into pieces that own their state. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
 value the code would produce anyway (`?? 0` for a typed array read inside its length), or read with `must()`
 (`src/shared/must.ts`), which throws with the name of what was missing where the code knows the item is there.
 

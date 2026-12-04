@@ -5,7 +5,6 @@ import {
 	cleanPoints,
 	mergeTake,
 	movePoint,
-	parseAutomation,
 	type Point,
 	punchIn,
 	removePoint,
@@ -173,24 +172,6 @@ test('slider names: the constant, else part and call, never the offset', () => {
 	const twice = readChains('$a: s("bd").gain(slider(1)).gain(slider(.5))\n');
 	if ('error' in twice) return assert.fail(twice.error);
 	assert.deepEqual(sliderKeys(twice), ['a.gain', 'a.gain 2']);
-});
-
-test('an old automation file reads for the import, and its bad lanes are skipped', () => {
-	const old = parseAutomation('{"version":1,"lanes":{"ALPHA":{"points":[[1.5,0.25],[0,0.5]],"on":true},"ZED":{"points":[[0,1]],"on":false}}}');
-	assert.deepEqual(old.problems, []);
-	assert.deepEqual(old.file.lanes.ALPHA, {
-		points: [
-			[0, 0.5],
-			[1.5, 0.25],
-		],
-		on: true,
-	});
-	assert.equal(must(old.file.lanes.ZED, 'lane ZED').on, false);
-	const bad = parseAutomation('{"version":1,"lanes":{"A":{"points":[[0,1],[1,"x"]]},"B":5,"C":{"points":"no"}}}');
-	assert.deepEqual(bad.file.lanes.A, { points: [[0, 1]], on: true });
-	assert.equal(bad.file.lanes.B, undefined);
-	assert.equal(bad.problems.length, 3);
-	assert.deepEqual(parseAutomation('not json').file.lanes, {});
 });
 
 test('edits: add in order, move between neighbours, remove; snap; slider steps', () => {

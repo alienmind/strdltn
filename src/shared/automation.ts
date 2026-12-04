@@ -36,26 +36,11 @@ export interface AutomationLane {
 	on: boolean;
 }
 
-export interface AutomationFile {
-	version: 1;
-	/** By the slider's name: its constant (`KICK_VOL`), else `<part>.<call>` (`bass.lpf`). */
-	lanes: Record<string, AutomationLane>;
-}
-
 /** The most points a second a recording keeps: the design says 50. A drag sends one a frame, about 60. */
 export const MAX_RATE = 50;
 
 /** Points closer than this to the straight line between their neighbours are dropped, as a share of the slider's range. */
 export const SIMPLIFY = 0.002;
-
-export function emptyAutomation(): AutomationFile {
-	return { version: 1, lanes: {} };
-}
-
-/** `songs/foo.strudel` -> `songs/foo.arrangement.json`. Works on paths and URI paths. */
-export function automationPath(songPath: string): string {
-	return songPath.replace(/\.strudel$/i, '') + '.arrangement.json';
-}
 
 /** Rounded for the file: a cycle to 1/10000 (0.2 ms at 0.5 cps), a value to 4 decimals. Also turns -0 into 0. */
 export function roundPoint([cycle, value, bend]: Point): Point {
@@ -230,39 +215,6 @@ export function sliderKeys(model: Pick<MixerModel, 'sliders' | 'chains'>): strin
 		seen.set(base, count);
 		return count === 1 ? base : `${base} ${count}`;
 	});
-}
-
-/** Reads `<song>.arrangement.json` of an older build, for its import. A lane that is not well formed is left out and named in `problems`; nothing throws. */
-export function parseAutomation(text: string): { file: AutomationFile; problems: string[] } {
-	const problems: string[] = [];
-	const file = emptyAutomation();
-	let data: unknown;
-	try {
-		data = JSON.parse(text);
-	} catch (error) {
-		return { file, problems: [`not JSON: ${(error as Error).message}`] };
-	}
-	if (!data || typeof data !== 'object' || Array.isArray(data)) return { file, problems: ['not a JSON object'] };
-	const record = data as Record<string, unknown>;
-	if (record.version !== 1) problems.push(`version ${JSON.stringify(record.version)}, read as version 1`);
-	const lanes = record.lanes;
-	if (lanes === undefined) return { file, problems };
-	if (!lanes || typeof lanes !== 'object' || Array.isArray(lanes)) return { file, problems: [...problems, '"lanes" is not an object'] };
-	for (const [name, lane] of Object.entries(lanes as Record<string, unknown>)) {
-		if (!lane || typeof lane !== 'object' || Array.isArray(lane)) {
-			problems.push(`lane ${name}: not an object`);
-			continue;
-		}
-		const { points, on } = lane as { points?: unknown; on?: unknown };
-		if (!Array.isArray(points)) {
-			problems.push(`lane ${name}: "points" is not a list`);
-			continue;
-		}
-		const good = points.filter((p): p is Point => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
-		if (good.length !== points.length) problems.push(`lane ${name}: ${points.length - good.length} points that are not [cycle, value] left out`);
-		file.lanes[name] = { points: cleanPoints(good), on: on !== false };
-	}
-	return { file, problems };
 }
 
 // ---- editing in the Arrangement view --------------------------------------------------------------------------------

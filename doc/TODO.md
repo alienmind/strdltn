@@ -111,8 +111,6 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
   `exp/corpus-model`, now all on this branch (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
   adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a
   baseline run of the model the branch started with. Waits for the maintainer's choice of what to merge.
-- **Remove the import of `<song>.arrangement.json`** (decided by the maintainer on 2026-12-03): only builds of
-  `feature/arrangement` wrote that file.
 - **`defaultOutput` becomes `onSchedule` upstream:** Strudel main renamed the repl option (commit `4a0d9de664`, not on
   npm yet) and makes `defaultOutput` throw. Our hook in `init()` of `src/webview/main.ts` (about line 320, the Mixer's
   pump meter and `chainMeters`) breaks on the next `@strudel/*` update: rename it in the same change as that update.

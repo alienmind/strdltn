@@ -977,7 +977,7 @@ const songMeters = new SongMeters({
 	here: () => sound.here,
 });
 const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], (message) => log('warn', message));
-const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
+const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line), strain: () => renderAhead.strain() });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
 	busy: () => playing() || renderingNow || takes.recording(),

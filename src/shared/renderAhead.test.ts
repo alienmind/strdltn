@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CONTROL_QUIET_MS, handoverCycle, type RenderAheadInput, renderAheadVerdict, segmentDue, spliceJump, wholeSongLive } from './renderAhead.ts';
+import { blockFrames, CONTROL_QUIET_MS, handoverCycle, keepsUp, onFrame, renderStrain, type RenderAheadInput, renderAheadVerdict, segmentDue, spliceJump, wholeSongLive } from './renderAhead.ts';
 
 const base: RenderAheadInput = { enabled: true, quantize: '1bar', songLive: undefined, recording: false, lastControlMs: undefined, nowMs: 100_000 };
 
@@ -50,4 +50,42 @@ test('spliceJump finds a click at a splice and none in a smooth wave', () => {
 	for (let i = 2400; i < clicked.length; i++) clicked[i] = 0;
 	const click = spliceJump(clicked, 2400);
 	assert.ok(click.splice > 0, 'a cut to silence jumps');
+});
+
+test('blocks placed from a zero on a frame follow each other with no gap and no overlap', () => {
+	const rate = 48000;
+	const zero = onFrame(123.456789, rate);
+	assert.equal(Number.isInteger(zero * rate), true);
+	let end: number | undefined;
+	for (let frame = 0; frame < 4096 * 500; frame += 4096) {
+		const block = blockFrames(zero, frame, 4096, rate);
+		if (end !== undefined) assert.equal(block.start, end);
+		end = block.end;
+	}
+});
+
+test('a continuous render cut into blocks and joined again has no step at the joins', () => {
+	// One rendered stream (a decaying 440 Hz tone, as a ringing note) in blocks of 4096, laid back to back by their frames.
+	const rate = 48000;
+	const stream = Float32Array.from({ length: 4096 * 6 }, (_, i) => Math.exp(-i / 20000) * Math.sin((2 * Math.PI * 440 * i) / rate));
+	const joined = new Float32Array(stream.length);
+	for (let frame = 0; frame < stream.length; frame += 4096) joined.set(stream.subarray(frame, frame + 4096), blockFrames(0, frame, 4096, rate).start);
+	for (let join = 4096; join < stream.length; join += 4096) {
+		const { splice, elsewhere } = spliceJump(joined, join, 2);
+		assert.ok(splice <= elsewhere + 1e-6, `join at ${join}: ${splice} against ${elsewhere}`);
+	}
+});
+
+test('the renderer is short of time when blocks came late or less than half a segment is left', () => {
+	assert.equal(renderStrain(0, 2, 1.8), 0);
+	assert.equal(renderStrain(0, 0.8, 1.8), 1);
+	assert.equal(renderStrain(3, 2, 1.8), 3);
+});
+
+test('the renderer keeps up unless the last two segments each took most of their own length', () => {
+	assert.equal(keepsUp([], 1800), true);
+	assert.equal(keepsUp([2000], 1800), true);
+	assert.equal(keepsUp([300, 2000], 1800), true);
+	assert.equal(keepsUp([300, 1700, 1650], 1800), false);
+	assert.equal(keepsUp([2273, 3323], 1804), false);
 });

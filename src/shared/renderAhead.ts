@@ -53,12 +53,48 @@ export function segmentDue(renderedUntilS: number, heardS: number, segmentS: num
 	return renderedUntilS - heardS < segmentS;
 }
 
+/** After the renderer could not keep up, real time this long before render-ahead tries again. */
+export const RETRY_MS = 30_000;
+
+/**
+ * Whether the renderer keeps up with the song: not when each of the last two segments took more than 90% of its own
+ * length to render. The CPU it needs is not there on average either, so the buffers would run dry: real time is better.
+ */
+export function keepsUp(lastRenderMs: readonly number[], segmentMs: number): boolean {
+	const last = lastRenderMs.slice(-2);
+	return last.length < 2 || last.some((ms) => ms <= 0.9 * segmentMs);
+}
+
+/**
+ * How much render-ahead is short of time, as a count the sound governor adds to the underruns (src/webview/soundGovernor.ts):
+ * the blocks that came after their time, and one more while what is rendered and not heard is less than half a segment,
+ * the renderer falling behind before anything is late.
+ */
+export function renderStrain(lateBlocks: number, aheadS: number, segmentS: number): number {
+	return lateBlocks + (aheadS < segmentS / 2 ? 1 : 0);
+}
+
 /**
  * The cycle a switch to real time takes effect on: the end of what is rendered (its notes are in the buffers already)
  * or what the real-time scheduler already let pass, whichever is later.
  */
 export function handoverCycle(renderedEnd: number, schedulerQueried: number): number {
 	return Math.max(renderedEnd, schedulerQueried);
+}
+
+/**
+ * A time of the page's clock on a whole sample frame. The blocks play at `zero + frame / rate`: with `zero` on a frame
+ * every block starts on one, right after the last sample of the one before. Between two frames, Chromium starts a buffer
+ * with an interpolated first sample, and each block's edge would be a small step: a buzz at the block rate (12 Hz).
+ */
+export function onFrame(seconds: number, rate: number): number {
+	return Math.round(seconds * rate) / rate;
+}
+
+/** Where block `frame` (of `length` frames) of a run whose offline time 0 is at `zero` starts and ends, in frames of the page's clock. */
+export function blockFrames(zero: number, frame: number, length: number, rate: number): { start: number; end: number } {
+	const start = Math.round((zero + frame / rate) * rate);
+	return { start, end: start + length };
 }
 
 /** The largest jump between two neighbouring samples within `radius` of `at`, and the largest elsewhere: a click shows as the first far above the second. */

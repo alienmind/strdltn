@@ -524,6 +524,52 @@ What it says:
   move in visibly slower steps, down to 5 pictures a second and a meter frame every 600 ms, and one line in Output says
   so.
 
+### Render-ahead and sample prefetch
+
+A spike of 2026-12-04, kept as the tag `archive/exp/render-ahead` (`d1d759e`, from `1ea0c6c`): render-ahead (dropped;
+the drawer, "Render-ahead playback", for how it works and why) and a prefetch of the samples of the next bars
+(`strdltn.experimental.samplePrefetch`, `src/webview/samplePrefetch.ts`, in the extension, off by default; one line in
+Output when the song stops counts what it fetched). Measured the way of "Faders and the visuals
+that follow the sound": VS Code 1.149.0 from `.vscode-test/`, pinned to `C0`, muted at the Windows mixer, settled 90 s,
+64 bars of `demo-vanilla.strudel`, the webview engine, Faders shown, the priority helper off. CPU is percent of one
+core over the measured bars by a sampler every 3 s (not pinned); "engine" is the busiest renderer process, where the
+offline rendering runs too (its own thread). "Render" is the wall time to render one segment (1 bar is 1.80 s, 2 bars
+3.61 s); "late" is the blocks of 85 ms that reached the page after their time and were played with their start cut off.
+The audio probe does not see the late blocks: its "glitch bars" count only underruns, skipped notes and dropped slots.
+
+| Run | Underruns | Dropped slots | Long tasks (max ms) | CPU total | Engine | GPU | MB | Render ms p50 / p95 | Blocks late |
+|---|---|---|---|---|---|---|---|---|---|
+| Real time | 923, 599 | 12, 6 | 148 (274), 121 (287) | 144, 130 | 71, 70 | 50, 37 | 1990, 1972 | - | - |
+| Render-ahead 1 bar | 11, 8 | 69, 24 | 176 (259), 154 (222) | 141, 142 | 72, 70 | 42, 42 | 2187, 2210 | 2273 / 3323, 2125 / 3281 | 574 of 1085, 599 of 1106 |
+| Render-ahead 2 bars | 17, 1 | 23, 81 | 132 (207), 164 (515) | 141, 160 | 76, 79 | 40, 49 | 2189, 2167 | 4623 / 9041, 5155 / 13729 | 523 of 906, 568 of 768 |
+| 1 bar, governor told, falls back | 441, 1384 | 20, 87 | 182 (229), 256 (478) | 138, 146 | 76, 72 | 37, 50 | 2735, 2765 | 1029 / 2885, 1136 / 3158 | 9 of 715, 85 of 719 |
+| 2 bars, governor told, falls back | 495 | 34 | 159 (255) | 141 | 79 | 38 | 2730 | 3167 / 7815 | 283 of 739 |
+| Real time, sample prefetch | 1557, 533 | 65, 35 | 256 (400), 198 (388) | 146, 133 | 75, 77 | 49, 35 | 2004, 1982 | - | - |
+
+What it says:
+
+- The renderer does not keep up on 2 E-cores with the Faders shown: a bar took 1.18-1.26 times its own length to
+  render (p50), so from the start more than half the blocks came late. The real-time thread had almost nothing left to
+  do (1-17 underruns), but the sound was worse. Unpinned, on all 8 cores, a bar rendered in 222-253 ms (p50 of 8-bar
+  functional runs): the offline work is not more expensive than the live one, the cores are full either way (CPU total
+  the same in every row).
+- Told to the governor, the visuals stepped down and the renderer kept up for the first 22-24 bars (render p50 1.0-1.1 s
+  a bar); at the denser bars it fell behind again and went back to real time (bars 25, 45, 65, with a retry 30 s
+  later each). Underruns then fall within the real-time spread.
+- Memory: each offline context costs its full length at once (180 s, about 70 MB), and a context that is let go while
+  suspended is not freed: three runs of render-ahead in one song took the page to 2730-2765 MB.
+- Edit to sound: an edit is heard from the first segment rendered after it, 1 to 2 segments later (1.8-3.6 s at 1 bar,
+  3.6-7.2 s at 2 bars, at 133 bpm). Derived from the design, not measured.
+- Splices: the joins are sample-exact by construction (one continuous render cut into blocks, each block played on
+  the frame after the last one's); the unit tests check the placement and that joining the blocks of a decaying tone
+  makes no step. Not listened to.
+- The sample prefetch: superdough's lines of notes lost to loading in the whole run went from 4 and 4 "still loading",
+  10 and 7 "took too long" to 2 and 2, 4 and 5, with every page fresh (no sample decoded in it before the play; the
+  test profile has the packs on disk). Underruns and long tasks within the spread of real time (one run each way
+  higher). The remaining misses are notes in the first bars, before the first look. `demo-vanilla.strudel` loads its
+  vocals from `.../samples` without a closing `/`, so every vocal sample is fetched from `.../samplessos-vocals/...`
+  and fails to decode, in every row of this table: the vocals were silent in all these runs.
+
 ## Measuring what is heard
 
 The method from 2026-12-03 on, after the listening round above. The numbers come from the slow PC where the stutter
@@ -903,6 +949,7 @@ checkout needs the link removed with `cmd /c rmdir <path>` before `git worktree 
 | `perf/engine-draw` | C1, C4, C5, C8 as build switches (`STRDLTN_PERF`, `src/webview/drawPerf.ts`) | none; results `ed-*.json` |
 | `perf/host-parse` | C9. Drop `3223484` (a counter for the harness) and step 5 (`6515b3d`); `0e58a9e` is not measured | none; results `hp-*.json` |
 | `perf/audio-memory` | The stutter hook, S1 and S3 as switches (`STRDLTN_PERF_FLAGS`) | `audio-memory.md` |
+| `exp/render-ahead` | Render-ahead (dropped, see the drawer) and the sample prefetch (taken into the extension, off by default), as experimental settings | none; logs in `.strdltn/tmp/ra/` of the `extras` worktree |
 | `perf/engine-gap` | C10 and the switches for our layers around patterns (`src/webview/gapPerf.ts`), on top of `perf/gate-streams` | `engine-gap.md` |
 
 The experiments are proofs, not production code: switches, module-level state and `main.ts` over its size

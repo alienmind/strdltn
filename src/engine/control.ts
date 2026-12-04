@@ -11,14 +11,24 @@ export interface ControlHandlers {
 	warn(message: string): void;
 }
 
+/** A stream that comes back within this is a hiccup, not a host that went away. */
+const LOST_MS = 3000;
+
 export class Control {
 	private readonly events: EventSource;
+	private lostTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly handlers: ControlHandlers) {
 		this.events = new EventSource('events');
 		// After a reconnect the server may be a new one: it learns the state again.
-		this.events.onopen = () => this.reportState();
-		this.events.onerror = () => this.handlers.lost();
+		this.events.onopen = () => {
+			clearTimeout(this.lostTimer);
+			this.lostTimer = undefined;
+			this.reportState();
+		};
+		this.events.onerror = () => {
+			this.lostTimer ??= setTimeout(() => this.handlers.lost(), LOST_MS);
+		};
 		this.events.onmessage = (event: MessageEvent<string>) => void this.received(event.data);
 	}
 

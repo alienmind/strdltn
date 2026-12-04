@@ -108,3 +108,23 @@ test('the setting off says so; the block lists findings, helps and commands', ()
 	assert.ok(lines.includes('    sudo gpasswd -a "$USER" audio'));
 	assert.ok(lines.some((line) => line.startsWith('      # Adds you to the group audio')));
 });
+
+test('real-time allowed and no song raised yet: ready, not raised', () => {
+	const advice = linuxAdvice({ ...SLOW_PC, raised: undefined });
+	assert.equal(advice.state, 'ready');
+	assert.ok(advice.findings.includes('threads: audio thread SCHED_RR 8 (chrt), main thread SCHED_RR 7 (chrt); no song has played yet'));
+	assert.equal(adviceLines(advice)[0], 'Linux performance: ready');
+});
+
+test('a song played and no audio thread was found: not found, with the scan, and a notification', () => {
+	const scan = 'scanned 412 processes of this user: 0 with --type=renderer, 0 of this VS Code (main process 1991), 0 of them with an audio thread (Semi-Realtime A or Realtime AudioW); extension host /usr/lib/electron42/electron';
+	const advice = linuxAdvice({ ...SLOW_PC, raised: undefined, limitsOf: 'extension host', notFound: scan, power: { profile: 'performance', source: 'powerprofilesctl' }, pipewire: undefined });
+	assert.equal(advice.state, 'not found');
+	assert.equal(advice.notify, true);
+	assert.equal(advice.summary, 'strdltn found no audio thread of the playing song to raise.');
+	assert.ok(advice.findings.includes('threads: audio thread SCHED_RR 8 (chrt), main thread SCHED_RR 7 (chrt); a song played and no renderer with an audio thread was found'));
+	assert.ok(advice.findings.includes(scan));
+	assert.ok(advice.helps[0]?.startsWith('strdltn looked for the playing song\'s audio thread'));
+	// No setup is offered: the account may raise, the thread was not found.
+	assert.deepEqual(advice.root, []);
+});

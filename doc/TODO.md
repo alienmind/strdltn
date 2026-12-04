@@ -15,13 +15,12 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
   built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
-- **Experiment, engine page:** the branch `feature/engine-page` (stages 1 to 3 of `doc/NEW_FEATURES.md` section 11)
-  goes into 0.7.0 as an experiment, behind `strdltn.experimental.engineHost` (default `webview`): experimental in
-  0.7.0, default in 0.8.0 once the 2-core problem is fixed. The default product stays the webview with the priority
-  helper (`strdltn.engine.highPriority`).
-- **In work, native binaries in the vsix:** the branch `feature/bundled-native` (from `feature/arrangement` at
-  `99e3818`) ships native MIDI and the priority helper inside the one vsix, built by the maintainer's forks, and drops
-  the download on consent. Waits for the controlling session's merge into `feature/arrangement`.
+- **Merged into 0.7.0 on 2026-12-04:** the engine page in the integrated browser, stages 1 to 3, as an experiment
+  behind `strdltn.experimental.engineHost` (default `webview`; default in 0.8.0 once its meters are cheap); the 0.7.0
+  extras (template pack bases, tour checks, Rack pictures, code health, engine threads in Diagnostics); the Linux
+  performance helper and `strdltn.engine.latency`; the native binaries in the vsix from the maintainer's forks. The
+  full integration test passed 400 of 400 on `8ebfc81`. The default product stays the webview with the priority
+  helper (`strdltn.engine.highPriority`). Next on the engine page: stage 4 (`doc/NEW_FEATURES.md` section 11).
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.
@@ -247,6 +246,18 @@ Set by the maintainer on 2026-12-03, in this order:
   what strudel.cc costs (0.8 GB against 1.8 GB, and none of the 17-25 points of a core VS Code adds while
   playing), with WebMIDI. C is the one this item builds. It needs the host classes to stop using the `vscode` API
   directly, which the shared engine above prepares.
+  Feasibility, read on 2026-12-04 (asked by the maintainer: a pure web app, every VS Code panel as a part of one page,
+  from the same code base): feasible. What exists: the views are already browser pages (`src/webview`, `src/browser`,
+  `src/mixer`, `src/devices`, `src/ui`, about 17 000 lines) that only talk through messages; the logic is pure in
+  `src/shared` (about 22 700 lines, no `vscode`); the engine page of 0.7.0 is already a top-level page with its own
+  typed transport, and it gets the real-time audio thread by itself. What must be written: the host side
+  (`src/extension`, about 16 500 lines; 138 files import `vscode`) behind a small host interface (files, settings,
+  commands, notifications, panels, the song's text), with VS Code as one adapter and the browser as another (the File
+  System Access API for a folder, Chromium only; settings and the sample cache in browser storage); a page layout that
+  docks the views; the editor is Strudel's own CodeMirror, which the song tab and the stage already use. MIDI is
+  WebMIDI in a top-level page. Lost against VS Code: its text editor, git, terminal, AI assistants and extensions;
+  fm1-live as a native program (the WASM emulator stays). The first step is the host interface, done inside the VS
+  Code build so nothing breaks; size of the whole: several weeks, a guess.
 - **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the browser
   page above needs it): the native binding (`@julusian/midi`, a binary in the vsix, notes sent through the extension
   host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today

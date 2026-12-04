@@ -8,6 +8,50 @@ built yet exists as an experiment on a local branch (see "Branches").
 
 The order of importance, set by the maintainer: first no stutters in the music, then CPU, then memory.
 
+## Summary
+
+Status on 2026-12-04, after the work of 2026-12-02 to 2026-12-04. The sections below hold every number.
+
+**The cause of the stutters.** A VS Code webview is an iframe, and Chromium gives the audio thread of an iframe a
+display priority instead of real time. On 4 cores that gave about 600 underruns in 64 bars of `demo-vanilla.strudel`,
+on 2 cores 3780; the same song in a top-level page gave 5. Drawing, meters and our wrappers add load, but they were not
+the cause ("Audio thread in a webview").
+
+**Applied, in 0.7.0:**
+
+| Change | Effect, measured |
+|---|---|
+| Priority helper on Windows (`strdltn.engine.highPriority`, default on): raises the audio thread to TimeCritical and the page's main thread to Highest | 4 cores: about 600 underruns -> 0. 2 cores: 0-10 underruns, 3-20 dropped slots |
+| Scheduler tick every 25 ms (S3) | Back on top of the helper: 0 underruns, 3-12 dropped slots on 2 cores |
+| Drawing only what is seen and only while it plays: no drawing under the Arrangement and Session, stop on Stop, streams only to views in sight, Rack and Faders draw what is in sight, frame-rate setting, shared pattern queries, canvas sizes (C1-C10) | Song tab 188 -> 159 points of a core, Arrangement 201 -> 101, stopped 67 -> 3 |
+| Firmware pictures reach the views at most every 2 s | Removed 25-40 points of VS Code's main process in the first minutes of a fresh profile |
+| "Visuals in editor" switch (`strdltn.visuals.inEditor`) | Off: about 112% CPU against 170% on 2 cores with the engine page |
+| Linux performance helper: raises both threads within the user's limits, proposes the power profile and a larger PipeWire buffer | Unit-tested only. On a slow Linux PC by ear: power profile, both threads raised and a 1024 buffer each helped |
+| Output buffer setting (`strdltn.engine.latency`, default `interactive`) | On Windows no hint helped a starved audio thread; for Linux, not measured yet |
+| Experimental engine page in VS Code's integrated browser (`strdltn.experimental.engineHost`) | Real-time audio thread with no helper. 2 cores: 0 underruns, 18 dropped slots with meters, 1-7 without |
+
+**Tried and discarded**, with the reason:
+
+| Idea | Why not |
+|---|---|
+| Raising the renderer's process class from outside | Worse: 307-517 underruns |
+| PowerShell or a C program to raise priority | Not runnable on a locked-down PC; replaced by a Node addon in the extension |
+| Highlight throttling, one shared animation frame, meters at 10 Hz in the webview, Hydra upload every other frame | Within the noise |
+| Pixel ratio 1 for the whole page | Blurry widgets; the invisible part kept as C8 |
+| A cap on open Racks, the Faders page dropped while hidden (M1, M2) | 25-50 MB, within the noise |
+| A scheduler clock in a Web Worker | Notes still wait for the main thread (spike E4) |
+| Catching up late scheduler ticks in the engine page | Turned dropped slots into skipped notes |
+| WebMIDI inside VS Code | Refused in a webview and in the integrated browser |
+| Swap in GPU memory, as proposed for an 8 GB NUC | Intel graphics share system RAM and have no CUDA; swap breaks audio anyway |
+
+**Where it stands.** Fine on 4 cores or more with the helper. On 2 slow cores it plays with a few dropped slots. Below
+that, as on the slow Linux PC, the limit is CPU time: strudel.cc breaks there too. Memory is about 2-2.3 GB for VS
+Code with a song and every view, most of it VS Code's.
+
+**Next:** cheaper meters on the audio thread (engine page stage 4), the engine page as the default in 0.8.0, the
+engine replacement with every voice in one worklet (0.9.0), and the two requests to upstream (scheduler options, a
+sample cache that can be freed).
+
 ## Machines that reported problems
 
 What is known of each machine where a song broke up, so a fix can be judged against the machines that need it.

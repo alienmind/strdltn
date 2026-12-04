@@ -24,6 +24,7 @@ import type { HotSwap } from './hotSwap';
 import type { KnobLearn } from './knobs';
 import type { MachineControls } from './machine';
 import type { MeasureAudio } from './measureAudio';
+import type { RemoteEngine } from './remoteEngine';
 import type { FirmwareMarket } from './market';
 import type { MidiBridge } from './midi';
 import type { MidiExport } from './midiExport';
@@ -56,6 +57,8 @@ export interface Parts {
 	audioThread: AudioThread;
 	/** The downloaded binary that audioThread needs (Windows only). */
 	audioHelper: AudioHelper;
+	/** The engine page of the standalone app, which plays the songs when the launcher gave its address. */
+	remoteEngine: RemoteEngine | undefined;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
 	firmwareLibrary: FirmwareLibrary;

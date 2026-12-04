@@ -19,6 +19,7 @@ import { AudioThread } from './audioThread';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
+import { RemoteEngine } from './remoteEngine';
 import type { Parts } from './parts';
 import { setupRack } from './rackSetup';
 import { createSessionHost } from './sessionHost';
@@ -100,6 +101,7 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		status: new SongStatus(sessions),
 		audioHelper,
 		audioThread: new AudioThread(audioHelper, output, () => sessions.all),
+		remoteEngine: RemoteEngine.fromEnvironment(output),
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);

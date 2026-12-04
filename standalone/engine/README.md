@@ -6,7 +6,7 @@ page real-time priority only when the page is the outermost frame ("Realtime Aud
 
 The page and its server are part of the extension now: `src/engine/` (the page, built to `dist/engine.js` by
 `pnpm build`) and `src/extension/engineServer.ts` (the server, which the extension host runs with
-`strdltn.engine.host` set to `browser`; "Engine page" in `doc/ARCHITECTURE.md`). This folder keeps the gauge, which
+`strdltn.experimental.engineHost` set to `browser`; "Engine page" in `doc/ARCHITECTURE.md`). This folder keeps the gauge, which
 runs the same server from Node.
 
 ## Parts

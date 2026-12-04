@@ -121,6 +121,11 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 	const other = vscode.Uri.joinPath(folder, 'zz-engine-page.strudel');
 	await vscode.workspace.fs.writeFile(other, new TextEncoder().encode(SAMPLES_SONG));
 	const config = vscode.workspace.getConfiguration('strdltn');
+	// The test window runs with --mute-audio: a hidden page then counts as silent, Chromium runs its timers once a
+	// second and its scheduler drops most slots (doc/PERFORMANCE.md "How it was measured"). The governor would take
+	// those for a busy machine and slow the meters to a frame every 600 ms; here it counts underruns only.
+	const query = process.env.STRDLTN_ENGINE_QUERY;
+	process.env.STRDLTN_ENGINE_QUERY = query ?? 'drops=0';
 	await config.update('experimental.engineHost', 'browser', vscode.ConfigurationTarget.Global);
 	try {
 		results.active = await until(() => api.enginePage().active, 3000);
@@ -136,6 +141,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		await closeWhilePlaying(t, other, results);
 		await runPageSwitch(t, other, results);
 	} finally {
+		if (query === undefined) delete process.env.STRDLTN_ENGINE_QUERY;
 		await vscode.commands.executeCommand('strdltn.stop');
 		await config.update('experimental.engineHost', undefined, vscode.ConfigurationTarget.Global);
 		results.webviewAfter = !api.enginePage().active;

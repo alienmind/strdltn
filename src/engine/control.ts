@@ -1,6 +1,7 @@
 // The page's end of the control channel (src/extension/engineChannel.ts): commands arrive on the event stream, answers
 // and states go back with POST report, questions with POST ask. The addresses are relative: they stay below the
 // session's token, which is the folder of this page.
+import { bytesReplacer } from '../shared/bytesJson';
 import { type EngineCommand, type EngineState, type PageQuestion, readCommand } from '../shared/engineControl';
 import type { EngineClock } from '../shared/engineEvents';
 import type { FromPage } from '../shared/engineRelay';
@@ -47,6 +48,13 @@ export class Control {
 		void this.post('report', { type: 'post', message });
 	}
 
+	/** A firmware's screen: the pixels as they are, in a POST of their own. */
+	reportFrame(key: string, px: Uint8Array, values: number[]): void {
+		const query = new URLSearchParams({ key, values: values.join(',') });
+		// The worklet's frame was transferred to this page: its buffer is a plain ArrayBuffer.
+		void this.send(`frame?${query.toString()}`, px as Uint8Array<ArrayBuffer>, 'application/octet-stream');
+	}
+
 	/** A question to the extension host; undefined when it cannot answer. */
 	ask(question: PageQuestion): Promise<unknown> {
 		return this.post('ask', question);
@@ -70,9 +78,13 @@ export class Control {
 		await this.post('report', { type: 'answer', id: command.id, result });
 	}
 
-	private async post(path: string, body: unknown): Promise<unknown> {
+	private post(path: string, body: unknown): Promise<unknown> {
+		return this.send(path, JSON.stringify(body, bytesReplacer), 'application/json');
+	}
+
+	private async send(path: string, body: string | Uint8Array<ArrayBuffer>, type: string): Promise<unknown> {
 		try {
-			const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+			const response = await fetch(path, { method: 'POST', headers: { 'content-type': type }, body });
 			return response.ok ? ((await response.json()) as unknown) : undefined;
 		} catch (error) {
 			// The server is gone: the event stream reconnects when it is back, and reports the state then.

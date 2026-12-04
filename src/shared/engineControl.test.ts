@@ -23,10 +23,21 @@ test('a command without its data, or without an id, is not one', () => {
 test('the sounds of a song are read with their packs, cached or not', () => {
 	const packs = [{ source: 'github:a/b' }, { source: 'github:c/d', cached: { map: { bd: ['bd.wav'] }, base: 'http://x/' } }];
 	const samples = { kick: ['http://x/kick/1.wav'] };
-	assert.deepEqual(readCommand({ type: 'sounds', id: 1, samples, packs }), { type: 'sounds', id: 1, samples, packs });
-	assert.equal(readCommand({ type: 'sounds', id: 1, samples: { kick: [1] }, packs: [] }), undefined);
-	assert.equal(readCommand({ type: 'sounds', id: 1, samples: {}, packs: [{ source: 'x', cached: { map: {} } }] }), undefined);
+	const firmware = [{ id: 'obervave', name: 'OBERVAVE', url: 'http://x/files/0/firmware/obervave.wasm' }];
+	const firmwareCache = { 'https://a/b.wasm': 'http://x/files/0/.strdltn/cache/firmware/b.wasm' };
+	const sounds = { samples, packs, firmware, firmwareCache };
+	assert.deepEqual(readCommand({ type: 'sounds', id: 1, ...sounds }), { type: 'sounds', id: 1, ...sounds });
+	assert.equal(readCommand({ type: 'sounds', id: 1, ...sounds, samples: { kick: [1] } }), undefined);
+	assert.equal(readCommand({ type: 'sounds', id: 1, ...sounds, packs: [{ source: 'x', cached: { map: {} } }] }), undefined);
+	assert.equal(readCommand({ type: 'sounds', id: 1, ...sounds, firmware: [{ id: 'x' }] }), undefined);
+	assert.equal(readCommand({ type: 'sounds', id: 1, ...sounds, firmwareCache: { a: 1 } }), undefined);
 	assert.equal(readCommand({ type: 'sounds', id: 1, samples: {} }), undefined);
+});
+
+test('what Code on stage shows is a command of its own', () => {
+	const view = { show: true, text: 'x', anchor: 0, head: 1, theme: 't', fontFamily: 'f', fontSize: 14, playing: false };
+	assert.deepEqual(readCommand({ type: 'code', id: 2, view }), { type: 'code', id: 2, view });
+	assert.equal(readCommand({ type: 'code', id: 2, view: { show: true } }), undefined);
 });
 
 const state = { booted: true, started: false, cycle: 0, cps: 0.5, evaluations: 0, needsClick: false, visuals: true, audio: { state: 'running', sampleRate: 48000, baseLatency: 0.01, outputLatency: 0.02 }, failedFiles: [], warnings: [] };
@@ -50,6 +61,9 @@ test('a clock report carries a clock that can be followed', () => {
 test('a question of the page is the cached folder of a remote base', () => {
 	assert.deepEqual(readQuestion({ type: 'cacheFiles', base: 'https://x/', files: ['a.wav'] }), { type: 'cacheFiles', base: 'https://x/', files: ['a.wav'] });
 	assert.equal(readQuestion({ type: 'cacheFiles', base: 'https://x/', files: [1] }), undefined);
+	assert.deepEqual(readQuestion({ type: 'emuWasm' }), { type: 'emuWasm' });
+	assert.deepEqual(readQuestion({ type: 'firmwareStore', firmware: 'obervave' }), { type: 'firmwareStore', firmware: 'obervave' });
+	assert.equal(readQuestion({ type: 'firmwareStore' }), undefined);
 	assert.equal(readQuestion({ type: 'other' }), undefined);
 });
 

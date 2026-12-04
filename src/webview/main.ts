@@ -21,8 +21,7 @@ import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
-import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
-import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
+import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previewFirmwares, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from './songFirmware';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
@@ -34,7 +33,7 @@ import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
-import { type PreviewFirmware, playPreview } from './songPreview';
+import { playPreview } from './songPreview';
 import { SectionLaunch } from './sectionLaunch';
 import { CHAIN_KEY, labelNotes, tagParts } from './partTags';
 import { MappingsPopup } from './mappingsPopup';
@@ -42,11 +41,10 @@ import { vscodeApi } from '../ui/dom';
 import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
-import { ChainMeters } from './chainMeters';
 import { playNote, prebakeEngine } from './engineScope';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
-import { LevelStream, SpectrumStream } from './levelStream';
+import { SongMeters } from './songMeters';
 import { Visuals } from './visuals';
 import { dockGroup, dockRow } from './dockRows';
 import { SongClock } from './songClock';
@@ -134,6 +132,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'settings':
 			applyEditorSettings(message.settings, mirror, log, visuals);
+			songMeters.apply();
 			break;
 		case 'cachedFiles':
 			fileQuestions.get(message.id)?.(message.base);
@@ -145,8 +144,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			resetFromHost(message.version, message.text);
 			break;
 		case 'firmware':
-			registerFirmware(message.firmware);
-			registerFm1Firmware(message.firmware);
+			setFirmwareList(message.firmware);
 			break;
 		case 'emuWasm':
 			while (emuWasmWaiters.length) emuWasmWaiters.shift()!(message.url);
@@ -263,10 +261,10 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void verifyFromPage();
 			break;
 		case 'spectrum':
-			spectrumStream.set(message.chains ?? []);
+			songMeters.wantSpectrum(message.chains ?? []);
 			break;
 		case 'meters':
-			levelStream.setMetering(message.on);
+			songMeters.wantMeters(message.on);
 			break;
 		case 'activity':
 			activityWanted = message.on;
@@ -283,9 +281,7 @@ const stops = { count: 0 };
 
 function stopEverything(): void {
 	stops.count++;
-	stopFirmwarePreview();
-	stopFm1Preview();
-	stopFm1Transport();
+	stopFirmwares();
 	mirror?.stop();
 }
 
@@ -302,7 +298,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	applyEditorSettings(settings, mirror, log, visuals);
 	reportEnvironment();
 
-	initFirmware({
+	initSongFirmware({
 		log,
 		clock: () => {
 			const scheduler = mirror?.repl?.scheduler;
@@ -310,30 +306,19 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			return { cycle: scheduler?.started ? scheduler.now() : 0, cps: scheduler?.cps ?? 0.5, playing: !!scheduler?.started || renderingNow };
 		},
 		devices: (devices) => post({ type: 'devices', devices }),
-		meter: meterInput,
+		meter: (value) => songMeters.input(value),
 		frame: (key, px, values) => post({ type: 'frame', key, px, values }),
 		storeFiles: (firmware) => firmwareStore.read(firmware),
 		store: (firmware, name, data) => post({ type: 'firmwareStore', firmware, name, data }),
+		emuWasmUrl: requestEmuWasm,
 	});
-	initFm1({ log, emuWasmUrl: requestEmuWasm, meter: meterInput, cps: () => mirror?.repl?.scheduler?.cps ?? 0.5 });
 
 	mirror = new strudelCodemirror.StrudelMirror({
 		id: REPL_ID,
 		root: document.getElementById('editor'),
 		initialCode: text,
-		// Every note passes here on its way to superdough: the Mixer's pump meter counts it.
-		defaultOutput: (hap: any, deadline: number, duration: number, cps: number, t: number) => {
-			levelStream.hit(hap?.value, t);
-			// superdough reaches getOrbit before its first await, so while this call runs the note's part is known
-			// there: see chainMeters.ts.
-			chainMeters.wrapOrbits();
-			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
-			try {
-				return sound.here ? playNote(hap, deadline, duration, cps, t) : undefined;
-			} finally {
-				chainMeters.current = undefined;
-			}
-		},
+		// Every note passes the meters on its way to superdough.
+		defaultOutput: songMeters.output((hap, deadline, duration, cps, t) => (sound.here ? playNote(hap, deadline, duration, cps, t) : undefined)),
 		// A silent page never starts its AudioContext (no click is asked for), and a suspended context's clock stands
 		// still: its scheduler runs on the page's own clock instead, for the highlight and the clocks of the views.
 		getTime: () => (sound.here ? strudelWebaudio.getAudioContext().currentTime : performance.now() / 1000),
@@ -349,8 +334,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			const scope = { firmware: addFirmware, initHydra: visuals.wrapInitHydra(strudelHydra.initHydra), ...midiScope };
 			await prebakeEngine(songSounds, { modules: [strudelCodemirror], scope });
 			await songSounds.loadLocal(samples);
-			registerFirmware(firmware);
-			registerFm1Firmware(firmware);
+			setFirmwareList(firmware);
 			log('info', `local samples: ${Object.keys(samples).join(', ') || 'none'}`);
 			// The first play waits for the default packs, or "bd" is not found yet (measured on a slow network).
 			await songSounds.loadDefaultSoundsCapped();
@@ -471,20 +455,18 @@ function audioUnlocked(): void {
 
 /** The song started or stopped: the firmwares, the visuals, the streams and the audio follow. */
 function transportChanged(started: boolean): void {
-	transport(started);
+	firmwareTransport(started);
 	visuals.setPlaying(started);
 	if (!started) {
 		idleAudio.stopped();
 		songClock.stopped();
-		stopFm1Transport();
 		dropLaunch();
 		midiStopped();
 	} else {
 		syncMasterLimiter();
 		postClock();
 	}
-	levelStream.update();
-	spectrumStream.update();
+	songMeters.update();
 	postState();
 }
 
@@ -710,15 +692,6 @@ function preview(name: string, index: number): Promise<void> {
 	// A silent page: the preview plays in the engine page.
 	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));
 }
-
-const previewFirmwares: PreviewFirmware = {
-	vibe: previewFirmware,
-	fm1: previewFm1,
-	stop: (kind) => {
-		if (kind !== 'fm1') stopFirmwarePreview();
-		if (kind !== 'vibe') stopFm1Preview();
-	},
-};
 
 /** One line on what the page looks like after a play. The integration test reads it. */
 function report(): void {
@@ -1005,33 +978,17 @@ function mapSliders(changes: { mapPos(position: number, assoc?: number): number 
 	for (const slider of [...liveSliders, ...pendingWrites]) slider.from = changes.mapPos(slider.from, -1);
 }
 
-/**
- * The pump meter of the Mixer: a level per chain from the notes it plays, not from audio.
- * Per-chain audio was tried first, through each `._scope()`'s analyser, and gave silence:
- * a song with `all(x => x.scope())` (demo.strudel) sends every chain to analyser 1, and
- * `analyze` holds one id per note (see "Scopes" in doc/ARCHITECTURE.md). Notes carry their
- * chain's label (`tagChains`); the output sees each note with its gain and the audio time
- * it sounds; a timer sends each chain's level, which jumps on a note and then decays.
- */
 const playing = (): boolean => !!mirror?.repl?.scheduler?.started;
-const chainMeters = new ChainMeters(
-	() => strudelWebaudio.getAudioContext(),
-	() => strudelWebaudio.getSuperdoughAudioController(),
-);
-const levelStream = new LevelStream(
-	{
-		meters: chainMeters,
-		playing,
-		now: () => strudelWebaudio.getAudioContext().currentTime,
-		post: (scopes) => post({ type: 'scopes', scopes }),
-		tick: () => {
-			syncMasterLimiter();
-			songClock.postIfDue();
-		},
+const songMeters = new SongMeters({
+	playing,
+	scopes: (scopes) => post({ type: 'scopes', scopes }),
+	spectrum: (chain, frame) => post({ type: 'spectrum', chain, ...frame }),
+	tick: () => {
+		syncMasterLimiter();
+		songClock.postIfDue();
 	},
-	CHAIN_KEY,
-);
-const spectrumStream = new SpectrumStream({ meters: chainMeters, playing, post: (chain, frame) => post({ type: 'spectrum', chain, ...frame }) });
+	here: () => sound.here,
+});
 const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], (message) => log('warn', message));
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),
@@ -1501,8 +1458,3 @@ async function renderSong(cycles: number): Promise<void> {
 	}
 }
 
-/** For the firmware host: the input of a part's meter, where a firmware's node joins in too. */
-function meterInput(value: any): AudioNode | undefined {
-	const chain = value?.[CHAIN_KEY];
-	return chain === undefined ? undefined : chainMeters.input(String(chain));
-}

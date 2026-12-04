@@ -13,6 +13,8 @@ import { playNote, prebakeEngine } from '../webview/engineScope';
 import { withMidiIn } from '../webview/midi';
 import { SongSounds } from '../webview/songSounds';
 import type { PageClockOptions } from '../shared/pageTiming';
+import type { PageQuestion } from '../shared/engineControl';
+import { PageAudio } from './pageAudio';
 import { PageClock } from './pageClock';
 import { pageScope } from './pageScope';
 import { type ControlledScheduler, SongControls } from './songControls';
@@ -38,6 +40,9 @@ export interface EngineHooks {
 	post(message: FromPage): void;
 	/** The host's cached folder of a remote base (the webview's `cacheFiles`), or undefined. */
 	cachedFolder(base: string, files: string[]): Promise<string | undefined>;
+	/** A firmware's screen frame, for a panel of the Devices view. */
+	frame(key: string, px: Uint8Array, values: number[]): void;
+	ask(question: PageQuestion): Promise<unknown>;
 }
 
 export class Engine {
@@ -48,27 +53,28 @@ export class Engine {
 	private readonly probe: AudioProbe;
 	private readonly controls: SongControls;
 	private readonly time: PageClock;
+	private readonly sound: PageAudio;
 	/** The code that plays: the last evaluation that went well. */
 	private code = '';
-	private readonly said = new Set<string>();
 	readonly prebaked: Promise<void>;
 	evaluations = 0;
 	error: string | undefined;
 
 	constructor(
 		stage: StageOptions,
-		private readonly hooks: EngineHooks,
+		hooks: EngineHooks,
 		timing: PageClockOptions,
 		private readonly output: AudioOutput,
 	) {
 		this.time = new PageClock(() => strudelWebaudio.getAudioContext(), timing);
 		this.stage = new Stage(REPL_ID, stage, hooks.warn, () => strudelWebaudio.getAudioContext());
 		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
+		this.sound = new PageAudio({ clock: () => this.firmwareClock(), post: hooks.post, frame: hooks.frame, ask: hooks.ask, warn: hooks.warn, meterMs: stage.meterMs });
 		this.prebaked = this.prebake();
-		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn });
+		this.controls = new SongControls({ scheduler: () => this.repl?.scheduler as unknown as ControlledScheduler | undefined, code: () => this.code, post: hooks.post, sliders: this.sliders, moved: () => hooks.evaluated(), warn: hooks.warn, audio: (message) => this.sound.handle(message) });
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
 			id: REPL_ID,
-			defaultOutput: playNote,
+			defaultOutput: this.sound.meters.output(playNote),
 			getTime: this.time.getTime,
 			...this.time.timers,
 			transpiler: withMidiIn(transpiler),
@@ -76,6 +82,7 @@ export class Engine {
 				this.stage.toggled(started, this.repl.scheduler);
 				if (started) this.controls.sync();
 				else this.controls.stopped();
+				this.sound.toggled(started);
 				hooks.toggled(started);
 				hooks.changed();
 			},
@@ -84,10 +91,11 @@ export class Engine {
 				this.stage.beforeEval();
 				this.controls.beforeEval();
 			},
-			afterEval: ({ pattern }: { pattern: { getPainters(): unknown[] } }) => {
+			afterEval: ({ pattern, code, meta }: { pattern: { getPainters(): unknown[] }; code: string; meta?: { miniLocations?: [number, number][] } }) => {
 				this.evaluations++;
+				this.sound.evaluated(code);
 				this.error = undefined;
-				this.stage.afterEval(pattern, this.repl.scheduler);
+				this.stage.afterEval(pattern, this.repl.scheduler, code, meta?.miniLocations ?? []);
 				this.controls.sync();
 				hooks.evaluated();
 			},
@@ -102,12 +110,7 @@ export class Engine {
 	}
 
 	private async prebake(): Promise<void> {
-		const warnOnce = (message: string) => {
-			if (this.said.has(message)) return;
-			this.said.add(message);
-			this.hooks.warn(message);
-		};
-		const scope = { ...pageScope(warnOnce), initHydra: this.stage.initHydra, sliderWithID: this.sliders.sliderWithID };
+		const scope = { ...pageScope, firmware: this.sound.firmwareScope, initHydra: this.stage.initHydra, sliderWithID: this.sliders.sliderWithID };
 		await prebakeEngine(this.sounds, { modules: [], scope });
 		await this.sounds.loadDefaultSoundsCapped();
 	}
@@ -117,6 +120,7 @@ export class Engine {
 		await this.prebaked;
 		await this.sounds.loadLocal(sounds.samples);
 		await this.sounds.loadPacks(sounds.packs);
+		this.sound.setSounds(sounds);
 	}
 
 	/** Evaluates `code` and starts the scheduler. The result says whether the evaluation went well. */
@@ -134,7 +138,15 @@ export class Engine {
 
 	stop(): void {
 		this.probe.stop();
+		this.sound.stop();
 		this.repl.stop();
+	}
+
+	/** Where a firmware's own sequencer is: the scheduler's cycle, as in the song's webview. */
+	private firmwareClock(): { cycle: number; cps: number; playing: boolean } {
+		const scheduler = this.repl?.scheduler;
+		const playing = !!scheduler?.started;
+		return { cycle: playing ? Number(scheduler.now()) : 0, cps: Number(scheduler?.cps ?? 0.5), playing };
 	}
 
 	measure(bars: number): Promise<AudioMeasurement> {

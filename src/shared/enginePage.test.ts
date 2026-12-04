@@ -52,6 +52,8 @@ test('a file path that climbs, hides a separator or is not a sound is refused', 
 	assert.equal(readFilePath('files/0/c%3A.wav'), undefined);
 	assert.equal(readFilePath('files/0//a.wav'), undefined);
 	assert.equal(readFilePath('files/0/notes.txt'), undefined);
+	assert.deepEqual(readFilePath('files/0/firmware/obervave.wasm'), { root: 0, segments: ['firmware', 'obervave.wasm'] });
+	assert.equal(readFilePath('files/0/firmware/run.exe'), undefined);
 	assert.equal(readFilePath('files/x/a.wav'), undefined);
 	assert.equal(readFilePath('files/0'), undefined);
 	assert.equal(readFilePath('files/0/%E0%A4%A.wav'), undefined);

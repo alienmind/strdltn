@@ -10,12 +10,14 @@ import { join } from 'node:path';
 import { type EngineCommandBody, type EngineState, type PageQuestion, readQuestion } from '../shared/engineControl.ts';
 import { ENGINE_PAGE_TITLE, loopbackRequest, pathBelowToken, readFilePath } from '../shared/enginePage.ts';
 import { EngineChannel } from './engineChannel.ts';
-import { readBody, readJson, sendFile, sendJson, sendText } from './engineFiles.ts';
+import { readBody, readJson, readRaw, sendFile, sendJson, sendText } from './engineFiles.ts';
 
 /** The most a POST body may carry: a song is text, a few hundred KB at most. */
 const MAX_BODY = 4 * 1024 * 1024;
-/** The files of the page in `pageDir`. Nothing else of the extension is served. */
-const PAGE_FILES = new Set(['engine.js', 'engine.js.map', 'engine.css', 'engine.css.map']);
+/** The files of the page in `pageDir`, with the firmwares' worklets. Nothing else of the extension is served. */
+const PAGE_FILES = new Set(['engine.js', 'engine.js.map', 'engine.css', 'engine.css.map', 'vibe-worklet.js', 'fm1-worklet.js']);
+/** A firmware's screen is 480 x 320 RGB565: 307200 bytes. */
+const MAX_FRAME = 512 * 1024;
 /** At the slowest tempo we expect (30 bpm in 4/4) a bar lasts 8 s; the probe adds a warm-up bar. */
 const measureTimeout = (bars: number) => (bars + 2) * 8000 + 15_000;
 
@@ -30,6 +32,8 @@ export interface EngineServerOptions {
 	roots: () => readonly string[];
 	/** Answers a question of the page; without it the page hears "not cached". */
 	ask?: (question: PageQuestion) => Promise<unknown>;
+	/** A file outside the workspace the host lets the page load as `extra/<name>` (fm1-emu's wasm in global storage). */
+	extra?: (name: string) => string | undefined;
 	log?: (line: string) => void;
 }
 
@@ -129,6 +133,15 @@ export class EngineServer {
 				if (!question) return sendJson(response, 400, { error: 'not a question' });
 				sendJson(response, 200, (await this.options.ask?.(question)) ?? {});
 			},
+			// A firmware's screen: the pixels as the body, not JSON, up to 30 a second while a panel shows it.
+			'POST frame': async (request, response, url) => {
+				const key = url.searchParams.get('key');
+				const values = (url.searchParams.get('values') ?? '').split(',').filter(Boolean).map(Number);
+				if (!key || values.some((value) => !Number.isFinite(value))) return sendJson(response, 400, { error: 'not a frame' });
+				const px = new Uint8Array(await readRaw(request, MAX_FRAME));
+				this.channel.post({ type: 'frame', key, px, values });
+				sendJson(response, 200, {});
+			},
 			'POST play': async (request, response) => answer(response, this.play(await readBody(request, MAX_BODY))),
 			'POST stop': (_request, response) => answer(response, this.stop()),
 			'GET state': (_request, response) => answer(response, this.state()),
@@ -150,6 +163,8 @@ export class EngineServer {
 		if (route) return route(request, response, url);
 		if (request.method !== 'GET' && request.method !== 'HEAD') return sendJson(response, 405, { error: 'method not allowed' });
 		if (PAGE_FILES.has(path)) return sendFile(request, response, join(this.options.pageDir, path));
+		const extra = path.startsWith('extra/') ? this.options.extra?.(path.slice('extra/'.length)) : undefined;
+		if (extra) return sendFile(request, response, extra);
 		const file = readFilePath(path);
 		const root = file && this.options.roots()[file.root];
 		if (!file || !root) return sendJson(response, 404, { error: 'not found' });
@@ -177,6 +192,7 @@ const PAGE_HTML = `<!doctype html>
 </head>
 <body>
 <div id="unlock" hidden>Click to enable sound</div>
+<div id="code" hidden></div>
 <div id="status"></div>
 <script type="module" src="engine.js"></script>
 </body>

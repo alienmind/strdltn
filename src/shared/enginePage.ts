@@ -75,8 +75,8 @@ export function pathBelowToken(pathname: string, token: string): string | undefi
 	return (match[2] ?? '/').slice(1);
 }
 
-/** Audio and sample maps: the only files of a workspace the server sends. */
-const SERVED = /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff|json)$/i;
+/** Audio, sample maps and firmwares (`.wasm`, a package `.zip`, an FM-1 `.fwsc`): the only files of a workspace the server sends. */
+const SERVED = /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff|json|wasm|zip|fwsc)$/i;
 
 /** The address of a workspace file for the page: root `root` of the server, at `segments` below it. */
 export function fileAddress(base: string, root: number, segments: string[]): string {

@@ -15,7 +15,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
   built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
-- **Experiment, engine page:** the branch `feature/engine-page` (stages 1 and 2 of `doc/NEW_FEATURES.md` section 11)
+- **Experiment, engine page:** the branch `feature/engine-page` (stages 1 to 3 of `doc/NEW_FEATURES.md` section 11)
   goes into 0.7.0 as an experiment, behind `strdltn.experimental.engineHost` (default `webview`): experimental in
   0.7.0, default in 0.8.0 once the 2-core problem is fixed. The default product stays the webview with the priority
   helper (`strdltn.engine.highPriority`).
@@ -193,20 +193,20 @@ for it or start as two engines is for the maintainer (below).
    build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
    ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
    for the fallback only (VS Code for the Web, a VS Code without the integrated browser).
-   Stages 1 and 2 are built on the branch `feature/engine-page`, behind `strdltn.experimental.engineHost` (default
+   Stages 1 to 3 are built on the branch `feature/engine-page`, behind `strdltn.experimental.engineHost` (default
    `webview`): the page, its server and the transport, Play, Stop, live edits, song switch, samples, the page's clock
-   for the webview and the views, and the moves of a playing song (seek, launches, sliders, limiter, previews, MIDI in
-   and out) ("Engine page" in `doc/ARCHITECTURE.md`, checks EP1-EP16). Experimental in 0.7.0, default in 0.8.0 once
-   the 2-core problem is fixed. Next: stage 3 (the audio streams and the firmwares in the page) and stage 4 (Record,
+   for the webview and the views, the moves of a playing song (seek, launches, sliders, limiter, previews, MIDI in
+   and out), the firmwares, the meters, the spectrum and Code on stage ("Engine page" in `doc/ARCHITECTURE.md`, checks
+   EP1-EP22). Experimental in 0.7.0, default in 0.8.0 once the 2-core problem is fixed. Next: stage 4 (Record,
    Render, the default flips).
 
 3. **Stage window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 18). The engine page is the stage:
    visuals, and a read-only copy of the code that follows the coder. Two switches in the library view, "Visuals in
-   editor" and "Code on stage", give the four combinations. "Visuals in editor" comes with stage 2, the code on the
-   stage with stage 3.
+   editor" and "Code on stage", give the four combinations. Both are built (stages 2 and 3); what is left is the
+   known limit of section 18 (a toast or menu over the stage holds its picture).
 
 4. **Settings window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 19). A gear in the library view
-   opens a page with every setting of the extension, made from `package.json`. After stage 3.
+   opens a page with every setting of the extension, made from `package.json`. Stage 3 is built, so it can start.
 
 
 Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
@@ -324,7 +324,7 @@ Set by the maintainer on 2026-12-03, in this order:
   the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
 - **DJ before or after the shared engine.** The two decks of 0.8.0 were planned on the shared engine, which moved to
   0.9.0.
-- **Defaults of the two switches** "Visuals in editor" (built, `strdltn.visuals.inEditor`) and "Code on stage": both on is our guess
+- **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess
   (`doc/NEW_FEATURES.md` section 18).
 - **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
   the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed

@@ -133,7 +133,8 @@ message.
 
 The toggle command (`strdltn.toggleMode`, title bar button, Ctrl+Alt+M) runs
 `vscode.openWith` on the same file with the other editor type. Opening the Strudel
-editor closes the stage of that file, so one file never has two engines.
+editor ends the stage of that file and empties its page, so one file never has two engines
+("One engine per song" below).
 
 Each webview has its own engine. Switching layout destroys one webview and creates
 another, so the sound stops on a switch. What one shared engine would need is measured under "Engine"; the plan is in
@@ -994,8 +995,8 @@ var(--strdltn-blue) 45%, transparent)`, the same color as the `rgba()` it replac
 engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty
 block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-04 it gives no
 error and 5 such warnings: the size of `src/browser/main.ts` (about 1500 lines of code, its state in module variables),
-the size of `src/webview/main.ts` and its two long functions (the engine page, moved apart on the branch
-`feature/engine-page`), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
+the size of `src/webview/main.ts` and its two long functions (the engine page, whose stages moved
+pieces of it out), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
 `transportPill.ts`, `beatHud.ts`, `bpmControl.ts`), the Browser's previews (`preview.ts`: `PreviewPlayer` owns the state,
 `previewLoad.ts` and `previewSources.ts`) and the Faders page (`stripDrop.ts`, `colorPopover.ts`, `cableDrag.ts`,
 `levels.ts` own theirs) were split into pieces that own their state. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
@@ -1297,7 +1298,7 @@ in 30 s with the side bar closed). In the real engine, a hidden stage (panel clo
 every 16 cycles (15 s of true silence), two 30 s windows each: without the tone 10 and 20 scheduler ticks in 30 s, 93
 and 205 slots dropped, worst tick 7.3 s late; with a 10 Hz tone at -66 dBFS straight to the destination while playing,
 475 and 491 ticks, 23 and 0 slots dropped (the 23 from one stall of 2.3 s, seen once, not explained). The tone is
-`src/webview/keepAudible.ts` on branch `exp/shared-engine`, not here.
+`src/webview/keepAudible.ts` on tag `archive/exp/shared-engine`, not here.
 
 ### Notes from a command (spike E5)
 
@@ -1344,7 +1345,7 @@ the code, not looked at).
 
 ### Prototype
 
-Kept on branch `exp/shared-engine` at `c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`: the stage in
+Kept on tag `archive/exp/shared-engine` at `c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`: the stage in
 strdltn::Visuals plays the song, the Strudel editor is a mirror (E2), one stage page is kept across songs so a window
 needs one click (E5), and the stage plays the S4 tone. It costs 12-53 points of a core and about 250 MB more than one
 engine per tab, because the song is evaluated twice (engine and mirror); measured in `doc/PERFORMANCE.md`, "Shared
@@ -1544,6 +1545,52 @@ stops. The view keeps its page while another panel tab is in front
 (`retainContextWhenHidden`), so the song keeps playing. Showing the view for the first time
 takes the focus; `openStage` gives it back to the code with `showTextDocument`. A second play
 while this runs waits for the same stage instead of opening another.
+
+## One engine per song
+
+In webview mode (`strdltn.experimental.engineHost` = `webview`, the default) every Strudel editor tab and the stage
+run an engine of their own, so one song could play in two of them. The rules, with the pure decisions in
+`src/shared/oneEngine.ts` (unit tests beside it) and the queries in `SongSessions`:
+
+- **A stage that ends empties its page.** A `VisualsSurface` lease that is released while the view lives sets the
+  view's HTML to a line of text (`VisualsView.silence`), and the page's engine goes with it. Before, the lease ended
+  (the Strudel editor of the same song opened, `strdltn.toggleMode`) and its Session was gone, but the page kept
+  playing in strdltn::Visuals with nothing that could reach it: Stop, closing the song and switching views did not
+  stop it, only a window reload did (the maintainer's CE1 on 2026-12-04).
+- **A song that starts in one engine stops in the others** (`rivalsOf`, called from the host's `onState`): a state
+  report that says started stops every other engine of the same song, with a line `[engines] ...` in Output > strdltn.
+  It acts on the report, so the other engine stops one evaluation later, not before.
+- **A mode switch stops the song.** The Strudel editor opening ends the stage; the stage is only opened by a Play in
+  the text editor. The new tab plays on Ctrl+Enter. Kept as the maintainer decided on 2026-11-29 until the shared
+  engine (`doc/NEW_FEATURES.md` section 11), where the song is to play on.
+- **Stop reaches the song wherever it plays** (`stopTargets`): every engine that plays the song in front, else every
+  engine of the song heard where the user was last. Music Controls' Stop and `strdltn.stopAll` stop every engine of
+  the window, with a clip take and the previews.
+- **The last tab of a song closing stops its stage** (`stagesWithoutTab`), read 500 ms after the tabs change because a
+  mode switch closes and opens the song's tab.
+- **The safety net:** `VisualsView` listens to its page whoever owns it. A page that reports started or posts its
+  clock while no stage holds the view is emptied, with one Output line. A message that was on its way from a page just
+  emptied (within 1 s) does not count.
+
+In browser mode the webviews are silent and the page plays one song (`remoteStep`); the same rules stop the silent
+engines, and a stopped owner stops the page.
+
+Checked by the integration step `oneEngine` (`src/test/m0/oneEngine.ts`, in the smoke suite): play in Text mode,
+switch to the Strudel editor, play, Stop, then the stage again and every tab of the song closed; after each it lists
+the engines that play the song, counting the Visuals page when no stage owns it and it still runs
+(`api.visualsPage()`). Before the fix (measured on 1.149.0, `f4bd896`) the Visuals page played on with no owner after
+the switch, beside the Strudel editor after its play, and after Stop; after the fix nothing plays after the switch,
+the Strudel editor alone after its play, nothing after Stop and after the song's tabs closed. The same step reads the
+Text mode's CodeLens (OE5).
+
+**Buttons in Text mode.** The song tab's title bar has the same buttons in both editors (their `when` holds
+`resourceExtname == .strudel`). The Strudel editor's margin has M, S, C and the clip button on a part's lines; VS Code's
+text editor cannot put a clickable button in the margin, so it shows the same M, S, C badges as decorations with
+their actions in the hover (`KnobLearn`), and a CodeLens above each part's first line with Mute, Solo and the part's
+piano roll or step sequencer (`PartLenses`, `src/extension/partLenses.ts`, from `lineActionMap`). The clip editor is a
+popup over the Strudel editor's page, so its lens switches the tab to the Strudel editor first, which stops a song
+that plays in the stage. Not the same: the inline widgets (sliders, scopes, piano roll visuals) need the page;
+the part's fold is VS Code's own fold arrow.
 
 ## Typing `//` over a selection
 
@@ -3888,10 +3935,24 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
   title (`SetProcessTitleFromCommandLine`, `setproctitle("-%s")`), the executable and the arguments joined by spaces,
   without NUL between them. `ps` prints it like any other command line. The first version split the cmdline at NUL
   only, so argv[0] of every renderer was the whole title and `--type=renderer` was never an argument: beta6 found no
-  renderer on that PC ("0 of 1 playing songs have a raised audio thread after 6 looks"). This is the cause as far as it
-  can be told without the machine (from Chromium's source and the fact that the exe link and uid matched); the scan
-  line below shows it on the next run. Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
+  renderer on that PC ("0 of 1 playing songs have a raised audio thread after 6 looks"). That cause comes from
+  Chromium's source, not from the machine: the build with this fix never got that far, as its walk read no process
+  ("Walk" below). Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
   and `Realtime AudioW` (top-level page); the main thread keeps the process's name.
+- Walk (`walkProc`, `src/shared/procWalk.ts`, over `procReader` of `src/extension/linuxSystem.ts`): plain Node `fs` on
+  `/proc`, each file read with a loop until a read gives 0 bytes, as `stat` reports size 0 for every `/proc` file. The
+  names of `/proc` are kept when they are all digits. A read that fails with ENOENT or ESRCH is a process that ended
+  during the walk and is only counted; any other failure is counted with the text of the first one. The pid filter of
+  0.7.0-beta6 was `/^d+$/` (a lost backslash), which no pid matches: the walk read nothing and the Output said
+  "scanned 0 processes of this user" on the maintainer's PC, with the main process not found. Every step of the walk
+  now has a unit test over a `/proc` fixture of that PC (tab-separated `status`, one-string renderer cmdlines, an
+  unreadable `exe`, kernel threads, a vanished process). The fix is expected to find the renderers there, not tested on
+  Linux yet (LX10). When no audio thread is found the scan line goes on with the walk's counts and, when a step came
+  back empty, `first empty step:` with that step: `list /proc: <error>`, `listing /proc gave N entries, none of them
+  a pid`, `no cmdline of N pids could be read (first error: ...)`, `no status of N processes could be read (first
+  error: ...)` or `own uid U; first status uid V: no status has the own uid`. The counts read `/proc listed N entries,
+  P pids, C cmdlines (K kernel threads), S statuses, M with own uid U, V ended during the walk, E read errors (first:
+  read /proc/<pid>/<file>: <error>)`.
 - Raise (`linuxRaise`, `src/shared/linuxRaise.ts`): the kernel checks the target thread's own `RLIMIT_RTPRIO` and
   `RLIMIT_NICE`, read from `/proc/<pid>/limits` of the renderer. `SCHED_RR` through `chrt -r -p <prio> <tid>` when
   the soft RLIMIT_RTPRIO reaches it: 8 for the audio thread (Chromium's value for a top-level page), 7 for the main
@@ -3996,7 +4057,7 @@ environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 ### Integrated browser as the engine's page
 
 The spike E6 behind "Engine page" (under "Engine"). Measured on 2026-12-04 with VS Code 1.149.0 (Electron 43.8.13,
-Chrome 150) on Windows, on the branch `feature/engine-page`, whose `standalone/README.md` has every run.
+Chrome 150) on Windows, on the branch `feature/engine-page` (merged into `feature/arrangement`), whose `standalone/README.md` has every run.
 
 - A page in VS Code's integrated browser is an Electron `WebContentsView`: its own CDP target of type `page`,
   `window.top === window`. Its audio thread is the "Realtime AudioWorklet thread" at TimeCritical, also after the

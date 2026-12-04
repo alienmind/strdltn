@@ -70,7 +70,7 @@ not by hand. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n 
 | LX7 | Remove yourself from `realtime` and `audio` for a test user (or log in as another user without them), play, Show details, Copy commands, paste into a text file | `[ko] Audio thread` and `[ko] Main thread` with "Fix now" (`sudo chrt -r -p 8 <tid>`) and "Fix for good (Arch...)"; the text of Copy commands is sh: comment lines with what each does and its undo, then `sudo pacman -S --needed realtime-privileges`, `sudo gpasswd -a "$USER" realtime`, and rtkit's `sudo pacman -S --needed rtkit` |
 | LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) after a song played | "Optional setup" with a row "Linux performance: raised" ("ready" before any song) and its sentence, Details... opens the performance check; no other row (no downloads), and no "priority helper" or "TimeCritical" words anywhere on Linux |
 | LX9 | `strdltn.engine.latency` at interactive, balanced, playback, then 0.05; after each, close the song's tab, open it, play, run "strdltn: Measure audio" with 64 bars | The report's "audio:" line names the latency hint and its base and output latency; say the numbers and whether the stutter changes by ear; `pw-top` shows Chrome's stream size for each |
-| LX10 | Only if LX1 fails: Output > strdltn and Diagnostics | Output has "audio thread: 0 of 1 playing songs have a raised audio thread after 6 looks; scanned N processes of this user: R with --type=renderer, M of this VS Code (main process P), A of them with an audio thread ...; extension host /usr/lib/electron42/electron"; Diagnostics has the same scan under "engine threads" and `[ko] Audio thread: not found` with the `sudo sh -c '...'` one-liner whose `case` names `/usr/lib/electron42/electron`; run it and play: it prints "raised renderer ...". Paste the check (Copy) with `ps -o pid,ppid,args` of the renderers |
+| LX10 | Only if LX1 fails: Output > strdltn and Diagnostics | Output has "audio thread: 0 of 1 playing songs have a raised audio thread after 6 looks; scanned N processes of this user: R with --type=renderer, M of this VS Code (main process P), A of them with an audio thread ...; extension host /usr/lib/electron42/electron; /proc listed L entries, D pids, C cmdlines (K kernel threads), S statuses, U with own uid 1000, V ended during the walk, E read errors". D, S and U must not be 0; when a step came back empty the line says `first empty step: ...` before the counts: paste it. Diagnostics has the same scan under "engine threads" and `[ko] Audio thread: not found` with the `sudo sh -c '...'` one-liner whose `case` names `/usr/lib/electron42/electron`; run it and play: it prints "raised renderer ...". Paste the check (Copy) with `ps -o pid,ppid,args` of the renderers |
 
 ### Audio output buffer
 
@@ -148,6 +148,19 @@ webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or t
 | ED2 | Look at the M, S and clip buttons in the Strudel editor's margin | A small space between the color bar and M, and between the buttons |
 | ED3 | In the Strudel editor rest the pointer on `lpf`; type `.lpf(`, then `800, `; type `.ro` | The hover card; the signature card with `frequency` bold, then nothing bold; the completion list with a help card beside it, in VS Code's colors |
 | ED4 | Click a part's fold arrow in the Strudel editor's margin; Ctrl+Shift+[ and Ctrl+Shift+] in a part; Collapse all and Expand all in both editors | A part folds to a bar in its color with its name and line count, and opens again |
+
+### One engine per song
+
+Default engine (`strdltn.experimental.engineHost` = `webview`). OE1 is the maintainer's CE1 run of 2026-12-04 as it
+was done.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| OE1 | New song, open it in the **Text** mode, paste `$lead: note("c3 e3 g3 b3").s("sawtooth")`, Ctrl+Enter; switch the tab to **Strudel** mode; open the piano roll (notes button in the margin), move a note, Ctrl+Enter; then Stop (title bar or the key) | The switch stops the stage (strdltn::Visuals shows one line of text). After Ctrl+Enter only the new edit is heard, never the old tune under it. Stop silences everything |
+| OE2 | Play a song in Text mode; close its tab (and every other tab of that song) | The sound stops; Output > strdltn has `[engines] ...: its last tab closed, the stage stops` |
+| OE3 | Open a song in the Strudel editor in one group and the same song as Text in another group (drag the tab, reopen with "Reopen Editor With..."); Ctrl+Enter in one, then Ctrl+Enter in the other | Only the last one played is heard; Output > strdltn has `[engines] ...: plays in the ... now, so it stops in the ...` |
+| OE4 | Play two different songs in two tabs; press Stop in Music Controls | Both stop |
+| OE5 | In Text mode look at a melody part and a drum part of `demo.strudel`; click Mute, Solo, then Piano roll / Step sequencer above a part | A CodeLens line above each part's first line: Mute, Solo and the clip editor. Mute and Solo write the label as the M and S buttons do; the clip editor switches the tab to the Strudel editor and opens the popup there |
 
 ### Browser and files
 

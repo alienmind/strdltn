@@ -60,7 +60,7 @@ as its base: upstream joins a base without a slash to the file names, and our `s
 
     node standalone/engine/gauge.mjs <song.strudel> [--bars=64] [--seconds=8] [--visuals=0|1] [--threads]
         [--screenshot=<file.png>] [--debug-port=9333] [--port=8801] [--browser=<chrome.exe>] [--build] [--local-packs=0]
-        [--wait=<s>] [--query=fps=60,adapt=0] [--flag=<chrome flag>]... [--profile=<dir>]
+        [--wait=<s>] [--query=fps=60,adapt=0] [--flag=<chrome flag>]... [--profile=<dir>] [--host=chrome|electron]
 
 It builds the page when `out/` is missing (or with `--build`), starts the server, starts Chrome as an app window with
 its own temp profile and the flags `--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling
@@ -70,6 +70,11 @@ and `rendererPids` (with `--threads`), `screenshot`. Then it ends every process 
 on Ctrl+C. Chrome is never muted: `--mute-audio` changes the audio sink and so the measurement.
 
 The profile's preferences allow WebMIDI with SysEx for the engine's origin, so that no permission prompt waits.
+
+`--host=electron` opens the page in the standalone app's Electron instead (`standalone/app/`, downloaded on first use),
+with only the engine window, the same window size, the same permission and autoplay settings as `pnpm standalone`, and
+the same probe; `--flag` and `--browser` do not apply there. Electron's own output (the line with
+the renderer's process id) comes before the JSON on stdout.
 
 `--wait` waits that long between the boot and the play (to play after Chrome's own work after a launch, see below).
 `--query` adds parameters to the page's address, with commas for `&` (`cmd /c` splits a line at `&`). `--flag` adds
@@ -105,6 +110,13 @@ Measured on 2026-12-04 with the gauge, 64 bars of `.strdltn/demo-vanilla.strudel
   At 30 the stage costs about half (main thread 37 -> 25 percent of a core, GPU process 19 -> 10).
 - The governor (drop to 15 on underruns) comes too late for a burst of a bar or two: no measurable difference. It stays
   because it costs nothing and lowers the load once the machine is short.
+
+## In Electron
+
+The same page in the standalone app's Electron 45.6.1 (Chromium 156), 64 bars straight after launch, measured on
+2026-12-04: 0 underruns in every run, on `0xC0` (3 runs with visuals, 2 without), `0xF0` (2) and all cores (1); a
+Chrome 158 control run on `0xC0` the same night gave 78, in bars 33-35. The audio thread is the same "Realtime
+AudioWorklet thread", TimeCritical. Details and the whole app in `standalone/README.md`.
 
 ## Checks
 

@@ -21,7 +21,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   performance helper and `strdltn.engine.latency`; the native binaries in the vsix from the maintainer's forks. The
   full integration test passed 400 of 400 on `8ebfc81`. The default product stays the webview with the priority
   helper (`strdltn.engine.highPriority`). Next on the engine page: stage 4 (`doc/NEW_FEATURES.md` section 11).
-- **Branch `perf/faders-cost`, to merge:** what the Faders and the editor's visuals cost the sound, measured, and the
+- **Merged from `perf/faders-cost`:** what the Faders and the editor's visuals cost the sound, measured, and the
   governor that steps them down on underruns in the song's webview too; the cables toggle (`doc/PERFORMANCE.md`
   "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown, and the governor
   watching dropped slots for the engine page.
@@ -31,7 +31,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   is no integrated browser they are the only engine. The webview prototype below is parked indefinitely. Manual
   testing stops until everything in work is merged; then one last beta, tested automatically on the Linux PC and on
   Windows.
-- **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
+- **Experiment, shared engine:** the tag `archive/exp/shared-engine` (`c3cb44f`, the branch is deleted) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.
 - **After that:** 0.7.5, the clip and Arrangement model the corpus calls for and the features once planned for
@@ -201,7 +201,7 @@ for it or start as two engines is for the maintainer (below).
    build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
    ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
    for the fallback only (VS Code for the Web, a VS Code without the integrated browser).
-   Stages 1 to 3 are built on the branch `feature/engine-page`, behind `strdltn.experimental.engineHost` (default
+   Stages 1 to 3 are built and merged into this branch, behind `strdltn.experimental.engineHost` (default
    `webview`): the page, its server and the transport, Play, Stop, live edits, song switch, samples, the page's clock
    for the webview and the views, the moves of a playing song (seek, launches, sliders, limiter, previews, MIDI in
    and out), the firmwares, the meters, the spectrum and Code on stage ("Engine page" in `doc/ARCHITECTURE.md`, checks
@@ -242,7 +242,7 @@ Set by the maintainer on 2026-12-03, in this order:
   0.8.0 on 2026-12-03 because it depends on the engine replacement above). Today each webview has its own engine, so
   switching the song tab between the Strudel editor and Text stops the song, and the new page needs a click before it
   may play again. Asked by the maintainer on 2026-11-30. Spikes E1, E2, E4, E5 and S4 answered what VS Code allows
-  ("Engine" in `doc/ARCHITECTURE.md`). A prototype stays on `exp/shared-engine` (`c3cb44f`, not merged, behind
+  ("Engine" in `doc/ARCHITECTURE.md`). A prototype stays on the tag `archive/exp/shared-engine` (`c3cb44f`, not merged, behind
   `strdltn.experimental.sharedEngine`); it costs 12-53 points of a core and about 250 MB more, because the song is
   evaluated twice (engine and mirror), measured with S1 on (`doc/PERFORMANCE.md` "Shared engine").
 - **The engine as a browser page, which is strdltn outside VS Code** (`DAW-7`, `doc/NEW_FEATURES.md` section 11;

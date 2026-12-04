@@ -158,10 +158,16 @@ by what they share, so each group is designed once.
    mini-notation, `.s("sine")`, drums as General MIDI names; method from `eventsToMini` of the sibling project
    `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into `samples/` and played as a clip.
 6. **Automation** (section 9): code snapshots of mute and solo, count-in, draw mode. Spike A1 first.
-7. **The performance check, readable** (the maintainer's check PC1 on the Linux PC, 2026-12-04: hard to read, the
-   multi-line rows are confusing): VS Code's modal wraps long lines in a proportional font. Shorter rows (the value
-   only, the "why" and the commands behind the row), or the check in an editor tab or the settings window of 0.8.0
-   (`doc/NEW_FEATURES.md` section 19) in a monospace font, wide and scrollable, with the Copy button there.
+7. **The performance check as a page of its own** (the maintainer's check PC1 on the Linux PC, 2026-12-04: the modal
+   is hard to read and the multi-line rows are confusing; asked: rendered rows with colors, not text). A webview page
+   like the other views, opened by `strdltn: Performance check` in an editor tab (later also in the settings window
+   of 0.8.0, `doc/NEW_FEATURES.md` section 19), built from the components in `src/ui/` and the tokens in
+   `src/shared/tokens.css` (our views use no React; the maintainer asked for "React components", read as components
+   of their own). One row per measure: a colored mark (ok, ko, wr, in, --), the label, the value; a row with a fix
+   unfolds to the "why" in plain words. Only the commands to paste into a terminal are text: in a monospace block
+   on a dark background, each with its own Copy button. A Copy button for the whole report as plain text stays (the
+   text of today's modal, from the same rows). The rows keep coming from `checkRows` in
+   `src/shared/performanceCheck.ts`, so the page, the copied text and Diagnostics cannot disagree.
 8. **Smaller pieces**, each on its own: the LFO drawer from the editor's inline slider, the Devices knobs and a Rack
    knob; a scale picked by key from the notes, and the octave of a part that follows `SCALE`; the Faders view's fold
    arrow folding the code; map mode on firmware knobs; MIDI learn on M and S, the MIDI mappings in the UI, and a note in the Library's empty MIDI category in a Codespace ("MIDI" below);

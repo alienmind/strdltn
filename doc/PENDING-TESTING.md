@@ -217,6 +217,18 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | IN3 | Delete `firmware\native\v0.5.1` in the same folder, Run Native on SHRUB.fwsc in Plugins > FM-1 Synths | The same kind of modal for fm1-live 0.5.1 (Joakim Eriksson, MIT); Download starts SHRUB in fm1-live |
 | IN4 | In a Codespace: open `examples/09-midi-out.strudel`, run "strdltn: Download MIDI support...", open a Rack's MIDI menu | No offer when the song opens; the command and the menu say hardware MIDI needs desktop VS Code |
 
+## Code health split
+
+The Browser's previews, Music Controls, the Faders page and the Strudel editor's page styles were split into smaller
+pieces without a change of behavior meant. The integration test covers most of it; these are the parts it does not.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| CH1 | With no song playing, preview in the Browser: a sample (watch its waveform's playhead), a wavetable, sine, pink noise, a supersaw, a VIBE FM firmware and an FM-1 firmware; click another while one plays | Each sounds for one loop and fades; a new one cuts the last without a click; the playhead runs on the sample |
+| CH2 | Music Controls: tap BPM four times, drag the BPM number up and down, type 133 and Enter, double click it; Undo, Redo, MIDI MAP, right-click MAPPINGS | The tempo follows as before; the BAR.BEAT counter and its LEDs run while the demo plays |
+| CH3 | Faders: drop a Browser sound on the strips; open a strip's color picker, pick a color, press Escape on a second one; drag a duck cable to another strip and off again | A new part appears; the color is written; the cable writes and removes `.duck(...)`, green and red as before |
+| CH4 | The Strudel editor: the stage dock over Hydra, the M/S/C buttons, an error toast with Jump to error, the "Enable Audio" overlay after a reload | They look as before |
+
 ## Covered by tests
 
 These ids of the earlier list are asserted by `pnpm test:vscode` or by unit tests; the parts of them that need a

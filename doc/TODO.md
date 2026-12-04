@@ -158,12 +158,16 @@ by what they share, so each group is designed once.
    mini-notation, `.s("sine")`, drums as General MIDI names; method from `eventsToMini` of the sibling project
    `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into `samples/` and played as a clip.
 6. **Automation** (section 9): code snapshots of mute and solo, count-in, draw mode. Spike A1 first.
-7. **Smaller pieces**, each on its own: the LFO drawer from the editor's inline slider, the Devices knobs and a Rack
+7. **The performance check, readable** (the maintainer's check PC1 on the Linux PC, 2026-12-04: hard to read, the
+   multi-line rows are confusing): VS Code's modal wraps long lines in a proportional font. Shorter rows (the value
+   only, the "why" and the commands behind the row), or the check in an editor tab or the settings window of 0.8.0
+   (`doc/NEW_FEATURES.md` section 19) in a monospace font, wide and scrollable, with the Copy button there.
+8. **Smaller pieces**, each on its own: the LFO drawer from the editor's inline slider, the Devices knobs and a Rack
    knob; a scale picked by key from the notes, and the octave of a part that follows `SCALE`; the Faders view's fold
    arrow folding the code; map mode on firmware knobs; MIDI learn on M and S, the MIDI mappings in the UI, and a note in the Library's empty MIDI category in a Codespace ("MIDI" below);
    keybindings in the Strudel editor that follow VS Code's ("Keybindings" below); firmware runtime transport sync on
    SLOOP and `.vp()` in a render (section 5).
-8. **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one
+9. **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one
    undo history.
 
 Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.7.0 as `// @pads`.

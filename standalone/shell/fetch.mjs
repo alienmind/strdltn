@@ -38,13 +38,13 @@ const KEEP = new Set([
 	'theme-seti',
 ]);
 
-async function download(url, file) {
+export async function download(url, file) {
 	const response = await fetch(url, { redirect: 'follow' });
 	if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
 	writeFileSync(file, Buffer.from(await response.arrayBuffer()));
 }
 
-function sha256(file) {
+export function sha256(file) {
 	return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 

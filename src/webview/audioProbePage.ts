@@ -11,9 +11,10 @@ export class AudioProbePage {
 		scheduler: () => ProbeScheduler | undefined,
 		context: () => AudioContext,
 		private readonly post: (message: FromWebview) => void,
+		mode?: () => string,
 	) {
 		// The tempo only counts without a scheduler, which the page always has once a song was evaluated.
-		this.probe = new AudioProbe({ scheduler, context, cps: 0.5, latencyHint: () => output.label() });
+		this.probe = new AudioProbe({ scheduler, context, cps: 0.5, latencyHint: () => output.label(), mode });
 	}
 
 	/** Takes the probe's messages. False when the message is something else. */

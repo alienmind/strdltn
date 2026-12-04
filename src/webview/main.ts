@@ -30,7 +30,7 @@ import { LineActionsGutter } from './lineActionsGutter';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
-import { applyEditorSettings, sound } from './editorSettings';
+import { applyEditorSettings, output, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
 import { playPreview } from './songPreview';
@@ -42,6 +42,8 @@ import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { playNote, prebakeEngine } from './engineScope';
+import { probeBrowser } from './browserProbes';
+import { RenderAhead } from './renderAhead';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
 import { SongMeters } from './songMeters';
@@ -119,7 +121,7 @@ function requestEmuWasm(): Promise<string | undefined> {
 }
 
 const firmwareStore = new FirmwareStoreReads(post);
-const audioProbe = new AudioProbePage(() => mirror?.repl?.scheduler, () => strudelWebaudio.getAudioContext(), post);
+const audioProbe = new AudioProbePage(() => mirror?.repl?.scheduler, () => strudelWebaudio.getAudioContext(), post, () => renderAhead.describe());
 
 captureErrors(log);
 initMidi(post, log);
@@ -134,6 +136,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'settings':
 			applyEditorSettings(message.settings, mirror, log, visualBudget);
+			renderAhead.setSettings(message.settings);
 			songMeters.apply();
 			break;
 		case 'cachedFiles':
@@ -298,6 +301,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	applyEditorSettings(settings, mirror, log, visualBudget);
+	renderAhead.setSettings(settings);
 	reportEnvironment();
 
 	initSongFirmware({
@@ -320,7 +324,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		root: document.getElementById('editor'),
 		initialCode: text,
 		// Every note passes the meters on its way to superdough.
-		defaultOutput: songMeters.output((hap, deadline, duration, cps, t) => (sound.here ? playNote(hap, deadline, duration, cps, t) : undefined)),
+		defaultOutput: songMeters.output(renderAhead.liveOnly((hap, deadline, duration, cps, t) => (sound.here ? playNote(hap, deadline, duration, cps, t) : undefined))),
 		// A silent page never starts its AudioContext (no click is asked for), and a suspended context's clock stands
 		// still: its scheduler runs on the page's own clock instead, for the highlight and the clocks of the views.
 		getTime: () => (sound.here ? strudelWebaudio.getAudioContext().currentTime : performance.now() / 1000),
@@ -353,6 +357,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		},
 		afterEval: ({ meta }: { meta: { widgets?: unknown[] } }) => {
 			visuals.afterEval(true);
+			renderAhead.evaluated();
 			evaluations++;
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
@@ -460,6 +465,7 @@ function transportChanged(started: boolean): void {
 	firmwareTransport(started);
 	visuals.setPlaying(started);
 	visualBudget.toggled(started && sound.here);
+	renderAhead.transport(started && sound.here);
 	if (!started) {
 		idleAudio.stopped();
 		songClock.stopped();
@@ -979,6 +985,7 @@ const idleAudio = new IdleAudio({
 });
 
 /** The clock goes to the host at least every 400 ms while the song plays, and on every change of the transport. */
+const renderAhead = new RenderAhead({ scheduler: () => mirror?.repl?.scheduler, live: () => output.context, play: playNote as never, code: () => mirror?.code ?? '', recording: () => renderingNow || takes.recording(), log: (line) => log('info', line) });
 const songClock = new SongClock({ silent: () => !sound.here, scheduler: () => mirror?.repl?.scheduler, post: (clock) => post({ type: 'clock', ...clock }) });
 const postClock = () => songClock.post();
 
@@ -1293,29 +1300,7 @@ function reportEnvironment(): void {
 		if (context.state === 'running') audioUnlocked();
 		postState();
 	});
-	void probe('midi', async () => {
-		const access = await (navigator as any).requestMIDIAccess();
-		return `outputs=[${[...access.outputs.values()].map((port: any) => port.name).join(', ')}] inputs=[${[...access.inputs.values()].map((port: any) => port.name).join(', ')}]`;
-	});
-	// Which sound cards can the engine send its sound to? Labels are empty until the
-	// page may use a microphone, so the count is the first thing to look at.
-	void probe('audio outputs', async () => {
-		const devices = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audiooutput');
-		return `${devices.length} [${devices.map((device) => device.label || '(no label)').join(', ')}] setSinkId=${'setSinkId' in AudioContext.prototype}`;
-	});
-	void probe('webgpu', async () => {
-		const adapter = await (navigator as any).gpu.requestAdapter();
-		return adapter ? `adapter ok, fallback=${adapter.isFallbackAdapter ?? adapter.info?.isFallbackAdapter}` : 'no adapter';
-	});
-}
-
-/** Tries one browser capability and logs what happened. A request that never answers is reported too. */
-async function probe(name: string, attempt: () => Promise<string>): Promise<void> {
-	const outcome = await Promise.race([
-		attempt().catch((error: Error) => `refused: ${error?.name}: ${error?.message}`),
-		new Promise<string>((resolve) => setTimeout(() => resolve('no answer after 5 s'), 5000)),
-	]);
-	log('info', `${name}: ${outcome}`);
+	probeBrowser(log);
 }
 
 /** True while renderSong makes a render: firmwares hear that the song plays. */

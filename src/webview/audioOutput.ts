@@ -22,6 +22,11 @@ export class AudioOutput {
 		return this.made.context;
 	}
 
+	/** The page's context; superdough's when it is asked before the first settings made ours. */
+	get context(): AudioContext {
+		return this.made?.context ?? strudelWebaudio.getAudioContext();
+	}
+
 	/** Whether this page has made its context. */
 	get opened(): boolean {
 		return !!this.made;

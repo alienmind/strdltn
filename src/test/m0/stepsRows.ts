@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import { must } from '../../shared/must';
 import { setRate, setSwing } from '../../shared/stepRows';
 import { type Ctx, EDITOR, sleep } from './context';
-import { gesture, lookUntil, settled } from './gesture';
+import { gesture, lookUntil, maximizePanel, settled } from './gesture';
 
 type Results = Record<string, unknown>;
 
@@ -28,7 +28,7 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	const back = api.rack()?.rack?.drums?.sequence.rows[0];
 	expect('STEPS1', 'the Sequence reads it back as 5 steps at 16 a cycle', [back?.hits.length, back?.rate], [5, 16]);
 	// The hats' menu: ping-pong. The menu is long; in a low panel its lower items are cut off and cannot be clicked.
-	await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
+	await maximizePanel(t, '.seq-sound');
 	// The panel grows on its next frames: the rows are clicked where they end up.
 	await steady(async () => (await lookUntil(t, '.seq-sound', (g) => (g.read?.count ?? 0) > 2, 3000)).read, 3000, 300);
 	const menu = await gesture(t, '.seq-sound', [{ rightclick: true }], { nth: 2, read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });

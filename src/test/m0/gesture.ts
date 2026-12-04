@@ -2,6 +2,7 @@
 // gestures"). The format of the actions and of `read` is described there.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as vscode from 'vscode';
 import type { Ctx } from './context';
 import { until } from './wait';
 
@@ -79,6 +80,20 @@ export async function lookUntil(t: Ctx, selector: string, test: (read: Gestured)
 	let seen = await look(t, selector, styles);
 	await until(async () => test(seen) || test((seen = await look(t, selector, styles))), ms);
 	return seen;
+}
+
+/**
+ * The panel maximized, whatever an earlier step left: VS Code keeps a panel maximized when it is closed and opened
+ * again, so a toggle alone may restore it instead. `selector` is an element of the page in the panel; its page's height
+ * says which way the toggle went.
+ */
+export async function maximizePanel(t: Ctx, selector: string): Promise<void> {
+	const pageHeight = async () => (await gesture(t, selector, [], { read: { selector: 'body' } })).read?.elements[0]?.rect.h ?? 0;
+	const before = await pageHeight();
+	if (!before) return;
+	await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
+	const after = await t.steady(pageHeight, 3000, 300);
+	if ((after ?? 0) < before) await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
 }
 
 /**

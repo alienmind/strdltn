@@ -871,3 +871,91 @@ For the maintainer to ask on the Strudel community channels or Codeberg:
 5. Is feeding it from a Web Worker over a `MessagePort` or a SharedArrayBuffer a supported use?
 6. When do the `defaultOutput` -> `onSchedule` rename and the `@strudel/pattern` split reach npm?
 7. Is our name fine with them (the naming question under "Decisions waiting for the maintainer" in `doc/TODO.md`)?
+
+## 18. Stage window: visuals and a copy of the code (0.8.0, asked by the maintainer on 2026-12-04)
+
+The engine page is also the stage. It can be moved to a window of its own (`workbench.action.moveEditorToNewWindow`),
+for a second screen or a projector, and keeps playing (measured, "Integrated browser as the engine's page" in
+`doc/ARCHITECTURE.md`).
+
+- Two checkboxes in one row of the library view, each a boolean setting, so the view and the Settings show the same:
+  `strdltn.visuals.inEditor` ("Visuals in editor", default on) and `strdltn.stage.showCode` ("Code on stage", default
+  on). The defaults are a guess for the maintainer to confirm. The stage always shows the visuals, the editor always
+  shows the code.
+
+| Visuals in editor | Code on stage | Editor tab | Stage | For |
+|---|---|---|---|---|
+| on | on | code and visuals | visuals and code | The default: the stage mirrors the editor |
+| on | off | code and visuals | visuals | The coder sees the visuals, the audience a clean picture |
+| off | on | code | visuals and code | A live coding show: a calm editor, the whole show on the projector |
+| off | off | code | visuals | The least drawing |
+
+- "Visuals in editor" off: the song's webview draws no Hydra, no scopes and runs no Drawer, in both engine hosts.
+  Built in stage 2.
+- "Code on stage" (stage 3): a read-only copy of the active song's code over the visuals, in the editor's theme and
+  font. It follows the text as it is typed, the cursor and the selection, and scrolls with the cursor. The notes
+  light up from the page's own clock, so they match the sound. An evaluation flashes, an error shows as in the editor.
+  It follows the active song. The size of the code changes with Ctrl and the wheel or `+` and `-` on the stage, and a
+  key on the stage hides the code (it writes the same setting).
+- Guesses: only the Strudel text is mirrored, not the Arrangement or the Session; text that is typed and not yet
+  evaluated shows as it is, with no mark.
+- Known limit: inside VS Code a toast, a menu or a hover over the stage tab holds its picture still while the sound
+  goes on. Whether a stage in its own window is hit less is not measured.
+
+## 19. Settings window (0.8.0, asked by the maintainer on 2026-12-04)
+
+The options have grown: 23 settings in `package.json` today (editor 5, firmware 5, samples 3, render 2, MIDI 2,
+library 2, engine 1, visuals 1, panels 1, arrangement 1), and this branch adds more. A user should reach every one
+of them from the library view.
+
+- A gear button in the header of the library view opens "strdltn settings" as an editor tab.
+- The page is made from `contributes.configuration` in `package.json` (type, `enum`, default, description), not from a
+  list kept by hand. A unit test fails when a setting has no control, so every setting of a release is reachable.
+- A control per type: checkbox, dropdown, number, text, folder picker, list editor. Reset per setting.
+- Groups: Engine, Visuals and stage, Editor, MIDI, Samples and library, Firmware, Render, Experimental. The group of
+  a setting comes from its id, with a small table for the ids that do not say it.
+- It reads and writes VS Code's own settings (`workspace.getConfiguration`), for the user or for the workspace, and
+  follows a change made elsewhere (`onDidChangeConfiguration`). VS Code's Settings keep working.
+- Read-only rows for what a user asks about: the engine host in use, the VS Code version and whether it has the
+  integrated browser, which bundled binaries loaded.
+- The two checkboxes of section 18 stay in the library view and are in the settings window too.
+- Pieces to reuse: the views' form controls in `src/ui/`. The parsing of the configuration is a pure function in
+  `src/shared/` with a unit test.
+- Size: about half a day. After stage 3.
+
+## 20. Native binaries in the vsix, built from our forks (0.8.0, decided by the maintainer on 2026-12-04)
+
+This replaces the download on consent of 2026-12-03 ("Native downloads" in `doc/ARCHITECTURE.md`): one vsix holds
+the native binaries for every platform and the extension loads the one for its OS and CPU. It needs no network, and
+the Welcome page loses its "Optional downloads" strip. Native MIDI stays needed with the engine page, because the
+integrated browser refuses WebMIDI. The audio helper is used only with the webview engine on Windows.
+
+Step 1, bundle what upstream publishes:
+
+- `@julusian/midi` (all its prebuilt platforms) and `@koromix/koffi-win32-x64` and `-arm64`, at the versions
+  `pnpm-lock.yaml` pins, copied into `dist/native/<platform>-<arch>/` by `scripts/build.mjs`.
+- The loaders (`src/extension/midiNative.ts`, `midiLoader.ts`, `audioHelper.ts`) read from there. The download code,
+  its commands and the consent prompts go.
+- A platform without a binary gets one line in the output channel and the feature stays off.
+- Record the vsix size before and after.
+
+Step 2, build them ourselves:
+
+| Part | Upstream | Our fork |
+|---|---|---|
+| Native MIDI | `Julusian/node-midi` (wraps RtMidi) | `alienmind/node-midi` |
+| Audio helper | Koffi | `alienmind/koffi` |
+
+- A fork is upstream's source at a pinned tag, built by us, with no change to the source. A change we need goes
+  upstream first ("Tooling" in `CLAUDE.md`).
+- The fork's GitHub Actions build a matrix (Windows x64 and arm64, macOS x64 and arm64, Linux x64 and arm64) and
+  publish the binaries as a release of the fork, with their sha256 and a build attestation.
+- Our `ci.yml` and `pnpm build` fetch those files by tag and check each sha256 against a list in this repo, then pack
+  them as in step 1.
+- An update: bring the fork to upstream's new tag, let it build, change the tag and the sums here.
+- Order: native MIDI first. Koffi is a general library and we call three Windows functions through it; its build is
+  the large part, and the helper may not be needed once the engine page holds on 2 cores. Decide after stage 2's
+  numbers.
+- Not checked: the licenses of both (MIT from memory), where Koffi's source lives and how it builds, whether a
+  binary we build loads in VS Code on macOS without a signature, Linux with musl.
+- The two forks are public repositories of the maintainer: creating them waits for the maintainer's word.

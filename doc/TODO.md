@@ -219,6 +219,18 @@ for it or start as two engines is for the maintainer (below).
    (map A in `doc/NEW_FEATURES.md` section 11), then stage 3 (the streams to the views) and stage 4 (Record, Render,
    the default flips).
 
+3. **Stage window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 18). The engine page is the stage:
+   visuals, and a read-only copy of the code that follows the coder. Two checkboxes in the library view, "Visuals in
+   editor" and "Code on stage", give the four combinations. "Visuals in editor" comes with stage 2, the code on the
+   stage with stage 3.
+
+4. **Settings window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 19). A gear in the library view
+   opens a page with every setting of the extension, made from `package.json`. After stage 3.
+
+5. **Native binaries in the vsix, from our forks** (decided on 2026-12-04; design in `doc/NEW_FEATURES.md` section
+   20). One vsix with native MIDI and the audio helper for every platform, no download. First with upstream's
+   binaries, right after stage 2. Then built by the pipeline of our forks `alienmind/node-midi` and `alienmind/koffi`.
+
 Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 
 - **Ableton Push as a controller** ("Ableton Push" below).
@@ -305,6 +317,13 @@ Set by the maintainer on 2026-12-03, in this order:
   the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
 - **DJ before or after the shared engine.** The two decks of 0.8.0 were planned on the shared engine, which moved to
   0.9.0.
+- **Create the forks** `alienmind/node-midi` and `alienmind/koffi` (public repositories; `doc/NEW_FEATURES.md`
+  section 20). And whether Koffi is forked at all, after the 2-core numbers of the engine page say if the helper stays.
+- **Defaults of the two checkboxes** "Visuals in editor" and "Code on stage": both on is our guess
+  (`doc/NEW_FEATURES.md` section 18).
+- **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
+  the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed
+  ("Upstream" in `doc/PERFORMANCE.md`).
 
 ## Open questions
 

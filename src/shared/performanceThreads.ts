@@ -94,12 +94,29 @@ function unavailableRow(kind: Kind, f: CheckFacts): CheckRow {
 	return row(kind, 'fail', `not possible: ${t.missing}`, { hint: 'Try the engine page.', explain });
 }
 
+/**
+ * The songs sound in the engine page, a top-level page: Chromium makes its audio thread real-time by itself and strdltn
+ * raises nothing. What matters there is that the thread is the real-time one; the page's main thread, where its
+ * scheduler runs, stays at Normal, and a tick it runs late drops a slot (strdltn: Measure audio counts them).
+ */
+function pageThreadRow(kind: Kind, f: CheckFacts): CheckRow {
+	if (kind === 'main') return row(kind, 'info', 'Normal in the engine page, not raised: its scheduler runs there; strdltn: Measure audio counts the slots it drops');
+	const thread = f.engine.pageThread;
+	if (!thread) return row(kind, 'skip', 'the engine page has no audio thread yet (no song has played there), or its threads cannot be listed on this OS');
+	const value = `${thread.name}${thread.level ? `, ${thread.level}` : ''}, in the engine page`;
+	if (/^Realtime/.test(thread.name)) return row(kind, 'ok', `${value}, real-time by Chromium`);
+	return row(kind, 'warn', value, {
+		hint: "The engine page's audio thread is not the real-time one.",
+		explain: ["Why: Chromium gives the real-time thread only to a top-level page; this one looks like a frame's.", 'Then: run "strdltn: Diagnostics" while the song plays and paste its "engine threads" block into an issue.'],
+	});
+}
+
 /** The row of one thread of the playing song. */
 export function threadRow(kind: Kind, f: CheckFacts): CheckRow {
 	const t = f.threads;
 	if (t.remote) return row(kind, 'skip', `not raised in a remote window (${t.remote})`);
 	if (!t.setting) return row(kind, 'skip', 'strdltn.engine.highPriority is off');
-	if (t.elsewhere) return row(kind, 'info', 'not needed: the song plays in the engine page, which has this priority by itself');
+	if (t.elsewhere) return pageThreadRow(kind, f);
 	if (!t.available || f.linux?.sandbox) return unavailableRow(kind, f);
 	const outcome = t[kind];
 	if (outcome?.ok) return raisedRow(kind, f, outcome);

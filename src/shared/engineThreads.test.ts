@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { engineThreadLines, priorityName, renamedAudioThread } from './engineThreads.ts';
+import { engineThreadLines, pageAudioThread, priorityName, renamedAudioThread } from './engineThreads.ts';
 
 test('the block lists each process with an audio thread, audio and main thread first, and what was raised', () => {
 	const lines = engineThreadLines(
@@ -47,4 +47,12 @@ test('on Linux the block takes the cut names, the main thread by its id, and the
 	assert.match(lines[1] ?? '', /^ {2}tid 4020 +Semi-Realtime A +SCHED_RR 8 +raised by strdltn$/);
 	assert.match(lines[2] ?? '', /^ {2}tid 4000 +code-oss +SCHED_RR 7 +raised by strdltn$/);
 	assert.equal(lines.length, 4, 'no warning for the cut name');
+});
+
+test("the engine page's audio thread: the real-time one first, with its level", () => {
+	const semi = { pid: 3, tid: 31, name: 'Semi-Realtime AudioWorklet thread', priority: 2 };
+	const real = { pid: 4, tid: 41, name: 'Realtime AudioWorklet thread', priority: 15 };
+	assert.deepEqual(pageAudioThread([semi, real, { pid: 4, tid: 4, name: 'CrRendererMain', priority: 0 }]), { name: 'Realtime AudioWorklet thread', level: 'TimeCritical' });
+	assert.deepEqual(pageAudioThread([{ ...semi, priority: undefined, label: 'SCHED_RR 8' }]), { name: 'Semi-Realtime AudioWorklet thread', level: 'SCHED_RR 8' });
+	assert.equal(pageAudioThread([]), undefined);
 });

@@ -2,6 +2,7 @@
 // meters and spectrum of the parts, with the song's webview's own modules (src/webview/songFirmware.ts,
 // songMeters.ts). Their frames go up the channel and reach the views as the webview's would.
 import { readByteRecord } from '../shared/bytesJson';
+import type { DeviceInfo } from '../shared/devices';
 import type { EngineSounds, PageQuestion } from '../shared/engineControl';
 import type { FromPage, ToPage } from '../shared/engineRelay';
 import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from '../webview/songFirmware';
@@ -31,8 +32,13 @@ export class PageAudio {
 	readonly meters: SongMeters;
 	/** `firmware(...)` of a song: VIBE FM firmwares from an address. */
 	readonly firmwareScope = addFirmware;
+	/** The firmwares that run, as last sent: a song that takes the page over gets them again on its play. */
+	private devices: DeviceInfo[] = [];
+
+	private readonly post: (message: FromPage) => void;
 
 	constructor(deps: PageAudioDeps) {
+		this.post = deps.post;
 		this.meters = new SongMeters({
 			playing: () => deps.clock().playing,
 			scopes: (scopes) => deps.post({ type: 'scopes', scopes }),
@@ -45,7 +51,10 @@ export class PageAudio {
 		initSongFirmware({
 			log: (level, message) => (level === 'info' ? console.info(message) : deps.warn(message)),
 			clock: deps.clock,
-			devices: (devices) => deps.post({ type: 'devices', devices }),
+			devices: (devices) => {
+				this.devices = devices;
+				deps.post({ type: 'devices', devices });
+			},
 			frame: deps.frame,
 			meter: (value) => this.meters.input(value),
 			storeFiles: async (firmware) => readByteRecord(field(await deps.ask({ type: 'firmwareStore', firmware }), 'files')),
@@ -78,6 +87,8 @@ export class PageAudio {
 	toggled(started: boolean): void {
 		firmwareTransport(started);
 		this.meters.update();
+		// The list goes to the song that plays: after another song took the page over, its Devices view has it at once.
+		if (started) this.post({ type: 'devices', devices: this.devices });
 	}
 
 	stop(): void {

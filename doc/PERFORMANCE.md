@@ -8,6 +8,24 @@ built yet exists as an experiment on a local branch (see "Branches").
 
 The order of importance, set by the maintainer: first no stutters in the music, then CPU, then memory.
 
+## Machines that reported problems
+
+What is known of each machine where a song broke up, so a fix can be judged against the machines that need it.
+
+| Machine | Reported by | Hardware | Software | What happened |
+|---|---|---|---|---|
+| Intel NUC | The user who first reported the stutters | 8 GB RAM; CPU and OS not reported. A NUC has Intel integrated graphics, no NVIDIA GPU | Not reported | Songs stutter; the user names the 8 GB as the limit |
+| Corporate PC ("the slower PC") | The maintainer | Not recorded here | Windows, locked down: no scripts, only an installed `.vsix` | Stutters at bars 47-51 of `demo-vanilla.strudel`; target of the audio helper (checks AT1-AT6) |
+| Linux laptop | The maintainer, 2026-12-04 | i7-8550U (4 cores, 8 threads, 15 W), 15 GB RAM, UHD 620 | CachyOS, kernel `cachyos-rt-bore`, PipeWire 1.6, Code OSS 1.138 on electron42 | Collapses a few bars in, also on strudel.cc; the power profile, raised threads and a bigger PipeWire buffer each helped, by ear (`doc/TODO.md`, "The audio helper on Linux and macOS") |
+
+On memory for the NUC: VS Code with a song playing and every view open took about 2.0-2.3 GB here, the strudel.cc
+tab about 430 MB. 8 GB holds that with room, as long as the rest of the machine leaves it. Swap is the danger: a page
+of the audio thread or the scheduler that has to come back from disk breaks the music, so on that machine the
+fix is less memory in use, not faster swap. The user's idea of swap in GPU memory compressed with CUDA does not fit
+it: CUDA needs an NVIDIA GPU, and on Intel graphics the GPU's memory is the same system RAM, so it adds no space.
+The working form of the idea exists already: compressed swap in RAM (zram or zswap on Linux, memory compression on
+Windows 10 and 11). Expected, not measured on that machine; its CPU is the first thing to learn.
+
 ## How it was measured
 
 - Machine: Intel Core Ultra 7 258V, 8 logical cores, 31.5 GB, Windows 11. VS Code 1.148.0 (Electron 43.8.10,

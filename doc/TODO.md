@@ -210,7 +210,9 @@ for it or start as two engines is for the maintainer (below).
    `doc/NEW_FEATURES.md` section 11). The sound of a song runs in a page that is not an iframe, so Chromium gives its
    audio thread real-time priority by itself, on every OS. The audio helper of 0.7.0 does that on Windows only.
    Same messages as the shared engine of 0.9.0 (one engine, the views as mirrors), so the two are one design:
-   build the transport here, put the shared engine on it later. Spikes E6 and E7 first.
+   build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
+   ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
+   for the fallback only (VS Code for the Web, a VS Code without the integrated browser).
 
 Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 
@@ -329,7 +331,6 @@ the spike. None is started.
 | A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | A2 | 0.7.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
-| E6 | 0.8.0 | Is VS Code's integrated browser a top-level page (an Electron view of its own) or an iframe? If top-level, the engine can live there instead of the user's browser | Open a page with an AudioWorklet in it and read the name of its audio thread ("Realtime" or "Semi-Realtime") | "Engine" in `doc/ARCHITECTURE.md` |
 | E7 | 0.8.0 | How does an engine page in the user's browser hold up: a click per session, background tab throttling, how late the highlight and the scopes are when fed over a socket from the host? | A bare engine page served by the extension host, driven by `demo-vanilla.strudel` | "Engine" in `doc/ARCHITECTURE.md` |
 | E3 | 0.9.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
 | M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |

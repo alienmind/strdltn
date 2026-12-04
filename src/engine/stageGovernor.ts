@@ -1,8 +1,8 @@
 // Keeps the stage from costing the sound: while a song plays it looks at the output's underruns once a second and
 // sets the frame rate of the painters and Hydra from them (src/shared/stageBudget.ts). Without
 // `AudioContext.playbackStats` (a browser other than Chromium) it never lowers the rate.
-import { freshStageBudget, nextStageBudget, type StageBudget } from '../../../src/shared/stageBudget';
-import { underrunCounter } from '../../../src/webview/audioHooks';
+import { freshStageBudget, nextStageBudget, type StageBudget } from '../shared/stageBudget';
+import { underrunCounter } from '../webview/audioHooks';
 
 const LOOK_MS = 1000;
 

@@ -1,7 +1,0 @@
-{
-	"extends": "../../tsconfig.json",
-	"compilerOptions": {
-		"types": ["node"]
-	},
-	"include": ["page", "../../src/webview/strudel.d.ts"]
-}

@@ -1,11 +1,13 @@
-// The engine page: a top-level page with the Strudel engine and the stage, driven by its server
-// (standalone/engine/server.mjs). `?visuals=0` keeps Hydra and the painters from drawing. They draw at most 30 frames a
-// second (`?fps=60` or `?fps=15` for another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not).
-import { type EngineCommand, type EngineState, keepLast } from '../../../src/shared/engineControl';
+// The engine page: a top-level page that plays the song, served by the extension host (src/extension/engineServer.ts)
+// and opened in VS Code's integrated browser. A webview is an iframe, and Chromium gives the audio thread real-time
+// priority only in a top-level page. The page is also the stage: Hydra and the painters draw on it while it is in
+// sight. `?visuals=0` keeps them from drawing; they draw at most 30 frames a second (`?fps=60` or `?fps=15` for
+// another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not).
+import { type EngineCommand, type EngineState, keepLast } from '../shared/engineControl';
 import { AudioStart } from './audioStart';
 import { Control } from './control';
-import { Engine, type PlayResult } from './engine';
-import { Midi } from './midiPorts';
+import { Engine } from './engine';
+import './engine.css';
 
 const MAX_WARNINGS = 30;
 const MAX_FAILED_FILES = 30;
@@ -15,23 +17,22 @@ class EnginePage {
 	private readonly failedFiles: { url: string; status: number }[] = [];
 	private readonly params = new URLSearchParams(location.search);
 	private readonly visuals = this.params.get('visuals') !== '0';
+	private readonly status = document.getElementById('status');
 	private booted = false;
 	private readonly engine: Engine;
-	private readonly midi: Midi;
 	private readonly audio: AudioStart;
 	private readonly control: Control;
 
 	constructor() {
 		this.watchErrors();
-		const changed = () => this.control?.reportState();
-		this.engine = new Engine({ shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0' }, this.warn, changed);
-		this.midi = new Midi(changed);
+		const changed = () => this.changed();
+		const stage = { shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0' };
+		this.engine = new Engine(stage, { warn: this.warn, changed, cachedFolder: (base, files) => this.cachedFolder(base, files) });
 		this.audio = new AudioStart(document.getElementById('unlock')!, changed);
-		this.control = new Control((command) => this.handle(command), () => this.state(), this.warn);
-		void this.midi.enable();
+		this.control = new Control({ handle: (command) => this.handle(command), state: () => this.state(), lost: () => this.lost(), warn: this.warn });
 		void this.engine.prebaked.then(() => {
 			this.booted = true;
-			this.control.reportState();
+			changed();
 		});
 	}
 
@@ -39,6 +40,11 @@ class EnginePage {
 		console.warn(message);
 		keepLast(this.warnings, message, MAX_WARNINGS);
 	};
+
+	private changed(): void {
+		this.control?.reportState();
+		if (this.status) this.status.textContent = this.engine?.started ? `playing, cycle ${Math.floor(this.engine.cycle)}` : this.booted ? 'ready' : 'loading sounds';
+	}
 
 	private async handle(command: EngineCommand): Promise<unknown> {
 		switch (command.type) {
@@ -49,18 +55,34 @@ class EnginePage {
 				return { ok: true };
 			case 'state':
 				return this.state();
+			case 'ping':
+				return { ok: true, at: Date.now() };
 			case 'measure':
 				return this.engine.measure(command.bars);
+			case 'sounds':
+				await this.engine.setSounds(command);
+				return { ok: true };
 		}
 	}
 
-	private async play(code: string): Promise<PlayResult & { needsClick?: boolean }> {
+	private async play(code: string): Promise<unknown> {
 		await this.engine.prebaked;
-		let result: PlayResult = { ok: false };
+		let result: unknown = { ok: false };
 		const ran = await this.audio.run(async () => {
 			result = await this.engine.play(code);
 		});
 		return ran ? result : { ok: false, needsClick: true, error: 'the sound waits for a click in the engine page' };
+	}
+
+	/** Nothing drives the page any more: a song must not play on with no way to stop it. */
+	private lost(): void {
+		if (this.engine.started) this.engine.stop();
+	}
+
+	private async cachedFolder(base: string, files: string[]): Promise<string | undefined> {
+		const answer = await this.control.ask({ type: 'cacheFiles', base, files });
+		const folder = answer && typeof answer === 'object' && 'base' in answer ? answer.base : undefined;
+		return typeof folder === 'string' ? folder : undefined;
 	}
 
 	private state(): EngineState {
@@ -76,7 +98,6 @@ class EnginePage {
 			visuals: this.visuals,
 			stage: engine.stage.budget,
 			audio: engine.audio(),
-			midi: this.midi.ports(),
 			failedFiles: [...this.failedFiles],
 			warnings: [...this.warnings],
 		};

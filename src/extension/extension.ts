@@ -19,10 +19,10 @@ import { AudioThread } from './audioThread';
 import { createMidi } from './midiNative';
 import { registerMixer, setupMixer } from './mixerSetup';
 import { PackCache } from './packs';
-import { RemoteEngine } from './remoteEngine';
 import type { Parts } from './parts';
 import { setupRack } from './rackSetup';
 import { createSessionHost } from './sessionHost';
+import { setupEngine } from './engineSetup';
 import { SnippetLibrary } from './snippets';
 import { SongEdits } from './songEdits';
 import { SongSessions } from './songSessions';
@@ -39,6 +39,7 @@ export type { StrdltnApi };
 export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	const p = createCore(context);
 	const subscribe = (disposables: vscode.Disposable[]) => context.subscriptions.push(...disposables);
+	subscribe(setupEngine(p));
 	setupBrowser(p);
 	subscribe(setupFirmware(p));
 	subscribe(setupMixer(p));
@@ -100,8 +101,8 @@ function createCore(context: vscode.ExtensionContext): Parts {
 		diagnostics: vscode.languages.createDiagnosticCollection('strdltn'),
 		status: new SongStatus(sessions),
 		audioHelper,
-		audioThread: new AudioThread(audioHelper, output, () => sessions.all),
-		remoteEngine: RemoteEngine.fromEnvironment(output),
+		// In the engine page the audio thread is real-time already: the helper has nothing to do there.
+		audioThread: new AudioThread(audioHelper, output, () => sessions.all, () => !!p.remoteEngine?.active),
 	} as Parts;
 	p.edits = new SongEdits(p);
 	p.transport = new Transport(p);

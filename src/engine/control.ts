@@ -1,0 +1,62 @@
+// The page's end of the control channel (src/extension/engineChannel.ts): commands arrive on the event stream, answers
+// and states go back with POST report, questions with POST ask. The addresses are relative: they stay below the
+// session's token, which is the folder of this page.
+import { type EngineCommand, type EngineState, type PageQuestion, readCommand } from '../shared/engineControl';
+
+export interface ControlHandlers {
+	handle(command: EngineCommand): Promise<unknown>;
+	state(): EngineState;
+	/** The stream broke: the extension host that drives the page is gone (a reload, VS Code closed) or restarting. */
+	lost(): void;
+	warn(message: string): void;
+}
+
+export class Control {
+	private readonly events: EventSource;
+
+	constructor(private readonly handlers: ControlHandlers) {
+		this.events = new EventSource('events');
+		// After a reconnect the server may be a new one: it learns the state again.
+		this.events.onopen = () => this.reportState();
+		this.events.onerror = () => this.handlers.lost();
+		this.events.onmessage = (event: MessageEvent<string>) => void this.received(event.data);
+	}
+
+	reportState(): void {
+		void this.post('report', { type: 'state', state: this.handlers.state() });
+	}
+
+	/** A question to the extension host; undefined when it cannot answer. */
+	ask(question: PageQuestion): Promise<unknown> {
+		return this.post('ask', question);
+	}
+
+	private async received(data: string): Promise<void> {
+		let command: EngineCommand | undefined;
+		try {
+			command = readCommand(JSON.parse(data));
+		} catch (error) {
+			this.handlers.warn(`control: not JSON: ${String(error)}`);
+			return;
+		}
+		if (!command) return this.handlers.warn(`control: not a command: ${data.slice(0, 200)}`);
+		let result: unknown;
+		try {
+			result = await this.handlers.handle(command);
+		} catch (error) {
+			result = { ok: false, error: String((error as Error)?.message ?? error) };
+		}
+		await this.post('report', { type: 'answer', id: command.id, result });
+	}
+
+	private async post(path: string, body: unknown): Promise<unknown> {
+		try {
+			const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+			return response.ok ? ((await response.json()) as unknown) : undefined;
+		} catch (error) {
+			// The server is gone: the event stream reconnects when it is back, and reports the state then.
+			console.warn(`${path} not sent`, error);
+			return undefined;
+		}
+	}
+}

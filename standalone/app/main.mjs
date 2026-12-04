@@ -1,5 +1,6 @@
 // The Electron main process of the standalone app. It only opens windows: launch.mjs starts the servers and gives the
-// addresses on the command line.
+// addresses on the command line. The engine page is served by the extension once it activates, so its window tries
+// the address again until it loads.
 //
 //   electron.exe standalone/app --strdltn-engine=<url> [--strdltn-workbench=<url>] [--strdltn-user-data=<dir>]
 //
@@ -46,11 +47,18 @@ function openWindow(role, url, options) {
 	return window;
 }
 
+/** A page that is not served yet (connection refused) is loaded again a second later. */
+function retryUntilServed(window, url) {
+	window.webContents.on('did-fail-load', (_event, code, _description, failedUrl, mainFrame) => {
+		if (mainFrame && failedUrl.startsWith(url.split('?')[0]) && !window.isDestroyed()) setTimeout(() => void window.loadURL(url), 1000);
+	});
+}
+
 app.whenReady().then(() => {
 	Menu.setApplicationMenu(null);
 	allowMidiForEngine();
 	// No background throttling: a stage behind another window must not slow the scheduler's timer.
-	if (engineUrl) openWindow('engine', engineUrl, { title: 'strdltn stage', webPreferences: { backgroundThrottling: false } });
+	if (engineUrl) retryUntilServed(openWindow('engine', engineUrl, { title: 'strdltn stage', webPreferences: { backgroundThrottling: false } }), engineUrl);
 	// The workbench is the app: closing it ends the stage too.
 	if (workbenchUrl) openWindow('workbench', workbenchUrl, { title: 'strdltn', width: 1400, height: 900, webPreferences: { backgroundThrottling: false } }).on('closed', () => app.quit());
 });

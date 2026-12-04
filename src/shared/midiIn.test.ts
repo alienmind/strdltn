@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from './chains.ts';
 import { readClipSource } from './clip.ts';
-import { generatorToggleEdits, liveChains, liveEdits, MIDIIN_SNIPPET, midiInEdits, midiInTranspiled, readMidiIn } from './midiIn.ts';
+import { generatorToggleEdits, liveChains, liveEdits, MIDIIN_SNIPPET, midiInEdits, midiInTranspiled, readMidiIn, transpileWithMidiIn } from './midiIn.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -95,4 +95,15 @@ test('a drum part plays its input through its pads; an armed part is monitored w
 	const monitored = midiInTranspiled(code, output, 'k', { chain: 0, port: 'all' });
 	assert.equal(monitored, `stack(s(m('bd sd', ${drums})), (await k("all", "s", ["bd","sd"], {"bd":40}))).p('$drums');\nreturn note(m('c3', ${lead})).p('$lead');`);
 	assert.equal(midiInTranspiled(code, output, 'k', { chain: 1, port: 'K' }).includes('stack(note('), true);
+});
+
+test('the transpiler wrapper leaves a song without .midiin as upstream gives it, and rewrites one with it', () => {
+	const upstream = (code: string) => ({ output: code === 'a' ? 'A' : "(m('~', 13)).midiin('K').p('$lead')", extra: 1 });
+	const plain = upstream('a');
+	const wrapped = transpileWithMidiIn((code) => (code === 'a' ? plain : upstream(code)), 'keys', () => undefined);
+	assert.equal(wrapped('a'), plain);
+	const code = `$lead: note("~").midiin('K')`;
+	const result = wrapped(code);
+	assert.equal(result.extra, 1);
+	assert.equal(result.output, midiInTranspiled(code, upstream(code).output, 'keys'));
 });

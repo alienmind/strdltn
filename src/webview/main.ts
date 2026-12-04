@@ -8,9 +8,6 @@ import * as strudelCodemirror from '@strudel/codemirror';
 import * as strudelCore from '@strudel/core';
 import * as strudelDraw from '@strudel/draw';
 import * as strudelHydra from '@strudel/hydra';
-import * as strudelMini from '@strudel/mini';
-import * as strudelSoundfonts from '@strudel/soundfonts';
-import * as strudelTonal from '@strudel/tonal';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
 import { type ActivityReport, audible, type BarActivity, launchBar, launchTarget, pitchOf, sampleBars, songSections } from '../shared/arrangement';
@@ -20,7 +17,6 @@ import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/c
 import { toggleComment } from '../shared/comment';
 import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
-import { githubBase, hasOwnBases, isRemote, packFiles, type PackInfo } from '../shared/packs';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
@@ -44,7 +40,8 @@ import { StutterProbe } from './stutterProbe';
 import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { ChainMeters } from './chainMeters';
-import { wrapDuckTargets } from '../shared/duckTargets';
+import { playNote, prebakeEngine } from './engineScope';
+import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
 import { LevelStream, SpectrumStream } from './levelStream';
 import { Visuals } from './visuals';
@@ -60,6 +57,7 @@ const post = (message: FromWebview) => vscode.postMessage(message);
 const functionHelp = new FunctionHelp(post);
 const lineActions = new LineActionsGutter(post);
 const log = (level: 'info' | 'warn' | 'error', message: string) => post({ type: 'log', level, message });
+const songSounds = new SongSounds(log, cachedFolder);
 
 const unlockElement = document.getElementById('unlock')!;
 const dockElement = document.getElementById('dock')!;
@@ -154,10 +152,10 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			setFirmwareCache(message.map);
 			break;
 		case 'samples':
-			void loadLocalSamples(message.samples);
+			void songSounds.loadLocal(message.samples);
 			break;
 		case 'packs':
-			void loadPacks(message.packs);
+			void Promise.resolve(mirror?.prebaked).then(() => songSounds.loadPacks(message.packs));
 			break;
 		case 'play':
 			void play();
@@ -326,15 +324,16 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			// superdough reaches getOrbit before its first await, so while this call runs the note's part is known
 			// there: see chainMeters.ts.
 			chainMeters.wrapOrbits();
-			wrapDuckTargets(strudelWebaudio.getSuperdoughAudioController());
 			chainMeters.current = String(hap?.value?.[CHAIN_KEY] ?? '');
 			try {
-				return sound.here ? strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t) : undefined;
+				return sound.here ? playNote(hap, deadline, duration, cps, t) : undefined;
 			} finally {
 				chainMeters.current = undefined;
 			}
 		},
-		getTime: () => strudelWebaudio.getAudioContext().currentTime,
+		// A silent page never starts its AudioContext (no click is asked for), and a suspended context's clock stands
+		// still: its scheduler runs on the page's own clock instead, for the highlight and the clocks of the views.
+		getTime: () => (sound.here ? strudelWebaudio.getAudioContext().currentTime : performance.now() / 1000),
 		...schedulerTimers,
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
@@ -342,34 +341,16 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		// We own the page background. With bgFill the editor would paint over the canvas.
 		bgFill: false,
 		prebake: async () => {
-			strudelWebaudio.initAudioOnFirstClick();
-			await Promise.all([
-				strudelCore.evalScope(
-					strudelCore,
-					strudelDraw,
-					strudelMini,
-					strudelTonal,
-					strudelWebaudio,
-					strudelCodemirror,
-					strudelHydra,
-					strudelSoundfonts,
-					// Last, so that it replaces the `samples` of @strudel/webaudio in the song's scope.
-					// `firmware` is ours: VIBE FM firmwares from an address, for `vibefm1`.
-					// MIDI goes through the extension host (src/webview/midi.ts).
-					{ samples: taggedSamples, firmware: addFirmware, initHydra: visuals.wrapInitHydra(strudelHydra.initHydra), ...midiScope },
-				),
-				strudelWebaudio.registerSynthSounds(),
-				strudelWebaudio.registerZZFXSounds(),
-				strudelSoundfonts.registerSoundfonts(),
-			]);
-			strudelWebaudio.registerSamplesPrefix('github:', resolveGithubPack);
-			await loadLocalSamples(samples);
+			// `firmware` is ours: VIBE FM firmwares from an address, for `vibefm1`. MIDI goes through the extension host
+			// (src/webview/midi.ts).
+			const scope = { firmware: addFirmware, initHydra: visuals.wrapInitHydra(strudelHydra.initHydra), ...midiScope };
+			await prebakeEngine(songSounds, { modules: [strudelCodemirror], scope });
+			await songSounds.loadLocal(samples);
 			registerFirmware(firmware);
 			registerFm1Firmware(firmware);
 			log('info', `local samples: ${Object.keys(samples).join(', ') || 'none'}`);
-			// The first play waits for the default packs, or "bd" is not found yet (measured
-			// on a slow network). The wait is capped so that offline use still starts.
-			await Promise.race([loadDefaultSounds(), new Promise((resolve) => setTimeout(resolve, 6000))]);
+			// The first play waits for the default packs, or "bd" is not found yet (measured on a slow network).
+			await songSounds.loadDefaultSoundsCapped();
 			publishSounds();
 			strudelWebaudio.soundMap.listen(publishSoundsSoon);
 		},
@@ -498,87 +479,6 @@ function transportChanged(started: boolean): void {
 	postState();
 }
 
-/**
- * The sounds strudel.cc loads by default. The list is the one upstream publishes in
- * `@strudel/repl` (prebake.mjs, 1.3.0), with the tags the website adds so that drum
- * machines can be shown as their own group. A pack that fails to load is reported and
- * skipped: the rest still works.
- */
-async function loadDefaultSounds(): Promise<void> {
-	const doughSamples = 'https://raw.githubusercontent.com/felixroos/dough-samples/main';
-	const todepond = 'https://raw.githubusercontent.com/todepond/samples/main';
-	const uzuDrumkit = 'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main';
-	// One run on a slow network lost every pack and played without "bd" until the
-	// window was closed. So each pack gets three tries, and a try that hangs is
-	// given up after 15 seconds.
-	const load = async (url: string, tag?: string) => {
-		for (let attempt = 1; attempt <= 3; attempt++) {
-			const outcome = await Promise.race([
-				Promise.resolve(strudelWebaudio.samples(url, undefined, { prebake: true, tag })).then(
-					() => 'loaded',
-					(error: Error) => `failed: ${error?.message}`,
-				),
-				new Promise<string>((resolve) => setTimeout(() => resolve('no answer after 15 s'), 15000)),
-			]);
-			if (outcome === 'loaded') return;
-			log('warn', `sound pack not loaded, try ${attempt} of 3: ${url} (${outcome})`);
-			await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
-		}
-	};
-	await Promise.all([
-		load(`${doughSamples}/tidal-drum-machines.json`, 'drum-machines'),
-		load(`${doughSamples}/piano.json`),
-		load(`${doughSamples}/Dirt-Samples.json`),
-		load(`${doughSamples}/vcsl.json`),
-		load(`${doughSamples}/mridangam.json`),
-		load(`${uzuDrumkit}/strudel.json`, 'drum-machines'),
-	]);
-	strudelWebaudio.aliasBank(`${todepond}/tidal-drum-machines-alias.json`);
-}
-
-/** Registers the samples of the workspace. Called again when the samples folder changes. */
-async function loadLocalSamples(samples: SampleMap): Promise<void> {
-	if (!Object.keys(samples).length) return;
-	await strudelWebaudio.samples(samples, undefined, { prebake: false, tag: 'local' });
-}
-
-/** The packs the extension host has in its cache: name in the song -> sample map and folder URL. */
-const cachedPacks = new Map<string, { map: Record<string, unknown>; base: string }>();
-/** What was already registered, so that a repeated message does not load a pack again. */
-const registeredPacks = new Set<string>();
-
-/**
- * `samples()` as the song sees it. Two things are added to upstream.
- *
- * A pack loaded by name gets that name as its tag, and the Sounds view makes a group of
- * it. A cached `github:` pack is answered by `resolveGithubPack`. An `https://` map has
- * no such hook upstream, so its cached copy is handed over here.
- *
- * A map written in the song with a remote base (`samples({ bd: 'bd/x.wav' },
- * 'github:user/repo')`) plays from the cache when the host has every file of it.
- */
-async function taggedSamples(map: any, base?: string, options: Record<string, unknown> = {}): Promise<void> {
-	if (typeof map === 'string') {
-		const cached = map.startsWith('github:') ? undefined : cachedPacks.get(map);
-		if (cached) return strudelWebaudio.samples(structuredClone(cached.map), base || cached.base, { tag: map, ...options });
-		// A pack that cannot be read (offline, a wrong address, a file not pushed yet) is a warning, not an error of the
-		// song: strudel.cc plays on without it. The project's own samples folder is loaded already.
-		try {
-			return await strudelWebaudio.samples(map, base, { tag: map, ...options });
-		} catch (error) {
-			log('warn', `samples from ${map} not loaded: ${(error as Error).message}`);
-			return;
-		}
-	}
-	const remote = base ?? map?._base;
-	if (map && typeof map === 'object' && isRemote(remote) && !hasOwnBases(map)) {
-		const local = await cachedFolder(remote, packFiles(map));
-		log('info', `samples from ${remote}: ${local ? 'cache' : 'network'}`);
-		if (local) return strudelWebaudio.samples(map, local, options);
-	}
-	return strudelWebaudio.samples(map, base, options);
-}
-
 const fileQuestions = new Map<number, (base?: string) => void>();
 let fileQuestionId = 0;
 /**
@@ -594,45 +494,6 @@ function cachedFolder(base: string, files: string[]): Promise<string | undefined
 		setTimeout(() => resolve(undefined), 2000);
 		post({ type: 'cacheFiles', id, base, files });
 	}).finally(() => fileQuestions.delete(id));
-}
-
-/**
- * Upstream asks this for the map of every `github:` pack (registerSamplesPrefix). A
- * cached pack is answered from the workspace. Any other is fetched the way upstream
- * does it.
- */
-async function resolveGithubPack(source: string): Promise<[Record<string, unknown>, string]> {
-	const cached = cachedPacks.get(source);
-	if (cached) return [structuredClone(cached.map), cached.base];
-	const base = githubBase(source);
-	const map = await fetch(`${base}strudel.json`).then((response) => response.json());
-	return [map, map._base || base];
-}
-
-/**
- * The remote packs of the open song, from the extension host. They are registered right
- * away, so their sounds can be browsed before the song has played. When a pack arrives
- * in the cache it is registered again, and from then on it plays from the workspace.
- */
-async function loadPacks(packs: PackInfo[]): Promise<void> {
-	await mirror?.prebaked;
-	for (const pack of packs) {
-		if (pack.cached) cachedPacks.set(pack.source, pack.cached);
-		else if (cachedPacks.delete(pack.source)) {
-			// The cache was emptied. Register the pack again, from the network this time.
-			registeredPacks.delete(pack.source);
-		}
-		const key = `${pack.source}${pack.cached ? ' (cached)' : ''}`;
-		if (registeredPacks.has(key)) continue;
-		registeredPacks.add(key);
-		try {
-			await taggedSamples(pack.source);
-			log('info', `pack ${key}: registered`);
-		} catch (error) {
-			registeredPacks.delete(key);
-			log('warn', `pack ${pack.source} not loaded: ${(error as Error)?.message}`);
-		}
-	}
 }
 
 let publishTimer: ReturnType<typeof setTimeout> | undefined;
@@ -865,7 +726,9 @@ async function withAudio(action: () => unknown): Promise<void> {
 function play(): Promise<void> {
 	if (!mirror) return Promise.resolve();
 	const stopsBefore = stops.count;
-	return withAudio(async () => {
+	// A silent page needs no sound of its own, so no click: the engine page plays.
+	const run = sound.here ? withAudio : async (action: () => Promise<void>) => action();
+	return run(async () => {
 		await evaluateUpstream();
 		// A Stop can come while the evaluation runs (Stop during a clip take ends the take, and its edit evaluates the
 		// song again): the Stop wins.

@@ -99,6 +99,17 @@ const builds = [
 	},
 	{
 		...shared,
+		// The engine page, served by the extension host to VS Code's integrated browser (src/extension/engineServer.ts).
+		// Its CSS is imported by main.ts and lands in dist/engine.css.
+		entryPoints: ['src/engine/main.ts'],
+		outfile: 'dist/engine.js',
+		platform: 'browser',
+		// ESM for the same reason as the webview's: Hydra from a CDN with import().
+		format: 'esm',
+		target: 'es2022',
+	},
+	{
+		...shared,
 		// The Browser view in the side bar. Its CSS is imported by main.ts and lands in dist/browser.css.
 		entryPoints: ['src/browser/main.ts'],
 		outfile: 'dist/browser.js',

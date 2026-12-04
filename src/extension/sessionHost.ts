@@ -16,10 +16,11 @@ export function createSessionHost(p: Parts): SessionHost {
 		firmwareCache: p.firmwareCache,
 		midi: p.midi,
 		diagnostics: p.diagnostics,
+		engineSilent: () => p.remoteEngine.active,
 		onDispose: (session) => {
 			p.sessions.all.delete(session);
 			p.audioThread.forget(session);
-			p.remoteEngine?.closed(session);
+			p.remoteEngine.closed(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -30,7 +31,7 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.sounds.rememberSoon(list);
 		},
 		onState: (session) => {
-			p.remoteEngine?.state(session);
+			p.remoteEngine.state(session);
 			stateChanged(p, session);
 		},
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
@@ -69,7 +70,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onMappingRemove: (session, cc, line) => removeMapping(session, p.knobs, cc, line),
 		onToggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
 		onEvaluated: (session, ok, code) => {
-			p.remoteEngine?.evaluated(session, ok, code);
+			p.remoteEngine.evaluated(session, ok, code);
 			p.clips.evaluated(session.document);
 		},
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),

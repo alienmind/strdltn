@@ -8,6 +8,7 @@
 //
 // Meant to run under `start /affinity <mask>`: the app inherits the affinity of this process.
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,7 +17,8 @@ import { Page, waitForTarget } from './cdp.mjs';
 import { DEBUG_PORT } from './launch.mjs';
 import { sampleApp } from './processes.mjs';
 
-const ENGINE = 'http://127.0.0.1:8801';
+/** The engine page's address with its token, given to the app (launch.mjs) so that this script can drive it too. */
+const ENGINE = `http://127.0.0.1:8801/${randomBytes(24).toString('base64url')}`;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function parseArgs(argv) {
@@ -49,7 +51,7 @@ async function until(what, test, seconds) {
 /** The app, its log lines, and the renderer pids main.mjs prints. */
 function startApp(options) {
 	const args = [join(root, 'standalone', 'app', 'launch.mjs'), options.folder, '--debug', `--user-data=${options.userData}`, ...(options.query ? [`--query=${options.query}`] : [])];
-	const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+	const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, STRDLTN_ENGINE_URL: `${ENGINE}/` } });
 	const roles = new Map();
 	const read = (chunk) => {
 		for (const match of String(chunk).matchAll(/strdltn: (\w+) renderer pid (\d+)/g)) roles.set(Number(match[2]), match[1]);

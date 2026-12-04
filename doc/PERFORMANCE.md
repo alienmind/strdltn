@@ -251,6 +251,39 @@ editor" off saves about 58 points of a core on this song (the highlight and the 
 nothing. Unpinned the page dropped 16 slots in one run, where stage 1 had 0: one run, not explained (the machine was
 in use).
 
+Stage 3, measured on 2026-12-04 the same way (settled 90 s, Faders shown, muted at the Windows mixer, `start /affinity`),
+with the firmwares, the meters, the spectrum and Code on stage in the page. Now the page reads the Faders' meters: in
+stage 2 the silent webview's meters had no audio and nobody read real ones. The CPU and memory window was 150 to 165 s
+after the extension host started, by a sampler that is not pinned; the first two runs have no sample (the sampler's
+filter missed the processes).
+
+| Run | Cores | Underruns | Dropped slots | Skipped notes | CPU % | Private MB |
+|---|---|---|---|---|---|---|
+| `browser`, meters 20 a second | `C0` | 0, 0, 0, 0 | 37, 71, 95, 46 | 6, 2, 2, 2 | -, -, 189, 188 | -, -, 2388, 2348 |
+| `browser`, meters 10 a second (`?meters=100`) | `C0` | 0, 0 | 18, 18 | 2, 1 | 186, 189 | 2399, 2379 |
+| `browser`, no meters (`?meters=0`) | `C0` | 0, 0 | 7, 1 | 0, 1 | 165, 167 | 2290, 2321 |
+| `browser`, meters 20 a second, `demo.strudel` | `C0` | 0 | 24 | 1 | 192 | 2383 |
+| `browser`, meters 20 a second | all | 0, 0 | 0, 0 | 0, 0 | -, 179 | 2341, 2293 |
+| `webview` with the helper (reference) | `C0` | 1 | 2 | 8 | 192 | 2137 |
+
+What it says:
+
+- The meters moved the cost onto the page. With no meters the page is where stage 2 left it (1-7 dropped, 165 against
+  169-171). Reading them 20 times a second took the 2 cores to full (188-189) and dropped 37-95 slots; 10 a second
+  dropped 18. The page's scheduler runs on its main thread at Normal priority, where each frame reads two analysers
+  per part and sends a POST; the webview with the helper does the same work on a main thread raised to Highest. The
+  page now sends the Faders' frames 10 times a second (`METER_MS` in `src/engine/pageAudio.ts`), a guess between a
+  smooth meter and the scheduler; the webview keeps 20.
+- One POST a frame is cheap: in a Node spike, 20 reports a second cost the server 0.6 points of a core and the client
+  2.7. The frame rate counts, not the transport, so no batching and no stream.
+- No underrun on the page in 11 runs; skipped notes stayed at 0-6, below the reference's 8.
+- `demo.strudel`, with OBERVAVE running in the page: 24 dropped, 1 skipped, no underrun, at 20 meters a second.
+- Unpinned: nothing dropped.
+- Memory: 2.29-2.40 GB, about 50-80 MB above stage 2 (the firmware, the meters, `@strudel/codemirror` for Code on
+  stage) and 200-250 MB above the webview.
+- With the Faders hidden (`STRDLTN_AUDIO_FADERS=0`) the gauge's audio step did not finish in its 240 s, twice; not
+  looked into.
+
 ### The dropped changes measured again with the helper
 
 Asked on 2026-12-03: with the cause found, do the changes dropped in the listening round help after all? Every CPU

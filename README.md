@@ -609,6 +609,7 @@ audio" lists, bar by bar, the notes that came late or were dropped and the gaps 
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
+| `strdltn.faders.cables` | Draw the sidechain cables in the Faders view. Off saves the drawing; the ducks keep working. The eye in the view's title bar sets it too. Default on |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
 | `strdltn.engine.highPriority` | On Windows (x64 and arm64) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
 | `strdltn.engine.latency` | The output buffer of a song: `interactive` (smallest, as strudel.cc), `balanced`, `playback` or a number of seconds. Larger is steadier on a slow computer and makes every sound later, which you feel playing a MIDI keyboard. Applies to song tabs opened after the change. Default `balanced` |

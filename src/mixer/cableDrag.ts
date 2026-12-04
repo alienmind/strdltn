@@ -73,7 +73,8 @@ export class CableDrag {
 	}
 
 	start(event: PointerEvent, from: number, pulled?: { orbit: number; to: number }): void {
-		if (event.button !== 0 || !this.page.model() || this.page.error()) return;
+		// Hidden cables offer no drag: a cable in the hand would be the only one drawn. The jack says so (jackHint).
+		if (event.button !== 0 || !this.cables.shown || !this.page.model() || this.page.error()) return;
 		event.preventDefault();
 		event.stopPropagation();
 		this.held = { from, pulled, ghost: this.strips.appendChild(el('div', 'ghost')), ok: false };

@@ -67,7 +67,7 @@ export class Engine {
 		private readonly output: AudioOutput,
 	) {
 		this.time = new PageClock(() => strudelWebaudio.getAudioContext(), timing);
-		this.stage = new Stage(REPL_ID, stage, hooks.warn, () => strudelWebaudio.getAudioContext());
+		this.stage = new Stage(REPL_ID, stage, { warn: hooks.warn, context: () => strudelWebaudio.getAudioContext(), slowMeters: (factor) => this.sound.meters.slow(factor), note: (line) => hooks.post({ type: 'log', level: 'warn', message: line }) });
 		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
 		this.sound = new PageAudio({ clock: () => this.firmwareClock(), post: hooks.post, frame: hooks.frame, ask: hooks.ask, warn: hooks.warn, meterMs: stage.meterMs });
 		this.prebaked = this.prebake();

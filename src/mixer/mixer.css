@@ -62,6 +62,8 @@ button:disabled { cursor: default; opacity: .35; }
 
 .main { flex: 1; display: flex; min-height: 0; }
 .main .strips { flex: 1; }
+/* strdltn.faders.cables off: the room kept for the cables under the strips goes to the strips. */
+.strips.hide-cables { padding-bottom: 10px; }
 
 /* The strips scroll sideways. The cables hang under them, so there is room below. */
 .strips {
@@ -137,7 +139,8 @@ button:disabled { cursor: default; opacity: .35; }
 .strip header { display: flex; align-items: center; gap: 3px; padding: 4px 5px 2px; min-width: 0; }
 .strip header .fold { width: 13px; flex: none; opacity: .78; font-size: 11px; }
 .strip header .fold:hover:not(:disabled) { opacity: 1; }
-/* 6px pulsing chain activity LED driven by ScopeFrame.level. */
+/* 6px pulsing chain activity LED driven by ScopeFrame.level. No transition: the level changes 20 times a second, and a
+   transition on each change animates on every display frame in between. */
 .activity-led {
 	width: 6px;
 	height: 6px;
@@ -145,7 +148,6 @@ button:disabled { cursor: default; opacity: .35; }
 	flex: none;
 	background: color-mix(in srgb, var(--track-color, var(--strdltn-green)) 28%, var(--strdltn-neutral-medium));
 	box-shadow: none;
-	transition: opacity 60ms linear, box-shadow 80ms linear;
 }
 .activity-led.lit {
 	background: var(--track-color, var(--strdltn-play));

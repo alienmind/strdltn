@@ -8,7 +8,8 @@ import * as strudelHydra from '@strudel/hydra';
 import type { Framer } from '../webview/drawClock';
 import type { DrawerState } from '../webview/drawerFrame';
 import { Visuals } from '../webview/visuals';
-import { StageGovernor } from './stageGovernor';
+import { budgetSlowdown, type StageBudget } from '../shared/stageBudget';
+import { SoundGovernor } from '../webview/soundGovernor';
 
 /** How far back and ahead the painters of `.onPaint` see, cycles: what our webview gives StrudelMirror. */
 const DRAW_TIME: [number, number] = [-2, 2];
@@ -43,21 +44,33 @@ export interface StageOptions {
 	meterMs?: number;
 }
 
+export interface StageDeps {
+	warn(message: string): void;
+	context(): AudioContext;
+	/** The meters and spectra of the page are read `factor` times less often (src/webview/songMeters.ts). */
+	slowMeters(factor: number): void;
+	/** A line for Output > strdltn (the governor stepped the visuals down or back up). */
+	note(line: string): void;
+}
+
 type Painter = (context: CanvasRenderingContext2D, time: number, haps: unknown[], drawTime: [number, number]) => void;
 
 export class Stage {
 	private readonly visuals: Visuals;
 	private readonly drawer: Drawer;
-	private readonly governor: StageGovernor;
+	private readonly governor: SoundGovernor;
 
 	constructor(
 		private readonly replId: string,
 		private readonly options: StageOptions,
-		warn: (message: string) => void,
-		context: () => AudioContext,
+		deps: StageDeps,
 	) {
-		this.visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], warn);
-		this.governor = new StageGovernor(context, (fps) => this.visuals.setFrameRate(fps), options.fps);
+		this.visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], deps.warn);
+		const apply = (budget: StageBudget) => {
+			this.visuals.setFrameRate(budget.fps);
+			deps.slowMeters(budgetSlowdown(budget));
+		};
+		this.governor = new SoundGovernor({ context: deps.context, apply, note: deps.note }, options.fps);
 		this.visuals.setFrameRate(this.governor.state.fps);
 		const drawContext: CanvasRenderingContext2D = strudelDraw.getDrawContext();
 		// The callback is never called: Visuals runs the Drawer's frame itself (src/webview/drawerFrame.ts).
@@ -104,7 +117,8 @@ export class Stage {
 	toggled(started: boolean, scheduler: Scheduler): void {
 		this.visuals.setPlaying(started);
 		if (started) {
-			if (this.options.shown && this.options.adapt) this.governor.start();
+			// Also with the visuals off: the meters of the Faders and the spectra of the Rack follow the budget too.
+			if (this.options.adapt) this.governor.start();
 			this.drawer.start(scheduler);
 			return;
 		}

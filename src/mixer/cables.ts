@@ -12,6 +12,7 @@
 // The jack centers are measured when something may have moved them (`wake`), not on every frame: a layout read in
 // every frame of the loop forces a layout each time. A strip that changes size, the container that changes size and the
 // late fonts are the things that move a jack without a new `set`, so each of them wakes the loop.
+import { el } from '../ui/dom.ts';
 
 export interface CableSpec {
 	/** Stable across redraws, so a spring keeps its motion when the model is sent again. */
@@ -72,6 +73,9 @@ export class CableLayer {
 	private readonly strips = new ResizeObserver(() => this.wake());
 	/** The strips `strips` observes now. A drag sets the cables on every pointer move, so only a change is observed. */
 	private watched = new Set<Element>();
+	/** `strdltn.faders.cables`. Off, no cable is built and no frame loop runs; the specs wait for it to come back on. */
+	private visible = true;
+	private specs: CableSpec[] = [];
 
 	/** `container` is the scrolling element the jacks live in. The layer scrolls with it and is clipped by it. */
 	constructor(private readonly container: HTMLElement) {
@@ -86,8 +90,21 @@ export class CableLayer {
 		);
 	}
 
+	get shown(): boolean {
+		return this.visible;
+	}
+
+	/** The cables are drawn or not. Hidden, the layer is emptied, not hidden by CSS: nothing is measured or animated. */
+	setShown(on: boolean): void {
+		if (on === this.visible) return;
+		this.visible = on;
+		this.set(this.specs);
+	}
+
 	/** Replaces the cables. Ones with a key that was there before keep their spring. */
-	set(specs: CableSpec[]): void {
+	set(all: CableSpec[]): void {
+		this.specs = all;
+		const specs = this.visible ? all : [];
 		const next = new Map<string, Cable>();
 		for (const spec of specs) {
 			const old = this.cables.get(spec.key);
@@ -100,7 +117,7 @@ export class CableLayer {
 		for (const [key, cable] of this.cables) if (!next.has(key)) this.remove(cable);
 		this.cables = next;
 		this.observeStrips();
-		this.wake();
+		if (this.cables.size) this.wake();
 	}
 
 	/**
@@ -240,6 +257,14 @@ export class CableLayer {
 		this.restFrames = moving ? 0 : this.restFrames + 1;
 		this.frame = this.restFrames < REST_FRAMES ? requestAnimationFrame((next) => this.step(next)) : 0;
 	}
+}
+
+/** A jack: the socket of doc/jack.svg, with a plug in it when a cable ends there. */
+export function jack(plugged: boolean, title: string): Element {
+	const wrap = el('span', `jack${plugged ? ' plugged' : ''}`);
+	wrap.title = title;
+	wrap.innerHTML = `<svg viewBox="-12 -12 24 24" width="24" height="24"><use href="#jack-socket"/>${plugged ? '<use href="#jack-plug"/>' : ''}</svg>`;
+	return wrap;
 }
 
 /** The SVG symbols of a jack and a plug, put once into the page and drawn by `<use>`. */

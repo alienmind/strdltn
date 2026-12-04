@@ -5,6 +5,7 @@
 import { hitOf, type PendingHit, stepLevels } from '../shared/meterLevels';
 import type { ScopeFrame } from '../shared/protocol';
 import { flatSpectrum } from '../shared/filterCurve';
+import { Pace } from '../shared/pace';
 import type { ChainMeters } from './chainMeters';
 
 const FRAME_MS = 50;
@@ -28,6 +29,7 @@ export class LevelStream {
 	private readonly levels = new Map<string, number>();
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private last = 0;
+	private readonly pace = new Pace();
 
 	constructor(
 		private readonly deps: LevelStreamDeps,
@@ -38,6 +40,11 @@ export class LevelStream {
 	setMetering(on: boolean): void {
 		this.deps.meters.setMetering(on);
 		if (!on) this.clear();
+	}
+
+	/** The frames are read and sent `factor` times less often; 1 is every frame. */
+	slow(factor: number): void {
+		this.pace.set(factor);
 	}
 
 	/** A note on its way to superdough: its part's level jumps by its gain when it sounds. */
@@ -63,7 +70,7 @@ export class LevelStream {
 	private frame(): void {
 		if (!this.deps.playing()) return this.update();
 		this.deps.tick();
-		if (!this.deps.meters.metering) return;
+		if (!this.deps.meters.metering || !this.pace.due()) return;
 		const now = this.deps.now();
 		this.pending = stepLevels(this.levels, this.pending, now, this.last);
 		this.last = now;
@@ -93,8 +100,14 @@ export interface SpectrumStreamDeps {
 export class SpectrumStream {
 	private parts: string[] = [];
 	private timer: ReturnType<typeof setInterval> | undefined;
+	private readonly pace = new Pace();
 
 	constructor(private readonly deps: SpectrumStreamDeps) {}
+
+	/** The frames are read and sent `factor` times less often; 1 is every frame. */
+	slow(factor: number): void {
+		this.pace.set(factor);
+	}
 
 	/** The parts of the Racks in sight; none when the Devices view is hidden. */
 	set(parts: string[]): void {
@@ -108,6 +121,7 @@ export class SpectrumStream {
 		const run = this.parts.length > 0 && this.deps.playing();
 		if (run) {
 			this.timer ??= setInterval(() => {
+				if (!this.pace.due()) return;
 				for (const part of this.parts) this.deps.post(part, this.deps.meters.spectrum(part));
 			}, SPECTRUM_MS);
 			return;

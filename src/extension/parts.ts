@@ -15,6 +15,7 @@ import type { ClipSlot } from './clipSlot';
 import type { DevicesView } from './devices';
 import type { AudioHelper } from './audioHelper';
 import type { AudioThread } from './audioThread';
+import type { LinuxPerformance } from './linuxPerformance';
 import type { SongList } from './files';
 import type { FirmwareCache, FirmwareLibrary } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
@@ -57,6 +58,8 @@ export interface Parts {
 	audioThread: AudioThread;
 	/** The downloaded binary that audioThread needs (Windows only). */
 	audioHelper: AudioHelper;
+	/** The Linux performance helper: its report, notification and Welcome row. Linux in a local window only. */
+	linux?: LinuxPerformance;
 	/** The engine page in the integrated browser, which plays the songs when `strdltn.experimental.engineHost` is `browser`. */
 	remoteEngine: RemoteEngine;
 	packs: PackCache;

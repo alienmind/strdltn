@@ -380,15 +380,13 @@ browser.
   `midimaps()` and `defaultmidimap()` name the CCs. The Library's MIDI category lists your
   devices; a click types `.midi('name')` or `midin('name')`. See `examples/09-midi-out.strudel`.
   To see what a controller sends, run "strdltn: Show MIDI messages in the Output": every
-  message in and out shows in Output > strdltn. MIDI support is a native module that the
-  extension does not ship: the first song that uses MIDI, the MIDI menu of a Rack, or
-  "strdltn: Download MIDI support..." offers it, and a warning shows where it comes from (the
-  npm registry) before anything is downloaded. Accept only if you trust that URL.
-- **Audio helper (Windows).** Inside VS Code a song's sound runs at a lower priority than in a
-  browser tab, and breaks up first when the computer is busy. The audio helper (Koffi, MIT, about
-  1.3 MB) lets strdltn give it the browser's priority back. The Welcome tab offers it under
-  "Optional downloads", with MIDI support; so does "strdltn: Download the audio helper...". The
-  same warning shows where it comes from before anything is downloaded.
+  message in and out shows in Output > strdltn. MIDI support comes with the extension, nothing
+  to download: node-midi with RtMidi (both MIT), built for Windows, macOS and Linux on x64 and
+  arm64. On another system (Linux with musl, for example) MIDI stays off.
+- **Priority helper (Windows).** Inside VS Code a song's sound runs at a lower priority than in a
+  browser tab, and breaks up first when the computer is busy. A small helper that comes with the
+  extension (strdltn-priority-helper, MIT) gives it the browser's priority back while it plays.
+  The licenses of these native parts are in `THIRD-PARTY-NOTICES.txt` in the extension.
 - **Line actions (`M` / `S` / `C`)** left of the line numbers in the Strudel editor: click
   `M` to mute a chain, `S` to solo it, or `C` (MIDI Capture) on any `slider(...)` line to
   map a physical MIDI knob, each with hover tooltips. A fourth button on a melody or drum
@@ -582,7 +580,7 @@ came late or were dropped and the gaps in the sound, and copies the report for a
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
-| `strdltn.engine.highPriority` | On Windows (with the audio helper installed) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
+| `strdltn.engine.highPriority` | On Windows (x64 and arm64) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
 | `strdltn.engine.latency` | The output buffer of a song: `interactive` (smallest, as strudel.cc), `balanced`, `playback` or a number of seconds. Larger is steadier on a slow computer and makes every sound later, which you feel playing a MIDI keyboard. Applies to song tabs opened after the change. Default `balanced` |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.firmware.repositories` | Custom FM-1 firmware repository URLs shown alongside The Firmware Hub and `shrub.audio` |

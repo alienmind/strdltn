@@ -85,9 +85,9 @@ extension host (Node, may be remote)          webview (browser)
 | `src/shared/protocol.ts` | Message types and `diffText`, used by both sides. |
 | `src/webview/main.ts` | Creates `StrudelMirror`, syncs text, handles play and stop, fills the stage dock. |
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
-| `src/extension/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native downloads") |
-| `src/extension/download.ts` | `askAndDownload`: the modal warning before any download of a third-party binary, then the download and its check. See "Native downloads" |
-| `src/extension/midiNative.ts`, `midiLoader.ts` | MIDI support on request: the download of `@julusian/midi`'s binary, the command `strdltn.midi.download`, the offer when a song uses MIDI, and the loader the workers use. Pure parts in `src/shared/midiNative.ts` and `tar.ts`, tests beside them |
+| `src/extension/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native binaries") |
+| `src/extension/download.ts` | `askAndDownload`: the modal warning before the download of fm1-live, then the download and its check. See "Native binaries" |
+| `src/extension/midiNative.ts`, `midiLoader.ts`, `nativeBinaries.ts` | The bundled native binaries: the path of MIDI's and the priority helper's binary for this machine under `dist/native/`, the loader the MIDI workers use, and the removal of the copies older versions downloaded. Pure parts in `src/shared/nativeBinaries.ts` and `tar.ts`, tests beside them; the build step is `scripts/native.mjs` |
 | `src/extension/fm1Flasher.ts`, `fm1-flash-worker.ts` | Experimental USB-MIDI SysEx firmware flasher for M-VAVE FM-1 hardware (`strdltn.experimental.fm1Flash`, off by default) |
 | `src/shared/lineActions.ts` | Shared `M` / `S` / `C` line-control model aligned across both the Strudel editor gutter and the native VS Code editor, and the clip button of a melody or drum part |
 | `src/extension/clips.ts`, `clipSlot.ts`, `clipOpener.ts`, `src/clip/` | The clip editor of one part, the piano roll or the step sequencer, in a popup over the song tab. Pure logic in `src/shared/clip.ts`, `mini.ts`, `euclid.ts`, `pianoroll.ts`, `steps.ts`. Bundled into the editor's `dist/webview.js`. See "Clip editors" |
@@ -332,7 +332,7 @@ Every preview is time-limited to 1 cycle (`previewCycleSeconds`: 1 cycle of the 
 
 **Clean profile and panels that step aside (`UX-12`, 2026-11-29).** VS Code has no API to hide its own panel tabs (Ports, Comments, Debug Console) per file type, so a profile does that part: `strdltn.code-profile` in the music folder is the "strdltn" profile (the extension, autosave off for `.strudel` and Markdown, those tabs unpinned, Faders, Devices and Visuals first). The Welcome tab opens the Profiles editor (`workbench.profiles.actions.manageProfiles`) with the file's URI in the clipboard, for its Import Profile... box: VS Code has no command that imports a profile (measured on VS Code 1.10x: the profile commands are create, createFromCurrentProfile, createTemporaryProfile, delete, export, switch, manage, help, newWindowWithProfile, cleanup, resetWorkspaces; `workbench.profiles.actions.importProfile` is not one, and Import is only in the editor), and a new profile is saved only by Create in that editor; the user manual documents `code --profile "strdltn" <folder>` and a Windows file association with `code --profile "strdltn" "%1"`. A profile installs the extension from the Marketplace and cannot choose the active side bar, which VS Code keeps per workspace: so the extension activates on `workspaceContains:strdltn.code-profile` or a top-level `.strudel`, and the first time a music folder opens it puts the strdltn side bar in front (`src/extension/firstOpen.ts`, once per workspace). Our own tabs hide themselves: the context key `strdltn.showPanels` is the `when` of the Faders, Devices and Visuals views, true while a `.strudel` file is the active tab (custom or text editor; `activeTextEditor` is undefined in the Strudel editor, so the active tab decides) or a song plays, false otherwise, unless `strdltn.panels.autoHide` is off. It follows `tabGroups.onDidChangeTabs`, `onDidChangeTabGroups`, the active editor, the setting and every play and stop. The integration test opens a Markdown file with nothing playing and reads `api.panelsShown()` (`panelsAutoHide`).
 
-**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on each start of the extension (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, an **Optional downloads** strip under the header (MIDI support and the audio helper, see "Native downloads"), an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself on every start until that box is ticked, once per start (`WelcomeScreen.started`): the extension activates only in a music folder, so a window for other code does not get it. A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
+**First-Install Welcome Screen Tab (`UX-5`).** `WelcomeScreen` (`src/extension/welcome.ts`, shared helpers in `src/shared/welcome.ts`, page bundle `dist/welcome.js` + `dist/welcome.css`) opens an onboarding `WebviewPanel` titled `Welcome to [str]dltn Live[code]` once on each start of the extension (suppressed when `strdltn.welcomeDismissed` is `true` in `globalState` or when running inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. `scripts/build.mjs` copies the six existing onboarding screenshots from `doc/` into `dist/welcome/` so they ship inside the `.vsix` under `dist/`. The page presents a hero header with a **Play the demo song** button (opens `demo.strudel` or creates a starter `.strudel` beat and plays it), six color-accented feature cards (**Play**, **Find**, **Mix**, **Devices & FM-1 Synths**, **MIDI**, **Render**) wired to real extension commands, on Linux an **Optional setup** strip under the header with the "Linux performance" row ("Audio thread of the engine"), an **Import clean DAW Profile** banner, and a persisted **Do not show me this again** checkbox. It opens by itself on every start until that box is ticked, once per start (`WelcomeScreen.started`): the extension activates only in a music folder, so a window for other code does not get it. A home button in the title bar of the [str]dltn Live[code] side bar (`view/title`, `strdltn.openWelcome`) brings it back.
 
 **Sound hot-swap (`UX-4`, built 2026-11-30).** As the hot-swap of Ableton Live: `strdltn.hotSwap` (Ctrl+Alt+H in either
 editor, or the Hot-swap button beside the search) locks the Browser to the sound under the cursor, and Up and Down put the
@@ -3739,13 +3739,17 @@ AboveNormal (9), as our webview does. Numbers in `doc/PERFORMANCE.md` "Audio thr
 
 `AudioThread` (`src/extension/audioThread.ts`) gives both threads back what a browser tab has, from the extension host,
 while a song plays. Setting `strdltn.engine.highPriority`, default on, Windows and Linux. The OS part is a `ThreadHost`
-(`src/extension/threadSources.ts`): on Windows the audio helper below, on Linux `/proc` and `chrt` ("Linux" below). On
+(`src/extension/threadSources.ts`): on Windows the priority helper below, on Linux `/proc` and `chrt` ("Linux" below). On
 Windows the audio thread goes to TimeCritical, as Chromium sets it for a top-level page, and the main thread to Highest:
 
-- `WindowsThreads` (`src/extension/windowsThreads.ts`) calls kernel32 through Koffi's binary, loaded with `require`
-  from global storage: a Toolhelp snapshot lists the processes whose parent is VS Code's main process (the extension
-  host's parent) and their threads, `GetThreadDescription` reads each thread's name, `SetThreadPriority` sets it. No
-  child process and no PowerShell, so a machine that blocks scripts runs it. A snapshot took 64 ms with 505 processes.
+- `WindowsThreads` (`src/extension/windowsThreads.ts`) calls the priority helper, a Node-API addon of 122 lines of C
+  (`alienmind/strdltn-priority-helper`, MIT) loaded with `require` from `dist/native/` ("Native binaries"):
+  `children(pid)` lists the processes whose parent is VS Code's main process (the extension host's parent) with a
+  Toolhelp snapshot, `threads(pid)` their threads with the name `GetThreadDescription` reads, `setPriority(tid, p)`
+  calls `SetThreadPriority` and returns true or false. No child process and no PowerShell, so a machine that blocks
+  scripts runs it. It takes one snapshot for the children and one per child (Koffi, before, took one for all: 64 ms
+  with 505 processes; the helper's cost is not measured). The helper has no `GetThreadPriority`, so the log line of a
+  raise on Windows says only what the thread is now ("the audio thread T of process P is TimeCritical now").
 - `liftPlan` (`src/shared/audioThread.ts`, tested) picks, in every process with a thread whose name holds
   `AudioWorklet` (or is one of the Linux names below), that thread and its main thread: `CrRendererMain`, or the thread
   whose id is the process id (Linux; on Windows thread and process ids come from one table and never meet). It needs
@@ -3757,8 +3761,8 @@ Windows the audio thread goes to TimeCritical, as Chromium sets it for a top-lev
   VS Code's hardened runtime blocks it. `threadSource` has none there.
 - `strdltn: Diagnostics` ends with an "engine threads" block (`AudioThread.report`, formatted by `engineThreadLines` of
   `src/shared/engineThreads.ts`, tested): for each renderer process with an AudioWorklet thread, its threads (at most 40,
-  the audio and main thread first) with their priority now (`WindowsThreads.priorityOf`, read only) and "raised by
-  strdltn" for those `AudioThread` raised; a warning line for a thread whose name holds `AudioWorklet` but is neither
+  the audio and main thread first) with their priority (on Windows the one strdltn set, "not read" for the others, since the helper
+  cannot read one) and "raised by strdltn" for those `AudioThread` raised; a warning line for a thread whose name holds `AudioWorklet` but is neither
   `Semi-Realtime AudioWorklet thread` nor `Realtime AudioWorklet thread` (a Chromium rename). On Linux the level is
   the policy and nice (`SCHED_RR 8`, `nice -10`). On macOS, in a remote window, or without the helper, one line says
   why there is no list.
@@ -3846,8 +3850,7 @@ not run on Linux yet (expected to work, not tested: `doc/PENDING-TESTING.md` LX1
 - Where it shows: a "Linux performance" block after the engine threads in Diagnostics; one notification per window
   after the first song's threads were looked at, when nothing could be raised, the profile is power-saver or the
   buffer is below 1024 ("Show details", "Don't ask again"); the command `strdltn: Linux performance...` (a modal
-  with the details and a button per action); and on the Welcome tab a "Linux performance" row in place of the audio
-  helper's download.
+  with the details and a button per action); and on the Welcome tab a "Linux performance" row.
 - Measured by the maintainer on 2026-12-04, by ear, on a slow Linux PC (CachyOS, `cachyos-rt-bore` kernel, i7-8550U at
   15 W, PipeWire 1.6 with its PulseAudio layer, Code OSS 1.138 on the system's Electron 42, the user in `realtime` and
   `audio` with rtprio 98 and nice -11, no rtkit): the power profile `performance` helped clearly (in power-saver the
@@ -3856,8 +3859,8 @@ not run on Linux yet (expected to work, not tested: `doc/PENDING-TESTING.md` LX1
   helped clearly, the best so far; `pw-top` showed Chrome's stream with no errors, so the breaks are inside the
   renderer. Chrome had set a covered tab's renderer to nice 5.
 
-The integration test copies the helper from the repo's `node_modules` (`api.audioHelperInstallForTest()`) as it does
-MIDI support, so every test plays with the threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,
+The integration test plays with the helper of `dist/native/`, as a user does, so on Windows every test plays with the
+threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,
 `STRDLTN_AUDIO_BARS`, `STRDLTN_AUDIO_FADERS=0` and `STRDLTN_AUDIO_SETTINGS` (JSON of `strdltn.*` settings) from the
 environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 
@@ -4219,7 +4222,8 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
   `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test:unit`, and `pnpm build`.
 - `package-universal` (`ubuntu-latest`): builds the one `.vsix` for every platform
   (`strdltn-<version>.vsix`, and a copy as `strdltn.vsix` for the devcontainers) and renders
-  `strdltn-manual.pdf`. The `.vsix` holds no third-party binary ("Native downloads").
+  `strdltn-manual.pdf`. Before `pnpm package` it runs `node scripts/native.mjs --attest`, which fills the cache of
+  the native binaries and checks each archive with `gh attestation verify` ("Native binaries").
 - A beta is a tag of the release's version with a name after a dash (`v0.7.0-beta1`, `package.json` still `0.7.0`):
   the `release` job makes it a GitHub pre-release with the `.vsix` and the manual, for a manual install, and skips
   the Marketplace and Open VSX. Any other tag that does not match `package.json` fails before anything is published.
@@ -4380,14 +4384,15 @@ stop -> midiPanic                  -> panic(engine)              -> notes off of
 - Panic: a stop drops the engine's queued events and sends a note off for each note it
   holds; closing the extension sends CC 123 on every channel of every open port too.
 - Packaging: the worker is its own bundle, `dist/midi-worker.cjs`, and so is the FM-1 flasher's,
-  `dist/fm1-flash-worker.cjs`. Both bundle the JavaScript of `@julusian/midi` but not its binary:
+  `dist/fm1-flash-worker.cjs`. Both bundle the JavaScript of `@julusian/midi` (the npm package 3.9.0, kept as a dev
+  dependency for that and its types) but not its binary:
   an esbuild plugin in `scripts/build.mjs` swaps the package's `load-native.js` (which looks
   for `prebuilds/` beside the bundle) for `src/extension/midiLoader.ts`, which `require`s the
   path in the worker's environment variable `STRDLTN_MIDI_BINARY`. The host sets it when it
-  starts a worker, from the binary the user downloaded ("Native downloads"). Without it the
-  host does not start the worker: `MidiBridge.start()` returns false, the Library and the
-  Rack get `{ outputs: [], inputs: [], missing: true }` once, and every MIDI action offers
-  the download. `pnpm-workspace.yaml` says `false` for the package's install script, which
+  starts a worker, from `dist/native/midi-<platform>-<arch>.node` ("Native binaries"). Where the
+  build has none (musl Linux, a remote window) the host does not start the worker: `MidiBridge.start()` returns false,
+  and the Library and the Rack get `{ outputs: [], inputs: [], missing: true }` once; the Rack's MIDI menu says MIDI
+  is not available. `pnpm-workspace.yaml` says `false` for the package's install script, which
   only checks for its prebuilds or runs node-gyp.
 
 Measured end to end on 2026-11-21, in a muted VS Code 1.147 window with a song that sends
@@ -4544,53 +4549,68 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
 - A knob already in the code should work on the stage too, as the fader does: expected,
   not tested.
 
-## Native downloads
+## Native binaries
 
-The extension ships no third-party binary. Three native programs are downloaded by the user,
-on request, each after the same modal warning (`askAndDownload` in `src/extension/download.ts`).
-The warning names what it is, its author and license, the exact URL and the folder it goes to,
-and says to accept only if you trust that URL. Its buttons are Download and Cancel; nothing is
-fetched before the click, and the choice is logged to Output > strdltn (`[download] ...`).
+The `.vsix` ships two native binaries, built by GitHub Actions in the maintainer's forks with no change to the
+libraries' source, and loads the one for its OS and CPU. Nothing native is downloaded for them and nothing asks.
 
-| What | From | Checked | Kept in (`globalStorageUri`) | Asked for by |
+| Binary | Fork, tag | Platforms | Under `dist/native/` | Used by |
 |---|---|---|---|---|
-| MIDI support: the `.node` of `@julusian/midi` (Julian Waller and contributors, MIT) for this platform | `https://registry.npmjs.org/@julusian/midi/-/midi-<version>.tgz`, the version bundled in the workers | sha512 against the `integrity` of `pnpm-lock.yaml`, built in | `native/midi-<version>/midi-<platform>-<arch>/node-napi-v7.node` | `strdltn.midi.download`, the Rack's MIDI menu, a song that uses MIDI, knob learn, a recording, FM-1 flashing |
-| The audio helper: `koffi.node` of Koffi (Niels Martignene, MIT) for `win32-x64` or `win32-arm64`, about 1.3 MB | `https://registry.npmjs.org/@koromix/koffi-<platform>/-/koffi-<platform>-<version>.tgz`, the version of the dev dependencies `@koromix/koffi-win32-x64` and `-arm64` | sha512 against `pnpm-lock.yaml`, built in (`__AUDIO_HELPER_INTEGRITY__`) | `native/koffi-<version>/<platform>/koffi.node` | The Welcome tab's "Optional downloads", `strdltn.audioHelper.download` |
-| `fm1-live` (Joakim Eriksson's fm1-emu, MIT) | The fm1-emu GitHub release `v0.5.1` asset for the platform (`FM1_NATIVE_TARGETS` in `src/shared/nativeFm1.ts`) | Not empty, and the archive holds the binary | `firmware/native/v0.5.1/<platform>-<arch>/` | Run Native |
+| node-midi 3.9.0 with RtMidi 6.1.0 (MIT; RtMidi's license is MIT with a non-binding request to send changes upstream) | `alienmind/strdltn-node-midi` `strdltn-v3.9.0-1`, whose submodule is `alienmind/strdltn-rtmidi` `strdltn-6.1.0-7e31b5b` (upstream's 6.1.0) | win32, darwin, linux; x64 and arm64 | `midi-<platform>-<arch>.node` | The MIDI worker and the FM-1 flasher (`src/extension/midiLoader.ts`) |
+| strdltn-priority-helper 1.0.0 (MIT, ours) | `alienmind/strdltn-priority-helper` `v1.0.0` | win32 x64 and arm64 | `priority-helper-win32-<arch>.node` | `WindowsThreads` ("Audio thread of the engine") |
 
-- The MIDI version and its integrity are read at build time from
-  `node_modules/@julusian/midi/package.json` and `pnpm-lock.yaml` and baked in with esbuild's
-  `define` (`__MIDI_VERSION__`, `__MIDI_INTEGRITY__`), so the URL always matches the bundled
-  JavaScript. The tarball is gunzipped with fflate and read with `readTar` (`src/shared/tar.ts`),
-  which returns regular files only. A platform without a prebuild (`MIDI_PREBUILDS`) is told so.
-  Linux with musl takes `linux-x64-musl` (no `glibcVersionRuntime` in `process.report`).
-- After the download, `MidiNative.onInstalled` makes the bridge list the ports again: MIDI
-  works without a reload.
-- The Welcome tab offers MIDI support and the audio helper under "Optional downloads", each with its state
-  (installed, a Download... button, or why it is not for this machine). The button runs the same modal; the tab
-  draws again after it. Nothing is offered on the first Play.
-- The audio helper is the platform package of Koffi, not the `koffi` package itself: that one has an install script
-  (cnoke) and an optional dependency per platform, while the two Windows packages hold only the binary and a one-line
-  `index.js`. The raw binary exports Koffi's whole API (`load`, `struct`, `decode`...), measured on 2026-12-03.
-- The offer: an information message "MIDI support is not installed..." with the button
-  "Download MIDI support...". A song that uses `.midi(`, `.midiin(`, `.knob(`, `midin(` or
-  `midikeys(` (`songUsesMidi`) shows it once per window when it is opened or plays; a click on a
-  MIDI control (knob learn, a recording, flashing) shows it every time. A remote window
-  (Codespaces) never offers it; the command there says that hardware MIDI needs desktop VS Code.
-- `fm1-live` archives are read in the extension too (fflate's `unzipSync`, or `gunzipSync`
-  and `readTar`), not with the system's `tar`. The setting `strdltn.fm1.nativeBinary` still
-  points at a binary of your own and skips the download.
-- The integration test cannot click a modal: `api.midiInstallForTest()` copies the binary from
-  the repo's `node_modules/@julusian/midi/prebuilds/`, in test and development hosts only (not
-  `ExtensionMode.Production`). A packaged extension has no `node_modules`.
-- `.vscodeignore` leaves out `**/*.node` and `dist/prebuilds/**`. Checked on 2026-11-30 with
-  `vsce ls --no-dependencies`: 84 files, none of them a `.node`, a `prebuilds/` or a `bin/` file.
-- Measured on 2026-11-30 on Windows x64, outside VS Code: the tarball of 3.9.0 (1,024,199 bytes)
-  matched the lockfile's sha512, held 62 files, and its `midi-win32-x64` binary was byte for byte
-  the one in `node_modules`; `dist/midi-worker.cjs` loaded it from `STRDLTN_MIDI_BINARY` and
-  listed the ports, and without the variable it failed with "MIDI support is not installed". The
-  three fm1-live 0.5.1 archives (zip, and two tar.gz) gave their binary through the same code.
-  The modal itself is not yet seen in a window (`doc/PENDING-TESTING.md`, N1 to N7).
+- `native.json` at the root is the one place that names them: per binary the fork, the tag, the workflow that signs
+  the release, the headings of `THIRD-PARTY-NOTICES.txt` that cover it, and per platform the sha256 of the release
+  archive and of the `.node` inside it. `parseNativeManifest` (`src/shared/nativeBinaries.ts`, tested) refuses a
+  sum that is not 64 lower-case hex digits, a platform outside win32/darwin/linux x64/arm64, or a binary without
+  notices.
+- `scripts/native.mjs` runs in every `pnpm build` (so `pnpm package` and the integration test too). Per platform
+  it takes the archive `<name>-<platform>-<arch>.tar.gz` from `.strdltn/tmp/native/<owner>-<repo>/<tag>/` when its
+  sum matches, else downloads it from `https://github.com/<repo>/releases/download/<tag>/<asset>`, checks the
+  archive's sha256, reads `prebuilds/<name>-<platform>-<arch>/node-napi-v7.node` from it with `readTar`, checks that
+  file's sha256 and writes it to `dist/native/`. A sum that does not match, or a notice heading missing from
+  `THIRD-PARTY-NOTICES.txt`, fails the build. With a filled cache it builds offline. `--attest` (the
+  `package-universal` job of `ci.yml`, with `GH_TOKEN`) also runs `gh attestation verify <archive> --repo <repo>
+  --signer-workflow <repo>/<signer>` on each archive.
+- At run time `bundledBinary` (`src/extension/nativeBinaries.ts`) returns `dist/native/<name>-<key>.node` when it
+  exists, where the key is `process.platform`-`process.arch`, and `-musl` on Linux without
+  `glibcVersionRuntime` in `process.report` (no binary has that key: the builds need glibc 2.14 on x64, 2.17 on
+  arm64, `GLIBCXX_3.4.21` and `libasound.so.2`). Else it logs one line, `[native] this build has no <name> binary
+  for <key>: it stays off`, and MIDI or the raise of the threads stays off. In a remote window it returns nothing:
+  the devices and the renderers are on the user's machine, not the remote host's.
+- On the first start of a version without the downloads, the folder `native/` of global storage (MIDI support and
+  Koffi as the downloads kept them) is removed, with a line in Output > strdltn. Nothing else lives there; fm1-live
+  is under `firmware/native/`.
+- `.vscodeignore` leaves out every `.node` but `dist/native/*.node`, and adds `THIRD-PARTY-NOTICES.txt` (the
+  licenses of node-midi, RtMidi, node-addon-api and the helper).
+- Measured on 2026-12-04 on Windows x64 (Node 24.10): the eight archives matched their sums and their attestations;
+  from `dist/native/` the MIDI binary listed loopMIDI Port, Vienna Instruments MIDI and UMC404HD 192k MIDI In, and
+  Microsoft GS Wavetable Synth, loopMIDI Port and UMC404HD 192k MIDI Out; the helper listed 12 named threads of a
+  Node process and set a priority. The `.vsix` grew from 2,459,121 bytes (63 files, 6.9 MB unpacked) to 3,174,157 bytes
+  (72 files, 8.7 MB unpacked): the eight binaries (1.8 MB unpacked) and `THIRD-PARTY-NOTICES.txt`. Not tried:
+  win32-arm64, macOS (the binaries carry only the linker's ad-hoc signature and are not notarized, as upstream's npm
+  prebuilds), Linux with a real ALSA sequencer (`doc/TODO.md`).
+- Updating a fork's release: build the new release in the fork (node-midi: `STRDLTN.md` in the fork; the helper: a
+  new tag `v<next>` on `main`), then change its `tag` and the sums in `native.json`, from the release's
+  `SHA256SUMS` and the `.node` inside each archive. If the source moved to a new upstream version, update the
+  version named in `THIRD-PARTY-NOTICES.txt` and, for node-midi, the npm `@julusian/midi` whose JavaScript the
+  workers bundle.
+
+### fm1-live
+
+`fm1-live` (Joakim Eriksson's fm1-emu, MIT) is somebody else's release, so it stays a download on request, after a
+modal warning (`askAndDownload` in `src/extension/download.ts`). The warning names what it is, its author and
+license, the exact URL and the folder it goes to, and says to accept only if you trust that URL. Its buttons are
+Download and Cancel; nothing is fetched before the click, and the choice is logged to Output > strdltn
+(`[download] ...`).
+
+- From: the fm1-emu GitHub release `v0.5.1` asset for the platform (`FM1_NATIVE_TARGETS` in
+  `src/shared/nativeFm1.ts`). Checked: not empty, and the archive holds the binary. Kept in
+  `firmware/native/v0.5.1/<platform>-<arch>/` of global storage. Asked for by Run Native.
+- The archives are read in the extension (fflate's `unzipSync`, or `gunzipSync` and `readTar`), not with the
+  system's `tar`. The setting `strdltn.fm1.nativeBinary` points at a binary of your own and skips the download.
+- Measured on 2026-11-30 on Windows x64: the three fm1-live 0.5.1 archives (zip, and two tar.gz) gave their binary
+  through that code. The modal itself is not yet seen in a window (`doc/PENDING-TESTING.md`).
 
 ## Release
 
@@ -4606,6 +4626,10 @@ without changing the version, without a tag and without `pnpm promote`.
 4. `pnpm promote`, so the maintainer's own VS Code gets the same build. It warns when
    the checkout is not exactly the tag. Tell the maintainer to run "Developer: Reload
    Window".
+
+The `.vsix` carries the eight binaries of `native.json` under `dist/native/` and `THIRD-PARTY-NOTICES.txt`; `vsce ls
+--no-dependencies` lists them, and no other `.node` ("Native binaries"). A new release of a fork needs only its tag
+and sums changed in `native.json`.
 
 The release also carries the user manual as a PDF, `strdltn-manual.pdf`: `ci.yml` runs
 `pnpm manual` (`scripts/manual-pdf.mjs`), which turns `doc/USERMANUAL.md` into one HTML

@@ -550,13 +550,11 @@ follows once you play.
 
 ## 7. MIDI devices
 
-- **Install MIDI support first.** MIDI support is a native module, `@julusian/midi` (MIT), that
-  the extension does not ship. The first song that uses MIDI shows a message with **Download MIDI
-  support...**; the MIDI menu of a Rack and the command **strdltn: Download MIDI support...** offer
-  it too. A warning then shows what will be downloaded, the URL on the npm registry and the
-  folder it goes to. Accept only if you trust that URL. MIDI works at once, without a reload.
-  In a Codespace there is no MIDI: it needs desktop VS Code. The Welcome tab offers the same
-  download under **Optional downloads**.
+- **MIDI support comes with the extension.** It is a native module, node-midi with RtMidi (both
+  MIT), built for Windows, macOS and Linux on x64 and arm64; there is nothing to download or
+  install. On another system (Linux with musl, for example) MIDI stays off and Output > strdltn
+  says so. In a Codespace there is no MIDI: it needs desktop VS Code. The licenses are in
+  `THIRD-PARTY-NOTICES.txt` in the extension's folder.
 - **Play a synth or a drum machine:** `.midi('name')` sends the notes of a pattern to a MIDI
   device, in time with the sound. See `examples/09-midi-out.strudel`.
 - **Read a controller:** `const cc = await midin('MPK mini 3')`, then `cc(74)` is a pattern
@@ -742,7 +740,7 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.render.cycles` | Length of a render when the song has no `@length` |
 | `strdltn.render.mp3Bitrate` | Quality of the `.mp3` of Record and Render |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
-| `strdltn.engine.highPriority` | On Windows (with the audio helper installed) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
+| `strdltn.engine.highPriority` | On Windows (x64 and arm64) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
 | `strdltn.engine.latency` | The output buffer of a song: `interactive` (smallest, as strudel.cc), `balanced`, `playback` or a number of seconds. Larger is steadier on a slow computer and makes every sound later, which you feel playing a MIDI keyboard. Applies to song tabs opened after the change. Default `balanced` |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.midi.debug` | Write every MIDI message to the Output |
@@ -760,7 +758,7 @@ On a Mac, Cmd in place of Ctrl.
 | A dim slider on the Master says "not used" | No chain uses it: the chain probably has its own slider in `.gain(...)` |
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
-| MIDI device not found | Run "strdltn: Download MIDI support..." if you have not. The Library's MIDI category lists the exact names; MIDI is desktop only |
+| MIDI device not found | The Library's MIDI category lists the exact names; MIDI is desktop only. If the category is empty, look for a "[native]" or "[midi]" line in Output > strdltn |
 | The music stutters | See "Song stutters" below |
 
 ### Song stutters
@@ -771,8 +769,8 @@ A song breaks up when the computer cannot compute its sound in time. Try these, 
 2. **Use a faster power profile.** On a laptop in a power saving mode the CPU may run at a fifth of its speed: plug it
    in and pick a balanced or performance mode (on Linux `powerprofilesctl set performance`, or your desktop's power
    settings).
-3. **On Windows, install the audio helper** (Welcome tab, Optional downloads, or "strdltn: Download the audio
-   helper..."). It gives the song's sound the priority a browser tab has.
+3. **On Windows, keep `strdltn.engine.highPriority` on** (the default). The priority helper that comes with the
+   extension gives the song's sound the priority a browser tab has.
 4. **On Linux, run "strdltn: Linux performance...".** It says what strdltn found and what would help. strdltn raises
    the song's threads by itself when your account may: members of a group with real-time limits (`realtime` on Arch,
    `audio` on Debian and Ubuntu with JACK's limits file, `pipewire` on Fedora). If your account may not, it lists the

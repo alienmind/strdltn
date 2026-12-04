@@ -17,9 +17,11 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
 - **Experiment, engine page:** the branch `feature/engine-page` (stages 1 and 2 of `doc/NEW_FEATURES.md` section 11)
   goes into 0.7.0 as an experiment, behind `strdltn.experimental.engineHost` (default `webview`): experimental in
-  0.7.0, default in 0.8.0 once the 2-core problem is fixed. The default product stays the webview with the audio helper
-  (`strdltn.engine.highPriority`). The native binaries in the vsix (section 20, under 0.7.0 below) go into 0.7.0 too,
-  built by another agent after stage 2.
+  0.7.0, default in 0.8.0 once the 2-core problem is fixed. The default product stays the webview with the priority
+  helper (`strdltn.engine.highPriority`).
+- **In work, native binaries in the vsix:** the branch `feature/bundled-native` (from `feature/arrangement` at
+  `99e3818`) ships native MIDI and the priority helper inside the one vsix, built by the maintainer's forks, and drops
+  the download on consent. Waits for the controlling session's merge into `feature/arrangement`.
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.
@@ -33,11 +35,6 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   secret `OVSX_PAT`. `ci.yml` then publishes each tagged release there too; until then that step is skipped.
 
 ## 0.7.0 - in work
-
-Still to build in 0.7.0: **native binaries in the vsix, from our forks** (decided on 2026-12-04; design in
-`doc/NEW_FEATURES.md` section 20). One vsix with native MIDI and the audio helper for every platform, no download. First
-with upstream's binaries, right after stage 2 of the engine page; then built by the pipeline of our forks
-`alienmind/node-midi` and `alienmind/koffi`.
 
 From editor to DAW. Built, waiting for the manual test pass:
 
@@ -57,11 +54,12 @@ From editor to DAW. Built, waiting for the manual test pass:
 - Hover help and signature help while typing.
 - Render to `.mid`, MIDI recording into clips, the LFO drawer, the sound hot-swap, songs as files, the firmware runtime,
   the tutorial game (20 code-only stages).
-- MIDI support and fm1-live downloaded only after a consent dialog; one universal `.vsix`.
-- The audio helper (Windows): a playing song's audio thread and scheduler get the priority a browser tab has, the
-  cause of the stutter found on 2026-12-03 (`doc/PERFORMANCE.md` "Audio thread in a webview"). Downloaded after the
-  same consent dialog, offered with MIDI support on the Welcome tab, which now opens on every start until dismissed.
-  Waits for the slower PC (`doc/PENDING-TESTING.md` AT1-AT4).
+- One universal `.vsix` with the native binaries inside: native MIDI for Windows, macOS and Linux (x64 and arm64) and
+  the priority helper for Windows (x64 and arm64), built by the maintainer's forks and checked by sha256 at build time
+  ("Native binaries" in `doc/ARCHITECTURE.md`). fm1-live stays a download after a consent dialog.
+- The priority helper (Windows): a playing song's audio thread and scheduler get the priority a browser tab has, the
+  cause of the stutter found on 2026-12-03 (`doc/PERFORMANCE.md` "Audio thread in a webview"). The Welcome tab opens
+  on every start until dismissed. Waits for the slower PC (`doc/PENDING-TESTING.md` AT1-AT4).
 - "strdltn: Diagnostics" for bug reports.
 - The music template in its own repository, `alienmind/strdltn-template`, held here as the submodule
   `strdltn-template/`; the tests play their own copy in `src/test/workspace/` ("The music template" in
@@ -151,8 +149,7 @@ Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
 - **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1 by
   the maintainer on 2026-12-03): a folded Rack whose calls are spaced, colored blocks with their knobs inside; the
   `s` card as "Sound" with a select, layers and "Arrange" (on the mini-notation picture of 0.7.1).
-- **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI,
-  the download offered from the Library.
+- **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI.
 - **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
 - **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
   history.
@@ -191,7 +188,7 @@ for it or start as two engines is for the maintainer (below).
 
 2. **The engine in a top-level page** (`DAW-7` widened, asked by the maintainer on 2026-12-03; design in
    `doc/NEW_FEATURES.md` section 11). The sound of a song runs in a page that is not an iframe, so Chromium gives its
-   audio thread real-time priority by itself, on every OS. The audio helper of 0.7.0 does that on Windows only.
+   audio thread real-time priority by itself, on every OS. The priority helper of 0.7.0 does that on Windows only.
    Same messages as the shared engine of 0.9.0 (one engine, the views as mirrors), so the two are one design:
    build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
    ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
@@ -251,7 +248,7 @@ Set by the maintainer on 2026-12-03, in this order:
   playing), with WebMIDI. C is the one this item builds. It needs the host classes to stop using the `vscode` API
   directly, which the shared engine above prepares.
 - **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the browser
-  page above needs it): the native binding (`@julusian/midi`, a downloaded binary, notes sent through the extension
+  page above needs it): the native binding (`@julusian/midi`, a binary in the vsix, notes sent through the extension
   host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today
   the code talks to `MidiBridge`
   (`src/extension/midi.ts`) and its worker directly. To do: one interface in `src/shared/` for everything the rest
@@ -264,7 +261,7 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Later - not scheduled
 
-- **The audio helper on macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with every
+- **The priority helper on macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with every
   source is outside the repo, `C:Usersjaimesrcstrdltn-nativeRESEARCH-PRIORITY-MAC-LINUX.md`). No way: raising
   a thread of another process needs its task port (root or a debugger entitlement, and VS Code's renderer has no
   `get-task-allow`). In a webview the audio thread is already at the highest QoS below real time, so the loss may be
@@ -278,6 +275,11 @@ Set by the maintainer on 2026-12-03, in this order:
   Chromium's stream asks PipeWire for a larger buffer with `strdltn.engine.latency` `playback` (would make the
   forced quantum unneeded). A native Linux build of `strdltn-priority-helper` is not needed: `/proc`,
   `os.setPriority` and `chrt` cover it.
+- **The bundled binaries on the platforms not tried yet** ("Native binaries" in `doc/ARCHITECTURE.md`). Only
+  win32-x64 has run with real ports (the maintainer's PC). Not tried: win32-arm64; macOS, whose binaries carry only the
+  linker's ad-hoc signature and are not notarized (as upstream's npm prebuilds; whether VS Code loads them on a Mac
+  with Gatekeeper is to see); Linux with a real ALSA sequencer (CI runners have none, so RtMidi could not open it
+  there). musl Linux has no binary: MIDI stays off there with one line in the output channel.
 - **The output buffer on Linux and macOS** (`strdltn.engine.latency`, built, measured on Windows only): what each hint
   gives on the slow Linux PC (LX9) and on a Mac, and whether the default `interactive` should differ per OS (for example `playback` on Linux).
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
@@ -314,10 +316,6 @@ Set by the maintainer on 2026-12-03, in this order:
   the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
 - **DJ before or after the shared engine.** The two decks of 0.8.0 were planned on the shared engine, which moved to
   0.9.0.
-- **Create the forks** `alienmind/node-midi` and `alienmind/koffi` (public repositories; `doc/NEW_FEATURES.md`
-  section 20). And whether Koffi is forked at all: on 2 E-cores the engine page with its 0.1 s lead matched the webview
-  with the helper (`doc/PERFORMANCE.md`), but the default stays the webview with the helper until the page is the
-  default, so the helper stays for now.
 - **Defaults of the two switches** "Visuals in editor" (built, `strdltn.visuals.inEditor`) and "Code on stage": both on is our guess
   (`doc/NEW_FEATURES.md` section 18).
 - **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
@@ -450,9 +448,9 @@ in the parts' colors. Research of 2026-11-30, from Ableton's own documents (not 
 - **Push 2 is fully documented:** Ableton's "Push 2 MIDI and Display Interface Manual" (github.com/Ableton/push-interface)
   gives the MIDI mapping of every control, the SysEx commands (LED palette, touch strip, settings) and the display
   protocol. Libraries already follow it (ableton-push2 for Node.js, push2-python).
-- **What fits our stack:** the pads, encoders and LEDs are MIDI and go through our MIDI bridge (the downloaded
+- **What fits our stack:** the pads, encoders and LEDs are MIDI and go through our MIDI bridge (the bundled
   `@julusian/midi`, `src/extension/midi.ts`) with no new native code. The Push 2 display is a USB bulk device (libusb),
-  so drawing on it needs one more native module, downloaded with consent like MIDI support, or is left out at first.
+  so drawing on it needs one more native module, built by a fork and bundled like MIDI, or is left out at first.
 - **Not known yet:** whether Push 3's display is open to outside software as Push 2's is; whether User mode must be
   pressed by hand each time or can be entered by SysEx (the Push 2 manual lists the mode commands).
 - **Prior work in `../m4l-jweb`:** a working Push 3 takeover (pads, buttons, encoders, jog wheel, measured on a Push 3,
@@ -478,10 +476,6 @@ shipped and documented in `doc/ARCHITECTURE.md`. What remains:
 3. **Demo `midin` lines:** optional preset/example with `midin` lines for the maintainer's MPK mini 3.
 4. **Sidebar MIDI mappings:** configure controller CCs and synth maps in the UI without hand-written
    setup code (`midimaps`, `defaultmidimap`, `midin`).
-5. **Download MIDI support from the Library:** MIDI support and `fm1-live` are downloads behind a
-   warning since 2026-11-30 ("Native downloads" in `doc/ARCHITECTURE.md`, checks N1 to N7). The
-   Rack's MIDI menu, the command and a song that uses MIDI offer the download; the Library's MIDI
-   category only shows no ports until it is installed, and could offer it too.
 
 ## Importing sample packs
 

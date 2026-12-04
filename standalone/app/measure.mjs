@@ -1,7 +1,7 @@
 // Measures the whole standalone app: starts it (launch.mjs, with DevTools), opens a song in the workbench, presses
 // Play through the command palette as a hand would (or posts the song to the engine with --play=post), measures the
 // audio for N bars with the engine page's probe, and samples CPU and memory of every process of the app mid-song.
-// Prints one JSON result and ends the app.
+// Prints one JSON result and ends the app. `--sample-seconds=0` skips the sampler (it disturbs a run on two cores).
 //
 //   node standalone/app/measure.mjs <song.strudel> [folder] [--bars=64] [--play=extension|post] [--sample-seconds=10]
 //        [--query=visuals=0]
@@ -93,12 +93,13 @@ async function measure(options, app, launched) {
 	const playedAt = options.play === 'post' ? await playByPost(options) : await playFromExtension(options);
 	const state = await engineState();
 	const probe = fetch(`${ENGINE}/measure?bars=${options.bars}`, { method: 'POST' }).then((response) => response.json());
+	const result = { song: options.song, play: options.play, query: options.query, secondsFromLaunchToPlay: (playedAt - launched) / 1000, roles: Object.fromEntries([...app.roles].map(([pid, role]) => [role, pid])) };
+	// The sampler is PowerShell under the same affinity as the app: on two cores it disturbs what it measures.
+	if (!options.sampleSeconds) return { ...result, measurement: await probe };
 	// Mid-song: half the bars, less half the sampling window.
 	await sleep(Math.max(0, (options.bars / 2 / state.cps - options.sampleSeconds / 2) * 1000));
-	const pids = [...app.roles.keys()];
-	const sample = await sampleApp({ seconds: options.sampleSeconds, roles: app.roles, launcherPid: app.child.pid, threadPids: pids });
-	const measurement = await probe;
-	return { song: options.song, play: options.play, query: options.query, secondsFromLaunchToPlay: (playedAt - launched) / 1000, roles: Object.fromEntries([...app.roles].map(([pid, role]) => [role, pid])), measurement, sample };
+	const sample = await sampleApp({ seconds: options.sampleSeconds, roles: app.roles, launcherPid: app.child.pid, threadPids: [...app.roles.keys()] });
+	return { ...result, measurement: await probe, sample };
 }
 
 async function main() {

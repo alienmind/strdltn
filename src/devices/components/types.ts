@@ -2,6 +2,9 @@
 import type { FromDevices, RackPageState, RackView } from '../../shared/devices.ts';
 import type { RackCard, RackChange, RackParam } from '../../shared/rack/types.ts';
 
+/** The song's cycles a second; Strudel's default 0.5 from a host that does not say. */
+export const songCps = (view: RackView): number => (view.cps && view.cps > 0 ? view.cps : 0.5);
+
 /** What a component gets from the Rack it draws in: the generic pieces, and hooks into this drawing's life. */
 export interface RackContext {
 	readonly view: RackView;

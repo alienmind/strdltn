@@ -1,16 +1,32 @@
 // The Filter device (UX-8): the part's low-pass, high-pass and band-pass cards and its slope as one device, the band
 // knobs on the left and the curve (../curve.ts) on the right, as an EQ Eight of Live. It stands where the first filter
-// card would. The curve draws over the part's live spectrum and follows a knob in the hand.
+// card would. The curve draws over the part's live spectrum and follows a knob in the hand. A band with an envelope
+// (`lpenv`, `hpenv`, `bpenv`) draws it beside its knobs, its corners under the hand as the Amp Envelope's.
+import { FILTER_ADSR } from '../../shared/envelope.ts';
 import type { FilterSlope } from '../../shared/filterCurve.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
 import { resolvedCalls } from '../../shared/rack/calls.ts';
 import { el } from '../../ui/dom.ts';
 import { FilterCurve } from '../curve.ts';
+import { envelopeEditor } from './envelopeEditor.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
+import { besideKnobs } from './picture.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 const KINDS = ['lpf', 'hpf', 'bpf', 'ftype'];
+const ENVELOPE_PREFIX: Record<string, string> = { lpf: 'lp', hpf: 'hp', bpf: 'bp' };
+
+/** A band's envelope beside its knobs, when the code writes its amount (`.lpenv(4)`): without it superdough plays none. */
+function bandEnvelope(card: RackCard, node: HTMLElement, ctx: RackContext): void {
+	const prefix = ENVELOPE_PREFIX[card.kind];
+	const amount = prefix && card.params.find((p) => p.name === `${prefix}env`);
+	if (!prefix || !amount || amount.kind === 'missing' || card.bypassed) return;
+	const plot = envelopeEditor(card, FILTER_ADSR, ctx, prefix);
+	plot.root.classList.add('band-env');
+	besideKnobs(node, plot.root);
+	ctx.onDispose(() => plot.dispose());
+}
 
 const SLOPES: [FilterSlope, string][] = [
 	['12db', '12dB'],
@@ -41,7 +57,9 @@ function filterDevice(cards: RackCard[], ctx: RackContext): HTMLElement {
 	const knobs = body.appendChild(el('div', 'filter-bands'));
 	for (const card of cards) {
 		if (card.kind === 'ftype' && !card.bypassed) continue;
-		knobs.appendChild(ctx.card(card)).classList.add('band', card.kind);
+		const band = knobs.appendChild(ctx.card(card));
+		band.classList.add('band', card.kind);
+		bandEnvelope(card, band, ctx);
 	}
 	const filter = ctx.view.filter;
 	const spec = filter && { ...filter, bands: filter.bands.map((b) => ({ ...b })) };

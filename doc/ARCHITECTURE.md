@@ -3240,16 +3240,16 @@ checks read the haps, not the sound); stages for visuals and MIDI.
 ## Guided tour
 
 The guided tour (built 2026-12-01) walks a new user through Strudel code and our views, one callout at a time. It is
-not the game above: a step has no Verify button, it waits until the song matches or the right thing was clicked, and
-goes on by itself. It reuses the game's code checks.
+not the game above: a code step is checked when the song plays (Play on the bubble or Ctrl+Enter), a view step when the
+right thing was clicked, and it goes on by itself. It reuses the game's checks and its engine probe.
 
 ### Parts
 
 | File | What |
 |---|---|
-| `src/shared/tour.ts` | Types, the progress (`readTour`, `passStep`, `stepBack`, `unlockedChapters`), `codeMet`, `matchesPattern` and `messageMet`, `fixCode` (what Skip writes), `lineOffset`, the messages `ToTourPage` and `FromTourPage` |
-| `src/shared/tourSteps.ts` | `TOUR_SONG`, `TOUR_FILE` and `TOUR_SECTIONS`: 7 sections, 23 steps. Tests in `tourSteps.test.ts` walk the song from the start: every code step fails before and passes after its fix, and the song evaluates in upstream Strudel after every step |
-| `src/ui/callout.ts`, `callout.css` | The bubble: importing the module puts it in a page. An arrow and a pulsing ring on the target, `Tour n/23 - <section>`, what to do, what to watch, Back, Skip and x (stop). It follows the target every 300 ms, as the Rack and the strips are redrawn often |
+| `src/shared/tour.ts` | Types, the progress (`readTour`, `passStep`, `stepBack`, `unlockedChapters`), `codeMet`, `judgeCode` (a code step against the engine's probe), `matchesPattern` and `messageMet`, `fixCode` (what Skip writes), `solveCode` (what Solution writes), `lineOffset`, the messages `ToTourPage` and `FromTourPage` |
+| `src/shared/tourSteps.ts` | `TOUR_SONG`, `TOUR_FILE` and `TOUR_SECTIONS`: 7 sections, 23 steps. Tests in `tourSteps.test.ts` walk the song from the start: every code step fails before and passes after its fix, Solution writes what the fix writes, `judgeCode` passes each step on the song as upstream Strudel evaluates it, and the song evaluates after every step |
+| `src/ui/callout.ts`, `callout.css` | The bubble: importing the module puts it in a page. An arrow and a pulsing ring on the target, `Tour n/23 - <section>`, what to do, what to watch, why the last check failed, Play and Stop (the song), Back, Solution (code steps), Skip and x (stop the tour). It follows the target every 300 ms, as the Rack and the strips are redrawn often |
 | `src/extension/tourPages.ts` | `tourPages`: every page the tour can draw in, and every message they send. `setPage` (surface.ts) attaches the Devices, Faders and Browser pages; the Strudel editor's page is attached on `ready` (sessionHost.ts) with its song |
 | `src/extension/tour.ts` | `GuidedTour`: the song file, the step shown, the callout to the right page, edits and messages that meet a step, the progress in globalState, the row in Reference > Tutorial |
 | `src/extension/tutorialSetup.ts` | Makes the game and the tour and wires them: the game asks the tour which chapters are open, the tour opens the views its steps need; the commands `strdltn.tutorial.open`, `strdltn.tutorial.verify` and `strdltn.tour.start` |
@@ -3262,11 +3262,20 @@ A step is `{ id, target, say, watch, until, open?, part?, fix? }`. The target is
 line it matches), and `where` in words. We used the hooks the pages already have for their tests (`[data-card="filter"]`,
 `.strip[data-chain="1"] .fader`, `[data-macro="0"]`, `.slots .slot`, `.session .slot.filled`, `.seq-cell`), so no view
 gained a `data-tour` attribute; the selector field takes one for an element without a hook. `until` is either code
-(regular expressions on the song, comments included, and the game's code-only checks `calls` and `mini`) or a message
-a page sends anyway, as a pattern (`{ type: 'rackKnob', phase: 'end' }`, `{ type: 'arrangement', message: { type:
-'launchClip' } }`). The song tab's mode is not a page message: the host's `onViewMode` hands it to the tour as `{ type:
-'viewMode', mode }` from the editor. The hap checks of the game are not used: they would evaluate the song on every
-edit.
+or a message a page sends anyway, as a pattern (`{ type: 'rackKnob', phase: 'end' }`, `{ type: 'arrangement', message:
+{ type: 'launchClip' } }`). The song tab's mode is not a page message: the host's `onViewMode` hands it to the tour as
+`{ type: 'viewMode', mode }` from the editor.
+
+A code step is not met by an edit. When the song's page says `evaluated` (Ctrl+Enter, or Play on the bubble) the host
+asks the engine for a probe of 2 cycles (the game's `tutorialQuery`) and `judgeCode` passes the step when: the regular
+expressions match the song with its comments blanked (only the color step reads comments, `comments: true`), the
+game's code checks (`calls`, `mini`) pass, the code evaluates, a part that is not muted has haps, and the step's
+`hears` checks pass (the game's hap checks: `sound` rim, hh or sd, `notes` of C minor, `varies`, `effect` lpf or room).
+Otherwise the bubble shows why (`note`). So `s("bd*2 sd", rim(3,8))` (rim after the string) fails: `rim(3,8)` is
+mini-notation and works only inside the quotes, which the step's text now shows whole. Coming forward to a code step
+whose text is met already asks the probe at once. `solution` on a code step is the whole expected line and the lines it
+replaces (`line`, a regular expression): Solution writes it over a line the learner changed more than asked, and falls
+back to the fix when the line is missing.
 
 | Section | Steps | Opens chapter |
 |---|---|---|
@@ -3285,11 +3294,25 @@ The host sends `tourCallout` to every page of the target's view (for the editor,
 within 1.5 s (the view is closed, the song shows the Session, the panels are hidden), the bubble docks at the top of the
 song's tab with `Where:` in words. A target in VS Code's own UI (the title bar's Arrangement, Session and Code buttons)
 is docked from the start: a page cannot point outside itself. A met step turns the bubble green ("Done.") for 1.2 s,
-then the next step. Coming forward to a code step that is met already passes it; Back does not, until the next edit.
-Skip of a code step writes its `fix` through the open document, so the steps after it find the code they expect. A
-step with `open` shows Devices or Faders through their `Place.reveal()` only when they are not on screen (it keeps the
-keyboard in the song), and the Browser with its Sounds category; `part` makes the Rack show that part
-(`RackHost.select`).
+then the next step. Back shows the step again without passing it. Skip of a code step writes its `fix` through the
+open document, so the steps after it find the code they expect. A step with `open` shows Devices or Faders through
+their `Place.reveal()` only when they are not on screen (it keeps the keyboard in the song), and the Browser with its
+Sounds category; `part` makes the Rack show that part (`RackHost.select`).
+
+The bubble never covers the code. In the Strudel editor the page gives `locateCallout` the right edge of the text of
+the code lines on screen (`codeRight` in `src/webview/tutorial.ts`, 0 while the Arrangement or Session shows), and the
+bubble sits right of it at the height of the target line, or, docked, at the top right. With no room there the page
+reports it as not placed, the host docks the bubble in the Browser (or the song's tab when the Browser has no page) and
+the editor keeps the ring on the line. Once a step's bubble moved, the target page's reports are not acted on again
+(`dockedStep`), so a ring-only page does not start the docking over. Play and Stop of the bubble play or stop the tour's
+song through its session (`TourActions.transport`); a click on the bubble is a click in a webview, and the song was
+started by a key in the page at the first step, so the audio may start.
+
+The "click here to enable sound" overlay of the engine page goes away by itself when the `AudioContext` reaches
+`running` (`audioUnlocked` on `statechange`), and the request it held runs then. The cause we expect, read in the code
+and not reproduced: a resume that takes longer than `withAudio` waits (1.5 s, on the first open of a page) shows the
+overlay, and the context runs a moment later. There is one `AudioContext` per page (superdough's `getAudioContext`);
+the tour's page has no second one.
 
 ### Song and progress
 

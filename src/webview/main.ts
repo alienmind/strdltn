@@ -470,14 +470,18 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		if (input?.from !== undefined) post({ type: 'knobLearnAt', from: input.from });
 	});
 
-	unlockElement.addEventListener('click', () => {
-		unlockElement.classList.remove('visible');
-		const action = afterUnlock;
-		afterUnlock = undefined;
-		postState();
-		if (action) void withAudio(action);
-	});
+	unlockElement.addEventListener('click', audioUnlocked);
 	postState();
+}
+
+/** The overlay's click, or the context running by itself (a resume slower than withAudio waits, a key press): the request it held goes on. */
+function audioUnlocked(): void {
+	if (!unlockElement.classList.contains('visible')) return;
+	unlockElement.classList.remove('visible');
+	const action = afterUnlock;
+	afterUnlock = undefined;
+	postState();
+	if (action) void withAudio(action);
 }
 
 /** The song started or stopped: the firmwares, the visuals, the streams and the audio follow. */
@@ -1669,6 +1673,7 @@ function reportEnvironment(): void {
 	log('info', `crossOriginIsolated=${crossOriginIsolated} audioWorklet=${'audioWorklet' in context} sampleRate=${context.sampleRate} state=${context.state}`);
 	context.addEventListener('statechange', () => {
 		log('info', `AudioContext state -> ${context.state}`);
+		if (context.state === 'running') audioUnlocked();
 		postState();
 	});
 	void probe('midi', async () => {

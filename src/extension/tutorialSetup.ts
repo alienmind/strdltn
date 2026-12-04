@@ -6,6 +6,7 @@ import { STAGES } from '../shared/levels';
 import type { FromWebview } from '../shared/protocol';
 import { lf } from '../shared/sync';
 import type { TourOpen } from '../shared/tour';
+import type { SongProbe } from '../shared/tutorial';
 import type { BrowserView } from './browser';
 import type { DevicesView } from './devices';
 import type { RackHost } from './rack';
@@ -39,14 +40,15 @@ export interface Tutorials {
 export function setupTutorials(d: TutorialDeps): Tutorials {
 	const answers = new Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>();
 	const rows = () => d.browser.setTutorial([tour.item(), ...tutorial.items()]);
+	const probe = async (document: vscode.TextDocument, cycles: number): Promise<SongProbe | undefined> => {
+		const session = await d.engineFor(document);
+		// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
+		const answer = await answers.ask((id) => !!session?.tutorialQuery(id, cycles), 20000);
+		if (!answer) return undefined;
+		return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
+	};
 	const tutorial: TutorialGame = new TutorialGame(d.context, d.output, {
-		probe: async (document, cycles) => {
-			const session = await d.engineFor(document);
-			// A first evaluation loads the default sound packs first; 20 s is the wait of a slow network.
-			const answer = await answers.ask((id) => !!session?.tutorialQuery(id, cycles), 20000);
-			if (!answer) return undefined;
-			return { code: lf(document.getText()), cycles, cps: answer.cps, parts: answer.parts ?? [], ...(answer.error ? { error: answer.error } : {}), ...(answer.errorFrom !== undefined ? { errorFrom: answer.errorFrom } : {}) };
-		},
+		probe,
 		sendHud: (document, hud) => {
 			for (const session of d.sessions) if (session.document === document && session.mode === 'editor') session.tutorialHud(hud);
 		},
@@ -65,6 +67,12 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 		playGame: async () => {
 			const stage = tutorial.firstOpen();
 			if (stage) await tutorial.open(stage.id);
+		},
+		probe,
+		transport: async (document, play) => {
+			const session = await d.engineFor(document);
+			if (play) session?.play();
+			else session?.stop();
 		},
 	});
 	d.context.subscriptions.push(tutorial, tour, ...registerCommands(d, tutorial, tour));

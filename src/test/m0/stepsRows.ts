@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import { must } from '../../shared/must';
 import { setRate, setSwing } from '../../shared/stepRows';
 import { type Ctx, EDITOR, sleep } from './context';
-import { gesture, lookUntil, settled } from './gesture';
+import { gesture, lookUntil, maximizePanel, settled } from './gesture';
 
 type Results = Record<string, unknown>;
 
@@ -28,7 +28,7 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	const back = api.rack()?.rack?.drums?.sequence.rows[0];
 	expect('STEPS1', 'the Sequence reads it back as 5 steps at 16 a cycle', [back?.hits.length, back?.rate], [5, 16]);
 	// The hats' menu: ping-pong. The menu is long; in a low panel its lower items are cut off and cannot be clicked.
-	await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
+	await maximizePanel(t, '.seq-sound');
 	// The panel grows on its next frames: the rows are clicked where they end up.
 	await steady(async () => (await lookUntil(t, '.seq-sound', (g) => (g.read?.count ?? 0) > 2, 3000)).read, 3000, 300);
 	const menu = await gesture(t, '.seq-sound', [{ rightclick: true }], { nth: 2, read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
@@ -36,7 +36,8 @@ async function stepRows(t: Ctx, out: Results): Promise<void> {
 	out.menu = items;
 	const pong = items.findIndex((text) => text.includes('Ping-pong'));
 	expectTrue('STEPS3', 'the row menu offers rate, direction and swing', pong >= 0 && items.some((x) => x.includes('steps a cycle')) && items.some((x) => x === 'Reverse'));
-	const pick = () => gesture(t, '.menu .menu-item', [{ click: true }], { nth: pong });
+	// In the menu's own page: a menu an earlier step left open in another view has the same selector.
+	const pick = () => gesture(t, '.menu .menu-item', [{ click: true }], { nth: pong, ...(menu.target ? { target: menu.target } : {}) });
 	out.pong = pong >= 0 ? await changes(() => lineOf(file, '$beat'), pick, 3000) : await lineOf(file, '$beat');
 	await vscode.commands.executeCommand('workbench.action.closePanel');
 	await vscode.commands.executeCommand('strdltn.devices.focus');

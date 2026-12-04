@@ -2,6 +2,7 @@
 import * as vscode from 'vscode';
 import { batchBChecks, snippetRename } from './batchBChecks';
 import { type Ctx, EDITOR, sleep } from './context';
+import { gesture } from './gesture';
 
 /** Batch B through the API, as the Browser and the Devices view send it. */
 export async function runBatchB(t: Ctx): Promise<void> {
@@ -83,6 +84,8 @@ export async function runBatchB(t: Ctx): Promise<void> {
 					await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'songs', group: '.' });
 					results.songsMenu = await api.browserStage({ controls: true, library: false, contents: true, reference: false }, `song:${renamed.path}`, true);
 					await shot('browser-songs-menu');
+					// Closed again: a menu left open in the Browser takes the clicks of later steps meant for another view's menu.
+					await gesture(t, '.menu', [{ key: 'Escape' }], { read: { selector: '.menu', all: true }, until: (g) => (g.read?.count ?? 0) === 0, ms: 3000 });
 					await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 					results.delete = { deleted: await api.songDelete(`song:${renamed.path}`), gone: renamedUri ? !(await exists(renamedUri)) : undefined, listed: api.files().includes(renamed.path) };
 				}

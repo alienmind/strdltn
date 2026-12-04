@@ -64,9 +64,9 @@ async function songFacts(sessions: readonly Session[]): Promise<SongFacts[]> {
 }
 
 /** The command: writes the report, shows the channel and copies the report. */
-export function registerDiagnostics(identity: string, output: vscode.OutputChannel, midi: MidiBridge, sessions: () => Iterable<Session>): vscode.Disposable {
+export function registerDiagnostics(identity: string, output: vscode.OutputChannel, midi: MidiBridge, sessions: () => Iterable<Session>, threads: () => string[]): vscode.Disposable {
 	return vscode.commands.registerCommand('strdltn.diagnostics', async () => {
-		const report = diagnosticsReport(hostFacts(identity, midi), await songFacts([...sessions()]));
+		const report = diagnosticsReport(hostFacts(identity, midi), await songFacts([...sessions()]), threads());
 		for (const line of report) output.appendLine(line);
 		output.show(true);
 		await vscode.env.clipboard.writeText(report.join('\n'));

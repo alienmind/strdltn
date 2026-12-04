@@ -90,6 +90,18 @@ export class WindowsThreads {
 		}
 	}
 
+	/** The priority of thread `tid` now, read only; undefined when it cannot be opened or read. */
+	priorityOf(tid: number): number | undefined {
+		const handle = this.call.openThread!(THREAD_QUERY_LIMITED_INFORMATION, false, tid);
+		if (!handle) return undefined;
+		try {
+			const priority = this.call.getPriority!(handle) as number;
+			return priority === PRIORITY_ERROR ? undefined : priority;
+		} finally {
+			this.call.close!(handle);
+		}
+	}
+
 	private snapshot(parent: number): { children: Set<number>; threads: { pid: number; tid: number }[] } {
 		const snap = this.call.snapshot!(TH32CS_SNAPPROCESS_AND_THREAD, 0);
 		try {

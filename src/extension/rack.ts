@@ -11,8 +11,9 @@ import { readRack } from '../shared/rack/read';
 import { sampleOfPart } from '../shared/rack/sampler';
 import type { Rack, RackChange } from '../shared/rack/types';
 import { bankEdits, drumKit, drumMachinesWith, type Generator, readGenerator } from '../shared/generator';
-import { generatorToggleEdits, liveEdits, midiInEdits, readMidiIn } from '../shared/midiIn';
-import { midiRouteEdits, readMidiRoutes, unmidiEdits } from '../shared/midiRoutes';
+import { generatorToggleEdits, liveEdits, midiInEdits } from '../shared/midiIn';
+import { midiRouteEdits, unmidiEdits } from '../shared/midiRoutes';
+import { orbitPeers, partMidi, rackCps } from '../shared/rack/songFacts';
 import { padsEdits, readPads } from '../shared/padMap';
 import { rackMapEdits } from '../shared/rackMap';
 import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
@@ -102,6 +103,8 @@ export class RackHost {
 	private clipChoice = new Map<string, string>();
 	/** The song bar of the last clock, so a Sequence in clip form follows the clip playing bar by bar. */
 	private bar?: number;
+	/** The cycles a second of the engine's clock, for the pictures of a song whose tempo is not a plain number. */
+	private clockCps?: number;
 	/** MIDI out and in of each Rack's part, as the code says. */
 	private midi = new Map<number, { out?: { port: string; channel: number }; in?: string }>();
 	/** The MIDI ports of this machine, for the MIDI button. */
@@ -257,13 +260,7 @@ export class RackHost {
 			const kit = drumKit(this.actions.catalog(), drums.drumRack.bank);
 			return [[rack.chain, withDrumHelp({ ...drums, drumRack: { ...drums.drumRack, kit } }, this.actions.signatures())] as const];
 		}));
-		const routes = readMidiRoutes(text) ?? [];
-		this.midi = new Map(this.racks.map((rack) => {
-			const route = routes.find((r) => r.chain === rack.chain);
-			const out = route?.port !== undefined ? { port: route.port, channel: route.channel ?? 1 } : undefined;
-			const input = readMidiIn(text, rack.chain);
-			return [rack.chain, { ...(out ? { out } : {}), ...(input !== undefined ? { in: input } : {}) }] as const;
-		}));
+		this.midi = partMidi(text, this.racks.map((rack) => rack.chain));
 		this.send();
 		this.followSpectrum();
 	}
@@ -277,7 +274,8 @@ export class RackHost {
 		const part = this.model?.chains[rack.chain];
 		const marks = { ...(part?.muted ? { muted: true } : {}), ...(part?.solo ? { solo: true } : {}), ...this.partState(document, rack.chain) };
 		const sample = sampleOfPart(rack, this.actions.catalog());
-		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}) };
+		const peers = orbitPeers(this.model?.chains ?? [], rack.chain);
+		return { ...rack, ...marks, song: document.uri.path.split('/').pop() ?? '', playing: this.actions.isPlaying(document), cps: rackCps(this.model?.tempo, this.clockCps), midi, ...(this.stale ? { stale: true } : {}), ...(generator ? { generator } : {}), ...(drums ? { drums } : {}), ...(sample ? { sample } : {}), ...(peers.length ? { orbitPeers: peers } : {}) };
 	}
 
 	/** The part's take when it is the one armed, its pads' notes, and the CC of each knob mapped (`.knob(cc)`), for map mode. */
@@ -293,7 +291,10 @@ export class RackHost {
 	}
 
 	/** The song's clock: at each new bar a Sequence in clip form that follows the song reads the clip playing again. */
-	clockTick(document: vscode.TextDocument, cycle: number): void {
+	clockTick(document: vscode.TextDocument, cycle: number, cps: number): void {
+		const before = rackCps(this.model?.tempo, this.clockCps);
+		if (document === this.document) this.clockCps = cps;
+		if (rackCps(this.model?.tempo, this.clockCps) !== before) this.send();
 		const bar = Math.floor(cycle);
 		if (document !== this.document || bar === this.bar) return;
 		this.bar = bar;

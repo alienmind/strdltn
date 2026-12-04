@@ -49,7 +49,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onScopes: (document, scopes) => p.mixer.setScopes(document, scopes),
 		onClock: (document, clock) => {
 			p.clips.setClock(document, clock);
-			p.rack.clockTick(document, clock.cycle);
+			p.rack.clockTick(document, clock.cycle, clock.cps);
 			p.mixer.setClock(document, clock);
 			p.arrangement.setClock(document, clock);
 			p.automation.setClock(document, clock);

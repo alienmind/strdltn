@@ -136,12 +136,22 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 	await api.browserMessage({ type: 'midiMap', on: false });
 }
 
-/** The MIDI in latency line of a new Diagnostics report, which Diagnostics copies to the clipboard when it is done. */
-async function latencyReport(): Promise<string | undefined> {
+/**
+ * The MIDI in latency line of `file`'s page in a new Diagnostics report, which Diagnostics copies to the clipboard when
+ * it is done. The report has a section per open song, and the songs earlier steps left open say "no note played".
+ */
+async function latencyReport(file: vscode.Uri): Promise<string | undefined> {
 	await vscode.env.clipboard.writeText('');
 	await vscode.commands.executeCommand('strdltn.diagnostics');
 	await until(async () => (await vscode.env.clipboard.readText()) !== '', 5000);
-	return (await vscode.env.clipboard.readText()).split('\n').find((line) => line.includes('MIDI in latency'));
+	const name = file.path.split('/').pop() ?? '';
+	let mine = false;
+	const lines: string[] = [];
+	for (const line of (await vscode.env.clipboard.readText()).split('\n')) {
+		if (line.startsWith('* ')) mine = line.startsWith(`* ${name} (`);
+		else if (mine && line.includes('MIDI in latency')) lines.push(line);
+	}
+	return lines.find((line) => !line.includes('no note played')) ?? lines[0];
 }
 
 /** LAT1: notes played into a part with `.midiin` are measured, and Diagnostics says how late they were. */
@@ -162,7 +172,7 @@ async function latency(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 			// Notes a player's distance apart.
 			await sleep(250);
 		}
-		latency = await latencyReport();
+		latency = await latencyReport(file);
 		return !latency?.includes('no note played');
 	}, 30000);
 	expectMatch('LAT1', 'Diagnostics says how late the notes played into the part were', (out.latency = latency), /MIDI in latency over the last \d+ notes: to the sound scheduled median \d+ ms/);

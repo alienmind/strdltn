@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { upstreamSong } from '../test/upstream.ts';
-import { codeMet, emptyTour, fixCode, flatSteps, lineOffset, messageMet, passStep, readTour, stepBack, unlockedChapters } from './tour.ts';
+import { codeMet, emptyTour, fixCode, flatSteps, judgeCode, lineOffset, messageMet, passStep, readTour, solveCode, stepBack, unlockedChapters } from './tour.ts';
 import { TOUR_SECTIONS, TOUR_SONG } from './tourSteps.ts';
 import { CHAPTERS } from './levels.ts';
 import { must } from './must.ts';
@@ -93,3 +93,45 @@ test('tour: the arrow points at the start of the line that matches', () => {
 	assert.equal(lineOffset('a\n  b.lpf(1)', String.raw`\.lpf`), 2);
 	assert.equal(lineOffset(TOUR_SONG, 'nothing here'), undefined);
 });
+
+/** The song as upstream Strudel plays it, as the engine's probe gives it. */
+async function probe(code: string) {
+	const song = await upstreamSong(code, 2);
+	return { code, cycles: 2, cps: song.cps, parts: song.parts, ...(song.error ? { error: song.error } : {}) };
+}
+
+test('tour: walking the song with Skip, Solution writes what the fix writes, and every code step is judged met by upstream', async () => {
+	let code = TOUR_SONG;
+	for (const step of STEPS) {
+		if (step.until.kind !== 'code') continue;
+		assert.ok(step.solution, `${step.id} has no Solution`);
+		const fixed = must(fixCode(step, code), step.id);
+		assert.equal(solveCode(step, code), fixed, `${step.id}: Solution and Skip disagree`);
+		code = fixed;
+		assert.deepEqual(judgeCode(step.until, await probe(code)), { ok: true }, `${step.id}:\n${code}`);
+	}
+});
+
+test('tour: Solution writes the whole line over a line that went wrong', () => {
+	const euclid = must(STEPS.find((s) => s.id === 'euclid'), 'euclid');
+	const wrong = TOUR_SONG.replace('$drums: s("bd")', '$drums: s("bd*2 sd sd", rim(3,8)).gain(2)');
+	assert.match(must(solveCode(euclid, wrong), 'solved'), /^\$drums: s\("bd\*2 sd, rim\(3,8\)"\)$/m);
+	const color = must(STEPS.find((s) => s.id === 'color'), 'color');
+	const hats = `${TOUR_SONG}\n// @colour cyan\n_$hats: s("hh*4")\n`;
+	assert.match(must(solveCode(color, hats), 'solved'), /\n\/\/ @color cyan\n\$hats: s\("hh\*8"\)\.gain\(\.4\)\n$/);
+});
+
+test('tour: a code step wants the text in code, in the right place, running and sounding', async () => {
+	const euclid = must(STEPS.find((s) => s.id === 'euclid'), 'euclid').until;
+	const at = (drums: string) => TOUR_SONG.replace('s("bd")', drums);
+	assert.equal(codeMet(euclid, at('s("bd*2 sd", rim(3,8))')), false, 'rim() after the string is not mini-notation');
+	assert.equal(codeMet(euclid, at('s("bd*2 sd") // "rim(3,8)"')), false, 'a comment is not code');
+	assert.deepEqual(judgeCode(euclid, await probe(at('s("bd*2 sd, rim(3,8)")'))), { ok: true });
+	assert.match(must(judgeCode(euclid, await probe(at('s("bd*2 sd, hh(3,8)")'))).note, 'note'), /rim/);
+	assert.match(must(judgeCode(euclid, await probe(at('s("bd*2 sd, rim(3,8)").gain('))).note, 'note'), /error/);
+	const silent = { code: at('s("bd*2 sd, rim(3,8)")'), cycles: 1, parts: [{ chain: '$drums', haps: [] }] };
+	assert.match(must(judgeCode(euclid, silent).note, 'note'), /nothing sounds/);
+	const scale = must(STEPS.find((s) => s.id === 'scale'), 'scale').until;
+	assert.equal(codeMet(scale, TOUR_SONG.replace('.gain(', '/* .scale( */.gain(')), false);
+});
+

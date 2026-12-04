@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
-import { type AutomationView, MAX_RATE, mergeTake, parseAutomation, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
+import { type AutomationView, MAX_RATE, mergeTake, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { sortEdits } from '../shared/marks';
@@ -20,9 +20,6 @@ const TICK = 33;
 
 /** A clock that moved more than this many cycles from where it should be was moved: a seek, a scene launch, the loop. */
 const JUMP = 0.5;
-
-/** A song's old automation file was offered for import once: its path is kept here so the offer is not made again. */
-const OFFERED = 'strdltn.automation.offered';
 
 /** A pause after typing before the lanes are read again, as the Faders view waits. */
 const PAUSE = 300;
@@ -87,7 +84,7 @@ export class Automation implements vscode.Disposable {
 	takes = 0;
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
+		context: vscode.ExtensionContext,
 		private readonly output: vscode.OutputChannel,
 		private readonly actions: AutomationActions,
 	) {
@@ -132,7 +129,6 @@ export class Automation implements vscode.Disposable {
 		if (!song) {
 			song = { playing: false, turning: new Set() };
 			this.songs.set(key, song);
-			void this.offerImport(document);
 		}
 		return song;
 	}
@@ -358,39 +354,6 @@ export class Automation implements vscode.Disposable {
 			const color = lane.chain === undefined ? undefined : read.model?.chains[lane.chain]?.color;
 			return { key: lane.key, points: lane.points, on: lane.on, min: lane.min, max: lane.max, ...(color ? { color } : {}), ...(lane.chain === undefined ? {} : { chain: lane.chain }) };
 		});
-	}
-
-	// ---- the old file -------------------------------------------------------------------------------------------------
-
-	/**
-	 * A song recorded with an older build has its lanes in `<song>.arrangement.json`. They are offered once as an import
-	 * into the song; the file is then left alone.
-	 */
-	private async offerImport(document: vscode.TextDocument): Promise<void> {
-		const uri = document.uri.with({ path: document.uri.path.replace(/\.strudel$/i, '.arrangement.json') });
-		const offered = this.context.workspaceState.get<string[]>(OFFERED, []);
-		if (uri.path === document.uri.path || offered.includes(uri.toString())) return;
-		let text: string;
-		try {
-			text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-		} catch {
-			// No old file: nothing to offer.
-			return;
-		}
-		const { file, problems } = parseAutomation(text);
-		const lanes = Object.entries(file.lanes).filter(([, lane]) => lane.points.length);
-		if (problems.length) this.output.appendLine(`automation: ${vscode.workspace.asRelativePath(uri)}: ${problems.join('; ')}`);
-		if (!lanes.length) return;
-		await this.context.workspaceState.update(OFFERED, [...offered, uri.toString()]);
-		const name = uri.path.split('/').pop();
-		const answer = await vscode.window.showInformationMessage(
-			`${name} holds automation of ${lanes.length} slider(s) recorded by an older strdltn. Write it into the song, where it now lives?`,
-			'Import',
-			'Not now',
-		);
-		if (answer !== 'Import') return;
-		await this.write(document, (read) => this.lanesEdits(read, lanes.filter(([key]) => read.keys.includes(key)).map(([key, lane]) => ({ key, points: lane.points, on: lane.on }))));
-		void vscode.window.showInformationMessage(`The automation is in the song now. ${name} is no longer read and can be deleted.`);
 	}
 
 	/** For the integration test: the lanes with their point counts, the view as the Arrangement gets it, and the counts. */

@@ -97,6 +97,10 @@ export interface RackView extends Rack {
 	ccs?: Record<number, number>;
 	/** The sample file of a part with a Sampler card, for its waveform, or why there is none. */
 	sample?: SampleRef;
+	/** The song's cycles a second (`rackCps`): the Rack's pictures run at it. */
+	cps?: number;
+	/** The names of the other parts on this part's orbit, for the Orbit card. */
+	orbitPeers?: string[];
 }
 
 export interface RackMidi {

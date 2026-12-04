@@ -1,21 +1,26 @@
 // The guided tour (src/shared/tour.ts): its song as a file under `tutorial/`, the step shown, the callout sent to the
-// page that holds the target, and the progress in globalState. A step is met by an edit of the song or by a message a
-// page sends anyway (tourPages.ts hears every page). See "Guided tour" in doc/ARCHITECTURE.md.
+// page that holds the target, and the progress in globalState. A code step is met when the song is evaluated (Play on
+// the bubble, Ctrl+Enter) and the engine's probe passes; a view step by a message a page sends anyway (tourPages.ts
+// hears every page). See "Guided tour" in doc/ARCHITECTURE.md.
 import * as vscode from 'vscode';
 import type { CatalogItem } from '../shared/catalog';
+import type { SongProbe } from '../shared/tutorial';
 import { lf } from '../shared/sync';
 import {
 	codeMet,
 	fixCode,
 	flatSteps,
+	judgeCode,
 	lineOffset,
 	messageMet,
 	passStep,
 	readTour,
 	readTourMessage,
 	sectionOfChapter,
+	solveCode,
 	stepBack,
 	TOUR_KEY,
+	type TourButton,
 	type TourCallout,
 	type TourOpen,
 	type TourProgress,
@@ -36,6 +41,10 @@ export interface TourActions {
 	unlocksChanged(): void;
 	/** Opens the first stage of the game not passed yet. */
 	playGame(): Promise<void>;
+	/** What the engine plays for the song now, as the game's Verify reads it. */
+	probe(document: vscode.TextDocument, cycles: number): Promise<SongProbe | undefined>;
+	/** Plays (evaluates, as Ctrl+Enter) or stops the song. */
+	transport(document: vscode.TextDocument, play: boolean): Promise<void>;
 }
 
 /** How long the green "Done." stays before the next step. */
@@ -50,9 +59,12 @@ export class GuidedTour implements vscode.Disposable {
 	/** A code step is checked on entry when the tour comes forward to it, not when it comes Back. */
 	private meeting: ReturnType<typeof setTimeout> | undefined;
 	private dockTimer: ReturnType<typeof setTimeout> | undefined;
-	private checkTimer: ReturnType<typeof setTimeout> | undefined;
-	/** The song is looked at once a second while the tour runs: a change event can be missed. */
-	private poll: ReturnType<typeof setInterval> | undefined;
+	/** A probe of the engine is running for the step of this id. */
+	private judging: string | undefined;
+	/** Why the last check of the step shown did not pass, drawn in the bubble until the next check. */
+	private note: string | undefined;
+	/** The step whose bubble went to another page: reports of the target's page are not acted on again. */
+	private dockedStep: string | undefined;
 	/** What each page drew for the step shown, by view. For the integration test. */
 	private shown: Partial<Record<TourView, { step: string; found: boolean; docked: boolean }>> = {};
 	private readonly disposables: vscode.Disposable[] = [];
@@ -64,16 +76,10 @@ export class GuidedTour implements vscode.Disposable {
 		private readonly actions: TourActions,
 	) {
 		this.progress = readTour(context.globalState.get(TOUR_KEY), STEPS.length);
-		this.disposables.push(
-			pages.onMessage((page, message) => this.heard(page, message)),
-			vscode.workspace.onDidChangeTextDocument((event) => {
-				if (this.active && event.contentChanges.length && this.isSong(event.document.uri)) this.checkSoon(event.document);
-			}),
-		);
+		this.disposables.push(pages.onMessage((page, message) => this.heard(page, message)));
 	}
 
 	dispose(): void {
-		clearInterval(this.poll);
 		this.clearTimers();
 		for (const d of this.disposables) d.dispose();
 	}
@@ -115,11 +121,6 @@ export class GuidedTour implements vscode.Disposable {
 		}
 		if (options.restart || this.progress.finished) this.save({ ...this.progress, step: 0, finished: false });
 		this.active = true;
-		clearInterval(this.poll);
-		this.poll = setInterval(() => {
-			const document = this.songDocument();
-			if (document) this.check(document);
-		}, 1000);
 		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
 		this.output.appendLine(`tour: started at step ${this.progress.step + 1}`);
 		await this.show(true);
@@ -128,7 +129,6 @@ export class GuidedTour implements vscode.Disposable {
 
 	stop(): void {
 		this.active = false;
-		clearInterval(this.poll);
 		this.clearTimers();
 		for (const page of this.pages.all()) this.pages.post(page, { type: 'tourCallout', callout: null });
 	}
@@ -152,12 +152,17 @@ export class GuidedTour implements vscode.Disposable {
 		if (type === 'ready') return this.sendTo(page);
 		const here = this.current();
 		if (!here || this.meeting || (page.view === 'editor' && !this.isSong(page.uri))) return;
-		if (messageMet(here.step.until, page.view, message)) this.met();
+		if (messageMet(here.step.until, page.view, message)) return this.met();
+		const document = this.songDocument();
+		if (type === 'evaluated' && page.view === 'editor' && here.step.until.kind === 'code' && document) void this.judge(document);
 	}
 
 	/** A button of the bubble, or the same through the API. */
-	async action(action: 'skip' | 'back' | 'stop'): Promise<void> {
+	async action(action: TourButton): Promise<void> {
 		if (action === 'stop') return this.stop();
+		const document = this.songDocument();
+		if (action === 'play' || action === 'halt') return document && this.actions.transport(document, action === 'play');
+		if (action === 'solution') return this.writeCode((step, code) => solveCode(step, code));
 		if (action === 'back') {
 			this.clearTimers();
 			this.save(stepBack(this.progress));
@@ -166,14 +171,27 @@ export class GuidedTour implements vscode.Disposable {
 		await this.pass('skip');
 	}
 
-	private checkSoon(document: vscode.TextDocument): void {
-		clearTimeout(this.checkTimer);
-		this.checkTimer = setTimeout(() => this.check(document), 300);
-	}
-
-	private check(document: vscode.TextDocument): void {
+	/**
+	 * A code step checked against what the engine makes of the song: the text, an evaluation without error, sound, and
+	 * the step's `hears`. Not on every edit: a half typed line is not a mistake, and the step asks for the song to play.
+	 */
+	private async judge(document: vscode.TextDocument): Promise<void> {
 		const here = this.current();
-		if (this.active && here && !this.meeting && codeMet(here.step.until, lf(document.getText()))) this.met();
+		if (!here || here.step.until.kind !== 'code' || this.judging === here.step.id) return;
+		this.judging = here.step.id;
+		const probe = await this.actions
+			.probe(document, 2)
+			.catch((error: unknown) => {
+				this.output.appendLine(`tour: the probe of ${here.step.id} failed: ${String(error)}`);
+				return undefined;
+			})
+			.finally(() => (this.judging = undefined));
+		if (!this.active || this.meeting || this.current()?.step.id !== here.step.id) return;
+		const result = probe ? judgeCode(here.step.until, probe) : { ok: false, note: 'The engine did not answer. Press Play again.' };
+		this.output.appendLine(`tour: ${here.step.id} checked: ${result.ok ? 'met' : result.note}`);
+		if (result.ok) return this.met();
+		this.note = result.note;
+		this.send(here.step);
 	}
 
 	/** The step is met: the bubble says so, then the next step. */
@@ -192,7 +210,7 @@ export class GuidedTour implements vscode.Disposable {
 		const here = this.current();
 		if (!here) return;
 		this.clearTimers();
-		if (how === 'skip') await this.writeFix(here.step);
+		if (how === 'skip') await this.writeCode(fixCode);
 		const before = this.progress;
 		this.save(passStep(before, TOUR_SECTIONS, how));
 		const opened = this.progress.sections.filter((s) => !before.sections.includes(s));
@@ -201,11 +219,11 @@ export class GuidedTour implements vscode.Disposable {
 		await this.show(true);
 	}
 
-	/** Skip of a code step writes what it asked for, through the open document so the editors follow. */
-	private async writeFix(step: TourStep): Promise<void> {
-		const uri = this.uri();
-		const document = uri && vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
-		const fixed = document && fixCode(step, lf(document.getText()));
+	/** Skip (the fix) or Solution of a code step writes what it asks for, through the open document so the editors follow. */
+	private async writeCode(write: (step: TourStep, code: string) => string | undefined): Promise<void> {
+		const here = this.current();
+		const document = this.songDocument();
+		const fixed = here && document && write(here.step, lf(document.getText()));
 		if (!document || fixed === undefined) return;
 		const edit = new vscode.WorkspaceEdit();
 		edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), fixed);
@@ -235,11 +253,14 @@ export class GuidedTour implements vscode.Disposable {
 		if (!this.active || !here) return;
 		const { step } = here;
 		this.shown = {};
+		this.note = undefined;
+		this.dockedStep = undefined;
 		if (step.open) await this.actions.open(step.open);
 		const document = this.songDocument();
 		if (step.part && document) this.actions.showPart(document, step.part);
 		this.send(step);
-		if (forward && document) this.check(document);
+		// Code written ahead of the step (or kept after Back) is checked by the engine at once.
+		if (forward && document && codeMet(step.until, lf(document.getText()))) void this.judge(document);
 	}
 
 	private songDocument(): vscode.TextDocument | undefined {
@@ -263,6 +284,9 @@ export class GuidedTour implements vscode.Disposable {
 			...(step.target.where ? { where: step.target.where } : {}),
 			...(hasTarget ? {} : { docked: true }),
 			canBack: this.progress.step > 0,
+			...(step.until.kind === 'code' ? { code: true } : {}),
+			...(step.solution ? { solution: step.solution.text } : {}),
+			...(this.note ? { note: this.note } : {}),
 			...more,
 		};
 	}
@@ -280,19 +304,35 @@ export class GuidedTour implements vscode.Disposable {
 		return page.view === view && (view !== 'editor' || this.isSong(page.uri));
 	}
 
+	/**
+	 * No page placed the bubble at the target: it docks in the song's tab, or, for a line of the code, in the Browser, as
+	 * a bubble in the editor would cover the code. The target's page keeps a ring on it.
+	 */
 	private dockUnlessFound(step: TourStep, callout: TourCallout): void {
 		if (Object.values(this.shown).some((s) => s?.step === step.id && s.found)) return;
-		this.output.appendLine(`tour: ${step.id}: no page shows ${step.target.selector ?? 'the line'}, the bubble docks in the song's tab`);
-		const docked = { ...callout, docked: true, where: step.target.where ?? `strdltn::${step.target.view}` };
-		// The pages of the target's view keep a ring on it: the bubble went to the song's tab, as it would have covered it.
+		this.dock(step, callout, step.target.view === 'editor' ? 'browser' : 'editor');
+	}
+
+	/** The bubble docked in the pages of `wanted` (the song's tab when the Browser has no page); the target's page keeps a ring. */
+	private dock(step: TourStep, callout: TourCallout, wanted: TourView): void {
+		const into: TourView = wanted === 'browser' && !this.hasPage('browser') ? 'editor' : wanted;
+		this.output.appendLine(`tour: ${step.id}: no page shows ${step.target.selector ?? 'the line'}, the bubble docks in ${into === 'editor' ? "the song's tab" : 'the Browser'}`);
+		this.dockedStep = step.id;
+		const docked = { ...callout, docked: true, where: step.target.where ?? (step.target.view === 'editor' ? 'the code of the song' : `strdltn::${step.target.view}`) };
 		const ring = { ...callout, ringOnly: true };
-		for (const page of this.pages.all()) this.pages.post(page, { type: 'tourCallout', callout: this.wants(page, 'editor') ? docked : this.wants(page, step.target.view) ? ring : null });
+		const ringed = (page: TourPage) => step.target.view !== into && this.wants(page, step.target.view);
+		for (const page of this.pages.all()) this.pages.post(page, { type: 'tourCallout', callout: this.wants(page, into) ? docked : ringed(page) ? ring : null });
+	}
+
+	private hasPage(view: TourView): boolean {
+		return this.pages.all().some((page) => page.view === view);
 	}
 
 	/** A page that was not ready, or drew again from scratch, gets the step shown now. */
 	private sendTo(page: TourPage): void {
 		const here = this.current();
 		if (!here) return;
+		if (this.dockedStep === here.step.id) return this.dockUnlessFound(here.step, this.callout(here.step));
 		const callout = this.callout(here.step);
 		const view = callout.docked ? 'editor' : here.step.target.view;
 		if (this.wants(page, view)) this.pages.post(page, { type: 'tourCallout', callout });
@@ -303,17 +343,18 @@ export class GuidedTour implements vscode.Disposable {
 		// The page of the target could not place the bubble (it would cover the target, or the target went): dock it
 		// now rather than wait for the timer, which only looks once.
 		const here = this.current();
-		if (here && shown.step === here.step.id && !shown.found && !shown.docked && page.view === here.step.target.view) {
+		if (!here || shown.step !== here.step.id || shown.found || this.dockedStep === here.step.id) return;
+		// The target's page could not place it; or the song's tab could not dock it beside the code.
+		if (!shown.docked && page.view === here.step.target.view) {
 			clearTimeout(this.dockTimer);
 			this.dockUnlessFound(here.step, this.callout(here.step));
-		}
+		} else if (shown.docked && page.view === 'editor') this.dock(here.step, this.callout(here.step), 'browser');
 	}
 
 	private clearTimers(): void {
 		clearTimeout(this.meeting);
 		clearTimeout(this.dockTimer);
-		clearTimeout(this.checkTimer);
-		this.meeting = this.dockTimer = this.checkTimer = undefined;
+		this.meeting = this.dockTimer = undefined;
 	}
 
 	private save(progress: TourProgress): void {
@@ -344,8 +385,9 @@ export class GuidedTour implements vscode.Disposable {
 	}
 
 	/** Plain data for the integration test. */
-	state(): { active: boolean; progress: TourProgress; step?: string; shown: GuidedTour['shown']; unlocked: number[] } {
-		return { active: this.active, progress: this.progress, step: this.current()?.step.id, shown: { ...this.shown }, unlocked: unlockedChapters(this.progress, TOUR_SECTIONS) };
+	state(): { active: boolean; progress: TourProgress; step?: string; shown: GuidedTour['shown']; unlocked: number[]; note?: string } {
+		const { active, progress, note } = this;
+		return { active, progress, step: this.current()?.step.id, shown: { ...this.shown }, unlocked: unlockedChapters(progress, TOUR_SECTIONS), ...(note ? { note } : {}) };
 	}
 
 	/** Forgets the progress. For the integration test's clean-up. */

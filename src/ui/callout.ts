@@ -1,13 +1,15 @@
 // The guided tour's bubble, drawn in whatever page holds its target: an arrow to the element (a selector) or to a
-// place in the code (an offset the page turns into a point), the step's sentence and what to watch, and Back, Skip and
-// Stop. The host (src/extension/tour.ts) says what to show; the page only draws and sends the buttons back. A page
-// imports this module once to have the bubble.
-import type { FromTourPage, ToTourPage, TourCallout } from '../shared/tour.ts';
+// place in the code (an offset the page turns into a point), the step's sentence and what to watch, and Back, Skip,
+// Solution, Play and Stop. The host (src/extension/tour.ts) says what to show; the page only draws and sends the buttons
+// back. A page imports this module once to have the bubble.
+import type { FromTourPage, ToTourPage, TourButton, TourCallout } from '../shared/tour.ts';
 import { el, vscodeApi } from './dom.ts';
 import './callout.css';
 
 /** A point of the page for an offset of the code, from the page's editor. */
 export type LocateOffset = (offset: number) => { left: number; top: number; bottom: number } | null | undefined;
+/** The right edge of the code's text on screen, 0 when no code shows: the bubble never covers the code. */
+export type CodeRight = () => number;
 
 interface Box {
 	left: number;
@@ -30,6 +32,7 @@ class Callout {
 	/** The step whose target was scrolled into sight: once, so the user can scroll away again. */
 	private scrolled = '';
 	locate: LocateOffset | undefined;
+	codeRight: CodeRight | undefined;
 
 	constructor(private readonly post: (message: FromTourPage) => void) {
 		this.bubble.setAttribute('role', 'dialog');
@@ -61,14 +64,23 @@ class Callout {
 		stop.addEventListener('click', () => this.post({ type: 'tourAction', action: 'stop' }));
 		this.bubble.appendChild(el('p', 'tour-say', callout.met ? 'Done.' : callout.say));
 		if (!callout.met) this.bubble.appendChild(el('p', 'tour-watch', `Watch: ${callout.watch}`));
+		if (callout.code && !callout.met) this.bubble.appendChild(el('p', 'tour-watch', 'Then press Play (or Ctrl+Enter): the step passes when the code runs and sounds.'));
+		if (callout.note && !callout.met) this.bubble.appendChild(el('p', 'tour-note', callout.note));
 		if (callout.docked && callout.where && !callout.met) this.bubble.appendChild(el('p', 'tour-where', `Where: ${callout.where}`));
 		const buttons = this.bubble.appendChild(el('div', 'tour-buttons'));
-		const back = buttons.appendChild(el('button', 'tour-back', 'Back'));
-		back.disabled = !callout.canBack;
-		back.addEventListener('click', () => this.post({ type: 'tourAction', action: 'back' }));
-		const skip = buttons.appendChild(el('button', 'tour-skip', 'Skip'));
-		skip.title = 'Go on without doing it. A step that asks for code writes it for you.';
-		skip.addEventListener('click', () => this.post({ type: 'tourAction', action: 'skip' }));
+		this.button(buttons, 'play', 'Play', 'Play the song, as Ctrl+Enter does. On a code step this checks it.');
+		this.button(buttons, 'halt', 'Stop', 'Stop the song.');
+		buttons.appendChild(el('span', 'tour-grow'));
+		this.button(buttons, 'back', 'Back', 'The step before.').disabled = !callout.canBack;
+		if (callout.solution) this.button(buttons, 'solution', 'Solution', `Write the whole line: ${callout.solution}`);
+		this.button(buttons, 'skip', 'Skip', 'Go on without doing it. A step that asks for code writes it for you.');
+	}
+
+	private button(row: HTMLElement, action: TourButton, label: string, title: string): HTMLButtonElement {
+		const button = row.appendChild(el('button', `tour-${action}`, label));
+		button.title = title;
+		button.addEventListener('click', () => this.post({ type: 'tourAction', action }));
+		return button;
 	}
 
 	/** The target's box now: the offset's line, or the first visible element of the selector. */
@@ -102,16 +114,21 @@ class Callout {
 			return void this.remove();
 		}
 		if (!this.bubble.isConnected) document.body.append(this.ring, this.bubble);
-		// A bubble that can only sit on its target would hide what it asks to click (a Rack card in a low panel): the page
-		// says it did not place it, the host docks it in the song's tab, and this page keeps the ring.
-		const placeable = !box || this.fits(box);
-		this.report(callout, !!box && placeable && !callout.ringOnly);
-		this.bubble.hidden = !!box && (!placeable || !!callout.ringOnly);
-		this.ring.hidden = !box;
+		const code = this.codeRight?.() ?? 0;
+		// A bubble that can only sit on its target would hide what it asks to click (a Rack card in a low panel), and one
+		// in the editor must not cover the code: the page says it did not place it, the host docks it elsewhere (the
+		// song's tab, or the Browser for the code), and this page keeps the ring.
+		// Measured shown: a hidden bubble has no size. Nothing is painted between this and the line that hides it again.
+		this.bubble.hidden = false;
 		this.bubble.classList.toggle('docked', !box);
-		if (!box) return this.dock();
-		Object.assign(this.ring.style, { left: `${box.left - 3}px`, top: `${box.top - 3}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
+		const placeable = box ? (code ? this.besideCode(box, code) : this.fits(box)) : !code || this.dockedBesideCode(code);
+		this.report(callout, placeable && !callout.ringOnly);
+		this.bubble.hidden = !placeable || !!callout.ringOnly;
+		this.ring.hidden = !box;
+		if (box) Object.assign(this.ring.style, { left: `${box.left - 3}px`, top: `${box.top - 3}px`, width: `${box.width + 6}px`, height: `${box.height + 6}px` });
 		if (this.bubble.hidden) return;
+		if (!box) return code ? this.placeAt(innerWidth - this.bubble.offsetWidth - MARGIN, MARGIN) : this.dock();
+		if (code) return this.placeAt(Math.max(code, box.left + box.width) + GAP, box.top);
 		const width = this.bubble.offsetWidth;
 		const height = this.bubble.offsetHeight;
 		// Under the target when it fits, else over it, else beside it: a panel is often lower than a fader or a Rack card
@@ -127,6 +144,23 @@ class Callout {
 		this.arrow.hidden = false;
 		this.arrow.className = `tour-arrow ${below ? 'up' : 'down'}`;
 		this.arrow.style.left = `${Math.min(Math.max(12, middle - left), width - 12)}px`;
+	}
+
+	/** Right of the code's text at the height of the target, inside the page. */
+	private besideCode(box: Box, code: number): boolean {
+		return Math.max(code, box.left + box.width) + GAP + this.bubble.offsetWidth <= innerWidth - MARGIN;
+	}
+
+	/** Docked at the top right of the page, right of the code's text. */
+	private dockedBesideCode(code: number): boolean {
+		return innerWidth - MARGIN - this.bubble.offsetWidth >= code + GAP;
+	}
+
+	/** At this point, kept inside the page, without an arrow: the ring shows the target. */
+	private placeAt(left: number, top: number): void {
+		const y = Math.min(Math.max(MARGIN, top), Math.max(MARGIN, innerHeight - this.bubble.offsetHeight - MARGIN));
+		Object.assign(this.bubble.style, { left: `${left}px`, top: `${y}px` });
+		this.arrow.hidden = true;
 	}
 
 	/** Under, over, right of or left of the target, without covering it. */
@@ -173,7 +207,8 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
 	if (data?.type === 'tourCallout') callout.show(data.callout ?? null);
 });
 
-/** In a page with an editor: how an offset of the code becomes a point, for a step that points at a line. */
-export function locateCallout(locate: LocateOffset): void {
+/** In a page with an editor: how an offset of the code becomes a point, for a step that points at a line, and where the code's text ends. */
+export function locateCallout(locate: LocateOffset, codeRight?: CodeRight): void {
 	callout.locate = locate;
+	callout.codeRight = codeRight;
 }

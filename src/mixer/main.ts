@@ -4,15 +4,16 @@
 // carries out. Play, Stop, BPM and MAP are in Music Controls (src/browser/controls.ts).
 import './mixer.css';
 import type { MixerChain, MixerModel, MixerSlider, StackGroup, StackMember } from '../shared/chains.ts';
-import { TRACK_PALETTE } from '../shared/colors.ts';
 import type { ClockSnapshot } from '../shared/controls.ts';
-import { DROP_MIME } from '../shared/drop.ts';
 import type { LfoInCode } from '../shared/lfo.ts';
 import type { BusCall } from '../shared/songParts.ts';
 import type { ToMixer } from '../shared/mixer.ts';
 import { must } from '../shared/must.ts';
-import type { ScopeFrame } from '../shared/protocol.ts';
 import { busBox, formatValue } from './bus.ts';
+import { CableDrag } from './cableDrag.ts';
+import { ColorPopover } from './colorPopover.ts';
+import { chainOfLabel, StripLevels } from './levels.ts';
+import { listenForDrops } from './stripDrop.ts';
 import { type CableSpec, CableLayer, jackSymbols } from './cables.ts';
 import { el } from '../ui/dom.ts';
 import { showMenu } from '../ui/menu.ts';
@@ -57,59 +58,18 @@ const postTitle = () =>
 const main = app.appendChild(el('div', 'main'));
 const strips = main.appendChild(el('div', 'strips'));
 const cables = new CableLayer(strips);
-const meters = new Meters((label) => chainOf(label));
+const meters = new Meters((label) => chainOfLabel(model, label));
 const pumpScopes = new PumpScopes();
 const setMidiMap = listenForMidiMap(strips);
 const stripButtons = new StripButtons();
 // The Macro bar under the toolbar: 8 macro knobs, 8 snapshot slots and Morph.
 const macroBar: MacroBar = new MacroBar({ strips, changed: () => macroBar.decorate(strips) });
 app.insertBefore(macroBar.root, main);
-
 // Dragging a synth, firmware, drum or sample from the Browser onto the Mixer appends a new `$name:` strip to the song.
-let dropDepth = 0;
-strips.addEventListener('dragenter', (event) => {
-	const types = event.dataTransfer?.types;
-	if (!types || (!types.includes(DROP_MIME) && !types.includes('text/plain'))) return;
-	dropDepth++;
-	strips.classList.add('drop-ready');
-});
-strips.addEventListener('dragleave', () => {
-	dropDepth = Math.max(0, dropDepth - 1);
-	if (dropDepth === 0) strips.classList.remove('drop-ready');
-});
-strips.addEventListener('dragover', (event) => {
-	const types = event.dataTransfer?.types;
-	if (!types || (!types.includes(DROP_MIME) && !types.includes('text/plain'))) return;
-	event.preventDefault();
-	if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-});
-strips.addEventListener('drop', (event) => {
-	dropDepth = 0;
-	strips.classList.remove('drop-ready');
-	const raw = event.dataTransfer?.getData(DROP_MIME);
-	const text = event.dataTransfer?.getData('text/plain');
-	if (!raw && !text) return;
-	event.preventDefault();
-	let id: string | undefined;
-	let index: number | undefined;
-	if (raw) {
-		try {
-			const parsed = JSON.parse(raw) as { id?: string; index?: number };
-			id = parsed.id;
-			index = parsed.index;
-		} catch {
-			// Fall back to text/plain + host's lastDrag.
-		}
-	}
-	post({ type: 'dropItem', id, index, text: text || undefined });
-});
-
-// A drag from the Browser never gets here (see the drop relay in src/extension/browser.ts):
-// the pointer coming in from outside the page is what the host matches to it.
-window.addEventListener('pointerover', (event) => {
-	if (event.relatedTarget !== null || event.buttons !== 0) return;
-	post({ type: 'pointerEnter', onStrips: !!(event.target as Element | null)?.closest?.('.strips') });
-});
+listenForDrops(strips);
+const colors = new ColorPopover(app);
+const cableDrag = new CableDrag(strips, cables, { model: () => model, error: () => error, hold: () => (dragging = true) });
+const levels = new StripLevels({ strips, meters, cables, pumpScopes, model: () => model });
 
 let song: string | undefined;
 /** The slider waiting for a CC (its knob button is red), by where its number starts. */
@@ -160,7 +120,7 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			setModel(message);
 			break;
 		case 'playing':
-			if (!message.on) clearScopes();
+			if (!message.on) levels.clear();
 			break;
 		case 'limiter':
 			limiter = message.on;
@@ -189,7 +149,7 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			sliderLive(message.from, message.value);
 			break;
 		case 'scopes':
-			drawScopes(message.scopes);
+			levels.draw(message.scopes);
 			break;
 		case 'performance':
 			macroBar.set(message.performance, message.keys, message.morph);
@@ -220,53 +180,8 @@ function sliderLive(from: number, value: number): void {
 	for (const out of strips.querySelectorAll(`output[data-slider="${slider.index}"]`)) out.textContent = formatValue(value, slider);
 }
 
-let colorPopover: HTMLElement | undefined;
-function closeColorPopover(): void {
-	colorPopover?.remove();
-	colorPopover = undefined;
-}
-function openColorPopover(anchor: HTMLElement, chainIndex: number, chain: MixerChain): void {
-	closeColorPopover();
-	const pop = app.appendChild(el('div', 'color-popover'));
-	colorPopover = pop;
-	const grid = pop.appendChild(el('div', 'color-grid'));
-	for (const swatch of TRACK_PALETTE) {
-		const btn = grid.appendChild(el('button', `color-swatch${chain.color?.toLowerCase() === swatch.hex.toLowerCase() ? ' active' : ''}`));
-		btn.style.background = swatch.hex;
-		btn.title = `${swatch.name} (// @color ${swatch.name})`;
-		btn.addEventListener('click', () => {
-			post({ type: 'setColor', chain: chainIndex, color: swatch.name });
-			closeColorPopover();
-		});
-	}
-	const actions = pop.appendChild(el('div', 'color-actions'));
-	const clear = actions.appendChild(el('button', '', 'Auto'));
-	clear.title = 'Remove // @color comment and use automatic color';
-	clear.addEventListener('click', () => {
-		post({ type: 'setColor', chain: chainIndex, color: undefined });
-		closeColorPopover();
-	});
-	const saveAll = actions.appendChild(el('button', '', 'Save all'));
-	saveAll.title = 'Write // @color comments for all chains without one';
-	saveAll.addEventListener('click', () => {
-		post({ type: 'assignColors' });
-		closeColorPopover();
-	});
-	const rect = anchor.getBoundingClientRect();
-	const left = Math.min(window.innerWidth - 180, Math.max(6, rect.left));
-	const top = Math.min(window.innerHeight - 110, rect.bottom + 4);
-	pop.style.left = `${left}px`;
-	pop.style.top = `${top}px`;
-}
-document.addEventListener('pointerdown', (event) => {
-	if (colorPopover && !colorPopover.contains(event.target as Node)) closeColorPopover();
-});
-document.addEventListener('keydown', (event) => {
-	if (event.key === 'Escape') closeColorPopover();
-});
-
 function draw(): void {
-	closeColorPopover();
+	colors.close();
 	songName.textContent = song ?? 'No song';
 	staleNote.hidden = !error;
 	staleNote.title = error ?? '';
@@ -294,13 +209,12 @@ function draw(): void {
 		jacks.in[index] = input!;
 		strips.appendChild(group ? groupBox(model!, chain, index, group, strip) : strip);
 	});
-	outJacks = jacks.out;
-	drawnCables = model.ducks.flatMap((duck): CableSpec[] => {
+	const drawn = model.ducks.flatMap((duck): CableSpec[] => {
 		const from = jacks.out[duck.from];
 		const to = duck.to === undefined ? undefined : jacks.in[duck.to];
 		if (duck.to === undefined || !from || !to) return [];
 		return [{
-			key: `${cableKey(duck.from, duck.to, duck.orbit)}${duck.member === undefined ? '' : `/${duck.member}`}`,
+			key: `${cableDrag.key(duck.from, duck.to, duck.orbit)}${duck.member === undefined ? '' : `/${duck.member}`}`,
 			from,
 			// A cable to one member of a stack lands on that member's jack while the group is open, else on the group's.
 			to: (duck.member !== undefined && memberJacks.get(duck.member)) || to,
@@ -310,130 +224,12 @@ function draw(): void {
 			color: model!.chains[duck.to]?.color,
 		}];
 	});
-	drawCables();
+	cableDrag.set(jacks.out, drawn);
 	// A redraw makes new faders: the dim handles of waiting knobs go on them again.
 	for (const from of ghosts.keys()) drawGhost(from);
 	macroBar.decorate(strips);
 	report();
 }
-
-// ---- scopes -----------------------------------------------------------------------------
-
-let scopesIdle: ReturnType<typeof setTimeout> | undefined;
-
-/** The strip of a chain by the label its notes carry: `$kick`, `$#1` for the second `$:`, empty for a bare song. */
-function chainOf(label: string): number {
-	if (!model) return -1;
-	const anonymous = /^\$#(\d+)$/.exec(label);
-	if (anonymous) return model.chains.map((chain, index) => (chain.label === '$' ? index : -1)).filter((index) => index >= 0)[Number(anonymous[1])] ?? -1;
-	return model.chains.findIndex((chain) => chain.label === label);
-}
-
-/** Each chain's level goes to its meter, its activity LED, its duck cables and its scope. */
-function drawScopes(frames: ScopeFrame[]): void {
-	if (!model) return;
-	meters.feed(frames);
-	for (const frame of frames) {
-		if (frame.chain === '@master') continue;
-		const chain = chainOf(frame.chain);
-		if (chain < 0) continue;
-		const led = strips.querySelector<HTMLElement>(`.activity-led[data-chain="${chain}"]`);
-		if (led) {
-			const active = frame.level > 0.05;
-			led.classList.toggle('lit', active);
-			led.style.opacity = active ? String(Math.min(1, 0.35 + frame.level * 0.85)) : '';
-		}
-		if (frame.level > 0.2 && model.chains[chain]?.ducks?.length) {
-			cables.pulseFrom(chain);
-		}
-		pumpScopes.push(frame.chain, frame.level);
-	}
-	// No frames for a while (stopped): the lines go flat.
-	clearTimeout(scopesIdle);
-	scopesIdle = setTimeout(clearScopes, 500);
-}
-
-function clearScopes(): void {
-	pumpScopes.flat();
-	meters.silence();
-	strips.querySelectorAll<HTMLElement>('.activity-led').forEach((led) => {
-		led.classList.remove('lit');
-		led.style.opacity = '';
-	});
-}
-
-// ---- cable drags ------------------------------------------------------------------------
-
-const cableKey = (from: number, to: number, orbit: number) => `${model!.chains[from]?.name}>${model!.chains[to]?.name}@${orbit}`;
-let outJacks: Element[] = [];
-let drawnCables: CableSpec[] = [];
-/**
- * The cable in the hand. `pulled`: a cable taken off its strip, which is hidden while it
- * is held and leaves its orbit when dropped on nothing. The loose end is `ghost`, a
- * marker under the pointer, so the cable layer draws it like any cable.
- */
-let held: { from: number; pulled?: { orbit: number; to: number }; ghost: HTMLElement; over?: number; ok: boolean } | undefined;
-
-/** The cables of the model, without the one in the hand, and the one in the hand. */
-function drawCables(): void {
-	const hidden = held?.pulled && cableKey(held.from, held.pulled.to, held.pulled.orbit);
-	const specs = drawnCables.filter((spec) => spec.key !== hidden);
-	const jack = held && outJacks[held.from];
-	if (held && jack) specs.push({ key: 'drag', from: jack, to: held.ghost, kind: 'drag' });
-	cables.set(specs);
-}
-
-/** Whether the strip of `to` takes a cable from `from`, by the same rules the host edits by. */
-function accepts(from: number, to: number): boolean {
-	const ducker = model?.chains[from];
-	const target = model?.chains[to];
-	return !!ducker && !!target && from !== to && !ducker.duckUnknown && target.orbit !== undefined;
-}
-
-function startDrag(event: PointerEvent, from: number, pulled?: { orbit: number; to: number }): void {
-	if (event.button !== 0 || !model || error) return;
-	event.preventDefault();
-	event.stopPropagation();
-	held = { from, pulled, ghost: strips.appendChild(el('div', 'ghost')), ok: false };
-	// Redraws of the model wait until the cable is dropped, as they do for a fader.
-	dragging = true;
-	moveDrag(event);
-	window.addEventListener('pointermove', moveDrag);
-	window.addEventListener('pointerup', endDrag, { once: true });
-}
-
-function moveDrag(event: PointerEvent): void {
-	if (!held) return;
-	const box = strips.getBoundingClientRect();
-	held.ghost.style.left = `${event.clientX - box.left + strips.scrollLeft}px`;
-	held.ghost.style.top = `${event.clientY - box.top + strips.scrollTop}px`;
-	const strip = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.strip[data-chain]');
-	held.over = strip ? Number(strip.dataset.chain) : undefined;
-	held.ok = held.over !== undefined && accepts(held.from, held.over);
-	strips.querySelectorAll('.drop-ok, .drop-refused').forEach((node) => node.classList.remove('drop-ok', 'drop-refused'));
-	// Red on any strip that refuses, the strip of the jack itself too. Neutral only where a
-	// pulled cable came from: dropping it there puts it back as it was.
-	const back = held.pulled !== undefined && held.over === held.pulled.to;
-	if (strip && !back) strip.classList.add(held.ok ? 'drop-ok' : 'drop-refused');
-	strips.classList.toggle('refusing', !!strip && !back && !held.ok);
-	drawCables();
-}
-
-function endDrag(): void {
-	window.removeEventListener('pointermove', moveDrag);
-	const done = held;
-	held = undefined;
-	done?.ghost.remove();
-	strips.querySelectorAll('.drop-ok, .drop-refused').forEach((node) => node.classList.remove('drop-ok', 'drop-refused'));
-	strips.classList.remove('refusing');
-	if (done) {
-		const back = done.pulled && done.over === done.pulled.to;
-		if (done.over !== undefined && done.ok && !back) post({ type: 'duck', from: done.from, to: done.over, move: done.pulled?.orbit });
-		else if (done.over === undefined && done.pulled) post({ type: 'unduck', from: done.from, orbit: done.pulled.orbit });
-	}
-	drawCables();
-}
-
 
 // ---- stack groups (#6b) -----------------------------------------------------------------
 
@@ -575,7 +371,7 @@ function stripHead(strip: HTMLElement, chain: MixerChain, index: number, open: b
 	colorBar.title = `Track color: ${chain.colorName ?? chain.color ?? 'auto'}${chain.colorExplicit ? '' : ' (auto)'}. Click to change`;
 	colorBar.addEventListener('click', (event) => {
 		event.stopPropagation();
-		openColorPopover(colorBar, index, chain);
+		colors.show(colorBar, index, chain);
 	});
 
 	const head = strip.appendChild(el('header'));
@@ -674,8 +470,8 @@ function stripJack(foot: HTMLElement, m: MixerModel, chain: MixerChain, index: n
 	const socket = foot.appendChild(jack(sends || isDucked, said.join('.\n')));
 	socket.addEventListener('pointerdown', (event) => {
 		const pointer = event as PointerEvent;
-		if (incoming && !pointer.altKey) startDrag(pointer, incoming.from, { orbit: incoming.orbit, to: index });
-		else startDrag(pointer, index);
+		if (incoming && !pointer.altKey) cableDrag.start(pointer, incoming.from, { orbit: incoming.orbit, to: index });
+		else cableDrag.start(pointer, index);
 	});
 	const empty = m.ducks.filter((d) => d.from === index && d.to === undefined).map((d) => `orbit ${d.orbit} (empty)`);
 	if (chain.duckUnknown) empty.push('orbits not readable');
@@ -834,7 +630,7 @@ function report(): void {
 					mutable: !strip.querySelector<HTMLButtonElement>('.badge.m')?.disabled,
 					open: strip.classList.contains('open'),
 					faders: strip.querySelectorAll('.fader').length,
-					cables: drawnCables.filter((c) => c.to === memberJacks.get(Number(strip.dataset.member))).length,
+					cables: cableDrag.drawn.filter((c) => c.to === memberJacks.get(Number(strip.dataset.member))).length,
 				})),
 			})),
 			...macroBar.counts(),

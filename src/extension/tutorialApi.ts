@@ -1,7 +1,7 @@
 // The part of the API (api.ts) for the tutorial game and the guided tour. Only the integration test uses it.
 import * as vscode from 'vscode';
 import { lf } from '../shared/sync';
-import type { TourView } from '../shared/tour';
+import type { TourButton, TourView } from '../shared/tour';
 import type { TutorialAction } from '../shared/tutorial';
 import type { Session } from './session';
 import type { GuidedTour } from './tour';
@@ -36,11 +36,12 @@ export interface TutorialApi {
 	tutorialReset(): Promise<void>;
 	/** `strdltn.tour.start`, and waits until the song's page is ready: the song's `uri` and `text`. `restart` starts at step 1. */
 	tourStart(restart?: boolean): Promise<{ uri: string; text: string } | undefined>;
-	/** A button of the bubble: `skip`, `back` or `stop`; returns `tourState()`. */
-	tourAction(action: 'skip' | 'back' | 'stop'): Promise<ReturnType<GuidedTour['state']>>;
+	/** A button of the bubble: `skip`, `back`, `stop` (the tour), `play`, `halt` (the song), `solution`; returns `tourState()`. */
+	tourAction(action: TourButton): Promise<ReturnType<GuidedTour['state']>>;
 	/**
 	 * `active`, `progress` (`step`, `sections` done, `met`, `finished`), `step` (the id shown), `shown` (by view, what its
-	 * page drew for the step: `step`, `found`, `docked`) and `unlocked` (the game's chapters the tour opened).
+	 * page drew for the step: `step`, `found`, `docked`), `unlocked` (the game's chapters the tour opened) and `note`
+	 * (why the last check of a code step did not pass).
 	 */
 	tourState(): ReturnType<GuidedTour['state']>;
 	/** A message as a page of `view` sends it, to every listener of the tour, for a step that waits on a click. */

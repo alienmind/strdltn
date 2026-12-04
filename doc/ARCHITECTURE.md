@@ -56,7 +56,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/songEdits.ts` | `SongEdits`: insert at the cursor, drop at a place (also the drop provider of VS Code's text editor), mute and solo, the cursor put at an offset |
 | `src/extension/statusBar.ts` | `SongStatus`: the status bar item and the context key `strdltn.showPanels` |
 | `src/extension/soundMemory.ts` | `SoundMemory`: the sound list kept between starts |
-| `src/extension/editorPage.ts` | `editorPageHtml`: the HTML of the Strudel editor's and the stage's page, its Content Security Policy and the styles of the parts the page draws itself (dock, audio unlock overlay, error toast) |
+| `src/extension/editorPage.ts`, `src/webview/page.css` | `editorPageHtml`: the HTML of the Strudel editor's and the stage's page and its Content Security Policy; `page.css` (first in `dist/webview.css`, its colors tokens of `src/shared/tokens.css`) styles the parts the page draws itself (dock, line actions, audio unlock overlay, error toast) |
 | `src/extension/browserRows.ts` | What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. `BrowserView.handle` dispatches to it |
 | `src/mixer/meters.ts`, `src/shared/meter.ts` | The Mixer's level meters (`Meters`: wells, peak numbers, the canvas) and the state of one meter (fall, peak hold, clip), pure with `meter.test.ts` |
 | `src/shared/wav.ts` | The take of the recorder into a WAV: blocks joined, peak, scaling, the 16-bit stereo file. `wav.test.ts` holds the cases |
@@ -72,8 +72,8 @@ extension host (Node, may be remote)          webview (browser)
 | `src/browser/main.ts` | The page of the Browser. Built as `dist/browser.js` |
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
 | `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
-| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js` |
 | `src/engine/`, `src/extension/enginePage.ts`, `engineServer.ts`, `remoteEngine.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.experimental.engineHost` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
+| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `levels.ts` (meters, activity LEDs and pump scopes from the engine's levels) |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
 | `src/shared/devices.ts` | The messages between the engine, the host and the Devices view |
@@ -402,7 +402,7 @@ the sizes it had, until "View: Reset View Locations".
 | `src/shared/browser.ts` | The messages between the host and the Browser |
 | `src/extension/browser.ts` | `BrowserView`: builds the items, keeps the project file, does what a row asks |
 | `src/extension/snippets.ts`, `src/extension/files.ts` | `SnippetLibrary` and `SongList`: the files under `lib/` and every `.strudel` file |
-| `src/browser/main.ts`, `preview.ts`, `browser.css`, `icons.ts` | The page and standalone preview engine: plain DOM and CSS with the `--vscode-*` theme variables, no framework. Built to `dist/browser.js` and `dist/browser.css` |
+| `src/browser/main.ts`, `preview.ts` (with `previewLoad.ts`, `previewSources.ts`), `browser.css`, `icons.ts` | The page and standalone preview engine: plain DOM and CSS with the `--vscode-*` theme variables, no framework. Built to `dist/browser.js` and `dist/browser.css` |
 
 **Items.** The host builds them from four sources and sends them all at once, 150 ms
 after the last change (a pack registers hundreds of sounds one by one): the engine's
@@ -992,10 +992,13 @@ var(--strdltn-blue) 45%, transparent)`, the same color as the `rgba()` it replac
 
 `pnpm lint` (oxlint, `.oxlintrc.json`) checks the rules of "Code standards" in `CLAUDE.md`: no `any` (except in the
 engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty
-block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-01 it gave no
-error and 12 such warnings, in the pages that keep their state in module variables (`src/browser/main.ts`,
-`src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`, `src/browser/preview.ts`) and in the render loop
-of `src/webview/fm1/worklet.ts`. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
+block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-04 it gives no
+error and 5 such warnings: the size of `src/browser/main.ts` (about 1500 lines of code, its state in module variables),
+the size of `src/webview/main.ts` and its two long functions (the engine page, moved apart on the branch
+`feature/engine-page`), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
+`transportPill.ts`, `beatHud.ts`, `bpmControl.ts`), the Browser's previews (`preview.ts`: `PreviewPlayer` owns the state,
+`previewLoad.ts` and `previewSources.ts`) and the Faders page (`stripDrop.ts`, `colorPopover.ts`, `cableDrag.ts`,
+`levels.ts` own theirs) were split into pieces that own their state. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
 value the code would produce anyway (`?? 0` for a typed array read inside its length), or read with `must()`
 (`src/shared/must.ts`), which throws with the name of what was missing where the code knows the item is there.
 
@@ -1078,6 +1081,18 @@ a prefix (`registerSamplesPrefix('github:', ...)`): a cached pack is answered fr
 workspace, any other is fetched as upstream would. An `https://` map has no such hook,
 so `taggedSamples` hands the cached map to upstream itself.
 
+**The addresses are upstream's.** Upstream's `samples()` (superdough 1.3.0) gives a map
+without `_base` the folder of the map WITHOUT its trailing slash as base (`getBaseURL`),
+and glues base and file name as they are. A map whose paths do not start with `/` then
+asks for `.../samplessos-vocals/...` and 404s on strudel.cc. The rules are copied in
+`src/shared/packs.ts` (`mapFolder`, `resolveBase`, `sampleUrl`, `packFileUrls`), and the
+cache downloads exactly the addresses upstream fetches, so a pack that fails upstream
+fails here too. Each file is stored at its path below the pack's folder (or below its
+`_base`'s folder when that is elsewhere), and the copy of the map is written relocated
+(`relocateMap`: those paths, no `_base`), played with the cache folder as base. The
+template's own `samples/strudel.json` writes its paths with a leading `/`, which works at
+any commit a song pins; a `_base` would name one branch.
+
 ### A map in the song with a remote base
 
 The host cannot read this from the text: the map is code. So the question is asked when
@@ -1114,11 +1129,10 @@ and the `.gitignore` of the project is not touched.
 
 - A pack with more files than `strdltn.remoteSamples.maxFiles` (default 600).
 - A map where a sound names its own `_base`. Its files do not sit below one folder.
-- A map that names a file by a full address, by an absolute path, or with `..` in the
-  path (`unsafeFile`). The map comes from the network, and such a path would put a file
-  outside the cache folder.
-- A base that is not an `https://` folder ending in `/`. Upstream joins base and path
-  as they are, and only then is the file below our folder.
+- A map with a file whose upstream address is not `https://`, or whose path below the
+  cache folder is unsafe (`unsafeFile`: a full address, a leading `/` after a base that
+  ends in `/`, or `..`). The map comes from the network, and such a path would put a
+  file outside the cache folder.
 - An address with a query, for example what `shabda:` resolves to. Its answer is made on
   request.
 - Anything while `strdltn.remoteSamples.cache` is off.
@@ -2150,17 +2164,19 @@ upstream drops leaves the menu.
 |---|---|---|
 | `lpf` | `lpf`, `hpf`, `bpf` with their Q and envelope (`lpq`, `lpenv`, `lpattack`...), `ftype`, `vowel`, and aliases (`cutoff`, `resonance`, `hcutoff`, `bandf`...); `filterOf` gives the curve's spec | The Filter device: the cards of kinds `lpf`, `hpf`, `bpf`, `ftype` as one device with the slope pills, the band knobs and the curve, where the first of them stands |
 | `distort` | `dist` (`distort`), `distvol`, `disttype`; `distortSettings` reads them, also from `distort("3:.5:diode")`; `distortCurve` is superdough 1.3.0's nine waveshapers written again (`src/shared/rack/distortion.ts`) | The Distort device, as Live's Saturator: the type as a menu in the head (S-Curve, Soft, Hard, Cubic, Diode, Asym, Fold, Sine Fold, Chebyshev; a pick writes `.disttype("...")` with `distortTypeEdits`, refused when the type is in the distort string), the transfer curve at the current drive left of the Drive and Volume knobs, following a knob in the hand |
-| `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope, its four envelope knobs always (`shown: 4`) | The envelope left of the knobs (`envelopeEditor.ts`): each stage in a quarter of the width, as wide as the square root of its time over its knob's range (`src/shared/envelope.ts`), so a short attack is still a corner to take. A corner dragged sends `rackKnob` (`move` for a slider, `end` for all on release): attack; decay and sustain; sustain; release (`envelopeChanges`, `src/shared/rack/envelopeCard.ts`). What is not written plays superdough's defaults (`adsrOf`, `getADSRValues`): a synth's for an oscillator or no `s`, a sample's otherwise. A stage on a pattern or a signal has no corner. The Filter device's `lpenv` has no curve yet: the device has no room in its one height without a change to `lpf.ts` |
+| `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope, its four envelope knobs always (`shown: 4`) | The envelope left of the knobs (`envelopeEditor.ts`): each stage in a quarter of the width, as wide as the square root of its time over its knob's range (`src/shared/envelope.ts`), so a short attack is still a corner to take. A corner dragged sends `rackKnob` (`move` for a slider, `end` for all on release): attack; decay and sustain; sustain; release (`envelopeChanges`, `src/shared/rack/envelopeCard.ts`). What is not written plays superdough's defaults (`adsrOf`, `getADSRValues`): a synth's for an oscillator or no `s`, a sample's otherwise. A stage on a pattern or a signal has no corner. A filter band whose code writes its envelope amount (`.lpenv(4)`, `hpenv`, `bpenv`) draws the same editor beside its knobs in the Filter device, with prefix `lp`/`hp`/`bp` and `FILTER_ADSR`'s defaults; without the amount superdough plays no filter envelope, so none is drawn |
+| `fmi`, `detune`, `penv` | FM (`fmi`, `fmh`, `fmwave`, `fmenv`, `fmattack`..`fmrelease`; `fm`), Unison (`detune`, `unison`, `spread`; `det`), Pitch Envelope (`penv`, `pattack`, `pdecay`, `psustain`, `prelease`, `pcurve`, `panchor`; `patt`...), all in the Source | FM: one cycle of the carrier bent by the modulator at the index and ratio, the plain sine dashed (`fmWave`, phase modulation as a picture of the shape). Unison: the voices as dots in a stereo field (`drawField`, `src/ui/field.ts`), across by `spread`, up and down by `detune` (`unisonVoices`: superdough's 5 voices, 0.18 and 0.6 by default). Pitch Envelope: the envelope's shape, upside down for a negative `penv`, its semitones in the hover (`pitchEnvelope`, `pitchAt`: superdough's defaults 0.2, 0.001, 1, 0.001, anchor at the sustain). `src/shared/rack/sourcePictures.ts` |
+| `pan`, `orbit` | - (placed controls) | Pan: a dot in the stereo field (`panOf`). Orbit: under its knob, the other parts on the same orbit (`RackView.orbitPeers`, `orbitPeers` of `src/shared/rack/songFacts.ts`), which share its delay, reverb and ducking. The jack with a cable to the other Rack is the 0.7.1 item "`orbit()` as a jack" |
 | `shape`, `distort`, `tremolo`, `compressor`, `phaser` | Their calls and aliases (`dist`, `distvol`, `disttype`; `phaserdepth`, `ph`...) | Shape: superdough's waveshaper as a transfer curve (`shapers.ts`). Compressor: the soft-knee transfer curve in dB, -60 to 0, threshold marked, from the knobs or the `"threshold:ratio:knee"` string, else superdough's defaults -3, 10, 10 (`dynamics.ts`); the browser's own knee and makeup gain are not drawn |
 | `crush` | - (a placed control) | A sine before (dashed) and after the bit crusher: stair steps of `2^(bits-1)` (`shapers.ts`) |
 | `begin` | `begin`, `end`, `speed`, `loop`, `loopBegin`, `loopEnd`, `clip`, `cut` (`loopb`, `loope`, `legato`): Sampler, in the Source. `sampleOfPart` (`src/shared/rack/sampler.ts`) gives the host the file the part plays: its `s` as one sound, its `bank`, its number (`bd:3` or `.n(3)`, wrapping as superdough does), from the sound list; else the reason (a synth, a pattern of sounds, a sound not in the list). `samplerMarks` reads the handles | The Sampler device, as Simpler: the waveform of that file (`RackView.sample`) left of the knobs, with begin and end handles and the loop's when it loops. A handle let go writes its number as a knob does (`rackKnob`); a slider moves on every step; a mark written as a pattern is locked. A part with no sample file shows the knobs and the reason |
-| `delay`, `room` | Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`) | The Delay's taps on a beat strip (the hit, then each echo `feedback` times the last; lines every beat with `delaysync`, every quarter second with `delaytime`, as the page has no tempo); the Reverb's tail (fade-in, 60 dB down at the size, gone at 1.5 times it, in dB so the fall is a line), dashed at full mix. `src/shared/rack/sendPictures.ts` |
+| `delay`, `room` | Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`) | The Delay's taps on a beat strip (the hit, then each echo `feedback` times the last; lines every beat of the song's tempo; `delaytime` in seconds is put on that grid, `delayCycles`); the Reverb's tail (fade-in, 60 dB down at the size, gone at 1.5 times it, in dB so the fall is a line), dashed at full mix. `src/shared/rack/sendPictures.ts` |
 | `arp`, `off` | - (a Source card and a pattern FX card) | `arp`: the order of the chord's notes as steps on rows joined by a staircase (`arpSteps`, wrapped by the chord size the Notes give). `off`: the part's first cycle of notes faint and their copy later by the time and moved by `.add(n)` (`readOff`, `offEchoes`; one note a beat when the notes are not known). `src/shared/rack/notePictures.ts`, drawn by `noteLane.ts` |
 | `swing`, `fast`, `struct` | - (pattern FX cards: `swing`, `swingBy`, `fast`, `slow`, `struct`, `mask`) | The groove (two steps a slice, the second later by half the amount of a slice, straight places faint); a block per copy of the pattern in one cycle; the mask's first cycle as a step row (`maskCells`). `src/shared/rack/timePictures.ts` |
-| `duck` | `duck`, `duckdepth`, `duckattack`, `duckonset` (not bypassable) | The gain of the ducked orbits over one cycle as a beat strip: down to `1 - sqrt(depth)` at each hit of the part's Sequence (4 beats without one), back over the attack (`duckCurve`), drawn at 0.5 cycles a second since the page has no clock of the song |
+| `duck` | `duck`, `duckdepth`, `duckattack`, `duckonset` (not bypassable) | The gain of the ducked orbits over one cycle as a beat strip: down to `1 - sqrt(depth)` at each hit of the part's Sequence (4 beats without one), back over the attack (`duckCurve`), one cycle as long as the song's |
 | `chord`, `scale` | - (Source calls) | One keyboard per bar with the chord's notes lit and the root marked (`chordBars`, `harmony.ts`, common symbols only); the scale's notes lit (`scaleKeys`, the piano roll's `readScale`). `chord` also claims the root card and draws `chord(...)` roots, any other root the generic way |
 | `degradeBy`, `every` | - (pattern FX) | The chance cards (`degradeBy`, `sometimesBy`, `often`...) as the chance of each step of the part to play or change; `every`, `firstOf`, `lastOf` as a strip of 8 cycles lit where they apply (`chance.ts`) |
-| `sine` | - | Any generic knob whose argument is a signal `readSignal` knows (`sine`, `saw`, `perlin`, `rand`... with `slow`, `fast`, `range`, `rangex`, `segment`; `src/shared/rack/signal.ts`): its range as a band on the arc, a dot at its value moving while the song plays (at 0.5 cycles a second: the page has no clock), its name under the knob (`~ sine/4`). Called from `generic.ts` |
+| `sine` | - | Any generic knob whose argument is a signal `readSignal` knows (`sine`, `saw`, `perlin`, `rand`... with `slow`, `fast`, `range`, `rangex`, `segment`; `src/shared/rack/signal.ts`): its range as a band on the arc, a dot at its value moving while the song plays (at the song's cycles a second; its phase is the page's own), its name under the knob (`~ sine/4`). Called from `generic.ts` |
 | `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
 | `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |
 | `s` | A drum part's `s` or `sound` (`readDrumPart` of `drums.ts`) | The Sequence card of a drum part (the grid with Euclid rings, clip tabs, Expand to the step sequencer); a melody's `s` card, and the firmware panel's place after one that names `fm1:` |
@@ -2184,6 +2200,8 @@ disposes the drawing, so nothing of an old card keeps listening. A card no page 
 **Sample waveform.** The Library's Details pane and the Sampler card draw a sample with one widget, `WaveformView` (`src/ui/waveform.ts`, its colors in `waveform.css`), its arithmetic in `src/shared/waveform.ts` (peaks, marks kept apart, zoom around the pointer, `trimSuffix`). Both pages fetch and decode the file themselves through `decodeSample` (`src/ui/sampleBuffer.ts`, one fetch per file and page); the Devices page decodes with an `OfflineAudioContext`, which needs no click. For that the Devices page has the workspace folders as resource roots and `connect-src https: data: blob:`, as the Library has. Checked with a probe on 2026-12-01: a local `sos-vocals:1` and the default `bd` (from GitHub) drawn, a drag of the begin handle wrote `.begin(0.254)`.
 
 **Pictures.** A card's picture is drawn with the shared drawings of `src/ui/`: `plotBox` (`plot.ts`: a canvas in a recessed well that draws again when its box changes size, colors from CSS: `color` is the track color, `--plot-grid`, `--plot-mark`, `--plot-text`), `drawTransfer` (input across, output up; Distort, Shape, Compressor), `drawEnvelope`, `drawWave` (crush), `drawBeatStrip` (Duck, chance, every) and `drawKeyboards` (Chord, Scale). `pictureCard` (`components/picture.ts`) puts the picture left of the card's knobs and draws it again from a knob in the hand. Measured with a muted probe on 2026-12-01: every picture card drawn, a drag up on the middle corner of the Amp Envelope wrote `.sustain(0.802)`.
+
+**The song's tempo.** `RackView.cps` is the cycles a second the pictures run at (`rackCps` of `src/shared/rack/songFacts.ts`): the song's `setcpm`/`setcps` when it is a plain number, else the engine's clock (`RackHost.clockTick` from `onClock`), else Strudel's 0.5. The signal dots, the Duck's cycle and the Delay's grid read it (`songCps` of `src/devices/components/types.ts`). A new value sends the view again, which draws the Rack again.
 
 **Adding a component.**
 
@@ -3098,7 +3116,7 @@ no side file.
 |---|---|---|
 | Curves in code | `src/shared/autoCode.ts` | `curveSegments` and `segmentPoints` (points to `arrange()` segments and back), `curveExpression`, `parseCurve`, `readAutoMarks`, `readAutoLanes`, `autoWriteEdits`, `reduceForCode`. Tests in `autoCode.test.ts` |
 | In-place marks | `src/shared/marks.ts` | What the LFO drawer, automation and macros share: `placeMarks` (the part and the call of a mark, none inside a string), `sliderSiteEdits` (where a slider is used), `markKeys`, `sourceRange`, `sortEdits`. Tests through `lfo.test.ts`, `autoCode.test.ts`, `macroCode.test.ts` |
-| Points | `src/shared/automation.ts` | `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, the edits of the lanes, and `parseAutomation` for the import of an old file. Tests in `automation.test.ts` |
+| Points | `src/shared/automation.ts` | `valueAt` (linear, a step where two points share a cycle), `thin` (at most `MAX_RATE` = 50 points a second), `simplify` (Ramer-Douglas-Peucker on the value, tolerance `SIMPLIFY` = 0.2% of the slider's range), `punchIn` and `mergeTake`, `sliderKeys`, and the edits of the lanes. Tests in `automation.test.ts` |
 | Host | `src/extension/automation.ts`, `Automation` | Arming, takes, override, the edits of the lanes, the import |
 | View | `src/arrangement/pane.ts`, `editing.ts`, `timeline.ts` `drawAutomation` | The lanes under the parts, their heads (name, LED, fold), the editing gestures |
 | Music Controls | `src/browser/controls.ts` | Record Automation (empty red circle beside Record, lit while armed) and Re-enable (circular arrow, lit amber when a lane is off) |
@@ -3167,9 +3185,9 @@ moved.
 
 ### The old file
 
-Builds of this branch before the curves kept lanes in `<song>.arrangement.json`. When a song is first read and such a
-file has lanes, one message offers Import (once per file, kept in `workspaceState` under `strdltn.automation.offered`):
-every lane whose slider the song has is written as code, one edit. The file is then no longer read and can be deleted.
+Builds of `feature/arrangement` before the curves kept lanes in `<song>.arrangement.json`. That file is not read: the
+import was removed before 0.7.0, as no release wrote it. The key `strdltn.automation.offered` may remain in an old
+`workspaceState` and is not used.
 
 ### Lanes in the Arrangement view
 
@@ -3366,16 +3384,16 @@ checks read the haps, not the sound); stages for visuals and MIDI.
 ## Guided tour
 
 The guided tour (built 2026-12-01) walks a new user through Strudel code and our views, one callout at a time. It is
-not the game above: a step has no Verify button, it waits until the song matches or the right thing was clicked, and
-goes on by itself. It reuses the game's code checks.
+not the game above: a code step is checked when the song plays (Play on the bubble or Ctrl+Enter), a view step when the
+right thing was clicked, and it goes on by itself. It reuses the game's checks and its engine probe.
 
 ### Parts
 
 | File | What |
 |---|---|
-| `src/shared/tour.ts` | Types, the progress (`readTour`, `passStep`, `stepBack`, `unlockedChapters`), `codeMet`, `matchesPattern` and `messageMet`, `fixCode` (what Skip writes), `lineOffset`, the messages `ToTourPage` and `FromTourPage` |
-| `src/shared/tourSteps.ts` | `TOUR_SONG`, `TOUR_FILE` and `TOUR_SECTIONS`: 7 sections, 23 steps. Tests in `tourSteps.test.ts` walk the song from the start: every code step fails before and passes after its fix, and the song evaluates in upstream Strudel after every step |
-| `src/ui/callout.ts`, `callout.css` | The bubble: importing the module puts it in a page. An arrow and a pulsing ring on the target, `Tour n/23 - <section>`, what to do, what to watch, Back, Skip and x (stop). It follows the target every 300 ms, as the Rack and the strips are redrawn often |
+| `src/shared/tour.ts` | Types, the progress (`readTour`, `passStep`, `stepBack`, `unlockedChapters`), `codeMet`, `judgeCode` (a code step against the engine's probe), `matchesPattern` and `messageMet`, `fixCode` (what Skip writes), `solveCode` (what Solution writes), `lineOffset`, the messages `ToTourPage` and `FromTourPage` |
+| `src/shared/tourSteps.ts` | `TOUR_SONG`, `TOUR_FILE` and `TOUR_SECTIONS`: 7 sections, 23 steps. Tests in `tourSteps.test.ts` walk the song from the start: every code step fails before and passes after its fix, Solution writes what the fix writes, `judgeCode` passes each step on the song as upstream Strudel evaluates it, and the song evaluates after every step |
+| `src/ui/callout.ts`, `callout.css` | The bubble: importing the module puts it in a page. An arrow and a pulsing ring on the target, `Tour n/23 - <section>`, what to do, what to watch, why the last check failed, Play and Stop (the song), Back, Solution (code steps), Skip and x (stop the tour). It follows the target every 300 ms, as the Rack and the strips are redrawn often |
 | `src/extension/tourPages.ts` | `tourPages`: every page the tour can draw in, and every message they send. `setPage` (surface.ts) attaches the Devices, Faders and Browser pages; the Strudel editor's page is attached on `ready` (sessionHost.ts) with its song |
 | `src/extension/tour.ts` | `GuidedTour`: the song file, the step shown, the callout to the right page, edits and messages that meet a step, the progress in globalState, the row in Reference > Tutorial |
 | `src/extension/tutorialSetup.ts` | Makes the game and the tour and wires them: the game asks the tour which chapters are open, the tour opens the views its steps need; the commands `strdltn.tutorial.open`, `strdltn.tutorial.verify` and `strdltn.tour.start` |
@@ -3388,11 +3406,20 @@ A step is `{ id, target, say, watch, until, open?, part?, fix? }`. The target is
 line it matches), and `where` in words. We used the hooks the pages already have for their tests (`[data-card="filter"]`,
 `.strip[data-chain="1"] .fader`, `[data-macro="0"]`, `.slots .slot`, `.session .slot.filled`, `.seq-cell`), so no view
 gained a `data-tour` attribute; the selector field takes one for an element without a hook. `until` is either code
-(regular expressions on the song, comments included, and the game's code-only checks `calls` and `mini`) or a message
-a page sends anyway, as a pattern (`{ type: 'rackKnob', phase: 'end' }`, `{ type: 'arrangement', message: { type:
-'launchClip' } }`). The song tab's mode is not a page message: the host's `onViewMode` hands it to the tour as `{ type:
-'viewMode', mode }` from the editor. The hap checks of the game are not used: they would evaluate the song on every
-edit.
+or a message a page sends anyway, as a pattern (`{ type: 'rackKnob', phase: 'end' }`, `{ type: 'arrangement', message:
+{ type: 'launchClip' } }`). The song tab's mode is not a page message: the host's `onViewMode` hands it to the tour as
+`{ type: 'viewMode', mode }` from the editor.
+
+A code step is not met by an edit. When the song's page says `evaluated` (Ctrl+Enter, or Play on the bubble) the host
+asks the engine for a probe of 2 cycles (the game's `tutorialQuery`) and `judgeCode` passes the step when: the regular
+expressions match the song with its comments blanked (only the color step reads comments, `comments: true`), the
+game's code checks (`calls`, `mini`) pass, the code evaluates, a part that is not muted has haps, and the step's
+`hears` checks pass (the game's hap checks: `sound` rim, hh or sd, `notes` of C minor, `varies`, `effect` lpf or room).
+Otherwise the bubble shows why (`note`). So `s("bd*2 sd", rim(3,8))` (rim after the string) fails: `rim(3,8)` is
+mini-notation and works only inside the quotes, which the step's text now shows whole. Coming forward to a code step
+whose text is met already asks the probe at once. `solution` on a code step is the whole expected line and the lines it
+replaces (`line`, a regular expression): Solution writes it over a line the learner changed more than asked, and falls
+back to the fix when the line is missing.
 
 | Section | Steps | Opens chapter |
 |---|---|---|
@@ -3411,11 +3438,25 @@ The host sends `tourCallout` to every page of the target's view (for the editor,
 within 1.5 s (the view is closed, the song shows the Session, the panels are hidden), the bubble docks at the top of the
 song's tab with `Where:` in words. A target in VS Code's own UI (the title bar's Arrangement, Session and Code buttons)
 is docked from the start: a page cannot point outside itself. A met step turns the bubble green ("Done.") for 1.2 s,
-then the next step. Coming forward to a code step that is met already passes it; Back does not, until the next edit.
-Skip of a code step writes its `fix` through the open document, so the steps after it find the code they expect. A
-step with `open` shows Devices or Faders through their `Place.reveal()` only when they are not on screen (it keeps the
-keyboard in the song), and the Browser with its Sounds category; `part` makes the Rack show that part
-(`RackHost.select`).
+then the next step. Back shows the step again without passing it. Skip of a code step writes its `fix` through the
+open document, so the steps after it find the code they expect. A step with `open` shows Devices or Faders through
+their `Place.reveal()` only when they are not on screen (it keeps the keyboard in the song), and the Browser with its
+Sounds category; `part` makes the Rack show that part (`RackHost.select`).
+
+The bubble never covers the code. In the Strudel editor the page gives `locateCallout` the right edge of the text of
+the code lines on screen (`codeRight` in `src/webview/tutorial.ts`, 0 while the Arrangement or Session shows), and the
+bubble sits right of it at the height of the target line, or, docked, at the top right. With no room there the page
+reports it as not placed, the host docks the bubble in the Browser (or the song's tab when the Browser has no page) and
+the editor keeps the ring on the line. Once a step's bubble moved, the target page's reports are not acted on again
+(`dockedStep`), so a ring-only page does not start the docking over. Play and Stop of the bubble play or stop the tour's
+song through its session (`TourActions.transport`); a click on the bubble is a click in a webview, and the song was
+started by a key in the page at the first step, so the audio may start.
+
+The "click here to enable sound" overlay of the engine page goes away by itself when the `AudioContext` reaches
+`running` (`audioUnlocked` on `statechange`), and the request it held runs then. The cause we expect, read in the code
+and not reproduced: a resume that takes longer than `withAudio` waits (1.5 s, on the first open of a page) shows the
+overlay, and the context runs a moment later. There is one `AudioContext` per page (superdough's `getAudioContext`);
+the tour's page has no second one.
 
 ### Song and progress
 
@@ -3713,6 +3754,12 @@ to Highest. Setting `strdltn.engine.highPriority`, default on, Windows only. It 
 - macOS does not let a process touch another's threads without root or a debugger entitlement (`task_for_pid`), and
   VS Code's hardened runtime blocks it. Linux could do it through rtkit (D-Bus), not tried; Chromium's source says its
   sandboxed renderers do not get real-time there either, so a browser tab on Linux may have no lead to make up.
+- `strdltn: Diagnostics` ends with an "engine threads" block (`AudioThread.report`, formatted by `engineThreadLines` of
+  `src/shared/engineThreads.ts`, tested): for each renderer process with an AudioWorklet thread, its threads (at most 40,
+  the audio and main thread first) with their priority now (`WindowsThreads.priorityOf`, read only) and "raised by
+  strdltn" for those `AudioThread` raised; a warning line for a thread whose name holds `AudioWorklet` but is neither
+  `Semi-Realtime AudioWorklet thread` nor `Realtime AudioWorklet thread` (a Chromium rename). Off Windows, in a remote
+  window, or without the helper, one line says why there is no list.
 
 The integration test copies the helper from the repo's `node_modules` (`api.audioHelperInstallForTest()`) as it does
 MIDI support, so every test plays with the threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,
@@ -3997,7 +4044,13 @@ step may name a card or chain of that new model), and `steady(read)` waits until
 holds still. A gesture takes an `until` test of what it reads; the runner then reads the
 same webview again (by its DevTools target id, so a menu that closed is still read) until
 the test passes. `settled(...)` is such a test that also wants two reads alike, for a fold
-or a menu that animates. A fixed wait is left only where nothing can be read: a
+or a menu that animates. A gesture given `target` (the page of an earlier answer) acts in that webview only: a click
+on `.menu .menu-item` once went to the Browser, where `batchB` left the Songs menu of its picture open, and that is why
+STEPS3 and then M5-8 failed only in the full run (found on 2026-12-04; `batchB` now closes it with Escape). LAT1 failed
+there because Diagnostics has a section per open song and the test read the first one, the demo's; it reads its own
+song's now. `maximizePanel` (`gesture.ts`) maximizes the panel whatever an earlier step left: VS Code keeps a closed
+panel maximized (`workbench.panel.opensMaximized` preserve), so a plain toggle can restore it instead. The runner's
+debugging port is `STRDLTN_TEST_PORT` (default 9339): two test windows on one machine need two ports. A fixed wait is left only where nothing can be read: a
 measurement over time (the meters over 3 s, every example played 3 s for its errors, the
 tab hidden 6 s), a check that nothing happens (a cancelled drop, a click on a code cell),
 the 500 ms a clean evaluation is given to show an error (`evaluation()`: only an error is

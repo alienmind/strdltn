@@ -548,6 +548,26 @@ Is it worth the maintainer's time: yes for the first three. They are small, meas
 strudel.cc itself make the case. Send them one at a time, each with its before and after from the vanilla
 demo. The rest are larger design talks; open an issue first.
 
+### The list read again on 2026-12-04
+
+After the measurements of 2026-12-03 and 2026-12-04 the order changes.
+
+- The stutter was the priority of the audio thread in an iframe ("Audio thread in a webview"). No change to
+  Strudel cures that; the engine page and the audio helper do.
+- What is left on 2 cores is the scheduler: with the engine in a page, the sound had 0 underruns and the scheduler
+  dropped 302-355 slots in 64 bars, because `Cyclist` ticks on a main thread that waits for a core. So the scheduler
+  row is now the first one: the tick and the lookahead as options of `repl`, and the worker clock. Until then we wrap
+  it from outside (stage 2 of the engine page).
+- The drawing rows no longer decide whether a song stutters. They still lower the CPU of strudel.cc and of our editor
+  with "Visuals in editor" on.
+- The sample cache row is the only way down for memory: 430 MB on strudel.cc, about 400 MB in our engine page.
+- The tooling row (seek, a slider value API, an output tap for meters) is worth more than before: the engine page
+  needs each of them a second time, and we carry a wrapper for each.
+- A scheduler that runs on the audio thread would end dropped slots for good. That is the engine replacement of
+  0.9.0 (`doc/NEW_FEATURES.md` section 17), not a patch.
+- We do not patch `node_modules` and do not fork Strudel ("Tooling" in `CLAUDE.md`). Upstream takes no code, issue
+  or pull request written by an LLM, so each of these is the maintainer's to write; we bring the numbers.
+
 A native engine (Rust or C in WebAssembly) is noted in `doc/TODO.md` under "Later". The first step is a spike
 of upstream's `supradough` (already in `node_modules`, unused), which renders in the worklet.
 

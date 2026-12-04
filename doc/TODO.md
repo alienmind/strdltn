@@ -8,7 +8,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 
 - **Released:** 0.6.1 (tag `v0.6.1`). `main` has everything up to it.
 - **In work:** 0.7.0 on the branch `feature/arrangement`, pull request #18. Decided by the maintainer on 2026-12-01:
-  everything planned for 0.7.1 goes into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
+  everything planned for 0.7.1 went into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
   frozen; it closes when the list below is built and the maintainer's test pass is done.
 - **In work, performance:** every change of `doc/PERFORMANCE.md` planned for 0.7.0, built in waves on this branch and
   measured after each (decided by the maintainer on 2026-12-02). Built and measured: waves 0-5 (the stutter probe; C1, C2,
@@ -24,8 +24,9 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.
-- **After that:** 0.7.1 on a new branch: bug fixing, then the features moved into it on 2026-12-03. Then 0.7.5, the
-  clip and Arrangement model the corpus calls for.
+- **After that:** 0.7.5, the clip and Arrangement model the corpus calls for and the features once planned for
+  0.7.1. There is no 0.7.1 plan: it comes back as a bug fixing release when bug reports arrive (decided on
+  2026-12-04).
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
@@ -71,109 +72,97 @@ their own length, rate, direction and swing; Expand all and Collapse all per Rac
 not running; L (Live) and A (Arm) per part, drum pads mapped by MIDI note in `// @pads`; CC badges in map mode; the
 MIDI in latency in Diagnostics; publishing on Open VSX (waits for the token, "Now").
 
-Still to build for 0.7.0 (the rest moved to 0.7.1 by the maintainer on 2026-12-03):
+Still to build for 0.7.0. On 2026-12-04 the maintainer dropped 0.7.1: its bugs and its code health come here, its
+features go to 0.7.5, and a 0.7.1 comes back when bug reports arrive.
 
-1. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
+Bugs:
+
+1. **The bugs of the review of 2026-12-01** not fixed yet (the report "strdltn 0.7.0 - review of
+   feature/arrangement"): the checks of page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24. For M20 and
+   M21 (converting a plain part to clips, and a gesture on a selector shorter than the song, can change what plays)
+   the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the same, then edit.
+2. **What the maintainer's test of 0.7.0 finds** (`doc/PENDING-TESTING.md`).
+3. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
    2026-12-01: each `mixerShow` of the integration test waits its full 6 s). Either a strip is missing on the page or
-   the host counts one too many; not looked at yet. A1 (12-video sampled with clips) also failed once in three runs.
-2. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
+   the host counts one too many; not looked at yet.
+4. **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15): find why. Drawing the notes as the
+   Arrangement's clips do, one shared routine in `src/ui/`, is the fix if the cause is that it has no picture.
+5. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
+   (12-video sampled with clips) failed once in three runs.
+6. **Template sample pack, push:** the fix (paths that start with `/` in `samples/strudel.json`) is the commit on the
+   template branch `fix/sample-pack-base`, not pushed. Until it is on the template's `main`, `demo.strudel`'s
+   `sos-vocals` and `blip` fail here as they do on strudel.cc, because our loader now resolves as upstream does. Then
+   the submodule pointer here moves to that commit.
+
+Code health:
+
+7. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
+   `src/browser/main.ts` is about 1500 lines of code with its state in module variables: it needs turning into a
+   class (or a few that own the results, the tree, the menus and the search) before it can be split under 600; its
+   functions are under 60 lines now. `src/webview/main.ts`: the engine page has moved its meters, firmware and
+   scope out (now about 1460 lines); its size and its two long functions (`init` and the one at the top) can be
+   split now. The FM-1 worklet's `process` stays one function, for the render loop.
+
+Docs and video:
+
+8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
    write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
-3. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
+9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
    features of 0.7.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
    added by the performance waves) and fix or add what changed; its screenshots come from the integration test's
    `docShots` step.
-4. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out of
-   date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
-   history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
-   parts first. The house rules for writing apply. Do it after the performance waves, so the new parts go in once.
-
-## 0.7.1 - planned
-
-Bug fixing first: what the maintainer's test of 0.7.0 finds, and the bugs of the review of
-2026-12-01 that were not fixed in 0.7.0 (the report "strdltn 0.7.0 - review of feature/arrangement"): the checks of
-page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24, the duplicates D2 to D9 and the size warnings.
-For M20 and M21 (converting a plain part to clips, and a gesture on a selector shorter than the song, can change
-what plays) the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the
-same, then edit.
-
-- **Template sample pack, push:** the fix (paths that start with `/` in `samples/strudel.json`) is the commit on the
-  template branch `fix/sample-pack-base`, not pushed. Until it is on the template's `main`, `demo.strudel`'s
-  `sos-vocals` and `blip` fail here as they do on strudel.cc, because our loader now resolves as upstream does.
-
-Moved from 0.7.0 by the maintainer on 2026-12-03:
-
-- **Code health, the rest:** 5 warnings of `pnpm lint` left. `src/browser/main.ts` is about 1500 lines of code with its
-  state in module variables: it needs turning into a class (or a few that own the results, the tree, the menus and
-  the search) before it can be split under 600; its functions are under 60 lines now. `src/webview/main.ts`: its size
-  and its two long functions (`init` and the one at the top) wait for the branch `feature/engine-page`, which moves its
-  engine out. The FM-1 worklet's `process` stays one function, for the render loop.
-- **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): built on the branch
-  `exp/corpus-model`, now all on this branch (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
-  adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a
-  baseline run of the model the branch started with. Waits for the maintainer's choice of what to merge.
-- **`defaultOutput` becomes `onSchedule` upstream:** Strudel main renamed the repl option (commit `4a0d9de664`, not on
-  npm yet) and makes `defaultOutput` throw. Our hook in `init()` of `src/webview/main.ts` (about line 320, the Mixer's
-  pump meter and `chainMeters`) breaks on the next `@strudel/*` update: rename it in the same change as that update.
-  Read in the upstream commit list only, not in the code.
-
-Unbuilt features left from the 0.7.0 design, if time allows (they are not bugs; none is needed for 0.7.0):
-
-- Arrangement (`doc/NEW_FEATURES.md` section 9): a selection of several clips or a time range, a section's edge in
-  the ruler, editing songs with `part(LIST)`, a launch quantization chooser.
-- Automation (section 9): code snapshots of mute and solo, count-in, draw mode. Spike A1 first.
-- Clip editors (section 10): recording into the piano roll, Drum Rack pads with a MIDI note map, per-step drum
-  velocity, a note held across a bar line, the ring inside the Euclid card, a take as a new variation; Visual
-  Breakbeat Slicer, groove. See "Line actions" below.
-- MIDI clips (section 10): CCs in the `.mid` file, monitoring a keyboard while recording, a metronome in the
-  count-in, loop recording.
-- LFO drawer from the editor's inline slider, the Devices knobs and a Rack knob.
-- Scale: a scale picked by key from the notes, the octave of a part that follows `SCALE`.
-- Parts as blocks: the Faders view's fold arrow folding the code.
-- Map mode on firmware knobs.
-- Firmware runtime (section 5): transport sync on SLOOP, `.vp()` in a render.
-- **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1
-  by the maintainer): drawn from upstream's query and parse tree, edits only where the text edit is exact, the leaf
-  by context. Spike MN1 first.
-- **`orbit()` as a jack in the Rack** (`doc/NEW_FEATURES.md` section 15, set for 0.7.1 by the maintainer on 2026-12-02):
-  a plug hole with an animated cable to the Rack of the orbit it sends to; a drag writes `.orbit()`. The Faders' jack
-  and cable taken out into `src/ui/` first, one copy for both views.
-- **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15, set for 0.7.1 by the maintainer on
-  2026-12-02): find why, then draw the notes as the Arrangement's clips do, one shared routine in `src/ui/`.
-
-Moved into 0.7.1 from "Later" by the maintainer on 2026-12-03:
-
-- **Rack: folded chain and Sound card** (`doc/NEW_FEATURES.md` section 15, asked on 2026-12-02, set for 0.7.1 by
-  the maintainer on 2026-12-03): a folded Rack whose calls are spaced, colored blocks with their knobs inside; the
-  `s` card as "Sound" with a select, layers and "Arrange" (on the mini-notation picture of 0.7.1).
-- **MIDI, remaining** ("MIDI" below): Codespaces note in the Library, MIDI learn on M and S, MIDI mappings in the UI.
-- **Keybindings in the Strudel editor** that follow VS Code's ("Keybindings" below).
-- **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one undo
-  history.
+10. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out
+    of date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
+    history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
+    parts first. The house rules for writing apply. Do it after the performance work, so the new parts go in once.
 
 ## 0.7.5 - planned
 
-The clip and Arrangement model the corpus run of 0.7.1 calls for, set by the maintainer on 2026-12-03 as its own
-release so it is tested apart from the shared engine (now 0.9.0).
+The clip and Arrangement model the corpus calls for, set by the maintainer on 2026-12-03 as its own release so it is
+tested apart from the shared engine (now 0.9.0), and on 2026-12-04 the features that were planned for 0.7.1. Grouped
+by what they share, so each group is designed once.
 
-- **The model from the corpus** (the maintainer's decisions in `doc/CORPUS.md`; a first build from the branch
-  `exp/corpus-model`, now on this branch, "Parts and clips in other authors' forms" in `doc/ARCHITECTURE.md`; still open:
-  a Rack per stack member, a clip editor on a member or an array clip, `@` and `/` inside `< >` in `parseMini`,
-  sections from named constants; the first cut writes an `arrange` over a `const` of the part, or a mask with the
-  setting `strdltn.arrangementStyle`): keep the author's form and edit
-  only, and surgically, when the user acts in one of our tools; stack members are parts; the effects after a
-  stack's closing `)` are bus effects, shown as a parent box in the Faders view; no read-only mode: a song without
-  `arrange` shows every part for its whole length, an endless Arrangement fading out to the right, and the first
-  cut or insert adds an `arrange`. Then what the run's results add. The demo song may be rewritten in the
-  majority technique if the results show one.
-- **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, asked on 2026-12-02; moved
-  here from 0.7.1 on 2026-12-03 because it writes clips): a `.mid` makes one `$name:` line per instrument (notes as
-  mini-notation, `.s("sine")`, drums as General MIDI names; method from
-  `eventsToMini` of the sibling project `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into
-  `samples/` and played as a clip. Into the code, the Arrangement, the Session and the clip editors. Spike D1 first:
-  does a file dragged from the Explorer or the OS reach a webview.
+1. **The model from the corpus.** The corpus run (`doc/CORPUS.md`; `pnpm test:corpus`, `scripts/test-corpus.mjs`,
+   step `corpus` of `src/test/m0.ts`; the adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the
+   template as control group) and a first build of the model are on this branch ("Parts and clips in other authors'
+   forms" in `doc/ARCHITECTURE.md`). The maintainer's choices left are listed at the end of `doc/CORPUS.md`. The
+   model: keep the author's form and edit only, and surgically, when the user acts in one of our tools; stack
+   members are parts; the effects after a stack's closing `)` are bus effects, shown as a parent box in the Faders
+   view; no read-only mode: a song without `arrange` shows every part for its whole length, an endless Arrangement
+   fading out to the right, and the first cut or insert adds an `arrange` (or a mask, setting
+   `strdltn.arrangementStyle`). Still open: a Rack per stack member, a clip editor on a member or an array clip, `@`
+   and `/` inside `< >` in `parseMini`, sections from named constants. The demo song may be rewritten in the
+   majority technique if the results show one. On top of the model, the Arrangement features of section 9: a
+   selection of several clips or a time range, a section's edge in the ruler, editing songs with `part(LIST)`, a
+   launch quantization chooser.
+2. **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, spike MN1 first): drawn from
+   upstream's query and parse tree, edits only where the text edit is exact, the leaf by context. It is the base of
+   the Rack's Sound card (the `s` card as "Sound" with a select, layers and "Arrange") and of the folded Rack (calls
+   as spaced, colored blocks with their knobs inside).
+3. **Routing as cables:** `orbit()` as a jack in the Rack (a plug hole with an animated cable to the Rack of the orbit
+   it sends to; a drag writes `.orbit()`), with the Faders' jack and cable taken out into `src/ui/` first, one copy
+   for both views; the bus effects of item 1 use the same pieces.
+4. **Clip editors and MIDI clips** (`doc/NEW_FEATURES.md` section 10, "Line actions" below): recording into the piano
+   roll, per-step drum velocity, a note held across a bar line, the ring inside the Euclid card, a take as a new
+   variation, the Visual Breakbeat Slicer, groove; CCs in the `.mid` file, monitoring a keyboard while recording, a
+   metronome in the count-in, loop recording.
+5. **MIDI and audio files dropped into a song** (`doc/NEW_FEATURES.md` section 16, spike D1 first: does a file
+   dragged from the Explorer or the OS reach a webview): a `.mid` makes one `$name:` line per instrument (notes as
+   mini-notation, `.s("sine")`, drums as General MIDI names; method from `eventsToMini` of the sibling project
+   `m4l-gugelhupf`, written again under `src/shared/`); a `.wav` is copied into `samples/` and played as a clip.
+6. **Automation** (section 9): code snapshots of mute and solo, count-in, draw mode. Spike A1 first.
+7. **Smaller pieces**, each on its own: the LFO drawer from the editor's inline slider, the Devices knobs and a Rack
+   knob; a scale picked by key from the notes, and the octave of a part that follows `SCALE`; the Faders view's fold
+   arrow folding the code; map mode on firmware knobs; MIDI learn on M and S, the MIDI mappings in the UI, and a note in the Library's empty MIDI category in a Codespace ("MIDI" below);
+   keybindings in the Strudel editor that follow VS Code's ("Keybindings" below); firmware runtime transport sync on
+   SLOOP and `.vp()` in a render (section 5).
+8. **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one
+   undo history.
+
+Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.7.0 as `// @pads`.
 
 ## 0.8.0 - planned
 
@@ -271,6 +260,11 @@ Set by the maintainer on 2026-12-03, in this order:
   until that changes: spike M1 checks 1.148 and the web build.
 
 ## Later - not scheduled
+
+- **`defaultOutput` becomes `onSchedule` upstream**, with the next `@strudel/*` update: Strudel main renamed the repl
+  option (commit `4a0d9de664`, not on npm yet) and makes `defaultOutput` throw. Our hook in `init()` of
+  `src/webview/main.ts` (the Mixer's pump meter and `chainMeters`) breaks then: rename it in the same change as that
+  update. Read in the upstream commit list only, not in the code.
 
 - **ASIO and a native audio output** (asked by the maintainer on 2026-12-04; read, nothing tried). Chromium has no
   ASIO: Web Audio plays through the system mixer (WASAPI shared on Windows), so ASIO can only come with the sound
@@ -377,7 +371,7 @@ the spike. None is started.
 
 | # | For | Question | How | Write the answer in |
 |---|---|---|---|---|
-| MN1 | Mini-notation picture (0.7.1) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
+| MN1 | Mini-notation picture (0.7.5) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
 | J1 | 0.8.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
 | J2 | 0.8.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
 | J4 | 0.8.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |

@@ -174,3 +174,106 @@ webview drawing Hydra a second time.
 3. Route what the views read (levels, spectrum, clip launches, seek, slider values) over the engine server's event
    stream, so Faders, Rack, Session and Arrangement work against the engine page.
 4. Firmware devices in the engine page, so `demo.strudel` plays as written.
+
+## Spike E6: VS Code's integrated browser
+
+Question: is a page in VS Code's integrated browser (the built-in browser editor, not the Simple Browser webview) a
+top-level frame, so that its AudioWorklet thread gets real-time priority? Answer: yes. Measured on 2026-12-04 with VS
+Code 1.149.0 (commit `fd90a6d`, Electron 43.8.13, Chrome 150) from `.vscode-test/`, a new profile per run, our engine
+page from `engine/server.mjs`: the thread is `Realtime AudioWorklet thread`, priority TimeCritical (15), in every run
+and also after moving the browser editor to an auxiliary window. The page is its own DevTools target of type `page`
+(an Electron `WebContentsView`, read in `out/mainImpl.js`), `window.top === window`, no ancestor origins.
+
+### How an extension opens it
+
+- `vscode.commands.executeCommand('workbench.action.browser.open', url)` works (tried from a throwaway extension). The
+  argument is a URL string or `{ url, openToSide, reuseUrlFilter }`. `openToSide` opens it in a side group and locks
+  that group. `reuseUrlFilter` should focus an open page with a matching URL; in two tries it opened a second page
+  instead (reason not found).
+- It is an editor, never a panel view. `workbench.action.moveEditorToNewWindow` moves it to an auxiliary window and
+  `workbench.action.restoreEditorsToMainWindow` back; the page is not reloaded and the song plays on.
+- The extension sees it in `vscode.window.tabGroups` as a tab labelled with the page title and `input` undefined (an
+  unknown input type), and `tabGroups.close(tab)` closes it (the page and its process end). There is no event or API
+  that names it as a browser; the label is the only handle.
+- `vscode.env.openExternal('http://127.0.0.1:...')` opened the default browser, not the integrated one, with
+  `workbench.browser.openLocalhostLinks` at its default (false in 1.149.0; the docs say true) and also after setting
+  it to true through the API (tried once each; why not was not found). `simpleBrowser.show` is offered only in VS
+  Code for the Web; the integrated browser registers as the external opener `workbench.integratedBrowser`
+  (`simpleBrowser.open` is an alternate id), for `workbench.externalUriOpeners`.
+- The feature came in as a preview in 1.109 (from release-note summaries, not checked in a 1.109 build).
+
+### Sound, MIDI, hidden
+
+- Autoplay: the AudioContext was `running` right after the page loaded, with no click and
+  `navigator.userActivation.hasBeenActive` false. `/play` sounded straight away.
+- WebMIDI: denied at once, no prompt: `requestMIDIAccess()` rejects with "Permission to use Web MIDI API was not
+  granted." in 2 ms, and `permissions.query({ name: 'midi' })` is `denied`. The browser's permission table
+  (`out/mainImpl.js`) knows location, camera, microphone, sensors, clipboard, notifications and usb/serial/hid; a
+  permission outside it is refused without asking. No setting or extension API adds MIDI (read only). The page asks for
+  MIDI at boot and has no query option to skip that; in the integrated browser the refusal costs nothing.
+- Hidden: with the browser tab behind another editor tab, with the editor area hidden, and with the whole window
+  minimized, `document.visibilityState` is `hidden`, `requestAnimationFrame` stops, and the audio and the scheduler go
+  on: 16 bars each, 0 underruns, 0 dropped slots (all cores). 64 bars on `C0` with the tab behind another: 0 and 0.
+- Overlays pause the page. When a notification toast, a menu, a hover, the quick input or a workbench (non-native)
+  dialog overlaps the browser's area, the workbench hides the page (`setVisible(false)`) and shows a screenshot of it,
+  renewed each second, with "Paused due to Notification" for a toast (`webContentsViewHost`, read in the workbench
+  source). Measured with a song playing: a plain `showInformationMessage` toast made the page `hidden` with 0 frames
+  a second; the audio stayed `running`, the cycle went on, 0 underruns and 0 dropped slots over the 64 bars; the page
+  came back by itself when the toast timed out (between 5.5 and 9.5 s). A toast with buttons (the Git "repository
+  found in the parent folders" one) stays until dismissed, so the picture stays frozen (seen by the maintainer, not
+  measured). The quick open list here did not reach down to the page and did not pause it; a modal message from the
+  extension is a native dialog on Windows and did not pause it. So the sound is safe; only the picture stops.
+  `workbench.browser.dimOnOverlay` (default true) only turns off the dimming for overlays other than notifications;
+  nothing we found keeps the page visible under an overlay.
+- Not available in VS Code for the Web: the workbench turns it on only when not on the web (`integratedBrowserAvailable
+  ?? !isWeb`), and the VSCodium 1.143 web server we have has none of its commands (verified by search). So not in
+  Codespaces in a browser (expected); in Codespaces opened from desktop VS Code the browser runs on the desktop side
+  (expected, not tried).
+
+### Numbers
+
+64 bars of `.strdltn/demo-vanilla.strudel`, measured with `POST /measure?bars=64`, VS Code started under
+`start /affinity <mask>` with the engine server (the engine renderer's affinity read back each run). The browser
+editor filled the editor area of a default-size window (the page about 780x760). Git and toasts were off in these
+runs (`git.enabled` false, a workspace outside any repository). Clock times 05:53 to 06:12.
+
+| Run | Mask | Visuals | Underruns | Dropped | Skipped | Note |
+|---|---|---|---|---|---|---|
+| c0-1 | `C0` | on | 0 | 0 | 0 | |
+| c0-2 | `C0` | on | 0 | 0 | 0 | |
+| c0-3 | `C0` | on | 1 (bar 53) | 0 | 0 | Stage lowered its frame rate once |
+| c0-novis | `C0` | off | 0 | 0 | 0 | |
+| f0-1 | `F0` | on | 0 | 0 | 0 | |
+| c0-hidden | `C0` | on | 0 | 0 | 0 | Browser tab behind another editor tab |
+| ff-sample | all | on | 0 | 0 | 0 | CPU and memory below |
+| Electron reference | `C0` | on | 0 | 0 | 0 | `gauge.mjs --host=electron`, same session, 06:09 |
+
+An earlier set of the same runs (05:33 to 05:50) had the Git toast over the page, so the page was hidden for at least
+part of them; they are void. They gave 0 underruns everywhere but one `F0` run (2).
+
+CPU (percent of one core) and private memory in the `ff-sample` run, one 15 s window starting about 40 s into the song, every process of
+that VS Code profile:
+
+| Process | CPU % | Private MB |
+|---|---|---|
+| Engine page renderer (of it: `Realtime AudioWorklet thread` 31.1, main thread 13.5) | 53.6 | 420 |
+| GPU | 6.9 | 252 |
+| Workbench renderer | 0.6 | 238 |
+| Main | 1.1 | 91 |
+| Node utility processes (extension host and the others) | 0.0 | 265 |
+| Audio service and other utility | 0.7 | 24 |
+| Total VS Code | 62.9 | 1290 |
+
+The engine server (Node) used about 76 MB besides. This VS Code had no strdltn extension, no song webview and an
+empty workspace, so it is not comparable with the whole-app tables above.
+
+### Not tested, guesses
+
+- Not tried on macOS or Linux; that the thread is real-time there too is expected (same Chromium rule), not measured.
+- Not by ear: the numbers are the probe's.
+- Whether the integrated browser exists for an extension user who never turned on anything: it was on by default in
+  this build with a new profile; an experiment may change that elsewhere.
+- Under real load (the strdltn webviews playing silently beside it) not measured.
+- The `openExternal` tries of this spike opened two tabs of the engine page (ports 8801 and 8802) in the maintainer's default
+  browser; one of them showed Chrome's MIDI prompt, which the maintainer allowed by hand. That grant sits in the
+  maintainer's Chrome profile for that origin. No measured run used those tabs.

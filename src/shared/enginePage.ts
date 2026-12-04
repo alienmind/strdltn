@@ -114,3 +114,13 @@ export function relativeBelow(root: string, file: string): string[] | undefined 
 	const segments = path.slice(parent.length).split('/');
 	return segments.every((segment) => segment && segment !== '..' && segment !== '.') ? segments : undefined;
 }
+
+/**
+ * The page's address query: `STRDLTN_ENGINE_QUERY` for a measurement (`lead=0.2`, `visuals=0`; letters, digits, `=`,
+ * `&`, `.` only), then the output buffer of `strdltn.engine.latency`. The page reads the first `latency`, so a
+ * measurement's own wins.
+ */
+export function pageQuery(measurement: string | undefined, latency: string): string {
+	const own = measurement && /^[a-z0-9=&.]+$/i.test(measurement) ? `${measurement}&` : '';
+	return `?${own}latency=${encodeURIComponent(latency)}`;
+}

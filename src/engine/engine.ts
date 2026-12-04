@@ -8,6 +8,7 @@ import type { EngineClock } from '../shared/engineEvents';
 import type { EngineAudio, EngineSounds, PlayResult } from '../shared/engineControl';
 import type { FromPage, ToPage } from '../shared/engineRelay';
 import { AudioProbe, type ProbeScheduler } from '../webview/audioProbe';
+import type { AudioOutput } from '../webview/audioOutput';
 import { playNote, prebakeEngine } from '../webview/engineScope';
 import { withMidiIn } from '../webview/midi';
 import { SongSounds } from '../webview/songSounds';
@@ -58,6 +59,7 @@ export class Engine {
 		stage: StageOptions,
 		private readonly hooks: EngineHooks,
 		timing: PageClockOptions,
+		private readonly output: AudioOutput,
 	) {
 		this.time = new PageClock(() => strudelWebaudio.getAudioContext(), timing);
 		this.stage = new Stage(REPL_ID, stage, hooks.warn, () => strudelWebaudio.getAudioContext());
@@ -96,7 +98,7 @@ export class Engine {
 			},
 		});
 		// The tempo only counts without a scheduler, which there always is once a song was evaluated.
-		this.probe = new AudioProbe({ scheduler: () => this.repl.scheduler, context: () => strudelWebaudio.getAudioContext(), cps: 0.5 });
+		this.probe = new AudioProbe({ scheduler: () => this.repl.scheduler, context: () => strudelWebaudio.getAudioContext(), cps: 0.5, latencyHint: () => output.label() });
 	}
 
 	private async prebake(): Promise<void> {
@@ -167,6 +169,6 @@ export class Engine {
 
 	audio(): EngineAudio {
 		const context: AudioContext = strudelWebaudio.getAudioContext();
-		return { state: context.state, sampleRate: context.sampleRate, baseLatency: context.baseLatency ?? null, outputLatency: context.outputLatency ?? null };
+		return { state: context.state, sampleRate: context.sampleRate, baseLatency: context.baseLatency ?? null, outputLatency: context.outputLatency ?? null, latencyHint: this.output.label() };
 	}
 }

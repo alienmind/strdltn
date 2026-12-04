@@ -42,6 +42,8 @@ export interface PageFacts {
 	sampleRate?: number;
 	baseLatency?: number;
 	outputLatency?: number;
+	/** The `latencyHint` the page made its AudioContext with (`strdltn.engine.latency`); undefined when not ours. */
+	latencyHint?: string;
 	audioWorklet: boolean;
 	/** The page has had a click or a key since it loaded: the browser lets audio start only after one. */
 	activated?: boolean;
@@ -56,7 +58,7 @@ export function pageLines(facts: PageFacts): string[] {
 	const ms = (seconds: number | undefined) => (seconds === undefined ? '?' : `${Math.round(seconds * 1000)} ms`);
 	return [
 		`user agent ${facts.userAgent}`,
-		`audio ${facts.audio}, ${facts.sampleRate ?? '?'} Hz, base latency ${ms(facts.baseLatency)}, output latency ${ms(facts.outputLatency)}, AudioWorklet ${facts.audioWorklet ? 'yes' : 'no'}`,
+		`audio ${facts.audio}, ${facts.sampleRate ?? '?'} Hz, latency hint ${facts.latencyHint ?? 'interactive (superdough\'s)'}, base latency ${ms(facts.baseLatency)}, output latency ${ms(facts.outputLatency)}, AudioWorklet ${facts.audioWorklet ? 'yes' : 'no'}`,
 		`clicked ${facts.activated === undefined ? 'unknown' : facts.activated ? 'yes' : 'no'}, ${facts.visibility}, ${facts.sounds} sounds loaded`,
 	].map((line) => PAGE_PREFIX + line);
 }

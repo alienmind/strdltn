@@ -2,6 +2,7 @@
 // result back. The measuring itself is src/webview/audioProbe.ts.
 import type { FromWebview, ToWebview } from '../shared/protocol';
 import { AudioProbe, type ProbeScheduler } from './audioProbe';
+import { output } from './editorSettings';
 
 export class AudioProbePage {
 	private readonly probe: AudioProbe;
@@ -12,7 +13,7 @@ export class AudioProbePage {
 		private readonly post: (message: FromWebview) => void,
 	) {
 		// The tempo only counts without a scheduler, which the page always has once a song was evaluated.
-		this.probe = new AudioProbe({ scheduler, context, cps: 0.5 });
+		this.probe = new AudioProbe({ scheduler, context, cps: 0.5, latencyHint: () => output.label() });
 	}
 
 	/** Takes the probe's messages. False when the message is something else. */

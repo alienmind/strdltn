@@ -162,7 +162,9 @@ by what they share, so each group is designed once.
    launch quantization chooser is now item 10.
 2. **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, spike MN1 first): drawn from
    upstream's query and parse tree, edits only where the text edit is exact, the leaf by context. It is the base of
-   the Rack's Sound card (the `s` card as "Sound" with a select, layers and "Arrange") and of the folded Rack (calls
+   the Rack's Sound card (the `s` card as "Sound" with a select, layers and "Arrange"; a basic waveform such as
+   `s("sawtooth")` drawn as a one-operator synth with its shape and name, any other named synth or sample as its name
+   only) and of the folded Rack (calls
    as spaced, colored blocks with their knobs inside).
 3. **Routing as cables:** `orbit()` as a jack in the Rack (a plug hole with an animated cable to the Rack of the orbit
    it sends to; a drag writes `.orbit()`), with the Faders' jack and cable taken out into `src/ui/` first, one copy

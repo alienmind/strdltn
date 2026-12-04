@@ -29,7 +29,8 @@ import type { ControlsState, FromControls } from '../shared/controls';
 import type { GalleryTab } from '../shared/gallery';
 import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
-import { copyText, firmwareRow, insertRow, insertSong, playRow, type RowHost } from './browserRows';
+import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost } from './browserRows';
+import { ViewTogglesHost } from './viewToggles';
 import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
@@ -122,6 +123,7 @@ export class BrowserView {
 	private lastDrag?: { id: string; index?: number; trim?: string; at: number };
 	/** Matches the end of a Browser drag with the pointer coming into a target: see src/shared/dropRelay.ts. */
 	private readonly relay = new DropRelay();
+	private readonly toggles = new ViewTogglesHost((message) => this.post(message, 'library'));
 	/** What the actions of a row (browserRows.ts) read of this host. */
 	private get rowHost(): RowHost {
 		return {
@@ -434,17 +436,12 @@ export class BrowserView {
 				return this.actions.manageRepos();
 			case 'insertSong':
 				return insertSong(rows, message.id);
-			case 'copy': {
-				const item = this.item(message.id);
-				const text = item && copyText(item, message.index);
-				if (text) await vscode.env.clipboard.writeText(text);
-				return;
-			}
-			case 'open': {
-				const item = this.item(message.id);
-				if (item) await this.open(item);
-				return;
-			}
+			case 'copy':
+				return copyRow(rows, message.id, message.index);
+			case 'open':
+				return openRow(rows, message.id);
+			case 'setToggle':
+				return this.toggles.set(message.setting, message.on);
 			default:
 				return this.handleUser(message, page);
 		}
@@ -460,6 +457,7 @@ export class BrowserView {
 		const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
 		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
 		if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
+		if (page === 'library') this.toggles.send();
 	}
 
 	/** The user's colors, tags, searches and filter, and Music Controls. */

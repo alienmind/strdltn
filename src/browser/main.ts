@@ -11,7 +11,9 @@ import { DROP_MIME, dropLine } from '../shared/drop.ts';
 import { BrowserHistory, type BrowserHistoryState, type BrowserSnapshot, describeSnapshot } from '../shared/history.ts';
 import { chipGroups, filterItems, groupItems } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
+import { button } from './button.ts';
 import { createControls } from './controls.ts';
+import { createViewToggles } from './viewToggles.ts';
 import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
 import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
@@ -119,16 +121,6 @@ let isSplit = false;
 
 const keep = () =>
 	vscode.setState({ sections, headings, chipsOpen: [...chipsOpen], panes, tree: [...tree], history: history.toState(), splitRatio } satisfies Saved);
-const button = (name: string, title: string, onClick: (event: MouseEvent) => void, className = 'icon-button') => {
-	const b = el('button', className);
-	b.innerHTML = icon(name);
-	b.title = title;
-	b.addEventListener('click', (event) => {
-		event.stopPropagation();
-		onClick(event);
-	});
-	return b;
-};
 const rowKey = (row: Row) => (row.type === 'heading' ? `h:${row.key}` : row.type === 'item' ? row.item.id : `${row.item.id}#${row.index}`);
 const colorVar = (color: number) => `var(--c${color})`;
 const filtered = () => !!(filter.query.trim() || filter.chips.length || filter.color || filter.place || filter.builtin !== undefined);
@@ -252,6 +244,7 @@ let renaming: string | undefined;
 let renameBox: HTMLInputElement | undefined;
 // The hot-swap button: locks the Browser to the sound under the cursor of the song (Ctrl+Alt+H in the editor).
 const swapButton = searchbar.insertBefore(button('swap', 'Hot-swap the sound under the cursor (Ctrl+Alt+H): Up and Down swap it in the playing song, Enter keeps, Esc reverts', () => post({ type: 'hotSwap' })), navButtons);
+const showToggles = createViewToggles(controlsPane.body, post);
 // The colors and the Built-in button, right under the search: they filter like it does.
 const colorbar = controlsPane.body.appendChild(el('div', 'colorbar'));
 // The tags picked in the Filter popup, as pills under the colors: only these stay on screen
@@ -1642,6 +1635,8 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 		case 'preview':
 			preview = message.on;
 			return update();
+		case 'toggles':
+			return showToggles(message.values);
 		case 'focusSearch':
 			return focusSearch();
 		case 'controls':

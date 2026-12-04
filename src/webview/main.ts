@@ -1,6 +1,7 @@
 // The webview: upstream StrudelMirror (editor, engine and visuals in one page) bound to
 // a VS Code text document. We host upstream and add nothing to it, so that a new visual
 // or widget in a later @strudel release arrives with a version bump.
+import './page.css';
 import { Annotation, Prec, StateEffect, Transaction, type EditorSelection } from '@codemirror/state';
 import { gotoLine, openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { EditorView } from '@codemirror/view';

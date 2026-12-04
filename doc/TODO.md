@@ -101,8 +101,7 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
 - **Code health, the rest:** the 12 size warnings of `pnpm lint` left are the pages that keep their state in module
   variables (`src/browser/main.ts`, `src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`,
   `src/browser/preview.ts`): each needs turning into a class or factory before it can be split. The FM-1 worklet's
-  `process` stays one function, for the render loop. The color literals of the canvas draws in `.ts` files
-  (`src/mixer/meters.ts`, `src/extension/editorPage.ts`'s inline styles) are not tokens yet.
+  `process` stays one function, for the render loop.
 - **Integration test, the checks that fail only in the full run** (run of 2026-12-03, 346 of 348): STEPS3 (the
   ping-pong menu item) fails after the other steps and passes alone. LAT1 failed the same way: fixed by playing
   notes until Diagnostics counts them, passes alone, still failed in the full run of 2026-12-03 (353 of 356). Find

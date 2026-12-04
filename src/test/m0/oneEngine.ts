@@ -18,7 +18,11 @@ export async function runOneEngine(t: Ctx): Promise<void> {
 		return engines;
 	};
 	const seen: Record<string, string[]> = {};
-	const record = (name: string) => (seen[name] = playing());
+	const pages: Record<string, unknown> = {};
+	const record = (name: string) => {
+		seen[name] = playing();
+		pages[name] = { visuals: api.visualsPage(), sessions: api.sessions().map((s) => `${s.mode}:${s.started}`) };
+	};
 
 	// The song in VS Code's text editor, played: the stage plays it.
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
@@ -30,10 +34,10 @@ export async function runOneEngine(t: Ctx): Promise<void> {
 	await until(() => !!session('stage', demo)?.started, 40000);
 	record('textModePlay');
 
-	// The tab to the Strudel editor: the song moves there, the stage stops.
+	// The tab to the Strudel editor: the stage stops.
 	await vscode.commands.executeCommand('strdltn.toggleMode');
 	await until(() => has('editor', demo, 'local samples'), 30000);
-	await until(() => !playing().includes('unowned visuals page') && !playing().includes('stage'), 3000);
+	await until(() => playing().length === 0, 3000);
 	record('afterSwitchToStrudel');
 
 	// Ctrl+Enter in the Strudel editor: one engine plays.
@@ -48,22 +52,30 @@ export async function runOneEngine(t: Ctx): Promise<void> {
 
 	// The stage again, then every tab of the song closed: its engine stops.
 	await vscode.commands.executeCommand('strdltn.toggleMode');
-	await until(() => tabs(demo).join() === 'text', 5000);
+	await until(() => tabs(demo).join() === 'text' && vscode.window.activeTextEditor?.document.uri.toString() === demo.toString(), 5000);
 	await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 	await vscode.commands.executeCommand('strdltn.play');
 	await until(() => !!session('stage', demo)?.started, 40000);
 	record('textModePlayAgain');
+	// The buttons of the Strudel editor's margin, as a CodeLens per part in VS Code's text editor.
+	const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', demo)) ?? [];
+	const titles = [...new Set(lenses.map((lens) => lens.command?.title))];
+	steps.textModeLenses = titles;
+	expect('OE5', 'Text mode has Mute, Solo, Piano roll and Step sequencer as CodeLens', ['Mute', 'Solo', 'Piano roll', 'Step sequencer'].every((title) => titles.includes(title)), true);
+	steps.oneEngineSecondStage = { tabs: tabs(demo), stage: !!session('stage', demo), active: vscode.window.activeTextEditor?.document.uri.toString() === demo.toString() };
 	for (const group of vscode.window.tabGroups.all) {
 		for (const tab of group.tabs) if ((tab.input as { uri?: vscode.Uri })?.uri?.toString() === demo.toString()) await vscode.window.tabGroups.close(tab, true);
 	}
 	await until(() => playing().length === 0, 5000);
 	record('afterClosingTheSong');
 	steps.oneEngine = seen;
+	steps.oneEnginePages = pages;
 
 	expect('CE1', 'Text mode: the stage plays the song', seen.textModePlay, ['stage']);
-	expect('CE1', 'after the switch to the Strudel editor, only the Strudel editor may play the song', seen.afterSwitchToStrudel?.filter((engine) => engine !== 'editor'), []);
+	expect('CE1', 'after the switch to the Strudel editor, nothing plays the song', seen.afterSwitchToStrudel, []);
 	expect('CE1', 'Strudel mode play: one engine plays the song', seen.strudelModePlay, ['editor']);
 	expect('CE1', 'Stop: no engine plays the song', seen.afterStop, []);
+	expect('CE1', 'Text mode again: the stage plays the song', seen.textModePlayAgain, ['stage']);
 	expect('CE1', 'closing the last tab of the song stops its stage', seen.afterClosingTheSong, []);
 
 	// The next steps expect the song open in the Strudel editor.

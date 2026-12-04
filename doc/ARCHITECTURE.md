@@ -3617,6 +3617,12 @@ to Highest. Setting `strdltn.engine.highPriority`, default on, Windows only. It 
 - macOS does not let a process touch another's threads without root or a debugger entitlement (`task_for_pid`), and
   VS Code's hardened runtime blocks it. Linux could do it through rtkit (D-Bus), not tried; Chromium's source says its
   sandboxed renderers do not get real-time there either, so a browser tab on Linux may have no lead to make up.
+- `strdltn: Diagnostics` ends with an "engine threads" block (`AudioThread.report`, formatted by `engineThreadLines` of
+  `src/shared/engineThreads.ts`, tested): for each renderer process with an AudioWorklet thread, its threads (at most 40,
+  the audio and main thread first) with their priority now (`WindowsThreads.priorityOf`, read only) and "raised by
+  strdltn" for those `AudioThread` raised; a warning line for a thread whose name holds `AudioWorklet` but is neither
+  `Semi-Realtime AudioWorklet thread` nor `Realtime AudioWorklet thread` (a Chromium rename). Off Windows, in a remote
+  window, or without the helper, one line says why there is no list.
 
 The integration test copies the helper from the repo's `node_modules` (`api.audioHelperInstallForTest()`) as it does
 MIDI support, so every test plays with the threads raised. The audio step of the test takes `STRDLTN_AUDIO_SONG`,

@@ -7,6 +7,7 @@
 // next play. Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import * as vscode from 'vscode';
 import { liftPlan } from '../shared/audioThread';
+import { engineThreadLines, priorityName } from '../shared/engineThreads';
 import type { AudioHelper } from './audioHelper';
 import type { Session } from './session';
 import { WindowsThreads } from './windowsThreads';
@@ -19,8 +20,6 @@ const FIRST_LOOK_MS = 1000;
 const RETRY_MS = 2000;
 const TRIES = 6;
 
-const PRIORITY_NAMES: Record<number, string> = { [-2]: 'Lowest', [-1]: 'BelowNormal', 0: 'Normal', 1: 'AboveNormal', 2: 'Highest', 15: 'TimeCritical' };
-const priorityName = (value: number) => PRIORITY_NAMES[value] ?? String(value);
 
 export class AudioThread implements vscode.Disposable {
 	/** The sessions whose threads were raised, or were looked for as often as it is worth. */
@@ -58,6 +57,21 @@ export class AudioThread implements vscode.Disposable {
 	/** For the integration test: the threads raised, with their process. A thread of a page that closed may still be listed. */
 	state(): { pid: number; tid: number; kind: 'audio' | 'main' }[] {
 		return [...this.raised].map(([tid, thread]) => ({ tid, ...thread }));
+	}
+
+	/** The "engine threads" block of Diagnostics, or one line saying why there is none. */
+	report(): string[] {
+		if (process.platform !== 'win32') return ['engine threads: not listed, the audio helper is for Windows only'];
+		if (vscode.env.remoteName) return [`engine threads: not listed in a remote window (${vscode.env.remoteName}): the pages run on another machine`];
+		if (!this.helper.available || !this.helper.binary()) return ['engine threads: not listed, the audio helper is not installed (strdltn: Download the audio helper...)'];
+		const threads = this.load();
+		if (!threads) return ['engine threads: not listed, the audio helper did not load (see the lines "audio thread:" above)'];
+		try {
+			const listed = threads.childThreads(process.ppid).map((t) => ({ ...t, priority: threads.priorityOf(t.tid) }));
+			return engineThreadLines(listed, new Set(this.raised.keys()));
+		} catch (error) {
+			return [`engine threads: not listed, ${String(error)}`];
+		}
 	}
 
 	dispose(): void {

@@ -59,12 +59,12 @@ function powershell(script, args = []) {
 }
 
 /**
- * The ids of every browser process whose command line names the profile folder. Only chrome.exe and msedge.exe: the
- * gauge, its shell and this PowerShell name the folder too when it was given with `--profile`.
+ * The ids of every browser process whose command line names the profile folder. Only chrome.exe, msedge.exe and
+ * electron.exe: the gauge, its shell and this PowerShell name the folder too when it was given with `--profile`.
  */
 export async function profileProcesses(profile) {
 	const filter = profile.replace(/'/g, "''");
-	const out = await powershell(`@(Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'chrome.exe' -or $_.Name -eq 'msedge.exe') -and $_.CommandLine -and $_.CommandLine.Contains('${filter}') } | ForEach-Object { $_.ProcessId }) -join ','`);
+	const out = await powershell(`@(Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'chrome.exe' -or $_.Name -eq 'msedge.exe' -or $_.Name -eq 'electron.exe') -and $_.CommandLine -and $_.CommandLine.Contains('${filter}') } | ForEach-Object { $_.ProcessId }) -join ','`);
 	return out.trim().split(',').filter(Boolean).map(Number);
 }
 

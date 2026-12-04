@@ -1032,6 +1032,7 @@
 		"test:smoke": "node scripts/test-vscode.mjs --smoke",
 		"test:corpus": "node scripts/test-corpus.mjs",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
+		"standalone": "node standalone/app/launch.mjs",
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",
 		"showcase": "pnpm --dir video run showcase && pnpm --dir video run render:showcase",

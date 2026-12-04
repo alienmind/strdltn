@@ -206,6 +206,20 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | IN3 | Delete `firmware\native\v0.5.1` in the same folder, Run Native on SHRUB.fwsc in Plugins > FM-1 Synths | The same kind of modal for fm1-live 0.5.1 (Joakim Eriksson, MIT); Download starts SHRUB in fm1-live |
 | IN4 | In a Codespace: open `examples/09-midi-out.strudel`, run "strdltn: Download MIDI support...", open a Rack's MIDI menu | No offer when the song opens; the command and the menu say hardware MIDI needs desktop VS Code |
 
+## Standalone app
+
+Target: **the standalone app**, `pnpm install` then `pnpm standalone` in the repo (first run downloads Electron and the
+VSCodium server into `.strdltn/tmp/standalone/`). Two windows open: the workbench `strdltn` and the stage
+`strdltn stage`. What is expected not to work there is listed in `standalone/README.md`.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SA1 | Open `examples/02-acid-techno.strudel`, press Play in Music Controls (no click anywhere before) | Sound at once, from the stage window's engine; the code highlight and the bar counter move in the editor; the Faders meters stay at -Inf |
+| SA2 | While it plays, change `setcpm(132/4)` to `setcpm(140/4)`, Ctrl+Enter; then type a typo, Ctrl+Enter | The tempo changes without a gap; on the typo the error shows in the editor and the song goes on unchanged |
+| SA3 | Press Stop; open `examples/01-chords-and-bass.strudel`, press Play | Stop is silent at once; the new song starts from its first bar, the old one is not heard |
+| SA4 | Cover the stage window with the workbench, play `examples/03-melodic-techno.strudel` for a few minutes and listen | No crackles, no slowing down |
+| SA5 | Close the workbench window | Both windows close; Task Manager shows no `electron.exe` and no `node.exe` of the app left |
+
 ## Covered by tests
 
 These ids of the earlier list are asserted by `pnpm test:vscode` or by unit tests; the parts of them that need a

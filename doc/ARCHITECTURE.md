@@ -56,7 +56,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/songEdits.ts` | `SongEdits`: insert at the cursor, drop at a place (also the drop provider of VS Code's text editor), mute and solo, the cursor put at an offset |
 | `src/extension/statusBar.ts` | `SongStatus`: the status bar item and the context key `strdltn.showPanels` |
 | `src/extension/soundMemory.ts` | `SoundMemory`: the sound list kept between starts |
-| `src/extension/editorPage.ts` | `editorPageHtml`: the HTML of the Strudel editor's and the stage's page, its Content Security Policy and the styles of the parts the page draws itself (dock, audio unlock overlay, error toast) |
+| `src/extension/editorPage.ts`, `src/webview/page.css` | `editorPageHtml`: the HTML of the Strudel editor's and the stage's page and its Content Security Policy; `page.css` (first in `dist/webview.css`, its colors tokens of `src/shared/tokens.css`) styles the parts the page draws itself (dock, line actions, audio unlock overlay, error toast) |
 | `src/extension/browserRows.ts` | What a row of the Browser does when it is played, inserted, copied or asked for a firmware action. `BrowserView.handle` dispatches to it |
 | `src/mixer/meters.ts`, `src/shared/meter.ts` | The Mixer's level meters (`Meters`: wells, peak numbers, the canvas) and the state of one meter (fall, peak hold, clip), pure with `meter.test.ts` |
 | `src/shared/wav.ts` | The take of the recorder into a WAV: blocks joined, peak, scaling, the 16-bit stereo file. `wav.test.ts` holds the cases |

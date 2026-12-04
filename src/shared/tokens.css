@@ -87,6 +87,26 @@
 	--strdltn-on-accent: var(--strdltn-white);
 	--strdltn-on-mute: #111111;
 	--strdltn-on-bright: #000000;
+	/* The Strudel editor's page (src/webview/page.css): its glass panels over Hydra, the audio unlock overlay, the error
+	   toast, and its fallbacks outside VS Code's theme. */
+	--strdltn-editor-page: #222222;
+	--strdltn-muted-text: #8b949e;
+	--strdltn-glass: rgba(14, 16, 20, 0.64);
+	--strdltn-glass-line: rgba(255, 255, 255, 0.1);
+	--strdltn-glass-line-strong: rgba(255, 255, 255, 0.25);
+	--strdltn-glass-line-hover: rgba(255, 255, 255, 0.45);
+	--strdltn-shade-half: rgba(0, 0, 0, 0.5);
+	--strdltn-unlock-shade: rgba(10, 12, 16, 0.58);
+	--strdltn-unlock-card: rgba(24, 27, 34, 0.78);
+	--strdltn-unlock-line: rgba(255, 255, 255, 0.14);
+	--strdltn-on-play: #0b130d;
+	--strdltn-play-glow: rgba(63, 185, 80, 0.35);
+	--strdltn-red-learn: #f85149;
+	--strdltn-error-line: rgba(241, 76, 76, 0.55);
+	--strdltn-error-glass: rgba(38, 16, 18, 0.92);
+	--strdltn-error-text: #ffd6d6;
+	--strdltn-error-soft: rgba(241, 76, 76, 0.25);
+	--strdltn-error-hover: rgba(241, 76, 76, 0.45);
 	/* The filter curve's high-pass and band-pass nodes: the palette's cyan and amber (src/shared/colors.ts). */
 	--strdltn-hpf: var(--strdltn-cyan);
 	--strdltn-bpf: var(--strdltn-amber);

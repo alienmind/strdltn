@@ -31,6 +31,8 @@ export interface SamplePrefetchDeps {
 export class SamplePrefetch {
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private lastBar = -1;
+	/** Samples whose load failed: not tried again (a missing file fails every time). */
+	private readonly failedUrls = new Set<string>();
 	/** `strdltn.experimental.samplePrefetch`. Off: only render-ahead's own loads run. */
 	enabled = false;
 	/** For the report: samples fetched here, how many failed, and superdough's lines of notes lost to loading. */
@@ -64,13 +66,14 @@ export class SamplePrefetch {
 			const bank = sound?.data?.type === 'sample' ? sound.data.samples : undefined;
 			if (!bank) continue;
 			const { url } = strudelWebaudio.getSampleInfo(want.value, bank) as { url?: string };
-			if (!url || strudelWebaudio.getLoadedBuffer(url.replace('#', '%23'))) continue;
+			if (!url || this.failedUrls.has(url) || strudelWebaudio.getLoadedBuffer(url.replace('#', '%23'))) continue;
 			if (idle) await idleMoment();
 			this.stats.fetched++;
 			try {
 				await strudelWebaudio.getSampleBuffer(want.value, bank);
 			} catch (error) {
 				// The note fails the same way when it plays, and superdough logs it then; the report keeps the first few.
+				this.failedUrls.add(url);
 				if (this.stats.failed++ < 3) this.stats.errors.push(`${url}: ${String((error as Error)?.message ?? error)}`);
 			}
 		}
@@ -85,10 +88,13 @@ export class SamplePrefetch {
 		if (!scheduler?.started || !scheduler.pattern || !this.enabled) return;
 		const bar = Math.floor(scheduler.now());
 		if (bar === this.lastBar) return;
+		// After the first look only the bar that came into the window is new: a query of 4 bars of a dense song costs
+		// main-thread time every bar (measured: more long tasks with the 4-bar query each bar).
+		const from = this.lastBar >= 0 && bar === this.lastBar + 1 ? bar + AHEAD_BARS - 1 : bar;
 		this.lastBar = bar;
 		const pattern = scheduler.pattern;
 		void idleMoment().then(() => {
-			const haps = pattern.queryArc(bar, bar + AHEAD_BARS, { _cps: scheduler.cps }).filter((hap) => hap.hasOnset());
+			const haps = pattern.queryArc(from, bar + AHEAD_BARS, { _cps: scheduler.cps }).filter((hap) => hap.hasOnset());
 			return this.load(
 				haps.map((hap) => hap.value),
 				true,

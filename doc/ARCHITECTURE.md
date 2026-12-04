@@ -1361,7 +1361,7 @@ section 11; what does not reach the page yet is listed there.
 
 | Part | What |
 |---|---|
-| `src/engine/` | The page: `main.ts` (`EnginePage`: commands, state, a status line), `engine.ts` (upstream's `repl` with superdough), `control.ts` (its end of the channel), `stage.ts` and `stageGovernor.ts` (Hydra and the painters, capped at 30 fps, 15 on underruns), `stageCode.ts` (Code on stage, below), `audioStart.ts` (the click overlay for a browser that wants one), `pageScope.ts` (MIDI from the webview's module), `pageAudio.ts` (the firmwares, the meters and the spectrum, below), `clockReport.ts` (the page's clock up to the host), `pageClock.ts` (the scheduler's clock and timers), `songControls.ts` (the moves of a playing song, below). Built to `dist/engine.js` and `dist/engine.css`; the firmwares' worklets `dist/vibe-worklet.js` and `dist/fm1-worklet.js` are served beside it |
+| `src/engine/` | The page: `main.ts` (`EnginePage`: commands, state, a status line), `engine.ts` (upstream's `repl` with superdough), `control.ts` (its end of the channel), `stage.ts` (Hydra and the painters, capped at 30 fps, lower on underruns through `src/webview/soundGovernor.ts`, see "Drawing"), `stageCode.ts` (Code on stage, below), `audioStart.ts` (the click overlay for a browser that wants one), `pageScope.ts` (MIDI from the webview's module), `pageAudio.ts` (the firmwares, the meters and the spectrum, below), `clockReport.ts` (the page's clock up to the host), `pageClock.ts` (the scheduler's clock and timers), `songControls.ts` (the moves of a playing song, below). Built to `dist/engine.js` and `dist/engine.css`; the firmwares' worklets `dist/vibe-worklet.js` and `dist/fm1-worklet.js` are served beside it |
 | `src/extension/engineServer.ts`, `engineChannel.ts`, `engineFiles.ts` | The server: Node `http` on `127.0.0.1`, no dependency and no `vscode` import, so Node runs it as TypeScript for the gauge (`standalone/engine/gauge.mjs`) and its unit test |
 | `src/extension/enginePage.ts` | `EnginePage`, the host class of one window: the server's lifetime, the tab, the song's sounds for the page, the fallback |
 | `src/extension/remoteEngine.ts` | `RemoteEngine`: what the page plays, from the webviews' reports (`remoteStep` in `src/shared/remoteEngine.ts`), and the page's clock to the song it plays |
@@ -3741,6 +3741,21 @@ asks the pattern about 8 times a second instead of 60 (the Drawer's frame is wri
 where `all(...)` painters draw and which Hydra's `feedStrudel` reads) is made at pixel ratio 1 before upstream makes
 it at the display's; the inline widgets keep theirs at full resolution.
 
+The sound comes before the pictures. `SoundGovernor` (`src/webview/soundGovernor.ts`) looks at the output's underruns
+(`AudioContext.playbackStats`) once a second while a song plays, in the song's webview (`VisualBudget`,
+`src/webview/visualBudget.ts`, while the song sounds there) and in the engine page (`Stage`). On a look with
+underruns everything that follows the sound steps down one rate of `BUDGET_RATES` (60, 30, 15, 5 frames a second;
+`src/shared/stageBudget.ts`, tested): the painters, the inline widgets (`._scope()` and the others draw through the
+same loop), the highlight and Hydra; and the meters of the Faders and the spectra of the Rack are read and sent as many
+times less often as the pictures slowed down (`budgetSlowdown`; `Pace` in `src/shared/pace.ts` skips frames, so the
+song clock and the limiter, which ride on the levels' timer, keep their pace). The Faders draw only when a frame comes,
+so they slow down with it. After 20 s without an underrun it steps back up, one rate at a time, never above
+`strdltn.visuals.frameRate` (the engine page: `?fps=`, 30). The first step down and the return to full rate each write
+one line to Output > strdltn. The budget stays when the song stops. Why: on a slow PC whose audio thread is not raised
+(no helper, a Linux without `chrt` rights) the drawing takes the cores the audio needs, and the maintainer found by hand
+that only the native editor with the panel on Output played clean (2026-12-04, `doc/PERFORMANCE.md` "Faders and the
+visuals that follow the sound").
+
 `Visuals` (`src/webview/visuals.ts`) decides with `visualsGate` (`src/shared/visualsGate.ts`): nothing draws while
 the Arrangement or the Session covers the code (`Viewport.onMode`), and Hydra rests while the song is stopped.
 Hydra's render loop cannot be reached from outside (hydra-synth keeps its own `requestAnimationFrame` and no loop
@@ -3766,7 +3781,9 @@ in `src/shared/meter.ts`: the levels to a quarter dB and the clip mark); a peak 
 changes; sizes come from a `ResizeObserver`; colors from tokens (`--strdltn-meter-*`) read once and again on a theme
 change. The cables (`src/mixer/cables.ts`) keep the jack positions measured after a change of layout (a strip that
 resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
-a CSS class for 140 ms, not a frame loop. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
+a CSS class for 140 ms, not a frame loop. An activity LED is written only when its look changes (lit or not, its
+brightness to a tenth), with no CSS transition: a transition on a value that changes 20 times a second animates on
+every display frame. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
 ### Audio thread of the engine

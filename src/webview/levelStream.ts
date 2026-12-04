@@ -19,6 +19,8 @@ export interface LevelStreamDeps {
 	post(scopes: ScopeFrame[]): void;
 	/** On every frame while the song plays, read or not: the master limiter and the clock follow the song. */
 	tick(): void;
+	/** Milliseconds between frames; 50 when not given. */
+	frameMs?: number;
 }
 
 export class LevelStream {
@@ -55,7 +57,7 @@ export class LevelStream {
 			this.clear();
 			return;
 		}
-		this.timer ??= setInterval(() => this.frame(), FRAME_MS);
+		this.timer ??= setInterval(() => this.frame(), this.deps.frameMs ?? FRAME_MS);
 	}
 
 	private frame(): void {

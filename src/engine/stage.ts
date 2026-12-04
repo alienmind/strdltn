@@ -39,6 +39,8 @@ export interface StageOptions {
 	fps: number;
 	adapt: boolean;
 	code?: CodeMarks;
+	/** `?meters=`: ms between the Faders' frames, 0 for none (src/engine/pageAudio.ts). */
+	meterMs?: number;
 }
 
 type Painter = (context: CanvasRenderingContext2D, time: number, haps: unknown[], drawTime: [number, number]) => void;

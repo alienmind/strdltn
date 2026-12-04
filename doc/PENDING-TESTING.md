@@ -387,6 +387,16 @@ the code; these are by ear and by eye. Expected not to work yet: Record and Rend
 | EP21 | On the stage: Ctrl and the wheel, `+` and `-`, then `c`; untick and tick "Code on stage" in the library view | The code grows and shrinks and keeps its size after a reload of the page; `c` hides it and the chip goes off (and `strdltn.stage.showCode` in Settings); the chip shows it again |
 | EP22 | Move the `strdltn engine` tab to a new window (right click, Move into New Window) on a second screen | The code and the visuals play on there; the code follows the song in front of the main window |
 
+### Sample prefetch
+
+Target: **desktop VS Code, F5**, user setting `strdltn.experimental.samplePrefetch` on. A tryout: the numbers are in
+`doc/PERFORMANCE.md` ("Render-ahead and sample prefetch"). The first bars after Play can still miss a sample: the
+first look comes with the first bar.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SP1 | Open a song whose sounds were not played in this tab yet (a fresh tab), play it on the slow PC and listen to the bars where new sounds come in | The first hit of each new sound is there. Output > strdltn has fewer or no `still loading` and `took too long` lines than with the setting off |
+
 ### Standalone app
 
 Target: **the standalone app**, `pnpm install` then `pnpm standalone` in the repo (first run downloads Electron and the

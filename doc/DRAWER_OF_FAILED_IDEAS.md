@@ -372,6 +372,38 @@ firmware relay and the shared effects behave differently there. Render now plays
 with the speakers off and records it ("Render and record" in `doc/ARCHITECTURE.md`): as long as the song, and what it
 sounds like.
 
+## Render-ahead playback
+
+Tried on 2026-12-04 (branch `exp/render-ahead`, setting `strdltn.experimental.renderAhead` `1bar` or `2bars`), the
+maintainer's idea: a song without live input is a function of time, so render the next bar or two into buffers with an
+OfflineAudioContext and play the buffers, so the machine needs enough CPU on average over the stretch, not at every
+render quantum. Built as one offline context per run, suspended at each segment's end and resumed when the next
+segment's notes are in (so the graph, rooms and delays run on across segment lines and a splice is only one block of
+samples after another), a capture worklet posting 4096-frame blocks to the page, each played by an
+`AudioBufferSourceNode` on a whole frame of the page's clock, and a handover at a cycle between the Cyclist and the
+renderer (notes before it from one, after it from the other, both ring out). Two traps found on the way, worth knowing
+for any offline use of superdough: its node pools (filters, compressors, supersaw and wavetable worklets) hand a node of
+one context to a note of another ("cannot connect to an AudioNode belonging to a different audio context": the missing
+notes of the chunked render above), worked around by making `WeakRef.deref` read a node of another context as
+collected; and a suspend rounded up to the render quantum puts the context's clock past the next segment's first note,
+which superdough then drops as "in the past" (every downbeat, 26 notes in 8 bars).
+
+It does not help on the PC it was meant for. Measured on the dev PC pinned to `C0` (2 E-cores), helper off, Faders
+shown, 64 bars of `demo-vanilla.strudel` (numbers in `doc/PERFORMANCE.md`, "Render-ahead and sample prefetch"): the
+real-time thread stopped underrunning (1-17 underruns against 599-923), but the renderer needed 2.1-2.3 s to render a
+1.8 s bar (4.6-5.2 s for 3.6 s at 2 bars), so it fell behind from the start and 53-74% of the blocks arrived after
+their time and were played with their start cut off: a far worse sound than the underruns. The total CPU stayed the
+same (141-160 against 130-144 of 200); the work only moved from the audio thread to the offline one, and the cores are
+full either way. With the governor told when the renderer falls behind (so the visuals step down as they do for
+underruns) and a fall back to real time when two segments in a row take more than 90% of their length, it kept up for
+the first 22-24 bars and then fell back at the denser bars every time it tried (underruns 441-1384, inside the spread
+of real time). So the CPU the song needs is not there on average either: render-ahead can only smooth bursts on a
+machine that has the CPU on average (expected, not measured: on such a machine the helper already gives 0-3 underruns). It also costs memory: each
+offline context allocates its whole length up front (180 s: about 70 MB), and a suspended context is not freed (3
+contexts in a run: 2730-2765 MB against 1972-1990). And in buffer mode the Faders' part meters, the inline scopes and
+an edit (1-2 bars late) do not follow the sound. What is left of it: `src/shared/quantize.ts`, the boundary math of
+the global launch quantization (`doc/NEW_FEATURES.md` section 20).
+
 ## ESLint with typescript-eslint
 
 Planned on 2026-11-30 as the linter for the code standards in `CLAUDE.md`. It cannot run here: typescript-eslint

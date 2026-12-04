@@ -3,8 +3,9 @@
 // A file or tool that is missing is a fact for the report, not an error, so these return undefined for it.
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, readdir, readFile, readlink } from 'node:fs/promises';
+import { access, open, readdir, readFile, readlink } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
+import { type ProcReader, readToEnd } from '../shared/procWalk';
 
 /** How long a tool may take: they answer in milliseconds, one that hangs is not waited for. */
 const TOOL_MS = 4000;
@@ -28,6 +29,19 @@ export async function readLink(path: string): Promise<string | undefined> {
 		return undefined;
 	}
 }
+
+/** The whole of a file, read until EOF whatever size `stat` reports (0 for every `/proc` file). Throws on failure. */
+async function readWhole(path: string): Promise<string> {
+	const handle = await open(path, 'r');
+	try {
+		return await readToEnd(async (buffer) => (await handle.read(buffer, 0, buffer.length, null)).bytesRead);
+	} finally {
+		await handle.close();
+	}
+}
+
+/** `/proc` through plain Node `fs`, for src/shared/procWalk.ts, which counts every failure. */
+export const procReader: ProcReader = { list: (path) => readdir(path), read: readWhole, readLink: (path) => readlink(path) };
 
 /** The names in a folder; empty when it is missing or not readable. */
 export async function list(path: string): Promise<string[]> {

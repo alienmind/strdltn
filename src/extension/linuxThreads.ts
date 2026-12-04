@@ -9,11 +9,12 @@ import * as os from 'node:os';
 import { realpath } from 'node:fs/promises';
 import { isAudioThread, type NamedThread, type ThreadLift } from '../shared/audioThread';
 import type { EngineThread } from '../shared/engineThreads';
-import { parseLimits, parseStat, parseStatus, schedLabel, type ThreadLimits, type ThreadSched } from '../shared/linuxFacts';
-import { findVsCode, type HostIdentity, isRendererCmdline, type ProcEntry, type ProcessScan, scanLine, type VsCodeProcess } from '../shared/linuxProcesses';
+import { parseLimits, parseStat, schedLabel, type ThreadLimits, type ThreadSched } from '../shared/linuxFacts';
+import { findVsCode, type HostIdentity, type ProcessScan, scanLine, type VsCodeProcess } from '../shared/linuxProcesses';
 import { linuxRaise, raiseCommand, type RaiseTools, reached } from '../shared/linuxRaise';
 import type { RaiseResult, ThreadHost } from './audioThread';
-import { exists, list, readLink, readText, run, which } from './linuxSystem';
+import { scanReport, walkProc, type WalkCount } from '../shared/procWalk';
+import { exists, list, procReader, readText, run, which } from './linuxSystem';
 
 /** rtkit's D-Bus service file: rtkit is started on the first call when it is installed. */
 export const RTKIT_SERVICE = '/usr/share/dbus-1/system-services/org.freedesktop.RealtimeKit1.service';
@@ -39,8 +40,9 @@ export class LinuxThreads implements ThreadHost {
 
 	/** A fresh walk for a person: what was scanned and how many of this VS Code's renderers have an audio thread. */
 	async scan(): Promise<string> {
-		const { scan, threads } = await this.renderers();
-		return scanLine(scan, new Set(threads.filter((t) => isAudioThread(t.name)).map((t) => t.pid)).size);
+		const { scan, threads, count } = await this.renderers();
+		const withAudio = new Set(threads.filter((t) => isAudioThread(t.name)).map((t) => t.pid)).size;
+		return scanReport(scanLine(scan, withAudio), withAudio, count, process.getuid?.());
 	}
 
 	async raise(lift: ThreadLift): Promise<RaiseResult | undefined> {
@@ -77,8 +79,8 @@ export class LinuxThreads implements ThreadHost {
 	}
 
 	/** The named threads of this VS Code's renderers, with the walk that found them. */
-	private async renderers(): Promise<{ threads: NamedThread[]; scan: ProcessScan }> {
-		const { found, scan } = await this.walk();
+	private async renderers(): Promise<{ threads: NamedThread[]; scan: ProcessScan; count: WalkCount }> {
+		const { found, scan, count } = await this.walk();
 		const threads: NamedThread[] = [];
 		for (const { pid } of found.filter((p) => p.renderer)) {
 			for (const task of await list(`/proc/${pid}/task`)) {
@@ -86,22 +88,14 @@ export class LinuxThreads implements ThreadHost {
 				if (name !== undefined) threads.push({ pid, tid: Number(task), name: name.trim() });
 			}
 		}
-		return { threads, scan };
+		return { threads, scan, count };
 	}
 
 	/** One walk through `/proc`: every process that can be read, then the pure choice of this VS Code's. */
-	private async walk(): Promise<{ found: VsCodeProcess[]; scan: ProcessScan }> {
-		const entries: ProcEntry[] = [];
-		for (const name of await list('/proc')) {
-			if (!/^d+$/.test(name)) continue;
-			const cmdline = await readText(`/proc/${name}/cmdline`);
-			// A process that ended during the walk, or a kernel thread (empty cmdline): nothing to match.
-			if (!cmdline) continue;
-			const { uid, ppid } = parseStatus((await readText(`/proc/${name}/status`)) ?? '');
-			const exe = isRendererCmdline(cmdline) ? await readLink(`/proc/${name}/exe`) : undefined;
-			entries.push({ pid: Number(name), cmdline, ...(uid === undefined ? {} : { uid }), ...(ppid === undefined ? {} : { ppid }), ...(exe === undefined ? {} : { exe }) });
-		}
-		return findVsCode(entries, await this.identity());
+	private async walk(): Promise<{ found: VsCodeProcess[]; scan: ProcessScan; count: WalkCount }> {
+		const host = await this.identity();
+		const { entries, count } = await walkProc(procReader, host.uid);
+		return { ...findVsCode(entries, host), count };
 	}
 
 	private async identity(): Promise<HostIdentity> {

@@ -3765,7 +3765,7 @@ Windows the audio thread goes to TimeCritical, as Chromium sets it for a top-lev
 
 #### Output buffer
 
-`strdltn.engine.latency` (`interactive`, `balanced`, `playback` or seconds; default `balanced`, `src/shared/latency.ts`)
+`strdltn.engine.latency` (`interactive`, `balanced`, `playback` or seconds; default `interactive`, `src/shared/latency.ts`)
 is the `latencyHint` of the page's `AudioContext`. superdough makes its own with `new AudioContext()` (interactive)
 the first time anything asks for one, so `AudioOutput` (`src/webview/audioOutput.ts`) makes it first with the hint and
 hands it over with `setAudioContext`, as the Browser's preview does: in the song's webview with the first settings
@@ -3791,8 +3791,9 @@ the Windows mixer, not with `--mute-audio`):
 What it says: on Windows `balanced` is the same 10 ms buffer as `interactive` (the balanced rows differ only by run
 noise), and `playback` doubles it to 20 ms, which adds 10 ms (and here up to 8 ms more output latency) to every sound.
 Neither helps when the audio thread is starved: underruns stay in the thousands without the helper, and the raised
-thread alone takes them to 0-2. So on Windows the helper is the answer and the buffer is not. The default `balanced`
-is a guess that costs nothing on Windows; on Linux and macOS what each hint gives is not measured (expected: Chromium
+thread alone takes them to 0-2. So on Windows the helper is the answer and the buffer is not. The default is
+`interactive`, what superdough makes by itself (`balanced` measured no better on Windows, 1977-2853 underruns with the
+helper off against 902-1075); on Linux and macOS what each hint gives is not measured (expected: Chromium
 asks PulseAudio/PipeWire for a larger stream with `playback`, which is what the forced PipeWire quantum did by hand on
 the slow Linux PC). The cost is the extra buffer on every sound, felt by a MIDI keyboard played into a part.
 

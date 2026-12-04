@@ -20,10 +20,10 @@ export const MIN_SECONDS = 0.001;
 export const MAX_SECONDS = 1;
 
 /**
- * `balanced`, a guess: on Windows Chromium gives it the same 10 ms buffer as `interactive` (measured), so it costs
- * nothing there; elsewhere it is Chromium's middle choice, not measured yet (doc/ARCHITECTURE.md "Output buffer").
+ * `interactive` is what superdough makes by itself, so a user who does not touch the setting hears what strudel.cc
+ * gives. On Windows no hint lowered the underruns of a starved audio thread (doc/ARCHITECTURE.md "Output buffer").
  */
-export const DEFAULT_LATENCY: LatencyHint = 'balanced';
+export const DEFAULT_LATENCY: LatencyHint = 'interactive';
 
 /** The hint for a value of the setting (or of a page's address): a name, or seconds as a number or a numeric text. */
 export function latencyOf(value: unknown): LatencyHint {

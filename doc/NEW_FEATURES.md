@@ -138,96 +138,26 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ## 11. Shared Engine (`DAW-6`) & Browser Page Engine (`DAW-7`)
 
-### One Shared Engine (`DAW-6`): the engine page
+The engine page is the shared engine (decided by the maintainer on 2026-12-04): one engine per window in a top-level
+page of VS Code's integrated browser, every editor a silent mirror on its clock. Stages 1 to 4 and the known gaps are
+built ("Engine page" in `doc/ARCHITECTURE.md`), behind `strdltn.experimental.engineHost` = `browser`; the default stays
+the webview engines, and in Codespaces, VS Code for the Web and a build without the integrated browser they are the
+only engine. The webview prototype (`archive/exp/shared-engine`) is parked indefinitely.
 
-Decided by the maintainer on 2026-12-04: the shared engine is the engine page of stages 1 to 3 (next subsection). One
-engine per window, in a top-level page of the integrated browser; every view of a song (the Strudel editor, the stage,
-the Arrangement and Session) is a silent mirror that evaluates for the highlight, the widgets and the queries and draws
-in the page's clock. That is built and behind `strdltn.experimental.engineHost` = `browser`. What is left is making it
-the default, and it is the list of the next subsection:
+What is left, none of it needed for the page to work:
 
-1. **Stage 4:** Record, Render and `strdltn: Measure audio` in the page (Measure audio already measures there when the
-   page plays the song; Record and Render still run in the silent webview and give silent files).
-2. **The Faders' meters on 2 E-cores:** reading them in the page costs dropped slots (18 at 10 frames a second, 37-95 at
-   20); the governor does not see dropped slots yet. Measured on the fast PC, to measure again on the slower PC by ear
-   (EP9), macOS and Linux.
-3. **The Devices view after a song switch:** the page sends its firmware list again on a play.
-4. **The inline audio widgets** (`._scope()`, `._spectrum()`) in a mirror are flat: the page's frames would cross three
-   processes per widget at 60 a second. At least a word in the widget.
-5. **Where the integrated browser exists:** VS Code 1.109 and later by the release notes, tried on 1.149 only. To read
-   on the maintainer's Code OSS 1.138 on Linux (`workbench.action.browser.open` there or not), which decides whether
-   that PC gets the page by default.
-6. **The song keeps playing across a mode switch**, which is what `DAW-6` was asked for: today closing the old tab's
-   view sends the page `stop` (`RemoteEngine.closed`). With the page as the engine the new view of the same song takes
-   the page over instead, its mirror starts at the page's cycle, and only the last view of a song closing stops it.
-   Small: `RemoteEngine` and the mode switch in `Transport`.
-7. **The default flips** to `browser` where the page can open, and the integration test runs every song both ways.
-
-No double evaluation is added: the mirror's evaluation is what the song tab does today, and the page evaluates the one
-playing song. The engine page needs no click in the integrated browser (the `enginePage` step measures the
-AudioContext `running` with no gesture); a webview engine needs one click in each webview that plays.
-
-Where there is no integrated browser (VS Code for the Web, Codespaces in a browser, a VS Code before 1.109, a remote
-window): today's engine per tab, each Strudel editor and the stage a webview with its own engine, with one song in one
-engine at a time ("One engine per song" in `doc/ARCHITECTURE.md`): a mode switch stops the song, and the new tab
-needs Ctrl+Enter and, the first time, a click. A single webview as the one engine for those cases, as the prototype on
-the tag `archive/exp/shared-engine` (`c3cb44f`) did with the stage in strdltn::Visuals, is a possible fallback, not planned: it worked
-(one click per window, E5; kept audible by the S4 tone) but cost 12-53 points of a core and about 250 MB more than one
-engine per tab, because the song was evaluated in the engine and again in the mirror (`doc/PERFORMANCE.md` "Shared
-engine", measured with S1 on).
-
-Estimate, a guess: items 1 to 4, 6 and 7 about two weeks of agent work, most of it Render (an offline render of minutes
-of audio sent back over `POST`) and the measurements of item 2; item 5 is one look on the maintainer's PC.
-
-### Engine as a Browser Page (`DAW-7`, 0.8.0)
-
-Stages 1 to 3 are built (`strdltn.experimental.engineHost` = `browser`, default `webview`; "Engine page" in
-`doc/ARCHITECTURE.md`): the song's sound runs in a top-level page in VS Code's integrated browser, served by the
-extension host; the song's webview evaluates silently for the highlight, the widgets and the queries, runs no
-scheduler ticks and draws in the page's clock; what changes a playing song without an evaluation reaches the page
-(seek, scene and clip launches, live slider values, the limiter, previews, MIDI in and out); and the firmwares, the
-meters, the spectrum and Code on stage run in the page. It is experimental in 0.7.0
-and becomes the default in 0.8.0 once the 2-core problem is fixed (`doc/TODO.md`). What is left is below.
-
-Why, measured: Chromium gives the audio thread real-time priority only in a top-level page, and a webview is an iframe
-(`doc/PERFORMANCE.md` "Audio thread in a webview"). The integrated browser refuses WebMIDI, so the MIDI ports stay in
-the extension host; the page is a client of its MIDI bridge. VS Code for the Web has no integrated browser: there the
-webview stays the engine (spike E7 is for that fallback only).
-
-#### What does not reach the page yet
-
-| Gesture or stream | Today | Plan |
-|---|---|---|
-| The editor's inline `._scope()`, `._spectrum()` and other audio-reading widgets | Drawn by the silent webview from its own analysers: flat (the stage's full-page ones move) | Later: the page's analyser frames would cross three processes at 60 a second per widget, so not in stage 3; a word in the widget is not built either |
-| The Devices view after the page takes over another song | Keeps the first song's firmware list until a firmware starts or ends | The page sends its list again on a play |
-| Record, Render | The webview's `recorder.ts`, `renderSong`: silent files | Stage 4 |
-| A preview with no song playing in the page | Plays in the Browser view as before | Nothing to do |
-
-The streams that come from the evaluation and not from the audio need nothing: the highlight, the painters, the inline
-widgets, `activity`, `clipHaps`, `midiHaps`, `tutorialHaps` come from the webview's own pattern (spike E2). The clock,
-`jump`, `clipLaunches` come from the page (stage 2).
-
-#### Next stages
-
-Measured in stage 2 ("Engine page in the integrated browser" in `doc/PERFORMANCE.md`): the 2-core gap of stage 1 was
-mostly not the page. A test window starts with a fresh profile, and in its first minutes the firmware hub's pictures
-download and each one made the Browser post its whole list, which kept VS Code's main process at 25-40 percent of a core
-on the two cores; after a 90 s settle stage 1 already dropped 22 and 42 slots in 64 bars. Taking the webview's
-scheduler off gained nothing measurable on dropped slots.
-
-1. **Stage 4, Record, Render in the page; the default flips.** `recorder.ts` and `renderSong` run in the page and the
-   WAV comes back over `POST`. Then `strdltn.experimental.engineHost` becomes a plain setting that defaults to `browser`
-   where the integrated browser exists, and the integration test runs every song both ways. Biggest risk: a render is
-   an offline context of minutes of audio, tens of MB to send back.
-2. **The 2-core target, reached in stage 2:** with its clock 0.1 s ahead (`src/engine/pageClock.ts`)
-   the page dropped 0-16 slots in 64 bars on 2 E-cores, as the webview with the helper does, with no underrun. Stage 3
-   put the Faders' meters in the page, and reading them moved the cost there: 18 dropped at 10 frames a second, 37-95
-   at 20, 1-7 with none (`doc/PERFORMANCE.md`). The meters now also slow down with the stage when the output underruns
-   (`SoundGovernor`), but the page drops slots, not output frames, so that does not reach them. A meter on the audio
-   thread was dropped (drawer, "Meters on the audio thread"): in the webview the reads measured as free and the drawing
-   was the cost. Left to try: the governor watching dropped slots too. Before the default flips: the same on the slower PC by ear (EP9), and macOS and Linux.
-
-The shared engine of 0.9.0 (one engine, every view a mirror) uses the same channel: the page is that one engine.
+- **The default flip** is the maintainer's call (`doc/TODO.md`). Before it: EP9 on the slower PC by ear, and the page
+  on macOS and on Linux (the maintainer's Code - OSS 1.138: whether it has the integrated browser is not known; the
+  extension decides by the command, and falls back when the page does not open).
+- **Inline audio widgets fed from the page.** A silent webview's `._scope()`, `._fscope()` and `._spectrum()` say
+  "audio in the engine page" instead of drawing (`src/webview/silentScopes.ts`). Feeding them the page's analyser
+  frames would cross three processes at 60 a second per widget; not built.
+- **A remote window** (SSH, a container, Codespaces): the page would need the server's port forwarded. Not built; the
+  webviews play there.
+- **Dropped slots on 2 E-cores with the Faders shown**: back at stage 3's level (18-24 in 64 bars, the webview with
+  the helper 3) with the governor counting them, at the price of the meters at 5 frames a second there
+  (`doc/PERFORMANCE.md` "Engine page in the integrated browser"). Lower would need the scheduler off the page's
+  main thread (the engine replacement, section 17).
 
 ---
 

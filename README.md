@@ -156,7 +156,7 @@ browser.
 **Editor:** VS Code 1.95 or later, on the desktop, in a browser (vscode.dev) or in Codespaces. VSCodium and other
 builds of Code - OSS work too (install the `.vsix` as above). The experimental engine page
 (`strdltn.experimental.engineHost`) needs a desktop VS Code with the integrated browser, 1.109 or later (only 1.149
-was tried).
+was tried); a build without it, a remote window or vscode.dev plays the songs in their editors and says so once.
 
 **Operating system:**
 

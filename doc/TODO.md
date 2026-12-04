@@ -20,11 +20,16 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   extras (template pack bases, tour checks, Rack pictures, code health, engine threads in Diagnostics); the Linux
   performance helper and `strdltn.engine.latency`; the native binaries in the vsix from the maintainer's forks. The
   full integration test passed 400 of 400 on `8ebfc81`. The default product stays the webview with the priority
-  helper (`strdltn.engine.highPriority`). Next on the engine page: stage 4 (`doc/NEW_FEATURES.md` section 11).
+  helper (`strdltn.engine.highPriority`).
+- **Engine page complete (branch `feature/engine-page-stage4`):** stage 4 and the gaps on top of stages 1 to 3, still
+  gated behind `strdltn.experimental.engineHost` = `browser`, the default still `webview`: Record, Render and Render
+  .mid in the page (the WAV back as raw parts), the song playing on across a mode switch, the Devices list on a
+  takeover, a note in a silent editor's inline audio widgets, the page's rows in the performance check, the governor
+  counting dropped slots, and the fallback when the browser's command is missing or does not open the page. What is
+  left is in `doc/NEW_FEATURES.md` section 11.
 - **Merged from `perf/faders-cost`:** what the Faders and the editor's visuals cost the sound, measured, and the
   governor that steps them down on underruns in the song's webview too; the cables toggle (`doc/PERFORMANCE.md`
-  "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown, and the governor
-  watching dropped slots for the engine page.
+  "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown.
 - **Decided by the maintainer on 2026-12-04:** the engine page (stages 1 to 4) is the shared engine; it is finished
   now and stays gated behind `strdltn.experimental.engineHost` until the maintainer turns it on by default. The default
   stays the per-tab webview engines, fixed so one song never plays in two engines; in Codespaces and wherever there
@@ -214,8 +219,8 @@ for it or start as two engines is for the maintainer (below).
    `webview`): the page, its server and the transport, Play, Stop, live edits, song switch, samples, the page's clock
    for the webview and the views, the moves of a playing song (seek, launches, sliders, limiter, previews, MIDI in
    and out), the firmwares, the meters, the spectrum and Code on stage ("Engine page" in `doc/ARCHITECTURE.md`, checks
-   EP1-EP22). Experimental in 0.7.0, default in 0.8.0 once the 2-core problem is fixed. Next: stage 4 (Record,
-   Render, the default flips).
+   EP1-EP22). Stage 4 and the gaps are built on `feature/engine-page-stage4` (checks EP23-EP30): the page is complete
+   as the shared engine and stays gated; when it becomes the default is the maintainer's call (below).
 
 3. **Stage window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 18). The engine page is the stage:
    visuals, and a read-only copy of the code that follows the coder. Two switches in the library view, "Visuals in
@@ -248,9 +253,10 @@ Set by the maintainer on 2026-12-03, in this order:
   engine is a decision for the maintainer (below). The checklist G1-G17 says what any replacement must have for our
   songs, meters and firmware host. Background under "A native engine" in "Later".
 - **One engine that keeps playing across a mode switch** (`DAW-6`): no longer waits for the engine replacement. The
-  shared engine is the engine page (decided on 2026-12-04); the plan is in `doc/NEW_FEATURES.md` section 11, built
-  in 0.7.0 behind `strdltn.experimental.engineHost`; when it becomes the default is the maintainer's call. Without an integrated browser the songs keep one engine
-  per tab, one song in one engine at a time.
+  shared engine is the engine page (decided on 2026-12-04), built behind `strdltn.experimental.engineHost`, where a
+  song now plays on across the switch; when it becomes the default is the maintainer's call. The webview prototype
+  is parked indefinitely. Without an integrated browser the songs keep one engine per tab, one song in one engine at
+  a time, and a switch stops the sound.
 - **The engine as a browser page, which is strdltn outside VS Code** (`DAW-7`, `doc/NEW_FEATURES.md` section 11;
   the two items merged by the maintainer on 2026-12-03). One page that mounts the engine and the views without
   VS Code; inside VS Code it serves WebMIDI in Codespaces. Spike E3 first. The levels weighed on 2026-12-02 (from
@@ -364,10 +370,12 @@ Set by the maintainer on 2026-12-03, in this order:
 ## Decisions waiting for the maintainer
 
 - **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.7.0 behind
-  the experimental setting, and the default stays the webview engines for now. What is left before a flip: Record, Render and Measure
-  audio in the page, the Faders' meters on 2 E-cores, the Devices list on a song switch, the inline audio widgets, the
-  song kept playing across a mode switch, whether Code OSS 1.138 on Linux has the integrated browser, then the default
-  flips. About two weeks of agent work, a guess (`doc/NEW_FEATURES.md` section 11).
+  the experimental setting, and the default stays the webview engines for now. Built since: Record, Render and
+  Measure audio in the page, the Devices list on a song switch, a note in the inline audio widgets, the song kept
+  playing across a mode switch, the fallback by the command's presence. Left before a flip: EP9 by ear on the slower
+  PC, the page on macOS and on Linux (whether the maintainer's Code - OSS 1.138 has the integrated browser), and the
+  dropped slots with the Faders on 2 E-cores (`doc/PERFORMANCE.md`). Then the flip itself is a default in
+  `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).
 
 - **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open

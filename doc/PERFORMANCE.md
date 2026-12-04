@@ -356,6 +356,35 @@ What it says:
 - With the Faders hidden (`STRDLTN_AUDIO_FADERS=0`) the gauge's audio step did not finish in its 240 s, twice; not
   looked into.
 
+Stage 4, measured on 2026-12-04 the same way (VS Code 1.149.0 from `.vscode-test/`, Core Ultra 7 258V, 64 bars of
+`demo-vanilla.strudel`, Faders shown, settled 90 s, muted at the Windows mixer, never `--mute-audio`, `start
+/affinity C0`). The build of `feature/engine-page-stage4` with Record, Render, the mode switch and the governor that
+also counts dropped slots; `?drops=0` (`STRDLTN_ENGINE_QUERY`) is the same build with the governor on underruns
+only, as before. CPU is percent of one core over the measured bars by a sampler every 3 s that is not pinned; MB is
+private bytes of every process of that VS Code. Other agents worked on the machine in the same hour.
+
+| Run | Cores | Underruns | Dropped slots | Skipped | Long tasks (max ms) | CPU % (renderers, GPU) | Private MB | Stage fps at the end |
+|---|---|---|---|---|---|---|---|---|
+| `browser`, governor on underruns only (`drops=0`) | `C0` | 0, 0 | 69, 138 | 1, 2 | 273 (436), 321 (370) | 165, 160 (117/114, 44/43) | 2355, 2314 | 30, 30 |
+| `browser`, governor on underruns and dropped slots | `C0` | 0, 0 | 24, 18 | 1, 1 | 184 (380), 179 (260) | 159, 158 (115/114, 41/41) | 2312, 2329 | 5, 5 (lowered 3 times) |
+| `browser`, the same | all | 0 | 0 | 0 | 0 | 134 (92, 40) | 2332 | 30 (lowered once) |
+| `webview` with the helper (reference) | `C0` | 18 | 3 | 2 | 75 (205) | 172 (116, 54) | 2001 | - |
+
+What it says:
+
+- Why it went up from stage 3's 18 to 34-45: in the runs above, the governor that watched only underruns never moved
+  in the page (fps 30 to the end, 0 underruns), so the meters were read at the full 10 a second all song, and on a
+  machine shared with other agents that dropped 69 and 138 slots. Nothing in the page reads more than in stage 3; the
+  spread between hours and the load of the machine are the likely rest, not proven.
+- Counting dropped slots brings the governor in: it steps the stage and the Faders' meters down to 5 frames a second
+  (a meter frame every 600 ms) within the first bars, and the page dropped 24 and 18 slots, stage 3's level, with 1
+  skipped note each and no underrun. The long tasks fall from about 300 to 180 a run. The meters move in visibly
+  slower steps on 2 E-cores; unpinned the governor stepped down once and came back to 30.
+- The webview with the helper dropped fewer slots (3) but underran 18 times; the page never underran in 5 runs.
+- Memory: the page uses about 310-350 MB more than the webview (2312-2355 against 2001).
+- Record and Render cost nothing while they are off; a take's parts are read in a few ms each (1 MB, 262144 frames),
+  not measured inside a song.
+
 ### The dropped changes measured again with the helper
 
 Asked on 2026-12-03: with the cause found, do the changes dropped in the listening round help after all? Every CPU
@@ -489,8 +518,8 @@ What it says:
   without the governor spread too widely to credit the LEDs with a number.
 - With the helper nothing changes (0-3 underruns, 0-10 dropped slots, as 0-1 before). The engine page, where the
   output does not underrun, is untouched by the governor: 34-45 dropped slots at 10 meter frames a second, against
-  18 and 18 in stage 3; the governor watches underruns only, and the page's trouble is dropped
-  slots (`doc/NEW_FEATURES.md` section 11).
+  18 and 18 in stage 3; the governor watched underruns only, and the page's trouble is dropped
+  slots. It now counts them too: 24 and 18 (stage 4, "Engine page in the integrated browser").
 - The view looks the same until the output underruns; then the Faders' meters and pump scopes and the editor's visuals
   move in visibly slower steps, down to 5 pictures a second and a meter frame every 600 ms, and one line in Output says
   so.

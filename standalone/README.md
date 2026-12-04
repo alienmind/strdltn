@@ -47,8 +47,10 @@ own (`src/engine/`, `src/extension/engineServer.ts`, `src/extension/enginePage.t
   below the token. The template's pack plays from the cache once the extension has downloaded it; the spike's git
   comparison against the template's checkout is gone.
 
-Not tried since the move (no Electron download in the worktree where stage 1 was built): `pnpm standalone` itself.
-The tables below were measured with the spike's own server.
+Checked after the move on 2026-12-04, not by ear and not through the workbench: `launch.mjs` with a given address
+started, the stage window loaded the page once the extension served it, the page booted, and `POST /<token>/play`
+and `/stop` played and stopped a song (`started`, cycle 1.55 after 3 s, AudioContext `running`). The tables below were
+measured with the spike's own server.
 
 ## What works and what does not
 

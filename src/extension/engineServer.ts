@@ -41,6 +41,8 @@ export class EngineServer {
 	private readonly server: Server;
 	private readonly routes: Record<string, Route>;
 	private bound = 0;
+	/** Workspace files sent, and the paths asked for that were not there: where the page's samples came from. */
+	readonly files = { sent: 0, missing: [] as string[] };
 
 	constructor(options: EngineServerOptions) {
 		this.options = options;
@@ -151,7 +153,9 @@ export class EngineServer {
 		const file = readFilePath(path);
 		const root = file && this.options.roots()[file.root];
 		if (!file || !root) return sendJson(response, 404, { error: 'not found' });
-		return sendFile(request, response, join(root, ...file.segments));
+		await sendFile(request, response, join(root, ...file.segments));
+		if (response.statusCode < 400) this.files.sent++;
+		else if (this.files.missing.length < 20) this.files.missing.push(path);
 	}
 }
 

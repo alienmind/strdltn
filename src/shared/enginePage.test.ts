@@ -63,4 +63,6 @@ test('a file below a root, by path', () => {
 	assert.deepEqual(relativeBelow('/c:/song/', '/c:/song/a.wav'), ['a.wav']);
 	assert.equal(relativeBelow('/c:/song', '/c:/songs/a.wav'), undefined);
 	assert.equal(relativeBelow('/c:/song', '/c:/song/../x.wav'), undefined);
+	assert.deepEqual(relativeBelow('/c:/song', '/C:/song/.strdltn/a.wav'), ['.strdltn', 'a.wav']);
+	assert.deepEqual(relativeBelow('/C:/song', '/c:/song/a.wav'), ['a.wav']);
 });

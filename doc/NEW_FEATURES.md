@@ -162,8 +162,14 @@ section writes into the same strings through the same writers (`src/shared/piano
 - Why, measured on 2026-12-03: Chromium gives the audio thread real-time priority only in a top-level page, and a
   webview is an iframe (`doc/PERFORMANCE.md` "Audio thread in a webview"). An engine in a top-level page gets it by
   itself on every OS; the audio helper of 0.7.0 does it on Windows only, from outside.
-- Where the page can live: VS Code's integrated browser if it is a top-level view (spike E6), else a tab of the user's
-  browser (`vscode.env.openExternal`). The old Simple Browser is an iframe and does not help.
+- Where the page lives: VS Code's integrated browser, opened with `workbench.action.browser.open`. It is a top-level
+  view and its audio thread is real-time (measured, "Integrated browser as the engine's page" in
+  `doc/ARCHITECTURE.md`). It refuses WebMIDI, so MIDI stays in the extension host. Where there is no integrated
+  browser (VS Code for the Web, an older VS Code): a tab of the user's browser (`vscode.env.openExternal`), or the
+  webview with the audio helper. The old Simple Browser is an iframe and does not help.
+- A first engine page and the host class that sends it the song exist on the branch `exp/standalone`
+  (`standalone/engine/`, `src/extension/remoteEngine.ts`), with what is still missing listed in
+  `standalone/README.md` there: levels and spectrum back to the views, clip launch, seek, sliders, firmware devices.
 - How: the extension host serves the engine page (superdough, the scheduler, the sample loader, no UI but a status
   line) and the workspace's files and pack cache from `127.0.0.1`, with a WebSocket. The page needs one click per
   session for sound. The song webview keeps the editor, widgets and visuals and makes no sound.

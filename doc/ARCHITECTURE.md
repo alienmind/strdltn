@@ -3582,6 +3582,31 @@ MIDI support, so every test plays with the threads raised. The audio step of the
 `STRDLTN_AUDIO_BARS`, `STRDLTN_AUDIO_FADERS=0` and `STRDLTN_AUDIO_SETTINGS` (JSON of `strdltn.*` settings) from the
 environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 
+### Integrated browser as the engine's page
+
+Not built: a measurement for the engine in a top-level page (`doc/NEW_FEATURES.md` section 11). Measured on
+2026-12-04 with VS Code 1.149.0 (Electron 43.8.13, Chrome 150) on Windows, on the branch `exp/standalone`, whose
+`standalone/README.md` has every run.
+
+- A page in VS Code's integrated browser is an Electron `WebContentsView`: its own CDP target of type `page`,
+  `window.top === window`. Its audio thread is the "Realtime AudioWorklet thread" at TimeCritical, also after the
+  editor is moved to an auxiliary window. No helper is needed.
+- 64 bars of `demo-vanilla.strudel` in an engine page there, on 2 E-cores: 0, 0 and 1 underruns, 0 dropped slots. On
+  4 E-cores and unpinned: 0. The same page in a plain Electron window: 0.
+- An extension opens it with `executeCommand('workbench.action.browser.open', url)` or
+  `{ url, openToSide }`. It is always an editor, never a panel view. It shows in `tabGroups` with the page's title
+  and no `input`; nothing says it is a browser. `reuseUrlFilter` opened a second page in two tries.
+- Sound starts without a click.
+- WebMIDI is refused without a prompt, and no setting or API grants it.
+- Hidden (behind another tab, editor area hidden, window minimized): the picture stops, the sound and the scheduler
+  go on with 0 underruns and 0 dropped slots.
+- A toast, a menu, a hover or a quick input that overlaps the browser hides the page and shows a still picture of it
+  ("Paused due to Notification"). The sound goes on (measured with a plain toast: 0 underruns, 0 dropped slots). A
+  toast with buttons keeps the picture still until it is dismissed. No setting keeps the page in sight.
+- Not on VS Code for the Web: the workbench turns the browser on only on desktop (read in the code).
+- Expected, not measured: the same on macOS and Linux. The version that brought the browser is 1.109 by the release
+  notes; no build older than 1.149 was tried.
+
 ### Scheduler tick
 
 The scheduler (`Cyclist` with zyklus, `@strudel/core` 1.2.6) asks for a wake-up every 100 ms and fills a lookahead

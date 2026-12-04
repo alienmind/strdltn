@@ -22,7 +22,7 @@ export interface MidiOut {
 export interface MidiPorts {
 	outputs: string[];
 	inputs: string[];
-	/** MIDI support is not installed on this machine, so the ports are not known: a MIDI menu offers the download. */
+	/** MIDI is not available on this machine (the build has no binary for it), so the ports are not known. */
 	missing?: boolean;
 }
 

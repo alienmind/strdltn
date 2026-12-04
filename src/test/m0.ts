@@ -115,11 +115,6 @@ export async function run(): Promise<void> {
 		const t = createContext(api, result);
 		songs = await snapshotSongs(t.folder);
 		save = t.save;
-		// MIDI support is a download behind a modal warning, which would stop the test: it comes from the repo's
-		// node_modules instead, before any song with MIDI plays.
-		t.steps.midiInstalledForTest = api.midiInstallForTest();
-		// The audio helper too, so every song plays with its threads raised as on a machine that downloaded it.
-		t.steps.audioHelperInstalledForTest = api.audioHelperInstallForTest();
 		// The side bar shows [str]dltn's Browser, not the Explorer a new window opens with: the pictures
 		// and the video show our views. The focus goes back to the editors.
 		await vscode.commands.executeCommand('strdltn.browser.focus');

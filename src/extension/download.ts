@@ -1,5 +1,6 @@
 // The one way the extension downloads a third-party binary: a modal warning that names what comes from where,
-// and nothing happens without the user's click on Download. The extension ships no third-party binaries.
+// and nothing happens without the user's click on Download. The binaries the extension ships are in dist/native/
+// (src/shared/nativeBinaries.ts); fm1-live is somebody else's release, so it is this download.
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import { consentDetail, type DownloadOffer } from '../shared/download';

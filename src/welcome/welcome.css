@@ -297,7 +297,7 @@ body,
 }
 
 /* ---- Footer ---- */
-/* ---- Optional downloads ---- */
+/* ---- Optional setup (Linux) ---- */
 .setup-section {
 	display: flex;
 	flex-direction: column;
@@ -326,12 +326,6 @@ body,
 	flex-direction: column;
 	gap: 2px;
 	font-size: 12.5px;
-}
-
-.setup-done {
-	font-size: 12px;
-	opacity: 0.7;
-	white-space: nowrap;
 }
 
 .welcome-footer {

@@ -108,7 +108,7 @@ export interface RackMidi {
 	in?: string;
 	outputs: string[];
 	inputs: string[];
-	/** MIDI support is not installed: the menu offers its download. */
+	/** MIDI is not available on this computer: the build has no binary for it. */
 	missing?: boolean;
 }
 
@@ -173,8 +173,6 @@ export type FromDevices =
 	/** The MIDI button: the part's MIDI out (no port: none) and channel, or its MIDI in (no port: off). */
 	| { type: 'rackMidiOut'; port?: string; channel?: number; chain?: number }
 	| { type: 'rackMidiIn'; port?: string; chain?: number }
-	/** The MIDI menu's "Download MIDI support...": the host runs the download, after its warning. */
-	| { type: 'rackMidiDownload' }
 	/** The LED of a generator card: the part's own notes off (kept in a comment) or on. */
 	| { type: 'rackGenerator'; chain?: number }
 	/** M or S at the Rack's left: the part's label gets or loses `_` or `S`, as in the Faders view. */

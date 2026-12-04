@@ -103,8 +103,11 @@ export class Fm1Flasher {
 			void vscode.window.showWarningMessage('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
 			return false;
 		}
-		// The flash worker loads the MIDI binary, which is downloaded on request: without it, the download is offered.
-		if (!this.midi.workerEnv(true)) return false;
+		// The flash worker loads the MIDI binary, which this build may not have for this platform.
+		if (!this.midi.workerEnv()) {
+			void vscode.window.showWarningMessage(`strdltn: hardware flashing needs MIDI, and this build has no MIDI binary for ${process.platform}-${process.arch}.`);
+			return false;
+		}
 		if (this.busy) {
 			void vscode.window.showWarningMessage('strdltn: a hardware firmware flash is already in progress.');
 			return false;

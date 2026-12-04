@@ -13,7 +13,6 @@ import type { ClipOpener } from './clipOpener';
 import type { ClipEditors } from './clips';
 import type { ClipSlot } from './clipSlot';
 import type { DevicesView } from './devices';
-import type { AudioHelper } from './audioHelper';
 import type { AudioThread } from './audioThread';
 import type { LinuxPerformance } from './linuxPerformance';
 import type { SongList } from './files';
@@ -56,8 +55,6 @@ export interface Parts {
 	sessions: SongSessions;
 	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
 	audioThread: AudioThread;
-	/** The downloaded binary that audioThread needs (Windows only). */
-	audioHelper: AudioHelper;
 	/** The Linux performance helper: its report, notification and Welcome row. Linux in a local window only. */
 	linux?: LinuxPerformance;
 	/** The engine page in the integrated browser, which plays the songs when `strdltn.experimental.engineHost` is `browser`. */

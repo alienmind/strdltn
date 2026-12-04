@@ -13,14 +13,8 @@ export type WelcomeAction =
 	| 'tryRender'
 	| 'importProfile'
 	| 'openManual'
-	/** The downloads the extension does not ship, each after its own warning. */
-	| 'installMidi'
-	| 'installAudioHelper'
 	/** The details of the Linux performance helper. */
 	| 'linuxPerformance';
-
-/** A download the Welcome tab offers: there already, to download, or not for this machine. */
-export type HelperState = 'installed' | 'missing' | 'unavailable';
 
 export interface WelcomeCard {
 	id: string;
@@ -104,8 +98,8 @@ export type ToWelcome = {
 	images: Record<string, string>;
 	hasDemo: boolean;
 	hasProfile: boolean;
-	/** `linux`: the state of the Linux performance helper, on Linux in place of the audio helper's download. */
-	helpers: { midi: HelperState; audio: HelperState; linux?: { state: string; summary: string } };
+	/** The state of the Linux performance helper, on Linux only. */
+	linux?: { state: string; summary: string };
 };
 
 export type FromWelcome =

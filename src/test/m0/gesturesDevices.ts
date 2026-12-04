@@ -2,7 +2,7 @@
 // to a row, the Rack's menus and knobs, the Drum Rack's pads and the Sequence's rows.
 import * as vscode from 'vscode';
 import type { Ctx } from './context';
-import { gesture, look, lookUntil, settled, type Gestured } from './gesture';
+import { gesture, look, lookUntil, maximizePanel, settled, type Gestured } from './gesture';
 import { must } from '../../shared/must';
 
 type Results = Record<string, unknown>;
@@ -155,8 +155,8 @@ export async function runGesturesDevices(t: Ctx): Promise<void> {
 	try {
 		await openSong(example, undefined, true);
 		await vscode.commands.executeCommand('strdltn.devices.focus');
-		await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel');
 		await t.rackShow(example, '$acid');
+		await maximizePanel(t, '.rack-card');
 		// The firmware panel comes when its engine has loaded, and takes its size on the frames after.
 		await lookUntil(t, '.panel:not(.rack) .fold', (g) => (g.read?.count ?? 0) > 0, 15000);
 		await t.steady(async () => (await look(t, '.panel:not(.rack)', ['width'])).read, 3000, 400);

@@ -1,13 +1,14 @@
-// The gauge: starts the engine server, opens the engine page in an installed Chrome as an app window (or in the
+// The gauge: starts the extension's engine server (src/extension/engineServer.ts, run by Node as TypeScript), opens the engine page in an installed Chrome as an app window (or in the
 // standalone app's Electron with --host=electron), plays a song, optionally measures it with the audio probe, prints
 // one JSON result, and ends every process it started.
 //
 //   node standalone/engine/gauge.mjs <song.strudel> [--bars=64] [--seconds=8] [--visuals=0|1] [--threads]
-//        [--screenshot=<file.png>] [--debug-port=9333] [--port=8801] [--browser=<chrome.exe>] [--build] [--local-packs=0]
+//        [--screenshot=<file.png>] [--debug-port=9333] [--port=8801] [--browser=<chrome.exe>] [--build]
 //        [--host=chrome|electron]
 //
 // Meant to run under `start /affinity <mask>`: the browser inherits the affinity of this process.
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -15,15 +16,16 @@ import { fileURLToPath } from 'node:url';
 import { ensureElectron } from '../app/fetch.mjs';
 import { startElectron } from '../app/launch.mjs';
 import { closeBrowser, findBrowser, launchBrowser, makeProfile, rendererThreads, screenshot } from './browser.mjs';
-import { createEngineServer, DEFAULT_PORT, defaultSampleRoots } from './server.mjs';
+import { EngineServer } from '../../src/extension/engineServer.ts';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const DEFAULT_PORT = 8801;
 const BOOT_TIMEOUT_MS = 90_000;
 /** How long the song plays before the thread names are read: the AudioWorklet thread starts with the first sound. */
 const THREADS_AFTER_MS = 3000;
 
 function parseArgs(argv) {
-	const options = { host: 'chrome', song: undefined, wait: 0, flags: [], profile: undefined, query: '', bars: 0, seconds: 8, visuals: true, threads: false, screenshot: undefined, debugPort: 0, port: DEFAULT_PORT, browser: undefined, build: false, localPacks: true };
+	const options = { host: 'chrome', song: undefined, wait: 0, flags: [], profile: undefined, query: '', bars: 0, seconds: 8, visuals: true, threads: false, screenshot: undefined, debugPort: 0, port: DEFAULT_PORT, browser: undefined, build: false };
 	for (const arg of argv) {
 		const [key, value = ''] = arg.startsWith('--') ? arg.slice(2).split(/=(.*)/s) : ['', arg];
 		if (!key) options.song = value;
@@ -42,7 +44,6 @@ function parseArgs(argv) {
 		else if (key === 'port') options.port = Number(value);
 		else if (key === 'browser') options.browser = value;
 		else if (key === 'build') options.build = true;
-		else if (key === 'local-packs') options.localPacks = value !== '0';
 		else throw new Error(`unknown option --${key}`);
 	}
 	if (!options.song) throw new Error('usage: node standalone/engine/gauge.mjs <song.strudel> [--bars=N] [--visuals=0|1] ...');
@@ -97,17 +98,17 @@ async function openPage(options, profile, url) {
 }
 
 async function gauge(run, options) {
-	if (options.build || !existsSync(resolve(HERE, 'out/engine.js'))) execFileSync(process.execPath, [resolve(HERE, 'build.mjs')], { stdio: ['ignore', 'ignore', 'inherit'] });
-	// Without local packs the template's own pack comes from GitHub, as for anybody who pastes the song elsewhere.
-	const sampleRoots = options.localPacks ? defaultSampleRoots() : defaultSampleRoots().map((root) => ({ ...root, github: undefined }));
-	run.server = createEngineServer({ port: options.port, sampleRoots });
-	const origin = (await run.server.listen()).replace(/\/$/, '');
+	if (options.build || !existsSync(resolve(ROOT, 'dist/engine.js'))) execFileSync(process.execPath, [resolve(ROOT, 'scripts/build.mjs')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+	// No workspace files: the song's packs come from GitHub, as for anybody who pastes the song elsewhere.
+	run.server = new EngineServer({ port: options.port, token: randomBytes(24).toString('base64url'), pageDir: resolve(ROOT, 'dist'), roots: () => [] });
+	const page = await run.server.listen();
+	const origin = new URL(page).origin;
 	run.keepProfile = !!options.profile;
 	run.profile = await makeProfile(origin, options.profile);
-	const url = `${origin}/?visuals=${options.visuals ? 1 : 0}${options.query ? `&${options.query}` : ''}`;
+	const url = `${page}?visuals=${options.visuals ? 1 : 0}${options.query ? `&${options.query}` : ''}`;
 	const started = Date.now();
 	run.browser = await openPage(options, run.profile, url);
-	await run.server.channel.waitForPage(BOOT_TIMEOUT_MS);
+	if (!(await run.server.channel.waitForBoot(BOOT_TIMEOUT_MS))) throw new Error(`no engine page booted in ${BOOT_TIMEOUT_MS} ms`);
 	const result = { song: resolve(options.song), host: options.host, visuals: options.visuals, bootMs: Date.now() - started };
 	await play(run, options, result);
 	result.state = await run.server.state();

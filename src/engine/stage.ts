@@ -5,9 +5,9 @@
 import * as strudelCore from '@strudel/core';
 import * as strudelDraw from '@strudel/draw';
 import * as strudelHydra from '@strudel/hydra';
-import type { Framer } from '../../../src/webview/drawClock';
-import type { DrawerState } from '../../../src/webview/drawerFrame';
-import { Visuals } from '../../../src/webview/visuals';
+import type { Framer } from '../webview/drawClock';
+import type { DrawerState } from '../webview/drawerFrame';
+import { Visuals } from '../webview/visuals';
 import { StageGovernor } from './stageGovernor';
 
 /** How far back and ahead the painters of `.onPaint` see, cycles: what our webview gives StrudelMirror. */

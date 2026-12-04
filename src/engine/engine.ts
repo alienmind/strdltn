@@ -1,25 +1,19 @@
-// The engine without an editor: upstream's `repl` from @strudel/core with superdough's output, the transpiler, and
-// the scope our song webview gives a song (src/webview/main.ts, `prebake`), minus what belongs to VS Code.
+// The engine without an editor: upstream's `repl` from @strudel/core with superdough's output, set up as the song's
+// webview sets up its own (src/webview/engineScope.ts, songSounds.ts), minus what belongs to VS Code.
 import * as strudelCore from '@strudel/core';
-import * as strudelDraw from '@strudel/draw';
-import * as strudelHydra from '@strudel/hydra';
-import * as strudelMidi from '@strudel/midi';
-import * as strudelMini from '@strudel/mini';
-import * as strudelSoundfonts from '@strudel/soundfonts';
-import * as strudelTonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
-import type { AudioMeasurement } from '../../../src/shared/audioReport';
-import { wrapDuckTargets } from '../../../src/shared/duckTargets';
-import type { EngineAudio } from '../../../src/shared/engineControl';
-import { AudioProbe, type ProbeScheduler } from '../../../src/webview/audioProbe';
-import { schedulerTimers } from '../../../src/webview/schedulerTick';
-import { loadDefaultSounds, resolveGithubPack, songSamples } from './sounds';
+import type { AudioMeasurement } from '../shared/audioReport';
+import type { EngineAudio, EngineSounds, PlayResult } from '../shared/engineControl';
+import { transpileWithMidiIn } from '../shared/midiIn';
+import { AudioProbe, type ProbeScheduler } from '../webview/audioProbe';
+import { playNote, prebakeEngine } from '../webview/engineScope';
+import { schedulerTimers } from '../webview/schedulerTick';
+import { SongSounds } from '../webview/songSounds';
+import { KEYS, pageScope } from './pageScope';
 import { Sliders, Stage, type StageOptions } from './stage';
 
 const REPL_ID = 'strdltn';
-/** The first play waits this long at most for the default packs, so that a page without network still starts. */
-const DEFAULT_SOUNDS_WAIT_MS = 6000;
 
 /** The part of upstream's repl this page calls. */
 interface Repl {
@@ -28,40 +22,40 @@ interface Repl {
 	stop(): void;
 }
 
-export interface PlayResult {
-	ok: boolean;
-	error?: string;
+export interface EngineHooks {
+	warn(message: string): void;
+	changed(): void;
+	/** The host's cached folder of a remote base (the webview's `cacheFiles`), or undefined. */
+	cachedFolder(base: string, files: string[]): Promise<string | undefined>;
 }
 
 export class Engine {
 	readonly stage: Stage;
 	private readonly sliders = new Sliders();
+	private readonly sounds: SongSounds;
 	private readonly repl: Repl;
 	private readonly probe: AudioProbe;
+	private readonly said = new Set<string>();
 	readonly prebaked: Promise<void>;
 	evaluations = 0;
 	error: string | undefined;
 
 	constructor(
 		stage: StageOptions,
-		private readonly warn: (message: string) => void,
-		private readonly changed: () => void,
+		private readonly hooks: EngineHooks,
 	) {
-		this.stage = new Stage(REPL_ID, stage, warn, () => strudelWebaudio.getAudioContext());
+		this.stage = new Stage(REPL_ID, stage, hooks.warn, () => strudelWebaudio.getAudioContext());
+		this.sounds = new SongSounds((level, message) => (level === 'warn' ? hooks.warn(message) : console.info(message)), hooks.cachedFolder);
 		this.prebaked = this.prebake();
 		this.repl = (strudelCore.repl as (options: Record<string, unknown>) => Repl)({
 			id: REPL_ID,
-			// As in the song webview: a duck of an orbit that has not played yet would log an error on every note.
-			defaultOutput: (hap: unknown, deadline: number, duration: number, cps: number, t: number) => {
-				wrapDuckTargets(strudelWebaudio.getSuperdoughAudioController());
-				return strudelWebaudio.webaudioOutput(hap, deadline, duration, cps, t);
-			},
+			defaultOutput: playNote,
 			getTime: () => strudelWebaudio.getAudioContext().currentTime,
 			...schedulerTimers,
-			transpiler,
+			transpiler: transpileWithMidiIn(transpiler, KEYS, () => undefined),
 			onToggle: (started: boolean) => {
 				this.stage.toggled(started, this.repl.scheduler);
-				this.changed();
+				hooks.changed();
 			},
 			beforeEval: async () => {
 				await this.prebaked;
@@ -75,7 +69,7 @@ export class Engine {
 			onEvalError: (error: Error) => {
 				this.error = String(error?.message ?? error);
 				this.stage.evalFailed();
-				warn(`eval: ${this.error}`);
+				hooks.warn(`eval: ${this.error}`);
 			},
 		});
 		// The tempo only counts without a scheduler, which there always is once a song was evaluated.
@@ -83,26 +77,21 @@ export class Engine {
 	}
 
 	private async prebake(): Promise<void> {
-		strudelWebaudio.initAudioOnFirstClick();
-		await Promise.all([
-			strudelCore.evalScope(
-				strudelCore,
-				strudelDraw,
-				strudelMini,
-				strudelTonal,
-				strudelWebaudio,
-				strudelHydra,
-				strudelSoundfonts,
-				strudelMidi,
-				// Last, so that these replace upstream's of the same name in the song's scope.
-				{ samples: songSamples(this.warn), initHydra: this.stage.initHydra, sliderWithID: this.sliders.sliderWithID },
-			),
-			strudelWebaudio.registerSynthSounds(),
-			strudelWebaudio.registerZZFXSounds(),
-			strudelSoundfonts.registerSoundfonts(),
-		]);
-		strudelWebaudio.registerSamplesPrefix('github:', resolveGithubPack);
-		await Promise.race([loadDefaultSounds(this.warn), new Promise((resolve) => setTimeout(resolve, DEFAULT_SOUNDS_WAIT_MS))]);
+		const warnOnce = (message: string) => {
+			if (this.said.has(message)) return;
+			this.said.add(message);
+			this.hooks.warn(message);
+		};
+		const scope = { ...pageScope(warnOnce), initHydra: this.stage.initHydra, sliderWithID: this.sliders.sliderWithID };
+		await prebakeEngine(this.sounds, { modules: [], scope });
+		await this.sounds.loadDefaultSoundsCapped();
+	}
+
+	/** The workspace's samples and the song's packs, as the song's webview has them. */
+	async setSounds(sounds: EngineSounds): Promise<void> {
+		await this.prebaked;
+		await this.sounds.loadLocal(sounds.samples);
+		await this.sounds.loadPacks(sounds.packs);
 	}
 
 	/** Evaluates `code` and starts the scheduler. The result says whether the evaluation went well. */

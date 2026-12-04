@@ -1,36 +1,70 @@
-// The control messages of the standalone engine page (standalone/engine/): what its server sends down the event
-// stream, and the state the page reports back.
+// The messages between the extension host and the engine page (src/engine/), the page that plays a song outside a
+// webview. Down, host to page, over Server-Sent Events: commands, each with an id the page answers. Up, page to host,
+// with POST: answers, the page's state, and questions the host answers in the response. Everything that crosses is
+// read here from `unknown`.
+import type { PackInfo } from './packs';
+import type { SampleMap } from './protocol';
+
+/** The workspace's sounds for the song that plays: its samples folder and the remote packs it names. */
+export interface EngineSounds {
+	samples: SampleMap;
+	packs: PackInfo[];
+}
 
 export type EngineCommand =
 	| { type: 'play'; id: number; code: string }
 	| { type: 'stop'; id: number }
 	| { type: 'state'; id: number }
-	| { type: 'measure'; id: number; bars: number };
+	| { type: 'ping'; id: number }
+	| { type: 'measure'; id: number; bars: number }
+	| ({ type: 'sounds'; id: number } & EngineSounds);
+
+/** A command as the host writes it, before the channel gives it its id. */
+export type EngineCommandBody = EngineCommand extends infer C ? (C extends { id: number } ? Omit<C, 'id'> : never) : never;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+function readSamples(value: unknown): SampleMap | undefined {
+	if (!isRecord(value)) return undefined;
+	return Object.values(value).every(isStrings) ? (value as SampleMap) : undefined;
+}
+
+function readPack(value: unknown): PackInfo | undefined {
+	if (!isRecord(value) || typeof value.source !== 'string') return undefined;
+	const cached = value.cached;
+	if (cached === undefined) return { source: value.source };
+	return isRecord(cached) && isRecord(cached.map) && typeof cached.base === 'string' ? { source: value.source, cached: { map: cached.map, base: cached.base } } : undefined;
+}
+
+function readPacks(value: unknown): PackInfo[] | undefined {
+	if (!Array.isArray(value)) return undefined;
+	const packs = value.map(readPack);
+	return packs.every((pack) => pack !== undefined) ? (packs as PackInfo[]) : undefined;
+}
 
 /** A command from the event stream, checked. Undefined for anything that is not one. */
 export function readCommand(value: unknown): EngineCommand | undefined {
-	if (!value || typeof value !== 'object') return undefined;
-	const { type, id, code, bars } = value as Record<string, unknown>;
+	if (!isRecord(value)) return undefined;
+	const { type, id, code, bars } = value;
 	if (typeof id !== 'number' || !Number.isInteger(id)) return undefined;
 	switch (type) {
 		case 'play':
 			return typeof code === 'string' ? { type, id, code } : undefined;
 		case 'stop':
 		case 'state':
+		case 'ping':
 			return { type, id };
 		case 'measure':
 			return typeof bars === 'number' && Number.isInteger(bars) && bars > 0 ? { type, id, bars } : undefined;
+		case 'sounds': {
+			const samples = readSamples(value.samples);
+			const packs = readPacks(value.packs);
+			return samples && packs ? { type, id, samples, packs } : undefined;
+		}
 		default:
 			return undefined;
 	}
-}
-
-export interface MidiPorts {
-	/** WebMIDI is on: `navigator.requestMIDIAccess()` resolved. */
-	enabled: boolean;
-	error?: string;
-	inputs: string[];
-	outputs: string[];
 }
 
 export interface EngineAudio {
@@ -56,11 +90,46 @@ export interface EngineState {
 	/** The stage's frame rate now, and how often underruns of the sound made it lower it. */
 	stage?: { fps: number; lowered: number };
 	audio: EngineAudio;
-	midi: MidiPorts;
 	/** Files the page fetched that answered with an error status (samples, packs). */
 	failedFiles: { url: string; status: number }[];
 	/** Warnings and errors from upstream's logger and ours, the last ones. */
 	warnings: string[];
+}
+
+/** The answer to `play`: whether the evaluation went well, and whether the sound waits for a click in the page. */
+export interface PlayResult {
+	ok: boolean;
+	error?: string;
+	needsClick?: boolean;
+}
+
+export type PageReport = { type: 'answer'; id: number; result: unknown } | { type: 'state'; state: EngineState };
+
+/**
+ * A report of the page, checked. The state is checked for the fields the host acts on (booted, started, cycle, the
+ * audio's state); the rest is passed on as the page wrote it, for a reader of the log and the test.
+ */
+export function readReport(value: unknown): PageReport | undefined {
+	if (!isRecord(value)) return undefined;
+	if (value.type === 'answer') return typeof value.id === 'number' && Number.isInteger(value.id) ? { type: 'answer', id: value.id, result: value.result } : undefined;
+	if (value.type !== 'state' || !isRecord(value.state)) return undefined;
+	const state = value.state;
+	const ok = typeof state.booted === 'boolean' && typeof state.started === 'boolean' && typeof state.cycle === 'number' && isRecord(state.audio) && typeof state.audio.state === 'string';
+	return ok ? { type: 'state', state: state as unknown as EngineState } : undefined;
+}
+
+/** `samples(map, 'https://...')` in a song: the host's cached copy of that folder, if it has every file. */
+export type PageQuestion = { type: 'cacheFiles'; base: string; files: string[] };
+
+export function readQuestion(value: unknown): PageQuestion | undefined {
+	if (!isRecord(value) || value.type !== 'cacheFiles') return undefined;
+	return typeof value.base === 'string' && isStrings(value.files) ? { type: 'cacheFiles', base: value.base, files: value.files } : undefined;
+}
+
+/** The answer to `play`, checked. Anything else counts as a failed play. */
+export function readPlayResult(value: unknown): PlayResult {
+	if (!isRecord(value) || typeof value.ok !== 'boolean') return { ok: false, error: 'the engine page gave no answer' };
+	return { ok: value.ok, ...(typeof value.error === 'string' ? { error: value.error } : {}), ...(value.needsClick === true ? { needsClick: true } : {}) };
 }
 
 /** Adds `line` to `lines`, keeping the last `max`. */

@@ -72,6 +72,8 @@ export class MeasureAudio {
 
 	private measure(session: Session, bars: number): Promise<Answer | undefined> {
 		const name = session.document.uri.path.split('/').pop();
+		// The song sounds in the engine page: the page measures, with the same probe.
+		if (this.p.remoteEngine.owns(session)) return this.p.remoteEngine.page.measure(bars).then((measurement) => ({ type: 'audioMeasured', id: 0, measurement }));
 		return Promise.resolve(
 			vscode.window.withProgress(
 				{ location: vscode.ProgressLocation.Notification, title: `strdltn: measuring ${bars} bars of ${name}. Keep the views as they are while it plays`, cancellable: true },
@@ -109,7 +111,7 @@ export class MeasureAudio {
 			cpuModel: cpus[0]?.model.trim() ?? '?',
 			song: `${session.document.uri.path.split('/').pop()} (${session.mode})`,
 			views: views.filter(([, visible]) => visible).map(([view]) => view),
-			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate') },
+			settings: { highPriority: config.get('engine.highPriority'), frameRate: config.get('visuals.frameRate'), engineHost: this.p.remoteEngine.active ? 'browser' : 'webview' },
 		};
 	}
 

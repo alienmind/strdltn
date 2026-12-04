@@ -37,10 +37,12 @@ export class AudioThread implements vscode.Disposable {
 		private readonly helper: AudioHelper,
 		private readonly output: vscode.OutputChannel,
 		private readonly sessions: () => Iterable<Session>,
+		/** True while the songs sound in the engine page, a top-level page whose audio thread needs no help. */
+		private readonly elsewhere: () => boolean = () => false,
 	) {}
 
 	private get enabled(): boolean {
-		return !this.disposed && !this.failed && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
+		return !this.disposed && !this.failed && !this.elsewhere() && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
 	}
 
 	/** Something played or stopped: a song that plays and was not done yet gets a look. */

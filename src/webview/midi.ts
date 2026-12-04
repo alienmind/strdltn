@@ -11,7 +11,7 @@ import { getAudioContext } from '@strudel/webaudio';
 import { ClockOffset, epochNow, findPort, hapMessages, type KnobOptions, knobOptions, MIDI_DEFAULTS, unifyMap, type MidiConfig, type MidiMap, type MidiOut, type MidiPorts } from '../shared/midi';
 import { PAGE_PREFIX } from '../shared/diagnostics';
 import { GM_DRUMS, type PadMap } from '../shared/gmDrums';
-import { ANY_INPUT, type MidiMonitor, midiInTranspiled } from '../shared/midiIn';
+import { ANY_INPUT, type MidiMonitor, transpileWithMidiIn } from '../shared/midiIn';
 import { LatencyStats, latencyLine, LOG_EVERY } from '../shared/midiLatency';
 import { drumRowFor } from '../shared/midiRecord';
 import type { FromWebview, ToWebview } from '../shared/protocol';
@@ -355,10 +355,7 @@ const KEYS = 'strdltnKeys';
 
 /** Upstream's transpiler, then the parts with `.midiin('Port')` made to play that input. */
 export function withMidiIn<T extends { output: string }>(transpile: (code: string, options?: unknown) => T): (code: string, options?: unknown) => T {
-	return (code, options) => {
-		const result = transpile(code, options);
-		return code.includes('.midiin(') || monitor ? { ...result, output: midiInTranspiled(code, result.output, KEYS, monitor) } : result;
-	};
+	return transpileWithMidiIn(transpile, KEYS, () => monitor);
 }
 
 /**

@@ -800,7 +800,17 @@
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
 					"default": true,
-					"description": "Windows desktop only, not in a remote window, and only with the audio helper installed (strdltn: Download the audio helper...). Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code."
+					"description": "Windows desktop only, not in a remote window, and only with the audio helper installed (strdltn: Download the audio helper...). Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.engine.host set to browser, where the page has that priority by itself."
+				},
+				"strdltn.engine.host": {
+					"type": "string",
+					"enum": ["webview", "browser"],
+					"enumDescriptions": [
+						"Each song sounds in its own Strudel editor tab.",
+						"Songs sound in one engine page in VS Code's integrated browser, a top-level page whose audio thread gets real-time priority on every system. Play opens it as a tab behind the song. Desktop VS Code with the integrated browser only; elsewhere the songs sound in their tabs. Not yet: Faders and Rack meters, Session clip launches, Arrangement jumps, live slider moves, firmware devices, Record and Render."
+					],
+					"default": "webview",
+					"description": "Where the songs make their sound."
 				},
 				"strdltn.arrangementStyle": {
 					"type": "string",

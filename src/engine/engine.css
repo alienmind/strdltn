@@ -1,0 +1,42 @@
+/* The engine page: the stage's canvas over the whole page (upstream's draw context and Hydra add their own), a status
+   line in a corner, and the overlay that asks for a click when the browser will not start the sound without one. */
+@import '../shared/tokens.css';
+
+:root {
+	color-scheme: dark;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	background: var(--strdltn-screen);
+	color: var(--strdltn-light);
+	font: 14px system-ui, sans-serif;
+}
+
+#status {
+	position: fixed;
+	left: 8px;
+	bottom: 6px;
+	z-index: 5;
+	color: var(--strdltn-grey);
+	font-size: 12px;
+	pointer-events: none;
+}
+
+#unlock {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	display: grid;
+	place-items: center;
+	background: var(--strdltn-overlay);
+	cursor: pointer;
+	font-size: 20px;
+}
+
+#unlock[hidden] {
+	display: none;
+}

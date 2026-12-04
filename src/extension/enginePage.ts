@@ -1,0 +1,239 @@
+// The engine page of this window (`strdltn.engine.host` = `browser`): its server on 127.0.0.1, its tab in VS Code's
+// integrated browser, and the workspace files it loads. src/extension/remoteEngine.ts decides what it plays.
+//
+// Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
+// in the workspace's state: after a window reload VS Code restores the browser tab at its old address, and the page
+// finds the new server there and goes on (its event stream retries every second).
+import { randomBytes } from 'node:crypto';
+import * as vscode from 'vscode';
+import { type EngineSounds, readPlayResult } from '../shared/engineControl';
+import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, relativeBelow } from '../shared/enginePage';
+import { externalEngine } from '../shared/remoteEngine';
+import { EngineServer } from './engineServer';
+import type { FirmwareCache } from './firmware';
+import { type PageAddresses, PageResources } from './pageResources';
+import type { PackCache } from './packs';
+
+export const ENGINE_HOST_SETTING = 'strdltn.engine.host';
+const STATE_KEY = 'strdltn.engine.server';
+/** How long a new page may take to load its default sounds before the first play goes ahead anyway. */
+const BOOT_MS = 30_000;
+/** A page that reloads connects again within this; a page gone for longer stops the song. */
+const LOST_GRACE_MS = 2500;
+
+export interface EnginePageDeps {
+	context: vscode.ExtensionContext;
+	output: vscode.OutputChannel;
+	packs: PackCache;
+	firmwareCache: FirmwareCache;
+}
+
+export class EnginePage implements vscode.Disposable {
+	private server: EngineServer | undefined;
+	private starting: Promise<EngineServer> | undefined;
+	private opening: Promise<boolean> | undefined;
+	private hasBrowser = true;
+	private saidWhy: string | undefined;
+	private lostTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The song whose sounds the page has, and those sounds as sent. */
+	private document: vscode.TextDocument | undefined;
+	private soundsSent = '';
+	private readonly external = externalEngine(process.env);
+	private readonly lostListeners = new Set<() => void>();
+	private readonly changed = new vscode.EventEmitter<EngineHostSetting>();
+	readonly onDidChangeHost = this.changed.event;
+
+	constructor(private readonly deps: EnginePageDeps) {
+		void this.checkBrowser();
+		if (this.browser) void this.ensureServer();
+	}
+
+	/** True when the songs sound in the engine page; their webviews are then silent. */
+	get browser(): boolean {
+		if (this.external) return true;
+		const choice = engineHost({
+			setting: vscode.workspace.getConfiguration().get(ENGINE_HOST_SETTING),
+			hasBrowser: this.hasBrowser,
+			web: vscode.env.uiKind === vscode.UIKind.Web,
+			remote: !!vscode.env.remoteName,
+		});
+		if (choice.why && choice.why !== this.saidWhy) this.deps.output.appendLine(`engine: the songs play in their webviews: ${choice.why}`);
+		this.saidWhy = choice.why;
+		return choice.host === 'browser';
+	}
+
+	/** The setting changed: the host follows, a playing page stops when the songs go back to their webviews. */
+	settingChanged(): void {
+		const browser = this.browser;
+		if (browser) void this.ensureServer();
+		else void this.stop();
+		this.changed.fire(browser ? 'browser' : 'webview');
+	}
+
+	/** Called when the page went away for good (its tab closed) while it was connected. */
+	onLost(listener: () => void): vscode.Disposable {
+		this.lostListeners.add(listener);
+		return new vscode.Disposable(() => this.lostListeners.delete(listener));
+	}
+
+	get connected(): boolean {
+		return !!this.server?.channel.connected;
+	}
+
+	/** Plays `code` of `document` in the page, opening it first if it is not open. `refocus` gives the song back its place. */
+	async play(code: string, document: vscode.TextDocument, refocus: () => Thenable<unknown>): Promise<void> {
+		const server = await this.ensureServer();
+		if (!(await this.ensureOpen(server, refocus))) this.deps.output.appendLine('engine page: not booted in time, playing anyway');
+		await this.sendSounds(server, document);
+		const result = readPlayResult(await server.play(code));
+		if (!result.ok) this.deps.output.appendLine(`engine page: play: ${result.error ?? 'failed'}`);
+	}
+
+	async stop(): Promise<void> {
+		if (this.connected) await this.server?.stop();
+	}
+
+	/** `strdltn: Measure audio` of the song that plays in the page: the probe's answer, as the webview gives it. */
+	measure(bars: number): Promise<unknown> {
+		return this.server ? this.server.measure(bars) : Promise.resolve(undefined);
+	}
+
+	/** For the integration test: the server's address (without the token), whether a page is connected, its last state. */
+	status(): { port: number; connected: boolean; state: unknown; stateAge: number | undefined } {
+		const channel = this.server?.channel;
+		return { port: this.server?.port ?? 0, connected: !!channel?.connected, state: channel?.lastState, stateAge: channel?.lastStateAt ? Date.now() - channel.lastStateAt : undefined };
+	}
+
+	/** For the integration test: one round trip host -> page -> host, ms; undefined without a page. */
+	async ping(): Promise<number | undefined> {
+		const started = performance.now();
+		const answer = await this.server?.send({ type: 'ping' }, 3000);
+		return answer === undefined ? undefined : performance.now() - started;
+	}
+
+	dispose(): void {
+		clearTimeout(this.lostTimer);
+		this.changed.dispose();
+		void this.server?.stop();
+		void this.server?.close();
+	}
+
+	private async checkBrowser(): Promise<void> {
+		const commands = await vscode.commands.getCommands(false);
+		const has = commands.includes(BROWSER_OPEN_COMMAND);
+		if (has === this.hasBrowser) return;
+		this.hasBrowser = has;
+		this.settingChanged();
+	}
+
+	private ensureServer(): Promise<EngineServer> {
+		this.starting ??= this.startServer().catch((error: unknown) => {
+			this.starting = undefined;
+			throw error;
+		});
+		return this.starting;
+	}
+
+	private async startServer(): Promise<EngineServer> {
+		const { context, output } = this.deps;
+		const kept = context.workspaceState.get<{ port?: unknown; token?: unknown }>(STATE_KEY);
+		const keptPort = typeof kept?.port === 'number' ? kept.port : 0;
+		const token = this.external?.token ?? (typeof kept?.token === 'string' && kept.token.length >= 32 ? kept.token : randomBytes(24).toString('base64url'));
+		const server = new EngineServer({
+			port: this.external?.port ?? keptPort,
+			token,
+			pageDir: vscode.Uri.joinPath(context.extensionUri, 'dist').fsPath,
+			roots: () => this.roots(),
+			ask: async (question) => ({ base: await this.cachedFolder(question.base, question.files) }),
+			log: (line) => output.appendLine(`engine server: ${line}`),
+		});
+		await server.listen();
+		if (!this.external) await context.workspaceState.update(STATE_KEY, { port: server.port, token });
+		// A tab restored at an address this window could not take again is a dead page.
+		if (keptPort && server.port !== keptPort) await closeEngineTabs();
+		server.channel.onConnection((connected) => this.connectionChanged(connected));
+		output.appendLine(`engine page: served on 127.0.0.1:${server.port}`);
+		this.server = server;
+		return server;
+	}
+
+	/** Opens the page in the integrated browser when no page is connected, and waits for its sounds. */
+	private ensureOpen(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
+		if (server.channel.connected || this.external) return server.channel.waitForBoot(BOOT_MS);
+		this.opening ??= this.open(server, refocus).finally(() => (this.opening = undefined));
+		return this.opening;
+	}
+
+	/**
+	 * In the editor group in front, which is the song's when Play came from it, then the song in front again: the page
+	 * stays as a tab behind the song, where it plays on hidden (measured). `openToSide` would split the editor area
+	 * and lock the new group. The command has no option to open without focus, so the song takes it back.
+	 */
+	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
+		this.deps.output.appendLine('engine page: opening in the integrated browser');
+		await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url);
+		// A preview tab would be replaced by the next file opened with a single click, and the page would close.
+		await vscode.commands.executeCommand('workbench.action.keepEditor');
+		await refocus();
+		return server.channel.waitForBoot(BOOT_MS);
+	}
+
+	private connectionChanged(connected: boolean): void {
+		clearTimeout(this.lostTimer);
+		if (connected) return;
+		this.lostTimer = setTimeout(() => {
+			if (this.connected) return;
+			this.document = undefined;
+			this.soundsSent = '';
+			for (const listener of this.lostListeners) listener();
+		}, LOST_GRACE_MS);
+	}
+
+	/** The song's samples folder and its packs, sent again when they differ from what the page has. */
+	private async sendSounds(server: EngineServer, document: vscode.TextDocument): Promise<void> {
+		const resources = new PageResources({ document, addresses: this.addresses(server), packs: this.deps.packs, firmwareCache: this.deps.firmwareCache, post: () => undefined, ready: () => true });
+		const sounds: EngineSounds = { samples: await resources.samples(), packs: await resources.packInfos() };
+		const text = JSON.stringify(sounds);
+		if (document === this.document && text === this.soundsSent) return;
+		await server.send({ type: 'sounds', ...sounds }, 60_000);
+		this.document = document;
+		this.soundsSent = text;
+	}
+
+	/** Workspace files as the page loads them: `files/<folder index>/<path>` of the server. */
+	private addresses(server: EngineServer): PageAddresses {
+		return {
+			asWebviewUri: (uri: vscode.Uri) => {
+				const roots = this.roots();
+				for (const [index, root] of roots.entries()) {
+					const segments = uri.scheme === 'file' ? relativeBelow(vscode.Uri.file(root).path, uri.path) : undefined;
+					if (segments) return vscode.Uri.parse(fileAddress(server.url, index, segments));
+				}
+				return uri;
+			},
+		};
+	}
+
+	private roots(): string[] {
+		return (vscode.workspace.workspaceFolders ?? []).filter((folder) => folder.uri.scheme === 'file').map((folder) => folder.uri.fsPath);
+	}
+
+	/** The page's `samples(map, 'https://...')`: the cached folder's address when the host has every file. */
+	private async cachedFolder(base: string, files: string[]): Promise<string | undefined> {
+		const folder = this.document && vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
+		const server = this.server;
+		if (!folder || !server) return undefined;
+		const cached = await this.deps.packs.files(base, files, folder);
+		return cached && `${this.addresses(server).asWebviewUri(cached).toString()}/`;
+	}
+}
+
+/** The engine pages of this window, found by their tab's label: the browser tab has no input type of its own. */
+export function engineTabs(): vscode.Tab[] {
+	return vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.label === ENGINE_PAGE_TITLE && tab.input === undefined);
+}
+
+async function closeEngineTabs(): Promise<void> {
+	const tabs = engineTabs();
+	if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
+}

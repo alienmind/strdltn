@@ -1,7 +1,8 @@
-// The standalone app: the engine server (the sound and the stage, standalone/engine/), the Code-OSS server with the
-// extension and its proxy (standalone/shell/), and Electron with two windows on them. The extension host gets
-// STRDLTN_ENGINE_URL, so Play in the editor plays in the engine page and the webviews stay silent. Closing the
-// workbench window stops everything.
+// The standalone app: the Code-OSS server with the extension and its proxy (standalone/shell/), and Electron with two
+// windows on them. The extension host gets STRDLTN_ENGINE_URL, the address with a fresh token where the extension's own
+// engine server (src/extension/engineServer.ts) serves the engine page; Play in the editor then plays there and the
+// webviews stay silent. The engine window loads that address and tries again until the extension serves it. Closing
+// the workbench window stops everything.
 //
 //   pnpm standalone [folder] [--build] [--debug] [--query=visuals=0,fps=60] [--user-data=<dir>]
 //
@@ -12,14 +13,15 @@
 // --user-data  Electron's profile (the workbench's open editors and settings live there); default
 //           .strdltn/tmp/standalone/electron-profile
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createEngineServer } from '../engine/server.mjs';
 import { startCodeServer, stopTree } from '../shell/codeServer.mjs';
 import { root, work } from '../shell/fetch.mjs';
 import { ensureElectron } from './fetch.mjs';
 
 export const DEBUG_PORT = 9340;
+const ENGINE_PORT = 8801;
 const APP_DIR = import.meta.dirname;
 
 function parseArgs(argv) {
@@ -35,19 +37,9 @@ function parseArgs(argv) {
 	return options;
 }
 
-/** The extension (dist/) and the engine page (standalone/engine/out/), when missing or asked for. */
+/** The extension and its engine page (dist/), when missing or asked for. */
 function build(force) {
-	if (force || !existsSync(join(root, 'dist', 'extension.cjs'))) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs')], { cwd: root, stdio: 'inherit' });
-	if (force || !existsSync(join(root, 'standalone', 'engine', 'out', 'engine.js'))) execFileSync(process.execPath, [join(root, 'standalone', 'engine', 'build.mjs')], { cwd: root, stdio: 'inherit' });
-}
-
-/**
- * The folder's own `samples/` stands for the template's `github:` pack when it is a checkout of the template at the
- * pack's commit (the server asks git). Any other pack, or a folder that differs, plays from GitHub.
- */
-function sampleRoots(folder) {
-	const dir = join(folder, 'samples');
-	return existsSync(join(dir, 'strudel.json')) ? [{ name: 'template', dir, github: { repo: 'alienmind/strdltn-template', path: 'samples' } }] : [];
+	if (force || !existsSync(join(root, 'dist', 'engine.js'))) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs')], { cwd: root, stdio: 'inherit' });
 }
 
 /** Electron with the engine window, and the workbench window when given. It inherits this process's affinity. */
@@ -61,14 +53,14 @@ async function main() {
 	const options = parseArgs(process.argv.slice(2));
 	build(options.build);
 	const electron = await ensureElectron();
-	const engine = createEngineServer({ sampleRoots: sampleRoots(options.folder), log: (line) => console.log(`engine: ${line}`) });
-	const engineUrl = await engine.listen();
+	// measure.mjs gives its own address, to drive the page too.
+	const engineUrl = process.env.STRDLTN_ENGINE_URL ?? `http://127.0.0.1:${ENGINE_PORT}/${randomBytes(24).toString('base64url')}/`;
 	const shell = await startCodeServer(options.folder, { STRDLTN_ENGINE_URL: engineUrl });
 	let app;
 	const stop = () => {
 		stopTree(app);
 		shell.stop();
-		void engine.close().then(() => process.exit(0));
+		process.exit(0);
 	};
 	process.on('SIGINT', stop);
 	process.on('SIGTERM', stop);

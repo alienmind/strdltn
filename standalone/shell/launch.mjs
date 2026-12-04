@@ -6,7 +6,7 @@
 //
 // folder       the music folder to open (default: strdltn-template/ of this repo)
 // --debug      the browser listens for the DevTools protocol on port 9340
-// --engine     also opens the audio engine page http://127.0.0.1:8801/ (started elsewhere)
+// --engine     also opens the engine page at STRDLTN_ENGINE_URL (served by the extension when that variable is set)
 // --no-window  starts only the server and the proxy
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -15,7 +15,7 @@ import { startCodeServer } from './codeServer.mjs';
 import { root, work } from './fetch.mjs';
 
 const DEBUG_PORT = 9340;
-const ENGINE_URL = 'http://127.0.0.1:8801/';
+const ENGINE_URL = process.env.STRDLTN_ENGINE_URL;
 
 const flags = new Set(process.argv.slice(2).filter((arg) => arg.startsWith('--')));
 const folder = resolve(process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? join(root, 'strdltn-template'));
@@ -62,6 +62,6 @@ console.log(`strdltn shell on ${shell.url}`);
 if (!flags.has('--no-window')) {
 	const browser = findBrowser();
 	const window = openWindow(browser, shell.url);
-	if (flags.has('--engine')) setTimeout(() => openWindow(browser, ENGINE_URL), 1500);
+	if (flags.has('--engine') && ENGINE_URL) setTimeout(() => openWindow(browser, ENGINE_URL), 1500);
 	window.on('exit', stop);
 }

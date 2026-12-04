@@ -200,9 +200,10 @@ scheduler off gained nothing measurable on dropped slots.
 2. **The 2-core target, reached in stage 2:** with its clock 0.1 s ahead (`src/engine/pageClock.ts`)
    the page dropped 0-16 slots in 64 bars on 2 E-cores, as the webview with the helper does, with no underrun. Stage 3
    put the Faders' meters in the page, and reading them moved the cost there: 18 dropped at 10 frames a second, 37-95
-   at 20, 1-7 with none (`doc/PERFORMANCE.md`). To get back to stage 2: a cheaper meter, for example the peaks taken
-   on the audio thread by one small AudioWorklet per part, so the main thread only receives numbers (not built, not
-   measured). Before the default flips: the same on the slower PC by ear (EP9), and macOS and Linux.
+   at 20, 1-7 with none (`doc/PERFORMANCE.md`). The meters now also slow down with the stage when the output underruns
+   (`SoundGovernor`), but the page drops slots, not output frames, so that does not reach them. A meter on the audio
+   thread was dropped (drawer, "Meters on the audio thread"): in the webview the reads measured as free and the drawing
+   was the cost. Left to try: the governor watching dropped slots too. Before the default flips: the same on the slower PC by ear (EP9), and macOS and Linux.
 
 The shared engine of 0.9.0 (one engine, every view a mirror) uses the same channel: the page is that one engine.
 

@@ -21,6 +21,10 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   performance helper and `strdltn.engine.latency`; the native binaries in the vsix from the maintainer's forks. The
   full integration test passed 400 of 400 on `8ebfc81`. The default product stays the webview with the priority
   helper (`strdltn.engine.highPriority`). Next on the engine page: stage 4 (`doc/NEW_FEATURES.md` section 11).
+- **Branch `perf/faders-cost`, to merge:** what the Faders and the editor's visuals cost the sound, measured, and the
+  governor that steps them down on underruns in the song's webview too; the cables toggle (`doc/PERFORMANCE.md`
+  "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown, and the governor
+  watching dropped slots for the engine page.
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.
@@ -340,8 +344,8 @@ Set by the maintainer on 2026-12-03, in this order:
 - **Default of `strdltn.faders.cables`**, built: on is our guess, so the Faders look the same for anyone who does not
   touch the eye. The visuals now give way to the sound by themselves on underruns, which covers a slow PC either way.
 - **Start the visuals lower on a slow PC?** The visuals' budget steps the pictures and meters down only after the output underran,
-  so on a slow PC a few underruns are heard first (measured on 2 E-cores with the helper off: about 800 against
-  4300-4700 before, 220-350 with the Faders hidden). Whether to start lower on a slow machine is open.
+  so on a slow PC a few underruns are heard first (measured on 2 E-cores with the helper off, Faders shown: 817-1820
+  against 4282-4684 before, 220-351 with the Faders hidden). Whether to start lower on a slow machine is open.
 - **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
   the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed
   ("Upstream" in `doc/PERFORMANCE.md`).

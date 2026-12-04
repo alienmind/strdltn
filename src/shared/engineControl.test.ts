@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keepLast, readCommand, readPlayResult, readQuestion, readReport } from './engineControl.ts';
+import { enginePerf, keepLast, readCommand, readPlayResult, readQuestion, readReport } from './engineControl.ts';
 
 test('the commands are read', () => {
 	assert.deepEqual(readCommand({ type: 'play', id: 1, code: 's("bd")' }), { type: 'play', id: 1, code: 's("bd")' });
@@ -85,4 +85,20 @@ test('a relayed message goes down and a post comes up only when it is one', () =
 	assert.equal(readCommand({ type: 'relay', id: 7, message: { type: 'reset' } }), undefined);
 	assert.deepEqual(readReport({ type: 'post', message: { type: 'midiPanic' } }), { type: 'post', message: { type: 'midiPanic' } });
 	assert.equal(readReport({ type: 'post', message: { type: 'state' } }), undefined);
+});
+
+test('record and render carry their take, and a failed take comes back with its reason', () => {
+	assert.deepEqual(readCommand({ type: 'record', id: 1, take: 3, on: true }), { type: 'record', id: 1, take: 3, on: true });
+	assert.equal(readCommand({ type: 'record', id: 1, take: 0, on: true }), undefined);
+	assert.deepEqual(readCommand({ type: 'render', id: 2, take: 4, code: 's("bd")', cycles: 8 }), { type: 'render', id: 2, take: 4, code: 's("bd")', cycles: 8 });
+	assert.equal(readCommand({ type: 'render', id: 2, take: 4, code: 's("bd")', cycles: 0 }), undefined);
+	assert.deepEqual(readReport({ type: 'take', take: 4, result: { ok: false, kind: 'render', error: 'stopped before the end' } }), { type: 'take', take: 4, result: { ok: false, kind: 'render', error: 'stopped before the end' } });
+	// A file comes only by its own route, never in a JSON report.
+	assert.equal(readReport({ type: 'take', take: 4, result: { ok: true, kind: 'render', wav: [1], peak: 0, seconds: 1 } }), undefined);
+});
+
+test("the page's output reads as a webview's for the performance check", () => {
+	assert.deepEqual(enginePerf({ state: 'running', sampleRate: 48000, baseLatency: 0.01, outputLatency: 0.0404, underruns: 2, playedS: 95.6 }), { baseLatencyMs: 10, outputLatencyMs: 40, underruns: 2, playedS: 96 });
+	assert.deepEqual(enginePerf({ state: 'running', sampleRate: 48000, baseLatency: null, outputLatency: null }), {});
+	assert.deepEqual(enginePerf(undefined), {});
 });

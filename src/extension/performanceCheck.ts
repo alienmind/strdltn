@@ -5,6 +5,7 @@
 import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { pagePerf } from '../shared/diagnostics';
+import { enginePerf, type EngineState } from '../shared/engineControl';
 import { latencyLabel, latencyOf, LATENCY_SETTING } from '../shared/latency';
 import type { LinuxAdvice, LinuxFacts } from '../shared/linuxAdvice';
 import { type CheckFacts, checkLines, type CheckRow, checkRows, checkSummary, checkText } from '../shared/performanceCheck';
@@ -86,6 +87,8 @@ export class PerformanceCheck {
 		const versions = process.versions as NodeJS.ProcessVersions & { electron?: string; chrome?: string };
 		const cpus = os.cpus();
 		const page = await this.page();
+		const browser = this.p.remoteEngine.active;
+		const pageThread = browser ? await this.p.audioThread.pageThread() : undefined;
 		return {
 			identity: this.p.identity,
 			at: new Date().toISOString(),
@@ -102,14 +105,20 @@ export class PerformanceCheck {
 			threads: this.p.audioThread.status(),
 			...(linux ? { linux } : {}),
 			exe: process.execPath,
-			engine: { host: this.p.remoteEngine.active ? 'browser' : 'webview', latency: latencyLabel(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING))), ...(page ? { page } : {}) },
+			engine: { host: browser ? 'browser' : 'webview', latency: latencyLabel(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING))), ...(page ? { page } : {}), ...(pageThread ? { pageThread } : {}) },
 			views: viewsInSight(this.p),
 		};
 	}
 
-	/** The latencies and underruns of the song that plays, from its page's Diagnostics lines. */
+	/** The latencies and underruns of the song that plays: from the engine page's state, or its webview's Diagnostics lines. */
 	private async page(): Promise<CheckFacts['engine']['page']> {
-		const session = this.p.remoteEngine.active ? undefined : this.p.sessions.playingElsewhere();
+		const remote = this.p.remoteEngine;
+		if (remote.active) {
+			const playing = remote.playing;
+			const state = playing && ((await remote.page.state()) as EngineState | undefined);
+			return state ? { song: playing.uri.path.split('/').pop() ?? '?', ...enginePerf(state.audio) } : undefined;
+		}
+		const session = this.p.sessions.playingElsewhere();
 		if (!session?.ready) return undefined;
 		const [song] = await songFacts([session]);
 		return song && { song: song.file, ...pagePerf(song.page) };

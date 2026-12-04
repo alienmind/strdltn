@@ -51,3 +51,15 @@ export function engineThreadLines(threads: readonly EngineThread[], raised: Read
 	}
 	return lines;
 }
+
+/**
+ * The engine page's audio thread among the AudioWorklet threads found, with its level: while the songs sound in the
+ * engine page the silent webviews make no sound, so the page's is the real-time one, or the only one there is.
+ */
+export function pageAudioThread(threads: readonly EngineThread[]): { name: string; level?: string } | undefined {
+	const audio = threads.filter((t) => isAudioThread(t.name));
+	const thread = audio.find((t) => t.name.startsWith('Realtime')) ?? audio[0];
+	if (!thread) return undefined;
+	const level = thread.label ?? (thread.priority === undefined ? undefined : priorityName(thread.priority));
+	return { name: thread.name, ...(level ? { level } : {}) };
+}

@@ -8,7 +8,7 @@
 // Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import * as vscode from 'vscode';
 import { isAudioThread, liftPlan, type NamedThread, type ThreadLift } from '../shared/audioThread';
-import { type EngineThread, engineThreadLines } from '../shared/engineThreads';
+import { type EngineThread, engineThreadLines, pageAudioThread } from '../shared/engineThreads';
 import type { ThreadOutcome, ThreadStatus } from '../shared/performanceCheck';
 import type { Session } from './session';
 
@@ -125,6 +125,18 @@ export class AudioThread implements vscode.Disposable {
 	async workletThreads(): Promise<NamedThread[] | undefined> {
 		const host = this.source.available ? this.load() : undefined;
 		return (await host?.threads())?.filter((thread) => isAudioThread(thread.name));
+	}
+
+	/** The engine page's audio thread and its level, for the performance check; undefined when threads cannot be listed. */
+	async pageThread(): Promise<{ name: string; level?: string } | undefined> {
+		const host = this.source.available ? this.load() : undefined;
+		if (!host) return undefined;
+		try {
+			return pageAudioThread(await host.levels((await host.threads()).filter((t) => isAudioThread(t.name))));
+		} catch (error) {
+			this.output.appendLine(`audio thread: the engine page's threads were not listed: ${String(error)}`);
+			return undefined;
+		}
 	}
 
 	/** The "engine threads" block of Diagnostics, or one line saying why there is none. */

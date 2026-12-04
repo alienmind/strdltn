@@ -203,3 +203,20 @@ test('the copied text starts with the build and the time and ends with the extra
 	assert.equal(text.at(-1), 'engine threads (process 21400):');
 	assert.ok(text.every((line) => /^[\x20-\x7e]*$/.test(line)), 'plain ASCII');
 });
+
+test('the engine page: its real-time audio thread, its main thread at Normal, its underruns and latency', () => {
+	const page: CheckFacts = {
+		...WINDOWS,
+		threads: { ...WINDOWS.threads, elsewhere: true, audio: undefined, main: undefined },
+		engine: { host: 'browser', latency: 'interactive', page: { song: 'demo.strudel', baseLatencyMs: 10, outputLatencyMs: 40, underruns: 0, playedS: 120 }, pageThread: { name: 'Realtime AudioWorklet thread', level: 'TimeCritical' } },
+	};
+	const rows = checkRows(page);
+	assert.equal(byLabel(rows, 'Audio thread')?.state, 'ok');
+	assert.match(byLabel(rows, 'Audio thread')?.value ?? '', /Realtime AudioWorklet thread, TimeCritical, in the engine page, real-time by Chromium/);
+	assert.equal(byLabel(rows, 'Main thread')?.state, 'info');
+	assert.equal(byLabel(rows, 'Underruns')?.state, 'ok');
+	assert.match(byLabel(rows, 'Engine output buffer')?.value ?? '', /output latency 40 ms \(demo.strudel, in the engine page\)/);
+	const frame = checkRows({ ...page, engine: { ...page.engine, pageThread: { name: 'Semi-Realtime AudioWorklet thread' } } });
+	assert.equal(byLabel(frame, 'Audio thread')?.state, 'warn');
+	assert.equal(byLabel(checkRows({ ...page, engine: { host: 'browser', latency: 'interactive' } }), 'Audio thread')?.state, 'skip');
+});

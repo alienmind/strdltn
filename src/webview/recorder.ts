@@ -1,12 +1,28 @@
 // The recorder of Record, Render and the test hook. It taps superdough's output, so it hears the whole mix.
 import * as strudelWebaudio from '@strudel/webaudio';
-import { joinFrames, peakOf, scaleFrames, wavOf } from '../shared/wav';
+import { joinFrames, type PcmPart, pcmParts, peakOf, scaleFrames, wavOf } from '../shared/wav';
 
 /** superdough's output node in front of the destination. */
 function destinationGain(): AudioNode | undefined {
 	const controller = strudelWebaudio.getSuperdoughAudioController() as { output?: { destinationGain?: AudioNode } } | undefined;
 	return controller?.output?.destinationGain;
 }
+
+/** A take kept as recorded: its length in frames, and its samples a part at a time. */
+export interface FinishedTake {
+	rate: number;
+	frames: number;
+	parts(partFrames: number): Generator<PcmPart>;
+}
+
+function finishedTake(left: Float32Array[], right: Float32Array[], from: number, count: number): FinishedTake {
+	const total = left.reduce((n, b) => n + b.length, 0);
+	const frames = Math.max(0, Math.min(count, total - from));
+	return { rate: strudelWebaudio.getAudioContext().sampleRate, frames, parts: (partFrames) => pcmParts(left, right, from, count, partFrames) };
+}
+
+/** The recorder's calls, for a module that is given one. */
+export type Recorder = ReturnType<typeof recorder>;
 
 /**
  * For the test and the promo video (doc/VIDEO.md): records what superdough sends to the
@@ -57,6 +73,19 @@ export function recorder() {
 			scaleFrames([l, r], normalize && peak > 0 ? 0.95 / peak : 1);
 			wav = wavOf(l, r, rate);
 			return { chunks: Math.ceil(wav.length / CHUNK), peak, seconds: l.length / rate };
+		},
+		/**
+		 * Stops and keeps the take as recorded, for a reader that sends it a part at a time (the engine page): frames
+		 * `from` to `from + count` as 16-bit samples, read from the blocks where they are, so the end of a take of
+		 * minutes costs no long task.
+		 */
+		finish(from = 0, count = Infinity): FinishedTake {
+			node?.disconnect();
+			node = undefined;
+			const take = finishedTake(left, right, from, count);
+			left = [];
+			right = [];
+			return take;
 		},
 		/** Frames recorded so far. */
 		frames: () => left.reduce((n, b) => n + b.length, 0),

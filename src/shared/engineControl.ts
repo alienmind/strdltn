@@ -4,13 +4,20 @@
 // read here from `unknown`.
 import { type EngineClock, readEngineClock } from './engineEvents.ts';
 import { type FromPage, readFromPage, readToPage, type ToPage } from './engineRelay.ts';
+import type { FirmwareCacheMap } from './firmware';
 import type { PackInfo } from './packs';
-import type { SampleMap } from './protocol';
+import type { FirmwareInfo, SampleMap } from './protocol';
+import { readStageCode, type StageCodeView } from './stageCode.ts';
 
-/** The workspace's sounds for the song that plays: its samples folder and the remote packs it names. */
+/**
+ * The workspace's sounds for the song that plays: its samples folder, the remote packs it names, the firmwares of its
+ * firmware folder, and the cached copies of the firmwares it loads from an address.
+ */
 export interface EngineSounds {
 	samples: SampleMap;
 	packs: PackInfo[];
+	firmware: FirmwareInfo[];
+	firmwareCache: FirmwareCacheMap;
 }
 
 export type EngineCommand =
@@ -21,7 +28,9 @@ export type EngineCommand =
 	| { type: 'measure'; id: number; bars: number }
 	| ({ type: 'sounds'; id: number } & EngineSounds)
 	/** A message of the song's webview that the page handles too (src/shared/engineRelay.ts). */
-	| { type: 'relay'; id: number; message: ToPage };
+	| { type: 'relay'; id: number; message: ToPage }
+	/** What "Code on stage" shows (src/shared/stageCode.ts). */
+	| { type: 'code'; id: number; view: StageCodeView };
 
 /** A command as the host writes it, before the channel gives it its id. */
 export type EngineCommandBody = EngineCommand extends infer C ? (C extends { id: number } ? Omit<C, 'id'> : never) : never;
@@ -39,6 +48,15 @@ function readPack(value: unknown): PackInfo | undefined {
 	const cached = value.cached;
 	if (cached === undefined) return { source: value.source };
 	return isRecord(cached) && isRecord(cached.map) && typeof cached.base === 'string' ? { source: value.source, cached: { map: cached.map, base: cached.base } } : undefined;
+}
+
+function readFirmwareList(value: unknown): FirmwareInfo[] | undefined {
+	const ok = Array.isArray(value) && value.every((fw) => isRecord(fw) && typeof fw.id === 'string' && typeof fw.name === 'string' && typeof fw.url === 'string');
+	return ok ? (value as FirmwareInfo[]) : undefined;
+}
+
+function readFirmwareCache(value: unknown): FirmwareCacheMap | undefined {
+	return isRecord(value) && Object.values(value).every((url) => typeof url === 'string') ? (value as FirmwareCacheMap) : undefined;
 }
 
 function readPacks(value: unknown): PackInfo[] | undefined {
@@ -68,7 +86,13 @@ export function readCommand(value: unknown): EngineCommand | undefined {
 		case 'sounds': {
 			const samples = readSamples(value.samples);
 			const packs = readPacks(value.packs);
-			return samples && packs ? { type, id, samples, packs } : undefined;
+			const firmware = readFirmwareList(value.firmware);
+			const firmwareCache = readFirmwareCache(value.firmwareCache);
+			return samples && packs && firmware && firmwareCache ? { type, id, samples, packs, firmware, firmwareCache } : undefined;
+		}
+		case 'code': {
+			const view = readStageCode(value.view);
+			return view && { type, id, view };
 		}
 		default:
 			return undefined;
@@ -110,6 +134,8 @@ export interface EngineState {
 	visibilityChanges?: number;
 	/** `document.visibilityState` of the page now. */
 	visibility?: string;
+	/** What "Code on stage" shows: its length and cursor, its look, the notes marked by the last evaluation, frames that lit some. */
+	code?: { shown: boolean; length: number; head: number; theme?: string; fontSize: string; marks: number; lit: number; outlined: number };
 }
 
 /** The answer to `play`: whether the evaluation went well, and whether the sound waits for a click in the page. */
@@ -143,11 +169,18 @@ export function readReport(value: unknown): PageReport | undefined {
 	return ok ? { type: 'state', state: state as unknown as EngineState } : undefined;
 }
 
-/** `samples(map, 'https://...')` in a song: the host's cached copy of that folder, if it has every file. */
-export type PageQuestion = { type: 'cacheFiles'; base: string; files: string[] };
+/**
+ * A question of the page. `cacheFiles`: `samples(map, 'https://...')` in a song, the host's cached copy of that folder if
+ * it has every file (`{ base }`). `emuWasm`: the address of fm1-emu's `fm1_web.wasm`, downloaded on demand (`{ url }`).
+ * `firmwareStore`: the files a VIBE firmware stored in an earlier session (`{ files }`, bytes as src/shared/bytesJson.ts).
+ */
+export type PageQuestion = { type: 'cacheFiles'; base: string; files: string[] } | { type: 'emuWasm' } | { type: 'firmwareStore'; firmware: string };
 
 export function readQuestion(value: unknown): PageQuestion | undefined {
-	if (!isRecord(value) || value.type !== 'cacheFiles') return undefined;
+	if (!isRecord(value)) return undefined;
+	if (value.type === 'emuWasm') return { type: 'emuWasm' };
+	if (value.type === 'firmwareStore') return typeof value.firmware === 'string' ? { type: 'firmwareStore', firmware: value.firmware } : undefined;
+	if (value.type !== 'cacheFiles') return undefined;
 	return typeof value.base === 'string' && isStrings(value.files) ? { type: 'cacheFiles', base: value.base, files: value.files } : undefined;
 }
 

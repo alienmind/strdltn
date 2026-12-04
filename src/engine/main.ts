@@ -2,7 +2,8 @@
 // and opened in VS Code's integrated browser. A webview is an iframe, and Chromium gives the audio thread real-time
 // priority only in a top-level page. The page is also the stage: Hydra and the painters draw on it while it is in
 // sight. `?visuals=0` keeps them from drawing; they draw at most 30 frames a second (`?fps=60` or `?fps=15` for
-// another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not).
+// another cap) and slow down to 15 when the sound underruns (`?adapt=0` does not). `?meters=50` sends the Faders' frames every
+// 50 ms instead of 100, `?meters=0` reads no meters: for a measurement.
 import { type EngineCommand, type EngineState, keepLast } from '../shared/engineControl';
 import { AudioStart } from './audioStart';
 import { ClockReport } from './clockReport';
@@ -11,6 +12,7 @@ import { timingFrom } from '../shared/pageTiming';
 import { AudioOutput } from '../webview/audioOutput';
 import { Control } from './control';
 import { Engine } from './engine';
+import { StageCode } from './stageCode';
 import './engine.css';
 
 const MAX_WARNINGS = 30;
@@ -30,6 +32,7 @@ class EnginePage {
 	private readonly control: Control;
 	private readonly clock: ClockReport;
 	private readonly output = new AudioOutput();
+	private readonly code: StageCode;
 
 	constructor() {
 		// Before anything asks superdough for a context: `?latency=` is `strdltn.engine.latency` when the page was opened.
@@ -37,12 +40,13 @@ class EnginePage {
 		this.watchErrors();
 		document.addEventListener('visibilitychange', () => this.visibilityChanges++);
 		const changed = () => this.changed();
-		const stage = { shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0' };
+		this.code = new StageCode(document.getElementById('code')!, { toggle: (on) => this.control.reportPost({ type: 'showCode', on }) });
+		const stage = { shown: this.visuals, fps: Number(this.params.get('fps') ?? 30), adapt: this.params.get('adapt') !== '0', code: this.code, meterMs: this.params.has('meters') ? Number(this.params.get('meters')) : undefined };
 		this.clock = new ClockReport(
 			() => this.engine.clock(),
 			(clock) => this.control.reportClock(clock),
 		);
-		this.engine = new Engine(stage, { warn: this.warn, changed, toggled: (started) => this.clock.toggled(started), evaluated: () => this.clock.now(), post: (message) => this.control.reportPost(message), cachedFolder: (base, files) => this.cachedFolder(base, files) }, timingFrom(this.params), this.output);
+		this.engine = new Engine(stage, { warn: this.warn, changed, toggled: (started) => this.clock.toggled(started), evaluated: () => this.clock.now(), post: (message) => this.control.reportPost(message), cachedFolder: (base, files) => this.cachedFolder(base, files), frame: (key, px, values) => this.control.reportFrame(key, px, values), ask: (question) => this.control.ask(question) }, timingFrom(this.params), this.output);
 		this.audio = new AudioStart(document.getElementById('unlock')!, changed);
 		this.control = new Control({ handle: (command) => this.handle(command), state: () => this.state(), lost: () => this.lost(), warn: this.warn });
 		void this.engine.prebaked.then(() => {
@@ -78,6 +82,9 @@ class EnginePage {
 				return (await this.engine.relay(command.message)) ?? { ok: true };
 			case 'sounds':
 				await this.engine.setSounds(command);
+				return { ok: true };
+			case 'code':
+				this.code.show(command.view);
 				return { ok: true };
 		}
 	}
@@ -118,6 +125,7 @@ class EnginePage {
 			moves: engine.moves,
 			visibilityChanges: this.visibilityChanges,
 			visibility: document.visibilityState,
+			code: this.code.state,
 			failedFiles: [...this.failedFiles],
 			warnings: [...this.warnings],
 		};

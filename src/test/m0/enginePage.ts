@@ -2,11 +2,13 @@
 // VS Code's integrated browser behind the song, the page plays the song (its AudioContext runs, its scheduler's cycle
 // advances) while the song's webview stays silent and asks for no click, the template's samples and the song's pack
 // load there, and Stop stops it. Closing the page's tab while it plays stops the song, and the next Play opens the page
-// again. The song is 12-video (a `github:` pack and a firmware the page skips); a short song with the samples folder's
-// `blip` and the pack's `sos-vocals` from the first beat takes the page over from it.
+// again. The song is 12-video (a `github:` pack and a firmware); a short song with the samples folder's `blip` and the
+// pack's `sos-vocals` from the first beat takes the page over from it. The firmwares, meters, spectrum and Code on stage
+// are in enginePageAudio.ts.
 import * as vscode from 'vscode';
 import type { EngineState } from '../../shared/engineControl';
 import { type Ctx, EDITOR } from './context';
+import { checkPageAudio, runPageAudio } from './enginePageAudio';
 import { checkPageMoves, MOVES_SONG, runPageMoves, runVisualsToggle } from './enginePageMoves';
 
 /** The template's pack and the workspace's samples folder, from the first beat. */
@@ -86,12 +88,16 @@ async function liveEdits(t: Ctx, song: vscode.Uri, results: Record<string, unkno
 	await t.until(() => t.has('editor', song, 'eval:'), 5000);
 	const after = await pageState(t);
 	results.errorKeepsPlaying = after?.started === true && after.evaluations === updated?.evaluations;
+	const restored = after?.evaluations ?? 0;
 	await replace(SAMPLES_SONG);
+	// The page's evaluation of it lands first, or the wait below would take it for the one of MOVES_SONG.
+	await until(async () => ((await pageState(t))?.evaluations ?? 0) > restored, 8000);
 	const moving = (await pageState(t))?.evaluations ?? 0;
 	await replace(MOVES_SONG);
 	await until(async () => ((await pageState(t))?.evaluations ?? 0) > moving, 8000);
 	await runPageMoves(t, song, results);
 	await runVisualsToggle(t, song, results);
+	await runPageAudio(t, song, replace, results);
 }
 
 /** The tab closed while the song plays: the song stops; the next Play opens the page again. */
@@ -164,4 +170,5 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'the next Play opens the page again and plays', r.playsAgain, true);
 	t.expect('ENGINE', 'back to webview: the page stops', r.pageStoppedAfter, true);
 	checkPageMoves(t, r);
+	checkPageAudio(t, r);
 }

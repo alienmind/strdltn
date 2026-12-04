@@ -1,19 +1,28 @@
 // The song's messages that cross between the extension host and the engine page (src/engine/) besides play and stop:
-// what changes a playing song without an evaluation (a seek, a launch, a slider, the limiter, a preview, MIDI in), down
-// to the page, and what the page answers for the views (a jump, the clip launches, MIDI out), up to the host. They have
+// what changes a playing song without an evaluation (a seek, a launch, a slider, the limiter, a preview, MIDI in, a
+// firmware's knob) and which streams a view reads (meters, spectrum), down to the page, and what the page answers for
+// the views (a jump, the clip launches, MIDI out, the firmwares that run, the meters and the spectrum), up to the host.
+// They have
 // the shapes the song's webview uses (src/shared/protocol.ts), so the page runs the webview's own handlers on them and
 // the host routes what comes up as if the song's webview had sent it. Read here from `unknown`, field by field.
+import { readBytes } from './bytesJson.ts';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
+import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
-import type { FromWebview, ToWebview } from './protocol';
+import type { FromWebview, ScopeFrame, ToWebview } from './protocol';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
-	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' }>
+	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
 	| { type: 'slider'; id: string; value: number };
 
-/** Up, page to host. */
-export type FromPage = Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' }>;
+/**
+ * Up, page to host. `frame` comes by its own binary POST (src/extension/engineServer.ts), not through `readFromPage`.
+ * `showCode` is the key on the stage that hides or shows the code (`strdltn.stage.showCode`).
+ */
+export type FromPage =
+	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'firmwareStore' | 'frame' }>
+	| { type: 'showCode'; on: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const num = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -21,6 +30,7 @@ const str = (value: unknown): value is string => typeof value === 'string';
 const optional = <T>(value: unknown, check: (v: unknown) => v is T): boolean => value === undefined || check(value);
 const bytes = (value: unknown): value is number[] => Array.isArray(value) && value.every((b) => Number.isInteger(b) && b >= 0 && b <= 255);
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(str);
+const numbers = (value: unknown): value is number[] => Array.isArray(value) && value.every(num);
 
 function readSpan(value: unknown): value is { start: number; length: number } {
 	return isRecord(value) && num(value.start) && num(value.length);
@@ -56,6 +66,25 @@ function readMidiToPage(m: Record<string, unknown>): ToPage | undefined {
 	}
 }
 
+function readDeviceRequest(value: unknown): DeviceRequest | undefined {
+	if (!isRecord(value) || !str(value.key)) return undefined;
+	const { action, key } = value;
+	switch (action) {
+		case 'draw':
+			return typeof value.on === 'boolean' ? { action, key, on: value.on } : undefined;
+		case 'painted':
+			return { action, key };
+		case 'param':
+			return num(value.index) && num(value.value) ? { action, key, index: value.index, value: value.value } : undefined;
+		case 'control': {
+			const { event, id, down, value: amount } = value;
+			return (event === 3 || event === 4) && num(id) && num(down) && num(amount) ? { action, key, event, id, down, value: amount } : undefined;
+		}
+		default:
+			return undefined;
+	}
+}
+
 /** A message for the page, checked; undefined for anything else. */
 export function readToPage(value: unknown): ToPage | undefined {
 	if (!isRecord(value)) return undefined;
@@ -72,6 +101,14 @@ export function readToPage(value: unknown): ToPage | undefined {
 			return str(value.name) && Number.isInteger(value.index) ? { type: 'preview', name: value.name, index: value.index as number } : undefined;
 		case 'slider':
 			return str(value.id) && num(value.value) ? { type: 'slider', id: value.id, value: value.value } : undefined;
+		case 'device': {
+			const request = readDeviceRequest(value.request);
+			return request && { type: 'device', request };
+		}
+		case 'meters':
+			return typeof value.on === 'boolean' ? { type: 'meters', on: value.on } : undefined;
+		case 'spectrum':
+			return value.chains === undefined || strings(value.chains) ? { type: 'spectrum', ...(value.chains ? { chains: value.chains } : {}) } : undefined;
 		default:
 			return readMidiToPage(value);
 	}
@@ -83,6 +120,36 @@ function readView(value: unknown): value is ClipLaunchView {
 
 function readMidiOut(value: unknown): value is MidiOut {
 	return isRecord(value) && bytes(value.bytes) && num(value.at) && (value.port === undefined || str(value.port) || num(value.port));
+}
+
+function readDevice(value: unknown): value is DeviceInfo {
+	return isRecord(value) && str(value.key) && str(value.id) && num(value.orbit) && Array.isArray(value.params) && value.params.every(isRecord) && optional(value.midiIn, num);
+}
+
+function readScope(value: unknown): value is ScopeFrame {
+	const peak = isRecord(value) ? value.peak : undefined;
+	const side = (v: unknown) => v === null || num(v);
+	return isRecord(value) && str(value.chain) && num(value.level) && (peak === undefined || (Array.isArray(peak) && peak.length === 2 && peak.every(side)));
+}
+
+/** The firmwares, meters and spectrum of the page, and its stored files: what the webview's audio sends. */
+function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined {
+	switch (value.type) {
+		case 'devices':
+			return Array.isArray(value.devices) && value.devices.every(readDevice) ? { type: 'devices', devices: value.devices } : undefined;
+		case 'scopes':
+			return Array.isArray(value.scopes) && value.scopes.every(readScope) ? { type: 'scopes', scopes: value.scopes } : undefined;
+		case 'spectrum':
+			return str(value.chain) && numbers(value.bins) && optional(value.wave, numbers) ? { type: 'spectrum', chain: value.chain, bins: value.bins, ...(numbers(value.wave) ? { wave: value.wave } : {}) } : undefined;
+		case 'firmwareStore': {
+			const data = value.data === null ? null : readBytes(value.data);
+			return str(value.firmware) && str(value.name) && data !== undefined ? { type: 'firmwareStore', firmware: value.firmware, name: value.name, data } : undefined;
+		}
+		case 'showCode':
+			return typeof value.on === 'boolean' ? { type: 'showCode', on: value.on } : undefined;
+		default:
+			return undefined;
+	}
 }
 
 const JUMP_STATES = new Set(['queued', 'landed', 'dropped']);
@@ -109,14 +176,15 @@ export function readFromPage(value: unknown): FromPage | undefined {
 		case 'log':
 			return str(value.level) && LOG_LEVELS.has(value.level) && str(value.message) ? { type: 'log', level: value.level as 'info' | 'warn' | 'error', message: value.message } : undefined;
 		default:
-			return undefined;
+			return readAudioFromPage(value);
 	}
 }
 
 /**
  * The part of a message to the song's webview that the engine page takes too, while it plays that song. A clip launch
  * with `at` is the page's own bar coming back to the webview: not sent again. Sliders go by their own way (`sliderLive`
- * with its id), MIDI by the page's own client of the MIDI bridge.
+ * with its id), MIDI by the page's own client of the MIDI bridge. `meters` and `spectrum` say which streams a view
+ * reads; a silent webview reads none.
  */
 export function pageMessageFor(message: ToWebview): ToPage | undefined {
 	switch (message.type) {
@@ -125,6 +193,9 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 		case 'limiter':
 		case 'preview':
 		case 'midiMonitor':
+		case 'device':
+		case 'meters':
+		case 'spectrum':
 			return readToPage(message);
 		case 'launchClip':
 			return message.at === undefined ? readToPage(message) : undefined;

@@ -1,6 +1,6 @@
 // The engine page as the engine of the song it plays (src/shared/engineRelay.ts): what the host sends that song's
-// webview and changes the playing song goes to the page too, and what the page answers for the views comes back as if
-// the webview had sent it. MIDI: the page is a client of the MIDI bridge of its own, so its `.midi()` notes leave on
+// webview and changes the playing song goes to the page too, and what the page answers for the views (a jump, its
+// firmwares and their screens, the meters, the spectrum) comes back as if the webview had sent it. MIDI: the page is a client of the MIDI bridge of its own, so its `.midi()` notes leave on
 // the clock that is heard and `midin()`, `midikeys()` and `.midiin()` reach the notes it plays.
 import type * as vscode from 'vscode';
 import { type FromPage, pageMessageFor, readToPage, type ToPage } from '../shared/engineRelay';
@@ -16,6 +16,8 @@ export interface PageRelayDeps {
 	owner(): Session | undefined;
 	midi(): MidiBridge | undefined;
 	limiterOn(): boolean;
+	/** The key on the stage that hides or shows the code (`strdltn.stage.showCode`). */
+	showCode(on: boolean): void;
 	output: vscode.OutputChannel;
 }
 
@@ -38,9 +40,13 @@ export class PageRelay {
 		if (this.deps.owner()?.document === document) void this.deps.relay({ type: 'slider', id, value });
 	}
 
-	/** The page started a song: it gets what is not in the song's code. */
+	/** The page started a song: it gets what is not in the song's code, and which of its streams a view reads. */
 	started(): void {
 		void this.deps.relay({ type: 'limiter', on: this.deps.limiterOn() });
+		const streams = this.deps.owner()?.streams;
+		if (!streams) return;
+		void this.deps.relay({ type: 'meters', on: streams.meters });
+		void this.deps.relay({ type: 'spectrum', chains: streams.spectrum });
 	}
 
 	/** A message of the page for the views or for the MIDI bridge. */
@@ -48,7 +54,15 @@ export class PageRelay {
 		switch (message.type) {
 			case 'jump':
 			case 'clipLaunches':
+			case 'devices':
+			case 'frame':
+			case 'scopes':
+			case 'spectrum':
+			case 'firmwareStore':
 				void this.deps.owner()?.receive(message);
+				return;
+			case 'showCode':
+				this.deps.showCode(message.on);
 				return;
 			case 'log':
 				this.deps.output.appendLine(`engine page: ${message.level}: ${message.message}`);

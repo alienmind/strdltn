@@ -6,13 +6,15 @@
 // finds the new server there and goes on (its event stream retries every second).
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import { type EngineSounds, type PageReport, readPlayResult } from '../shared/engineControl';
+import { type EngineSounds, type PageQuestion, type PageReport, readPlayResult } from '../shared/engineControl';
 import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
 import type { ToPage } from '../shared/engineRelay';
 import { LATENCY_SETTING, latencyOf, latencyParam } from '../shared/latency';
 import { externalEngine } from '../shared/remoteEngine';
+import type { StageCodeView } from '../shared/stageCode';
 import { EngineServer } from './engineServer';
 import type { FirmwareCache } from './firmware';
+import type { FirmwareStore } from './firmwareStore';
 import { type PageAddresses, PageResources } from './pageResources';
 import type { PackCache } from './packs';
 
@@ -28,7 +30,13 @@ export interface EnginePageDeps {
 	output: vscode.OutputChannel;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;
+	firmwareStore: FirmwareStore;
+	/** fm1-emu's `fm1_web.wasm` for the `fm1` instrument, downloaded on demand into global storage. */
+	emuWasm(): Promise<vscode.Uri | undefined>;
 }
+
+/** The name the page loads fm1-emu's wasm by, as `extra/<name>`. */
+const EMU_WASM = 'fm1_web.wasm';
 
 export class EnginePage implements vscode.Disposable {
 	private server: EngineServer | undefined;
@@ -44,6 +52,8 @@ export class EnginePage implements vscode.Disposable {
 	private soundsSent = '';
 	/** Files the page was given that are outside every workspace folder, the first few. */
 	private readonly unmapped: string[] = [];
+	/** fm1-emu's wasm on disk, once the page asked for it. */
+	private emuWasmPath: string | undefined;
 	private readonly external = externalEngine(process.env);
 	private readonly lostListeners = new Set<() => void>();
 	private readonly reported = new vscode.EventEmitter<PageReport>();
@@ -51,6 +61,9 @@ export class EnginePage implements vscode.Disposable {
 	readonly onReport = this.reported.event;
 	private readonly changed = new vscode.EventEmitter<EngineHostSetting>();
 	readonly onDidChangeHost = this.changed.event;
+	private readonly connectedEmitter = new vscode.EventEmitter<void>();
+	/** A page connected: it knows nothing of what the host showed the one before. */
+	readonly onConnected = this.connectedEmitter.event;
 
 	constructor(private readonly deps: EnginePageDeps) {
 		void this.checkBrowser();
@@ -111,6 +124,11 @@ export class EnginePage implements vscode.Disposable {
 		return this.connected && this.server ? this.server.send({ type: 'relay', message }) : Promise.resolve(undefined);
 	}
 
+	/** What "Code on stage" shows (src/extension/stageCode.ts). */
+	sendCode(view: StageCodeView): void {
+		if (this.connected) void this.server?.send({ type: 'code', view }, 3000);
+	}
+
 	/** `strdltn: Measure audio` of the song that plays in the page: the probe's answer, as the webview gives it. */
 	measure(bars: number): Promise<unknown> {
 		return this.server ? this.server.measure(bars) : Promise.resolve(undefined);
@@ -140,6 +158,7 @@ export class EnginePage implements vscode.Disposable {
 		clearTimeout(this.lostTimer);
 		this.changed.dispose();
 		this.reported.dispose();
+		this.connectedEmitter.dispose();
 		void this.server?.stop();
 		void this.server?.close();
 	}
@@ -170,7 +189,8 @@ export class EnginePage implements vscode.Disposable {
 			token,
 			pageDir: vscode.Uri.joinPath(context.extensionUri, 'dist').fsPath,
 			roots: () => this.roots(),
-			ask: async (question) => ({ base: await this.cachedFolder(question.base, question.files) }),
+			ask: (question) => this.answer(question),
+			extra: (name) => (name === EMU_WASM ? this.emuWasmPath : undefined),
 			log: (line) => output.appendLine(`engine server: ${line}`),
 		});
 		await server.listen();
@@ -207,7 +227,7 @@ export class EnginePage implements vscode.Disposable {
 
 	private connectionChanged(connected: boolean): void {
 		clearTimeout(this.lostTimer);
-		if (connected) return;
+		if (connected) return this.connectedEmitter.fire();
 		this.lostTimer = setTimeout(() => {
 			if (this.connected) return;
 			this.document = undefined;
@@ -216,10 +236,27 @@ export class EnginePage implements vscode.Disposable {
 		}, LOST_GRACE_MS);
 	}
 
-	/** The song's samples folder and its packs, sent again when they differ from what the page has. */
+	/** A question of the page (src/shared/engineControl.ts, `PageQuestion`). */
+	private async answer(question: PageQuestion): Promise<unknown> {
+		switch (question.type) {
+			case 'cacheFiles':
+				return { base: await this.cachedFolder(question.base, question.files) };
+			case 'emuWasm': {
+				const file = await this.deps.emuWasm();
+				this.emuWasmPath = file?.fsPath;
+				return { url: file ? `extra/${EMU_WASM}` : undefined };
+			}
+			case 'firmwareStore': {
+				const document = this.document;
+				return { files: document ? await this.deps.firmwareStore.read(document.uri, question.firmware) : {} };
+			}
+		}
+	}
+
+	/** The song's samples folder, its packs and its firmwares, sent again when they differ from what the page has. */
 	private async sendSounds(server: EngineServer, document: vscode.TextDocument): Promise<void> {
 		const resources = new PageResources({ document, addresses: this.addresses(server), packs: this.deps.packs, firmwareCache: this.deps.firmwareCache, post: () => undefined, ready: () => true });
-		const sounds: EngineSounds = { samples: await resources.samples(), packs: await resources.packInfos() };
+		const sounds: EngineSounds = { samples: await resources.samples(), packs: await resources.packInfos(), firmware: await resources.firmware(), firmwareCache: await resources.firmwareCacheMap() };
 		const text = JSON.stringify(sounds);
 		if (document === this.document && text === this.soundsSent) return;
 		await server.send({ type: 'sounds', ...sounds }, 60_000);

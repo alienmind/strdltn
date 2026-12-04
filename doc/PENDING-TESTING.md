@@ -313,9 +313,10 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 
 Target: **desktop VS Code 1.149 or later, F5**, setting `strdltn.experimental.engineHost` set to `browser` (user settings). The
 integration step `enginePage` covers opening, playing, Stop, a song switch, a live edit, an error and closing the tab,
-muted, and a seek, a clip launch, a slider's live value, the limiter, a preview and a scene launch reaching the page;
-these are by ear and by eye. Expected not to work yet: the Faders and Rack meters (they stay at -Inf), firmware parts
-(`vibefm1`, `fm1`: silent in the page, the Devices view shows nothing for them), Record, Render.
+muted, and a seek, a clip launch, a slider's live value, the limiter, a preview and a scene launch reaching the page,
+a firmware running there with its screen, the Faders' meters, a Rack's spectrum, and Code on stage showing and lighting
+the code; these are by ear and by eye. Expected not to work yet: Record and Render (silent files), the editor's inline
+`._scope()` and `._spectrum()` widgets (flat; the stage's full-page ones move).
 
 | # | Do this | Should happen |
 |---|---------|---------------|
@@ -335,6 +336,12 @@ these are by ear and by eye. Expected not to work yet: the Faders and Rack meter
 | EP14 | While a song plays, click a sound in the library (preview on), then turn the master limiter on and off (LIM in the Faders) | The preview sounds on the next beat without a click; the limiter is heard on loud songs |
 | EP15 | Untick "Visuals in editor" under the search of the library view, then tick it again, with a song with Hydra playing (`examples/12-video.strudel`) | Off: the editor shows the code with no Hydra, no scopes and no highlight, at once, also in `webview` mode; the stage in the `strdltn engine` tab still draws. On again: everything is back. Settings shows `strdltn.visuals.inEditor` change with it |
 | EP16 | In a VS Code older than 1.109, or a remote window (SSH, a container), set `strdltn.experimental.engineHost` to `browser` | One notification per window says which case it is and that songs play in their editors; "Open Settings" opens the setting. Songs play as before |
+| EP17 | Play `demo.strudel` to the FINAL DROP (or seek there in the Arrangement) | OBERVAVE plays in the drop; the Devices view lists it; its panel in the Rack shows its screen moving; turning one of its knobs changes the sound |
+| EP18 | Play `zz-fwbox.strudel` (four firmware parts), then Stop and Play again | Every part sounds; after Stop no firmware drones on; Play starts them in time again |
+| EP19 | With a song playing, show the Faders, then the Devices view with a Rack | The Faders' meters move with the sound of each part, with peaks, as in `webview` mode; the Rack's spectrum and scope move. Hide the panel: nothing is lost when it comes back |
+| EP20 | Click the `strdltn engine` tab while a song plays; type in the song, move the cursor and select some text; play another song | The code of the song in front is over the visuals in the editor's theme and font; the notes light up with the sound; typing, the cursor and the selection follow within a moment; Ctrl+Enter flashes it, a typo shows its error at the bottom; the other song's code comes when it is in front |
+| EP21 | On the stage: Ctrl and the wheel, `+` and `-`, then `c`; untick and tick "Code on stage" in the library view | The code grows and shrinks and keeps its size after a reload of the page; `c` hides it and the chip goes off (and `strdltn.stage.showCode` in Settings); the chip shows it again |
+| EP22 | Move the `strdltn engine` tab to a new window (right click, Move into New Window) on a second screen | The code and the visuals play on there; the code follows the song in front of the main window |
 
 ## Standalone app
 

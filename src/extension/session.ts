@@ -199,6 +199,11 @@ export class Session {
 		this.wants.setMeters(on);
 	}
 
+	/** The meters and the spectrum wanted of this song's engine now. */
+	get streams(): { meters: boolean; spectrum: string[] } {
+		return this.wants.streams;
+	}
+
 	private readonly cursors = new Answers<number>();
 
 	/** Where the cursor of the Strudel editor is, as an offset of the text with `\n` line endings. Undefined before the page is ready or without an answer in 2 s. */

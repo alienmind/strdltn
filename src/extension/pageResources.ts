@@ -73,16 +73,22 @@ export class PageResources {
 	 * download of the others. The webview loads a cached one from the copy and the rest from the network.
 	 */
 	async sendFirmwareCache(): Promise<void> {
+		if (!this.deps.ready() || !vscode.workspace.getWorkspaceFolder(this.deps.document.uri)) return;
+		this.deps.post({ type: 'firmwareCache', map: await this.firmwareCacheMap() });
+	}
+
+	/** The firmware addresses of the song that are cached, with the address of each copy; starts the download of the others. */
+	async firmwareCacheMap(): Promise<FirmwareCacheMap> {
 		const { document, firmwareCache, addresses } = this.deps;
 		const folder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri;
-		if (!this.deps.ready() || !folder) return;
 		const map: FirmwareCacheMap = {};
+		if (!folder) return map;
 		for (const url of findFirmwareUrls(document.getText())) {
 			const cached = await firmwareCache.cached(url, folder, addresses);
 			if (cached) map[url] = cached;
 			else void firmwareCache.ensure(url, folder);
 		}
-		this.deps.post({ type: 'firmwareCache', map });
+		return map;
 	}
 
 	/**

@@ -27,11 +27,20 @@ interface Drawer extends DrawerState {
 	stop(): void;
 }
 type StrudelPattern = { getPainters(): unknown[] };
+/** The copy of the code on the stage (src/engine/stageCode.ts): its notes light up on the Drawer's frames. */
+export interface CodeMarks {
+	highlight(haps: unknown[], time: number): void;
+	evaluated(code: string, locations: [number, number][]): void;
+}
+
 /** How the stage draws: at all, at most how many frames a second, and whether it gives way to the sound. */
 export interface StageOptions {
 	shown: boolean;
 	fps: number;
 	adapt: boolean;
+	code?: CodeMarks;
+	/** `?meters=`: ms between the Faders' frames, 0 for none (src/engine/pageAudio.ts). */
+	meterMs?: number;
 }
 
 type Painter = (context: CanvasRenderingContext2D, time: number, haps: unknown[], drawTime: [number, number]) => void;
@@ -56,8 +65,7 @@ export class Stage {
 		const drawer = this.drawer;
 		this.visuals.install({
 			drawer,
-			// No code on this page, so nothing to highlight.
-			highlight: () => undefined,
+			highlight: (haps, time) => options.code?.highlight(haps, time),
 			onDraw: (haps, time, painters) => (painters as Painter[]).forEach((painter) => painter(drawContext, time, haps, drawer.drawTime)),
 		});
 		this.visuals.setCodeShown(options.shown);
@@ -81,8 +89,9 @@ export class Stage {
 		this.visuals.beforeEval();
 	}
 
-	/** As StrudelMirror does after an evaluation: the painters of the new pattern, and the Drawer's haps from now. */
-	afterEval(pattern: StrudelPattern, scheduler: Scheduler): void {
+	/** As StrudelMirror does after an evaluation: the painters of the new pattern, the Drawer's haps from now, the marks of the code. */
+	afterEval(pattern: StrudelPattern, scheduler: Scheduler, code: string, locations: [number, number][]): void {
+		this.options.code?.evaluated(code, locations);
 		this.visuals.afterEval(true);
 		this.drawer.setDrawTime(pattern.getPainters().length ? DRAW_TIME : [0, 0]);
 		this.drawer.invalidate(scheduler);

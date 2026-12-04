@@ -627,47 +627,7 @@ function drawTree(body: HTMLElement, of: BrowserPage): void {
 		const unfolded = foldable && tree.has(category.id);
 		const on = filter.category === category.id && !filter.group;
 		const row = body.appendChild(navRow(category.icon, category.label, mine.length, on, parent ? 1 : 0, foldable ? unfolded : undefined));
-		if (category.id === 'sounds' || category.id === 'plugins' || category.id === 'fm1') {
-			const galleryBtn = button(
-				'gallery',
-				'Open Full-Screen Synths Gallery tab',
-				() => post({ type: 'openGallery', tab: category.id === 'sounds' ? 'synths' : 'fm1' }),
-				'info-btn gallery-btn',
-			);
-			row.insertBefore(galleryBtn, row.lastChild);
-		}
-		if (category.id === 'songs') {
-			const add = el('button', 'info-btn repos-btn', '+');
-			add.title = 'New track (strdltn: New Track): a song with a starter beat, in the folder picked under Songs';
-			add.addEventListener('click', (event) => {
-				event.stopPropagation();
-				post({ type: 'newTrack', group: filter.category === 'songs' ? filter.group : undefined });
-			});
-			row.insertBefore(add, row.lastChild);
-		}
-		if (category.id === 'plugins' || category.id === 'fm1') {
-			if (category.id === 'plugins') {
-				const reposBtn = el('button', 'info-btn repos-btn', '+');
-				reposBtn.title = 'Manage firmware repositories (The Firmware Hub, shrub.audio, or add custom URLs)';
-				reposBtn.addEventListener('click', (event) => {
-					event.stopPropagation();
-					post({ type: 'manageRepos' });
-				});
-				row.insertBefore(reposBtn, row.lastChild);
-			}
-			const info = el('button', 'info-btn', '?');
-			info.title = 'FM-1 synth technologies (WASM, FWSC, MIDI) and repositories';
-			info.addEventListener('mouseenter', () => openPluginPopover(row, false));
-			info.addEventListener('mouseleave', () => {
-				if (!popoverPinned) popoverHideTimer = setTimeout(() => closePopover(), 180);
-			});
-			info.addEventListener('click', (event) => {
-				event.stopPropagation();
-				if (popover && popoverPinned) closePopover();
-				else openPluginPopover(row, true);
-			});
-			row.insertBefore(info, row.lastChild);
-		}
+		categoryButtons(row, category.id);
 		row.addEventListener('click', (event) => {
 			if ((event.target as HTMLElement).closest('.info-btn')) return;
 			if ((event.target as HTMLElement).closest('.twisty')) {
@@ -679,15 +639,64 @@ function drawTree(body: HTMLElement, of: BrowserPage): void {
 			if (foldable) tree.add(category.id);
 			pick(on ? { category: 'all', scope: undefined } : { category: category.id, scope: undefined });
 		});
-		if (!unfolded) continue;
-		for (const group of groups) {
-			const groupOn = filter.category === category.id && filter.group === group.key;
-			const groupRow = body.appendChild(navRow('', group.label, group.items.length, groupOn, parent ? 2 : 1));
-			groupRow.addEventListener('click', () => pick(groupOn ? { category: category.id, scope: undefined } : { category: category.id, group: group.key, scope: undefined }));
-			// A bank's button types `.bank("...")`, as its heading in the results did.
-			if (group.insert) {
-				groupRow.insertBefore(button('insert', `Insert ${group.insert} at the cursor`, () => post({ type: 'insertText', text: group.insert! })), groupRow.lastChild);
-			}
+		if (unfolded) groupRows(body, category.id, groups, parent ? 2 : 1);
+	}
+}
+
+/** The buttons of a category's row in the tree: the Gallery, a new track under Songs, the repositories and the help of firmwares. */
+function categoryButtons(row: HTMLElement, id: string): void {
+	if (id === 'sounds' || id === 'plugins' || id === 'fm1') {
+		const galleryBtn = button(
+			'gallery',
+			'Open Full-Screen Synths Gallery tab',
+			() => post({ type: 'openGallery', tab: id === 'sounds' ? 'synths' : 'fm1' }),
+			'info-btn gallery-btn',
+		);
+		row.insertBefore(galleryBtn, row.lastChild);
+	}
+	if (id === 'songs') {
+		const add = el('button', 'info-btn repos-btn', '+');
+		add.title = 'New track (strdltn: New Track): a song with a starter beat, in the folder picked under Songs';
+		add.addEventListener('click', (event) => {
+			event.stopPropagation();
+			post({ type: 'newTrack', group: filter.category === 'songs' ? filter.group : undefined });
+		});
+		row.insertBefore(add, row.lastChild);
+	}
+	if (id === 'plugins' || id === 'fm1') {
+		if (id === 'plugins') {
+			const reposBtn = el('button', 'info-btn repos-btn', '+');
+			reposBtn.title = 'Manage firmware repositories (The Firmware Hub, shrub.audio, or add custom URLs)';
+			reposBtn.addEventListener('click', (event) => {
+				event.stopPropagation();
+				post({ type: 'manageRepos' });
+			});
+			row.insertBefore(reposBtn, row.lastChild);
+		}
+		const info = el('button', 'info-btn', '?');
+		info.title = 'FM-1 synth technologies (WASM, FWSC, MIDI) and repositories';
+		info.addEventListener('mouseenter', () => openPluginPopover(row, false));
+		info.addEventListener('mouseleave', () => {
+			if (!popoverPinned) popoverHideTimer = setTimeout(() => closePopover(), 180);
+		});
+		info.addEventListener('click', (event) => {
+			event.stopPropagation();
+			if (popover && popoverPinned) closePopover();
+			else openPluginPopover(row, true);
+		});
+		row.insertBefore(info, row.lastChild);
+	}
+}
+
+/** The rows of an unfolded category's groups, `depth` in. */
+function groupRows(body: HTMLElement, category: BrowserFilterState['category'], groups: ReturnType<typeof groupsOf>, depth: number): void {
+	for (const group of groups) {
+		const groupOn = filter.category === category && filter.group === group.key;
+		const groupRow = body.appendChild(navRow('', group.label, group.items.length, groupOn, depth));
+		groupRow.addEventListener('click', () => pick(groupOn ? { category, scope: undefined } : { category, group: group.key, scope: undefined }));
+		// A bank's button types `.bank("...")`, as its heading in the results did.
+		if (group.insert) {
+			groupRow.insertBefore(button('insert', `Insert ${group.insert} at the cursor`, () => post({ type: 'insertText', text: group.insert! })), groupRow.lastChild);
 		}
 	}
 }
@@ -913,107 +922,128 @@ function drawRow(row: Row, index: number): HTMLElement {
 	const depth = row.type === 'heading' ? 0 : row.depth;
 	node.style.paddingLeft = `${4 + depth * 14}px`;
 	const twisty = node.appendChild(el('span', 'twisty'));
-	if (row.type === 'heading') {
-		node.classList.add('heading');
-		if (row.open) node.classList.add('open');
+	if (row.type === 'heading') headingRow(node, twisty, row);
+	else itemRow(node, twisty, row, index, isPreviewing);
+	rowEvents(node, row, index, key);
+	return node;
+}
+
+function headingRow(node: HTMLElement, twisty: HTMLElement, row: Extract<Row, { type: 'heading' }>): void {
+	node.classList.add('heading');
+	if (row.open) node.classList.add('open');
+	twisty.innerHTML = icon('chevron');
+	node.appendChild(el('span', 'label', row.label));
+	node.appendChild(el('span', 'detail', String(row.count)));
+	const actions = node.appendChild(el('span', 'actions'));
+	if (row.insert) actions.appendChild(button('insert', `Insert ${row.insert} at the cursor`, () => post({ type: 'insertText', text: row.insert! })));
+}
+
+function itemRow(node: HTMLElement, twisty: HTMLElement, row: Exclude<Row, { type: 'heading' }>, index: number, isPreviewing: boolean): void {
+	const { item } = row;
+	if (row.type === 'item' && item.count) {
+		if (openItems.has(item.id)) node.classList.add('open');
 		twisty.innerHTML = icon('chevron');
-		node.appendChild(el('span', 'label', row.label));
-		node.appendChild(el('span', 'detail', String(row.count)));
-		const actions = node.appendChild(el('span', 'actions'));
-		if (row.insert) actions.appendChild(button('insert', `Insert ${row.insert} at the cursor`, () => post({ type: 'insertText', text: row.insert! })));
+		twisty.addEventListener('click', (event) => {
+			event.stopPropagation();
+			toggleItem(item);
+		});
+	}
+	const kindIcon = el('span');
+	kindIcon.innerHTML = icon(iconOf(item));
+	node.appendChild(kindIcon);
+	const label = row.type === 'variation' ? variationLabel(item, row.index) : item.label;
+	node.appendChild(el('span', 'label', label));
+	if (isPreviewing) {
+		const eq = node.appendChild(el('span', 'mini-eq'));
+		eq.title = 'Previewing';
+		eq.innerHTML = '<i></i><i></i><i></i>';
+	}
+	// The bank or folder, unless a group is picked in the tree and says it already.
+	const detail = item.detail ?? (!filter.group && item.group !== '.' ? item.group : '');
+	node.appendChild(el('span', 'detail', row.type === 'item' ? [item.count ? String(item.count) : '', detail].filter(Boolean).join('  ') : ''));
+	const squares = node.appendChild(el('span', 'squares'));
+	for (const color of colorsOf(item, user)) squares.appendChild(el('span', 'sq')).style.background = colorVar(color);
+	const actions = node.appendChild(el('span', 'actions'));
+	if (isTall(row)) firmwarePicture(node, item);
+	rowActions(actions, item, rowKey(row), index, row.type === 'variation' ? row.index : undefined);
+}
+
+/** The firmware's display, centered in the row and pre-loaded from Hub/vendor thumbnails or the worker. */
+function firmwarePicture(node: HTMLElement, item: CatalogItem): void {
+	node.classList.add('tall');
+	const picture = node.appendChild(el('div', 'picture'));
+	if (item.image) {
+		const image = picture.appendChild(el('img'));
+		image.src = item.image;
+		image.alt = `The screen of ${item.label}`;
+		image.draggable = false;
 	} else {
-		const { item } = row;
-		if (row.type === 'item' && item.count) {
-			if (openItems.has(item.id)) node.classList.add('open');
-			twisty.innerHTML = icon('chevron');
-			twisty.addEventListener('click', (event) => {
-				event.stopPropagation();
-				toggleItem(item);
-			});
-		}
-		const kindIcon = el('span');
-		kindIcon.innerHTML = icon(iconOf(item));
-		node.appendChild(kindIcon);
-		const label = row.type === 'variation' ? variationLabel(item, row.index) : item.label;
-		node.appendChild(el('span', 'label', label));
-		if (isPreviewing) {
-			const eq = node.appendChild(el('span', 'mini-eq'));
-			eq.title = 'Previewing';
-			eq.innerHTML = '<i></i><i></i><i></i>';
-		}
-		// The bank or folder, unless a group is picked in the tree and says it already.
-		const detail = item.detail ?? (!filter.group && item.group !== '.' ? item.group : '');
-		node.appendChild(el('span', 'detail', row.type === 'item' ? [item.count ? String(item.count) : '', detail].filter(Boolean).join('  ') : ''));
-		const squares = node.appendChild(el('span', 'squares'));
-		for (const color of colorsOf(item, user)) squares.appendChild(el('span', 'sq')).style.background = colorVar(color);
-		const actions = node.appendChild(el('span', 'actions'));
-		const index_ = row.type === 'variation' ? row.index : undefined;
-		if (isTall(row)) {
-			node.classList.add('tall');
-			// The firmware's display, centered in the row and pre-loaded from Hub/vendor thumbnails or the worker.
-			const picture = node.appendChild(el('div', 'picture'));
-			if (item.image) {
-				const image = picture.appendChild(el('img'));
-				image.src = item.image;
-				image.alt = `The screen of ${item.label}`;
-				image.draggable = false;
-			} else {
-				picture.appendChild(
-					el('span', '', item.externalUrl ? (item.repo ?? 'External') : item.runtime === 'hardware' ? 'FM-1 MIDI' : item.runtime === 'fwsc' ? 'FM-1 .fwsc' : 'No preview yet'),
-				);
-			}
-			const runtimeLabel = item.externalUrl ? 'EXT' : item.runtime === 'hardware' ? 'MIDI' : item.runtime === 'fwsc' ? 'FWSC' : 'WASM';
-			picture.appendChild(el('span', `badge runtime runtime-${item.runtime ?? 'vibe'}`, runtimeLabel));
-			// Said by the badge unless the tree's Available is picked, which says it already.
-			if (item.available && filter.group !== 'Available') picture.appendChild(el('span', 'badge', 'Available'));
-		}
-		if (item.sound && !item.externalUrl)
-			actions.appendChild(
-				button('play', 'Play once', () => {
-					setPreviewing(key);
-					post({ type: 'play', id: item.id, index: index_ });
-				}),
-			);
-		if (item.available)
-			actions.appendChild(
-				button(
-					item.externalUrl ? 'open' : 'install',
-					item.externalUrl ? `Get from ${item.repo ?? item.externalUrl} (double click)` : 'Install into the project (double click)',
-					() => post({ type: 'install', id: item.id }),
-				),
-			);
-		else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
-		else actions.appendChild(button('insert', 'Insert at the cursor (Enter)', () => post({ type: 'insert', id: item.id, index: index_ })));
-		// A song's code, without its header, at the cursor, as a snippet's (DAW-PLAN "Insert a song").
-		if (item.kind === 'song') actions.appendChild(button('insert', 'Insert at the cursor: the song\'s code, without its header', () => post({ type: 'insertSong', id: item.id })));
-		// A function's example from the reference, as it is (DAW-PLAN "Insert an example").
-		if (item.kind === 'function' && item.code) actions.appendChild(button('snippet', 'Insert an example', () => post({ type: 'insertText', text: item.code! })));
-		// The firmware's display, run in a popup without sound (VIBE .wasm firmwares only).
-		if (item.kind === 'firmware' && item.runtime !== 'hardware' && item.runtime !== 'fwsc') actions.appendChild(button('screen', 'Show the screen', () => post({ type: 'screen', id: item.id })));
-		if (item.kind === 'firmware' && (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl))) {
-			const fwId = item.id.slice('firmware:'.length);
-			const running = nativeRunning.has(fwId);
-			actions.appendChild(
-				button(
-					'screen',
-					running ? 'Stop native fm1-live emulator' : 'Run natively in fm1-live (240 MHz JIT, zero dropouts)',
-					() => post({ type: 'runNative', id: item.id }),
-					running ? 'icon-button on' : 'icon-button',
-				),
-			);
-		}
-		if (item.kind === 'firmware' && item.editorUrl) actions.appendChild(button('open', 'Open synth editor', () => post({ type: 'openEditor', id: item.id })));
-		if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
-		else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
-		// Colors and tags have their own button: a right click or the keys 1 to 7 were the
-		// only ways in, and there was no visible way to put a sound in a collection.
-		actions.appendChild(
-			button('tag', 'Colors and tags', (event) => {
-				if (!selection.has(key)) select(index, false, false);
-				openMenu(event, ['colors', 'separator', { label: 'Edit tags...', run: () => editTags() }]);
-			}),
+		picture.appendChild(
+			el('span', '', item.externalUrl ? (item.repo ?? 'External') : item.runtime === 'hardware' ? 'FM-1 MIDI' : item.runtime === 'fwsc' ? 'FM-1 .fwsc' : 'No preview yet'),
 		);
 	}
+	const runtimeLabel = item.externalUrl ? 'EXT' : item.runtime === 'hardware' ? 'MIDI' : item.runtime === 'fwsc' ? 'FWSC' : 'WASM';
+	picture.appendChild(el('span', `badge runtime runtime-${item.runtime ?? 'vibe'}`, runtimeLabel));
+	// Said by the badge unless the tree's Available is picked, which says it already.
+	if (item.available && filter.group !== 'Available') picture.appendChild(el('span', 'badge', 'Available'));
+}
+
+/** The buttons of a row: play, install or open or insert, the kind's own, copy, and colors and tags. */
+function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index: number, index_: number | undefined): void {
+	if (item.sound && !item.externalUrl)
+		actions.appendChild(
+			button('play', 'Play once', () => {
+				setPreviewing(key);
+				post({ type: 'play', id: item.id, index: index_ });
+			}),
+		);
+	if (item.available)
+		actions.appendChild(
+			button(
+				item.externalUrl ? 'open' : 'install',
+				item.externalUrl ? `Get from ${item.repo ?? item.externalUrl} (double click)` : 'Install into the project (double click)',
+				() => post({ type: 'install', id: item.id }),
+			),
+		);
+	else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
+	else actions.appendChild(button('insert', 'Insert at the cursor (Enter)', () => post({ type: 'insert', id: item.id, index: index_ })));
+	// A song's code, without its header, at the cursor, as a snippet's (DAW-PLAN "Insert a song").
+	if (item.kind === 'song') actions.appendChild(button('insert', 'Insert at the cursor: the song\'s code, without its header', () => post({ type: 'insertSong', id: item.id })));
+	// A function's example from the reference, as it is (DAW-PLAN "Insert an example").
+	if (item.kind === 'function' && item.code) actions.appendChild(button('snippet', 'Insert an example', () => post({ type: 'insertText', text: item.code! })));
+	if (item.kind === 'firmware') firmwareActions(actions, item);
+	if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
+	else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
+	// Colors and tags have their own button: a right click or the keys 1 to 7 were the
+	// only ways in, and there was no visible way to put a sound in a collection.
+	actions.appendChild(
+		button('tag', 'Colors and tags', (event) => {
+			if (!selection.has(key)) select(index, false, false);
+			openMenu(event, ['colors', 'separator', { label: 'Edit tags...', run: () => editTags() }]);
+		}),
+	);
+}
+
+/** A firmware's screen (VIBE .wasm only), its native run in fm1-live, and its synth editor. */
+function firmwareActions(actions: HTMLElement, item: CatalogItem): void {
+	// The firmware's display, run in a popup without sound (VIBE .wasm firmwares only).
+	if (item.runtime !== 'hardware' && item.runtime !== 'fwsc') actions.appendChild(button('screen', 'Show the screen', () => post({ type: 'screen', id: item.id })));
+	if (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl)) {
+		const running = nativeRunning.has(item.id.slice('firmware:'.length));
+		actions.appendChild(
+			button(
+				'screen',
+				running ? 'Stop native fm1-live emulator' : 'Run natively in fm1-live (240 MHz JIT, zero dropouts)',
+				() => post({ type: 'runNative', id: item.id }),
+				running ? 'icon-button on' : 'icon-button',
+			),
+		);
+	}
+	if (item.editorUrl) actions.appendChild(button('open', 'Open synth editor', () => post({ type: 'openEditor', id: item.id })));
+}
+
+/** A row's click, double click, drag into a song or a view, and context menu. */
+function rowEvents(node: HTMLElement, row: Row, index: number, key: string): void {
 	node.addEventListener('click', (event) => onRowClick(index, event));
 	node.addEventListener('dblclick', () => openRow(rows[index]));
 	if (row.type !== 'heading') {
@@ -1034,7 +1064,6 @@ function drawRow(row: Row, index: number): HTMLElement {
 		if (!selection.has(key)) select(index, false, false);
 		openMenu(event, menuFor(rows[index] ?? row));
 	});
-	return node;
 }
 
 /**
@@ -1056,7 +1085,6 @@ function drawDetails(): void {
 	const row = rows[cursor];
 	if (!row || row.type === 'heading') return;
 	const { item } = row;
-	const key = rowKey(row);
 	const variationIndex = row.type === 'variation' ? row.index : undefined;
 	const title = details.appendChild(el('h3'));
 	title.innerHTML = icon(iconOf(item));
@@ -1064,36 +1092,41 @@ function drawDetails(): void {
 	const kind = CATEGORIES.find((c) => c.id === item.category)?.label ?? item.kind;
 	details.appendChild(el('div', 'sub', [kind, item.group, item.count ? `${item.count} variations` : '', item.path ?? ''].filter(Boolean).join('  -  ')));
 	// 40px zoomable waveform with live playhead and `.begin()`/`.end()` trim handles for samples and drums.
-	if (item.kind === 'sound' && item.urls?.length) {
-		const idx = variationIndex ?? 0;
-		const url = must(item.urls[((idx % item.urls.length) + item.urls.length) % item.urls.length], 'the sample url');
-		const initialTrim = trims.get(key) ?? { begin: 0, end: 1 };
-		disposeWaveform = mountWaveform(details, {
-			url,
-			trim: initialTrim,
-			onTrimChange: (next) => trims.set(key, next),
-			onPlay: (t) => {
-				setPreviewing(key);
-				void playPreview({ kind: 'sample', url, begin: t.begin, end: t.end }, (text) => post({ type: 'log', message: text }));
-			},
-			onInsertTrimmed: (t) => {
-				const base = soundCode(item, variationIndex)?.code ?? `s("${item.label}")`;
-				post({ type: 'insertText', text: `${base}${trimSuffix(t)}` });
-			},
-			onDragTrimmed: (event, t) => {
-				if (!event.dataTransfer) return;
-				event.dataTransfer.effectAllowed = 'copy';
-				event.dataTransfer.setData(DROP_MIME, JSON.stringify({ id: item.id, index: variationIndex }));
-				event.dataTransfer.setData('text/plain', `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`);
-				post({ type: 'dragItem', id: item.id, index: variationIndex, trim: trimSuffix(t) || undefined });
-			},
-			onDragEnd: dragEnded,
-		});
-	}
-	const tags = tagsOf(item, user);
-	const colors = colorsOf(item, user);
-	// The collections of this item, as the dots of Collections: a click puts it in one or
-	// takes it out. With several rows selected, it applies to all of them.
+	if (item.kind === 'sound' && item.urls?.length) disposeWaveform = detailsWaveform(item, item.urls, rowKey(row), variationIndex);
+	detailsCollect(item);
+	detailsTags(item);
+	detailsBody(item);
+}
+
+function detailsWaveform(item: CatalogItem, urls: string[], key: string, variationIndex: number | undefined): () => void {
+	const idx = variationIndex ?? 0;
+	const url = must(urls[((idx % urls.length) + urls.length) % urls.length], 'the sample url');
+	const code = (t: TrimRange) => `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`;
+	return mountWaveform(details, {
+		url,
+		trim: trims.get(key) ?? { begin: 0, end: 1 },
+		onTrimChange: (next) => trims.set(key, next),
+		onPlay: (t) => {
+			setPreviewing(key);
+			void playPreview({ kind: 'sample', url, begin: t.begin, end: t.end }, (text) => post({ type: 'log', message: text }));
+		},
+		onInsertTrimmed: (t) => post({ type: 'insertText', text: code(t) }),
+		onDragTrimmed: (event, t) => {
+			if (!event.dataTransfer) return;
+			event.dataTransfer.effectAllowed = 'copy';
+			event.dataTransfer.setData(DROP_MIME, JSON.stringify({ id: item.id, index: variationIndex }));
+			event.dataTransfer.setData('text/plain', code(t));
+			post({ type: 'dragItem', id: item.id, index: variationIndex, trim: trimSuffix(t) || undefined });
+		},
+		onDragEnd: dragEnded,
+	});
+}
+
+/**
+ * The collections of this item, as the dots of Collections: a click puts it in one or takes it out. With several rows
+ * selected, it applies to all of them. Then Install, the firmware's buttons and Tags.
+ */
+function detailsCollect(item: CatalogItem): void {
 	const targets = selectedItems().some((selected) => selected.id === item.id) ? selectedItems() : [item];
 	const collect = details.appendChild(el('div', 'collect'));
 	for (let color = 1; color <= COLOR_COUNT; color++) {
@@ -1108,48 +1141,52 @@ function drawDetails(): void {
 		install.title = item.externalUrl ? `Open ${item.externalUrl} to download` : 'Install it into the firmware folder of the project';
 		install.addEventListener('click', () => post({ type: 'install', id: item.id }));
 	}
-	if (item.kind === 'firmware' && item.runtime !== 'hardware' && item.runtime !== 'fwsc') {
-		const screen = collect.appendChild(el('button', 'chip more', 'Screen...'));
-		screen.title = "Show the firmware's display, run without sound";
-		screen.addEventListener('click', () => post({ type: 'screen', id: item.id }));
-	}
-	if (item.kind === 'firmware' && (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl))) {
-		const fwId = item.id.slice('firmware:'.length);
-		const running = nativeRunning.has(fwId);
-		const nativeBtn = collect.appendChild(el('button', `chip ${running ? 'on' : 'more'}`, running ? 'Stop Native' : 'Run Native'));
-		nativeBtn.title = running
-			? 'Stop the running native fm1-live emulator'
-			: 'Run natively in fm1-live (240 MHz JIT on Windows, macOS, Linux)';
-		nativeBtn.addEventListener('click', () => post({ type: 'runNative', id: item.id }));
-	}
-	if (flashEnabled && item.kind === 'firmware' && (item.runtime === 'fwsc' || item.runtime === 'hardware')) {
-		const flashBtn = collect.appendChild(el('button', 'chip more', 'Flash to FM-1...'));
-		flashBtn.title = 'Experimental (use at your own risk): flash this .fwsc firmware to a connected M-VAVE FM-1 over USB-MIDI SysEx';
-		flashBtn.addEventListener('click', () => post({ type: 'flashHardware', id: item.id }));
-	}
-	if (item.kind === 'firmware' && item.editorUrl) {
-		const editorBtn = collect.appendChild(el('button', 'chip more', 'Editor...'));
-		editorBtn.title = `Open ${item.editorUrl}`;
-		editorBtn.addEventListener('click', () => post({ type: 'openEditor', id: item.id }));
-	}
+	if (item.kind === 'firmware') detailsFirmware(collect, item);
 	const tagButton = collect.appendChild(el('button', 'chip more', 'Tags...'));
 	tagButton.title = 'Add or remove your own tags';
 	tagButton.addEventListener('click', () => {
 		if (!targets.some((target) => selectedItems().includes(target))) select(cursor, false, false);
 		editTags();
 	});
-	if (tags.length || colors.length) {
-		const box = details.appendChild(el('div', 'tags'));
-		for (const color of colors) {
-			const chip = box.appendChild(el('span', 'chip on', user.colorNames[color - 1]));
-			chip.style.background = colorVar(color);
-		}
-		for (const tag of tags) {
-			const chip = box.appendChild(el('span', `chip${filter.chips.includes(tag) ? ' on' : ''}`, tag));
-			chip.title = 'Filter by this tag';
-			chip.addEventListener('click', () => toggleChip(tag, true));
-		}
+}
+
+/** A firmware's Screen, Run Native, Flash to FM-1 and Editor chips. */
+function detailsFirmware(collect: HTMLElement, item: CatalogItem): void {
+	const chip = (label: string, title: string, message: FromBrowser, className = 'chip more') => {
+		const node = collect.appendChild(el('button', className, label));
+		node.title = title;
+		node.addEventListener('click', () => post(message));
+	};
+	if (item.runtime !== 'hardware' && item.runtime !== 'fwsc') chip('Screen...', "Show the firmware's display, run without sound", { type: 'screen', id: item.id });
+	if (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl)) {
+		const running = nativeRunning.has(item.id.slice('firmware:'.length));
+		const title = running ? 'Stop the running native fm1-live emulator' : 'Run natively in fm1-live (240 MHz JIT on Windows, macOS, Linux)';
+		chip(running ? 'Stop Native' : 'Run Native', title, { type: 'runNative', id: item.id }, `chip ${running ? 'on' : 'more'}`);
 	}
+	if (flashEnabled && (item.runtime === 'fwsc' || item.runtime === 'hardware'))
+		chip('Flash to FM-1...', 'Experimental (use at your own risk): flash this .fwsc firmware to a connected M-VAVE FM-1 over USB-MIDI SysEx', { type: 'flashHardware', id: item.id });
+	if (item.editorUrl) chip('Editor...', `Open ${item.editorUrl}`, { type: 'openEditor', id: item.id });
+}
+
+/** The item's collections and tags as chips; a tag filters by it. */
+function detailsTags(item: CatalogItem): void {
+	const tags = tagsOf(item, user);
+	const colors = colorsOf(item, user);
+	if (!tags.length && !colors.length) return;
+	const box = details.appendChild(el('div', 'tags'));
+	for (const color of colors) {
+		const chip = box.appendChild(el('span', 'chip on', user.colorNames[color - 1]));
+		chip.style.background = colorVar(color);
+	}
+	for (const tag of tags) {
+		const chip = box.appendChild(el('span', `chip${filter.chips.includes(tag) ? ' on' : ''}`, tag));
+		chip.title = 'Filter by this tag';
+		chip.addEventListener('click', () => toggleChip(tag, true));
+	}
+}
+
+/** The item's picture, description, fields and code (the first 30 lines). */
+function detailsBody(item: CatalogItem): void {
 	if (item.image) {
 		const picture = details.appendChild(el('img', 'picture'));
 		picture.src = item.image;
@@ -1612,20 +1649,74 @@ function editTags(): void {
 
 // ---- messages ---------------------------------------------------------------------------
 
+function initFromHost(message: Extract<ToBrowser, { type: 'init' }>): void {
+	filter = message.filter;
+	items = message.items;
+	user = message.user;
+	preview = message.preview;
+	flashEnabled = !!message.flashEnabled;
+	app.hidden = false;
+	searchbarSync();
+	initialized = true;
+	history.seed(snapshot());
+	update();
+}
+
+/** Panes, the filter's box and a row selected (with its menu open) as the host asks, for the pictures of the docs. */
+function stageFromHost(message: Extract<ToBrowser, { type: 'stage' }>): void {
+	Object.assign(panes, message.panes ?? {});
+	if (message.filterOpen !== undefined) setFilterOpen(message.filterOpen);
+	update();
+	const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
+	if (index >= 0) moveCursor(index, false);
+	// The right-click menu of that row, where a right click would open it: for the pictures.
+	if (index >= 0 && message.menu) {
+		const box = resultsBox.getBoundingClientRect();
+		const y = box.top + (tops[index] ?? 0) - resultsBox.scrollTop + rowHeight() / 2;
+		openMenu(new MouseEvent('contextmenu', { clientX: box.left + 60, clientY: y }), menuFor(must(rows[index], 'the selected row')));
+	}
+}
+
+/** Hot-swap starts or ends: Contents shows the sound being swapped, with the keyboard in the results. */
+function hotSwapFromHost(message: Extract<ToBrowser, { type: 'hotSwap' }>): void {
+	swap = message.swap;
+	if (swap) {
+		closePopups();
+		panes.contents = true;
+		showContents();
+	}
+	update();
+	if (!swap) return;
+	const current = swap.current;
+	const index = rows.findIndex((row) => row.type !== 'heading' && row.item.id === current);
+	if (index >= 0) moveCursor(index, false);
+	else {
+		selection.clear();
+		drawRows();
+	}
+	resultsBox.focus();
+}
+
+function filterFromHost(message: Extract<ToBrowser, { type: 'filter' }>): void {
+	filter = message.filter;
+	searchbarSync();
+	headings = {};
+	// A filter set by a command or the test: Contents shows it, and the tree unfolds to it, as a click would.
+	if (message.show) {
+		showContents();
+		const parent = parentOf(filter.category);
+		if (parent) tree.add(parent);
+		if (filter.group || CATEGORIES.some((c) => parentOf(c.id) === filter.category)) tree.add(filter.category);
+	}
+	record();
+	update();
+}
+
 window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 	const message = event.data;
 	switch (message.type) {
 		case 'init':
-			filter = message.filter;
-			items = message.items;
-			user = message.user;
-			preview = message.preview;
-			flashEnabled = !!message.flashEnabled;
-			app.hidden = false;
-			searchbarSync();
-			initialized = true;
-			history.seed(snapshot());
-			return update();
+			return initFromHost(message);
 		case 'items':
 			items = message.items;
 			return update();
@@ -1653,55 +1744,14 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 		case 'flashEnabled':
 			flashEnabled = message.on;
 			return update();
-		case 'stage': {
-			Object.assign(panes, message.panes ?? {});
-			if (message.filterOpen !== undefined) setFilterOpen(message.filterOpen);
-			update();
-			const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
-			if (index >= 0) moveCursor(index, false);
-			// The right-click menu of that row, where a right click would open it: for the pictures.
-			if (index >= 0 && message.menu) {
-				const box = resultsBox.getBoundingClientRect();
-				const y = box.top + (tops[index] ?? 0) - resultsBox.scrollTop + rowHeight() / 2;
-				openMenu(new MouseEvent('contextmenu', { clientX: box.left + 60, clientY: y }), menuFor(must(rows[index], 'the selected row')));
-			}
-			return;
-		}
-		case 'hotSwap': {
-			swap = message.swap;
-			if (swap) {
-				closePopups();
-				panes.contents = true;
-				showContents();
-			}
-			update();
-			if (swap) {
-				const index = rows.findIndex((row) => row.type !== 'heading' && row.item.id === swap!.current);
-				if (index >= 0) moveCursor(index, false);
-				else {
-					selection.clear();
-					drawRows();
-				}
-				resultsBox.focus();
-			}
-			return;
-		}
+		case 'stage':
+			return stageFromHost(message);
+		case 'hotSwap':
+			return hotSwapFromHost(message);
 		case 'rename':
 			return startRename(message.id);
 		case 'filter':
-			filter = message.filter;
-			searchbarSync();
-			headings = {};
-			// A filter set by a command or the test: Contents shows it, and the tree unfolds to it, as a click would.
-			if (message.show) {
-				showContents();
-				const parent = parentOf(filter.category);
-				if (parent) tree.add(parent);
-				if (filter.group || CATEGORIES.some((c) => parentOf(c.id) === filter.category)) tree.add(filter.category);
-			}
-			record();
-			update();
-			return;
+			return filterFromHost(message);
 	}
 });
 update();

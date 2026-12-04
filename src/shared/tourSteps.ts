@@ -23,6 +23,11 @@ export const TOUR_FILE = 'tour.strudel';
 const DRUMS = String.raw`\$drums:`;
 const BASS = String.raw`\$bass:`;
 const SEQUENCE = '[data-card="sequence"]';
+/** The whole line of a part, for Solution: muted or not. */
+const LINE_OF = (name: string) => `^[ \\t]*_?S?\\$${name}\\s*:.*$`;
+const BASS_END = '.s("sawtooth")';
+const SLIDER = '.gain(slider(0.7, 0, 1))';
+const C_MINOR = [0, 2, 3, 5, 7, 8, 10];
 
 export const TOUR_SECTIONS: TourSection[] = [
 	{
@@ -42,8 +47,9 @@ export const TOUR_SECTIONS: TourSection[] = [
 				target: { view: 'editor', line: DRUMS },
 				say: 'Add a snare: change s("bd") to s("bd sd").',
 				watch: 'The words share the cycle in equal steps: a kick, then a snare.',
-				until: { kind: 'code', matches: [String.raw`\$drums:\s*s\("[^"]*\bsd\b`] },
+				until: { kind: 'code', matches: [String.raw`\$drums:\s*s\("[^"]*\bsd\b`], hears: [{ kind: 'sound', sound: 'sd', label: 'A snare' }] },
 				fix: { find: String.raw`(\$drums:\s*s\(")bd"`, replace: '$1bd sd"' },
+				solution: { line: LINE_OF('drums'), text: '$drums: s("bd sd")' },
 			},
 			{
 				id: 'browser',
@@ -67,6 +73,7 @@ export const TOUR_SECTIONS: TourSection[] = [
 				watch: 'The star repeats a sound inside its step.',
 				until: { kind: 'code', matches: [String.raw`\$drums:\s*s\("[^"]*\*\s*\d`] },
 				fix: { find: String.raw`(\$drums:\s*s\("[^"]*?)\bbd\b(?!\*)`, replace: '$1bd*2' },
+				solution: { line: LINE_OF('drums'), text: '$drums: s("bd*2 sd")' },
 			},
 			{
 				id: 'sequence',
@@ -80,10 +87,11 @@ export const TOUR_SECTIONS: TourSection[] = [
 			{
 				id: 'euclid',
 				target: { view: 'editor', line: DRUMS },
-				say: 'Add a rim in a Euclidean rhythm: write , rim(3,8) before the closing quote of the drums.',
+				say: 'Add a rim in a Euclidean rhythm, inside the quotes of the drums: s("bd*2 sd, rim(3,8)").',
 				watch: 'Three rims spread over eight steps; the Sequence card draws them on a ring.',
-				until: { kind: 'code', checks: [{ kind: 'mini', feature: 'euclid', label: 'A Euclidean rhythm' }] },
+				until: { kind: 'code', checks: [{ kind: 'mini', feature: 'euclid', label: 'A Euclidean rhythm' }], hears: [{ kind: 'sound', sound: 'rim', label: 'A rim' }] },
 				fix: { find: String.raw`(\$drums:\s*s\("[^"]*)"`, replace: '$1, rim(3,8)"' },
+				solution: { line: LINE_OF('drums'), text: '$drums: s("bd*2 sd, rim(3,8)")' },
 			},
 		],
 	},
@@ -97,8 +105,9 @@ export const TOUR_SECTIONS: TourSection[] = [
 				target: { view: 'editor', line: BASS },
 				say: 'Write the bass as steps of a scale: change note("c2 eb2 g2 bb2") to n("0 2 4 6").scale("C2:minor").',
 				watch: 'n() counts steps of the scale, so every number plays a note of C minor.',
-				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*\.scale\(`] },
+				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*\.scale\(`], hears: [{ kind: 'notes', min: 3, pitchClasses: C_MINOR, label: 'Notes of C minor' }] },
 				fix: { find: String.raw`note\("c2 eb2 g2 bb2"\)`, replace: 'n("0 2 4 6").scale("C2:minor")' },
+				solution: { line: LINE_OF('bass'), text: `$bass: n("0 2 4 6").scale("C2:minor")${BASS_END}${SLIDER}` },
 			},
 			{
 				id: 'roll',
@@ -114,8 +123,9 @@ export const TOUR_SECTIONS: TourSection[] = [
 				target: { view: 'editor', line: BASS },
 				say: 'Make the first note change every cycle: write <0 3> in place of the first 0.',
 				watch: '< > plays one of its words each cycle.',
-				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*n\("[^"]*<`] },
+				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*n\("[^"]*<`], hears: [{ kind: 'varies', label: 'A note that changes every cycle' }] },
 				fix: { find: String.raw`(\$bass:[^\n]*n\(")0`, replace: '$1<0 3>' },
+				solution: { line: LINE_OF('bass'), text: `$bass: n("<0 3> 2 4 6").scale("C2:minor")${BASS_END}${SLIDER}` },
 			},
 		],
 	},
@@ -129,8 +139,9 @@ export const TOUR_SECTIONS: TourSection[] = [
 				target: { view: 'editor', line: BASS },
 				say: 'Darken the bass: add .lpf(600) to its line.',
 				watch: 'A Filter card with its curve shows in the Rack of the bass.',
-				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*\.lpf\(`] },
+				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*\.lpf\(`], hears: [{ kind: 'effect', name: 'lpf', label: 'A low-pass filter' }] },
 				fix: { find: String.raw`(\$bass:[^\n]*?)(\.gain\()`, replace: '$1.lpf(600)$2' },
+				solution: { line: LINE_OF('bass'), text: `$bass: n("<0 3> 2 4 6").scale("C2:minor")${BASS_END}.lpf(600)${SLIDER}` },
 			},
 			{
 				id: 'cutoff',
@@ -146,8 +157,9 @@ export const TOUR_SECTIONS: TourSection[] = [
 				target: { view: 'editor', line: BASS },
 				say: 'Add some reverb to the bass: .room(.5).',
 				watch: 'A Reverb card shows under Sends in the Rack.',
-				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*\.room\(`] },
+				until: { kind: 'code', matches: [String.raw`\$bass:[^\n]*\.room\(`], hears: [{ kind: 'effect', name: 'room', label: 'Reverb' }] },
 				fix: { find: String.raw`(\$bass:[^\n]*?)(\.gain\()`, replace: '$1.room(.5)$2' },
+				solution: { line: LINE_OF('bass'), text: `$bass: n("<0 3> 2 4 6").scale("C2:minor")${BASS_END}.lpf(600).room(.5)${SLIDER}` },
 			},
 			{
 				id: 'fader',
@@ -168,16 +180,19 @@ export const TOUR_SECTIONS: TourSection[] = [
 				target: { view: 'editor', line: BASS },
 				say: 'Add a third part on a new line: $hats: s("hh*8").gain(.4)',
 				watch: 'A line that starts with $name: is a part. It gets its own strip, Rack and track.',
-				until: { kind: 'code', matches: [String.raw`^\s*_?S?\$hats\s*:`], flags: 'm' },
+				until: { kind: 'code', matches: [String.raw`^\s*_?S?\$hats\s*:`], flags: 'm', hears: [{ kind: 'sound', sound: 'hh', label: 'The hats' }] },
 				fix: { find: String.raw`\s*$`, replace: '\n\n$hats: s("hh*8").gain(.4)\n' },
+				solution: { line: LINE_OF('hats'), text: '$hats: s("hh*8").gain(.4)' },
 			},
 			{
 				id: 'color',
 				target: { view: 'editor', line: String.raw`\$hats` },
 				say: 'Color the hats: write // @color cyan on the line above $hats.',
 				watch: 'The strip, the Rack and the fold bar take the color. It is a comment, so strudel.cc skips it.',
-				until: { kind: 'code', matches: [String.raw`//\s*@color\s+\S+[ \t]*\n\s*_?S?\$hats`] },
+				until: { kind: 'code', matches: [String.raw`//\s*@color\s+\S+[ \t]*\n\s*_?S?\$hats`], comments: true },
 				fix: { find: String.raw`(^|\n)([ \t]*_?S?\$hats)`, replace: '$1// @color cyan\n$2' },
+				// The comment line above the hats, when there is one, goes with them.
+				solution: { line: `^(?:[ \\t]*//[^\\n]*\\n)?${LINE_OF('hats').slice(1)}`, text: '// @color cyan\n$hats: s("hh*8").gain(.4)' },
 			},
 			{
 				id: 'mute',
@@ -235,6 +250,7 @@ export const TOUR_SECTIONS: TourSection[] = [
 				watch: 'A slider is a knob in the code and a fader in strdltn::Faders.',
 				until: { kind: 'code', matches: [String.raw`\.lpf\(\s*slider\(`] },
 				fix: { find: String.raw`\.lpf\(([^()]*)\)`, replace: '.lpf(slider($1, 200, 4000))' },
+				solution: { line: LINE_OF('bass'), text: `$bass: n("<0 3> 2 4 6").scale("C2:minor")${BASS_END}.lpf(slider(600, 200, 4000)).room(.5)${SLIDER}` },
 			},
 			{
 				id: 'macro',

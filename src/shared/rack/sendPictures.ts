@@ -29,6 +29,11 @@ export function delaySettings(card: RackCard): DelaySettings {
 	return { mix, feedback, time: playedValue(card, 'delaysync') ?? DELAY_SYNC, unit: 'cycles' };
 }
 
+/** The time between echoes in cycles of a song at `cps`: `delaytime` is in seconds. */
+export function delayCycles(settings: DelaySettings, cps: number): number {
+	return settings.unit === 'cycles' ? settings.time : settings.time * cps;
+}
+
 /**
  * The level of the sound and of each echo, one per `time` from the hit on: the dry hit at full level, then the first
  * echo at the delay's mix, each next one `feedback` times the last. `count` cells in all.

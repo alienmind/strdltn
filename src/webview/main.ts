@@ -1,7 +1,8 @@
 // The webview: upstream StrudelMirror (editor, engine and visuals in one page) bound to
 // a VS Code text document. We host upstream and add nothing to it, so that a new visual
 // or widget in a later @strudel release arrives with a version bump.
-import { Annotation, Prec, StateEffect, Transaction, type EditorSelection } from '@codemirror/state';
+import './page.css';
+import { Annotation, StateEffect, Transaction } from '@codemirror/state';
 import { gotoLine, openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { EditorView } from '@codemirror/view';
 import * as strudelCodemirror from '@strudel/codemirror';
@@ -14,7 +15,6 @@ import { type ActivityReport, audible, type BarActivity, pitchOf, sampleBars, so
 import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
-import { toggleComment } from '../shared/comment';
 import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
@@ -26,6 +26,7 @@ import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirm
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
 import { detachLimiter, initLimiter, reattachLimiter, setMasterLimiter, syncMasterLimiter } from './limiter';
 import { foldParts, partBlocksExtension } from './partFold';
+import { slashComment } from './slashComment';
 import { LineActionsGutter } from './lineActionsGutter';
 import { Viewport } from './viewport';
 import { FunctionHelp } from './functionHover';
@@ -454,14 +455,18 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		if (input?.from !== undefined) post({ type: 'knobLearnAt', from: input.from });
 	});
 
-	unlockElement.addEventListener('click', () => {
-		unlockElement.classList.remove('visible');
-		const action = afterUnlock;
-		afterUnlock = undefined;
-		postState();
-		if (action) void withAudio(action);
-	});
+	unlockElement.addEventListener('click', audioUnlocked);
 	postState();
+}
+
+/** The overlay's click, or the context running by itself (a resume slower than withAudio waits, a key press): the request it held goes on. */
+function audioUnlocked(): void {
+	if (!unlockElement.classList.contains('visible')) return;
+	unlockElement.classList.remove('visible');
+	const action = afterUnlock;
+	afterUnlock = undefined;
+	postState();
+	if (action) void withAudio(action);
 }
 
 /** The song started or stopped: the firmwares, the visuals, the streams and the audio follow. */
@@ -651,53 +656,6 @@ function browserDrop() {
 			return true;
 		},
 	});
-}
-
-/**
- * `//` typed over a selection comments the selected lines, and the same keys again take
- * the comment off (the rule is `toggleComment` in src/shared/comment.ts). The first `/`
- * waits for the second: any other key, or a pause of half a second, types the `/` as usual,
- * over the selection. Without a selection `/` is an ordinary key.
- */
-function slashComment() {
-	let pending: { selection: EditorSelection; timer: ReturnType<typeof setTimeout> } | undefined;
-	const typeSlash = (view: EditorView, after = '') => view.dispatch(view.state.replaceSelection(`/${after}`));
-	return Prec.highest(
-		EditorView.inputHandler.of((view, _from, _to, text) => {
-			const { selection } = view.state;
-			if (pending) {
-				const waiting = pending;
-				pending = undefined;
-				clearTimeout(waiting.timer);
-				if (!waiting.selection.eq(selection)) return false;
-				if (text !== '/') {
-					typeSlash(view, text);
-					return true;
-				}
-				const doc = view.state.doc.toString();
-				const seen = new Set<number>();
-				const changes = selection.ranges
-					.flatMap((range) => toggleComment(doc, range.from, range.to))
-					// Two ranges on one line would edit it twice.
-					.filter((edit) => !seen.has(edit.at) && seen.add(edit.at))
-					.sort((a, b) => a.at - b.at)
-					.map((edit) => ({ from: edit.at, to: edit.at + edit.remove, insert: edit.insert }));
-				if (changes.length) view.dispatch({ changes, userEvent: 'input.comment' });
-				return true;
-			}
-			if (text !== '/' || selection.ranges.every((range) => range.empty)) return false;
-			pending = {
-				selection,
-				// Half a second: a whole second was too slow for a plain slash.
-				timer: setTimeout(() => {
-					// Typed once and left: it was a plain slash. Unless the selection moved since.
-					if (pending?.selection.eq(view.state.selection)) typeSlash(view);
-					pending = undefined;
-				}, 500),
-			};
-			return true;
-		}),
-	);
 }
 
 /**
@@ -1393,6 +1351,7 @@ function reportEnvironment(): void {
 	log('info', `crossOriginIsolated=${crossOriginIsolated} audioWorklet=${'audioWorklet' in context} sampleRate=${context.sampleRate} state=${context.state}`);
 	context.addEventListener('statechange', () => {
 		log('info', `AudioContext state -> ${context.state}`);
+		if (context.state === 'running') audioUnlocked();
 		postState();
 	});
 	void probe('midi', async () => {

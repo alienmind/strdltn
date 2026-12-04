@@ -2,7 +2,7 @@
 // (the game's code checks, or a pattern) or for a message a view sends anyway (a knob turned, a cell clicked). Pure:
 // the steps are in tourSteps.ts, the host is src/extension/tour.ts, the bubble is src/ui/callout.ts. See "Guided tour"
 // in doc/ARCHITECTURE.md.
-import { runCheck, type TutorialCheck } from './tutorial.ts';
+import { runCheck, stripComments, type SongProbe, type TutorialCheck } from './tutorial.ts';
 
 /** A page a callout can be drawn in: the Strudel editor of the tour's song, or a view by the name of its page. */
 export type TourView = 'editor' | 'devices' | 'mixer' | 'browser';
@@ -26,8 +26,11 @@ type TourPatternValue = string | number | boolean | TourPattern | TourPattern[];
 export type TourCodeCheck = Extract<TutorialCheck, { kind: 'calls' | 'mini' }>;
 
 export type TourUntil =
-	/** Every pattern (a regular expression on the song, comments included) and every check of the game passes. */
-	| { kind: 'code'; matches?: string[]; flags?: string; checks?: TourCodeCheck[] }
+	/**
+	 * Every pattern (a regular expression on the song, comments blanked unless `comments`) and every check of the game
+	 * passes, and then, when the song is evaluated, it runs, something sounds and every check of `hears` passes.
+	 */
+	| { kind: 'code'; matches?: string[]; flags?: string; comments?: boolean; checks?: TourCodeCheck[]; hears?: TutorialCheck[] }
 	/** A page of `view` sent a message that matches one of the patterns. */
 	| { kind: 'message'; view: TourView; any: TourPattern[] };
 
@@ -47,6 +50,8 @@ export interface TourStep {
 	part?: string;
 	/** What Skip writes on a code step, so the steps after it find the code they expect: a regular expression and its replacement. */
 	fix?: { find: string; replace: string };
+	/** What Solution writes on a code step: the whole expected line (`text`) in place of the lines `line` matches, else the fix. */
+	solution?: { line: string; text: string };
 }
 
 export interface TourSection {
@@ -120,9 +125,33 @@ export function sectionOfChapter(chapter: number, sections: readonly TourSection
 /** Whether a code step's expectation holds for `code`. Message steps never hold on code. */
 export function codeMet(until: TourUntil, code: string): boolean {
 	if (until.kind !== 'code') return false;
-	const patterns = (until.matches ?? []).every((source) => new RegExp(source, until.flags).test(code));
+	// A comment that holds the expected text is not code: only the color step asks for a comment.
+	const text = until.comments ? code : stripComments(code);
+	const patterns = (until.matches ?? []).every((source) => new RegExp(source, until.flags).test(text));
 	const probe = { code, cycles: 1, parts: [] };
 	return patterns && (until.checks ?? []).every((check) => runCheck(check, probe).ok);
+}
+
+/**
+ * Whether a code step is met by the song as the engine evaluated it: the text holds what the step asks, the code runs,
+ * a part that is not muted sounds, and every check of `hears` passes. `note` says what is missing.
+ */
+export function judgeCode(until: TourUntil, probe: SongProbe): { ok: boolean; note?: string } {
+	if (until.kind !== 'code') return { ok: false };
+	if (!codeMet(until, probe.code)) return { ok: false, note: 'Not yet: the code does not do what the step asks.' };
+	if (probe.error) return { ok: false, note: `The code stops with an error: ${probe.error}` };
+	if (!probe.parts.some((part) => !part.chain.startsWith('_') && part.haps.length)) return { ok: false, note: 'The code runs, but nothing sounds.' };
+	const failed = (until.hears ?? []).map((check) => runCheck(check, probe)).find((result) => !result.ok);
+	return failed ? { ok: false, note: failed.message ?? `Not yet: ${failed.label}.` } : { ok: true };
+}
+
+/** The code after Solution of a code step: the expected line written over the step's line, or the fix when there is none. */
+export function solveCode(step: TourStep, code: string): string | undefined {
+	const solution = step.solution;
+	const line = solution && new RegExp(solution.line, 'm');
+	if (!solution || !line?.test(code)) return fixCode(step, code);
+	const solved = code.replace(line, () => solution.text);
+	return solved === code ? undefined : solved;
 }
 
 /** Whether `message` matches `pattern`: every key of the pattern, deeply; an array in the pattern matches when some element of the message's array matches its first entry. */
@@ -176,12 +205,22 @@ export interface TourCallout {
 	/** The step is met: the bubble says so, and the next step follows. */
 	met?: boolean;
 	canBack: boolean;
+	/** A code step: Play (or Ctrl+Enter) checks it. */
+	code?: boolean;
+	/** The line Solution writes, on a code step that has one. */
+	solution?: string;
+	/** Why the last check did not pass. */
+	note?: string;
 }
 
 export type ToTourPage = { type: 'tourCallout'; callout: TourCallout | null };
 
+/** The bubble's buttons: Skip, Back, close (`stop`), Play and Stop of the song (`play`, `halt`), Solution. */
+export type TourButton = 'skip' | 'back' | 'stop' | 'play' | 'halt' | 'solution';
+const BUTTONS: readonly string[] = ['skip', 'back', 'stop', 'play', 'halt', 'solution'] satisfies TourButton[];
+
 export type FromTourPage =
-	| { type: 'tourAction'; action: 'skip' | 'back' | 'stop' }
+	| { type: 'tourAction'; action: TourButton }
 	/** What the page drew: whether it found the target, and whether the bubble is docked. */
 	| { type: 'tourShown'; step: string; found: boolean; docked: boolean };
 
@@ -189,7 +228,7 @@ export type FromTourPage =
 export function readTourMessage(message: unknown): FromTourPage | undefined {
 	if (!message || typeof message !== 'object') return undefined;
 	const m = message as Record<string, unknown>;
-	if (m.type === 'tourAction' && (m.action === 'skip' || m.action === 'back' || m.action === 'stop')) return { type: 'tourAction', action: m.action };
+	if (m.type === 'tourAction' && typeof m.action === 'string' && BUTTONS.includes(m.action)) return { type: 'tourAction', action: m.action as TourButton };
 	if (m.type === 'tourShown' && typeof m.step === 'string') return { type: 'tourShown', step: m.step, found: m.found === true, docked: m.docked === true };
 	return undefined;
 }

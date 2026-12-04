@@ -6,7 +6,7 @@ import { el } from '../../ui/dom.ts';
 import type { Knob } from '../../ui/knob.ts';
 import { genericCard, type GenericHost } from './generic.ts';
 import { SignalDots } from './sine.ts';
-import type { RackContext } from './types.ts';
+import { songCps, type RackContext } from './types.ts';
 
 export interface DrawingHost {
 	post(message: FromDevices): void;
@@ -19,7 +19,7 @@ type Moved = (card: RackCard, param: RackParam, value: number) => void;
 export class RackDrawing implements RackContext, GenericHost {
 	readonly view: RackView;
 	readonly knobs: { card: RackCard; param: RackParam; control: Knob }[] = [];
-	readonly dots = new SignalDots();
+	readonly dots: SignalDots;
 	/** The place of the part's firmware panel, once the Rack has put it (`placeInstrument`). */
 	instrument?: HTMLElement;
 	/** The card the place goes after, as a component asked. */
@@ -32,6 +32,7 @@ export class RackDrawing implements RackContext, GenericHost {
 
 	constructor(view: RackView, host: DrawingHost) {
 		this.view = view;
+		this.dots = new SignalDots(songCps(view));
 		this.host = host;
 	}
 

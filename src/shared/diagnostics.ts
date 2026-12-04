@@ -61,7 +61,7 @@ export function pageLines(facts: PageFacts): string[] {
 	].map((line) => PAGE_PREFIX + line);
 }
 
-export function diagnosticsReport(host: HostFacts, songs: readonly SongFacts[]): string[] {
+export function diagnosticsReport(host: HostFacts, songs: readonly SongFacts[], threads: readonly string[] = []): string[] {
 	const lines = [
 		'--- strdltn diagnostics ---',
 		host.identity,
@@ -77,6 +77,7 @@ export function diagnosticsReport(host: HostFacts, songs: readonly SongFacts[]):
 		if (song.ready && !song.page.length) lines.push('  the page did not answer');
 		for (const line of song.page) lines.push(`  ${line.startsWith(PAGE_PREFIX) ? line.slice(PAGE_PREFIX.length) : line}`);
 	}
+	lines.push(...threads);
 	lines.push('--- end ---');
 	return lines;
 }

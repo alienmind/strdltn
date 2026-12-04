@@ -102,48 +102,21 @@ For M20 and M21 (converting a plain part to clips, and a gesture on a selector s
 what plays) the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the
 same, then edit.
 
-- **Bug: the template's sample pack does not load in upstream Strudel.**
-  `samples('github:alienmind/strdltn-template/<sha>/samples')` plays in strdltn but 404s in upstream Strudel 1.3.0:
-  upstream takes the base from the URL without its last slash (`new URL('.', url).href.replace(/\/$/, '')` in
-  superdough) and asks for `.../samplessos-vocals/00-silence.mp3`. `samples/strudel.json` has no `_base`. Fix in
-  the template (a `_base`, or paths that start with `/`) and make our pack loader resolve exactly as upstream does,
-  so a song that plays here plays on strudel.cc (golden rule).
-
-Found by the maintainer on 2026-12-03 in the tour and the tutorial:
-
-- **Tour: "click here to enable sound" while it plays.** The first time `tour.strudel` opens, Ctrl+Enter plays at
-  once and the unlock button still shows. Check whether the tour page has two `AudioContext`s, or the button is
-  only not hidden after the resume.
-- **Tutorial: a Solution button on each callout** that writes the whole expected line, for a learner who changed
-  more than the exercise asked.
-- **Tutorial 7/23, `rim()`:** written after the mini-notation string and before the sound closes, it is not
-  understood. Check the expected answer and what the stage teaches.
-- **Tutorial: the callout covers the code.** It must never overlap the lines; place it beside them, or over the
-  strdltn Browser if there is no room.
-- **Tutorial: Play and Stop on the callout**, to try the code quickly.
-- **Tutorial: Check runs the code.** Check evaluates as Ctrl+Enter does, and passes only when the code parses and
-  sounds. Today the comparison passes when the expected text is found anywhere in the line, also in a wrong line.
+- **Template sample pack, push:** the fix (paths that start with `/` in `samples/strudel.json`) is the commit on the
+  template branch `fix/sample-pack-base`, not pushed. Until it is on the template's `main`, `demo.strudel`'s
+  `sos-vocals` and `blip` fail here as they do on strudel.cc, because our loader now resolves as upstream does.
 
 Moved from 0.7.0 by the maintainer on 2026-12-03:
 
-- **Rack component library, the rest:** `pan`, `orbit`, `fmi`, `detune`, `penv` (item 12 of the plan in
-  `doc/NEW_FEATURES.md` section 14), and the filter envelope curve in the Filter device (`cardEnvelope` is ready).
-  The Rack's pictures run at 0.5 cycles a second: the host should send the song's cps in `RackView`.
-- **Code health, the rest:** the 12 size warnings of `pnpm lint` left are the pages that keep their state in module
-  variables (`src/browser/main.ts`, `src/webview/main.ts`, `src/mixer/main.ts`, `src/browser/controls.ts`,
-  `src/browser/preview.ts`): each needs turning into a class or factory before it can be split. The FM-1 worklet's
-  `process` stays one function, for the render loop. The color literals of the canvas draws in `.ts` files
-  (`src/mixer/meters.ts`, `src/extension/editorPage.ts`'s inline styles) are not tokens yet.
-- **Integration test, the checks that fail only in the full run** (run of 2026-12-03, 346 of 348): STEPS3 (the
-  ping-pong menu item) fails after the other steps and passes alone. LAT1 failed the same way: fixed by playing
-  notes until Diagnostics counts them, passes alone, still failed in the full run of 2026-12-03 (353 of 356). Find
-  which earlier step leaves state behind.
+- **Code health, the rest:** 5 warnings of `pnpm lint` left. `src/browser/main.ts` is about 1500 lines of code with its
+  state in module variables: it needs turning into a class (or a few that own the results, the tree, the menus and
+  the search) before it can be split under 600; its functions are under 60 lines now. `src/webview/main.ts`: its size
+  and its two long functions (`init` and the one at the top) wait for the branch `feature/engine-page`, which moves its
+  engine out. The FM-1 worklet's `process` stays one function, for the render loop.
 - **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): built on the branch
   `exp/corpus-model`, now all on this branch (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
   adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a
   baseline run of the model the branch started with. Waits for the maintainer's choice of what to merge.
-- **Remove the import of `<song>.arrangement.json`** (decided by the maintainer on 2026-12-03): only builds of
-  `feature/arrangement` wrote that file.
 - **`defaultOutput` becomes `onSchedule` upstream:** Strudel main renamed the repl option (commit `4a0d9de664`, not on
   npm yet) and makes `defaultOutput` throw. Our hook in `init()` of `src/webview/main.ts` (about line 320, the Mixer's
   pump meter and `chainMeters`) breaks on the next `@strudel/*` update: rename it in the same change as that update.

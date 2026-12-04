@@ -446,6 +446,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* The calls a card of several stands for, under its title. */
 .card-calls { flex: none; height: 12px; font-size: 9.5px; line-height: 12px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .filter-bands .card-calls { display: none; }
+.filter-bands .band-env { width: 96px; }
 /* The Sequence card of a drum part: its string as a step grid, one row per sound. */
 .rack-card.sequence { width: 280px; }
 .seq-clips { display: flex; gap: 2px; overflow: hidden; }
@@ -527,6 +528,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .compressor-device .compressor-box, .shape-device .shape-box { aspect-ratio: 1; }
 .crush-device .crush-box { width: 120px; }
 .duck-device .duck-box { width: 160px; }
+.fmi-device .fmi-box, .penv-device .penv-box { width: 120px; }
+.detune-device .detune-box { width: 90px; }
+.pan-device .pan-box { width: 70px; }
+.orbit-peers { font-size: 10px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
 .chord-device .chord-box { width: 180px; }
 .scale-device .scale-box { width: 90px; }
 .chance-device .chance-box, .every-device .every-box { width: 140px; }

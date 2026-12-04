@@ -2,7 +2,7 @@
 // strudel.cc, the workspace's samples folder, the remote packs the song names (from the extension host's cache when
 // it has them), and `samples()` as the song sees it.
 import * as strudelWebaudio from '@strudel/webaudio';
-import { githubBase, hasOwnBases, isRemote, packFiles, type PackInfo } from '../shared/packs';
+import { githubBase, hasOwnBases, isRemote, mapFolder, packFiles, type PackInfo } from '../shared/packs';
 import type { SampleMap } from '../shared/protocol';
 
 type Log = (level: 'info' | 'warn', message: string) => void;
@@ -102,13 +102,17 @@ export class SongSounds {
 		return strudelWebaudio.samples(map, base, options);
 	};
 
-	/** Upstream asks this for the map of every `github:` pack (registerSamplesPrefix). A cached pack is answered from the workspace. */
+	/**
+	 * Upstream asks this for the map of every `github:` pack (registerSamplesPrefix). A cached pack is answered from the
+	 * workspace. Any other is fetched the way upstream does it, base without a trailing slash included, so a pack that
+	 * fails on strudel.cc fails here.
+	 */
 	readonly resolveGithubPack = async (source: string): Promise<[Record<string, unknown>, string]> => {
 		const cached = this.cachedPacks.get(source);
 		if (cached) return [structuredClone(cached.map), cached.base];
-		const base = githubBase(source);
-		const map = await fetch(`${base}strudel.json`).then((response) => response.json());
-		return [map, map._base || base];
+		const address = `${githubBase(source)}strudel.json`;
+		const map = await fetch(address).then((response) => response.json());
+		return [map, map._base || mapFolder(address)];
 	};
 
 	/**

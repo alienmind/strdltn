@@ -20,7 +20,8 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 	const lfo = items.findIndex((text) => /Modulate \(LFO\)/.test(text));
 	expectTrue('M5-8', 'a right-click on a fader offers Modulate (LFO)...', lfo >= 0);
 	if (lfo >= 0) {
-		const pop = await gesture(t, '.menu .menu-item', [{ click: true }], { nth: lfo, read: { selector: '.popover.lfo', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
+		// In the menu's own page: a menu an earlier step left open in another view has the same selector.
+		const pop = await gesture(t, '.menu .menu-item', [{ click: true }], { nth: lfo, ...(menu.target ? { target: menu.target } : {}), read: { selector: '.popover.lfo', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 		const shapes = await look(t, '.popover.lfo .pill');
 		out.lfoPopover = { text: pop.read?.elements[0]?.text, shapes: shapes.read?.count };
 		await shot('gesture-lfo-popover');

@@ -36,6 +36,7 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | AT3 | Play `demo-vanilla.strudel` with the Faders shown, run "strdltn: Measure audio", pick 64 bars | Output > strdltn has two "audio thread:" lines, about 1 s after Play: the audio thread now TimeCritical, the main thread now Highest. The table's underruns are near 0, and no stutter by ear at bars 47-51 |
 | AT4 | Set `strdltn.engine.highPriority` off, reload the window, repeat AT3 | No "audio thread:" lines; the underruns come back (hundreds on that PC) |
 | AT5 | Close VS Code, open it again, tick "Do not show me this again", close and open once more | The Welcome tab opens on the second start, not on the third |
+| AT6 | On Windows with the audio helper, play `demo.strudel`, wait 5 s, run "strdltn: Diagnostics" | The report ends with "engine threads (process N):", the first line the `Semi-Realtime AudioWorklet thread` at TimeCritical "raised by strdltn", `CrRendererMain` at Highest raised, no warning line. Paste the block if a thread is missing or not raised |
 | AM1 | Open the song, show the Faders in the panel, press Play, run "strdltn: Measure audio", pick 32 bars, do not touch anything until it ends (about a minute) | A notification says it measures until the end; then Output > strdltn shows the table (one line per bar, GLITCH on the bad ones) and says where the JSON was saved; the JSON is on the clipboard |
 | AM2 | Compare AM1 with your ear | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |
 
@@ -221,6 +222,12 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | BR1 | New song with `$kick: s("bd*4").bank("RolandTR909")`, play, cursor on `bd`, Ctrl+Alt+H, Down twice, Up, Escape; again, Down, Enter | You hear the kick change on the next beat at each press; Escape puts the 909 back; Enter keeps the new one |
 | BR4 | Open `examples/07-vibefm1-obervave.strudel`, save a pattern on OBERVAVE's screen (F5, then confirm as its screen asks); close VS Code, start again, play | The saved pattern is still in OBERVAVE |
 
+### Sample packs
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SP1 | Once the template's `fix/sample-pack-base` is on its `main`: "strdltn: Clear sample pack cache", play `demo.strudel` to the vocals; then paste the demo into strudel.cc and play it | The vocals sound in both. Output > strdltn says `cached 13 files` for `github:alienmind/strdltn-template/main/samples` |
+
 ### Guided tour
 
 | # | Do this | Should happen |
@@ -228,6 +235,9 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | GT1 | Welcome tab: click "Start the guided tour" (or the palette: "strdltn: Start the guided tour"); follow the first section; in Browser > Reference > Tutorial look at the chapters | `tutorial/tour.strudel` opens with a bubble "Tour 1/23 - Sounds" pointing at `$drums`; Ctrl+Enter shows "Done." in green and the next step; finishing Sounds opens chapter 1 of the game with a toast, chapters 2 to 5 read locked |
 | GT2 | Go through the tour, using Skip and Back once each; on the Rack, Faders, Arrangement and Session steps do what the bubble says | Each bubble sits next to its target and is readable (in a low bottom panel it sits beside the card, without an arrow); Skip writes the code and goes on; Back shows the step again; the title bar steps are docked in the song tab with "Where: ... title bar" |
 | GT3 | Open a locked stage of the game from Reference > Tutorial | A message names the tour section that opens it, with a "Start the guided tour" button |
+| GT4 | Close VS Code, start it, open `tutorial/tour.strudel` (tour running) and press Ctrl+Enter at once | The song plays and "click here to enable sound" is not over it (if it shows for a moment, it goes by itself) |
+| GT5 | On a code step (Tour 2/23) make the edit, wait; then press Play on the bubble; on 6/23 write `s("bd*2 sd", rim(3,8))` and press Play | The edit alone does not pass; Play plays the song and passes the step. On 6/23 the bubble says why it did not pass; Solution writes `$drums: s("bd*2 sd, rim(3,8)")` and Play passes it. Stop on the bubble stops the song |
+| GT6 | Walk the code steps with the song tab wide, then narrow it (side bar wide, or the editor split) | The bubble sits right of the code's text and never over a line; with no room it shows in the strdltn Browser (or at the top of the song tab when the Browser is not open) and the line keeps its ring |
 
 ### New Rack devices
 
@@ -238,6 +248,8 @@ Select the part in strdltn::Devices with the song playing; one new song with the
 | RD3 | `.compressor(-30).compressorRatio(6)`, `s("bd*4").duck(2).duckdepth(.8)`, `.shape(.6).crush(4)`, `chord("<Am7 Dm7 G7 C^7>").voicing()`, `.scale("D:dorian")`, `s("hh*8").degradeBy(.3).every(4, x => x.fast(2))` | A transfer curve with its threshold line; a pump over the steps; an S-curve and stair steps; a small keyboard per chord, root in amber; the scale's notes lit; a bar per hit at 70% and cycles 1 and 5 lit. Say which pictures look wrong or too small |
 | RD4 | `$v: s("sos-vocals:1").begin(.1).end(.6).loop(1)`; drag the begin handle; turn End; then a synth part with `.clip(.5)` | The sample's waveform, dim outside begin and end, amber and cyan handles; the drag writes `.begin(...)` on release, the end handle follows the knob; the synth part shows the knobs and says it has no sample to draw. The Library's waveform (pick a sample, trim, zoom, Insert trimmed) works as before |
 | RD5 | `note("[c3,e3,g3] [d3,f3,a3]").arp("0 2 1 2").off(1/8, x => x.add(12))`, `s("hh*8").swingBy(1/3, 4).fast(2).struct("t ~ t [t t]")`, `.delay(.5).delaytime(.125).delayfeedback(.6).room(.4).size(3)` | A staircase for arp, faint notes and copies an octave up for off, groove bars, two blocks for fast (turning Factor writes `.fast(n)`), a mask row, decaying delay taps, a reverb tail |
+| RD8 | `$f: note("c3 g3").s("sine").fmi(3).fmh(2).penv(12).pdecay(.2)`, `$w: note("c2").s("supersaw").unison(7).detune(.5).spread(.8).pan(.2).orbit(2)`, `$x: s("hh*4").orbit(2)`, `$b: note("c2").s("sawtooth").lpf(400).lpenv(4).lpdecay(.3)` | FM: a bent sine over a dashed one, more bends as Index turns. Pitch Envelope: the envelope shape, hover says 12 semitones. Unison: 7 dots fanned across and up. Pan: a dot left of the middle. Orbit of `$w`: "With x". The Filter of `$b`: an envelope picture beside the low-pass knobs, its corners write `lpattack`..`lprelease`. Say which pictures look wrong or too small |
+| RD9 | `setcpm(60/4)` and then `setcpm(180/4)` on a song with `.lpf(sine.range(300, 3000))`, `s("bd*4").duck(2)` and `.delay(.5).delaytime(.5)` | The dot of the signal knob runs three times faster at 180; the Duck's pumps and the Delay's echoes sit on the beats of the song's tempo |
 
 ### Live, Arm and pads by MIDI note
 
@@ -307,6 +319,18 @@ started, then loads it). What is expected not to work there is listed in `standa
 | SA3 | Press Stop; open `examples/01-chords-and-bass.strudel`, press Play | Stop is silent at once; the new song starts from its first bar, the old one is not heard |
 | SA4 | Cover the stage window with the workbench, play `examples/03-melodic-techno.strudel` for a few minutes and listen | No crackles, no slowing down |
 | SA5 | Close the workbench window | Both windows close; Task Manager shows no `electron.exe` and no `node.exe` of the app left |
+
+## Code health split
+
+The Browser's previews, Music Controls, the Faders page and the Strudel editor's page styles were split into smaller
+pieces without a change of behavior meant. The integration test covers most of it; these are the parts it does not.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| CH1 | With no song playing, preview in the Browser: a sample (watch its waveform's playhead), a wavetable, sine, pink noise, a supersaw, a VIBE FM firmware and an FM-1 firmware; click another while one plays | Each sounds for one loop and fades; a new one cuts the last without a click; the playhead runs on the sample |
+| CH2 | Music Controls: tap BPM four times, drag the BPM number up and down, type 133 and Enter, double click it; Undo, Redo, MIDI MAP, right-click MAPPINGS | The tempo follows as before; the BAR.BEAT counter and its LEDs run while the demo plays |
+| CH3 | Faders: drop a Browser sound on the strips; open a strip's color picker, pick a color, press Escape on a second one; drag a duck cable to another strip and off again | A new part appears; the color is written; the cable writes and removes `.duck(...)`, green and red as before |
+| CH4 | The Strudel editor: the stage dock over Hydra, the M/S/C buttons, an error toast with Jump to error, the "Enable Audio" overlay after a reload | They look as before |
 
 ## Covered by tests
 

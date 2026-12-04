@@ -60,7 +60,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 		...registerCacheCommands(p),
 		...registerFirmwareCommands(p),
 		vscode.commands.registerCommand('strdltn.showVersion', () => vscode.window.showInformationMessage(p.identity)),
-		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all),
+		registerDiagnostics(p.identity, p.output, p.midi, () => p.sessions.all, () => p.audioThread.report()),
 		...p.measureAudio.commands(),
 		...p.audioHelper.commands(),
 		...watchFolders(p),

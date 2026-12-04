@@ -32,7 +32,6 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| AT1 | Open the music folder | The Welcome tab opens by itself, with no "Optional downloads" strip and no dialog asking to download anything |
 | AT2 | Play `demo.strudel`, then look at Output > strdltn | No line "[native] this build has no ... binary"; about 1 s after Play two "audio thread:" lines (AT3). If the corporate PC blocks the helper, the line "audio thread: the thread helper did not load (...)": say what it says |
 | AT3 | Play `demo-vanilla.strudel` with the Faders shown, run "strdltn: Measure audio", pick 64 bars | Output > strdltn has two "audio thread:" lines, about 1 s after Play: the audio thread now TimeCritical, the main thread now Highest. The table's underruns are near 0, and no stutter by ear at bars 47-51 |
 | AT4 | Set `strdltn.engine.highPriority` off, reload the window, repeat AT3 | No "audio thread:" lines; the underruns come back (hundreds on that PC) |
@@ -43,13 +42,11 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 ### Performance check
 
-On **Windows**, the beta .vsix, song `demo-vanilla.strudel`; then PC1 and PC2 once on the slow Linux PC.
+On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. PC1 to PC3 passed on the slow Linux PC on 2026-12-04 (build
+`v0.7.0-beta6-14-g1ea0c6c`); the modal was hard to read there, which is a 0.7.5 item in `doc/TODO.md`.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| PC1 | Play the song, wait 5 s, run "strdltn: Performance check" | A modal: one line per measure, each starting with `[ok]`, `[ko]`, `[wr]`, `[in]` or `[--]`: build, editor, Electron, OS, kernel, CPU, `[ok] Power profile: Balanced (powercfg)` (or your plan), `[ok] Audio thread: TimeCritical`, `[ok] Main thread: Highest`, `[--] Limits`, `[--] Sound server`, the engine's buffer with base and output latency, engine host, underruns, views. Say whether the marks are readable and the lines short enough |
-| PC2 | Copy, paste into a text file | "strdltn performance check", the build, the time, the same rows, then the "engine threads" block; the "copied" message showed |
-| PC3 | Run "strdltn: Diagnostics" | A "performance check:" block after "engine threads" with the same rows as PC1 |
 | PC4 | Pick the Power saver plan (Control Panel > Power Options), run the check | `[wr] Power profile: Power saver (powercfg)` with `powercfg /setactive SCHEME_BALANCED   # undo: powercfg /setactive SCHEME_MAX` under it; run that line in a terminal, check again: `[ok]` |
 | PC5 | Play for 2 minutes with the Faders and the stage open, run the check | The Underruns row: `[ok]` at 0, `[wr]` up to 2 a minute, `[ko]` above. Say whether the mark matches what you heard |
 
@@ -57,7 +54,10 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`; then PC1 and PC2 on
 
 On the **slow Linux PC** (CachyOS, Code OSS), with the next beta's .vsix installed in Code OSS. Song:
 `demo-vanilla.strudel`. Beta6 found no renderer on this PC; the fix (renderers told by their parent chain, the
-cmdline read as Chromium's one-string title) is unit-tested with this PC's process tree, not run on Linux yet. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
+cmdline read as Chromium's one-string title) is unit-tested with this PC's process tree. On build
+`v0.7.0-beta6-14-g1ea0c6c` (2026-12-04) LX1, LX2 and LX3 failed: the scan saw 0 processes ("scanned 0 processes of this
+user"); a fix is in work. From the next build these checks are run on that PC by a Claude Code session with VS Code,
+not by hand. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
 
 | # | Do this | Should happen |
 |---|---------|---------------|

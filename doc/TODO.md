@@ -272,6 +272,19 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Later - not scheduled
 
+- **ASIO and a native audio output** (asked by the maintainer on 2026-12-04; read, nothing tried). Chromium has no
+  ASIO: Web Audio plays through the system mixer (WASAPI shared on Windows), so ASIO can only come with the sound
+  leaving Chromium. Two forms: (1) Chromium renders and a native process plays the samples through ASIO: the samples
+  would cross the webview, the extension host and a native addon, adding latency and a new place to break, so worse
+  than today (expected); (2) the engine itself runs outside Chromium, in a Node worker of the extension host, with a
+  Web Audio implementation for Node (for example `node-web-audio-api`, Rust; whether it runs superdough's
+  AudioWorklets and offers ASIO is not checked) or the WASM engine of 0.9.0 (`dough-synth`), and a native output
+  (ASIO or WASAPI exclusive on Windows, CoreAudio, JACK or PipeWire). Gain: output latency of a few ms instead of
+  40-50, and an audio thread the driver runs at high priority on every OS. It does not give a slow CPU more time:
+  the breaks measured so far are CPU time in the renderer. Licenses: Steinberg's ASIO SDK is offered under GPLv3 or
+  its own license, to check before any build. First step, if wanted: a spike of superdough on `node-web-audio-api`
+  in a Node worker, playing `demo-vanilla.strudel`, measured like the engine page.
+
 - **fm1-live built and bundled like MIDI** (asked by the maintainer on 2026-12-04). fm1-live (Joakim Eriksson, MIT,
   0.5.1) is still a download after a consent dialog. Same path as `strdltn-node-midi`: a fork under the maintainer's
   account with an `strdltn-` prefix (the maintainer creates it), a release workflow per platform with sums and

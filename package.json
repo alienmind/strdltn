@@ -814,6 +814,11 @@
 					"default": true,
 					"description": "Visuals in editor: Hydra, scopes, piano rolls and the highlight of the code behind a song in its Strudel editor. Off: none of them draws or runs there, which saves CPU; the engine page of strdltn.experimental.engineHost browser keeps its own stage. The toggle Visuals in editor of the strdltn Browser view sets this."
 				},
+				"strdltn.stage.showCode": {
+					"type": "boolean",
+					"default": true,
+					"description": "Code on stage: with strdltn.experimental.engineHost set to browser, the engine page shows a read-only copy of the active song's code over its visuals, in the editor's theme and font. It follows typing, the cursor and the selection, and its notes light up with the sound. On the stage, Ctrl and the mouse wheel or + and - size the code, and c hides or shows it. The toggle Code on stage of the strdltn Browser view sets this."
+				},
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
 					"default": true,

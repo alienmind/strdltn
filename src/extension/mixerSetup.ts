@@ -58,7 +58,10 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 		armPart: (document, chain) => p.clips.armPart(document, chain),
 		visible: () => p.mixerPlace?.visible ?? false,
 		// Before the Place exists, the first song is read with no engine to tell.
-		frontChanged: () => p.mixerPlace && followMeters(p),
+		frontChanged: () => {
+			p.stageCode.follow();
+			if (p.mixerPlace) followMeters(p);
+		},
 	};
 }
 

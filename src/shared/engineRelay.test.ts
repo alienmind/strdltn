@@ -40,3 +40,27 @@ test('the page takes the moves of the playing song, and a launch only once', () 
 	assert.equal(pageMessageFor({ type: 'play' }), undefined);
 	assert.equal(pageMessageFor({ type: 'sliderValue', index: 0, from: 3, value: '0.5' }), undefined);
 });
+
+test("a firmware's knob and the streams a view reads go to the page", () => {
+	assert.deepEqual(pageMessageFor({ type: 'device', request: { action: 'param', key: 'obervave@1', index: 2, value: 0.5 } }), { type: 'device', request: { action: 'param', key: 'obervave@1', index: 2, value: 0.5 } });
+	assert.deepEqual(readToPage({ type: 'device', request: { action: 'control', key: 'x@1', event: 3, id: 1, down: 1, value: 0 } })?.type, 'device');
+	assert.equal(readToPage({ type: 'device', request: { action: 'control', key: 'x@1', event: 5, id: 1, down: 1, value: 0 } }), undefined);
+	assert.equal(readToPage({ type: 'device', request: { action: 'draw', key: 'x@1' } }), undefined);
+	assert.deepEqual(pageMessageFor({ type: 'meters', on: true }), { type: 'meters', on: true });
+	assert.deepEqual(pageMessageFor({ type: 'spectrum', chains: ['$lead'] }), { type: 'spectrum', chains: ['$lead'] });
+	assert.deepEqual(pageMessageFor({ type: 'spectrum' }), { type: 'spectrum' });
+});
+
+test("the page's firmwares, meters, spectrum and stored files are read for the host", () => {
+	const device = { key: 'obervave@1', id: 'obervave', orbit: 1, params: [{ index: 0 }] };
+	assert.deepEqual(readFromPage({ type: 'devices', devices: [device] }), { type: 'devices', devices: [device] });
+	assert.equal(readFromPage({ type: 'devices', devices: [{ key: 'x' }] }), undefined);
+	assert.deepEqual(readFromPage({ type: 'scopes', scopes: [{ chain: 'a', level: 0.5, peak: [-3, null] }] })?.type, 'scopes');
+	assert.equal(readFromPage({ type: 'scopes', scopes: [{ chain: 'a', level: 0.5, peak: [-3] }] }), undefined);
+	assert.deepEqual(readFromPage({ type: 'spectrum', chain: '$a', bins: [1, 2], wave: [3] }), { type: 'spectrum', chain: '$a', bins: [1, 2], wave: [3] });
+	const stored = readFromPage({ type: 'firmwareStore', firmware: 'f', name: 'n', data: { $bytes: 'AQI=' } });
+	assert.deepEqual(stored, { type: 'firmwareStore', firmware: 'f', name: 'n', data: new Uint8Array([1, 2]) });
+	assert.deepEqual(readFromPage({ type: 'firmwareStore', firmware: 'f', name: 'n', data: null }), { type: 'firmwareStore', firmware: 'f', name: 'n', data: null });
+	assert.equal(readFromPage({ type: 'firmwareStore', firmware: 'f', name: 'n', data: [1, 2] }), undefined);
+	assert.deepEqual(readFromPage({ type: 'showCode', on: false }), { type: 'showCode', on: false });
+});

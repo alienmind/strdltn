@@ -38,6 +38,11 @@ export class EngineWants {
 		if (this.ready()) this.post({ type: 'spectrum', chains: parts });
 	}
 
+	/** The streams wanted now: what an engine that takes over the song's sound is told. */
+	get streams(): { meters: boolean; spectrum: string[] } {
+		return { meters: this.meters, spectrum: [...this.spectrum] };
+	}
+
 	/** The page became ready: what is wanted of it now. */
 	replay(activity: boolean, meters: boolean): void {
 		this.activity = activity;

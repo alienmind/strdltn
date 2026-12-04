@@ -149,6 +149,19 @@ webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or t
 | ED3 | In the Strudel editor rest the pointer on `lpf`; type `.lpf(`, then `800, `; type `.ro` | The hover card; the signature card with `frequency` bold, then nothing bold; the completion list with a help card beside it, in VS Code's colors |
 | ED4 | Click a part's fold arrow in the Strudel editor's margin; Ctrl+Shift+[ and Ctrl+Shift+] in a part; Collapse all and Expand all in both editors | A part folds to a bar in its color with its name and line count, and opens again |
 
+### One engine per song
+
+Default engine (`strdltn.experimental.engineHost` = `webview`). OE1 is the maintainer's CE1 run of 2026-12-04 as it
+was done.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| OE1 | New song, open it in the **Text** mode, paste `$lead: note("c3 e3 g3 b3").s("sawtooth")`, Ctrl+Enter; switch the tab to **Strudel** mode; open the piano roll (notes button in the margin), move a note, Ctrl+Enter; then Stop (title bar or the key) | The switch stops the stage (strdltn::Visuals shows one line of text). After Ctrl+Enter only the new edit is heard, never the old tune under it. Stop silences everything |
+| OE2 | Play a song in Text mode; close its tab (and every other tab of that song) | The sound stops; Output > strdltn has `[engines] ...: its last tab closed, the stage stops` |
+| OE3 | Open a song in the Strudel editor in one group and the same song as Text in another group (drag the tab, reopen with "Reopen Editor With..."); Ctrl+Enter in one, then Ctrl+Enter in the other | Only the last one played is heard; Output > strdltn has `[engines] ...: plays in the ... now, so it stops in the ...` |
+| OE4 | Play two different songs in two tabs; press Stop in Music Controls | Both stop |
+| OE5 | In Text mode look at a melody part and a drum part of `demo.strudel`; click Mute, Solo, then Piano roll / Step sequencer above a part | A CodeLens line above each part's first line: Mute, Solo and the clip editor. Mute and Solo write the label as the M and S buttons do; the clip editor switches the tab to the Strudel editor and opens the popup there |
+
 ### Browser and files
 
 | # | Do this | Should happen |

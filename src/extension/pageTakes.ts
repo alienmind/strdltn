@@ -29,7 +29,12 @@ export class PageTakes {
 	/** A recording asked for before the page played the song: it starts once it does. */
 	private recordAsked: Session | undefined;
 
-	constructor(private readonly deps: PageTakesDeps) {}
+	private readonly deps: PageTakesDeps;
+
+	// No parameter property: Node runs this file as it is for its unit test, and strips only erasable TypeScript.
+	constructor(deps: PageTakesDeps) {
+		this.deps = deps;
+	}
 
 	/** A message to a song's webview: Record and Render are the page's to make. True when it was one of them. */
 	forward(session: Session, message: ToWebview): boolean {
@@ -61,6 +66,19 @@ export class PageTakes {
 		if (this.recordAsked !== session) return;
 		this.recordAsked = undefined;
 		this.startRecord(session);
+	}
+
+	/** An evaluation of `session` failed: a take that waited for its play does not start, and the song hears why. */
+	evaluationFailed(session: Session): void {
+		const why = 'the song did not evaluate: see the error in the editor';
+		if (this.renderAsked?.session === session) {
+			this.renderAsked = undefined;
+			void session.receive({ type: 'audioError', kind: 'render', message: why });
+		}
+		if (this.recordAsked === session) {
+			this.recordAsked = undefined;
+			void session.receive({ type: 'audioError', kind: 'record', message: why });
+		}
 	}
 
 	/** A take came back: its file, or why there is none, for the song it was made of. */

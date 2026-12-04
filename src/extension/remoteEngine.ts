@@ -103,6 +103,7 @@ export class RemoteEngine implements vscode.Disposable {
 	/** A webview evaluated; `code` is what it evaluated, sent only by a silent webview. */
 	evaluated(session: Session, ok: boolean, code: string | undefined): void {
 		if (ok && code !== undefined) this.fresh.set(session, code);
+		if (!ok && this.active) this.takes.evaluationFailed(session);
 	}
 
 	/** A webview reported its state: the engine page plays, updates or stops. */

@@ -43,6 +43,7 @@ import { AudioProbePage } from './audioProbePage';
 import { FirmwareStoreReads } from './firmwareStoreReads';
 import { playNote, prebakeEngine } from './engineScope';
 import { probeBrowser } from './browserProbes';
+import { SamplePrefetch } from './samplePrefetch';
 import { SongSounds } from './songSounds';
 import { IdleAudio } from './idleAudio';
 import { SongMeters } from './songMeters';
@@ -135,6 +136,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			break;
 		case 'settings':
 			applyEditorSettings(message.settings, mirror, log, visualBudget);
+			samplePrefetch.setEnabled(message.settings.samplePrefetch === true);
 			songMeters.apply();
 			break;
 		case 'cachedFiles':
@@ -299,6 +301,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
 	applyEditorSettings(settings, mirror, log, visualBudget);
+	samplePrefetch.setEnabled(settings.samplePrefetch === true);
 	reportEnvironment();
 
 	initSongFirmware({
@@ -354,6 +357,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		},
 		afterEval: ({ meta }: { meta: { widgets?: unknown[] } }) => {
 			visuals.afterEval(true);
+			samplePrefetch.evaluated();
 			evaluations++;
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
@@ -461,6 +465,7 @@ function transportChanged(started: boolean): void {
 	firmwareTransport(started);
 	visuals.setPlaying(started);
 	visualBudget.toggled(started && sound.here);
+	samplePrefetch.transport(started && sound.here);
 	if (!started) {
 		idleAudio.stopped();
 		songClock.stopped();
@@ -980,6 +985,7 @@ const idleAudio = new IdleAudio({
 });
 
 /** The clock goes to the host at least every 400 ms while the song plays, and on every change of the transport. */
+const samplePrefetch = new SamplePrefetch({ scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line) });
 const songClock = new SongClock({ silent: () => !sound.here, scheduler: () => mirror?.repl?.scheduler, post: (clock) => post({ type: 'clock', ...clock }) });
 const postClock = () => songClock.post();
 

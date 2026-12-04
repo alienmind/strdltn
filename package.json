@@ -877,6 +877,11 @@
 					"default": "webview",
 					"description": "Experimental: where the songs make their sound. The engine page stays experimental until its scheduler keeps time on a computer with 2 slow cores; until then the songs play in their tabs with the priority helper (strdltn.engine.highPriority)."
 				},
+				"strdltn.experimental.samplePrefetch": {
+					"type": "boolean",
+					"default": false,
+					"description": "Experimental tryout: while a song plays, the samples of its next 4 bars are fetched and decoded in idle time, so a sample's first hit is not dropped or late while it loads. The song's webview only."
+				},
 				"strdltn.arrangementStyle": {
 					"type": "string",
 					"enum": ["arrange", "mask"],

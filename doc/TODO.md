@@ -337,6 +337,11 @@ Set by the maintainer on 2026-12-03, in this order:
   0.9.0.
 - **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess
   (`doc/NEW_FEATURES.md` section 18).
+- **Default of `strdltn.faders.cables`**, built: on is our guess, so the Faders look the same for anyone who does not
+  touch the eye. The visuals now give way to the sound by themselves on underruns, which covers a slow PC either way.
+- **Start the visuals lower on a slow PC?** The visuals' budget steps the pictures and meters down only after the output underran,
+  so on a slow PC a few underruns are heard first (measured on 2 E-cores with the helper off: about 800 against
+  4300-4700 before, 220-350 with the Faders hidden). Whether to start lower on a slow machine is open.
 - **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
   the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed
   ("Upstream" in `doc/PERFORMANCE.md`).

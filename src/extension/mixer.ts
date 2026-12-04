@@ -37,6 +37,8 @@ export interface MixerActions {
 	controls(state: ControlsState): void;
 	/** The speaker guard: the LIM button of the Master strip. */
 	limiter?: Switch;
+	/** `strdltn.faders.cables`: the page draws the duck cables or none. */
+	cables?: Switch;
 	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
 	machine?: MachineControls;
 	/** A of a strip: arms the part's recording with no editor open, or ends the take. */
@@ -110,6 +112,7 @@ export class MixerView implements Surface {
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
+		actions.cables?.onChange((on) => this.post({ type: 'cables', on }));
 		actions.machine?.onChange(() => (this.sendControls(), this.sendParts()));
 		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
 		context.subscriptions.push(
@@ -390,6 +393,7 @@ export class MixerView implements Surface {
 		// A page made by a move between dock and float starts with every strip folded.
 		if (this.unfolded) this.post({ type: 'show', unfold: this.unfolded });
 		this.post({ type: 'limiter', on: this.actions.limiter?.on ?? false });
+		this.post({ type: 'cables', on: this.actions.cables?.on ?? true });
 		this.post({ type: 'mapMode', on: this.actions.machine?.mapMode.on ?? false });
 	}
 

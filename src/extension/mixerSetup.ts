@@ -5,6 +5,7 @@ import { Switch } from '../shared/switch';
 import { lf } from '../shared/sync';
 import { Automation } from './automation';
 import { KnobLearn } from './knobs';
+import { cablesSwitch, registerFadersCables } from './fadersCables';
 import { MixerView, type MixerActions } from './mixer';
 import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
@@ -20,6 +21,7 @@ export function setupMixer(p: Parts): vscode.Disposable[] {
 	p.knobs = new KnobLearn(p.midi, output, evaluate, (document, chain, button) => p.edits.toggleChain(document, chain, button));
 	p.limiter = new Switch(context.globalState.get<boolean>(LIMITER_KEY, false), (on) => void context.globalState.update(LIMITER_KEY, on));
 	p.limiter.onChange((on) => sessions.all.forEach((session) => session.setLimiter(on)));
+	p.fadersCables = cablesSwitch();
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	p.automation = new Automation(context, output, { evaluate });
 	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p) });
@@ -80,6 +82,7 @@ function mixerControls(p: Parts): Omit<MixerActions, keyof ReturnType<typeof mix
 		},
 		controls: (state) => p.browser.setControls(state),
 		limiter: p.limiter,
+		cables: p.fadersCables,
 		machine: p.machine,
 		automation: (document, action) => {
 			if (action === 'record') p.automation.setArmed(!p.automation.armed);
@@ -101,5 +104,6 @@ export function registerMixer(p: Parts): vscode.Disposable[] {
 		vscode.commands.registerCommand('strdltn.mixer.float', () => p.mixerPlace.float()),
 		vscode.commands.registerCommand('strdltn.mixer.dock', () => p.mixerPlace.dock()),
 		...registerMixerTitle(p.mixer),
+		...registerFadersCables(p.fadersCables),
 	];
 }

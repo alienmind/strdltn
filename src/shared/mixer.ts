@@ -36,6 +36,8 @@ export type ToMixer =
 	| { type: 'limiter'; on: boolean }
 	/** MIDI map mode (MAP in Music Controls): a click on a fader learns a MIDI knob for it. */
 	| { type: 'mapMode'; on: boolean }
+	/** `strdltn.faders.cables`: the duck cables are drawn, or none is (no layer, no loop, no pulse). */
+	| { type: 'cables'; on: boolean }
 	/** L and A of the strips: the chains with `.midiin`, and the chain armed for recording with how far its take is. */
 	| { type: 'parts'; live: number[]; armed?: { chain: number; phase: 'waiting' | 'countIn' | 'recording' } };
 

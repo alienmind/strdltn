@@ -140,8 +140,8 @@ by what they share, so each group is designed once.
    `strdltn.arrangementStyle`). Still open: a Rack per stack member, a clip editor on a member or an array clip, `@`
    and `/` inside `< >` in `parseMini`, sections from named constants. The demo song may be rewritten in the
    majority technique if the results show one. On top of the model, the Arrangement features of section 9: a
-   selection of several clips or a time range, a section's edge in the ruler, editing songs with `part(LIST)`, a
-   launch quantization chooser.
+   selection of several clips or a time range, a section's edge in the ruler, editing songs with `part(LIST)`. The
+   launch quantization chooser is now item 9.
 2. **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, spike MN1 first): drawn from
    upstream's query and parse tree, edits only where the text edit is exact, the leaf by context. It is the base of
    the Rack's Sound card (the `s` card as "Sound" with a select, layers and "Arrange") and of the folded Rack (calls
@@ -165,6 +165,12 @@ by what they share, so each group is designed once.
    SLOOP and `.vp()` in a render (section 5).
 8. **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one
    undo history.
+9. **Global launch quantization** (`doc/NEW_FEATURES.md` section 20): Live's menu in Music Controls, in the song as
+   `// @quantize 1bar`. Decided on 2026-12-04: the default is 1 Bar, None is always available. One `nextBoundary`
+   (`src/shared/quantize.ts`, built with the render-ahead spike) for clip and scene launches, section jumps,
+   evaluations and the horizon of render-ahead, in both engines, and one countdown for what waits. It replaces the
+   launch quantization chooser of item 1. Render-ahead, which was to use its horizon, is dropped (drawer, "Render-ahead
+   playback": the renderer does not keep up on 2 E-cores); the quantization stands on its own.
 
 Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.7.0 as `// @pads`.
 
@@ -341,6 +347,9 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Decisions waiting for the maintainer
 
+- **Sample prefetch** (`strdltn.experimental.samplePrefetch`, branch `exp/render-ahead`): it halved the notes lost to
+  loading ("Render-ahead and sample prefetch" in `doc/PERFORMANCE.md`) and cost nothing measurable. Merge it, on by
+  default? Our guess: yes, after a listen on the slow PC. Render-ahead itself is dropped and is not to be merged.
 
 - **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open

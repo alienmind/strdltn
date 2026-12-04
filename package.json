@@ -891,7 +891,7 @@
 						"The same, two bars at a time."
 					],
 					"default": "off",
-					"description": "Experimental spike: render the song ahead into buffers and play those, so a busy computer needs enough CPU on average over the stretch, not at every moment. Edits take effect one to two segments later. Not used while recording or when the song uses MIDI in or out or a firmware. The Faders' part meters and the inline scopes do not follow the rendered audio. The song's webview only, not the engine page."
+					"description": "Experimental spike, measured and not to be used (it does not keep up on a slow computer: doc/DRAWER_OF_FAILED_IDEAS.md): render the song ahead into buffers and play those, so a busy computer needs enough CPU on average over the stretch, not at every moment. Edits take effect one to two segments later. Not used while recording or when the song uses MIDI in or out or a firmware. The Faders' part meters and the inline scopes do not follow the rendered audio. The song's webview only, not the engine page."
 				},
 				"strdltn.arrangementStyle": {
 					"type": "string",

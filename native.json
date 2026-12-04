@@ -1,0 +1,30 @@
+{
+	"binaries": [
+		{
+			"name": "midi",
+			"repo": "alienmind/strdltn-node-midi",
+			"tag": "strdltn-v3.9.0-1",
+			"signer": ".github/workflows/strdltn-release.yml",
+			"notices": ["node-midi", "RtMidi", "node-addon-api"],
+			"platforms": {
+				"win32-x64": { "archive": "5812bd7ceb5c423437d95ecaa981aa5df8db34d56fa811fac84e2781dcf5a908", "node": "bd154edb8da8ff2f9c0e07bfe10882202c06a823e98f7231b09cdd36a2efefe7" },
+				"win32-arm64": { "archive": "eae735b6c46a1730b888c9eab3609b8e888291fcd71503cc082e59795fbb7224", "node": "6ce1603c826ef29dd697fd7bf9eef2d9be584767156bb6b93694c8034e027018" },
+				"darwin-x64": { "archive": "e59d87ecaf4b96bf9215f799b0b0ed30aad19282b8711ad5394d059d056db604", "node": "b615ae65f95682eed553c99994cad627ba0d7b630e71038d19ce2b4ccd2292a1" },
+				"darwin-arm64": { "archive": "846a661bc2868a9fb1815b3b78ac138a0c369b050773a2e1e0667e733803d66c", "node": "c38061c7d2b4278425cf641d704d9cacbbc6ec948400ad09c7515ac37688c55b" },
+				"linux-x64": { "archive": "4756d483853a4d4f13f952e56f5184f22991a04be4194e4afaf8cba040bd7b30", "node": "4745803e4845f736b55ded7050810aef502d1e21179bc2c789d68e068791acde" },
+				"linux-arm64": { "archive": "2886fb5c1d72d86e560a27aa69bd34708a12b06635eea92289a480e0871ca31b", "node": "e40133a59cde5dfef2ecc5584faf661b6187776558b4c18cea1fdd493f6811e2" }
+			}
+		},
+		{
+			"name": "priority-helper",
+			"repo": "alienmind/strdltn-priority-helper",
+			"tag": "v1.0.0",
+			"signer": ".github/workflows/release.yml",
+			"notices": ["strdltn-priority-helper"],
+			"platforms": {
+				"win32-x64": { "archive": "b699383ea9574afe124deb2a1ed0e1828b16e1a99b9ff38aaedbefaa580a2f9d", "node": "716e6001a0ea939461eb749de602a7c133d3ca5698a4d15adc57dcdddc25b36e" },
+				"win32-arm64": { "archive": "47a75dfc15589a1cb3301ac577cf0b42b5389b7e122fb79d372efd28ba4c660d", "node": "8f2598a4e2ae7d9787db12ce59b5fb9904e3f6e6eee458cb4462212fd5b71af4" }
+			}
+		}
+	]
+}

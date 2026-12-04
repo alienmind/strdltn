@@ -36,7 +36,7 @@ function hostFacts(identity: string, midi: MidiBridge): HostFacts {
 		arch: process.arch,
 		osRelease: os.release(),
 		sandbox,
-		midi: midi.workerEnv() ? `installed, ${inputs.length} input${inputs.length === 1 ? '' : 's'}` : 'not installed',
+		midi: midi.workerEnv() ? `available, ${inputs.length} input${inputs.length === 1 ? '' : 's'}` : 'not available',
 	};
 }
 

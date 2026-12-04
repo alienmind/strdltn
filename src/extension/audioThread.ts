@@ -2,7 +2,7 @@
 // page has it in Chromium and a webview has not, and its main thread, where the scheduler runs, above the other
 // pages. Why, and what it measured: src/shared/audioThread.ts.
 //
-// The OS part is a ThreadHost: on Windows the audio helper (src/extension/windowsThreads.ts), on Linux `/proc` and
+// The OS part is a ThreadHost: on Windows the priority helper (src/extension/windowsThreads.ts), on Linux `/proc` and
 // `chrt` (src/extension/linuxThreads.ts). Without one a song plays as before. The threads live as long as the page's
 // AudioContext, so a song is done once; a page loaded again has new threads and is done again on its next play.
 // Nothing happens in a remote window: the renderer is on another machine than this extension host.
@@ -13,9 +13,9 @@ import type { Session } from './session';
 
 export const HIGH_PRIORITY_SETTING = 'strdltn.engine.highPriority';
 
-/** One thread raised: its level before and after, as text, and whether it reached the target. */
+/** One thread raised: its level before (where the host can read it) and after, as text, and whether it reached the target. */
 export interface RaiseResult {
-	before: string;
+	before?: string;
 	after: string;
 	ok: boolean;
 	/** Why it failed, when a call said so. */
@@ -167,7 +167,8 @@ export class AudioThread implements vscode.Disposable {
 				if (ok && this.raised.has(lift.tid)) continue;
 				if (ok) this.raised.set(lift.tid, { pid: lift.pid, kind: lift.kind });
 				const now = ok ? `is ${result?.after} now` : `could not be raised${result?.error ? ` (${result.error})` : ''}`;
-				this.output.appendLine(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid} was ${result?.before ?? 'not readable'}, ${now}`);
+				const was = result?.before ? ` was ${result.before},` : '';
+				this.output.appendLine(`audio thread: the ${lift.kind} thread ${lift.tid} of process ${lift.pid}${was} ${now}`);
 			}
 		} catch (error) {
 			this.output.appendLine(`audio thread: ${String(error)}`);

@@ -30,8 +30,9 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm build
 
-  # The one .vsix, for every platform, and the User Manual PDF. It carries no third-party binaries: MIDI support
-  # and the native fm1-live are downloaded by the user, after a warning, the first time they are needed.
+  # The one .vsix, for every platform, and the User Manual PDF. It carries the native binaries of native.json (MIDI
+  # for six platforms, the priority helper for Windows), fetched from the forks' releases and checked by sha256 and by
+  # their build attestation. The native fm1-live is downloaded by the user, after a warning, when it is needed.
   package-universal:
     needs: verify
     runs-on: ubuntu-latest
@@ -43,6 +44,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Fills the cache that pnpm package builds from, and checks that each archive was built by its fork's workflow.
+      - run: node scripts/native.mjs --attest
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm package
       # One file under a fixed name: the devcontainers of every music project download
       # releases/latest/download/strdltn.vsix without knowing the version. The version is in the tag.

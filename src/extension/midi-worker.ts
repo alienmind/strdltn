@@ -1,6 +1,6 @@
 // The MIDI worker thread of the extension host: owns every MIDI port, keeps the events in a
 // queue ordered by time and sends each one on time. Bundled as dist/midi-worker.cjs; the
-// native module's binary is downloaded on request and loaded from the path the host puts in
+// native module's binary is in dist/native/ and is loaded from the path the host puts in
 // this thread's environment (midiLoader.ts).
 //
 // Measured in spike S5 ("MIDI" in doc/ARCHITECTURE.md): `Atomics.wait` sleeps in steps of

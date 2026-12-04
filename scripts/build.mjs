@@ -1,8 +1,9 @@
 // Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is a popup of the editor's webview), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { context } from 'esbuild';
+import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
 // development build would stay in dist/ and end up in the .vsix.
@@ -19,19 +20,6 @@ try {
 
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
-
-// The extension ships no binary of @julusian/midi: the user downloads it from the npm tarball of this exact
-// version (src/extension/midiNative.ts), checked against the integrity pnpm-lock.yaml records for it.
-const midiVersion = JSON.parse(readFileSync('node_modules/@julusian/midi/package.json', 'utf8')).version;
-const lockEntry = readFileSync('pnpm-lock.yaml', 'utf8').split(`'@julusian/midi@${midiVersion}':`)[1] ?? '';
-const midiIntegrity = /^\s+resolution: \{integrity: (sha512-[^}\s]+)\}/.exec(lockEntry)?.[1];
-if (!midiIntegrity) throw new Error(`no integrity for @julusian/midi@${midiVersion} in pnpm-lock.yaml`);
-
-// The audio helper is Koffi's Windows binary, downloaded the same way (src/extension/audioHelper.ts).
-const integrityOf = (name) => /^\s+resolution: \{integrity: (sha512-[^}\s]+)\}/.exec(readFileSync('pnpm-lock.yaml', 'utf8').split(`'${name}':`)[1] ?? '')?.[1];
-const audioHelperVersion = JSON.parse(readFileSync('node_modules/@koromix/koffi-win32-x64/package.json', 'utf8')).version;
-const audioHelperIntegrity = Object.fromEntries(['win32-x64', 'win32-arm64'].map((key) => [key, integrityOf(`@koromix/koffi-${key}@${audioHelperVersion}`)]));
-for (const [key, value] of Object.entries(audioHelperIntegrity)) if (!value) throw new Error(`no integrity for @koromix/koffi-${key}@${audioHelperVersion} in pnpm-lock.yaml`);
 
 /** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
 const midiLoader = {
@@ -57,11 +45,12 @@ const builds = [
 		format: 'cjs',
 		target: 'node20',
 		external: ['vscode'],
-		define: { __BUILD__: JSON.stringify(stamp), __MIDI_VERSION__: JSON.stringify(midiVersion), __MIDI_INTEGRITY__: JSON.stringify(midiIntegrity), __AUDIO_HELPER_VERSION__: JSON.stringify(audioHelperVersion), __AUDIO_HELPER_INTEGRITY__: JSON.stringify(audioHelperIntegrity) },
+		define: { __BUILD__: JSON.stringify(stamp) },
 	},
 	{
 		...shared,
-		// The thread that owns the MIDI ports (src/extension/midi.ts). @julusian/midi is bundled without its binary.
+		// The thread that owns the MIDI ports (src/extension/midi.ts). The JavaScript of @julusian/midi is bundled; its
+		// binary is dist/native/midi-<platform>-<arch>.node, from the fork's release (scripts/native.mjs).
 		entryPoints: ['src/extension/midi-worker.ts'],
 		outfile: 'dist/midi-worker.cjs',
 		platform: 'node',
@@ -206,6 +195,7 @@ if (process.argv.includes('--test')) {
 }
 
 await writeFunctions();
+await copyNative();
 // Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen (UX-5).
 mkdirSync('dist/welcome', { recursive: true });
 for (const [src, dest] of [

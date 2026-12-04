@@ -1,6 +1,6 @@
 // Step of the integration test: what a song costs when nobody looks or nothing plays. The meters flow only to a Faders
 // view in sight; after Stop the engine suspends its audio, and Play starts it again without a click. While a song
-// plays (strdltn.engine.highPriority, on by default, with the audio helper the test installs), its audio thread is
+// plays (strdltn.engine.highPriority, on by default, with the priority helper of dist/native/), its audio thread is
 // raised to TimeCritical and its main thread to Highest.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';

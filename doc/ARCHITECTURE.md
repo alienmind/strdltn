@@ -3933,7 +3933,8 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
 - `verify`: matrix across `ubuntu-latest`, `macos-latest` and `windows-latest` running
   `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test:unit`, and `pnpm build`.
 - `package-universal` (`ubuntu-latest`): builds the one `.vsix` for every platform
-  (`strdltn-<version>.vsix`, and a copy as `strdltn.vsix` for the devcontainers) and renders
+  (one file, `strdltn.vsix`: the devcontainers download it by that name from the latest release, and the version
+  is in the tag) and renders
   `strdltn-manual.pdf`. The `.vsix` holds no third-party binary ("Native downloads").
 - A beta is a tag of the release's version with a name after a dash (`v0.7.0-beta1`, `package.json` still `0.7.0`):
   the `release` job makes it a GitHub pre-release with the `.vsix` and the manual, for a manual install, and skips

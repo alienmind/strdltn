@@ -44,9 +44,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm package
-      # A second copy under a fixed name, so that a devcontainer can always download
-      # releases/latest/download/strdltn.vsix without knowing the version.
-      - run: cp strdltn-*.vsix strdltn.vsix
+      # One file under a fixed name: the devcontainers of every music project download
+      # releases/latest/download/strdltn.vsix without knowing the version. The version is in the tag.
+      - run: mv strdltn-*.vsix strdltn.vsix
       # The user manual as a PDF, printed by the runner's Chrome (scripts/manual-pdf.mjs).
       # The Library links to releases/latest/download/strdltn-manual.pdf.
       - run: pnpm manual
@@ -74,7 +74,7 @@ jobs:
           merge-multiple: true
       # A tag is a release (v0.7.0) or a beta of one (v0.7.0-beta1): its version, then a dash and a name. A beta becomes
       # a GitHub pre-release with the .vsix for a manual install, and never goes to the Marketplace or Open VSX. Its
-      # package.json keeps the release's version (0.7.0), so the .vsix is strdltn-0.7.0.vsix.
+      # package.json keeps the release's version (0.7.0).
       - name: Check that the tag matches package.json
         id: tag
         run: |
@@ -98,7 +98,7 @@ jobs:
       # maintainer (2026-11-29). vsce is the version of pnpm-lock.yaml.
       - name: Publish to the VS Code Marketplace
         if: steps.tag.outputs.beta != 'true'
-        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "release-artifacts/strdltn-${{ steps.tag.outputs.version }}.vsix"
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath release-artifacts/strdltn.vsix
       # The same .vsix on Open VSX, for Code - OSS, VSCodium and other editors without the Marketplace. Open VSX has
       # no trusted publishing, so it takes a token of the namespace `alienmind` (the repository secret OVSX_PAT).
       # Without the secret the step is skipped, so a release does not fail before the token exists.
@@ -106,4 +106,4 @@ jobs:
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         if: steps.tag.outputs.beta != 'true' && env.OVSX_PAT != ''
-        run: npx --yes ovsx@1.4.0 publish "release-artifacts/strdltn-${{ steps.tag.outputs.version }}.vsix" --pat "$OVSX_PAT"
+        run: npx --yes ovsx@1.4.0 publish release-artifacts/strdltn.vsix --pat "$OVSX_PAT"

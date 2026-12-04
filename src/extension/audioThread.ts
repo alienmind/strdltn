@@ -6,7 +6,7 @@
 // as the page's AudioContext, so a song is done once; a page loaded again has new threads and is done again on its
 // next play. Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import * as vscode from 'vscode';
-import { liftPlan } from '../shared/audioThread';
+import { liftPlan, type NamedThread } from '../shared/audioThread';
 import type { AudioHelper } from './audioHelper';
 import type { Session } from './session';
 import { WindowsThreads } from './windowsThreads';
@@ -60,6 +60,12 @@ export class AudioThread implements vscode.Disposable {
 	/** For the integration test: the threads raised, with their process. A thread of a page that closed may still be listed. */
 	state(): { pid: number; tid: number; kind: 'audio' | 'main' }[] {
 		return [...this.raised].map(([tid, thread]) => ({ tid, ...thread }));
+	}
+
+	/** For the integration test: every thread of VS Code's renderers named for an AudioWorklet, only read. Undefined without the helper. */
+	workletThreads(): NamedThread[] | undefined {
+		const threads = this.helper.available ? this.load() : undefined;
+		return threads?.childThreads(process.ppid).filter((thread) => thread.name.includes('AudioWorklet'));
 	}
 
 	dispose(): void {

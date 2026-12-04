@@ -38,6 +38,8 @@ export class EnginePage implements vscode.Disposable {
 	/** The song whose sounds the page has, and those sounds as sent. */
 	private document: vscode.TextDocument | undefined;
 	private soundsSent = '';
+	/** Files the page was given that are outside every workspace folder, the first few. */
+	private readonly unmapped: string[] = [];
 	private readonly external = externalEngine(process.env);
 	private readonly lostListeners = new Set<() => void>();
 	private readonly changed = new vscode.EventEmitter<EngineHostSetting>();
@@ -99,9 +101,16 @@ export class EnginePage implements vscode.Disposable {
 	}
 
 	/** For the integration test: the server's address (without the token), whether a page is connected, its last state. */
-	status(): { port: number; connected: boolean; state: unknown; stateAge: number | undefined } {
+	status(): { port: number; connected: boolean; state: unknown; stateAge: number | undefined; sounds: unknown; files: unknown } {
 		const channel = this.server?.channel;
-		return { port: this.server?.port ?? 0, connected: !!channel?.connected, state: channel?.lastState, stateAge: channel?.lastStateAt ? Date.now() - channel.lastStateAt : undefined };
+		const sent = this.soundsSent ? (JSON.parse(this.soundsSent) as EngineSounds) : undefined;
+		const sounds = sent && { samples: Object.keys(sent.samples), packs: sent.packs.map((pack) => ({ source: pack.source, cached: pack.cached?.base })) };
+		return { port: this.server?.port ?? 0, connected: !!channel?.connected, state: channel?.lastState, stateAge: channel?.lastStateAt ? Date.now() - channel.lastStateAt : undefined, sounds, files: { ...this.server?.files, unmapped: this.unmapped } };
+	}
+
+	/** The page's state now, asked of it; undefined without a page. */
+	state(): Promise<unknown> {
+		return this.server ? this.server.send({ type: 'state' }, 3000) : Promise.resolve(undefined);
 	}
 
 	/** For the integration test: one round trip host -> page -> host, ms; undefined without a page. */
@@ -209,6 +218,8 @@ export class EnginePage implements vscode.Disposable {
 					const segments = uri.scheme === 'file' ? relativeBelow(vscode.Uri.file(root).path, uri.path) : undefined;
 					if (segments) return vscode.Uri.parse(fileAddress(server.url, index, segments));
 				}
+				// Outside the workspace folders: the page cannot load it. Kept for the test and a bug report.
+				if (this.unmapped.length < 5) this.unmapped.push(`${uri.toString()} (roots: ${roots.join(', ')})`);
 				return uri;
 			},
 		};

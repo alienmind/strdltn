@@ -83,11 +83,15 @@ export function readFilePath(path: string): { root: number; segments: string[] }
 	return { root: Number(rootText), segments };
 }
 
-/** The relative path of `file` below `root`, both with `/`, or undefined when it is not below it. */
+/**
+ * The relative path of `file` below `root`, both URI paths with `/`, or undefined when it is not below it. A Windows
+ * drive letter counts in either case: VS Code keeps the case a path came with (`/C:/`) and lowers it in `fsPath`.
+ */
 export function relativeBelow(root: string, file: string): string[] | undefined {
-	const trim = (path: string) => path.replace(/\/+$/, '');
-	const parent = `${trim(root)}/`;
-	if (!file.startsWith(parent)) return undefined;
-	const segments = file.slice(parent.length).split('/');
+	const drive = (path: string) => path.replace(/^\/([A-Za-z]):/, (_match, letter: string) => `/${letter.toLowerCase()}:`);
+	const parent = `${drive(root).replace(/\/+$/, '')}/`;
+	const path = drive(file);
+	if (!path.startsWith(parent)) return undefined;
+	const segments = path.slice(parent.length).split('/');
 	return segments.every((segment) => segment && segment !== '..' && segment !== '.') ? segments : undefined;
 }

@@ -19,6 +19,7 @@ import { runDocShots } from './m0/docShots';
 import { runDropRelay } from './m0/dropRelay';
 import { runEditor } from './m0/editor';
 import { runEditorFeatures } from './m0/editorFeatures';
+import { runEnginePage } from './m0/enginePage';
 import { runFiles } from './m0/files';
 import { runGesturesDevices } from './m0/gesturesDevices';
 import { runGesturesViews } from './m0/gesturesViews';
@@ -74,6 +75,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['transport', runTransport],
 	['idle', runIdle],
 	['audio', runAudio],
+	['enginePage', runEnginePage],
 	['nativeEditor', runNativeEditor],
 	['packs', runPacks],
 	['firmware', runFirmware],

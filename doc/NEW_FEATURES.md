@@ -159,11 +159,12 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ### Engine as a Browser Page (`DAW-7`, 0.8.0)
 
-Stages 1 and 2 are built (`strdltn.experimental.engineHost` = `browser`, default `webview`; "Engine page" in
+Stages 1 to 3 are built (`strdltn.experimental.engineHost` = `browser`, default `webview`; "Engine page" in
 `doc/ARCHITECTURE.md`): the song's sound runs in a top-level page in VS Code's integrated browser, served by the
 extension host; the song's webview evaluates silently for the highlight, the widgets and the queries, runs no
-scheduler ticks and draws in the page's clock; and what changes a playing song without an evaluation reaches the page
-(seek, scene and clip launches, live slider values, the limiter, previews, MIDI in and out). It is experimental in 0.7.0
+scheduler ticks and draws in the page's clock; what changes a playing song without an evaluation reaches the page
+(seek, scene and clip launches, live slider values, the limiter, previews, MIDI in and out); and the firmwares, the
+meters, the spectrum and Code on stage run in the page. It is experimental in 0.7.0
 and becomes the default in 0.8.0 once the 2-core problem is fixed (`doc/TODO.md`). What is left is below.
 
 Why, measured: Chromium gives the audio thread real-time priority only in a top-level page, and a webview is an iframe
@@ -175,10 +176,8 @@ webview stays the engine (spike E7 is for that fallback only).
 
 | Gesture or stream | Today | Plan |
 |---|---|---|
-| Firmware knob, screen, program (`device`), firmware parts (`vibefm1`, `fm1`) | The webview's `src/webview/vibe/`, `fm1/`; the page warns once and plays the rest | Stage 3: `initFirmware` and `initFm1` in the page, the firmware list with the server's addresses (`PageResources` with the page's addresses gives it), `emuWasm` through `ask`, `devices` and `frame` up as `FromPage` |
-| Pump levels and meter peaks per part | `LevelStream`, `ChainMeters` in the silent webview: flat | Stage 3: they hang on superdough's orbits, so they move to the page; `scopes` up the channel, 20 a second only while a Faders view shows the song |
-| Spectrum and wave per part | `SpectrumStream` in the webview: flat | Stage 3, as the meters, 10 a second for Racks in sight |
-| `.scope()`, `.spectrum()` and other audio-reading widgets in the editor | Drawn by the webview from its own analysers: flat | Stage 3: the analyser frames of the page, or left flat with a word in the widget |
+| The editor's inline `._scope()`, `._spectrum()` and other audio-reading widgets | Drawn by the silent webview from its own analysers: flat (the stage's full-page ones move) | Later: the page's analyser frames would cross three processes at 60 a second per widget, so not in stage 3; a word in the widget is not built either |
+| The Devices view after the page takes over another song | Keeps the first song's firmware list until a firmware starts or ends | The page sends its list again on a play |
 | Record, Render | The webview's `recorder.ts`, `renderSong`: silent files | Stage 4 |
 | A preview with no song playing in the page | Plays in the Browser view as before | Nothing to do |
 
@@ -194,16 +193,16 @@ download and each one made the Browser post its whole list, which kept VS Code's
 on the two cores; after a 90 s settle stage 1 already dropped 22 and 42 slots in 64 bars. Taking the webview's
 scheduler off gained nothing measurable on dropped slots.
 
-1. **Stage 3, the audio streams and the firmwares to the page.** `ChainMeters`, `LevelStream`, `SpectrumStream` and the
-   firmware hosts move to the page; their frames go up the channel to the same `SessionHost` handlers. Measure the POST
-   cost of 20 frames a second first; a WebSocket would need a dependency. Also: "Code on stage" (section 18).
-2. **Stage 4, Record, Render in the page; the default flips.** `recorder.ts` and `renderSong` run in the page and the
+1. **Stage 4, Record, Render in the page; the default flips.** `recorder.ts` and `renderSong` run in the page and the
    WAV comes back over `POST`. Then `strdltn.experimental.engineHost` becomes a plain setting that defaults to `browser`
    where the integrated browser exists, and the integration test runs every song both ways. Biggest risk: a render is
    an offline context of minutes of audio, tens of MB to send back.
-3. **The 2-core target, reached in stage 2:** with its clock 0.1 s ahead (`src/engine/pageClock.ts`)
-   the page dropped 0-16 slots in 64 bars on 2 E-cores, as the webview with the helper does, with no underrun. Before the default flips: the same on the slower PC by ear (EP9),
-   and macOS and Linux.
+2. **The 2-core target, reached in stage 2:** with its clock 0.1 s ahead (`src/engine/pageClock.ts`)
+   the page dropped 0-16 slots in 64 bars on 2 E-cores, as the webview with the helper does, with no underrun. Stage 3
+   put the Faders' meters in the page, and reading them moved the cost there: 18 dropped at 10 frames a second, 37-95
+   at 20, 1-7 with none (`doc/PERFORMANCE.md`). To get back to stage 2: a cheaper meter, for example the peaks taken
+   on the audio thread by one small AudioWorklet per part, so the main thread only receives numbers (not built, not
+   measured). Before the default flips: the same on the slower PC by ear (EP9), and macOS and Linux.
 
 The shared engine of 0.9.0 (one engine, every view a mirror) uses the same channel: the page is that one engine.
 
@@ -840,13 +839,7 @@ for a second screen or a projector, and keeps playing (measured, "Integrated bro
 
 - "Visuals in editor" off: the song's webview draws no Hydra, no scopes and runs no Drawer, in both engine hosts.
   Built in stage 2.
-- "Code on stage" (stage 3): a read-only copy of the active song's code over the visuals, in the editor's theme and
-  font. It follows the text as it is typed, the cursor and the selection, and scrolls with the cursor. The notes
-  light up from the page's own clock, so they match the sound. An evaluation flashes, an error shows as in the editor.
-  It follows the active song. The size of the code changes with Ctrl and the wheel or `+` and `-` on the stage, and a
-  key on the stage hides the code (it writes the same setting).
-- Guesses: only the Strudel text is mirrored, not the Arrangement or the Session; text that is typed and not yet
-  evaluated shows as it is, with no mark.
+- "Code on stage": built in stage 3 ("Engine page" in `doc/ARCHITECTURE.md`).
 - Known limit: inside VS Code a toast, a menu or a hover over the stage tab holds its picture still while the sound
   goes on. Whether a stage in its own window is hit less is not measured.
 

@@ -2,9 +2,9 @@
 // Kept apart from the vscode code so a unit test can quote it exactly.
 
 export interface DownloadOffer {
-	/** What it is, for the warning's title: "MIDI support (@julusian/midi 3.9.0)". */
+	/** What it is, for the warning's title: "the native FM-1 emulator (fm1-live 0.5.1)". */
 	what: string;
-	/** Who made it and under which license: "Julian Waller and contributors, MIT license". */
+	/** Who made it and under which license: "Joakim Eriksson (fm1-emu), MIT license". */
 	origin: string;
 	url: string;
 	/** The folder it will be kept in, shown to the user. */

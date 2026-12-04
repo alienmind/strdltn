@@ -25,7 +25,6 @@ import type { ClipEditors } from './clips';
 import type { ClipOpener } from './clipOpener';
 import type { FromClip } from '../shared/clipView';
 import type { DevicesView } from './devices';
-import type { AudioHelper } from './audioHelper';
 import type { AudioThread } from './audioThread';
 import type { MidiBridge } from './midi';
 import type { MidiExport, MidiRenderResult } from './midiExport';
@@ -45,7 +44,7 @@ import type { RemoteEngine } from './remoteEngine';
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
 export interface StrdltnApi extends TutorialApi, EngineApi {
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
-	/** The threads of playing engine pages raised by the audio helper, each with its renderer process. */
+	/** The threads of playing engine pages raised by the priority helper (Windows) or /proc (Linux), each with its renderer process. */
 	audioThreads(): { pid: number; tid: number; kind: 'audio' | 'main' }[];
 	/** What the status bar item shows, or undefined while it is hidden. */
 	status(): { text: string; tooltip: string } | undefined;
@@ -53,10 +52,6 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	packCache(): Promise<CacheUsage>;
 	/** The MIDI ports, and how many events the worker sent and how late. Undefined while no song used MIDI. */
 	midi(): Promise<{ ports?: MidiPorts; stats?: { sent: number; late: { p50: number; max: number } } }>;
-	/** MIDI support from the repo's node_modules, without the download and its warning. Test and development hosts only. */
-	midiInstallForTest(): boolean;
-	/** The audio helper from the repo's node_modules, without the download and its warning. Test and development hosts only. */
-	audioHelperInstallForTest(): boolean;
 	/** How many sounds the list holds that is kept for the next start. */
 	rememberedSounds(): Promise<number>;
 	sounds(): SoundInfo[];
@@ -289,7 +284,6 @@ export interface ApiDeps extends TutorialApiDeps {
 	screen: FirmwareScreen;
 	sessions: Set<Session>;
 	audioThread: AudioThread;
-	audioHelper: AudioHelper;
 	remoteEngine: RemoteEngine;
 	snippets: SnippetLibrary;
 	songs: SongList;
@@ -375,11 +369,9 @@ function sessionApi(d: ApiDeps): Pick<StrdltnApi, 'sessions' | 'audioThreads' | 
 	};
 }
 
-function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiInstallForTest' | 'audioHelperInstallForTest' | 'midiRender' | 'midiInject' | 'midiSend'> {
+function midiApi(d: ApiDeps): Pick<StrdltnApi, 'midi' | 'midiRender' | 'midiInject' | 'midiSend'> {
 	return {
 	midi: async () => ({ ports: await d.midi.listPorts(), stats: await d.midi.stats() }),
-	midiInstallForTest: () => d.context.extensionMode !== vscode.ExtensionMode.Production && d.midi.installForTest(d.context.extensionPath),
-	audioHelperInstallForTest: () => d.context.extensionMode !== vscode.ExtensionMode.Production && d.audioHelper.installForTest(d.context.extensionPath),
 	midiRender: async (uri, part, cycles) => d.midiExport.render(await vscode.workspace.openTextDocument(uri), { part, cycles, overwrite: true, quiet: true }),
 	midiInject: (port, bytes) => d.midi.inject(port, bytes),
 	midiSend: (port, bytes) => d.midi.sendNow(port, bytes),

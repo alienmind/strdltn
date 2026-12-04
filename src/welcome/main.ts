@@ -1,7 +1,7 @@
 // First-Install Welcome Screen page (UX-5): colorful Eclipse/IDE-style onboarding tab
 // with real screenshots, "Play the demo song" hero CTA, "Try it" actions, and persisted opt-out.
 import './welcome.css';
-import { type FromWelcome, type HelperState, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome.ts';
+import { type FromWelcome, type ToWelcome, WELCOME_CARDS } from '../shared/welcome.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 
 const vscode = vscodeApi<FromWelcome>();
@@ -57,7 +57,7 @@ function render(state: ToWelcome): void {
 
 	heroActions(heroLeft.appendChild(el('div', 'hero-actions')), state.hasDemo);
 
-	setup(shell.appendChild(el('section', 'setup-section')), state.helpers);
+	if (state.linux) setup(shell.appendChild(el('section', 'setup-section')), state.linux);
 
 	// ---- Colorful Onboarding Cards Grid ----
 	const gridSection = shell.appendChild(el('section', 'cards-section'));
@@ -102,17 +102,9 @@ function render(state: ToWelcome): void {
 	footer(shell.appendChild(el('footer', 'welcome-footer')), state.dismissed);
 }
 
-interface SetupRow {
-	title: string;
-	text: string;
-	state: HelperState;
-	action: WelcomeAction;
-	/** Why it is not offered on this machine. */
-	unavailable: string;
-}
-
-/** On Linux, in place of the audio helper: what the performance helper found, and its details. */
-function linuxRow(section: HTMLElement, linux: NonNullable<ToWelcome['helpers']['linux']>): void {
+/** On Linux: what the performance helper found, and its details. */
+function setup(section: HTMLElement, linux: NonNullable<ToWelcome['linux']>): void {
+	section.appendChild(el('h2', 'setup-title', 'Optional setup'));
 	const line = section.appendChild(el('div', 'setup-row'));
 	const copy = line.appendChild(el('div', 'setup-copy'));
 	copy.appendChild(el('strong', '', `Linux performance: ${linux.state}`));
@@ -120,38 +112,6 @@ function linuxRow(section: HTMLElement, linux: NonNullable<ToWelcome['helpers'][
 	const button = line.appendChild(el('button', 'btn-hero-secondary', 'Details...'));
 	button.title = 'What strdltn found on this computer and what would help, with commands to copy';
 	button.addEventListener('click', () => post({ type: 'action', action: 'linuxPerformance' }));
-}
-
-/** The downloads the extension does not ship: what each is for and a button, or that it is there. */
-function setup(section: HTMLElement, helpers: ToWelcome['helpers']): void {
-	section.appendChild(el('h2', 'setup-title', helpers.linux ? 'Optional setup' : 'Optional downloads'));
-	if (helpers.linux) linuxRow(section, helpers.linux);
-	const audio: SetupRow = {
-		title: 'Audio helper',
-		text: 'Gives a playing song the audio priority a browser tab has, so the sound does not break up on a busy computer. About 1.3 MB.',
-		state: helpers.audio,
-		action: 'installAudioHelper',
-		unavailable: 'Only for desktop VS Code on Windows.',
-	};
-	const midi: SetupRow = {
-		title: 'MIDI support',
-		text: 'Hardware MIDI out and in, knob mapping and recording from a keyboard. About 1 MB.',
-		state: helpers.midi,
-		action: 'installMidi',
-		unavailable: 'Hardware MIDI needs desktop VS Code.',
-	};
-	for (const row of helpers.linux ? [midi] : [audio, midi]) {
-		const line = section.appendChild(el('div', 'setup-row'));
-		const copy = line.appendChild(el('div', 'setup-copy'));
-		copy.appendChild(el('strong', '', row.title));
-		copy.appendChild(el('span', '', row.state === 'unavailable' ? row.unavailable : row.text));
-		if (row.state === 'installed') line.appendChild(el('span', 'setup-done', 'Installed'));
-		else if (row.state === 'missing') {
-			const button = line.appendChild(el('button', 'btn-hero-secondary', 'Download...'));
-			button.title = 'Shows where it comes from and asks before anything is downloaded';
-			button.addEventListener('click', () => post({ type: 'action', action: row.action }));
-		}
-	}
 }
 
 /** The footer: the box that stops the tab opening by itself, and how to open it again. */

@@ -38,7 +38,7 @@ function entries(midi: RackMidi | undefined, post: (message: FromDevices) => voi
 	list.push('separator', { heading: 'MIDI in: a keyboard plays the part, its own notes go off' });
 	list.push({ label: mark(!midi?.in, 'Off'), run: () => post({ type: 'rackMidiIn' }) });
 	for (const port of inputs) list.push({ label: mark(midi?.in === port, port), run: () => post({ type: 'rackMidiIn', port }) });
-	if (midi?.missing) list.push('separator', { heading: 'MIDI support is not installed' }, { label: '  Download MIDI support...', run: () => post({ type: 'rackMidiDownload' }) });
+	if (midi?.missing) list.push('separator', { heading: 'MIDI is not available: this build has no MIDI binary for this computer' });
 	else if (!outputs.length && !inputs.length) list.push('separator', { heading: 'No MIDI ports found. Hardware MIDI needs desktop VS Code' });
 	return list;
 }

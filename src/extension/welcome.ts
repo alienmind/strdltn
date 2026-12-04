@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { type FromWelcome, type HelperState, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
+import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAction, WELCOME_CARDS } from '../shared/welcome';
 import { setPage } from './surface';
 
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
@@ -7,14 +7,15 @@ const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
 export interface WelcomeHost {
 	hasDemo(): boolean;
 	hasProfile(): boolean;
-	helpers(): { midi: HelperState; audio: HelperState };
+	/** The "Linux performance" row, on Linux only. */
+	linux(): ToWelcome['linux'];
 	runAction(action: WelcomeAction): Promise<void>;
 }
 
 /**
  * The Welcome tab (`Welcome to [str]dltn Live[code]`, UX-5). Opens by itself once per start of the extension (unless
- * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. It also
- * offers the downloads the extension does not ship.
+ * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. On Linux
+ * it also shows what the performance helper found.
  */
 export class WelcomeScreen implements vscode.Disposable {
 	private panel?: vscode.WebviewPanel;
@@ -94,6 +95,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			images[card.id] = webview.asWebviewUri(vscode.Uri.joinPath(distWelcome, card.imageFile)).toString();
 		}
 		const logoUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg')).toString();
+		const linux = this.host.linux();
 		const message: ToWelcome = {
 			type: 'init',
 			version: String(this.context.extension.packageJSON.version ?? ''),
@@ -102,7 +104,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			images,
 			hasDemo: this.host.hasDemo(),
 			hasProfile: this.host.hasProfile(),
-			helpers: this.host.helpers(),
+			...(linux ? { linux } : {}),
 		};
 		void webview.postMessage(message);
 	}
@@ -117,8 +119,8 @@ export class WelcomeScreen implements vscode.Disposable {
 				return;
 			case 'action':
 				await this.host.runAction(message.action);
-				// A download changes what the setup strip shows.
-				if (message.action === 'installMidi' || message.action === 'installAudioHelper' || message.action === 'linuxPerformance') this.sendInit();
+				// The details of the Linux helper may change what its row shows.
+				if (message.action === 'linuxPerformance') this.sendInit();
 				return;
 		}
 	}

@@ -202,10 +202,6 @@ export class DevicesView implements Surface {
 	}
 
 	private handle(page: Page, message: FromDevices): void {
-		if (message.type === 'rackMidiDownload') {
-			void vscode.commands.executeCommand('strdltn.midi.download');
-			return;
-		}
 		// Every other message of the Rack goes to its host, which reads and edits the song.
 		if (message.type.startsWith('rack')) {
 			void this.rack?.handle(message);

@@ -1,7 +1,7 @@
 // Cases for the choice of threads and the helper's download in audioThread.ts. Run with `pnpm test:unit`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { audioHelperKey, audioHelperStoreParts, audioHelperTarballUrl, audioHelperTarEntry, liftPlan, PRIORITY } from './audioThread.ts';
+import { liftPlan, PRIORITY } from './audioThread.ts';
 
 test('liftPlan raises the audio thread and the main thread of a page that plays', () => {
 	const plan = liftPlan([
@@ -30,20 +30,6 @@ test('liftPlan leaves alone the pages without an audio thread', () => {
 		],
 	);
 	assert.deepEqual(liftPlan([]), []);
-});
-
-test('the helper exists for Windows x64 and arm64 only', () => {
-	assert.equal(audioHelperKey('win32', 'x64'), 'win32-x64');
-	assert.equal(audioHelperKey('win32', 'arm64'), 'win32-arm64');
-	assert.equal(audioHelperKey('win32', 'ia32'), undefined);
-	assert.equal(audioHelperKey('darwin', 'arm64'), undefined);
-	assert.equal(audioHelperKey('linux', 'x64'), undefined);
-});
-
-test('the helper comes from the npm tarball of its platform package', () => {
-	assert.equal(audioHelperTarballUrl('3.4.0', 'win32-x64'), 'https://registry.npmjs.org/@koromix/koffi-win32-x64/-/koffi-win32-x64-3.4.0.tgz');
-	assert.equal(audioHelperTarEntry('win32-arm64'), 'package/win32_arm64/koffi.node');
-	assert.deepEqual(audioHelperStoreParts('3.4.0', 'win32-x64'), ['native', 'koffi-3.4.0', 'win32-x64', 'koffi.node']);
 });
 
 test('liftPlan on Linux: the 15-character names, and the main thread by its id', () => {

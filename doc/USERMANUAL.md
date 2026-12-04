@@ -742,7 +742,8 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.render.cycles` | Length of a render when the song has no `@length` |
 | `strdltn.render.mp3Bitrate` | Quality of the `.mp3` of Record and Render |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
-| `strdltn.engine.highPriority` | On Windows, with the audio helper installed: give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
+| `strdltn.engine.highPriority` | On Windows (with the audio helper installed) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
+| `strdltn.engine.latency` | The output buffer of a song: `interactive` (smallest, as strudel.cc), `balanced`, `playback` or a number of seconds. Larger is steadier on a slow computer and makes every sound later, which you feel playing a MIDI keyboard. Applies to song tabs opened after the change. Default `balanced` |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.midi.debug` | Write every MIDI message to the Output |
 | `strdltn.midi.highPriority` | Raise VS Code's priority while MIDI plays |
@@ -760,7 +761,30 @@ On a Mac, Cmd in place of Ctrl.
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
 | MIDI device not found | Run "strdltn: Download MIDI support..." if you have not. The Library's MIDI category lists the exact names; MIDI is desktop only |
-| The music stutters | On Windows, install the audio helper first (Welcome tab, Optional downloads, or "strdltn: Download the audio helper..."). If it still stutters, while it plays run "strdltn: Measure audio": it lists the bars with late or dropped notes and gaps in the sound, and copies the report to paste into an issue |
+| The music stutters | See "Song stutters" below |
+
+### Song stutters
+
+A song breaks up when the computer cannot compute its sound in time. Try these, in this order:
+
+1. **Keep the song's window in sight.** VS Code and Chrome lower the priority of a covered or minimized window.
+2. **Use a faster power profile.** On a laptop in a power saving mode the CPU may run at a fifth of its speed: plug it
+   in and pick a balanced or performance mode (on Linux `powerprofilesctl set performance`, or your desktop's power
+   settings).
+3. **On Windows, install the audio helper** (Welcome tab, Optional downloads, or "strdltn: Download the audio
+   helper..."). It gives the song's sound the priority a browser tab has.
+4. **On Linux, run "strdltn: Linux performance...".** It says what strdltn found and what would help. strdltn raises
+   the song's threads by itself when your account may: members of a group with real-time limits (`realtime` on Arch,
+   `audio` on Debian and Ubuntu with JACK's limits file, `pipewire` on Fedora). If your account may not, it lists the
+   commands that allow it, for you to run with sudo in a terminal ("Copy commands"), then log out and in again. It can
+   also set the power profile and PipeWire's buffer for you, on a click, with an undo. A Flatpak VS Code cannot raise
+   the song's threads; install VS Code from your distribution or code.visualstudio.com.
+5. **Give the sound a larger buffer:** set `strdltn.engine.latency` to `playback` and open the song's tab again. Every
+   sound comes later, by the size of the buffer: fine for listening, worse for playing a MIDI keyboard into a part.
+6. **Lower the load:** `strdltn.visuals.frameRate` 30, "Visuals in editor" off, or close views you do not need.
+
+If it still stutters, while it plays run "strdltn: Measure audio": it lists the bars with late or dropped notes and
+gaps in the sound, names the buffer in use, and copies the report to paste into an issue.
 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),
 not to the Strudel project.

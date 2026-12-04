@@ -7,7 +7,8 @@ can reach, a restart. Everything else is asserted by the integration test (`pnpm
 This file is live and branch-agnostic: a feature change adds, edits or removes its checks here, and a check the
 maintainer reports as passed is deleted. Report results by id, with the Output > strdltn lines when something fails.
 
-The list has two parts. Part 1 is for now: the audio helper on the slower PC, and how the extension edits
+The list has two parts. Part 1 is for now: the audio helper on the slower PC, the Linux performance helper and the
+audio output buffer on the slow Linux PC, and how the extension edits
 and shows a song, which the work in progress does not change. Part 2 waits until the engine page, the 0.7.0
 extras (tutorial, tour, Rack devices, page refactors, the thread list in Diagnostics) and the bundled native
 binaries are merged into 0.7.0: it depends on the engine, timing by ear, MIDI hardware through the native module,
@@ -39,6 +40,35 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 | AT6 | On Windows with the audio helper, play `demo.strudel`, wait 5 s, run "strdltn: Diagnostics" | The report ends with "engine threads (process N):", the first line the `Semi-Realtime AudioWorklet thread` at TimeCritical "raised by strdltn", `CrRendererMain` at Highest raised, no warning line. Paste the block if a thread is missing or not raised |
 | AM1 | Open the song, show the Faders in the panel, press Play, run "strdltn: Measure audio", pick 32 bars, do not touch anything until it ends (about a minute) | A notification says it measures until the end; then Output > strdltn shows the table (one line per bar, GLITCH on the bad ones) and says where the JSON was saved; the JSON is on the clipboard |
 | AM2 | Compare AM1 with your ear | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |
+
+### Linux performance helper
+
+On the **slow Linux PC** (CachyOS, Code OSS), with the next beta's .vsix installed in Code OSS. Song:
+`demo-vanilla.strudel`. Nothing of this has run on Linux yet: every decision is unit-tested, the file and tool calls
+are not. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| LX1 | Play the song, wait 5 s, run "strdltn: Diagnostics" | "engine threads (process N):" lists the renderer with `Semi-Realtime A` at `SCHED_RR 8` and the main thread (the process's own name, tid = pid) at `SCHED_RR 7`, both "raised by strdltn"; then "Linux performance: raised" with CachyOS (arch), the rt kernel, the CPU, the power profile, PipeWire's buffer, your groups, the renderer's limits (98, nice down to -11). Paste the block if a line is wrong |
+| LX2 | Same play: Output > strdltn | Two lines "audio thread: the audio thread T of process P was nice 0 (or what Chromium set), is SCHED_RR 8 now" and the main thread "is SCHED_RR 7 now"; in a terminal `chrt -p T` says SCHED_RR priority 8 |
+| LX3 | First play in a new window, with the power profile power-saver | One notification: real-time is given, the sound breaks up more easily because the power profile is power-saver and PipeWire plays with a 512-frame buffer; Show details and Don't ask again. No second one in the same window |
+| LX4 | Show details | A dialog with the facts, "what would help" and buttons: Power profile: performance, PipeWire buffer: 1024, strdltn latency: playback. No root commands (your account has real-time) |
+| LX5 | Click Power profile: performance, then Undo in the message that follows | `powerprofilesctl get` says performance, then power-saver again; Output > strdltn has "linux: ran powerprofilesctl set performance" and the undo line |
+| LX6 | Show details > PipeWire buffer: 1024; play; close the window without undoing; open it again | `pw-top` shows the graph at 1024; Diagnostics names "changed by strdltn on a click, not undone yet"; the new window asks once to Undo or Keep; Undo sets `clock.force-quantum` back to 0 |
+| LX7 | Remove yourself from `realtime` and `audio` for a test user (or log in as another user without them), play, Show details, Copy commands, paste into a text file | State "needs setup"; the text is sh: comment lines with what each does and its undo, then `sudo pacman -S --needed realtime-privileges`, `sudo gpasswd -a "$USER" realtime`, and rtkit's `sudo pacman -S --needed rtkit` |
+| LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) | "Optional setup" with a row "Linux performance: raised" and its sentence, Details... opens LX4's dialog; MIDI support below; no audio helper row, and no "audio helper" or "TimeCritical" words anywhere on Linux |
+| LX9 | `strdltn.engine.latency` at interactive, balanced, playback, then 0.05; after each, close the song's tab, open it, play, run "strdltn: Measure audio" with 64 bars | The report's "audio:" line names the latency hint and its base and output latency; say the numbers and whether the stutter changes by ear; `pw-top` shows Chrome's stream size for each |
+
+### Audio output buffer
+
+On **Windows**, the beta .vsix, song `demo-vanilla.strudel`.
+
+| # | Do this | Should happen |
+|---|---------|---------|
+| LT1 | Leave `strdltn.engine.latency` at its default, play, run "strdltn: Diagnostics" | The song's line says "latency hint balanced, base latency 10 ms, output latency ..." |
+| LT2 | Set it to playback, play the open song again, run Diagnostics | Still the old hint, with "(playback from the next load of this page)"; close and open the tab, play: "latency hint playback" |
+| LT3 | With playback, play a MIDI keyboard into a part (`midikeys`) | The notes come clearly later than with interactive; say if balanced is still fine to play along |
+| LT4 | Set `strdltn.experimental.engineHost` to browser, latency playback, close the engine tab, play | The engine page's measure report ("strdltn: Measure audio") names "latency hint playback" |
 
 ### Music Controls and MIDI mapping
 

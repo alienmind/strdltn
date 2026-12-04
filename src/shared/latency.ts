@@ -20,8 +20,8 @@ export const MIN_SECONDS = 0.001;
 export const MAX_SECONDS = 1;
 
 /**
- * `balanced`, a guess: measured on Windows it removed the underruns `interactive` had on 2 E-cores and added about
- * 10 ms (doc/ARCHITECTURE.md "Audio thread of the engine"); `playback` adds far more for no gain measured there.
+ * `balanced`, a guess: on Windows Chromium gives it the same 10 ms buffer as `interactive` (measured), so it costs
+ * nothing there; elsewhere it is Chromium's middle choice, not measured yet (doc/ARCHITECTURE.md "Output buffer").
  */
 export const DEFAULT_LATENCY: LatencyHint = 'balanced';
 

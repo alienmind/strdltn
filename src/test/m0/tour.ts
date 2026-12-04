@@ -43,7 +43,8 @@ async function start(t: Ctx, out: Results): Promise<vscode.Uri | undefined> {
 /** TOUR10: the bubble in the editor sits right of the text of the code lines it is level with, or it went to the Browser. */
 async function besideCode(t: Ctx, out: Results): Promise<void> {
 	const bubble = (await look(t, '.tour-callout:not([hidden])')).read?.elements[0]?.rect;
-	const spans = (await look(t, '.cm-content .cm-line span')).read?.elements ?? [];
+	// Read in the page of the bubble: another song's page (the demo in its own tab) has code too.
+	const spans = (await gesture(t, '.tour-callout:not([hidden])', [], { read: { selector: '.cm-content .cm-line span', all: true } })).read?.elements ?? [];
 	const level = spans.filter((s) => bubble && s.rect.y < bubble.y + bubble.h && s.rect.y + s.rect.h > bubble.y);
 	const right = Math.max(0, ...level.map((s) => s.rect.x + s.rect.w));
 	out.besideCode = { bubble, right, browser: t.api.tourState().shown.browser };

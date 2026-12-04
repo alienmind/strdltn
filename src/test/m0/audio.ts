@@ -10,6 +10,11 @@ const GAUGE_SONG = process.env.STRDLTN_AUDIO_SONG;
 const FADERS = process.env.STRDLTN_AUDIO_FADERS !== '0';
 /** Every view opened once, then out of sight: what a session leaves behind, for a memory reading. */
 const VIEWS_HIDDEN = process.env.STRDLTN_AUDIO_VIEWS === 'hidden';
+/**
+ * Seconds to wait before the song plays: a fresh test profile downloads the firmware hub's pictures in its first minutes
+ * (the Browser posts its whole list after each one), which a measurement would count.
+ */
+const WAIT_S = Number(process.env.STRDLTN_AUDIO_WAIT ?? 0);
 
 async function openViewsThenHide(t: Ctx): Promise<void> {
 	await t.api.browserShow({});
@@ -35,6 +40,8 @@ export async function runAudio(t: Ctx): Promise<void> {
 	for (const [key, value] of Object.entries(settings)) await vscode.workspace.getConfiguration('strdltn').update(key, value, vscode.ConfigurationTarget.Global);
 	try {
 		if (VIEWS_HIDDEN) await openViewsThenHide(t);
+		// A wait for nothing that reports its end: the downloads of a fresh profile, see WAIT_S.
+		if (WAIT_S > 0) await sleep(WAIT_S * 1000);
 		await openSong(song, undefined, true);
 		if (FADERS) await api.mixerShow([]);
 		// A song that starts brings the Faders to the front: without them, the panel is closed again after Play.
@@ -44,6 +51,8 @@ export async function runAudio(t: Ctx): Promise<void> {
 		// The extension host's own memory at the end of the measurement: the part of the extension host that is ours.
 		const usage = process.memoryUsage();
 		results.audioThreads = api.audioThreads();
+		// With strdltn.experimental.engineHost set to browser: the engine page's own state (how often it went in and out of sight).
+		if (api.enginePage().active) results.enginePageState = await api.engineState();
 		results.extensionHostMB = Object.fromEntries(Object.entries(usage).map(([key, bytes]) => [key, Math.round(bytes / 1048576)]));
 		check(t, report);
 	} finally {

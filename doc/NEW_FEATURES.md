@@ -159,30 +159,53 @@ section writes into the same strings through the same writers (`src/shared/piano
 
 ### Engine as a Browser Page (`DAW-7`, 0.8.0)
 
-- Why, measured on 2026-12-03: Chromium gives the audio thread real-time priority only in a top-level page, and a
-  webview is an iframe (`doc/PERFORMANCE.md` "Audio thread in a webview"). An engine in a top-level page gets it by
-  itself on every OS; the audio helper of 0.7.0 does it on Windows only, from outside.
-- Where the page lives: VS Code's integrated browser, opened with `workbench.action.browser.open`. It is a top-level
-  view and its audio thread is real-time (measured, "Integrated browser as the engine's page" in
-  `doc/ARCHITECTURE.md`). It refuses WebMIDI, so MIDI stays in the extension host. Where there is no integrated
-  browser (VS Code for the Web, an older VS Code): a tab of the user's browser (`vscode.env.openExternal`), or the
-  webview with the audio helper. The old Simple Browser is an iframe and does not help.
-- A first engine page and the host class that sends it the song exist on the branch `feature/engine-page`
-  (`standalone/engine/`, `src/extension/remoteEngine.ts`), with what is still missing listed in
-  `standalone/README.md` there: levels and spectrum back to the views, clip launch, seek, sliders, firmware devices.
-- How: the extension host serves the engine page (superdough, the scheduler, the sample loader, no UI but a status
-  line) and the workspace's files and pack cache from `127.0.0.1`, with a WebSocket. The page needs one click per
-  session for sound. The song webview keeps the editor, widgets and visuals and makes no sound.
-- Messages, host to engine: the code to evaluate, Play and Stop, slider and fader values, Rec and render. Engine to
-  host: state and errors, the notes with their times (highlight, piano rolls), meter levels, scope and spectrum
-  frames, rendered files. The highlight needs a clock shared by the two pages (as E2 for the shared engine).
-- Gains: real-time audio on every OS; the engine leaves the editor's process; WebMIDI and `setSinkId` work in a real
-  browser tab (**WebMIDI in Codespaces**, spike E3); Stop can close the engine, so no audio stream stays open.
-- Costs: a second window to keep open; the visuals fed over a socket (some lag); background tab throttling (tabs that
-  play sound are exempt in Chrome, to measure, E7); every feature that reaches into the audio graph from the page
-  (meters, Faders, recording, render, the audio probe, clip takes) moves to messages. About 1-2 weeks to parity
-  after a 1 day spike, estimated.
-- The same transport serves the shared engine (`DAW-6`, 0.9.0): one engine, every view a mirror.
+Stages 1 and 2 are built (`strdltn.experimental.engineHost` = `browser`, default `webview`; "Engine page" in
+`doc/ARCHITECTURE.md`): the song's sound runs in a top-level page in VS Code's integrated browser, served by the
+extension host; the song's webview evaluates silently for the highlight, the widgets and the queries, runs no
+scheduler ticks and draws in the page's clock; and what changes a playing song without an evaluation reaches the page
+(seek, scene and clip launches, live slider values, the limiter, previews, MIDI in and out). It is experimental in 0.7.0
+and becomes the default in 0.8.0 once the 2-core problem is fixed (`doc/TODO.md`). What is left is below.
+
+Why, measured: Chromium gives the audio thread real-time priority only in a top-level page, and a webview is an iframe
+(`doc/PERFORMANCE.md` "Audio thread in a webview"). The integrated browser refuses WebMIDI, so the MIDI ports stay in
+the extension host; the page is a client of its MIDI bridge. VS Code for the Web has no integrated browser: there the
+webview stays the engine (spike E7 is for that fallback only).
+
+#### What does not reach the page yet
+
+| Gesture or stream | Today | Plan |
+|---|---|---|
+| Firmware knob, screen, program (`device`), firmware parts (`vibefm1`, `fm1`) | The webview's `src/webview/vibe/`, `fm1/`; the page warns once and plays the rest | Stage 3: `initFirmware` and `initFm1` in the page, the firmware list with the server's addresses (`PageResources` with the page's addresses gives it), `emuWasm` through `ask`, `devices` and `frame` up as `FromPage` |
+| Pump levels and meter peaks per part | `LevelStream`, `ChainMeters` in the silent webview: flat | Stage 3: they hang on superdough's orbits, so they move to the page; `scopes` up the channel, 20 a second only while a Faders view shows the song |
+| Spectrum and wave per part | `SpectrumStream` in the webview: flat | Stage 3, as the meters, 10 a second for Racks in sight |
+| `.scope()`, `.spectrum()` and other audio-reading widgets in the editor | Drawn by the webview from its own analysers: flat | Stage 3: the analyser frames of the page, or left flat with a word in the widget |
+| Record, Render | The webview's `recorder.ts`, `renderSong`: silent files | Stage 4 |
+| A preview with no song playing in the page | Plays in the Browser view as before | Nothing to do |
+
+The streams that come from the evaluation and not from the audio need nothing: the highlight, the painters, the inline
+widgets, `activity`, `clipHaps`, `midiHaps`, `tutorialHaps` come from the webview's own pattern (spike E2). The clock,
+`jump`, `clipLaunches` come from the page (stage 2).
+
+#### Next stages
+
+Measured in stage 2 ("Engine page in the integrated browser" in `doc/PERFORMANCE.md`): the 2-core gap of stage 1 was
+mostly not the page. A test window starts with a fresh profile, and in its first minutes the firmware hub's pictures
+download and each one made the Browser post its whole list, which kept VS Code's main process at 25-40 percent of a core
+on the two cores; after a 90 s settle stage 1 already dropped 22 and 42 slots in 64 bars. Taking the webview's
+scheduler off gained nothing measurable on dropped slots.
+
+1. **Stage 3, the audio streams and the firmwares to the page.** `ChainMeters`, `LevelStream`, `SpectrumStream` and the
+   firmware hosts move to the page; their frames go up the channel to the same `SessionHost` handlers. Measure the POST
+   cost of 20 frames a second first; a WebSocket would need a dependency. Also: "Code on stage" (section 18).
+2. **Stage 4, Record, Render in the page; the default flips.** `recorder.ts` and `renderSong` run in the page and the
+   WAV comes back over `POST`. Then `strdltn.experimental.engineHost` becomes a plain setting that defaults to `browser`
+   where the integrated browser exists, and the integration test runs every song both ways. Biggest risk: a render is
+   an offline context of minutes of audio, tens of MB to send back.
+3. **The 2-core target, reached in stage 2:** with its clock 0.1 s ahead (`src/engine/pageClock.ts`)
+   the page dropped 0-16 slots in 64 bars on 2 E-cores, as the webview with the helper does, with no underrun. Before the default flips: the same on the slower PC by ear (EP9),
+   and macOS and Linux.
+
+The shared engine of 0.9.0 (one engine, every view a mirror) uses the same channel: the page is that one engine.
 
 ---
 
@@ -800,3 +823,92 @@ For the maintainer to ask on the Strudel community channels or Codeberg:
 5. Is feeding it from a Web Worker over a `MessagePort` or a SharedArrayBuffer a supported use?
 6. When do the `defaultOutput` -> `onSchedule` rename and the `@strudel/pattern` split reach npm?
 7. Is our name fine with them (the naming question under "Decisions waiting for the maintainer" in `doc/TODO.md`)?
+
+## 18. Stage window: visuals and a copy of the code (0.8.0, asked by the maintainer on 2026-12-04)
+
+The engine page is also the stage. It can be moved to a window of its own (`workbench.action.moveEditorToNewWindow`),
+for a second screen or a projector, and keeps playing (measured, "Integrated browser as the engine's page" in
+`doc/ARCHITECTURE.md`).
+
+- Two switches in one row of the library view, under the search, each a boolean setting, so the view and the Settings
+  show the same. They are the Browser's chips, lit while on (`src/browser/viewToggles.ts`), not a new kind of control:
+  `strdltn.visuals.inEditor` ("Visuals in editor", default on) and `strdltn.stage.showCode` ("Code on stage", default
+  on). The defaults are a guess for the maintainer to confirm. The stage always shows the visuals, the editor always
+  shows the code.
+
+| Visuals in editor | Code on stage | Editor tab | Stage | For |
+|---|---|---|---|---|
+| on | on | code and visuals | visuals and code | The default: the stage mirrors the editor |
+| on | off | code and visuals | visuals | The coder sees the visuals, the audience a clean picture |
+| off | on | code | visuals and code | A live coding show: a calm editor, the whole show on the projector |
+| off | off | code | visuals | The least drawing |
+
+- "Visuals in editor" off: the song's webview draws no Hydra, no scopes and runs no Drawer, in both engine hosts.
+  Built in stage 2.
+- "Code on stage" (stage 3): a read-only copy of the active song's code over the visuals, in the editor's theme and
+  font. It follows the text as it is typed, the cursor and the selection, and scrolls with the cursor. The notes
+  light up from the page's own clock, so they match the sound. An evaluation flashes, an error shows as in the editor.
+  It follows the active song. The size of the code changes with Ctrl and the wheel or `+` and `-` on the stage, and a
+  key on the stage hides the code (it writes the same setting).
+- Guesses: only the Strudel text is mirrored, not the Arrangement or the Session; text that is typed and not yet
+  evaluated shows as it is, with no mark.
+- Known limit: inside VS Code a toast, a menu or a hover over the stage tab holds its picture still while the sound
+  goes on. Whether a stage in its own window is hit less is not measured.
+
+## 19. Settings window (0.8.0, asked by the maintainer on 2026-12-04)
+
+The options have grown: 23 settings in `package.json` today (editor 5, firmware 5, samples 3, render 2, MIDI 2,
+library 2, engine 1, visuals 1, panels 1, arrangement 1), and this branch adds more. A user should reach every one
+of them from the library view.
+
+- A gear button in the header of the library view opens "strdltn settings" as an editor tab.
+- The page is made from `contributes.configuration` in `package.json` (type, `enum`, default, description), not from a
+  list kept by hand. A unit test fails when a setting has no control, so every setting of a release is reachable.
+- A control per type: checkbox, dropdown, number, text, folder picker, list editor. Reset per setting.
+- Groups: Engine, Visuals and stage, Editor, MIDI, Samples and library, Firmware, Render, Experimental. The group of
+  a setting comes from its id, with a small table for the ids that do not say it.
+- It reads and writes VS Code's own settings (`workspace.getConfiguration`), for the user or for the workspace, and
+  follows a change made elsewhere (`onDidChangeConfiguration`). VS Code's Settings keep working.
+- Read-only rows for what a user asks about: the engine host in use, the VS Code version and whether it has the
+  integrated browser, which bundled binaries loaded.
+- The two switches of section 18 stay in the library view and are in the settings window too.
+- Pieces to reuse: the views' form controls in `src/ui/`. The parsing of the configuration is a pure function in
+  `src/shared/` with a unit test.
+- Size: about half a day. After stage 3.
+
+## 20. Native binaries in the vsix, built from our forks (0.7.0, decided by the maintainer on 2026-12-04)
+
+This replaces the download on consent of 2026-12-03 ("Native downloads" in `doc/ARCHITECTURE.md`): one vsix holds
+the native binaries for every platform and the extension loads the one for its OS and CPU. It needs no network, and
+the Welcome page loses its "Optional downloads" strip. Native MIDI stays needed with the engine page, because the
+integrated browser refuses WebMIDI. The audio helper is used only with the webview engine on Windows.
+
+Step 1, bundle what upstream publishes:
+
+- `@julusian/midi` (all its prebuilt platforms) and `@koromix/koffi-win32-x64` and `-arm64`, at the versions
+  `pnpm-lock.yaml` pins, copied into `dist/native/<platform>-<arch>/` by `scripts/build.mjs`.
+- The loaders (`src/extension/midiNative.ts`, `midiLoader.ts`, `audioHelper.ts`) read from there. The download code,
+  its commands and the consent prompts go.
+- A platform without a binary gets one line in the output channel and the feature stays off.
+- Record the vsix size before and after.
+
+Step 2, build them ourselves:
+
+| Part | Upstream | Our fork |
+|---|---|---|
+| Native MIDI | `Julusian/node-midi` (wraps RtMidi) | `alienmind/node-midi` |
+| Audio helper | Koffi | `alienmind/koffi` |
+
+- A fork is upstream's source at a pinned tag, built by us, with no change to the source. A change we need goes
+  upstream first ("Tooling" in `CLAUDE.md`).
+- The fork's GitHub Actions build a matrix (Windows x64 and arm64, macOS x64 and arm64, Linux x64 and arm64) and
+  publish the binaries as a release of the fork, with their sha256 and a build attestation.
+- Our `ci.yml` and `pnpm build` fetch those files by tag and check each sha256 against a list in this repo, then pack
+  them as in step 1.
+- An update: bring the fork to upstream's new tag, let it build, change the tag and the sums here.
+- Order: native MIDI first. Koffi is a general library and we call three Windows functions through it; its build is
+  the large part. Stage 2 measured the engine page still behind the webview with the helper on 2 E-cores
+  (`doc/PERFORMANCE.md`), so the helper stays the default product's and is bundled too.
+- Not checked: the licenses of both (MIT from memory), where Koffi's source lives and how it builds, whether a
+  binary we build loads in VS Code on macOS without a signature, Linux with musl.
+- The two forks are public repositories of the maintainer: creating them waits for the maintainer's word.

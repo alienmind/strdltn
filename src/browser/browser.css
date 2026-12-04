@@ -1159,6 +1159,15 @@ svg {
 	color: var(--vscode-button-foreground);
 }
 
+/* The switches that are settings (viewToggles.ts): one row, room for a second chip. */
+.view-toggles {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 0 8px 6px 10px;
+}
+
 .colorbar {
 	flex: none;
 	display: flex;

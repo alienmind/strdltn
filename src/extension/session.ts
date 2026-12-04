@@ -1,114 +1,24 @@
 import * as vscode from 'vscode';
-import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorAction, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview, type TutorialView } from '../shared/protocol';
-import type { HudPlace, TutorialAction, TutorialHud } from '../shared/tutorial';
-import type { PackCache } from './packs';
-import type { FirmwareCache } from './firmware';
+import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
+import { songErrorDiagnostic } from './songError';
+import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
+import type { TutorialHud } from '../shared/tutorial';
 import { PageResources } from './pageResources';
 import { editorSettings } from './editorSettings';
-import { isMidiMessage, type MidiBridge } from './midi';
+import type { SessionHost } from './sessionHostApi';
+import { isMidiMessage } from './midi';
 import type { InsertArgument } from '../shared/context';
-import type { ActivityReport, FromArrangement, ToArrangement } from '../shared/arrangement';
-import type { DeviceInfo, DeviceRequest } from '../shared/devices';
+import type { ToArrangement } from '../shared/arrangement';
+import type { DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
-import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { PageMode } from '../shared/viewHistory';
-import type { FunctionDoc } from '../shared/catalog';
 import { Answers } from '../shared/answers';
 import { editorPageHtml } from './editorPage';
 import { EngineWants } from '../shared/engineWants';
 import { readEngineClock } from '../shared/engineEvents';
-import type { FromClipPopup, ToClipPopup } from '../shared/clipView';
+import type { ToClipPopup } from '../shared/clipView';
 
-/** What a session needs from the extension, and what it tells it. */
-export interface SessionHost {
-	output: vscode.OutputChannel;
-	packs: PackCache;
-	firmwareCache: FirmwareCache;
-	midi: MidiBridge;
-	/** Evaluation errors go here, so they show in the Problems view and as squiggles in the native editor. */
-	diagnostics: vscode.DiagnosticCollection;
-	onDispose(session: Session): void;
-	onSounds(sounds: SoundInfo[]): void;
-	/** The waves of the song's inline scopes, for the Mixer. */
-	onScopes?(document: vscode.TextDocument, scopes: ScopeFrame[]): void;
-	/** MIDI learn for a slider of the song, by where its number starts. */
-	onKnobLearn?(document: vscode.TextDocument, from: number | undefined, toggle?: boolean): Promise<void>;
-	/** Remove of the MIDI mappings popup: the row names its slider by CC and line, found again in the text as it is now. */
-	onMappingRemove?(session: Session, cc: number, line: number): Promise<void>;
-	/** M or S line action clicked in the code editor gutter. */
-	onToggleChain?(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
-	/** The clip button of a part in the gutter: open its piano roll or step sequencer; `cursor` of the page picks the clip. */
-	onOpenClip?(document: vscode.TextDocument, chain: number, cursor?: number): void;
-	/** A message of the clip editor popup over the page's viewport. */
-	onClipEditor?(session: Session, message: FromClipPopup): void;
-	/** The viewport of the page shows the code, the Arrangement or the Session. */
-	onViewMode?(session: Session, mode: PageMode): void;
-	/** A message of the Arrangement or Session drawn in the page's viewport. */
-	onArrangement?(session: Session, message: FromArrangement): void;
-	/** A click in a clip's popup went to the code at this offset. */
-	onViewJump?(session: Session, offset: number): void;
-	/** The reference of a function by its name or a synonym, for the help under the pointer. */
-	functionDoc?(name: string): FunctionDoc | undefined;
-	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
-	onEvaluated?(session: Session, ok: boolean): void;
-	/** The answer to `clipQuery`. */
-	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
-	/** The answer to `midiQuery`, for Render to .mid. */
-	onMidiHaps?(session: Session, answer: Extract<FromWebview, { type: 'midiHaps' }>): void;
-	/** The answer to `measureAudio`, for `strdltn: Measure audio`. */
-	onAudioMeasured?(answer: Extract<FromWebview, { type: 'audioMeasured' }>): void;
-	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
-	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
-	/** A slider of the song moved live, for the Mixer and for automation. */
-	onSliderLive?(document: vscode.TextDocument, from: number, value: number): void;
-	/** The engine state, the error or the active tab changed. The status bar follows. */
-	onState(session: Session): void;
-	/** The firmware copies this engine runs, for the Devices view. */
-	onDevices?(session: Session, devices: DeviceInfo[]): void;
-	/** A display frame of one of them. */
-	onFrame?(session: Session, key: string, px: Uint8Array, values: number[]): void;
-	/** The spectrum of the part the Rack's filter curve shows (64 log bands). */
-	onSpectrum?(session: Session, chain: string, bins: number[], wave?: number[]): void;
-	/** The cursor of the Strudel editor rests at `offset` (of the `\n` text): the Rack follows the part under it. */
-	onCaret?(session: Session, offset: number, anchor: number): void;
-	/** A recording or a render came back: write it next to the song. */
-	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
-	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
-	onDrop?(document: vscode.TextDocument, offset: number, info: { id?: string; index?: number; text?: string }): Promise<void>;
-	/** The pointer came into the editor at `offset`: the drop relay of the Browser decides whether it was a drop. */
-	onPointerEnter?(document: vscode.TextDocument, offset: number): void;
-	/** Engine asks for the cached `fm1_web.wasm` file so it can emulate `.fwsc` firmwares. */
-	onWantEmuWasm?(): Promise<vscode.Uri | undefined>;
-	/** Live scheduler clock snapshot while playing, for the Browser Transport HUD. */
-	onClock?(document: vscode.TextDocument, clock: { cycle: number; cps: number; at: number }): void;
-	/** What each part plays in each bar, after an evaluation, for the Arrangement view. */
-	onActivity?(document: vscode.TextDocument, report: ActivityReport): void;
-	/** The parts launched by hand from the Session grid changed. */
-	onClipLaunches?(document: vscode.TextDocument, launches: ClipLaunchView[]): void;
-	/** A launch of a section: queued, landed on its bar, or dropped. */
-	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
-	/** Whether a song tab shows the Arrangement or the Session, sent when a webview becomes ready. */
-	activityWanted?(): boolean;
-	/** Whether a Faders view in sight shows this engine's song, sent when a webview becomes ready. */
-	metersWanted?(session: Session): boolean;
-	/** Initial Master safety limiter state sent when a webview becomes ready. */
-	limiterEnabled?(): boolean;
-	/** A VIBE firmware starts in this engine: the files it stored before (`.strdltn/firmware-store/<firmware>/`). */
-	onFirmwareStoreRead?(session: Session, firmware: string): Promise<Record<string, Uint8Array>>;
-	/** A firmware wrote a stored file, or deleted it (`data` null). */
-	onFirmwareStore?(session: Session, firmware: string, name: string, data: Uint8Array | null): void;
-	/** The page has its content: a tutorial file gets its HUD now. */
-	onReady?(session: Session): void;
-	/** A button of the tutorial HUD. */
-	onTutorial?(session: Session, action: TutorialAction): void;
-	/** The answer to `tutorialQuery`. */
-	onTutorialHaps?(session: Session, answer: Extract<FromWebview, { type: 'tutorialHaps' }>): void;
-	/** What the tutorial HUD drew. */
-	onTutorialView?(session: Session, view: TutorialView): void;
-	/** The tutorial HUD was moved or folded. */
-	onTutorialPlace?(place: HudPlace): void;
-}
+export type { SessionHost } from './sessionHostApi';
 
 /**
  * One webview bound to one text document. The same class backs both layouts: the
@@ -188,7 +98,7 @@ export class Session {
 			host.firmwareCache.onDidChange(() => void this.resources.sendFirmwareCache()),
 			vscode.workspace.onDidChangeConfiguration((event) => {
 				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('strdltn.visuals') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
-				this.post({ type: 'settings', settings: editorSettings() });
+				this.post({ type: 'settings', settings: editorSettings(host.engineSilent()) });
 			}),
 			panel.onDidChangeViewState(() => {
 				if (panel.active) this.lastActiveAt = Date.now();
@@ -414,6 +324,7 @@ export class Session {
 
 	post(message: ToWebview): void {
 		void this.panel.webview.postMessage(message);
+		this.host.onPost?.(this, message);
 	}
 
 	/** A message of the page. Public so the integration test can send what the page would. */
@@ -434,7 +345,7 @@ export class Session {
 				break;
 			case 'evaluated':
 				this.showError(message.error);
-				this.host.onEvaluated?.(this, !message.error);
+				this.host.onEvaluated?.(this, !message.error, message.code);
 				break;
 			case 'functionDoc':
 				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });
@@ -494,7 +405,7 @@ export class Session {
 		const firmware = await this.resources.firmware();
 		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
 		this.writes = new DocumentWrites(this.sync.text);
-		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings() });
+		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings(this.host.engineSilent()) });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
 		this.wants.replay(!!this.host.activityWanted?.(), !!this.host.metersWanted?.(this));
 		this.ready = true;
@@ -591,7 +502,7 @@ export class Session {
 				return true;
 			}
 			case 'sliderLive':
-				this.host.onSliderLive?.(this.document, message.from, message.value);
+				this.host.onSliderLive?.(this.document, message.from, message.value, message.id);
 				return true;
 			case 'knobGhost':
 				this.host.onKnobGhost?.(this.document, message.from, message.value);
@@ -613,30 +524,11 @@ export class Session {
 		}
 	}
 
-	/**
-	 * Shows the error of an evaluation as a problem of the document, or takes the old
-	 * one away after a good evaluation. An error we could not place goes on the first
-	 * line: the Problems view needs a line, and the message is what matters.
-	 */
+	/** The error of an evaluation as a problem of the document, or the old one taken away after a good evaluation. */
 	private showError(error?: { message: string; from?: number; to?: number }): void {
 		this.error = error?.message;
-		if (!error) {
-			this.host.diagnostics.delete(this.document.uri);
-		} else {
-			const placed = error.from !== undefined && error.to !== undefined && error.to <= this.document.getText().length;
-			const range = placed
-				? (() => {
-						// The offsets are in the webview's text with `\n` line endings. Line and column fit the document whatever its line endings.
-						const text = lf(this.document.getText());
-						const from = lineColumn(text, error.from!);
-						const to = lineColumn(text, error.to!);
-						return new vscode.Range(from.line, from.character, to.line, to.character);
-					})()
-				: this.document.lineAt(0).range;
-			const diagnostic = new vscode.Diagnostic(range, error.message, vscode.DiagnosticSeverity.Error);
-			diagnostic.source = 'strdltn';
-			this.host.diagnostics.set(this.document.uri, [diagnostic]);
-		}
+		if (!error) this.host.diagnostics.delete(this.document.uri);
+		else this.host.diagnostics.set(this.document.uri, [songErrorDiagnostic(this.document, error)]);
 		this.host.onState(this);
 	}
 

@@ -34,6 +34,9 @@ export const previewKey = (text: string): string => createHash('sha256').update(
  * (`preview-worker.ts`) for local or VIBE-only `.wasm` firmwares. The hub's downloadable firmware files
  * are kept in `firmware/files/` so the screen popup, previews, and installs share one download.
  */
+/** How often new pictures reach the views while they are being made. */
+const PUBLISH_EVERY_MS = 2000;
+
 export class FirmwarePreviews implements vscode.Disposable {
 	readonly root: vscode.Uri;
 	private readonly images = new Map<string, vscode.Uri>();
@@ -149,8 +152,13 @@ export class FirmwarePreviews implements vscode.Disposable {
 				this.made.push(id);
 			}
 		}
-		clearTimeout(this.timer);
-		this.timer = setTimeout(() => this.changed.fire(), 150);
+		// At most one change every 2 s: each one makes the Browser post its whole list (2000 rows) to its page, and the
+		// pictures of a first start come for minutes, one every few hundred ms (measured: VS Code's main process at 25-40
+		// percent of a core on 2 cores while they came).
+		this.timer ??= setTimeout(() => {
+			this.timer = undefined;
+			this.changed.fire();
+		}, PUBLISH_EVERY_MS);
 	}
 
 	private pumpImages(): void {

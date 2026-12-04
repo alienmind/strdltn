@@ -164,3 +164,15 @@ function readDrumSounds(code: string, chain: number): string[] {
 	const generator = readGenerator(code, chain);
 	return generator?.kind === 'drums' ? generator.rows.map((row) => row.sound) : [];
 }
+
+/**
+ * A transpiler that runs `transpile` (upstream's) and then makes the parts with `.midiin('Port')`, and the part
+ * `monitor()` names, play their input (midiInTranspiled). A song without either is left as upstream gives it.
+ */
+export function transpileWithMidiIn<T extends { output: string }>(transpile: (code: string, options?: unknown) => T, keys: string, monitor: () => MidiMonitor | undefined): (code: string, options?: unknown) => T {
+	return (code, options) => {
+		const result = transpile(code, options);
+		const armed = monitor();
+		return code.includes('.midiin(') || armed ? { ...result, output: midiInTranspiled(code, result.output, keys, armed) } : result;
+	};
+}

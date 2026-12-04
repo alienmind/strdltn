@@ -15,6 +15,11 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
   maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
   built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
+- **Experiment, engine page:** the branch `feature/engine-page` (stages 1 and 2 of `doc/NEW_FEATURES.md` section 11)
+  goes into 0.7.0 as an experiment, behind `strdltn.experimental.engineHost` (default `webview`): experimental in
+  0.7.0, default in 0.8.0 once the 2-core problem is fixed. The default product stays the webview with the audio helper
+  (`strdltn.engine.highPriority`). The native binaries in the vsix (section 20, under 0.7.0 below) go into 0.7.0 too,
+  built by another agent after stage 2.
 - **Experiment, shared engine:** the branch `exp/shared-engine` (`c3cb44f`, not merged) holds the spikes of the shared
   engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
   behavior-neutral refactor (`2e4b289`) is already on this branch.
@@ -28,6 +33,11 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   secret `OVSX_PAT`. `ci.yml` then publishes each tagged release there too; until then that step is skipped.
 
 ## 0.7.0 - in work
+
+Still to build in 0.7.0: **native binaries in the vsix, from our forks** (decided on 2026-12-04; design in
+`doc/NEW_FEATURES.md` section 20). One vsix with native MIDI and the audio helper for every platform, no download. First
+with upstream's binaries, right after stage 2 of the engine page; then built by the pipeline of our forks
+`alienmind/node-midi` and `alienmind/koffi`.
 
 From editor to DAW. Built, waiting for the manual test pass:
 
@@ -213,6 +223,21 @@ for it or start as two engines is for the maintainer (below).
    build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
    ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
    for the fallback only (VS Code for the Web, a VS Code without the integrated browser).
+   Stages 1 and 2 are built on the branch `feature/engine-page`, behind `strdltn.experimental.engineHost` (default
+   `webview`): the page, its server and the transport, Play, Stop, live edits, song switch, samples, the page's clock
+   for the webview and the views, and the moves of a playing song (seek, launches, sliders, limiter, previews, MIDI in
+   and out) ("Engine page" in `doc/ARCHITECTURE.md`, checks EP1-EP16). Experimental in 0.7.0, default in 0.8.0 once
+   the 2-core problem is fixed. Next: stage 3 (the audio streams and the firmwares in the page) and stage 4 (Record,
+   Render, the default flips).
+
+3. **Stage window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 18). The engine page is the stage:
+   visuals, and a read-only copy of the code that follows the coder. Two switches in the library view, "Visuals in
+   editor" and "Code on stage", give the four combinations. "Visuals in editor" comes with stage 2, the code on the
+   stage with stage 3.
+
+4. **Settings window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 19). A gear in the library view
+   opens a page with every setting of the extension, made from `package.json`. After stage 3.
+
 
 Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 
@@ -316,6 +341,15 @@ Set by the maintainer on 2026-12-03, in this order:
   the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
 - **DJ before or after the shared engine.** The two decks of 0.8.0 were planned on the shared engine, which moved to
   0.9.0.
+- **Create the forks** `alienmind/node-midi` and `alienmind/koffi` (public repositories; `doc/NEW_FEATURES.md`
+  section 20). And whether Koffi is forked at all: on 2 E-cores the engine page with its 0.1 s lead matched the webview
+  with the helper (`doc/PERFORMANCE.md`), but the default stays the webview with the helper until the page is the
+  default, so the helper stays for now.
+- **Defaults of the two switches** "Visuals in editor" (built, `strdltn.visuals.inEditor`) and "Code on stage": both on is our guess
+  (`doc/NEW_FEATURES.md` section 18).
+- **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
+  the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed
+  ("Upstream" in `doc/PERFORMANCE.md`).
 
 ## Open questions
 

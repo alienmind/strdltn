@@ -180,6 +180,77 @@ What it says:
   version (one row up) needed 3-5 s to start, and a locked-down machine may block it; it was not shipped.
 - Not measured yet: the slower PC with the helper, macOS and Linux.
 
+### Engine page in the integrated browser
+
+The other way to a real-time audio thread (`strdltn.experimental.engineHost` = `browser`, "Engine page" in
+`doc/ARCHITECTURE.md`). Stage 1, measured on 2026-12-04: on 2 E-cores 0 underruns in 3 runs but 302-355 dropped slots
+and 219-280 skipped notes, where the webview with the helper had 0 underruns and 3 dropped slots in the same hour;
+unpinned 0 of everything. The page also costs about 400 MB more.
+
+Stage 2 looked for the cause, measured the same day: VS Code 1.149.0 from `.vscode-test/`, Core Ultra 7 258V, VS Code
+pinned to `C0` (`0xC0`, 2 E-cores) with `start /affinity`, the audio step of the integration test as the gauge (64 bars
+of `.strdltn/demo-vanilla.strudel`, the Faders shown). CPU is percent of one core and private MB of every process of
+that VS Code, a 15 s window about 60 s after the window opened (after the settle, below, 60 s after it), read by a
+sampler that is not pinned. Per thread: `GetThreadDescription` on the same two samples.
+
+How it was measured, and two things that made the numbers wrong:
+
+- Not with `--mute-audio`: Chromium then swaps the output for a fake one, and the scheduler, which runs on the audio
+  clock, dropped 1839 slots in 64 bars (about 32 of 36 a bar), at 128 percent of CPU. The runs below were muted at the
+  Windows mixer instead (each audio session of the test VS Code at volume 0 and muted, by a scratch script that looks
+  every 20 ms), which leaves the device and its clock as they are, like the "unmuted and muted at the Windows mixer" runs
+  of spike E1. Nothing was played on the speakers.
+- A test window starts with a fresh profile, and in its first minutes the extension downloads the firmware hub's
+  pictures. Each picture made the Browser post its whole list (about 2000 rows) to its page: VS Code's main process took
+  25-40 percent of a core and the workbench renderer about 30 for the whole song in `browser` mode (found by profiling
+  the main process, the workbench and the extension host). That was the "main process at 40 percent, not explained" of
+  stage 1. With a wait of 90 s before Play (`STRDLTN_AUDIO_WAIT=90`) it is gone. The pictures now reach the views at
+  most every 2 s (`src/extension/previews.ts`). Why the downloads lasted longer in `browser` mode than in `webview`
+  mode (where the main process was at 2-3 percent after 60 s) was not found.
+
+| Run | Underruns | Dropped slots | Skipped notes | Note lead p50 ms | CPU % | Private MB |
+|---|---|---|---|---|---|---|
+| Stage 1, no settle | 0 | 362 | 168 | 258 | 192 | 2845 |
+| Silent webview follows the page's clock, no settle | 0, 0, 0 | 557, 616, 647 | 252, 282, 263 | 223-234 | 175-193 | 2641-2874 |
+| The same, "Visuals in editor" off, no settle | 0 | 366 | 163 | 242 | 181 | 2727 |
+| Stage 1, settled | 0, 0 | 22, 42 | 17, 21 | 286-292 | 148, 176 | 2222, 2287 |
+| Silent webview follows the page's clock, settled | 0, 0 | 31, 74 | 2, 27 | 279-291 | 157, 145 | 2245, 2309 |
+| + catch-up of late ticks (0.5 s), settled | 0 | 9 | 93 | 286 | 163 | 2288 |
+| + lead of 0.1 s, settled | 0 | 1 | 0 | 394 | 155 | 2294 |
+| + lead 0.1 s and catch-up 0.5 s, settled | 0, 0 | 0, 0 | 0, 1 | 394, 400 | 168, 169 | 2287, 2339 |
+| + lead 0.1 s and catch-up 0.5 s, no settle | 0 | 264 | 997 | 302 | 179 | 2622 |
+| `webview` with the helper (reference), settled | 3 | 2 | 9 | 287 | 182 | 2122 |
+| `webview` with the helper, no settle | 0, 0 | 12, 15 | 10, 10 | 283-291 | 182, 187 | 2052, 2113 |
+
+What it says:
+
+- The fresh profile's downloads were most of the gap. Settled, stage 1 already dropped 22-42 slots, not 300.
+- The silent webview following the page's clock (no scheduler of its own) gained nothing measurable on 2 cores; the
+  page's main thread was at 8-16 percent either way. It stays: it is what makes a launch land on the same bar in the
+  sound and in the editor, and MIDI leave once.
+- The lead is what helped: the page's scheduler runs 0.1 s ahead of the audio clock (`src/engine/pageClock.ts`), so each
+  note is queued 0.1 s earlier (lead p50 290 -> 394 ms) and an edit is heard 0.1 s later. Why it also removes the dropped
+  slots is not understood: by the code of zyklus a slot is dropped when its tick comes after its time, whatever the
+  lead.
+- The catch-up (late ticks run again at earlier times) turned dropped slots into notes that came too late and were
+  skipped, and under the downloads it made it worse (997 skipped). Dropped.
+- "Visuals in editor" off: one run, inside the spread of the others (the demo has no Hydra; its painters are light).
+
+At the end of stage 2, same session, settled, the build with the lead as its default:
+
+| Run | Cores | Underruns | Dropped slots | Skipped notes | CPU % | Private MB |
+|---|---|---|---|---|---|---|
+| `browser` | `C0` | 0, 0, 0 | 16, 10, 5 | 4, 1, 0 | 171, 170, 169 | 2302, 2223, 2312 |
+| `browser`, "Visuals in editor" off | `C0` | 0 | 0 | 0 | 112 | 2162 |
+| `browser` | all | 0 | 16 | 3 | 186 | 2323 |
+| `webview` with the helper (reference) | `C0` | 4 | 18 | 9 | 189 | 2102 |
+
+On 2 E-cores the page now does as well as the webview with the helper: no underrun where the reference had 4, fewer
+skipped notes, dropped slots in the same range, about 20 points of a core less, and about 150 MB more. "Visuals in
+editor" off saves about 58 points of a core on this song (the highlight and the painters of the song tab) and dropped
+nothing. Unpinned the page dropped 16 slots in one run, where stage 1 had 0: one run, not explained (the machine was
+in use).
+
 ### The dropped changes measured again with the helper
 
 Asked on 2026-12-03: with the cause found, do the changes dropped in the listening round help after all? Every CPU
@@ -538,6 +609,26 @@ Changes that would help every user of strudel.cc and remove a wrapper of ours. O
 Is it worth the maintainer's time: yes for the first three. They are small, measured, and the numbers from
 strudel.cc itself make the case. Send them one at a time, each with its before and after from the vanilla
 demo. The rest are larger design talks; open an issue first.
+
+### The list read again on 2026-12-04
+
+After the measurements of 2026-12-03 and 2026-12-04 the order changes.
+
+- The stutter was the priority of the audio thread in an iframe ("Audio thread in a webview"). No change to
+  Strudel cures that; the engine page and the audio helper do.
+- What is left on 2 cores is the scheduler: with the engine in a page, the sound had 0 underruns and the scheduler
+  dropped 302-355 slots in 64 bars, because `Cyclist` ticks on a main thread that waits for a core. So the scheduler
+  row is now the first one: the tick and the lookahead as options of `repl`, and the worker clock. Until then we wrap
+  it from outside (stage 2 of the engine page).
+- The drawing rows no longer decide whether a song stutters. They still lower the CPU of strudel.cc and of our editor
+  with "Visuals in editor" on.
+- The sample cache row is the only way down for memory: 430 MB on strudel.cc, about 400 MB in our engine page.
+- The tooling row (seek, a slider value API, an output tap for meters) is worth more than before: the engine page
+  needs each of them a second time, and we carry a wrapper for each.
+- A scheduler that runs on the audio thread would end dropped slots for good. That is the engine replacement of
+  0.9.0 (`doc/NEW_FEATURES.md` section 17), not a patch.
+- We do not patch `node_modules` and do not fork Strudel ("Tooling" in `CLAUDE.md`). Upstream takes no code, issue
+  or pull request written by an LLM, so each of these is the maintainer's to write; we bring the numbers.
 
 A native engine (Rust or C in WebAssembly) is noted in `doc/TODO.md` under "Later". The first step is a spike
 of upstream's `supradough` (already in `node_modules`, unused), which renders in the worklet.

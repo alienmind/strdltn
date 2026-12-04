@@ -6,7 +6,7 @@
 // as the page's AudioContext, so a song is done once; a page loaded again has new threads and is done again on its
 // next play. Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import * as vscode from 'vscode';
-import { liftPlan } from '../shared/audioThread';
+import { liftPlan, type NamedThread } from '../shared/audioThread';
 import type { AudioHelper } from './audioHelper';
 import type { Session } from './session';
 import { WindowsThreads } from './windowsThreads';
@@ -37,10 +37,12 @@ export class AudioThread implements vscode.Disposable {
 		private readonly helper: AudioHelper,
 		private readonly output: vscode.OutputChannel,
 		private readonly sessions: () => Iterable<Session>,
+		/** True while the songs sound in the engine page, a top-level page whose audio thread needs no help. */
+		private readonly elsewhere: () => boolean = () => false,
 	) {}
 
 	private get enabled(): boolean {
-		return !this.disposed && !this.failed && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
+		return !this.disposed && !this.failed && !this.elsewhere() && this.helper.available && vscode.workspace.getConfiguration().get<boolean>(HIGH_PRIORITY_SETTING, true);
 	}
 
 	/** Something played or stopped: a song that plays and was not done yet gets a look. */
@@ -58,6 +60,12 @@ export class AudioThread implements vscode.Disposable {
 	/** For the integration test: the threads raised, with their process. A thread of a page that closed may still be listed. */
 	state(): { pid: number; tid: number; kind: 'audio' | 'main' }[] {
 		return [...this.raised].map(([tid, thread]) => ({ tid, ...thread }));
+	}
+
+	/** For the integration test: every thread of VS Code's renderers named for an AudioWorklet, only read. Undefined without the helper. */
+	workletThreads(): NamedThread[] | undefined {
+		const threads = this.helper.available ? this.load() : undefined;
+		return threads?.childThreads(process.ppid).filter((thread) => thread.name.includes('AudioWorklet'));
 	}
 
 	dispose(): void {

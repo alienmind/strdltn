@@ -43,6 +43,8 @@ export interface ClipLauncherDeps {
 	/** A part's pattern with its notes carrying the part's label, as `.p` tags them for the levels. */
 	tag(label: string, pattern: Pat): Pat;
 	log(message: string): void;
+	/** True while the song sounds in the engine page: a launch lands here on the bar the page chose (`at`), not on one of its own. */
+	follows?(): boolean;
 }
 
 export class ClipLauncher {
@@ -72,13 +74,14 @@ export class ClipLauncher {
 		});
 	}
 
-	/** A launch from the host: a section, a run of the song, a clip of its own, or (none of them) a stop. */
-	async launch(message: Extract<ToWebview, { type: 'launchClip' }>): Promise<void> {
+	/** A launch from the host: a section, a run of the song, a clip of its own, or (none of them) a stop. The bar it lands on. */
+	async launch(message: Extract<ToWebview, { type: 'launchClip' }>): Promise<number | undefined> {
 		const { chain, section, span, solo, clip } = message;
+		if (this.deps.follows?.() && message.at === undefined) return undefined;
 		let mode: ClipMode = { kind: 'stop' };
 		if (solo !== undefined) {
 			const pattern = await this.evaluate(chain, solo);
-			if (!pattern) return;
+			if (!pattern) return undefined;
 			const id = this.nextAlt++;
 			this.alts.set(id, pattern);
 			mode = { kind: 'alt', id };
@@ -88,14 +91,15 @@ export class ClipLauncher {
 			if (target) mode = { kind: 'loop', start: target.start, length: target.cycles };
 		}
 		const scheduler = this.deps.scheduler();
-		if (!scheduler?.started) return;
+		if (!scheduler?.started) return undefined;
 		const now = Number(scheduler.now());
-		const at = launchBar(now, Number(scheduler.lastEnd));
+		const at = message.at ?? launchBar(now, Number(scheduler.lastEnd));
 		this.states.set(chain, launchSegment(this.states.get(chain) ?? [], at, mode, now));
 		const shown = mode.kind === 'stop' ? {} : clip !== undefined ? { clip } : section !== undefined ? { section } : {};
 		this.views.set(chain, { chain, at, ...shown });
 		this.prune();
 		this.deps.post({ type: 'clipLaunches', launches: [...this.views.values()] });
+		return at;
 	}
 
 	clear(): void {

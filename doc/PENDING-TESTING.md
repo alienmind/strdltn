@@ -266,6 +266,48 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | IN3 | Delete `firmware\native\v0.5.1` in the same folder, Run Native on SHRUB.fwsc in Plugins > FM-1 Synths | The same kind of modal for fm1-live 0.5.1 (Joakim Eriksson, MIT); Download starts SHRUB in fm1-live |
 | IN4 | In a Codespace: open `examples/09-midi-out.strudel`, run "strdltn: Download MIDI support...", open a Rack's MIDI menu | No offer when the song opens; the command and the menu say hardware MIDI needs desktop VS Code |
 
+## Engine page in the integrated browser
+
+Target: **desktop VS Code 1.149 or later, F5**, setting `strdltn.experimental.engineHost` set to `browser` (user settings). The
+integration step `enginePage` covers opening, playing, Stop, a song switch, a live edit, an error and closing the tab,
+muted, and a seek, a clip launch, a slider's live value, the limiter, a preview and a scene launch reaching the page;
+these are by ear and by eye. Expected not to work yet: the Faders and Rack meters (they stay at -Inf), firmware parts
+(`vibefm1`, `fm1`: silent in the page, the Devices view shows nothing for them), Record, Render.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| EP1 | Open `examples/02-acid-techno.strudel`, press Play in Music Controls, no click anywhere | A tab `strdltn engine` opens behind the song in the same group, the song stays in front with the focus; sound within about 2 s; the highlight and the bar counter move with the music |
+| EP2 | While it plays, set `setcpm(132/4)` to `setcpm(140/4)`, Ctrl+Enter; then a typo, Ctrl+Enter | The tempo changes without a gap; on the typo the error shows in the editor and the music goes on |
+| EP3 | Open `examples/01-chords-and-bass.strudel`, press Play | The first song stops, the second starts from its first bar |
+| EP4 | Click the `strdltn engine` tab, look, go back to the song; open a file from the Explorer with one click | The page is black with Hydra or the painters while a song plays, and a status line at the bottom left. The page tab stays open (it is not a preview tab) |
+| EP5 | Close the `strdltn engine` tab while a song plays, then press Play | The music stops when the tab closes and the song shows stopped; Play opens the page again and plays |
+| EP6 | Play a song, run Developer: Reload Window | The music stops with the reload. After it, the restored `strdltn engine` tab says "ready" and Play plays in it (no second tab) |
+| EP7 | Open a second VS Code window on another folder with the same setting; play a song in each | Each window opens its own page and plays its own song; Stop in one stops only that one |
+| EP8 | Play `examples/09-midi-out.strudel` with a MIDI synth on its port | Each note sounds once, in time with the drums of the page (say how far off, if it is) |
+| EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used) |
+| EP10 | Set the setting back to `webview` while a song plays | The song stops; Play plays in the song tab as before |
+| EP11 | Play `demo-vanilla.strudel`; in the Session view launch a clip of one part, then a scene; in the Arrangement click a bar of the ruler | The clip starts on the next bar line, in the sound and in the editor's highlight at once; the scene jumps on the next bar; the click moves the music and the bar counter there |
+| EP12 | While it plays, drag a fader of the Faders view, turn a Rack knob, and turn a MIDI knob mapped to a slider | The sound follows the hand at once; the number in the code follows after the hand stops |
+| EP13 | Play a song with `midin` or `.midiin('...')` and a MIDI keyboard, and one with `.midi()` to a synth | The keys sound once, from the page, with no click; the MIDI notes leave once, in time with the page's drums |
+| EP14 | While a song plays, click a sound in the library (preview on), then turn the master limiter on and off (LIM in the Faders) | The preview sounds on the next beat without a click; the limiter is heard on loud songs |
+| EP15 | Untick "Visuals in editor" under the search of the library view, then tick it again, with a song with Hydra playing (`examples/12-video.strudel`) | Off: the editor shows the code with no Hydra, no scopes and no highlight, at once, also in `webview` mode; the stage in the `strdltn engine` tab still draws. On again: everything is back. Settings shows `strdltn.visuals.inEditor` change with it |
+| EP16 | In a VS Code older than 1.109, or a remote window (SSH, a container), set `strdltn.experimental.engineHost` to `browser` | One notification per window says which case it is and that songs play in their editors; "Open Settings" opens the setting. Songs play as before |
+
+## Standalone app
+
+Target: **the standalone app**, `pnpm install` then `pnpm standalone` in the repo (first run downloads Electron and the
+VSCodium server into `.strdltn/tmp/standalone/`). Two windows open: the workbench `strdltn` and the stage
+`strdltn stage`, the extension's own engine page (the stage window shows an error page until the extension has
+started, then loads it). What is expected not to work there is listed in `standalone/README.md`.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SA1 | Open `examples/02-acid-techno.strudel`, press Play in Music Controls (no click anywhere before) | Sound at once, from the stage window's engine; the code highlight and the bar counter move in the editor; the Faders meters stay at -Inf |
+| SA2 | While it plays, change `setcpm(132/4)` to `setcpm(140/4)`, Ctrl+Enter; then type a typo, Ctrl+Enter | The tempo changes without a gap; on the typo the error shows in the editor and the song goes on unchanged |
+| SA3 | Press Stop; open `examples/01-chords-and-bass.strudel`, press Play | Stop is silent at once; the new song starts from its first bar, the old one is not heard |
+| SA4 | Cover the stage window with the workbench, play `examples/03-melodic-techno.strudel` for a few minutes and listen | No crackles, no slowing down |
+| SA5 | Close the workbench window | Both windows close; Task Manager shows no `electron.exe` and no `node.exe` of the app left |
+
 ## Covered by tests
 
 These ids of the earlier list are asserted by `pnpm test:vscode` or by unit tests; the parts of them that need a

@@ -39,9 +39,11 @@ import type { Session } from './session';
 import type { SnippetLibrary } from './snippets';
 import type { WelcomeScreen } from './welcome';
 import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialApi';
+import { type EngineApi, engineApi } from './engineApi';
+import type { RemoteEngine } from './remoteEngine';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
-export interface StrdltnApi extends TutorialApi {
+export interface StrdltnApi extends TutorialApi, EngineApi {
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
 	/** The threads of playing engine pages raised by the audio helper, each with its renderer process. */
 	audioThreads(): { pid: number; tid: number; kind: 'audio' | 'main' }[];
@@ -288,6 +290,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	sessions: Set<Session>;
 	audioThread: AudioThread;
 	audioHelper: AudioHelper;
+	remoteEngine: RemoteEngine;
 	snippets: SnippetLibrary;
 	songs: SongList;
 	status: vscode.StatusBarItem;
@@ -326,6 +329,7 @@ export function createApi(d: ApiDeps): StrdltnApi {
 		...firmwareApi(d),
 		...rackApi(d),
 		...tutorialApi(d),
+		...engineApi(d),
 	};
 }
 

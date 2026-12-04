@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { keepLast, readCommand, readPlayResult, readQuestion, readReport } from './engineControl.ts';
+
+test('the commands are read', () => {
+	assert.deepEqual(readCommand({ type: 'play', id: 1, code: 's("bd")' }), { type: 'play', id: 1, code: 's("bd")' });
+	assert.deepEqual(readCommand({ type: 'stop', id: 2, extra: true }), { type: 'stop', id: 2 });
+	assert.deepEqual(readCommand({ type: 'state', id: 3 }), { type: 'state', id: 3 });
+	assert.deepEqual(readCommand({ type: 'ping', id: 5 }), { type: 'ping', id: 5 });
+	assert.deepEqual(readCommand({ type: 'measure', id: 4, bars: 8 }), { type: 'measure', id: 4, bars: 8 });
+});
+
+test('a command without its data, or without an id, is not one', () => {
+	assert.equal(readCommand({ type: 'play', id: 1 }), undefined);
+	assert.equal(readCommand({ type: 'measure', id: 1, bars: 0 }), undefined);
+	assert.equal(readCommand({ type: 'measure', id: 1, bars: 1.5 }), undefined);
+	assert.equal(readCommand({ type: 'stop' }), undefined);
+	assert.equal(readCommand({ type: 'reboot', id: 1 }), undefined);
+	assert.equal(readCommand('stop'), undefined);
+	assert.equal(readCommand(null), undefined);
+});
+
+test('the sounds of a song are read with their packs, cached or not', () => {
+	const packs = [{ source: 'github:a/b' }, { source: 'github:c/d', cached: { map: { bd: ['bd.wav'] }, base: 'http://x/' } }];
+	const samples = { kick: ['http://x/kick/1.wav'] };
+	assert.deepEqual(readCommand({ type: 'sounds', id: 1, samples, packs }), { type: 'sounds', id: 1, samples, packs });
+	assert.equal(readCommand({ type: 'sounds', id: 1, samples: { kick: [1] }, packs: [] }), undefined);
+	assert.equal(readCommand({ type: 'sounds', id: 1, samples: {}, packs: [{ source: 'x', cached: { map: {} } }] }), undefined);
+	assert.equal(readCommand({ type: 'sounds', id: 1, samples: {} }), undefined);
+});
+
+const state = { booted: true, started: false, cycle: 0, cps: 0.5, evaluations: 0, needsClick: false, visuals: true, audio: { state: 'running', sampleRate: 48000, baseLatency: 0.01, outputLatency: 0.02 }, failedFiles: [], warnings: [] };
+
+test('a report is an answer with its id, or a state with the fields the host acts on', () => {
+	assert.deepEqual(readReport({ type: 'answer', id: 3, result: { ok: true } }), { type: 'answer', id: 3, result: { ok: true } });
+	assert.deepEqual(readReport({ type: 'state', state }), { type: 'state', state });
+	assert.equal(readReport({ type: 'answer', id: '3' }), undefined);
+	assert.equal(readReport({ type: 'state', state: { ...state, started: 'yes' } }), undefined);
+	assert.equal(readReport({ type: 'state', state: { ...state, audio: undefined } }), undefined);
+	assert.equal(readReport([]), undefined);
+});
+
+test('a clock report carries a clock that can be followed', () => {
+	const clock = { cycle: 4.5, cps: 0.55, at: 1_700_000_000_000 };
+	assert.deepEqual(readReport({ type: 'clock', clock }), { type: 'clock', clock });
+	assert.equal(readReport({ type: 'clock', clock: { ...clock, cps: 0 } }), undefined);
+	assert.equal(readReport({ type: 'clock' }), undefined);
+});
+
+test('a question of the page is the cached folder of a remote base', () => {
+	assert.deepEqual(readQuestion({ type: 'cacheFiles', base: 'https://x/', files: ['a.wav'] }), { type: 'cacheFiles', base: 'https://x/', files: ['a.wav'] });
+	assert.equal(readQuestion({ type: 'cacheFiles', base: 'https://x/', files: [1] }), undefined);
+	assert.equal(readQuestion({ type: 'other' }), undefined);
+});
+
+test('an answer to play that is not one counts as a failed play', () => {
+	assert.deepEqual(readPlayResult({ ok: true }), { ok: true });
+	assert.deepEqual(readPlayResult({ ok: false, error: 'x', needsClick: true }), { ok: false, error: 'x', needsClick: true });
+	assert.equal(readPlayResult(undefined).ok, false);
+	assert.equal(readPlayResult({ ok: 'yes' }).ok, false);
+});
+
+test('keepLast keeps the newest lines', () => {
+	const lines = ['a', 'b'];
+	keepLast(lines, 'c', 2);
+	assert.deepEqual(lines, ['b', 'c']);
+});
+
+test('a relayed message goes down and a post comes up only when it is one', () => {
+	assert.deepEqual(readCommand({ type: 'relay', id: 7, message: { type: 'seek', cycle: 4 } }), { type: 'relay', id: 7, message: { type: 'seek', cycle: 4 } });
+	assert.equal(readCommand({ type: 'relay', id: 7, message: { type: 'reset' } }), undefined);
+	assert.deepEqual(readReport({ type: 'post', message: { type: 'midiPanic' } }), { type: 'post', message: { type: 'midiPanic' } });
+	assert.equal(readReport({ type: 'post', message: { type: 'state' } }), undefined);
+});

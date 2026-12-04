@@ -52,6 +52,8 @@ export type ToBrowser =
 	| { type: 'items'; items: CatalogItem[] }
 	| { type: 'user'; user: UserIndex }
 	| { type: 'preview'; on: boolean }
+	/** The switches that are settings (src/shared/viewToggles.ts), by setting. */
+	| { type: 'toggles'; values: Record<string, boolean> }
 	| { type: 'focusSearch' }
 	/** What Music Controls show, at the top of the Library. */
 	| { type: 'controls'; state: ControlsState }
@@ -85,6 +87,8 @@ export interface HotSwapState {
 
 export type FromBrowser =
 	| { type: 'ready' }
+	/** A switch of the view writes its setting. */
+	| { type: 'setToggle'; setting: string; on: boolean }
 	/** Play, Stop or BPM of Music Controls. */
 	| FromControls
 	/** `index` picks a numbered variation of a sound. */

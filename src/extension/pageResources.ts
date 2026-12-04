@@ -3,7 +3,7 @@
 // gives it; `PageAddresses` makes that address, so a page served outside a webview (a browser page) can get its own.
 import * as vscode from 'vscode';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
-import { findPackSources } from '../shared/packs';
+import { findPackSources, type PackInfo } from '../shared/packs';
 import type { FirmwareInfo, SampleMap, ToWebview } from '../shared/protocol';
 import { type FirmwareCache, scanFirmware } from './firmware';
 import type { PackCache } from './packs';
@@ -53,13 +53,19 @@ export class PageResources {
 	 * once, so their sounds are in the Sounds view before the song has played.
 	 */
 	async sendPacks(download = true): Promise<void> {
+		if (!this.deps.ready() || !vscode.workspace.getWorkspaceFolder(this.deps.document.uri)) return;
+		this.deps.post({ type: 'packs', packs: await this.packInfos(download) });
+	}
+
+	/** The remote packs the song loads, with the cached copy of the ones we have; starts the download of the others. */
+	async packInfos(download = true): Promise<PackInfo[]> {
 		const { document, packs: cache, addresses } = this.deps;
 		const folder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri;
-		if (!this.deps.ready() || !folder) return;
+		if (!folder) return [];
 		const sources = findPackSources(document.getText());
 		const packs = await Promise.all(sources.map((source) => cache.info(source, folder, addresses)));
-		this.deps.post({ type: 'packs', packs });
 		if (download) for (const pack of packs) if (!pack.cached) void cache.ensure(pack.source, folder);
+		return packs;
 	}
 
 	/**

@@ -25,25 +25,30 @@ editor make the stage window play; the editor highlights, the bar counter moves,
 
 ## How it works
 
-- `app/launch.mjs` (plain Node) starts the engine server in its own process, the VSCodium server with
-  `STRDLTN_ENGINE_URL=http://127.0.0.1:8801/` in its environment, the proxy, and then `electron.exe standalone/app`
-  with the two addresses. Under `start /affinity <mask>` everything inherits the affinity.
+Since stage 1 of the engine page (`doc/NEW_FEATURES.md` section 11) the engine page and its server are the extension's
+own (`src/engine/`, `src/extension/engineServer.ts`, `src/extension/enginePage.ts`); this app only opens the windows.
+
+- `app/launch.mjs` (plain Node) makes an address with a fresh token, `STRDLTN_ENGINE_URL=http://127.0.0.1:8801/<token>/`,
+  starts the VSCodium server with it in its environment, the proxy, and then `electron.exe standalone/app` with the two
+  addresses. Under `start /affinity <mask>` everything inherits the affinity. `app/measure.mjs` gives its own address
+  in the same variable, to drive the page too.
+- The extension takes the port and the token from that variable (`externalEngine` in `src/shared/remoteEngine.ts`),
+  serves the engine page there and plays the songs in it, as with `strdltn.engine.host` set to `browser`, but opens no
+  tab: the app's stage window is the page.
 - `app/main.mjs` opens the engine page and the workbench as two top-level `BrowserWindow`s, both with
   `backgroundThrottling: false`, sets `autoplay-policy=no-user-gesture-required` (no click anywhere, also for the
   webviews of the workbench), grants `midi` and `midiSysex` to the engine page's origin only (every other permission
   stays Electron's default), sends `window.open` links to the default browser, and prints each window's renderer
-  process id for the measurement.
-- The extension (`src/extension/remoteEngine.ts`, decisions in `src/shared/remoteEngine.ts` with a unit test): when
-  `STRDLTN_ENGINE_URL` is a loopback http address, the editor settings sent to every song webview carry `silent`. A
-  silent webview evaluates as always (highlight, widgets, sliders, the clock and the clip data of the views) but its
-  notes go nowhere (`defaultOutput` skips superdough), and each good evaluation sends its code back. When the webview
-  then reports that it plays, the host posts that code to `/play`; when the song that plays there reports a stop, or its
-  tab closes, the host posts `/stop`. Another song that starts takes the engine page over with a stop first, so the page
-  starts at cycle 0 like the new song's webview. An evaluation error sends nothing: the page goes on with the last good
-  code, as the webview does. Without the variable nothing changes in desktop VS Code.
-- Samples: the engine server serves the folder's `samples/` and answers the template's
-  `github:alienmind/strdltn-template/<ref>/samples` pack from there when the folder is a git checkout of the template
-  at that ref (as `strdltn-template/` is). Any other pack, and a folder that differs, loads from GitHub.
+  process id for the measurement. The stage window loads its address again every second until the extension serves it.
+- The songs' webviews are silent: they evaluate as always (highlight, widgets, sliders, the clock and the clip data of
+  the views) but their notes go nowhere, and each good evaluation goes to the page. Details in "Engine page" in
+  `doc/ARCHITECTURE.md`.
+- Samples: the workspace's `samples/` folder and the pack cache (`.strdltn/cache/`), served by the extension's server
+  below the token. The template's pack plays from the cache once the extension has downloaded it; the spike's git
+  comparison against the template's checkout is gone.
+
+Not tried since the move (no Electron download in the worktree where stage 1 was built): `pnpm standalone` itself.
+The tables below were measured with the spike's own server.
 
 ## What works and what does not
 
@@ -60,7 +65,7 @@ by ear:
 | Highlight in the editor, bar counter in Music Controls | Screenshots; it is the webview's own silent scheduler, started a few tens of ms apart from the engine's (not measured) |
 | Template samples from disk | `/state` `packs` shows the pack served from `http://127.0.0.1:8801/samples/template/` |
 | Real-time audio thread | `Realtime AudioWorklet thread`, TimeCritical, in the engine renderer (gauge `--host=electron --threads`) |
-| WebMIDI in the engine page | Ports listed: loopMIDI Port, Vienna Instruments MIDI, UMC404HD 192k MIDI In; outputs loopMIDI Port, UMC404HD 192k MIDI Out |
+| WebMIDI in the engine page (the spike's page; the extension's page does not turn it on, MIDI stays with the webview) | Ports listed: loopMIDI Port, Vienna Instruments MIDI, UMC404HD 192k MIDI In; outputs loopMIDI Port, UMC404HD 192k MIDI Out |
 | The webviews are silent | Their renderer's `Semi-Realtime AudioWorklet thread` used 1.7 percent of a core while a song played, against 15 for the engine's |
 
 Does not work in standalone mode, or not checked:
@@ -168,12 +173,8 @@ webview drawing Hydra a second time.
 
 ## Next
 
-1. Listen to it (`doc/PENDING-TESTING.md`, "Standalone app").
-2. Stop the double drawing: a silent webview could keep its visuals off (the stage shows them), which saves most of the
-   workbench side's CPU.
-3. Route what the views read (levels, spectrum, clip launches, seek, slider values) over the engine server's event
-   stream, so Faders, Rack, Session and Arrangement work against the engine page.
-4. Firmware devices in the engine page, so `demo.strudel` plays as written.
+The stages of `doc/NEW_FEATURES.md` section 11, built in the extension, bring the rest here too. Listen to it
+(`doc/PENDING-TESTING.md`, "Standalone app").
 
 ## Spike E6: VS Code's integrated browser
 

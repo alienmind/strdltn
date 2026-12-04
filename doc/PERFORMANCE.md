@@ -180,6 +180,15 @@ What it says:
   version (one row up) needed 3-5 s to start, and a locked-down machine may block it; it was not shipped.
 - Not measured yet: the slower PC with the helper, macOS and Linux.
 
+### Engine page in the integrated browser
+
+The other way to a real-time audio thread, built as stage 1 of 0.8.0 (`strdltn.engine.host` = `browser`, "Engine page"
+in `doc/ARCHITECTURE.md`, where the table is). Same song, 64 bars, measured on 2026-12-04: on 2 E-cores 0 underruns in
+3 runs but 302-355 dropped slots and 219-280 skipped notes, where the webview with the helper had 0 underruns and 3
+dropped slots in the same hour; unpinned 0 of everything. The page's main thread is at Normal and the two cores are full:
+the silent webview still runs its own scheduler and draws, and VS Code's main process took about 40 percent (not
+explained). The page also costs about 400 MB more.
+
 ### The dropped changes measured again with the helper
 
 Asked on 2026-12-03: with the cause found, do the changes dropped in the listening round help after all? Every CPU

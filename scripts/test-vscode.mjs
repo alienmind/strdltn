@@ -331,16 +331,16 @@ const INNER = `(() => { const f = document.querySelector('iframe'); try { return
 
 /**
  * The element `nth` of `selector` in a webview, scrolled into view, and its middle in the window; or undefined. With
- * `wanted` (a target id from an earlier answer) that webview only, and the element need not be there: a read again.
+ * `wanted` (a target id from an earlier answer) that webview only; for a read again (`readOnly`) the element need not be there.
  */
-async function gestureTarget(targets, workbench, selector, nth, wanted) {
-	if (wanted) {
+async function gestureTarget(targets, workbench, selector, nth, wanted, readOnly) {
+	if (wanted && readOnly) {
 		const target = targets.find((t) => t.id === wanted && t.webSocketDebuggerUrl);
 		const session = target && (await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined));
 		return session ? { session, id: target.id, x: 0, y: 0 } : undefined;
 	}
 	for (const target of targets) {
-		if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl) continue;
+		if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl || (wanted && target.id !== wanted)) continue;
 		const session = await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined);
 		if (!session) continue;
 		const facts = await evaluate(session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); const f = document.querySelector('iframe'); const o = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return { x: r.left + r.width / 2 + o.left, y: r.top + r.height / 2 + o.top, width: innerWidth, height: innerHeight, visible: r.width > 0 && r.height > 0 } })()`);
@@ -403,7 +403,7 @@ async function runGestures(targets) {
 		const file = join(shots, request);
 		const { selector, nth = 0, actions = [], read, target } = JSON.parse(readFileSync(file, 'utf8'));
 		rmSync(file, { force: true });
-		const found = await gestureTarget(targets, workbench, selector, nth, actions.length ? undefined : target);
+		const found = await gestureTarget(targets, workbench, selector, nth, target, !actions.length);
 		if (!found) {
 			answer(file.replace(/\.gesture$/, '.gestured'), { error: target ? 'the page is gone' : `no visible ${selector}` });
 			continue;

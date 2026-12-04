@@ -3907,7 +3907,13 @@ step may name a card or chain of that new model), and `steady(read)` waits until
 holds still. A gesture takes an `until` test of what it reads; the runner then reads the
 same webview again (by its DevTools target id, so a menu that closed is still read) until
 the test passes. `settled(...)` is such a test that also wants two reads alike, for a fold
-or a menu that animates. A fixed wait is left only where nothing can be read: a
+or a menu that animates. A gesture given `target` (the page of an earlier answer) acts in that webview only: a click
+on `.menu .menu-item` once went to the Browser, where `batchB` left the Songs menu of its picture open, and that is why
+STEPS3 and then M5-8 failed only in the full run (found on 2026-12-04; `batchB` now closes it with Escape). LAT1 failed
+there because Diagnostics has a section per open song and the test read the first one, the demo's; it reads its own
+song's now. `maximizePanel` (`gesture.ts`) maximizes the panel whatever an earlier step left: VS Code keeps a closed
+panel maximized (`workbench.panel.opensMaximized` preserve), so a plain toggle can restore it instead. The runner's
+debugging port is `STRDLTN_TEST_PORT` (default 9339): two test windows on one machine need two ports. A fixed wait is left only where nothing can be read: a
 measurement over time (the meters over 3 s, every example played 3 s for its errors, the
 tab hidden 6 s), a check that nothing happens (a cancelled drop, a click on a code cell),
 the 500 ms a clean evaluation is given to show an error (`evaluation()`: only an error is

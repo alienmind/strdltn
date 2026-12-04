@@ -58,10 +58,11 @@ export async function gesture(
 	t: Ctx,
 	selector: string,
 	actions: GestureAction[],
-	options: { nth?: number; read?: Read; until?: (read: Gestured) => boolean; ms?: number } = {},
+	options: { nth?: number; read?: Read; until?: (read: Gestured) => boolean; ms?: number; target?: string } = {},
 ): Promise<Gestured> {
 	const nth = options.nth ?? 0;
-	let answer = await ask(t, selector, actions, nth, options.read);
+	// `target`: the page of an earlier answer, when another page may show the same selector (a menu left open there).
+	let answer = await ask(t, selector, actions, nth, options.read, options.target);
 	const test = options.until;
 	if (!test || answer.error || test(answer)) return answer;
 	// The same page again, also when the element clicked is gone (a menu that closed).

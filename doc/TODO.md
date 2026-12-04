@@ -103,10 +103,6 @@ Moved from 0.7.0 by the maintainer on 2026-12-03:
   the search) before it can be split under 600; its functions are under 60 lines now. `src/webview/main.ts`: its size
   and its two long functions (`init` and the one at the top) wait for the branch `feature/engine-page`, which moves its
   engine out. The FM-1 worklet's `process` stays one function, for the render loop.
-- **Integration test, the checks that fail only in the full run** (run of 2026-12-03, 346 of 348): STEPS3 (the
-  ping-pong menu item) fails after the other steps and passes alone. LAT1 failed the same way: fixed by playing
-  notes until Diagnostics counts them, passes alone, still failed in the full run of 2026-12-03 (353 of 356). Find
-  which earlier step leaves state behind.
 - **The corpus run** (`doc/CORPUS.md`, set for 0.7.1 by the maintainer on 2026-12-03): built on the branch
   `exp/corpus-model`, now all on this branch (`pnpm test:corpus`, `scripts/test-corpus.mjs`, step `corpus` of `src/test/m0.ts`), with the
   adapted songs (188) and the technique songs (25) in `src/test/corpus/`, the template as control group, and a

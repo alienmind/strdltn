@@ -279,7 +279,7 @@ Set by the maintainer on 2026-12-03, in this order:
   forced quantum unneeded). A native Linux build of `strdltn-priority-helper` is not needed: `/proc`,
   `os.setPriority` and `chrt` cover it.
 - **The output buffer on Linux and macOS** (`strdltn.engine.latency`, built, measured on Windows only): what each hint
-  gives on the slow Linux PC (LX9) and on a Mac, and whether the default `balanced` should differ per OS.
+  gives on the slow Linux PC (LX9) and on a Mac, and whether the default `interactive` should differ per OS (for example `playback` on Linux).
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
   `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a

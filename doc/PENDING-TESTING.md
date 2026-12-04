@@ -65,7 +65,7 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`.
 
 | # | Do this | Should happen |
 |---|---------|---------|
-| LT1 | Leave `strdltn.engine.latency` at its default, play, run "strdltn: Diagnostics" | The song's line says "latency hint balanced, base latency 10 ms, output latency ..." |
+| LT1 | Leave `strdltn.engine.latency` at its default, play, run "strdltn: Diagnostics" | The song's line says "latency hint interactive, base latency 10 ms, output latency ..." |
 | LT2 | Set it to playback, play the open song again, run Diagnostics | Still the old hint, with "(playback from the next load of this page)"; close and open the tab, play: "latency hint playback" |
 | LT3 | With playback, play a MIDI keyboard into a part (`midikeys`) | The notes come clearly later than with interactive; say if balanced is still fine to play along |
 | LT4 | Set `strdltn.experimental.engineHost` to browser, latency playback, close the engine tab, play | The engine page's measure report ("strdltn: Measure audio") names "latency hint playback" |

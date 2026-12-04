@@ -832,7 +832,7 @@
 							"maximum": 1
 						}
 					],
-					"default": "balanced",
+					"default": "interactive",
 					"markdownDescription": "The output buffer of a song's audio: `interactive`, `balanced`, `playback`, or a number of seconds. A larger buffer lets a busy or slow computer keep the sound from breaking up, and makes every sound later by the extra buffer, which you feel when you play a MIDI keyboard into a part. A change applies to a song tab opened after it (and to the engine page of `#strdltn.experimental.engineHost#` when it opens again); `strdltn: Diagnostics` and `strdltn: Measure audio` show the buffer in use."
 				},
 				"strdltn.experimental.engineHost": {

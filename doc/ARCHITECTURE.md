@@ -73,7 +73,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
 | `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
 | `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js` |
-| `src/engine/`, `src/extension/enginePage.ts`, `engineServer.ts`, `remoteEngine.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.engine.host` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
+| `src/engine/`, `src/extension/enginePage.ts`, `engineServer.ts`, `remoteEngine.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.experimental.engineHost` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
 | `src/shared/devices.ts` | The messages between the engine, the host and the Devices view |
@@ -1339,29 +1339,59 @@ are already here (commit `2e4b289`).
 
 ### Engine page
 
-With `strdltn.engine.host` set to `browser` (default `webview`) a song sounds in one page of VS Code's integrated
+With `strdltn.experimental.engineHost` set to `browser` (default `webview`) a song sounds in one page of VS Code's integrated
 browser, a top-level page whose audio thread Chromium makes real-time by itself (spike E6 below). The song's webview
 stays the editor: it evaluates as before, for the highlight, the widgets, the queries and the clocks of the views, with
-its sound off. Stage 1 of `doc/NEW_FEATURES.md` section 11; the gestures and streams that do not reach the page yet are
-mapped there.
+its sound off and no scheduler ticks of its own: it draws in the page's time. Stages 1 and 2 of `doc/NEW_FEATURES.md`
+section 11; what does not reach the page yet is listed there.
 
 | Part | What |
 |---|---|
-| `src/engine/` | The page: `main.ts` (`EnginePage`: commands, state, a status line), `engine.ts` (upstream's `repl` with superdough), `control.ts` (its end of the channel), `stage.ts` and `stageGovernor.ts` (Hydra and the painters, capped at 30 fps, 15 on underruns), `audioStart.ts` (the click overlay for a browser that wants one), `pageScope.ts` (what the page does not do: MIDI, firmware). Built to `dist/engine.js` and `dist/engine.css` |
+| `src/engine/` | The page: `main.ts` (`EnginePage`: commands, state, a status line), `engine.ts` (upstream's `repl` with superdough), `control.ts` (its end of the channel), `stage.ts` and `stageGovernor.ts` (Hydra and the painters, capped at 30 fps, 15 on underruns), `audioStart.ts` (the click overlay for a browser that wants one), `pageScope.ts` (MIDI from the webview's module; firmware not yet), `clockReport.ts` (the page's clock up to the host), `pageClock.ts` (the scheduler's clock and timers), `songControls.ts` (the moves of a playing song, below). Built to `dist/engine.js` and `dist/engine.css` |
 | `src/extension/engineServer.ts`, `engineChannel.ts`, `engineFiles.ts` | The server: Node `http` on `127.0.0.1`, no dependency and no `vscode` import, so Node runs it as TypeScript for the gauge (`standalone/engine/gauge.mjs`) and its unit test |
 | `src/extension/enginePage.ts` | `EnginePage`, the host class of one window: the server's lifetime, the tab, the song's sounds for the page, the fallback |
-| `src/extension/remoteEngine.ts` | `RemoteEngine`: what the page plays, from the webviews' reports (`remoteStep` in `src/shared/remoteEngine.ts`) |
+| `src/extension/remoteEngine.ts` | `RemoteEngine`: what the page plays, from the webviews' reports (`remoteStep` in `src/shared/remoteEngine.ts`), and the page's clock to the song it plays |
+| `src/extension/pageRelay.ts` | `PageRelay`: the moves of the playing song to the page, the page's reports back as the webview's, the page as a client of the MIDI bridge |
 | `src/extension/engineSetup.ts` | The setting: a change stops every song and tells every webview whether it is silent |
-| `src/shared/engineControl.ts`, `enginePage.ts` | The messages, read from `unknown`; the routing, token and path rules; where the engine runs (`engineHost`). Unit tested |
+| `src/shared/engineControl.ts`, `engineRelay.ts`, `enginePage.ts` | The messages, read from `unknown`; which messages of the webview the page takes (`pageMessageFor`); the routing, token and path rules; where the engine runs (`engineHost`) and the notification when it cannot (`noBrowserNotice`). Unit tested |
 
 What the page and the webview share, the same modules: `src/webview/engineScope.ts` (`prebakeEngine`: the song's
 scope, synths, soundfonts, `github:` packs; `playNote`: a note to superdough with the duck targets), `songSounds.ts`
 (`SongSounds`: the default packs, the samples folder, `samples()` with the host's cache, the packs), `schedulerTick.ts`,
-`audioProbe.ts`, `visuals.ts`, `audioHooks.ts`, `vibe/vp.ts`, and `transpileWithMidiIn` (`src/shared/midiIn.ts`). Still
-double: the page's `Stage` and the webview's StrudelMirror each run a Drawer and Hydra (the webview draws behind the
-code, the page on its own canvas; a hidden page draws nothing), and `Sliders` in the page stands for upstream's
-`sliderWithID` of `@strudel/codemirror`. Not in the page at all: `levelStream.ts`, `chainMeters.ts`, `limiter.ts`,
-`clipLauncher.ts`, `recorder.ts`, the firmwares, `midi.ts`.
+`audioProbe.ts`, `visuals.ts`, `audioHooks.ts`, `vibe/vp.ts`, `partTags.ts` (each part through the clip launcher),
+`clipLauncher.ts`, `sectionLaunch.ts` (scene launch and seek), `songPreview.ts`, `limiter.ts`, `midi.ts` (with `sound.ts`,
+so the page does not load the editor), and `transpileWithMidiIn` (`src/shared/midiIn.ts`). Still double: the page's
+`Stage` and the webview's StrudelMirror each have a Drawer and Hydra (the webview draws behind the code unless
+"Visuals in editor" is off, the page on its own canvas only while its tab is in sight), both evaluate the song, and
+`Sliders` in the page stands for upstream's `sliderWithID` of `@strudel/codemirror`. Not in the page at all:
+`levelStream.ts`, `chainMeters.ts`, `recorder.ts`, the firmwares.
+
+Moves of a playing song (stage 2). `Session.post` tells `SessionHost.onPost` every message it sends a song's webview;
+for the song the page plays, `pageMessageFor` picks those that change the song without an evaluation (`seek`,
+`launch`, `launchClip`, `limiter`, `preview`, `midiMonitor`) and they go down as a `relay` command. The page runs them
+with the webview's modules on its own scheduler (`SongControls`) and posts back what the webview would (`jump`,
+`clipLaunches`), which `PageRelay` hands to the owner session's `receive` as if its webview had sent it. A clip launch
+lands on the bar the page chose: its answer is that bar, and the webview gets the launch again with `at`, so the
+highlight follows the same bar; a scene launch and a seek move the page's timeline, which the webview follows by the
+clock. A slider moved live (a widget, a fader, a Rack knob, a macro, a MIDI knob through its pickup) is a `sliderLive`
+of the webview with the slider's id (`slider_<offset>` of the evaluated code), passed to the page's `Sliders`. MIDI: the
+page runs `src/webview/midi.ts` as one more client of the MIDI bridge (`strdltn-engine-page`), so `.midi()` notes leave on
+the page's clock and `midin()`, `midikeys()` and `.midiin()` reach the page; the silent webview sends no notes. The
+limiter's state goes with every play. Checked by `src/test/m0/enginePageMoves.ts` inside the `enginePage` step, from
+what the page reports (`moves` of its state).
+
+The clock. The page posts `{ cycle, cps, at }` (`clock` report, `src/engine/clockReport.ts`) on start, after each
+evaluation or move, and every 400 ms while it plays. The host gives it to the views (`onClock`, as the webview's was) and
+to the song's webview as `engineClock`. The silent webview's Cyclist runs no ticks (`SongClock` in
+`src/webview/songClock.ts`: its timers do nothing while silent) and its `now()` is `cycleAt` of the page's clock: the
+highlight, the painters, the inline widgets and the bar counter are in the time that is heard. Before the first clock
+of a play its own clock stands in (a few tens of ms on a warm page, about 1.5 s on the first play).
+
+Visuals in editor (`strdltn.visuals.inEditor`, default on): the chip "Visuals in editor" under the search of the library
+view (`src/browser/viewToggles.ts`, the setting's host side `src/extension/viewToggles.ts`, the list in
+`src/shared/viewToggles.ts`) writes the user setting, and every song webview takes it with its other settings at once
+(`visualsGate`: off, the frame loop of the painters, the highlight and the Drawer is paused and Hydra's loop is closed).
+The same in both engine hosts. The engine page's stage does not read it: its tab draws only while it is in sight.
 
 Transport: Server-Sent Events from the host to the page (`/<token>/events`, one command per event, each with an id),
 `POST /<token>/report` back with the answer to an id or the page's state, and `POST /<token>/ask` for a question of the
@@ -1395,12 +1425,14 @@ Lifecycle:
   (`Session.stop`) and the next Play opens a page again. The page stops its own song when its stream breaks (a reload,
   VS Code closed, the extension deactivated), so nothing plays on without a way to stop it.
 - Fallback: without the command (VS Code for the Web, a version before 1.109), or in a remote window (the extension
-  host's 127.0.0.1 is not the desktop's; port forwarding not built), the songs play in their webviews, said once in
-  Output > strdltn.
-- A silent webview needs no AudioContext: its scheduler runs on `performance.now()` (`getTime` in `src/webview/main.ts`),
-  so Play asks for no click, and its MIDI host time is that clock (`hostTime` in `src/webview/midi.ts`).
+  host's 127.0.0.1 is not the desktop's; port forwarding not built), the songs play in their webviews. A notification
+  says so once per window, with the case and an "Open Settings" button (`noBrowserNotice`); Output > strdltn has the
+  line too. 1.109 is the release that brought the integrated browser by its release notes, read and not tried on a
+  build (the oldest build tried is 1.149).
+- A silent webview needs no AudioContext: its Cyclist's clock is `performance.now()` (`getTime` in
+  `src/webview/main.ts`) and it follows the page's clock (above), so Play asks for no click.
 - `strdltn.engine.highPriority` does nothing in browser mode (`AudioThread`'s `elsewhere`).
-- `strdltn: Measure audio` measures in the page when the page plays the song; the report names `strdltn.engine.host`.
+- `strdltn: Measure audio` measures in the page when the page plays the song; the report names `strdltn.experimental.engineHost`.
 - The standalone app (`standalone/app/`) gives the port and token in `STRDLTN_ENGINE_URL`; the extension then serves
   the page there and opens no tab.
 
@@ -1430,9 +1462,16 @@ the two cores are full (193 of 200), and the page's main thread, where the sched
 renderer, while the helper of the reference raises the webview's main thread to Highest. On `C0` with `browser` the
 other renderers (the silent song webview with its own scheduler and visuals, the workbench, the Faders) took 80-86, the
 engine page renderer 39-51 (its `Realtime AudioWorklet thread` 22-31, its main thread about 10), and VS Code's main
-process 39-45: the main process took 1.4 unpinned and 2.9 in the `webview` run, and why it takes 40 when pinned with
-the page was not found. The frame rate of the webview's visuals does not change it. Unpinned, 0 of everything. Memory:
-the page adds about 400 MB, so `browser` used 2.8-2.9 GB on `C0` against 2.1 GB for `webview`.
+process 39-45. The frame rate of the webview's visuals does not change it. Unpinned, 0 of everything. Memory: the page
+adds about 400 MB, so `browser` used 2.8-2.9 GB on `C0` against 2.1 GB for `webview`.
+
+Found in stage 2 (`doc/PERFORMANCE.md` "Engine page in the integrated browser"): the main process's 40 percent came
+from the test window's fresh profile, whose first minutes download the firmware hub's pictures, each of which made the
+Browser post its whole list; after a 90 s settle stage 1 dropped 22 and 42 slots. The page's scheduler now runs 0.1 s
+ahead of its audio clock (`src/engine/pageClock.ts`, `DEFAULT_TIMING` in `src/shared/pageTiming.ts`; `?lead=` in the
+page's address, `STRDLTN_ENGINE_QUERY` for the test window, changes it), which took it to 0-16 dropped slots on `C0` (the webview with the helper: 18):
+each note is queued 0.1 s earlier and an edit is heard 0.1 s later. The gauge's `STRDLTN_AUDIO_WAIT` waits before
+Play, and the audio step records the page's state (`enginePageState`).
 
 ## The stage
 
@@ -3711,7 +3750,8 @@ of 200 ms in 50 ms slots; a wake-up more than about 100 ms late drops a slot. `s
 StrudelMirror timers that wake it every 25 ms instead, so a stall of about 175 ms passes before a slot is lost. Nothing
 is heard earlier or later: the latency of 0.1 s is unchanged. Measured with the audio helper on 2 cores, 4 runs each of
 `demo-vanilla.strudel`: underruns 0 in every run against 0-10, dropped slots 3-12 against 5-20, no CPU difference
-seen. Small, inside the spread of a single run; kept because it costs nothing measured.
+seen. Small, inside the spread of a single run; kept because it costs nothing measured. The engine page uses the same
+ticks with its clock 0.1 s ahead ("Engine page" above).
 
 ### Audio at rest
 

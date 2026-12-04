@@ -33,7 +33,7 @@ own (`src/engine/`, `src/extension/engineServer.ts`, `src/extension/enginePage.t
   addresses. Under `start /affinity <mask>` everything inherits the affinity. `app/measure.mjs` gives its own address
   in the same variable, to drive the page too.
 - The extension takes the port and the token from that variable (`externalEngine` in `src/shared/remoteEngine.ts`),
-  serves the engine page there and plays the songs in it, as with `strdltn.engine.host` set to `browser`, but opens no
+  serves the engine page there and plays the songs in it, as with `strdltn.experimental.engineHost` set to `browser`, but opens no
   tab: the app's stage window is the page.
 - `app/main.mjs` opens the engine page and the workbench as two top-level `BrowserWindow`s, both with
   `backgroundThrottling: false`, sets `autoplay-policy=no-user-gesture-required` (no click anywhere, also for the
@@ -77,11 +77,9 @@ Does not work in standalone mode, or not checked:
 - Record, Render and Render to `.mid` capture the webview: Record and Render give silent files (expected from the code,
   not tested); Render to `.mid` reads patterns and should still work (not tested). `strdltn: Measure audio` measures
   the silent webview; use `POST /measure` on the engine server.
-- Anything that moves the webview's scheduler without an evaluation does not reach the engine page: Session clip
-  launches, Arrangement seek and jump, slider drags and MIDI-mapped knobs (they change the webview's value live; the
-  engine page reads the code at the next evaluation), the master limiter.
-- MIDI out from a song: the webview still sends `.midi()` notes through the extension host and the engine page sends
-  them again through WebMIDI, so they would play twice (expected from the code, not tested).
+- Since stage 2 a seek, scene and clip launches, live slider moves, the limiter, previews and MIDI reach the engine
+  page through the extension ("Engine page" in `doc/ARCHITECTURE.md`); MIDI goes through the extension host's bridge,
+  not the page's WebMIDI. Not checked in the standalone app.
 - Firmware devices (VIBE FM, OBERVAVE, FM-1) are not in the engine page: `demo.strudel` does not play as written; the
   measurements use `.strdltn/demo-vanilla.strudel`, a copy without the OBERVAVE line.
 - Hydra and the painters draw twice: in the song webview (behind the code) and on the stage. The webview's renderer

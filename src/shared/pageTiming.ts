@@ -7,8 +7,9 @@ export interface PageClockOptions {
 }
 
 /**
- * Measured on 2 E-cores, 64 bars of demo-vanilla (doc/PERFORMANCE.md): a lead of 0.1 s took the page from 22-74 dropped
- * slots to 0-1. It is also how much later an edit is heard.
+ * Measured on 2 E-cores, 64 bars of demo-vanilla (doc/PERFORMANCE.md): with a lead of 0.1 s the page dropped 0-16 slots
+ * and skipped 0-4 notes, where it dropped 22-74 and skipped 2-27 without; the webview with the audio helper dropped 18.
+ * It is also how much later an edit is heard.
  */
 export const DEFAULT_TIMING: PageClockOptions = { lead: 0.1 };
 

@@ -208,11 +208,11 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 
 ## Engine page in the integrated browser
 
-Target: **desktop VS Code 1.149 or later, F5**, setting `strdltn.engine.host` set to `browser` (user settings). The
+Target: **desktop VS Code 1.149 or later, F5**, setting `strdltn.experimental.engineHost` set to `browser` (user settings). The
 integration step `enginePage` covers opening, playing, Stop, a song switch, a live edit, an error and closing the tab,
-muted; these are by ear and by eye. Expected not to work yet: the Faders and Rack meters (they stay at -Inf), Session
-clip launches, Arrangement jumps, slider and knob moves between evaluations, firmware parts, Record, Render, previews
-(they still need a click in the song), MIDI keyboards played into a part.
+muted, and a seek, a clip launch, a slider's live value, the limiter, a preview and a scene launch reaching the page;
+these are by ear and by eye. Expected not to work yet: the Faders and Rack meters (they stay at -Inf), firmware parts
+(`vibefm1`, `fm1`: silent in the page, the Devices view shows nothing for them), Record, Render.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
@@ -226,6 +226,12 @@ clip launches, Arrangement jumps, slider and knob moves between evaluations, fir
 | EP8 | Play `examples/09-midi-out.strudel` with a MIDI synth on its port | Each note sounds once, in time with the drums of the page (say how far off, if it is) |
 | EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used) |
 | EP10 | Set the setting back to `webview` while a song plays | The song stops; Play plays in the song tab as before |
+| EP11 | Play `demo-vanilla.strudel`; in the Session view launch a clip of one part, then a scene; in the Arrangement click a bar of the ruler | The clip starts on the next bar line, in the sound and in the editor's highlight at once; the scene jumps on the next bar; the click moves the music and the bar counter there |
+| EP12 | While it plays, drag a fader of the Faders view, turn a Rack knob, and turn a MIDI knob mapped to a slider | The sound follows the hand at once; the number in the code follows after the hand stops |
+| EP13 | Play a song with `midin` or `.midiin('...')` and a MIDI keyboard, and one with `.midi()` to a synth | The keys sound once, from the page, with no click; the MIDI notes leave once, in time with the page's drums |
+| EP14 | While a song plays, click a sound in the library (preview on), then turn the master limiter on and off (LIM in the Faders) | The preview sounds on the next beat without a click; the limiter is heard on loud songs |
+| EP15 | Untick "Visuals in editor" under the search of the library view, then tick it again, with a song with Hydra playing (`examples/12-video.strudel`) | Off: the editor shows the code with no Hydra, no scopes and no highlight, at once, also in `webview` mode; the stage in the `strdltn engine` tab still draws. On again: everything is back. Settings shows `strdltn.visuals.inEditor` change with it |
+| EP16 | In a VS Code older than 1.109, or a remote window (SSH, a container), set `strdltn.experimental.engineHost` to `browser` | One notification per window says which case it is and that songs play in their editors; "Open Settings" opens the setting. Songs play as before |
 
 ## Standalone app
 

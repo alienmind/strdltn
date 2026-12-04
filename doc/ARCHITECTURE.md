@@ -3849,13 +3849,26 @@ the slow Linux PC). The cost is the extra buffer on every sound, felt by a MIDI 
 Built from Chromium's and the kernel's source and docs (the research report
 `C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`, outside the repo) and from the maintainer's tests on a
 slow Linux PC, below. Every decision is a pure function with unit tests over sample files and tool outputs; the thin
-host classes (`src/extension/linuxThreads.ts`, `linuxGather.ts`, `linuxSystem.ts`, `linuxPerformance.ts`) have
-not run on Linux yet (expected to work, not tested: `doc/PENDING-TESTING.md` LX1-LX8).
+host classes (`src/extension/linuxThreads.ts`, `linuxGather.ts`, `linuxSystem.ts`, `linuxPerformance.ts`) ran
+on Linux once, in beta6, and found no renderer (below); the fix is expected to work, not tested
+(`doc/PENDING-TESTING.md` LX1-LX10).
 
-- Threads: `LinuxThreads` walks `/proc`: every process of this user (`Uid` of `/proc/<pid>/status`) whose
-  `cmdline` runs VS Code's executable (`process.execPath`, resolved) with `--type=renderer`. Renderers are children of
-  Chromium's zygote, not of VS Code's main process, so the Windows rule "children of the extension host's parent" does
-  not carry over. Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
+- Threads: `LinuxThreads` walks `/proc` and `src/shared/linuxProcesses.ts` decides. A renderer of this VS Code is a
+  process of this user (`Uid` of `/proc/<pid>/status`) with `--type=renderer` whose parents (`PPid` of `status`)
+  lead to the same main process as the extension host's: the first process up the chain without a `--type=` argument.
+  On the maintainer's PC (Code OSS 1.138 on `/usr/lib/electron42/electron`, read with `ps` while a song played) the
+  chain is renderer -> zygote 1997 -> zygote 1995 -> main 1991, and the extension host is a `--type=utility
+  --utility-sub-type=node.mojom.NodeService` child of 1991, so the Windows rule "children of the extension host's
+  parent" does not carry over. The ancestry keeps out Chrome, a second VS Code instance and other Electron apps on the
+  same system Electron. Only when a chain cannot be read does the executable decide: `/proc/<pid>/exe` (readable for
+  Code OSS's renderers there; not readable for an undumpable process), else the start of the command line.
+- A renderer's `/proc/<pid>/cmdline` is one string: Chromium's zygote rewrites a forked child's argv area with a
+  title (`SetProcessTitleFromCommandLine`, `setproctitle("-%s")`), the executable and the arguments joined by spaces,
+  without NUL between them. `ps` prints it like any other command line. The first version split the cmdline at NUL
+  only, so argv[0] of every renderer was the whole title and `--type=renderer` was never an argument: beta6 found no
+  renderer on that PC ("0 of 1 playing songs have a raised audio thread after 6 looks"). This is the cause as far as it
+  can be told without the machine (from Chromium's source and the fact that the exe link and uid matched); the scan
+  line below shows it on the next run. Names come from `/proc/<pid>/task/<tid>/comm`, cut to 15 characters: `Semi-Realtime A` (webview)
   and `Realtime AudioW` (top-level page); the main thread keeps the process's name.
 - Raise (`linuxRaise`, `src/shared/linuxRaise.ts`): the kernel checks the target thread's own `RLIMIT_RTPRIO` and
   `RLIMIT_NICE`, read from `/proc/<pid>/limits` of the renderer. `SCHED_RR` through `chrt -r -p <prio> <tid>` when
@@ -3878,8 +3891,13 @@ not run on Linux yet (expected to work, not tested: `doc/PENDING-TESTING.md` LX1
   `pactl info`), PipeWire's `settings` metadata and VS Code's stream from `pw-dump` (`node.latency` of a node of a VS
   Code process; Chromium opens the output in its audio service process), the power profile (`powerprofilesctl get`,
   else `/sys/firmware/acpi/platform_profile`, else the cpufreq governor), and Flatpak (`/.flatpak-info`) or Snap
-  (`SNAP`), where the raise is reported as not possible. State: raised (real-time allowed), limited (nice or rtkit only),
-  needs setup (nothing allowed), not possible, off.
+  (`SNAP`), where the raise is reported as not possible. State: raised (a song's audio thread was raised to
+  real-time), ready (real-time allowed, no song raised yet), not found (a song played and its looks ended without its
+  audio thread: the block then gives the scan, as does the Output line after the 6 looks and the "engine threads" block
+  of Diagnostics when no renderer has an audio thread: processes of this user, how many have `--type=renderer`, how
+  many of them are this VS Code's and with which main process, how many have an audio thread, and the extension host's
+  executable), limited (nice or rtkit only), needs setup (nothing allowed), not possible, off. The limits shown are the
+  renderer's once one is found, else the extension host's, and the line says which.
 - What needs root is only shown, never run: per family the commands that give the account real-time (Arch: the
   `realtime-privileges` package and `gpasswd -a "$USER" realtime`; Debian/Ubuntu: a limits file
   `/etc/security/limits.d/95-strdltn-audio.conf` for `@audio` and `gpasswd -a`; a group that a limits file already

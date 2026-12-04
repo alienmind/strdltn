@@ -2,27 +2,21 @@
 // by `/proc/<pid>/task/<tid>/comm`, and a raise by the route src/shared/linuxRaise.ts picks from the renderer's own
 // limits: `chrt` (util-linux) for real-time, `os.setPriority` on the thread id for nice, rtkit through `busctl`.
 //
-// Renderers are children of Chromium's zygote, not of VS Code's main process, so the walk takes every process of this
-// user that runs this executable with `--type=renderer`. Only unit-tested parts decide; this file was not run on Linux
-// by its authors (doc/ARCHITECTURE.md "Audio thread of the engine").
+// Which processes are this VS Code's renderers is decided by src/shared/linuxProcesses.ts from what this file reads in
+// `/proc`: the raw cmdline, the PPid and uid of `status`, and the `exe` link of a renderer. Only unit-tested parts
+// decide (doc/ARCHITECTURE.md "Audio thread of the engine").
 import * as os from 'node:os';
 import { realpath } from 'node:fs/promises';
-import { basename } from 'node:path';
-import type { NamedThread, ThreadLift } from '../shared/audioThread';
+import { isAudioThread, type NamedThread, type ThreadLift } from '../shared/audioThread';
 import type { EngineThread } from '../shared/engineThreads';
 import { parseLimits, parseStat, parseStatus, schedLabel, type ThreadLimits, type ThreadSched } from '../shared/linuxFacts';
+import { findVsCode, type HostIdentity, isRendererCmdline, type ProcEntry, type ProcessScan, scanLine, type VsCodeProcess } from '../shared/linuxProcesses';
 import { linuxRaise, raiseCommand, type RaiseTools, reached } from '../shared/linuxRaise';
 import type { RaiseResult, ThreadHost } from './audioThread';
-import { exists, list, readText, run, which } from './linuxSystem';
+import { exists, list, readLink, readText, run, which } from './linuxSystem';
 
 /** rtkit's D-Bus service file: rtkit is started on the first call when it is installed. */
 export const RTKIT_SERVICE = '/usr/share/dbus-1/system-services/org.freedesktop.RealtimeKit1.service';
-
-/** A process of this VS Code, from `/proc`. */
-export interface VsCodeProcess {
-	pid: number;
-	renderer: boolean;
-}
 
 export class LinuxThreads implements ThreadHost {
 	private tools: Promise<RaiseTools> | undefined;
@@ -34,34 +28,19 @@ export class LinuxThreads implements ThreadHost {
 		return this.tools;
 	}
 
-	/** Every process of this user that runs VS Code's executable, and whether it is a renderer. */
+	/** Every process of this VS Code, and whether it is a renderer. */
 	async processes(): Promise<VsCodeProcess[]> {
-		// An execPath that does not resolve is compared as it is.
-		this.exe ??= realpath(process.execPath).catch(() => process.execPath);
-		const exe = await this.exe;
-		const uid = process.getuid?.();
-		const found: VsCodeProcess[] = [];
-		for (const name of await list('/proc')) {
-			if (!/^\d+$/.test(name)) continue;
-			const args = (await readText(`/proc/${name}/cmdline`))?.split('\0');
-			const program = args?.[0];
-			if (!program || !(await this.sameProgram(program, exe))) continue;
-			const status = await readText(`/proc/${name}/status`);
-			if (uid !== undefined && status && parseStatus(status).uid !== uid) continue;
-			found.push({ pid: Number(name), renderer: args.includes('--type=renderer') });
-		}
-		return found;
+		return (await this.walk()).found;
 	}
 
 	async threads(): Promise<NamedThread[]> {
-		const threads: NamedThread[] = [];
-		for (const { pid } of (await this.processes()).filter((p) => p.renderer)) {
-			for (const task of await list(`/proc/${pid}/task`)) {
-				const name = await readText(`/proc/${pid}/task/${task}/comm`);
-				if (name !== undefined) threads.push({ pid, tid: Number(task), name: name.trim() });
-			}
-		}
-		return threads;
+		return (await this.renderers()).threads;
+	}
+
+	/** A fresh walk for a person: what was scanned and how many of this VS Code's renderers have an audio thread. */
+	async scan(): Promise<string> {
+		const { scan, threads } = await this.renderers();
+		return scanLine(scan, new Set(threads.filter((t) => isAudioThread(t.name)).map((t) => t.pid)).size);
 	}
 
 	async raise(lift: ThreadLift): Promise<RaiseResult | undefined> {
@@ -97,19 +76,39 @@ export class LinuxThreads implements ThreadHost {
 		return text === undefined ? undefined : parseStat(text);
 	}
 
-	/**
-	 * Whether `program` (a process's argv[0]) is VS Code's executable: the same file, or the same name when one of the
-	 * two cannot be resolved (a renderer's /proc entries may belong to root when Chromium makes it undumpable).
-	 */
-	private async sameProgram(program: string, exe: string): Promise<boolean> {
-		if (program === exe || program === process.execPath) return true;
-		if (basename(program) !== basename(exe) && basename(program) !== basename(process.execPath)) return false;
-		let resolved = program;
-		try {
-			resolved = await realpath(program);
-		} catch {
-			// A relative or vanished argv[0]: its name, which matched, decides.
+	/** The named threads of this VS Code's renderers, with the walk that found them. */
+	private async renderers(): Promise<{ threads: NamedThread[]; scan: ProcessScan }> {
+		const { found, scan } = await this.walk();
+		const threads: NamedThread[] = [];
+		for (const { pid } of found.filter((p) => p.renderer)) {
+			for (const task of await list(`/proc/${pid}/task`)) {
+				const name = await readText(`/proc/${pid}/task/${task}/comm`);
+				if (name !== undefined) threads.push({ pid, tid: Number(task), name: name.trim() });
+			}
 		}
-		return resolved === exe || basename(resolved) === basename(exe);
+		return { threads, scan };
+	}
+
+	/** One walk through `/proc`: every process that can be read, then the pure choice of this VS Code's. */
+	private async walk(): Promise<{ found: VsCodeProcess[]; scan: ProcessScan }> {
+		const entries: ProcEntry[] = [];
+		for (const name of await list('/proc')) {
+			if (!/^d+$/.test(name)) continue;
+			const cmdline = await readText(`/proc/${name}/cmdline`);
+			// A process that ended during the walk, or a kernel thread (empty cmdline): nothing to match.
+			if (!cmdline) continue;
+			const { uid, ppid } = parseStatus((await readText(`/proc/${name}/status`)) ?? '');
+			const exe = isRendererCmdline(cmdline) ? await readLink(`/proc/${name}/exe`) : undefined;
+			entries.push({ pid: Number(name), cmdline, ...(uid === undefined ? {} : { uid }), ...(ppid === undefined ? {} : { ppid }), ...(exe === undefined ? {} : { exe }) });
+		}
+		return findVsCode(entries, await this.identity());
+	}
+
+	private async identity(): Promise<HostIdentity> {
+		// An execPath that does not resolve is compared as it is.
+		this.exe ??= realpath(process.execPath).catch(() => process.execPath);
+		const exe = await this.exe;
+		const uid = process.getuid?.();
+		return { pid: process.pid, ppid: process.ppid, ...(uid === undefined ? {} : { uid }), exes: exe === process.execPath ? [exe] : [exe, process.execPath] };
 	}
 }

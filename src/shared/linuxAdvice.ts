@@ -35,6 +35,8 @@ export interface LinuxFacts {
 	latency: string;
 	/** The threads raised so far, by kind; undefined before a song played. */
 	raised?: { audio: number; main: number };
+	/** A song played and its audio thread was not found: what the walk through `/proc` saw (src/shared/linuxProcesses.ts). */
+	notFound?: string;
 }
 
 /** A button: a tool run with execFile on a click, with the command that undoes it, or a setting of ours. */
@@ -43,7 +45,8 @@ export type LinuxAction =
 	| { id: 'quantum'; label: string; what: string; run: [string, string[]]; undo: [string, string[]] }
 	| { id: 'latency'; label: string; what: string; value: 'playback' };
 
-export type LinuxState = 'raised' | 'limited' | 'needs setup' | 'not possible' | 'off';
+/** `raised` only once a thread was raised; `ready` while the route is real-time and no song has been raised yet. */
+export type LinuxState = 'raised' | 'ready' | 'not found' | 'limited' | 'needs setup' | 'not possible' | 'off';
 
 export interface LinuxAdvice {
 	state: LinuxState;
@@ -73,8 +76,10 @@ const ms = (frames: number, rate: number) => `${Math.round((frames / rate) * 100
 function stateOf(facts: LinuxFacts, audio: LinuxRaise): LinuxState {
 	if (facts.sandbox) return 'not possible';
 	if (!facts.enabled) return 'off';
-	if (audio.how === 'rr') return 'raised';
-	return audio.how === 'none' ? 'needs setup' : 'limited';
+	if (audio.how === 'none') return 'needs setup';
+	if (facts.notFound !== undefined) return 'not found';
+	if (audio.how === 'rr') return facts.raised?.audio ? 'raised' : 'ready';
+	return 'limited';
 }
 
 function machineLines(facts: LinuxFacts): string[] {
@@ -93,8 +98,9 @@ function threadLines(facts: LinuxFacts, audio: LinuxRaise, main: LinuxRaise): st
 	if (facts.sandbox) return [`threads: not raised, VS Code runs in a ${facts.sandbox === 'flatpak' ? 'Flatpak' : 'Snap'}, whose renderers strdltn cannot raise`];
 	if (!facts.enabled) return ['threads: not raised, strdltn.engine.highPriority is off'];
 	const plan = `audio thread ${raiseLabel(audio)}, main thread ${raiseLabel(main)}`;
-	const done = facts.raised ? `; raised so far: ${facts.raised.audio} audio and ${facts.raised.main} main threads` : '; no song has played yet';
-	return [`threads: ${plan}${done}`];
+	const raised = facts.raised ? `; raised so far: ${facts.raised.audio} audio and ${facts.raised.main} main threads` : '';
+	if (facts.notFound !== undefined) return [`threads: ${plan}${raised}; a song played and no renderer with an audio thread was found`, facts.notFound];
+	return [`threads: ${plan}${raised || '; no song has played yet'}`];
 }
 
 /** The proposals for the power profile and PipeWire's buffer. */
@@ -130,6 +136,7 @@ function helpLines(facts: LinuxFacts, state: LinuxState, actions: readonly Linux
 	const helps: string[] = [];
 	if (state === 'not possible') helps.push('Install VS Code from your distribution\'s package or the .deb/.rpm/.tar.gz of code.visualstudio.com to let strdltn raise the song\'s threads.');
 	if (state === 'needs setup') helps.push('Your account may not raise the song\'s threads.');
+	if (state === 'not found') helps.push('strdltn looked for the playing song\'s audio thread in VS Code\'s renderers and did not find it, so nothing was raised. Keep the song playing and run "strdltn: Diagnostics": the "engine threads" block lists the threads strdltn sees.');
 	if (state === 'limited') helps.push('Your account may lower the nice value of the song\'s threads but not give them real-time priority.');
 	if (state === 'needs setup' || state === 'limited') helps.push(...groupLines(facts));
 	if (root.length) helps.push('The commands below need root: run them yourself in a terminal (Copy commands).');
@@ -156,20 +163,22 @@ export function linuxAdvice(facts: LinuxFacts): LinuxAdvice {
 		helps: helpLines(facts, state, actions, root),
 		actions,
 		root,
-		notify: state === 'needs setup' || saver || !!quantum,
+		notify: state === 'needs setup' || state === 'not found' || saver || !!quantum,
 	};
 }
 
 function summaryOf(state: LinuxState, saver: boolean, quantum: { frames: number; rate: number } | undefined): string {
 	const first = {
 		raised: 'strdltn gives a playing song\'s audio thread real-time priority.',
+		ready: 'strdltn can give a playing song\'s audio thread real-time priority.',
+		'not found': 'strdltn found no audio thread of the playing song to raise.',
 		limited: 'strdltn can raise a playing song\'s threads a little, not to real-time priority.',
 		'needs setup': 'strdltn cannot raise a playing song\'s threads: your account is not allowed to.',
 		'not possible': 'strdltn cannot raise a playing song\'s threads in a Flatpak or Snap VS Code.',
 		off: 'strdltn does not raise a playing song\'s threads (strdltn.engine.highPriority is off).',
 	}[state];
 	const more = [saver ? 'the power profile is power-saver' : '', quantum ? `PipeWire plays with a ${quantum.frames}-frame buffer (${ms(quantum.frames, quantum.rate)})` : ''].filter(Boolean);
-	const lead = state === 'raised' || state === 'limited' ? 'It may still break up' : 'Also';
+	const lead = state === 'raised' || state === 'ready' || state === 'limited' ? 'It may still break up' : 'Also';
 	return more.length ? `${first} ${lead}: ${more.join(' and ')}. The details say what helps.` : first;
 }
 

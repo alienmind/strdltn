@@ -13,6 +13,8 @@ export interface GatherInput {
 	enabled: boolean;
 	latency: string;
 	raised?: { audio: number; main: number };
+	/** A song played and its audio thread was not raised: the report then says what the walk through `/proc` saw. */
+	missed: boolean;
 }
 
 async function machine(): Promise<Pick<LinuxFacts, 'distro' | 'kernel' | 'cpu' | 'sandbox'>> {
@@ -70,7 +72,7 @@ async function power(): Promise<LinuxFacts['power']> {
 	return governor ? { profile: governor, source: 'governor' } : undefined;
 }
 
-export async function gatherLinuxFacts(threads: LinuxThreads, input: GatherInput): Promise<LinuxFacts> {
+export async function gatherLinuxFacts(threads: LinuxThreads, { missed, ...input }: GatherInput): Promise<LinuxFacts> {
 	const processes = await threads.processes();
 	const renderer = processes.find((p) => p.renderer)?.pid;
 	const rendererLimits = renderer === undefined ? undefined : await threads.limits(renderer);
@@ -84,6 +86,7 @@ export async function gatherLinuxFacts(threads: LinuxThreads, input: GatherInput
 		rtkit: (await exists(RTKIT_SERVICE)) || (await exists('/usr/lib/rtkit-daemon')) || (await exists('/usr/libexec/rtkit-daemon')),
 		...(await sound(new Set(processes.map((p) => p.pid)))),
 		power: await power(),
+		...(missed ? { notFound: await threads.scan() } : {}),
 		...input,
 	};
 }

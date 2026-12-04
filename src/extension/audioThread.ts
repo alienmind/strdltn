@@ -30,6 +30,8 @@ export interface ThreadHost {
 	raise(lift: ThreadLift): Promise<RaiseResult | undefined>;
 	/** The threads with their level now, for Diagnostics. */
 	levels(threads: readonly NamedThread[]): Promise<EngineThread[]>;
+	/** What a fresh look at the processes saw, for a person, where the host can say: when no audio thread is found. */
+	scan?(): Promise<string>;
 }
 
 /** Where the ThreadHost of this machine comes from, and why there is none. */
@@ -56,6 +58,8 @@ export class AudioThread implements vscode.Disposable {
 	private host: ThreadHost | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private tries = 0;
+	/** A look for a playing song ended with fewer audio threads raised than songs play. Cleared by the next raise. */
+	private missed = false;
 	private failed = false;
 	private disposed = false;
 	private readonly looked = new vscode.EventEmitter<void>();
@@ -93,6 +97,11 @@ export class AudioThread implements vscode.Disposable {
 		return [...this.raised].map(([tid, thread]) => ({ tid, ...thread }));
 	}
 
+	/** Whether a song played and its looks ended without its audio thread raised. */
+	notFound(): boolean {
+		return this.missed;
+	}
+
 	/** For the integration test: every thread of VS Code's renderers named for an audio worklet, only read. Undefined without a host. */
 	async workletThreads(): Promise<NamedThread[] | undefined> {
 		const host = this.source.available ? this.load() : undefined;
@@ -105,7 +114,10 @@ export class AudioThread implements vscode.Disposable {
 		const host = this.source.available ? this.load() : undefined;
 		if (!host) return [this.failed ? 'engine threads: not listed, the thread helper did not load (see the lines "audio thread:" above)' : this.source.missing()];
 		try {
-			return engineThreadLines(await host.levels(await host.threads()), new Set(this.raised.keys()));
+			const threads = await host.threads();
+			const lines = engineThreadLines(await host.levels(threads), new Set(this.raised.keys()));
+			if (!threads.some((t) => isAudioThread(t.name)) && host.scan) lines.push(`  ${await host.scan()}`);
+			return lines;
 		} catch (error) {
 			return [`engine threads: not listed, ${String(error)}`];
 		}
@@ -150,10 +162,20 @@ export class AudioThread implements vscode.Disposable {
 		const playing = [...this.sessions()].filter((s) => s.started && s.ready).length;
 		if (lifted >= playing || this.tries >= TRIES) {
 			for (const session of waiting) this.done.add(session);
-			if (lifted < playing) this.output.appendLine(`audio thread: ${lifted} of ${playing} playing songs have a raised audio thread after ${TRIES} looks`);
+			this.missed = lifted < playing;
+			if (this.missed) this.output.appendLine(`audio thread: ${lifted} of ${playing} playing songs have a raised audio thread after ${TRIES} looks${await this.scanOf(host)}`);
 			this.looked.fire();
 			this.follow();
 		} else if (!this.disposed) this.schedule(RETRY_MS);
+	}
+
+	/** The host's scan after "; ", or nothing where the host has none or it fails. */
+	private async scanOf(host: ThreadHost): Promise<string> {
+		try {
+			return host.scan ? `; ${await host.scan()}` : '';
+		} catch (error) {
+			return `; the scan failed (${String(error)})`;
+		}
 	}
 
 	/** Raises the threads of every page that plays; returns how many audio threads are raised now. */

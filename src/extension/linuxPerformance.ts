@@ -65,6 +65,7 @@ export class LinuxPerformance implements vscode.Disposable {
 		const facts = await gatherLinuxFacts(this.threads, {
 			enabled: config.get<boolean>(HIGH_PRIORITY_SETTING, true),
 			latency: latencyLabel(latencyOf(config.get(LATENCY_SETTING))),
+			missed: this.audioThread.notFound(),
 			...(raised.length ? { raised: { audio: raised.filter((t) => t.kind === 'audio').length, main: raised.filter((t) => t.kind === 'main').length } } : {}),
 		});
 		this.last = linuxAdvice(facts);

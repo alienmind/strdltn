@@ -287,7 +287,7 @@ Set by the maintainer on 2026-12-03, in this order:
   smaller than on Windows (expected). The engine page in the integrated browser stays the answer on macOS. Next: the
   macOS part of the test plan in section 6 of the report, on a Mac.
 - **Linux performance helper, after its first test** (the first version is built, `doc/ARCHITECTURE.md` "Audio thread
-  of the engine", "Linux"; it has not run on Linux yet). Left: the maintainer's run of LX1-LX9 in
+  of the engine", "Linux"; beta6 found no renderer on Linux, fixed and not yet run there). Left: the maintainer's run of LX1-LX9 in
   `doc/PENDING-TESTING.md`, and what it finds. Open: whether rtkit accepts a renderer whose `/proc` entry is
   root-owned (the rtkit route is built, not tried); whether a Flatpak VS Code's renderers are visible at all (reported as
   "not possible" for now, as is a Snap, whose VS Code is a classic snap and might well work: guess, to check); whether

@@ -266,6 +266,22 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Later - not scheduled
 
+- **The audio helper on Linux and macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with
+  every source is outside the repo, `C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`).
+  - macOS: no way. Raising a thread of another process needs its task port (root or a debugger entitlement, and
+    VS Code's renderer has no `get-task-allow`). In a webview the audio thread is already at the highest QoS below
+    real time, so the loss may be smaller than on Windows (expected). The integrated-browser engine is the answer.
+  - Linux: the kernel checks the limits of the target thread (`RLIMIT_RTPRIO`, `RLIMIT_NICE`), both 0 by default, so
+    the extension host can raise the renderer's threads only for users in an `audio`, `pipewire` or `realtime`
+    group, or through rtkit (`MakeThreadHighPriorityWithPID`, nice down to -15, allowed for a local session by polkit;
+    whether it accepts a renderer that is not dumpable is unknown). No addon is needed: `/proc`, `os.setPriority`
+    and D-Bus cover it. On a default Linux desktop Chromium's own real-time request fails too, so the
+    integrated-browser engine gains nothing there (expected).
+  - `liftPlan` in `src/shared/audioThread.ts` would find nothing on Linux: thread names are cut to 15 characters
+    (`Semi-Realtime A`), the main thread keeps its process name, and renderers are children of the zygote. It runs on
+    Windows only today, so nothing is broken.
+  - Next: the test plan in section 6 of the report, on a real Linux box and a Mac.
+
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
   `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a

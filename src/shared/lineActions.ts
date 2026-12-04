@@ -162,3 +162,22 @@ export function lineActionSvg(action: LineAction | undefined, learning = false):
 
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="54" height="15" viewBox="0 0 54 15">${parts.join('')}</svg>`;
 }
+
+/** A button of a part's first line in VS Code's text editor (a CodeLens): Mute, Solo, and the clip editor of a melody or drum part. */
+export interface PartButton {
+	button: 'mute' | 'solo' | 'clip';
+	title: string;
+	tooltip: string;
+}
+
+/** The buttons of the Strudel editor's margin for a part's first line, as words: VS Code's text editor shows them as a CodeLens. */
+export function partButtons(action: LineAction): PartButton[] {
+	if (action.chain === undefined) return [];
+	const buttons: PartButton[] = [
+		{ button: 'mute', title: action.muted ? 'Unmute' : 'Mute', tooltip: action.muted ? 'Unmute this part (M)' : 'Mute this part (M)' },
+		{ button: 'solo', title: action.solo ? 'Unsolo' : 'Solo', tooltip: action.solo ? 'Unsolo this part (S)' : 'Solo this part (S)' },
+	];
+	if (action.clip === 'melody') buttons.push({ button: 'clip', title: 'Piano roll', tooltip: 'Open the piano roll of this part (in the Strudel editor)' });
+	if (action.clip === 'drums') buttons.push({ button: 'clip', title: 'Step sequencer', tooltip: 'Open the step sequencer of this part (in the Strudel editor)' });
+	return buttons;
+}

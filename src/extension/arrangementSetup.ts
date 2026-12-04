@@ -5,6 +5,7 @@ import { ArrangementView } from './arrangement';
 import { registerFunctionHelp } from './functionHelp';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
+import { PartLenses } from './partLenses';
 import { PartShading } from './partShading';
 import { ViewModes } from './viewModes';
 
@@ -53,5 +54,6 @@ export function setupArrangement(p: Parts): vscode.Disposable[] {
 			knobs: p.knobs,
 		}),
 		new PartShading({ foldInPage: (fold) => !!sessions.activeEditor()?.foldParts(fold) }),
+		new PartLenses(),
 	];
 }

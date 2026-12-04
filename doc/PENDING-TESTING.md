@@ -7,7 +7,7 @@ can reach, a restart. Everything else is asserted by the integration test (`pnpm
 This file is live and branch-agnostic: a feature change adds, edits or removes its checks here, and a check the
 maintainer reports as passed is deleted. Report results by id, with the Output > strdltn lines when something fails.
 
-The list has two parts. Part 1 is for now: the audio helper on the slower PC, the Linux performance helper and the
+The list has two parts. Part 1 is for now: the priority helper on the slower PC, the Linux performance helper and the
 audio output buffer on the slow Linux PC, and how the extension edits
 and shows a song, which the work in progress does not change. Part 2 waits until the engine page, the 0.7.0
 extras (tutorial, tour, Rack devices, page refactors, the thread list in Diagnostics) and the bundled native
@@ -24,7 +24,7 @@ Targets:
 
 ## Part 1: now
 
-### Audio helper on the slower PC
+### Priority helper on the slower PC
 
 On the **slower test PC**, with the beta .vsix installed in its own VS Code (no repo needed). Song:
 `demo-vanilla.strudel` (attached to the beta release), from the start: the stress loop does not reproduce the stutter.
@@ -32,12 +32,12 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| AT1 | Open the music folder | The Welcome tab opens by itself. Under the header, "Optional downloads" lists the audio helper and MIDI support, each with Download... |
-| AT2 | Click Download... on the audio helper; read the dialog, then click Download | The dialog names Koffi, its author, the MIT license, the npm URL and the folder. After Download the row says Installed. If the corporate PC blocks it, say what the error says |
+| AT1 | Open the music folder | The Welcome tab opens by itself, with no "Optional downloads" strip and no dialog asking to download anything |
+| AT2 | Play `demo.strudel`, then look at Output > strdltn | No line "[native] this build has no ... binary"; about 1 s after Play two "audio thread:" lines (AT3). If the corporate PC blocks the helper, the line "audio thread: the thread helper did not load (...)": say what it says |
 | AT3 | Play `demo-vanilla.strudel` with the Faders shown, run "strdltn: Measure audio", pick 64 bars | Output > strdltn has two "audio thread:" lines, about 1 s after Play: the audio thread now TimeCritical, the main thread now Highest. The table's underruns are near 0, and no stutter by ear at bars 47-51 |
 | AT4 | Set `strdltn.engine.highPriority` off, reload the window, repeat AT3 | No "audio thread:" lines; the underruns come back (hundreds on that PC) |
 | AT5 | Close VS Code, open it again, tick "Do not show me this again", close and open once more | The Welcome tab opens on the second start, not on the third |
-| AT6 | On Windows with the audio helper, play `demo.strudel`, wait 5 s, run "strdltn: Diagnostics" | The report ends with "engine threads (process N):", the first line the `Semi-Realtime AudioWorklet thread` at TimeCritical "raised by strdltn", `CrRendererMain` at Highest raised, no warning line. Paste the block if a thread is missing or not raised |
+| AT6 | On Windows, play `demo.strudel`, wait 5 s, run "strdltn: Diagnostics" | The report ends with "engine threads (process N):", the first line the `Semi-Realtime AudioWorklet thread` at TimeCritical "raised by strdltn", `CrRendererMain` at Highest raised, the other threads "not read", no warning line; the "midi:" line says "available". Paste the block if a thread is missing or not raised |
 | AM1 | Open the song, show the Faders in the panel, press Play, run "strdltn: Measure audio", pick 32 bars, do not touch anything until it ends (about a minute) | A notification says it measures until the end; then Output > strdltn shows the table (one line per bar, GLITCH on the bad ones) and says where the JSON was saved; the JSON is on the clipboard |
 | AM2 | Compare AM1 with your ear | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |
 
@@ -56,7 +56,7 @@ are not. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n sett
 | LX5 | Click Power profile: performance, then Undo in the message that follows | `powerprofilesctl get` says performance, then power-saver again; Output > strdltn has "linux: ran powerprofilesctl set performance" and the undo line |
 | LX6 | Show details > PipeWire buffer: 1024; play; close the window without undoing; open it again | `pw-top` shows the graph at 1024; Diagnostics names "changed by strdltn on a click, not undone yet"; the new window asks once to Undo or Keep; Undo sets `clock.force-quantum` back to 0 |
 | LX7 | Remove yourself from `realtime` and `audio` for a test user (or log in as another user without them), play, Show details, Copy commands, paste into a text file | State "needs setup"; the text is sh: comment lines with what each does and its undo, then `sudo pacman -S --needed realtime-privileges`, `sudo gpasswd -a "$USER" realtime`, and rtkit's `sudo pacman -S --needed rtkit` |
-| LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) | "Optional setup" with a row "Linux performance: raised" and its sentence, Details... opens LX4's dialog; MIDI support below; no audio helper row, and no "audio helper" or "TimeCritical" words anywhere on Linux |
+| LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) | "Optional setup" with a row "Linux performance: raised" and its sentence, Details... opens LX4's dialog; no other row (no downloads), and no "priority helper" or "TimeCritical" words anywhere on Linux |
 | LX9 | `strdltn.engine.latency` at interactive, balanced, playback, then 0.05; after each, close the song's tab, open it, play, run "strdltn: Measure audio" with 64 bars | The report's "audio:" line names the latency hint and its base and output latency; say the numbers and whether the stutter changes by ear; `pw-top` shows Chrome's stream size for each |
 
 ### Audio output buffer
@@ -304,9 +304,10 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | # | Do this | Should happen |
 |---|---------|---------------|
 | IN1 | In your own VS Code with 0.7.0 installed: Welcome tab > Import clean DAW Profile, then Import Profile..., Ctrl+V, Enter, Create; open the template folder in the new profile | The profile is named strdltn; the strdltn side bar is in front; the panel has Faders, Devices and Visuals first. Check Extensions shows the version you meant (a new profile installs from the Marketplace) |
-| IN2 | Close VS Code, delete `%APPDATA%\Code\User\globalStorage\alienmind.strdltn\native`, start the host, open `examples/09-midi-out.strudel`; click "Download MIDI support...", Cancel; again, Download | One message offering the download (not again for a second MIDI song); the modal names @julusian/midi, Julian Waller and contributors, MIT, the URL and the folder; Cancel downloads nothing; Download installs, and the ports show without a reload |
+| IN2 | With a `%APPDATA%\Code\User\globalStorage\alienmind.strdltn\native` folder left by an older version, start the host, open `examples/09-midi-out.strudel` and play it; open a Rack's MIDI menu | No message or dialog about MIDI support; the folder is gone and Output > strdltn says "[native] removed ..."; the ports show in the menu and the notes go out. The command palette has no "Download MIDI support" or "Download the audio helper" |
+| IN5 | On a Mac (x64 or arm64) and on a Linux PC with a MIDI device, open `examples/09-midi-out.strudel`, play it, open a Rack's MIDI menu | The ports are listed and the notes go out. On macOS, if nothing is listed, paste the "[midi]" and "[native]" lines of Output > strdltn (the binary is not notarized) |
 | IN3 | Delete `firmware\native\v0.5.1` in the same folder, Run Native on SHRUB.fwsc in Plugins > FM-1 Synths | The same kind of modal for fm1-live 0.5.1 (Joakim Eriksson, MIT); Download starts SHRUB in fm1-live |
-| IN4 | In a Codespace: open `examples/09-midi-out.strudel`, run "strdltn: Download MIDI support...", open a Rack's MIDI menu | No offer when the song opens; the command and the menu say hardware MIDI needs desktop VS Code |
+| IN4 | In a Codespace: open `examples/09-midi-out.strudel`, open a Rack's MIDI menu | No offer or dialog when the song opens; the menu says hardware MIDI needs desktop VS Code |
 
 ## Engine page in the integrated browser
 
@@ -368,6 +369,6 @@ These ids of the earlier list are asserted by `pnpm test:vscode` or by unit test
 person are folded into the checks above. A FAIL in the integration test's table names the id.
 
 A1, A2, A4 to A7, A9 to A12, B1 to B4, B6, B7, B9 to B13, B15, B16, C1 to C6, C8 to C11, C13, C14, D1, F3, F5 to F7,
-G6, M5-1, M5-8 to M5-12, N3, N6, P1 to P3, P5 to P14, P20 to P22, R1, R2, R4 to R10, S2, S4 to S8, T1 to T8, T11,
+G6, M5-1, M5-8 to M5-12, N6, P1 to P3, P5 to P14, P20 to P22, R1, R2, R4 to R10, S2, S4 to S8, T1 to T8, T11,
 U1 to U3, U5, U7, U9, U10, W2, W4, W6, W9, W13, W16, W17, X1, X3 to X6, X8, X9, X12 to X14, X16 to X22, X24, X28,
 X30, X32 to X35, X37 to X41, X43, X44.

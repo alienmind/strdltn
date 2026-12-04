@@ -525,7 +525,7 @@ it late: on our engine a stutter shows as `skipped` and `slots`, and a shrinking
 
 ## Shared engine
 
-The prototype of `DAW-6` (branch `exp/shared-engine` at `c3cb44f`, not merged, `strdltn.experimental.sharedEngine`,
+The prototype of `DAW-6` (tag `archive/exp/shared-engine` at `c3cb44f`, not merged, `strdltn.experimental.sharedEngine`,
 "Engine" in ARCHITECTURE.md), measured on 2026-12-03 with the wave set (`main` and the stutter set, 3 runs each,
 unmuted and muted at the Windows mixer, dev PC), the setting off and on, one after the other on a machine left alone.
 `eng-off` is the branch with the setting off; `eng-on` the setting on with the hidden stage drawing its visuals;
@@ -700,7 +700,7 @@ Under a load made on purpose (8 busy cores, the song tab playing, typing), two w
 - The AudioWorklet thread runs at Chromium's "semi-realtime" priority, one step above normal, not real-time.
 - A hidden engine page whose output is silent is throttled to one tick a second and the priority class Idle
   (measured with a silent song). The demo's 4 silent bars did not trigger it; its reverb tails keep the page
-  audible. Measured on `exp/shared-engine`: a song with 15 s of true silence in a hidden stage was throttled (10-20
+  audible. Measured on the tag `archive/exp/shared-engine`: a song with 15 s of true silence in a hidden stage was throttled (10-20
   scheduler ticks in 30 s, 93-205 slots dropped). S4 below is the cure; any shared engine needs it, because its page
   is always hidden.
 - VS Code's `argv.json` cannot pass Chromium switches that turn throttling off (read in the source of 1.148).
@@ -724,8 +724,8 @@ the helper").
 | # | Change | Gain | Effort | State |
 |---|---|---|---|---|
 | S2 | Less drawing on the engine's main thread: C1, C4, C5 below | Main thread 77-91% busy -> room for the scheduler | - | CPU measured; dropped slots with these changes not measured |
-| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage: a hidden stage with 15 s of silence dropped 93 and 205 slots in 30 s without it, 0 with it (one stall in a first window, see "Engine" in ARCHITECTURE.md) | S | A 10 Hz tone at -66 dBFS while playing; built on `exp/shared-engine` only, not merged |
-| S5 | The shared engine (`DAW-6`, 0.9.0): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Prototype on `exp/shared-engine`. Measured with S1 on ("Shared engine" above): no fewer drops, and +12-53 points |
+| S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage: a hidden stage with 15 s of silence dropped 93 and 205 slots in 30 s without it, 0 with it (one stall in a first window, see "Engine" in ARCHITECTURE.md) | S | A 10 Hz tone at -66 dBFS while playing; built on the tag `archive/exp/shared-engine` only, not merged |
+| S5 | The shared engine (`DAW-6`, 0.9.0): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Prototype on the tag `archive/exp/shared-engine`. Measured with S1 on ("Shared engine" above): no fewer drops, and +12-53 points |
 
 A scheduler in a Worker does not help against a busy main thread: Web Audio nodes can only be created on the main
 thread, so the notes wait for it anyway. Measured in spike E4: a worker clock's messages arrived as late as a

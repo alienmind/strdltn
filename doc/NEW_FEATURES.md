@@ -144,7 +144,7 @@ section writes into the same strings through the same writers (`src/shared/piano
   while it is audible (E1), a 10 Hz tone at -66 dBFS keeps it audible through silence (S4), one click keeps an
   `AudioContext` for good (E5), an editor draws from its own evaluation and the engine's clock within about 7 ms (E2),
   and a Web Worker does not help superdough (E4, drawer).
-- A prototype is kept on `exp/shared-engine` (`c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`): the
+- A prototype is kept on the tag `archive/exp/shared-engine` (`c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`): the
   stage in strdltn::Visuals plays, the Strudel editor is a mirror. It costs 12-53 points of a core and about 250 MB
   more, because the song is evaluated twice (`doc/PERFORMANCE.md` "Shared engine", measured with S1 on).
 - Depends on the engine replacement (section 17): with an engine in a worklet the scheduler could leave the main

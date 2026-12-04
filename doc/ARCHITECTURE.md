@@ -994,8 +994,8 @@ var(--strdltn-blue) 45%, transparent)`, the same color as the `rgba()` it replac
 engine page and the firmware runtimes, which call untyped `@strudel/*` code, and the one `AstNode` alias), no empty
 block, the correctness rules; it warns on a function over 60 lines and a file over 600. On 2026-12-04 it gives no
 error and 5 such warnings: the size of `src/browser/main.ts` (about 1500 lines of code, its state in module variables),
-the size of `src/webview/main.ts` and its two long functions (the engine page, moved apart on the branch
-`feature/engine-page`), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
+the size of `src/webview/main.ts` and its two long functions (the engine page, whose stages moved
+pieces of it out), and the render loop of `src/webview/fm1/worklet.ts`. Music Controls (`controls.ts` with
 `transportPill.ts`, `beatHud.ts`, `bpmControl.ts`), the Browser's previews (`preview.ts`: `PreviewPlayer` owns the state,
 `previewLoad.ts` and `previewSources.ts`) and the Faders page (`stripDrop.ts`, `colorPopover.ts`, `cableDrag.ts`,
 `levels.ts` own theirs) were split into pieces that own their state. `tsconfig.json` has `noUncheckedIndexedAccess`: an index read is narrowed, given the
@@ -1297,7 +1297,7 @@ in 30 s with the side bar closed). In the real engine, a hidden stage (panel clo
 every 16 cycles (15 s of true silence), two 30 s windows each: without the tone 10 and 20 scheduler ticks in 30 s, 93
 and 205 slots dropped, worst tick 7.3 s late; with a 10 Hz tone at -66 dBFS straight to the destination while playing,
 475 and 491 ticks, 23 and 0 slots dropped (the 23 from one stall of 2.3 s, seen once, not explained). The tone is
-`src/webview/keepAudible.ts` on branch `exp/shared-engine`, not here.
+`src/webview/keepAudible.ts` on tag `archive/exp/shared-engine`, not here.
 
 ### Notes from a command (spike E5)
 
@@ -1344,7 +1344,7 @@ the code, not looked at).
 
 ### Prototype
 
-Kept on branch `exp/shared-engine` at `c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`: the stage in
+Kept on tag `archive/exp/shared-engine` at `c3cb44f`, not merged, behind `strdltn.experimental.sharedEngine`: the stage in
 strdltn::Visuals plays the song, the Strudel editor is a mirror (E2), one stage page is kept across songs so a window
 needs one click (E5), and the stage plays the S4 tone. It costs 12-53 points of a core and about 250 MB more than one
 engine per tab, because the song is evaluated twice (engine and mirror); measured in `doc/PERFORMANCE.md`, "Shared
@@ -4010,7 +4010,7 @@ environment, so `STRDLTN_TEST_ONLY=audio` measures any song as a gauge.
 ### Integrated browser as the engine's page
 
 The spike E6 behind "Engine page" (under "Engine"). Measured on 2026-12-04 with VS Code 1.149.0 (Electron 43.8.13,
-Chrome 150) on Windows, on the branch `feature/engine-page`, whose `standalone/README.md` has every run.
+Chrome 150) on Windows, on the branch `feature/engine-page` (merged into `feature/arrangement`), whose `standalone/README.md` has every run.
 
 - A page in VS Code's integrated browser is an Electron `WebContentsView`: its own CDP target of type `page`,
   `window.top === window`. Its audio thread is the "Realtime AudioWorklet thread" at TimeCritical, also after the

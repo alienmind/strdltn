@@ -10,7 +10,7 @@ import * as strudelDraw from '@strudel/draw';
 import * as strudelHydra from '@strudel/hydra';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { type ActivityReport, audible, type BarActivity, launchBar, launchTarget, pitchOf, sampleBars, songSections } from '../shared/arrangement';
+import { type ActivityReport, audible, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
 import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
@@ -21,7 +21,6 @@ import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, setMidiMuted, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
-import { PREVIEW_FADE, previewCycleSeconds } from '../shared/preview';
 import { initFm1, previewFm1, pruneFm1, registerFm1Firmware, stopFm1Preview, stopFm1Transport } from './fm1';
 import { addFirmware, deviceRequest, initFirmware, previewFirmware, registerFirmware, setFirmwareCache, stopFirmwarePreview, transport } from './vibe';
 import { initTutorial, setTutorialHud, tutorialExtension, verifyFromPage } from './tutorial';
@@ -34,6 +33,9 @@ import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { ClipLauncher } from './clipLauncher';
+import { type PreviewFirmware, playPreview } from './songPreview';
+import { SectionLaunch } from './sectionLaunch';
+import { CHAIN_KEY, labelNotes, tagParts } from './partTags';
 import { MappingsPopup } from './mappingsPopup';
 import { vscodeApi } from '../ui/dom';
 import { StutterProbe } from './stutterProbe';
@@ -46,7 +48,7 @@ import { IdleAudio } from './idleAudio';
 import { LevelStream, SpectrumStream } from './levelStream';
 import { Visuals } from './visuals';
 import { dockGroup, dockRow } from './dockRows';
-import { schedulerTimers } from './schedulerTick';
+import { SongClock } from './songClock';
 import { installTestHook } from './testHook';
 import { recorder } from './recorder';
 
@@ -123,7 +125,7 @@ initMidi(post, log);
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 	const message = event.data;
-	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message)) return;
+	if (midiMessage(message) || functionHelp.message(message) || diagnoseMessage(message, log) || firmwareStore.message(message) || audioProbe.message(message) || songClock.message(message)) return;
 	switch (message.type) {
 		case 'init':
 			sync = new SyncClient(message.version, syncId);
@@ -228,10 +230,10 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			viewport().handle(message.message);
 			break;
 		case 'seek':
-			seekCycle(message.cycle);
+			sectionLaunch.seek(message.cycle);
 			break;
 		case 'launch':
-			launchSection(message.section);
+			sectionLaunch.launch(message.section);
 			break;
 		case 'launchClip':
 			void clipLauncher.launch(message);
@@ -334,7 +336,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		// A silent page never starts its AudioContext (no click is asked for), and a suspended context's clock stands
 		// still: its scheduler runs on the page's own clock instead, for the highlight and the clocks of the views.
 		getTime: () => (sound.here ? strudelWebaudio.getAudioContext().currentTime : performance.now() / 1000),
-		...schedulerTimers,
+		...songClock.timers,
 		transpiler: withMidiIn(transpiler),
 		drawContext: strudelDraw.getDrawContext(),
 		drawTime: [-2, 2],
@@ -358,7 +360,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		beforeEval: () => {
 			visuals.beforeEval();
 			collecting.clear();
-			tagChains();
+			tagParts<any>(strudelCore.Pattern.prototype, { collect: (label, pattern) => collecting.set(label, pattern), wrap: (label, pattern) => clipLauncher.wrap(label, pattern) });
 			tagStacks(globalThis as unknown as Record<string, unknown>, (value) => strudelCore.reify(value));
 			if (mode === 'stage') prepareDock(mirror.code);
 		},
@@ -389,6 +391,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	});
 
 	visuals.install(mirror);
+	songClock.follow(mirror.repl.scheduler);
 
 	// Send every local change to the document. appendConfig because StrudelMirror
 	// builds the editor state itself and takes no extra extensions.
@@ -467,6 +470,7 @@ function transportChanged(started: boolean): void {
 	visuals.setPlaying(started);
 	if (!started) {
 		idleAudio.stopped();
+		songClock.stopped();
 		stopFm1Transport();
 		dropLaunch();
 		midiStopped();
@@ -745,48 +749,18 @@ function play(): Promise<void> {
  * of four beats, the same rule the firmware clock uses.
  */
 function preview(name: string, index: number): Promise<void> {
-	return withAudio(async () => {
-		const data = (strudelWebaudio.soundMap.get() as Record<string, { data?: any }>)[name]?.data ?? {};
-		// Synths, soundfonts and pitched sample maps need a note to make a sound.
-		const pitched = data.type !== 'sample' || !Array.isArray(data.samples);
-		const context: AudioContext = strudelWebaudio.getAudioContext();
-		const scheduler = mirror?.repl?.scheduler;
-		let at = context.currentTime + 0.05;
-		let duration = previewCycleSeconds({ cps: scheduler?.cps });
-		let synced = '';
-		if (scheduler?.started && scheduler.cps > 0) {
-			const beats = 4;
-			// The audio time of a cycle, by the formula of upstream's Cyclist (cyclist.mjs,
-			// @strudel/core 1.2.6). Its `latency` is in it: the song is heard that much after
-			// the scheduler's own `now()`.
-			const timeOf = (c: number) => (c - scheduler.num_cycles_at_cps_change) / scheduler.cps + scheduler.seconds_at_cps_change + scheduler.latency;
-			const heard = (context.currentTime - scheduler.latency - scheduler.seconds_at_cps_change) * scheduler.cps + scheduler.num_cycles_at_cps_change;
-			let next = Math.ceil(heard * beats) / beats;
-			// Not a beat closer than 50 ms: the sound could not start in time.
-			while (timeOf(next) < context.currentTime + 0.05) next += 1 / beats;
-			at = timeOf(next);
-			duration = previewCycleSeconds({ cps: scheduler.cps });
-			synced = ` on beat ${(Math.round(next * beats) % beats) + 1}`;
-		}
-		if (name === 'vibefm1') {
-			stopFm1Preview();
-			await previewFirmware(index, at, duration, PREVIEW_FADE);
-			log('info', `preview: ${name}:${index}${synced}`);
-			return;
-		}
-		if (name === 'fm1') {
-			stopFirmwarePreview();
-			await previewFm1(index, at, duration, PREVIEW_FADE);
-			log('info', `preview: ${name}:${index}${synced}`);
-			return;
-		}
-		stopFirmwarePreview();
-		stopFm1Preview();
-		const value = { s: name, n: index, orbit: 99, clip: 1, release: PREVIEW_FADE, ...(pitched ? { note: 'a3' } : {}) };
-		await strudelWebaudio.superdough(value, at, duration);
-		log('info', `preview: ${name}:${index}${synced}`);
-	});
+	// A silent page: the preview plays in the engine page.
+	return !sound.here ? Promise.resolve() : withAudio(() => playPreview(name, index, { scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line), firmware: previewFirmwares }));
 }
+
+const previewFirmwares: PreviewFirmware = {
+	vibe: previewFirmware,
+	fm1: previewFm1,
+	stop: (kind) => {
+		if (kind !== 'fm1') stopFirmwarePreview();
+		if (kind !== 'vibe') stopFm1Preview();
+	},
+};
 
 /** One line on what the page looks like after a play. The integration test reads it. */
 function report(): void {
@@ -904,7 +878,7 @@ window.addEventListener('message', (event: MessageEvent) => {
 		liveFrame = 0;
 		for (const [id, live] of liveOut) {
 			const slider = liveSliders.find((s) => s.id === id);
-			if (slider) post({ type: 'sliderLive', from: slider.from, ...live });
+			if (slider) post({ type: 'sliderLive', from: slider.from, id, ...live });
 		}
 		liveOut.clear();
 	});
@@ -1081,7 +1055,6 @@ function mapSliders(changes: { mapPos(position: number, assoc?: number): number 
  * chain's label (`tagChains`); the output sees each note with its gain and the audio time
  * it sounds; a timer sends each chain's level, which jumps on a note and then decays.
  */
-const CHAIN_KEY = 'strdltnChain';
 const playing = (): boolean => !!mirror?.repl?.scheduler?.started;
 const chainMeters = new ChainMeters(
 	() => strudelWebaudio.getAudioContext(),
@@ -1095,7 +1068,7 @@ const levelStream = new LevelStream(
 		post: (scopes) => post({ type: 'scopes', scopes }),
 		tick: () => {
 			syncMasterLimiter();
-			if (Date.now() - lastClockSent >= 400) postClock();
+			songClock.postIfDue();
 		},
 	},
 	CHAIN_KEY,
@@ -1108,43 +1081,9 @@ const idleAudio = new IdleAudio({
 	log: (level, message) => log(level, message),
 });
 
-/**
- * Wraps upstream's `.p(label)` for this evaluation (the repl puts a fresh one in place just
- * before `beforeEval`), so the notes of each labeled chain carry the label. Anonymous `$:`
- * are numbered in order, as the Mixer numbers its strips. Our key is one more value in the
- * note, which superdough ignores. This is spike D1 of doc/DAW-PLAN.md, built.
- */
-function tagChains(): void {
-	const prototype = strudelCore.Pattern.prototype as any;
-	const original = prototype.p;
-	if (typeof original !== 'function' || original.strdltnWrapped) return;
-	let anonymous = 0;
-	const wrapped = function (this: any, id: unknown) {
-		const label = typeof id === 'string' ? (id === '$' ? `$#${anonymous++}` : id) : String(id);
-		// Kept before upstream drops a muted part (`_$kick` plays silence): the Arrangement shows its clips, dimmed.
-		collecting.set(label, this);
-		return original.call(clipLauncher.wrap(label, labelNotes(label, this)), id);
-	};
-	(wrapped as any).strdltnWrapped = true;
-	prototype.p = wrapped;
-}
-
-/** The pattern with its notes carrying the part's label, as `CHAIN_KEY`. */
-function labelNotes(label: string, pattern: any): any {
-	return pattern.withValue((value: unknown) => (value && typeof value === 'object' ? { ...(value as object), [CHAIN_KEY]: label } : value));
-}
-
 /** The clock goes to the host at least every 400 ms while the song plays, and on every change of the transport. */
-let lastClockSent = 0;
-function postClock(): void {
-	const scheduler = mirror?.repl?.scheduler;
-	if (!scheduler?.started) return;
-	const cycle = typeof scheduler.now === 'function' ? Number(scheduler.now()) : 0;
-	const cps = Number(scheduler.cps ?? 0.5);
-	if (!Number.isFinite(cycle) || !Number.isFinite(cps) || cps <= 0) return;
-	lastClockSent = Date.now();
-	post({ type: 'clock', cycle, cps, at: lastClockSent });
-}
+const songClock = new SongClock({ silent: () => !sound.here, scheduler: () => mirror?.repl?.scheduler, post: (clock) => post({ type: 'clock', ...clock }) });
+const postClock = () => songClock.post();
 
 /** Each part's pattern of the last evaluation that went well, by the label its notes carry. */
 let chainPatterns = new Map<string, any>();
@@ -1179,7 +1118,7 @@ async function sampleActivity(run: number): Promise<void> {
 	const sampled = sampleBars(sections);
 	const scheduler = mirror?.repl?.scheduler;
 	// A song without labels plays its last expression: the scheduler's pattern is its one part.
-	const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : jumpInner ?? scheduler?.pattern ? [['', jumpInner ?? scheduler.pattern]] : [];
+	const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : sectionLaunch.songPattern ?? scheduler?.pattern ? [['', sectionLaunch.songPattern ?? scheduler.pattern]] : [];
 	const cps = Number(scheduler?.cps ?? 0.5);
 	// A part made of `stack(...)` is sampled once; its notes say which member plays them (stackTags.ts).
 	const members = memberCounts(code);
@@ -1220,7 +1159,7 @@ async function sampleActivity(run: number): Promise<void> {
  * so the piano roll shows what the code plays, transforms after the string (`.fast`, `.add`, `.mask`) included.
  */
 function clipHaps(id: number, chain: string, from: number, cycles: number): Extract<FromWebview, { type: 'clipHaps' }> {
-	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (jumpInner ?? mirror?.repl?.scheduler?.pattern) : undefined);
+	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (sectionLaunch.songPattern ?? mirror?.repl?.scheduler?.pattern) : undefined);
 	if (!pattern) return { type: 'clipHaps', id };
 	try {
 		const cps = Number(mirror?.repl?.scheduler?.cps ?? 0.5);
@@ -1267,7 +1206,7 @@ async function midiHaps(id: number, chains: string[] | undefined, cycles: number
 			if (evaluations === before) throw new Error('the song does not evaluate: see the error in the editor');
 		}
 		const cps = Number(mirror.repl.scheduler?.cps ?? 0.5);
-		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (jumpInner ?? mirror.repl.scheduler?.pattern) ? [['', jumpInner ?? mirror.repl.scheduler.pattern]] : [];
+		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (sectionLaunch.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', sectionLaunch.songPattern ?? mirror.repl.scheduler.pattern]] : [];
 		const parts: { chain: string; haps: RenderHap[] }[] = [];
 		for (const [chain, pattern] of patterns) {
 			if (chains && !chains.includes(chain)) continue;
@@ -1315,7 +1254,7 @@ async function tutorialHaps(id: number, cycles: number): Promise<Extract<FromWeb
 			return { type: 'tutorialHaps', id, cps: cpsNow(), error: failed?.message ?? 'the code does not evaluate', ...(failed?.from !== undefined ? { errorFrom: failed.from } : {}) };
 		}
 		const cps = cpsNow();
-		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (jumpInner ?? mirror.repl.scheduler?.pattern) ? [['', jumpInner ?? mirror.repl.scheduler.pattern]] : [];
+		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (sectionLaunch.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', sectionLaunch.songPattern ?? mirror.repl.scheduler.pattern]] : [];
 		const parts: { chain: string; haps: RenderHap[] }[] = [];
 		for (const [chain, pattern] of patterns) {
 			const haps: RenderHap[] = [];
@@ -1338,108 +1277,30 @@ async function tutorialHaps(id: number, cycles: number): Promise<Extract<FromWeb
 	}
 }
 
-/** A launch waiting for its bar: from cycle `at` of the scheduler's timeline the song plays from cycle `to`. */
-let pendingJump: { section: number; at: number; to: number } | undefined;
-/** The scheduler's own pattern, kept behind its property `pattern` once a launch was asked for. */
-let jumpInner: any;
-let jumpView: { inner: any; view: any } | undefined;
-
-/**
- * Jumps to a section at the next bar line, as a scene launch of Live's Session view does. A seek moves at once and cuts
- * into a beat; this lands on the bar. The cyclist (@strudel/core 1.2.6) asks `this.pattern.queryArc(begin, end)` once
- * a tick and times each hap by `hap.whole.begin` against its anchor. So for the one tick whose span holds the bar line,
- * the pattern answers with the old place up to the bar and the new section after it, shifted onto the old timeline:
- * every hap is on time. After that tick the scheduler is moved to the new place, as `seekCycle` does, and the next
- * tick goes on from there. The property `pattern` stays a getter, so an evaluation while the launch waits keeps it.
- */
-function launchSection(section: number): void {
-	const scheduler = mirror?.repl?.scheduler;
-	if (!scheduler?.started) return;
-	if (pendingJump) post({ type: 'jump', state: 'dropped', ...pendingJump });
-	pendingJump = undefined;
-	// A scene launches the whole row: every part follows the song again.
-	clipLauncher.clear();
-	const at = launchBar(Number(scheduler.now()), Number(scheduler.lastEnd));
-	// The sections of the code that plays: the last evaluation went well, or there would be nothing to launch.
-	const to = launchTarget(songSections(parseArrangement(String(mirror?.code ?? '')).sections), section, at);
-	if (to === undefined) return;
-	pendingJump = { section, at, to };
-	watchSchedulerPattern(scheduler);
-	post({ type: 'jump', state: 'queued', ...pendingJump });
-}
-
 /** One clip of the Session grid: a part loops a section or a clip from the next bar line, or stops (clipLauncher.ts). */
 const clipLauncher = new ClipLauncher({
 	scheduler: () => mirror?.repl?.scheduler,
 	code: () => String(mirror?.code ?? ''),
-	post,
-	tag: (label, pattern) => labelNotes(label, pattern),
+	post: (message) => sound.here && post(message),
+	tag: (label, pattern) => labelNotes(label, pattern as any),
 	log: (message) => log('warn', message),
+	follows: () => !sound.here,
+});
+
+/** A scene launch at the next bar line, and a seek (sectionLaunch.ts). */
+const sectionLaunch = new SectionLaunch({
+	scheduler: () => mirror?.repl?.scheduler,
+	code: () => String(mirror?.code ?? ''),
+	post,
+	clearClips: () => clipLauncher.clear(),
+	moved: () => postClock(),
+	follows: () => !sound.here,
 });
 
 /** A stop drops the launch that waits: the next play starts from bar 1, as it always does. */
 function dropLaunch(): void {
 	clipLauncher.clear();
-	if (!pendingJump) return;
-	post({ type: 'jump', state: 'dropped', ...pendingJump });
-	pendingJump = undefined;
-}
-
-function watchSchedulerPattern(scheduler: any): void {
-	if (Object.getOwnPropertyDescriptor(scheduler, 'pattern')?.get) return;
-	jumpInner = scheduler.pattern;
-	Object.defineProperty(scheduler, 'pattern', {
-		configurable: true,
-		get: () => (pendingJump && jumpInner ? jumpPattern(scheduler) : jumpInner),
-		set: (value) => {
-			jumpInner = value;
-		},
-	});
-}
-
-/** The scheduler's pattern with `queryArc` answering across the bar line of the pending launch. */
-function jumpPattern(scheduler: any): any {
-	if (jumpView && jumpView.inner === jumpInner) return jumpView.view;
-	const inner = jumpInner;
-	const view = Object.create(inner);
-	view.queryArc = (begin: number, end: number, controls?: unknown) => {
-		const jump = pendingJump;
-		if (!jump || Number(end) <= jump.at) return inner.queryArc(begin, end, controls);
-		pendingJump = undefined;
-		const offset = jump.to - jump.at;
-		const before = Number(begin) < jump.at ? inner.queryArc(begin, jump.at, controls) : [];
-		// `early(offset)` plays at cycle c what the song plays at c + offset: the section, on the old timeline.
-		const after = inner.early(offset).queryArc(Math.max(Number(begin), jump.at), end, controls);
-		const landedBegin = Number(begin) + offset;
-		const landedEnd = Number(end) + offset;
-		// After the cyclist has timed this tick's haps by its anchors, not before.
-		queueMicrotask(() => {
-			scheduler.lastBegin = landedBegin;
-			scheduler.lastEnd = landedEnd;
-			scheduler.num_ticks_since_cps_change = 0;
-			scheduler.num_cycles_at_cps_change = landedEnd;
-			post({ type: 'jump', state: 'landed', ...jump });
-			postClock();
-		});
-		return [...before, ...after];
-	};
-	jumpView = { inner, view };
-	return view;
-}
-
-function seekCycle(cycle: number): void {
-	const scheduler = mirror?.repl?.scheduler;
-	if (!scheduler?.started || !Number.isFinite(cycle)) return;
-	// Cyclist (@strudel/core 1.2.6) queries from `lastEnd` and, on the tick after
-	// `num_ticks_since_cps_change` is 0, re-anchors itself at `lastEnd` and that tick's time.
-	// Setting only the anchor left the next query to begin where it was and run to the anchor
-	// plus all the ticks since the last tempo change: a click went to the wrong bar.
-	const target = Math.max(0, cycle);
-	scheduler.lastBegin = target;
-	scheduler.lastEnd = target;
-	scheduler.num_ticks_since_cps_change = 0;
-	scheduler.num_cycles_at_cps_change = target;
-	postClock();
+	sectionLaunch.drop();
 }
 
 /**

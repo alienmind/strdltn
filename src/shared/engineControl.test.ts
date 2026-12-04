@@ -40,6 +40,13 @@ test('a report is an answer with its id, or a state with the fields the host act
 	assert.equal(readReport([]), undefined);
 });
 
+test('a clock report carries a clock that can be followed', () => {
+	const clock = { cycle: 4.5, cps: 0.55, at: 1_700_000_000_000 };
+	assert.deepEqual(readReport({ type: 'clock', clock }), { type: 'clock', clock });
+	assert.equal(readReport({ type: 'clock', clock: { ...clock, cps: 0 } }), undefined);
+	assert.equal(readReport({ type: 'clock' }), undefined);
+});
+
 test('a question of the page is the cached folder of a remote base', () => {
 	assert.deepEqual(readQuestion({ type: 'cacheFiles', base: 'https://x/', files: ['a.wav'] }), { type: 'cacheFiles', base: 'https://x/', files: ['a.wav'] });
 	assert.equal(readQuestion({ type: 'cacheFiles', base: 'https://x/', files: [1] }), undefined);
@@ -57,4 +64,11 @@ test('keepLast keeps the newest lines', () => {
 	const lines = ['a', 'b'];
 	keepLast(lines, 'c', 2);
 	assert.deepEqual(lines, ['b', 'c']);
+});
+
+test('a relayed message goes down and a post comes up only when it is one', () => {
+	assert.deepEqual(readCommand({ type: 'relay', id: 7, message: { type: 'seek', cycle: 4 } }), { type: 'relay', id: 7, message: { type: 'seek', cycle: 4 } });
+	assert.equal(readCommand({ type: 'relay', id: 7, message: { type: 'reset' } }), undefined);
+	assert.deepEqual(readReport({ type: 'post', message: { type: 'midiPanic' } }), { type: 'post', message: { type: 'midiPanic' } });
+	assert.equal(readReport({ type: 'post', message: { type: 'state' } }), undefined);
 });

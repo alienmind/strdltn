@@ -6,7 +6,7 @@ import type { FunctionDoc } from '../shared/catalog';
 import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { FromClipPopup } from '../shared/clipView';
 import type { DeviceInfo } from '../shared/devices';
-import type { ClipHap, FromWebview, ScopeFrame, SoundInfo, TutorialView } from '../shared/protocol';
+import type { ClipHap, FromWebview, ScopeFrame, SoundInfo, ToWebview, TutorialView } from '../shared/protocol';
 import type { HudPlace, TutorialAction } from '../shared/tutorial';
 import type { PageMode } from '../shared/viewHistory';
 import type { FirmwareCache } from './firmware';
@@ -57,7 +57,7 @@ export interface SessionHost {
 	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
 	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
 	/** A slider of the song moved live, for the Mixer and for automation. */
-	onSliderLive?(document: vscode.TextDocument, from: number, value: number): void;
+	onSliderLive?(document: vscode.TextDocument, from: number, value: number, id?: string): void;
 	/** The engine state, the error or the active tab changed. The status bar follows. */
 	onState(session: Session): void;
 	/** The firmware copies this engine runs, for the Devices view. */
@@ -78,6 +78,8 @@ export interface SessionHost {
 	onWantEmuWasm?(): Promise<vscode.Uri | undefined>;
 	/** Live scheduler clock snapshot while playing, for the Browser Transport HUD. */
 	onClock?(document: vscode.TextDocument, clock: { cycle: number; cps: number; at: number }): void;
+	/** Every message the host sends a song's webview: the engine page takes those that change the playing song. */
+	onPost?(session: Session, message: ToWebview): void;
 	/** What each part plays in each bar, after an evaluation, for the Arrangement view. */
 	onActivity?(document: vscode.TextDocument, report: ActivityReport): void;
 	/** The parts launched by hand from the Session grid changed. */

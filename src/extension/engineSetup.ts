@@ -1,4 +1,4 @@
-// Where the songs sound (`strdltn.engine.host`): the engine page and what follows a change of it. A change stops every
+// Where the songs sound (`strdltn.experimental.engineHost`): the engine page and what follows a change of it. A change stops every
 // song, because a song's webview keeps its scheduler on another clock when it is silent (src/webview/main.ts, getTime),
 // and tells every webview whether it is silent now.
 import * as vscode from 'vscode';
@@ -9,7 +9,7 @@ import { RemoteEngine } from './remoteEngine';
 
 export function setupEngine(p: Parts): vscode.Disposable[] {
 	const page = new EnginePage({ context: p.context, output: p.output, packs: p.packs, firmwareCache: p.firmwareCache });
-	p.remoteEngine = new RemoteEngine(page, p.output);
+	p.remoteEngine = new RemoteEngine(page, p.output, { midi: () => p.midi, limiterOn: () => p.limiter.on });
 	return [
 		page,
 		p.remoteEngine,

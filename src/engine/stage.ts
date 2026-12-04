@@ -117,4 +117,11 @@ export class Sliders {
 		this.values.set(id, value);
 		return strudelCore.ref(() => this.values.get(id));
 	};
+
+	/** A live move of a slider of the evaluated code, by its id; false for an id that code does not have. */
+	set(id: string, value: number): boolean {
+		if (!this.values.has(id)) return false;
+		this.values.set(id, value);
+		return true;
+	}
 }

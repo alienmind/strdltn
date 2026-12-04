@@ -2,7 +2,9 @@
 import type { NamedThread } from '../shared/audioThread';
 import type { AudioThread } from './audioThread';
 import { engineTabs } from './enginePage';
+import type { ToWebview } from '../shared/protocol';
 import type { RemoteEngine } from './remoteEngine';
+import type { Session } from './session';
 
 export interface EnginePageReading {
 	/** The songs sound in the engine page now. */
@@ -30,13 +32,20 @@ export interface EngineApi {
 	enginePing(): Promise<number | undefined>;
 	/** Every thread of VS Code's renderers named for an AudioWorklet, with the audio helper; undefined without it. */
 	audioWorkletThreads(): NamedThread[] | undefined;
+	/** Sends the editor of `uri` a message as the host's views do (a seek, a launch, the limiter, a preview); false without that editor. */
+	engineSongMessage(uri: string, message: ToWebview): boolean;
 }
 
-export function engineApi(d: { remoteEngine: RemoteEngine; audioThread: AudioThread }): EngineApi {
+export function engineApi(d: { remoteEngine: RemoteEngine; audioThread: AudioThread; sessions: Iterable<Session> }): EngineApi {
 	return {
 		enginePage: () => ({ active: d.remoteEngine.active, ...d.remoteEngine.page.status(), tabs: engineTabs().length }),
 		engineState: () => d.remoteEngine.page.state(),
 		enginePing: () => d.remoteEngine.page.ping(),
 		audioWorkletThreads: () => d.audioThread.workletThreads(),
+		engineSongMessage: (uri, message) => {
+			const session = [...d.sessions].find((s) => s.mode === 'editor' && s.document.uri.toString() === uri);
+			session?.post(message);
+			return !!session;
+		},
 	};
 }

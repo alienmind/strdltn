@@ -1,7 +1,7 @@
 // The pure rules of the engine page (src/engine/) and its server (src/extension/engineServer.ts): where the song's
 // sound runs, which request the server answers, and the addresses of the files it serves.
 
-/** `strdltn.engine.host`: the song's own webview, or a page of VS Code's integrated browser. */
+/** `strdltn.experimental.engineHost`: the song's own webview, or a page of VS Code's integrated browser. */
 export type EngineHostSetting = 'webview' | 'browser';
 
 /** The command of VS Code's integrated browser (1.109 and later on desktop). */
@@ -20,13 +20,32 @@ export interface HostFacts {
 	remote: boolean;
 }
 
+/**
+ * The first desktop VS Code with the integrated browser's open command, by the release notes of 1.109 (January 2026).
+ * Read, not tried on a build: the oldest build tried is 1.149.
+ */
+export const BROWSER_SINCE = '1.109';
+
+/** Why the songs sound in their editors although `strdltn.experimental.engineHost` asks for the browser. */
+export type NoBrowser = 'web' | 'remote' | 'old';
+
 /** Where the songs sound, and why not in the browser when that was asked for and cannot be. */
-export function engineHost(facts: HostFacts): { host: EngineHostSetting; why?: string } {
+export function engineHost(facts: HostFacts): { host: EngineHostSetting; why?: string; reason?: NoBrowser } {
 	if (facts.setting !== 'browser') return { host: 'webview' };
-	if (facts.web) return { host: 'webview', why: 'VS Code for the Web has no integrated browser' };
-	if (facts.remote) return { host: 'webview', why: 'a remote window cannot reach the engine server on 127.0.0.1 (not built yet)' };
-	if (!facts.hasBrowser) return { host: 'webview', why: `this VS Code has no integrated browser (${BROWSER_OPEN_COMMAND})` };
+	if (facts.web) return { host: 'webview', reason: 'web', why: 'VS Code for the Web has no integrated browser' };
+	if (facts.remote) return { host: 'webview', reason: 'remote', why: 'a remote window cannot reach the engine server on 127.0.0.1 (not built yet)' };
+	if (!facts.hasBrowser) return { host: 'webview', reason: 'old', why: `this VS Code has no integrated browser (${BROWSER_OPEN_COMMAND})` };
 	return { host: 'browser' };
+}
+
+/** The notification of a window where the browser was asked for and cannot be: which case, and where the song plays. */
+export function noBrowserNotice(reason: NoBrowser, version: string): string {
+	const cause = {
+		web: 'VS Code for the Web has no integrated browser',
+		remote: 'in a remote window the integrated browser cannot reach the engine of this extension',
+		old: `VS Code ${version} has no integrated browser (it came with ${BROWSER_SINCE}; update VS Code to use it)`,
+	}[reason];
+	return `strdltn.experimental.engineHost is "browser", but ${cause}. Songs play in their editors instead.`;
 }
 
 /** True when `a` and `b` are the same string, compared in time that does not depend on where they differ. */

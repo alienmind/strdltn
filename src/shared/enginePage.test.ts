@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { engineHost, fileAddress, loopbackRequest, pathBelowToken, readFilePath, relativeBelow, sameSecret } from './enginePage.ts';
+import { engineHost, noBrowserNotice, fileAddress, loopbackRequest, pathBelowToken, readFilePath, relativeBelow, sameSecret } from './enginePage.ts';
 
 const desktop = { setting: 'browser', hasBrowser: true, web: false, remote: false };
 
@@ -65,4 +65,14 @@ test('a file below a root, by path', () => {
 	assert.equal(relativeBelow('/c:/song', '/c:/song/../x.wav'), undefined);
 	assert.deepEqual(relativeBelow('/c:/song', '/C:/song/.strdltn/a.wav'), ['.strdltn', 'a.wav']);
 	assert.deepEqual(relativeBelow('/C:/song', '/c:/song/a.wav'), ['a.wav']);
+});
+
+test('a window without the browser is told which case it is and where the song plays', () => {
+	assert.equal(engineHost({ setting: 'browser', hasBrowser: false, web: false, remote: false }).reason, 'old');
+	assert.equal(engineHost({ setting: 'browser', hasBrowser: false, web: true, remote: false }).reason, 'web');
+	assert.equal(engineHost({ setting: 'browser', hasBrowser: true, web: false, remote: true }).reason, 'remote');
+	assert.match(noBrowserNotice('old', '1.100.0'), /VS Code 1\.100\.0 has no integrated browser \(it came with 1\.109;/);
+	assert.match(noBrowserNotice('web', '1.149.0'), /VS Code for the Web/);
+	assert.match(noBrowserNotice('remote', '1.149.0'), /remote window/);
+	for (const reason of ['old', 'web', 'remote'] as const) assert.match(noBrowserNotice(reason, '1.0.0'), /Songs play in their editors instead.$/);
 });

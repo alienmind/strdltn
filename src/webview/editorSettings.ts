@@ -2,8 +2,9 @@
 import * as strudelCodemirror from '@strudel/codemirror';
 import type { EditorSettings } from '../shared/protocol';
 
-/** Off when the song sounds in the engine page of the standalone app (`silent`): notes then go nowhere. */
-export const sound = { here: true };
+import { sound } from './sound';
+
+export { sound };
 
 /** The few methods of upstream's StrudelMirror that take a setting. */
 interface SettingsTarget {
@@ -18,7 +19,7 @@ interface SettingsTarget {
  * editor starts with them. An editor that exists is told as well. `isAutoCompletionEnabled` is upstream's completion of
  * function names, with their reference beside the list, and chord symbols.
  */
-export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTarget | undefined, log: (level: 'info', message: string) => void, visuals?: { setFrameRate(fps: number): void }): void {
+export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTarget | undefined, log: (level: 'info', message: string) => void, visuals?: { setFrameRate(fps: number): void; setWanted(wanted: boolean): void }): void {
 	const theme = settings.theme in strudelCodemirror.themes ? settings.theme : 'strudelTheme';
 	const { fontFamily, fontSize, autocomplete } = settings;
 	try {
@@ -33,6 +34,7 @@ export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTa
 		mirror.setAutocompletionEnabled(autocomplete);
 	}
 	visuals?.setFrameRate(settings.frameRate);
+	visuals?.setWanted(settings.visualsInEditor !== false);
 	sound.here = !settings.silent;
-	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete} fps=${settings.frameRate}`);
+	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete} fps=${settings.frameRate} visuals=${settings.visualsInEditor !== false}`);
 }

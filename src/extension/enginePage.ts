@@ -1,4 +1,4 @@
-// The engine page of this window (`strdltn.engine.host` = `browser`): its server on 127.0.0.1, its tab in VS Code's
+// The engine page of this window (`strdltn.experimental.engineHost` = `browser`): its server on 127.0.0.1, its tab in VS Code's
 // integrated browser, and the workspace files it loads. src/extension/remoteEngine.ts decides what it plays.
 //
 // Each window has its own server, port and token, so two windows never drive one page. The port and the token are kept
@@ -6,15 +6,16 @@
 // finds the new server there and goes on (its event stream retries every second).
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import { type EngineSounds, readPlayResult } from '../shared/engineControl';
-import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, relativeBelow } from '../shared/enginePage';
+import { type EngineSounds, type PageReport, readPlayResult } from '../shared/engineControl';
+import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, relativeBelow } from '../shared/enginePage';
+import type { ToPage } from '../shared/engineRelay';
 import { externalEngine } from '../shared/remoteEngine';
 import { EngineServer } from './engineServer';
 import type { FirmwareCache } from './firmware';
 import { type PageAddresses, PageResources } from './pageResources';
 import type { PackCache } from './packs';
 
-export const ENGINE_HOST_SETTING = 'strdltn.engine.host';
+export const ENGINE_HOST_SETTING = 'strdltn.experimental.engineHost';
 const STATE_KEY = 'strdltn.engine.server';
 /** How long a new page may take to load its default sounds before the first play goes ahead anyway. */
 const BOOT_MS = 30_000;
@@ -34,6 +35,8 @@ export class EnginePage implements vscode.Disposable {
 	private opening: Promise<boolean> | undefined;
 	private hasBrowser = true;
 	private saidWhy: string | undefined;
+	/** The notification that the browser cannot be used is shown once per window. */
+	private noticeShown = false;
 	private lostTimer: ReturnType<typeof setTimeout> | undefined;
 	/** The song whose sounds the page has, and those sounds as sent. */
 	private document: vscode.TextDocument | undefined;
@@ -42,6 +45,9 @@ export class EnginePage implements vscode.Disposable {
 	private readonly unmapped: string[] = [];
 	private readonly external = externalEngine(process.env);
 	private readonly lostListeners = new Set<() => void>();
+	private readonly reported = new vscode.EventEmitter<PageReport>();
+	/** Every report of the page: its answers, its state, its clock. */
+	readonly onReport = this.reported.event;
 	private readonly changed = new vscode.EventEmitter<EngineHostSetting>();
 	readonly onDidChangeHost = this.changed.event;
 
@@ -61,6 +67,10 @@ export class EnginePage implements vscode.Disposable {
 		});
 		if (choice.why && choice.why !== this.saidWhy) this.deps.output.appendLine(`engine: the songs play in their webviews: ${choice.why}`);
 		this.saidWhy = choice.why;
+		if (choice.reason && !this.noticeShown) {
+			this.noticeShown = true;
+			void showNoBrowser(noBrowserNotice(choice.reason, vscode.version));
+		}
 		return choice.host === 'browser';
 	}
 
@@ -95,6 +105,11 @@ export class EnginePage implements vscode.Disposable {
 		if (this.connected) await this.server?.stop();
 	}
 
+	/** A message of the song's webview for the page (src/shared/engineRelay.ts); its answer, undefined without a page. */
+	relay(message: ToPage): Promise<unknown> {
+		return this.connected && this.server ? this.server.send({ type: 'relay', message }) : Promise.resolve(undefined);
+	}
+
 	/** `strdltn: Measure audio` of the song that plays in the page: the probe's answer, as the webview gives it. */
 	measure(bars: number): Promise<unknown> {
 		return this.server ? this.server.measure(bars) : Promise.resolve(undefined);
@@ -123,6 +138,7 @@ export class EnginePage implements vscode.Disposable {
 	dispose(): void {
 		clearTimeout(this.lostTimer);
 		this.changed.dispose();
+		this.reported.dispose();
 		void this.server?.stop();
 		void this.server?.close();
 	}
@@ -161,6 +177,7 @@ export class EnginePage implements vscode.Disposable {
 		// A tab restored at an address this window could not take again is a dead page.
 		if (keptPort && server.port !== keptPort) await closeEngineTabs();
 		server.channel.onConnection((connected) => this.connectionChanged(connected));
+		server.channel.onReport((report) => this.reported.fire(report));
 		output.appendLine(`engine page: served on 127.0.0.1:${server.port}`);
 		this.server = server;
 		return server;
@@ -180,7 +197,7 @@ export class EnginePage implements vscode.Disposable {
 	 */
 	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
 		this.deps.output.appendLine('engine page: opening in the integrated browser');
-		await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url);
+		await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env));
 		// A preview tab would be replaced by the next file opened with a single click, and the page would close.
 		await vscode.commands.executeCommand('workbench.action.keepEditor');
 		await refocus();
@@ -237,6 +254,18 @@ export class EnginePage implements vscode.Disposable {
 		const cached = await this.deps.packs.files(base, files, folder);
 		return cached && `${this.addresses(server).asWebviewUri(cached).toString()}/`;
 	}
+}
+
+/** `STRDLTN_ENGINE_QUERY`: options of the page for a measurement (`lead=0.2`, `visuals=0`); letters, digits, `=`, `&`, `.` only. */
+function pageQuery(env: Record<string, string | undefined>): string {
+	const query = env.STRDLTN_ENGINE_QUERY ?? '';
+	return /^[a-z0-9=&.]+$/i.test(query) ? `?${query}` : '';
+}
+
+/** Not modal: a song still plays, in its editor. */
+async function showNoBrowser(text: string): Promise<void> {
+	const open = 'Open Settings';
+	if ((await vscode.window.showInformationMessage(text, open)) === open) await vscode.commands.executeCommand('workbench.action.openSettings', ENGINE_HOST_SETTING);
 }
 
 /** The engine pages of this window, found by their tab's label: the browser tab has no input type of its own. */

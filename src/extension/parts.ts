@@ -57,7 +57,7 @@ export interface Parts {
 	audioThread: AudioThread;
 	/** The downloaded binary that audioThread needs (Windows only). */
 	audioHelper: AudioHelper;
-	/** The engine page in the integrated browser, which plays the songs when `strdltn.engine.host` is `browser`. */
+	/** The engine page in the integrated browser, which plays the songs when `strdltn.experimental.engineHost` is `browser`. */
 	remoteEngine: RemoteEngine;
 	packs: PackCache;
 	firmwareCache: FirmwareCache;

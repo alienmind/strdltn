@@ -2,6 +2,8 @@
 // and states go back with POST report, questions with POST ask. The addresses are relative: they stay below the
 // session's token, which is the folder of this page.
 import { type EngineCommand, type EngineState, type PageQuestion, readCommand } from '../shared/engineControl';
+import type { EngineClock } from '../shared/engineEvents';
+import type { FromPage } from '../shared/engineRelay';
 
 export interface ControlHandlers {
 	handle(command: EngineCommand): Promise<unknown>;
@@ -34,6 +36,15 @@ export class Control {
 
 	reportState(): void {
 		void this.post('report', { type: 'state', state: this.handlers.state() });
+	}
+
+	reportClock(clock: EngineClock): void {
+		void this.post('report', { type: 'clock', clock });
+	}
+
+	/** A message for the views, as the song's webview would post it. */
+	reportPost(message: FromPage): void {
+		void this.post('report', { type: 'post', message });
 	}
 
 	/** A question to the extension host; undefined when it cannot answer. */

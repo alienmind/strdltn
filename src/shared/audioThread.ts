@@ -10,11 +10,12 @@
 // The main thread of the same page runs the scheduler and is at Normal in a webview, below the other pages of the
 // window. On the same 4 cores it dropped 157 slots of the scheduler in 28 bars at Normal and none in 33 bars at Highest.
 //
-// Node has no call for the priority of a thread. The helper is the Windows binary of Koffi (Niels Martignene, MIT), a
-// foreign function interface, which the extension does not ship: the user downloads it, after a warning, from the npm
-// tarball of the version pnpm-lock.yaml pins.
+// Node has no call for the priority of a thread on Windows. The helper is the Windows binary of Koffi (Niels
+// Martignene, MIT), a foreign function interface, which the extension does not ship: the user downloads it, after a
+// warning, from the npm tarball of the version pnpm-lock.yaml pins. Linux needs no helper: `/proc`, `os.setPriority`
+// and `chrt` (src/extension/linuxThreads.ts).
 
-/** A thread of a process under VS Code's main process, with the name Chromium gave it. */
+/** A thread of a VS Code renderer, with the name Chromium gave it. */
 export interface NamedThread {
 	pid: number;
 	tid: number;
@@ -26,19 +27,31 @@ export interface ThreadLift {
 	pid: number;
 	tid: number;
 	kind: 'audio' | 'main';
+	/** The Windows priority. Linux decides by the renderer's limits (src/shared/linuxRaise.ts). */
 	priority: number;
 }
 
 /** Windows' THREAD_PRIORITY_TIME_CRITICAL and THREAD_PRIORITY_HIGHEST. */
 export const PRIORITY = { audio: 15, main: 2 } as const;
 
+/**
+ * Linux cuts a thread's name to 15 characters (`/proc/<pid>/task/<tid>/comm`): the audio thread of a frame and of a
+ * top-level page as Linux shows them.
+ */
+export const LINUX_AUDIO_THREAD_NAMES: readonly string[] = ['Semi-Realtime A', 'Realtime AudioW'];
+
 /** Chromium names the audio thread "Semi-Realtime AudioWorklet thread" in a frame, "...AudioWorklet thread" otherwise. */
 export function isAudioThread(name: string): boolean {
-	return name.includes('AudioWorklet');
+	return name.includes('AudioWorklet') || LINUX_AUDIO_THREAD_NAMES.includes(name);
 }
 
-/** The name Chromium gives the main thread of a renderer. */
-const MAIN_THREAD = 'CrRendererMain';
+/**
+ * The main thread of a renderer: named CrRendererMain on Windows. On Linux it keeps the process's name and its thread id
+ * is the process id; on Windows a thread id never equals a process id (both come from one table), so the rule holds there.
+ */
+export function isMainThread(thread: NamedThread): boolean {
+	return thread.name === 'CrRendererMain' || thread.tid === thread.pid;
+}
 
 /** The threads to raise: in each process that has an audio thread, that thread and the main thread. */
 export function liftPlan(threads: readonly NamedThread[]): ThreadLift[] {
@@ -47,7 +60,7 @@ export function liftPlan(threads: readonly NamedThread[]): ThreadLift[] {
 	for (const t of threads) {
 		if (!playing.has(t.pid)) continue;
 		if (isAudioThread(t.name)) plan.push({ pid: t.pid, tid: t.tid, kind: 'audio', priority: PRIORITY.audio });
-		else if (t.name === MAIN_THREAD) plan.push({ pid: t.pid, tid: t.tid, kind: 'main', priority: PRIORITY.main });
+		else if (isMainThread(t)) plan.push({ pid: t.pid, tid: t.tid, kind: 'main', priority: PRIORITY.main });
 	}
 	return plan;
 }

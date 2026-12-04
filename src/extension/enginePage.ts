@@ -7,8 +7,9 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { type EngineSounds, type PageReport, readPlayResult } from '../shared/engineControl';
-import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, relativeBelow } from '../shared/enginePage';
+import { BROWSER_OPEN_COMMAND, ENGINE_PAGE_TITLE, engineHost, type EngineHostSetting, fileAddress, noBrowserNotice, pageQuery, relativeBelow } from '../shared/enginePage';
 import type { ToPage } from '../shared/engineRelay';
+import { LATENCY_SETTING, latencyOf, latencyParam } from '../shared/latency';
 import { externalEngine } from '../shared/remoteEngine';
 import { EngineServer } from './engineServer';
 import type { FirmwareCache } from './firmware';
@@ -197,7 +198,7 @@ export class EnginePage implements vscode.Disposable {
 	 */
 	private async open(server: EngineServer, refocus: () => Thenable<unknown>): Promise<boolean> {
 		this.deps.output.appendLine('engine page: opening in the integrated browser');
-		await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env));
+		await vscode.commands.executeCommand(BROWSER_OPEN_COMMAND, server.url + pageQuery(process.env.STRDLTN_ENGINE_QUERY, latencyParam(latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)))));
 		// A preview tab would be replaced by the next file opened with a single click, and the page would close.
 		await vscode.commands.executeCommand('workbench.action.keepEditor');
 		await refocus();
@@ -254,12 +255,6 @@ export class EnginePage implements vscode.Disposable {
 		const cached = await this.deps.packs.files(base, files, folder);
 		return cached && `${this.addresses(server).asWebviewUri(cached).toString()}/`;
 	}
-}
-
-/** `STRDLTN_ENGINE_QUERY`: options of the page for a measurement (`lead=0.2`, `visuals=0`); letters, digits, `=`, `&`, `.` only. */
-function pageQuery(env: Record<string, string | undefined>): string {
-	const query = env.STRDLTN_ENGINE_QUERY ?? '';
-	return /^[a-z0-9=&.]+$/i.test(query) ? `?${query}` : '';
 }
 
 /** Not modal: a song still plays, in its editor. */

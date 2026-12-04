@@ -6,7 +6,9 @@
 import { type EngineCommand, type EngineState, keepLast } from '../shared/engineControl';
 import { AudioStart } from './audioStart';
 import { ClockReport } from './clockReport';
+import { latencyOf } from '../shared/latency';
 import { timingFrom } from '../shared/pageTiming';
+import { AudioOutput } from '../webview/audioOutput';
 import { Control } from './control';
 import { Engine } from './engine';
 import './engine.css';
@@ -27,8 +29,11 @@ class EnginePage {
 	private readonly audio: AudioStart;
 	private readonly control: Control;
 	private readonly clock: ClockReport;
+	private readonly output = new AudioOutput();
 
 	constructor() {
+		// Before anything asks superdough for a context: `?latency=` is `strdltn.engine.latency` when the page was opened.
+		this.output.open(latencyOf(this.params.get('latency')));
 		this.watchErrors();
 		document.addEventListener('visibilitychange', () => this.visibilityChanges++);
 		const changed = () => this.changed();
@@ -37,7 +42,7 @@ class EnginePage {
 			() => this.engine.clock(),
 			(clock) => this.control.reportClock(clock),
 		);
-		this.engine = new Engine(stage, { warn: this.warn, changed, toggled: (started) => this.clock.toggled(started), evaluated: () => this.clock.now(), post: (message) => this.control.reportPost(message), cachedFolder: (base, files) => this.cachedFolder(base, files) }, timingFrom(this.params));
+		this.engine = new Engine(stage, { warn: this.warn, changed, toggled: (started) => this.clock.toggled(started), evaluated: () => this.clock.now(), post: (message) => this.control.reportPost(message), cachedFolder: (base, files) => this.cachedFolder(base, files) }, timingFrom(this.params), this.output);
 		this.audio = new AudioStart(document.getElementById('unlock')!, changed);
 		this.control = new Control({ handle: (command) => this.handle(command), state: () => this.state(), lost: () => this.lost(), warn: this.warn });
 		void this.engine.prebaked.then(() => {

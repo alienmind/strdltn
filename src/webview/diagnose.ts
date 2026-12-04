@@ -3,6 +3,7 @@
 import * as strudelWebaudio from '@strudel/webaudio';
 import { pageLines } from '../shared/diagnostics';
 import type { ToWebview } from '../shared/protocol';
+import { output } from './editorSettings';
 
 type Log = (level: 'info' | 'warn' | 'error', message: string) => void;
 
@@ -29,6 +30,7 @@ export function diagnoseMessage(message: ToWebview, log: Log): boolean {
 		sampleRate: context.sampleRate,
 		baseLatency: context.baseLatency,
 		outputLatency: context.outputLatency,
+		latencyHint: output.label(),
 		audioWorklet: !!context.audioWorklet,
 		activated: activation?.hasBeenActive,
 		visibility: document.visibilityState,

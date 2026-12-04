@@ -21,6 +21,8 @@ export interface ProbeOptions {
 	context: () => AudioContext | undefined;
 	/** The tempo for bars from the audio clock, when no scheduler is in reach. */
 	cps: number;
+	/** The `latencyHint` the page made its context with; none on upstream's page. */
+	latencyHint?: () => string | undefined;
 }
 
 /** How often the probe looks at the clock, ms. */
@@ -193,6 +195,7 @@ export class AudioProbe {
 			sampleRate: context?.sampleRate ?? 0,
 			baseLatency: context?.baseLatency ?? null,
 			outputLatency: context?.outputLatency ?? null,
+			latencyHint: this.options.latencyHint?.(),
 			barSource: clock ? 'scheduler' : 'clock',
 			cps: clock?.cps ?? this.options.cps,
 			sources: { ...this.tally.sources },

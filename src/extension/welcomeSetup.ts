@@ -28,10 +28,16 @@ export function setupWelcome(p: Parts): vscode.Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
 		hasDemo: () => p.songs.all().some(isDemo),
 		hasProfile: () => Boolean(vscode.workspace.workspaceFolders?.length),
-		helpers: () => ({ midi: p.midi.supportState(), audio: p.audioHelper.state() }),
+		helpers: () => ({ midi: p.midi.supportState(), audio: p.audioHelper.state(), ...linuxRow(p) }),
 		runAction: (action) => runAction(p, action),
 	});
-	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open())];
+	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
+}
+
+/** The Linux row of the Welcome tab: the last report, or that it is still being made. */
+function linuxRow(p: Parts): { linux?: { state: string; summary: string } } {
+	if (!p.linux) return {};
+	return { linux: p.linux.welcome() ?? { state: 'checking', summary: 'strdltn is looking at what this computer allows for a playing song.' } };
 }
 
 async function findDemoUri(p: Parts): Promise<vscode.Uri | undefined> {
@@ -95,6 +101,8 @@ async function runAction(p: Parts, action: WelcomeAction): Promise<void> {
 			return void (await p.midi.installSupport());
 		case 'installAudioHelper':
 			return void (await p.audioHelper.install());
+		case 'linuxPerformance':
+			return p.linux?.showDetails();
 		case 'openManual':
 			void vscode.env.openExternal(vscode.Uri.parse('https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf'));
 			return;

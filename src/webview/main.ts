@@ -299,8 +299,8 @@ function resetFromHost(version: number, text: string): void {
 function init(text: string, initialMode: Mode, samples: SampleMap, firmware: FirmwareInfo[], settings: EditorSettings): void {
 	mode = initialMode;
 	document.body.classList.toggle('stage', mode === 'stage');
-	reportEnvironment();
 	applyEditorSettings(settings, mirror, log, visuals);
+	reportEnvironment();
 
 	initFirmware({
 		log,

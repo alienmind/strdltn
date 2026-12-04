@@ -274,6 +274,10 @@
 				"title": "strdltn: Download the audio helper..."
 			},
 			{
+				"command": "strdltn.linuxPerformance",
+				"title": "strdltn: Linux performance (what helps a song play smoothly)..."
+			},
+			{
 				"command": "strdltn.refreshBrowser",
 				"title": "strdltn: Refresh the Browser",
 				"icon": "$(refresh)"
@@ -572,6 +576,14 @@
 			],
 			"commandPalette": [
 				{
+					"command": "strdltn.audioHelper.download",
+					"when": "isWindows"
+				},
+				{
+					"command": "strdltn.linuxPerformance",
+					"when": "isLinux"
+				},
+				{
 					"command": "strdltn.knobLearn",
 					"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel"
 				},
@@ -805,7 +817,23 @@
 				"strdltn.engine.highPriority": {
 					"type": "boolean",
 					"default": true,
-					"description": "Windows desktop only, not in a remote window, and only with the audio helper installed (strdltn: Download the audio helper...). Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.experimental.engineHost set to browser, where the page has that priority by itself."
+					"description": "Desktop VS Code on Windows (with the audio helper installed: strdltn: Download the audio helper...) and on Linux (as far as your account's limits allow: strdltn: Linux performance...), not in a remote window. Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.experimental.engineHost set to browser, where the page has that priority by itself."
+				},
+				"strdltn.engine.latency": {
+					"anyOf": [
+						{
+							"type": "string",
+							"enum": ["interactive", "balanced", "playback"],
+							"enumDescriptions": ["The smallest output buffer, as on strudel.cc: sounds come soonest, and break up first when the computer is busy", "Chromium's middle choice: on Windows the same buffer as interactive, on other systems it may be larger", "The largest buffer Chromium offers: on Windows twice the interactive one (10 ms later), on other systems possibly more; for a slow computer"]
+						},
+						{
+							"type": "number",
+							"minimum": 0.001,
+							"maximum": 1
+						}
+					],
+					"default": "balanced",
+					"markdownDescription": "The output buffer of a song's audio: `interactive`, `balanced`, `playback`, or a number of seconds. A larger buffer lets a busy or slow computer keep the sound from breaking up, and makes every sound later by the extra buffer, which you feel when you play a MIDI keyboard into a part. A change applies to a song tab opened after it (and to the engine page of `#strdltn.experimental.engineHost#` when it opens again); `strdltn: Diagnostics` and `strdltn: Measure audio` show the buffer in use."
 				},
 				"strdltn.experimental.engineHost": {
 					"type": "string",

@@ -1,10 +1,14 @@
 // The settings `strdltn.editor.*` in the Strudel editor: theme, font, and upstream's completion.
 import * as strudelCodemirror from '@strudel/codemirror';
 import type { EditorSettings } from '../shared/protocol';
+import { AudioOutput } from './audioOutput';
 
 import { sound } from './sound';
 
 export { sound };
+
+/** The page's AudioContext. The first settings make it, before anything else of the page asks for one. */
+export const output = new AudioOutput();
 
 /** The few methods of upstream's StrudelMirror that take a setting. */
 interface SettingsTarget {
@@ -33,8 +37,9 @@ export function applyEditorSettings(settings: EditorSettings, mirror: SettingsTa
 		mirror.setFontFamily(fontFamily);
 		mirror.setAutocompletionEnabled(autocomplete);
 	}
+	output.open(settings.latency);
 	visuals?.setFrameRate(settings.frameRate);
 	visuals?.setWanted(settings.visualsInEditor !== false);
 	sound.here = !settings.silent;
-	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete} fps=${settings.frameRate} visuals=${settings.visualsInEditor !== false}`);
+	log('info', `settings: theme=${theme} font=${fontFamily} size=${fontSize} completion=${autocomplete} fps=${settings.frameRate} visuals=${settings.visualsInEditor !== false} latency=${output.label()}`);
 }

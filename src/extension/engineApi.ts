@@ -30,8 +30,8 @@ export interface EngineApi {
 	engineState(): Promise<unknown>;
 	/** One command to the page and its answer back, ms; undefined without a page. */
 	enginePing(): Promise<number | undefined>;
-	/** Every thread of VS Code's renderers named for an AudioWorklet, with the audio helper; undefined without it. */
-	audioWorkletThreads(): NamedThread[] | undefined;
+	/** Every thread of VS Code's renderers named for an AudioWorklet, with the thread helper; undefined without it. */
+	audioWorkletThreads(): Promise<NamedThread[] | undefined>;
 	/** Sends the editor of `uri` a message as the host's views do (a seek, a launch, the limiter, a preview); false without that editor. */
 	engineSongMessage(uri: string, message: ToWebview): boolean;
 }

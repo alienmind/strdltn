@@ -3,6 +3,7 @@
 // inline widgets and Hydra, and how often the meters and spectra are read for the Faders and the Rack
 // (src/shared/stageBudget.ts). Without `AudioContext.playbackStats` (a browser other than Chromium) it never lowers.
 import { budgetNote, freshStageBudget, nextStageBudget, type StageBudget, withCeiling } from '../shared/stageBudget';
+import { frameRateOf } from '../shared/drawFrame';
 import { underrunCounter } from './audioHooks';
 
 const LOOK_MS = 1000;
@@ -31,12 +32,9 @@ export class SoundGovernor {
 		return { fps: this.budget.fps, lowered: this.budget.lowered };
 	}
 
-	get current(): StageBudget {
-		return this.budget;
-	}
-
-	/** The frame-rate setting changed: the visuals start over at it. */
+	/** The frame-rate setting, sent with every change of the settings: a new value starts the visuals over at it. */
 	setCeiling(ceiling: unknown): void {
+		if (frameRateOf(ceiling) === this.budget.ceiling) return;
 		this.budget = withCeiling(this.budget, ceiling, performance.now());
 		this.deps.apply(this.budget);
 	}

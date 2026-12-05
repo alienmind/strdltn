@@ -55,28 +55,30 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. PC1 to PC3 passed o
 ### Linux performance helper
 
 On the **slow Linux PC** (CachyOS, Code OSS), with the next beta's .vsix installed in Code OSS. Song:
-`demo-vanilla.strudel`. Beta6 found no renderer on this PC; the fix (renderers told by their parent chain, the
-cmdline read as Chromium's one-string title) is unit-tested with this PC's process tree. On build
-`v0.7.0-beta6-14-g1ea0c6c` (2026-12-04) LX1, LX2 and LX3 failed: the scan saw 0 processes ("scanned 0 processes of this
-user"); a fix is in work. From the next build these checks are run on that PC by a Claude Code session with VS Code,
-not by hand. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
+`demo-vanilla.strudel`. On beta7 (2026-12-04) a Claude Code session ran LX1 and LX2 on this PC, with the .vsix in
+a throwaway profile of Code - OSS 1.138 (Electron 42) and of VS Code 1.149, and LX8 in VS Code 1.149: all passed, and
+LX10 is not needed. The
+audio thread was SCHED_RR 8 and the main thread SCHED_RR 7 in every run, and `chrt -p` agreed. LX9's `pw-top` numbers
+and the 64-bar measurements are in `doc/PERFORMANCE.md` ("Slow Linux PC, beta7"). Left for the maintainer: the checks
+that need the power profile or PipeWire changed, a click in the modal, or another user (LX3-LX7), and LX9 by ear. On
+that run the first play showed no notification, as it should with the power profile at performance and the buffer
+forced to 1024. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| LX1 | Play the song, wait 5 s, run "strdltn: Diagnostics" | "engine threads (process N):" lists the renderer with `Semi-Realtime A` at `SCHED_RR 8` and the main thread (the process's own name, tid = pid) at `SCHED_RR 7`, both "raised by strdltn" (with two songs playing, one block per renderer); then "performance check:" with `[ok] Kernel` (rt), `[ok] Audio thread: SCHED_RR 8`, `[ok] Main thread: SCHED_RR 7`, `[ok] RLIMIT_RTPRIO: 98`, `[ok] RLIMIT_NICE` (nice down to -11), `[ok] Groups` (realtime), the power profile and PipeWire's buffer. Paste the block if a line is wrong |
-| LX2 | Same play: Output > strdltn | Two lines "audio thread: the audio thread T of process P was nice 0 (or what Chromium set), is SCHED_RR 8 now" and the main thread "is SCHED_RR 7 now"; in a terminal `chrt -p T` says SCHED_RR priority 8 |
 | LX3 | First play in a new window, with the power profile power-saver | One notification: real-time is given, the sound breaks up more easily because the power profile is power-saver and PipeWire plays with a 512-frame buffer; Show details, Copy and Don't ask again. Copy puts the performance check on the clipboard. No second one in the same window |
 | LX4 | Show details | The performance check (PC1's dialog) with `[wr] Power profile: power-saver` and `[wr] Sound server` (512 frames), each with its command and undo under it; buttons Copy, Power profile: performance, PipeWire buffer: 1024, strdltn latency: playback, and what each button does under the rows. No root commands (your account has real-time) |
 | LX5 | Click Power profile: performance, then Undo in the message that follows | `powerprofilesctl get` says performance, then power-saver again; Output > strdltn has "linux: ran powerprofilesctl set performance" and the undo line |
 | LX6 | Show details > PipeWire buffer: 1024; play; close the window without undoing; open it again | `pw-top` shows the graph at 1024; Diagnostics names "changed by strdltn on a click, not undone yet"; the new window asks once to Undo or Keep; Undo sets `clock.force-quantum` back to 0 |
 | LX7 | Remove yourself from `realtime` and `audio` for a test user (or log in as another user without them), play, Show details, Copy commands, paste into a text file | `[ko] Audio thread` and `[ko] Main thread` with "Fix now" (`sudo chrt -r -p 8 <tid>`) and "Fix for good (Arch...)"; the text of Copy commands is sh: comment lines with what each does and its undo, then `sudo pacman -S --needed realtime-privileges`, `sudo gpasswd -a "$USER" realtime`, and rtkit's `sudo pacman -S --needed rtkit` |
-| LX8 | Open the Welcome tab (strdltn: Open Welcome Screen) after a song played | "Optional setup" with a row "Linux performance: raised" ("ready" before any song) and its sentence, Details... opens the performance check; no other row (no downloads), and no "priority helper" or "TimeCritical" words anywhere on Linux |
-| LX9 | `strdltn.engine.latency` at interactive, balanced, playback, then 0.05; after each, close the song's tab, open it, play, run "strdltn: Measure audio" with 64 bars | The report's "audio:" line names the latency hint and its base and output latency; say the numbers and whether the stutter changes by ear; `pw-top` shows Chrome's stream size for each |
-| LX10 | Only if LX1 fails: Output > strdltn and Diagnostics | Output has "audio thread: 0 of 1 playing songs have a raised audio thread after 6 looks; scanned N processes of this user: R with --type=renderer, M of this VS Code (main process P), A of them with an audio thread ...; extension host /usr/lib/electron42/electron; /proc listed L entries, D pids, C cmdlines (K kernel threads), S statuses, U with own uid 1000, V ended during the walk, E read errors". D, S and U must not be 0; when a step came back empty the line says `first empty step: ...` before the counts: paste it. Diagnostics has the same scan under "engine threads" and `[ko] Audio thread: not found` with the `sudo sh -c '...'` one-liner whose `case` names `/usr/lib/electron42/electron`; run it and play: it prints "raised renderer ...". Paste the check (Copy) with `ps -o pid,ppid,args` of the renderers |
+| LX9 | `strdltn.engine.latency` at interactive, then playback; after each, close the song's tab, open it, play and listen to bars 33-51 | Say whether the stutter changes by ear. Measured on beta7: playback gives fewer glitch bars but more and longer underruns; Chromium's stream asks PipeWire for 512 frames with interactive and balanced, 1024 with playback, 2432 with 0.05 |
 
 ### Audio output buffer
 
-On **Windows**, the beta .vsix, song `demo-vanilla.strudel`.
+On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. LT1 and LT2 passed on the slow Linux PC with beta7
+(2026-12-04, Claude Code session): Diagnostics said "latency hint interactive (playback from the next load of this
+page)" after the change, and "latency hint playback, base latency 21 ms" after the tab was opened again. LT4 passed
+there too: the engine page's measure report named "playback".
 
 | # | Do this | Should happen |
 |---|---------|---------|
@@ -86,7 +88,10 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`.
 
 On the **slow Linux PC**, the newest beta .vsix, song `demo-vanilla.strudel` opened in the Strudel editor (the
 webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or the raise not working, as found on
-2026-12-04). By ear, and with "strdltn: Measure audio", 64 bars.
+2026-12-04). By ear, and with "strdltn: Measure audio", 64 bars. On beta7 (2026-12-04, Claude Code session, song
+without its Hydra block) the step-down line of VB1 came in every run in the webview, with the helper on as well (the
+underruns never stop there), and VB2's measurement with the helper off gave 58-60 glitch bars of 64 and 1574-1728
+underruns (`doc/PERFORMANCE.md`, "Slow Linux PC, beta7"). What is left is by eye and by ear.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
@@ -317,7 +322,11 @@ integration step `enginePage` covers opening, playing, Stop, a song switch, a li
 muted, and a seek, a clip launch, a slider's live value, the limiter, a preview and a scene launch reaching the page,
 a firmware running there with its screen, the Faders' meters, a Rack's spectrum, Code on stage showing and lighting
 the code, Record, Render, Render .mid, a recording cut by a song switch, and a switch to the text editor and back
-while playing; these are by ear and by eye. Expected: the editor's inline `._scope()` and `._spectrum()` widgets show
+while playing; these are by ear and by eye. That step passed all 47 of its checks on the slow Linux PC with beta7 (VS
+Code 1.149, audible, 2026-12-04). There, 64 bars of `demo-vanilla.strudel` without Hydra played with 0 underruns and
+0-2 glitch bars in every variant, against 33-60 glitch bars in the song's webview (`doc/PERFORMANCE.md`, "Slow Linux PC,
+beta7"). EP23 is answered: Code - OSS 1.138 has the integrated browser; the page opened in it and played, its
+`Realtime AudioW` thread at SCHED_RR 8. Expected: the editor's inline `._scope()` and `._spectrum()` widgets show
 "audio in the engine page" instead of a picture (the stage's full-page ones move).
 
 | # | Do this | Should happen |
@@ -326,14 +335,13 @@ while playing; these are by ear and by eye. Expected: the editor's inline `._sco
 | EP3 | Open `examples/01-chords-and-bass.strudel`, press Play | The first song stops, the second starts from its first bar |
 | EP6 | Play a song, run Developer: Reload Window | The music stops with the reload. After it, the restored `strdltn engine` tab says "ready" and Play plays in it (no second tab) |
 | EP8 | Play `examples/09-midi-out.strudel` with a MIDI synth on its port | Each note sounds once, in time with the drums of the page (say how far off, if it is) |
-| EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used) |
+| EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used). Measured on the slow Linux PC with beta7: 0 underruns; by ear still to do |
 | EP11 | Play `demo-vanilla.strudel`; in the Session view launch a clip of one part, then a scene; in the Arrangement click a bar of the ruler | The clip starts on the next bar line, in the sound and in the editor's highlight at once; the scene jumps on the next bar; the click moves the music and the bar counter there |
 | EP12 | While it plays, drag a fader of the Faders view, turn a Rack knob, and turn a MIDI knob mapped to a slider | The sound follows the hand at once; the number in the code follows after the hand stops |
 | EP13 | Play a song with `midin` or `.midiin('...')` and a MIDI keyboard, and one with `.midi()` to a synth | The keys sound once, from the page, with no click; the MIDI notes leave once, in time with the page's drums |
 | EP14 | While a song plays, click a sound in the library (preview on), then turn the master limiter on and off (LIM in the Faders) | The preview sounds on the next beat without a click; the limiter is heard on loud songs |
 | EP15 | Untick "Visuals in editor" under the search of the library view, then tick it again, with a song with Hydra playing (`examples/12-video.strudel`) | Off: the editor shows the code with no Hydra, no scopes and no highlight, at once, also in `webview` mode; the stage in the `strdltn engine` tab still draws. On again: everything is back. Settings shows `strdltn.visuals.inEditor` change with it |
 | EP16 | In a VS Code older than 1.109, or a remote window (SSH, a container), set `strdltn.experimental.engineHost` to `browser` | One notification per window says which case it is and that songs play in their editors; "Open Settings" opens the setting. Songs play as before |
-| EP23 | Code - OSS 1.138 on the Linux PC: set `strdltn.experimental.engineHost` to `browser`, open `examples/02-acid-techno.strudel`, press Play | Either the `strdltn engine` tab opens and plays (say so: the build has the integrated browser), or one notification says the build has no integrated browser (no "update" advice) or that the browser did not open the page, and the song plays in its editor after one more Play. Paste the `engine` lines of Output > strdltn |
 | EP17 | Play `demo.strudel` to the FINAL DROP (or seek there in the Arrangement) | OBERVAVE plays in the drop; the Devices view lists it; its panel in the Rack shows its screen moving; turning one of its knobs changes the sound |
 | EP18 | Play `zz-fwbox.strudel` (four firmware parts), then Stop and Play again | Every part sounds; after Stop no firmware drones on; Play starts them in time again |
 | EP19 | With a song playing, show the Faders, then the Devices view with a Rack | The Faders' meters move with the sound of each part, with peaks, as in `webview` mode; the Rack's spectrum and scope move. Hide the panel: nothing is lost when it comes back |
@@ -342,6 +350,8 @@ while playing; these are by ear and by eye. Expected: the editor's inline `._sco
 | EP24 | Play `demo-vanilla.strudel`, press Record in Music Controls, play 30 s, press Record again | A `.rec-<time>.wav` and `.mp3` appear next to the song and sound as heard, with no gap or click where Record was pressed |
 | EP25 | Press Render on `demo-vanilla.strudel` (its full length) and listen to the song meanwhile in another song tab | The notification says it renders; nothing is heard of the render; at the end `demo-vanilla.wav` and `.mp3` sound like the song, every part there, with the tail; the song shows stopped |
 | EP29 | Play `demo.strudel` to the FINAL DROP, then play another song, then `demo.strudel` again | The Devices view lists OBERVAVE for demo only while demo plays, and at once after demo takes the page back |
+| EP30 | While a song plays in the page, run `strdltn: Performance check` | Audio thread `[ok]` Realtime AudioWorklet thread with its priority, in the engine page; Main thread `[in]` with its real policy; Engine output buffer and Underruns with numbers from the page. Failed on the slow Linux PC with beta7: the row said "Normal" while the thread list under it showed the page's main thread at `SCHED_IDLE nice 0` |
+| EP31 | Close every song, set `strdltn.experimental.engineHost` to `browser`, open `demo-vanilla.strudel`, run "strdltn: Measure audio" with 8 bars without pressing Play; then close the panel right after Play and run it | The song starts and is measured both times. Failed on the slow Linux PC with beta7: when the command reaches the page before the page has started the song, the page never answers and Output says `audio measurement failed: the page did not answer` after the timeout |
 
 ### Sample prefetch
 
@@ -351,7 +361,7 @@ first look comes with the first bar.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| SP1 | Open a song whose sounds were not played in this tab yet (a fresh tab), play it on the slow PC and listen to the bars where new sounds come in | The first hit of each new sound is there. Output > strdltn has fewer or no `still loading` and `took too long` lines than with the setting off, and on Stop one line `sample prefetch: N fetched, ...` |
+| SP1 | Open a song whose sounds were not played in this tab yet (a fresh tab), play it on the slow PC and listen to the bars where new sounds come in | The first hit of each new sound is there. Output > strdltn has fewer or no `still loading` and `took too long` lines than with the setting off, and on Stop one line `sample prefetch: N fetched, ...`. Measured on the slow Linux PC with beta7: 0 skipped notes, `took too long` 1 a run against 3-13 with it off; the line on Stop was not seen (that run closed the tab right after Stop): check it, and listen |
 
 ### Standalone app
 

@@ -26,10 +26,10 @@ the cause ("Audio thread in a webview").
 | Drawing only what is seen and only while it plays: no drawing under the Arrangement and Session, stop on Stop, streams only to views in sight, Rack and Faders draw what is in sight, frame-rate setting, shared pattern queries, canvas sizes (C1-C10) | Song tab 188 -> 159 points of a core, Arrangement 201 -> 101, stopped 67 -> 3 |
 | Firmware pictures reach the views at most every 2 s | Removed 25-40 points of VS Code's main process in the first minutes of a fresh profile |
 | "Visuals in editor" switch (`strdltn.visuals.inEditor`) | Off: about 112% CPU against 170% on 2 cores with the engine page |
-| Linux performance helper: raises both threads within the user's limits, proposes the power profile and a larger PipeWire buffer | Unit-tested only. On a slow Linux PC by ear: power profile, both threads raised and a 1024 buffer each helped |
-| Output buffer setting (`strdltn.engine.latency`, default `interactive`) | On Windows no hint helped a starved audio thread; for Linux, not measured yet |
+| Linux performance helper: raises both threads within the user's limits, proposes the power profile and a larger PipeWire buffer | Slow Linux PC, beta7: raises the audio thread to SCHED_RR 8 and the main thread to SCHED_RR 7. 64 bars with the Faders: 45-53 glitch bars and about 1200 underruns, against 58-60 and 1574-1728 with it off. It helps, it does not fix that PC ("Slow Linux PC, beta7") |
+| Output buffer setting (`strdltn.engine.latency`, default `interactive`) | On Windows no hint helped a starved audio thread. On the slow Linux PC `playback` gave fewer glitch bars (33-38 against 45-53) but twice the underruns and four times the time lost to them |
 | The visuals and meters that follow the sound step down on output underruns in the song's webview too, the Faders with them; the Faders' LEDs without transitions; cables can be hidden | 2 E-cores, helper off, Faders shown: 4282-4684 underruns -> 817-1820, CPU 164-181 -> 132-148 ("Faders and the visuals that follow the sound") |
-| Experimental engine page in VS Code's integrated browser (`strdltn.experimental.engineHost`) | Real-time audio thread with no helper. 2 cores: 0 underruns, 18 dropped slots with meters, 1-7 without |
+| Experimental engine page in VS Code's integrated browser (`strdltn.experimental.engineHost`) | Real-time audio thread with no helper. 2 cores: 0 underruns, 18 dropped slots with meters, 1-7 without. Slow Linux PC, beta7: 0 underruns and 0-2 glitch bars of 64 in every variant, against 33-60 in the song's webview |
 
 **Tried and discarded**, with the reason:
 
@@ -627,6 +627,83 @@ What it says:
   higher). The remaining misses are notes in the first bars, before the first look. `demo-vanilla.strudel` loads its
   vocals from `.../samples` without a closing `/`, so every vocal sample is fetched from `.../samplessos-vocals/...`
   and fails to decode, in every row of this table: the vocals were silent in all these runs.
+
+### Slow Linux PC, beta7
+
+Measured on 2026-12-04 on the Linux laptop of "Machines that reported problems" (i7-8550U, CachyOS
+`7.3.7-2-cachyos-rt-bore-lto`, PipeWire, user in `realtime` and `audio`), by a Claude Code session, the machine
+otherwise in normal use. The beta7 `.vsix` (`v0.7.0-beta7`, the same commit as `feature/arrangement` c15c4a1) ran in
+the VS Code the test harness downloads (1.149.0, Electron 43.8.13, Chromium 150), not in the maintainer's Code - OSS
+1.138. Power profile `performance` and PipeWire `clock.force-quantum` 1024 during every run, as the maintainer had
+set them. Window audible (no `--mute-audio`), and started with `--disable-renderer-backgrounding=1
+--disable-backgrounding-occluded-windows=1` (see "SCHED_IDLE renderers" below).
+
+Song: `demo-vanilla.strudel` of the release with its Hydra block commented out (lines 243-257, `initHydra` to
+`.out()`): with Hydra the PC is too slow for the runs to tell anything apart. 64 bars of `strdltn: Measure audio`
+from the start of the song, 2 runs per row, one VS Code at a time. Base: Faders shown, `strdltn.engine.highPriority`
+on, `strdltn.engine.latency` interactive, `strdltn.experimental.samplePrefetch` off. Each other row changes one of
+them. Phase 1 is the song's webview (`strdltn.experimental.engineHost` webview), phase 2 the engine page (`browser`).
+The two numbers of a cell are the two runs.
+
+| Row | Webview: glitch bars | Webview: underruns (ms lost) | Webview: skipped | Page: glitch bars | Page: underruns | Page: skipped |
+|---|---|---|---|---|---|---|
+| Base | 53, 45 | 1200, 1192 (12.8 s, 12.7 s) | 6, 2 | 1, 0 | 0, 0 | 1, 0 |
+| Faders hidden | 39, 48 | 1460, 1003 (15.6 s, 10.7 s) | 0, 10 | no report (see below) | | |
+| Helper off | 60, 58 | 1728, 1574 (18.4 s, 16.8 s) | 7, 2 | 0, 0 | 0, 0 | 0, 0 |
+| Latency `playback` | 38, 33 | 2425, 2529 (51.7 s, 54.0 s) | 8, 2 | 0, 2 | 0, 0 | 0, 1 |
+| Sample prefetch on | 41, 44 | 1153, 1283 (12.3 s, 13.7 s) | 0, 0 | 0, 2 | 0, 0 | 0, 2 |
+
+Other numbers of the same runs: in the webview 204-256 long tasks and a lead 5th percentile of 207-246 ms, in the
+page 15-44 long tasks and 367-372 ms. No run dropped more than one scheduler slot. In the webview every run logged the
+step down of the visuals ("draw at 30 frames a second"); in the page the step down came once and went back after 20 s.
+In the webview "took too long" came 3-13 times a run with prefetch off and once with it on (the page logs only its
+warnings to the output channel, so its counts are not comparable).
+
+What it says:
+
+- **The engine page is the fix on this PC.** No underrun in 8 runs, 0-2 glitch bars of 64, with the page's main
+  thread not raised. The song's webview loses 11-54 s of sound in 2 minutes in every variant.
+- **The Linux helper works and helps, but not enough.** It raised both threads in every run (Output, Diagnostics and
+  `chrt -p` agree: audio thread SCHED_RR 8, main thread SCHED_RR 7), and takes about a quarter off the underruns and
+  10 glitch bars. The renderer's other threads (the compositor, the reverb's convolver threads created before the
+  raise) stay where Chromium put them; convolver threads created after the raise inherit SCHED_RR 7.
+- **`playback` is not the answer for the webview here.** Fewer glitch bars, but each underrun is longer: twice the
+  count and four times the time lost. In the page it changes nothing.
+- **Prefetch does what it should:** 0 skipped notes in both runs, and "took too long" from 3-13 to 1.
+- **Hiding the Faders** takes about 5 glitch bars off in the webview (43.5 against 49 on average, within the
+  spread of two runs); the underruns stay in the same range.
+
+What Chromium's stream asks of PipeWire for each `strdltn.engine.latency` (LX9, `pw-top` while the song plays, the
+graph forced to 1024): interactive 512 frames, base latency 11 ms; balanced 512 frames, 10 ms; playback 1024 frames,
+21 ms; `0.05` 2432 frames, 51 ms. So `playback` asks PipeWire for a 1024 buffer by itself, which answers the open
+question in `doc/TODO.md` ("Linux performance helper, after its first test"): with `playback` the forced quantum is not
+needed to get 1024 for this stream.
+
+**SCHED_IDLE renderers.** In about half of the runs every thread of the test VS Code's renderers was SCHED_IDLE
+(`ps` class `IDL`, `/proc/<pid>/stat` policy 5, nice 0), from the start of the window to its end; in the others they
+were SCHED_OTHER. The shell that started VS Code was SCHED_OTHER. The two Chromium switches above did not change it,
+the session was not locked, and the `ananicy-cpp` rules of CachyOS give `code` nice -4 and no policy (its IDLE types
+would also set nice 14 or 16). Cause not found. With the helper the two threads that matter are raised either way, and
+the runs with and without IDLE fall in the same range (Faders hidden: 39 with IDLE, 48 without). The page plays clean
+with its main thread at SCHED_IDLE. The performance check then calls that thread "Normal", which is wrong. A probe in
+Code - OSS 1.138 (Electron 42, throwaway profile) found the song's renderer at SCHED_IDLE too before the raise, so it is
+not only the downloaded VS Code; the renderers of the maintainer's own Code - OSS window were SCHED_OTHER when looked at.
+The same probe answered EP23: Code - OSS 1.138 has the integrated browser, and the engine page played there with its
+`Realtime AudioW` thread at SCHED_RR 8 and no underrun.
+
+**Measure audio did not answer in browser mode with the Faders hidden.** Both runs ended at the step's 9 minute
+limit. A run of 8 bars repeated it: when the command reaches the page before the page has started the song (the
+panel closed right after Play, so nothing delays it), the page never answers and Output says `audio measurement
+failed: the page did not answer` after the timeout. With 2 s between Play and the command, it measured. A user who
+runs "Measure audio" with no song playing in browser mode (it presses Play itself) would meet the same.
+
+**Recommendation.** On this PC the engine page is the fix and the song's webview is not: no setting of ours brings the
+webview near the page (0 underruns against 11-54 s of sound lost in about two minutes). The page also had more
+headroom: a lead of about 370 ms against 207-246 ms, and a tenth of the long tasks. This rests on counters, not on
+listening, on one machine, two runs a row, with Hydra off. We suggest moving the engine page as the default forward,
+at least on Linux, once three things are done: EP9 by ear on this PC, one measured run with Hydra on (the stage draws
+Hydra in the page's own renderer, so it may take some of that margin), and EP31 fixed (Measure audio that reaches the
+page before it plays). EP30's wrong "Normal" row does not block it.
 
 ## Measuring what is heard
 

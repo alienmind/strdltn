@@ -416,9 +416,13 @@ Set by the maintainer on 2026-12-03, in this order:
 - **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.7.0 behind
   the experimental setting, and the default stays the webview engines for now. Built since: Record, Render and
   Measure audio in the page, the Devices list on a song switch, a note in the inline audio widgets, the song kept
-  playing across a mode switch, the fallback by the command's presence. Left before a flip: EP9 by ear on the slower
-  PC, the page on macOS and on Linux (whether the maintainer's Code - OSS 1.138 has the integrated browser), and the
-  dropped slots with the Faders on 2 E-cores (`doc/PERFORMANCE.md`). Then the flip itself is a default in
+  playing across a mode switch, the fallback by the command's presence. The beta7 round on the slow Linux PC
+  (`doc/PERFORMANCE.md`, "Slow Linux PC, beta7") found Code - OSS 1.138 has the integrated browser, and the page played
+  64 bars with 0 underruns in every variant against 33-60 glitch bars in the webview; our recommendation from it is to
+  move the flip forward, at least on Linux. Left before a flip: EP9 by ear on the slower PCs, one measured run of
+  `demo-vanilla.strudel` with Hydra on in the page, EP31 fixed (Measure audio that reaches the page before it has
+  started the song never gets an answer), the page on macOS, and the dropped slots with the Faders on 2 E-cores
+  (`doc/PERFORMANCE.md`). Then the flip itself is a default in
   `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).
 - **Sample prefetch on by default?** (`strdltn.experimental.samplePrefetch`, `src/webview/samplePrefetch.ts`, off by
   default; check SP1): it halved the notes lost to loading ("Render-ahead and sample prefetch" in

@@ -216,6 +216,10 @@ What helps when a song stutters is in the user manual, "Song stutters".
   Record, Render, song Undo and Redo, and the BPM of the song. Type a BPM to write
   `setcpm(<bpm>/4)`; double click it to go back to Strudel's default, 120.
   Bars sets the song's length: every part's clips and the automation curves end there.
+  QUANT is Live's global launch quantization (None, 8 Bars to 1 Bar, 1/2 to 1/32 with the triplets): a scene or
+  clip launch, a jump to a section and an edit of the playing song all wait for its next boundary, with a countdown
+  beside the bar counter and in the Session. 1 Bar by default; None plays an edit at once. The pick is written into
+  the song as `// @quantize 1/4`, so it plays the same everywhere.
 - Drag any sound, synth, drum or FM-1 firmware from the Browser onto the Faders view strip area
   to append a new playable `$name:` strip at the bottom of the song.
 - A mixer in the bottom panel, next to Terminal: one strip per chain of the song in front

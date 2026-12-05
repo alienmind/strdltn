@@ -167,8 +167,8 @@ Docs and video:
 
 8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): the script is `video/strdltn-v0.7.0.json` (13 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`), approved by the maintainer on 2026-12-05 with Live's view
-   names (Editor, Session, Arrangement, Clip, Device). Waits for global launch quantization (item 10), which the
-   video mentions: add its line to the script once it is built. To do, in order: write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
+   names (Editor, Session, Arrangement, Clip, Device). Global launch quantization is built: add its line to the
+   script. To do, in order: write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
 9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
@@ -198,7 +198,7 @@ by what they share, so each group is designed once.
    and `/` inside `< >` in `parseMini`, sections from named constants. The demo song may be rewritten in the
    majority technique if the results show one. On top of the model, the Arrangement features of section 9: a
    selection of several clips or a time range, a section's edge in the ruler, editing songs with `part(LIST)`. The
-   launch quantization chooser is now item 10.
+   launch quantization chooser is built in 0.7.0 (the Quantization menu of Music Controls).
 2. **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, spike MN1 first): drawn from
    upstream's query and parse tree, edits only where the text edit is exact, the leaf by context. It is the base of
    the Rack's Sound card (the `s` card as "Sound" with a select, layers and "Arrange"; a basic waveform such as
@@ -234,12 +234,6 @@ by what they share, so each group is designed once.
    SLOOP and `.vp()` in a render (section 5).
 9. **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one
    undo history.
-10. **Global launch quantization** (`doc/NEW_FEATURES.md` section 20): Live's menu in Music Controls, in the song as
-   `// @quantize 1bar`. Decided on 2026-12-04: the default is 1 Bar, None is always available. One `nextBoundary`
-   (`src/shared/quantize.ts`, built and tested, not wired yet) for clip and scene launches, section jumps and
-   evaluations, in both engines, and one countdown for what waits. It replaces the launch quantization chooser of
-   item 1. It came from the render-ahead spike, which was to use it as its horizon; render-ahead is dropped (drawer,
-   "Render-ahead playback": the renderer does not keep up on 2 E-cores), and the quantization stands on its own.
 
 Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.7.0 as `// @pads`.
 
@@ -457,6 +451,13 @@ Set by the maintainer on 2026-12-03, in this order:
 - **Start the visuals lower on a slow PC?** The visuals' budget steps the pictures and meters down only after the output underran,
   so on a slow PC a few underruns are heard first (measured on 2 E-cores with the helper off, Faders shown: 817-1820
   against 4282-4684 before, 220-351 with the Faders hidden). Whether to start lower on a slow machine is open.
+- **Edits from the views wait for the Quantization too.** Every evaluation of a playing song waits for the boundary
+  of `// @quantize` (1 Bar by default), so a Mute or Solo from the Faders view or the Arrangement, a sound hot-swap
+  and a Rack edit that rewrites code are heard at the next bar, not at once; a slider, a knob and a fader move are
+  live values and stay immediate. Live mutes at once whatever its quantization is. To decide: keep it (the song
+  does not change until the boundary), or let the views' own edits play at once (a flag on the host's `play`
+  message that skips the wait). `setcpm` in an edit changes the tempo at once in either case: the tempo is set while
+  the code runs, not by the pattern.
 - **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
   the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed
   ("Upstream" in `doc/PERFORMANCE.md`).

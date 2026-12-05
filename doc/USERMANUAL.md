@@ -276,7 +276,8 @@ The **Controls** pane at the top of the Browser holds:
 | Control | Does |
 |---|---|
 | Play (green) | Plays the song in front |
-| Counter | Where the song is: bar and beat, with four lights that blink on the beat |
+| Counter | Where the song is: bar and beat, with four lights that blink on the beat. While a launch or an edit waits for the Quantization, a countdown in bars and beats (`0.3`: three beats) |
+| QUANT | The Quantization, as Live's: None, 8 Bars, 4 Bars, 2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. A scene or clip launch, a jump to a section and an edit of the playing song (Ctrl+Enter, Play, Mute and Solo, a hot-swap) wait for its next boundary. 1 Bar when the song does not say; None plays an edit at once. The pick is written into the song as `// @quantize 1/4` |
 | Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
 | Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
 | Record (red circle) | Records what you hear (section 9) |
@@ -485,7 +486,8 @@ several clips, as a column of Live's Session view does:
 and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
 turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to see its code; Edit notes
 there opens its piano roll or step sequencer in a large popup over the song (Escape closes it). In the Session
-a part in this form has a cell per clip: click it to play that clip from the next bar, double-click an empty
+a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
+next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
 cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not
 edited here: the toolbar says why.
 

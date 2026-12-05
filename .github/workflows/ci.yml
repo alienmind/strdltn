@@ -90,13 +90,14 @@ jobs:
             *) echo "tag $GITHUB_REF_NAME does not match package.json $version"; exit 1 ;;
           esac
           echo "version=${version#v}" >> "$GITHUB_OUTPUT"
+      # The macOS priority script goes along as an asset: a Mac user runs it beside the .vsix, it is not in the .vsix.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           prerelease=""
           if [ "${{ steps.tag.outputs.beta }}" = "true" ]; then prerelease="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf --title "$GITHUB_REF_NAME" --generate-notes $prerelease
+          gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf scripts/macos-raise.sh --title "$GITHUB_REF_NAME" --generate-notes $prerelease
       # Trusted publishing, no token: the publisher `alienmind` has a policy for this repository
       # and this file (ci.yml), and vsce trades the job's OIDC token for a Marketplace token
       # (--oidc, vsce 3.9.3 and later). A personal access token did not work for the

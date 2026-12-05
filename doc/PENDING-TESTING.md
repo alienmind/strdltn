@@ -15,7 +15,7 @@ hardware or a judgement of looks, or needs a real restart: the test window keeps
 it refuses modal questions. The numbers are in `doc/PERFORMANCE.md` ("Beta7 on Windows").
 
 - **Part 1, first:** the priority helper on the slower PC, the performance check, the Linux performance helper, the
-  audio output buffer and the visuals that give way to the sound on the slow Linux PC, the Faders cables switch, and
+  audio output buffer and the visuals that give way to the sound on slower hardware, the Faders cables switch, and
   how the extension edits and shows a song.
 - **Part 2, next:** sound and timing by ear, MIDI hardware, the tutorial and the tour, the new Rack pictures, the code
   health split.
@@ -44,7 +44,7 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 ### Performance check
 
-On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. PC1 to PC3 passed on the slow Linux PC on 2026-12-04 (build
+On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. PC1 to PC3 passed on slower hardware on 2026-12-04 (build
 `v0.7.0-beta6-14-g1ea0c6c`); the modal was hard to read there, which is a 0.7.5 item in `doc/TODO.md`.
 
 | # | Do this | Should happen |
@@ -54,12 +54,12 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. PC1 to PC3 passed o
 
 ### Linux performance helper
 
-On the **slow Linux PC** (CachyOS, Code OSS), with the next beta's .vsix installed in Code OSS. Song:
+On **slower hardware with Linux** (CachyOS, Code OSS), with the next beta's .vsix installed in Code OSS. Song:
 `demo-vanilla.strudel`. On beta7 (2026-12-04) a Claude Code session ran LX1 and LX2 on this PC, with the .vsix in
 a throwaway profile of Code - OSS 1.138 (Electron 42) and of VS Code 1.149, and LX8 in VS Code 1.149: all passed, and
 LX10 is not needed. The
 audio thread was SCHED_RR 8 and the main thread SCHED_RR 7 in every run, and `chrt -p` agreed. LX9's `pw-top` numbers
-and the 64-bar measurements are in `doc/PERFORMANCE.md` ("Slow Linux PC, beta7"). Left for the maintainer: the checks
+and the 64-bar measurements are in `doc/PERFORMANCE.md` ("Slower hardware, beta7"). Left for the maintainer: the checks
 that need the power profile or PipeWire changed, a click in the modal, or another user (LX3-LX7), and LX9 by ear. On
 that run the first play showed no notification, as it should with the power profile at performance and the buffer
 forced to 1024. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata -n settings | grep force`.
@@ -98,7 +98,7 @@ on darwin and Diagnostics has no thread list.
 
 ### Audio output buffer
 
-On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. LT1 and LT2 passed on the slow Linux PC with beta7
+On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. LT1 and LT2 passed on slower hardware with beta7
 (2026-12-04, Claude Code session): Diagnostics said "latency hint interactive (playback from the next load of this
 page)" after the change, and "latency hint playback, base latency 21 ms" after the tab was opened again. LT4 passed
 there too: the engine page's measure report named "playback".
@@ -120,12 +120,12 @@ because on a slow PC their drawing breaks the sound up. Any PC, a fresh profile 
 
 ### Visuals that give way to the sound
 
-On the **slow Linux PC**, the newest beta .vsix, song `demo-vanilla.strudel` opened in the Strudel editor (the
+On **slower hardware with Linux**, the newest beta .vsix, song `demo-vanilla.strudel` opened in the Strudel editor (the
 webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or the raise not working, as found on
 2026-12-04). By ear, and with "strdltn: Measure audio", 64 bars. On beta7 (2026-12-04, Claude Code session, song
 without its Hydra block) the step-down line of VB1 came in every run in the webview, with the helper on as well (the
 underruns never stop there), and VB2's measurement with the helper off gave 58-60 glitch bars of 64 and 1574-1728
-underruns (`doc/PERFORMANCE.md`, "Slow Linux PC, beta7"). What is left is by eye and by ear.
+underruns (`doc/PERFORMANCE.md`, "Slower hardware, beta7"). What is left is by eye and by ear.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
@@ -357,9 +357,9 @@ integration step `enginePage` covers opening, playing, Stop, a song switch, a li
 muted, and a seek, a clip launch, a slider's live value, the limiter, a preview and a scene launch reaching the page,
 a firmware running there with its screen, the Faders' meters, a Rack's spectrum, Code on stage showing and lighting
 the code, Record, Render, Render .mid, a recording cut by a song switch, and a switch to the text editor and back
-while playing; these are by ear and by eye. That step passed all 47 of its checks on the slow Linux PC with beta7 (VS
+while playing; these are by ear and by eye. That step passed all 47 of its checks on slower hardware with beta7 (VS
 Code 1.149, audible, 2026-12-04). There, 64 bars of `demo-vanilla.strudel` without Hydra played with 0 underruns and
-0-2 glitch bars in every variant, against 33-60 glitch bars in the song's webview (`doc/PERFORMANCE.md`, "Slow Linux PC,
+0-2 glitch bars in every variant, against 33-60 glitch bars in the song's webview (`doc/PERFORMANCE.md`, "Slower hardware,
 beta7"). EP23 is answered: Code - OSS 1.138 has the integrated browser; the page opened in it and played, its
 `Realtime AudioW` thread at SCHED_RR 8. Expected: the editor's inline `._scope()` and `._spectrum()` widgets show
 "audio in the engine page" instead of a picture (the stage's full-page ones move).
@@ -370,7 +370,7 @@ beta7"). EP23 is answered: Code - OSS 1.138 has the integrated browser; the page
 | EP3 | Open `examples/01-chords-and-bass.strudel`, press Play | The first song stops, the second starts from its first bar |
 | EP6 | Play a song, run Developer: Reload Window | The music stops with the reload. After it, the restored `strdltn engine` tab says "ready" and Play plays in it (no second tab) |
 | EP8 | Play `examples/09-midi-out.strudel` with a MIDI synth on its port | Each note sounds once, in time with the drums of the page (say how far off, if it is) |
-| EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used). Measured on the slow Linux PC with beta7: 0 underruns; by ear still to do |
+| EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used). Measured on slower hardware with beta7: 0 underruns; by ear still to do |
 | EP11 | Play `demo-vanilla.strudel`; in the Session view launch a clip of one part, then a scene; in the Arrangement click a bar of the ruler | The clip starts on the next bar line, in the sound and in the editor's highlight at once; the scene jumps on the next bar; the click moves the music and the bar counter there |
 | EP12 | While it plays, drag a fader of the Faders view, turn a Rack knob, and turn a MIDI knob mapped to a slider | The sound follows the hand at once; the number in the code follows after the hand stops |
 | EP13 | Play a song with `midin` or `.midiin('...')` and a MIDI keyboard, and one with `.midi()` to a synth | The keys sound once, from the page, with no click; the MIDI notes leave once, in time with the page's drums |
@@ -394,7 +394,7 @@ first look comes with the first bar.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| SP1 | Open a song whose sounds were not played in this tab yet (a fresh tab), play it on the slow PC and listen to the bars where new sounds come in | The first hit of each new sound is there. Output > strdltn has fewer or no `still loading` and `took too long` lines than with the setting off, and on Stop one line `sample prefetch: N fetched, ...`. Measured on the slow Linux PC with beta7: 0 skipped notes, `took too long` 1 a run against 3-13 with it off; the line on Stop was not seen (that run closed the tab right after Stop): check it, and listen |
+| SP1 | Open a song whose sounds were not played in this tab yet (a fresh tab), play it on the slow PC and listen to the bars where new sounds come in | The first hit of each new sound is there. Output > strdltn has fewer or no `still loading` and `took too long` lines than with the setting off, and on Stop one line `sample prefetch: N fetched, ...`. Measured on slower hardware with beta7: 0 skipped notes, `took too long` 1 a run against 3-13 with it off; the line on Stop was not seen (that run closed the tab right after Stop): check it, and listen |
 
 ### Standalone app
 

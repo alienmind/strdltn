@@ -391,7 +391,7 @@ Set by the maintainer on 2026-12-03, in this order:
   with Gatekeeper is to see); Linux with a real ALSA sequencer (CI runners have none, so RtMidi could not open it
   there). musl Linux has no binary: MIDI stays off there with one line in the output channel.
 - **The output buffer on Linux and macOS** (`strdltn.engine.latency`, built, measured on Windows only): what each hint
-  gives on the slow Linux PC (LX9) and on a Mac, and whether the default `interactive` should differ per OS (for example `playback` on Linux).
+  gives on slower hardware (LX9) and on a Mac, and whether the default `interactive` should differ per OS (for example `playback` on Linux).
 - **A native engine (Rust or C compiled to WebAssembly), far future.** Asked by the maintainer on 2026-12-02 during
   the performance study. Not planned and nothing is built. First read of it, from the baseline of that day (playing
   `demo.strudel` costs 188% of one core): drawing is about 100 points of it and is canvas, WebGL and GPU work that a
@@ -420,8 +420,8 @@ Set by the maintainer on 2026-12-03, in this order:
 - **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.7.0 behind
   the experimental setting, and the default stays the webview engines for now. Built since: Record, Render and
   Measure audio in the page, the Devices list on a song switch, a note in the inline audio widgets, the song kept
-  playing across a mode switch, the fallback by the command's presence. The beta7 round on the slow Linux PC
-  (`doc/PERFORMANCE.md`, "Slow Linux PC, beta7") found Code - OSS 1.138 has the integrated browser, and the page played
+  playing across a mode switch, the fallback by the command's presence. The beta7 round on slower hardware
+  (`doc/PERFORMANCE.md`, "Slower hardware, beta7") found Code - OSS 1.138 has the integrated browser, and the page played
   64 bars with 0 underruns in every variant against 33-60 glitch bars in the webview; our recommendation from it is to
   move the flip forward, at least on Linux. The maintainer's listen on 2026-12-05 turned that around: by ear, with
   Hydra and the editor's visuals off, the webview with the helper played cleanest and the page had small hiccups
@@ -429,7 +429,7 @@ Set by the maintainer on 2026-12-03, in this order:
   `demo-vanilla.strudel` with Hydra on in the page, the page on macOS, and the dropped slots with the Faders on 2 E-cores
   (`doc/PERFORMANCE.md`). Then the flip itself is a default in
   `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).
-- **Helper in browser mode** (bug, found 2026-12-05 on the slow Linux PC): when the engine page takes over, the
+- **Helper in browser mode** (bug, found 2026-12-05 on slower hardware): when the engine page takes over, the
   helper leaves the song's webview raised (main RR 7, audio RR 8, reverb RR 7), and the webview keeps a silent audio
   thread and its reverb threads running. It should lower the webview again, or not raise it, and the webview should
   close its AudioContext while the page plays.

@@ -21,7 +21,7 @@ export type LinuxRaise =
 /**
  * The targets. The main thread gets SCHED_RR 7, below the audio thread, so that the audio thread still takes the core
  * from it at once: at the same priority SCHED_RR would let the main thread run out its 100 ms slice first. Raising
- * the main thread too is from the measurement on the slow Linux PC (doc/ARCHITECTURE.md "Audio thread of the engine").
+ * the main thread too is from the measurement on slower hardware (doc/ARCHITECTURE.md "Audio thread of the engine").
  */
 export const LINUX_TARGET = {
 	audio: { rr: 8, nice: -10 },

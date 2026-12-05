@@ -26,10 +26,10 @@ the cause ("Audio thread in a webview").
 | Drawing only what is seen and only while it plays: no drawing under the Arrangement and Session, stop on Stop, streams only to views in sight, Rack and Faders draw what is in sight, frame-rate setting, shared pattern queries, canvas sizes (C1-C10) | Song tab 188 -> 159 points of a core, Arrangement 201 -> 101, stopped 67 -> 3 |
 | Firmware pictures reach the views at most every 2 s | Removed 25-40 points of VS Code's main process in the first minutes of a fresh profile |
 | "Visuals in editor" switch (`strdltn.visuals.inEditor`) | Off: about 112% CPU against 170% on 2 cores with the engine page |
-| Linux performance helper: raises both threads within the user's limits, proposes the power profile and a larger PipeWire buffer | Slow Linux PC, beta7: raises the audio thread to SCHED_RR 8 and the main thread to SCHED_RR 7. 64 bars with the Faders: 45-53 glitch bars and about 1200 underruns, against 58-60 and 1574-1728 with it off. It helps, it does not fix that PC ("Slow Linux PC, beta7") |
-| Output buffer setting (`strdltn.engine.latency`, default `interactive`) | On Windows no hint helped a starved audio thread. On the slow Linux PC `playback` gave fewer glitch bars (33-38 against 45-53) but twice the underruns and four times the time lost to them |
+| Linux performance helper: raises both threads within the user's limits, proposes the power profile and a larger PipeWire buffer | Slower hardware, beta7: raises the audio thread to SCHED_RR 8 and the main thread to SCHED_RR 7. 64 bars with the Faders: 45-53 glitch bars and about 1200 underruns, against 58-60 and 1574-1728 with it off. It helps, it does not fix that PC ("Slower hardware, beta7") |
+| Output buffer setting (`strdltn.engine.latency`, default `interactive`) | On Windows no hint helped a starved audio thread. On slower hardware `playback` gave fewer glitch bars (33-38 against 45-53) but twice the underruns and four times the time lost to them |
 | The visuals and meters that follow the sound step down on output underruns in the song's webview too, the Faders with them; the Faders' LEDs without transitions; cables can be hidden | 2 E-cores, helper off, Faders shown: 4282-4684 underruns -> 817-1820, CPU 164-181 -> 132-148 ("Faders and the visuals that follow the sound") |
-| Experimental engine page in VS Code's integrated browser (`strdltn.experimental.engineHost`) | Real-time audio thread with no helper. 2 cores: 0 underruns, 18 dropped slots with meters, 1-7 without. Slow Linux PC, beta7: 0 underruns and 0-2 glitch bars of 64 in every variant, against 33-60 in the song's webview |
+| Experimental engine page in VS Code's integrated browser (`strdltn.experimental.engineHost`) | Real-time audio thread with no helper. 2 cores: 0 underruns, 18 dropped slots with meters, 1-7 without. Slower hardware, beta7: 0 underruns and 0-2 glitch bars of 64 in every variant, against 33-60 in the song's webview |
 
 **Tried and discarded**, with the reason:
 
@@ -51,7 +51,7 @@ about 10 points of a core less and 150-250 MB more. Unpinned both are clean ("Be
 engine page").
 
 **Where it stands.** Fine on 4 cores or more with the helper. On 2 slow cores it plays with a few dropped slots. Below
-that, as on the slow Linux PC, the limit is CPU time: strudel.cc breaks there too. Memory is about 2-2.3 GB for VS
+that, as on slower hardware, the limit is CPU time: strudel.cc breaks there too. Memory is about 2-2.3 GB for VS
 Code with a song and every view, most of it VS Code's.
 
 **Next:** the governor watching dropped slots too (for the engine page), the engine page as the default in 0.8.0, the
@@ -478,7 +478,7 @@ The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" butto
 
 ### Faders and the visuals that follow the sound
 
-The maintainer's slow Linux PC (beta6, 2026-12-04, the thread raise not working there): with the Faders shown, 0 late
+Slower hardware with Linux (beta6, 2026-12-04, the thread raise not working there): with the Faders shown, 0 late
 notes and 0 dropped slots but 30-48 output underruns a bar from bar 20 on and a long task of 56-114 ms in nearly every
 bar; with the panel on Output it played clean, and the Strudel editor (the webview, 9 inline `._scope()`, 3
 `._pianoroll()`, Hydra) was as bad as the Faders. Measured here the same day to find which part costs: VS Code 1.149.0
@@ -541,7 +541,7 @@ What it says:
 - On this PC the Strudel editor's visuals cost CPU (55 points: 165 against 110 with none) but not underruns (311-317
   with none, 220-351 with all). The inline scopes' analysers cost nothing measurable either (`.analyze()` against no
   scope). Taking out Hydra alone or the full-page scope alone made it worse (1243-1963), twice each; why is not known
-  (with no full-page scope the GPU process rose from 36 to 64). The slow Linux PC, where the editor's visuals hurt as
+  (with no full-page scope the GPU process rose from 36 to 64). The slower hardware with Linux, where the editor's visuals hurt as
   much as the Faders, draws through another GPU stack; not measured there.
 - The long tasks of the maintainer's report come with the Faders: 407-474 a run with them, 64-76 hidden, 3 with no
   visual at all.
@@ -629,7 +629,7 @@ What it says:
   vocals from `.../samples` without a closing `/`, so every vocal sample is fetched from `.../samplessos-vocals/...`
   and fails to decode, in every row of this table: the vocals were silent in all these runs.
 
-### Slow Linux PC, beta7
+### Slower hardware, beta7
 
 Measured on 2026-12-04 on the Linux laptop of "Machines that reported problems" (i7-8550U, CachyOS
 `7.3.7-2-cachyos-rt-bore-lto`, PipeWire, user in `realtime` and `audio`), by a Claude Code session, the machine

@@ -4920,6 +4920,19 @@ page with its images inlined (`marked`) and prints it with the runner's Chrome. 
 and no LaTeX. The Library links to `releases/latest/download/strdltn-manual.pdf`. Measured
 locally on 2026-11-22 with Chrome on Windows: 19 pages, 680 KB. Not yet seen in CI.
 
+The experimental standalone app goes along as four more assets, `strdltn-standalone-<target>.zip` for `win32-x64`,
+`linux-x64`, `darwin-arm64` and `darwin-x64`. It is never in the `.vsix`, and the extension does not depend on it.
+`ci.yml` job `package-standalone` runs on tags and on a manual run (`workflow_dispatch`, where the zips stay
+artifacts of the run), after `package-universal`, one runner per OS (both macOS targets on `macos-latest`). It
+checks out the template submodule, takes the `.vsix` artifact and runs `scripts/standalone-package.mjs`
+(`pnpm standalone:package`), which needs only Node, no `pnpm install`. Each target is zipped on its own OS so the
+zip keeps Unix file modes and links, and macOS signs the `.app` ad hoc. A failed zip does not stop the release: the
+`release` job waits for the job but needs only `package-universal` to have passed, and attaches the zips there
+are. A beta still publishes nowhere. The layout of a zip and how the packaged app starts are in
+`standalone/README.md` ("Packaged app"). Measured on 2026-12-05 on Windows: the zip for `win32-x64` is 231 MB and
+plays a song; the Linux and macOS zips were built on Windows for a look at their contents only (205 and 196 MB) and
+have not been started. The job has not run in CI yet.
+
 Found on 2026-11-21: the workflow has never run on this repository (zero runs; Actions shows as enabled), so the
 tag `v0.3.0` built nothing. Measured on 2026-11-22: still zero runs after the merge of PR #9 to `main`, although the
 API says Actions is enabled with all actions allowed and `ci.yml` is `active`. The repository is not a fork in

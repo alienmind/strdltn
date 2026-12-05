@@ -1,7 +1,9 @@
-# strdltn standalone (spike)
+# strdltn standalone (experimental)
 
     pnpm install
     pnpm standalone [folder]
+
+Packaged for users as `strdltn-standalone-<target>.zip` on each GitHub release; see "Packaged app" below.
 
 strdltn without desktop VS Code: our extension runs in the Code-OSS web workbench, and the songs sound in an engine
 page of their own, in two windows of a pinned Electron. The first run downloads Electron 45.6.1 (a 159 MB zip, sha256
@@ -13,9 +15,63 @@ downloaded; the Electron download and extraction ran from scratch. A fresh clone
 
 | Part | README | What |
 |---|---|---|
-| `app/` | this file | `launch.mjs` (the command above), `main.mjs` (Electron's main process: the two windows), `fetch.mjs` (Electron), `measure.mjs` with `cdp.mjs` and `processes.mjs` (the whole-app measurement) |
+| `app/` | this file | `launch.mjs` (the command above), `main.mjs` (Electron's main process: the two windows), `packaged.mjs` (the packaged app starts the servers itself), `engineUrl.mjs`, `fetch.mjs` (Electron), `measure.mjs` with `cdp.mjs` and `processes.mjs` (the whole-app measurement) |
 | `shell/` | [shell/README.md](shell/README.md) | The VSCodium web server with our extension, behind a proxy on `localhost:8800`; `launch.mjs` there opens it in the installed Chrome instead (fallback) |
 | `engine/` | [engine/README.md](engine/README.md) | The engine page on `127.0.0.1:8801` (sound, stage, WebMIDI) and its HTTP control; the gauge |
+
+## Packaged app
+
+    pnpm package                  the .vsix, strdltn-<version>.vsix
+    pnpm standalone:package       strdltn-standalone-<target>.zip for this machine
+    pnpm standalone:package --target=linux-x64 --vsix=strdltn.vsix --out=<dir>
+
+`scripts/standalone-package.mjs` puts together, for one target (`win32-x64`, `linux-x64`, `darwin-arm64`,
+`darwin-x64`): Electron 45.6.1 (sha256 pinned per target in `app/fetch.mjs`), the VSCodium web server of that target
+(checked against its `.sha256`, trimmed as in `shell/fetch.mjs`; it brings its own `node`), the `extension/` folder
+of the `.vsix`, the files git tracks in `strdltn-template/`, and the licenses. It needs only Node: no
+`pnpm install`, no new dependency. The downloads are shared with the dev setup in `.strdltn/tmp/standalone/downloads/`
+and the staging folder is `.strdltn/tmp/standalone-pkg/<target>/`. The app is a separate release asset; nothing of it
+goes into the `.vsix`, and `ci.yml` builds it on tags and on a manual run ("Release" in `doc/ARCHITECTURE.md`).
+
+What a user downloads, unzipped (Windows and Linux; on macOS the same `resources` are `strdltn.app/Contents/Resources`):
+
+| Path | What |
+|---|---|
+| `strdltn.exe`, `strdltn` (`strdltn.app`) | Electron, renamed. No icon of our own yet |
+| `resources/app/` | `app/main.mjs`, `packaged.mjs`, `engineUrl.mjs` and the `shell/` modules they import, with a `package.json` named `strdltn-standalone` (Electron's default app is removed) |
+| `resources/server/` | The VSCodium web server, 9 built-in extensions |
+| `resources/extension/` | The extension, as the `.vsix` holds it |
+| `resources/songs/` | The template songs |
+| `LICENSES/` | strdltn (MIT) and its third-party notices, Electron (MIT) and Chromium, VSCodium (MIT, also for Code - OSS), Node.js |
+| `README.txt` | How to start it |
+
+Without `--strdltn-engine` on the command line, `main.mjs` runs as the packaged app: one instance only (the ports
+8799, 8800 and 8801 are fixed), `packaged.mjs` copies the extension to the user's extensions folder (an older version
+there is removed), takes the music folder, starts the server and the proxy in Electron's main process with a fresh
+engine address, and the two windows open as in the dev setup. Quitting stops the server's process tree. Where it
+writes:
+
+| What | Where |
+|---|---|
+| Electron profile, the server's data, the extension, `logs/server.log` | `%APPDATA%strdltn-standalone`, `~/.config/strdltn-standalone`, `~/Library/Application Support/strdltn-standalone` |
+| The music folder | The first argument, else `Documents/strdltn`, which the first start fills with the template songs; an existing folder of that name is opened as it is |
+
+Each target is meant to be zipped on its own OS: the tar of Windows writes no Unix file modes or links, and only
+macOS can rename the app in `Info.plist` and sign it again ad hoc (`codesign --sign -`), which adding
+`resources/app` makes necessary. The app has no Developer ID signature: Windows SmartScreen and macOS Gatekeeper warn,
+`README.md` says how to open it anyway. On Linux Electron may stop when its `chrome-sandbox` is not set up (it needs
+root to be set up); `--no-sandbox` starts it then.
+
+Checked on 2026-12-05 on Windows 11, not by ear: `win32-x64` packaged with a `.vsix` of the working tree (231 MB),
+unzipped into `.strdltn/tmp/standalone-pkg/run/` and started with a scratch profile (`--strdltn-user-data`), a
+scratch copy of the template as the folder and `--remote-debugging-port=9340`. The workbench opened with the
+strdltn side bar (screenshot), `demo-vanilla.strudel` opened through Quick Open, Play in Music Controls: the engine's
+`/state` said `started: true`, the cycle went up at 0.55 a second (133 bpm), AudioContext `running`, and the status
+bar said `strdltn: playing`. Closing the windows left no process of the app. Not checked: the copy to
+`Documents/strdltn` (the run gave a folder, to leave the maintainer's Documents alone), the sound by ear. The
+`linux-x64` (205 MB) and `darwin-arm64` (196 MB) zips were built on Windows to look at their contents; neither was
+started, and those zips are not for users. The VSCodium server prints `File not found` for grammars of trimmed
+built-in extensions (merge-conflict, typescript-basics) in `server.log`; harmless as far as seen.
 
 ## What the maintainer sees
 

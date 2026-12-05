@@ -151,6 +151,15 @@ choose the configuration "[str]dltn Live[code] music (released extension)". Open
 `demo.strudel`, click in the code and press Ctrl+Enter. The sound comes out of your
 browser.
 
+**Standalone app (experimental):** an app of its own, without VS Code, for Windows, Linux and macOS. Download
+`strdltn-standalone-<platform>.zip` from the [latest release](https://github.com/alienmind/strdltn/releases/latest)
+(`win32-x64`, `linux-x64`, `darwin-arm64` for Apple silicon, `darwin-x64` for Intel Macs), unzip it and run
+`strdltn` (`strdltn.exe`, `strdltn.app`). The first start copies the template songs to `Documents/strdltn`
+and opens them. The app is not signed, so the system warns the first time: on Windows SmartScreen press "More info",
+then "Run anyway"; on macOS open it, then System Settings, Privacy & Security, "Open Anyway" (or run
+`xattr -dr com.apple.quarantine strdltn.app` in a terminal); on Linux, if it stops with a message about the sandbox,
+start it as `./strdltn --no-sandbox`. The Faders meters and the Rack's scope stay flat there; what works and what does not is in `standalone/README.md`.
+
 ## Requirements
 
 **Editor:** VS Code 1.95 or later, on the desktop, in a browser (vscode.dev) or in Codespaces. VSCodium and other
@@ -678,6 +687,7 @@ extension loaded.
 | `pnpm test:vscode` | The full integration test inside a real VS Code. Plays sound, about ten minutes |
 | `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream |
 | `pnpm package` | Build a `.vsix` |
+| `pnpm standalone`, `pnpm standalone:package` | Run the experimental standalone app from the repo; zip it for this platform (`standalone/README.md`) |
 | `pnpm promote` | Build a release copy into `.bin/` and install it in your own VS Code |
 
 MIDI and the tests: no test needs a MIDI device or a virtual MIDI port such as loopMIDI;

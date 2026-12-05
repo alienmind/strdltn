@@ -6,10 +6,14 @@
 //   techno examples as two more sections of one arrangement. All of it in F phrygian at 133 BPM:
 //   the acid techno's bass moves from C to F (c ab bb becomes f db eb), and the melodic techno's
 //   Dm7 Bbmaj7 F C becomes Fm7 Dbmaj7 Ab Ebm, the same i VI III VII in F phrygian. It ends on the
-//   singer's "silence", alone.
+//   singer's "silence", alone. The key is one constant, SCALE.
 //
 // Tempo 133 bpm at 4/4: one cycle is one bar
 setCps(133/60/4)
+
+// The song's scale, as Music Controls show it. The melodic parts follow it with .scale(SCALE), at
+// octave 3; the bass and the squelch play its degrees an octave lower (-7 is F2)
+const SCALE = "f:phrygian"
 
 // The vocals, from this project on GitHub, so the song also plays when pasted into strudel.cc
 samples('github:alienmind/strdltn-template/main/samples')
@@ -80,6 +84,7 @@ const SQUELCH_VOL=slider(0.2,0,1)
 const ARP_VOL=slider(0.3,0,1)
 const STABS_VOL=slider(0.16,0,1)
 const PERC_VOL=slider(0.2,0,1)
+const NOISE_VOL=slider(0.12,0,1)
 const MBASS_VOL=slider(0.35,0,1)
 
 
@@ -94,6 +99,11 @@ const PAD_SPACE=slider(.8,0,1)        // pad: its room
 const ROLL_GRIT=slider(1.5,0,6)       // roll: distortion
 const SQUELCH=slider(2.7,0,8)         // squelch: the filter envelope
 const MELODIC_OPEN=slider(3000,200,4000)  // arp and stabs: one filter
+
+// A macro knob of the Faders: BUILDUP opens the pad's and the rolling hats' filters together.
+// At 0 the song plays as written
+// @macro 1 BUILDUP
+const BUILDUP = slider(0, 0, 1)
 
 
 //  __   __            _
@@ -167,13 +177,17 @@ $hh: s("<~@10 Intro@16 Main@160 Out@10 ~@6>".pickRestart(HH)).bank("tr909")
 const HHR = { Count: "<[hh!16]!9 ~>", Main: "hh!16" }
 // @color green
 $hhr: s("<Count@10 ~@16 Main@80 ~@40 Main@40 ~@16>".pickRestart(HHR)).bank("yamaharm50").velocity("[1 .6 .8 .6]*4")
-  .lpf(arrange([10, saw.range(800, 8000).slow(10)], [88, "8000"], [8, "3000"], [96, "8000"])/*auto slider(8000, 200, 8000)*/.mul(HATS_OPEN))
+  .lpf(arrange([10, saw.range(800, 8000).slow(10)], [88, "8000"], [8, "3000"], [96, "8000"])/*auto slider(8000, 200, 8000)*/.mul(BUILDUP.range(1, 1.5)/*macro HATS_OPEN*/))
   .hpf(BUILD_HPF).jux(rev).gain(HHR_VOL)._scope()
 
-// The melodic techno's percussion: rimshots, 808, in the MELODIC section
-const PERC = { Main: "rim(3,8)" }
+// The melodic techno's percussion, 808, in the MELODIC section: rimshots on the bar, and two toms on
+// a loop of 5 sixteenths that plays back and forth (palindrome), so it drifts against the bar; the
+// high tom plays half the time. Each row that plays its own way is its own string, as the step
+// sequencer writes it. The curve on mask brings the part in
 // @color teal
-$perc: s("<~@106 Main@40 ~@56>".pickRestart(PERC)).bank("RolandTR808").gain(PERC_VOL)
+$perc: s(stack("rim(3,8)", "{mt ~ ~ ht? ~}%16".palindrome())).bank("RolandTR808")
+  .mask(arrange([106, "0"], [40, "1"], [56, "0"])/*auto slider(1, 0, 1)*/)
+  .gain(PERC_VOL)
 
 // A ghost kick under the rimshots, on the off-beat Euclid the cowbell had, quiet
 const GHOST = { Main: "bd(5,16,2)" }
@@ -185,18 +199,19 @@ $ghost: s("<~@106 Main@40 ~@56>".pickRestart(GHOST)).bank("RolandTR808").velocit
 //  | _ \/ _` (_-<_-< | | ' \/ -_)
 //  |___/\__,_/__/__/_|_|_||_\___|
 
-// A tb303 whose filter follows the arrangement. Degrees of F phrygian. Intro: one note, from
+// A tb303 whose filter follows the arrangement. Degrees of the song scale, an octave down (-7 is
+// F2). Intro: one note, from
 // bar 2. Build: one note, the filter does the work. Drop: the progression of the drops (+0, +7,
 // +5, +6 a bar). Out: 4 bars, then silence.
 const BASS = {
-  Intro: "<~ [0*16]!15>",
-  Verse: "[-13 0 -13 1]*4",
-  Build: "0*16",
-  Drop: "<[-13 0 1 13]*4 [-6 7 8 20]*4 [-8 5 6 18]*4 [-7 6 7 19]*4>",
-  Out: "<[0*16]!4 ~!6>",
+  Intro: "<~ [-7*16]!15>",
+  Verse: "[-20 -7 -20 -6]*4",
+  Build: "-7*16",
+  Drop: "<[-20 -7 -6 6]*4 [-13 0 1 13]*4 [-15 -2 -1 11]*4 [-14 -1 0 12]*4>",
+  Out: "<[-7*16]!4 ~!6>",
 }
 // @color cyan
-$bass: n("<~@10 Intro@16 Verse@16 Build@8 Drop@16 ~@80 Drop@40 Out@10 ~@6>".pickRestart(BASS)).scale("f2:phrygian")._pianoroll()
+$bass: n("<~@10 Intro@16 Verse@16 Build@8 Drop@16 ~@80 Drop@40 Out@10 ~@6>".pickRestart(BASS)).scale(SCALE)._pianoroll()
   // The energy: the filter envelope and the cutoff rise over the INTRO and the VERSE, sweep up in
   // the BUILD, and close in the OUTRO
   .acid(arrange([10, "1"], [16, saw.range(1, 2).slow(16)], [16, saw.range(2, 3).slow(16)], [8, "3"], [48, "4"], [8, "1"], [40, "2"], [40, "4"], [10, saw.range(4, 1).slow(10)], [6, "1"])/*auto slider(1, 1, 4)*/.mul(BASS_SQUELCH))
@@ -209,14 +224,17 @@ $bass: n("<~@10 Intro@16 Verse@16 Build@8 Drop@16 ~@80 Drop@40 Out@10 ~@6>".pick
 // It is made by code, not written as notes, so it has no clips: the curve on mask brings it in
 // for the VERSE, the DROP, the BREAKDOWN and from the FINAL DROP to 2 bars into the OUTRO.
 // @color sky
-$acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale("f:phrygian")._pianoroll()
+$acid: n(irand(2).almostNever(x=>x.add(7)).sub(7).seg(16)).scale(SCALE)._pianoroll()
   .rib(10,4)
   .mask(arrange([26, "0"], [16, "1"], [8, "0"], [16, "1"], [32, "0"], [8, "1"], [40, "0"], [42, "1"], [14, "0"])/*auto slider(1, 0, 1)*/)
   .dist(ACID_DRIVE).distvol(.3)
   // The cutoff and the resonance drift a little, slowly and at random, so the line breathes
   .s("sawtooth").lpf(perlin.slow(4).range(150, 380))
   .lpenv(arrange([26, "1"], [16, "2"], [8, "1"], [48, "3"], [8, "1"], [40, "2"], [40, "4"], [16, "2"])/*auto slider(2, 1, 4)*/)
-  .lpq(perlin.slow(8).early(3).range(10, 15)).hpf(BUILD_HPF).gain(ACID_VOL)
+  .lpq(perlin.slow(8).early(3).range(10, 15)).hpf(BUILD_HPF)
+  // An echo on a dotted eighth, low, so the line trails into the next beat
+  .delay(.2).delaytime(BEAT * .75).delayfeedback(.35)
+  .gain(ACID_VOL)
   .orbit(3)._scope()
 
 // The acid techno's rolling bass, now in F, in the ACID section: three sixteenths per beat around
@@ -231,7 +249,7 @@ $roll: note("<~@66 Main@32 ~@104>".pickRestart(ROLL)).struct("[~ x x x]*4")
 // The acid techno's squelch: random notes, frozen so the same line repeats every bar. Made by code,
 // in the ACID section by its curve on mask
 // @color indigo
-$squelch: n(irand(8).seg(16).rib(3, 1)).scale("f2:phrygian")
+$squelch: n(irand(8).sub(7).seg(16).rib(3, 1)).scale(SCALE)
   .acid(SQUELCH).lpf(180)
   .mask(arrange([66, "0"], [32, "1"], [104, "0"])/*auto slider(1, 0, 1)*/)
   .orbit(3).gain(SQUELCH_VOL)._pianoroll()
@@ -265,6 +283,16 @@ $riser: s("<Count@10 Main@186 ~@6>".pickRestart(RISER)).seg(16).dec(.1).fm(time)
   .velocity(arrange([10, saw.range(0, 0.35).slow(10)], [32, "0"], [8, saw.range(0, 0.5).slow(8)], [48, "0"], [8, "0.1"], [80, "0"], [10, saw.range(0.3, 0).slow(10)], [6, "0"])/*auto slider(0, 0, 0.5)*/)
   .gain(RISER_VOL)._scope()
 
+// Noise: white noise in sixteenths through the BUILD, each hit's decay riding a triangle, so the hiss
+// breathes four times a bar, and louder bar by bar
+// @credits brucelane, Switch Angel
+const NOISE = { Build: "white*16" }
+// @color magenta
+$noise: s("<~@42 Build@8 ~@152>".pickRestart(NOISE)).decay(tri.range(.02, .1).fast(4)).sustain(0)
+  .hpf(BUILD_HPF)
+  .velocity(arrange([42, "0"], [8, saw.range(.2, 1).slow(8)], [152, "0"])/*auto slider(0, 0, 1)*/)
+  .gain(NOISE_VOL)._scope()
+
 // Pad: a wide supersaw on the progression of the drops, through a large room. It pumps with the
 // kick (orbit 5). It comes in at bar 10 of the INTRO on one chord and is out for the MELODIC
 // section, whose own chords take over. Its filter opens over 4 bars in the INTRO and follows the
@@ -278,10 +306,10 @@ const PAD = {
   Out: "<[0,2,4]!4 ~!6>",
 }
 // @color rose
-$pad: n("<~@10 Intro@16 Main@24 Drop@48 Main@8 ~@40 Drop@40 Out@10 ~@6>".pickRestart(PAD)).scale("f3:phrygian")
+$pad: n("<~@10 Intro@16 Main@24 Drop@48 Main@8 ~@40 Drop@40 Out@10 ~@6>".pickRestart(PAD)).scale(SCALE)
   .s("supersaw").detune(.6).attack(.5).release(2)
   .when(arrange([23, "0"], [27, "1"], [48, "0"], [8, "1"], [60, "0"], [20, "1"], [16, "0"])/*auto slider(0, 0, 1)*/, x => x.trancegate(1.5, 45, 1).attack(.01).release(.1))
-  .lpf(arrange([10, "600"], [9, "300"], [4, saw.range(300, 2400).slow(4)], [27, "2400"], [48, "1200"], [8, "700"], [40, "1200"], [40, "1800"], [10, saw.range(1200, 300).slow(10)], [6, "300"])/*auto slider(1200, 300, 2400)*/.mul(PAD_OPEN))
+  .lpf(arrange([10, "600"], [9, "300"], [4, saw.range(300, 2400).slow(4)], [27, "2400"], [48, "1200"], [8, "700"], [40, "1200"], [40, "1800"], [10, saw.range(1200, 300).slow(10)], [6, "300"])/*auto slider(1200, 300, 2400)*/.mul(BUILDUP.range(1, 2)/*macro PAD_OPEN*/))
   .hpf(arrange([46, "20"], [1, "150"], [1, "400"], [1, "900"], [1, "1800"], [44, "20"], [4, saw.range(20, 2000).slow(4)], [104, "20"])/*auto slider(20, 20, 2000)*/).room(PAD_SPACE)
   .orbit(5)
   .gain(PAD_VOL)._scope()
@@ -312,7 +340,7 @@ $stabs: chord(MELODIC_CHORDS).voicing()
 // fader
 const FM = { Main: "[0,2,4]", Drop: "<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>" }
 // @color amber
-$fm: n("<~@26 Main@24 Drop@48 ~@48 Drop@40 ~@16>".pickRestart(FM)).scale("f3:phrygian")
+$fm: n("<~@26 Main@24 Drop@48 ~@48 Drop@40 ~@16>".pickRestart(FM)).scale(SCALE)
   .s("vibefm1:obervave").progNum(43).gain(FM_VOL).velocity(FM_VOL)
   .orbit(7)._scope()
 

@@ -3779,7 +3779,9 @@ warm-up and is left out. The window is set only once the scheduler has started a
 window set in between lies hundreds of bars ahead and never ends. This happens in the engine page, where the
 measurement can arrive before the Play that the command sent: seen on the slow Linux PC with beta7 (no answer); the
 cause is read from Cyclist's source, the fast Windows PC did not reproduce it. A measurement
-waits up to 30 s for the start; a stop after the song was seen playing ends it. What each column means:
+waits up to 30 s for the start; a stop after the song was seen playing ends it. A window that runs past one and a half
+times its length at the tempo (`overdueMs`, at least 20 s) ends too, with a note in the report that names the heard
+cycle, the window and the scheduler's clock, so the page always answers before the host's timeout. What each column means:
 
 | Number | Source | Meaning |
 |---|---|---|

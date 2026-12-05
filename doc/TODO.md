@@ -422,8 +422,8 @@ Set by the maintainer on 2026-12-03, in this order:
   move the flip forward, at least on Linux. The maintainer's listen on 2026-12-05 turned that around: by ear, with
   Hydra and the editor's visuals off, the webview with the helper played cleanest and the page had small hiccups
   (`doc/PERFORMANCE.md`, "By ear, the laptop's speakers"), so no flip on the strength of that PC. Left before a flip: EP9 by ear on the slower PCs, one measured run of
-  `demo-vanilla.strudel` with Hydra on in the page, EP31 and EP30 retested on the slow Linux PC (both fixed: Measure
-  audio from a stopped song, and the page's main thread at its real level), the page on macOS, and the dropped slots with the Faders on 2 E-cores
+  `demo-vanilla.strudel` with Hydra on in the page, EP31 (Measure audio from a stopped song in a fresh page; still fails
+  on the slow Linux PC, its report now says where the probe's clock was), the page on macOS, and the dropped slots with the Faders on 2 E-cores
   (`doc/PERFORMANCE.md`). Then the flip itself is a default in
   `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).
 - **Helper in browser mode** (bug, found 2026-12-05 on the slow Linux PC): when the engine page takes over, the

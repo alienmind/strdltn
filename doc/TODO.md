@@ -338,6 +338,11 @@ Set by the maintainer on 2026-12-03, in this order:
 
 ## Later - not scheduled
 
+- **Standalone app on Linux and macOS** (the zips of the release, `standalone/README.md`, "Packaged app"): built by
+  `ci.yml` but not started on either system yet; the macOS app is signed ad hoc only, so Gatekeeper asks every user to
+  open it anyway. To do: the checks SA6 to SA12 of `doc/PENDING-TESTING.md` on a Linux PC and a Mac, after the first
+  tag that runs the job; an app icon; a Developer ID signature and notarization if the app stays.
+
 - **`defaultOutput` becomes `onSchedule` upstream**, with the next `@strudel/*` update: Strudel main renamed the repl
   option (commit `4a0d9de664`, not on npm yet) and makes `defaultOutput` throw. Our hook in `init()` of
   `src/webview/main.ts` (the Mixer's pump meter and `chainMeters`) breaks then: rename it in the same change as that

@@ -418,6 +418,24 @@ started, then loads it). What is expected not to work there is listed in `standa
 | SA4 | Cover the stage window with the workbench, play `examples/03-melodic-techno.strudel` for a few minutes and listen | No crackles, no slowing down |
 | SA5 | Close the workbench window | Both windows close; Task Manager shows no `electron.exe` and no `node.exe` of the app left |
 
+### Standalone app download
+
+Target: **the zip of the platform** from the GitHub release (`strdltn-standalone-win32-x64.zip`,
+`-linux-x64.zip`, `-darwin-arm64.zip` or `-darwin-x64.zip`), unzipped on a PC without the repo, Node or pnpm, and
+no `Documents/strdltn` folder yet. How to open an unsigned app is in `README.md`. Checked on Windows only, driven
+through the DevTools protocol and not by ear (`standalone/README.md`, "Packaged app"); Linux and macOS have not been
+started.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| SA6 | Windows: run `strdltn.exe` (SmartScreen: More info, Run anyway) | The workbench `strdltn` with the strdltn side bar and the stage window open; `Documentsstrdltn` holds the template songs |
+| SA7 | Open `demo-vanilla.strudel`, press Play in Music Controls | Sound from the stage window; the bar counter moves; Stop is silent at once |
+| SA8 | Close the workbench window | Both windows close; Task Manager shows no `strdltn.exe` and no `node.exe` of the app left |
+| SA9 | Start it again | The same folder opens with the songs as you left them; nothing is copied again |
+| SA10 | Linux: `./strdltn` (or `./strdltn --no-sandbox` if it reports the sandbox), then SA7 and SA8 | As on Windows; `~/Documents/strdltn` holds the songs |
+| SA11 | macOS: open `strdltn.app` (System Settings > Privacy & Security > Open Anyway, or `xattr -dr com.apple.quarantine strdltn.app`), then SA7 and SA8 | As on Windows; the app is not reported as damaged |
+| SA12 | Run it with a folder as the first argument (`strdltn.exe D:music`) | That folder opens instead of `Documents/strdltn` |
+
 ## Covered by tests
 
 These ids of the earlier list are asserted by `pnpm test:vscode` or by unit tests; the parts of them that need a

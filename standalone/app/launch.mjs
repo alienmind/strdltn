@@ -13,15 +13,14 @@
 // --user-data  Electron's profile (the workbench's open editors and settings live there); default
 //           .strdltn/tmp/standalone/electron-profile
 import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startCodeServer, stopTree } from '../shell/codeServer.mjs';
 import { root, work } from '../shell/fetch.mjs';
+import { newEngineUrl } from './engineUrl.mjs';
 import { ensureElectron } from './fetch.mjs';
 
 export const DEBUG_PORT = 9340;
-const ENGINE_PORT = 8801;
 const APP_DIR = import.meta.dirname;
 
 function parseArgs(argv) {
@@ -54,7 +53,7 @@ async function main() {
 	build(options.build);
 	const electron = await ensureElectron();
 	// measure.mjs gives its own address, to drive the page too.
-	const engineUrl = process.env.STRDLTN_ENGINE_URL ?? `http://127.0.0.1:${ENGINE_PORT}/${randomBytes(24).toString('base64url')}/`;
+	const engineUrl = process.env.STRDLTN_ENGINE_URL ?? newEngineUrl();
 	const shell = await startCodeServer(options.folder, { STRDLTN_ENGINE_URL: engineUrl });
 	let app;
 	const stop = () => {

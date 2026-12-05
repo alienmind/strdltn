@@ -106,10 +106,49 @@ async function firmwareBox(t: Ctx, out: Results): Promise<void> {
 	await until(() => !api.devices().state?.panels.some((panel) => panel.where.includes('zz-fwbox')), 10000);
 }
 
+/**
+ * STEPS6 and STEPS7 on examples/12-video.strudel, the material of the 0.7 video: the percussion's rows that play their
+ * own way in the step sequencer and its Drum Rack, and the bass's Verse clip in the piano roll on the song scale.
+ */
+async function videoSong(t: Ctx, out: Results): Promise<void> {
+	const { api, folder, shot, until, has, rackShow, expect } = t;
+	const video = vscode.Uri.joinPath(folder, 'examples', '12-video.strudel');
+	await vscode.commands.executeCommand('vscode.openWith', video, EDITOR);
+	await until(() => has('editor', video, 'local samples'), 30000);
+	await api.clipOpen(video, '$perc');
+	await until(() => !!api.clips().find((c) => c.label === '$perc')?.model?.drums, 5000);
+	const drums = api.clips().find((c) => c.label === '$perc')?.model?.drums;
+	out.videoPerc = drums?.rows.map((r) => ({ sound: r.sound, length: r.hits.length, rate: r.rate, dir: r.dir }));
+	await shot('video-perc-steps');
+	expect('STEPS6', '12-video: the percussion shows rim forward, and mt and ht ping-pong on 5 of 16', out.videoPerc, [
+		{ sound: 'rim', length: 16, rate: undefined, dir: undefined },
+		{ sound: 'mt', length: 5, rate: 16, dir: 'pingpong' },
+		{ sound: 'ht', length: 5, rate: 16, dir: 'pingpong' },
+	]);
+	api.clipCloseAll();
+	await vscode.commands.executeCommand('strdltn.devices.focus');
+	await rackShow(video, '$perc');
+	out.videoKit = api.rack()?.rack?.drums?.drumRack;
+	await shot('video-perc-rack');
+	expect('STEPS6', 'its Drum Rack is the TR-808 with a pad per row', [out.videoKit && (out.videoKit as { bank?: string }).bank, (out.videoKit as { sounds?: string[] } | undefined)?.sounds], ['RolandTR808', ['rim', 'mt', 'ht']]);
+	await api.clipOpen(video, '$bass');
+	await until(() => !!api.clips().find((c) => c.label === '$bass')?.model?.melody, 5000);
+	// The clip tab of the toolbar, as the page sends it.
+	await api.clipMessage('$bass', { type: 'clip', clip: 'Verse' });
+	await until(() => api.clips().find((c) => c.label === '$bass')?.model?.clip === 'Verse', 5000);
+	const bass = api.clips().find((c) => c.label === '$bass')?.model;
+	out.videoBass = { clip: bass?.clip, followsSong: bass?.followsSong, songScale: bass?.songScale, notes: bass?.melody?.notes.length, editable: bass?.editable };
+	await shot('video-bass-roll');
+	expect('STEPS7', '12-video: the bass Verse clip opens in the piano roll on the song scale', [bass?.clip, bass?.followsSong, bass?.songScale, bass?.editable], ['Verse', true, 'f:phrygian', true]);
+	api.clipCloseAll();
+	await vscode.commands.executeCommand('vscode.openWith', video, EDITOR);
+	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+}
+
 export async function runStepsRows(t: Ctx): Promise<void> {
 	const out: Results = {};
 	t.steps.stepsRows = out;
-	for (const [name, part] of [['rows', stepRows], ['firmwareBox', firmwareBox]] as const) {
+	for (const [name, part] of [['rows', stepRows], ['firmwareBox', firmwareBox], ['videoSong', videoSong]] as const) {
 		try {
 			await part(t, out);
 		} catch (error) {

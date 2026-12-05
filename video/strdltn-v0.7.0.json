@@ -3,7 +3,7 @@
   "language": "en",
   "recording": "daw",
   "song": "examples/12-video.strudel",
-  "status": "Draft 1 for the maintainer to refine (2026-12-02). Not voiced, not captured, not rendered. Each scene: do one thing in a visual view, then zoom into the code lines it changed.",
+  "status": "Draft 2 for the maintainer to refine (2026-12-05): the Session scene sets the launch quantization; the clip editors split into the piano roll with the song scale and the drums (Drum Rack and the step sequencer's rows), the Rack scene is the device chain. Not voiced, not captured, not rendered. Each scene: do one thing in a visual view, then zoom into the code lines it changed.",
   "scenes": [
     {
       "id": "01-hook",
@@ -28,13 +28,14 @@
     },
     {
       "id": "03-session",
-      "voice": "In the Session view, every part has its clips. Launch one, and it comes in on the next bar, while the rest plays on. A clip is just a named string, and the song picks them in order.",
-      "screen": "Session view: the bass row; launch clip Drop in a later scene row; it lands on the bar.",
+      "voice": "In the Session view, every part has its clips. Set the launch quantization in the transport, as in Live, and launch one: a countdown shows when it lands, while the rest plays on. A clip is just a named string, and the song picks them in order.",
+      "screen": "Session view: the QUANT cell in Music Controls' transport row set to 2 Bars; launch the bass's Drop clip in a later scene row; the countdown beside the bar counter and in the Scenes title runs down, and the clip lands on the boundary.",
       "steps": [
-        "Show the Session; click the bass's Drop cell; wait for the next bar."
+        "Show the Session; in Music Controls' transport, set QUANT to 2 Bars.",
+        "Click the bass's Drop cell; hold until the countdown ends and the clip lands."
       ],
-      "zoom": "The bass row, the launched cell blinking, then landing.",
-      "code": "const BASS = { Intro: ..., Drop: ... } and \"<~@10 Intro@16 ...>\".pickRestart(BASS)."
+      "zoom": "The QUANT cell, the bass row with the launched cell blinking and the countdown, then landing.",
+      "code": "// @quantize 2bars at the top of the song; const BASS = { Intro: ..., Drop: ... } and \"<~@10 Intro@16 ...>\".pickRestart(BASS)."
     },
     {
       "id": "04-arrangement",
@@ -58,29 +59,43 @@
       "code": "The VOCALS entry of the clip."
     },
     {
-      "id": "06-clip-editors",
-      "voice": "Open a clip in the Clip view to edit its notes. Draw in the piano roll, and lock it to the song's scale. Drums get a step sequencer, where each row can have its own length and swing.",
-      "screen": "The piano roll popup over the song tab on a bass clip: draw two notes; Scale lock on. Then the step sequencer on the hats: drag a row's length, set its swing.",
+      "id": "06-piano-roll",
+      "voice": "Open a clip in the Clip view to edit its notes. Draw in the piano roll, locked to the song's scale. Set that scale once, in Music Controls, and every part follows it.",
+      "screen": "Music Controls: the song scale, F phrygian. Then the bass clip Verse in the piano roll: only the scale's rows, the Scale button lit on the song scale; the pencil draws two notes.",
       "steps": [
-        "Open the bass clip Verse in the piano roll; draw two notes; click Scale lock.",
-        "Open the step sequencer; drag the hats row to 12 steps; pick a swing."
+        "Point at the song scale in Music Controls (root F, mode phrygian).",
+        "Open the bass clip Verse in the piano roll; the Scale button is lit on the song scale.",
+        "Draw two notes on the scale's rows."
       ],
-      "zoom": "The notes under the pencil, then the row; then the code.",
-      "code": "The BASS clip string with its new notes as scale degrees; the hats row written as plain Strudel."
+      "zoom": "The scale in Music Controls, the notes under the pencil, then the code.",
+      "code": "const SCALE = \"f:phrygian\"; the BASS Verse string \"[-20 -7 -20 -6]*4\" with its two new degrees; .scale(SCALE) on $bass, $acid, $pad and $fm."
     },
     {
-      "id": "07-rack",
-      "voice": "In the Device view, every part gets a rack, like Live's. Turn a knob, drag the filter curve, shape an envelope by hand. Switch a device off, and it simply turns into a comment.",
-      "screen": "strdltn::Devices with the Rack of $acid: the filter curve with the live spectrum; drag its node; drag a corner of the Amp Envelope; bypass the delay card.",
+      "id": "07-drums",
+      "voice": "Drums get a Drum Rack: a drum machine's whole kit, a pad per sound. Click a pad, and its row joins the step sequencer. Each row has its own length, rate, direction and swing: these toms loop five steps, back and forth, against the bar. Each row is plain Strudel.",
+      "screen": "The MELODIC section playing. The Rack of $perc: the Drum Rack card on the TR-808, its pads, rim, mt and ht lit; click the shaker pad, its row appears in the Sequence; click it again, the row goes. Then the step sequencer on $perc: rim forward on 16 steps, mt and ht on 5 of 16 with the ping-pong arrow.",
       "steps": [
-        "Put the cursor on $acid: its Rack shows in Devices.",
-        "Drag the filter node; drag the envelope's decay corner; click the delay card's power button."
+        "Launch the MELODIC section; put the cursor on $perc: its Rack shows in Devices.",
+        "Click the sh pad of the Drum Rack: a sh row comes into the Sequence; click the pad again.",
+        "Open $perc in the step sequencer; hold on the rows while they play."
       ],
-      "zoom": "Each card under the hand, then the code.",
-      "code": ".lpf(...) and .lpq(...) numbers change; .decay(...) changes; the delay calls inside /* */."
+      "zoom": "The Drum Rack's pads, the new row, then the rows of the step sequencer; then the code.",
+      "code": "$perc: s(stack(\"rim(3,8)\", \"{mt ~ ~ ht? ~}%16\".palindrome())).bank(\"RolandTR808\"), and the // @drums sh line while the shaker row is there."
     },
     {
-      "id": "08-midi",
+      "id": "08-device-chain",
+      "voice": "In the Device view, every part is a chain of devices, like in Live: sound, envelope, filter, distortion, and a scope at the end. Turn a knob, drag the filter curve, shape the envelope. Switch a device off, and it turns into a comment.",
+      "screen": "strdltn::Devices with the Rack of $roll in the ACID section, left to right: note and s, Amp Envelope, the Filter with its curve and the live spectrum, Distort, orbit, the scope. Turn the resonance knob; drag the filter node; drag the envelope's decay corner; switch Distort off and on.",
+      "steps": [
+        "Launch the ACID section; put the cursor on $roll: its Rack shows in Devices.",
+        "Pan along the chain; turn the resonance knob; drag the filter node; drag the Amp Envelope's decay corner.",
+        "Click Distort's power button, then again."
+      ],
+      "zoom": "Each device under the hand, then the code.",
+      "code": "$roll's .lpf(500) and .lpq(6) numbers change; .decay(.15) changes; /* .distort(ROLL_GRIT) */ while Distort is off."
+    },
+    {
+      "id": "09-midi",
       "voice": "Want to play it yourself? Pick a MIDI keyboard on the rack, and the part follows your fingers, its own notes waiting in a comment. Record a take straight into a clip. Or export the whole song as a MIDI file.",
       "screen": "The MIDI button of the Rack: pick MIDI Keyboard; a scripted melody plays (a small keyboard drawn in a corner lights its keys); Record into a clip; then Render .mid in Music Controls.",
       "steps": [
@@ -92,7 +107,7 @@
       "code": ".midiin('MIDI Keyboard') and note(\"~\"/*off \"...\"*/); the recorded clip string."
     },
     {
-      "id": "09-automation",
+      "id": "10-automation",
       "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the Arrangement view, where you can bend it into a curve. In the code, that is an arrange curve. It plays anywhere.",
       "screen": "Record Automation on; ride a gain fader in the Faders view for four bars; stop. The lane in the Arrangement; drag a point, bend a segment.",
       "steps": [
@@ -103,17 +118,17 @@
       "code": ".gain(arrange([...])/*auto VOL*/) with its new points."
     },
     {
-      "id": "10-faders",
+      "id": "11-faders",
       "voice": "The mixer has macros and snapshots. One knob can drive a whole build-up. Store a snapshot, and morph back to it. All of it is kept in the song.",
-      "screen": "The Faders view: macro knob BUILDUP turning two parameters; store snapshot 1; change things; morph back to 1.",
+      "screen": "The Faders view: the macro knob BUILDUP opens the pad's and the rolling hats' filters together; store snapshot 1; change things; morph back to 1.",
       "steps": [
         "Turn the macro knob; store snapshot 1; move two faders; morph to snapshot 1."
       ],
       "zoom": "The macro knob, the snapshot buttons, then the code.",
-      "code": "const BUILD_SWEEP = slider(...), its .range(...) uses, and the // @snapshot 1 line."
+      "code": "// @macro 1 BUILDUP, const BUILDUP = slider(0, 0, 1), BUILDUP.range(1, 2)/*macro PAD_OPEN*/ and BUILDUP.range(1, 1.5)/*macro HATS_OPEN*/; the new // @snapshot 1 line."
     },
     {
-      "id": "11-code",
+      "id": "12-code",
       "voice": "And the code itself got friendlier. Rest the pointer on a function to see what it does. Jump to a section from the bar above the code. Fold the parts into colored blocks, and a long song stays easy to read.",
       "screen": "The Strudel editor: hover .lpf: its help; type .rib( : the signature help; click a section in the bar over the code; Collapse all: the parts fold into tinted bars; Expand.",
       "steps": [
@@ -125,7 +140,7 @@
       "code": "The tinted blocks and the // @color comments."
     },
     {
-      "id": "12-learn",
+      "id": "13-learn",
       "voice": "New to Strudel? A guided tour walks you through every view. And a little game teaches the language one level at a time.",
       "screen": "The guided tour's bubble on the song tab, two steps; then the tutorial game's HUD with a stage and its Verify button.",
       "steps": [
@@ -136,8 +151,8 @@
       "code": "none"
     },
     {
-      "id": "13-close",
-      "voice": "[str]dltn Live[code] 0.7. No hidden files: the code is the song. Free, in the VS Code marketplace.",
+      "id": "14-close",
+      "voice": "[str]dltn Live[code] 0.7. Free, in the VS Code marketplace.",
       "screen": "The whole window with the song playing; the end card over it.",
       "steps": [
         "Back to the code view of the song, playing; hold."

@@ -39,11 +39,24 @@ are irrelevant to what the videos show.
 ## The 0.7.0 video: from editor to DAW (plan)
 
 Asked by the maintainer on 2026-11-30. The next video run uses this storyline in place of the walkthrough's: what 0.7.0
-added to turn the IDE into a DAW. Draft 1 of the script is `video/strdltn-v0.7.0.json` (2026-12-02, asked by the maintainer to refine it
-before anything is voiced or rendered): 13 scenes, the 10 below plus the clip editors' step rows, recording and
-Render .mid, help under the pointer and the sections bar, and the guided tour and the tutorial game. The song is
-`examples/12-video.strudel`, which is already written as clips per part and automation curves, so the scenes work on
-a full track instead of building one from nothing. Each scene has a `code` field: the lines the zoom shows.
+added to turn the IDE into a DAW. The script is `video/strdltn-v0.7.0.json`: draft 1 (2026-12-02, 13 scenes) was
+approved on 2026-12-05 with Live's view names; draft 2 (2026-12-05, 14 scenes, below) adds launch quantization to the
+Session scene and gives the piano roll with the song scale, the drums and the device chain a scene each, asked by the
+maintainer because they had one sentence or none. Nothing is voiced or rendered before the maintainer's look at draft 2.
+The song is `examples/12-video.strudel`, written as clips per part and automation curves, so the scenes work on a full
+track instead of building one from nothing. Each scene has a `code` field: the lines the zoom shows.
+
+**The song's material per scene.** Session and Arrangement: every part's clips (`const BASS = {...}` and its
+`pickRestart` selector, the snare's `Roll@8`). Piano roll: `const SCALE = "f:phrygian"`, which `$bass`, `$acid`,
+`$squelch`, `$pad` and `$fm` follow with `.scale(SCALE)` (the bass and the squelch write their degrees 7 lower, so they
+play the octave they played before; measured with upstream: the same notes over all 202 bars), and the bass clip Verse.
+Drums: `$perc` in the MELODIC section (bars 106 to 146), `s(stack("rim(3,8)", "{mt ~ ~ ht? ~}%16".palindrome()))` on
+the TR-808, which the step sequencer shows as rim forward on 16 steps and mt and ht on 5 of 16, ping-pong. Device chain:
+`$roll` in the ACID section (note, s, Amp Envelope with `.decay(.15)`, Low-pass 500 with resonance 6, Distort, orbit,
+scope), all plain numbers that a drag can write. Macros: `// @macro 1 BUILDUP` opens the pad's and the rolling hats'
+filters (`BUILDUP.range(1, 2)/*macro PAD_OPEN*/`, `BUILDUP.range(1, 1.5)/*macro HATS_OPEN*/`); at 0 the song plays as
+written. The snapshot line and the `// @quantize` line are written by their scenes. `$noise`, white noise in the BUILD
+whose decay rides a triangle, is a technique from the corpus (`adapted-brucelane-tuto2_switch_angel.strudel`).
 
 Commands, as for the FM-1 video: `pnpm --dir video run voice:daw` (ElevenLabs), `pnpm --dir video run capture:daw`,
 `render:daw-draft`, `render:daw`, or `pnpm daw` at the root for capture and render. The steps of the capture
@@ -60,24 +73,30 @@ explains it: no syntax lessons, no jargon beyond the name.
 Captions write [str]dltn Live[code]; the voice says "Strudelton Livecode" ("Name and topics" above). No Codespaces.
 Desktop VS Code, dark theme, the central viewport large.
 
-| # | On screen (visual) | Zoom into the code | Voice, roughly |
+| Scene | On screen (visual) | Zoom into the code | Voice, roughly |
 |---|---|---|---|
-| 1 | The song tab's title bar: Strudel, Text, Arrangement, Session buttons; click through them, Tab between Arrangement and Session | The code view is the same song | "One song, four ways to look at it. And the code is always the song." |
-| 2 | Session view: a part with two clips, launch clip B on the next bar | `const BASS = { A: ..., B: ... }` and `"<A@4 B@8>".pickRestart(BASS)` | "Clips are just named strings. The arrangement picks them." |
-| 3 | Arrangement: draw a clip, drag it, stretch it, duplicate it | The selector string's runs change as the hand moves | "Drag it, and the code follows." |
-| 4 | Double click a clip: the code popup; click it, land in the code at that line; Back returns | (the popup itself is the zoom) | "Every clip knows where it lives in the code." |
-| 5 | Devices: the Rack of a part, turn the filter knob, drag a node on the filter curve, bypass a card | `.lpf(...)` numbers change, a card goes into a `/* comment */` | "A device chain, like Live's. Written as code." |
-| 6 | Piano roll over the Devices view: draw notes; Scale lock to the song scale | `note("...")` becomes `n("0 2 4").scale(SCALE)` | "Lock it to the song's scale." |
-| 7 | MIDI button on the Rack: pick 'MIDI Keyboard', play; the part's own notes turn off; a small keyboard in a corner lights the keys played | `.midiin('Keyboard')` and `note("~"/*off "..."*/)` | "Play it from a keyboard. Its own notes wait in a comment." |
-| 8 | Record Automation: ride a fader while it plays; stop; the lane in the Arrangement; move a point | `.gain(arrange([...])/*auto VOL*/)` | "Automation becomes a curve in the code. It plays anywhere." |
-| 9 | Faders view: a macro knob turning two parameters; store a snapshot and morph to it | `const BUILDUP = slider(...)`, `BUILDUP.range(...)`, `// @snapshot 1 ...` | "Macros and snapshots, kept in the song." |
-| 10 | Collapse: every part folds to a colored bar; Expand | The tinted blocks in the code | "A long song stays readable. No hidden files: the code is the song." End card. |
+| 01-hook | The song playing in the Editor view: the code lights up, the Faders move | `$kick` and `$bass` with their highlight | "This is [str]dltn Live[code]... that code is standard Strudel code." |
+| 02-four-views | The title bar: Strudel, Text, Arrangement, Session; click through them, Tab between Arrangement and Session | The same lines as before | "One song, four views..." |
+| 03-session | Session: QUANT in the transport set to 2 Bars; launch the bass's Drop clip; the countdown runs, the clip lands | `// @quantize 2bars`, `const BASS = {...}` and its `pickRestart` selector | "Set the launch quantization in the transport, as in Live... a countdown shows when it lands" |
+| 04-arrangement | Arrangement: drag, stretch and duplicate the snare's Roll clip | The snare's selector string | "The code follows every move of the hand." |
+| 05-clip-code | Double click a vocals clip: its code popup; click it, land on the line; Back | The VOCALS entry | "Every clip knows where it lives." |
+| 06-piano-roll | Music Controls show the song scale, F phrygian; the bass clip Verse in the piano roll on the scale's rows, Scale lit; draw two notes | `const SCALE = "f:phrygian"`, the Verse string, `.scale(SCALE)` on the parts | "Draw in the piano roll, locked to the song's scale. Set that scale once, in Music Controls, and every part follows it." |
+| 07-drums | MELODIC playing; the Rack of `$perc`: the Drum Rack on the TR-808, click the sh pad (a row comes, then goes); the step sequencer: rim forward, mt and ht on 5 of 16, ping-pong | `s(stack("rim(3,8)", "{mt ~ ~ ht? ~}%16".palindrome()))`, `// @drums sh` | "Drums get a Drum Rack... Each row has its own length, rate, direction and swing... Each row is plain Strudel." |
+| 08-device-chain | ACID playing; the Rack of `$roll` left to right; turn the resonance, drag the filter node and the decay corner, switch Distort off and on | `.lpf(...)`, `.lpq(...)`, `.decay(...)`, `/* .distort(ROLL_GRIT) */` | "Every part is a chain of devices, like in Live... Switch a device off, and it turns into a comment." |
+| 09-midi | MIDI on the Rack of `$bass`: MIDI Keyboard, a scripted melody, a small keyboard in a corner; record into a clip; Render .mid | `.midiin('MIDI Keyboard')`, `"~"/*off "..."*/`, the recorded clip | "Pick a MIDI keyboard on the rack..." |
+| 10-automation | Record Automation: ride the vocals' gain; the lane in the Arrangement; bend a segment | `.gain(arrange([...])/*auto VOL*/)` | "...that is an arrange curve. It plays anywhere." |
+| 11-faders | Faders: turn BUILDUP (pad and hats open together); store snapshot 1; move two faders; morph back | `// @macro 1 BUILDUP`, `BUILDUP.range(...)`, `// @snapshot 1 ...` | "One knob can drive a whole build-up..." |
+| 12-code | Help under the pointer, the signature help, a section from the sections menu, Collapse and Expand | The tinted blocks and `// @color` | "And the code itself got friendlier..." |
+| 13-learn | The guided tour, two steps; the tutorial game's first stage, Verify | none | "New to Strudel?..." |
+| 14-close | The whole window playing; the end card | none | "No hidden files: the code is the song." |
+
+Voice of draft 2: 455 words, about 3:02 at 2.5 words a second, before the zoom holds (estimated, not voiced).
 
 **Capture.** Uses the scripted capture of "Capture pipeline": each scene is a take with real mouse gestures on the
 webviews, then a cut to a zoomed crop of the same capture at the changed lines, made in Remotion (a highlight on the
 diff, held about 2 s; decided 2026-11-30).
 
-**Scene 7 without hardware (decided 2026-11-30).** The song names a neutral port, `.midiin('MIDI Keyboard')`; the
+**The MIDI scene without hardware (decided 2026-11-30).** The song names a neutral port, `.midiin('MIDI Keyboard')`; the
 engine listens to a port name even when no device has it. The take plays a scripted melody with the test API's
 `midiInject('MIDI Keyboard', [0x90, note, velocity])` (and the note offs), so the notes pass the host bridge and the
 part's real sound chain: the sound is real. Remotion draws a small piano keyboard in a corner whose keys light from the

@@ -165,10 +165,12 @@ Code health:
 
 Docs and video:
 
-8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): the script is `video/strdltn-v0.7.0.json` (13 scenes on
+8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): the script is `video/strdltn-v0.7.0.json` (14 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`), approved by the maintainer on 2026-12-05 with Live's view
-   names (Editor, Session, Arrangement, Clip, Device). Global launch quantization is built: add its line to the
-   script. To do, in order: write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
+   names (Editor, Session, Arrangement, Clip, Device). Draft 2 (2026-12-05) waits for the maintainer's look: launch
+   quantization in the Session scene, the piano roll with the song scale, the drums (Drum Rack and the step
+   sequencer's rows) and the device chain as scenes of their own, and the song reworked to have material for each
+   (`const SCALE`, `$perc` in two rows, the BUILDUP macro, `$noise`). To do, in order: write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
 9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the

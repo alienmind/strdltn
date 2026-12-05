@@ -6,6 +6,7 @@
 // pack's `sos-vocals` from the first beat takes the page over from it. The firmwares, meters, spectrum and Code on stage
 // are in enginePageAudio.ts.
 import * as vscode from 'vscode';
+import type { AudioReport } from '../../shared/audioReport';
 import type { EngineState } from '../../shared/engineControl';
 import { type Ctx, EDITOR } from './context';
 import { checkPageAudio, runPageAudio } from './enginePageAudio';
@@ -103,6 +104,16 @@ async function liveEdits(t: Ctx, song: vscode.Uri, results: Record<string, unkno
 	await runPageTakes(t, song, replace, results);
 }
 
+/**
+ * Measure audio with the song stopped: the command presses Play and the page gets the measurement before its song has
+ * started. The probe waits for the start and the first tick after it, so the measurement ends, and the song plays on.
+ */
+async function measureFromStop(t: Ctx, results: Record<string, unknown>): Promise<void> {
+	const report = await vscode.commands.executeCommand<AudioReport | undefined>('strdltn.measureAudio', { bars: 2 });
+	results.measureFromStop = report ? { ended: report.measurement.page.ended, bars: report.measurement.summary.bars } : 'no report';
+	await t.until(async () => (await pageState(t))?.started === true, 20000);
+}
+
 /** The tab closed while the song plays: the song stops; the next Play opens the page again. */
 async function closeWhilePlaying(t: Ctx, song: vscode.Uri, results: Record<string, unknown>): Promise<void> {
 	const { api, until, session } = t;
@@ -136,8 +147,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 		await switchSong(t, other, results);
 		await vscode.commands.executeCommand('strdltn.stop');
 		results.pageStopped = await until(async () => (await pageState(t))?.started === false, 5000);
-		await vscode.commands.executeCommand('strdltn.play');
-		await until(async () => (await pageState(t))?.started === true, 20000);
+		await measureFromStop(t, results);
 		await closeWhilePlaying(t, other, results);
 		await runPageSwitch(t, other, results);
 	} finally {
@@ -176,6 +186,7 @@ function check(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'a live edit updates the page', r.liveUpdate, true);
 	t.expect('ENGINE', 'an evaluation error leaves the page playing the last good code', r.errorKeepsPlaying, true);
 	t.expect('ENGINE', 'Stop stops the page', r.pageStopped, true);
+	t.expect('ENGINE', 'Measure audio from a stopped song plays it and ends its bars', (r.measureFromStop as { ended?: string } | undefined)?.ended, 'done');
 	t.expect('ENGINE', 'closing the page tab stops the song', r.songStoppedOnClose, true);
 	t.expect('ENGINE', 'the next Play opens the page again and plays', r.playsAgain, true);
 	t.expect('ENGINE', 'back to webview: the page stops', r.pageStoppedAfter, true);

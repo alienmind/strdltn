@@ -5,16 +5,15 @@
 import * as strudelCore from '@strudel/core';
 import type { FromPage, ToPage } from '../shared/engineRelay';
 import type { FromWebview } from '../shared/protocol';
-import { ClipLauncher, type LaunchScheduler } from '../webview/clipLauncher';
 import { setMasterLimiter, syncMasterLimiter } from '../webview/limiter';
 import { initMidi, midiMessage, midiStopped } from '../webview/midi';
+import { Launches, type LaunchesScheduler } from '../webview/launches';
 import { labelNotes, type TaggedPattern, tagParts } from '../webview/partTags';
-import { type MovableScheduler, SectionLaunch } from '../webview/sectionLaunch';
 import { previewFirmwares } from '../webview/songFirmware';
 import { playPreview, type PreviewScheduler } from '../webview/songPreview';
 import type { Sliders } from './stage';
 
-export type ControlledScheduler = LaunchScheduler & MovableScheduler & PreviewScheduler;
+export type ControlledScheduler = LaunchesScheduler & PreviewScheduler;
 
 export interface SongControlsDeps {
 	scheduler(): ControlledScheduler | undefined;
@@ -33,8 +32,7 @@ export interface SongControlsDeps {
 const MIDI_UP = new Set(['midiOut', 'midiPing', 'midiListen', 'midiPanic', 'log']);
 
 export class SongControls {
-	private readonly clips: ClipLauncher;
-	private readonly sections: SectionLaunch;
+	private readonly launches: Launches;
 	private readonly deps: SongControlsDeps;
 	/** The last message of each kind and what it did here, for the state the page reports (the integration test reads it). */
 	readonly seen: Record<string, unknown> = {};
@@ -46,8 +44,8 @@ export class SongControls {
 			this.seen[message.type] = message;
 			deps.post(message);
 		};
-		this.clips = new ClipLauncher({ scheduler: deps.scheduler, code: deps.code, post, tag: (label, pattern) => labelNotes(label, pattern as unknown as TaggedPattern) as unknown as typeof pattern, log: deps.warn });
-		this.sections = new SectionLaunch({ scheduler: deps.scheduler, code: deps.code, post, clearClips: () => this.clips.clear(), moved: deps.moved });
+		const tag = (label: string, pattern: Parameters<Launches['clips']['wrap']>[1]) => labelNotes(label, pattern as unknown as TaggedPattern) as unknown as typeof pattern;
+		this.launches = new Launches({ scheduler: deps.scheduler, code: deps.code, post, tag, log: deps.warn, moved: deps.moved });
 		initMidi(
 			(message) => {
 				if (MIDI_UP.has(message.type)) deps.post(message as FromPage);
@@ -56,9 +54,15 @@ export class SongControls {
 		);
 	}
 
-	/** Before an evaluation: each part goes through the clip launcher, as in the webview. */
-	beforeEval(): void {
-		tagParts<TaggedPattern>(strudelCore.Pattern.prototype as { p?: never }, { wrap: (label, pattern) => this.clips.wrap(label, pattern as never) as unknown as TaggedPattern });
+	/** Before an evaluation of `code`: each part goes through the clip launcher, and the new pattern waits for the song's boundary, as in the webview. */
+	beforeEval(code: string): void {
+		this.launches.evaluating(code);
+		tagParts<TaggedPattern>(strudelCore.Pattern.prototype as { p?: never }, { wrap: (label, pattern) => this.launches.clips.wrap(label, pattern as never) as unknown as TaggedPattern });
+	}
+
+	/** The cycle the first change that waits lands on, after `now`. */
+	landsAt(now: number): number | undefined {
+		return this.launches.landsAt(now);
 	}
 
 	/** The song started, was evaluated, or a clock went out: the limiter is put where superdough's output is now. */
@@ -67,8 +71,7 @@ export class SongControls {
 	}
 
 	stopped(): void {
-		this.clips.clear();
-		this.sections.drop();
+		this.launches.drop();
 		midiStopped();
 	}
 
@@ -81,11 +84,11 @@ export class SongControls {
 	private apply(message: ToPage): Promise<unknown> | unknown {
 		switch (message.type) {
 			case 'seek':
-				return this.sections.seek(message.cycle);
+				return this.launches.sections.seek(message.cycle);
 			case 'launch':
-				return this.sections.launch(message.section);
+				return this.launches.sections.launch(message.section);
 			case 'launchClip':
-				return this.clips.launch(message);
+				return this.launches.clips.launch(message);
 			case 'slider':
 				return this.deps.sliders.set(message.id, message.value);
 			case 'limiter':

@@ -271,17 +271,6 @@ export function sectionAt(sections: ArrangementSection[], cycle: number): number
 	return sections.findIndex((section) => at >= section.start && at < section.start + section.cycles);
 }
 
-/**
- * The bar a quantized launch lands on: the next bar line after `now` (what is heard) that the scheduler has not queried
- * yet. The scheduler queries ahead of what is heard (`lastEnd`, about 0.1 s plus one tick), and what it queried is
- * already on its way to the speakers.
- */
-export function launchBar(now: number, queried: number): number {
-	let bar = Math.floor(now) + 1;
-	while (bar <= queried) bar++;
-	return bar;
-}
-
 /** The cycle to jump to for section `index`, in the same pass of the loop as `at`, so the bar counter does not jump back to 1. */
 export function launchTarget(sections: ArrangementSection[], index: number, at: number): number | undefined {
 	const section = sections[index];
@@ -354,7 +343,8 @@ export type ToArrangement =
 	| { type: 'model'; song?: string; tracks: ArrangementTrack[]; sections: ArrangementSection[]; lanes: Lane[]; sampled: boolean; ms?: number; stale?: boolean; automation?: AutomationView; endless?: boolean }
 	/** The song's automation lanes changed (a take, an edit, an override, the file changed on disk). */
 	| { type: 'automation'; automation: AutomationView }
-	| { type: 'clock'; cycle: number; cps: number; at: number }
+	/** `lands`: the cycle a change that waits for the song's launch quantization lands on (src/shared/quantize.ts). */
+	| { type: 'clock'; cycle: number; cps: number; at: number; lands?: number }
 	| { type: 'playing'; on: boolean }
 	| ({ type: 'jump' } & JumpState)
 	/** The parts launched by hand from the Session grid, and from when. */

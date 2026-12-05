@@ -23,7 +23,7 @@ export interface ArrangementState {
 	sampled: boolean;
 	stale: boolean;
 	playing: boolean;
-	clock: { cycle: number; cps: number; at: number } | undefined;
+	clock: { cycle: number; cps: number; at: number; lands?: number } | undefined;
 	queued: { section: number; at: number } | undefined;
 	/** The parts launched by hand from the grid, by column. */
 	launches: Map<number, ClipLaunchView>;

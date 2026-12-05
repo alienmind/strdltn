@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
-import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
+import { controlEdits, isSongControl, type SongControl, songControlsView } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
 import { type LfoInCode, readLfos } from '../shared/lfo';
 import { liveChains } from '../shared/midiIn';
@@ -8,7 +8,6 @@ import { mixerSongEdits, type SongEdit } from '../shared/mixerSongEdits';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
-import { songScaleView } from '../shared/songScale';
 import { sightLabels, stackBuses } from '../shared/songParts';
 import { withMapped } from '../shared/fadersSight';
 import { lf } from '../shared/sync';
@@ -265,7 +264,7 @@ export class MixerView implements Surface {
 			lengthFixed,
 			automation: this.actions.automationState?.(this.document),
 			...this.actions.machine?.state(),
-			...(this.document ? { scale: songScaleView(lf(this.document.getText())) } : {}),
+			...(this.document ? songControlsView(lf(this.document.getText())) : {}),
 		};
 		const sent = JSON.stringify(this.lastControls);
 		if (sent === this.sentControls) return;

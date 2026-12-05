@@ -100,10 +100,10 @@ export class Engine {
 				hooks.toggled(started);
 				hooks.changed();
 			},
-			beforeEval: async () => {
+			beforeEval: async ({ code }: { code: string }) => {
 				await this.prebaked;
 				this.stage.beforeEval();
-				this.controls.beforeEval();
+				this.controls.beforeEval(code);
 			},
 			afterEval: ({ pattern, code, meta }: { pattern: { getPainters(): unknown[] }; code: string; meta?: { miniLocations?: [number, number][] } }) => {
 				this.evaluations++;
@@ -198,7 +198,9 @@ export class Engine {
 		if (!this.started) return undefined;
 		const cycle = this.cycle;
 		const cps = this.cps;
-		return Number.isFinite(cycle) && cps > 0 ? { cycle, cps, at: Date.now() } : undefined;
+		if (!Number.isFinite(cycle) || cps <= 0) return undefined;
+		const lands = this.controls.landsAt(cycle);
+		return { cycle, cps, at: Date.now(), ...(lands === undefined ? {} : { lands }) };
 	}
 
 	get cps(): number {

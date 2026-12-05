@@ -1,4 +1,5 @@
-// One clip of the Session grid, launched as Live does: from the next bar line one part loops a section or a clip, or
+// One clip of the Session grid, launched as Live does: from the next boundary of the song's launch quantization
+// (`// @quantize`, src/shared/quantize.ts; 1 Bar without it) one part loops a section or a clip, or
 // stops, and the other parts go on. The song is not written. Each part's pattern, as `.p` gets it at an evaluation, is
 // wrapped by `wrap`, which reads the part's segments (src/shared/clipLaunch.ts) when it is queried: a launch needs no
 // evaluation of the song, and an evaluation keeps the launches. A stop of the song and a scene launch clear them.
@@ -8,10 +9,11 @@
 // (`soloClipCode`), evaluated here next to the song, never written into it.
 import * as strudelCore from '@strudel/core';
 import { transpiler } from '@strudel/transpiler';
-import { launchBar, songSections } from '../shared/arrangement';
+import { songSections } from '../shared/arrangement';
 import { type ClipLaunchView, type ClipMode, type ClipSegment, clipPieces, launchSegment } from '../shared/clipLaunch';
 import { parseArrangement } from '../shared/controls';
 import type { FromWebview, ToWebview } from '../shared/protocol';
+import { nextBoundary, songQuantize } from '../shared/quantize';
 
 /** The members of @strudel/core this file uses. The package ships no types. */
 interface Pat {
@@ -43,7 +45,7 @@ export interface ClipLauncherDeps {
 	/** A part's pattern with its notes carrying the part's label, as `.p` tags them for the levels. */
 	tag(label: string, pattern: Pat): Pat;
 	log(message: string): void;
-	/** True while the song sounds in the engine page: a launch lands here on the bar the page chose (`at`), not on one of its own. */
+	/** True while the song sounds in the engine page: a launch lands here on the boundary the page chose (`at`), not on one of its own. */
 	follows?(): boolean;
 }
 
@@ -93,13 +95,18 @@ export class ClipLauncher {
 		const scheduler = this.deps.scheduler();
 		if (!scheduler?.started) return undefined;
 		const now = Number(scheduler.now());
-		const at = message.at ?? launchBar(now, Number(scheduler.lastEnd));
+		const at = message.at ?? nextBoundary(now, Number(scheduler.lastEnd), songQuantize(this.deps.code()));
 		this.states.set(chain, launchSegment(this.states.get(chain) ?? [], at, mode, now));
 		const shown = mode.kind === 'stop' ? {} : clip !== undefined ? { clip } : section !== undefined ? { section } : {};
 		this.views.set(chain, { chain, at, ...shown });
 		this.prune();
 		this.deps.post({ type: 'clipLaunches', launches: [...this.views.values()] });
 		return at;
+	}
+
+	/** The cycles the launches land on, those that landed too. */
+	landings(): number[] {
+		return [...this.views.values()].map((view) => view.at);
 	}
 
 	clear(): void {

@@ -4,6 +4,9 @@ import { cycleAt, readEngineClock, readEngineEvent } from './engineEvents.ts';
 
 test('engineEvents: a clock is read only with finite numbers and a speed above zero', () => {
 	assert.deepEqual(readEngineClock({ cycle: 74.5, cps: 0.55, at: 1000, extra: 1 }), { cycle: 74.5, cps: 0.55, at: 1000 });
+	// The cycle a quantized change lands on travels with the clock, for the countdowns.
+	assert.deepEqual(readEngineClock({ cycle: 3.5, cps: 0.5, at: 1, lands: 4 }), { cycle: 3.5, cps: 0.5, at: 1, lands: 4 });
+	assert.deepEqual(readEngineClock({ cycle: 3.5, cps: 0.5, at: 1, lands: 'x' }), { cycle: 3.5, cps: 0.5, at: 1 });
 	assert.equal(readEngineClock({ cycle: '1', cps: 0.5, at: 1 }), undefined);
 	assert.equal(readEngineClock({ cycle: 1, cps: 0, at: 1 }), undefined);
 	assert.equal(readEngineClock({ cycle: Number.NaN, cps: 0.5, at: 1 }), undefined);

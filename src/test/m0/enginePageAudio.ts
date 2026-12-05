@@ -60,7 +60,7 @@ async function codeOnStage(t: Ctx, song: vscode.Uri, results: Record<string, unk
 	const stage = vscode.workspace.getConfiguration('strdltn.stage');
 	await stage.update('showCode', false, vscode.ConfigurationTarget.Global);
 	results.codeHidden = await until(async () => (await pageCode(t))?.shown === false, 5000);
-	await stage.update('showCode', undefined, vscode.ConfigurationTarget.Global);
+	await stage.update('showCode', true, vscode.ConfigurationTarget.Global);
 	results.codeBack = await until(async () => (await pageCode(t))?.shown === true, 5000);
 	results.code = await pageCode(t);
 	await vscode.commands.executeCommand('vscode.openWith', song, EDITOR);

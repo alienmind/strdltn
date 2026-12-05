@@ -715,6 +715,28 @@ SCHED_IDLE. In VS Code 1.149 with Hydra off, a SCHED_IDLE page still played clea
 stage and a SCHED_IDLE renderer together starve the page. The recommendation above holds only once this is
 understood; the maintainer's listen through the laptop's own speakers is the next check.
 
+**By ear, the laptop's speakers, 2026-12-05.** The maintainer listened to the whole of `demo-vanilla.strudel` in
+Code - OSS 1.138 (promoted dev build of `d347fe8`), Hydra and the per-part scopes commented out (template `3354a3c`),
+"Visuals in editor" off, "Code on stage" off, the power profile on performance, PipeWire quantum 1024. We set the
+priorities by hand with `chrt` between runs and read the threads with `top`.
+
+| Run | Setup | By ear | Audio thread CPU |
+|---|---|---|---|
+| A | Song webview, helper on (audio RR 8, main RR 7), Faders hidden | Clean, one short hiccup at bar 50 | 50-63% |
+| F | A with the Faders shown | One brief break at bar 50, "by far the best" | 51-75% |
+| B | Engine page, its main thread at normal priority | Small hiccups here and there, and at bars 48-49 | 46-68% |
+| B+ | B with the page's main thread raised to RR 7 by hand | Small hiccups at bars 48-51 | not read |
+
+This turns the recommendation above around for this PC: the song's webview with the helper sounds best, and the
+engine page is not better. The counters of the earlier runs (0 underruns in the page) did not match the ear in either
+direction. What made the sound break up in the runs before was the drawing: Hydra (the page took 150-212% CPU with it
+on the stage, and commenting it out and pressing Ctrl+Enter does not stop its canvas) and the editor's inline visuals.
+The Faders and the host were not the cause. So "Visuals in editor" and "Code on stage" are off by default from now on,
+and `demo-vanilla.strudel` ships without Hydra and the per-part scopes. Two defects found on the way: in browser mode
+the helper leaves the song's webview raised (main RR 7, audio RR 8, reverb RR 7) after the engine page takes over, so it
+competes with the page; and that webview keeps a running, silent audio thread and its reverb threads. "Reload Window"
+does not replace the page's or the webview's renderer process, so a priority set by hand stays until VS Code restarts.
+
 ## Measuring what is heard
 
 The method from 2026-12-03 on, after the listening round above. The numbers come from the slow PC where the stutter

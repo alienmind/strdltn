@@ -77,7 +77,7 @@ export class StageCodeHost implements vscode.Disposable {
 
 	private send(): void {
 		if (!this.deps.connected()) return;
-		const show = vscode.workspace.getConfiguration('strdltn').get<boolean>(SHOW_CODE_SETTING, true);
+		const show = vscode.workspace.getConfiguration('strdltn').get<boolean>(SHOW_CODE_SETTING, false);
 		const document = this.document();
 		const { theme, fontFamily, fontSize } = editorSettings();
 		const look = { theme, fontFamily, fontSize };

@@ -84,6 +84,17 @@ there too: the engine page's measure report named "playback".
 |---|---------|---------|
 | LT3 | With playback, play a MIDI keyboard into a part (`midikeys`) | The notes come clearly later than with interactive; say if balanced is still fine to play along |
 
+### Visuals off by default
+
+"Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`) are off by default,
+because on a slow PC their drawing breaks the sound up. Any PC, a fresh profile (no value set for either).
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| VD1 | Open `demo.strudel`, play | No scopes, piano rolls, Hydra or highlight in the editor; the two chips under the Browser's search are off |
+| VD2 | Turn "Visuals in editor" on | The editor draws them at once; after a reload they are still on |
+| VD3 | Open the stage, turn "Code on stage" on | The code shows on the stage |
+
 ### Visuals that give way to the sound
 
 On the **slow Linux PC**, the newest beta .vsix, song `demo-vanilla.strudel` opened in the Strudel editor (the

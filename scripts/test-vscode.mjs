@@ -60,6 +60,9 @@ writeFileSync(
 		'workbench.secondarySideBar.defaultVisibility': 'hidden',
 		'chat.commandCenter.enabled': false,
 		'window.zoomLevel': 0,
+		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
+		'strdltn.visuals.inEditor': true,
+		'strdltn.stage.showCode': true,
 	}),
 );
 

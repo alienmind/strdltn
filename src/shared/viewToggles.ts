@@ -17,13 +17,13 @@ export const VIEW_TOGGLES: readonly ViewToggle[] = [
 		setting: 'visuals.inEditor',
 		label: 'Visuals in editor',
 		title: 'Visuals in editor: Hydra, scopes, piano rolls and the highlight behind the code of a playing song. Off: none of them draws or runs there, which saves CPU (setting strdltn.visuals.inEditor)',
-		byDefault: true,
+		byDefault: false,
 	},
 	{
 		setting: 'stage.showCode',
 		label: 'Code on stage',
 		title: 'Code on stage: the engine page (strdltn.experimental.engineHost browser) shows a copy of the code of the active song over its visuals, with its notes lit as they sound. On the stage: Ctrl+wheel or + and - size it, c hides it (setting strdltn.stage.showCode)',
-		byDefault: true,
+		byDefault: false,
 	},
 ];
 

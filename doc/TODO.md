@@ -139,7 +139,11 @@ Bugs:
 4. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
    (12-video sampled with clips) failed once in three runs, and again in the full run of 2026-12-05 on Windows
    (`e5c0889`, 420 of 421) while it passed alone right after, where W2 (the demo's Arrangement playhead moves) failed
-   instead; both wait on the Arrangement within 40 s. B12 ("and 90 after the change", the firmware's parameter)
+   instead; both wait on the Arrangement within 40 s. A1 failed again in the full run at `a157ca0` (445 of 446):
+   the demo's sampling report came in 941 ms, 12-video's never came (no `sampleMs`), though the static clips were
+   all there; so a longer wait will not help, the engine's sampling report of 12-video is lost after the earlier
+   steps. Not looked into yet; W2 fails when `arrangement` runs without `editor` before it (the demo is not
+   playing then). B12 ("and 90 after the change", the firmware's parameter)
    read 20 once in a quiet run against the beta7 vsix and passed in the run before. TOUR1 (the first bubble drawn
    at the drums in the Strudel editor) failed once in a smoke run on 2026-12-05 and passed in the next.
 5. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and

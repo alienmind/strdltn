@@ -7,7 +7,7 @@
   "scenes": [
     {
       "id": "01-hook",
-      "voice": "This is [str]dltn Live[code]. Version 0.7 turns your code editor into a DAW for Strudel. Everything you do with the mouse writes the song's code. And that code still plays on strudel.cc.",
+      "voice": "This is [str]dltn Live[code]. Version 0.7 turns your code editor into a DAW for Strudel. Everything you do with the mouse writes the song's code. And that code is standard Strudel code.",
       "screen": "examples/12-video.strudel playing in the Strudel editor: the code lights up, the Faders in the panel move.",
       "steps": [
         "Open examples/12-video.strudel in the Strudel editor, play it from the start of the drop.",
@@ -18,7 +18,7 @@
     },
     {
       "id": "02-four-views",
-      "voice": "One song, four ways to look at it. The code. Plain text. An arrangement. And a session grid. Switch any time; the music keeps going.",
+      "voice": "One song, four views. The Editor view. Plain text. The Arrangement view. And the Session view. Switch any time; the music keeps going.",
       "screen": "The song tab's title bar: Strudel, Text, Arrangement, Session. Click through them, then Tab between Arrangement and Session.",
       "steps": [
         "Click Arrangement, then Session, then Tab twice, then Strudel."
@@ -28,7 +28,7 @@
     },
     {
       "id": "03-session",
-      "voice": "In the session, every part has its clips. Launch one, and it comes in on the next bar, while the rest plays on. A clip is just a named string, and the song picks them in order.",
+      "voice": "In the Session view, every part has its clips. Launch one, and it comes in on the next bar, while the rest plays on. A clip is just a named string, and the song picks them in order.",
       "screen": "Session view: the bass row; launch clip Drop in a later scene row; it lands on the bar.",
       "steps": [
         "Show the Session; click the bass's Drop cell; wait for the next bar."
@@ -38,7 +38,7 @@
     },
     {
       "id": "04-arrangement",
-      "voice": "In the arrangement, draw a clip, drag it, stretch it, copy it. The code follows every move of the hand.",
+      "voice": "In the Arrangement view, draw a clip, drag it, stretch it, copy it. The code follows every move of the hand.",
       "screen": "Arrangement: on the snare lane, drag the Roll clip two bars right, stretch it, Ctrl+D to duplicate it.",
       "steps": [
         "Switch to the Arrangement, scroll to the snare lane.",
@@ -70,7 +70,7 @@
     },
     {
       "id": "07-rack",
-      "voice": "Every part gets a device rack, like Live's. Turn a knob, drag the filter curve, shape an envelope by hand. Switch a device off, and it simply turns into a comment.",
+      "voice": "In the Device view, every part gets a rack, like Live's. Turn a knob, drag the filter curve, shape an envelope by hand. Switch a device off, and it simply turns into a comment.",
       "screen": "strdltn::Devices with the Rack of $acid: the filter curve with the live spectrum; drag its node; drag a corner of the Amp Envelope; bypass the delay card.",
       "steps": [
         "Put the cursor on $acid: its Rack shows in Devices.",
@@ -93,7 +93,7 @@
     },
     {
       "id": "09-automation",
-      "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the arrangement, where you can bend it into a curve. In the code, that is an arrange curve. It plays anywhere.",
+      "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the Arrangement view, where you can bend it into a curve. In the code, that is an arrange curve. It plays anywhere.",
       "screen": "Record Automation on; ride a gain fader in the Faders view for four bars; stop. The lane in the Arrangement; drag a point, bend a segment.",
       "steps": [
         "Click the automation record button; drag the vocals' gain fader up and down; stop.",

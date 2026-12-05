@@ -67,3 +67,11 @@ test('a stopped song, or a call that is not an evaluation, takes the pattern at 
 	evaluate(named('new'));
 	assert.deepEqual(query(0, 0.1), ['new 0-0.1']);
 });
+
+test('an edit from a view plays at once at any quantization', () => {
+	const { evals, scheduler, query } = setup('// @quantize 4bars\n$: s("bd")');
+	evals.arm('// @quantize 4bars\n$: s("bd")', 'now');
+	scheduler.setPattern(named('muted'));
+	assert.equal(evals.landsAt, undefined);
+	assert.deepEqual(query(3.3, 3.4), ['muted 3.3-3.4']);
+});

@@ -8,7 +8,7 @@
 // (songTakes.ts) does not. The scheduler gets a view of the new pattern whose `queryArc` answers across the boundary,
 // as a scene launch does, and that answers from the new pattern alone once it landed. The Cyclist times each hap by
 // `hap.whole.begin`, so an old note that starts before the boundary rings on, and a new one cut by it is not played.
-import { nextBoundary, type Quantize, songMoved, songQuantize, switchSpans } from '../shared/quantize.ts';
+import { type EvalTiming, nextBoundary, type Quantize, songMoved, songQuantize, switchSpans } from '../shared/quantize.ts';
 
 /** The member of upstream's pattern this file uses. The package ships no types. */
 export interface SwitchPat {
@@ -46,12 +46,12 @@ export class EvalSwitch {
 		this.deps = deps;
 	}
 
-	/** Before an evaluation of `code`: the pattern it gives the scheduler waits for the song's boundary. */
-	arm(code: string): void {
+	/** Before an evaluation of `code`: the pattern it gives the scheduler waits for the song's boundary, unless `at` is `now` (an edit from a view). */
+	arm(code: string, at: EvalTiming = 'boundary'): void {
 		const scheduler = this.deps.scheduler();
 		if (!scheduler) return;
 		this.wrap(scheduler);
-		this.armed = songQuantize(code);
+		this.armed = at === 'now' ? 'none' : songQuantize(code);
 	}
 
 	/** The cycle the waiting evaluation lands on, or undefined when none waits. */

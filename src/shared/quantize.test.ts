@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countdownLabel, DEFAULT_QUANTIZE, firstPending, nextBoundary, QUANTIZE_VALUES, quantizeEdits, quantizeLabel, quantizeStep, readQuantize, songQuantize, songMoved, switchSpans } from './quantize.ts';
+import { countdownLabel, DEFAULT_QUANTIZE, evalTiming, firstPending, nextBoundary, QUANTIZE_VALUES, quantizeEdits, quantizeLabel, quantizeStep, readEvalTiming, readQuantize, songQuantize, songMoved, switchSpans } from './quantize.ts';
 
 test('every value has its step in bars, the triplets two thirds of the straight one', () => {
 	const steps = Object.fromEntries(QUANTIZE_VALUES.map((value) => [value, quantizeStep(value)]));
@@ -117,4 +117,11 @@ test('the countdown counts to the first change still ahead', () => {
 	assert.equal(firstPending(3.2, [undefined, 5, 4, 2]), 4);
 	assert.equal(firstPending(3.2, [3, undefined]), undefined);
 	assert.equal(firstPending(3.2, []), undefined);
+});
+
+test('the code the user evaluates waits for the boundary, an edit from a view plays at once', () => {
+	assert.equal(evalTiming('code'), 'boundary');
+	assert.equal(evalTiming('view'), 'now');
+	assert.equal(readEvalTiming('now'), 'now');
+	assert.equal(readEvalTiming('later'), undefined);
 });

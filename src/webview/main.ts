@@ -164,6 +164,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void Promise.resolve(mirror?.prebaked).then(() => songSounds.loadPacks(message.packs));
 			break;
 		case 'play':
+			launches.next(message.at);
 			void play();
 			break;
 		case 'stop':
@@ -365,7 +366,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			showErrorToast(undefined);
 			syncMasterLimiter();
 			postClock();
-			post({ type: 'evaluated', ...(sound.here ? {} : { code: mirror.code }) });
+			post({ type: 'evaluated', ...(sound.here ? {} : { code: mirror.code, at: launches.timing }) });
 			chainPatterns = new Map(collecting);
 			activityStale = true;
 			if (activityWanted) sampleActivitySoon();

@@ -12,6 +12,7 @@ import { ENGINE_PAGE_TITLE, loopbackRequest, pathBelowToken, readFilePath } from
 import { MAX_PART_BYTES, readTakeInfo, readTakePart, TakeAssembly } from '../shared/takeAssembly.ts';
 import { EngineChannel } from './engineChannel.ts';
 import { readBody, readJson, readRaw, sendFile, sendJson, sendText } from './engineFiles.ts';
+import type { EvalTiming } from '../shared/quantize.ts';
 
 /** The most a POST body may carry: a song is text, a few hundred KB at most. */
 const MAX_BODY = 4 * 1024 * 1024;
@@ -92,8 +93,8 @@ export class EngineServer {
 		return this.channel.ask(command, timeoutMs);
 	}
 
-	play(code: string): Promise<unknown> {
-		return this.send({ type: 'play', code }, 60_000);
+	play(code: string, at?: EvalTiming): Promise<unknown> {
+		return this.send({ type: 'play', code, ...(at === 'now' ? { at } : {}) }, 60_000);
 	}
 
 	stop(): Promise<unknown> {

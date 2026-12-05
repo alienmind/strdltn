@@ -2715,8 +2715,8 @@ hold:
 
 - **A scene launch** (`SectionLaunch`, below) and **a clip launch** (`ClipLauncher`, "One clip") take their cycle
   from it, reading the quantization from the code that plays.
-- **An evaluation of a playing song** (Ctrl+Enter, Play of a changed song, and every edit the views write and
-  evaluate: Mute, Solo, a hot-swap, a Rack edit) keeps the old pattern up to the boundary and plays the new one from
+- **An evaluation of the user's code in a playing song** (Ctrl+Enter, Play of a changed song, an edit typed in
+  either editor) keeps the old pattern up to the boundary and plays the new one from
   it (`EvalSwitch`, `src/webview/evalSwitch.ts`). Before each evaluation `arm(code)` reads the new code's header; the
   next `scheduler.setPattern` call, which upstream's repl makes with the new pattern (@strudel/core 1.2.6,
   `repl.mjs`), gets a view of it whose `queryArc` answers below the boundary from the old pattern and above it from
@@ -2730,15 +2730,23 @@ hold:
   the first cycle not queried. A song that is stopped starts with the new code at once. `setcpm` in an edit changes
   the tempo at once: it is set while the code runs, not by the pattern. The clip recording's count-in
   (`recordStart` in `src/shared/midiRecord.ts`) stays a whole bar.
+- **An edit a view writes plays at once**, as Live's Mute does at any quantization (decided by the maintainer on 2026-12-05): Mute and
+  Solo (Faders, Arrangement, CodeLens, Rack), the sound hot-swap, the Rack, Drum Rack, step sequencer and piano roll
+  edits, macros, snapshots and automation writes. All of them evaluate through `SongSessions.evaluateIfPlaying`,
+  which asks `evalTiming('view')` (`src/shared/quantize.ts`) and sends `{ type: 'play', at: 'now' }`; the user's own
+  Play and Ctrl+Enter send no `at`, the boundary. The webview hands it to `Launches.next`, and its next evaluation
+  arms the switch with None. With the engine page, a silent webview reports `at` with the code it evaluated
+  (`evaluated`), and it travels with the page's `play` command (`RemoteSend`, `PlayCommand`, `EngineCommand`) to
+  `Engine.play`. Sliders, knobs and faders that move a `slider()` are live values and never evaluate.
 
 One countdown for whatever waits: the clock each engine posts (`EngineClock`, every 400 ms and after an evaluation,
 a seek or a landed jump) carries `lands`, the first cycle a change waits for (`Launches.landsAt`, `firstPending`). It
 travels through the host unchanged (`readEngineClock` keeps it) to Music Controls, which show it beside the
 bar.beat counter, and to the Session, which shows it in the title of the scenes' column; a queued scene shows its own
 on its button. All three use `countdownLabel` ("1.3": one bar and three beats). The integration step `quantize`
-(checks Q1 to Q4, `src/test/m0/quantize.ts`) records the menu's write, a scene launch at 2 Bars and at 1/4 landing on
-its grid, and an edit at 1 Bar waiting for the next bar line (at None, nothing waits). Measured in a muted test window
-on 2026-12-05: all four pass, and the screenshot shows the countdown in both places; whether the switch is clean by ear
+(checks Q1 to Q5, `src/test/m0/quantize.ts`) records the menu's write, a scene launch at 2 Bars and at 1/4 landing on
+its grid, an edit at 1 Bar waiting for the next bar line (at None, nothing waits), and a Mute from the Faders view at
+1 Bar with nothing waiting. Measured in a muted test window on 2026-12-05: all five pass, and the screenshot shows the countdown in both places; whether the switch is clean by ear
 is expected from reading the Cyclist, not listened to.
 
 ### Quantized launch

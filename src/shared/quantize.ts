@@ -112,3 +112,22 @@ export function firstPending(now: number, ats: readonly (number | undefined)[]):
 	for (const at of ats) if (at !== undefined && at > now && (first === undefined || at < first)) first = at;
 	return first;
 }
+
+/** When an evaluation of a playing song takes effect: on the next boundary of the quantization, or at once. */
+export type EvalTiming = 'boundary' | 'now';
+
+/**
+ * Who asked for an evaluation: `code` is the user's own (Ctrl+Enter, Play, an edit typed in either editor), `view` an
+ * edit a view wrote (Mute, Solo, a hot-swap, a Rack, Drum Rack or clip editor edit, a macro, a snapshot, automation).
+ */
+export type EvalOrigin = 'code' | 'view';
+
+/** As Live: the code the user evaluates waits for the boundary, an edit from a view (a mute, a knob) plays at once. */
+export function evalTiming(origin: EvalOrigin): EvalTiming {
+	return origin === 'view' ? 'now' : 'boundary';
+}
+
+/** A timing from a message; undefined (the boundary) when it is none. */
+export function readEvalTiming(value: unknown): EvalTiming | undefined {
+	return value === 'now' || value === 'boundary' ? value : undefined;
+}

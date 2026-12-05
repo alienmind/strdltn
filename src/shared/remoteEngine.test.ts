@@ -25,6 +25,8 @@ test('no variable, another host, https, no port or a short token: no external en
 test('a playing song that evaluated plays there, also a live update of the same song', () => {
 	assert.deepEqual(remoteStep(undefined, { id: 'a', started: true, fresh: 's("bd")' }), { send: [{ type: 'play', code: 's("bd")' }], owner: 'a' });
 	assert.deepEqual(remoteStep('a', { id: 'a', started: true, fresh: 's("hh")' }), { send: [{ type: 'play', code: 's("hh")' }], owner: 'a' });
+	// A mute from a view: the page hears it at once too.
+	assert.deepEqual(remoteStep('a', { id: 'a', started: true, fresh: 'x', at: 'now' }), { send: [{ type: 'play', code: 'x', at: 'now' }], owner: 'a' });
 });
 
 test('another song that evaluated while playing takes the engine page over from cycle 0', () => {

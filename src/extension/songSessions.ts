@@ -2,6 +2,7 @@
 // which one is in front, which one plays, which one has a song.
 import * as vscode from 'vscode';
 import { type EngineSeat, rivalsOf, stagesWithoutTab, stopTargets } from '../shared/oneEngine';
+import { evalTiming } from '../shared/quantize';
 import type { Session } from './session';
 
 export const EDITOR_VIEW_TYPE = 'strdltn.editor';
@@ -96,9 +97,12 @@ export class SongSessions {
 		return [...this.all].some((s) => s.document === document && s.started);
 	}
 
-	/** Evaluates the song again where it plays, so a mute, a solo or a new knob is heard at once. */
+	/**
+	 * Evaluates the song again where it plays, so a mute, a solo or a new knob is heard at once: an edit a view wrote,
+	 * which does not wait for the song's launch quantization, as Live's mute does not (`evalTiming`).
+	 */
 	evaluateIfPlaying(document: vscode.TextDocument): void {
-		for (const session of this.all) if (session.document === document && session.ready && session.started) session.play();
+		for (const session of this.all) if (session.document === document && session.ready && session.started) session.play(evalTiming('view'));
 	}
 
 	/** Plays a song in its engine, or opens it and plays it there, as Play in its title would. */

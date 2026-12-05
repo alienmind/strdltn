@@ -4,6 +4,9 @@ import { enginePerf, keepLast, readCommand, readPlayResult, readQuestion, readRe
 
 test('the commands are read', () => {
 	assert.deepEqual(readCommand({ type: 'play', id: 1, code: 's("bd")' }), { type: 'play', id: 1, code: 's("bd")' });
+	// An edit from a view is heard at once; a timing that is none is dropped (the boundary).
+	assert.deepEqual(readCommand({ type: 'play', id: 1, code: 'x', at: 'now' }), { type: 'play', id: 1, code: 'x', at: 'now' });
+	assert.deepEqual(readCommand({ type: 'play', id: 1, code: 'x', at: 'soon' }), { type: 'play', id: 1, code: 'x' });
 	assert.deepEqual(readCommand({ type: 'stop', id: 2, extra: true }), { type: 'stop', id: 2 });
 	assert.deepEqual(readCommand({ type: 'state', id: 3 }), { type: 'state', id: 3 });
 	assert.deepEqual(readCommand({ type: 'ping', id: 5 }), { type: 'ping', id: 5 });

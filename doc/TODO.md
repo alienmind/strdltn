@@ -453,13 +453,6 @@ Set by the maintainer on 2026-12-03, in this order:
 - **Start the visuals lower on a slow PC?** The visuals' budget steps the pictures and meters down only after the output underran,
   so on a slow PC a few underruns are heard first (measured on 2 E-cores with the helper off, Faders shown: 817-1820
   against 4282-4684 before, 220-351 with the Faders hidden). Whether to start lower on a slow machine is open.
-- **Edits from the views wait for the Quantization too.** Every evaluation of a playing song waits for the boundary
-  of `// @quantize` (1 Bar by default), so a Mute or Solo from the Faders view or the Arrangement, a sound hot-swap
-  and a Rack edit that rewrites code are heard at the next bar, not at once; a slider, a knob and a fader move are
-  live values and stay immediate. Live mutes at once whatever its quantization is. To decide: keep it (the song
-  does not change until the boundary), or let the views' own edits play at once (a flag on the host's `play`
-  message that skips the wait). `setcpm` in an edit changes the tempo at once in either case: the tempo is set while
-  the code runs, not by the pattern.
 - **Two changes to ask upstream Strudel for**, written by the maintainer because upstream takes no text from an LLM:
   the scheduler's tick and lookahead as options of `repl` with the worker clock, and a sample cache that can be freed
   ("Upstream" in `doc/PERFORMANCE.md`).

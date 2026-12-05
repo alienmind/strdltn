@@ -14,6 +14,7 @@ import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { FromClipPopup, ToClipPopup } from './clipView';
 import type { EngineClock, EngineEvent } from './engineEvents';
+import type { EvalTiming } from './quantize';
 
 /** 'editor': the webview is the editor of the file. 'stage': code hidden, visuals only. */
 export type Mode = 'editor' | 'stage';
@@ -107,7 +108,8 @@ export type ToWebview =
 	/** Which `firmware('https://...')` addresses of the song have a cached copy, and its URL. */
 	| { type: 'firmwareCache'; map: FirmwareCacheMap }
 	| { type: 'packs'; packs: PackInfo[] }
-	| { type: 'play' }
+	/** `at: 'now'`: an edit from a view, heard at once; else the evaluation waits for the song's quantization (quantize.ts). */
+	| { type: 'play'; at?: EvalTiming }
 	/** `strdltn: Diagnostics`: the page logs its browser and audio state (src/webview/diagnose.ts). */
 	| { type: 'diagnose' }
 	/** `strdltn: Measure audio`: measures `bars` bars of the song as it plays (src/webview/audioProbePage.ts). Answered with `audioMeasured`. */
@@ -251,7 +253,8 @@ export type FromWebview =
 	| { type: 'push'; version: number; updates: SyncUpdate[] }
 	| { type: 'state'; state: EngineState }
 	/** An evaluation ended. Without `error` it went well. `from` and `to` are offsets in the code. `code` is what was evaluated, sent by a silent page only. */
-	| { type: 'evaluated'; error?: { message: string; from?: number; to?: number }; code?: string }
+	/** `code` and `at` only from a silent webview: the engine page evaluates the same code, landing the same way. */
+	| { type: 'evaluated'; error?: { message: string; from?: number; to?: number }; code?: string; at?: EvalTiming }
 	/** A song called `samples(map, base)` with a remote base. The host says whether it has these files. */
 	| { type: 'cacheFiles'; id: number; base: string; files: string[] }
 	| { type: 'sounds'; sounds: SoundInfo[] }

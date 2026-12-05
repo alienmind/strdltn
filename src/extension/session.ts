@@ -3,6 +3,7 @@ import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
 import { songErrorDiagnostic } from './songError';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
+import type { EvalTiming } from '../shared/quantize';
 import { PageResources } from './pageResources';
 import { editorSettings } from './editorSettings';
 import type { SessionHost } from './sessionHostApi';
@@ -272,9 +273,10 @@ export class Session {
 		this.post({ type: 'firmware', firmware: await this.resources.firmware() });
 	}
 
-	play(): void {
+	/** Plays or evaluates the song; `at: 'now'` for an edit from a view, heard at once whatever the quantization (`evalTiming`). */
+	play(at: EvalTiming = 'boundary'): void {
 		this.stopping = false;
-		if (this.ready) return this.post({ type: 'play' });
+		if (this.ready) return this.post(at === 'now' ? { type: 'play', at } : { type: 'play' });
 		// A page that never loads takes every Play here and stays silent: the line is the trace of that.
 		this.host.output.appendLine(`[${this.mode}] play waits for the page to load`);
 		this.playWhenReady = true;
@@ -350,7 +352,7 @@ export class Session {
 				break;
 			case 'evaluated':
 				this.showError(message.error);
-				this.host.onEvaluated?.(this, !message.error, message.code);
+				this.host.onEvaluated?.(this, !message.error, message.code, message.at);
 				break;
 			case 'functionDoc':
 				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });

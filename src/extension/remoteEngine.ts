@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { type EngineCommandBody, readPlayResult } from '../shared/engineControl';
 import type { EngineClock } from '../shared/engineEvents';
 import type { ToWebview } from '../shared/protocol';
+import type { EvalTiming } from '../shared/quantize';
 import { remoteStep, type RemoteSend } from '../shared/remoteEngine';
 import type { EnginePage } from './enginePage';
 import type { MidiBridge } from './midi';
@@ -33,7 +34,7 @@ export class RemoteEngine implements vscode.Disposable {
 	/** The view of the playing song closed (a mode switch): the page plays on until another view of it takes over. */
 	private handover: { timer: ReturnType<typeof setInterval>; until: number; resumed: boolean } | undefined;
 	/** Code a webview evaluated without an error, waiting for the state report that says whether it plays. */
-	private readonly fresh = new Map<Session, string>();
+	private readonly fresh = new Map<Session, { code: string; at: EvalTiming | undefined }>();
 	/** The views whose first state report after loading was seen. */
 	private readonly greeted = new WeakSet<Session>();
 	/** One request at a time, in order: a stop must not overtake the play before it. */
@@ -101,8 +102,8 @@ export class RemoteEngine implements vscode.Disposable {
 	}
 
 	/** A webview evaluated; `code` is what it evaluated, sent only by a silent webview. */
-	evaluated(session: Session, ok: boolean, code: string | undefined): void {
-		if (ok && code !== undefined) this.fresh.set(session, code);
+	evaluated(session: Session, ok: boolean, code: string | undefined, at?: EvalTiming): void {
+		if (ok && code !== undefined) this.fresh.set(session, { code, at });
 		if (!ok && this.active) this.takes.evaluationFailed(session);
 	}
 
@@ -115,7 +116,7 @@ export class RemoteEngine implements vscode.Disposable {
 		if (this.joins(session)) return;
 		// Another view of the song that plays (after a mode switch) takes the page over without a stop: the song goes on.
 		const sameSong = !!before && before !== session && before.document === session.document;
-		const step = remoteStep(sameSong ? undefined : this.owner, { id: session, started: session.state.started, fresh });
+		const step = remoteStep(sameSong ? undefined : this.owner, { id: session, started: session.state.started, fresh: fresh?.code, at: fresh?.at });
 		if (sameSong && step.owner === undefined) return;
 		if (step.owner !== before) this.endHandover();
 		this.owner = step.owner;
@@ -202,7 +203,7 @@ export class RemoteEngine implements vscode.Disposable {
 	private async run(message: RemoteSend, session: Session): Promise<void> {
 		try {
 			if (message.type === 'stop') return await this.page.stop();
-			const command = this.takes.play(session, message.code);
+			const command = this.takes.play(session, message.code, message.at);
 			const result = await this.page.play(command, session.document, () => refocus(session));
 			if (command.type === 'render' && !result.ok) this.takes.ended(command.take, { ok: false, kind: 'render', error: result.error ?? 'the engine page did not start the render' });
 			this.relay.started();

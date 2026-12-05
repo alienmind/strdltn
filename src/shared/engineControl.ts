@@ -7,6 +7,7 @@ import { type FromPage, readFromPage, readToPage, type ToPage } from './engineRe
 import type { PagePerf } from './diagnostics.ts';
 import type { FirmwareCacheMap } from './firmware';
 import type { PackInfo } from './packs';
+import { type EvalTiming, readEvalTiming } from './quantize.ts';
 import type { FirmwareInfo, SampleMap } from './protocol';
 import { readStageCode, type StageCodeView } from './stageCode.ts';
 import type { TakeKind, TakeResult } from './takeAssembly.ts';
@@ -23,7 +24,8 @@ export interface EngineSounds {
 }
 
 export type EngineCommand =
-	| { type: 'play'; id: number; code: string }
+	/** `at: 'now'`: an edit from a view, heard at once; else it waits for the song's quantization. */
+	| { type: 'play'; id: number; code: string; at?: EvalTiming }
 	| { type: 'stop'; id: number }
 	| { type: 'state'; id: number }
 	| { type: 'ping'; id: number }
@@ -83,11 +85,11 @@ function readTakeCommand(value: Record<string, unknown>, id: number): EngineComm
 /** A command from the event stream, checked. Undefined for anything that is not one. */
 export function readCommand(value: unknown): EngineCommand | undefined {
 	if (!isRecord(value)) return undefined;
-	const { type, id, code, bars } = value;
+	const { type, id, code, bars, at } = value;
 	if (typeof id !== 'number' || !Number.isInteger(id)) return undefined;
 	switch (type) {
 		case 'play':
-			return typeof code === 'string' ? { type, id, code } : undefined;
+			return typeof code === 'string' ? { type, id, code, ...(readEvalTiming(at) === 'now' ? { at: 'now' as const } : {}) } : undefined;
 		case 'stop':
 		case 'state':
 		case 'ping':

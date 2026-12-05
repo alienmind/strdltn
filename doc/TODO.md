@@ -420,8 +420,8 @@ Set by the maintainer on 2026-12-03, in this order:
   (`doc/PERFORMANCE.md`, "Slow Linux PC, beta7") found Code - OSS 1.138 has the integrated browser, and the page played
   64 bars with 0 underruns in every variant against 33-60 glitch bars in the webview; our recommendation from it is to
   move the flip forward, at least on Linux. Left before a flip: EP9 by ear on the slower PCs, one measured run of
-  `demo-vanilla.strudel` with Hydra on in the page, EP31 fixed (Measure audio that reaches the page before it has
-  started the song never gets an answer), the page on macOS, and the dropped slots with the Faders on 2 E-cores
+  `demo-vanilla.strudel` with Hydra on in the page, EP31 and EP30 retested on the slow Linux PC (both fixed: Measure
+  audio from a stopped song, and the page's main thread at its real level), the page on macOS, and the dropped slots with the Faders on 2 E-cores
   (`doc/PERFORMANCE.md`). Then the flip itself is a default in
   `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).
 - **Sample prefetch on by default?** (`strdltn.experimental.samplePrefetch`, `src/webview/samplePrefetch.ts`, off by

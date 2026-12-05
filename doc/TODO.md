@@ -186,6 +186,16 @@ Docs and video:
     history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
     parts first. The house rules for writing apply. Do it after the performance work, so the new parts go in once.
 
+### Bugs of 0.7.0
+
+Found after beta8, to fix later.
+
+1. **"unexpected ast format without body expression" marks line 1.** A song whose last statement is not an
+   expression (`const bass = ...` at the end, never played) makes upstream's transpiler throw with no position
+   (`@strudel/transpiler` 1.2.6, `transpiler.mjs:194`). `songErrorDiagnostic` (`src/extension/songError.ts`) puts an
+   error with no position on line 1, which can be an empty line far from the cause. Fix: for this message, mark the
+   song's last statement, with a unit test.
+
 ## 0.7.5 - planned
 
 The clip and Arrangement model the corpus calls for, set by the maintainer on 2026-12-03 as its own release so it is

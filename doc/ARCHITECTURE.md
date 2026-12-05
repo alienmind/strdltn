@@ -1523,6 +1523,9 @@ Lifecycle:
   `src/webview/main.ts`) and it follows the page's clock (above), so Play asks for no click.
 - `strdltn.engine.highPriority` does nothing in browser mode (`AudioThread`'s `elsewhere`).
 - `strdltn: Measure audio` measures in the page when the page plays the song; the report names `strdltn.experimental.engineHost`.
+  After a Play from a stopped song the song's webview starts its scheduler before the page takes the song over, so the
+  host waits up to 30 s for the page to own the song before it picks where to measure. Measured in that silent webview,
+  whose context never runs, the bars never ended (EP31 on the slow Linux PC, 2026-12-05).
 - `strdltn: Performance check` in browser mode: the audio thread row is the page's (`ok` when Chromium named it
   `Realtime AudioWorklet thread`, with its level; `warn` for a frame's `Semi-Realtime` one); the main thread row shows
   the level the thread list reads for the main thread of the same renderer (`pageAudioThread` in

@@ -71,8 +71,11 @@ export class MeasureAudio {
 		return poll(() => this.p.sessions.playingElsewhere(), START_MS);
 	}
 
-	private measure(session: Session, bars: number): Promise<Answer | undefined> {
+	private async measure(session: Session, bars: number): Promise<Answer | undefined> {
 		const name = session.document.uri.path.split('/').pop();
+		// After a Play from a stopped song the webview's scheduler starts before the page takes the song over. That
+		// webview is silent in browser mode, its context never runs, so measured there the bars never end.
+		if (this.p.remoteEngine.active) await poll(() => (this.p.remoteEngine.owns(session) ? true : undefined), START_MS);
 		// The song sounds in the engine page: the page measures, with the same probe.
 		if (this.p.remoteEngine.owns(session)) return this.p.remoteEngine.measure(bars).then((measurement) => ({ type: 'audioMeasured', id: 0, measurement }));
 		return Promise.resolve(

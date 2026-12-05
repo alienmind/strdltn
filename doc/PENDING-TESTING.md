@@ -152,6 +152,7 @@ was done.
 |---|---------|---------------|
 | BR2 | Right-click a song in Contents: Reveal in Explorer, Reveal in File Explorer, Copy path; then play it and Delete... | Each does what it says; Delete asks first, the song stops, its tab closes, the file is in the Recycle Bin |
 | BR5 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; FM-1 Synths still lists the firmwares and their pictures come back |
+| ST1 | Click the gear in the Browser's title bar; then open a song and click the gear at the right of its tab's buttons | Both open Settings filtered to strdltn (`@ext:alienmind.strdltn`), grouped as Performance, Editor, Views, Sounds and Samples, Render, Devices and Firmware, MIDI; every setting is in one group |
 
 ### New Rack devices
 

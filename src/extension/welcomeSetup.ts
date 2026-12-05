@@ -24,6 +24,11 @@ const STARTER_SONG = [
 
 const isDemo = (path: string) => /(^|\/)demo\.strudel$/i.test(path);
 
+/** The Settings editor filtered to strdltn: the gear of the Browser and of a song's title bar. */
+function openSettings(): Thenable<unknown> {
+	return vscode.commands.executeCommand('workbench.action.openSettings', '@ext:alienmind.strdltn');
+}
+
 export function setupWelcome(p: Parts): vscode.Disposable[] {
 	p.welcome = new WelcomeScreen(p.context, {
 		hasDemo: () => p.songs.all().some(isDemo),
@@ -31,7 +36,7 @@ export function setupWelcome(p: Parts): vscode.Disposable[] {
 		linux: () => linuxRow(p),
 		runAction: (action) => runAction(p, action),
 	});
-	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open()), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
+	return [p.welcome, vscode.commands.registerCommand('strdltn.openWelcome', () => p.welcome.open()), vscode.commands.registerCommand('strdltn.openSettings', openSettings), ...(p.linux ? [p.linux.onChanged(() => p.welcome.refresh())] : [])];
 }
 
 /** The Linux row of the Welcome tab: the last report, or that it is still being made. Undefined off Linux. */

@@ -600,6 +600,9 @@ audio" lists, bar by bar, the notes that came late or were dropped and the gaps 
 
 ### Settings
 
+The gear in the Browser's title bar, or at the right of a song tab's buttons, opens the settings of strdltn,
+grouped as Performance, Editor, Views, Sounds and Samples, Render, Devices and Firmware, and MIDI.
+
 | Setting | Does |
 |---|---|
 | `strdltn.editor.theme` | The color theme of the Strudel editor, one of the themes of strudel.cc |

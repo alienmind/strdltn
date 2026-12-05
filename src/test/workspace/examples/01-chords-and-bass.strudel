@@ -4,7 +4,7 @@
 // @by alienmind
 setcpm(100/4)
 
-const CHORDS = "<Am7 Fmaj7 C G>"
+const CHORDS = "<Am7 F^7 C G>"
 
 $pad: chord(CHORDS).voicing()
   .s("supersaw").attack(.3).release(1)

@@ -33,7 +33,7 @@ $hats: s("[~ hh]*4, ~ cp ~ cp").bank("RolandTR909").gain(HATS)
 // Knob 5: the bass filter's envelope, from tame to squelch.
 $bass: note("c2 c2 c3 c2 eb2 c2 g2 bb1").s("sawtooth").lpf(300).lpenv(BASS_OPEN.range(1, 6)).lpq(10)
   .orbit(2).gain(BASS)
-$pad: chord("<Cm7 Abmaj7>").voicing().s("supersaw").attack(.3).release(1).lpf(900).orbit(2).gain(PAD)
+$pad: chord("<Cm7 Ab^7>").voicing().s("supersaw").attack(.3).release(1).lpf(900).orbit(2).gain(PAD)
 
 // Chords on the synth. Knob 6: how hard they play.
 $synth: note("<[c3 eb3 g3 bb3] [ab2 c3 eb3 g3]>*2").midichan(1)

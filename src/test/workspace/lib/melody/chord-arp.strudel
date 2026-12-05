@@ -5,6 +5,6 @@
 // @tags arp, trance
 // @by alienmind
 n("0 1 2 3 2 1").fast(2)
-  .chord("<Am7 Cmaj7 G Dm7>").voicing()
+  .chord("<Am7 C^7 G Dm7>").voicing()
   .s("triangle")
   .clip(.6).delay(.3).gain(.5)

@@ -7,4 +7,4 @@
 // @credits Switch Angel
 const gate = (pat) => pat.struct("x x ~ x x ~ x ~ x ~ x x ~ x ~ x").clip(.7)
 
-$: gate(chord("<Am7 Fmaj7>").voicing().s("supersaw")).gain(.4)
+$: gate(chord("<Am7 F^7>").voicing().s("supersaw")).gain(.4)

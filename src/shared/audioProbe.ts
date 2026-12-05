@@ -159,6 +159,15 @@ export function probeStep(look: SchedulerLook): 'measure' | 'wait' | 'stopped' {
 	return 'measure';
 }
 
+/**
+ * How long a bar window may run before the probe gives up on it, ms: one and a half times its length at the tempo, and at
+ * least 20 s.
+ * It ends with a note that says where the clock was, so a measurement always answers, even with a wrong clock.
+ */
+export function overdueMs(bars: number, cps: number): number {
+	return Math.max(20_000, ((bars + 1) / Math.max(cps, 0.05)) * 1500);
+}
+
 /** The part of upstream's Cyclist that maps audio time to cycles. */
 export interface CycleClock {
 	cps: number;

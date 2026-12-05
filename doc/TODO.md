@@ -200,6 +200,11 @@ Found after beta8, to fix later.
    line only, not from the `const` it names. No cable to the bass strip; the kick's strip lists "orbit 3 (empty)"
    (`src/mixer/main.ts`, the `empty` notes). Fix: follow a `$` line that is one identifier (or starts with one) to its
    `const` when reading the orbit. Workaround: `.o(3)` on the `$bass:` line.
+3. **The M S C badges in Text mode look like buttons and do nothing on a click.** They are a `before` decoration
+   picture (`src/extension/knobs.ts`, `badgeType`), and VS Code gives an extension no click on a decoration. Mute and
+   Solo work from the CodeLens above the line; C works by clicking the line number (a whole-line mouse selection,
+   `gutterClick`). Fix: make the badges show state only (lit when muted, soloed, mapped) so they do not read as
+   buttons, or drop M and S from them and keep the CodeLens.
 
 ## 0.7.5 - planned
 

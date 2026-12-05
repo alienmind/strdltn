@@ -74,7 +74,7 @@ From editor to DAW. Built, waiting for the manual test pass:
   ("Native binaries" in `doc/ARCHITECTURE.md`). fm1-live stays a download after a consent dialog.
 - The priority helper (Windows): a playing song's audio thread and scheduler get the priority a browser tab has, the
   cause of the stutter found on 2026-12-03 (`doc/PERFORMANCE.md` "Audio thread in a webview"). The Welcome tab opens
-  on every start until dismissed. Waits for the slower PC (`doc/PENDING-TESTING.md` AT1-AT4).
+  on every start until dismissed. Waits for slower hardware (`doc/PENDING-TESTING.md` AT1-AT4).
 - "strdltn: Diagnostics" for bug reports.
 - The music template in its own repository, `alienmind/strdltn-template`, held here as the submodule
   `strdltn-template/`; the tests play their own copy in `src/test/workspace/` ("The music template" in
@@ -425,7 +425,7 @@ Set by the maintainer on 2026-12-03, in this order:
   64 bars with 0 underruns in every variant against 33-60 glitch bars in the webview; our recommendation from it is to
   move the flip forward, at least on Linux. The maintainer's listen on 2026-12-05 turned that around: by ear, with
   Hydra and the editor's visuals off, the webview with the helper played cleanest and the page had small hiccups
-  (`doc/PERFORMANCE.md`, "By ear, the laptop's speakers"), so no flip on the strength of that PC. Left before a flip: EP9 by ear on the slower PCs, one measured run of
+  (`doc/PERFORMANCE.md`, "By ear, the laptop's speakers"), so no flip on the strength of that PC. Left before a flip: EP9 by ear on slower hardware, one measured run of
   `demo-vanilla.strudel` with Hydra on in the page, the page on macOS, and the dropped slots with the Faders on 2 E-cores
   (`doc/PERFORMANCE.md`). Then the flip itself is a default in
   `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).

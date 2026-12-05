@@ -39,7 +39,7 @@ are irrelevant to what the videos show.
 ## The 0.7.0 video: from editor to DAW (plan)
 
 Asked by the maintainer on 2026-11-30. The next video run uses this storyline in place of the walkthrough's: what 0.7.0
-added to turn the IDE into a DAW. Draft 1 of the script is `video/daw.json` (2026-12-02, asked by the maintainer to refine it
+added to turn the IDE into a DAW. Draft 1 of the script is `video/strdltn-v0.7.0.json` (2026-12-02, asked by the maintainer to refine it
 before anything is voiced or rendered): 13 scenes, the 10 below plus the clip editors' step rows, recording and
 Render .mid, help under the pointer and the sections bar, and the guided tour and the tutorial game. The song is
 `examples/12-video.strudel`, which is already written as clips per part and automation curves, so the scenes work on

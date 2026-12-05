@@ -167,7 +167,7 @@ Code health:
 
 Docs and video:
 
-9. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/daw.json` (13 scenes on
+9. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/strdltn-v0.7.0.json` (13 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
    write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or

@@ -1,0 +1,35 @@
+// @title Fuse Wire Waltz
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "DieBombe" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/DieBombe.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, setcpm(6), basslines as const n("...") with fractional @ weights and per-step attack(), a second unused bassline with b accidentals, scale("x2:minor") on gm_contrabass, bpf/bpq/distort/lpf chain, slider() gain, two anonymous $: parts
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+setcpm(6)
+
+const basslineA = n("[0@2 [2 4] 3@3 [1 5@2 2 0@2]@1.5 -@0.5]*2")
+  .attack("[0.05@2 0 0.05@3 0@2]*2")
+//TODO: second bassline still drifts at the bar line
+const basslineB = n("0@2 [2 3b] [5 7]@3 [4 2] 6@1.5 5@2 1@1.5")
+
+$: basslineA
+  .scale("g2:minor")
+  .sound("gm_contrabass")
+  .bpf(500)
+  .bpq(0.4)
+  .distort(0.25)
+  .lpf(650)
+  .gain(mute(slider(0.3),'b'))
+$: sound("[hh -]*8")

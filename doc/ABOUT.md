@@ -23,7 +23,7 @@ song you play, and your music as plain files in a project.
 <!-- SCREENSHOT SPEC: doc/screenshot-overview.png
   File: doc/screenshot-overview.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: music/demo.strudel open in the Strudel editor and actively playing.
+  Workspace / Song: strdltn-template/demo.strudel open in the Strudel editor and actively playing.
   UI State:
     - Left side bar: [str]dltn Browser visible with Controls pane open at top (Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, search box, preview speaker, 7 color dots, Built-in), Library/Contents showing Drums or Sounds with rows and tag chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes/visuals, inline sliders, note outlines active, and knob buttons in the left gutter.
@@ -46,12 +46,25 @@ plays the final drop. Recorded on 2026-11-29 with version 0.6.0.
 <!-- VIDEO SPEC: the showcase take of doc/VIDEO.md ("Showcase"), 1280x800 H.264 with the moov atom first
   (ffmpeg -crf 25 -movflags +faststart), an asset of the release v0.6.0 (3 min 15 s, 17 MB, 1280x800, screen grab recorded 2026-11-29). The address plays inline in a <video> tag
   (checked in Chrome on 2026-11-28: GitHub answers range requests). The poster is doc/screenshot-showcase.png, a
-  frame at 2:30 of the take; the home page copies it beside the page with the other pictures.
+  frame at 2:30 of the take, beside this page with the other pictures.
 -->
 
 Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Code and
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
+
+> **Version 0.7.0**: the song as a timeline. A new **strdltn::Arrangement** tab shows the
+> song's sections as Ableton Live does, one lane per part with its clips, and a **Session** grid
+> launches a section on the next bar. Double-click a clip, or the new button beside a part, and
+> a **piano roll** or a **step sequencer** with a Euclid ring opens; what you draw is written
+> back into the code as mini-notation. Record a MIDI keyboard into a part, render a song to a
+> `.mid` file, and record **slider automation** that plays back and shows as lanes you can
+> edit. The Faders view routes parts to MIDI devices with purple cables, puts an **LFO** on any
+> fader, and has eight **macro** knobs with snapshots and a morph. Devices has an **effect
+> rack** per part and a **filter curve** over the live spectrum; `stack()` parts fold into
+> groups. Also: swap a sound live with Ctrl+Alt+H, create and rename songs in the Browser,
+> drive firmware knobs from code with `.vp()`, and a **tutorial game** that checks what your
+> code plays.
 
 > **Version 0.6.1**: maintenance. The extension is now `alienmind.strdltn` on the VS Code
 > Marketplace. A folded device panel keeps its knobs and hides only the screen. New examples:
@@ -139,11 +152,11 @@ it because the scope grew beyond a VS Code extension.
   slider's value, and a dim second handle on the fader shows where your knob is until then.
 - The mapping is plain code, `.knob(74)` after the slider, so it stays with the song. On
   strudel.cc the song plays without the knob.
-- "Show MIDI Mappings" in the Faders view lists every knob with its line of code; "Reset MIDI
-  Mappings" removes them all.
+- MAPPINGS in Music Controls lists every knob with its line of code; its right-click removes
+  them all.
 - `.midi('device')` plays a synth or a drum machine in time with the sound; `midin()` and
   `midikeys()` read a controller or a keyboard. The Library lists your devices. Desktop
-  only.
+  only, on Windows, macOS and Linux, with nothing to install.
 
 **Sounds**
 
@@ -199,9 +212,9 @@ version bump.
 <!-- SCREENSHOT SPEC: doc/screenshot-music.png
   File: doc/screenshot-music.png (shared with README.md).
   Capture: Cropped Faders bottom panel (~1440x360).
-  Workspace / Song: music/demo.strudel playing.
+  Workspace / Song: strdltn-template/demo.strudel playing.
   UI State:
-    - Left utility column visible (blue > and < unfold/fold buttons, Reset MIDI Mappings, Show MIDI Mappings, Show MIDI Routing).
+    - Title bar actions visible (Expand all, Collapse all, write colors).
     - Master strip first with active stereo green meter and peak dB readout.
     - Chain strips side by side (kick, bass unfolded showing inner blue faders, pad, hats, vocals, etc.), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
   Must show: Master strip, unfolded inner blue faders, stereo level meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
@@ -230,7 +243,7 @@ where it is meanwhile.
 <!-- SCREENSHOT SPEC: doc/screenshot-fm1-synths.png
   File: doc/screenshot-fm1-synths.png (shared with README.md).
   Capture: Cropped Browser side bar (~360px wide, full height) showing Plugins > FM-1 Synths.
-  Workspace / Song: music/ workspace open.
+  Workspace / Song: strdltn-template/ workspace open.
   UI State:
     - Controls pane open at top; Contents showing Plugins > FM-1 Synths with Runtime chips (Runtime/VIBE WASM, Runtime/FM-1 Emulated, Runtime/Hardware MIDI), rows with color-coded WASM (green), FWSC (orange) and MIDI (purple) badges and VIBE screen thumbnails.
     - SHRUB (FM-1 Hardware) selected with Details showing CC 74 / CC 16-19 and the "Editor..." button.
@@ -241,7 +254,7 @@ where it is meanwhile.
 <!-- SCREENSHOT SPEC: doc/screenshot-devices.png
   File: doc/screenshot-devices.png (shared with README.md).
   Capture: Cropped bottom panel (Devices tab) (~1440x420).
-  Workspace / Song: music/examples/07-vibefm1-obervave.strudel open and playing.
+  Workspace / Song: strdltn-template/examples/07-vibefm1-obervave.strudel open and playing.
   UI State:
     - Bottom panel switched to Devices showing at least two OBERVAVE panels (orbit 2 bass and orbit 3 pad).
   Must show: Live 480x320 firmware displays, F1 to F6 soft keys underneath, parameter sliders on the right, and fold/maximize/pop-out header buttons.
@@ -265,7 +278,7 @@ for bricked or damaged hardware.
 <!-- SCREENSHOT SPEC: doc/screenshot-browser.png
   File: doc/screenshot-browser.png (shared with README.md).
   Capture: Cropped Browser side bar (~320-360px wide, ~750-900px tall).
-  Workspace / Song: music/ workspace open.
+  Workspace / Song: strdltn-template/ workspace open.
   UI State:
     - Four stacked pane headers visible inside the Browser view: Controls (open), Library (showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, sound rows and Details pane at bottom), and Reference (collapsed at bottom).
     - Controls pane shows Play, Stop, Record, Render, Undo, Redo, BPM, Back/Forward arrows beside Search and speaker preview toggle, and the 7 color dots + Built-in button.
@@ -336,7 +349,7 @@ One button in the title bar switches a file between two editors:
 <!-- SCREENSHOT SPEC: doc/screenshot-stage.png
   File: doc/screenshot-stage.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: music/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
+  Workspace / Song: strdltn-template/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
   UI State:
     - Top editor group: native VS Code editor showing Strudel code with syntax highlighting and knob icons in the gutter left of line numbers.
     - Lower editor group: Stage panel showing live named visuals/scopes (each labeled from its chain or comment).
@@ -357,7 +370,7 @@ the visuals draw behind your code, driven by your pattern.
 <!-- SCREENSHOT SPEC: doc/screenshot-hydra.png
   File: doc/screenshot-hydra.png (shared with README.md).
   Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: music/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
+  Workspace / Song: strdltn-template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
   UI State:
     - Strudel editor focused and playing so Hydra canvas renders vivid geometric/shader shapes behind the code text.
     - Code text legible over the Hydra background; active notes outlined.

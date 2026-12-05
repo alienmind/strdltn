@@ -1,0 +1,28 @@
+// @title Slow Burn Tunnel
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "wynardtage-crawling-rage" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/wynardtage-crawling-rage.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), three named parts $drums: $drone: $mid:, rolandtr505 drums with [bd,rim] chords, a backtick "<[x] ... [y z]>" supersaw drone, a sixteen-step octave-jump saw line in a four-bar backtick "<...>", lpf and room on each part
+// @credits pandamusrex
+
+// Slow Burn Tunnel
+
+setcpm(92/4)
+
+$drums: sound("bd [bd,rim] [bd bd] [~,rim]").bank("rolandtr505").lpf(1800)
+
+$drone: note(`<
+    [f2]
+    [f2]
+    [db2]
+    [eb2 c2]
+  >`).sound("supersaw").lpf(1800).room(0.5)
+
+$mid: note(`<
+    [f3 ~ f4 ~ f3 f3 f4 ~ f3 ~ f4 ~ f3 f3 f4 ~]
+    [f3 ~ f4 ~ f3 f3 f4 ~ f3 ~ f4 ~ f3 f3 f4 ~]
+    [db3 ~ db4 ~ db3 db3 db4 ~ db3 ~ db4 ~ db3 db3 db4 ~]
+    [eb3 ~ eb4 ~ eb3 eb3 eb4 ~ c3 ~ c4 ~ c3 c3 c4 ~]
+  >`).sound("saw").lpf(900).room(0.5)

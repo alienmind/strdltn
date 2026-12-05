@@ -1,4 +1,4 @@
-// The effects of a line on a firmware's sound (decision 14, 2026-11-29). A firmware plays one
+// The effects of a line on a firmware's sound. A firmware plays one
 // continuous stream per id and orbit, not a voice per note, so superdough's per-note chain never
 // sees it: `.lpf()`, `.room()` or `.gain()` on a `vibefm1` or `fm1` line did nothing. Each copy
 // gets one persistent chain instead, as superdough's `djf` is one per orbit:
@@ -82,22 +82,30 @@ export interface StreamBus {
 	dispose(): void;
 }
 
+/** A filter that lets everything through until the stream asks for one. */
+function neutralFilter(ac: BaseAudioContext, type: BiquadFilterType, frequency: number): BiquadFilterNode {
+	const filter = ac.createBiquadFilter();
+	filter.type = type;
+	filter.frequency.value = frequency;
+	filter.Q.value = NEUTRAL_Q;
+	return filter;
+}
+
+/** A send to the orbit's reverb or delay, closed until the stream opens it. */
+function closedSend(ac: BaseAudioContext): GainNode {
+	const send = ac.createGain();
+	send.gain.value = 0;
+	return send;
+}
+
 export function createStreamBus(ac: BaseAudioContext, orbit: OrbitLike): StreamBus {
 	const input = ac.createGain();
-	const hpf = ac.createBiquadFilter();
-	hpf.type = 'highpass';
-	hpf.frequency.value = NEUTRAL_HPF;
-	hpf.Q.value = NEUTRAL_Q;
-	const lpf = ac.createBiquadFilter();
-	lpf.type = 'lowpass';
-	lpf.frequency.value = NEUTRAL_LPF;
-	lpf.Q.value = NEUTRAL_Q;
+	const hpf = neutralFilter(ac, 'highpass', NEUTRAL_HPF);
+	const lpf = neutralFilter(ac, 'lowpass', NEUTRAL_LPF);
 	const pan = ac.createStereoPanner();
 	const gain = ac.createGain();
-	const roomSend = ac.createGain();
-	roomSend.gain.value = 0;
-	const delaySend = ac.createGain();
-	delaySend.gain.value = 0;
+	const roomSend = closedSend(ac);
+	const delaySend = closedSend(ac);
 	input.connect(hpf).connect(lpf).connect(pan).connect(gain).connect(orbit.summingNode);
 	gain.connect(roomSend);
 	gain.connect(delaySend);

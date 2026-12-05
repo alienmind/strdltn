@@ -1,0 +1,63 @@
+// @title Hexadecimal Stroll
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Tridezimal" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/Tridezimal.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute, alternate over ref()) instead of fetch+eval, three register()ed helpers (stChords, stBass, acidenv), a placeholder "-" chord part, basslines as note() consts with !N, @ and fractional @0.5 rests, lpa/distort("a:b")/diode("a:b")/postgain, partA = stack(chords, bass), arrange([4,partA],[4,bassB],[4,bassC]), setcpm(x/8) after the consts, nested toggle([toggle([...]), form]) selector, anonymous $: plus named $click:, $colorclock_form: and $colorclock_parts: silent color() clocks, hh:N*6.5, slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+const alternate = (main, alt, key) => ({ main: toggle([main, 0], key), alt: toggle([0, alt], key) })
+
+register('stChords',p=>p
+  .gain(mute(slider(0.2),'k'))
+  .chord().voicing()
+  .sound("piano")
+  )
+register('stBass',p=>p
+  .gain(mute(slider(0.55),'j'))
+  .sound("gm_fretless_bass")
+  )
+register('acidenv', (x, pat) => pat.lpf(110)
+        .lpenv(x * 8).lps(.25).lpd(.1))
+
+const chordsA = "-" //"Dm - G7@0.5 Dm - G7 -".stChords
+//TODO: the chord part stays silent for now
+
+const bassA = note("d1 f1 - a1 c2 a1 g1 - e1!2 d1 f1 - a1 c2 a1 g1 - e1!2 - c2 c2 - - a1")
+  .lpa(0.3)
+  .distort("1.8:0.4")
+  .lpf(320)
+const bassB = note("g1 -@3 bb1 -@2 c2@3 g1 -@2 f1 -@3 d2@4 c2@4")
+  .attack(0.15)
+  .diode("1.8:0.7")
+const bassC = note("d1 -@2 f1 g1 a1@2 -@2 c2 -@0.5 c2 -@0.5 a1")
+  .acidenv(slider(0.45))
+  .postgain(2.5)
+const partA = stack(chordsA,bassA)
+const form = arrange(
+  [4,partA],
+  [4,bassB],
+  [4,bassC]
+)
+
+setcpm(96/8)
+const drums_alt = alternate(slider(0.5),slider(0.3),'#')
+const parts_toggle = toggle([partA,bassB,bassC],'y')
+$:toggle([parts_toggle,form],'<')
+.stBass()
+$click: sound("hh:1*6.5")
+  //.decay(0.2)
+  .bpf("3500:2")
+  .gain(drums_alt.main)
+$colorclock_form:form.gain(0).color('red')
+$colorclock_parts:parts_toggle.gain(0).color('green')

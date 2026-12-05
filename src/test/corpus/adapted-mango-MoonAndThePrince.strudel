@@ -1,0 +1,52 @@
+// @title The Owl and the Ferryman
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "MoonAndThePrince" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/MoonAndThePrince.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, setCps(bpm/60/8), two scale-form strings with @ inside < > and [ ] pairs, toggle() between the forms keyed by a number, register()ed bassEffects helper (scale, room, distort, gm bass, lpf, compressor, gain), bassline strings with @ weights and negative degrees, when("<0@4 1 0>", x=>turnaround.bassEffects()), two anonymous $: parts, slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+setCps(104/60/8)
+
+const scaleMajor ="<g2:dorian@2 c2:major g2:dorian [d2:minor c2:major] g2:dorian>"
+const scaleDim = "<g2:diminished@2 bb2:diminished g2:diminished [db2:diminished bb2:diminished] g2:diminished>"
+const toggleScale = toggle([scaleMajor, scaleDim], 60); // <
+
+//TODO a slower ending over the last two bars
+
+register('bassEffects',p=>p
+  .scale(toggleScale)
+  .room(0.8)
+  .distort(0.4)
+  .sound("gm_acoustic_bass")
+  .lpf(750)
+  .compressor("-20:20:10:.002:.02")
+  .gain(1.8)
+)
+
+const bassline = "0@3 2@2 - 4@2 -@2 2@4 0@2 -2@2 0@4 -@2 5@6 -@3"
+const basslineTurn = "[0@2 2@2 4 2@2 0@3 - -2@2]*2"
+
+const bassA = n(bassline).bassEffects()
+.when("<0@4 1 0>",x=>basslineTurn
+  .bassEffects()
+  .scale(toggleScale)
+     )
+
+$: bassA.gain(mute(slider(0.14), 59))
+//$: bassA.gain(0).color('red')
+
+
+$: s("[oh:1 -]*4")
+//$: s("cowbell").struct("[x - x -@2 x - -]*4").gain(2)

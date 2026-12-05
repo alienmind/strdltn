@@ -26,7 +26,7 @@ export function audioStem(songFile: string, kind: 'render' | 'record', at = new 
 export function songOfAudio(audio: string, songs: ReadonlySet<string>): string | undefined {
 	const match = /^(.*)\.(wav|mp3)$/i.exec(audio);
 	if (!match) return undefined;
-	const stem = match[1].replace(/\.rec-\d{8}-\d{6}$/, '');
+	const stem = (match[1] ?? '').replace(/\.rec-\d{8}-\d{6}$/, '');
 	const song = `${stem}.strudel`;
 	return songs.has(song) ? song : undefined;
 }

@@ -1,0 +1,45 @@
+// @title Webaudio Night Drive
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Strudel pattern thread (13 posts, about 12 patterns)" by yaxu, froos and others, https://club.tidalcycles.org/t/strudel-pattern-thread/4044, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: file 3 of 4 from the thread; samples({name: [paths]}, base) map, one stack() of three parts with a trailing comment on every chained call, parts separated by leading commas, "//.hush()" switches left in, bare string bassline .off(1/8, x=>x.add(12).degradeBy(.5)), .add(perlin.range()), .superimpose(add(.05)) detune, .note().decay().sustain(0).s('sawtooth'), chords from chord("<..>").voicing() (the thread used voicings('lefthand'), which 1.2.6 lacks), struct("x(5,8)"), degradeBy(perlin.range()), echoWith(4,.125,(x,n)=>...), .slow(1.4) on the whole stack as tempo
+// @credits yaxu, froos and others
+
+samples({
+  bd: ['bd/BT0AADA.wav','bd/BT0A0D0.wav'],
+  sd: ['sd/rytm-00-hard.wav','sd/rytm-01-classic.wav'],
+  hh: ['hh/000_hh3closedhh.wav'],
+}, 'github:tidalcycles/Dirt-Samples/master/');
+stack(
+  s("bd*2,[~ <sd sd(3,8,1)>],hh(5,8)") // drums
+  .speed(perlin.range(.8,1)) // random sample speed variation
+  //.hush()
+  ,"<d1 [f1 d1] c1(3,8) a0>" // bassline
+  .off(1/8,x=>x.add(12).degradeBy(.5)) // random octave jumps
+  .add(perlin.range(0,.3)) // random pitch variation
+  .superimpose(add(.05)) // second, slightly detuned voice
+  .note() // wrap as note
+  .decay(.12).sustain(0) // every note the same length
+  .s('sawtooth') // waveform
+  .gain(.4) // turn down
+  .cutoff(sine.slow(9).range(400,4000)) // automate cutoff
+  //.hush()
+  ,chord("<Dm9!3 <Bb^7 C7 Bb^7 A7>>").voicing() // chords
+  .superimpose(x=>x.add(.04)) // second, slightly detuned voice
+  .s('sawtooth') // waveform
+  .gain(.15) // turn down
+  .cutoff(600) // fixed cutoff
+  .attack(.8) // slow fade in
+  //.hush()
+  ,"d5 f5 <a5 c6>".struct("x(5,8)")
+  .superimpose(x=>x.add(.04)) // second, slightly detuned voice
+  .note() // wrap as note
+  .decay(.08).sustain(0) // short notes
+  .s('triangle') // waveform
+  .degradeBy(perlin.range(0,.4)) // randomly controlled random removal
+  .echoWith(3,.125,(x,n)=>x.gain(.2/(n+1))) // echo notes
+  //.hush()
+)
+  .slow(1.4)

@@ -65,3 +65,25 @@ test('stack caps history at its limit', () => {
 	assert.equal(stack.undo(), '1');
 	assert.equal(stack.canUndo(), false);
 });
+
+test('a group of edits is one undo stop, and a group that ends where it began leaves none', () => {
+	const stack = new UndoStack();
+	stack.seed('s("bd")');
+	stack.record('s("bd").gain(.5)', { now: 1000 });
+	stack.beginGroup();
+	stack.record('s("sd").gain(.5)', { now: 2000 });
+	stack.record('s("hh").gain(.5)', { now: 2100 });
+	stack.record('s("cp").gain(.5)', { now: 9000 });
+	stack.endGroup();
+	assert.equal(stack.depth(), 2);
+	assert.equal(stack.undo(), 's("bd").gain(.5)');
+	assert.equal(stack.redo(), 's("cp").gain(.5)');
+
+	stack.beginGroup();
+	stack.record('s("oh").gain(.5)', { now: 10000 });
+	stack.record('s("cp").gain(.5)', { now: 10100 });
+	stack.endGroup();
+	assert.equal(stack.depth(), 2);
+	assert.equal(stack.canRedo(), false);
+	assert.equal(stack.undo(), 's("bd").gain(.5)');
+});

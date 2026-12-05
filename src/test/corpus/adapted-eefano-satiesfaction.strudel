@@ -1,0 +1,20 @@
+// @title Slow Gymnastics
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "low Effort, high Satie'sfaction" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/satiesfaction.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) of three n() lines, setcps, chord degrees as [3,5,9] inside < >/3 with .sub(7), .add("<7@24 14>/17") and gain "<.7@9 .8>/10" with odd periods, scale("<x:lydian y:locrian>/48") changing mode, s("piano"), postgain from sine.mul().add().segment().slow(), room as a string
+// @credits eefano
+
+// "Slow Gymnastics"
+
+setcps(170 / 60)
+stack(
+  n("<4 2 0 [2 1 3] 6 5 [3 4 1] 2 0 5>/3".add("<7@20 14>/19")),
+  n("<[2,4,8] [1,4,7] [0,3,7]>/3".sub(7)).gain("<.4 .3 .45 .35>"),
+  n("<[4@3 3] 4>/8".sub(14).gain("<.7@7 .8>/11"))
+)
+  .scale("<f3:lydian g3:dorian>/48").s("piano")
+  .postgain(sine.mul(.25).add(1.2).segment(48).slow(48 * 5))
+  .room(".75").clip(1)

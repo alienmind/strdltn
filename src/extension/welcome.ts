@@ -3,22 +3,24 @@ import { type FromWelcome, shouldAutoShowWelcome, type ToWelcome, type WelcomeAc
 import { setPage } from './surface';
 
 const WELCOME_DISMISSED_KEY = 'strdltn.welcomeDismissed';
-/** Set the first time the tab opens by itself: it opened on every start before (review of 2026-11-29). */
-const WELCOME_SHOWN_KEY = 'strdltn.welcomeShown';
 
 export interface WelcomeHost {
 	hasDemo(): boolean;
 	hasProfile(): boolean;
+	/** The "Linux performance" row, on Linux only. */
+	linux(): ToWelcome['linux'];
 	runAction(action: WelcomeAction): Promise<void>;
 }
 
 /**
- * Colorful First-Install Welcome Screen tab (`Welcome to [str]dltn Live[code]`, UX-5).
- * Opens automatically once on first install (unless dismissed or inside an automated test host)
- * and can be reopened anytime via `strdltn: Open Welcome Screen`.
+ * The Welcome tab (`Welcome to [str]dltn Live[code]`, UX-5). Opens by itself once per start of the extension (unless
+ * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. On Linux
+ * it also shows what the performance helper found.
  */
 export class WelcomeScreen implements vscode.Disposable {
 	private panel?: vscode.WebviewPanel;
+	/** The tab opened by itself in this start already. */
+	private started = false;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -29,26 +31,26 @@ export class WelcomeScreen implements vscode.Disposable {
 		return this.context.globalState.get<boolean>(WELCOME_DISMISSED_KEY, false);
 	}
 
-	/** Whether the tab already opened once by itself. */
+	/** Whether the tab already opened by itself in this start. */
 	get shown(): boolean {
-		return this.context.globalState.get<boolean>(WELCOME_SHOWN_KEY, false);
+		return this.started;
 	}
 
 	/** Whether a start outside a test host would open the tab now. For the integration test. */
 	wouldAutoShow(): boolean {
-		return shouldAutoShowWelcome(this.dismissed, this.shown, false);
+		return !this.started && shouldAutoShowWelcome(this.dismissed, false);
 	}
 
-	/** Opens once on first install, unless dismissed, and never inside an automated test host. */
+	/** Opens once per start, unless dismissed, and never inside an automated test host. */
 	maybeShowOnStartup(): void {
-		const isTestHost = Boolean(process.env.VSTRUDEL_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
+		const isTestHost = Boolean(process.env.STRDLTN_TEST_OUT) || this.context.extensionMode === vscode.ExtensionMode.Test;
 		this.startup(isTestHost);
 	}
 
 	/** The start-up decision; returns whether the tab opened. The integration test calls it as a start outside a test host. */
 	startup(isTestHost: boolean): boolean {
-		if (!shouldAutoShowWelcome(this.dismissed, this.shown, isTestHost)) return false;
-		void this.context.globalState.update(WELCOME_SHOWN_KEY, true);
+		if (this.started || !shouldAutoShowWelcome(this.dismissed, isTestHost)) return false;
+		this.started = true;
 		this.open();
 		return true;
 	}
@@ -60,7 +62,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			this.sendInit();
 			return;
 		}
-		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'Welcome to [str]dltn Live[code]', vscode.ViewColumn.Active, {
+		const panel = vscode.window.createWebviewPanel('strdltn.welcome', 'strdltn: Welcome', vscode.ViewColumn.Active, {
 			retainContextWhenHidden: false,
 		});
 		panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg');
@@ -72,6 +74,11 @@ export class WelcomeScreen implements vscode.Disposable {
 			if (this.panel === panel) this.panel = undefined;
 		});
 		this.panel = panel;
+	}
+
+	/** What the setup strip shows changed: an open tab shows it again. */
+	refresh(): void {
+		this.sendInit();
 	}
 
 	dispose(): void {
@@ -88,6 +95,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			images[card.id] = webview.asWebviewUri(vscode.Uri.joinPath(distWelcome, card.imageFile)).toString();
 		}
 		const logoUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'strdltn.svg')).toString();
+		const linux = this.host.linux();
 		const message: ToWelcome = {
 			type: 'init',
 			version: String(this.context.extension.packageJSON.version ?? ''),
@@ -96,6 +104,7 @@ export class WelcomeScreen implements vscode.Disposable {
 			images,
 			hasDemo: this.host.hasDemo(),
 			hasProfile: this.host.hasProfile(),
+			...(linux ? { linux } : {}),
 		};
 		void webview.postMessage(message);
 	}
@@ -110,6 +119,8 @@ export class WelcomeScreen implements vscode.Disposable {
 				return;
 			case 'action':
 				await this.host.runAction(message.action);
+				// The details of the Linux helper may change what its row shows.
+				if (message.action === 'linuxPerformance') this.sendInit();
 				return;
 		}
 	}

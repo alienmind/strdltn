@@ -1,0 +1,66 @@
+// @title Open Road
+// @by Egor P. (Sunset Sequence course)
+// @license CC0-1.0
+// @source https://github.com/paramonovea-lang/sunsetsequence/blob/main/content/course-source/tracks.html
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 stack arrange struct-euclid tempo js-functions variables orbit mini-nested<>[]
+// The original code follows, unchanged.
+
+// OPEN ROAD · sus chords · folk pop · D major · 92 BPM · 36 bars (about 1:34)
+// every chord is written as notes, so you can see the one note that moves
+setcpm(92/4)
+
+// ---------- chords, one per bar ----------
+// guitar shapes: root, 5th, root again, and the "moving" note on top
+//   D = xx0232 (top note F#)   Dsus4 = xx0233 (G)   Dsus2 = xx0230 (E)
+// verse:  D – Dsus4 – D – Dsus2 | G – Gsus4 – Asus4 – A
+const verse      = "<[d3,a3,d4,f#4] [d3,a3,d4,g4] [d3,a3,d4,f#4] [d3,a3,d4,e4] [g2,d3,g3,b3] [g2,d3,g3,c4] [a2,e3,a3,d4] [a2,e3,a3,c#4]>"
+const verseBell  = "<f#5 g5 f#5 e5 b4 c5 d5 c#5>"
+const verseBass  = "<d2 d2 d2 d2 g1 g1 a1 a1>"
+// chorus: Bm7 – Gsus2 – D – Asus4 | Bm7 – Gsus2 – A7sus4 – A7
+const chorus     = "<[b2,f#3,a3,d4] [g2,d3,g3,a3] [d3,a3,d4,f#4] [a2,e3,a3,d4] [b2,f#3,a3,d4] [g2,d3,g3,a3] [a2,e3,g3,d4] [a2,e3,g3,c#4]>"
+const chorusBell = "<a4 a4 f#5 d5 a4 a4 d5 c#5>"
+const chorusBass = "<b1 g1 d2 a1 b1 g1 a1 a1>"
+// bridge: two shapes, the bass gives each one its name
+//   D E A over D = Dsus2 · over A = Asus4      D G A over G = Gsus2 · over D = Dsus4
+const bridgeKeys = "<[d4,e4,a4] [d4,e4,a4] [d4,g4,a4] [d4,g4,a4]>"
+const bridgeBass = "<d2 a1 g1 d2>"
+// outro: Dsus4 – D – Dsus2 – D
+const outro      = "<[d3,a3,d4,g4] [d3,a3,d4,f#4] [d3,a3,d4,e4] [d3,a3,d4,f#4]>"
+const outroBell  = "<g5 f#5 e5 f#5>"
+
+// ---------- instruments ----------
+// steel-string guitar, folk strum: down · down-up · up-down (8 eighths per bar)
+const guitar = chords => note(chords).struct("x ~ x x ~ x x ~")
+  .s("gm_acoustic_guitar_steel").clip(1.5).room(.25).roomsize(1.5).gain(.8)
+// a glockenspiel plays only the note that moves, with an echo on the dotted eighth
+const bell = notes => note(notes).s("gm_glockenspiel")
+  .delay(.3).delaytime(.49).delayfeedback(.35).room(.4).gain(.45)
+// upright bass on beats 1 and 3, plus a pickup into the next bar
+const bass = roots => note(roots).struct("x ~ ~ ~ x ~ ~ x").s("gm_acoustic_bass").gain(.85)
+// warm pad: fades in, big hall, its own reverb (orbit 2)
+const pad = chords => note(chords).s("gm_pad_warm")
+  .attack(.5).release(1).lpf(2000).room(.7).roomsize(5).orbit(2).gain(.35)
+// electric piano for the bridge, so the two shapes are easy to hear
+const keys = chords => note(chords).struct("x ~ ~ x ~ ~ x ~").s("gm_epiano1").room(.3).gain(.7)
+
+// ---------- drums ----------
+const drumsSoft = s("bd ~ ~ ~ bd ~ ~ ~, ~ ~ rim ~ ~ ~ rim ~, [~ hh]*4").bank("RolandTR808").gain(.5)
+const drumsFull = s("bd ~ ~ bd bd ~ ~ ~, ~ ~ sd ~ ~ ~ sd ~, hh*8").bank("RolandTR808").room(.15).gain(.6)
+
+// ---------- blocks ----------
+const intro    = guitar(verse)                                                  // bars 1–4 of the verse: D Dsus4 D Dsus2
+const verseA   = stack(guitar(verse), bell(verseBell), bass(verseBass), drumsSoft)
+const chorusA  = stack(guitar(chorus), bell(chorusBell), bass(chorusBass), pad(chorus), drumsFull)
+const bridgeA  = stack(keys(bridgeKeys), pad(bridgeKeys), bass(bridgeBass))
+const outroA   = stack(guitar(outro), bell(outroBell))
+
+// ---------- the song ----------
+$: arrange(
+  [4, intro],     // guitar alone: hear the top note move F# → G → F# → E
+  [8, verseA],    // + bell, bass and soft drums
+  [8, chorusA],   // + pad, full drums
+  [4, bridgeA],   // same keys, different bass = different chord names
+  [8, chorusA],
+  [4, outroA]     // the sus4 → major → sus2 → major move to finish
+)

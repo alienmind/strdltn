@@ -1,0 +1,7 @@
+// Codespace or dev container for writing music. It installs the newest [str]dltn Live[code] release, a beta included.
+{
+	"name": "[str]dltn Live[code] template",
+	"image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+	// On attach: installing needs a connected editor. A new release is installed on the next attach.
+	"postAttachCommand": "bash ${containerWorkspaceFolder}/.devcontainer/install-strdltn.sh"
+}

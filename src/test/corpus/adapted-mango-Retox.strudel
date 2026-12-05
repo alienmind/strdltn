@@ -1,0 +1,105 @@
+// @title Relapse Clinic
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Retox" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/Retox.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute, alternate over ref()) instead of fetch+eval, three register()ed helpers (random scrub, acidenv, bpfill), mute()/alternate() gain consts, setcps(bpm/2048), melody as seq() of a trunk and cat() of volta strings, an object of bass cells keyed by scrub position (number and string keys), nested seq(seq(), seq()) bass with .transpose(), seq() of scrub positions with [ ] pairs, white-noise clicks with when("[1 0]*8", ...), lastOf(4, x=>...) swaps, compressor("a:b:c:d:e"), diode, no-label top-level stack() with an amen scrub part, commented-out alternatives
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+const alternate = (main, alt, key) => ({ main: toggle([main, 0], key), alt: toggle([0, alt], key) })
+
+register ('scrubRandom', (x, pat) => pat.scrub(irand(2*x).div(2*x).seg(x)))
+register('acidenv', (x, pat) => pat.lpf(110)
+        .lpenv(x * 8).lps(.25).lpd(.1))
+register('bpfill', (x,pat) => pat.bpf(x).bpq("2 3 [1 0.5] 1"))
+
+const toggleMelody = mute(slider(0.35), 'k');
+const toggleBass = mute(slider(0.55), 'j');
+const alt_drums = alternate(slider(0.25),slider(0.9), '#')
+
+setcps(138/2048)
+const relapse_trunk = seq(
+  ["[[4 -] [5 4] [- 2 - 4@2 - 5 4]@2 [- 2@2 -]]",
+            "[4 - 5 7 5@2 4 2@3 -@2 0 1 2 -]"],
+           )
+
+const relapse_volta_1 = "[[[4 -] 5@2 -] -@3]"
+const relapse_volta_2 = seq(
+   "[[- 4] [- 5] - -]",
+   "[[4 2 1 -] [- 5 4@2]]",
+   "[[- 2@2 -] [1 2@2 -]]",
+   "[4 - 5 7 5@2 4 2]"
+  )
+const bass_mm = "0 5 [3 4] 0"
+
+const cells = {
+  0.25: note("[0 0 - 7@2 - 0 -]"),
+  0.5: "- - -",
+  0.6875: note("[7 - 0 - - 7 0 -]"),
+  '0.0625_0.375': "[0 - - 7] [- 7 0 -]",
+  0.125: "[- 0 7 -] [0 - - -]",
+  0.9375: "[7 - - 0] 0",
+  0.375: "[0 7] - [- 0] 7",
+  0.8125: "[- 7 - -] [7@2 0 -]",
+}
+
+const bass_pk = seq(
+  seq(seq(cells[0.25], cells[0.5]), seq(cells['0.0625_0.375'], cells[0.125])),
+  seq(seq(cells[0.125], cells[0.9375]), seq(cells[0.375], cells[0.8125])).transpose(5),
+  seq(seq(cells[0.25], cells[0.6875]), seq(cells[0.375], cells[0.9375])),
+  seq(seq(cells[0.8125], cells[0.125]), seq(cells['0.0625_0.375'], cells[0.5])),
+)//.ribbon(0,0.25)
+
+const rand_scrub = seq(
+  "0.25 0.5 [0.0625 0.375] 0.125",
+  "0.125 0.9375 0.375 0.8125",
+  "0.25 0.6875 [0.375 0.0625] 0.9375",
+  "0.8125 0.125 [0.0625 0.375] 0.5"
+  )
+
+const white_decay = 0.06
+const clickA = sound("white*16").decay(white_decay)
+const clickFill = sound("[cp white]*8").bpfill(2200).when("[0 1]*8", x =>x.decay(white_decay))
+
+let melody = seq(relapse_trunk,
+      cat(
+        relapse_volta_1,
+        relapse_volta_1,
+        relapse_volta_2))
+  .diode(0.5)
+  .sound("gm_music_box")
+  .compressor("-15:20:10:0.1:.02")
+  .scale("F2:Minor")
+
+stack(melody.gain(toggleMelody),
+  bass_mm
+  .compressor("-15:20:10:0.1:.02")
+  .acidenv("<0.3 0.45 0.25 0.4>")
+  .sound("saw")
+  .scale("F1:Minor")
+  .gain(toggleBass),
+  bass_pk
+  .compressor("-15:20:10:0.1:.02")
+  .acidenv("0.35")
+  .sound("saw")
+  .scale("F1:Minor")
+  .gain(slider(1)),
+  s("amen2*2").fit()
+  //.scrubRandom(16)
+  .scrub(rand_scrub)
+  .gain(alt_drums.main)
+  .lastOf(4, x=>x.bpfill(1400)),
+clickA
+ .lastOf(4, x=>clickFill)
+ .gain(alt_drums.alt)
+)

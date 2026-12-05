@@ -1,0 +1,50 @@
+// @title Downward Stairs
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Megalovania (cover)" by MariaAreadne, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: title comment with @by, setcpm(60), four anonymous $: parts and one named $drums: part, "<0!8 1!8>".pick([note(...), note(...)]) for two octaves, chord("<..>").struct("x@2 x ...").dict("ireal").voicing(), lpf(sine.slow().range()), the same bass line on two sounds with .add(note(12)) after ._pianoroll(), commented-out effect, .color(), drum stack() with "[bd,cr]" and .bank()/.s(bank_name), .slow(2) everywhere, orbit(0.9)
+// @credits MariaAreadne
+
+// "Downward Stairs" @by strdltn
+
+
+setcpm(60)
+
+$: "<0!8 1!8>".pick([
+  note("<e3*2 d3*2 c3*2 b2*2>@2 e4@2 b3@3 a3@2 g3@2 e3@2 g3 a3 b3"),
+  note("<e5*2 d5*2 c5*2 b4*2>@2 e6@2 b5@3 a5@2 g5@2 e5@2 g5 a5 b5")
+]).s("saw")
+.lpq(8).room(0.3).delay(0.25).clip(.6).delaytime(0.125).pan("0.3 0.7".fast(2))
+  .slow(2)
+.delayfeedback(0.3).shape(0.3).gain(0.7).orbit(0.9).attack(0.02)._pianoroll()
+
+$: chord("<Em D C [B7 C]>")
+  .struct("x x@2 x x x@2 x").clip(0.85).delay(0.4)
+   .dict("ireal")
+   .voicing()
+   .s("gm_synth_bass_1").slow(2)
+   .lpf(sine.slow(12).range(600, 2000))
+   .room(0.5)._pianoroll()
+
+$: note("<e2 d2 c2 [b1 c2]>")
+   .struct("x x ~ x ~ x x ~ x ~ x x ~ x ~ x")
+   .s("gm_electric_guitar_clean")
+  // .lpf(500)
+   .shape(0.6).slow(2)
+   .room(0.1).color("green")._pianoroll().add(note(12))
+
+$: note("<e2 d2 c2 [b1 c2]>")
+   .struct("x x ~ x ~ x x ~ x ~ x x ~ x ~ x")
+   .s("sawtooth")
+   .lpf(500)
+   .shape(0.3).slow(2)
+   .room(0.1).color("green")._pianoroll()
+
+$drums:
+stack(
+  s("[bd,cr] - - bd - - bd - [bd,oh] - bd - - - bd -").bank("AkaiLinn").gain(1.0),
+  s("- - sd - - sd - sd - - sd - sd sd - sd").s("akailinn_sd").room(0.6),
+  s("hh - hh hh - hh hh hh - hh hh - hh hh hh -").s("9000_hh").gain(0.7).late(0.005).lpf(4000)
+).slow(2)._pianoroll()

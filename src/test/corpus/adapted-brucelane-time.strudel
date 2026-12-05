@@ -1,0 +1,16 @@
+// @title Clock Study
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "time.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/time.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels as parts (hi_elsewhere :, a:, b:, e:, n:) without $, .hush() on a part, fm("1".sub(time)), .color() and ._punchcard()/_pianoroll(), gain(sine), n(sine.segment(16).range()).scale(), gain("1".div(time.seg(4))), .log()
+// @credits brucelane
+
+// clock
+hi_elsewhere : note("a3 e4 c4 b3").decay(0.1).delay(1)
+  .sound("square").fm("2".sub(time)).lpf(900).color("cyan")._punchcard()
+a: sound("hh*8").gain(sine).hush()
+  b: sound("hh*8").gain(cosine)._pianoroll()
+  e: n(sine.segment(8).range(0,10)).scale("A:minor")
+  n: note("a!4").gain("1".div(time.seg(2))).log()

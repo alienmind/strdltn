@@ -2,7 +2,7 @@
 	"name": "strdltn",
 	"displayName": "[str]dltn Live[code]",
 	"description": "Your IDE is your DAW. Strudel live coding inside VS Code: an editor for .strudel files with sound, visuals, samples and a snippet library",
-	"version": "0.6.1",
+	"version": "0.7.0",
 	"private": true,
 	"publisher": "alienmind",
 	"license": "AGPL-3.0-or-later",
@@ -26,7 +26,10 @@
 	"type": "module",
 	"packageManager": "pnpm@11.22.0",
 	"main": "./dist/extension.cjs",
-	"activationEvents": [],
+	"activationEvents": [
+		"workspaceContains:strdltn.code-profile",
+		"workspaceContains:*.strudel"
+	],
 	"contributes": {
 		"languages": [
 			{
@@ -85,6 +88,19 @@
 				"title": "strdltn: Render audio"
 			},
 			{
+				"command": "strdltn.automation.record",
+				"title": "strdltn: Record automation (on / off)"
+			},
+			{
+				"command": "strdltn.automation.reenable",
+				"title": "strdltn: Re-enable automation"
+			},
+			{
+				"command": "strdltn.renderMidi",
+				"title": "strdltn: Render to MIDI file (.mid)",
+				"icon": "$(export)"
+			},
+			{
 				"command": "strdltn.stopAll",
 				"title": "strdltn: Stop all"
 			},
@@ -101,6 +117,31 @@
 				"title": "strdltn: Clear sample pack cache"
 			},
 			{
+				"command": "strdltn.clearFirmwareCache",
+				"title": "strdltn: Clear firmware cache"
+			},
+			{
+				"command": "strdltn.hotSwap",
+				"title": "strdltn: Hot-swap the sound under the cursor"
+			},
+			{
+				"command": "strdltn.tutorial.open",
+				"title": "strdltn: Play a tutorial stage"
+			},
+			{
+				"command": "strdltn.tutorial.verify",
+				"title": "strdltn: Verify the tutorial stage"
+			},
+			{
+				"command": "strdltn.tour.start",
+				"title": "strdltn: Start the guided tour"
+			},
+			{
+				"command": "strdltn.newTrack",
+				"title": "strdltn: New Track",
+				"icon": "$(add)"
+			},
+			{
 				"command": "strdltn.knobLearn",
 				"title": "strdltn: Map a MIDI knob to the slider at the cursor"
 			},
@@ -115,6 +156,14 @@
 			{
 				"command": "strdltn.knobLearnLine",
 				"title": "strdltn: MIDI Capture (C) for this line's slider"
+			},
+			{
+				"command": "strdltn.clip.open",
+				"title": "strdltn: Edit notes (piano roll or step sequencer) of the part at the cursor"
+			},
+			{
+				"command": "strdltn.clip.openLine",
+				"title": "strdltn: Edit notes of this part"
 			},
 			{
 				"command": "strdltn.editor.find",
@@ -196,6 +245,18 @@
 				"title": "strdltn: Show version and build"
 			},
 			{
+				"command": "strdltn.diagnostics",
+				"title": "strdltn: Diagnostics (copy a report for a bug)"
+			},
+			{
+				"command": "strdltn.measureAudio",
+				"title": "strdltn: Measure audio (late notes and dropouts, bar by bar)"
+			},
+			{
+				"command": "strdltn.copyAudioProbe",
+				"title": "strdltn: Copy the audio probe for the browser"
+			},
+			{
 				"command": "strdltn.focusSearch",
 				"title": "strdltn: Search the Browser",
 				"icon": "$(search)"
@@ -203,6 +264,14 @@
 			{
 				"command": "strdltn.midi.toggleDebug",
 				"title": "strdltn: Show MIDI messages in the Output (on or off)"
+			},
+			{
+				"command": "strdltn.performanceCheck",
+				"title": "strdltn: Performance check (what helps a song play smoothly)..."
+			},
+			{
+				"command": "strdltn.linuxPerformance",
+				"title": "strdltn: Linux performance (the performance check)..."
 			},
 			{
 				"command": "strdltn.refreshBrowser",
@@ -218,6 +287,169 @@
 				"command": "strdltn.mixer.dock",
 				"title": "strdltn: Dock the Faders view in the panel",
 				"icon": "$(layout-panel)"
+			},
+			{
+				"command": "strdltn.mixer.expandAll",
+				"title": "strdltn: Expand all strips",
+				"icon": "$(expand-all)",
+				"enablement": "strdltn.mixer.canFold"
+			},
+			{
+				"command": "strdltn.mixer.collapseAll",
+				"title": "strdltn: Collapse all strips",
+				"icon": "$(collapse-all)"
+			},
+			{
+				"command": "strdltn.faders.hideCables",
+				"title": "strdltn: Hide cables in the Faders",
+				"icon": "$(eye)"
+			},
+			{
+				"command": "strdltn.faders.showCables",
+				"title": "strdltn: Show cables in the Faders",
+				"icon": "$(eye-closed)"
+			},
+			{
+				"command": "strdltn.mixer.saveColors",
+				"title": "strdltn: Write the parts' colors into the song (// @color)",
+				"icon": "$(symbol-color)",
+				"enablement": "strdltn.mixer.canSaveColors"
+			},
+			{
+				"command": "strdltn.mappings.show",
+				"title": "strdltn: MIDI mappings of the song"
+			},
+			{
+				"command": "strdltn.mappings.clear",
+				"title": "strdltn: Remove every MIDI knob mapping from the song"
+			},
+			{
+				"command": "strdltn.devices.float",
+				"title": "strdltn: Float the Devices view in an editor tab",
+				"icon": "$(window)"
+			},
+			{
+				"command": "strdltn.devices.dock",
+				"title": "strdltn: Dock the Devices view in the panel",
+				"icon": "$(layout-panel)"
+			},
+			{
+				"command": "strdltn.view.code",
+				"title": "strdltn: Code",
+				"icon": {
+					"light": "media/modes/strudel-light.svg",
+					"dark": "media/modes/strudel-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.codeOn",
+				"title": "strdltn: Code (shown)",
+				"icon": {
+					"light": "media/modes/strudel-on.svg",
+					"dark": "media/modes/strudel-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.strudel",
+				"title": "strdltn: Strudel editor",
+				"icon": {
+					"light": "media/modes/strudel-light.svg",
+					"dark": "media/modes/strudel-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.strudelOn",
+				"title": "strdltn: Strudel editor (shown)",
+				"icon": {
+					"light": "media/modes/strudel-on.svg",
+					"dark": "media/modes/strudel-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.text",
+				"title": "strdltn: Text editor",
+				"icon": {
+					"light": "media/modes/text-light.svg",
+					"dark": "media/modes/text-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.textOn",
+				"title": "strdltn: Text editor (shown)",
+				"icon": {
+					"light": "media/modes/text-on.svg",
+					"dark": "media/modes/text-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.arrangement",
+				"title": "strdltn: Arrangement",
+				"icon": {
+					"light": "media/modes/arrangement-light.svg",
+					"dark": "media/modes/arrangement-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.arrangementOn",
+				"title": "strdltn: Arrangement (shown)",
+				"icon": {
+					"light": "media/modes/arrangement-on.svg",
+					"dark": "media/modes/arrangement-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.session",
+				"title": "strdltn: Session",
+				"icon": {
+					"light": "media/modes/session-light.svg",
+					"dark": "media/modes/session-dark.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.sessionOn",
+				"title": "strdltn: Session (shown)",
+				"icon": {
+					"light": "media/modes/session-on.svg",
+					"dark": "media/modes/session-on.svg"
+				}
+			},
+			{
+				"command": "strdltn.view.back",
+				"title": "strdltn: Back in the song views",
+				"icon": "$(arrow-left)"
+			},
+			{
+				"command": "strdltn.view.forward",
+				"title": "strdltn: Forward in the song views",
+				"icon": "$(arrow-right)"
+			},
+			{
+				"command": "strdltn.view.toggleArrangementSession",
+				"title": "strdltn: Switch Arrangement and Session"
+			},
+			{
+				"command": "strdltn.view.sections",
+				"title": "strdltn: Show a section in the Arrangement",
+				"icon": "$(list-tree)"
+			},
+			{
+				"command": "strdltn.view.toggleDetail",
+				"title": "strdltn: Open the clip editor of the part at the cursor over the song"
+			},
+			{
+				"command": "strdltn.parts.collapse",
+				"title": "strdltn: Collapse all parts",
+				"icon": "$(collapse-all)"
+			},
+			{
+				"command": "strdltn.parts.expand",
+				"title": "strdltn: Expand all parts",
+				"icon": "$(expand-all)"
+			},
+			{
+				"command": "strdltn.openSettings",
+				"title": "strdltn: Settings",
+				"icon": "$(gear)"
 			}
 		],
 		"menus": {
@@ -233,28 +465,97 @@
 				{
 					"command": "strdltn.knobLearnLine",
 					"when": "editorLangId == strudel"
+				},
+				{
+					"command": "strdltn.clip.openLine",
+					"when": "editorLangId == strudel"
 				}
 			],
 			"editor/title": [
 				{
-					"command": "strdltn.play",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@1"
+					"command": "strdltn.view.arrangement",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement",
+					"group": "navigation@10"
 				},
 				{
-					"command": "strdltn.stop",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@2"
+					"command": "strdltn.view.arrangementOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == arrangement",
+					"group": "navigation@10"
 				},
 				{
-					"command": "strdltn.toggleMode",
-					"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel",
-					"group": "navigation@3"
+					"command": "strdltn.view.session",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != session",
+					"group": "navigation@11"
+				},
+				{
+					"command": "strdltn.view.sessionOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode == session",
+					"group": "navigation@11"
+				},
+				{
+					"command": "strdltn.view.code",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode =~ /^(arrangement|session)$/",
+					"group": "navigation@12"
+				},
+				{
+					"command": "strdltn.view.codeOn",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
+					"group": "navigation@12"
+				},
+				{
+					"command": "strdltn.view.sections",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
+					"group": "navigation@13"
+				},
+				{
+					"command": "strdltn.parts.collapse",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
+					"group": "navigation@14"
+				},
+				{
+					"command": "strdltn.parts.expand",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel) && strdltn.viewMode != arrangement && strdltn.viewMode != session",
+					"group": "navigation@15"
 				},
 				{
 					"command": "strdltn.mixer.dock",
 					"when": "activeWebviewPanelId == strdltn.mixerTab",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.devices.dock",
+					"when": "activeWebviewPanelId == strdltn.devicesTab",
+					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.mixer.expandAll",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && !strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.collapseAll",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.saveColors",
+					"when": "activeWebviewPanelId == strdltn.mixerTab",
+					"group": "navigation@3"
+				},
+				{
+					"command": "strdltn.faders.hideCables",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.cables",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.faders.showCables",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.cables",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.openSettings",
+					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
+					"group": "navigation@20"
 				}
 			],
 			"view/title": [
@@ -269,18 +570,66 @@
 					"group": "navigation@2"
 				},
 				{
+					"command": "strdltn.newTrack",
+					"when": "view == strdltn.browser",
+					"group": "navigation@0"
+				},
+				{
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.devices.float",
+					"when": "view == strdltn.devices",
+					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.mixer.expandAll",
+					"when": "view == strdltn.mixer && !strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.collapseAll",
+					"when": "view == strdltn.mixer && strdltn.mixer.allOpen",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.mixer.saveColors",
+					"when": "view == strdltn.mixer",
+					"group": "navigation@3"
+				},
+				{
+					"command": "strdltn.faders.hideCables",
+					"when": "view == strdltn.mixer && config.strdltn.faders.cables",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.faders.showCables",
+					"when": "view == strdltn.mixer && !config.strdltn.faders.cables",
+					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.openSettings",
+					"when": "view == strdltn.browser",
+					"group": "navigation@3"
 				}
 			],
 			"commandPalette": [
+				{
+					"command": "strdltn.linuxPerformance",
+					"when": "false"
+				},
 				{
 					"command": "strdltn.knobLearn",
 					"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel"
 				},
 				{
 					"command": "strdltn.knobLearnLine",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.clip.openLine",
 					"when": "false"
 				},
 				{
@@ -326,6 +675,34 @@
 				{
 					"command": "strdltn.flashFm1Hardware",
 					"when": "config.strdltn.experimental.fm1Flash"
+				},
+				{
+					"command": "strdltn.view.strudelOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.view.textOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.view.arrangementOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.view.sessionOn",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.expandAll",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.collapseAll",
+					"when": "false"
+				},
+				{
+					"command": "strdltn.mixer.saveColors",
+					"when": "false"
 				}
 			]
 		},
@@ -341,6 +718,18 @@
 				"key": "ctrl+.",
 				"mac": "cmd+.",
 				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel"
+			},
+			{
+				"command": "strdltn.hotSwap",
+				"key": "ctrl+alt+h",
+				"mac": "cmd+alt+h",
+				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel && editorTextFocus"
+			},
+			{
+				"command": "strdltn.tutorial.verify",
+				"key": "ctrl+alt+v",
+				"mac": "cmd+alt+v",
+				"when": "activeCustomEditorId == strdltn.editor || editorLangId == strudel && editorTextFocus"
 			},
 			{
 				"command": "strdltn.knobLearn",
@@ -388,147 +777,340 @@
 				"command": "strdltn.focusSearch",
 				"key": "ctrl+alt+f",
 				"mac": "cmd+alt+f"
+			},
+			{
+				"key": "tab",
+				"command": "strdltn.view.toggleArrangementSession",
+				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
+			},
+			{
+				"key": "shift+tab",
+				"command": "strdltn.view.toggleDetail",
+				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
+			},
+			{
+				"key": "ctrl+alt+a",
+				"command": "strdltn.view.arrangement",
+				"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel"
+			},
+			{
+				"key": "ctrl+alt+s",
+				"command": "strdltn.view.session",
+				"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel"
+			},
+			{
+				"key": "alt+left",
+				"command": "strdltn.view.back",
+				"when": "activeCustomEditorId == strdltn.editor"
+			},
+			{
+				"key": "alt+right",
+				"command": "strdltn.view.forward",
+				"when": "activeCustomEditorId == strdltn.editor"
 			}
 		],
-		"configuration": {
-			"title": "strdltn",
-			"properties": {
-				"strdltn.render.mp3Bitrate": {
-					"type": "number",
-					"enum": [128, 160, 192, 256, 320],
-					"default": 320,
-					"description": "Bitrate of the .mp3 that Render and Record write next to the song, in kbit/s. The .wav is always written too."
-				},
-				"strdltn.midi.debug": {
-					"type": "boolean",
-					"default": false,
-					"description": "Write every MIDI message, in and out, to the Output channel strdltn, as text: which device, the channel, the note or the CC and its value. To find out what a controller sends and whether a song hears it."
-				},
-				"strdltn.panels.autoHide": {
-					"type": "boolean",
-					"default": true,
-					"description": "Hide the strdltn::Faders, strdltn::Devices and strdltn::Visuals tabs of the bottom panel while the editor in front is not a .strudel file and no song plays, so they do not crowd the panel when you write other code. Off: always shown."
-				},
-				"strdltn.midi.highPriority": {
-					"type": "boolean",
-					"default": false,
-					"description": "Desktop only. While a song uses MIDI, run the extension host at high process priority. It removes MIDI notes that come 20 to 80 ms late, but every other extension in the same host gets the higher priority too."
-				},
-				"strdltn.render.cycles": {
-					"type": "number",
-					"default": 16,
-					"minimum": 1,
-					"description": "How many cycles Render makes of a song that does not say. A song says it in its header: // @length 100"
-				},
-				"strdltn.samplesFolder": {
-					"type": "string",
-					"default": "samples",
-					"description": "Workspace folder that holds your samples. Each subfolder becomes a sound name."
-				},
-				"strdltn.firmwareFolder": {
-					"type": "string",
-					"default": "firmware",
-					"description": "Workspace folder that holds VIBE FM (.wasm) and real FM-1 (.fwsc) firmwares. Plays as s(\"vibefm1:<id>\") or s(\"fm1:<id>\")."
-				},
-				"strdltn.shrub.fwscPath": {
-					"type": "string",
-					"default": "",
-					"description": "Optional path to your local SHRUB .fwsc file (e.g. SHRUB-V1.11.fwsc) for native 240 MHz JIT emulation via fm1-live."
-				},
-				"strdltn.fm1.nativeBinary": {
-					"type": "string",
-					"default": "",
-					"description": "Optional path to a local fm1-live executable (github.com/joakimeriksson/fm1-emu), e.g. for Intel Macs or custom builds."
-				},
-				"strdltn.firmware.repositories": {
-					"type": "array",
-					"default": [],
-					"description": "Additional FM-1 firmware repository URLs shown alongside The Firmware Hub and shrub.audio. Each entry can be a catalog JSON URL, a direct .wasm/.fwsc URL, an external synth webpage URL, or { \"name\": \"...\", \"url\": \"...\" }."
-				},
-				"strdltn.experimental.fm1Flash": {
-					"type": "boolean",
-					"default": false,
-					"description": "Experimental (USE AT YOUR OWN RISK): enables direct USB-MIDI SysEx firmware flashing (.fwsc) to M-VAVE FM-1 hardware from the Browser and Command Palette. The [str]dltn authors take no responsibility for bricked or damaged hardware."
-				},
-				"strdltn.libFolder": {
-					"type": "string",
-					"default": "lib",
-					"description": "Workspace folder that holds reusable Strudel snippets."
-				},
-				"strdltn.editor.theme": {
-					"type": "string",
-					"default": "strudelTheme",
-					"enum": [
-						"strudelTheme",
-						"algoboy",
-						"archBtw",
-						"androidstudio",
-						"atomone",
-						"aura",
-						"bbedit",
-						"blackscreen",
-						"bluescreen",
-						"bluescreenlight",
-						"CutiePi",
-						"darcula",
-						"dracula",
-						"duotoneDark",
-						"eclipse",
-						"fruitDaw",
-						"githubDark",
-						"githubLight",
-						"greenText",
-						"gruvboxDark",
-						"gruvboxLight",
-						"sonicPink",
-						"materialDark",
-						"materialLight",
-						"monokai",
-						"noctisLilac",
-						"nord",
-						"redText",
-						"solarizedDark",
-						"solarizedLight",
-						"sublime",
-						"teletext",
-						"tokyoNight",
-						"tokyoNightDay",
-						"tokyoNightStorm",
-						"vscodeDark",
-						"vscodeLight",
-						"whitescreen",
-						"xcodeLight"
-					],
-					"description": "Color theme of the Strudel editor and the stage. These are the themes of strudel.cc."
-				},
-				"strdltn.editor.fontFamily": {
-					"type": "string",
-					"default": "",
-					"description": "Font of the Strudel editor. Empty: the font of the VS Code editor (editor.fontFamily)."
-				},
-				"strdltn.editor.fontSize": {
-					"type": "number",
-					"default": 0,
-					"minimum": 0,
-					"description": "Font size of the Strudel editor in pixels. 0: the size of the VS Code editor (editor.fontSize)."
-				},
-				"strdltn.remoteSamples.cache": {
-					"type": "boolean",
-					"default": true,
-					"description": "Keep a copy of the remote samples a song loads (samples('github:user/repo'), samples('https://.../strudel.json'), or a map with such a base) in .strdltn/cache of the workspace, so they play without the network."
-				},
-				"strdltn.remoteSamples.maxFiles": {
-					"type": "number",
-					"default": 600,
-					"description": "A remote sample pack with more files than this is not copied to the cache. It still plays from the network."
+		"configuration": [
+			{
+				"title": "Performance",
+				"order": 0,
+				"properties": {
+					"strdltn.engine.highPriority": {
+						"type": "boolean",
+						"default": true,
+						"description": "Desktop VS Code on Windows (x64 and arm64) and on Linux (as far as your account's limits allow: strdltn: Performance check...), not in a remote window. Give the audio thread of a playing song the real-time priority that a browser tab has, and its scheduler a priority above the other pages, so the sound does not break up when the computer is busy. Off: both keep the lower priority Chromium gives them inside VS Code. Not used with strdltn.experimental.engineHost set to browser, where the page has that priority by itself."
+					},
+					"strdltn.engine.latency": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": [
+									"interactive",
+									"balanced",
+									"playback"
+								],
+								"enumDescriptions": [
+									"The smallest output buffer, as on strudel.cc: sounds come soonest, and break up first when the computer is busy",
+									"Chromium's middle choice: on Windows the same buffer as interactive, on other systems it may be larger",
+									"The largest buffer Chromium offers: on Windows twice the interactive one (10 ms later), on other systems possibly more; for a slow computer"
+								]
+							},
+							{
+								"type": "number",
+								"minimum": 0.001,
+								"maximum": 1
+							}
+						],
+						"default": "interactive",
+						"markdownDescription": "The output buffer of a song's audio: `interactive`, `balanced`, `playback`, or a number of seconds. A larger buffer lets a busy or slow computer keep the sound from breaking up, and makes every sound later by the extra buffer, which you feel when you play a MIDI keyboard into a part. A change applies to a song tab opened after it (and to the engine page of `#strdltn.experimental.engineHost#` when it opens again); `strdltn: Diagnostics` and `strdltn: Measure audio` show the buffer in use."
+					},
+					"strdltn.midi.highPriority": {
+						"type": "boolean",
+						"default": false,
+						"description": "Desktop only. While a song uses MIDI, run the extension host at high process priority. It removes MIDI notes that come 20 to 80 ms late, but every other extension in the same host gets the higher priority too."
+					},
+					"strdltn.visuals.frameRate": {
+						"type": "number",
+						"enum": [
+							60,
+							30,
+							15
+						],
+						"default": 60,
+						"enumDescriptions": [
+							"Every frame of the display",
+							"Half the frames: less CPU while a song with Hydra or many visuals plays",
+							"A quarter of the frames: the least CPU, the visuals move in steps"
+						],
+						"description": "Frames a second of the visuals of a song in the Strudel editor and the stage: scopes, piano rolls, the highlight of the code and Hydra."
+					},
+					"strdltn.experimental.engineHost": {
+						"type": "string",
+						"enum": [
+							"webview",
+							"browser"
+						],
+						"enumDescriptions": [
+							"Each song sounds in its own Strudel editor tab.",
+							"Songs sound in one engine page in VS Code's integrated browser, a top-level page whose audio thread gets real-time priority on every system. Play opens it as a tab behind the song. Desktop VS Code with the integrated browser only; elsewhere the songs sound in their tabs. Not yet: Faders and Rack meters, firmware devices, Record and Render."
+						],
+						"default": "webview",
+						"description": "Experimental: where the songs make their sound. The engine page stays experimental until its scheduler keeps time on a computer with 2 slow cores; until then the songs play in their tabs with the priority helper (strdltn.engine.highPriority)."
+					},
+					"strdltn.experimental.samplePrefetch": {
+						"type": "boolean",
+						"default": false,
+						"description": "Experimental tryout: while a song plays, the samples of its next 4 bars are fetched and decoded in idle time, so a sample's first hit is not dropped or late while it loads. The song's webview only."
+					}
+				}
+			},
+			{
+				"title": "Editor",
+				"order": 1,
+				"properties": {
+					"strdltn.editor.theme": {
+						"type": "string",
+						"default": "strudelTheme",
+						"enum": [
+							"strudelTheme",
+							"algoboy",
+							"archBtw",
+							"androidstudio",
+							"atomone",
+							"aura",
+							"bbedit",
+							"blackscreen",
+							"bluescreen",
+							"bluescreenlight",
+							"CutiePi",
+							"darcula",
+							"dracula",
+							"duotoneDark",
+							"eclipse",
+							"fruitDaw",
+							"githubDark",
+							"githubLight",
+							"greenText",
+							"gruvboxDark",
+							"gruvboxLight",
+							"sonicPink",
+							"materialDark",
+							"materialLight",
+							"monokai",
+							"noctisLilac",
+							"nord",
+							"redText",
+							"solarizedDark",
+							"solarizedLight",
+							"sublime",
+							"teletext",
+							"tokyoNight",
+							"tokyoNightDay",
+							"tokyoNightStorm",
+							"vscodeDark",
+							"vscodeLight",
+							"whitescreen",
+							"xcodeLight"
+						],
+						"description": "Color theme of the Strudel editor and the stage. These are the themes of strudel.cc."
+					},
+					"strdltn.editor.fontFamily": {
+						"type": "string",
+						"default": "",
+						"description": "Font of the Strudel editor. Empty: the font of the VS Code editor (editor.fontFamily)."
+					},
+					"strdltn.editor.fontSize": {
+						"type": "number",
+						"default": 0,
+						"minimum": 0,
+						"description": "Font size of the Strudel editor in pixels. 0: the size of the VS Code editor (editor.fontSize)."
+					},
+					"strdltn.editor.autocomplete": {
+						"type": "boolean",
+						"default": true,
+						"description": "Offer the names of Strudel's functions, with their help, while typing in the Strudel editor. This is strudel.cc's own completion."
+					},
+					"strdltn.editor.partShading": {
+						"type": "string",
+						"enum": [
+							"tint",
+							"box",
+							"off"
+						],
+						"enumDescriptions": [
+							"A light tint of the part's track color behind its lines",
+							"A bar of the track color at the left of its lines",
+							"No shading"
+						],
+						"default": "tint",
+						"description": "How the lines of a part are told apart in the text editor."
+					},
+					"strdltn.arrangementStyle": {
+						"type": "string",
+						"enum": [
+							"arrange",
+							"mask"
+						],
+						"default": "arrange",
+						"enumDescriptions": [
+							"The part moves into a const and its line becomes an arrange over it: const bass = note(...) and $bass: arrange([4, bass], [4, silence], [24, bass])",
+							"The part gets a mask of 1 and 0 runs at its end: .mask(\"<1@4 0@4 1@24>\")"
+						],
+						"description": "How the first cut or insert in the Arrangement is written on a part that does not say yet when it plays. A part that already has a form (clips, an arrange, a mask) keeps it."
+					}
+				}
+			},
+			{
+				"title": "Views",
+				"order": 2,
+				"properties": {
+					"strdltn.visuals.inEditor": {
+						"type": "boolean",
+						"default": false,
+						"description": "Visuals in editor: Hydra, scopes, piano rolls and the highlight of the code behind a song in its Strudel editor. Off: none of them draws or runs there, which saves CPU; the engine page of strdltn.experimental.engineHost browser keeps its own stage. The toggle Visuals in editor of the strdltn Browser view sets this."
+					},
+					"strdltn.stage.showCode": {
+						"type": "boolean",
+						"default": false,
+						"description": "Code on stage: with strdltn.experimental.engineHost set to browser, the engine page shows a read-only copy of the active song's code over its visuals, in the editor's theme and font. It follows typing, the cursor and the selection, and its notes light up with the sound. On the stage, Ctrl and the mouse wheel or + and - size the code, and c hides or shows it. The toggle Code on stage of the strdltn Browser view sets this."
+					},
+					"strdltn.faders.cables": {
+						"type": "boolean",
+						"default": true,
+						"description": "Draw the duck cables under the strips of the strdltn::Faders view. Off: no cable is drawn or animated and a jack offers no drag; the ducks stay in the song and keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
+					},
+					"strdltn.panels.autoHide": {
+						"type": "boolean",
+						"default": true,
+						"description": "Hide the strdltn::Faders, strdltn::Devices and strdltn::Visuals tabs of the bottom panel while the editor in front is not a .strudel file and no song plays, so they do not crowd the panel when you write other code. Off: always shown."
+					}
+				}
+			},
+			{
+				"title": "Sounds and Samples",
+				"order": 3,
+				"properties": {
+					"strdltn.samplesFolder": {
+						"type": "string",
+						"default": "samples",
+						"description": "Workspace folder that holds your samples. Each subfolder becomes a sound name."
+					},
+					"strdltn.libFolder": {
+						"type": "string",
+						"default": "lib",
+						"description": "Workspace folder that holds reusable Strudel snippets."
+					},
+					"strdltn.browser.folders": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"default": [],
+						"description": "More folders whose .strudel songs show in the Browser's Songs category, each as a Place under its folder name. A path is relative to the first workspace folder, or absolute (D:/Music/strudel, ~/strudel)."
+					},
+					"strdltn.remoteSamples.cache": {
+						"type": "boolean",
+						"default": true,
+						"description": "Keep a copy of the remote samples a song loads (samples('github:user/repo'), samples('https://.../strudel.json'), or a map with such a base) in .strdltn/cache of the workspace, so they play without the network."
+					},
+					"strdltn.remoteSamples.maxFiles": {
+						"type": "number",
+						"default": 600,
+						"description": "A remote sample pack with more files than this is not copied to the cache. It still plays from the network."
+					}
+				}
+			},
+			{
+				"title": "Render",
+				"order": 4,
+				"properties": {
+					"strdltn.render.cycles": {
+						"type": "number",
+						"default": 16,
+						"minimum": 1,
+						"description": "How many cycles Render makes of a song that does not say. A song says it in its header: // @length 100"
+					},
+					"strdltn.render.mp3Bitrate": {
+						"type": "number",
+						"enum": [
+							128,
+							160,
+							192,
+							256,
+							320
+						],
+						"default": 320,
+						"description": "Bitrate of the .mp3 that Render and Record write next to the song, in kbit/s. The .wav is always written too."
+					}
+				}
+			},
+			{
+				"title": "Devices and Firmware",
+				"order": 5,
+				"properties": {
+					"strdltn.firmwareFolder": {
+						"type": "string",
+						"default": "firmware",
+						"description": "Workspace folder that holds VIBE FM (.wasm) and real FM-1 (.fwsc) firmwares. Plays as s(\"vibefm1:<id>\") or s(\"fm1:<id>\")."
+					},
+					"strdltn.firmware.repositories": {
+						"type": "array",
+						"default": [],
+						"description": "Additional FM-1 firmware repository URLs shown alongside The Firmware Hub and shrub.audio. Each entry can be a catalog JSON URL, a direct .wasm/.fwsc URL, an external synth webpage URL, or { \"name\": \"...\", \"url\": \"...\" }."
+					},
+					"strdltn.shrub.fwscPath": {
+						"type": "string",
+						"default": "",
+						"description": "Optional path to your local SHRUB .fwsc file (e.g. SHRUB-V1.11.fwsc) for native 240 MHz JIT emulation via fm1-live."
+					},
+					"strdltn.fm1.nativeBinary": {
+						"type": "string",
+						"default": "",
+						"description": "Optional path to a local fm1-live executable (github.com/joakimeriksson/fm1-emu), e.g. for Intel Macs or custom builds."
+					},
+					"strdltn.experimental.fm1Flash": {
+						"type": "boolean",
+						"default": false,
+						"description": "Experimental (USE AT YOUR OWN RISK): enables direct USB-MIDI SysEx firmware flashing (.fwsc) to M-VAVE FM-1 hardware from the Browser and Command Palette. The [str]dltn authors take no responsibility for bricked or damaged hardware."
+					}
+				}
+			},
+			{
+				"title": "MIDI",
+				"order": 6,
+				"properties": {
+					"strdltn.midi.debug": {
+						"type": "boolean",
+						"default": false,
+						"description": "Write every MIDI message, in and out, to the Output channel strdltn, as text: which device, the channel, the note or the CC and its value. To find out what a controller sends and whether a song hears it."
+					}
 				}
 			}
-		},
+		],
 		"viewsContainers": {
 			"activitybar": [
 				{
 					"id": "strdltn",
-					"title": "[str]dltn",
+					"title": "strdltn",
 					"icon": "media/strdltn.svg"
 				}
 			],
@@ -571,7 +1153,7 @@
 					"id": "strdltn.devices",
 					"name": "strdltn::Devices",
 					"type": "webview",
-					"when": "strdltn.showPanels"
+					"when": "!strdltn.devicesFloating && strdltn.showPanels"
 				}
 			],
 			"strdltn-visuals": [
@@ -592,21 +1174,32 @@
 				"view": "strdltn.sounds",
 				"contents": "Open a .strudel file to load the sound list."
 			}
-		]
+		],
+		"configurationDefaults": {
+			"[strudel]": {
+				"editor.showFoldingControls": "always"
+			}
+		}
 	},
 	"scripts": {
 		"build": "node scripts/build.mjs",
 		"watch": "node scripts/build.mjs --watch",
 		"typecheck": "tsc --noEmit",
+		"lint": "oxlint -c .oxlintrc.json src",
 		"test:vscode": "node scripts/test-vscode.mjs",
 		"test:quick": "node scripts/test-vscode.mjs --quick",
+		"test:smoke": "node scripts/test-vscode.mjs --smoke",
+		"test:corpus": "node scripts/test-corpus.mjs",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
+		"standalone": "node standalone/app/launch.mjs",
+		"standalone:package": "node scripts/standalone-package.mjs",
 		"package": "node scripts/build.mjs --production && vsce package --no-dependencies",
 		"promote": "node scripts/promote.mjs",
 		"showcase": "pnpm --dir video run showcase && pnpm --dir video run render:showcase",
 		"promo": "pnpm --dir video run capture && pnpm --dir video run render",
 		"walkthrough": "pnpm --dir video run capture:walkthrough && pnpm --dir video run render:walkthrough",
 		"fm1": "pnpm --dir video run capture:fm1 && pnpm --dir video run render:fm1",
+		"daw": "pnpm --dir video run capture:daw && pnpm --dir video run render:daw",
 		"manual": "node scripts/manual-pdf.mjs",
 		"reference": "node scripts/build-reference.mjs",
 		"tutorial": "node scripts/build-tutorial.mjs",
@@ -622,6 +1215,7 @@
 		"@strudel/core": "1.2.6",
 		"@strudel/draw": "1.2.6",
 		"@strudel/hydra": "1.2.6",
+		"@strudel/midi": "1.3.0",
 		"@strudel/mini": "1.2.6",
 		"@strudel/reference": "1.2.2",
 		"@strudel/soundfonts": "1.3.0",
@@ -636,6 +1230,10 @@
 		"esbuild": "^0.28.2",
 		"fflate": "0.8.2",
 		"marked": "18.2.1",
+		"oxlint": "^1.95.0",
 		"typescript": "^7.0.2"
+	},
+	"dependencies": {
+		"@codemirror/language": "6.13.1"
 	}
 }

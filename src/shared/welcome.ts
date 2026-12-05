@@ -2,13 +2,19 @@
 
 export type WelcomeAction =
 	| 'playDemo'
+	/** The tutorial game: the first stage not passed yet. */
+	| 'playTutorial'
+	/** The guided tour, from where it was left. */
+	| 'startTour'
 	| 'tryFind'
 	| 'tryMix'
 	| 'tryDevices'
 	| 'tryMidi'
 	| 'tryRender'
 	| 'importProfile'
-	| 'openManual';
+	| 'openManual'
+	/** The details of the Linux performance helper. */
+	| 'linuxPerformance';
 
 export interface WelcomeCard {
 	id: string;
@@ -92,6 +98,8 @@ export type ToWelcome = {
 	images: Record<string, string>;
 	hasDemo: boolean;
 	hasProfile: boolean;
+	/** The state of the Linux performance helper, on Linux only. */
+	linux?: { state: string; summary: string };
 };
 
 export type FromWelcome =
@@ -99,7 +107,7 @@ export type FromWelcome =
 	| { type: 'action'; action: WelcomeAction }
 	| { type: 'setDismissed'; dismissed: boolean };
 
-/** Pure gate for the first-install auto-open: once, never after "Do not show me this again", never in a test host. */
-export function shouldAutoShowWelcome(dismissed: boolean, shown: boolean, isTestHost: boolean): boolean {
-	return !dismissed && !shown && !isTestHost;
+/** Pure gate for the auto-open: on every start, never after "Do not show me this again", never in a test host. */
+export function shouldAutoShowWelcome(dismissed: boolean, isTestHost: boolean): boolean {
+	return !dismissed && !isTestHost;
 }

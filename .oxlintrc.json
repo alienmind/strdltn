@@ -1,0 +1,22 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript"],
+	"categories": { "correctness": "error" },
+	"rules": {
+		"typescript/no-explicit-any": "error",
+		"no-empty": ["error", { "allowEmptyCatch": false }],
+		"max-lines-per-function": ["warn", { "max": 60, "skipBlankLines": true, "skipComments": true }],
+		"max-lines": ["warn", { "max": 600, "skipBlankLines": true, "skipComments": true }]
+	},
+	"overrides": [
+		{
+			"files": ["src/webview/main.ts", "src/webview/midi.ts", "src/webview/vibe/**", "src/webview/fm1/**", "src/browser/preview.ts"],
+			"rules": { "typescript/no-explicit-any": "off" }
+		},
+		{
+			"files": ["src/**/*.test.ts", "src/test/**"],
+			"rules": { "max-lines-per-function": "off", "max-lines": "off" }
+		}
+	],
+	"ignorePatterns": ["dist/**", "node_modules/**", ".strdltn/**", ".vscode-test/**", ".agents/**", "strdltn-template/**", "src/test/workspace/**"]
+}

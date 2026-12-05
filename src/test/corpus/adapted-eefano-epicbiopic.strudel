@@ -1,0 +1,63 @@
+// @title Grand Documentary
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Epic Biopic" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/epicbiopic.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: register()ed split and toscale helpers, setCps(1), two named JS labels orch: and drums:, section letters with @ lengths /5 driving .pickRestart({a: ..., b: ...}) objects, "Chord:style" tuples split into a callback that returns stack(), sound chosen by style index through .pickOut(["supersaw".lpf()..., "triangle"...]) on strings with methods, nested pickRestart of bass figures with per-clip effects, tuba melody section object with .add("<0 [0,-2]>/15") harmony, .scale(chord.toscale()), drum section object of s(...) clips with patterned lpf and velocity, bank("BossDR550"), .color() per voice
+// @credits eefano
+const split = register('split', (deflt, callback, pat) => callback(deflt.map((d,i)=> pat.withValue((v)=>{
+  const isobj = v.value !== undefined; const value = isobj ? v.value : v;
+  const result = Array.isArray(value)?(i<value.length?value[i]:d):(i==0?value:d);
+  return (i==0 && isobj) ? {...v,value:result} : result; }))));
+const toscale = register('toscale', (pat) => pat.withValue((v)=>
+  v.endsWith('m') ? [v.substring(0,v.length-1),'minor']:[v,'major']));
+setCps(1)
+orch: "<~ a@2 b a@2 b c@4 d@2 a b e@2 f@6 g@4 h ~>/5".pickRestart({
+  a:"<D@3 Bm G>",
+  b:"<A E@2 F#m@2>",
+  c:"<Em@3:1 C@2:1 G@3:1>",
+  d:"<Am@2:2 D@3:2 Bm:2 E@3:2 A:2>",
+  e:"<C@5 ~ Gm@3:3>",
+  f:"<Bb@2:3 F:3 Dm@2:3 C@2:3 Gm@2:3 Eb:3 <F [Bb C]>@2:3>",
+  g:"<E@2:2 F#m@2:2 A@2:2 D@3:2 Bm:2 G@4:2>",
+  h:"<D@3 ~@2>"
+}).split([0,0],t=>stack(
+
+  chord(t[0]).anchor('d5').voicing().s(t[1].pickOut([
+    "supersaw".lpf(4800).velocity(.9),
+    "triangle".velocity(.65),
+    "supersaw".lpf(4500).velocity(.5).attack(.05).release(.05),
+    "triangle".lpf("3800").velocity(.55)
+  ])).room(.4).gain(.75).color('yellow'),
+
+  n(t[1].pickRestart([
+    "<0 [1 0]*2 -1>".velocity(1.1),
+    "<0*2 1>".velocity(.7).lpf(2600),
+    "<[0 0*2] 1*2>","<[0 1] ~>".lpf(2400).velocity(.78)
+  ])).chord(t[0]).mode('root').anchor('a1').voicing().clip(.95).s("square").color('cyan').gain(.83),
+
+  "<~@4 a@2 b ~@2 c@4 d@2 e ~@2 f@6 g@4 h ~>/5".pickRestart({
+  a: "<~ [[2 3 4]*2] [4 5 4] [2 1 2] [4 3] [[0 1] 2@5]@2 [~@3 4*2] [4@3 5*2] 7 >",
+  b: "<7*2 6 7*2 4@2>",
+  c: `<[0 1 2] [4@2 4*2] [2 ~ 4] [5@3 4 2@2] 0 [2@2 1] [4@3 2 4@2] [5 4]
+       [7@3 6*2] [5@2 4] [4@3 2*2] [0 ~ 2]>`,
+  d: "<[7 6] <[5 4] [5 6]> [4 3 2] [1 0 -1]>",
+  e: "<4@2 ~@3>",
+  f: "<[[4 3] 2@2]!2 <[0] [1 2]> >".add("<0 [0,-2]>/15"),
+  g: "<[6@6 7]@2 5@2 [6@6 5 4]@2 4@3 [2@2 [3 4]] 2@3>".add("<0@10 [0,-2]@6>"),
+  h: "<[7 ~]>/5".add("0,-2"),
+    }).scale(t[0].toscale()).s("gm_tuba").clip(.9).note().color('magenta').hpf(120).gain(1.1).room(.2)
+))
+drums: "<x a@2 b a@2 b c@4 d@2 a b e@2 f@6 g@4 h ~>/5".pickRestart({
+  a: s("<[[cr,lt] ~ [cr,lt]]@10>").lpf(2600),
+  b: s("<~ [[cr,lt]!3]@4>").lpf(2600),
+  c: s("<[lt lt ~]>").lpf(220),
+  d: s("<[[cr,lt]!4]@10>").lpf(2600),
+  e: s("<[cr,lt]@4 [mt lt*2 mt] lt@2>").lpf(2800),
+  f: s("<[lt lt mt]!20 [mt lt*2 mt*2]!8 lt*4>")
+        .lpf("<250@10 500@10 1200@8>").velocity("<.9@20 1.2@8>"),
+  g: s("<[mt*2 mt mt*2]>,<[[cr,lt]!2]@6 [[cr,lt]!3]@6>").lpf(2600).velocity(.78),
+  h: s("<[[cr,lt]!3]@4 ~>").lpf(2800).velocity(.9),
+  x: s("<[lt mt mt] mt>").lpf("<900@2 1400@2 2200>")
+}).bank("BossDR550").room(1.4).speed(.7).gain(.45)

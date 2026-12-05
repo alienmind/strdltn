@@ -1,0 +1,28 @@
+// @title Lava Vault
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Kraid's Lair - Metroid (transcription)" by tzwaan, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: title and transcriber comments, setCpm(x/3), two anonymous $: parts with no space after $:, whole-song "<...>/8" note string with .add.out("<[0 12 _]!n ...>") octave layering, @ and *n inside < >, backtick clip of scale degrees with "3#" sharps and "3b" flats, .scale("x4:minor"), short sound names tri/sqr, .jux(x => x.late("..")) echo, crush and postgain, ._scope()
+// @credits tzwaan
+
+// @title Lava Vault
+// @by strdltn
+
+setCpm(204/3)
+
+$:note("<a1@2[f1 g1]*2[a1 c2 b1 e1]*4@2[a1 e2 f2 e2 d2 c2 d2 e2]*2 a0>/8"
+.add.out("<[0 12 _]!20[0 12 24]!12[0 _ 0]!8 0@8>")).s("tri")
+.gain(.7).crush(6).postgain(1.3)
+._scope()
+
+$:note(`<
+[<0 2 4 -1>_<-2 -3 -1b -2>]*16@2
+[<4 2 1 0>_<0 -2 -1 1>]*8
+[[1 -2]*3[2# 0]*3[4 -1]*3[3 -2 0 -2 5 -2]]*4@2
+[0 1 2 4 5 4 7 5 2 1 0 4 9 7 5 2 1 0 -1 1 2 4 6 -]*2
+[9 8 7 6 7 8]*4
+>/8`).scale("a4:minor").s("sqr").jux(x => x.late(".12"))
+.gain(.7).crush(5).postgain(1.1)
+._scope()

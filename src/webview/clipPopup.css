@@ -1,0 +1,20 @@
+/* The popup of a clip's code, over the viewport of the Strudel editor's page. */
+.clip-popup { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--vscode-editor-background) 55%, transparent); }
+.clip-popup[hidden] { display: none; }
+.clip-popup-box { display: flex; flex-direction: column; width: min(900px, 92%); max-height: 70%; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; background: var(--vscode-editor-background); box-shadow: 0 8px 28px var(--vscode-widget-shadow); overflow: hidden; }
+.clip-popup-head { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--vscode-panel-border); font-size: 12px; }
+.clip-popup-head .gap { flex: 1; }
+.clip-popup-title { font-weight: 600; }
+.clip-popup-code { flex: 1; min-height: 0; overflow: auto; cursor: pointer; }
+.clip-popup-code .cm-editor { height: 100%; }
+/* The Arrangement or the Session in the viewport, over the whole page. */
+.viewport-song { position: fixed; inset: 0; z-index: 30; display: flex; background: var(--vscode-editor-background); }
+.viewport-song[hidden] { display: none; }
+.viewport-song > .arrangement-panel { flex: 1; min-width: 0; }
+/* The clip editor popup: most of the tab, so the piano roll has room and the drum groups get taller cells. */
+.clip-editor-popup { z-index: 45; }
+.clip-editor-box { position: relative; width: calc(100% - 48px); height: calc(100% - 48px); max-height: none; }
+.clip-editor-body { flex: 1; min-height: 0; }
+.clip-editor-close { position: absolute; top: 6px; right: 8px; z-index: 1; height: 20px; padding: 0 8px; border: 0; border-radius: 3px; font: inherit; font-size: 11px; color: inherit; cursor: pointer; background: var(--strdltn-neutral-faint); }
+.clip-editor-close:hover { background: var(--strdltn-neutral-hover); }
+.clip-editor-popup .clip-editor .bar { padding-right: 70px; }

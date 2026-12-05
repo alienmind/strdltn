@@ -1,0 +1,2 @@
+/* The hidden color probes of themeColors() in src/ui/canvas.ts. Each page gives `.probe-<name>` its color. */
+.probes { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }

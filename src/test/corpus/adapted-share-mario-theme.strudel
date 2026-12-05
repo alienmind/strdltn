@@ -1,0 +1,129 @@
+// @title Pipe Hopper
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Super Mario Bros. main theme (cover)" by Flowhacker, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header, setcpm(x/4), const mute flags checked in if blocks and in voice functions, let noise drum stacks of white/pink with struct("- x") and decay, banner comments per section, one backtick "<[[..] [..]] ...>" string per voice and section with .add("24") octave shift, function sqr1Sound(x)/triangleSound(x) that build note(x).s().clip().crush(), one anonymous $: arrange([bars, stack(voices, noise)._scope()]) with a comment per section and repeated sections, functions declared after use (hoisted)
+// @credits Flowhacker
+
+/* @title Pipe Hopper, @by strdltn: a chip tune in the style of an 8-bit platformer */
+
+setcpm(180/4)
+
+const muteSquare1 = false;
+const muteSquare2 = false;
+const muteTriangle = false;
+const muteNoise = false;
+
+let whitenoise =
+  stack(
+    sound("pink").decay(.03).velocity(3),
+    sound("white").struct("- x - x").decay(.02),
+    sound("white").struct("x - - -").lpf(2500).fast(2).decay(.01),
+    sound("white").struct("- x - -").hpf(500).decay(.1)
+    )
+
+let whitenoise_bridge =
+  stack(
+    sound("white").struct("x <- x> - <x <- x>>").fast(2).decay(.04),
+    sound("white").struct("- x [- x] -").hpf(500).decay(.12)
+    )
+
+if (muteNoise) {
+  whitenoise = whitenoise.postgain(0)
+  whitenoise_bridge = whitenoise_bridge.postgain(0)
+}
+
+// === Intro ===
+const square1_intro = `<
+  [[A -] [A A] [- C4] [A -]]
+  [[D4 -] [- -] [D -] [- -]]
+>`.add("24")
+const square2_intro = `<
+  [[E -] [E E] [- G] [E -]]
+  [[F# -] [- -] [- -] [- -]]
+>`.add("24")
+const triangle_intro = `<
+  [[A2 -] [A2 A2] [- A2] [A2 -]]
+  [[D -] [- -] [D2 -] [- -]]
+>`
+
+// === PART A ===
+const square1_A = `<
+  [[A -] [- E4] - [C4 -]]
+  [[- D4] [- B] [- C4] [D4 -]]
+  [[E4 D4 C4] [[B@3 -] [A G]]]
+  [[- A] [- C4] [B G] -]
+>`.add("12")
+const square2_A = `<
+  [[E -] [- C4] - [A -]]
+  [[- A] [- G] [- A] [B -]]
+  [[C4 B A] [[G@3 -] [F# E]]]
+  [[- E] [- A] [G D] -]
+>`.add("12")
+const triangle_A = `<
+  [[A2 -] [- E] - [A2 -]]
+  [[- D] [- G2] [- A2] [B2 -]]
+  [[C A2 E] [[G@3 -] [D E]]]
+  [[- A2] [- E] [G2 B2] -]
+>`
+
+// === PART B (bridge) ===
+const square1_B = `<
+  [[F F] [- G] [- A] [G -]]
+  [[E D] [- C] [B2 -] [- -]]
+  [[F F] [- G] [- A] [C4 B]]
+  [-]
+>`.add("24")
+const square2_B = `<
+  [[C C] [- D] [- E] [D -]]
+  [[C B2] [- A2] [G2 -] [- -]]
+  [[C C] [- D] [- E] [G F]]
+  [-]
+>`.add("24")
+const triangle_B = `<
+  [[F2 -] [- C] [- -] [F -]]
+  [[E -] [- A2] [- -] [E2 -]]
+  [[F2 -] [- C] [- -] [F -]]
+  [[G -] [- D] [- -] [G2 -]]
+>`
+
+// === STRUCTURE ===
+$: arrange(
+  // === Intro ===
+   [2, stack(
+      sqr1Sound(square1_intro),
+      sqr2Sound(square2_intro),
+      triangleSound(triangle_intro),
+      whitenoise_bridge)._scope()],
+  // === Part A ===
+   [8, stack(
+      sqr1Sound(square1_A),
+      sqr2Sound(square2_A),
+      triangleSound(triangle_A),
+      whitenoise)._scope()],
+  // === Part B (bridge) ===
+   [4, stack(
+      sqr1Sound(square1_B),
+      sqr2Sound(square2_B),
+      triangleSound(triangle_B),
+      whitenoise_bridge)._scope()],
+  // === Part C (same as A) ===
+   [8, stack(sqr1Sound(square1_A), sqr2Sound(square2_A), triangleSound(triangle_A), whitenoise)._scope()],
+)
+
+function sqr1Sound(x){
+  if (muteSquare1) return note(x).gain(0);
+  return note(x).s("square").clip("0.7").release(0).crush(4).gain(0.3);
+}
+
+function sqr2Sound(x){
+  if (muteSquare2) return note(x).gain(0);
+  return note(x).s("square").clip("0.6").release(0).crush(5).gain(0.25);
+}
+
+function triangleSound(x){
+  if (muteTriangle) return note(x).gain(0);
+  return note(x).s("triangle").clip("0.7").decay(0.8).crush(8).gain(0.8);
+}

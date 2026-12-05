@@ -1,0 +1,48 @@
+// @title Proper (middle eight)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Ideal (middle bit)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/ideal.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), a guitar part built from parallel note-name strings (root, pick rhythm with "-" rests, string index), a chord-shape interval stack "0,7,12,..." .add(root).arp(patt).struct(stru), instrument functions applied with .apply(), section string with [a,[[b c] d@66]]@82 nesting and "-" rests driving .pickRestart({0:..., 1:..., ...}) with numeric keys, .note().transpose("<0 2 ...>/N") key shifts, drums as a second section .pickRestart([s(...)...]) with .restart("<x x@31 x@26>"), .color() inside instruments, two anonymous $: parts, all(x=>x.room().fast(2))
+// @credits eefano
+setcpm(204)
+// The barre chord in the A shape
+const root= "<D _ _ _ C _ _ _ G _ _ _ A _ D _ _ _ C _ G _ A _ _ _ D _ C _ G _ A _ _ _ D _ C _ _ _ G _ _ _ A _>"
+// The picking pattern
+const stru= "<x - x - x x - - x - x - x x x x - - x x x x - - x x x x - x x - x - x x - - x - x - x x - x x x>"
+// The string to pluck (0=A 1=D 2=G 3=B 4=E)
+const patt= "<2 _ 3 _ 2 1 _ _ 3 _ 4 _ 1 2 3 2 _ _ 3 4 2 1 _ _ 2 3 4 3 _ 2 1 _ 3 _ 2 3 _ _ 1 _ 2 _ 3 4 _ 2 1 3>"
+// Semitone distance from the root note for each string
+const stri = "0,7,12,16,19"
+const bass = x=>x.s("gm_electric_bass_pick:7").dist("1.5:.6").color('cyan')
+const guit = x=>x.s("gm_overdriven_guitar:2").gain(.8).color('yellow')
+const keyb = x=>x.s("gm_reed_organ:5").gain(.7).lpf(4000).color('magenta')
+const saxo = x=>x.s("gm_baritone_sax").gain(.7)
+
+$: "<[0,1,3]@4 [4,5,6] [3,5,7,2] [4,5,8,2] [[9,[[4,5,2] 10@60]]@70 -@26]@2>/48".pickRestart({
+  0:stri.add(root).arp(patt).struct(stru).add("12").apply(keyb)
+ ,1:stri.add(root).arp(patt).struct(stru).add("[-12,0]").apply(guit)
+ ,2:stri.add(root).arp(patt).add("-24").apply(saxo)
+ ,3:root.add("-24").struct(stru).apply(bass)
+ ,4:"D2".clip(.85).apply(bass)
+ ,5:stri.add(root).arp(patt).add("[-12,0,12]").apply(keyb)
+ ,6:"D3/4".apply(guit)
+ ,7:stri.add(root).arp("[0,2]").struct(root).add(-12).apply(guit)
+ ,8:"[D3,A3]".apply(guit)
+ ,9:stri.add("<D C G A>/4").arp("<2 3 - - 2 1 - - 3 4 - - 1 2 - ->").add("-12,0").apply(guit)
+ ,10:"<D2!4 C2!4 G1!4 A1!4>/2".apply(bass)
+}).note().transpose("<0 2 0 2 0 2 0 0>/48")
+
+$: "<0 _ [0,1] _ [2,3]@4 [2 4@70 -@26]@2 >/48".pickRestart([
+  s("<sd lt@47>").struct(stru).velocity(.8),
+  s("<hh/2>").restart("<x x@25 x@22>").velocity(.5),
+  s(`<bd [sd,cr] sd bd _ sd bd bd _ sd bd sd _ bd _ sd sd bd _ sd _ bd sd bd _
+         [bd,cr] _ bd _ sd bd sd _ bd _ sd bd bd _ sd _ bd bd sd bd _ sd bd sd >`).velocity(.7),
+  s("<oh/2>").restart("<x x@25 x@22>").speed(0.95).velocity(.5),
+  s("<[bd,cr] _ bd _ sd bd sd sd bd _ bd _ sd bd sd _ bd _ bd _ sd bd sd sd>").velocity(.5)
+  ]).gain(.8)
+
+all(
+  x=>x.room(.35).fast(2)
+)

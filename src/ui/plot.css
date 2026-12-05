@@ -1,0 +1,20 @@
+/* The small pictures of the Rack's cards (plot.ts): a recessed well in the track color. The card sets the box's size. */
+.plot-box { position: relative; flex: none; }
+/* A picture left of a card's knobs, in the card's one height. */
+.plot-row { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
+.plot-row > .plot-box { align-self: stretch; }
+.plot {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 3px;
+	color: var(--track-color, var(--strdltn-solo));
+	background: var(--strdltn-surface-recessed);
+	box-shadow: var(--strdltn-inset-deep);
+	border: 1px solid var(--strdltn-neutral-soft);
+	--plot-grid: color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
+	--plot-mark: var(--strdltn-warn);
+	--plot-text: var(--vscode-descriptionForeground);
+}

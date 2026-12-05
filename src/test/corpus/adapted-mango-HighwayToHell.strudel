@@ -1,0 +1,18 @@
+// @title Interstate Static
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "HighwayToHell" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/HighwayToHell.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(8), one const chord-symbol string shared by two parts, chord().voicing().struct("[...]*8"), chord().layer(x=>n("0*8").set(x).mode("root:g2").voicing()), gm epiano and slap bass, slider(), three anonymous $: parts, hh:N sample index
+// @credits MangoMindset
+
+setcpm(8)
+const chords =  "E C#m7 A B7 F#m D Bsus4 E"
+$: chords.chord().voicing().struct("[x - x x]*8")
+  .sound("gm_epiano1").gain(slider(0.16))
+$: chords.chord().layer(
+  x=>n("[0 0 - 0]*8").set(x).mode("root:g2").voicing()
+  .s('gm_slap_bass_1').trans(-12)
+  )
+$: sound("hh:1*16")

@@ -1,0 +1,37 @@
+// @title interstellar
+// @by fran0x
+// @license Apache-2.0
+// @source https://github.com/fran0x/neiro/blob/main/compositions/interstellar.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:3 scale signals visual mini-colon
+// The original code follows, unchanged.
+
+$: n("<0 _>*8")
+  .scale("e:minor")
+  .octave(4)
+  .s("piano")
+  .att(.01)
+  .rel(4)
+  .gain(0.8)
+  ._pianoroll()
+
+$: n("<3 4 5 4 3 5 4 3 2 3 4 2 4 3 2 3 4 2 3 5 4 6 5 3 4 2 3 5 4 6 5 6 5 4 3 5 4 3 2 3 4 2 4 3 2 3 4 2 4 3 2 3 4 2>*8")
+  .scale("e:minor")
+  .octave(5)
+  .s("piano")
+  .att(.01)
+  .rel(3.5)
+  .gain(1.3)
+  ._pianoroll()
+
+$: n("<0 7 12 7>*2")
+  .scale("e:minor")
+  .octave(5)
+  .s("sawtooth")
+  .att(1).rel(5)
+  .gain(0.15)
+  .slow(4)
+  .pan(sine)
+  .lp(2000)
+  ._pianoroll()
+

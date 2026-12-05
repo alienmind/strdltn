@@ -88,6 +88,20 @@ export function lineColumn(value: string, offset: number): LineColumn {
 	return { line, character: offset - (before.lastIndexOf('\n') + 1) };
 }
 
+/**
+ * The offset of a line and column in a text with `\n` line endings, the reverse of `lineColumn`. A line past the end
+ * gives the length; a column past the end of its line runs on into the next lines, as VS Code's positions never do.
+ */
+export function offsetAt(value: string, line: number, character: number): number {
+	let offset = 0;
+	for (let at = 0; at < line && offset < value.length; at++) {
+		const next = value.indexOf('\n', offset);
+		if (next < 0) return value.length;
+		offset = next + 1;
+	}
+	return Math.min(value.length, offset + character);
+}
+
 /** Offsets where each line starts. */
 function lineStarts(value: string): number[] {
 	const starts = [0];
@@ -117,7 +131,10 @@ export function changesFromEdits(before: string, edits: readonly DocumentEdit[],
 	let changes = ChangeSet.empty(before.length);
 	for (const edit of edits) {
 		const starts = lineStarts(text);
-		const at = (p: LineColumn) => (p.line < starts.length ? Math.min(starts[p.line] + p.character, text.length) : text.length);
+		const at = (p: LineColumn) => {
+			const start = starts[p.line];
+			return start === undefined ? text.length : Math.min(start + p.character, text.length);
+		};
 		const step = ChangeSet.of({ from: at(edit.start), to: at(edit.end), insert: lf(edit.text) }, text.length);
 		changes = changes.compose(step);
 		text = applyChanges(text, step);
@@ -147,10 +164,11 @@ export function editsFromChanges(before: string, changes: ChangeSet): DocumentEd
 		let high = starts.length - 1;
 		while (low < high) {
 			const middle = (low + high + 1) >> 1;
-			if (starts[middle] <= offset) low = middle;
+			// low <= middle <= high stay inside `starts`, which always holds line 0.
+			if ((starts[middle] ?? Infinity) <= offset) low = middle;
 			else high = middle - 1;
 		}
-		return { line: low, character: offset - starts[low] };
+		return { line: low, character: offset - (starts[low] ?? 0) };
 	};
 	const edits: DocumentEdit[] = [];
 	changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => edits.push({ start: position(fromA), end: position(toA), text: inserted.toString() }));

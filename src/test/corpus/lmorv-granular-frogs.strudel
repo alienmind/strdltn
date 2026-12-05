@@ -1,0 +1,20 @@
+// @title granular frogs
+// @by lmorv
+// @license MIT
+// @source https://github.com/lmorv/CART398-LiveCoding-/blob/main/Week03/01-granular-frogs.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:3 signals chop-ply-seg samples visual
+// The original code follows, unchanged.
+
+// @title granular-frogs
+// @by leo
+
+samples({
+  frogAmbient: 'https://cdn.freesound.org/previews/710/710245_10954437-lq.mp3',
+        
+})
+
+$: s("frogAmbient").begin("<.25 .6>").end("<.55 .75>").chop(16)._scope()
+$: s("frogAmbient").chop(160).loop(12)._scope()
+$: note("c2 <eb2 <g2 g1>>".fast(2)).sound("<sawtooth triangle sine>").legato("<.5 1 .6 .3>")
+._scope()

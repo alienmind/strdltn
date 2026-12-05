@@ -1,0 +1,70 @@
+// @title Chord Colours
+// @by Egor P. (Sunset Sequence course)
+// @license CC0-1.0
+// @source https://github.com/paramonovea-lang/sunsetsequence/blob/main/content/course-source/tracks.html
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 stack arrange chords signals struct-euclid tempo js-functions variables orbit mini-nested<>[]
+// The original code follows, unchanged.
+
+// CHORD COLOURS · lo-fi house · C major · 96 BPM · 36 bars (about 1:30)
+// every chord is written as notes; every instrument gets the effects that suit it
+setcpm(96/4)
+
+// ---------- chords, one per bar, written as notes ----------
+// verse:  Cmaj7 – Am7 – Dm7 – G7          (maj7 · m7 · m7 · dominant 7)
+const verse      = "<[c4,e4,g4,b4] [c4,e4,g4,a4] [c4,d4,f4,a4] [b3,d4,f4,g4]>"
+const verseBass  = "<c2 a1 d2 g1>"
+// lift:   Fmaj7 – Em7 – Dm7 – Gsus4       (maj7 · m7 · m7 · sus4)
+const lift       = "<[c4,e4,f4,a4] [b3,d4,e4,g4] [c4,d4,f4,a4] [c4,d4,g4]>"
+const liftBass   = "<f1 e1 d2 g1>"
+// bridge: Fsus2 – F#dim – Gsus4 – Gaug    (sus2 · diminished · sus4 · augmented)
+const bridge     = "<[c4,f4,g4] [c4,f#4,a4] [c4,d4,g4] [b3,d#4,g4]>"
+const bridgeBass = "<f1 f#1 g1 g1>"
+// ending: Fmaj7 – G7 – Gaug – C           (maj7 · dominant 7 · augmented · major)
+const ending     = "<[c4,e4,f4,a4] [b3,d4,f4,g4] [b3,d#4,g4] [c4,e4,g4,c5]>"
+const endingBass = "<f1 g1 g1 c2>"
+
+// ---------- instruments: each with the effects that suit it ----------
+// e-piano: gentle tremolo wobble, a small room, lo-fi low-pass
+const keys  = p => note(p).struct("x ~ ~ x ~ ~ x ~").s("gm_epiano1").clip(.9)
+  .tremolo(4).tremolodepth(.3).room(.3).lpf(2500).gain(.7)
+// pad: an octave lower, slow attack, dark, a big hall on its own orbit
+const pad   = p => note(p).add(note(-12)).s("gm_pad_warm").attack(.4).release(1)
+  .lpf(1800).room(.8).roomsize(6).orbit(3).gain(.35)
+// bass: dry and centred; low-pass + saturation so small speakers can play it
+const bass  = r => note(r).struct("x ~ ~ x ~ x ~ ~").s("sawtooth")
+  .lpf(350).shape(.4).decay(.25).sustain(.3).gain(.8)
+// pluck: the chord notes one by one, an octave up; tempo delay + panning
+const pluck = p => note(p).arp("0 1 2 3 2 1 2 3").add(note(12)).s("triangle")
+  .decay(.2).sustain(0).delay(.4).delaytime(.47).delayfeedback(.4)
+  .pan(sine.slow(2)).orbit(4).gain(.45)
+// grit: sawtooth chords whose distortion grows every bar (1 → 4)
+const grit  = p => note(p).struct("x x ~ x x ~ x ~").s("sawtooth")
+  .distort("<1:.6 2:.5 3:.4 4:.35>").lpf(saw.slow(4).range(800, 3000)).gain(.45)
+
+// drums: kick saturated, clap in a small room, hats high-passed and panned
+const kick  = s("bd*4").bank("RolandTR909").shape(.3)
+const clap  = s("~ cp ~ cp").bank("RolandTR909").room(.3).roomsize(2).orbit(2).gain(.7)
+const hats  = s("[~ hh]*4").bank("RolandTR909").hpf(400).pan(sine.range(.3, .7)).gain(.5)
+// riser: noise whose high-pass opens over 4 bars
+const riser = s("white*16").decay(.06).sustain(0)
+  .hpf(saw.slow(4).range(200, 8000)).gain(saw.slow(4).range(0, .3))
+
+// ---------- blocks ----------
+const intro    = stack(pad(verse), keys(verse).lpf(800), hats.crush(6).gain(.3))
+const verseA   = stack(kick, clap, hats, bass(verseBass), keys(verse), pad(verse))
+const liftB    = stack(kick, clap, hats, bass(liftBass), keys(lift), pad(lift), pluck(lift))
+const bridgeC  = stack(hats, bass(bridgeBass), pad(bridge), grit(bridge), riser)
+const verseAll = stack(kick, clap, hats, bass(verseBass), keys(verse), pad(verse), pluck(verse))
+const outro    = stack(pad(ending), keys(ending).room(.7).roomsize(6), bass(endingBass),
+  pluck(ending).gain(.25))
+
+// ---------- the track ----------
+$: arrange(
+  [4, intro],
+  [8, verseA],
+  [8, liftB],
+  [4, bridgeC],
+  [8, verseAll],
+  [4, outro]
+)

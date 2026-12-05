@@ -5,6 +5,8 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # On demand: the same jobs, and the standalone app's zips as artifacts of the run (no release).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,10 +28,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm lint
       - run: pnpm test:unit
       - run: pnpm build
 
-  # Universal .vsix (Codespaces and fallback; downloads native fm1-live on demand) + User Manual PDF.
+  # The one .vsix, for every platform, and the User Manual PDF. It carries the native binaries of native.json (MIDI
+  # for six platforms, the priority helper for Windows), fetched from the forks' releases and checked by sha256 and by
+  # their build attestation. The native fm1-live is downloaded by the user, after a warning, when it is needed.
   package-universal:
     needs: verify
     runs-on: ubuntu-latest
@@ -41,10 +46,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Fills the cache that pnpm package builds from, and checks that each archive was built by its fork's workflow.
+      - run: node scripts/native.mjs --attest
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm package
-      # A second copy under a fixed name, so that a devcontainer can always download
-      # releases/latest/download/strdltn.vsix without knowing the version.
-      - run: cp strdltn-*.vsix strdltn.vsix
+      # One file under a fixed name: the devcontainers of every music project download
+      # releases/latest/download/strdltn.vsix without knowing the version. The version is in the tag.
+      - run: mv strdltn-*.vsix strdltn.vsix
       # The user manual as a PDF, printed by the runner's Chrome (scripts/manual-pdf.mjs).
       # The Library links to releases/latest/download/strdltn-manual.pdf.
       - run: pnpm manual
@@ -56,76 +65,93 @@ jobs:
             strdltn-manual.pdf
           if-no-files-found: error
 
-  # Platform-specific .vsix bundles with the native fm1-live JIT emulator pre-bundled for offline use.
-  package-native:
-    needs: verify
+  # The experimental standalone app (standalone/README.md), a separate release asset that the .vsix does not carry:
+  # Electron and the VSCodium web server of one platform with the .vsix above inside, zipped on that platform's runner
+  # so the zip keeps Unix file modes and links and macOS signs the app ad hoc. Only on tags and on demand.
+  package-standalone:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: package-universal
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             target: win32-x64
-          - os: macos-latest
-            target: darwin-arm64
           - os: ubuntu-latest
             target: linux-x64
-          - os: ubuntu-latest
-            target: linux-arm64
+          - os: macos-latest
+            target: darwin-arm64
+          - os: macos-latest
+            target: darwin-x64
     runs-on: ${{ matrix.os }}
     steps:
+      # The template songs ship inside the app: the strdltn-template submodule.
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+        with:
+          submodules: true
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/build.mjs --production
-      - run: node scripts/fetch-fm1-native.mjs ${{ matrix.target }}
-      - name: Package platform VSIX (${{ matrix.target }})
-        shell: bash
-        run: |
-          version=$(node -p "require('./package.json').version")
-          npx @vscode/vsce package --no-dependencies --target "${{ matrix.target }}" -o "strdltn-${version}-${{ matrix.target }}.vsix"
+      - uses: actions/download-artifact@v4
+        with:
+          name: strdltn-vsix
+      - run: node scripts/standalone-package.mjs --target=${{ matrix.target }} --vsix=strdltn.vsix
       - uses: actions/upload-artifact@v4
         with:
-          name: strdltn-vsix-${{ matrix.target }}
-          path: strdltn-*-${{ matrix.target }}.vsix
+          name: strdltn-standalone-${{ matrix.target }}
+          path: strdltn-standalone-${{ matrix.target }}.zip
           if-no-files-found: error
 
+  # A failed standalone zip does not hold back the release of the .vsix: the release goes out without that zip.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package-universal, package-native]
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.package-universal.result == 'success'
+    needs: [package-universal, package-standalone]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Trusted publishing: GitHub's OIDC token, exchanged by vsce for a Marketplace token.
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release-artifacts
           merge-multiple: true
+      # A tag is a release (v0.7.0) or a beta of one (v0.7.0-beta1): its version, then a dash and a name. A beta becomes
+      # a GitHub pre-release with the .vsix for a manual install, and never goes to the Marketplace or Open VSX. Its
+      # package.json keeps the release's version (0.7.0).
       - name: Check that the tag matches package.json
+        id: tag
         run: |
           version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME does not match package.json $version"
-            exit 1
-          fi
+          case "$GITHUB_REF_NAME" in
+            "$version") echo "beta=false" >> "$GITHUB_OUTPUT" ;;
+            "$version"-*) echo "beta=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "tag $GITHUB_REF_NAME does not match package.json $version"; exit 1 ;;
+          esac
+          echo "version=${version#v}" >> "$GITHUB_OUTPUT"
+      # The macOS priority script goes along as an asset: a Mac user runs it beside the .vsix, it is not in the .vsix.
+      # So do the standalone app's zips, one per platform.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf --title "$GITHUB_REF_NAME" --generate-notes
-      # Runs only once the repository has a VSCE_PAT secret. The `publisher` in
-      # package.json (alienmind) must be the Marketplace publisher that the token belongs to.
-      # Only the universal .vsix goes to the Marketplace (the maintainer, 2026-11-29): it
-      # plays everything, and downloads fm1-live the first time Run Native is clicked. The
-      # four platform .vsix with fm1-live inside stay on the GitHub release. vsce is the
-      # version of pnpm-lock.yaml.
-      - name: Publish to the VS Code Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        if: env.VSCE_PAT != ''
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          npx --yes @vscode/vsce@4.1.1 publish --packagePath "release-artifacts/strdltn-${version}.vsix"
+          prerelease=""
+          if [ "${{ steps.tag.outputs.beta }}" = "true" ]; then prerelease="--prerelease"; fi
+          standalone=$(ls release-artifacts/strdltn-standalone-*.zip 2>/dev/null || true)
+          gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf $standalone scripts/macos-raise.sh --title "$GITHUB_REF_NAME" --generate-notes $prerelease
+      # Trusted publishing, no token: the publisher `alienmind` has a policy for this repository
+      # and this file (ci.yml), and vsce trades the job's OIDC token for a Marketplace token
+      # (--oidc, vsce 3.9.3 and later). A personal access token did not work for the
+      # maintainer (2026-11-29). vsce is the version of pnpm-lock.yaml.
+      - name: Publish to the VS Code Marketplace
+        if: steps.tag.outputs.beta != 'true'
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath release-artifacts/strdltn.vsix
+      # The same .vsix on Open VSX, for Code - OSS, VSCodium and other editors without the Marketplace. Open VSX has
+      # no trusted publishing, so it takes a token of the namespace `alienmind` (the repository secret OVSX_PAT).
+      # Without the secret the step is skipped, so a release does not fail before the token exists.
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        if: steps.tag.outputs.beta != 'true' && env.OVSX_PAT != ''
+        run: npx --yes ovsx@1.4.0 publish release-artifacts/strdltn.vsix --pat "$OVSX_PAT"

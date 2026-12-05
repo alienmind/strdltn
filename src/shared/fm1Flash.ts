@@ -42,8 +42,8 @@ export function pack7(data: Uint8Array): Uint8Array {
 	const out: number[] = [];
 	let acc = 0;
 	let nb = 0;
-	for (let i = 0; i < data.length; i++) {
-		acc |= data[i] << nb;
+	for (const byte of data) {
+		acc |= byte << nb;
 		nb += 8;
 		while (nb >= 7) {
 			out.push(acc & 0x7f);
@@ -61,7 +61,7 @@ export function unpack7(data: ArrayLike<number>): Uint8Array {
 	let acc = 0;
 	let nb = 0;
 	for (let i = 0; i < data.length; i++) {
-		acc |= (data[i] & 0x7f) << nb;
+		acc |= ((data[i] ?? 0) & 0x7f) << nb;
 		nb += 7;
 		while (nb >= 8) {
 			out.push(acc & 0xff);
@@ -92,49 +92,40 @@ export function buildResponse(addr: number, data: Uint8Array, flags = 0): number
 	body[13] = 0x00;
 	body.set(data, 14);
 	let sum = 0;
-	for (let i = 6; i < body.length - 1; i++) sum += body[i];
+	for (const byte of body.subarray(6, body.length - 1)) sum += byte;
 	body[body.length - 1] = ~sum & 0xff;
-	const packed = pack7(body);
-	const pkt = new Array<number>(packed.length + 2);
-	pkt[0] = 0xf0;
-	for (let i = 0; i < packed.length; i++) pkt[i + 1] = packed[i];
-	pkt[packed.length + 1] = 0xf7;
-	return pkt;
+	return [0xf0, ...pack7(body), 0xf7];
 }
 
 /** Parses an incoming device SysEx read request (`00 59 30 ...`). Returns undefined if not a valid request. */
 export function parseRequest(pkt: ArrayLike<number>): Fm1ReadRequest | undefined {
 	if (pkt.length < 4 || pkt[0] !== 0xf0 || pkt[pkt.length - 1] !== 0xf7) return undefined;
-	const inner = new Uint8Array(pkt.length - 2);
-	for (let i = 0; i < inner.length; i++) inner[i] = pkt[i + 1];
-	const u = unpack7(inner);
+	const u = unpack7(Uint8Array.from(pkt).subarray(1, -1));
 	if (u.length !== 15 || u[0] !== 0x00 || u[1] !== 0x59 || u[2] !== 0x30) return undefined;
+	const [, , , , , , flags = 0, a0 = 0, a1 = 0, a2 = 0, a3 = 0, l0 = 0, l1 = 0, l2 = 0, check = 0] = u;
 	let sum = 0;
-	for (let i = 6; i < 14; i++) sum += u[i];
-	if ((~sum & 0xff) !== u[14]) return undefined;
-	const addr = (u[7] | (u[8] << 8) | (u[9] << 16) | (u[10] << 24)) >>> 0;
-	const len = u[11] | (u[12] << 8) | (u[13] << 16);
-	return { flags: u[6], addr, len };
+	for (const byte of u.subarray(6, 14)) sum += byte;
+	if ((~sum & 0xff) !== check) return undefined;
+	const addr = (a0 | (a1 << 8) | (a2 << 16) | (a3 << 24)) >>> 0;
+	const len = l0 | (l1 << 8) | (l2 << 16);
+	return { flags, addr, len };
 }
 
 /** Parses an incoming device handshake identity reply (`00 59 11 ...`). */
 export function parseIdentity(pkt: ArrayLike<number>): Fm1Identity | undefined {
 	if (pkt.length < 4 || pkt[0] !== 0xf0 || pkt[pkt.length - 1] !== 0xf7) return undefined;
-	const inner = new Uint8Array(pkt.length - 2);
-	for (let i = 0; i < inner.length; i++) inner[i] = pkt[i + 1];
-	const d = unpack7(inner);
+	const d = unpack7(Uint8Array.from(pkt).subarray(1, -1));
 	if (d.length !== 34 || d[0] !== 0x00 || d[1] !== 0x59 || d[2] !== 0x11) return undefined;
 	let end = 33;
 	while (end > 6 && d[end - 1] === 0) end--;
-	let text = '';
-	for (let i = 6; i < end; i++) text += String.fromCharCode(d[i]);
+	const text = String.fromCharCode(...d.subarray(6, end));
 	const match = /^([^_]+)_(\d+)$/.exec(text);
 	if (!match) return undefined;
-	const model = match[1];
+	const [, model = '', version = ''] = match;
 	return {
 		text,
 		model,
-		version: Number(match[2]),
+		version: Number(version),
 		loader: model.toLowerCase().startsWith('ota-'),
 	};
 }
@@ -148,7 +139,7 @@ export function unwrapFwsc(raw: Uint8Array): { product: string; image: Uint8Arra
 	if (raw.length < headerLen) throw new Error('Not a valid .fwsc firmware package (file too short)');
 	let product = '';
 	for (let i = 0; i < HEADER_BLOCKS; i++) {
-		const m = raw[i * BLOCK_SIZE + KEEP_SIZE];
+		const m = raw[i * BLOCK_SIZE + KEEP_SIZE] ?? 0;
 		if (m !== 0x7d) product += String.fromCharCode((m - i - 1) & 0xff);
 	}
 	if (!/^([^_]+)_(\d+)$/.test(product)) {
@@ -166,7 +157,7 @@ export function unwrapFwsc(raw: Uint8Array): { product: string; image: Uint8Arra
 
 /** Extracts the base hardware model name from an identity string (`"ota-FM-1_906"` -> `"FM-1"`). */
 export function modelOfIdentity(text: string): string {
-	return text.split('_')[0].replace(/^ota-/i, '');
+	return (text.split('_')[0] ?? '').replace(/^ota-/i, '');
 }
 
 /** True when device identity `a` and package identity `b` target the same hardware (never FM-1 vs SMK-37). */

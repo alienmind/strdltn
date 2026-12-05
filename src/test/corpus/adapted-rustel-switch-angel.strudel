@@ -1,0 +1,99 @@
+// @title Pocket Extensions
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Switch Angel extensions, curated port" by tzfm after Switch Angel, https://github.com/tzfm/rustel/blob/main/crates/ext/assets/switch_angel.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: helper library in single quotes with mini() so the transpiler leaves strings alone, register()ed helpers, globalThis.* builder functions (block arrangement from [pattern, mask] rows with letter modifiers via fmap().innerJoin(), chord-shape table indexed by [degree, variation] with outerBind, a module-level cue held in let state with getCue/setCue/cue via pick, a percussive zap voice), Pattern.prototype methods (cue with innerBind, col, zap via set), acid voice and accent envelope with velocity/lpenv mul, trance arp, reify() everywhere; a few lines of song at the end so the file plays (the original is helpers only)
+// @credits tzfm after Switch Angel
+
+// Single quotes and mini() only: the transpiler turns double quotes into
+// mini-notation, which a helper body must not get.
+
+Pattern.prototype.col = function (index) {
+  const palette = ['#80deea', '#f48fb1', '#c5e1a5', '#b39ddb', '#ffcc80'];
+  return this.color(pick(palette, reify(index)));
+};
+
+register('acid', (pat) =>
+  pat.s('sawtooth').lpf(140).lpsustain(0.25).lpd(0.18).lpenv(3).lpq(10)
+);
+
+register('accent', (amount, pat) => {
+  if (amount == 0) return pat;
+  return pat.mul(velocity(1 + amount / 10)).mul(lpenv(1 + amount / 4)).lpd(0.1);
+});
+
+// rows of [pattern, mask]; a mask value 0 is silent, 'R' restarts, 'H' halves the speed
+globalThis.blocks = function (rows, extra = []) {
+  return stack(
+    ...rows.map(([pats, maskPat]) =>
+      reify(maskPat)
+        .fmap((m) => {
+          if (m == 0) return silence;
+          const tag = m.toString();
+          return stack(...[pats].flat().map((p) => {
+            let out = reify(p);
+            if (tag.includes('R')) out = out.restart(1);
+            if (tag.includes('H')) out = out.slow(2);
+            for (const [test, fn] of extra) if (test(tag)) out = fn(out);
+            return out;
+          }));
+        })
+        .innerJoin()
+    )
+  );
+};
+
+const _shapes = [
+  '0,2,4', '0,2,4,6', '0,3,4', '-7,0,2,4', '0,2,4,7', '0,4,7',
+  '0,2,5', '0,2,4,6,8', '-7,0,4,6', '0,1,4', '0,2,6,9', '0,4,6,9',
+];
+
+// chord by degree:shape pairs: shapes("<0:0 3:1 4:2>")
+globalThis.shapes = function (chords) {
+  return reify(chords).outerBind((val) => {
+    const [degree, variation = 0] = Array.isArray(val) ? val : [val, 0];
+    const shape = _shapes[Math.trunc(Math.min(Number(variation), _shapes.length - 1))];
+    if (shape == null) return silence;
+    return n(mini(shape)).add(n(Number(degree)));
+  });
+};
+
+let _cue = pure(0);
+globalThis.getCue = () => _cue;
+globalThis.setCue = (c) => { _cue = reify(c); };
+globalThis.cue = (...choices) => pick(choices, _cue);
+
+// plays only while the current cue is in the list
+Pattern.prototype.cue = function (cues) {
+  cues = reify(cues);
+  return _cue.innerBind((c) => cues.innerBind((cs) =>
+    [cs].flat().includes(c) ? this : silence));
+};
+
+globalThis.zap = function (amount = 0.6, speed = 0.08, noteVal = 'e3') {
+  return s('sine').penv(reify(amount).mul(96)).note(noteVal).pdecay(speed).decay(speed).orbit(7);
+};
+Pattern.prototype.zap = function (...args) {
+  return this.set(globalThis.zap(...args));
+};
+
+// up-and-down arp over a chord, n steps per cycle
+globalThis.tarp = function (chord, steps = 8) {
+  return n(reify(chord)).arp(mini('0 1 2 1 2 3 2 1')).fast(steps / 8);
+};
+
+// A short song with the helpers (double quotes again: plain mini-notation)
+
+setcpm(128 / 4);
+setCue("<0!3 1>");
+
+blocks([
+  [s("bd*4").bank("RolandTR909"), "<1 1 1 R>"],
+  [s("[~ hh]*4").bank("RolandTR909").col(2), "<0 1 1 1>"],
+  [note("<e1 e1 g1 d1>*8").acid().accent(3), "<1 1 H 1>"],
+  [shapes("<0:0 5:1 3:3 4:2>").scale("E:minor").s("triangle").cue("1"), 1],
+  [tarp("<[0,2,4] [5,7,9]>").scale("E4:minor").s("square").gain(0.4), cue(0, 1)],
+  [s("~ ~ ~ x").zap(), 1],
+])

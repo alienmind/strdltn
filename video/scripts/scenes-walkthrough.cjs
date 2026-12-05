@@ -9,7 +9,7 @@ const path = require('path');
 const { thumb } = require('./scenes-promo.cjs');
 
 const RIGHT_PARK = { x: 1840, y: 170 };
-// The bar after the singer's last "silence" and its echo (BARS in 12-video.strudel): the take ends there.
+// The bar after the singer's last "silence" and its echo (the sections of 12-video.strudel): the take ends there.
 const SONG_END = 198;
 const panelTab = (name) => ({ in: 'workbench', css: '.part.panel .action-item', text: `strdltn::${name}` });
 const strip = (i, inner = '') => ({ css: `section.strip[data-chain="${i}"]${inner ? ` ${inner}` : ''}` });
@@ -205,7 +205,7 @@ exports.list = [
 				},
 				async () => {
 					await libraryHome(ctx);
-					await hover({ css: '.arrange-bar' });
+					await hover({ in: 'workbench', css: '.codicon-list-tree' });
 					await sleep(600);
 					await click(panelTab('Devices'));
 					await zoom({ region: 'panel' }, 0);
@@ -301,7 +301,7 @@ exports.list = [
 					await api.mixerTempo(133);
 				},
 				async () => {
-					await hover({ css: '.lim-btn' });
+					await hover({ css: '.map-btn' });
 					await sleep(700);
 				},
 				async () => {

@@ -4,6 +4,7 @@
 //   node scripts/make_voice_elevenlabs.mjs                  promo (video/script.json) -> tmp/promo/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs walkthrough      walkthrough.json         -> tmp/walkthrough/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs fm1              fm1.json                 -> tmp/fm1/voice/<voice>/
+//   node scripts/make_voice_elevenlabs.mjs daw              strdltn-v0.7.0.json      -> tmp/daw/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs voices           lists the account's premade voices, makes no speech
 //
 // The key: ELEVENLABS_API_KEY, from the environment or from the .env at the repository root that
@@ -40,7 +41,7 @@ if (what === 'voices') {
 }
 
 if (!settings.voiceId) throw new Error('Set elevenlabs.voiceId in video/video.config.json');
-const SCRIPTS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json' };
+const SCRIPTS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json', daw: 'strdltn-v0.7.0.json' };
 const scriptFile = SCRIPTS[what] ?? 'script.json';
 const assets = join(root, 'tmp', SCRIPTS[what] ? what : 'promo');
 const out = join(assets, 'voice', config.voice);
@@ -90,10 +91,15 @@ function wav(pcm) {
 }
 
 /**
- * How a line is said, where it differs from how it is written. The captions show the script as written; the voice
- * says "Strudelton" for [str]dltn (the maintainer, 2026-11-29: the read spelled it out).
+ * How a line is said, where it differs from how it is written. The captions show the script as written,
+ * "[str]dltn Live[code]"; the voice says "Strudelton Livecode" (a voice engine spells the brackets out otherwise).
+ * The full name first: "[str]dltn Live" alone is the same product, and a bare "[str]dltn" is the short name.
  */
-const SAY = [[/\[str\]dltn/g, 'Strudelton']];
+const SAY = [
+	[/\[str\]dltn Live\[code\]/g, 'Strudelton Livecode'],
+	[/\[str\]dltn Live\b/g, 'Strudelton Livecode'],
+	[/\[str\]dltn/g, 'Strudelton'],
+];
 const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text);
 
 /** The line as stretches of speech and pauses, in order. */

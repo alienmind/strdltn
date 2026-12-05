@@ -1,0 +1,40 @@
+// @title Iron Valley Intro
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "rammstein-deutschland-intro" by rennokki, https://github.com/rennokki/strudel-experimental-songs/blob/main/songs/rammstein/deutschland/intro.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), two anonymous $: parts with a comment naming each, note() of nested <<..>>*16 in backticks, two chained .trans() calls (number then pattern), sawtooth with legato, struct with patterned fast "[<1@2 1@2>*<4@2 8@1 16@0.5 32@0.5>]" as a snare ramp, TODO comment, shared visOptions for ._punchcard()
+// @credits rennokki
+
+setcpm(124/4)
+
+const visOptions = { labels: true, cycles: 1, playhead: 0.2 }
+
+// Synth
+$: note(`<
+    <C4 G3 C4 C4>
+    <G3 G3 C4 G3>
+    <C4 C4 G3 G3>
+    <G3 C4 C4 G3>
+>*16`)
+  .trans(-7)
+  .legato(0.7)
+  .sound("sawtooth")
+  .trans(`<
+     <2 2 7 2>
+     <4 2 2 5>
+     <2 7 2 2>
+     <5 2 4 2>
+  >*16`)
+  ._punchcard(visOptions)
+
+// Snare ramp into the song
+// TODO: fade the gain in
+$: sound(`<
+  linn9000_sd
+>`)
+  .struct(`
+    [<1@2 1@2>*<4@2 8@1 16@0.5 32@0.5>]
+`)
+  ._punchcard(visOptions)

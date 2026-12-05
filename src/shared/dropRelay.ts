@@ -1,7 +1,7 @@
 // The drop relay of Browser drags. A drag from the Browser webview never reaches another
 // webview or the text editor: Chromium gives the drag events of a page only to pages of the
 // same renderer process, and every webview has its own (measured on VS Code 1.147 with a
-// real mouse, 2026-11-29). What does arrive, about 1 ms after the button is let go, is a
+// real mouse). What does arrive, about 1 ms after the button is let go, is a
 // `pointerover` in the page under the pointer. So the Browser says when its drag ends and
 // whether that was outside itself, the targets say when the pointer comes in from outside
 // their page with no button held, and the two together within RELAY_MS are the drop.

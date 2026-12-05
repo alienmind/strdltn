@@ -1,0 +1,33 @@
+// @title Phrygian Restart
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "restart.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/restart.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: register()ed rlpf helper, setcpm(x/4), unused const slider(), one muted _$: part, one named $yo : part and two anonymous $: parts, n("<...>*16".add(24)).scale(), pan(rand), .o() orbit shorthand, "<a@4 b@2>".add() on note, rlpf(slider()).seg(16).lpenv, diode, ._scope(), nested "<<a [b _ _ c]>@3 d@4 e>" with _ elongation, pulse with pwrate and fm/fmh
+// @credits brucelane
+
+// restart sketch
+register('rlpf', (x,pat) => {return pat.lpf(pure(x).mul(12).pow(4))})
+setcpm(140/4)
+const lpf = slider(0,0,40)
+
+
+_$: n("<0 4 7 11 2>*16".add(21))
+  .scale("e:phrygian").pan(rand)
+  .delay(.4).gain(1).o(5).dec(.12)
+  .s("triangle")
+
+$yo : note("<5@4 12@2 8@2>".add(28))
+  .detune(.6)
+  .s("supersaw")
+.rlpf(slider(0.2)).seg(16).lpenv(6)
+.diode("1:1").o(4).room(.5).roomsize(2)._scope()
+
+$: note("<e4 b4 a4 e4 g4 e4 f4 e4 e4!2 b4 a4 g4 f4 e4 d4>").s("piano").delay(.5).rel(2)
+
+$: n("<<12 [24 _ _ 17]>@3 19@4 21>".add(33))
+  .detune(.6).pwrate(.4).room(1).roomsize(2)
+  .s("pulse").rlpf(slider(0.42))
+.fm("1.5").fmh(3.01)
+  .diode("1:.4").o(4)

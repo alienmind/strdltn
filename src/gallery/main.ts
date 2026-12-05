@@ -7,9 +7,9 @@ import { chipGroups } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
 import { icon } from '../browser/icons.ts';
 import { playPreview, stopPreview } from '../browser/preview.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: FromGallery): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromGallery>();
 const post = (message: FromGallery) => vscode.postMessage(message);
 
 const TABS: { id: GalleryTab; label: string }[] = [
@@ -30,13 +30,6 @@ let nativeRunning = new Set<string>();
 let flashEnabled = false;
 let previewingId: string | undefined;
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 // ---- layout shell -----------------------------------------------------------------------
 
@@ -191,8 +184,21 @@ function renderCard(item: CatalogItem): HTMLElement {
 	const card = el('article', `card${previewingId === item.id ? ' playing' : ''}${item.kind === 'firmware' ? ' is-firmware' : ' is-synth'}`);
 	card.dataset.id = item.id;
 
-	// Visual preview stage (3:2 centered screen or synth waveform art)
-	const stage = card.appendChild(el('div', 'card-stage'));
+	cardStage(card.appendChild(el('div', 'card-stage')), item);
+	// Body: title, meta, description
+	const body = card.appendChild(el('div', 'card-body'));
+	const heading = body.appendChild(el('div', 'card-heading'));
+	heading.appendChild(el('h3', 'card-title', item.label));
+	if (item.repo) heading.appendChild(el('span', 'card-repo', item.repo));
+	const desc = item.description || item.detail || (item.group === 'Soundfonts' ? 'General MIDI Soundfont instrument' : 'Built-in Strudel synthesizer');
+	body.appendChild(el('p', 'card-desc', desc));
+
+	cardActions(card.appendChild(el('div', 'card-actions')), item);
+	return card;
+}
+
+/** The picture of a card (3:2 centered screen or synth waveform art), its badges, and the play overlay. */
+function cardStage(stage: HTMLElement, item: CatalogItem): void {
 	stage.title = item.sound && !item.externalUrl ? `Click to audition ${item.label}` : item.label;
 	if (item.image) {
 		const img = stage.appendChild(el('img', 'screen-img'));
@@ -230,16 +236,10 @@ function renderCard(item: CatalogItem): HTMLElement {
 		stage.addEventListener('click', () => audition(item));
 	}
 
-	// Body: title, meta, description
-	const body = card.appendChild(el('div', 'card-body'));
-	const heading = body.appendChild(el('div', 'card-heading'));
-	heading.appendChild(el('h3', 'card-title', item.label));
-	if (item.repo) heading.appendChild(el('span', 'card-repo', item.repo));
-	const desc = item.description || item.detail || (item.group === 'Soundfonts' ? 'General MIDI Soundfont instrument' : 'Built-in Strudel synthesizer');
-	body.appendChild(el('p', 'card-desc', desc));
+}
 
-	// Footer actions
-	const actions = card.appendChild(el('div', 'card-actions'));
+/** Install or Insert, then the secondary buttons: audition, screen, fm1-live, editor, flash, copy. */
+function cardActions(actions: HTMLElement, item: CatalogItem): void {
 	if (item.available) {
 		const installBtn = actions.appendChild(el('button', 'card-btn primary'));
 		installBtn.innerHTML = `${icon(item.externalUrl ? 'open' : 'install')}<span>${item.externalUrl ? 'Get...' : 'Install'}</span>`;
@@ -287,8 +287,6 @@ function renderCard(item: CatalogItem): HTMLElement {
 	copyBtn.innerHTML = icon('copy');
 	copyBtn.title = 'Copy sound name';
 	copyBtn.addEventListener('click', () => post({ type: 'copy', id: item.id }));
-
-	return card;
 }
 
 function render(): void {

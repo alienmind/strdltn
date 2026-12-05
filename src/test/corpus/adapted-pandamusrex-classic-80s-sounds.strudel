@@ -1,0 +1,16 @@
+// @title Tom Roll Memories
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "classic-80s-sounds" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/classic-80s-sounds.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(bpm/4), one named $tomfillLinn: part, a pitched tom fill as note() on the linndrum_mt sample with ~ rests in four [ ] groups, room()
+// @credits pandamusrex
+
+// Tom fill from the drum machine era
+
+setcpm(118/4)
+
+$tomfillLinn: note("[a2 ~ a2 f2] [~ f2 d2 ~] [d2 a1 ~ a1] [~ ~ a1 ~]")
+  .sound('linndrum_mt')
+  .room(0.7)

@@ -1,0 +1,90 @@
+/* A sample's waveform with its handles (src/ui/waveform.ts). A page sets --wf-accent to color the part that plays. */
+.waveform-wrap {
+	--wf-accent: var(--strdltn-solo);
+	--wf-dim: var(--strdltn-wave-dim);
+	--wf-shade: var(--strdltn-wave-shade);
+	--wf-line: var(--strdltn-neutral-soft);
+	--wf-playhead: var(--strdltn-on-accent);
+	--wf-loop: color-mix(in srgb, var(--strdltn-loop) 22%, transparent);
+	position: relative;
+	height: 40px;
+	border-radius: 4px;
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
+	background: var(--strdltn-surface-recessed);
+	overflow: hidden;
+}
+
+.waveform {
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: pointer;
+}
+
+.trim-handle,
+.loop-handle {
+	--handle: var(--strdltn-trim);
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 10px;
+	margin-left: -5px;
+	cursor: ew-resize;
+	z-index: 2;
+}
+
+.loop-handle {
+	--handle: var(--strdltn-loop);
+}
+
+.trim-handle::before,
+.loop-handle::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 4px;
+	width: 2px;
+	background: var(--handle);
+}
+
+.trim-handle::after,
+.loop-handle::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 1px;
+	width: 8px;
+	height: 8px;
+	border-radius: 0 0 2px 2px;
+	background: var(--handle);
+}
+
+.trim-handle.right::after {
+	top: auto;
+	bottom: 0;
+	border-radius: 2px 2px 0 0;
+}
+
+/* The loop's handles hold their tabs in the middle, clear of the trim handles' corners. */
+.loop-handle::after {
+	top: calc(50% - 4px);
+	border-radius: 50%;
+}
+
+.loop-handle::before {
+	opacity: 0.7;
+}
+
+.trim-handle.locked,
+.loop-handle.locked {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.trim-handle:not(.locked):hover,
+.trim-handle.dragging,
+.loop-handle:not(.locked):hover,
+.loop-handle.dragging {
+	--handle: var(--strdltn-trim-hot);
+}

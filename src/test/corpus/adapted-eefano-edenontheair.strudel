@@ -1,0 +1,17 @@
+// @title Orchard on the Radio
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "edenontheair" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/edenontheair.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels and no comments, setDefaultVoicings('legacy'), one chord string with @ lengths and rests stretched by .slow(25/4), n(run(6).palindrome().fast(5)) arpeggio with anchor(chrds.rootNotes(5)), one top-level stack of two voices, a gain envelope string "0.4@12 1@4 ..." with the same .slow() as the chords applied to the whole stack, .cpm(bpm/4).room() after it
+// @credits eefano
+setDefaultVoicings('legacy')
+
+const chrds = "D@2 Bm@2 G A@2 D@2 Em ~ C@4 G@2 ~ A@4 ~@2".slow(25/4);
+
+stack(
+n(run(5).palindrome().fast(6)).clip(2).chord(chrds).anchor(chrds.rootNotes(5)).voicing().s("gm_electric_guitar_jazz"),
+chord(chrds).anchor("A4").voicing().s("gm_piccolo")
+
+).gain("0.4@10 1@5 0.4@4 1@4 0.4@2".slow(25/4)).cpm(88/4).room(0.5)

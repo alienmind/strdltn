@@ -1,0 +1,17 @@
+// @title Barry Harris exercise
+// @by Strudel contributors
+// @license AGPL-3.0-or-later
+// @source https://codeberg.org/uzu/strudel/src/branch/main/website/src/repl/tunes.mjs
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels scale color-call tonejs-legacy mini-slow/
+// The original code follows, unchanged.
+
+// adapted from a Barry Harris excercise
+"0,2,[7 6]"
+  .add("<0 1 2 3 4 5 7 8>")
+  .scale('C bebop major')
+  .transpose("<0 1 2 1>/8")
+  .slow(2)
+  .note().piano()
+  .color('#00B8D4')
+

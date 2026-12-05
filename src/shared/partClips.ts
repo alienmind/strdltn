@@ -9,12 +9,13 @@
 // the run lasts (measured with @strudel/core 1.2.6). The selector must be one `<...>` alternation: a bare `"A"` restarts
 // every bar, so only the first bar of a longer clip would play. This file reads that form; clipEdit.ts writes it. See
 // "Clips of a part" in doc/ARCHITECTURE.md.
-import { type AstNode as Node, parseSong } from './ast.ts';
+import { type AstNode as Node, parseExpression, parseSong } from './ast.ts';
 import { type Literal, miniOf, spine } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
 import { placeSelector } from './runSelector.ts';
+import { textMemo } from './textMemo.ts';
 
 /** A run of the selector: `key` for `X@n`, none for `~@n`. */
 export interface Run {
@@ -176,8 +177,12 @@ export function partForm(code: string, chain: number): PartForm {
 	return partForms(code)[chain] ?? { form: 'other', reason: 'no such part, or the code does not parse right now' };
 }
 
-/** `partForm` of every part, reading the code once: empty when it does not parse. */
-export function partForms(code: string): PartForm[] {
+/**
+ * `partForm` of every part, reading the code once: empty when it does not parse. A part whose notes are off
+ * (`offSelectors`) is read as it plays when on: its clips are still the Arrangement's and the Session's to show and edit.
+ */
+export function partForms(song: string): PartForm[] {
+	const code = litCode(song);
 	let program: Node;
 	let statements: Node[];
 	try {
@@ -218,6 +223,56 @@ export function selectorClipTexts(code: string, program: Node, node: Node | unde
 function isSelectorCall(node: Node | undefined): boolean {
 	return node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.name === 'pickRestart';
 }
+
+const OFF_OPEN = '"~"/*off ';
+const OFF_CLOSE = '*/';
+
+/**
+ * A part in clip form with its own notes off, as MIDI in and the generator's LED write it:
+ * `n("~"/*off "<A@4 B@8>".pickRestart(BASS)*\/)`. Upstream plays the rest, silence; the selector waits in the comment
+ * and comes back as it was. `from` and `to` span the rest and its comment, `selector` the kept `"<...>".pickRestart(X)`.
+ */
+export interface OffSelector {
+	from: number;
+	to: number;
+	selector: { from: number; to: number };
+}
+
+/** Every `"~"/*off "<...>".pickRestart(X)*\/` of the song. A comment that holds anything else is not one. */
+export function offSelectors(code: string): OffSelector[] {
+	const found: OffSelector[] = [];
+	for (let at = code.indexOf(OFF_OPEN); at >= 0; at = code.indexOf(OFF_OPEN, at + 1)) {
+		const from = at + OFF_OPEN.length;
+		const close = code.indexOf(OFF_CLOSE, from);
+		if (close < 0) break;
+		const node = parseExpression(code.slice(from, close));
+		if (isSelectorCall(node)) found.push({ from: at, to: close + OFF_CLOSE.length, selector: { from: from + node.start, to: from + node.end } });
+	}
+	return found;
+}
+
+/** `"<...>".pickRestart(X)` written off, or undefined when it holds `*\/` and cannot go into a comment. */
+export function offSelectorText(selector: string): string | undefined {
+	return selector.includes(OFF_CLOSE) ? undefined : `${OFF_OPEN}${selector}${OFF_CLOSE}`;
+}
+
+/**
+ * The song with every off selector read as on: the `"~"/*off ` before it and the `*\/` after it turned to spaces, so
+ * every offset stays the same and an edit read from this text applies to the song itself. A song with none is returned
+ * as it is.
+ */
+export const litCode = textMemo((code: string): string => {
+	const found = offSelectors(code);
+	if (!found.length) return code;
+	let out = '';
+	let at = 0;
+	for (const off of found) {
+		out += code.slice(at, off.from) + ' '.repeat(OFF_OPEN.length) + code.slice(off.from + OFF_OPEN.length, off.to - OFF_CLOSE.length);
+		out += ' '.repeat(OFF_CLOSE.length);
+		at = off.to;
+	}
+	return out + code.slice(at);
+});
 
 /** The part calls `part(...)`, the per-section lists of the older arrangement form (the template's demo.strudel). */
 function arrangedByLists(expression: Node): boolean {
@@ -291,7 +346,8 @@ export function commentsAbove(code: string, offset: number): number {
 }
 
 /** The selector of every `"<...>".pickRestart(NAME)` of the song: all the parts that pick from the clips object `name`. */
-export function selectorsPicking(code: string, name: string): Literal[] {
+export function selectorsPicking(song: string, name: string): Literal[] {
+	const code = litCode(song);
 	let program: Node;
 	try {
 		program = parseSong(code);
@@ -314,7 +370,8 @@ export function selectorsPicking(code: string, name: string): Literal[] {
  * the bar numbers, the song's length last, and where the first selector is written. Our clip form, and the forms of
  * other authors (partRuns.ts): array and head-of-chain selectors, and masks of 0 and 1 runs.
  */
-export function selectorBounds(code: string): { bounds: number[]; at: number } | undefined {
+export function selectorBounds(song: string): { bounds: number[]; at: number } | undefined {
+	const code = litCode(song);
 	let program: Node;
 	try {
 		program = parseSong(code);
@@ -337,7 +394,7 @@ export function selectorBounds(code: string): { bounds: number[]; at: number } |
 		at = Math.min(at ?? node.start, node.start);
 		for (const run of placeSelector(runs)) bounds.add(run.start + run.bars);
 	});
-	for (const found of songSelectors(code)) {
+	for (const found of songSelectors(song)) {
 		// A selector sped up (`<0 1>*2`) changes inside a bar: its runs are no sections of whole bars.
 		if (!found.selector.runs.every((run) => Number.isInteger(run.bars))) continue;
 		at = Math.min(at ?? found.at, found.at);

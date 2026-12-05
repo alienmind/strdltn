@@ -137,3 +137,18 @@ test('X30: a part with .midiin(...) and its notes off plays on upstream: silent,
 	const back = await play(apply(code, midiInEdits(code, 0, undefined)), 1);
 	assert.equal(back.parts.find((p) => p.chain === '$lead')?.haps.length, 4);
 });
+
+const MIDIIN_CLIPS = 'const BASS = { A: "0 2", B: "4" }\n$bass: n("<A@2 ~ B>".pickRestart(BASS)).scale("c:minor")\n$hats: s("hh*8")\n';
+
+test('X30: a part in clip form with MIDI in plays silence on upstream, every clip; taken away, it plays as before', async () => {
+	const before = await play(MIDIIN_CLIPS, 4);
+	const code = apply(MIDIIN_CLIPS, midiInEdits(MIDIIN_CLIPS, 0, 'My Keyboard'));
+	assert.match(code, /n\("~"\/\*off "<A@2 ~ B>"\.pickRestart\(BASS\)\*\/\)\.scale\("c:minor"\)\.midiin\('My Keyboard'\)/);
+	const song = await play(code, 4);
+	assert.equal(song.parts.find((p) => p.chain === '$bass')?.haps.length ?? 0, 0);
+	assert.equal(song.parts.find((p) => p.chain === '$hats')?.haps.length, 32);
+	const back = await play(apply(code, midiInEdits(code, 0, undefined)), 4);
+	const bass = (s: Played) => JSON.stringify(s.parts.find((p) => p.chain === '$bass')?.haps);
+	assert.equal(bass(back), bass(before));
+	assert.equal(before.parts.find((p) => p.chain === '$bass')?.haps.length, 5);
+});

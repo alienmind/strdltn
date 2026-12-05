@@ -341,6 +341,7 @@ With a MIDI controller plugged in, REC IN on it or on All MIDI inputs.
 | LA2 | Stop; click A on a drum part; play pads through the count-in and the bar; press Stop; click A on a second part while the first is armed | Armed, count-in (A blinks red), recording in Music Controls; you hear what you play; the hits are written into the part at the end of the bar; Stop ends it and Armed goes; the second A moves the arm |
 | LA3 | MIDI MAP on, click a Drum Rack pad, hit a pad on the controller; a second pad; then play the drum part with L | `// @pads sd=40` (your note) above the part and the pad shows E1; the second adds its own; with L your pads play those sounds |
 | LA4 | MIDI MAP on with a song that has `.knob(cc)` sliders; after playing notes into an L part run "strdltn: Diagnostics" | Purple "CC n" badges on the mapped Rack knobs and Faders knob buttons; Diagnostics has a "MIDI in latency" line. Say how late your playing feels |
+| LA5 | Play `examples/12-video.strudel` in the VERSE; click L on the bass Rack, play the controller; open the Arrangement; click L again; then turn the bass's Notes card LED off and on | `n("~"/*off "<~@10 Intro@16 ...>".pickRestart(BASS)*/)` is written: no clip of the bass plays, only your keys; the Arrangement still shows the bass's clips; L again (and the LED) puts the selector back as it was and every clip plays; one Ctrl+Z each |
 
 ### Hardware
 

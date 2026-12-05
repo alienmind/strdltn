@@ -2393,9 +2393,20 @@ string (`generatorToggleEdits`), and the card is dimmed. `readClipSource` (`src/
 as the part's `literal` with `off` set, so the Notes card, the piano roll, the step sequencer and recording show and
 write the kept notes: an edit goes inside the comment and the part stays silent until the LED is on again.
 
+A part in clip form (`n("<~@10 Intro@16 Verse@16>".pickRestart(BASS))`, see "Clips of a part") keeps its whole selector
+in the comment instead: `n("~"/*off "<~@10 Intro@16 Verse@16>".pickRestart(BASS)*/)`. Every clip goes quiet at once and
+the clips object is not touched, so turning the notes on puts the selector back as it was, one edit each way. Upstream
+plays a rest; `BASS` is still defined and unused. Turning only the first clip off (what `readClipSource` gave before)
+left the other clips playing over the keyboard. The readers of clip form see through the comment: `litCode` of
+`src/shared/partClips.ts` turns `"~"/*off ` and `*/` around a `pickRestart` call into spaces, so the offsets stay the
+song's own, and `partForms`, `readClipSource`, `clipKinds`, `selectorsPicking` and `selectorBounds` parse that text. The
+Arrangement and the Session show and edit the part's clips as before (an edit of the runs lands inside the comment), and
+`readClipSource` sets `off` and `selectorCall` (the span of the kept selector). A selector that holds `*/` cannot go into
+a comment: MIDI in and the LED refuse with a message and write nothing, as for a string with `*/` or a quote.
+
 The engine plays an input this way (`src/webview/midi.ts`, `withMidiIn` around upstream's transpiler). The transpiler
 writes a generator's string as `m('<text>', <offset of the literal>)`; `midiInTranspiled` finds the generator call of
-each part with `.midiin` by that offset and puts `(await strdltnKeys('Port', 'note', rows))` in its place (notes off), or
+each part with `.midiin` by that offset (for a part in clip form that is on, `n(m('<...>', at).pickRestart(BASS))`) and puts `(await strdltnKeys('Port', 'note', rows))` in its place (notes off), or
 `stack(<the call>, ...)` (notes on). The source text is not touched, so the offsets, and with them the ids of the
 sliders, stay as they are. `strdltnKeys` is our port of upstream's `midikeys()` over the host bridge: a note on arrives as
 `midiIn` from the host, becomes a hap at now plus 0.01 cycles, and is triggered at once through the scheduler's

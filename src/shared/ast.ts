@@ -1,6 +1,6 @@
 // A song's code read as a tree by acorn, for every module of src/shared/ that reads or writes code from its structure.
 
-import { type Comment, type Options, parse } from 'acorn';
+import { type Comment, type Options, parse, parseExpressionAt } from 'acorn';
 import { textMemo } from './textMemo.ts';
 
 /**
@@ -36,4 +36,15 @@ export function parseSong(code: string): AstNode {
 /** The tree of a song with its comments. Throws on code that does not parse. Shared: read it, do not write into it. */
 export function parseSongWithComments(code: string): { program: AstNode; comments: Comment[] } {
 	return songWithComments(code);
+}
+
+/** `text` as one expression and nothing after it, or undefined. Not cached: a piece of a song, not a song. */
+export function parseExpression(text: string): AstNode | undefined {
+	try {
+		const node = parseExpressionAt(text, 0, SONG_PARSE);
+		return text.slice(node.end).trim() === '' ? node : undefined;
+	} catch {
+		// Not an expression: the caller reads that as "not ours".
+		return undefined;
+	}
 }

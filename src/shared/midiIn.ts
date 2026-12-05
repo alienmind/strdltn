@@ -7,17 +7,20 @@
 // `.midiin('Port')` says the part listens to that input: here the engine plays its notes through the part's chain; on
 // strudel.cc the registered function returns the pattern as it is and does nothing. `"~"/*off "..."*/` says the part's own
 // notes are off, keeping them in the comment: a silent part with its sound chain whole, which the editors still show
-// and edit (clip.ts reads the kept string). Choosing an input turns the notes off in the same edit; taking it away turns
+// and edit (clip.ts reads the kept string). A part in clip form keeps its whole selector there,
+// `n("~"/*off "<A@4 B@8>".pickRestart(BASS)*/)`, so all its clips go quiet, and the Arrangement and the Session still
+// read them (partClips.ts, `litCode`). Choosing an input turns the notes off in the same edit; taking it away turns
 // them on again. Upstream's own `midikeys()` (@strudel/midi 1.3.0) opens WebMIDI, which a VS Code webview does not have,
 // and is a top-level `await`, not a call on a part.
 //
 // To change the behavior, add a case to midiIn.test.ts first.
 import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
-import { readClipSource } from './clip.ts';
+import { type ClipSource, readClipSource } from './clip.ts';
 import { readGenerator } from './generator.ts';
 import { snippetPlace } from './knob.ts';
 import { sortEdits } from './marks.ts';
 import { readPads } from './padMap.ts';
+import { offSelectorText } from './partClips.ts';
 
 export const MIDIIN_SNIPPET =
 	"// [str]dltn: .midiin('Port') lets a MIDI keyboard play the part. Outside strdltn the line below does nothing.\nregister('midiin', (port, pat) => pat)\n";
@@ -55,25 +58,35 @@ export function readMidiIn(code: string, chain: number): string | undefined {
 	return midiInCall(code, chain)?.port;
 }
 
-/** The edit that turns part `chain`'s own notes off (`"~"/*off "..."*\/`) or on again. Undefined when already so. */
-export function generatorEdit(code: string, chain: number, on: boolean): Edit | undefined {
-	const source = readClipSource(code, chain);
-	if (!source?.literal) return undefined;
-	if (on && source.off) return { from: source.off.from, to: source.off.to, insert: `"${source.literal.text}"` };
-	if (!on && !source.off) {
-		if (source.literal.text.includes('*/') || source.literal.text.includes('"')) return undefined;
-		return { from: source.literal.from - 1, to: source.literal.to + 1, insert: `"~"/*off "${source.literal.text}"*/` };
+const UNCOMMENTABLE = 'The notes hold */ or a quote and cannot go into a comment';
+
+/**
+ * The edit that turns the part's own notes off (`"~"/*off "..."*\/`) or on again. A part in clip form keeps its whole
+ * selector in the comment (`"~"/*off "<A@4 B@8>".pickRestart(BASS)*\/`), so every clip goes quiet and comes back as it
+ * was. Undefined when already so or when the part has no string to keep; a refusal when the text cannot go into a comment.
+ */
+function generatorEdit(code: string, source: ClipSource, on: boolean): Edit | { refused: string } | undefined {
+	if (on === !source.off) return undefined;
+	if (source.selectorCall) {
+		const selector = code.slice(source.selectorCall.from, source.selectorCall.to);
+		if (on && source.off) return { from: source.off.from, to: source.off.to, insert: selector };
+		const off = offSelectorText(selector);
+		return off ? { from: source.selectorCall.from, to: source.selectorCall.to, insert: off } : { refused: 'The clips selector holds */ and cannot go into a comment' };
 	}
-	return undefined;
+	if (!source.literal) return undefined;
+	if (on && source.off) return { from: source.off.from, to: source.off.to, insert: `"${source.literal.text}"` };
+	if (source.literal.text.includes('*/') || source.literal.text.includes('"')) return { refused: UNCOMMENTABLE };
+	return { from: source.literal.from - 1, to: source.literal.to + 1, insert: `"~"/*off "${source.literal.text}"*/` };
 }
 
 /** The LED of the generator card: the part's own notes off or on, one edit. */
 export function generatorToggleEdits(code: string, chain: number): Edits {
 	const source = readClipSource(code, chain);
 	if (!source) return { refused: 'No such part' };
-	if (!source.literal) return { refused: source.reason ?? 'The part is not one string of notes or sounds' };
-	const edit = generatorEdit(code, chain, !!source.off);
-	return edit ? { edits: [edit] } : { refused: 'The notes hold */ or a quote and cannot go into a comment' };
+	if (!source.literal && !source.selectorCall) return { refused: source.reason ?? 'The part is not one string of notes or sounds' };
+	const edit = generatorEdit(code, source, !!source.off);
+	if (!edit) return { refused: UNCOMMENTABLE };
+	return 'refused' in edit ? edit : { edits: [edit] };
 }
 
 /**
@@ -91,7 +104,9 @@ export function midiInEdits(code: string, chain: number, port: string | undefine
 	} else if (found.node) edits.push({ from: found.node.calleeEnd, to: found.node.end, insert: `(${quoted})` });
 	else edits.push({ from: found.end, to: found.end, insert: `.midiin(${quoted})` });
 	// Only when the input comes or goes: notes turned back on by hand stay on when the port changes.
-	const generator = port === undefined || !found.node ? generatorEdit(code, chain, port === undefined) : undefined;
+	const source = port === undefined || !found.node ? readClipSource(code, chain) : undefined;
+	const generator = source && generatorEdit(code, source, port === undefined);
+	if (generator && 'refused' in generator) return generator;
 	if (generator) edits.push(generator);
 	if (port !== undefined && !hasMidiInSnippet(code)) {
 		const at = snippetPlace(code);
@@ -148,9 +163,8 @@ export function midiInTranspiled(code: string, output: string, keys: string, mon
 	for (let chain = 0; chain < chains; chain++) {
 		const port = readMidiIn(code, chain) ?? (monitor?.chain === chain ? monitor.port : undefined);
 		const source = port === undefined ? undefined : readClipSource(code, chain);
-		if (port === undefined || !source?.call || !source.literal) continue;
-		const at = source.off ? source.off.from : source.literal.from - 1;
-		const call = new RegExp(String.raw`\b${source.call}\(m\((['"])(?:\\.|(?!\1).)*\1, ${at}\)\)`);
+		const call = source && generatorCall(source);
+		if (port === undefined || !source?.call || !call) continue;
 		const drums = source.kind === 'drums';
 		const rows = drums ? readDrumSounds(code, chain) : [];
 		const pads = drums ? readPads(code, chain) : {};
@@ -158,6 +172,18 @@ export function midiInTranspiled(code: string, output: string, keys: string, mon
 		out = out.replace(call, (found) => (source.off ? input : `stack(${found}, ${input})`));
 	}
 	return out;
+}
+
+/**
+ * The generator call of the part in the transpiled output: `n(m('~', 46))` when its notes are off, `n(m('c2 e2', 46))`
+ * for one string, `n(m('<A@2 B>', 46).pickRestart(BASS))` for a part in clip form (the transpiler writes the name of the
+ * clips object as it is). Undefined for a part with no such call.
+ */
+function generatorCall(source: ClipSource): RegExp | undefined {
+	const at = source.off?.from ?? source.selectorCall?.from ?? (source.literal ? source.literal.from - 1 : undefined);
+	if (!source.call || at === undefined) return undefined;
+	const pick = source.selectorCall && !source.off ? String.raw`\.pickRestart\([\w$]+\)` : '';
+	return new RegExp(String.raw`\b${source.call}\(m\((['"])(?:\\.|(?!\1).)*\1, ${at}\)${pick}\)`);
 }
 
 function readDrumSounds(code: string, chain: number): string[] {

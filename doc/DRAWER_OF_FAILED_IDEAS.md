@@ -499,7 +499,7 @@ own, so two webviews cannot share that clock. It also queries on the main thread
 ## The 8 bar stress loop as the case for the stutter
 
 Built on 2026-12-03 (`src/test/stress/stress-25-50.strudel`): the two busiest moments of the demo, every part and
-visual on, looped. Dropped as the case the same day: on the slower PC beta10 played it with 3 output underruns and no
+visual on, looped. Dropped as the case the same day: on slower hardware beta10 played it with 3 output underruns and no
 stutter by ear, while the full demo had 67, at the section changes. The loop holds one load; the stutter comes with the
 jumps. The case is `demo-vanilla.strudel` from the start, on a machine pinned to fewer cores (`doc/PERFORMANCE.md`
 "Audio thread in a webview").
@@ -508,7 +508,7 @@ jumps. The case is `demo-vanilla.strudel` from the start, on a machine pinned to
 
 Built and measured on 2026-12-03: the extension host ran a PowerShell script (an encoded command that compiled a small
 C# helper with `Add-Type`) to name and raise the threads. It worked (603 underruns down to 10 on 4 cores), but took
-3-5 s to start, and a locked-down corporate machine may block scripts or flag an encoded command. Replaced by Koffi's
+3-5 s to start, and a locked-down machine may block scripts or flag an encoded command. Replaced by Koffi's
 binary in the extension host (`doc/ARCHITECTURE.md` "Audio thread of the engine").
 
 ## Koffi built to WebAssembly in the page

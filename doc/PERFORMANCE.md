@@ -65,7 +65,7 @@ What is known of each machine where a song broke up, so a fix can be judged agai
 | Machine | Reported by | Hardware | Software | What happened |
 |---|---|---|---|---|
 | Intel NUC | The user who first reported the stutters | 8 GB RAM; CPU and OS not reported. A NUC has Intel integrated graphics, no NVIDIA GPU | Not reported | Songs stutter; the user names the 8 GB as the limit |
-| Corporate PC ("the slower PC") | The maintainer | Not recorded here | Windows, locked down: no scripts, only an installed `.vsix` | Stutters at bars 47-51 of `demo-vanilla.strudel`; target of the audio helper (checks AT1-AT6) |
+| Slower hardware with Windows | The maintainer | Not recorded here | Windows, no scripts allowed, only an installed `.vsix` | Stutters at bars 47-51 of `demo-vanilla.strudel`; target of the audio helper (checks AT1-AT6) |
 | Linux laptop | The maintainer, 2026-12-04 | i7-8550U (4 cores, 8 threads, 15 W), 15 GB RAM, UHD 620 | CachyOS, kernel `cachyos-rt-bore`, PipeWire 1.6, Code OSS 1.138 on electron42 | Collapses a few bars in, also on strudel.cc; the power profile, raised threads and a bigger PipeWire buffer each helped, by ear (`doc/TODO.md`, "The audio helper on Linux and macOS") |
 
 The machine most numbers here come from is the maintainer's development PC: Intel Core Ultra 7 258V (cores 0-3
@@ -201,7 +201,7 @@ Wave 5 is for typing: typing with the song stopped 23 -> 14, and with the Rack o
 while playing (170 -> 165) and the other scenarios do not change beyond the noise; everything shown reads 159
 against 146, inside the spread of both runs (143-164 and 148-172). No slot was dropped in the stutter set.
 
-### Listening round on a slower PC
+### Listening round on slower hardware
 
 On 2026-12-03 the maintainer played demo-vanilla.strudel with the song tab and the Faders shown on a second, slower
 PC, one build per wave (releases v0.7.0-beta1 to beta8, each with the same song). By ear, up to the first stutter:
@@ -213,10 +213,10 @@ So the song fits the machine and the stutter is what VS Code and our views add o
 opposite for the waves (fewer dropped slots, less CPU) because it counted scheduler slots and CPU on a fast PC, not
 what is heard. Taken from it: S1 off by default and S3 removed (`doc/DRAWER_OF_FAILED_IDEAS.md`). C1, C5 and C7
 stay: they carry the largest measured CPU gains, and nothing heard points at them alone. The next harness measures
-note lateness at the audio output and underruns, against upstream in the same Chromium, on the slower PC, with the
+note lateness at the audio output and underruns, against upstream in the same Chromium, on slower hardware, with the
 8 bar loop `src/test/stress/stress-25-50.strudel`.
 
-The stress loop did not reproduce it: beta10 played it on the slower PC with 3 output underruns (30 ms) and no stutter
+The stress loop did not reproduce it: beta10 played it on slower hardware with 3 output underruns (30 ms) and no stutter
 by ear, while the full demo on the same build had 67 underruns, clustered where sections change (bars 16, 25, 49-51).
 The loop runs at one load all the time; the stutter comes with the jumps. The loop is kept for functional checks only.
 
@@ -255,7 +255,7 @@ What it says:
   thread as well removes the dropped slots, which come from the scheduler starving behind the other pages.
 - The last row runs inside the extension host, 1 s after Play, so even the first bars are covered. The PowerShell
   version (one row up) needed 3-5 s to start, and a locked-down machine may block it; it was not shipped.
-- Not measured yet: the slower PC with the helper, macOS and Linux.
+- Not measured yet: slower hardware with the helper, macOS and Linux.
 
 ### Engine page in the integrated browser
 

@@ -145,7 +145,7 @@ only engine. The webview prototype (`archive/exp/shared-engine`) is parked indef
 
 What is left, none of it needed for the page to work:
 
-- **The default flip** is the maintainer's call (`doc/TODO.md`). Before it: EP9 on the slower PC by ear, and the page
+- **The default flip** is the maintainer's call (`doc/TODO.md`). Before it: EP9 on slower hardware by ear, and the page
   on macOS and on Linux (the maintainer's Code - OSS 1.138: whether it has the integrated browser is not known; the
   extension decides by the command, and falls back when the page does not open).
 - **Inline audio widgets fed from the page.** A silent webview's `._scope()`, `._fscope()` and `._spectrum()` say

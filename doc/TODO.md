@@ -140,7 +140,9 @@ Bugs:
 4. **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15): find why. Drawing the notes as the
    Arrangement's clips do, one shared routine in `src/ui/`, is the fix if the cause is that it has no picture.
 5. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
-   (12-video sampled with clips) failed once in three runs. B12 ("and 90 after the change", the firmware's parameter)
+   (12-video sampled with clips) failed once in three runs, and again in the full run of 2026-12-05 on Windows
+   (`e5c0889`, 420 of 421) while it passed alone right after, where W2 (the demo's Arrangement playhead moves) failed
+   instead; both wait on the Arrangement within 40 s. B12 ("and 90 after the change", the firmware's parameter)
    read 20 once in a quiet run against the beta7 vsix and passed in the run before.
 6. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
    blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.

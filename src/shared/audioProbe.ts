@@ -131,6 +131,34 @@ export function barWindow(cycleNow: number, bars: number): { warmUp: number; fir
 	return { warmUp, first: warmUp + 1, last: warmUp + Math.max(1, Math.floor(bars)) };
 }
 
+/** How long a measurement asked before Play waits for the song to start, ms: the first play loads the sample packs. */
+export const START_WAIT_MS = 30_000;
+
+/** What the scheduler says on one look of the probe. */
+export interface SchedulerLook {
+	/** Cyclist's `started`; undefined with no scheduler in reach (the clock then gives the bars). */
+	started: boolean | undefined;
+	/** Cyclist's `num_ticks_since_cps_change`. */
+	ticks: number | undefined;
+	/** Whether this measurement saw the song playing at an earlier look. */
+	seenStarted: boolean;
+	/** Whether the bar window is set already. */
+	windowSet: boolean;
+	waitedMs: number;
+}
+
+/**
+ * Whether the probe measures on this look, waits, or ends. A measurement can arrive before the song has started (the
+ * command presses Play itself, and the engine page gets both at once): it waits for the start. Cyclist's start() keeps
+ * `seconds_at_cps_change` of the previous play until its first tick, so a window set in between counts from the old
+ * play, hundreds of bars ahead, and never ends: the window waits for that tick.
+ */
+export function probeStep(look: SchedulerLook): 'measure' | 'wait' | 'stopped' {
+	if (look.started === false) return look.seenStarted || look.waitedMs > START_WAIT_MS ? 'stopped' : 'wait';
+	if (look.started && look.ticks === 0 && !look.windowSet) return 'wait';
+	return 'measure';
+}
+
 /** The part of upstream's Cyclist that maps audio time to cycles. */
 export interface CycleClock {
 	cps: number;

@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { barWindow, cycleAt, emptyTally, isSkipMessage, type ProbeSources, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, summarizeAudio } from './audioProbe.ts';
+import { barWindow, cycleAt, emptyTally, isSkipMessage, probeStep, type ProbeSources, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, START_WAIT_MS, summarizeAudio } from './audioProbe.ts';
+
+test('audio probe: a measurement asked before Play waits for the start and for the first tick after it', () => {
+	const look = { started: false, ticks: 0, seenStarted: false, windowSet: false, waitedMs: 500 };
+	assert.equal(probeStep(look), 'wait');
+	assert.equal(probeStep({ ...look, waitedMs: START_WAIT_MS + 1 }), 'stopped');
+	// Started, no tick yet: the clock still holds the previous play's start.
+	assert.equal(probeStep({ ...look, started: true }), 'wait');
+	assert.equal(probeStep({ ...look, started: true, ticks: 1 }), 'measure');
+	// A tempo change resets the ticks: a window already set goes on.
+	assert.equal(probeStep({ ...look, started: true, ticks: 0, seenStarted: true, windowSet: true }), 'measure');
+	// The song stopped during the measurement.
+	assert.equal(probeStep({ ...look, seenStarted: true, windowSet: true }), 'stopped');
+	// No scheduler in reach (upstream's page without Cyclist's fields): the clock gives the bars.
+	assert.equal(probeStep({ ...look, started: undefined, ticks: undefined }), 'measure');
+});
 
 const ALL: ProbeSources = { renderCapacity: true, playbackStats: true, longTasks: true, scheduler: true };
 const NONE: ProbeSources = { renderCapacity: false, playbackStats: false, longTasks: false, scheduler: false };

@@ -1,7 +1,7 @@
 // The audio probe: measures, bar by bar, what a listener hears while a song plays (see src/shared/audioProbe.ts for
 // the numbers and why the lead of each node start is the heard one). The same class runs in our webview, for
 // `strdltn: Measure audio`, and bundled alone (src/webview/audioProbeConsole.ts) in the console of upstream's page.
-import { barWindow, type CycleClock, cycleAt, emptyTally, type ProbeTally, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, summarizeAudio } from '../shared/audioProbe';
+import { barWindow, type CycleClock, cycleAt, emptyTally, probeStep, type ProbeTally, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, summarizeAudio } from '../shared/audioProbe';
 import type { AudioMeasurement, PageAudioFacts } from '../shared/audioReport';
 import { emptyStutter, recordSlot, type StutterState } from '../shared/stutter';
 import { type Cleanup, hookLongTasks, hookRenderCapacity, hookSkips, hookStarts, underrunCounter } from './audioHooks';
@@ -11,6 +11,7 @@ import { type SlotScheduler, watchSlots } from './slotWatch';
 export interface ProbeScheduler extends SlotScheduler {
 	cps?: number;
 	started?: boolean;
+	num_ticks_since_cps_change?: number;
 	num_cycles_at_cps_change?: number;
 	seconds_at_cps_change?: number;
 }
@@ -33,6 +34,8 @@ const NO_AUDIO_MS = 10_000;
 interface Run {
 	bars: number;
 	startedAt: number;
+	/** The song was seen playing during this measurement: a stop after that ends it. */
+	seenStarted: boolean;
 	window?: { warmUp: number; first: number; last: number };
 	done: (measurement: AudioMeasurement) => void;
 }
@@ -63,7 +66,7 @@ export class AudioProbe {
 		this.context = undefined;
 		this.scheduler = undefined;
 		return new Promise((done) => {
-			this.run = { bars, startedAt: performance.now(), done };
+			this.run = { bars, startedAt: performance.now(), seenStarted: false, done };
 			this.cleanups.push(hookStarts((node, when) => this.started(node, when), (error) => this.note(`a start was not counted: ${String(error)}`)));
 			this.cleanups.push(hookSkips(() => this.atNow((bar) => recordSkip(this.tally, bar))));
 			this.hookLongTasks();
@@ -87,11 +90,15 @@ export class AudioProbe {
 			if (performance.now() - run.startedAt > NO_AUDIO_MS) this.finish('stopped');
 			return;
 		}
+		const scheduler = this.scheduler;
+		const step = probeStep({ started: scheduler?.started, ticks: scheduler?.num_ticks_since_cps_change, seenStarted: run.seenStarted, windowSet: !!run.window, waitedMs: performance.now() - run.startedAt });
+		if (scheduler?.started) run.seenStarted = true;
+		if (step === 'stopped') return this.finish('stopped');
+		if (step === 'wait') return;
 		run.window ??= barWindow(this.cycleAt(context.currentTime), run.bars);
 		const delta = this.underruns?.();
 		if (delta && (delta.events || delta.seconds)) this.atNow((bar) => recordUnderruns(this.tally, bar, delta.events, delta.seconds));
-		if (this.scheduler?.started === false) this.finish('stopped');
-		else if (this.cycleAt(context.currentTime) >= run.window.last + 1) this.finish('done');
+		if (this.cycleAt(context.currentTime) >= run.window.last + 1) this.finish('done');
 	}
 
 	/** The engine's context, once known: the hooks that need it, and the scheduler that gives the bars. */

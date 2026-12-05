@@ -879,3 +879,93 @@ behaviour.
 - **Tests:** the boundary math for every value (built), the `// @quantize` read and write, and, if render-ahead
   comes back, its switching rule (quantization, last control move, live parts, recording; built for the spike's subset
   on the tag).
+
+## 21. Priority helper on macOS (spike)
+
+A first script for the maintainer's Mac, `scripts/macos-raise.sh`, not wired into the extension. Written on Windows
+from XNU's, Chromium's and Apple's source and docs; nothing in it has run on a Mac. Its test is MAC1-MAC9 in
+`doc/PENDING-TESTING.md`; what the test answers decides what goes into the extension. The earlier research with the
+Linux half is `C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`, outside the repo.
+
+### What the script does
+
+- `sh scripts/macos-raise.sh` (read only, no root): the machine (macOS version, chip, performance and efficiency
+  cores, power source, Low Power Mode), each running VS Code (Visual Studio Code, Insiders, Code - OSS, VSCodium, by
+  bundle id) with its App Nap default and the code signature of its renderer helper, then every renderer of that VS Code
+  of this user: its nice value, the role Chromium gave it, and for the one with an AudioWorklet thread every thread with
+  its name, policy, priority, base, cap and CPU. It marks the audio thread (webview or engine page, by its name) and
+  the main thread `CrRendererMain`. Last, the audio service's threads above default (Core Audio's real-time thread is
+  expected there) and what `--raise` would change.
+- `sudo sh scripts/macos-raise.sh --raise`: for each renderer that plays, `renice -10` (root) and `taskpolicy -B`;
+  App Nap off for that VS Code (`defaults write <bundle id> NSAppSleepDisabled -bool YES`, from its next start); Low
+  Power Mode off when on. Each command is printed with its undo, the thread levels before and after, and the old values
+  go to `/var/tmp/strdltn-macos-raise.state`.
+- `sudo sh scripts/macos-raise.sh --undo`: puts the old values back. A renderer is put back only when its pid and start
+  time are the ones recorded, so a reused pid is never touched.
+- Thread names need python3 (ctypes on `proc_pidinfo`), which comes with the Xcode Command Line Tools
+  (`xcode-select --install`, git needs them too). Without them `--check` falls back to `ps -M` (levels, no names) and
+  `--raise` stops: it cannot tell which renderer plays.
+
+### Known, read in source
+
+- Listing another process's threads with names: `proc_pidinfo` with `PROC_PIDLISTTHREADS` (6) and
+  `PROC_PIDTHREADINFO` (5) gives `proc_threadinfo` with `pth_name` (64 bytes), `pth_policy`, `pth_curpri`,
+  `pth_priority` (base) and `pth_maxpriority`. The only check is the same uid (`proc_security_policy`,
+  `CHECK_SAME_USER`), so no root. XNU `bsd/kern/proc_info.c`, `bsd/sys/proc_info.h`
+  (github.com/apple-oss-distributions/xnu). `ps -M` lists threads with priorities but no names (ps(1)); `spindump`
+  (root) prints thread QoS, darwinbg and importance (spindump(8)).
+- Changing one thread of another process (`thread_policy_set`: time constraint, precedence) needs its task port.
+  `task_for_pid` is refused for a target without `get-task-allow`, also to root and to a debugger
+  (developer.apple.com, `com.apple.security.cs.debugger`; Apple DTS, developer.apple.com/forums/thread/701647). VS
+  Code's renderer helper has only `com.apple.security.cs.allow-jit`
+  (microsoft/vscode `build/azure-pipelines/darwin/helper-renderer-entitlements.plist`). So the audio thread cannot be
+  raised from outside, by any script.
+- `setpriority(PRIO_PROCESS)` (`renice`): a lower nice needs root (`donice`, `bsd/kern/kern_resource.c`). The nice
+  value goes into the task's base priority (`task->importance`, "factor in 'nice' value", `osfmk/kern/task_policy.c`),
+  which only a thread without a QoS class uses: a QoS thread's priority is the QoS's own number
+  (`thread_recompute_priority`, `osfmk/kern/thread_policy.c`, with the comment "TODO: factor in renice priority here?").
+- Priorities (`osfmk/kern/sched.h`): 97 and up real-time, 47 user-interactive QoS in the frontmost app (46 otherwise),
+  37 user-initiated, 31 default, 20 utility, 4 background. A thread's cap (`pth_maxpriority`) is 63 in a normal
+  process, 28 when the task's CPU is suppressed, 4 when it is low-priority CPU (`task_policy.c`).
+- Chromium on macOS sets each renderer's priority itself through its task port (`base/process/process_mac.cc`):
+  user-blocking is `TASK_FOREGROUND_APPLICATION`, user-visible is `TASK_BACKGROUND_APPLICATION`, best-effort is
+  `TASK_BACKGROUND_APPLICATION` plus a suppression policy "to match the effect of App Nap" (low-priority CPU, timers
+  coalesced at latency tier 5, suppressed CPU). The role reads back for a process of the same user through
+  `getpriority(PRIO_DARWIN_ROLE, pid)` (6; foreground is 1, background 4; `proc_get_darwin_role`,
+  `proc_task_role_to_darwin_role`). The suppression cannot be read or lifted from outside (task port); a cap of 28 or
+  4 on the renderer's threads shows it.
+- `taskpolicy -B -p <pid>` is `setpriority(PRIO_DARWIN_PROCESS, pid, 0)`, allowed for the same user
+  (apple-oss-distributions/system_cmds `taskpolicy.c`; `do_background_proc`). Whether a process is in darwin
+  background cannot be read back: `getpriority(PRIO_DARWIN_PROCESS, pid)` answers for the caller, not the target
+  (`get_background_proc` reads `current_task()`).
+- Chromium's audio thread on macOS (from the research report): in a frame (a webview) it is the semi-real-time thread
+  at `QOS_CLASS_USER_INTERACTIVE`; in a top-level page (the engine page) Chromium makes it a time-constraint thread
+  itself (`SetPriorityRealtimeAudio`, `base/threading/platform_thread_apple.mm`).
+
+### Expected, not tested
+
+- The thread names show (the renderer's sandbox allows `pthread_setname_np`), as `Semi-Realtime AudioWorklet thread`
+  in a webview and `Realtime AudioWorklet thread` in the engine page, as on Windows.
+- `--raise` moves no thread that matters: the audio thread and most of Chromium's threads have a QoS class, so
+  `renice` leaves them where they are. The script prints the levels before and after to show it.
+- The engine page's audio thread is real-time (priority 97 or more) with no help, as on Windows.
+- Chromium keeps a renderer that plays sound at user-blocking even when its tab is hidden; if not, the hidden song's
+  renderer shows role 4 and a cap of 28 or 4, and nothing outside can lift it.
+- App Nap does not nap an app that plays audio (Apple's energy guide), so turning it off is expected to change nothing
+  while a song plays. Low Power Mode lowers the clock of the whole machine and is expected to matter on battery.
+
+### Not known
+
+- Whether a webview's audio thread at user-interactive QoS breaks up at all on a loaded Mac (Windows needed the helper
+  because the frame's thread sat at a display priority below other work; an Apple chip has more performance cores).
+- What the hint of `strdltn.engine.latency` does on macOS.
+
+### What is left after the Mac test
+
+- If the engine page is real-time and the webview is enough: on macOS the performance check names the engine page as
+  the answer (as it does now) and Diagnostics' "engine threads" block lists the threads, read through `proc_pidinfo`
+  (a macOS build of `strdltn-priority-helper` with `threads(pid)` only, or a `darwinThreads.ts` without a binary if
+  one is found) in `src/extension/threadSources.ts`.
+- If `renice`, `taskpolicy -B` or Low Power Mode off measurably helps: the performance check offers the command with
+  its undo, as Linux's `raiseAllCommand` does (`src/shared/performanceThreads.ts`); strdltn never runs root itself.
+- If the hidden webview's renderer is capped: say so in the performance check and point to the engine page.

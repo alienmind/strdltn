@@ -363,12 +363,14 @@ Set by the maintainer on 2026-12-03, in this order:
 - **Requirements in the README:** written on 2026-12-04 from what was measured and expected; update it when a platform
   is tried (Windows on ARM, macOS, the oldest VS Code that works) or when a slower machine is measured.
 
-- **The priority helper on macOS** (researched on 2026-12-04 from source and docs, nothing run; the report with every
-  source is outside the repo, `C:Usersjaimesrcstrdltn-nativeRESEARCH-PRIORITY-MAC-LINUX.md`). No way: raising
-  a thread of another process needs its task port (root or a debugger entitlement, and VS Code's renderer has no
-  `get-task-allow`). In a webview the audio thread is already at the highest QoS below real time, so the loss may be
-  smaller than on Windows (expected). The engine page in the integrated browser stays the answer on macOS. Next: the
-  macOS part of the test plan in section 6 of the report, on a Mac.
+- **The priority helper on macOS** (spike, `scripts/macos-raise.sh`, written on 2026-12-05, not run on a Mac yet;
+  `doc/NEW_FEATURES.md` section 21 has what is known and the sources). No script can raise the audio thread of a
+  VS Code renderer: that needs its task port, refused without `get-task-allow`, also to root. The script reads every
+  thread with its name and level (`proc_pidinfo`, no root) and does what is left, process-wide: `renice`,
+  `taskpolicy -B`, App Nap and Low Power Mode off, with an undo. Next: the maintainer runs MAC1-MAC9 of
+  `doc/PENDING-TESTING.md` on the Mac. Then wire what helps into the extension as on Linux and Windows: a thread
+  readout for Diagnostics in `src/extension/threadSources.ts`, and a command with its undo in the performance check
+  if a process-wide change measurably helps. The engine page stays the answer on macOS until the test says otherwise.
 - **Linux performance helper, after its first test** (the first version is built, `doc/ARCHITECTURE.md` "Audio thread
   of the engine", "Linux"; beta6 found no renderer on Linux, fixed and not yet run there). Left: the maintainer's run of LX1-LX9 in
   `doc/PENDING-TESTING.md`, and what it finds. Open: whether rtkit accepts a renderer whose `/proc` entry is

@@ -538,3 +538,21 @@ cost nothing either. The cost was the drawing (4282-4684 underruns with the Fade
 JavaScript to the audio thread itself, the one thread that has to keep time. What was built instead is the governor
 that slows the drawing when the output underruns (`doc/ARCHITECTURE.md` "Drawing"). For the engine page, where reading
 the meters 20 times a second did cost dropped slots (stage 3), the frames went to 10 a second.
+
+## Raising a VS Code renderer's threads on macOS from outside
+
+Ruled out from source on 2026-12-05 for the macOS spike (`scripts/macos-raise.sh`, `doc/NEW_FEATURES.md` section 21),
+none of it run on a Mac:
+
+- `thread_policy_set` on the audio thread (time constraint or precedence, what Chromium does for a top-level page):
+  needs the renderer's task port, and `task_for_pid` is refused for a target without `get-task-allow`, also to root
+  with SIP on. VS Code's renderer helper has only `allow-jit`. Re-signing VS Code or turning SIP off is not something
+  we ask of a user.
+- `taskpolicy -t 0 -l 0 -p <pid>` (throughput and latency tiers, against timer coalescing): `taskpolicy` takes the
+  target's task name port and calls `task_policy_set(TASK_OVERRIDE_QOS_POLICY)`, which accepts a name port only from a
+  caller with the private entitlement `com.apple.private.task_policy` (`convert_port_to_task_policy_mig`, XNU
+  `osfmk/kern/ipc_tt.c`). Expected to fail on VS Code's renderer, as root too.
+- `setpriority(PRIO_DARWIN_ROLE, pid, UI_FOCAL)` on the renderer: returns ENOTSUP unless the target has
+  `PROC_FLAG_APPLICATION` (`proc_set_darwin_role`, `bsd/kern/kern_resource.c`), which a helper started by Chromium is
+  not expected to have; and Chromium sets the role itself whenever it changes the renderer's priority (`base/process/process_mac.cc`), so a change would not last. The
+  script only reads the role.

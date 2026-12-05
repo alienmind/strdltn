@@ -1,7 +1,7 @@
 // The audio probe: measures, bar by bar, what a listener hears while a song plays (see src/shared/audioProbe.ts for
 // the numbers and why the lead of each node start is the heard one). The same class runs in our webview, for
 // `strdltn: Measure audio`, and bundled alone (src/webview/audioProbeConsole.ts) in the console of upstream's page.
-import { barWindow, type CycleClock, cycleAt, emptyTally, probeStep, type ProbeTally, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, summarizeAudio } from '../shared/audioProbe';
+import { barWindow, type CycleClock, cycleAt, emptyTally, overdueMs, probeStep, type ProbeTally, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, summarizeAudio } from '../shared/audioProbe';
 import type { AudioMeasurement, PageAudioFacts } from '../shared/audioReport';
 import { emptyStutter, recordSlot, type StutterState } from '../shared/stutter';
 import { type Cleanup, hookLongTasks, hookRenderCapacity, hookSkips, hookStarts, underrunCounter } from './audioHooks';
@@ -37,6 +37,8 @@ interface Run {
 	/** The song was seen playing during this measurement: a stop after that ends it. */
 	seenStarted: boolean;
 	window?: { warmUp: number; first: number; last: number };
+	/** performance.now() when the window was set. */
+	windowAt?: number;
 	done: (measurement: AudioMeasurement) => void;
 }
 
@@ -90,15 +92,31 @@ export class AudioProbe {
 			if (performance.now() - run.startedAt > NO_AUDIO_MS) this.finish('stopped');
 			return;
 		}
+		if (!this.scheduler) this.adoptScheduler();
 		const scheduler = this.scheduler;
 		const step = probeStep({ started: scheduler?.started, ticks: scheduler?.num_ticks_since_cps_change, seenStarted: run.seenStarted, windowSet: !!run.window, waitedMs: performance.now() - run.startedAt });
 		if (scheduler?.started) run.seenStarted = true;
 		if (step === 'stopped') return this.finish('stopped');
 		if (step === 'wait') return;
-		run.window ??= barWindow(this.cycleAt(context.currentTime), run.bars);
+		if (!run.window) {
+			run.window = barWindow(this.cycleAt(context.currentTime), run.bars);
+			run.windowAt = performance.now();
+		}
 		const delta = this.underruns?.();
 		if (delta && (delta.events || delta.seconds)) this.atNow((bar) => recordUnderruns(this.tally, bar, delta.events, delta.seconds));
-		if (this.cycleAt(context.currentTime) >= run.window.last + 1) this.finish('done');
+		const cycle = this.cycleAt(context.currentTime);
+		if (cycle >= run.window.last + 1) return this.finish('done');
+		if (performance.now() - (run.windowAt ?? 0) > overdueMs(run.bars, this.cycleClock()?.cps ?? this.options.cps)) {
+			this.note(`the bars did not end: cycle ${cycle.toFixed(2)} heard, bars ${run.window.first} to ${run.window.last}, ${this.clockLine()}`);
+			this.finish('stopped');
+		}
+	}
+
+	/** The clock the bars come from, for a note when they do not end. */
+	private clockLine(): string {
+		const s = this.scheduler;
+		if (!s) return `no scheduler, the context's clock at ${this.context?.currentTime.toFixed(2)} s`;
+		return `scheduler started ${s.started}, ticks ${s.num_ticks_since_cps_change}, cycles at the tempo change ${s.num_cycles_at_cps_change}, seconds ${s.seconds_at_cps_change}, context ${this.context?.currentTime.toFixed(2)} s`;
 	}
 
 	/** The engine's context, once known: the hooks that need it, and the scheduler that gives the bars. */
@@ -116,12 +134,16 @@ export class AudioProbe {
 		}
 		this.underruns = underrunCounter(context);
 		sources.playbackStats = !!this.underruns;
+		this.adoptScheduler();
+	}
+
+	/** Upstream's Cyclist, once in reach: looked for again on every tick until found. */
+	private adoptScheduler(): void {
 		const scheduler = this.options.scheduler();
-		if (scheduler && typeof scheduler.lastTick === 'number') {
-			this.scheduler = scheduler;
-			sources.scheduler = true;
-			this.cleanups.push(watchSlots(scheduler, (phase) => this.slot(scheduler, phase)));
-		}
+		if (!scheduler || typeof scheduler.lastTick !== 'number') return;
+		this.scheduler = scheduler;
+		this.tally.sources.scheduler = true;
+		this.cleanups.push(watchSlots(scheduler, (phase) => this.slot(scheduler, phase)));
 	}
 
 	private hookLongTasks(): void {

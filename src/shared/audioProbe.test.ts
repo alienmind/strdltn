@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { barWindow, cycleAt, emptyTally, isSkipMessage, probeStep, type ProbeSources, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, START_WAIT_MS, summarizeAudio } from './audioProbe.ts';
+import { barWindow, cycleAt, emptyTally, isSkipMessage, overdueMs, probeStep, type ProbeSources, recordDropped, recordLoad, recordLongTask, recordSkip, recordStart, recordUnderruns, START_WAIT_MS, summarizeAudio } from './audioProbe.ts';
 
 test('audio probe: a measurement asked before Play waits for the start and for the first tick after it', () => {
 	const look = { started: false, ticks: 0, seenStarted: false, windowSet: false, waitedMs: 500 };
@@ -15,6 +15,13 @@ test('audio probe: a measurement asked before Play waits for the start and for t
 	assert.equal(probeStep({ ...look, seenStarted: true, windowSet: true }), 'stopped');
 	// No scheduler in reach (upstream's page without Cyclist's fields): the clock gives the bars.
 	assert.equal(probeStep({ ...look, started: undefined, ticks: undefined }), 'measure');
+});
+
+test('audio probe: a window that does not end in one and a half times its length is given up', () => {
+	assert.equal(overdueMs(8, 0.5), 27_000);
+	assert.equal(overdueMs(1, 2), 20_000);
+	// A stopped tempo does not wait forever.
+	assert.equal(overdueMs(8, 0), 270_000);
 });
 
 const ALL: ProbeSources = { renderCapacity: true, playbackStats: true, longTasks: true, scheduler: true };

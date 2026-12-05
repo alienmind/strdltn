@@ -195,6 +195,11 @@ Found after beta8, to fix later.
    (`@strudel/transpiler` 1.2.6, `transpiler.mjs:194`). `songErrorDiagnostic` (`src/extension/songError.ts`) puts an
    error with no position on line 1, which can be an empty line far from the cause. Fix: for this message, mark the
    song's last statement, with a unit test.
+2. **A duck target played through a `const` shows as "orbit N (empty)".** With `const bass = note(...).o(3)` and
+   `$bass: bass.gain(...)`, a kick's `.duck("3:4")` finds no part on orbit 3: the Faders read the orbit from the `$`
+   line only, not from the `const` it names. No cable to the bass strip; the kick's strip lists "orbit 3 (empty)"
+   (`src/mixer/main.ts`, the `empty` notes). Fix: follow a `$` line that is one identifier (or starts with one) to its
+   `const` when reading the orbit. Workaround: `.o(3)` on the `$bass:` line.
 
 ## 0.7.5 - planned
 

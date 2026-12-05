@@ -15,6 +15,7 @@ import { withMidiIn } from '../webview/midi';
 import { SongSounds } from '../webview/songSounds';
 import type { PageClockOptions } from '../shared/pageTiming';
 import type { PageQuestion } from '../shared/engineControl';
+import type { EvalTiming } from '../shared/quantize';
 import type { TakeInfo, TakeKind } from '../shared/takeAssembly';
 import type { TakeScheduler } from '../webview/songTakes';
 import { PageAudio } from './pageAudio';
@@ -153,8 +154,9 @@ export class Engine {
 		this.sound.setSounds(sounds);
 	}
 
-	/** Evaluates `code` and starts the scheduler. The result says whether the evaluation went well. */
-	async play(code: string): Promise<PlayResult> {
+	/** Evaluates `code` and starts the scheduler; `at: 'now'` (an edit from a view) does not wait for the quantization. The result says whether the evaluation went well. */
+	async play(code: string, at?: EvalTiming): Promise<PlayResult> {
+		this.controls.next(at);
 		await this.repl.evaluate(code);
 		if (this.error) return { ok: false, error: this.error };
 		this.code = code;

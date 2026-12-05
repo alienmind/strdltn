@@ -129,7 +129,7 @@ export class EnginePage implements vscode.Disposable {
 		const server = await this.ensureServer();
 		if (!(await this.ensureOpen(server, refocus))) this.deps.output.appendLine('engine page: not booted in time, playing anyway');
 		await this.sendSounds(server, document);
-		const result = readPlayResult(await (command.type === 'play' ? server.play(command.code) : server.send(command, 60_000)));
+		const result = readPlayResult(await (command.type === 'play' ? server.play(command.code, command.at) : server.send(command, 60_000)));
 		if (!result.ok) this.deps.output.appendLine(`engine page: ${command.type}: ${result.error ?? 'failed'}`);
 		return result;
 	}

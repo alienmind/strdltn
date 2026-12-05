@@ -25,7 +25,9 @@ export function externalEngine(env: Record<string, string | undefined>): { port:
 	return { port, token };
 }
 
-export type RemoteSend = { type: 'play'; code: string } | { type: 'stop' };
+import type { EvalTiming } from './quantize.ts';
+
+export type RemoteSend = { type: 'play'; code: string; at?: EvalTiming } | { type: 'stop' };
 
 /**
  * One report of a song's webview: whether its scheduler runs, and the code it evaluated without an error since the
@@ -35,6 +37,8 @@ export interface PageReport<Id> {
 	id: Id;
 	started: boolean;
 	fresh?: string;
+	/** `now`: the evaluation was an edit from a view, heard at once. */
+	at?: EvalTiming;
 }
 
 /**
@@ -45,7 +49,7 @@ export interface PageReport<Id> {
  */
 export function remoteStep<Id>(owner: Id | undefined, report: PageReport<Id>): { send: RemoteSend[]; owner: Id | undefined } {
 	if (report.started && report.fresh !== undefined) {
-		const play: RemoteSend = { type: 'play', code: report.fresh };
+		const play: RemoteSend = { type: 'play', code: report.fresh, ...(report.at === 'now' ? { at: report.at } : {}) };
 		return { send: owner !== undefined && owner !== report.id ? [{ type: 'stop' }, play] : [play], owner: report.id };
 	}
 	if (!report.started && owner !== undefined && owner === report.id) return { send: [{ type: 'stop' }], owner: undefined };

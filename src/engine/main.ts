@@ -9,6 +9,7 @@ import { type EngineCommand, type EngineState, keepLast } from '../shared/engine
 import { AudioStart } from './audioStart';
 import { ClockReport } from './clockReport';
 import { latencyOf } from '../shared/latency';
+import type { EvalTiming } from '../shared/quantize';
 import { timingFrom } from '../shared/pageTiming';
 import { AudioOutput } from '../webview/audioOutput';
 import { Control } from './control';
@@ -69,7 +70,7 @@ class EnginePage {
 	private async handle(command: EngineCommand): Promise<unknown> {
 		switch (command.type) {
 			case 'play':
-				return this.play(command.code);
+				return this.play(command.code, command.at);
 			case 'stop':
 				this.engine.stop();
 				return { ok: true };
@@ -94,11 +95,11 @@ class EnginePage {
 		}
 	}
 
-	private async play(code: string): Promise<unknown> {
+	private async play(code: string, at?: EvalTiming): Promise<unknown> {
 		await this.engine.prebaked;
 		let result: unknown = { ok: false };
 		const ran = await this.audio.run(async () => {
-			result = await this.engine.play(code);
+			result = await this.engine.play(code, at);
 		});
 		return ran ? result : { ok: false, needsClick: true, error: 'the sound waits for a click in the engine page' };
 	}

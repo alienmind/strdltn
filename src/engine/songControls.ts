@@ -5,6 +5,7 @@
 import * as strudelCore from '@strudel/core';
 import type { FromPage, ToPage } from '../shared/engineRelay';
 import type { FromWebview } from '../shared/protocol';
+import type { EvalTiming } from '../shared/quantize';
 import { setMasterLimiter, syncMasterLimiter } from '../webview/limiter';
 import { initMidi, midiMessage, midiStopped } from '../webview/midi';
 import { Launches, type LaunchesScheduler } from '../webview/launches';
@@ -58,6 +59,11 @@ export class SongControls {
 	beforeEval(code: string): void {
 		this.launches.evaluating(code);
 		tagParts<TaggedPattern>(strudelCore.Pattern.prototype as { p?: never }, { wrap: (label, pattern) => this.launches.clips.wrap(label, pattern as never) as unknown as TaggedPattern });
+	}
+
+	/** The next evaluation lands at once for an edit from a view (`at: 'now'`), else on the song's boundary. */
+	next(at: EvalTiming | undefined): void {
+		this.launches.next(at);
 	}
 
 	/** The cycle the first change that waits lands on, after `now`. */

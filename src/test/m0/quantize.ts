@@ -1,6 +1,6 @@
 // Steps of the integration test: the global launch quantization (src/shared/quantize.ts). The Quantization menu writes
-// `// @quantize`, a scene launch lands on the boundary of 2 Bars and of 1/4, and an edit of the playing song waits for
-// the next bar at 1 Bar and plays at once with None.
+// `// @quantize`, a scene launch lands on the boundary of 2 Bars and of 1/4, an edit of the playing song waits for
+// the next bar at 1 Bar and plays at once with None, and a Mute from a view plays at once at 1 Bar, as Live's does.
 import * as vscode from 'vscode';
 import type { Quantize } from '../../shared/quantize';
 import type { Ctx } from './context';
@@ -10,7 +10,7 @@ const SONG = ['// quantize test, written by the integration test and deleted aft
 
 type Results = Record<string, unknown>;
 
-/** Q1 to Q4; leaves the demo playing. */
+/** Q1 to Q5; leaves the demo playing. */
 export async function runQuantize(t: Ctx): Promise<void> {
 	const results: Results = {};
 	t.steps.quantize = results;
@@ -34,6 +34,9 @@ export async function runQuantize(t: Ctx): Promise<void> {
 		const waited = results.edit1bar as Results;
 		t.expect('Q4', 'with 1 Bar an edit waits for the next bar line', waited.onBar, true);
 		t.expect('Q4', 'and lands on it', waited.landed, true);
+		results.mute1bar = await mute(t, file);
+		t.expect('Q5', 'with 1 Bar a Mute from the Faders view is written', (results.mute1bar as Results).written, true);
+		t.expect('Q5', 'and plays at once, nothing waits', (results.mute1bar as Results).lands, undefined);
 		await pick(t, file, 'none');
 		results.editNone = await edit(t, file, 'hh*16', 'hh*8');
 		t.expect('Q4', 'with None an edit plays at once, nothing waits', (results.editNone as Results).lands, undefined);
@@ -101,4 +104,19 @@ async function edit(t: Ctx, file: vscode.Uri, from: string, to: string): Promise
 	if (lands !== undefined) await t.shot('quantize-edit-waits');
 	const landed = lands === undefined ? undefined : await until(() => api.controls()?.clock?.lands === undefined && (api.controls()?.clock?.cycle ?? 0) >= lands, 8000);
 	return { cycle, lands, onBar, landed };
+}
+
+/** Q5: a Mute from the Faders view at 1 Bar, and its undo: written, and nothing waits after it. */
+async function mute(t: Ctx, file: vscode.Uri): Promise<Results> {
+	const { api, until } = t;
+	const muted = async () => (await t.textLf(file)).includes('_$');
+	const sent = Date.now();
+	await api.mixerToggle(0, 'mute');
+	const written = await until(muted, 5000);
+	// The clock goes out after the evaluation; at once means it carries no cycle to wait for, so this wait runs out.
+	await until(() => (api.controls()?.clock?.at ?? 0) > sent && api.controls()?.clock?.lands !== undefined, 3000);
+	const lands = api.controls()?.clock?.lands;
+	await api.mixerToggle(0, 'mute');
+	await until(async () => !(await muted()), 5000);
+	return { written, lands };
 }

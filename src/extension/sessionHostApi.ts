@@ -3,6 +3,7 @@
 import type * as vscode from 'vscode';
 import type { ActivityReport, FromArrangement } from '../shared/arrangement';
 import type { FunctionDoc } from '../shared/catalog';
+import type { EvalTiming } from '../shared/quantize';
 import type { ClipLaunchView } from '../shared/clipLaunch';
 import type { FromClipPopup } from '../shared/clipView';
 import type { DeviceInfo } from '../shared/devices';
@@ -47,7 +48,7 @@ export interface SessionHost {
 	/** The reference of a function by its name or a synonym, for the help under the pointer. */
 	functionDoc?(name: string): FunctionDoc | undefined;
 	/** An evaluation ended, well or not: the clip editors ask the engine again what the part plays. */
-	onEvaluated?(session: Session, ok: boolean, code?: string): void;
+	onEvaluated?(session: Session, ok: boolean, code?: string, at?: EvalTiming): void;
 	/** The answer to `clipQuery`. */
 	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
 	/** The answer to `midiQuery`, for Render to .mid. */

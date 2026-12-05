@@ -5,6 +5,7 @@
 // next to the song it was made of.
 import type * as vscode from 'vscode';
 import type { EngineCommandBody } from '../shared/engineControl';
+import type { EvalTiming } from '../shared/quantize';
 import type { ToWebview } from '../shared/protocol';
 import type { TakeResult } from '../shared/takeAssembly';
 import type { Session } from './session';
@@ -53,9 +54,9 @@ export class PageTakes {
 	}
 
 	/** What the page gets for an evaluation of `session` that plays: the render that waits for it, else the play. */
-	play(session: Session, code: string): PlayCommand {
+	play(session: Session, code: string, at?: EvalTiming): PlayCommand {
 		const asked = this.renderAsked;
-		if (asked?.session !== session) return { type: 'play', code };
+		if (asked?.session !== session) return { type: 'play', code, ...(at === 'now' ? { at } : {}) };
 		this.renderAsked = undefined;
 		const take = this.number(session, 'render');
 		return { type: 'render', take, code, cycles: asked.cycles };

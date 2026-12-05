@@ -241,7 +241,7 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 ### Global launch quantization
 
 The QUANT menu of Music Controls, in the transport's row. Song: a new song, `setcpm(120/4)` (a bar is 2 s) and
-`$: s("bd*4, hh*8")`, playing. The integration test (Q1 to Q4) checks the write and the cycles; these are by ear and eye.
+`$: s("bd*4, hh*8")`, playing. The integration test (Q1 to Q5) checks the write and the cycles; these are by ear and eye.
 
 | # | Do this | Should happen |
 |---|---------|---------------|
@@ -250,7 +250,7 @@ The QUANT menu of Music Controls, in the transport's row. Song: a new song, `set
 | GQ3 | Pick None, edit again and press Ctrl+Enter | The change is heard at once, as before, with no countdown |
 | GQ4 | Pick 1/4, then make three quick edits with Ctrl+Enter inside one bar | Each edit lands on the next beat; it feels as live as None, no stutter, no doubled or lost notes |
 | GQ5 | `examples/12-video.strudel` at 4 Bars (pick it), Session: click a scene, then a cell | Each waits for the next 4-bar line, with the countdown on the scene button, in Music Controls and in the Scenes title, then lands without a cut |
-| GQ6 | At 1 Bar, click M on a part in the Faders view | The part goes silent at the next bar line, not at once (open decision in `doc/TODO.md`: say whether that is right) |
+| GQ6 | At 1 Bar, mid-bar: click M on a part in the Faders view, then S in the Arrangement, then turn a Rack knob that rewrites code, then hot-swap a sound | Each is heard at once, as in Live, with no countdown; only Ctrl+Enter and Play of typed code wait |
 | GQ7 | Drag the side bar wider than about 330 px | QUANT moves into the table, between BPM and Bars and the block of Undo, Redo, MIDI MAP |
 
 ### Arrangement and Session
@@ -458,6 +458,6 @@ These ids of the earlier list are asserted by `pnpm test:vscode` or by unit test
 person are folded into the checks above. A FAIL in the integration test's table names the id.
 
 A1, A2, A4 to A7, A9 to A12, B1 to B4, B6, B7, B9 to B13, B15, B16, C1 to C6, C8 to C11, C13, C14, D1, F3, F5 to F7,
-G6, M5-1, M5-8 to M5-12, N6, P1 to P3, P5 to P14, P20 to P22, Q1 to Q4, R1, R2, R4 to R10, S2, S4 to S8, T1 to T8, T11,
+G6, M5-1, M5-8 to M5-12, N6, P1 to P3, P5 to P14, P20 to P22, Q1 to Q5, R1, R2, R4 to R10, S2, S4 to S8, T1 to T8, T11,
 U1 to U3, U5, U7, U9, U10, W2, W4, W6, W9, W13, W16, W17, X1, X3 to X6, X8, X9, X12 to X14, X16 to X22, X24, X28,
 X30, X32 to X35, X37 to X41, X43, X44.

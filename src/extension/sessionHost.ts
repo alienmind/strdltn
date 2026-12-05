@@ -72,8 +72,8 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onKnobLearn: (document, from, toggle) => p.knobs.learn(document, from, toggle),
 		onMappingRemove: (session, cc, line) => removeMapping(session, p.knobs, cc, line),
 		onToggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
-		onEvaluated: (session, ok, code) => {
-			p.remoteEngine.evaluated(session, ok, code);
+		onEvaluated: (session, ok, code, at) => {
+			p.remoteEngine.evaluated(session, ok, code, at);
 			p.clips.evaluated(session.document);
 			p.stageCode.follow();
 		},

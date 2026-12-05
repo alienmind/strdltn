@@ -96,14 +96,52 @@ Bugs:
    feature/arrangement"): the checks of page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24. For M20 and
    M21 (converting a plain part to clips, and a gesture on a selector shorter than the song, can change what plays)
    the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the same, then edit.
-2. **What the maintainer's test of 0.7.0 finds** (`doc/PENDING-TESTING.md`).
+2. **What the maintainer's test of 0.7.0 finds** (`doc/PENDING-TESTING.md`). Found by the automated round of beta7 on
+   Windows (2026-12-04, the installed vsix, one test window at a time unless said); each was seen at least once,
+   none is fixed:
+   - AR4: after a switch between two song tabs, the title bar lights the mode icon of the tab before.
+   - AR5: with Follow on (the default), a section picked from the Sections icon opens the Arrangement but the view stays
+     on the playhead, not on the section's first bar. With Follow off it works.
+   - CE4: the piano roll's Scale menu opens behind the roll: `.menu` has `z-index: 30` (`src/ui/menu.css`), the popup
+     `.clip-editor-popup` 45 (`src/webview/clipPopup.css`).
+   - CE1: drawing a note that needs a second layer resets `.velocity("1 0.37 1 ~")` to `.velocity(1)`.
+   - GT2: the tour's bubbles 11 (Filter card) and 13 (bass fader) in a low panel dock at the top right of the song tab
+     instead of beside their card; bubble 19 (launch a Session cell) shows in the Browser while the tab is on the code.
+   - RK2: with `.distort("3:.5:diode")` the type button is disabled but not greyed; the Distort card is cut off (Drive
+     clipped, Volume not visible).
+   - RD6: a folded Rack hides its expand button (`.panel.rack.folded > header > :not(...)` in `devices.css`), so
+     "expand also opens a folded Rack" cannot be done by hand.
+   - RD8: on the Filter's envelope picture (`.lpenv`) only the decay corner writes; the attack and release corners
+     write nothing. The value labels under the Filter knobs are clipped.
+   - RD5: plain fractions show as signals: the Time knob of `off(1/8, ...)` and the Amount of `swingBy(1/3, 4)` read
+     "~ modulated". SQ1: the Rack's Sequence card draws no playhead (the popup does).
+   - AR8: a double click on the last point of an automation lane removes nothing.
+   - Faders: once, after every tab was closed and the song opened again, the meters stayed at -Inf for a whole play
+     with the Faders shown; a switch to Devices and back brought them back.
+   - CH1: the preview of `sos-vocals` plays `00-silence.mp3`, a silent file.
+   - The performance check counts underruns over the whole play: on 2 E-cores with the helper, 1 underrun in the 64
+     measured bars became 8 and 42 while the check and Diagnostics ran just after. Once, a check run at once after
+     `strdltn: Measure audio` had no answer from the page ("not reported (no playbackStats)").
+   - VB3 on the fast PC: "the sound ran short ... 30 frames a second" is logged in the first second of a play, before
+     the helper has raised the threads.
+   - "[engines] strdltn::Visuals played with no stage to own it" logged 4 times in a row after a switch to the Strudel
+     editor.
+   - Engine page (`browser`, experimental): a scene launch never lands (EP11, 3 of 3; it lands in `webview` mode); a
+     song switch leaves the first song's silent webview saying it plays (EP3); "Visuals in editor" off freezes the
+     highlight and the piano roll picture instead of clearing them (EP15); after a takeover the previous song's
+     firmware stays listed under the new song (EP29); Render of a song with `arrange()` and no `// @length` renders 16
+     cycles, and a Play on another song during a render writes a short clipped file and leaves Music Controls saying
+     playing (EP25); a reload of the engine page while it plays goes silent while the song shows playing; the page's
+     status line reads "cycle -1" while it plays. Seen only under the load of four test windows, not again alone: the
+     page not loading at window start, and Play right after closing the engine tab getting no answer.
 3. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
    2026-12-01: each `mixerShow` of the integration test waits its full 6 s). Either a strip is missing on the page or
    the host counts one too many; not looked at yet.
 4. **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15): find why. Drawing the notes as the
    Arrangement's clips do, one shared routine in `src/ui/`, is the fix if the cause is that it has no picture.
 5. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
-   (12-video sampled with clips) failed once in three runs.
+   (12-video sampled with clips) failed once in three runs. B12 ("and 90 after the change", the firmware's parameter)
+   read 20 once in a quiet run against the beta7 vsix and passed in the run before.
 6. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
    blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.
 7. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence

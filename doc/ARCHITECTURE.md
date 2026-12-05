@@ -4887,7 +4887,8 @@ The `.vsix` carries the eight binaries of `native.json` under `dist/native/` and
 --no-dependencies` lists them, and no other `.node` ("Native binaries"). A new release of a fork needs only its tag
 and sums changed in `native.json`.
 
-The release also carries the user manual as a PDF, `strdltn-manual.pdf`: `ci.yml` runs
+The release also carries `scripts/macos-raise.sh`, the macOS priority script (`doc/NEW_FEATURES.md` section 21), as an
+asset beside the `.vsix`, not inside it. And the user manual as a PDF, `strdltn-manual.pdf`: `ci.yml` runs
 `pnpm manual` (`scripts/manual-pdf.mjs`), which turns `doc/USERMANUAL.md` into one HTML
 page with its images inlined (`marked`) and prints it with the runner's Chrome. No pandoc
 and no LaTeX. The Library links to `releases/latest/download/strdltn-manual.pdf`. Measured

@@ -59,7 +59,7 @@
     },
     {
       "id": "06-clip-editors",
-      "voice": "Open a clip to edit its notes. Draw in the piano roll, and lock it to the song's scale. Drums get a step sequencer, where each row can have its own length and swing.",
+      "voice": "Open a clip in the Clip view to edit its notes. Draw in the piano roll, and lock it to the song's scale. Drums get a step sequencer, where each row can have its own length and swing.",
       "screen": "The piano roll popup over the song tab on a bass clip: draw two notes; Scale lock on. Then the step sequencer on the hats: drag a row's length, set its swing.",
       "steps": [
         "Open the bass clip Verse in the piano roll; draw two notes; click Scale lock.",

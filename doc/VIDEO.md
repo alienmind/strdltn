@@ -59,9 +59,10 @@ written. The snapshot line and the `// @quantize` line are written by their scen
 whose decay rides a triangle, is a technique from the corpus (`adapted-brucelane-tuto2_switch_angel.strudel`).
 
 Commands, as for the FM-1 video: `pnpm --dir video run voice:daw` (ElevenLabs), `pnpm --dir video run capture:daw`,
-`render:daw-draft`, `render:daw`, or `pnpm daw` at the root for capture and render. The steps of the capture
-(`video/scripts/scenes-daw.cjs`) are a placeholder that holds on the window: they are written when the script is final.
-Not voiced, not captured, not rendered.
+`render:daw-draft`, `render:daw`, or `pnpm daw` at the root for capture and render. The capture steps
+(`video/scripts/scenes-daw.cjs`) are written from the steps of draft 2; voiced (ElevenLabs), not captured yet. Where a
+step has no reliable hand gesture the scene does the nearest visible one (the Quantization pick and the macro and
+snapshot moves go in through the test API while the pointer rests on their controls).
 
 **The idea of every scene.** Do one thing in a visual view (Arrangement, Session, Rack, piano roll, faders), the way a
 Live user would, then zoom into the code and show the lines that changed: the code is the song, and the picture and the

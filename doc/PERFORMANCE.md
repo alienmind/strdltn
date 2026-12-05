@@ -399,7 +399,8 @@ release's `strdltn.vsix` installed in VS Code 1.149.0 from `.vscode-test/` with 
 code, the Faders in the panel or the panel closed. Settled 90 s before Play. Muted at the Windows mixer, never
 `--mute-audio`. `C0` is `start /affinity C0` (2 E-cores), "all" is unpinned. CPU is percent of one core over the
 measured bars and private MB of every process of that VS Code, by a sampler every 3 s that is not pinned. Two runs per
-row, one launch at a time, the runs of a phase interleaved; the machine had no other test window open. Phase 1 is the
+row, one launch at a time, the runs of a phase interleaved; the machine had no other test window open, but Ableton Live
+was open the whole round. Whether it changed anything (its audio driver, its CPU) was not measured. Phase 1 is the
 default (`strdltn.experimental.engineHost` = `webview`), phase 2 the engine page (`browser`); the helper
 (`strdltn.engine.highPriority`) was set at each launch, and in `browser` mode it has nothing to raise.
 

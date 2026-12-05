@@ -8,6 +8,7 @@
 //
 // To change the behavior, add a case to performanceCheck.test.ts first.
 import type { PagePerf } from './diagnostics.ts';
+import type { PageThread } from './engineThreads.ts';
 import { frameMs, type LinuxFacts, playingQuantum, QUANTUM } from './linuxAdvice.ts';
 import { limitRows, threadRow } from './performanceThreads.ts';
 import { savesPower } from './windowsPower.ts';
@@ -78,10 +79,10 @@ export interface CheckFacts {
 	/** VS Code's executable, for the root command that raises every audio thread by hand. */
 	exe: string;
 	/**
-	 * Where the songs sound and the playing song's output. `pageThread`: the engine page's audio thread, by its name and
-	 * level, when the songs sound there (the only renderer with an AudioWorklet thread then).
+	 * Where the songs sound and the playing song's output. `pageThread`: the engine page's audio thread and its main
+	 * thread, by name and level, when the songs sound there (the only renderer with an AudioWorklet thread then).
 	 */
-	engine: { host: 'webview' | 'browser'; latency: string; page?: PagePerf & { song: string }; pageThread?: { name: string; level?: string } };
+	engine: { host: 'webview' | 'browser'; latency: string; page?: PagePerf & { song: string }; pageThread?: PageThread };
 	/** The strdltn views in sight that draw while the song plays. */
 	views: string[];
 }

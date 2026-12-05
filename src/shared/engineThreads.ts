@@ -52,14 +52,31 @@ export function engineThreadLines(threads: readonly EngineThread[], raised: Read
 	return lines;
 }
 
+/** A thread by its name and its level as the thread list reads it; no level when it cannot be read. */
+export interface ThreadLevel {
+	name: string;
+	level?: string;
+}
+
+/** The engine page's audio thread, and the main thread of the same renderer, where its scheduler runs. */
+export interface PageThread extends ThreadLevel {
+	main?: ThreadLevel;
+}
+
+function levelOf(thread: EngineThread): ThreadLevel {
+	const level = thread.label ?? (thread.priority === undefined ? undefined : priorityName(thread.priority));
+	return { name: thread.name, ...(level ? { level } : {}) };
+}
+
 /**
  * The engine page's audio thread among the AudioWorklet threads found, with its level: while the songs sound in the
- * engine page the silent webviews make no sound, so the page's is the real-time one, or the only one there is.
+ * engine page the silent webviews make no sound, so the page's is the real-time one, or the only one there is. The
+ * main thread is read, not assumed: on Linux a renderer's main thread is often SCHED_IDLE.
  */
-export function pageAudioThread(threads: readonly EngineThread[]): { name: string; level?: string } | undefined {
+export function pageAudioThread(threads: readonly EngineThread[]): PageThread | undefined {
 	const audio = threads.filter((t) => isAudioThread(t.name));
 	const thread = audio.find((t) => t.name.startsWith('Realtime')) ?? audio[0];
 	if (!thread) return undefined;
-	const level = thread.label ?? (thread.priority === undefined ? undefined : priorityName(thread.priority));
-	return { name: thread.name, ...(level ? { level } : {}) };
+	const main = threads.find((t) => t.pid === thread.pid && !isAudioThread(t.name) && isMainThread(t));
+	return { ...levelOf(thread), ...(main ? { main: levelOf(main) } : {}) };
 }

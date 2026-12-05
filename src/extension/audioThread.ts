@@ -7,8 +7,8 @@
 // AudioContext, so a song is done once; a page loaded again has new threads and is done again on its next play.
 // Nothing happens in a remote window: the renderer is on another machine than this extension host.
 import * as vscode from 'vscode';
-import { isAudioThread, liftPlan, type NamedThread, type ThreadLift } from '../shared/audioThread';
-import { type EngineThread, engineThreadLines, pageAudioThread } from '../shared/engineThreads';
+import { isAudioThread, isMainThread, liftPlan, type NamedThread, type ThreadLift } from '../shared/audioThread';
+import { type EngineThread, engineThreadLines, pageAudioThread, type PageThread } from '../shared/engineThreads';
 import type { ThreadOutcome, ThreadStatus } from '../shared/performanceCheck';
 import type { Session } from './session';
 
@@ -127,12 +127,14 @@ export class AudioThread implements vscode.Disposable {
 		return (await host?.threads())?.filter((thread) => isAudioThread(thread.name));
 	}
 
-	/** The engine page's audio thread and its level, for the performance check; undefined when threads cannot be listed. */
-	async pageThread(): Promise<{ name: string; level?: string } | undefined> {
+	/** The engine page's audio thread and main thread with their levels, for the performance check; undefined when threads cannot be listed. */
+	async pageThread(): Promise<PageThread | undefined> {
 		const host = this.source.available ? this.load() : undefined;
 		if (!host) return undefined;
 		try {
-			return pageAudioThread(await host.levels((await host.threads()).filter((t) => isAudioThread(t.name))));
+			const threads = await host.threads();
+			const playing = new Set(threads.filter((t) => isAudioThread(t.name)).map((t) => t.pid));
+			return pageAudioThread(await host.levels(threads.filter((t) => playing.has(t.pid) && (isAudioThread(t.name) || isMainThread(t)))));
 		} catch (error) {
 			this.output.appendLine(`audio thread: the engine page's threads were not listed: ${String(error)}`);
 			return undefined;

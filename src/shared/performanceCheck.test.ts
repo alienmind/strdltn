@@ -204,16 +204,22 @@ test('the copied text starts with the build and the time and ends with the extra
 	assert.ok(text.every((line) => /^[\x20-\x7e]*$/.test(line)), 'plain ASCII');
 });
 
-test('the engine page: its real-time audio thread, its main thread at Normal, its underruns and latency', () => {
+test('the engine page: its real-time audio thread, its main thread as read, its underruns and latency', () => {
+	const pageThread = { name: 'Realtime AudioWorklet thread', level: 'TimeCritical', main: { name: 'CrRendererMain', level: 'Normal' } };
 	const page: CheckFacts = {
 		...WINDOWS,
 		threads: { ...WINDOWS.threads, elsewhere: true, audio: undefined, main: undefined },
-		engine: { host: 'browser', latency: 'interactive', page: { song: 'demo.strudel', baseLatencyMs: 10, outputLatencyMs: 40, underruns: 0, playedS: 120 }, pageThread: { name: 'Realtime AudioWorklet thread', level: 'TimeCritical' } },
+		engine: { host: 'browser', latency: 'interactive', page: { song: 'demo.strudel', baseLatencyMs: 10, outputLatencyMs: 40, underruns: 0, playedS: 120 }, pageThread },
 	};
 	const rows = checkRows(page);
 	assert.equal(byLabel(rows, 'Audio thread')?.state, 'ok');
 	assert.match(byLabel(rows, 'Audio thread')?.value ?? '', /Realtime AudioWorklet thread, TimeCritical, in the engine page, real-time by Chromium/);
 	assert.equal(byLabel(rows, 'Main thread')?.state, 'info');
+	assert.match(byLabel(rows, 'Main thread')?.value ?? '', /^Normal, in the engine page/);
+	const idle = checkRows({ ...page, engine: { ...page.engine, pageThread: { ...pageThread, main: { name: 'code', level: 'SCHED_IDLE nice 0' } } } });
+	assert.equal(byLabel(idle, 'Main thread')?.state, 'warn');
+	assert.match(byLabel(idle, 'Main thread')?.value ?? '', /^SCHED_IDLE nice 0, in the engine page/);
+	assert.match(byLabel(checkRows({ ...page, engine: { ...page.engine, pageThread: { name: pageThread.name } } }), 'Main thread')?.value ?? '', /^level not read/);
 	assert.equal(byLabel(rows, 'Underruns')?.state, 'ok');
 	assert.match(byLabel(rows, 'Engine output buffer')?.value ?? '', /output latency 40 ms \(demo.strudel, in the engine page\)/);
 	const frame = checkRows({ ...page, engine: { ...page.engine, pageThread: { name: 'Semi-Realtime AudioWorklet thread' } } });

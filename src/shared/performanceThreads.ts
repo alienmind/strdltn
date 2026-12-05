@@ -94,13 +94,30 @@ function unavailableRow(kind: Kind, f: CheckFacts): CheckRow {
 	return row(kind, 'fail', `not possible: ${t.missing}`, { hint: 'Try the engine page.', explain });
 }
 
+/** A level below Normal: every other thread of the machine goes first. Linux shows SCHED_IDLE and SCHED_BATCH. */
+const LOW_LEVEL = /^(Idle|Lowest|BelowNormal|SCHED_IDLE|SCHED_BATCH)/;
+
+/**
+ * The engine page's main thread, where its scheduler runs: strdltn does not raise it, and a tick it runs late drops a
+ * slot (strdltn: Measure audio counts them). Its level is the one the thread list reads, not assumed.
+ */
+function pageMainRow(f: CheckFacts): CheckRow {
+	const main = f.engine.pageThread?.main;
+	const tail = 'in the engine page, not raised: its scheduler runs there; strdltn: Measure audio counts the slots it drops';
+	if (!main?.level) return row('main', 'info', `level not read, ${tail}`);
+	if (!LOW_LEVEL.test(main.level)) return row('main', 'info', `${main.level}, ${tail}`);
+	return row('main', 'warn', `${main.level}, ${tail}`, {
+		hint: 'The scheduler runs below the normal level: a busy machine can make it late.',
+		explain: ['Why: every other thread of the machine goes before this one, and a tick that runs late drops a slot of every part.', 'Then: run "strdltn: Measure audio" while the song plays: its dropped slots say whether it is heard.'],
+	});
+}
+
 /**
  * The songs sound in the engine page, a top-level page: Chromium makes its audio thread real-time by itself and strdltn
- * raises nothing. What matters there is that the thread is the real-time one; the page's main thread, where its
- * scheduler runs, stays at Normal, and a tick it runs late drops a slot (strdltn: Measure audio counts them).
+ * raises nothing. What matters there is that the thread is the real-time one.
  */
 function pageThreadRow(kind: Kind, f: CheckFacts): CheckRow {
-	if (kind === 'main') return row(kind, 'info', 'Normal in the engine page, not raised: its scheduler runs there; strdltn: Measure audio counts the slots it drops');
+	if (kind === 'main') return pageMainRow(f);
 	const thread = f.engine.pageThread;
 	if (!thread) return row(kind, 'skip', 'the engine page has no audio thread yet (no song has played there), or its threads cannot be listed on this OS');
 	const value = `${thread.name}${thread.level ? `, ${thread.level}` : ''}, in the engine page`;

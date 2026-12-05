@@ -1524,8 +1524,10 @@ Lifecycle:
 - `strdltn.engine.highPriority` does nothing in browser mode (`AudioThread`'s `elsewhere`).
 - `strdltn: Measure audio` measures in the page when the page plays the song; the report names `strdltn.experimental.engineHost`.
 - `strdltn: Performance check` in browser mode: the audio thread row is the page's (`ok` when Chromium named it
-  `Realtime AudioWorklet thread`, with its level; `warn` for a frame's `Semi-Realtime` one); the main thread row says
-  it stays at Normal and that Measure audio counts the slots it drops; the output buffer and underruns rows read the
+  `Realtime AudioWorklet thread`, with its level; `warn` for a frame's `Semi-Realtime` one); the main thread row shows
+  the level the thread list reads for the main thread of the same renderer (`pageAudioThread` in
+  `src/shared/engineThreads.ts`; on Linux it is often `SCHED_IDLE nice 0`, a `warn`, as below normal on Windows), that
+  strdltn does not raise it and that Measure audio counts the slots it drops; the output buffer and underruns rows read the
   page's state (`playbackStats.underrunEvents`, `baseLatency`, `outputLatency`; `enginePerf`).
 - The page's governor (`SoundGovernor` given the scheduler) counts the slots the scheduler drops as trouble, as it
   counts underruns: the page's audio thread does not underrun on a busy machine, its scheduler drops slots instead.
@@ -3772,7 +3774,12 @@ each one installed for the measurement and taken away after it.
 
 A bar is one cycle of upstream's Cyclist: the cycle heard at audio time T is Cyclist's own `targetTime` formula solved
 for the cycle, `(T - latency - seconds_at_cps_change) * cps + num_cycles_at_cps_change`. The first whole bar is a
-warm-up and is left out. What each column means:
+warm-up and is left out. The window is set only once the scheduler has started and ticked (`probeStep`): Cyclist's
+`start()` zeroes the cycle count but keeps `seconds_at_cps_change` of the previous play until its first tick, so a
+window set in between lies hundreds of bars ahead and never ends. This happens in the engine page, where the
+measurement can arrive before the Play that the command sent: seen on the slow Linux PC with beta7 (no answer); the
+cause is read from Cyclist's source, the fast Windows PC did not reproduce it. A measurement
+waits up to 30 s for the start; a stop after the song was seen playing ends it. What each column means:
 
 | Number | Source | Meaning |
 |---|---|---|

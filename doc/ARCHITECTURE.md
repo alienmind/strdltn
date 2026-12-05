@@ -1462,7 +1462,7 @@ to the song's webview as `engineClock`. The silent webview's Cyclist runs no tic
 highlight, the painters, the inline widgets and the bar counter are in the time that is heard. Before the first clock
 of a play its own clock stands in (a few tens of ms on a warm page, about 1.5 s on the first play).
 
-Visuals in editor (`strdltn.visuals.inEditor`, default off, because on the slow Linux PC its drawing broke the sound up): the chip "Visuals in editor" under the search of the library
+Visuals in editor (`strdltn.visuals.inEditor`, default off, because on slower hardware its drawing broke the sound up): the chip "Visuals in editor" under the search of the library
 view (`src/browser/viewToggles.ts`, the setting's host side `src/extension/viewToggles.ts`, the list in
 `src/shared/viewToggles.ts`) writes the user setting, and every song webview takes it with its other settings at once
 (`visualsGate`: off, the frame loop of the painters, the highlight and the Drawer is paused and Hydra's loop is closed).
@@ -1525,7 +1525,7 @@ Lifecycle:
 - `strdltn: Measure audio` measures in the page when the page plays the song; the report names `strdltn.experimental.engineHost`.
   After a Play from a stopped song the song's webview starts its scheduler before the page takes the song over, so the
   host waits up to 30 s for the page to own the song before it picks where to measure. Measured in that silent webview,
-  whose context never runs, the bars never ended (EP31 on the slow Linux PC, 2026-12-05).
+  whose context never runs, the bars never ended (EP31 on slower hardware, 2026-12-05).
 - `strdltn: Performance check` in browser mode: the audio thread row is the page's (`ok` when Chromium named it
   `Realtime AudioWorklet thread`, with its level; `warn` for a frame's `Semi-Realtime` one); the main thread row shows
   the level the thread list reads for the main thread of the same renderer (`pageAudioThread` in
@@ -3780,7 +3780,7 @@ for the cycle, `(T - latency - seconds_at_cps_change) * cps + num_cycles_at_cps_
 warm-up and is left out. The window is set only once the scheduler has started and ticked (`probeStep`): Cyclist's
 `start()` zeroes the cycle count but keeps `seconds_at_cps_change` of the previous play until its first tick, so a
 window set in between lies hundreds of bars ahead and never ends. This happens in the engine page, where the
-measurement can arrive before the Play that the command sent: seen on the slow Linux PC with beta7 (no answer); the
+measurement can arrive before the Play that the command sent: seen on slower hardware with beta7 (no answer); the
 cause is read from Cyclist's source, the fast Windows PC did not reproduce it. A measurement
 waits up to 30 s for the start; a stop after the song was seen playing ends it. A window that runs past one and a half
 times its length at the tempo (`overdueMs`, at least 20 s) ends too, with a note in the report that names the heard
@@ -3977,13 +3977,12 @@ thread alone takes them to 0-2. So on Windows the helper is the answer and the b
 `interactive`, what superdough makes by itself (`balanced` measured no better on Windows, 1977-2853 underruns with the
 helper off against 902-1075); on Linux and macOS what each hint gives is not measured (expected: Chromium
 asks PulseAudio/PipeWire for a larger stream with `playback`, which is what the forced PipeWire quantum did by hand on
-the slow Linux PC). The cost is the extra buffer on every sound, felt by a MIDI keyboard played into a part.
+slower hardware). The cost is the extra buffer on every sound, felt by a MIDI keyboard played into a part.
 
 #### Linux
 
 Built from Chromium's and the kernel's source and docs (the research report
-`C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`, outside the repo) and from the maintainer's tests on a
-slow Linux PC, below. Every decision is a pure function with unit tests over sample files and tool outputs; the thin
+`C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`, outside the repo) and from the maintainer's tests onslower hardware, below. Every decision is a pure function with unit tests over sample files and tool outputs; the thin
 host classes (`src/extension/linuxThreads.ts`, `linuxGather.ts`, `linuxSystem.ts`, `linuxPerformance.ts`) ran
 on Linux once, in beta6, and found no renderer (below); the fix is expected to work, not tested
 (`doc/PENDING-TESTING.md` LX1-LX10).
@@ -4061,7 +4060,7 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
   notification per window after the first song's threads were looked at, when nothing could be raised, the profile is
   power-saver or the buffer is below 1024 ("Show details" opens the check, "Copy" copies it, "Don't ask again"); and
   on the Welcome tab a "Linux performance" row.
-- Measured by the maintainer on 2026-12-04, by ear, on a slow Linux PC (CachyOS, `cachyos-rt-bore` kernel, i7-8550U at
+- Measured by the maintainer on 2026-12-04, by ear, on slower hardware (CachyOS, `cachyos-rt-bore` kernel, i7-8550U at
   15 W, PipeWire 1.6 with its PulseAudio layer, Code OSS 1.138 on the system's Electron 42, the user in `realtime` and
   `audio` with rtprio 98 and nice -11, no rtkit): the power profile `performance` helped clearly (in power-saver the
   CPU ran at about 20% of its top clock); `chrt -r -p 8` on the audio thread alone did nothing, on the main thread too it
@@ -4073,7 +4072,7 @@ on Linux once, in beta6, and found no renderer (below); the fix is expected to w
 
 `strdltn: Performance check` (`strdltn.performanceCheck`; `strdltn.linuxPerformance` stays as an alias, hidden from the
 palette) is one list of rows for every OS, built by a pure function (`checkRows` in `src/shared/performanceCheck.ts`,
-the thread and limit rows in `src/shared/performanceThreads.ts`, tested with the slow Linux PC, its "not found" case
+the thread and limit rows in `src/shared/performanceThreads.ts`, tested on slower hardware, its "not found" case
 and Windows with and without the helper) from facts the host gathers (`src/extension/performanceCheck.ts`). One
 formatter (`checkLines`) makes the modal's text, the text of its Copy button and the "performance check" block of
 Diagnostics, so the three never disagree.

@@ -3,7 +3,7 @@
 // (root, so only commands to copy), the power profile and PipeWire's buffer (a button each, run only on a click, with
 // the undo). Pure, so every case is tested per distribution on Windows.
 //
-// Measured by ear on a slow Linux PC (doc/ARCHITECTURE.md "Audio thread of the engine"): the power profile
+// Measured by ear on slower hardware (doc/ARCHITECTURE.md "Audio thread of the engine"): the power profile
 // `performance` and PipeWire's buffer at 1024 frames helped clearly; real-time on the main thread too.
 //
 // To change the behavior, add a case to linuxAdvice.test.ts first.
@@ -58,7 +58,7 @@ export interface LinuxAdvice {
 	notify: boolean;
 }
 
-/** PipeWire's buffer the helper proposes, in frames: 1024 helped on the slow Linux PC where 512 broke up. */
+/** PipeWire's buffer the helper proposes, in frames: 1024 helped on slower hardware where 512 broke up. */
 export const QUANTUM = 1024;
 
 /** The buffer PipeWire plays at: forced, else the smallest a VS Code stream asks for. */

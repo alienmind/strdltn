@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { groupLines, type LinuxFacts, linuxAdvice, playingQuantum } from './linuxAdvice.ts';
 
-/** The slow Linux PC of doc/ARCHITECTURE.md: CachyOS, rt kernel, realtime and audio groups, no rtkit, power-saver. */
+/** The slower hardware of doc/ARCHITECTURE.md: CachyOS, rt kernel, realtime and audio groups, no rtkit, power-saver. */
 const SLOW_PC: LinuxFacts = {
 	distro: { name: 'CachyOS', family: 'arch' },
 	kernel: { release: '6.18.0-1-cachyos-rt-bore', realtime: true },

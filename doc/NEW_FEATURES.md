@@ -254,7 +254,7 @@ follows it, and a new knob, popover or canvas helper comes from `src/ui/` (step 
 | Clip page | `src/clip/main.ts` (1020 lines, module-level state, no classes), `src/clip/clip.css` | `drawRoll()` piano roll, `drawSeq()` step grid, `drawRing()` and `knob()` Euclid ring, `drawBar()` toolbar, `drawRecord()` |
 | Clip model | `src/shared/clipView.ts` (`ClipModel`, `ToClip`, `FromClip`), `clip.ts` (`readClipSource`, `clipKinds`), `steps.ts` (`readDrums`, `ringOf`, `setEuclid`, `toggleStep`), `pianoroll.ts`, `euclid.ts` | Pure, with unit tests. Keep as they are |
 | Clip entry points | Gutter button posts `openClip` (`src/webview/main.ts:246` and `:1420`), commands `strdltn.clip.open` and `strdltn.clip.openLine` (`src/extension/extension.ts:811`), a double click on a clip in the Arrangement (`openClip` action, `extension.ts:638`) | All end in `clips.open(document, chain, bar)` |
-| Arrangement | `src/extension/arrangement.ts` (one `WebviewViewProvider`, `mode` kept in `workspaceState`), `src/arrangement/main.ts` (canvas timeline to line 799, DOM grid `drawSession()` from line 800), `src/shared/arrangement.ts` (`ArrangementMode`, `launchBar`, `launchTarget`) | One view id `strdltn.arrangement`, command `strdltn.arrangement.toggleMode` |
+| Arrangement | `src/extension/arrangement.ts` (one `WebviewViewProvider`, `mode` kept in `workspaceState`), `src/arrangement/main.ts` (canvas timeline to line 799, DOM grid `drawSession()` from line 800), `src/shared/arrangement.ts` (`ArrangementMode`, `launchTarget`), `src/shared/quantize.ts` (`nextBoundary`) | One view id `strdltn.arrangement`, command `strdltn.arrangement.toggleMode` |
 | Scene launch | `src/webview/main.ts:1700-1775` (`launchSection`, `pendingJump`, `jumpPattern`) | The scheduler's `pattern` property is replaced by a getter that answers `queryArc` across the bar line with `inner.early(offset)`. It moves the WHOLE song. Per-part patterns exist as `chainPatterns` (a `Map` of chain name to pattern, used at lines 1531 and 1582) |
 | MIDI in the Faders view | `src/mixer/main.ts:41` (`viewButtons`), `:337-376`, `:448`, `:538`, `:960`; `src/mixer/cables.ts` (kind `midi`); `src/extension/mixer.ts:385`, `:637-707`; `src/shared/midiRoutes.ts` (`readMidiRoutes`, `midiRouteEdits`, `unmidiEdits`, `retuneEdits`, `midiDevices`) | `src/shared/midiRoutes.ts` stays: the Rack will call the same edits |
 | MIDI learn | `src/extension/knobs.ts` (learn with a 10 s timeout, the C button of the code lines), `src/shared/knob.ts` (`knobEdits` writes `.knob(cc)` on a `slider(...)`) | Works on sliders only |
@@ -342,7 +342,7 @@ Built on 2026-11-30: strdltn::Session is its own tab next to strdltn::Arrangemen
 feed both), the mode switch is gone, and a cell launches its part alone from the next bar line (loop of that section,
 or stop), without writing the code. How it works: "Arrangement view" and "One clip" under "Quantized launch" in
 `doc/ARCHITECTURE.md`; checks A5 to A11. The two bottom-panel tabs were removed later the same day: the song tab's
-Arrangement and Session modes show the same (see the drawer). Left: the global launch quantization (section 20), a "back to the
+Arrangement and Session modes show the same (see the drawer). Left: a "back to the
 song" for one part without a scene launch, and clip launches recorded by Record Automation.
 
 ### Step 4: MIDI in the Rack (built, with what is left)
@@ -823,62 +823,6 @@ of them from the library view.
 - Pieces to reuse: the views' form controls in `src/ui/`. The parsing of the configuration is a pure function in
   `src/shared/` with a unit test.
 - Size: about half a day. After stage 3.
-
-## 20. Global launch quantization (asked by the maintainer on 2026-12-04)
-
-Live's Transport bar has a global launch quantization: None (Ctrl+0), 8 Bars, 4 Bars, 2 Bars, 1 Bar (Ctrl+9), 1/2,
-1/2T, 1/4 (Ctrl+8), 1/4T, 1/8 (Ctrl+7), 1/8T, 1/16 (Ctrl+6), 1/16T, 1/32. Our meaning: the song is not expected to
-change until the next boundary. Decided by the maintainer on 2026-12-04: the default is 1 Bar, Live's default (a song
-without the comment plays with it); None is always in the menu and in the comment and keeps today's immediate
-behaviour.
-
-- **Where it lives:** in the song, as a comment, `// @quantize 1bar` (values `none`, `8bars`, `4bars`, `2bars`, `1bar`,
-  `1/2`, `1/2T`, `1/4`, `1/4T`, `1/8`, `1/8T`, `1/16`, `1/16T`, `1/32`; reading forgives case, spaces and `bar`/`bars`).
-  Song data with no Strudel form, so a comment (golden rule). Written after the leading comments, as `// @length` is.
-- **The control:** a "Quantization" menu in Music Controls, in the row of the transport, Bars and BPM, with Live's
-  names. Live's keys Ctrl+0/9/8/7/6 collide with VS Code's (focus the side bar, open editor N): left out, or only while
-  a strdltn webview has the focus (to decide).
-- **One boundary function for everything:** `nextBoundary(now, committed, quantization)` in `src/shared/quantize.ts`
-  (built with the render-ahead spike and in the extension, not wired yet, with tests for every value including the
-  triplets): the first grid point after what is heard
-  and after what is already on its way (the scheduler's `lastEnd`); None is
-  `committed` itself. It replaces `launchBar` (`src/shared/arrangement.ts`, used by `ClipLauncher` and `SectionLaunch`,
-  so in both engines) and the count-in of a clip recording (`recordStart` in `src/shared/midiRecord.ts`, which stays a
-  whole bar). With 1 Bar it equals today's `launchBar`; the steps that check launch bars (Session, Arrangement, the
-  `enginePage` clip launch) must stay green. No second copy of the bar math: the Session grid's countdown text
-  (`src/arrangement/grid.ts`) moves to `countdownLabel` there.
-- **What it quantizes:** a scene or clip launch, a jump to a section, and an evaluation (Ctrl+Enter, a live edit, Play
-  of a changed song): the new code takes effect at the next boundary. The evaluation keeps the old pattern up to the
-  boundary and the new one from it (a pattern that answers each query from the old below the boundary and the new
-  above it, as `SectionLaunch.jumpPattern` does for a jump); once the boundary is queried, the new pattern alone.
-- **The countdown:** one countdown for whatever waits (an edit, a launch), in Music Controls beside the bar counter and
-  in the Session, from the same function. The engine's clock message gets the cycle the pending change lands on.
-- **Render-ahead's horizon** (render-ahead was tried and dropped on 2026-12-04, drawer "Render-ahead playback"; this
-  and the next item are kept for the record, in case it comes back on a faster machine; its code is on the tag
-  `archive/exp/render-ahead`): with None, real time always. With a value, everything up to the next boundary is known:
-  render ahead to it and the segment after it. An edit or a launch that comes mid-segment lands on the first boundary
-  not rendered yet; a speculative render past it cannot be undone in one offline context (its time only moves
-  forward), so the change slips to the following boundary instead, Live's semantics (it waits), never a glitch.
-- **Live input with render-ahead** (the maintainer's design; not built, render-ahead is dropped):
-  - A MIDI keyboard into a part (`midikeys`, L mode, `.midiin`): layering. The buffers keep playing every other part;
-    the keyboard part plays from the real-time engine on top, with no added latency, and is left out of the render.
-    Shared orbit rooms and delays sum correctly (they are linear); the master limiter stays after the sum (it is on
-    the page's context already). A live part ducked by a rendered kick: the real-time output can call superdough's
-    `controller.duck(...)` for the rendered notes that carry `duckorbit` (the Cyclist still sees them), so the live
-    orbit pumps too.
-  - A knob, slider, fader or mapped CC moved: the value is immediate in Live. The song switches from the buffers to
-    real time on the first move. A switch is a handover at a cycle (notes before it from one engine, from it on from
-    the other, both ring out into superdough's output), so nothing is cut and no crossfade is needed. It cannot be
-    earlier than the end of what is rendered without cutting the rendered notes and tails; so it is either "at the end
-    of the rendered stretch" (1 to 2 segments: a bar or more at 1 Bar) or "at once with a few ms crossfade, cutting the
-    rendered tails". To decide; the first keeps every tail. It stays real time while moving and for a quiet period
-    (4 s, `CONTROL_QUIET_MS`) after the last move, then renders again from the next boundary. Later: only the parts
-    that read that control go live, layered as the keyboard is.
-  - Recording, MIDI out from the song, firmware parts: real time for the whole song.
-  - One line in Output on each switch; the performance check and the audio report show the mode.
-- **Tests:** the boundary math for every value (built), the `// @quantize` read and write, and, if render-ahead
-  comes back, its switching rule (quantization, last control move, live parts, recording; built for the spike's subset
-  on the tag).
 
 ## 21. Priority helper on macOS (spike)
 

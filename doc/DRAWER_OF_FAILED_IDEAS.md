@@ -402,7 +402,31 @@ machine that has the CPU on average (expected, not measured: on such a machine t
 offline context allocates its whole length up front (180 s: about 70 MB), and a suspended context is not freed (3
 contexts in a run: 2730-2765 MB against 1972-1990). And in buffer mode the Faders' part meters, the inline scopes and
 an edit (1-2 bars late) do not follow the sound. What is left of it: `src/shared/quantize.ts`, the boundary math of
-the global launch quantization (`doc/NEW_FEATURES.md` section 20).
+the global launch quantization, built on its own since ("Global launch quantization" in `doc/ARCHITECTURE.md`).
+
+The design it would have followed, kept in case it comes back on a faster machine (none of it built past the tag):
+
+- **Horizon:** with the quantization at None, real time always. With a value, everything up to the next boundary is
+  known: render ahead to it and the segment after it. An edit or a launch that comes mid-segment lands on the first
+  boundary not rendered yet; a speculative render past it cannot be undone in one offline context (its time only
+  moves forward), so the change slips to the following boundary, Live's semantics (it waits), never a glitch.
+- **A MIDI keyboard into a part** (`midikeys`, L mode, `.midiin`): layering. The buffers keep playing every other
+  part; the keyboard part plays from the real-time engine on top, with no added latency, and is left out of the
+  render. Shared orbit rooms and delays sum correctly (they are linear); the master limiter stays after the sum (it is
+  on the page's context already). A live part ducked by a rendered kick: the real-time output can call superdough's
+  `controller.duck(...)` for the rendered notes that carry `duckorbit` (the Cyclist still sees them), so the live
+  orbit pumps too.
+- **A knob, slider, fader or mapped CC moved:** the value is immediate in Live, so the song switches from the buffers
+  to real time on the first move. A switch is a handover at a cycle (notes before it from one engine, from it on from
+  the other, both ring out into superdough's output), so nothing is cut and no crossfade is needed. It cannot be
+  earlier than the end of what is rendered without cutting the rendered notes and tails: either "at the end of the
+  rendered stretch" (1 to 2 segments: a bar or more at 1 Bar, keeps every tail) or "at once with a few ms crossfade,
+  cutting the rendered tails" (not decided). It stays real time while moving and for a quiet period (4 s,
+  `CONTROL_QUIET_MS`) after the last move, then renders again from the next boundary. Later: only the parts that read
+  that control go live, layered as the keyboard is.
+- **Real time for the whole song:** recording, MIDI out from the song, firmware parts. One line in Output on each
+  switch; the performance check and the audio report show the mode. The switching rule (quantization, last control
+  move, live parts, recording) has tests for the spike's subset on the tag.
 
 ## ESLint with typescript-eslint
 

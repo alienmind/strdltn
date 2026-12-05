@@ -86,7 +86,10 @@ extension host (Node, may be remote)          webview (browser)
 | `src/webview/main.ts` | Creates `StrudelMirror`, syncs text, handles play and stop, fills the stage dock. |
 | `src/webview/samplePrefetch.ts`, `src/shared/samplePrefetch.ts` | With `strdltn.experimental.samplePrefetch` (off by default): while the song plays, the bar that comes into a window of the next 4 bars is queried in idle time, and its samples that superdough has not decoded are loaded one at a time through superdough's own `getSampleBuffer`, so a sample's first hit is not lost to loading. A sample that failed is not tried again. Numbers in `doc/PERFORMANCE.md`, "Render-ahead and sample prefetch" |
 | `src/webview/browserProbes.ts` | What the page's browser can do (MIDI, sound cards, WebGPU), tried once at the start and written to Output |
-| `src/shared/quantize.ts` | The boundary math of the global launch quantization (`nextBoundary`, Live's values, `// @quantize` spelling). Not wired yet: design in `doc/NEW_FEATURES.md` section 20 |
+| `src/shared/quantize.ts` | The global launch quantization: Live's values, the boundary math (`nextBoundary`), the `// @quantize` header (`songQuantize`, `quantizeEdits`), the evaluation's split of a query (`switchSpans`, `songMoved`), the countdown (`firstPending`, `countdownLabel`). See "Global launch quantization" |
+| `src/shared/songHeader.ts` | The one reader and writer of a song's header comments (`// @length`, `// @quantize`): the value changed in place, or a new line after the leading comments |
+| `src/webview/launches.ts`, `src/webview/evalSwitch.ts` | What waits for the quantization where the song sounds (the song's webview and the engine page): the clip and scene launches, and an evaluation of the playing song. See "Global launch quantization" |
+| `src/browser/quantizeControl.ts` | The Quantization menu of Music Controls |
 | `src/extension/firmware.ts` | Lists workspace firmwares (`firmware/`), installs `.wasm`/`.fwsc` packages, and caches URL-loaded firmwares. See "Firmware" |
 | `src/extension/nativeFm1.ts` | Runs `.fwsc` firmwares in the native `fm1-live` JIT emulator as a child process, after the user downloaded it ("Native binaries") |
 | `src/extension/download.ts` | `askAndDownload`: the modal warning before the download of fm1-live, then the download and its check. See "Native binaries" |
@@ -2689,13 +2692,63 @@ clips of one bar.
 | host | view | `model`, `clock`, `playing`, `mode` | The song's parts, sections and lanes; the scheduler clock (every 400 ms, the page moves the playhead between them by `cps`); play state; mode |
 | view | host | `state` | What the page drew, on `report`. For the integration test (`api.arrangement()`, `api.arrangementShow(mode)`) |
 
+### Global launch quantization
+
+Live's global launch quantization, the grid on which a change of the playing song lands: None, 8 Bars, 4 Bars,
+2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. Our meaning: the song does not change until the
+next boundary. It is the song's, so it is in the code (the golden rule): a header comment `// @quantize 1/4`, written
+after the leading comments as `// @length` is, by one reader and writer for both (`headerEdits` in
+`src/shared/songHeader.ts`). Reading forgives case, spaces and `bar`/`bars` (`readQuantize`); a song without the
+header, or with a value that is none of Live's, plays at 1 Bar, Live's default, which is where the launches always
+landed. The menu (`src/browser/quantizeControl.ts`, the cell QUANT in the transport's row of Music Controls, beside
+the pill in a narrow side bar) shows the value the host reads (`quantize` of the controls state, `songControlsView`)
+and a pick sends `{ type: 'quantize', value }`, written as one undo step as the Bars field's edit is
+(`controlEdits`). Live's keys for it (Ctrl+0, 9, 8, 7, 6) are left out: VS Code uses them to focus the side bar and
+open editor N.
+
+One boundary function for everything: `nextBoundary(now, committed, value)`, the first grid point after
+`scheduler.now()` that is also after `lastEnd`, what the scheduler has already queried and sent on its way; None is
+`lastEnd` itself. One bar is one cycle and the grid starts at cycle 0; a triplet is two thirds of its straight value,
+divided last so a bar line stays a whole number. It lands three things, in both engines, through one `Launches`
+object (`src/webview/launches.ts`) that the song's webview and the engine page (`src/engine/songControls.ts`) each
+hold:
+
+- **A scene launch** (`SectionLaunch`, below) and **a clip launch** (`ClipLauncher`, "One clip") take their cycle
+  from it, reading the quantization from the code that plays.
+- **An evaluation of a playing song** (Ctrl+Enter, Play of a changed song, and every edit the views write and
+  evaluate: Mute, Solo, a hot-swap, a Rack edit) keeps the old pattern up to the boundary and plays the new one from
+  it (`EvalSwitch`, `src/webview/evalSwitch.ts`). Before each evaluation `arm(code)` reads the new code's header; the
+  next `scheduler.setPattern` call, which upstream's repl makes with the new pattern (@strudel/core 1.2.6,
+  `repl.mjs`), gets a view of it whose `queryArc` answers below the boundary from the old pattern and above it from
+  the new (`switchSpans`), as a scene launch answers across its bar. The call is wrapped on the instance and not the
+  property `pattern`, which already has two watchers (the scene launch's getter and `slotWatch.ts`). A call that
+  follows no `arm` (a render's own `setPattern` in `songTakes.ts`) takes its pattern at once. The switch lands when
+  the Cyclist's query (its controls carry `cyclist: 'cyclist'`) reaches the boundary, when a query does not go on
+  from the last one (a seek, a scene launch, a stop and a new start: `songMoved`, the old pattern's time is gone),
+  or when `now()` passes it (a webview that only draws, whose Cyclist queries nothing); a stop drops it. A second
+  edit before the boundary keeps the pattern that is heard. None is upstream's own behaviour: the new pattern from
+  the first cycle not queried. A song that is stopped starts with the new code at once. `setcpm` in an edit changes
+  the tempo at once: it is set while the code runs, not by the pattern. The clip recording's count-in
+  (`recordStart` in `src/shared/midiRecord.ts`) stays a whole bar.
+
+One countdown for whatever waits: the clock each engine posts (`EngineClock`, every 400 ms and after an evaluation,
+a seek or a landed jump) carries `lands`, the first cycle a change waits for (`Launches.landsAt`, `firstPending`). It
+travels through the host unchanged (`readEngineClock` keeps it) to Music Controls, which show it beside the
+bar.beat counter, and to the Session, which shows it in the title of the scenes' column; a queued scene shows its own
+on its button. All three use `countdownLabel` ("1.3": one bar and three beats). The integration step `quantize`
+(checks Q1 to Q4, `src/test/m0/quantize.ts`) records the menu's write, a scene launch at 2 Bars and at 1/4 landing on
+its grid, and an edit at 1 Bar waiting for the next bar line (at None, nothing waits). Measured in a muted test window
+on 2026-12-05: all four pass, and the screenshot shows the countdown in both places; whether the switch is clean by ear
+is expected from reading the Cyclist, not listened to.
+
 ### Quantized launch
 
-A seek moves the scheduler at once and cuts into a beat; a scene launch waits for the next bar line. The cyclist of
+A seek moves the scheduler at once and cuts into a beat; a scene launch waits for the next boundary of the global
+launch quantization (above; a bar line at the default 1 Bar). The cyclist of
 @strudel/core 1.2.6 asks `this.pattern.queryArc(begin, end)` once a tick (about 50 ms) and times each hap from
 `hap.whole.begin` against its anchor (`num_cycles_at_cps_change`, `seconds_at_cps_change`). `launchSection` picks the
-first bar line after `scheduler.now()` that the scheduler has not queried yet (`launchBar`, against `lastEnd`) and puts
-a getter on the scheduler's `pattern` property. For the one tick whose span holds that bar line, the getter's pattern
+first boundary after `scheduler.now()` that the scheduler has not queried yet (`nextBoundary`, against `lastEnd`) and
+puts a getter on the scheduler's `pattern` property. For the one tick whose span holds that bar line, the getter's pattern
 answers with the old place up to the bar and `pattern.early(to - at)` after it: the section, shifted onto the old
 timeline, so every hap of that tick is on time. In a microtask after the tick (once the cyclist has timed its haps), the
 scheduler is moved as `seekCycle` moves it (`lastBegin`, `lastEnd`, `num_ticks_since_cps_change = 0`,
@@ -2704,8 +2757,8 @@ scheduler is moved as `seekCycle` moves it (`lastBegin`, `lastEnd`, `num_ticks_s
 launch waits keeps it: `setPattern` writes through the property's setter. Expected from reading the cyclist, not
 measured by ear: the integration test records the bar it waited for, that it landed, and the clock after it.
 
-**One clip.** A click on a cell of the grid launches its part alone, as Live's clip launch: from the next bar line
-(`launchBar`) the part loops that section and the other parts go on; a click on the cell that loops, or on an empty
+**One clip.** A click on a cell of the grid launches its part alone, as Live's clip launch: from the next boundary
+(`nextBoundary`) the part loops that section and the other parts go on; a click on the cell that loops, or on an empty
 cell, stops the part at the next bar line. Nothing is written to the code: it is performance state, as automation
 playback is. Each part's pattern, as upstream's `.p(label)` gets it at an evaluation, is wrapped by `launchable` in
 `src/webview/main.ts`: a `Pattern` whose query reads the part's launch segments (`clipStates`, by label) when it is
@@ -2854,7 +2907,7 @@ kick converted it to `const KICK = { A: "bd*4" }` with `<~@6 A@10>`.
 ### Not built
 
 A selection of several clips (Shift+click) or of a time range, a loop brace, a drag of a section's edge in the ruler,
-export to `arrange()`, a Stop All button, a launch quantization chooser (always one bar), lane height resizing, clip
+export to `arrange()`, a Stop All button, lane height resizing, clip
 names and colors of their own, the copied clip as text on the system clipboard, and a run cut in two that goes on from
 the middle of its clip. These stay in `doc/NEW_FEATURES.md` section 9.
 

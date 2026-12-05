@@ -705,6 +705,16 @@ at least on Linux, once three things are done: EP9 by ear on this PC, one measur
 Hydra in the page's own renderer, so it may take some of that margin), and EP31 fixed (Measure audio that reaches the
 page before it plays). EP30's wrong "Normal" row does not block it.
 
+**The full song in Code - OSS, 2026-12-05.** The maintainer heard the engine page break up badly in Code - OSS 1.138
+with `demo-vanilla.strudel` with Hydra and the vocals on, while Output reported no underrun after the first seconds.
+That sound went to a Bluetooth device (`bluez_output...`, 96 kHz, quantum 1024, PipeWire ERR 7 in about 40 s, output
+latency 264 ms), which no counter of ours sees. Two runs of ours with the same song in Code - OSS (throwaway profile,
+same output) disagree with each other: 64 bars with 0 underruns, 0 skipped notes and 0 dropped slots while the page's
+renderer was SCHED_OTHER; 5569 underruns in 3:02 of sound, with the scheduler falling behind real time, while it was
+SCHED_IDLE. In VS Code 1.149 with Hydra off, a SCHED_IDLE page still played clean. Our guess, not proven: Hydra on the
+stage and a SCHED_IDLE renderer together starve the page. The recommendation above holds only once this is
+understood; the maintainer's listen through the laptop's own speakers is the next check.
+
 ## Measuring what is heard
 
 The method from 2026-12-03 on, after the listening round above. The numbers come from the slow PC where the stutter

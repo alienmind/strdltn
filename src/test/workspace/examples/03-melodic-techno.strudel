@@ -4,7 +4,7 @@
 // @by alienmind
 setcpm(124/4)
 
-const CHORDS = "<Dm7 Bbmaj7 F C>"
+const CHORDS = "<Dm7 Bb^7 F C>"
 const OPEN = slider(4000, 200, 4000)
 const DRUMS = slider(1, 0, 1)
 

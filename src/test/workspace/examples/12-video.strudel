@@ -255,7 +255,7 @@ $squelch: n(irand(8).sub(7).seg(16).rib(3, 1)).scale(SCALE)
   .orbit(3).gain(SQUELCH_VOL)._pianoroll()
 
 // The melodic techno's chords, in F phrygian: i VI III VII
-const MELODIC_CHORDS = "<Fm7 Dbmaj7 Ab Ebm>"
+const MELODIC_CHORDS = "<Fm7 Db^7 Ab Ebm>"
 
 // The melodic techno's bass: the root of each chord, eighths, in the MELODIC section
 // @color purple

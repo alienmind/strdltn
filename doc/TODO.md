@@ -205,6 +205,11 @@ Found after beta8, to fix later.
    Solo work from the CodeLens above the line; C works by clicking the line number (a whole-line mouse selection,
    `gutterClick`). Fix: make the badges show state only (lit when muted, soloed, mapped) so they do not read as
    buttons, or drop M and S from them and keep the CodeLens.
+4. **A gain fader made from `.gain(0)` cannot be moved.** G on a part whose gain is the number 0 writes
+   `slider(0, 0, 1)` (`gainEdit` in `src/shared/chains.ts` keeps the level). The strip shows -Inf with the handle half
+   way up, and dragging it does nothing that can be controlled. Not diagnosed: look at the fader's dB taper at 0 and at
+   whether the drag starts from the handle or from the value. Also: a gain of 0 should probably give a fader at 1,
+   or the step of the slider is too coarse.
 
 ## 0.7.5 - planned
 

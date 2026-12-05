@@ -320,7 +320,7 @@ What helps when a song stutters is in the user manual, "Song stutters".
   Browser lists the sounds of the same kind (every kick, or every bank with a `bd`); Up and
   Down write the next one into the playing song, Enter keeps it, Escape puts the original
   back. The swap is one Undo step of Music Controls, and Escape leaves none.
-- **Visuals in editor**, the switch under the search: off, the Strudel editor of a song draws no Hydra, no
+- **Visuals in editor**, the switch under the search, off by default: off, the Strudel editor of a song draws no Hydra, no
   scopes, no piano rolls and no highlight while it plays, which saves CPU on a slow computer. It is the setting
   `strdltn.visuals.inEditor` and holds after a reload.
 - Search by name, bank, folder, description or tag. Every word must match. `#kick`

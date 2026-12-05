@@ -47,7 +47,7 @@ export async function runVisualsToggle(t: Ctx, song: vscode.Uri, results: Record
 	const visuals = vscode.workspace.getConfiguration('strdltn.visuals');
 	await visuals.update('inEditor', false, vscode.ConfigurationTarget.Global);
 	results.visualsOff = await t.until(() => t.has('editor', song, 'visuals=false'), 5000);
-	await visuals.update('inEditor', undefined, vscode.ConfigurationTarget.Global);
+	await visuals.update('inEditor', true, vscode.ConfigurationTarget.Global);
 	results.visualsOn = await t.until(() => (t.session('editor', song)?.logs ?? []).filter((line) => line.includes('visuals=true')).length > 1, 5000);
 }
 

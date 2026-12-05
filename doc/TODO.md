@@ -419,11 +419,17 @@ Set by the maintainer on 2026-12-03, in this order:
   playing across a mode switch, the fallback by the command's presence. The beta7 round on the slow Linux PC
   (`doc/PERFORMANCE.md`, "Slow Linux PC, beta7") found Code - OSS 1.138 has the integrated browser, and the page played
   64 bars with 0 underruns in every variant against 33-60 glitch bars in the webview; our recommendation from it is to
-  move the flip forward, at least on Linux. Left before a flip: EP9 by ear on the slower PCs, one measured run of
+  move the flip forward, at least on Linux. The maintainer's listen on 2026-12-05 turned that around: by ear, with
+  Hydra and the editor's visuals off, the webview with the helper played cleanest and the page had small hiccups
+  (`doc/PERFORMANCE.md`, "By ear, the laptop's speakers"), so no flip on the strength of that PC. Left before a flip: EP9 by ear on the slower PCs, one measured run of
   `demo-vanilla.strudel` with Hydra on in the page, EP31 and EP30 retested on the slow Linux PC (both fixed: Measure
   audio from a stopped song, and the page's main thread at its real level), the page on macOS, and the dropped slots with the Faders on 2 E-cores
   (`doc/PERFORMANCE.md`). Then the flip itself is a default in
   `package.json` and the integration test run both ways (`doc/NEW_FEATURES.md` section 11).
+- **Helper in browser mode** (bug, found 2026-12-05 on the slow Linux PC): when the engine page takes over, the
+  helper leaves the song's webview raised (main RR 7, audio RR 8, reverb RR 7), and the webview keeps a silent audio
+  thread and its reverb threads running. It should lower the webview again, or not raise it, and the webview should
+  close its AudioContext while the page plays.
 - **Sample prefetch on by default?** (`strdltn.experimental.samplePrefetch`, `src/webview/samplePrefetch.ts`, off by
   default; check SP1): it halved the notes lost to loading ("Render-ahead and sample prefetch" in
   `doc/PERFORMANCE.md`) and cost nothing measurable. Our guess: yes, after a listen on the slow PC. Render-ahead

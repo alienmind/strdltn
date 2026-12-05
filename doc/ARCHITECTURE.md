@@ -1428,7 +1428,7 @@ The cost of one POST a frame, measured on 2026-12-04 (a Node spike of the server
 0.31) and Node's fetch on the client side 2.7. So each frame is its own POST; batching or a long-lived stream was not
 needed. What costs is reading the meters on the page's main thread, not sending them.
 
-Code on stage (`strdltn.stage.showCode`, default on, a guess; the second chip of the library view's row). The page
+Code on stage (`strdltn.stage.showCode`, default off; the second chip of the library view's row). The page
 makes the copy with upstream's `initEditor` of `@strudel/codemirror`, the editor's own setup, made read-only, so the
 language, theme, flash and mini-notation highlight are the editor's. `StageCodeHost` sends a `code` command, at most
 every 50 ms: the text of the song in front (`MixerView.front`, else the one playing) with `\n` line ends, its
@@ -1462,7 +1462,7 @@ to the song's webview as `engineClock`. The silent webview's Cyclist runs no tic
 highlight, the painters, the inline widgets and the bar counter are in the time that is heard. Before the first clock
 of a play its own clock stands in (a few tens of ms on a warm page, about 1.5 s on the first play).
 
-Visuals in editor (`strdltn.visuals.inEditor`, default on): the chip "Visuals in editor" under the search of the library
+Visuals in editor (`strdltn.visuals.inEditor`, default off, because on the slow Linux PC its drawing broke the sound up): the chip "Visuals in editor" under the search of the library
 view (`src/browser/viewToggles.ts`, the setting's host side `src/extension/viewToggles.ts`, the list in
 `src/shared/viewToggles.ts`) writes the user setting, and every song webview takes it with its other settings at once
 (`visualsGate`: off, the frame loop of the painters, the highlight and the Drawer is paused and Hydra's loop is closed).

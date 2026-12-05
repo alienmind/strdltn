@@ -16,7 +16,7 @@ export function editorSettings(silent = false): EditorSettings {
 		fontSize: ours.get('fontSize', 0) || editor.get('fontSize', 14),
 		autocomplete: ours.get('autocomplete', true),
 		frameRate: frameRateOf(vscode.workspace.getConfiguration('strdltn.visuals').get('frameRate', 60)),
-		visualsInEditor: vscode.workspace.getConfiguration('strdltn.visuals').get<boolean>('inEditor', true),
+		visualsInEditor: vscode.workspace.getConfiguration('strdltn.visuals').get<boolean>('inEditor', false),
 		latency: latencyOf(vscode.workspace.getConfiguration().get(LATENCY_SETTING)),
 		samplePrefetch: vscode.workspace.getConfiguration('strdltn.experimental').get<boolean>('samplePrefetch', false),
 		...(silent ? { silent: true } : {}),

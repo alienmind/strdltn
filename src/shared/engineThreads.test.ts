@@ -49,10 +49,14 @@ test('on Linux the block takes the cut names, the main thread by its id, and the
 	assert.equal(lines.length, 4, 'no warning for the cut name');
 });
 
-test("the engine page's audio thread: the real-time one first, with its level", () => {
+test("the engine page's audio thread: the real-time one first, with its level and its renderer's main thread", () => {
 	const semi = { pid: 3, tid: 31, name: 'Semi-Realtime AudioWorklet thread', priority: 2 };
 	const real = { pid: 4, tid: 41, name: 'Realtime AudioWorklet thread', priority: 15 };
-	assert.deepEqual(pageAudioThread([semi, real, { pid: 4, tid: 4, name: 'CrRendererMain', priority: 0 }]), { name: 'Realtime AudioWorklet thread', level: 'TimeCritical' });
+	const main = (pid: number) => ({ pid, tid: 500 + pid, name: 'CrRendererMain', priority: pid === 4 ? 0 : 2 });
+	assert.deepEqual(pageAudioThread([semi, main(3), real, main(4)]), { name: 'Realtime AudioWorklet thread', level: 'TimeCritical', main: { name: 'CrRendererMain', level: 'Normal' } });
 	assert.deepEqual(pageAudioThread([{ ...semi, priority: undefined, label: 'SCHED_RR 8' }]), { name: 'Semi-Realtime AudioWorklet thread', level: 'SCHED_RR 8' });
+	// Linux: the main thread keeps the process's name and its tid is the pid.
+	const linux = [{ pid: 9, tid: 90, name: 'Realtime AudioW', label: 'SCHED_RR 10' }, { pid: 9, tid: 9, name: 'code', label: 'SCHED_IDLE nice 0' }];
+	assert.deepEqual(pageAudioThread(linux)?.main, { name: 'code', level: 'SCHED_IDLE nice 0' });
 	assert.equal(pageAudioThread([]), undefined);
 });

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Edits } from './chains.ts';
 import { readClipSource } from './clip.ts';
+import { clipGesture } from './clipEdit.ts';
 import { generatorToggleEdits, liveChains, liveEdits, MIDIIN_SNIPPET, midiInEdits, midiInTranspiled, readMidiIn, transpileWithMidiIn } from './midiIn.ts';
+import { litCode, offSelectors, partForm } from './partClips.ts';
 
 function apply(code: string, result: Edits): string {
 	assert.ok('edits' in result, 'refused' in result ? result.refused : '');
@@ -106,4 +108,70 @@ test('the transpiler wrapper leaves a song without .midiin as upstream gives it,
 	const result = wrapped(code);
 	assert.equal(result.extra, 1);
 	assert.equal(result.output, midiInTranspiled(code, upstream(code).output, 'keys'));
+});
+
+const clipSong = 'const BASS = { A: "c2 e2", B: "g2" }\n$bass: n("<A@2 ~ B>".pickRestart(BASS)).scale("c:minor")\n$hats: s("hh*8")\n';
+
+test('a part in clip form: MIDI in keeps its whole selector in the comment, every clip off, and puts it back', () => {
+	const on = apply(clipSong, midiInEdits(clipSong, 0, 'K'));
+	assert.match(on, /\$bass: n\("~"\/\*off "<A@2 ~ B>"\.pickRestart\(BASS\)\*\/\)\.scale\("c:minor"\)\.midiin\('K'\)\n/);
+	// The clips object is untouched: no clip is turned off on its own.
+	assert.match(on, /const BASS = \{ A: "c2 e2", B: "g2" \}/);
+	const source = readClipSource(on, 0);
+	assert.ok(source?.off);
+	assert.deepEqual(source?.clips, ['A', 'B']);
+	assert.equal(source?.literal?.text, 'c2 e2');
+	assert.equal(apply(on, midiInEdits(on, 0, undefined)).replace(MIDIIN_SNIPPET, ''), clipSong);
+	// L the same.
+	const live = apply(clipSong, liveEdits(clipSong, 0, 'K'));
+	assert.equal(apply(live, liveEdits(live, 0, 'K')).replace(MIDIIN_SNIPPET, ''), clipSong);
+});
+
+test('the LED of a part in clip form turns all its clips off and on, one edit each', () => {
+	const off = apply(clipSong, generatorToggleEdits(clipSong, 0));
+	assert.match(off, /n\("~"\/\*off "<A@2 ~ B>"\.pickRestart\(BASS\)\*\/\)/);
+	assert.equal(readClipSource(off, 0)?.off !== undefined, true);
+	assert.equal(apply(off, generatorToggleEdits(off, 0)), clipSong);
+	// A drum part in clip form is still drums when off.
+	const drums = 'const D = { A: "bd*4", B: "bd sd" }\n$drums: s("<A B>".pickRestart(D))\n';
+	const quiet = apply(drums, generatorToggleEdits(drums, 0));
+	assert.match(quiet, /s\("~"\/\*off "<A B>"\.pickRestart\(D\)\*\/\)/);
+	assert.equal(readClipSource(quiet, 0)?.kind, 'drums');
+	assert.equal(apply(quiet, generatorToggleEdits(quiet, 0)), drums);
+});
+
+test('the Arrangement still reads the clips of a part whose notes are off, and edits land in the comment', () => {
+	const off = apply(clipSong, generatorToggleEdits(clipSong, 0));
+	const form = partForm(off, 0);
+	assert.equal(form.form, 'clips');
+	if (form.form !== 'clips') return;
+	assert.deepEqual(form.clips.runs.map((run) => run.key ?? '~'), ['A', '~', 'B']);
+	assert.equal(off.slice(form.clips.selector.from, form.clips.selector.to), '<A@2 ~ B>');
+	assert.equal(litCode(off).length, off.length);
+	// A clip renamed: the off selector follows, still off.
+	const renamed = clipGesture(off, 0, { op: 'rename', key: 'A', to: 'Low' }, 4);
+	assert.ok('code' in renamed);
+	assert.match(renamed.code, /n\("~"\/\*off "<Low@2 ~ B>"\.pickRestart\(BASS\)\*\/\)/);
+	// Anything else in an off comment is not a selector.
+	assert.deepEqual(offSelectors('$a: n("~"/*off "c3 e3"*/)\n$b: n("~"/*off nonsense here*/)'), []);
+});
+
+test('a clips selector that holds */ is refused, and nothing is written', () => {
+	const code = 'const B = { A: "c2" }\n$bass: n("<A>".pickRestart(B /* x */)).scale("c:minor")\n';
+	const result = midiInEdits(code, 0, 'K');
+	assert.ok('refused' in result);
+	assert.match(result.refused, /\*\//);
+	assert.ok('refused' in generatorToggleEdits(code, 0));
+});
+
+test('the engine plays the input in place of an off clip part, and beside an on one', () => {
+	const off = 'const B = { A: "c2" }\n$bass: n("~"/*off "<A>".pickRestart(B)*/).scale("c:minor").midiin(\'K\')';
+	const at = off.indexOf('"~"');
+	assert.equal(midiInTranspiled(off, `n(m('~', ${at})).scale(x).midiin('K')`, 'k'), `(await k("K", "n", [], {})).scale(x).midiin('K')`);
+	const on = 'const B = { A: "c2" }\n$bass: n("<A>".pickRestart(B)).scale("c:minor").midiin(\'K\')';
+	const sel = on.indexOf('"<A>"');
+	assert.equal(
+		midiInTranspiled(on, `n(m('<A>', ${sel}).pickRestart(B)).scale(x).midiin('K')`, 'k'),
+		`stack(n(m('<A>', ${sel}).pickRestart(B)), (await k("K", "n", [], {}))).scale(x).midiin('K')`,
+	);
 });

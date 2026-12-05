@@ -8,7 +8,7 @@
 import { readChains, walk } from './chains.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { type Literal, literalOf, miniOf, spine } from './callSpine.ts';
-import { partForm, selectorClipTexts } from './partClips.ts';
+import { litCode, offSelectors, partForm, selectorClipTexts } from './partClips.ts';
 
 export type { Literal } from './callSpine.ts';
 
@@ -40,6 +40,8 @@ export interface ClipSource {
 	/** A part in clip form (partClips.ts): the clip whose string `literal` is, and every clip of the part. */
 	clip?: string;
 	clips?: string[];
+	/** A part in clip form: the span of its `"<...>".pickRestart(X)`, inside the off comment when its notes are off. */
+	selectorCall?: { from: number; to: number };
 	/** Why the clip cannot be written, when it cannot. */
 	reason?: string;
 	/** Where `.velocity("...")` goes when it is new: after the clip's call. */
@@ -57,7 +59,8 @@ export interface ClipSource {
 	transforms: string[];
 	/**
 	 * The part's own notes are off: `note("~"/*off "c3 e3"*\/)`. `literal` is then the kept string inside the comment, so
-	 * the editors show and write it; `from` and `to` span the rest and its comment, what turning them on replaces.
+	 * the editors show and write it; `from` and `to` span the rest and its comment, what turning them on replaces. A part
+	 * in clip form keeps its selector there instead (`offSelectors` of partClips.ts), and its clips read as when on.
 	 */
 	off?: { from: number; to: number };
 }
@@ -120,8 +123,9 @@ function expressionOf(statement: Node): Node | undefined {
 }
 
 /** The clip kind of every chain of `readChains(code)`, by index; undefined for a part that is neither. Pass the model when it is at hand. */
-export function clipKinds(code: string, model: ReturnType<typeof readChains> = readChains(code)): (ClipKind | undefined)[] {
+export function clipKinds(song: string, model: ReturnType<typeof readChains> = readChains(song)): (ClipKind | undefined)[] {
 	if ('error' in model) return [];
+	const code = litCode(song);
 	const program = parseCode(code);
 	if (!program) return [];
 	return model.chains.map((chain) => {
@@ -182,7 +186,9 @@ function drumWords(text: string): boolean {
  * Where the clip of chain `chain` is in the code, and whether it can be written. Undefined for a part that is neither kind.
  * A part in clip form (partClips.ts) gives clip `clip`, or its first.
  */
-export function readClipSource(code: string, chain: number, clip?: string): ClipSource | undefined {
+export function readClipSource(song: string, chain: number, clip?: string): ClipSource | undefined {
+	// An off selector read as on: the offsets are the song's own, so what is read here is written to the song.
+	const code = litCode(song);
 	const model = readChains(code);
 	if ('error' in model) return undefined;
 	const info = model.chains[chain];
@@ -226,7 +232,12 @@ export function readClipSource(code: string, chain: number, clip?: string): Clip
 	const call = target.name as ClipSource['call'];
 	const off = offGenerator(code, target.args[0]);
 	if (off) return { ...base, ...extra, call, literal: off.kept, off: { from: off.from, to: off.to }, callEnd: target.node.end };
-	if (selectorClipTexts(code, program, target.args[0])) return clipOfPart(code, clip, { ...base, ...extra, call, callEnd: target.node.end });
+	if (selectorClipTexts(code, program, target.args[0])) {
+		const selectorCall = { from: target.args[0].start, to: target.args[0].end };
+		const offSelector = offSelectors(song).find((o) => o.selector.from === selectorCall.from);
+		const offSpan = offSelector ? { off: { from: offSelector.from, to: offSelector.to } } : {};
+		return clipOfPart(code, clip, { ...base, ...extra, call, callEnd: target.node.end, selectorCall, ...offSpan });
+	}
 	const strings = kind === 'drums' ? drumStringsOf(code, target.args[0]) : undefined;
 	if (strings) return { ...base, ...extra, call, drumStrings: strings, callEnd: target.node.end };
 	const literal = literalOf(code, target.args[0]);

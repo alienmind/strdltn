@@ -75,7 +75,7 @@ export class PageAudio {
 	/** A message about the sound: a firmware's knob, screen or program, or which streams a view reads. */
 	handle(message: Extract<ToPage, { type: 'device' | 'meters' | 'spectrum' }>): boolean {
 		if (message.type === 'device') deviceRequest(message.request);
-		else if (message.type === 'meters') this.meters.wantMeters(message.on);
+		else if (message.type === 'meters') this.meters.wantMeters(message.on, message.parts);
 		else this.meters.wantSpectrum(message.chains ?? []);
 		return true;
 	}

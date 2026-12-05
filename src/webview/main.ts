@@ -268,7 +268,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			songMeters.wantSpectrum(message.chains ?? []);
 			break;
 		case 'meters':
-			songMeters.wantMeters(message.on);
+			songMeters.wantMeters(message.on, message.parts);
 			break;
 		case 'activity':
 			activityWanted = message.on;

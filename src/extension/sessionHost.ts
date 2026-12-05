@@ -105,6 +105,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
 		onCaret: (session, offset, anchor) => {
 			p.rack.selectRanges(session.document, [{ from: anchor, to: offset }]);
+			p.fadersSight.selectRanges(session.document, [{ from: anchor, to: offset }]);
 			p.stageCode.caret(session.document, offset, anchor);
 		},
 	};

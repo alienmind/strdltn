@@ -1,5 +1,6 @@
 // The Mixer: one strip per chain, as in Live's Session view, the sliders as faders and the sidechain as cables. The host
-// sends the model it read from the code; this page draws it and keeps which strips are unfolded. A fader changes the
+// sends the model it read from the code and which parts are in sight (the editor's cursor or selection); this page
+// draws the Master and the strips in sight, and keeps which strips are unfolded. A fader changes the
 // sound at once and the number in the code after a moment; M, S, G, the scope boxes and the cables are edits the host
 // carries out. Play, Stop, BPM and MAP are in Music Controls (src/browser/controls.ts).
 import './mixer.css';
@@ -25,6 +26,8 @@ import { Meters } from './meters.ts';
 import { MacroBar, openLfo } from './perform.ts';
 import { PumpScopes } from './scopes.ts';
 import { StripButtons } from './stripButtons.ts';
+import { blankRows, faderInput, updateSubFaderVisual } from './faderParts.ts';
+import { allOpen, foldTargets } from '../shared/fadersSight.ts';
 
 interface Saved {
 	/** Strips unfolded, by name. A name, not an index: a chain added above must not unfold another. */
@@ -42,9 +45,15 @@ app.insertAdjacentHTML('beforeend', jackSymbols());
 const bar = app.appendChild(el('div', 'bar'));
 const songName = bar.appendChild(el('span', 'song'));
 const staleNote = bar.appendChild(el('span', 'stale', 'code does not parse, showing the last good state'));
+/** The parts whose strips are shown, by index: those the editor's cursor or selection touches (`sight` from the host). */
+const sight = new Set<number>();
+const names = () => model?.chains.map((chain) => chain.name) ?? [];
+// Expand all and Collapse all, as on a Rack of the Devices view: the strips shown unfold or fold, hidden ones keep theirs.
 const foldAll = (open: boolean) => {
-	unfolded.clear();
-	if (open && model) for (const name of [MASTER, ...model.chains.map((chain) => chain.name)]) unfolded.add(name);
+	for (const name of foldTargets(names(), [...sight], MASTER)) {
+		if (open) unfolded.add(name);
+		else unfolded.delete(name);
+	}
 	keep();
 	draw();
 };
@@ -52,8 +61,8 @@ const foldAll = (open: boolean) => {
 const postTitle = () =>
 	post({
 		type: 'title',
-		canFold: !!model?.chains.length,
-		allOpen: !!model?.chains.length && model.chains.every((chain) => unfolded.has(chain.name)),
+		canFold: sight.size > 0,
+		allOpen: allOpen(names(), [...sight], unfolded),
 		canSaveColors: !!model?.chains.some((c) => !c.colorExplicit),
 	});
 const main = app.appendChild(el('div', 'main'));
@@ -103,7 +112,6 @@ const release = () => {
 window.addEventListener('pointerup', release);
 window.addEventListener('pointercancel', release);
 
-
 function setModel(message: Extract<ToMixer, { type: 'model' }>): void {
 	song = message.song;
 	model = message.model;
@@ -142,6 +150,9 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 		case 'title':
 			foldAll(message.action === 'expand');
 			break;
+		case 'sight':
+			setSight(message.chains);
+			break;
 		case 'knobGhost':
 			if (message.value === undefined) ghosts.delete(message.from);
 			else ghosts.set(message.from, message.value);
@@ -164,16 +175,27 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			clock = message.clock;
 			break;
 		case 'groups':
-		case 'show': {
-			const open = message.type === 'groups' ? openGroups : unfolded;
-			open.clear();
-			for (const name of message.type === 'groups' ? message.open : message.unfold) open.add(name);
-			keep();
-			draw();
+		case 'show':
+			setOpen(message.type === 'groups' ? openGroups : unfolded, message.type === 'groups' ? message.open : message.unfold);
 			break;
-		}
 	}
 });
+
+/** The test unfolds these strips or groups and folds the others. */
+function setOpen(open: Set<string>, names: string[]): void {
+	open.clear();
+	for (const name of names) open.add(name);
+	keep();
+	draw();
+}
+
+/** Other parts are in sight: their strips are drawn, after the fader in the hand is let go. */
+function setSight(chains: number[]): void {
+	sight.clear();
+	for (const chain of chains) sight.add(chain);
+	if (dragging) drawLater = true;
+	else draw();
+}
 
 /** A slider moved live in the song: its faders and values follow. Not while a fader is held: that move is the one coming back. */
 function sliderLive(from: number, value: number): void {
@@ -204,11 +226,14 @@ function draw(): void {
 		return report();
 	}
 	if (!model.chains.length && !model.global.length) strips.appendChild(el('div', 'empty', 'This song has no chains. A chain is a line that starts with $: or name:'));
+	else if (model.chains.length && !sight.size) strips.appendChild(el('div', 'empty', 'Put the cursor in a part to see its strip. Select several parts, or the whole song, to see theirs.'));
 
 	const ducked = new Set(model.ducks.map((duck) => duck.to).filter((to) => to !== undefined));
 	const jacks: { out: Element[]; in: Element[] } = { out: [], in: [] };
 	memberJacks = new Map();
 	model.chains.forEach((chain, index) => {
+		// A strip not shown is not drawn: no meter, no scope, no LED, and the engine does not meter its part.
+		if (!sight.has(index)) return;
 		const group = (model!.stacks ?? []).find((g) => g.chain === index && g.member === undefined);
 		const { strip, out, input } = chainStrip(model!, group ? ownSliders(model!, chain, index) : chain, index, ducked.has(index));
 		jacks.out[index] = out!;
@@ -497,17 +522,6 @@ function stripJack(foot: HTMLElement, m: MixerModel, chain: MixerChain, index: n
  * ("shared with oh"), and one that nothing uses is dimmed: without that, both look
  * like bugs.
  */
-function faderInput(slider: MixerSlider): HTMLInputElement {
-	const input = el('input');
-	input.type = 'range';
-	input.min = String(slider.min);
-	input.max = String(slider.max);
-	input.step = String(slider.step ?? (slider.max - slider.min) / 1000);
-	input.value = String(slider.value);
-	input.dataset.slider = String(slider.index);
-	return input;
-}
-
 /**
  * MIDI learn for a slider, as the knob button left of its line in the code. The host
  * puts `.knob(cc)` on the slider call wherever it is written, a constant included.
@@ -520,32 +534,6 @@ function knobButton(slider: MixerSlider): HTMLElement {
 	knob.title = slider.knob === undefined ? 'Click, then turn a knob on your MIDI controller: it moves this fader' : `Knob on CC ${slider.knob}. Click to take it off`;
 	knob.addEventListener('click', () => post({ type: 'knob', index: slider.index, toggle: true }));
 	return knob;
-}
-
-/** Updates the custom recessed sub-control fader fill bar and cap thumb position. */
-function updateSubFaderVisual(input: HTMLInputElement, slider: MixerSlider, value: number): void {
-	const well = input.closest('.sub-well');
-	if (!well) return;
-	const fill = well.querySelector<HTMLElement>('.sub-fill');
-	const cap = well.querySelector<HTMLElement>('.sub-cap');
-	const span = slider.max - slider.min || 1;
-	const share = Math.max(0, Math.min(1, (value - slider.min) / span));
-	const bipolar = slider.label.toLowerCase() === 'pan' || (slider.min < 0 && slider.max > 0);
-	if (fill) {
-		if (bipolar) {
-			const mid = slider.min < 0 && slider.max > 0 ? (0 - slider.min) / span : 0.5;
-			const lo = Math.min(share, mid);
-			const hi = Math.max(share, mid);
-			fill.style.bottom = `${lo * 100}%`;
-			fill.style.height = `${Math.max(1, (hi - lo) * 100)}%`;
-		} else {
-			fill.style.bottom = '0%';
-			fill.style.height = `${share * 100}%`;
-		}
-	}
-	if (cap) {
-		cap.style.top = `calc(5px + (100% - 10px) * ${1 - share})`;
-	}
 }
 
 function fader(slider: MixerSlider, chain?: number, metered = false): HTMLElement {
@@ -642,13 +630,6 @@ function report(): void {
 			})(),
 		}),
 	);
-}
-
-
-/** The rows under the track of a fader that has no slider (a meter alone), so it lines up with the others. */
-function blankRows(box: HTMLElement): void {
-	for (const name of ['label', 'detail', 'value']) box.appendChild(el('span', `${name} blank`));
-	box.appendChild(el('span', 'knob blank'));
 }
 
 function toggleFold(): void {

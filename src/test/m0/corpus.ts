@@ -107,6 +107,7 @@ async function readViews(t: Ctx, song: Song, record: SongRecord): Promise<void> 
 	const members = 'error' in model ? [] : model.members;
 	const stackedChains = new Set(members.map((m) => m.chain));
 	record.expectedParts = chains.length - stackedChains.size + members.filter((m) => m.stack === undefined).length;
+	t.allStrips();
 	const state = await t.api.mixerShow([]);
 	record.strips = state?.strips.length ?? 0;
 	record.members = members.length;

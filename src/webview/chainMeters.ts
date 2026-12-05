@@ -6,8 +6,9 @@
 // song's own `.scope()` takes over. Parts on one orbit get meters of their own; the orbit's shared room and delay are
 // not in them. Firmwares are metered where their node joins the orbit (`input`).
 //
-// A note is tapped only while something reads its part: the Faders' meters (`metering`) or the Rack's spectrum.
-// Every tapped note adds a connection the audio thread renders for as long as the note rings.
+// A note is tapped only while something reads its part: the Faders' meters (`metering`, of the parts whose strips are
+// shown) or the Rack's spectrum. Every tapped note adds a connection the audio thread renders for as long as the note
+// rings, and every metered part is two analysers read on each frame.
 import { flatSpectrum, spectrumBins } from '../shared/filterCurve';
 import { scopeWave } from '../shared/scope';
 
@@ -50,8 +51,10 @@ function makeMeter(context: BaseAudioContext): Meter {
 export class ChainMeters {
 	/** The part of the note superdough is being given right now, or undefined. */
 	current: string | undefined;
-	/** The Faders show this song's meters: every part is tapped and read. */
+	/** The Faders show this song's meters: the whole mix and the parts of `parts` are tapped and read. */
 	metering = false;
+	/** The parts whose strips the Faders show; undefined: every part. */
+	private parts?: ReadonlySet<string>;
 	private readonly meters = new Map<string, Meter>();
 	private master: Meter | undefined;
 	private masterTap: AudioNode | undefined;
@@ -70,9 +73,13 @@ export class ChainMeters {
 		this.spectrumParts = parts;
 	}
 
-	/** The meters are not read any more: the master tap leaves the graph. Part taps end with their notes. */
-	setMetering(on: boolean): void {
+	/**
+	 * The meters are read of the whole mix and of `parts` (every part when undefined), or not any more: then the master
+	 * tap leaves the graph. Part taps end with their notes.
+	 */
+	setMetering(on: boolean, parts?: string[]): void {
 		this.metering = on;
+		this.parts = parts && new Set(parts);
 		if (!on && this.master && this.masterTap) {
 			this.masterTap.disconnect(this.master.input);
 			this.master = undefined;
@@ -114,7 +121,7 @@ export class ChainMeters {
 	peaks(): Peaks {
 		const out: Peaks = new Map();
 		const context = this.audio();
-		for (const [part, meter] of this.meters) if (meter.context === context) out.set(part, [this.peakOf(meter.left), this.peakOf(meter.right)]);
+		for (const [part, meter] of this.meters) if (meter.context === context && this.metered(part)) out.set(part, [this.peakOf(meter.left), this.peakOf(meter.right)]);
 		const tap = this.controller()?.output?.destinationGain;
 		if (tap && !(context instanceof OfflineAudioContext)) {
 			if (!this.master || this.master.context !== context) {
@@ -143,8 +150,13 @@ export class ChainMeters {
 		return { bins: spectrumBins(this.left, context.sampleRate), wave };
 	}
 
+	/** The Faders read this part's meter: its strip is shown. */
+	metered(part: string): boolean {
+		return this.metering && (!this.parts || this.parts.has(part));
+	}
+
 	private read(part: string): boolean {
-		return this.metering || this.spectrumParts.includes(part);
+		return this.metered(part) || this.spectrumParts.includes(part);
 	}
 
 	/** The meter of a part in the current AudioContext. A render makes a new context, so meters follow it. */

@@ -20,6 +20,8 @@ export type ToMixer =
 	| { type: 'groups'; open: string[] }
 	/** Folds and unfolds strips by name, as a click would. For the integration test. */
 	| { type: 'show'; unfold: string[] }
+	/** The parts whose strips are shown, by index in the model: those the editor's cursor or selection touches. The Master always is. */
+	| { type: 'sight'; chains: number[] }
 	/** The waves of the song's inline scopes. The page draws each under the strip it is in. */
 	| { type: 'scopes'; scopes: ScopeFrame[] }
 	/** Whether the song shown plays. The scopes go flat when it stops. */
@@ -30,7 +32,7 @@ export type ToMixer =
 	| { type: 'knobGhost'; from: number; value?: number }
 	/** The slider whose number starts at `from` waits for a CC: its knob button is red. Undefined: none waits. */
 	| { type: 'knobLearning'; from?: number }
-	/** An action of the view's title bar that the page carries out. */
+	/** An action of the view's title bar that the page carries out: unfold or fold the strips shown. */
 	| { type: 'title'; action: 'expand' | 'collapse' }
 	/** The speaker guard is on or off: the LIM button of the Master strip. */
 	| { type: 'limiter'; on: boolean }

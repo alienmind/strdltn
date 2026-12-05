@@ -134,19 +134,17 @@ Bugs:
      playing (EP25); a reload of the engine page while it plays goes silent while the song shows playing; the page's
      status line reads "cycle -1" while it plays. Seen only under the load of four test windows, not again alone: the
      page not loading at window start, and Play right after closing the engine tab getting no answer.
-3. **The Faders page reports 11 strips of `demo.strudel` where the host expects 12** (found by the test speed-up of
-   2026-12-01: each `mixerShow` of the integration test waits its full 6 s). Either a strip is missing on the page or
-   the host counts one too many; not looked at yet.
-4. **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15): find why. Drawing the notes as the
+3. **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15): find why. Drawing the notes as the
    Arrangement's clips do, one shared routine in `src/ui/`, is the fix if the cause is that it has no picture.
-5. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
+4. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
    (12-video sampled with clips) failed once in three runs, and again in the full run of 2026-12-05 on Windows
    (`e5c0889`, 420 of 421) while it passed alone right after, where W2 (the demo's Arrangement playhead moves) failed
    instead; both wait on the Arrangement within 40 s. B12 ("and 90 after the change", the firmware's parameter)
-   read 20 once in a quiet run against the beta7 vsix and passed in the run before.
-6. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
+   read 20 once in a quiet run against the beta7 vsix and passed in the run before. TOUR1 (the first bubble drawn
+   at the drums in the Strudel editor) failed once in a smoke run on 2026-12-05 and passed in the next.
+5. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
    blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.
-7. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence
+6. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence
    one** (the maintainer's CE1 on 2026-12-04, `v0.7.0-beta6-14`): played in Text mode (the stage), switched the tab to
    the Strudel editor, Ctrl+Enter there: the new edit played on top of the old, and only a window reload stopped the
    old. The stage's session ended on the switch but its page in strdltn::Visuals kept playing with nothing that could
@@ -158,7 +156,7 @@ Bugs:
 
 Code health:
 
-8. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
+7. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
    `src/browser/main.ts` is about 1500 lines of code with its state in module variables: it needs turning into a
    class (or a few that own the results, the tree, the menus and the search) before it can be split under 600; its
    functions are under 60 lines now. `src/webview/main.ts`: the engine page has moved its meters, firmware and
@@ -167,12 +165,12 @@ Code health:
 
 Docs and video:
 
-9. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/strdltn-v0.7.0.json` (13 scenes on
+8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/strdltn-v0.7.0.json` (13 scenes on
    `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
    write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
-10. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
+9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
    features of 0.7.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
    added by the performance waves) and fix or add what changed; its screenshots come from the integration test's
    `docShots` step.

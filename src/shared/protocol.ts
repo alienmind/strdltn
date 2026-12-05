@@ -173,8 +173,11 @@ export type ToWebview =
 	| ({ type: 'launchClip'; at?: number } & ClipLaunch)
 	/** The Arrangement view is open (`on`): sample what each part plays after every evaluation, and now if the last sampling is old. */
 	| { type: 'activity'; on: boolean }
-	/** A Faders view in sight shows this song (`on`): read the meters and send `scopes`. Otherwise no meter is read. */
-	| { type: 'meters'; on: boolean }
+	/**
+	 * A Faders view in sight shows this song (`on`): read the meters and send `scopes`, of the whole mix and of the parts
+	 * labelled `parts` (the strips shown; every part when not given). Otherwise no meter is read.
+	 */
+	| { type: 'meters'; on: boolean; parts?: string[] }
 	/** Keep the main thread busy for `ms`: the host finds this page's process by its CPU time. */
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
 	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }

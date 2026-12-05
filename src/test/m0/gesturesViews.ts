@@ -13,6 +13,7 @@ type Results = Record<string, unknown>;
 async function faders(t: Ctx, out: Results): Promise<void> {
 	const { api, shot, expect, expectTrue, expectMatch } = t;
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
+	t.allStrips();
 	await api.mixerShow(['bass']);
 	const menu = await gesture(t, '.strip[data-chain] input[data-slider]', [{ rightclick: true }], { read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);

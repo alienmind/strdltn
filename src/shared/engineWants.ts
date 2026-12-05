@@ -7,7 +7,8 @@ import type { ToWebview } from './protocol.ts';
  */
 export class EngineWants {
 	private activity = false;
-	private meters = false;
+	/** The parts the Faders show, metered with the whole mix; false: no meter is read. */
+	private meters: string[] | false = false;
 	private spectrum: string[] = [];
 
 	private readonly post: (message: ToWebview) => void;
@@ -25,10 +26,11 @@ export class EngineWants {
 		if (this.ready()) this.post({ type: 'activity', on });
 	}
 
-	setMeters(on: boolean): void {
-		if (this.meters === on) return;
-		this.meters = on;
-		if (this.ready()) this.post({ type: 'meters', on });
+	/** The labels of the parts whose strips a Faders view in sight shows (none: the Master alone); false for no meters. */
+	setMeters(parts: string[] | false): void {
+		if (metersKey(this.meters) === metersKey(parts)) return;
+		this.meters = parts && [...parts];
+		if (this.ready()) this.post(metersMessage(parts));
 	}
 
 	/** The parts (`$lead`, `$#0`) whose spectrum and wave the Racks in sight show. Empty stops it. */
@@ -39,16 +41,25 @@ export class EngineWants {
 	}
 
 	/** The streams wanted now: what an engine that takes over the song's sound is told. */
-	get streams(): { meters: boolean; spectrum: string[] } {
-		return { meters: this.meters, spectrum: [...this.spectrum] };
+	get streams(): { meters: string[] | false; spectrum: string[] } {
+		return { meters: this.meters && [...this.meters], spectrum: [...this.spectrum] };
 	}
 
 	/** The page became ready: what is wanted of it now. */
-	replay(activity: boolean, meters: boolean): void {
+	replay(activity: boolean, meters: string[] | false): void {
 		this.activity = activity;
-		this.meters = meters;
+		this.meters = meters && [...meters];
 		if (activity) this.post({ type: 'activity', on: true });
-		if (meters) this.post({ type: 'meters', on: true });
+		if (meters) this.post(metersMessage(meters));
 		if (this.spectrum.length) this.post({ type: 'spectrum', chains: this.spectrum });
 	}
+}
+
+/** The `meters` message for the parts wanted, or for none. */
+export function metersMessage(parts: string[] | false): Extract<ToWebview, { type: 'meters' }> {
+	return parts ? { type: 'meters', on: true, parts: [...parts] } : { type: 'meters', on: false };
+}
+
+function metersKey(parts: string[] | false): string {
+	return parts ? `on:${parts.join('\n')}` : 'off';
 }

@@ -31,6 +31,7 @@ import type { FirmwareMarket } from './market';
 import type { MidiBridge } from './midi';
 import type { MidiExport } from './midiExport';
 import type { MixerView } from './mixer';
+import type { FadersSight } from './fadersSight';
 import type { NativeFm1Host } from './nativeFm1';
 import type { PackCache } from './packs';
 import type { RackHost } from './rack';
@@ -93,6 +94,8 @@ export interface Parts {
 	automation: Automation;
 	mixer: MixerView;
 	mixerPlace: Place;
+	/** Which strips the Faders show: the parts the editor's cursor or selection touches. */
+	fadersSight: FadersSight;
 	devices: DevicesView;
 	rack: RackHost;
 	hotSwap: HotSwap;

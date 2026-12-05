@@ -88,8 +88,8 @@ export interface SessionHost {
 	onJump?(document: vscode.TextDocument, jump: Omit<Extract<FromWebview, { type: 'jump' }>, 'type'>): void;
 	/** Whether a song tab shows the Arrangement or the Session, sent when a webview becomes ready. */
 	activityWanted?(): boolean;
-	/** Whether a Faders view in sight shows this engine's song, sent when a webview becomes ready. */
-	metersWanted?(session: Session): boolean;
+	/** The parts whose strips a Faders view in sight shows of this engine's song, false when none shows it; sent when a webview becomes ready. */
+	metersWanted?(session: Session): string[] | false;
 	/** Initial Master safety limiter state sent when a webview becomes ready. */
 	limiterEnabled?(): boolean;
 	/** A VIBE firmware starts in this engine: the files it stored before (`.strdltn/firmware-store/<firmware>/`). */

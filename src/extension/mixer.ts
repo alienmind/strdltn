@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerModel, readChains, scopeEdit } from '../shared/chains';
+import { type Edits, gainEdit, labelEdit, memberToggleEdits, type MixerChain, type MixerModel, readChains, scopeEdit } from '../shared/chains';
 import { controlEdits, isSongControl, type SongControl } from '../shared/controlEdits';
 import { type ClockSnapshot, type ControlsState, type FromControls, isTransportAction, type MachineControl, parseArrangement, type TransportAction } from '../shared/controls';
 import { type LfoInCode, readLfos } from '../shared/lfo';
@@ -9,8 +9,11 @@ import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
 import { songScaleView } from '../shared/songScale';
-import { stackBuses } from '../shared/songParts';
-import { lf, lineColumn } from '../shared/sync';
+import { sightLabels, stackBuses } from '../shared/songParts';
+import { withMapped } from '../shared/fadersSight';
+import { lf } from '../shared/sync';
+import { SliderWrites } from './sliderWrite';
+import { VersionMemo } from './versionMemo';
 import { SongHistory } from './songHistory';
 import { setPage, type Surface } from './surface';
 import { Performance } from './performance';
@@ -57,12 +60,11 @@ export interface MixerActions {
 	visible?(): boolean;
 	/** The song the Faders show changed. */
 	frontChanged?(): void;
+	/** The parts whose strips are shown, among `chains` of the song as last read: those the editor's cursor or selection touches. */
+	sight?(document: vscode.TextDocument, chains: readonly MixerChain[]): number[];
+	/** Other strips are shown: the engine meters their parts. */
+	sightChanged?(): void;
 }
-
-/** A message of the page that is an edit of the song, read from the text as it is now: one undo step. */
-
-/** How long a fader waits after its last move before it writes the code, when no engine has the song. As the stage's sliders did. */
-const WRITE_PAUSE = 150;
 
 /** A pause after typing before the model is read again. Long enough to skip a half typed word, short enough to feel live. */
 const PAUSE = 300;
@@ -146,8 +148,8 @@ export class MixerView implements Surface {
 		});
 	}
 
-	current(): { song?: string; model?: MixerModel; error?: string; state?: Extract<FromMixer, { type: 'state' }>; pages: number; scopeFrames: number; lastScopes: number; meterPeaks: Record<string, [number | null, number | null]> } {
-		return { song: this.document && vscode.workspace.asRelativePath(this.document.uri), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopes.frames, lastScopes: this.scopes.lastScopes, meterPeaks: { ...this.scopes.meterPeaks } };
+	current(): { song?: string; model?: MixerModel; error?: string; state?: Extract<FromMixer, { type: 'state' }>; pages: number; scopeFrames: number; lastScopes: number; meterPeaks: Record<string, [number | null, number | null]>; lastChains: string[]; sight: number[] } {
+		return { song: this.document && vscode.workspace.asRelativePath(this.document.uri), model: this.model, error: this.error, state: this.lastState, pages: this.pages, scopeFrames: this.scopes.frames, lastScopes: this.scopes.lastScopes, meterPeaks: { ...this.scopes.meterPeaks }, lastChains: [...this.scopes.lastChains], sight: this.inSight() };
 	}
 
 	/** What Music Controls were sent last. For the integration test. */
@@ -158,8 +160,8 @@ export class MixerView implements Surface {
 	/** Unfolds the named strips and folds the others, and returns what the page reports after it has drawn. */
 	async show(unfold: string[]): Promise<Extract<FromMixer, { type: 'state' }> | undefined> {
 		// A view that was just opened reports its first draw, before the model arrives. Wait for
-		// a report with as many strips as the model has.
-		const expected = this.model ? this.model.chains.length + (this.model.global.length ? 1 : 0) : 0;
+		// a report with as many strips as are in sight; the report leaves out the Master strip.
+		const expected = this.inSight().length;
 		this.lastState = undefined;
 		for (let i = 0; i < 30; i++) {
 			this.send();
@@ -229,17 +231,8 @@ export class MixerView implements Surface {
 		if (this.playing && this.clock) this.post({ type: 'clock', clock: this.clock });
 	}
 
-	private arrangementCache?: { uri: string; version: number; value: ReturnType<typeof parseArrangement> };
-
 	/** The song's arrangement, parsed once per version: the clock comes every 400 ms while a song plays. */
-	private arrangementOf(document: vscode.TextDocument): ReturnType<typeof parseArrangement> {
-		const uri = document.uri.toString();
-		const cached = this.arrangementCache;
-		if (cached && cached.uri === uri && cached.version === document.version) return cached.value;
-		const value = parseArrangement(lf(document.getText()));
-		this.arrangementCache = { uri, version: document.version, value };
-		return value;
-	}
+	private readonly arrangement = new VersionMemo(parseArrangement);
 
 	/** Automation was armed or a lane changed: Music Controls show it. */
 	refreshControls(): void {
@@ -256,7 +249,7 @@ export class MixerView implements Surface {
 		const song = this.document?.uri.path.split('/').pop();
 		const busy = this.document ? this.actions.busy(this.document) : { recording: false, rendering: false };
 		const stack = this.document ? this.history.of(this.document) : undefined;
-		const { lengthCycles, lengthFixed } = this.document ? this.arrangementOf(this.document) : { lengthCycles: undefined, lengthFixed: undefined };
+		const { lengthCycles, lengthFixed } = this.document ? this.arrangement.of(this.document) : { lengthCycles: undefined, lengthFixed: undefined };
 		const hasError = !!this.error || (this.document ? !!this.actions.hasError?.(this.document) : false);
 		this.lastControls = {
 			song,
@@ -354,23 +347,9 @@ export class MixerView implements Surface {
 		const slider = 'error' in now ? undefined : now.sliders[index];
 		this.recent.set(index, { value: Number(value), at: Date.now() });
 		if (this.actions.moveSlider(document, index, slider?.from, value)) return;
-		if (!slider) return;
-		// One timer per slider: a macro moves several at once, and one shared timer wrote only the last of them.
-		clearTimeout(this.writeTimers.get(index));
-		this.writeTimers.set(index, setTimeout(() => {
-			this.writeTimers.delete(index);
-			const text = lf(document.getText());
-			const fresh = readChains(text);
-			const target = 'error' in fresh ? undefined : fresh.sliders[index];
-			if (!target || text.slice(target.from, target.to) === value) return;
-			const from = lineColumn(text, target.from);
-			const to = lineColumn(text, target.to);
-			const edit = new vscode.WorkspaceEdit();
-			edit.replace(document.uri, new vscode.Range(from.line, from.character, to.line, to.character), value);
-			void vscode.workspace.applyEdit(edit);
-		}, WRITE_PAUSE));
+		if (slider) this.sliderWrites.write(document, index, value);
 	}
-	private readonly writeTimers = new Map<number, ReturnType<typeof setTimeout>>();
+	private readonly sliderWrites = new SliderWrites();
 
 	/**
 	 * M or S clicked: the label of the chain gets or loses `_` or `S`, in upstream's
@@ -588,10 +567,28 @@ export class MixerView implements Surface {
 	private send(): void {
 		const song = this.document?.uri.path.split('/').pop();
 		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: this.document ? stackBuses(lf(this.document.getText())) : undefined });
+		this.sendSight();
 		// The names of the sliders come with the model.
 		this.performance.refresh(this.model);
 		this.sendControls();
 		this.sendParts();
+	}
+
+	/** The parts whose strips are shown, by index in the model: every one when nothing says which; a part on a MIDI knob always. */
+	inSight(): number[] {
+		if (!this.document || !this.model) return [];
+		return withMapped(this.actions.sight?.(this.document, this.model.chains) ?? this.model.chains.map((_, i) => i), this.model.sliders, this.model.chains.length);
+	}
+
+	/** The engine labels of the parts in sight: the engine meters these and the whole mix. */
+	sightLabels(): string[] {
+		return this.model ? sightLabels(this.model, this.inSight()) : [];
+	}
+
+	/** The cursor or the selection moved, or the song was read again: the page draws the strips in sight. */
+	sendSight(): void {
+		this.post({ type: 'sight', chains: this.inSight() });
+		this.actions.sightChanged?.();
 	}
 
 	post(message: ToMixer): void {

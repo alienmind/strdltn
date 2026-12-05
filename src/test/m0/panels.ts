@@ -45,6 +45,8 @@ export async function runPanels(t: Ctx): Promise<void> {
 			results.started = await until(() => session('editor', file)?.started === true, 30000);
 			results.firmwareRunning = await until(() => api.devices().devices.some((device) => device.id === 'obervave'), 40000);
 			await vscode.commands.executeCommand('strdltn.mixer.focus');
+			await until(() => api.mixer().song === vscode.workspace.asRelativePath(file), 5000);
+			t.allStrips();
 			// The pad's meter reports once the Faders view gets frames; the loudest reading is taken over 3 s after.
 			await until(() => (level(api.mixer().meterPeaks.$pad) ?? -200) > -60, 8000);
 			results.song = api.mixer().song;

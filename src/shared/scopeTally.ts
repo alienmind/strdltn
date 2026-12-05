@@ -6,9 +6,10 @@ import type { ScopeFrame } from './protocol.ts';
 const LOG_MS = 2000;
 
 export class ScopeTally {
-	/** Frames passed on, and how many scopes the last one had. */
+	/** Frames passed on, how many scopes the last one had, and their chains: the engine meters the strips shown only. */
 	frames = 0;
 	lastScopes = 0;
+	lastChains: string[] = [];
 	/** The last meter reading of each chain, left and right in dBFS. */
 	readonly meterPeaks: Record<string, [number | null, number | null]> = {};
 	private peak = 0;
@@ -19,6 +20,7 @@ export class ScopeTally {
 	add(scopes: ScopeFrame[], now: number): string | undefined {
 		this.frames++;
 		this.lastScopes = scopes.length;
+		this.lastChains = scopes.map((scope) => scope.chain);
 		for (const scope of scopes) if (scope.peak) this.meterPeaks[scope.chain] = scope.peak;
 		this.peak = Math.max(this.peak, ...scopes.map((scope) => scope.level));
 		if (now - this.loggedAt <= LOG_MS) return undefined;

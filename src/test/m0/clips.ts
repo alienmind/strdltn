@@ -134,6 +134,7 @@ export async function runPartClips(t: Ctx): Promise<void> {
 			await evaluation();
 			results.launches = api.arrangement().launches;
 			// The meters flow only to a Faders view in sight: show it, then read a frame that came after.
+			t.allStrips();
 			await api.mixerShow([]);
 			const framesBefore = api.mixer().scopeFrames;
 			await until(() => api.mixer().scopeFrames > framesBefore + 2, 3000);

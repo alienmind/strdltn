@@ -11,7 +11,7 @@
 // gives the parts "kick" and "bass" of chain 0. A member is named by the comment on the line above it or at the end of
 // its line, else as the Faders view names it (`chains.ts`). Its key is its chain's engine key and its place:
 // `$#0/1`, `/0` for a song without labels. See "Stack members as parts" in doc/ARCHITECTURE.md.
-import { chainStatements, expressionOf, readChains, type MixerModel } from './chains.ts';
+import { chainStatements, expressionOf, readChains } from './chains.ts';
 
 export interface SongPart {
 	/** The key of its lane: the chain's engine key (`$kick`, `$#1`, empty for a bare song), and `/<n>` for member n. */
@@ -28,9 +28,15 @@ export interface SongPart {
 }
 
 /** The engine's key of each chain: as labeled, `$#n` for the n-th `$:`, empty for a bare song. */
-export function chainKeys(model: MixerModel): string[] {
+export function chainKeys(model: { chains: readonly { label: string }[] }): string[] {
 	let anonymous = 0;
 	return model.chains.map((chain) => (chain.label === '$' ? `$#${anonymous++}` : chain.label));
+}
+
+/** The engine keys of the chains in `sight`, the strips the Faders view shows: the engine meters these parts only. */
+export function sightLabels(model: { chains: readonly { label: string }[] }, sight: readonly number[]): string[] {
+	const keys = chainKeys(model);
+	return sight.flatMap((chain) => (keys[chain] === undefined ? [] : [keys[chain]]));
 }
 
 /** The comment that names a member: on its own line right above it, or at the end of its line. */

@@ -165,9 +165,10 @@ Code health:
 
 Docs and video:
 
-8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 1 of the script is `video/strdltn-v0.7.0.json` (13 scenes on
-   `examples/12-video.strudel`, plan in `doc/VIDEO.md`). To do, in order: refine the script with the maintainer;
-   write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
+8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): the script is `video/strdltn-v0.7.0.json` (13 scenes on
+   `examples/12-video.strudel`, plan in `doc/VIDEO.md`), approved by the maintainer on 2026-12-05 with Live's view
+   names (Editor, Session, Arrangement, Clip, Device). Waits for global launch quantization (item 10), which the
+   video mentions: add its line to the script once it is built. To do, in order: write the capture steps in `video/scripts/scenes-daw.cjs` (a placeholder now); `pnpm --dir video run voice:daw`
    (ElevenLabs credits); `pnpm --dir video run capture:daw` and `render:daw-draft` for a look; `render:daw` (or
    `pnpm daw`) for the final. Nothing is voiced or rendered until the script is final.
 9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the

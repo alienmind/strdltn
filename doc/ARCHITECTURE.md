@@ -3932,7 +3932,8 @@ Windows the audio thread goes to TimeCritical, as Chromium sets it for a top-lev
   playing song has a raised audio thread. The threads live as long as the page's `AudioContext`, so each song is done
   once; a page loaded again is done again on its next play.
 - macOS does not let a process touch another's threads without root or a debugger entitlement (`task_for_pid`), and
-  VS Code's hardened runtime blocks it. `threadSource` has none there.
+  VS Code's hardened runtime blocks it. `threadSource` has none there. A spike script that reads the threads and
+  does the process-wide part by hand is `scripts/macos-raise.sh` (`doc/NEW_FEATURES.md` section 21).
 - `strdltn: Diagnostics` ends with an "engine threads" block (`AudioThread.report`, formatted by `engineThreadLines` of
   `src/shared/engineThreads.ts`, tested): for each renderer process with an AudioWorklet thread, its threads (at most 40,
   the audio and main thread first) with their priority (on Windows the one strdltn set, "not read" for the others, since the helper

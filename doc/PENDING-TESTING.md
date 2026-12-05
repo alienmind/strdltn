@@ -73,6 +73,29 @@ forced to 1024. Before LX6 and LX7 note `powerprofilesctl get` and `pw-metadata 
 | LX7 | Remove yourself from `realtime` and `audio` for a test user (or log in as another user without them), play, Show details, Copy commands, paste into a text file | `[ko] Audio thread` and `[ko] Main thread` with "Fix now" (`sudo chrt -r -p 8 <tid>`) and "Fix for good (Arch...)"; the text of Copy commands is sh: comment lines with what each does and its undo, then `sudo pacman -S --needed realtime-privileges`, `sudo gpasswd -a "$USER" realtime`, and rtkit's `sudo pacman -S --needed rtkit` |
 | LX9 | `strdltn.engine.latency` at interactive, then playback; after each, close the song's tab, open it, play and listen to bars 33-51 | Say whether the stutter changes by ear. Measured on beta7: playback gives fewer glitch bars but more and longer underruns; Chromium's stream asks PipeWire for 512 frames with interactive and balanced, 1024 with playback, 2432 with 0.05 |
 
+### Priority helper on macOS
+
+On **the Mac**, in VS Code from code.visualstudio.com with the newest beta's .vsix installed. Song:
+`demo-vanilla.strudel` from the start, the Faders shown. The script is `scripts/macos-raise.sh` of this repo (copy it
+to the Mac); it needs the Xcode Command Line Tools for thread names (`xcode-select --install`, once). The load in MAC4,
+MAC6 and MAC8 is one `yes > /dev/null &` per performance core (the "Cores" line of MAC1), stopped with `killall yes`.
+What the script does and why: `doc/NEW_FEATURES.md` section 21.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| MAC1 | With no song playing: `sh macos-raise.sh` | The machine, the VS Code app with "get-task-allow no", its renderers without "PLAYS"; "What --raise would do" says to play a song first |
+| MAC2 | Play the song (webview, the default engine) and run `sh macos-raise.sh` again; then `sudo spindump <pid of the renderer that PLAYS> 1 -stdout > spindump.txt` | One renderer "PLAYS" with `Semi-Realtime AudioWorklet thread`, user-interactive (pri 46 or 47), cap 63, and `CrRendererMain`. Paste the output; attach spindump.txt (it has each thread's QoS and darwinbg) |
+| MAC3 | While it plays, put another editor tab in front of the song's tab, run `sh macos-raise.sh` | Say whether the playing renderer's role changes from 1 to 4 and whether its cap drops to 28 or 4 (Chromium backgrounding a hidden renderer). Paste the output |
+| MAC4 | Start the load, then "strdltn: Measure audio", 64 bars, and listen | Paste the summary line (underruns, dropped slots) and the bars you heard break up. If nothing breaks up, say so: then macOS may not need a helper |
+| MAC5 | With the song playing: `sudo sh macos-raise.sh --raise` | Every command printed with its undo, no "Operation not permitted"; "Before" and "After" show the audio and main threads. Expected: their pri does not change (renice does not reach a QoS thread). Paste the output |
+| MAC6 | With the load, repeat MAC4 | Paste the summary line and what you heard; compare with MAC4 |
+| MAC7 | `sudo sh macos-raise.sh --undo`, then `sh macos-raise.sh` | The nice back to 0, App Nap and Low Power Mode as before MAC5; the state file is gone |
+| MAC8 | Set `strdltn.experimental.engineHost` to `browser`, reload the window, play the song (it plays in the engine page); `sh macos-raise.sh`; then with the load, MAC4's measure | The renderer that PLAYS has `Realtime AudioWorklet thread` "real-time", pri 97 or more, marked "top-level page". Paste the output and the summary line; compare with MAC4 |
+| MAC9 | On a laptop: unplug the power, turn Low Power Mode on (System Settings > Battery), repeat MAC4 without the load | Paste the summary line: whether Low Power Mode alone makes the song break up |
+
+Expected still broken: strdltn itself does nothing on macOS yet. The performance check says it cannot raise threads
+on darwin and Diagnostics has no thread list.
+
 ### Audio output buffer
 
 On **Windows**, the beta .vsix, song `demo-vanilla.strudel`. LT1 and LT2 passed on the slow Linux PC with beta7

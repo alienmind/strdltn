@@ -14,7 +14,7 @@ checks it passed. A check still here either failed there (its bug is in `doc/TOD
 hardware or a judgement of looks, or needs a real restart: the test window keeps its saved state in memory only, and
 it refuses modal questions. The numbers are in `doc/PERFORMANCE.md` ("Beta7 on Windows").
 
-- **Part 1, first:** the priority helper on the slower PC, the performance check, the Linux performance helper, the
+- **Part 1, first:** the priority helper on slower hardware, the performance check, the Linux performance helper, the
   audio output buffer and the visuals that give way to the sound on slower hardware, the Faders cables switch, and
   how the extension edits and shows a song.
 - **Part 2, next:** sound and timing by ear, MIDI hardware, the tutorial and the tour, the new Rack pictures, the code
@@ -29,7 +29,7 @@ checks run on desktop VS Code with F5 and the template submodule (`git submodule
 
 ## Part 1: first
 
-### Priority helper on the slower PC
+### Priority helper on slower hardware
 
 On the **slower test PC**, with the beta .vsix installed in its own VS Code (no repo needed). Song:
 `demo-vanilla.strudel` (attached to the beta release), from the start: the stress loop does not reproduce the stutter.
@@ -265,6 +265,13 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 |---|---------|---------------|
 | FD1 | Play `demo.strudel`, click LIM in the Master strip's footer twice, reload the window | On: amber, the tooltip says the speaker guard is on, the mix is limited (you hear it). Off: gray. The state is kept after the reload |
 | FD10 | Play `demo.strudel` from the start, look at Output > strdltn for 20 s | No line `duck target orbit N does not exist`; the pads and the bass pump with the kick as before |
+| FD11 | Play `demo.strudel` in the Strudel editor with the Faders shown, click on a comment line, then on the `$bass` line, then on a line inside another part | Comment: the Master strip alone and a line saying to put the cursor in a part. `$bass`: Master and bass, its meter moving. Another part: Master and that part only |
+| FD12 | Select from the bass line down over two more parts, then Ctrl+A | Three part strips with the Master, then every strip. The strips change about 0.2 s after the selection rests |
+| FD13 | The same as FD11 with the song open in VS Code's text editor (Reopen Editor With > Text Editor) | The strips follow that cursor too |
+| FD14 | With one part shown press Expand all in the Faders title bar, then Ctrl+A | The part shown unfolds; the other strips keep the fold they had. Collapse all folds the strips shown back |
+| FD15 | Float the Faders (window icon in its title bar), move the cursor between parts | The floating tab follows the cursor the same way |
+| FD16 | Guided tour, skip to "Move the fader of the bass", then to "Mute the drums" | The bubble points at the bass fader, then at M of the drums: the tour puts the cursor in that part, so its strip is shown |
+| FD17 | Map a knob of your MIDI controller to the bass gain fader (MIDI MAP, click the fader, turn the knob), then put the cursor on a comment line | The bass strip stays shown with the Master, its meter moving; turning the knob moves its fader |
 
 ### Tutorial game
 

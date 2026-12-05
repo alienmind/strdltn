@@ -32,6 +32,7 @@ async function showPage(): Promise<boolean> {
 async function streams(t: Ctx, song: vscode.Uri, results: Record<string, unknown>): Promise<void> {
 	const { api, until } = t;
 	results.firmwareRuns = await until(() => api.devices().devices.some((device) => device.id === 'obervave'), 45000);
+	t.allStrips();
 	await api.mixerShow([]);
 	const before = api.mixer().scopeFrames;
 	// The page is out of sight here and the test is muted: fewer than 5 frames came in 5 s (Chromium's timer throttling
@@ -40,6 +41,8 @@ async function streams(t: Ctx, song: vscode.Uri, results: Record<string, unknown
 	results.scopeFrames = api.mixer().scopeFrames - before;
 	results.peaks = await until(() => Object.values(api.mixer().meterPeaks).some((peak) => Array.isArray(peak) && peak.some((side) => typeof side === 'number' && side > -100)), 5000);
 	results.meterPeaks = api.mixer().meterPeaks;
+	// The engine page meters the parts of the strips shown, sent through the relay: every part here.
+	results.meteredChains = api.mixer().lastChains;
 	await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
 	await api.rackSelect(song.toString(), '$saw');
 	results.spectrum = await until(() => api.rack().spectrum.frames > 2 && api.rack().spectrum.nonzero > 0, 15000);

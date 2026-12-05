@@ -1,13 +1,15 @@
-// Which engines read their meters: only the one whose song a Faders view in sight shows. Every other engine reads none
-// and sends no `scopes`.
+// Which engines read their meters: only the one whose song a Faders view in sight shows, and of that song only the
+// whole mix and the parts whose strips are shown. Every other engine reads none and sends no `scopes`.
 import type { Parts } from './parts';
 import type { Session } from './session';
 
-export function metersWanted(p: Parts, session: Session): boolean {
-	return !!p.mixerPlace?.visible && p.mixer.front() === session.document;
+/** The labels of the parts the Faders show of this engine's song (empty: the Master alone), false when it reads no meters. */
+export function metersWanted(p: Parts, session: Session): string[] | false {
+	if (!p.mixerPlace?.visible || p.mixer.front() !== session.document) return false;
+	return p.mixer.sightLabels();
 }
 
-/** The Faders came into sight or went, or show another song: each engine is told whether to send its meters. */
+/** The Faders came into sight or went, show another song or other strips: each engine is told what to meter. */
 export function followMeters(p: Parts): void {
 	for (const session of p.sessions.all) session.wantMeters(metersWanted(p, session));
 }

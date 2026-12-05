@@ -83,6 +83,8 @@ export function createContext(api: StrdltnApi, result: Record<string, unknown>) 
 			await sleep(300);
 		},
 		input: inputFor(shots),
+		/** The Faders show every strip, as a selection of the whole song in front would: a step that reads them all. */
+		allStrips: () => api.mixerSelect(0, Number.MAX_SAFE_INTEGER),
 		tabs: (uri: vscode.Uri) =>
 			vscode.window.tabGroups.all.flatMap((group) =>
 				group.tabs

@@ -123,6 +123,7 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 	const rack = await lookUntil(t, '.rack .cc-badge', (g) => !!g.read?.elements.some((e) => e.text === 'CC 74' && e.styles.display !== 'none'), 3000, ['display']);
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
 	// The lead strip is folded to its gain; the lpf slider and its knob button are inside.
+	t.allStrips();
 	await api.mixerShow(['lead']);
 	const faders = await lookUntil(t, '.strips .fader .knob .cc', (g) => !!g.read?.elements.some((e) => e.text === '74'), 3000);
 	await shot('map-badges-faders');

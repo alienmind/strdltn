@@ -106,7 +106,8 @@ export function readToPage(value: unknown): ToPage | undefined {
 			return request && { type: 'device', request };
 		}
 		case 'meters':
-			return typeof value.on === 'boolean' ? { type: 'meters', on: value.on } : undefined;
+			if (typeof value.on !== 'boolean' || (value.parts !== undefined && !strings(value.parts))) return undefined;
+			return { type: 'meters', on: value.on, ...(value.parts ? { parts: value.parts } : {}) };
 		case 'spectrum':
 			return value.chains === undefined || strings(value.chains) ? { type: 'spectrum', ...(value.chains ? { chains: value.chains } : {}) } : undefined;
 		default:

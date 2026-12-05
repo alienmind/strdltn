@@ -498,6 +498,12 @@ The bottom panel has a tab called Faders, for the song in front. Each part of th
 (`$kick:`, `bass:`) is a strip with its faders and level meter. M mutes, S solos, a click
 on the gain fader's triangle adds or removes it. Drag from the jack at the foot of a strip
 onto another strip and the first ducks the second (`.duck()`); pull the cable off to stop.
+The Faders follow the cursor, as the Devices view does: the Master strip is always there,
+and with the cursor in a part you see that part's strip. Select several parts to see
+theirs, or the whole song (Ctrl+A) to see every strip. A strip you do not see is not
+drawn, and its part is not metered. Expand all and Collapse all in the title bar
+unfold or fold the strips you see. A strip whose fader is mapped to a knob of your MIDI
+controller stays shown wherever the cursor is, so you see what the knob moves.
 Drop any instrument from the Browser onto the Faders view strip area to append a new strip.
 Music Controls (Play, Stop, Record, Render, Undo, Redo, BPM) sit in the top **Controls**
 pane of the Browser. Every change is an edit of the song, so Undo takes it back.

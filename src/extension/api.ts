@@ -30,6 +30,7 @@ import type { MidiBridge } from './midi';
 import type { MidiExport, MidiRenderResult } from './midiExport';
 import type { MidiPorts } from '../shared/midi';
 import type { MixerView } from './mixer';
+import type { FadersSight } from './fadersSight';
 import type { RackHost, RackWrite } from './rack';
 import type { Place } from './surface';
 import { lf } from '../shared/sync';
@@ -143,6 +144,11 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	automation(uri: vscode.Uri): Promise<ReturnType<Automation['current']>>;
 	/** Unfolds the named strips of the Mixer, folds the others, and returns what it reports. */
 	mixerShow(unfold: string[]): ReturnType<MixerView['show']>;
+	/**
+	 * A cursor (`from` = `to`) or a selection in the song the Faders show, as the editor reports one once it rests: the
+	 * strips of the parts it touches are shown, with the Master. Returns the parts in sight, by index.
+	 */
+	mixerSelect(from: number, to: number): number[];
 	/** Moves a fader of the Mixer, as a drag would. For the test. */
 	mixerSlider(index: number, value: string): void;
 	/** Floats the Mixer (in a new window when `window`) or docks it. Returns the place and how many pages it has had. */
@@ -280,6 +286,7 @@ export interface ApiDeps extends TutorialApiDeps {
 	midiExport: MidiExport;
 	mixer: MixerView;
 	mixerPlace: Place;
+	fadersSight: FadersSight;
 	packs: PackCache;
 	rack: RackHost;
 	screen: FirmwareScreen;
@@ -435,13 +442,18 @@ function browserApi(d: ApiDeps): Pick<StrdltnApi, 'browserCounts' | 'browserFind
 	};
 }
 
-function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerLfos' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
+function mixerApi(d: ApiDeps): Pick<StrdltnApi, 'mixerMessage' | 'mixer' | 'mixerShow' | 'mixerSelect' | 'mixerSlider' | 'mixerToggle' | 'mixerTempo' | 'mixerCable' | 'mixerReveal' | 'mixerLfos' | 'mixerLfo' | 'mixerMacro' | 'mixerSnapshot' | 'mixerMorph' | 'mixerPerformance' | 'mixerStacks' | 'mixerMember' | 'mixerGroups' | 'mixerPlace'> {
 	return {
 	mixerMessage: (message) => d.mixer.receive(message),
 	mixer: () => d.mixer.current(),
 	mixerShow: async (unfold) => {
 		if (!d.mixerPlace.floating) await vscode.commands.executeCommand('strdltn.mixer.focus');
 		return d.mixer.show(unfold);
+	},
+	mixerSelect: (from, to) => {
+		const document = d.mixer.front();
+		if (document) d.fadersSight.selectRanges(document, [{ from, to }]);
+		return d.mixer.inSight();
 	},
 	mixerSlider: (index, value) => d.mixer.moveSlider(index, value),
 	mixerToggle: (chain, button) => d.mixer.toggle(chain, button),

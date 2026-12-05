@@ -20,6 +20,7 @@ import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
 import { lf, lineColumn } from '../shared/sync';
+import { onStrudelSelection } from './editorSelection';
 import type { MachineControls } from './machine';
 import type { MidiBridge } from './midi';
 
@@ -115,7 +116,6 @@ export class RackHost {
 	private timer?: ReturnType<typeof setTimeout>;
 	/** The version of the song the cards were read from, for the poll below. */
 	private readVersion?: number;
-	private caretTimer?: ReturnType<typeof setTimeout>;
 	/** The page shows the filter curve and wants the spectrum, of the parts whose Rack is in sight (undefined: every Rack). */
 	private spectrumOn = false;
 	private spectrumChains?: number[];
@@ -150,16 +150,7 @@ export class RackHost {
 			vscode.window.onDidChangeActiveTextEditor(() => this.schedule(150)),
 			vscode.window.tabGroups.onDidChangeTabs(() => this.schedule(150)),
 			// The native editor's cursor. The Strudel editor's comes as `caret` from its page.
-			vscode.window.onDidChangeTextEditorSelection((event) => {
-				if (event.textEditor.document.languageId !== 'strudel') return;
-				const document = event.textEditor.document;
-				const selections = event.selections;
-				clearTimeout(this.caretTimer);
-				this.caretTimer = setTimeout(() => {
-					const offset = (position: vscode.Position) => lf(document.getText(new vscode.Range(new vscode.Position(0, 0), position))).length;
-					this.selectRanges(document, selections.map((s) => ({ from: offset(s.anchor), to: offset(s.active) })));
-				}, 200);
-			}),
+			onStrudelSelection((document, ranges) => this.selectRanges(document, ranges)),
 		);
 	}
 

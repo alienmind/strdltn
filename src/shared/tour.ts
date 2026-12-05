@@ -46,7 +46,7 @@ export interface TourStep {
 	watch: string;
 	until: TourUntil;
 	open?: TourOpen;
-	/** The part the Rack shows for this step (`$drums`). */
+	/** The part the Rack and the Faders show for this step (`$drums`): the cursor goes to it. */
 	part?: string;
 	/** What Skip writes on a code step, so the steps after it find the code they expect: a regular expression and its replacement. */
 	fix?: { find: string; replace: string };

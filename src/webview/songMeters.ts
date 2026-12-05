@@ -27,6 +27,8 @@ export class SongMeters {
 	private readonly levels: LevelStream;
 	private readonly spectra: SpectrumStream;
 	private metersWanted = false;
+	/** The parts whose strips the Faders show; undefined: every part. */
+	private meterParts?: string[];
 	private spectrumWanted: string[] = [];
 
 	constructor(private readonly deps: SongMetersDeps) {
@@ -38,9 +40,10 @@ export class SongMeters {
 		this.spectra = new SpectrumStream({ meters: this.chains, playing: deps.playing, post: deps.spectrum });
 	}
 
-	/** A Faders view in sight shows this song, or no longer does. */
-	wantMeters(on: boolean): void {
+	/** A Faders view in sight shows this song, or no longer does; `parts`: the labels of the strips it shows. */
+	wantMeters(on: boolean, parts?: string[]): void {
 		this.metersWanted = on;
+		this.meterParts = parts;
 		this.apply();
 	}
 
@@ -53,7 +56,7 @@ export class SongMeters {
 	/** What is read follows whether this page makes the sound: called again when that changes. */
 	apply(): void {
 		const here = this.deps.here();
-		this.levels.setMetering(this.metersWanted && here && this.deps.frameMs !== 0);
+		this.levels.setMetering(this.metersWanted && here && this.deps.frameMs !== 0, this.meterParts);
 		this.spectra.set(here ? this.spectrumWanted : []);
 	}
 

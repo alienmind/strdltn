@@ -4,6 +4,7 @@
 // the clock that is heard and `midin()`, `midikeys()` and `.midiin()` reach the notes it plays.
 import type * as vscode from 'vscode';
 import { type FromPage, pageMessageFor, readToPage, type ToPage } from '../shared/engineRelay';
+import { metersMessage } from '../shared/engineWants';
 import type { ToWebview } from '../shared/protocol';
 import type { MidiBridge } from './midi';
 import type { Session } from './session';
@@ -45,7 +46,7 @@ export class PageRelay {
 		void this.deps.relay({ type: 'limiter', on: this.deps.limiterOn() });
 		const streams = this.deps.owner()?.streams;
 		if (!streams) return;
-		void this.deps.relay({ type: 'meters', on: streams.meters });
+		void this.deps.relay(metersMessage(streams.meters));
 		void this.deps.relay({ type: 'spectrum', chains: streams.spectrum });
 	}
 

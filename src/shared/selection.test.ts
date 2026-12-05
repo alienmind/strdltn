@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readChains } from './chains.ts';
-import { chainsInRanges, chosenChains } from './selection.ts';
+import { chainsInRanges, chosenChains, foundChains } from './selection.ts';
 
 const song = 'setcps(0.5)\n$lead: note("c3 e3").s("sawtooth")\n$bass: note("c1").s("square")\n  .lpf(400)\n$drums: s("bd*4")\n';
 const chains = (() => {
@@ -42,4 +42,10 @@ test('chosen parts come in the order of the song, once, and the first part when 
 	assert.deepEqual(chosenChains([{ name: 'bass', chain: 1 }, { name: 'lead', chain: 0 }, { name: 'bass', chain: 1 }], parts), [0, 1]);
 	assert.deepEqual(chosenChains([{ name: 'gone', chain: 7 }], parts), [0]);
 	assert.deepEqual(chosenChains([], []), []);
+});
+
+test('found parts are none when none is found: the Faders then show the Master alone', () => {
+	const parts = [{ name: 'lead' }, { name: 'bass' }];
+	assert.deepEqual(foundChains([{ name: 'gone', chain: 7 }], parts), []);
+	assert.deepEqual(foundChains([{ name: 'bass', chain: 0 }], parts), [1]);
 });

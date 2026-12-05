@@ -19,6 +19,7 @@ export async function runMixerModel(t: Ctx): Promise<void> {
 	// the Mixer's strips stop scrolling. The panel's height is not the same from run to run (about 290 px in a full
 	// run, 420 in a quick one, at 1920x1200), and VS Code has no command that sets it. Growing the focused panel
 	// with workbench.action.increaseViewSize was tried and dropped: in a full run it grew the editor instead.
+	t.allStrips();
 	{
 		let state = await api.mixerShow([]);
 		let shrinks = 0;
@@ -43,6 +44,7 @@ export async function runMixerModel(t: Ctx): Promise<void> {
 /** The Mixer moved to a tab, a window and back. */
 export async function runMixerPlaces(t: Ctx): Promise<void> {
 	const { api, steps, save, until, shot, expect } = t;
+	t.allStrips();
 	await shot('mixer');
 	steps.mixerBass = await api.mixerShow(['bass']);
 	// For the picture only: mixerShow resolves on the page's report, the cables are drawn on the frame after.
@@ -114,6 +116,7 @@ export async function runMixerButtons(t: Ctx): Promise<void> {
 			await cable('duckRiser', { to: 1 });
 			await cable('pullOff', { orbit: 4 });
 			results.tempoDefault = { lines: (await textLf(uri)).split('\n').length, tempo: api.mixer().model?.tempo ?? 'none' };
+			results.sight = await sightChecks(t);
 			await api.mixerShow([]);
 			await shot('mixer-buttons');
 		} finally {
@@ -125,4 +128,54 @@ export async function runMixerButtons(t: Ctx): Promise<void> {
 		steps.mixerButtons = results;
 		save();
 	}
+}
+
+/**
+ * FADERS-SIGHT on the scratch song (a comment, $kick, $riser): the strips follow the editor's cursor and selection, the
+ * Master always shown; Expand all and Collapse all act on the strips shown, a hidden strip keeps its fold.
+ */
+async function sightChecks(t: Ctx): Promise<Record<string, unknown>> {
+	const { api, until, expect, shot } = t;
+	const strips = () => (api.mixer().state?.strips ?? []).map((s) => `${s.name}${s.unfolded ? '+' : ''}`).join(' ');
+	const shows = async (expected: string) => (await until(() => strips() === expected, 3000), strips());
+	const kickAt = () => api.mixer().model?.chains[0]?.from ?? 0;
+	await vscode.commands.executeCommand('strdltn.mixer.focus');
+	const out: Record<string, unknown> = {};
+	api.mixerSelect(0, 0);
+	out.comment = await shows('');
+	await shot('faders-sight-master');
+	// The real path: the cursor of the native editor that shows the song, reported once it rests.
+	const document = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString().endsWith('zz-mixer-test.strudel'))?.document;
+	const at = document ? document.positionAt(document.getText().indexOf('pulse')) : undefined;
+	out.cursorPlaced = !!document && !!at && !!(await vscode.window.showTextDocument(document, { selection: new vscode.Range(at, at) }));
+	out.riser = await shows('riser');
+	await shot('faders-sight-riser');
+	t.allStrips();
+	out.all = await shows('kick riser');
+	api.mixerSelect(kickAt(), kickAt());
+	await shows('kick');
+	await vscode.commands.executeCommand('strdltn.mixer.expandAll');
+	out.expanded = await shows('kick+');
+	t.allStrips();
+	out.allAfterExpand = await shows('kick+ riser');
+	await vscode.commands.executeCommand('strdltn.mixer.collapseAll');
+	out.collapsed = await shows('kick riser');
+	// A knob on the kick's gain (`.knob(20)`, as map mode writes it): the kick's strip stays with the cursor on riser.
+	if (document) {
+		const edit = new vscode.WorkspaceEdit();
+		const end = document.positionAt(document.getText().indexOf('slider(0.7, 0, 1)') + 'slider(0.7, 0, 1)'.length);
+		edit.insert(document.uri, end, '.knob(20)');
+		await vscode.workspace.applyEdit(edit);
+		await until(() => api.mixer().model?.sliders.some((s) => s.knob === 20) === true, 3000);
+		api.mixerSelect(document.getText().indexOf('pulse'), document.getText().indexOf('pulse'));
+		out.mapped = await shows('kick riser');
+	}
+	expect('FADERS-SIGHT', 'a strip on a MIDI knob stays shown with the cursor in another part', out.mapped, 'kick riser');
+	expect('FADERS-SIGHT', 'the cursor on a line that is not a part shows the Master alone', out.comment, '');
+	expect('FADERS-SIGHT', 'the cursor in a part shows its strip', out.riser, 'riser');
+	expect('FADERS-SIGHT', 'the whole song selected shows every strip', out.all, 'kick riser');
+	expect('FADERS-SIGHT', 'Expand all unfolds the strips shown', out.expanded, 'kick+');
+	expect('FADERS-SIGHT', 'a strip hidden during Expand all keeps its fold', out.allAfterExpand, 'kick+ riser');
+	expect('FADERS-SIGHT', 'Collapse all folds the strips shown', out.collapsed, 'kick riser');
+	return out;
 }

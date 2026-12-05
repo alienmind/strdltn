@@ -122,6 +122,7 @@ function setupTutorialParts(p: Parts): void {
 		rack: p.rack,
 		devices: p.devices,
 		mixerPlace: p.mixerPlace,
+		fadersSight: p.fadersSight,
 	});
 	p.tutorial = tutorial;
 	p.tour = tour;

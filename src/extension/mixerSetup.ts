@@ -10,6 +10,7 @@ import { MixerView, type MixerActions } from './mixer';
 import { registerMixerTitle } from './mixerTitle';
 import type { Parts } from './parts';
 import { followMeters } from './meterFollow';
+import { FadersSight } from './fadersSight';
 import { Place } from './surface';
 import { transportOn } from './transport';
 
@@ -24,17 +25,21 @@ export function setupMixer(p: Parts): vscode.Disposable[] {
 	p.fadersCables = cablesSwitch();
 	// Before the Mixer: its first read asks for the automation buttons of Music Controls.
 	p.automation = new Automation(context, output, { evaluate });
+	p.fadersSight = new FadersSight();
 	p.mixer = new MixerView(context, output, { ...mixerSongs(p), ...mixerControls(p) });
+	p.fadersSight.onChange((document) => {
+		if (document === p.mixer.front()) p.mixer.sendSight();
+	});
 	p.mixerPlace = new Place(p.mixer, { viewId: 'strdltn.mixer', tabType: 'strdltn.mixerTab', title: 'strdltn::Faders', contextKey: 'strdltn.mixerFloating' });
 	p.mixerPlace.onDidChangeVisible((visible) => {
 		followMeters(p);
 		if (visible) p.mixer.shown();
 	});
-	return [p.knobs, p.automation];
+	return [p.knobs, p.automation, p.fadersSight];
 }
 
 /** What the Mixer asks of the song it shows: its engine, its text, the cursor. */
-function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'evaluate' | 'learnKnob' | 'isPlaying' | 'busy' | 'hasError' | 'dropItem' | 'pointerEntered' | 'armPart' | 'visible' | 'frontChanged'> {
+function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'evaluate' | 'learnKnob' | 'isPlaying' | 'busy' | 'hasError' | 'dropItem' | 'pointerEntered' | 'armPart' | 'visible' | 'frontChanged' | 'sight' | 'sightChanged'> {
 	const sessions = p.sessions;
 	return {
 		reveal: (document, offset) => {
@@ -62,6 +67,11 @@ function mixerSongs(p: Parts): Pick<MixerActions, 'reveal' | 'moveSlider' | 'eva
 		// Before the Place exists, the first song is read with no engine to tell.
 		frontChanged: () => {
 			p.stageCode.follow();
+			if (p.mixerPlace) followMeters(p);
+		},
+		// The strips shown follow the editor's cursor; until the Place exists no engine is told what to meter.
+		sight: (document, chains) => p.fadersSight.of(document, chains),
+		sightChanged: () => {
 			if (p.mixerPlace) followMeters(p);
 		},
 	};

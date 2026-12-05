@@ -194,13 +194,13 @@ export class Session {
 		this.wants.setActivity(on);
 	}
 
-	/** A Faders view in sight shows this song: the engine reads its meters and sends `scopes`. */
-	wantMeters(on: boolean): void {
-		this.wants.setMeters(on);
+	/** A Faders view in sight shows this song: the engine reads the meters of the whole mix and of `parts`, and sends `scopes`. */
+	wantMeters(parts: string[] | false): void {
+		this.wants.setMeters(parts);
 	}
 
 	/** The meters and the spectrum wanted of this song's engine now. */
-	get streams(): { meters: boolean; spectrum: string[] } {
+	get streams(): { meters: string[] | false; spectrum: string[] } {
 		return this.wants.streams;
 	}
 
@@ -412,7 +412,7 @@ export class Session {
 		this.writes = new DocumentWrites(this.sync.text);
 		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings(this.host.engineSilent()) });
 		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
-		this.wants.replay(!!this.host.activityWanted?.(), !!this.host.metersWanted?.(this));
+		this.wants.replay(!!this.host.activityWanted?.(), this.host.metersWanted?.(this) ?? false);
 		this.ready = true;
 		this.host.onState(this);
 		void this.resources.sendPacks();

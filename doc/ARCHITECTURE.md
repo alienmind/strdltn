@@ -3903,6 +3903,32 @@ the only one drawn); the jack's tooltip says why (`jackHint`, `src/shared/faders
 kept for the cables. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
+### Strips that follow the cursor
+
+The Faders view shows the Master strip and the strips of the parts that the cursor or the selection of the song's
+editor touches, as the Devices view shows a Rack per part touched: one part under a cursor, several for a selection
+over several parts, every part for the whole song selected. A cursor on a line that is not a part (a comment, a
+`setcps`, an empty line) shows the Master alone, with a line that says how to see a strip; the Devices view keeps its
+last Rack then, the Faders do not. The mapping is the Rack's: `chainsInRanges` (`src/shared/selection.ts`) on the
+offsets of the native editor's selections (`onStrudelSelection` in `src/extension/editorSelection.ts`, shared with
+`RackHost`, 200 ms after the cursor rests) or the Strudel editor's `caret` (`onCaret` in `sessionHost.ts`).
+`FadersSight` (`src/extension/fadersSight.ts`) keeps the parts in sight per song by name and place
+(`foundChains`), so a part added above does not change which strip shows, and fires a change; half typed code keeps
+the strips. `MixerView.sendSight` posts `sight {chains}` after every model and on a change. It is view state, kept
+in memory only: it never goes into the song. The floating tab is the same page and host, so it follows the same rule.
+A step of the guided tour with a `part` (the fader step at `$bass`, M at `$drums`) puts that part in sight. A part
+that uses a slider mapped to a MIDI controller (`.knob(cc)` on it, `MixerSlider.knob`, the same data as the map
+badges) is always in sight, as the Master, so a player who turns the hardware knob sees its strip (`withMapped` in
+`src/shared/fadersSight.ts`, applied in `MixerView.inSight`); it is metered as any strip shown.
+
+A strip not shown is not drawn: no DOM, no meter canvas, no pump scope, no LED, no cable. The engine does not meter
+it either: `meters` carries `parts`, the engine labels of the parts in sight (`sightLabels` in
+`src/shared/songParts.ts`), through `EngineWants`, `followMeters` and the engine page's relay; `ChainMeters`
+taps a note into a part's analysers and reads its peaks only for a part in that list (or under the Rack's spectrum),
+and `LevelStream` keeps no pump level for the others. The whole mix (`@master`) is always read. With the Master
+alone a frame carries `@master` only (`FADERS-SIGHT` in `src/test/m0/idle.ts` reads the chains of the last frame,
+`lastChains` of `ScopeTally`). What that saves in CPU is in `doc/PERFORMANCE.md` only once measured.
+
 ### Audio thread of the engine
 
 Chromium renders a page's whole audio graph on one AudioWorklet thread once the page has a worklet, and superdough
@@ -4791,8 +4817,9 @@ does. The rules are in `src/shared/knob.ts` with tests; the page side is in
   every view offers its actions in one place, with VS Code's own icons (the maintainer, 2026-12-01). The page reports
   after each draw which apply (`title` in `src/shared/mixer.ts`); `src/extension/mixerTitle.ts` sets the context keys
   `strdltn.mixer.canFold`, `.allOpen`, `.canSaveColors` and runs the commands. Expand all
-  (`$(expand-all)`) unfolds every strip (every chain's inner sliders and the Master's global ones) and Collapse all
-  (`$(collapse-all)`, shown once all are open) folds them back to their gain, the same icons as the song tab's Collapse
+  (`$(expand-all)`) unfolds the strips shown (their inner sliders and the Master's global ones) and Collapse all
+  (`$(collapse-all)`, shown once the strips shown are open) folds them back to their gain, as the two buttons of a Rack
+  act on its cards; a hidden strip keeps its fold (see "Strips that follow the cursor"), the same icons as the song tab's Collapse
   and Expand of parts. The palette writes the missing `// @color` comments. The MIDI mappings are not here but under MAPPINGS in
   Music Controls (one place for each machine setting): "strdltn: MIDI mappings of the song" (`strdltn.mappings.show`)
   opens a popup over the song's Strudel editor, as Live's MIDI Mappings, with per knob its CC, its line and that line's

@@ -12,6 +12,7 @@ import type { DevicesView } from './devices';
 import type { RackHost } from './rack';
 import type { Session } from './session';
 import type { Place } from './surface';
+import type { FadersSight } from './fadersSight';
 import { GuidedTour } from './tour';
 import { tourPages } from './tourPages';
 import { TutorialGame } from './tutorial';
@@ -28,6 +29,7 @@ export interface TutorialDeps {
 	rack: RackHost;
 	devices: DevicesView;
 	mixerPlace: Place;
+	fadersSight: FadersSight;
 }
 
 export interface Tutorials {
@@ -58,9 +60,10 @@ export function setupTutorials(d: TutorialDeps): Tutorials {
 	});
 	const tour: GuidedTour = new GuidedTour(d.context, d.output, tourPages, {
 		open: (view) => openView(d, view),
-		// The Rack also follows the editor's cursor: the cursor goes to the part too, or the next caret report would take
-		// the Rack back to the part the cursor was on.
+		// The Rack and the Faders also follow the editor's cursor: the cursor goes to the part too, or the next caret
+		// report would take them back to the part the cursor was on.
 		showPart: (document, part) => {
+			d.fadersSight.selectPart(document, part);
 			if (d.rack.select(document, part)) void d.rack.handle({ type: 'rackReveal' });
 		},
 		unlocksChanged: rows,

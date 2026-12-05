@@ -36,10 +36,12 @@ export class LevelStream {
 		private readonly chainKey: string,
 	) {}
 
-	/** A Faders view shows this song, or no longer does. */
-	setMetering(on: boolean): void {
-		this.deps.meters.setMetering(on);
+	/** A Faders view shows this song, or no longer does; `parts`: the labels of the strips it shows, undefined for every part. */
+	setMetering(on: boolean, parts?: string[]): void {
+		this.deps.meters.setMetering(on, parts);
 		if (!on) this.clear();
+		// A part whose strip went away keeps no level: its last one is not sent again.
+		else for (const part of this.levels.keys()) if (!this.deps.meters.metered(part)) this.levels.delete(part);
 	}
 
 	/** The frames are read and sent `factor` times less often; 1 is every frame. */
@@ -51,7 +53,7 @@ export class LevelStream {
 	hit(value: unknown, at: number): void {
 		if (this.deps.meters.metering) {
 			const hit = hitOf(value, this.chainKey, at);
-			if (hit) this.pending.push(hit);
+			if (hit && this.deps.meters.metered(hit.chain)) this.pending.push(hit);
 		}
 		this.update();
 	}

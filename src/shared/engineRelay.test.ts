@@ -47,6 +47,8 @@ test("a firmware's knob and the streams a view reads go to the page", () => {
 	assert.equal(readToPage({ type: 'device', request: { action: 'control', key: 'x@1', event: 5, id: 1, down: 1, value: 0 } }), undefined);
 	assert.equal(readToPage({ type: 'device', request: { action: 'draw', key: 'x@1' } }), undefined);
 	assert.deepEqual(pageMessageFor({ type: 'meters', on: true }), { type: 'meters', on: true });
+	assert.deepEqual(pageMessageFor({ type: 'meters', on: true, parts: ['$bass', '$#0'] }), { type: 'meters', on: true, parts: ['$bass', '$#0'] });
+	assert.equal(readToPage({ type: 'meters', on: true, parts: [3] }), undefined);
 	assert.deepEqual(pageMessageFor({ type: 'spectrum', chains: ['$lead'] }), { type: 'spectrum', chains: ['$lead'] });
 	assert.deepEqual(pageMessageFor({ type: 'spectrum' }), { type: 'spectrum' });
 });

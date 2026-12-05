@@ -8,6 +8,8 @@ import { type Ctx, sleep } from './context';
 const BARS = Number(process.env.STRDLTN_AUDIO_BARS ?? 8);
 const GAUGE_SONG = process.env.STRDLTN_AUDIO_SONG;
 const FADERS = process.env.STRDLTN_AUDIO_FADERS !== '0';
+/** The strips shown in the Faders: `all`, or `master` for the Master alone (no part metered). */
+const STRIPS = process.env.STRDLTN_AUDIO_STRIPS ?? 'all';
 /** Every view opened once, then out of sight: what a session leaves behind, for a memory reading. */
 const VIEWS_HIDDEN = process.env.STRDLTN_AUDIO_VIEWS === 'hidden';
 /**
@@ -43,7 +45,11 @@ export async function runAudio(t: Ctx): Promise<void> {
 		// A wait for nothing that reports its end: the downloads of a fresh profile, see WAIT_S.
 		if (WAIT_S > 0) await sleep(WAIT_S * 1000);
 		await openSong(song, undefined, true);
-		if (FADERS) await api.mixerShow([]);
+		if (FADERS) {
+			// Every strip, so the numbers compare with runs from before the strips followed the cursor; `master`: none.
+			if (STRIPS === 'all') t.allStrips();
+			await api.mixerShow([]);
+		}
 		// A song that starts brings the Faders to the front: without them, the panel is closed again after Play.
 		else await vscode.commands.executeCommand('workbench.action.closePanel');
 		const report = await vscode.commands.executeCommand<AudioReport | undefined>('strdltn.measureAudio', { bars: BARS });

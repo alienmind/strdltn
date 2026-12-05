@@ -25,7 +25,7 @@ import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
-const RECORDINGS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json', daw: 'daw.json' };
+const RECORDINGS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json', daw: 'strdltn-v0.7.0.json' };
 const RECORDING = RECORDINGS[process.argv[2]] ? process.argv[2] : 'promo';
 const only = (RECORDINGS[process.argv[2]] ? process.argv[3] : process.argv[2]) ?? '';
 // The walkthrough and the FM-1 video are one take: one screen grab and one sound from the first scene to the last,

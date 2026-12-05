@@ -17,15 +17,15 @@ const songEntries = (manifest.contributes.menus['editor/title'] ?? []).filter((e
 /** `navigation@12` -> 12. */
 const order = (entry: MenuEntry) => Number(/@(\d+)$/.exec(entry.group ?? '')?.[1]);
 
-test('W17: the song tab shows Arrangement, Session, Code, Sections, Collapse all, Expand all, in that order', () => {
+test('W17: the song tab shows Arrangement, Session, Code, Sections, Collapse all, Expand all, Settings, in that order', () => {
 	const sorted = [...songEntries].sort((a, b) => order(a) - order(b));
 	assert.deepEqual(
 		sorted.map((entry) => entry.command),
-		['strdltn.view.arrangement', 'strdltn.view.arrangementOn', 'strdltn.view.session', 'strdltn.view.sessionOn', 'strdltn.view.code', 'strdltn.view.codeOn', 'strdltn.view.sections', 'strdltn.parts.collapse', 'strdltn.parts.expand'],
+		['strdltn.view.arrangement', 'strdltn.view.arrangementOn', 'strdltn.view.session', 'strdltn.view.sessionOn', 'strdltn.view.code', 'strdltn.view.codeOn', 'strdltn.view.sections', 'strdltn.parts.collapse', 'strdltn.parts.expand', 'strdltn.openSettings'],
 	);
 	assert.deepEqual(
 		sorted.map(order),
-		[10, 10, 11, 11, 12, 12, 13, 14, 15],
+		[10, 10, 11, 11, 12, 12, 13, 14, 15, 20],
 	);
 });
 

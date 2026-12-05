@@ -9,6 +9,11 @@ maintainer reports as passed is deleted. Report results by id, with the Output >
 
 Everything is merged into 0.7.0 and in the newest beta. The list has three parts, in the order to run them.
 
+The automated round of v0.7.0-beta7 on Windows (2026-12-04, the installed vsix in a test VS Code 1.149) deleted the
+checks it passed. A check still here either failed there (its bug is in `doc/TODO.md`, 0.7.0 item 2), needs ears,
+hardware or a judgement of looks, or needs a real restart: the test window keeps its saved state in memory only, and
+it refuses modal questions. The numbers are in `doc/PERFORMANCE.md` ("Beta7 on Windows").
+
 - **Part 1, first:** the priority helper on the slower PC, the performance check, the Linux performance helper, the
   audio output buffer and the visuals that give way to the sound on the slow Linux PC, the Faders cables switch, and
   how the extension edits and shows a song.
@@ -32,13 +37,10 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| AT2 | Play `demo.strudel`, then look at Output > strdltn | No line "[native] this build has no ... binary"; about 1 s after Play two "audio thread:" lines (AT3). If the corporate PC blocks the helper, the line "audio thread: the thread helper did not load (...)": say what it says |
 | AT3 | Play `demo-vanilla.strudel` with the Faders shown, run "strdltn: Measure audio", pick 64 bars | Output > strdltn has two "audio thread:" lines, about 1 s after Play: the audio thread now TimeCritical, the main thread now Highest. The table's underruns are near 0, and no stutter by ear at bars 47-51 |
 | AT4 | Set `strdltn.engine.highPriority` off, reload the window, repeat AT3 | No "audio thread:" lines; the underruns come back (hundreds on that PC) |
 | AT5 | Close VS Code, open it again, tick "Do not show me this again", close and open once more | The Welcome tab opens on the second start, not on the third |
-| AT6 | On Windows, play `demo.strudel`, wait 5 s, run "strdltn: Diagnostics" | The report ends with "engine threads (process N):", the first line the `Semi-Realtime AudioWorklet thread` at TimeCritical "raised by strdltn", `CrRendererMain` at Highest raised, the other threads "not read", no warning line; the "midi:" line says "available". Paste the block if a thread is missing or not raised |
-| AM1 | Open the song, show the Faders in the panel, press Play, run "strdltn: Measure audio", pick 32 bars, do not touch anything until it ends (about a minute) | A notification says it measures until the end; then Output > strdltn shows the table (one line per bar, GLITCH on the bad ones) and says where the JSON was saved; the JSON is on the clipboard |
-| AM2 | Compare AM1 with your ear | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |
+| AM2 | Open the song, show the Faders, Play, run "strdltn: Measure audio" with 32 bars, and listen to it | The bars marked GLITCH are the bars where you heard a stutter (say which bars you heard and which the table marked) |
 
 ### Performance check
 
@@ -78,10 +80,7 @@ On **Windows**, the beta .vsix, song `demo-vanilla.strudel`.
 
 | # | Do this | Should happen |
 |---|---------|---------|
-| LT1 | Leave `strdltn.engine.latency` at its default, play, run "strdltn: Diagnostics" | The song's line says "latency hint interactive, base latency 10 ms, output latency ..." |
-| LT2 | Set it to playback, play the open song again, run Diagnostics | Still the old hint, with "(playback from the next load of this page)"; close and open the tab, play: "latency hint playback" |
 | LT3 | With playback, play a MIDI keyboard into a part (`midikeys`) | The notes come clearly later than with interactive; say if balanced is still fine to play along |
-| LT4 | Set `strdltn.experimental.engineHost` to browser, latency playback, close the engine tab, play | The engine page's measure report ("strdltn: Measure audio") names "latency hint playback" |
 
 ### Visuals that give way to the sound
 
@@ -95,31 +94,22 @@ webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or t
 | VB2 | Run "strdltn: Measure audio" during VB1, 64 bars | Underruns and long tasks far below the 30-48 a bar measured with beta6 from bar 20 on; paste the summary line |
 | VB3 | Let it play on a fast PC (or with the helper working) for a minute | No such line in Output; the visuals and the Faders move as before |
 | VB4 | On the slow PC, after VB1, stop and close everything but the native editor, play | After 20 s with no underrun a line "no underrun for 20 s: the visuals that follow the sound are back at ..." |
-| VB5 | Faders shown, song playing on any PC | The activity LEDs in the strip heads still light with the notes, without the short fade they had |
 
 
 ### Arrangement and Session
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| AR3 | In the Arrangement: Ctrl+wheel over the lanes, wheel, Shift+wheel, Fit, drag in the overview strip; turn Follow on while playing | Zooms around the pointer, scrolls, Fit shows the whole song, the overview drag scrolls; with Follow the view pages with the playhead |
 | AR4 | Switch to a light theme with two songs open in Arrangement and Session modes; switch between them | Each tab keeps its own mode and song; text on light track colors stays readable |
 | AR5 | Open `demo.strudel` in VS Code's text editor, click the Sections icon in the tab's title bar, pick DROP; then OUTRO from the Strudel editor | The tab switches to the Arrangement with DROP's first bar at the left (through the Strudel editor); playback does not move |
-| AR6 | In the Arrangement press Tab, Ctrl+Alt+S, Ctrl+Alt+A; double-click a kick clip of `demo.strudel`, click Edit notes; double-click it again and press Escape; then Alt+Left and Alt+Right | Tab swaps Arrangement and Session, the keys show each. The double click opens a popup with the part's code highlighted, line numbers and Edit notes; Edit notes opens the step sequencer on that clip; Escape closes the popup; Back and Forward walk the history. Say if any key does something else on your machine |
 | AR7 | New song `zz-clips.strudel` (`setcpm(120/4)`, `// @length 8`, `$bass: note("c2 eb2 g2 bb2").s("sawtooth")`, `$drums: s("bd*4, hh*8")`), setting `strdltn.arrangementStyle` left at "arrange". In the Arrangement: delete bars 3-4 of the bass (select, Delete); drag the right part two bars right; drag its edge; Ctrl+D on a clip | The delete writes `const bass = note("c2 eb2 g2 bb2").s("sawtooth")` on a line above and `$bass: arrange([2, bass], [2, silence], [4, bass])`, nothing else; each later gesture rewrites only the entries of that arrange, in whole bars; the part is never turned into `const BASS = {...}`. Ctrl+C and Ctrl+V on the plain part are refused with a message. Each is one Ctrl+Z, and the song sounds the same outside the edited bars |
-| AR9 | New song: `stack(` / `  // kick` / `  s("bd*4"),` / `  // hats` / `  s("hh*8"),` / `).room(.3)` (no labels). Show the Arrangement and the Session | Two lanes and two Session columns named kick and hats, each one clip over the whole view (one section "Endless", 32 bars), the right quarter of the timeline fading out. M on the kick lane writes `.hush()` after `s("bd*4")` |
-| AR10 | In AR9: delete bars 5-8 of kick; then drag the second kick clip one bar left | `const kick = s("bd*4")` goes above the `stack(`, the member becomes `arrange([4, kick], [4, silence], [24, kick])`, and the `// kick` comment stays above it; the song is now 32 bars with sections from it and no longer fades. The drag rewrites only the entries |
-| AR11 | Corpus song `src/test/corpus/adapted-eefano-acertainbuzz.strudel` (copy it into the template): show the Arrangement, delete the first clip of the first lane | The shared `const song = "<...>/4"` changes (with its `/4`); both parts that pick by it move together; the array of clips is untouched |
-| AR12 | Set `strdltn.arrangementStyle` to "mask" in the settings and repeat the first step of AR7 on a fresh copy of the song | The bass line gets `.mask("<1@2 0@2 1@4>")` at its end instead and nothing else changes; a drag rewrites only that mask string. Back to "arrange" for the other checks |
 
 ### Clip editors
 
 | # | Do this | Should happen |
 |---|---------|---------------|
 | CE1 | New song with `$lead: note("c3 e3 g3 b3").s("sawtooth")`, Ctrl+Enter, open its piano roll (the notes button in the margin): click empty space, drag a note, drag its right edge, Delete one, drag a velocity stem, right-click a note three times | Each gesture rewrites the string at once and plays without a stop; one Ctrl+Z per gesture; the stem pales the note; right-clicks show a small triangle and write `?0.25`, `?`, `?0.75` |
-| CE2 | Open the piano roll, then: click the code around it; open it and switch the tab to Session and back | The click outside closes it; a mode switch leaves it open |
 | CE4 | New song with `$lead: note("g3 bb3 c4 b3").s("sawtooth")`, open its piano roll, click Scale, pick G, phrygian; Music Controls' Scale row: pick G phrygian, then `...` | The rows become degrees with names, the `b3` note is grey with its label, the sound is the same. Music Controls writes `const SCALE = "g:phrygian"`; `...` offers to make every scale follow it |
-| CE5 | Open `demo.strudel`, play, open the step sequencer of `$kick` (Expand on its Drum Rack), click Follow | Groups `$kick`, `$snare`, `$clap`, `$hh`, `$hhr` in their colors, kick tinted; the clip tabs light Main, Build, Out as the song moves |
 
 ### Rack and Devices
 
@@ -129,25 +119,7 @@ webview), the Faders shown in the panel, `strdltn.engine.highPriority` off (or t
 | RK2 | New song `zz-dist.strudel` with `$bass: note("c2 eb2 g2 bb1").s("sawtooth").dist(3).distvol(.6)`, Ctrl+Enter, select bass; turn Drive; click the type button in the Distort card's head and pick Diode, then Fold, then Chebyshev; then write `.distort("3:.5:diode")` instead | The curve sits left of the Drive and Volume knobs and gets steeper while Drive turns. The menu lists nine types with a few words each; each pick writes `.disttype("...")` (in place after the first), the curve changes and you hear each type. With the string form the button reads Diode, greyed |
 | RK3 | Play `examples/11-fm1-synths.strudel`, select `$kick`; click the dark sd pad, click a cell of its row twice, click the sd pad again; Ctrl+Z; add pads until six or more rows; change the string to `bd:3*4` | The sd pad is heard and lights; the empty sd row keeps the height of the others; after the cell is cleared the row stays. Ctrl+Z brings the row back in one step. Past what fits the grid scrolls with a thin bar. With `bd:3*4` the bd pad is lit, no second bd pad |
 | RK5 | Select `$lead` of a new song with `.lpf(800).lpq(4).room(.3)`; drag the filter curve's node, use the wheel on it, double-click it near 100 Hz; rest the pointer on a card title; turn knobs in the Rack, an OBERVAVE panel, a macro and an Euclid ring | The node follows the hand and writes once on release; the wheel changes Q; the double click adds a high-pass. A help card in VS Code's hover colors after half a second. Every knob turns the same way and every menu looks the same |
-| RK7 | Float strdltn::Devices (window icon), drag its tab beside the song, click a clip's Expand in it, close the tab | It works as in the panel; Expand opens the clip editor over the song; closing the tab puts it back in the panel |
 | RK8 | In `demo.strudel`, drag OBERVAVE from Browser > Plugins > FM-1 Synths onto the `$bass` line in the text editor; listen; Ctrl+Z | `.s("vibefm1:obervave")` is written, bass plays on OBERVAVE; Ctrl+Z puts it back |
-| RK9 | Select `$kick` and `$bass` of `demo.strudel`; click M left of the kick Rack, S left of the bass Rack, then each again; then select every part and look at the right edge | Square M and S like the Rack head buttons, amber and blue when on, the Faders view shows the same. The Racks' scroll bar is at the very right with a small margin |
-
-### Faders
-
-| # | Do this | Should happen |
-|---|---------|---------------|
-| FD2 | In the Faders view: click Assign in the macro bar; right-click a fader, Modulate (LFO)...; store snapshot 1 | Assign reads Assigning M1 while on. The LFO popover's playhead moves with the song. The stored slot turns green |
-| FD9 | Open AR9's song, show the Faders, unfold the stack group | The group strip shows "Bus room .3" under its fold button; the member strips are inside the group box |
-
-### Editors
-
-| # | Do this | Should happen |
-|---|---------|---------------|
-| ED1 | Look at the part tints in both editors in a dark and a light theme; set `strdltn.editor.partShading` to `box`, then `off` | The comments stay readable over the tint; box draws a bar in the text editor; off removes it |
-| ED2 | Look at the M, S and clip buttons in the Strudel editor's margin | A small space between the color bar and M, and between the buttons |
-| ED3 | In the Strudel editor rest the pointer on `lpf`; type `.lpf(`, then `800, `; type `.ro` | The hover card; the signature card with `frequency` bold, then nothing bold; the completion list with a help card beside it, in VS Code's colors |
-| ED4 | Click a part's fold arrow in the Strudel editor's margin; Ctrl+Shift+[ and Ctrl+Shift+] in a part; Collapse all and Expand all in both editors | A part folds to a bar in its color with its name and line count, and opens again |
 
 ### One engine per song
 
@@ -157,17 +129,12 @@ was done.
 | # | Do this | Should happen |
 |---|---------|---------------|
 | OE1 | New song, open it in the **Text** mode, paste `$lead: note("c3 e3 g3 b3").s("sawtooth")`, Ctrl+Enter; switch the tab to **Strudel** mode; open the piano roll (notes button in the margin), move a note, Ctrl+Enter; then Stop (title bar or the key) | The switch stops the stage (strdltn::Visuals shows one line of text). After Ctrl+Enter only the new edit is heard, never the old tune under it. Stop silences everything |
-| OE2 | Play a song in Text mode; close its tab (and every other tab of that song) | The sound stops; Output > strdltn has `[engines] ...: its last tab closed, the stage stops` |
-| OE3 | Open a song in the Strudel editor in one group and the same song as Text in another group (drag the tab, reopen with "Reopen Editor With..."); Ctrl+Enter in one, then Ctrl+Enter in the other | Only the last one played is heard; Output > strdltn has `[engines] ...: plays in the ... now, so it stops in the ...` |
-| OE4 | Play two different songs in two tabs; press Stop in Music Controls | Both stop |
-| OE5 | In Text mode look at a melody part and a drum part of `demo.strudel`; click Mute, Solo, then Piano roll / Step sequencer above a part | A CodeLens line above each part's first line: Mute, Solo and the clip editor. Mute and Solo write the label as the M and S buttons do; the clip editor switches the tab to the Strudel editor and opens the popup there |
 
 ### Browser and files
 
 | # | Do this | Should happen |
 |---|---------|---------------|
 | BR2 | Right-click a song in Contents: Reveal in Explorer, Reveal in File Explorer, Copy path; then play it and Delete... | Each does what it says; Delete asks first, the song stops, its tab closes, the file is in the Recycle Bin |
-| BR3 | Add `"strdltn.browser.folders": ["<a folder with a .strudel file>"]` to the workspace settings, add a new song there, then remove the setting | A group with the folder's name under Songs; the new song shows by itself; removing the setting takes the group away |
 | BR5 | Command Palette > "strdltn: Clear firmware cache" | A question with the size; FM-1 Synths still lists the firmwares and their pictures come back |
 
 ### New Rack devices
@@ -177,9 +144,7 @@ Select the part in strdltn::Devices with the song playing; one new song with the
 | # | Do this | Should happen |
 |---|---------|---------------|
 | RD1 | `$a: note("c3 e3").s("sawtooth").attack(.5).decay(.5).sustain(.5).release(.3)`; drag each corner of the Amp Envelope picture | The envelope left of the knobs; the top corner writes attack, the middle decay and sustain, the end release; you hear it |
-| RD2 | `.lpf(sine.slow(4).range(300, 3000)).gain(perlin.range(.3, .7))` on a part | Those knobs are not dimmed: a band on the arc and a dot moving while it plays, labels `~ sine/4` and `~ perlin` |
 | RD6 | Click the expand and collapse buttons (two boxes) in a Rack's head | Every card of that Rack opens or folds; expand also opens a folded Rack |
-| RD7 | `examples/11-fm1-synths.strudel` with its pad muted (`_$pad`), play, select pad; unmute it | A dashed box "OBERVAVE / pad / not active: the part is muted" after the `s` card; unmuted, the OBERVAVE panel takes its place |
 
 ### Step sequencer rows
 
@@ -201,16 +166,10 @@ wave of the round adds its rows here when it is built.
 | # | Do this | Should happen |
 |---|---------|---------------|
 | PF1 | Play `demo.strudel` to the drop, press Stop, wait 10 s, press Play (no click in the page) | On Stop the scopes, pianorolls and Hydra keep their last picture. About 5 s later Output > strdltn says `audio suspended while idle`. Play starts the song at once, with sound, and Hydra moves again |
-| PF2 | While the demo plays, switch the song tab to the Arrangement, then the Session, then back to the code | The music goes on without a gap. Back on the code, the highlight, the scopes and Hydra move at once, at the place the song is |
 | PF3 | Stop the demo, wait 10 s, then: turn a knob of the OBERVAVE Rack; play a sound preview in the Browser; press Ctrl+Enter in the song | Each sounds at once, without a click. The firmware screen draws while the knob turns |
-| PF4 | Play the demo with the Faders in the panel; close the panel for a few seconds, open it again; float the Faders into a tab, switch tabs away and back | The meters move again within a moment of every show. Pump levels, LFO playheads and the clock readout follow the song |
-| PF5 | Show the Rack of `$acid` while the demo plays, scroll the Devices view, press Stop, play again | The filter curve and the scope card move while it plays; on Stop they go flat at once; on Play they move again |
-| PF6 | Stop the demo, wait 10 s, Record for 5 s, then Render 4 cycles | Both make a file with sound; nothing waits for a click |
 | PF7 | Open a second song, play both, Stop all, play the demo alone | Both play together; Stop all is silent; the demo plays alone with its visuals |
-| PF8 | Play `examples/04-hydra-visuals.strudel`, Stop, Play | Hydra freezes on Stop and moves again on Play |
 | PF9 | Native editor: open the demo with VS Code's text editor, play it with the stage in strdltn::Visuals, close the panel for 30 s, open it again | The music never stops or thins out while the panel is closed; the stage draws again when shown |
 | PF12 | Play the demo with every view shown while the computer is busy (a big build, a game) | No gaps or crackle in the music |
-| PF13 | Devices docked in a short bottom panel (about 156 px), play the demo, show the Rack of a part with a `sine.range` knob and a filter | The dots move, the spectrum and the scope card move, a firmware screen in the Rack in sight draws |
 | PF14 | Select all parts in the code, scroll the column of Racks, then fold a Rack and open it again from its chain row | A Rack scrolled away stands still and moves again a moment after it comes back. Folded it shows only its row; opened, it marks the card |
 | PF15 | Hold a Rack knob while typing in another part; scroll the OBERVAVE panel out of sight and back | The knob stays in the hand, no flicker. The screen stops, then goes on |
 | PF16 | Faders shown with a song that has a ducker and `._scope()` on a part: play, Stop, click a peak number | The meters move smoothly, peaks update, clipping shows orange; on Stop the bars drop and the scope lines go flat within about 0.5 s; a click sets the peak to -Inf |
@@ -219,7 +178,6 @@ wave of the round adds its rows here when it is built.
 | PF19 | Set `strdltn.visuals.frameRate` to 30, then 15, while the demo plays in the Strudel editor; then back to 60 | The scopes, piano rolls, the highlight and Hydra move at that rate (15 is visibly steppy); the music does not change. The change applies without reopening the song |
 | PF20 | Play the demo and `examples/12-video.strudel` and watch the inline scopes, the `_pianoroll()` of `$acid` and the full-page painters through a section change and after a seek with Music Controls | Notes appear where they sound, none missing or doubled at a section change or after the seek; the highlight follows the code as before |
 | PF21 | In the Strudel editor, press Enter above an existing part and at once click its M, then its fold arrow (or Ctrl+Shift+[); type a new part `$x: s("bd")` line by line | While typing, the M/S/C icons, the tint and the fold arrows stay on their parts' lines, the new empty line has none; M mutes the right part and the fold takes that part only. About a quarter second after the last key the new part gets its icons, tint and fold arrow |
-| PF22 | Hide the panel with the Devices view, keep the song tab on the code, type in a part; then show the Devices view, and switch the song tab to the Arrangement | The Rack and the Arrangement show the edit at once: the new part or the changed call is there |
 | PF23 | Record an automation lane, then type in another part of the song with the Arrangement shown | The lane stays drawn and does not flicker while typing; Music Controls keep their state |
 
 ### Audio measurement
@@ -230,8 +188,6 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| AM3 | Run "strdltn: Measure audio" with no song playing and a `.strudel` file in front | The song starts and is measured; with no song open a warning says to open one |
-| AM4 | Press Cancel on the notification half way | The table comes back with the whole bars so far and says STOPPED EARLY |
 | AM5 | Run "strdltn: Copy the audio probe for the browser". In upstream Strudel (strudel.cc or its `pnpm dev`) paste the song, open DevTools (F12) > Console, paste (type `allow pasting` if Chrome asks), press Play, type `strdltnAudio.start(32)` | The console prints the same table after about a minute; `copy(strdltnAudio.json())` copies the report. Paste both reports (ours and upstream's) into the issue |
 
 ### Music Controls and MIDI mapping
@@ -240,7 +196,6 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 |---|---------|---------------|
 | MC2 | Close every song tab, play a sound preview in the Browser, click Stop in Music Controls | The preview stops |
 | MC5 | With a MIDI controller: play `examples/11-fm1-synths.strudel`, click MIDI MAP, click the kick fader, turn a knob; click the same fader again and turn another knob; click a Rack knob, then another Rack knob before turning anything, then turn; click a fader, press Escape, turn a knob | Mapped faders and knobs get a purple outline. First: `.knob(cc)` on the kick line. Second: the fader gets the new CC (not removed). Rack: the second clicked knob gets the CC, no "No knob moved" message. After Escape nothing is written |
-| MC7 | Open `examples/11-fm1-synths.strudel`, open the clip editor of `$bassline`, click Rec, play a few notes after the count-in, then click Stop in Music Controls; wait 3 s | The notes are written into the part and the song stays stopped |
 | MC6 | With a MIDI keyboard plugged in, pick it in REC IN; close VS Code, unplug it, start again | REC IN lists All MIDI inputs, Computer keyboard and the port while plugged. Unplugged it shows All MIDI inputs, and a recording takes every input; plugged again the port comes back |
 
 ### Arrangement and Session
@@ -295,7 +250,6 @@ Method and how to report the numbers: "Measuring what is heard" in `doc/PERFORMA
 
 | # | Do this | Should happen |
 |---|---------|---------------|
-| GT1 | Welcome tab: click "Start the guided tour" (or the palette: "strdltn: Start the guided tour"); follow the first section; in Browser > Reference > Tutorial look at the chapters | `tutorial/tour.strudel` opens with a bubble "Tour 1/23 - Sounds" pointing at `$drums`; Ctrl+Enter shows "Done." in green and the next step; finishing Sounds opens chapter 1 of the game with a toast, chapters 2 to 5 read locked |
 | GT2 | Go through the tour, using Skip and Back once each; on the Rack, Faders, Arrangement and Session steps do what the bubble says | Each bubble sits next to its target and is readable (in a low bottom panel it sits beside the card, without an arrow); Skip writes the code and goes on; Back shows the step again; the title bar steps are docked in the song tab with "Where: ... title bar" |
 | GT3 | Open a locked stage of the game from Reference > Tutorial | A message names the tour section that opens it, with a "Start the guided tour" button |
 | GT4 | Close VS Code, start it, open `tutorial/tour.strudel` (tour running) and press Ctrl+Enter at once | The song plays and "click here to enable sound" is not over it (if it shows for a moment, it goes by itself) |
@@ -369,15 +323,10 @@ while playing; these are by ear and by eye. Expected: the editor's inline `._sco
 | # | Do this | Should happen |
 |---|---------|---------------|
 | EP1 | Open `examples/02-acid-techno.strudel`, press Play in Music Controls, no click anywhere | A tab `strdltn engine` opens behind the song in the same group, the song stays in front with the focus; sound within about 2 s; the highlight and the bar counter move with the music |
-| EP2 | While it plays, set `setcpm(132/4)` to `setcpm(140/4)`, Ctrl+Enter; then a typo, Ctrl+Enter | The tempo changes without a gap; on the typo the error shows in the editor and the music goes on |
 | EP3 | Open `examples/01-chords-and-bass.strudel`, press Play | The first song stops, the second starts from its first bar |
-| EP4 | Click the `strdltn engine` tab, look, go back to the song; open a file from the Explorer with one click | The page is black with Hydra or the painters while a song plays, and a status line at the bottom left. The page tab stays open (it is not a preview tab) |
-| EP5 | Close the `strdltn engine` tab while a song plays, then press Play | The music stops when the tab closes and the song shows stopped; Play opens the page again and plays |
 | EP6 | Play a song, run Developer: Reload Window | The music stops with the reload. After it, the restored `strdltn engine` tab says "ready" and Play plays in it (no second tab) |
-| EP7 | Open a second VS Code window on another folder with the same setting; play a song in each | Each window opens its own page and plays its own song; Stop in one stops only that one |
 | EP8 | Play `examples/09-midi-out.strudel` with a MIDI synth on its port | Each note sounds once, in time with the drums of the page (say how far off, if it is) |
 | EP9 | Play `demo-vanilla.strudel` with the Faders shown on a slow PC (the one AT3 is for) and listen to bars 33-51 | No stutter. Output > strdltn has no "audio thread:" lines (the helper is not used) |
-| EP10 | Set the setting back to `webview` while a song plays | The song stops; Play plays in the song tab as before |
 | EP11 | Play `demo-vanilla.strudel`; in the Session view launch a clip of one part, then a scene; in the Arrangement click a bar of the ruler | The clip starts on the next bar line, in the sound and in the editor's highlight at once; the scene jumps on the next bar; the click moves the music and the bar counter there |
 | EP12 | While it plays, drag a fader of the Faders view, turn a Rack knob, and turn a MIDI knob mapped to a slider | The sound follows the hand at once; the number in the code follows after the hand stops |
 | EP13 | Play a song with `midin` or `.midiin('...')` and a MIDI keyboard, and one with `.midi()` to a synth | The keys sound once, from the page, with no click; the MIDI notes leave once, in time with the page's drums |
@@ -389,15 +338,10 @@ while playing; these are by ear and by eye. Expected: the editor's inline `._sco
 | EP18 | Play `zz-fwbox.strudel` (four firmware parts), then Stop and Play again | Every part sounds; after Stop no firmware drones on; Play starts them in time again |
 | EP19 | With a song playing, show the Faders, then the Devices view with a Rack | The Faders' meters move with the sound of each part, with peaks, as in `webview` mode; the Rack's spectrum and scope move. Hide the panel: nothing is lost when it comes back |
 | EP20 | Click the `strdltn engine` tab while a song plays; type in the song, move the cursor and select some text; play another song | The code of the song in front is over the visuals in the editor's theme and font; the notes light up with the sound; typing, the cursor and the selection follow within a moment; Ctrl+Enter flashes it, a typo shows its error at the bottom; the other song's code comes when it is in front |
-| EP21 | On the stage: Ctrl and the wheel, `+` and `-`, then `c`; untick and tick "Code on stage" in the library view | The code grows and shrinks and keeps its size after a reload of the page; `c` hides it and the chip goes off (and `strdltn.stage.showCode` in Settings); the chip shows it again |
 | EP22 | Move the `strdltn engine` tab to a new window (right click, Move into New Window) on a second screen | The code and the visuals play on there; the code follows the song in front of the main window |
 | EP24 | Play `demo-vanilla.strudel`, press Record in Music Controls, play 30 s, press Record again | A `.rec-<time>.wav` and `.mp3` appear next to the song and sound as heard, with no gap or click where Record was pressed |
 | EP25 | Press Render on `demo-vanilla.strudel` (its full length) and listen to the song meanwhile in another song tab | The notification says it renders; nothing is heard of the render; at the end `demo-vanilla.wav` and `.mp3` sound like the song, every part there, with the tail; the song shows stopped |
-| EP26 | Start Record on one song, then press Play on another song | The first take ends there and its `.rec-...wav` is next to the first song; the second song plays |
-| EP27 | Run Render to .mid on a song in browser mode | The `.mid` is written as in `webview` mode |
-| EP28 | While a song plays, click the toggle between the Strudel editor and the text editor (title bar), twice | The music does not stop or jump back; the highlight and the bar counter go on from where they were |
 | EP29 | Play `demo.strudel` to the FINAL DROP, then play another song, then `demo.strudel` again | The Devices view lists OBERVAVE for demo only while demo plays, and at once after demo takes the page back |
-| EP30 | While a song plays in the page, run `strdltn: Performance check` | Audio thread `[ok]` Realtime AudioWorklet thread with its priority, in the engine page; Main thread `[in]` Normal; Engine output buffer and Underruns with numbers from the page |
 
 ### Sample prefetch
 

@@ -32,9 +32,8 @@ import { FunctionHelp } from './functionHover';
 import { captureErrors, diagnoseMessage } from './diagnose';
 import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
-import { ClipLauncher } from './clipLauncher';
+import { Launches } from './launches';
 import { playPreview } from './songPreview';
-import { SectionLaunch } from './sectionLaunch';
 import { CHAIN_KEY, labelNotes, tagParts } from './partTags';
 import { MappingsPopup } from './mappingsPopup';
 import { vscodeApi } from '../ui/dom';
@@ -233,13 +232,13 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			viewport().handle(message.message);
 			break;
 		case 'seek':
-			sectionLaunch.seek(message.cycle);
+			launches.sections.seek(message.cycle);
 			break;
 		case 'launch':
-			sectionLaunch.launch(message.section);
+			launches.sections.launch(message.section);
 			break;
 		case 'launchClip':
-			void clipLauncher.launch(message);
+			void launches.clips.launch(message);
 			break;
 		case 'askCursor':
 			post({ type: 'cursor', id: message.id, offset: mirror ? mirror.editor.state.selection.main.head : 0 });
@@ -348,9 +347,10 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		},
 		// StrudelMirror 1.3.0 calls this without arguments, so the code comes from the mirror.
 		beforeEval: () => {
+			launches.evaluating(String(mirror.code ?? ''));
 			visuals.beforeEval();
 			collecting.clear();
-			tagParts<any>(strudelCore.Pattern.prototype, { collect: (label, pattern) => collecting.set(label, pattern), wrap: (label, pattern) => clipLauncher.wrap(label, pattern) });
+			tagParts<any>(strudelCore.Pattern.prototype, { collect: (label, pattern) => collecting.set(label, pattern), wrap: (label, pattern) => launches.clips.wrap(label, pattern) });
 			tagStacks(globalThis as unknown as Record<string, unknown>, (value) => strudelCore.reify(value));
 			if (mode === 'stage') prepareDock(mirror.code);
 		},
@@ -468,7 +468,7 @@ function transportChanged(started: boolean): void {
 	if (!started) {
 		idleAudio.stopped();
 		songClock.stopped();
-		dropLaunch();
+		launches.drop();
 		midiStopped();
 	} else {
 		syncMasterLimiter();
@@ -985,7 +985,7 @@ const idleAudio = new IdleAudio({
 
 /** The clock goes to the host at least every 400 ms while the song plays, and on every change of the transport. */
 const samplePrefetch = new SamplePrefetch({ scheduler: () => mirror?.repl?.scheduler, log: (line) => log('info', line) });
-const songClock = new SongClock({ silent: () => !sound.here, scheduler: () => mirror?.repl?.scheduler, post: (clock) => post({ type: 'clock', ...clock }) });
+const songClock = new SongClock({ silent: () => !sound.here, scheduler: () => mirror?.repl?.scheduler, post: (clock) => post({ type: 'clock', ...clock }), lands: (cycle) => launches.landsAt(cycle) });
 const postClock = () => songClock.post();
 
 /** Each part's pattern of the last evaluation that went well, by the label its notes carry. */
@@ -1021,7 +1021,7 @@ async function sampleActivity(run: number): Promise<void> {
 	const sampled = sampleBars(sections);
 	const scheduler = mirror?.repl?.scheduler;
 	// A song without labels plays its last expression: the scheduler's pattern is its one part.
-	const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : sectionLaunch.songPattern ?? scheduler?.pattern ? [['', sectionLaunch.songPattern ?? scheduler.pattern]] : [];
+	const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : launches.sections.songPattern ?? scheduler?.pattern ? [['', launches.sections.songPattern ?? scheduler.pattern]] : [];
 	const cps = Number(scheduler?.cps ?? 0.5);
 	// A part made of `stack(...)` is sampled once; its notes say which member plays them (stackTags.ts).
 	const members = memberCounts(code);
@@ -1062,7 +1062,7 @@ async function sampleActivity(run: number): Promise<void> {
  * so the piano roll shows what the code plays, transforms after the string (`.fast`, `.add`, `.mask`) included.
  */
 function clipHaps(id: number, chain: string, from: number, cycles: number): Extract<FromWebview, { type: 'clipHaps' }> {
-	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (sectionLaunch.songPattern ?? mirror?.repl?.scheduler?.pattern) : undefined);
+	const pattern = chainPatterns.get(chain) ?? (chain === '' ? (launches.sections.songPattern ?? mirror?.repl?.scheduler?.pattern) : undefined);
 	if (!pattern) return { type: 'clipHaps', id };
 	try {
 		const cps = Number(mirror?.repl?.scheduler?.cps ?? 0.5);
@@ -1109,7 +1109,7 @@ async function midiHaps(id: number, chains: string[] | undefined, cycles: number
 			if (evaluations === before) throw new Error('the song does not evaluate: see the error in the editor');
 		}
 		const cps = Number(mirror.repl.scheduler?.cps ?? 0.5);
-		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (sectionLaunch.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', sectionLaunch.songPattern ?? mirror.repl.scheduler.pattern]] : [];
+		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (launches.sections.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', launches.sections.songPattern ?? mirror.repl.scheduler.pattern]] : [];
 		const parts: { chain: string; haps: RenderHap[] }[] = [];
 		for (const [chain, pattern] of patterns) {
 			if (chains && !chains.includes(chain)) continue;
@@ -1157,7 +1157,7 @@ async function tutorialHaps(id: number, cycles: number): Promise<Extract<FromWeb
 			return { type: 'tutorialHaps', id, cps: cpsNow(), error: failed?.message ?? 'the code does not evaluate', ...(failed?.from !== undefined ? { errorFrom: failed.from } : {}) };
 		}
 		const cps = cpsNow();
-		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (sectionLaunch.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', sectionLaunch.songPattern ?? mirror.repl.scheduler.pattern]] : [];
+		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (launches.sections.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', launches.sections.songPattern ?? mirror.repl.scheduler.pattern]] : [];
 		const parts: { chain: string; haps: RenderHap[] }[] = [];
 		for (const [chain, pattern] of patterns) {
 			const haps: RenderHap[] = [];
@@ -1180,31 +1180,16 @@ async function tutorialHaps(id: number, cycles: number): Promise<Extract<FromWeb
 	}
 }
 
-/** One clip of the Session grid: a part loops a section or a clip from the next bar line, or stops (clipLauncher.ts). */
-const clipLauncher = new ClipLauncher({
+/** The launches of the Session grid and the evaluations, on the song's launch quantization (launches.ts). */
+const launches = new Launches({
 	scheduler: () => mirror?.repl?.scheduler,
 	code: () => String(mirror?.code ?? ''),
 	post: (message) => sound.here && post(message),
 	tag: (label, pattern) => labelNotes(label, pattern as any),
 	log: (message) => log('warn', message),
-	follows: () => !sound.here,
-});
-
-/** A scene launch at the next bar line, and a seek (sectionLaunch.ts). */
-const sectionLaunch = new SectionLaunch({
-	scheduler: () => mirror?.repl?.scheduler,
-	code: () => String(mirror?.code ?? ''),
-	post,
-	clearClips: () => clipLauncher.clear(),
 	moved: () => postClock(),
 	follows: () => !sound.here,
 });
-
-/** A stop drops the launch that waits: the next play starts from bar 1, as it always does. */
-function dropLaunch(): void {
-	clipLauncher.clear();
-	sectionLaunch.drop();
-}
 
 /**
  * Builds the stage before the code runs. Inline widgets (`._scope()`, `._pianoroll()`)

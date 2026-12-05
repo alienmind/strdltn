@@ -2,6 +2,7 @@
 // Tap Tempo, BPM drag, and MIDI map mode. Both sides import this file.
 import { type AstNode as AnyNode, parseSong } from './ast.ts';
 import { isPartArrange } from './arrangeCut.ts';
+import type { Quantize } from './quantize.ts';
 import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
 
@@ -30,6 +31,8 @@ export interface ClockSnapshot {
 	cps: number;
 	/** Wall-clock timestamp (`Date.now()`) when this snapshot was sampled. */
 	at: number;
+	/** The cycle a change that waits for the song's launch quantization lands on: the countdown counts to it. */
+	lands?: number;
 }
 
 export interface ControlsState {
@@ -68,6 +71,8 @@ export interface ControlsState {
 	automation?: { armed: boolean; overridden: boolean };
 	/** The song's scale, `const SCALE = "..."`, and how many literal scales equal it. */
 	scale?: SongScaleView;
+	/** The song's launch quantization, `// @quantize` (1 Bar without it). */
+	quantize?: Quantize;
 }
 
 export type FromControls =
@@ -82,7 +87,9 @@ export type FromControls =
 	| { type: 'songScale'; action: 'set'; value: string }
 	| { type: 'songScale'; action: 'follow' }
 	/** The Bars field: the song made `bars` long (songLength.ts). */
-	| { type: 'length'; bars: number };
+	| { type: 'length'; bars: number }
+	/** The Quantization menu: `// @quantize <value>` written (src/shared/quantize.ts). */
+	| { type: 'quantize'; value: Quantize };
 
 /** `// @length 96`, the header line that gives a song without `arrange()` its length in bars. */
 export const LENGTH_HEADER = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m;

@@ -1,12 +1,13 @@
 // Music Controls in the top Controls pane: the transport pill with Undo, Redo and the MIDI map buttons
 // (transportPill.ts), the live BAR / BEAT counter (beatHud.ts), the song's length in bars, the BPM with Tap Tempo
-// (bpmControl.ts), the active-song status dot, the scale and the record input. The song's sections are in the
-// Arrangement of the song tab (src/arrangement/).
+// (bpmControl.ts), the Quantization menu (quantizeControl.ts), the active-song status dot, the scale and the record
+// input. The song's sections are in the Arrangement of the song tab (src/arrangement/).
 import type { ControlsState, FromControls } from '../shared/controls.ts';
 import './controls.css';
 import { el } from '../ui/dom.ts';
 import { createBeatHud } from './beatHud.ts';
 import { createBpmControl } from './bpmControl.ts';
+import { createQuantizeControl } from './quantizeControl.ts';
 import { createRecordControl } from './recordControls.ts';
 import { createLengthControl } from './songLength.ts';
 import { createScaleControl } from './songScale.ts';
@@ -39,6 +40,8 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 	const showBeat = createBeatHud(hud);
 	const showLength = createLengthControl(hud, post);
 	const showTempo = createBpmControl(hud, post, current);
+	// In the transport's row: a narrow side bar keeps it beside the pill (controls.css).
+	const showQuantize = createQuantizeControl(table.querySelector<HTMLElement>('.controls-transport') ?? hud, post);
 	const showStatus = createStatus(row);
 	const showScale = createScaleControl(row, post);
 	const showRecord = createRecordControl(row, post);
@@ -50,6 +53,7 @@ export function createControls(into: HTMLElement, post: (message: FromControls) 
 		showScale(next.scale, next.known);
 		showRecord(next);
 		showLength(next);
+		showQuantize(next);
 		showBeat(next);
 	};
 }

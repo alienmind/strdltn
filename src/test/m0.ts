@@ -37,6 +37,7 @@ import { runRack } from './m0/rack';
 import { runRackComponents } from './m0/rackComponents';
 import { runRackMore } from './m0/rackMore';
 import { runRackPictures } from './m0/rackPictures';
+import { runQuantize } from './m0/quantize';
 import { runStepsRows } from './m0/stepsRows';
 import { runTransport } from './m0/transport';
 import { runTutorial } from './m0/tutorial';
@@ -53,6 +54,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['dropRelay', runDropRelay],
 	['panels', runPanels],
 	['arrangement', runArrangement],
+	['quantize', runQuantize],
 	['clipEditors', runClipEditors],
 	['partClips', runPartClips],
 	['clipReading', runClipReading],

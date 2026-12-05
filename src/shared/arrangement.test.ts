@@ -8,7 +8,6 @@ import {
 	clampScroll,
 	clampZoom,
 	fitZoom,
-	launchBar,
 	launchTarget,
 	laneKey,
 	MAX_ZOOM,
@@ -131,10 +130,7 @@ test('sectionAt and songPosition take the loop of the song off', () => {
 	assert.equal(songPosition(-1, sections), 0);
 });
 
-test('launchBar lands on the next bar the scheduler has not queried, launchTarget keeps the pass of the loop', () => {
-	assert.equal(launchBar(3.2, 3.3), 4);
-	assert.equal(launchBar(3.95, 4.02), 5);
-	assert.equal(launchBar(0, 0), 1);
+test('launchTarget keeps the pass of the loop', () => {
 	assert.equal(launchTarget(sections, 1, 5), 4);
 	assert.equal(launchTarget(sections, 0, 20), 14);
 	assert.equal(launchTarget(sections, 9, 20), undefined);

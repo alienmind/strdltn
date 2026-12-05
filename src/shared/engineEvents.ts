@@ -8,6 +8,8 @@ export interface EngineClock {
 	cycle: number;
 	cps: number;
 	at: number;
+	/** The cycle a change that waits for the song's launch quantization lands on (src/shared/quantize.ts). */
+	lands?: number;
 }
 
 export type EngineEvent =
@@ -21,9 +23,9 @@ const finite = (value: unknown): value is number => typeof value === 'number' &&
 /** A clock from a message, or undefined when the value is not one. */
 export function readEngineClock(value: unknown): EngineClock | undefined {
 	if (!value || typeof value !== 'object') return undefined;
-	const { cycle, cps, at } = value as Record<string, unknown>;
+	const { cycle, cps, at, lands } = value as Record<string, unknown>;
 	if (!finite(cycle) || !finite(cps) || !finite(at) || cps <= 0) return undefined;
-	return { cycle, cps, at };
+	return finite(lands) ? { cycle, cps, at, lands } : { cycle, cps, at };
 }
 
 /** An engine event from a message, or undefined when the value is not one. */

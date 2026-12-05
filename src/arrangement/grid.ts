@@ -8,6 +8,7 @@
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
+import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
 import { columnCells, isFilled, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
@@ -18,11 +19,15 @@ export interface GridSong {
 	lanes: Lane[];
 }
 
-/** What changes while the song plays: where it is, the scene that waits, the parts launched by hand (by column). */
+/**
+ * What changes while the song plays: where it is, the scene that waits, the parts launched by hand (by column), and the
+ * cycle the first change that waits for the song's launch quantization lands on (a launch or an edit).
+ */
 export interface GridTime {
 	position: number | undefined;
 	queued?: { section: number; at: number };
 	launches: Map<number, ClipLaunchView>;
+	lands?: number | undefined;
 }
 
 export class SessionGrid {
@@ -36,6 +41,8 @@ export class SessionGrid {
 	/** The cells by column, then row. */
 	private cells: SessionCell[][] = [];
 	private sceneButtons: HTMLButtonElement[] = [];
+	/** The countdown of whatever waits, in the title of the scenes' column. */
+	private waitCount: HTMLElement | undefined;
 	private slotCells: HTMLButtonElement[][] = [];
 
 	constructor(
@@ -59,7 +66,9 @@ export class SessionGrid {
 			title.title = track.label;
 			if (track.color) title.style.setProperty('--track-color', track.color);
 		});
-		this.grid.appendChild(el('div', 'title scenes-title sticky-right', 'Scenes'));
+		const scenes = this.grid.appendChild(el('div', 'title scenes-title sticky-right', 'Scenes'));
+		this.waitCount = scenes.appendChild(el('span', 'count'));
+		this.waitCount.title = "Bars and beats until the launch or the edit that waits lands, on the song's Quantization";
 		this.slotCells = this.rows.map((_, row) => tracks.map((track, column) => this.slot(track, row, column)));
 		this.sceneButtons = [];
 		this.slotCells.forEach((cells, row) => {
@@ -108,7 +117,7 @@ export class SessionGrid {
 		scene.appendChild(el('span', 'num', String(row + 1)));
 		scene.appendChild(el('span', 'label', section.label));
 		scene.appendChild(el('span', 'count'));
-		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next bar`;
+		scene.title = `Launch ${section.label} (${section.cycles} bars from bar ${section.start + 1}) on the next boundary of the Quantization`;
 		scene.addEventListener('click', () => this.post({ type: 'launch', section: row }));
 		return scene;
 	}
@@ -185,18 +194,15 @@ export class SessionGrid {
 	/** The playing scene and cells, what waits with its countdown, and the progress of what plays. Each frame while playing. */
 	tick(time: GridTime): void {
 		this.launches = time.launches;
-		const { position, queued } = time;
+		const { position, queued, lands } = time;
+		if (this.waitCount) this.waitCount.textContent = lands !== undefined && position !== undefined && lands > position ? countdownLabel(lands - position) : '';
 		const scene = position === undefined ? -1 : sectionAt(this.song.sections, position);
 		this.sceneButtons.forEach((button, row) => {
 			button.classList.toggle('playing', row === scene && !this.launches.size);
 			button.classList.toggle('queued', row === queued?.section);
 			const count = button.querySelector('.count') as HTMLElement | null;
 			if (!count) return;
-			// Bars and beats until the launch lands, as "1.3": one bar and three beats.
-			if (row === queued?.section && position !== undefined) {
-				const left = Math.max(0, queued.at - position);
-				count.textContent = `${Math.floor(left)}.${Math.min(3, Math.floor((left % 1) * 4))}`;
-			} else count.textContent = '';
+			count.textContent = row === queued?.section && position !== undefined ? countdownLabel(queued.at - position) : '';
 		});
 		this.song.tracks.forEach((_, column) => {
 			const own = this.launches.get(column);

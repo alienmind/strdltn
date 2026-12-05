@@ -93,7 +93,7 @@ export class ArrangementPanel {
 			case 'showBar':
 				return this.pane.showBar(message.bar);
 			case 'clock':
-				state.clock = { cycle: message.cycle, cps: message.cps, at: message.at };
+				state.clock = { cycle: message.cycle, cps: message.cps, at: message.at, ...(message.lands === undefined ? {} : { lands: message.lands }) };
 				if (state.mode === 'arrangement') this.pane.schedule();
 				return;
 			case 'playing':
@@ -195,7 +195,7 @@ export class ArrangementPanel {
 
 	private gridTime() {
 		const state = this.state;
-		return { position: songNow(state), launches: state.launches, ...(state.queued ? { queued: state.queued } : {}) };
+		return { position: songNow(state), launches: state.launches, lands: state.clock?.lands, ...(state.queued ? { queued: state.queued } : {}) };
 	}
 
 	/** Each frame while the song plays: the grid's playing cells, countdowns and progress. One frame waits at a time. */

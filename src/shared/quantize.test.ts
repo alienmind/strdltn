@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countdownLabel, DEFAULT_QUANTIZE, nextBoundary, QUANTIZE_VALUES, quantizeLabel, quantizeStep, readQuantize } from './quantize.ts';
+import { countdownLabel, DEFAULT_QUANTIZE, firstPending, nextBoundary, QUANTIZE_VALUES, quantizeEdits, quantizeLabel, quantizeStep, readQuantize, songQuantize, songMoved, switchSpans } from './quantize.ts';
 
 test('every value has its step in bars, the triplets two thirds of the straight one', () => {
 	const steps = Object.fromEntries(QUANTIZE_VALUES.map((value) => [value, quantizeStep(value)]));
@@ -80,4 +80,41 @@ test('the countdown reads bars and beats', () => {
 	assert.equal(countdownLabel(1.75), '1.3');
 	assert.equal(countdownLabel(0.2), '0.0');
 	assert.equal(countdownLabel(-1), '0.0');
+});
+
+test('the song says its quantization in a header comment, 1 Bar without one', () => {
+	assert.equal(songQuantize('$: s("bd")'), '1bar');
+	assert.equal(songQuantize('// my song\n// @quantize 1/4\n$: s("bd")'), '1/4');
+	assert.equal(songQuantize('//@quantize   2 Bars  \nsetcpm(30)'), '2bars');
+	assert.equal(songQuantize('// @quantize none\n'), 'none');
+	// A value that is none of Live's: the default, the comment is not read as None.
+	assert.equal(songQuantize('// @quantize 3/7\n'), '1bar');
+});
+
+test('the menu writes the header after the leading comments, or changes the one there', () => {
+	const apply = (code: string, value: Parameters<typeof quantizeEdits>[1]) =>
+		quantizeEdits(code, value).reduceRight((text, edit) => text.slice(0, edit.from) + edit.insert + text.slice(edit.to), code);
+	assert.equal(apply('// title\n// by me\n$: s("bd")\n', '1/4'), '// title\n// by me\n// @quantize 1/4\n$: s("bd")\n');
+	assert.equal(apply('$: s("bd")\n', 'none'), '// @quantize none\n$: s("bd")\n');
+	assert.equal(apply('// t\n// @length 8\n// @quantize 1 bar\nx', '2bars'), '// t\n// @length 8\n// @quantize 2bars\nx');
+	assert.deepEqual(quantizeEdits('// @quantize 1/8T\n', '1/8T'), []);
+	assert.equal(apply('// only a comment', '1bar'), '// only a comment\n// @quantize 1bar');
+});
+
+test('an evaluation that waits answers a query from the old pattern before its boundary and the new one after', () => {
+	assert.deepEqual(switchSpans(3.5, 3.6, 4), { old: [3.5, 3.6] });
+	assert.deepEqual(switchSpans(3.95, 4.05, 4), { old: [3.95, 4], next: [4, 4.05] });
+	assert.deepEqual(switchSpans(4, 4.1, 4), { next: [4, 4.1] });
+});
+
+test('a query that does not go on from the last one means the song moved', () => {
+	assert.equal(songMoved(3.6, 3.6), false);
+	// A seek back to bar 1 while an edit waits: the edit plays from there.
+	assert.equal(songMoved(0, 3.6), true);
+});
+
+test('the countdown counts to the first change still ahead', () => {
+	assert.equal(firstPending(3.2, [undefined, 5, 4, 2]), 4);
+	assert.equal(firstPending(3.2, [3, undefined]), undefined);
+	assert.equal(firstPending(3.2, []), undefined);
 });

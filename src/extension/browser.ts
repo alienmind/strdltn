@@ -507,6 +507,7 @@ export class BrowserView {
 			case 'automation':
 			case 'songScale':
 			case 'length':
+			case 'quantize':
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };

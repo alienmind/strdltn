@@ -201,7 +201,8 @@
 	.scene .tri { flex: none; width: 9px; height: 11px; background: var(--vscode-badge-background, var(--strdltn-badge)); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 	.scene .num { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
 	.scene .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-	.scene .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
+	.scene .count, .scenes-title .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
+	.scenes-title .count { margin-left: 6px; }
 	.scene.playing { border-left-color: var(--strdltn-play); }
 	.scene.playing .tri { background: var(--strdltn-play); }
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }

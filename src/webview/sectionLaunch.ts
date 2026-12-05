@@ -1,10 +1,12 @@
-// Moves a playing song in time without an evaluation: a scene launch (to a section, at the next bar line) and a seek
+// Moves a playing song in time without an evaluation: a scene launch (to a section, at the next boundary of the song's
+// launch quantization, src/shared/quantize.ts) and a seek
 // (at once). Upstream's Cyclist (@strudel/core 1.2.6) has no API for either, so both set the fields it reads on its next
 // tick. The same code runs where the song sounds: the song's webview, or the engine page (src/engine/), which a silent
 // webview follows by its clock.
-import { launchBar, launchTarget, songSections } from '../shared/arrangement';
+import { launchTarget, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import type { FromWebview } from '../shared/protocol';
+import { nextBoundary, songQuantize } from '../shared/quantize';
 
 /** The members of upstream's pattern this file uses. The package ships no types. */
 interface Pat {
@@ -55,11 +57,16 @@ export class SectionLaunch {
 		return this.inner;
 	}
 
+	/** The cycle the launch that waits lands on. */
+	get landsAt(): number | undefined {
+		return this.pending?.at;
+	}
+
 	/**
-	 * Jumps to a section at the next bar line, as a scene launch of Live's Session view does. A seek moves at once and
-	 * cuts into a beat; this lands on the bar. The cyclist asks `this.pattern.queryArc(begin, end)` once a tick and times
-	 * each hap by `hap.whole.begin` against its anchor. So for the one tick whose span holds the bar line, the pattern
-	 * answers with the old place up to the bar and the new section after it, shifted onto the old timeline: every hap is
+	 * Jumps to a section at the next boundary, as a scene launch of Live's Session view does. A seek moves at once and
+	 * cuts into a beat; this lands on the boundary. The cyclist asks `this.pattern.queryArc(begin, end)` once a tick and times
+	 * each hap by `hap.whole.begin` against its anchor. So for the one tick whose span holds the boundary, the pattern
+	 * answers with the old place up to it and the new section after it, shifted onto the old timeline: every hap is
 	 * on time. After that tick the scheduler is moved to the new place, as `seek` does, and the next tick goes on from
 	 * there. The property `pattern` stays a getter, so an evaluation while the launch waits keeps it.
 	 */
@@ -70,8 +77,9 @@ export class SectionLaunch {
 		if (this.pending) this.deps.post({ type: 'jump', state: 'dropped', ...this.pending });
 		this.pending = undefined;
 		this.deps.clearClips();
-		const at = launchBar(Number(scheduler.now()), Number(scheduler.lastEnd));
-		const to = launchTarget(songSections(parseArrangement(this.deps.code()).sections), section, at);
+		const code = this.deps.code();
+		const at = nextBoundary(Number(scheduler.now()), Number(scheduler.lastEnd), songQuantize(code));
+		const to = launchTarget(songSections(parseArrangement(code).sections), section, at);
 		if (to === undefined) return;
 		this.pending = { section, at, to };
 		this.watch(scheduler);
@@ -109,7 +117,7 @@ export class SectionLaunch {
 		});
 	}
 
-	/** The scheduler's pattern with `queryArc` answering across the bar line of the pending launch. */
+	/** The scheduler's pattern with `queryArc` answering across the boundary of the pending launch. */
 	private jumpPattern(scheduler: MovableScheduler, inner: Pat): Pat {
 		if (this.view && this.view.inner === inner) return this.view.view;
 		const view = Object.create(inner) as Pat;

@@ -20,6 +20,8 @@ export interface SongClockDeps {
 	silent(): boolean;
 	scheduler(): ClockScheduler | undefined;
 	post(clock: EngineClock): void;
+	/** The cycle the first change that waits lands on, after `cycle` (src/webview/launches.ts). */
+	lands?(cycle: number): number | undefined;
 	wallNow?(): number;
 }
 
@@ -75,7 +77,8 @@ export class SongClock {
 		const cps = Number(scheduler.cps ?? 0.5);
 		if (!Number.isFinite(cycle) || !Number.isFinite(cps) || cps <= 0) return;
 		this.lastSent = this.wallNow();
-		this.deps.post({ cycle, cps, at: this.lastSent });
+		const lands = this.deps.lands?.(cycle);
+		this.deps.post({ cycle, cps, at: this.lastSent, ...(lands === undefined ? {} : { lands }) });
 	}
 
 	/** Posts it when the last one is `CLOCK_EVERY_MS` old: called on every frame of the level stream. */

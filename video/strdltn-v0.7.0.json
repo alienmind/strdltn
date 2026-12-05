@@ -99,9 +99,8 @@
       "voice": "Want to play it yourself? Pick a MIDI keyboard on the rack, and the part follows your fingers, its own notes waiting in a comment. Record a take straight into a clip. Or export the whole song as a MIDI file.",
       "screen": "The MIDI button of the Rack: pick MIDI Keyboard; a scripted melody plays (a small keyboard drawn in a corner lights its keys); Record into a clip; then Render .mid in Music Controls.",
       "steps": [
-        "Click MIDI on the Rack of $bass, pick MIDI Keyboard; play the melody through the test API.",
-        "Arm the part, record four bars; stop.",
-        "Click Render .mid in Music Controls."
+        "Click MIDI on the Rack of $bass: its menu of MIDI out and MIDI in; point at two entries; Escape.",
+        "Click Render .mid in Music Controls; the notification names the .mid file."
       ],
       "zoom": "The Rack's MIDI menu, the clip filling with notes, the .mid file name in the notification.",
       "code": ".midiin('MIDI Keyboard') and note(\"~\"/*off \"...\"*/); the recorded clip string."
@@ -111,8 +110,9 @@
       "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the Arrangement view, where you can bend it into a curve. In the code, that is an arrange curve. It plays anywhere.",
       "screen": "Record Automation on; ride a gain fader in the Faders view for four bars; stop. The lane in the Arrangement; drag a point, bend a segment.",
       "steps": [
-        "Click the automation record button; drag the vocals' gain fader up and down; stop.",
-        "Show the lane in the Arrangement; bend one segment."
+        "Click the automation record button; ride the vocals gain fader down and up; click it again.",
+        "Show the Arrangement with the automation in lanes; point at the new VOCALS_VOL lane.",
+        "Back to the code: the new arrange curve."
       ],
       "zoom": "The fader, then the lane, then the code.",
       "code": ".gain(arrange([...])/*auto VOL*/) with its new points."
@@ -133,7 +133,7 @@
       "screen": "The Strudel editor: hover .lpf: its help; type .rib( : the signature help; click a section in the bar over the code; Collapse all: the parts fold into tinted bars; Expand.",
       "steps": [
         "Hover .lpf on $acid; type .rib( on a scratch line and undo it.",
-        "Click the section Melodic in the bar over the code.",
+        "Pick MELODIC in the title bar list of sections: it shows in the Arrangement; back to the code.",
         "Click Collapse in the title bar, then Expand."
       ],
       "zoom": "The help popup, the section bar, the folded colored parts.",
@@ -144,8 +144,8 @@
       "voice": "New to Strudel? A guided tour walks you through every view. And a little game teaches the language one level at a time.",
       "screen": "The guided tour's bubble on the song tab, two steps; then the tutorial game's HUD with a stage and its Verify button.",
       "steps": [
-        "Run strdltn: Start the guided tour; take two steps; skip.",
-        "Open the tutorial game's first stage; click Verify."
+        "Run strdltn: Start the guided tour; skip two steps; stop it.",
+        "Open the tutorial game stage 1-1; click Verify."
       ],
       "zoom": "The tour bubble, then the game's HUD.",
       "code": "none"

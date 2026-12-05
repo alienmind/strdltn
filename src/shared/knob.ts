@@ -4,8 +4,8 @@
 // sound, so it plays on strudel.cc too, without knobs. Here the page reads the bindings
 // from the code and moves the slider. Both sides of the rules are in this file, with
 // tests in knob.test.ts.
-import { parse } from 'acorn';
 import { numberOf, walk } from './chains.ts';
+import { type AstNode as Node, parseSong } from './ast.ts';
 
 /** A slider with a knob on it, as written in the code. */
 export interface KnobBinding {
@@ -24,15 +24,16 @@ export interface KnobBinding {
  * there is none, so a song with it fails on a machine without a controller.
  */
 export const KNOB_SNIPPET =
-	"// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n";
+	"// [str]dltn: .knob(cc) on a slider lets a MIDI knob on that CC move it. Outside strdltn the line below does nothing.\nregister('knob', (cc, pat) => pat)\n";
+
+/** The snippet as earlier versions wrote it: still recognised, so taking the knobs out of an older song removes it too. */
+const OLDER_SNIPPETS = ["// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n"];
 
 export const hasKnobSnippet = (code: string): boolean => /register\(\s*['"]knob['"]/.test(code);
 
-type Node = any;
-
 function program(code: string): Node | undefined {
 	try {
-		return parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' });
+		return parseSong(code);
 	} catch {
 		return undefined;
 	}
@@ -82,11 +83,14 @@ export function knobEdits(code: string, from: number, cc: number): { from: numbe
 		edit = old ? { from: old.start, to: old.end, insert: String(cc) } : { from: node.end, to: node.end, insert: `.knob(${cc})` };
 	});
 	if (!edit) return undefined;
-	return hasKnobSnippet(code) ? [edit] : [{ from: snippetPlace(code), to: snippetPlace(code), insert: KNOB_SNIPPET }, edit];
+	if (!hasKnobSnippet(code)) return [{ from: snippetPlace(code), to: snippetPlace(code), insert: KNOB_SNIPPET }, edit];
+	// A song written by an earlier version gets the snippet as it is written now, in the same edit.
+	const older = OLDER_SNIPPETS.map((text) => ({ text, at: code.indexOf(text) })).find((o) => o.at >= 0);
+	return older ? [{ from: older.at, to: older.at + older.text.length, insert: KNOB_SNIPPET }, edit] : [edit];
 }
 
 /** After the comments that open the file (the header), so `// @title` and the like stay first. */
-function snippetPlace(code: string): number {
+export function snippetPlace(code: string): number {
 	let at = 0;
 	for (const line of code.split('\n')) {
 		if (!/^\s*\/\//.test(line)) break;
@@ -106,7 +110,7 @@ export interface Pickup {
 	/**
 	 * The last values the knob wrote. The slider's value reaches the page through the same
 	 * queue as the next CCs, so during a fast turn the page reads a value the knob wrote a
-	 * few steps ago. Measured on 2026-11-22: without this the knob took the slider and let
+	 * few steps ago. Measured: without this the knob took the slider and let
 	 * go of it four steps later, as if a drag had moved it.
 	 */
 	recent?: number[];
@@ -114,7 +118,7 @@ export interface Pickup {
 
 /**
  * One message of a knob. `slider` is the slider's value now, `position` the knob's, 0 to 1.
- * Pickup, as the maintainer chose (2026-11-22): the knob takes over only once it reaches or
+ * Pickup: the knob takes over only once it reaches or
  * passes the slider's value, so touching a knob that sits elsewhere does not make the sound
  * jump. A slider moved by a drag, a fader or an edit drops the knob again until it catches
  * up once more. Returns the new state and the value to write, if any.
@@ -142,20 +146,40 @@ export function snap(value: number, binding: Pick<KnobBinding, 'min' | 'max' | '
 }
 
 /**
- * The edit that takes the knob off the slider whose number starts at `from`: a second
- * click on a filled knob button. Undefined when that slider has no knob. The snippet stays:
- * other sliders may still use `knob`, and without any it does nothing.
+ * The text of `.knob(n)` after a slider, from its dot to its closing parenthesis. From the dot and not from the
+ * slider's end: in `(slider(800, 200, 4000)).knob(74)` the slider ends before the parenthesis that closes the group.
  */
-export function unmapKnobEdit(code: string, from: number): { from: number; to: number; insert: string } | undefined {
+function knobCallEdit(code: string, call: Node): { from: number; to: number; insert: string } {
+	return { from: code.lastIndexOf('.', call.callee.property.start), to: call.end, insert: '' };
+}
+
+/** The snippet in the code, as it is written now or by an earlier version, as edits that take it out. */
+function snippetRemoveEdits(code: string): { from: number; to: number; insert: string }[] {
+	return [KNOB_SNIPPET, ...OLDER_SNIPPETS].flatMap((text) => {
+		const at = code.indexOf(text);
+		return at >= 0 ? [{ from: at, to: at + text.length, insert: '' }] : [];
+	});
+}
+
+/**
+ * The edits that take the knob off the slider whose number starts at `from`: a second click on a filled knob button,
+ * or Remove in the MIDI mappings. Undefined when that slider has no knob. The snippet goes too when no other slider
+ * has a knob, as when every knob is removed.
+ */
+export function unmapKnobEdits(code: string, from: number): { from: number; to: number; insert: string }[] | undefined {
 	const root = program(code);
 	if (!root) return undefined;
 	let edit: { from: number; to: number; insert: string } | undefined;
+	let knobs = 0;
 	walk(root, [], (node, parents) => {
-		if (edit || !isSlider(node) || node.arguments[0].start !== from) return;
+		if (!isSlider(node)) return;
 		const call = knobCallOf(node, parents);
-		if (call) edit = { from: node.end, to: call.end, insert: '' };
+		if (!call) return;
+		knobs++;
+		if (node.arguments[0].start === from) edit = knobCallEdit(code, call);
 	});
-	return edit;
+	if (!edit) return undefined;
+	return knobs > 1 ? [edit] : [edit, ...snippetRemoveEdits(code)].sort((a, b) => a.from - b.from);
 }
 
 /**
@@ -169,11 +193,9 @@ export function removeKnobEdits(code: string): { from: number; to: number; inser
 	walk(root, [], (node, parents) => {
 		if (!isSlider(node)) return;
 		const call = knobCallOf(node, parents);
-		if (call) edits.push({ from: node.end, to: call.end, insert: '' });
+		if (call) edits.push(knobCallEdit(code, call));
 	});
-	const snippet = code.indexOf(KNOB_SNIPPET);
-	if (snippet >= 0) edits.push({ from: snippet, to: snippet + KNOB_SNIPPET.length, insert: '' });
-	return edits.sort((a, b) => a.from - b.from);
+	return [...edits, ...snippetRemoveEdits(code)].sort((a, b) => a.from - b.from);
 }
 
 /** The slider whose call holds `position` (the cursor), by where its number starts. */

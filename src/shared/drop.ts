@@ -6,6 +6,8 @@ import { readChains } from './chains.ts';
 import { type CatalogItem, soundCode } from './catalog.ts';
 import { chooseInsertEdits, insideString, type InsertEdit } from './context.ts';
 import { firmwareIdFromUrl, HARDWARE_FM1_PROFILES } from './firmware.ts';
+import { must } from './must.ts';
+import { partAtLine, synthSwapEdit } from './synthSwap.ts';
 
 /** Custom MIME type carried by Browser row drags alongside `text/plain`. */
 export const DROP_MIME = 'application/vnd.strdltn.item';
@@ -63,13 +65,38 @@ export function uniqueLabel(raw: string, code: string): string {
 	const base = baseLabel(raw);
 	const used = new Set<string>();
 	for (const match of code.matchAll(/^[ \t]*(?:\$|_|S)?([a-zA-Z_$][a-zA-Z0-9_$]*)[ \t]*:/gm)) {
-		used.add(match[1].replace(/^\$/, '').toLowerCase());
+		used.add((match[1] ?? '').replace(/^\$/, '').toLowerCase());
 	}
 	if (!used.has(base)) return `$${base}`;
 	for (let n = 2; n < 1000; n++) {
 		if (!used.has(`${base}${n}`)) return `$${base}${n}`;
 	}
 	return `$${base}`;
+}
+
+/** The line of an FM-1 firmware: played by the engine (VIBE or emulated .fwsc), or by the hardware over MIDI. */
+function firmwareLine(item: CatalogItem, existingCode: string, options?: { midiPort?: string }): { line: string; bare: string } {
+	const id = item.id.startsWith('firmware:') ? item.id.slice('firmware:'.length) : firmwareIdFromUrl(item.label);
+	const label = uniqueLabel(id, existingCode);
+	if (item.runtime === 'hardware') {
+		const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === id);
+		const port = (options?.midiPort || profile?.defaultPort || 'M-VAVE FM-1').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+		const map = profile ? `.midimap('${profile.id}')` : '';
+		return {
+			line: `${label}: note("c3 eb3 g3 bb3").midi('${port}')${map}`,
+			bare: port,
+		};
+	}
+	if (item.runtime === 'fwsc') {
+		return {
+			line: `${label}: note("c3 eb3 g3 bb3").s("fm1:${id}").gain(slider(0.8, 0, 1))`,
+			bare: `fm1:${id}`,
+		};
+	}
+	return {
+		line: `${label}: note("c3 eb3 g3 bb3").s("vibefm1:${id}").gain(slider(0.8, 0, 1))`,
+		bare: `vibefm1:${id}`,
+	};
 }
 
 /**
@@ -82,29 +109,7 @@ export function dropLine(
 	index?: number,
 	options?: { midiPort?: string },
 ): { line: string; bare: string; bank?: string } {
-	if (item.kind === 'firmware') {
-		const id = item.id.startsWith('firmware:') ? item.id.slice('firmware:'.length) : firmwareIdFromUrl(item.label);
-		const label = uniqueLabel(id, existingCode);
-		if (item.runtime === 'hardware') {
-			const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === id);
-			const port = (options?.midiPort || profile?.defaultPort || 'M-VAVE FM-1').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-			const map = profile ? `.midimap('${profile.id}')` : '';
-			return {
-				line: `${label}: note("c3 eb3 g3 bb3").midi('${port}')${map}`,
-				bare: port,
-			};
-		}
-		if (item.runtime === 'fwsc') {
-			return {
-				line: `${label}: note("c3 eb3 g3 bb3").s("fm1:${id}").gain(slider(0.8, 0, 1))`,
-				bare: `fm1:${id}`,
-			};
-		}
-		return {
-			line: `${label}: note("c3 eb3 g3 bb3").s("vibefm1:${id}").gain(slider(0.8, 0, 1))`,
-			bare: `vibefm1:${id}`,
-		};
-	}
+	if (item.kind === 'firmware') return firmwareLine(item, existingCode, options);
 	if (item.kind === 'sound') {
 		const tags = new Set(item.tags);
 		const sound = soundCode(item, index);
@@ -159,16 +164,23 @@ export function dropEdits(
 	// A trimmed sample (dragged from the waveform of Details) plays only its slice: `.begin().end()` before the gain.
 	const trim = options?.trim && item.kind === 'sound' ? options.trim : '';
 	const line = trim ? (dropped.line.includes('.gain(') ? dropped.line.replace('.gain(', `${trim}.gain(`) : `${dropped.line}${trim}`) : dropped.line;
+	// An FM-1 synth on the line of a melody part plays that part in place of its synth (synthSwap.ts).
+	if (item.kind === 'firmware' && item.runtime !== 'hardware') {
+		const part = partAtLine(code, pos);
+		const swap = part === undefined ? undefined : synthSwapEdit(code, part, bare);
+		if (swap) return [swap];
+	}
 	if (insideString(code, pos)) return chooseInsertEdits(code, pos, pos, line, bare, item.argument, bank);
 	// Dropping an effect function (e.g. `lpf`, `room`, `delay`) onto an existing chain appends it to that chain's spine.
-	if (item.kind === 'function' && EFFECT_CALLS[item.label]) {
+	const effect = item.kind === 'function' ? EFFECT_CALLS[item.label] : undefined;
+	if (effect) {
 		const model = readChains(code);
 		if (!('error' in model)) {
 			const lineStart = code.lastIndexOf('\n', pos - 1) + 1;
 			const lineEndIdx = code.indexOf('\n', pos);
 			const lineEnd = lineEndIdx < 0 ? code.length : lineEndIdx;
 			const target = model.chains.find((c) => c.from <= lineEnd && c.to >= lineStart);
-			if (target) return [{ from: target.to, to: target.to, insert: EFFECT_CALLS[item.label] }];
+			if (target) return [{ from: target.to, to: target.to, insert: effect }];
 		}
 	}
 	const lineStart = code.lastIndexOf('\n', pos - 1) + 1;
@@ -187,5 +199,5 @@ export function dropEdit(
 	index?: number,
 	options?: { midiPort?: string },
 ): InsertEdit {
-	return dropEdits(item, code, offset, index, options)[0];
+	return must(dropEdits(item, code, offset, index, options)[0], 'the drop edit');
 }

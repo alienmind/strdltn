@@ -2,7 +2,7 @@
 // (github.com/joakimeriksson/fm1-emu, MIT). Built on its own into dist/fm1-worklet.js.
 // @credits Joakim Eriksson (fm1-emu)
 //
-// Real-time audio thread safety rules (measured 2026-11-26):
+// Real-time audio thread safety rules (measured):
 // - Never run a 500ms blocking boot slice inside process() on Chromium's audio thread: slice boot across quanta.
 // - Always sanitize outputs (no NaN/Infinity into superdough's summingNode/filters/reverb).
 // - Trip an automatic overload circuit breaker if a heavy firmware (like SHRUB at 0.76x real time) repeatedly
@@ -152,7 +152,7 @@ class Fm1Processor extends AudioWorkletProcessor {
 
 	private recordTiming(tookMs: number, quantumMs: number): boolean {
 		const over = tookMs > quantumMs * 1.15 ? 1 : 0;
-		this.overrunSum -= this.overrunRing[this.overrunPos];
+		this.overrunSum -= this.overrunRing[this.overrunPos] ?? 0;
 		this.overrunRing[this.overrunPos] = over;
 		this.overrunSum += over;
 		this.overrunPos = (this.overrunPos + 1) % OVERLOAD_WINDOW;
@@ -161,9 +161,8 @@ class Fm1Processor extends AudioWorkletProcessor {
 
 	process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
 		if (this.disposed) return false;
-		const out = outputs[0];
-		const leftOut = out[0];
-		const rightOut = out[1];
+		const [leftOut, rightOut] = outputs[0] ?? [];
+		if (!leftOut) return true;
 		const n = leftOut.length;
 		const x = this.x;
 		if (!x || this.paused) {
@@ -237,10 +236,10 @@ class Fm1Processor extends AudioWorkletProcessor {
 		const srcL = this.views.l;
 		const srcR = this.views.r;
 		for (let i = 0; i < n; i++) {
-			const lv = srcL[i];
+			const lv = srcL[i] ?? 0;
 			leftOut[i] = Number.isFinite(lv) ? (lv > 2 ? 2 : lv < -2 ? -2 : lv) : 0;
 			if (rightOut) {
-				const rv = srcR[i];
+				const rv = srcR[i] ?? 0;
 				rightOut[i] = Number.isFinite(rv) ? (rv > 2 ? 2 : rv < -2 ? -2 : rv) : 0;
 			}
 		}

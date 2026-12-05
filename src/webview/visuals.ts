@@ -1,0 +1,106 @@
+// The visuals of the song in its engine page: when the painters, the highlight and Hydra draw (see visualsGate).
+import { type VisualsState, visualsGate } from '../shared/visualsGate';
+import { type DrawCore, DrawClock, type Framer } from './drawClock';
+import { type DrawerMirror, drawerFrame } from './drawerFrame';
+import { FrameGate } from './frameGate';
+
+export class Visuals {
+	private readonly clock: DrawClock;
+	private readonly hydra = new FrameGate();
+	private readonly state: VisualsState = { playing: false, codeShown: true, wanted: true };
+	private fps = 60;
+
+	constructor(core: DrawCore, warn: (message: string) => void) {
+		this.clock = new DrawClock(core, warn);
+		fullPageCanvas();
+	}
+
+	/** Painters, highlight and Hydra at most `fps` frames a second; 60 is every frame. */
+	setFrameRate(fps: number): void {
+		this.fps = fps;
+		this.clock.setFrameRate(fps);
+		this.capHydra();
+	}
+
+	/**
+	 * hydra-synth reads the global `fps` on every tick of its loop and renders only that often; unset, every frame. A new
+	 * Hydra (each `initHydra` after a Stop cleared it) sets the global back to its own undefined: set again after it.
+	 */
+	private capHydra(): void {
+		(globalThis as { fps?: number }).fps = this.fps >= 60 ? undefined : this.fps;
+	}
+
+	/** Takes over the painters and the Drawer of a new StrudelMirror. */
+	install(mirror: DrawerMirror & { drawer: { framer: Framer } }): void {
+		this.clock.install(mirror.drawer.framer, drawerFrame(mirror));
+		this.apply();
+	}
+
+	/** Upstream's initHydra for the song's scope: Hydra's render loop goes through the gate. */
+	wrapInitHydra<T>(initHydra: (options?: unknown) => Promise<T>): (options?: unknown) => Promise<T> {
+		return async (options) => {
+			const hydra = await this.hydra.during(() => initHydra(options));
+			this.capHydra();
+			return hydra;
+		};
+	}
+
+	/** Before an evaluation: the new code draws its painters again. */
+	beforeEval(): void {
+		this.clock.evaluating();
+	}
+
+	/** After it: on success the painters the new code dropped end; on an error the old ones go on. */
+	afterEval(ok: boolean): void {
+		this.clock.evaluated(ok);
+	}
+
+	setPlaying(playing: boolean): void {
+		this.state.playing = playing;
+		if (!playing) this.clock.stopPainters();
+		this.apply();
+	}
+
+	/** `strdltn.visuals.inEditor`: off, nothing draws and nothing runs for it. */
+	setWanted(wanted: boolean): void {
+		if (this.state.wanted === wanted) return;
+		this.state.wanted = wanted;
+		this.apply();
+	}
+
+	setCodeShown(shown: boolean): void {
+		this.state.codeShown = shown;
+		this.apply();
+	}
+
+	private apply(): void {
+		const gate = visualsGate(this.state);
+		this.clock.setPaused(!gate.painters);
+		this.hydra.open = gate.hydra;
+	}
+}
+
+/**
+ * The full-page Strudel canvas (`#test-canvas`, where `all(...)` painters draw and which Hydra's `feedStrudel` reads),
+ * made at a pixel ratio of 1 before upstream's `getDrawContext` makes it at the display's. Hydra samples it at that
+ * ratio anyway, and the inline widgets keep their own canvases at full resolution. Measured: the song tab's total CPU
+ * 186 -> 173 percent of a core. Upstream's `animate()` sizes its drawing by the display ratio and comes out too large
+ * on this canvas on a HiDPI screen; the painters that read `canvas.width` (`pianoroll`, `scope`) do not.
+ */
+function fullPageCanvas(): void {
+	if (document.getElementById('test-canvas')) return;
+	const canvas = document.createElement('canvas');
+	canvas.id = 'test-canvas';
+	canvas.style.cssText = 'pointer-events:none;width:100%;height:100%;position:fixed;top:0;left:0';
+	const fit = () => {
+		canvas.width = window.innerWidth;
+		canvas.height = window.innerHeight;
+	};
+	fit();
+	document.body.prepend(canvas);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	window.addEventListener('resize', () => {
+		clearTimeout(timer);
+		timer = setTimeout(fit, 200);
+	});
+}

@@ -4,13 +4,13 @@
 	--row: 22px;
 	/* A firmware's row: its name, then its picture, 480 x 320 shown at 108 x 72. */
 	--row-tall: 98px;
-	--c1: var(--vscode-charts-red, #f14c4c);
-	--c2: var(--vscode-charts-orange, #d18616);
-	--c3: var(--vscode-charts-yellow, #cca700);
-	--c4: var(--vscode-charts-green, #89d185);
-	--c5: var(--vscode-charts-blue, #3794ff);
-	--c6: var(--vscode-charts-purple, #b180d7);
-	--c7: var(--vscode-descriptionForeground, #8b8b8b);
+	--c1: var(--vscode-charts-red, var(--strdltn-red));
+	--c2: var(--vscode-charts-orange, var(--strdltn-orange));
+	--c3: var(--vscode-charts-yellow, var(--strdltn-yellow));
+	--c4: var(--vscode-charts-green, var(--strdltn-green));
+	--c5: var(--vscode-charts-blue, var(--strdltn-blue));
+	--c6: var(--vscode-charts-purple, var(--strdltn-purple));
+	--c7: var(--vscode-descriptionForeground, var(--strdltn-grey));
 }
 
 * {
@@ -82,13 +82,13 @@ svg {
 	width: 24px;
 	height: 22px;
 	border-radius: 3px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-medium));
 	color: var(--vscode-foreground);
 	opacity: 0.9;
 }
 
 .nav-button:hover:not(:disabled) {
-	background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, .2));
+	background: var(--vscode-toolbar-hoverBackground, var(--strdltn-neutral-line));
 	opacity: 1;
 }
 
@@ -217,7 +217,7 @@ svg {
 	bottom: 0;
 	left: 2px;
 	width: 1px;
-	background: var(--vscode-panel-border, rgba(128, 128, 128, .35));
+	background: var(--vscode-panel-border, var(--strdltn-neutral-medium));
 	transition: background 100ms ease, width 100ms ease;
 }
 
@@ -225,7 +225,7 @@ svg {
 .col-splitter.dragging::after {
 	left: 1px;
 	width: 3px;
-	background: var(--vscode-focusBorder, #3794ff);
+	background: var(--vscode-focusBorder, var(--strdltn-blue));
 }
 
 /* The four panes: Controls, Library, Contents, Reference. Headers as VS Code draws the sections of a side bar.
@@ -435,7 +435,7 @@ svg {
 	padding: 0 2px 4px;
 }
 
-/* The Filter popup under the colorbar: every tag group, on demand (the maintainer, 2026-11-29). */
+/* The Filter popup under the colorbar: every tag group, on demand. */
 .pane-controls > .pane-body {
 	position: relative;
 }
@@ -449,10 +449,10 @@ svg {
 	max-height: min(60vh, 420px);
 	overflow-y: auto;
 	padding: 6px 8px 8px;
-	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, .35)));
+	border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, var(--strdltn-neutral-medium)));
 	border-radius: 6px;
 	background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
-	box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+	box-shadow: 0 6px 20px var(--strdltn-shade-strong);
 }
 
 .filter-head {
@@ -461,7 +461,7 @@ svg {
 	gap: 6px;
 	padding-bottom: 4px;
 	margin-bottom: 2px;
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
+	border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 }
 
 .filter-head .filter-title {
@@ -578,7 +578,7 @@ svg {
 	padding: 0 5px;
 	height: 17px;
 	border-radius: 9px;
-	background: var(--vscode-badge-background, rgba(128, 128, 128, .25));
+	background: var(--vscode-badge-background, var(--strdltn-neutral-soft));
 	color: var(--vscode-badge-foreground, var(--vscode-foreground));
 	font-size: 10.5px;
 	white-space: nowrap;
@@ -622,12 +622,12 @@ svg {
 
 .crumb-clear:hover {
 	opacity: 1;
-	background: rgba(255, 255, 255, .18);
+	background: var(--strdltn-highlight-strong);
 }
 
 /* Animated mini-EQ indicator on the row currently previewing. */
 .row.previewing .label {
-	color: var(--strdltn-play, #3fb950);
+	color: var(--strdltn-play);
 	font-weight: 600;
 }
 
@@ -645,7 +645,7 @@ svg {
 	width: 2px;
 	height: 4px;
 	border-radius: 1px;
-	background: var(--strdltn-play, #3fb950);
+	background: var(--strdltn-play);
 	animation: mini-eq-bounce 0.65s ease-in-out infinite alternate;
 }
 
@@ -671,9 +671,8 @@ svg {
 	}
 }
 
-/* 40px zoomable waveform with live playhead and draggable .begin() / .end() trim handles in .details. */
+/* The line above the waveform in .details: its length, rate and trim, and its buttons. The waveform is src/ui/waveform.css. */
 .waveform-box {
-	--wf-accent: var(--vscode-charts-blue, #3794ff);
 	margin: 4px 0 6px;
 	display: flex;
 	flex-direction: column;
@@ -704,66 +703,6 @@ svg {
 	flex: none;
 }
 
-.waveform-wrap {
-	position: relative;
-	height: 40px;
-	border-radius: 4px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .35));
-	background: var(--strdltn-surface-recessed);
-	overflow: hidden;
-}
-
-.waveform {
-	display: block;
-	width: 100%;
-	height: 100%;
-	cursor: pointer;
-}
-
-.trim-handle {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	width: 10px;
-	margin-left: -5px;
-	cursor: ew-resize;
-	z-index: 2;
-}
-
-.trim-handle::before {
-	content: '';
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 4px;
-	width: 2px;
-	background: #e5a00d;
-}
-
-.trim-handle::after {
-	content: '';
-	position: absolute;
-	top: 0;
-	left: 1px;
-	width: 8px;
-	height: 8px;
-	border-radius: 0 0 2px 2px;
-	background: #e5a00d;
-}
-
-.trim-handle.right::after {
-	top: auto;
-	bottom: 0;
-	border-radius: 2px 2px 0 0;
-}
-
-.trim-handle:hover::before,
-.trim-handle.dragging::before,
-.trim-handle:hover::after,
-.trim-handle.dragging::after {
-	background: #ffd166;
-}
-
 .resultbar .elsewhere {
 	background: none;
 	border: 0;
@@ -784,13 +723,13 @@ svg {
 	gap: 3px;
 	padding: 1px 6px;
 	border-radius: 3px;
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, .2));
+	background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-line));
 	color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
 	text-decoration: none;
 }
 
 .resultbar .batch-install:hover {
-	background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, .35));
+	background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-medium));
 	text-decoration: none;
 }
 
@@ -929,8 +868,8 @@ svg {
 	height: 72px;
 	border-radius: 3px;
 	overflow: hidden;
-	background: #000;
-	border: 1px solid var(--vscode-panel-border, #444);
+	background: var(--strdltn-screen);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-grey-dark));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -965,18 +904,18 @@ svg {
 }
 
 .row .picture .badge.runtime-vibe {
-	background: rgba(63, 185, 80, 0.85);
-	color: #000;
+	background: color-mix(in srgb, var(--strdltn-green-bright) 85%, transparent);
+	color: var(--strdltn-on-bright);
 }
 
 .row .picture .badge.runtime-fwsc {
-	background: rgba(209, 134, 22, 0.9);
-	color: #000;
+	background: color-mix(in srgb, var(--strdltn-orange) 90%, transparent);
+	color: var(--strdltn-on-bright);
 }
 
 .row .picture .badge.runtime-hardware {
-	background: rgba(177, 128, 215, 0.9);
-	color: #000;
+	background: color-mix(in srgb, var(--strdltn-purple) 90%, transparent);
+	color: var(--strdltn-on-bright);
 }
 
 
@@ -1062,7 +1001,7 @@ svg {
 	aspect-ratio: 3 / 2;
 	margin: 6px auto;
 	border-radius: 3px;
-	background: #000;
+	background: var(--strdltn-screen);
 }
 
 /* Shown on hover or on the picked row only: always there, they crowded the names of a narrow Library. */
@@ -1078,7 +1017,7 @@ svg {
 	font-size: 10px;
 	font-weight: 700;
 	color: var(--vscode-descriptionForeground);
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .45));
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-bold));
 	opacity: 0.7;
 }
 .nav-row:hover .info-btn,
@@ -1092,10 +1031,10 @@ svg {
 	position: fixed;
 	z-index: 20;
 	padding: 8px 10px;
-	background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));
+	background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, var(--strdltn-widget)));
 	color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
-	border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, rgba(128, 128, 128, .45)));
-	box-shadow: 0 4px 14px var(--vscode-widget-shadow, rgba(0, 0, 0, .45));
+	border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, var(--strdltn-neutral-bold)));
+	box-shadow: 0 4px 14px var(--vscode-widget-shadow, var(--strdltn-shade-strong));
 	border-radius: 5px;
 	font-size: 11.5px;
 	line-height: 1.4;
@@ -1118,11 +1057,11 @@ svg {
 .plugin-popover .pop-card {
 	padding: 6px 8px;
 	border-radius: 4px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .25));
-	background: rgba(128, 128, 128, .06);
+	border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
+	background: var(--strdltn-neutral-ghost);
 }
 .plugin-popover .pop-card + .pop-card { margin-top: 6px; }
-.plugin-popover .pop-card.active { border-color: var(--vscode-focusBorder, #3794ff); background: rgba(55, 148, 255, .08); }
+.plugin-popover .pop-card.active { border-color: var(--vscode-focusBorder, var(--strdltn-blue)); background: color-mix(in srgb, var(--strdltn-blue) 8%, transparent); }
 .plugin-popover .pop-title { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
 .plugin-popover .pop-title .badge { position: static; font-size: 9px; padding: 1px 4px; border-radius: 3px; }
 .plugin-popover p { margin: 0 0 4px; color: var(--vscode-descriptionForeground); }
@@ -1220,6 +1159,15 @@ svg {
 	color: var(--vscode-button-foreground);
 }
 
+/* The switches that are settings (viewToggles.ts): one row, room for a second chip. */
+.view-toggles {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 0 8px 6px 10px;
+}
+
 .colorbar {
 	flex: none;
 	display: flex;
@@ -1239,313 +1187,6 @@ svg {
 	white-space: nowrap;
 }
 
-/* Beat-Synced Transport HUD in the top Controls pane (`UX-2`). */
-.controls {
-	flex: none;
-	display: flex;
-	flex-direction: column;
-	gap: 5px;
-	padding: 6px 8px 4px;
-}
-
-.controls-transport {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 5px;
-}
-
-.transport-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	padding: 2px 3px;
-	border-radius: 6px;
-	background: var(--strdltn-surface-recessed);
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .3));
-	box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4);
-}
-
-.transport-utils {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-}
-
-.controls-hud {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 6px;
-	width: 100%;
-}
-
-.beat-hud {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 2px 6px;
-	border-radius: 4px;
-	background: var(--strdltn-surface-recessed);
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .28));
-}
-
-.beat-hud .bar-beat {
-	font-family: var(--vscode-editor-font-family, monospace);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	color: var(--vscode-descriptionForeground);
-}
-
-.beat-hud.active .bar-beat {
-	color: var(--vscode-foreground);
-}
-
-.beat-dots {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-}
-
-.beat-dot {
-	display: block;
-	width: 5px;
-	height: 5px;
-	border-radius: 50%;
-	background: rgba(128, 128, 128, .3);
-	transition: background 60ms linear, box-shadow 60ms linear;
-}
-
-.beat-dot.lit {
-	background: var(--vscode-charts-blue, #3794ff);
-	box-shadow: 0 0 5px var(--vscode-charts-blue, #3794ff);
-}
-
-.beat-dot.downbeat.lit {
-	background: var(--strdltn-play);
-	box-shadow: 0 0 6px var(--strdltn-play);
-}
-
-.controls-status {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	min-width: 0;
-}
-
-.status-dot {
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	flex: none;
-	background: rgba(128, 128, 128, .45);
-}
-
-.status-dot.play {
-	background: var(--strdltn-play);
-	box-shadow: 0 0 5px var(--strdltn-play);
-}
-
-.status-dot.err {
-	background: var(--strdltn-rec);
-	box-shadow: 0 0 5px var(--strdltn-rec);
-}
-
-.controls .song {
-	font-weight: 600;
-	font-size: 11px;
-	color: var(--vscode-descriptionForeground);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	min-width: 0;
-}
-
-.arrange-bar {
-	position: relative;
-	height: 15px;
-	border-radius: 3px;
-	overflow: hidden;
-	background: var(--strdltn-surface-recessed);
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .3));
-	cursor: pointer;
-}
-
-.arrange-progress {
-	position: absolute;
-	left: 0;
-	top: 0;
-	bottom: 0;
-	width: 0%;
-	background: color-mix(in srgb, var(--strdltn-play) 28%, transparent);
-	border-right: 1.5px solid var(--strdltn-play);
-	pointer-events: none;
-}
-
-.arrange-sections {
-	position: relative;
-	z-index: 1;
-	display: flex;
-	height: 100%;
-}
-
-.arrange-seg {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 0;
-	padding: 0 3px;
-	font-size: 9.5px;
-	color: var(--vscode-descriptionForeground);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.arrange-seg + .arrange-seg {
-	border-left: 1px solid rgba(128, 128, 128, .25);
-}
-
-.arrange-seg:hover {
-	color: var(--vscode-foreground);
-	background: rgba(255, 255, 255, .06);
-}
-
-/* Play green, Stop a red square, fixed colors across themes. */
-.controls button {
-	display: grid;
-	place-items: center;
-	width: 24px;
-	height: 22px;
-	border-radius: 4px;
-	border: 1px solid transparent;
-}
-
-.transport-utils button {
-	border-color: var(--vscode-panel-border, rgba(128, 128, 128, .3));
-}
-
-.controls button.lim-btn {
-	width: auto;
-	padding: 0 5px;
-	font-size: 9.5px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	color: var(--vscode-descriptionForeground);
-}
-
-.controls button.lim-btn.on {
-	background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent);
-	border-color: var(--strdltn-mute);
-	color: var(--strdltn-mute);
-}
-
-.controls button:hover:not(:disabled) {
-	background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, .2));
-}
-
-.controls button:disabled {
-	opacity: 0.35;
-	cursor: default;
-}
-
-.controls .play {
-	color: var(--strdltn-play);
-}
-
-.controls .play.on {
-	background: rgba(63, 185, 80, .25);
-	border-color: var(--strdltn-play);
-}
-
-.controls .stop {
-	color: var(--strdltn-rec);
-}
-
-.controls .record {
-	color: var(--strdltn-rec);
-}
-
-.controls .record.on {
-	background: rgba(241, 76, 76, .25);
-	border-color: var(--strdltn-rec);
-	animation: recording 1s steps(2) infinite;
-}
-
-@keyframes recording {
-	50% {
-		background: transparent;
-	}
-}
-
-.controls .render.busy {
-	animation: rendering 1.2s ease-in-out infinite;
-}
-
-@keyframes rendering {
-	50% {
-		opacity: .35;
-	}
-}
-
-.bpm {
-	display: inline-flex;
-	gap: 3px;
-	align-items: center;
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--vscode-descriptionForeground);
-}
-
-.controls button.tap-btn {
-	width: auto;
-	height: 20px;
-	padding: 0 5px;
-	font-size: 10px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	border-radius: 3px;
-	border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .3));
-	color: var(--vscode-descriptionForeground);
-}
-
-.controls button.tap-btn:hover {
-	color: var(--vscode-foreground);
-	border-color: var(--vscode-focusBorder, #3794ff);
-}
-
-.controls button.tap-btn.tap-flash {
-	background: var(--vscode-focusBorder, #3794ff);
-	color: #fff;
-	border-color: var(--vscode-focusBorder, #3794ff);
-}
-
-.bpm input {
-	width: 50px;
-	font: inherit;
-	font-family: var(--vscode-editor-font-family, monospace);
-	font-variant-numeric: tabular-nums;
-	font-size: 12px;
-	color: var(--vscode-input-foreground);
-	background: var(--vscode-input-background);
-	border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, .35));
-	border-radius: 3px;
-	padding: 1px 4px;
-	text-align: right;
-	cursor: ns-resize;
-}
-
-.bpm input:focus {
-	cursor: text;
-}
-
-.bpm input.default {
-	color: var(--vscode-descriptionForeground);
-	font-style: italic;
-}
-
 /* The link to the user manual, at the foot of the Library. */
 .manual-link {
 	flex: none;
@@ -1554,7 +1195,7 @@ svg {
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--vscode-textLink-foreground, var(--strdltn-blue));
 	font: inherit;
 	font-size: 11px;
 	cursor: pointer;
@@ -1562,7 +1203,7 @@ svg {
 
 .manual-link:hover {
 	text-decoration: underline;
-	color: var(--vscode-textLink-activeForeground, #3794ff);
+	color: var(--vscode-textLink-activeForeground, var(--strdltn-blue));
 }
 
 .info-btn.gallery-btn {
@@ -1585,4 +1226,51 @@ svg {
 .resultbar .gallery-open svg {
 	width: 12px;
 	height: 12px;
+}
+/* The badge of a locked sound hot-swap (UX-4), where the result count is otherwise. */
+.resultbar .swap-badge {
+	flex: none;
+	max-width: 70%;
+	padding: 0 6px;
+	height: 17px;
+	line-height: 17px;
+	border-radius: 9px;
+	background: var(--vscode-statusBarItem-warningBackground, var(--strdltn-yellow));
+	color: var(--vscode-statusBarItem-warningForeground, var(--strdltn-on-accent));
+	font-size: 10.5px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.searchbar .icon-button.on {
+	color: var(--vscode-statusBarItem-warningBackground, var(--strdltn-yellow));
+}
+
+.resultbar .new-track {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.resultbar .new-track svg {
+	width: 12px;
+	height: 12px;
+}
+
+/* The inline rename of a song or snippet, over its row. */
+.rename-box {
+	position: absolute;
+	left: 40px;
+	right: 6px;
+	height: calc(var(--row) - 2px);
+	margin-top: 1px;
+	z-index: 5;
+	padding: 0 4px;
+	border: 1px solid var(--vscode-focusBorder);
+	background: var(--vscode-input-background);
+	color: var(--vscode-input-foreground);
+	font: inherit;
+	outline: none;
 }

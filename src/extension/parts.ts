@@ -1,0 +1,117 @@
+// The long-lived parts of the extension, made by activate() one setup step after the other (extension.ts). The parts
+// hand each other callbacks that read this bag when the user acts, after activate() has filled it, so a part may name
+// one made after it: the views and the engines call each other both ways (the Browser inserts into a song, a song's
+// engine reports to the Browser).
+import type * as vscode from 'vscode';
+import type { Answers } from '../shared/answers';
+import type { ClipHap, FromWebview } from '../shared/protocol';
+import type { Switch } from '../shared/switch';
+import type { ArrangementView } from './arrangement';
+import type { Automation } from './automation';
+import type { BrowserView } from './browser';
+import type { ClipOpener } from './clipOpener';
+import type { ClipEditors } from './clips';
+import type { ClipSlot } from './clipSlot';
+import type { DevicesView } from './devices';
+import type { AudioThread } from './audioThread';
+import type { LinuxPerformance } from './linuxPerformance';
+import type { PerformanceCheck } from './performanceCheck';
+import type { SongList } from './files';
+import type { FirmwareCache, FirmwareLibrary } from './firmware';
+import type { FirmwareStore } from './firmwareStore';
+import type { Fm1Flasher } from './fm1Flasher';
+import type { SynthsGallery } from './gallery';
+import type { HotSwap } from './hotSwap';
+import type { KnobLearn } from './knobs';
+import type { MachineControls } from './machine';
+import type { MeasureAudio } from './measureAudio';
+import type { RemoteEngine } from './remoteEngine';
+import type { StageCodeHost } from './stageCode';
+import type { FirmwareMarket } from './market';
+import type { MidiBridge } from './midi';
+import type { MidiExport } from './midiExport';
+import type { MixerView } from './mixer';
+import type { FadersSight } from './fadersSight';
+import type { NativeFm1Host } from './nativeFm1';
+import type { PackCache } from './packs';
+import type { RackHost } from './rack';
+import type { FirmwareScreen } from './screen';
+import type { SessionHost } from './session';
+import type { SnippetLibrary } from './snippets';
+import type { SongEdits } from './songEdits';
+import type { SongSessions } from './songSessions';
+import type { SoundMemory } from './soundMemory';
+import type { SongStatus } from './statusBar';
+import type { Place } from './surface';
+import type { GuidedTour } from './tour';
+import type { Transport } from './transport';
+import type { TutorialGame } from './tutorial';
+import type { ViewModes } from './viewModes';
+import type { VisualsView } from './visuals';
+import type { WelcomeScreen } from './welcome';
+
+export interface Parts {
+	context: vscode.ExtensionContext;
+	output: vscode.OutputChannel;
+	/** Version, build and mode, for the log and for Show Version. */
+	identity: string;
+	sessions: SongSessions;
+	/** The audio thread of a playing engine at real-time priority (strdltn.engine.highPriority). */
+	audioThread: AudioThread;
+	/** `strdltn: Performance check`: its dialog, Copy and Diagnostics block, on every OS. */
+	check: PerformanceCheck;
+	/** The Linux part of the check: its facts, action buttons, notification and Welcome row. Linux in a local window only. */
+	linux?: LinuxPerformance;
+	/** The engine page in the integrated browser, which plays the songs when `strdltn.experimental.engineHost` is `browser`. */
+	remoteEngine: RemoteEngine;
+	stageCode: StageCodeHost;
+	packs: PackCache;
+	firmwareCache: FirmwareCache;
+	firmwareLibrary: FirmwareLibrary;
+	midi: MidiBridge;
+	snippets: SnippetLibrary;
+	visuals: VisualsView;
+	songs: SongList;
+	firmwareStore: FirmwareStore;
+	machine: MachineControls;
+	edits: SongEdits;
+	transport: Transport;
+	status: SongStatus;
+	sounds: SoundMemory;
+	diagnostics: vscode.DiagnosticCollection;
+	/** What every engine reports to, the same for all. */
+	host: SessionHost;
+	browser: BrowserView;
+	market: FirmwareMarket;
+	nativeFm1: NativeFm1Host;
+	fm1Flasher: Fm1Flasher;
+	gallery: SynthsGallery;
+	screen: FirmwareScreen;
+	knobs: KnobLearn;
+	limiter: Switch;
+	/** `strdltn.faders.cables`: the Faders draw their duck cables (src/extension/fadersCables.ts). */
+	fadersCables: Switch;
+	automation: Automation;
+	mixer: MixerView;
+	mixerPlace: Place;
+	/** Which strips the Faders show: the parts the editor's cursor or selection touches. */
+	fadersSight: FadersSight;
+	devices: DevicesView;
+	rack: RackHost;
+	hotSwap: HotSwap;
+	clipSlot: ClipSlot;
+	/** Answers of the engines to `clipQuery`, by id. */
+	clipAnswers: Answers<ClipHap[]>;
+	clips: ClipEditors;
+	clipOpener: ClipOpener;
+	midiExport: MidiExport;
+	/** `strdltn: Measure audio`, and the answers of the engines to it. */
+	measureAudio: MeasureAudio;
+	tutorial: TutorialGame;
+	tour: GuidedTour;
+	/** Answers of the engines to `tutorialQuery`, by id. */
+	tutorialAnswers: Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>;
+	arrangement: ArrangementView;
+	viewModes: ViewModes;
+	welcome: WelcomeScreen;
+}

@@ -1,8 +1,19 @@
 // Music Controls: Play, Stop, Record, Render, Beat-Synced Transport HUD, Arrangement bar,
-// Tap Tempo, BPM drag, and Master Safety Limiter. Both sides import this file.
-import { parse } from 'acorn';
+// Tap Tempo, BPM drag, and MIDI map mode. Both sides import this file.
+import { type AstNode as AnyNode, parseSong } from './ast.ts';
+import { isPartArrange } from './arrangeCut.ts';
+import type { Quantize } from './quantize.ts';
+import type { SongScaleView } from './songScale.ts';
+import { selectorBounds } from './partClips.ts';
 
-export type TransportAction = 'play' | 'stop' | 'record' | 'render' | 'undo' | 'redo';
+/** `renderMidi`: the whole song to a .mid file next to it. */
+export const TRANSPORT_ACTIONS = ['play', 'stop', 'record', 'render', 'renderMidi', 'undo', 'redo'] as const;
+export type TransportAction = (typeof TRANSPORT_ACTIONS)[number];
+
+/** A page's transport action is checked: the host runs one it has no engine for as the command `strdltn.<action>`. */
+export function isTransportAction(value: unknown): value is TransportAction {
+	return (TRANSPORT_ACTIONS as readonly unknown[]).includes(value);
+}
 
 /** Strudel's tempo when a song sets none: 0.5 cycles a second (cyclist.mjs of @strudel/core 1.2.6), 4 beats a cycle. */
 export const DEFAULT_BPM = 120;
@@ -20,6 +31,8 @@ export interface ClockSnapshot {
 	cps: number;
 	/** Wall-clock timestamp (`Date.now()`) when this snapshot was sampled. */
 	at: number;
+	/** The cycle a change that waits for the song's launch quantization lands on: the countdown counts to it. */
+	lands?: number;
 }
 
 export interface ControlsState {
@@ -43,10 +56,23 @@ export interface ControlsState {
 	clock?: ClockSnapshot;
 	/** Total cycle length from `arrange(...)` or `// @length <N>`. */
 	lengthCycles?: number;
-	/** Arrangement sections parsed from `arrange([bars, expr], ...)` or a single bar span from `// @length`. */
-	sections?: ArrangementSection[];
-	/** Whether the Master output safety limiter (`DynamicsCompressorNode`) is enabled. */
-	limiter?: boolean;
+	/** Why the Bars field cannot set the length: the song's `arrange()` says it. Undefined when the field may write it. */
+	lengthFixed?: string;
+	/** MIDI map mode is on: a click on a knob of a Rack or a fader maps it to a knob of a MIDI controller. */
+	midiMap?: boolean;
+	/** A recording into a clip adds to what is there instead of replacing it. */
+	overdub?: boolean;
+	/** The input a recording into a clip takes: `all`, `keys` (the computer keyboard) or a port's name; and the ports. */
+	recordInput?: string;
+	recordInputs?: string[];
+	/** A clip armed for recording, and how far: `$bass: count-in`. */
+	armed?: string;
+	/** Record Automation is armed; a lane of the song was turned off by a move by hand (Re-enable lights). */
+	automation?: { armed: boolean; overridden: boolean };
+	/** The song's scale, `const SCALE = "..."`, and how many literal scales equal it. */
+	scale?: SongScaleView;
+	/** The song's launch quantization, `// @quantize` (1 Bar without it). */
+	quantize?: Quantize;
 }
 
 export type FromControls =
@@ -54,10 +80,25 @@ export type FromControls =
 	| { type: 'transport'; action: TransportAction }
 	/** The BPM box: a number writes `setcpm(<bpm>/4)`, none (a double click) takes it out. */
 	| { type: 'tempo'; bpm?: number }
-	/** Toggle the Master output safety limiter (`DynamicsCompressorNode`). */
-	| { type: 'limiter'; on: boolean }
-	/** Seek the playing song's scheduler to `cycle`. */
-	| { type: 'seek'; cycle: number };
+	| MachineControl
+	/** Record Automation on or off; Re-enable Automation of the song in front. */
+	| { type: 'automation'; action: 'record' | 'reenable' }
+	/** The scale control: `set` writes `const SCALE = "<value>"`; `follow` writes `.scale(SCALE)` for each equal literal. */
+	| { type: 'songScale'; action: 'set'; value: string }
+	| { type: 'songScale'; action: 'follow' }
+	/** The Bars field: the song made `bars` long (songLength.ts). */
+	| { type: 'length'; bars: number }
+	/** The Quantization menu: `// @quantize <value>` written (src/shared/quantize.ts). */
+	| { type: 'quantize'; value: Quantize };
+
+/** `// @length 96`, the header line that gives a song without `arrange()` its length in bars. */
+export const LENGTH_HEADER = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m;
+
+/** The longest song the Bars field writes, so a slip of the keyboard does not write a selector of a million bars. */
+export const MAX_SONG_LENGTH = 9999;
+
+/** What the Bars field says when the song's `arrange()` sets the length. */
+export const ARRANGED_LENGTH = 'The length is set by the arrangement in the code (arrange() and its bar counts): change it there';
 
 /** Converts a 0-based cycle number into 1-based `{ bar, beat }` (4 beats per cycle). */
 export function cycleToBarBeat(cycle: number): { bar: number; beat: number } {
@@ -76,8 +117,11 @@ export function tapTempoBpm(taps: number[]): number | undefined {
 	if (taps.length < 4) return undefined;
 	const recent = taps.slice(-8);
 	const intervals: number[] = [];
-	for (let i = 1; i < recent.length; i++) {
-		const dt = recent[i] - recent[i - 1];
+	const [first = 0, ...rest] = recent;
+	let previous = first;
+	for (const tap of rest) {
+		const dt = tap - previous;
+		previous = tap;
 		if (dt <= 0 || dt > 2500) return undefined;
 		intervals.push(dt);
 	}
@@ -87,47 +131,78 @@ export function tapTempoBpm(taps: number[]): number | undefined {
 	return Math.max(30, Math.min(300, bpm));
 }
 
+/** The sections of one `arrange(...)` call: its `[cycles, part]` tuples, or the bar counts of a list spread into it. */
+function arrangeSections(code: string, node: AnyNode, numberLists: Map<string, { values: number[]; at: number }>): ArrangementSection[] {
+	const found: ArrangementSection[] = [];
+	let cursor = 0;
+	const spread = spreadBars(node, numberLists);
+	if (spread) {
+		const names = sectionNames(code, spread.at);
+		spread.values.forEach((cycles, i) => {
+			if (!Number.isFinite(cycles) || cycles <= 0) return;
+			found.push({ label: names[i] ?? `S${found.length + 1}`, start: cursor, cycles });
+			cursor += cycles;
+		});
+	}
+	for (const arg of spread ? [] : (node.arguments ?? [])) {
+		if (arg?.type !== 'ArrayExpression' || !arg.elements?.length) continue;
+		const first = arg.elements[0];
+		const cycles = first?.type === 'Literal' && typeof first.value === 'number' ? first.value : undefined;
+		if (!cycles || !Number.isFinite(cycles) || cycles <= 0) continue;
+		found.push({ label: tupleLabel(code, arg, `S${found.length + 1}`), start: cursor, cycles });
+		cursor += cycles;
+	}
+	return found;
+}
+
+/**
+ * The name of a `[cycles, part]` tuple. A comment right after the tuple names it (`[8, intro], // Intro`), only with
+ * nothing but a comma and spaces between: `arrange([8, a], [16, b]) // song` names no section, and a `//` inside a
+ * later string is no comment. Else the part's name or string, else `fallback`.
+ */
+function tupleLabel(code: string, arg: AnyNode, fallback: string): string {
+	const second = arg.elements[1];
+	const lineEnd = code.indexOf('\n', arg.end);
+	const tail = code.slice(arg.end, lineEnd < 0 ? code.length : lineEnd);
+	const comment = /^[\s,]*\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
+	if (comment) return comment.slice(0, 18);
+	if (second?.type === 'Identifier') return second.name;
+	if (second?.type === 'Literal' && typeof second.value === 'string') return second.value.slice(0, 16);
+	return fallback;
+}
+
 /**
  * Extracts total length and clickable sections from `arrange([cycles, part], ...)` and/or
  * `// @length <cycles>` in a Strudel song.
  */
-export function parseArrangement(code: string): { lengthCycles?: number; sections: ArrangementSection[] } {
-	const lengthMatch = /^\s*\/\/\s*@length\s+(\d+(?:\.\d+)?)\s*$/m.exec(code);
+export function parseArrangement(code: string): { lengthCycles?: number; sections: ArrangementSection[]; lengthFixed?: string } {
+	const lengthMatch = LENGTH_HEADER.exec(code);
 	const headerLength = lengthMatch ? Number(lengthMatch[1]) : undefined;
 	const validHeader = headerLength !== undefined && Number.isFinite(headerLength) && headerLength > 0 ? headerLength : undefined;
 
 	let best: ArrangementSection[] = [];
 	try {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as any;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const program = parseSong(code);
+		// Top-level lists of plain numbers by name: `const BARS = [10, 16, 16, 8]`, the bar counts our songs spread
+		// into `arrange(...BARS.map((bars, i) => [bars, ...]))` (music/demo.strudel).
+		const numberLists = new Map<string, { values: number[]; at: number }>();
+		for (const statement of program.body ?? []) {
+			if (statement.type !== 'VariableDeclaration') continue;
+			for (const declarator of statement.declarations ?? []) {
+				const values = numberList(declarator.init);
+				if (declarator.id?.type === 'Identifier' && values) numberLists.set(declarator.id.name, { values, at: statement.start });
+			}
+		}
 		// `inList`: the node sits in a list. An `arrange()` there is a value that changes over the song (a filter
 		// sweep in a list of values, as `PAD_CUTOFF` in demo.strudel), not the song's sections: the Transport bar
-		// showed the demo as three sections called 300, S2 and 2400 (integration test, 2026-11-29).
-		const visit = (node: any, inList = false) => {
+		// showed the demo as three sections called 300, S2 and 2400 (seen in the integration test).
+		const visit = (node: AnyNode, inList = false) => {
 			if (!node || typeof node !== 'object') return;
-			if (!inList && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange') {
-				const found: ArrangementSection[] = [];
-				let cursor = 0;
-				for (const arg of node.arguments ?? []) {
-					if (arg?.type !== 'ArrayExpression' || !arg.elements?.length) continue;
-					const first = arg.elements[0];
-					const cycles = first?.type === 'Literal' && typeof first.value === 'number' ? first.value : undefined;
-					if (!cycles || !Number.isFinite(cycles) || cycles <= 0) continue;
-					const second = arg.elements[1];
-					let label = `S${found.length + 1}`;
-					// A comment right after the tuple names it (`[8, intro], // Intro`), only with nothing
-					// but a comma and spaces between: `arrange([8, a], [16, b]) // song` names no section,
-					// and a `//` inside a later string is no comment.
-					const lineEnd = code.indexOf('\n', arg.end);
-					const tail = code.slice(arg.end, lineEnd < 0 ? code.length : lineEnd);
-					const comment = /^[\s,]*\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
-					if (comment) label = comment.slice(0, 18);
-					else if (second?.type === 'Identifier') label = second.name;
-					else if (second?.type === 'Literal' && typeof second.value === 'string') label = second.value.slice(0, 16);
-					found.push({ label, start: cursor, cycles });
-					cursor += cycles;
-				}
+			// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
+			const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
+			// An `arrange` that places one part in time (arrangeCut.ts) is that part's form, not the song's sections.
+			if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange' && !isPartArrange(code, node)) {
+				const found = arrangeSections(code, node, numberLists);
 				if (found.length > best.length) best = found;
 			}
 			for (const key in node) {
@@ -148,10 +223,118 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 
 	if (best.length) {
 		const total = best.reduce((sum, s) => sum + s.cycles, 0);
-		return { lengthCycles: validHeader ?? total, sections: best };
+		return { lengthCycles: validHeader ?? total, sections: best, lengthFixed: ARRANGED_LENGTH };
 	}
-	if (validHeader) {
-		return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
+	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
+	const fromSelectors = selectorSections(code);
+	return fromSelectors.length ? { lengthCycles: songLength(fromSelectors), sections: fromSelectors } : { sections: [] };
+}
+
+const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) => sum + s.cycles, 0);
+
+/**
+ * A song whose parts hold several clips each (`"<A@4 B@8>".pickRestart(BASS)`, src/shared/partClips.ts) and no
+ * `arrange()`: a section from each bar where a selector changes run to the next, named from a comment list as above.
+ */
+function selectorSections(code: string): ArrangementSection[] {
+	const found = selectorBounds(code);
+	if (!found) return [];
+	const names = sectionNames(code, found.at);
+	const useNames = names.length === found.bounds.length;
+	let start = 0;
+	return found.bounds.map((end, i) => {
+		const name = useNames ? names[i] : undefined;
+		const section = { label: name ?? `S${i + 1}`, start, cycles: end - start };
+		start = end;
+		return section;
+	});
+}
+
+/** `[10, 16, 8]`: the numbers of a list of plain positive numbers, or undefined. */
+function numberList(node: AnyNode): number[] | undefined {
+	if (node?.type !== 'ArrayExpression' || !node.elements?.length) return undefined;
+	const values: number[] = [];
+	for (const element of node.elements) {
+		if (element?.type !== 'Literal' || typeof element.value !== 'number') return undefined;
+		values.push(element.value);
 	}
-	return { sections: [] };
+	return values;
+}
+
+/**
+ * `arrange(...BARS.map(...))` or `arrange(...[8, 16].map(...))`: the bar counts of each section, and where the list is
+ * written (its section names are in a comment above it). The callback is not read: our songs give each section its
+ * own entry of every part's list, and the section is what the bar count says.
+ */
+function spreadBars(call: AnyNode, lists: Map<string, { values: number[]; at: number }>): { values: number[]; at: number } | undefined {
+	const args = call.arguments ?? [];
+	if (args.length !== 1 || args[0]?.type !== 'SpreadElement') return undefined;
+	const mapped = args[0].argument;
+	if (mapped?.type !== 'CallExpression' || mapped.callee?.type !== 'MemberExpression' || mapped.callee.property?.name !== 'map') return undefined;
+	const source = mapped.callee.object;
+	if (source?.type === 'Identifier') return lists.get(source.name);
+	const values = numberList(source);
+	return values && { values, at: call.start };
+}
+
+/** `0 INTRO`, `8 FINAL DROP`: an index, then a name in capitals of one or more words, ended by the next index or the line. */
+const NAME_ENTRY = /(?:^|\s)(\d{1,3})\s+([A-Z][A-Z0-9_-]*(?: [A-Z][A-Z0-9_-]*)*)(?=\s+\d|\s*$)/g;
+
+/**
+ * Section names from a comment that lists them by index, as our songs do above their bar counts:
+ *
+ *     //   0 COUNTDOWN  1 INTRO  2 VERSE  3 BUILD  4 DROP  5 ACID  6 BREAKDOWN  7 MELODIC
+ *     //   8 FINAL DROP  9 OUTRO  10 SILENCE  11 END
+ *
+ * A run of `//` lines is one list. The list taken is the last one before `before` (the bar counts) whose indices run
+ * 0, 1, 2... (or 1, 2, 3...) with at least two names; the first such list after it otherwise. Prose in capitals after a
+ * number ("4 DROP closes") is not a name: a name ends at the next index or the end of the line.
+ */
+export function sectionNames(code: string, before: number): string[] {
+	const lists: { names: string[]; end: number }[] = [];
+	let entries: [number, string][] = [];
+	let end = 0;
+	const close = () => {
+		const first = entries[0]?.[0];
+		if (entries.length >= 2 && first !== undefined) {
+			if ((first === 0 || first === 1) &&entries.every(([index], i) => index === first + i)) lists.push({ names: entries.map(([, name]) => name), end });
+		}
+		entries = [];
+	};
+	let offset = 0;
+	for (const line of code.split('\n')) {
+		const comment = /^\s*\/\/(.*)$/.exec(line)?.[1];
+		if (comment === undefined) close();
+		else {
+			for (const match of comment.matchAll(NAME_ENTRY)) entries.push([Number(match[1]), match[2] ?? '']);
+			end = offset;
+		}
+		offset += line.length + 1;
+	}
+	close();
+	const above = lists.filter((list) => list.end < before).at(-1);
+	return (above ?? lists.find((list) => list.end >= before))?.names ?? [];
+}
+
+/** The settings of this machine in Music Controls, not of the song: the extension takes them before the song does. */
+export type MachineControl =
+	/** The MAP button: MIDI map mode on or off; its menu: the list of mappings, or remove them all. */
+	| { type: 'midiMap'; on: boolean }
+	| { type: 'midiMapMenu'; action: 'list' | 'clear' }
+	/** Overdub, and the input a recording into a clip takes. */
+	| { type: 'overdub'; on: boolean }
+	| { type: 'recordInput'; input: string };
+
+const MACHINE_TYPES: readonly string[] = ['midiMap', 'midiMapMenu', 'overdub', 'recordInput'];
+
+/**
+ * The input a recording takes: the one chosen, or `all` while the chosen port is not plugged in, so a recording
+ * still hears every input and REC IN shows what it does. The choice is kept and comes back with the port.
+ */
+export function recordInputOf(chosen: string, inputs: readonly string[]): string {
+	return chosen === 'all' || chosen === 'keys' || inputs.includes(chosen) ? chosen : 'all';
+}
+
+export function isMachineControl(message: FromControls): message is MachineControl {
+	return MACHINE_TYPES.includes(message.type);
 }

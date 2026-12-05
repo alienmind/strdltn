@@ -24,6 +24,26 @@ adds a few things on top:
 - the visuals of a song in their own tab when you use the native editor;
 - recording and rendering to `.wav` and `.mp3`.
 
+> **Your code is the song.** [str]dltn Live[code] respects Strudel code as the one source of
+> truth. It only adds comfort on top. Whatever you do on screen, it does by writing ordinary
+> Strudel into your song, the same code you could type by hand. Copy a song into strudel.cc
+> and it plays there.
+
+What that means for you:
+
+- **Every change is in the code.** A fader, a mute, a note drawn in the piano roll, an effect
+  added in the Rack: each one writes the code, and Ctrl+Z takes it back.
+- **No hidden files.** Nothing about a song lives beside it. Send someone the `.strudel` file
+  and they have all of it.
+- **Comments for the rest.** Where Strudel has no word for something, a comment holds it:
+  `// @color red` for a part's color, or a line that starts with `// [str]dltn:` to say what
+  the next line is for. Strudel skips comments.
+- **A few things work only here.** MIDI hardware, the FM-1 synths and knobs on sliders need
+  [str]dltn. In strudel.cc they do nothing, and the rest of the song plays as before.
+- **Outside the song.** Some things are not part of any song and are kept elsewhere: how the
+  views are laid out, the colors and tags of your Library, downloaded sounds, and the master
+  limiter, a guard for your speakers that strudel.cc does not have.
+
 This manual walks through everything you can see and do, one part of the screen at a
 time. It does not teach Strudel itself: for that, the Reference in the side bar holds every
 function, and strudel.cc has the workshop.
@@ -71,18 +91,22 @@ press Ctrl+Enter again: the song changes without stopping. **Ctrl+.** stops it.
 The first time, the page may say "Click to enable audio". Browsers start no sound
 without a click inside the page; one click is enough.
 
-**Start from the music folder.** The `music/` folder of the project is a ready music
-project: `demo.strudel` (a full song), `examples/` (songs to learn from, from a first beat
+**Start from the template.** The repository
+[alienmind/strdltn-template](https://github.com/alienmind/strdltn-template) is a ready music project ("Use this
+template" on GitHub, or clone it): `demo.strudel` (a full song), `examples/` (songs to learn from, from a first beat
 to full tracks), `lib/` (snippets) and `samples/` (your own sounds). Open the folder in VS
 Code and open `demo.strudel`.
 
 **A clean music profile.** The music folder holds `strdltn.code-profile`, a VS Code profile
-called "Strudel": the extension on, autosave off for songs, and the bottom panel tidied
-(Ports, Comments and Debug Console unpinned, Faders and Devices first). Import it from the
-Welcome tab, or with **Profiles: Import Profile...** in the Command Palette. To open your
-music in it every time, start VS Code with `code --profile "Strudel" <your music folder>`. On
+called "strdltn": the extension on, autosave off for songs, and the bottom panel tidied
+(Ports, Comments and Debug Console unpinned, Faders, Devices and Visuals first). Import it from the
+Welcome tab, or by hand: **Preferences: Open Profiles (UI)** in the Command Palette, the arrow next to
+**New Profile**, **Import Profile...**, **Select File...**, pick the file, then **Create** at the bottom of the editor.
+Until then nothing is saved. The Welcome button opens that editor and puts the file's address in the clipboard, so
+Ctrl+V and Enter replace Select File. To open your
+music in it every time, start VS Code with `code --profile "strdltn" <your music folder>`. On
 Windows you can also make `.strudel` files open with it: point the file type at
-`code --profile "Strudel" "%1"`.
+`code --profile "strdltn" "%1"`.
 
 **Panels that step aside.** The strdltn::Faders, strdltn::Devices and strdltn::Visuals tabs
 hide while another kind of file is in front and no song plays, and come back with a
@@ -98,7 +122,7 @@ extension)". The sound comes out of your browser. MIDI works on desktop VS Code 
 <!-- SCREENSHOT SPEC: doc/manual/doc-overview.png
   File: doc/manual/doc-overview.png
   Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: music/demo.strudel open in the Strudel editor and playing.
+  Workspace / Song: strdltn-template/demo.strudel open in the Strudel editor and playing.
   UI State:
     - Left side bar: Browser view showing Controls (open at top: Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, Search, speaker preview toggle, 7 colors, Built-in), Library/Contents showing Drums or Sounds with rows and chips, Reference collapsed at bottom.
     - Center: Strudel editor showing demo.strudel with inline scopes, inline sliders, highlighted playing notes, and line action buttons in the left gutter.
@@ -121,8 +145,10 @@ two editors.
 
 ## 3. The code: two editors
 
-A `.strudel` file opens in the **Strudel editor**, the editor of strudel.cc. One button in the
-title bar (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back.
+A `.strudel` file opens in the **Strudel editor**, the editor of strudel.cc. VS Code's own **Strudel editor**
+picker over the code (or **Ctrl+Alt+M**) switches the same file to the **native VS Code editor** and back. The tab's
+title bar has Arrangement, Session, Code (back to the code), the Sections list, Collapse all and Expand all; Back and
+Forward are **Alt+Left** and **Alt+Right**, Play and Stop are in Music Controls.
 Both edit the same file; pick the one that suits the moment.
 
 ### The Strudel editor
@@ -131,7 +157,7 @@ Both edit the same file; pick the one that suits the moment.
 <!-- SCREENSHOT SPEC: doc/manual/editor.png
   File: doc/manual/editor.png
   Capture: Cropped Strudel editor tab (~1000x650) with crisp readable code.
-  Workspace / Song: music/demo.strudel open in the Strudel editor and playing.
+  Workspace / Song: strdltn-template/demo.strudel open in the Strudel editor and playing.
   UI State:
     - Visible lines include labeled chains ($kick:, $bass:, etc.), inline ._scope() waveforms moving under chains, inline slider(...) controls, and active note highlight boxes.
     - Left gutter next to line numbers clearly shows the line action buttons (M / S / C buttons on chains and sliders, with empty gaps on plain lines keeping alignment).
@@ -143,6 +169,9 @@ Both edit the same file; pick the one that suits the moment.
 - **Sliders in the code.** `slider(0.5, 0, 1)` becomes a small slider inside the line. Drag
   it while the song plays: the sound changes at once, and the number in the code follows
   when you let go. The arguments are the value, the lowest and the highest.
+- **Sections.** The list icon in the tab's title bar (in both editors) lists the song's sections with their bars; the
+  one you pick shows in the Arrangement. The sections are the song's `arrange(...)`, or the places where the parts'
+  clips change, named by a comment that lists them: `//   0 COUNTDOWN  1 INTRO  2 VERSE`.
 - **Notes light up.** The part of a pattern that is sounding is outlined in the code.
 - **Hydra.** `await initHydra()` draws [Hydra](https://hydra.ojack.xyz) visuals behind the
   code, driven by your pattern.
@@ -155,6 +184,10 @@ Both edit the same file; pick the one that suits the moment.
   **M** (Mute) and **S** (Solo) buttons, and every line with a `slider(...)` has a **C**
   (MIDI Capture) button — each with a hover tooltip (see section 6). Other lines keep empty
   gaps so all three columns stay aligned.
+- **Help while typing.** Inside a call's parentheses a card shows the call (`lpf(frequency)`)
+  with the argument you are typing in bold, what it takes, and what the function does; Escape
+  hides it, Ctrl+Shift+Space brings it back. Typing a name offers the functions that start with it,
+  with their help beside the list. The native editor does the same.
 - **VS Code's keys.** Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a line, Ctrl+D selects
   the next match, Ctrl+Shift+L selects every match. You can change these keys in Keyboard
   Shortcuts, under `strdltn.editor.*`.
@@ -163,7 +196,7 @@ Both edit the same file; pick the one that suits the moment.
 <!-- SCREENSHOT SPEC: doc/manual/hydra.png
   File: doc/manual/hydra.png
   Capture: Cropped Strudel editor tab or full window (~1440x900) during Hydra playback.
-  Workspace / Song: music/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
+  Workspace / Song: strdltn-template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
   UI State:
     - Strudel editor focused and playing so Hydra canvas renders clear geometric/shader visuals behind the code.
     - Code remains readable over the visuals with active notes highlighted.
@@ -181,7 +214,7 @@ of the bottom panel.
 <!-- SCREENSHOT SPEC: doc/manual/stage.png
   File: doc/manual/stage.png
   Capture: Full VS Code window at 1440x900 (or half-size downscale).
-  Workspace / Song: music/demo.strudel switched to the native VS Code editor (Ctrl+Alt+M) and playing.
+  Workspace / Song: strdltn-template/demo.strudel switched to the native VS Code editor (Ctrl+Alt+M) and playing.
   UI State:
     - Upper editor group: native VS Code text editor showing Strudel syntax highlighting and left-margin knob icons.
     - Bottom panel: the strdltn::Visuals tab displaying named visuals/scopes (each labeled from its chain or comment).
@@ -229,7 +262,7 @@ right, with a divider you can drag (a double click resets it).
 <!-- SCREENSHOT SPEC: doc/manual/browser.png
   File: doc/manual/browser.png
   Capture: Cropped Browser side bar (~340-380px wide, ~780-900px tall).
-  Workspace / Song: music/ workspace open.
+  Workspace / Song: strdltn-template/ workspace open.
   UI State:
     - All four pane headers visible: Controls (open), Library (open showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, flat rows and Details pane at bottom), and Reference (collapsed at bottom).
     - Controls pane clearly shows Play, Stop, Record, Render, Undo, Redo, BPM, Back/Forward arrows beside Search and speaker preview toggle, and 7 color dots + Built-in button.
@@ -243,16 +276,21 @@ The **Controls** pane at the top of the Browser holds:
 | Control | Does |
 |---|---|
 | Play (green) | Plays the song in front |
-| Counter | Where the song is: bar and beat, with four lights that blink on the beat |
+| Counter | Where the song is: bar and beat, with four lights that blink on the beat. While a launch or an edit waits for the Quantization, a countdown in bars and beats (`0.3`: three beats) |
+| QUANT | The Quantization, as Live's: None, 8 Bars, 4 Bars, 2 Bars, 1 Bar, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. A scene or clip launch, a jump to a section and code you evaluate in the playing song (Ctrl+Enter, Play) wait for its next boundary. Mute, Solo, a hot-swap and the edits of the Rack and the clip editors are heard at once, as in Live. 1 Bar when the song does not say; None plays your code at once too. The pick is written into the song as `// @quantize 1/4` |
+| Bars | The length of the song in bars. Type or step a number and press Enter: the clips of every part and the automation curves end at the new length (or `// @length` is written). Escape puts the number back. Gray when `arrange(...)` in the code sets the length |
 | Stop (red) | Stops the song (and cuts off any running Browser preview immediately) |
 | Record (red circle) | Records what you hear (section 9) |
 | Render (arrow down) | Renders the whole song to a file (section 9) |
 | Undo / Redo | Walks the song's edit history (typing, fader moves and toggles, cables, inserts, drops) without stealing focus |
 | BPM | The tempo. Type a number, or drag the box up and down, to write `setcpm(<bpm>/4)` into the song; double click to go back to Strudel's 120. Click the BPM label four times in time to tap a tempo |
-| LIM | A limiter on the master: on, the mix cannot clip at the speakers |
-| Song bar | The length of the song (from `// @length` or `arrange(...)`), with its sections. A click jumps there while it plays |
+| Render .mid (note) | Writes the whole song to a MIDI file next to it, a track a part. One part: Render part .mid in its clip editor |
+| MIDI MAP | MIDI map mode: click a knob in any Rack of Devices, or a fader in Faders, then move a knob of your MIDI controller (section 6). A control that has a knob gets the new one. Click MIDI MAP again, or press Escape, to end: a knob moved after that maps nothing |
+| MAPPINGS | The MIDI mappings of the song: every controller knob and what it moves, with Remove. Right-click: remove them all |
+| REC IN and OVR | How a clip is recorded, for every clip editor: the input (all MIDI inputs, the computer keyboard, or one port; a port that is not plugged in shows and records as all MIDI inputs until it is back) and Overdub (add to the clip instead of replacing it). Arm a part with Rec in its clip editor; Music Controls then shows "Armed" and the part, and Stop ends the take |
 | Back / Forward | Navigates Browser history (`Alt+Left` / `Alt+Right` or mouse side buttons): previous searches, categories and pane states |
 | Search and speaker | Filters everything (`Ctrl+F` / `Ctrl+Alt+F`, `Esc` clears); speaker toggles single-click preview |
+| Visuals in editor | Off: a playing song's Strudel editor draws no Hydra, scopes, piano rolls or highlight (setting `strdltn.visuals.inEditor`) |
 | Colors, Built-in and Filter | Seven color filter dots, the Built-in / Not built-in / All switch, and the Filter button. The tags you picked show as pills under them |
 
 ### Search, colors, categories
@@ -281,7 +319,7 @@ The **Controls** pane at the top of the Browser holds:
 <!-- SCREENSHOT SPEC: doc/manual/reference.png
   File: doc/manual/reference.png
   Capture: Cropped Browser side bar (~340-380px wide, ~780-900px tall).
-  Workspace / Song: music/ workspace open.
+  Workspace / Song: strdltn-template/ workspace open.
   UI State:
     - Controls pane open at top.
     - Reference > Functions clicked so Contents shows Strudel functions (e.g. searching "lpf" or showing Effect chips) with one function like "lpf" selected.
@@ -341,9 +379,9 @@ Live does: one strip per part of the song.
 <!-- SCREENSHOT SPEC: doc/manual/mixer.png
   File: doc/manual/mixer.png
   Capture: Cropped Faders bottom panel (~1440x360).
-  Workspace / Song: music/demo.strudel playing.
+  Workspace / Song: strdltn-template/demo.strudel playing.
   UI State:
-    - Top bar of the Faders view visible (Expand all, Save Colors, MIDI Mappings, Reset MIDI).
+    - Title bar of the Faders view visible (Expand all, palette, plug icons).
     - Master strip first with stereo green meter and peak dB readout.
     - Chain strips side by side, each with its own top color bar (with bass unfolded to show inner faders), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and solid sidechain cables from the kick, each in the color of the strip it plugs into.
   Must show: Master strip, colored strips, unfolded inner faders, stereo meters with peak dB on Master, M/S, knob buttons, pump meters, and colored ducking cables.
@@ -365,14 +403,16 @@ The Faders view reads your code. It never needs the song to play.
   faders move together, because they are one slider: the fader says "shared:" and the
   other strip's name. Give each chain its own constant to set them apart.
 - **The Master strip.** Always first. Its meter is the whole mix as it reaches the speakers.
+  **LIM** under it is a speaker guard: a limiter on what this machine plays, so the mix cannot
+  clip at the speakers. It is not part of the song: strudel.cc, Record and Render do not hear it.
   Its inner sliders are the **global** sliders: a slider inside `setcps()`, or inside a line
   such as `all(x => x.djf(DJ))` that acts on the whole song, or a slider nothing uses at
   all. A slider nothing uses is dimmed and says "not used": it changes nothing until a chain
   uses it.
 - **Track colors.** Each strip has a color bar on top, the same color as the bar beside its
   lines in the code. A click on it picks another color and writes `// @color <name>` above the
-  chain; **Auto** takes it off. **Save Colors** in the bar writes the automatic colors of every
-  chain into the song.
+  chain; **Auto** takes it off. The palette icon in the view's title bar writes the automatic colors
+  of every chain into the song.
 - **Every change is code.** A fader writes the number in the code; M, S, G and the cables
   write labels and calls. Ctrl+Z in the editor takes any of them back.
 
@@ -408,17 +448,19 @@ when the kick hits.
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
   and the target gets an `.orbit()` of its own if it had none.
 - **Remove one:** drag the cable off by its end.
+- **Hide them:** the eye in the title bar of the Faders (or `strdltn.faders.cables` off). The ducks stay in the
+  code and keep working; only the drawing goes, which leaves the computer more time for the sound. While they are
+  hidden a jack offers no drag: show them again to plug or pull a cable.
 
 ### The bar above the strips
 
-In the bar above the strips:
+In the title bar of the Faders view, as icons (in the tab's title bar when the view floats):
 
 | Button | Does |
 |---|---|
-| Expand all / Collapse all | Unfolds every strip with all its sliders, or folds every strip back to its gain |
-| Save Colors | Writes the automatic track colors into the song as `// @color` comments |
-| MIDI Mappings | A window with every mapped knob (section 6) |
-| Reset MIDI | Takes every knob mapping out of the song. One Ctrl+Z brings them back. Only there when a knob is mapped |
+| Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
+| Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
+| Eye (open or closed) | Hides or shows the sidechain cables (`strdltn.faders.cables`) |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
 The strips always fit the height of the panel: in a low panel the meters get shorter and the
@@ -427,7 +469,27 @@ pump meters are hidden, and below that the strips scroll.
 ### Placing the Faders view
 
 The window button in the Faders view's title floats it in a window of its own; the dock button,
-or closing that window, puts it back. The Faders view comes to the front when a song starts.
+or closing that window, puts it back. The Faders view comes to the front when a song starts, unless the song tab shows the Arrangement or the Session, or the Devices tab is in front.
+
+### The Arrangement and the Session
+
+The Arrangement and the Session are two modes of the song's own tab: the buttons in its title bar, or Ctrl+Alt+A and
+Ctrl+Alt+S, switch to them, and Tab switches between the two. The export button in that title bar renders the song to
+a MIDI file. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
+several clips, as a column of Live's Session view does:
+
+    const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
+    $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
+
+`A@4` plays clip A for 4 bars, `~@4` is 4 silent bars. In the Arrangement, click a clip to pick it, drag it to move it
+(Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
+and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
+turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to see its code; Edit notes
+there opens its piano roll or step sequencer in a large popup over the song (Escape closes it). In the Session
+a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
+next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
+cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not
+edited here: the toolbar says why.
 
 ## 6. MIDI knobs on sliders
 
@@ -445,9 +507,10 @@ Any slider of your song can follow a knob of a MIDI controller. Desktop VS Code 
 const CUTOFF = slider(800, 200, 4000).knob(74)
 ```
 
-The first time, this line goes in at the top of the song too:
+The first time, these two lines go in at the top of the song too:
 
 ```
+// [str]dltn: .knob(cc) on a slider lets a MIDI knob on that CC move it. Outside strdltn the line below does nothing.
 register('knob', (cc, pat) => pat)
 ```
 
@@ -460,10 +523,13 @@ click a slider in the Strudel editor; right click a line number in the native ed
 ### Unmapping
 
 - A click on a **green** knob button takes that knob off its slider.
-- **Show MIDI Mappings** in the Faders view lists every mapping: the CC, the line and its code,
-  with a Remove button per row. A CC that moves more than one slider is marked. Esc closes
-  it.
-- **Reset MIDI Mappings** removes them all at once.
+- **MAPPINGS** in Music Controls lists every mapping of the song: the CC, the line and its
+  code, with a Remove button per row. A CC that moves more than one slider is marked. Esc
+  closes it. Over VS Code's text editor the list is a quick pick that jumps to the line.
+- A right-click on **MAPPINGS** removes them all at once. One Ctrl+Z brings them back.
+- Taking off the last knob also takes out the two `register('knob', ...)` lines.
+- Both are commands too: "strdltn: MIDI mappings of the song" and "strdltn: Remove every MIDI
+  knob mapping from the song". They act on the song Music Controls name.
 
 Mappings live only in the code, as `.knob(...)`. There is no other file: copy the song and
 the mappings go with it.
@@ -490,6 +556,11 @@ follows once you play.
 
 ## 7. MIDI devices
 
+- **MIDI support comes with the extension.** It is a native module, node-midi with RtMidi (both
+  MIT), built for Windows, macOS and Linux on x64 and arm64; there is nothing to download or
+  install. On another system (Linux with musl, for example) MIDI stays off and Output > strdltn
+  says so. In a Codespace there is no MIDI: it needs desktop VS Code. The licenses are in
+  `THIRD-PARTY-NOTICES.txt` in the extension's folder.
 - **Play a synth or a drum machine:** `.midi('name')` sends the notes of a pattern to a MIDI
   device, in time with the sound. See `examples/09-midi-out.strudel`.
 - **Read a controller:** `const cc = await midin('MPK mini 3')`, then `cc(74)` is a pattern
@@ -521,7 +592,9 @@ a progress notification you can cancel:
   from **The Firmware Hub**, local `.fwsc` files in `firmware/`, plus any custom repository
   URLs in `strdltn.firmware.repositories`). Click **Run Native** to launch `fm1-live`
   natively at 240 MHz JIT on Windows, macOS, or Linux (recommended for SHRUB, using your own
-  `SHRUB.fwsc` with persistent flash saves), or emulate lighter `.fwsc` synths directly
+  `SHRUB.fwsc` with persistent flash saves). The extension does not ship `fm1-live`: the first
+  click shows a warning with the URL of its GitHub release, and downloads it only if you accept.
+  Or emulate lighter `.fwsc` synths directly
   inside Strudel (`s("fm1:<id>")` via `fm1-emu`).
 - **`EXT` (External repositories):** external repositories such as `shrub.audio` (listing
   **SHRUB**) link directly to their official download page when clicked.
@@ -542,7 +615,7 @@ a progress notification you can cancel:
 <!-- SCREENSHOT SPEC: doc/manual/fm1-synths.png
   File: doc/manual/fm1-synths.png
   Capture: Cropped Browser side bar (~360px wide, ~780-900px tall) showing Plugins > FM-1 Synths.
-  Workspace / Song: music/ workspace open with the hub catalog loaded.
+  Workspace / Song: strdltn-template/ workspace open with the hub catalog loaded.
   UI State:
     - Controls pane open at top.
     - Contents showing Plugins > FM-1 Synths with Runtime chips (Runtime/VIBE WASM, Runtime/FM-1 Emulated, Runtime/Hardware MIDI), rows with color-coded WASM (green), FWSC (orange) and MIDI (purple) badges, and screen thumbnails on VIBE rows.
@@ -554,7 +627,7 @@ a progress notification you can cancel:
 <!-- SCREENSHOT SPEC: doc/manual/devices.png
   File: doc/manual/devices.png
   Capture: Cropped bottom panel (Devices tab) (~1440x420).
-  Workspace / Song: music/examples/07-vibefm1-obervave.strudel open and playing.
+  Workspace / Song: strdltn-template/examples/07-vibefm1-obervave.strudel open and playing.
   UI State:
     - Bottom panel switched to the Devices tab.
     - At least two OBERVAVE panels side by side (orbit 2 bass and orbit 3 pad).
@@ -573,7 +646,9 @@ The **Devices** tab shows a panel per firmware that plays, one per orbit:
 
 A knob here changes the sound only; the code changes when you copy it in. Fold a panel with
 its arrow, fill the view with it, or take it out into a tab of its own. The header follows the
-part's name and color.
+part's name and color. The window button in the Devices view's title floats the whole view into
+an editor tab, which you can drag beside or under the song; the dock button, or closing the tab,
+puts it back in the panel. A part that does not play (muted, or another part soloed) has no panel.
 
 **Effects on a firmware line.** `.lpf()`, `.hpf()`, `.pan()`, `.gain()`, `.room()` and
 `.delay()` on a `vibefm1` or `fm1` line work as on any other sound, and so does the part's
@@ -663,12 +738,16 @@ On a Mac, Cmd in place of Ctrl.
 |---|---|
 | `strdltn.editor.theme` | The color theme of the Strudel editor, one of strudel.cc's |
 | `strdltn.editor.fontFamily`, `strdltn.editor.fontSize` | Its font. Empty and 0 take your VS Code editor's |
+| `strdltn.editor.autocomplete` | The list of names while typing in the Strudel editor. Default on |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.firmwareFolder` | The folder of your firmwares. Default `firmware` |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
 | `strdltn.render.cycles` | Length of a render when the song has no `@length` |
 | `strdltn.render.mp3Bitrate` | Quality of the `.mp3` of Record and Render |
+| `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
+| `strdltn.engine.highPriority` | On Windows (x64 and arm64) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |
+| `strdltn.engine.latency` | The output buffer of a song: `interactive` (smallest, as strudel.cc), `balanced`, `playback` or a number of seconds. Larger is steadier on a slow computer and makes every sound later, which you feel playing a MIDI keyboard. Applies to song tabs opened after the change. Default `balanced` |
 | `strdltn.panels.autoHide` | Hide the Faders, Devices and Visuals tabs while other code is in front and no song plays. Default on |
 | `strdltn.midi.debug` | Write every MIDI message to the Output |
 | `strdltn.midi.highPriority` | Raise VS Code's priority while MIDI plays |
@@ -685,7 +764,39 @@ On a Mac, Cmd in place of Ctrl.
 | A dim slider on the Master says "not used" | No chain uses it: the chain probably has its own slider in `.gain(...)` |
 | Two strips move together | They share one slider ("shared:" under the fader). Give each its own constant |
 | A sample pack is missing | Read the warning in Output > strdltn: offline, or a wrong address |
-| MIDI device not found | The Library's MIDI category lists the exact names; MIDI is desktop only |
+| MIDI device not found | The Library's MIDI category lists the exact names; MIDI is desktop only. If the category is empty, look for a "[native]" or "[midi]" line in Output > strdltn |
+| The music stutters | See "Song stutters" below |
+
+### Song stutters
+
+A song breaks up when the computer cannot compute its sound in time. Try these, in this order:
+
+1. **Keep the song's window in sight.** VS Code and Chrome lower the priority of a covered or minimized window.
+2. **Use a faster power profile.** On a laptop in a power saving mode the CPU may run at a fifth of its speed: plug it
+   in and pick a balanced or performance mode (on Linux `powerprofilesctl set performance`, or your desktop's power
+   settings).
+3. **On Windows, keep `strdltn.engine.highPriority` on** (the default). The priority helper that comes with the
+   extension gives the song's sound the priority a browser tab has.
+4. **Run "strdltn: Performance check..."** while the song plays, on any OS. It shows one line per thing that decides
+   whether the song keeps up: the build, the OS and kernel, the CPU, the power profile, the priority of the song's
+   audio thread and main thread, on Linux the limits and groups that allow it, the sound server and its buffer, the
+   engine's output buffer, the underruns so far and the views that draw. Each line starts with a mark: `[ok]` fine,
+   `[ko]` failed, `[wr]` a warning, `[in]` for information, `[--]` does not apply here. Under a line that failed
+   it says why and what to do, with the command for your computer ready to paste: "fix now" lasts until VS Code
+   restarts, "fix for good" gives your account the right (with its undo). strdltn never runs `sudo` itself. **Copy**
+   puts the whole check on the clipboard as text, to paste into an issue instead of a screenshot.
+
+   On Linux strdltn raises the song's threads by itself when your account may: members of a group with real-time
+   limits (`realtime` on Arch, `audio` on Debian and Ubuntu with JACK's limits file, `pipewire` on Fedora). If your
+   account may not, the check lists the commands that allow it ("Copy commands"), then log out and in again. Its
+   buttons also set the power profile and PipeWire's buffer for you, on a click, with an undo. A Flatpak VS Code cannot
+   raise the song's threads; install VS Code from your distribution or code.visualstudio.com.
+5. **Give the sound a larger buffer:** set `strdltn.engine.latency` to `playback` and open the song's tab again. Every
+   sound comes later, by the size of the buffer: fine for listening, worse for playing a MIDI keyboard into a part.
+6. **Lower the load:** `strdltn.visuals.frameRate` 30, "Visuals in editor" off, or close views you do not need.
+
+If it still stutters, copy the performance check, and while the song plays run "strdltn: Measure audio": it lists the bars with late or dropped notes and
+gaps in the sound, names the buffer in use, and copies the report to paste into an issue.
 
 Report problems at [github.com/alienmind/strdltn/issues](https://github.com/alienmind/strdltn/issues),
 not to the Strudel project.

@@ -1,0 +1,23 @@
+// @title Harbour Lights, Drums
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "strudel-studio sets: one file per part (afterglow, first-light, higher-ground...)" by calv-io-n, https://github.com/calv-io-n/strudel-studio/tree/main/patterns/sets, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: one file per part of a set (this is the drum file), header comment "Set - Part - role - BPM - key" and a note on the bar length, setCpm(x / 4), one anonymous $: stack() of s(soundSlot("role")) lanes with 0/1 struct strings and per-step gain strings, pan alternation, lastOf(8, p => p.struct(...)) fill, postgain; soundSlot() is the studio's own sample-slot lookup, given here as a small inline function so the file runs outside the studio
+// @credits calv-io-n
+
+// Harbour Lights - Drums - half-time groove - 140 BPM - D minor
+// Half-time kick and snare with a shuffled hat and a rim on the offbeats.
+// One cycle = one 4/4 bar. soundSlot maps a role to a sample name.
+const soundSlot = (role) => ({ softkick: "bd", softsnare: "sd", hat: "hh", openhat: "oh", perc: "rim" })[role]
+setCpm(140 / 4)
+
+$: stack(
+  s(soundSlot("softkick")).struct("1 0 0 1 0 0 0 0").gain(0.62),
+  s(soundSlot("softsnare")).struct("0 0 1 0").gain(0.55),
+  s(soundSlot("softsnare")).struct("0 0 0 0 0 1 0 0").gain(0.1),
+  s(soundSlot("hat")).struct("1 0 1 1 1 0 1 1").gain("0.16 0 0.1 0.14 0.16 0 0.1 0.12").pan(".38 .62"),
+  s(soundSlot("openhat")).struct("0 0 0 0 0 0 0 1").gain(0.12).hpf(500),
+  s(soundSlot("perc")).struct("0 1 0 0 0 1 0 0").gain(0.1).pan(.35)
+).lastOf(8, p => p.struct("1 [1 1] 1 [1 1 1]")).postgain(.7)

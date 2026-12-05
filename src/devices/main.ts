@@ -6,18 +6,22 @@
 // One frame in flight per panel (spike F1): the page answers each frame with `painted` once it is on the canvas, and
 // only then does the worklet send the next. In a Codespace that keeps the delay at one frame instead of seconds.
 import './devices.css';
-import type { DeviceParam, DeviceRequest, FromDevices, ToDevices, ViewDevice } from '../shared/devices.ts';
+import type { DeviceParam, DeviceRequest, FromDevices, PanelFold, ToDevices, ViewDevice } from '../shared/devices.ts';
 import {
-	clampParamValue,
 	filterDeviceParams,
-	formatVpSliderSnippet,
 	formatVpSnippet,
 	type ParamGroupId,
 	paramGroups,
 } from '../shared/deviceParams.ts';
+import { IdleBoxes } from './idleBoxes.ts';
+import { RackStack } from './stack.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
+import { createKnob, type Knob } from '../ui/knob.ts';
+import { showMenu } from '../ui/menu.ts';
+import { Sight } from '../ui/sight.ts';
+import '../ui/callout.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromDevices>();
 const post = (message: FromDevices) => vscode.postMessage(message);
 const request = (engine: string, r: DeviceRequest) => post({ type: 'request', engine, ...r });
 
@@ -31,43 +35,28 @@ const VE_DATA = 6;
 /** Above this parameter count, show the search bar and OSC/FLT/ENV/FX group pills. */
 const GROUP_TOOLBAR_THRESHOLD = 8;
 
-/** Rotary knob SVG arc geometry: 270 deg sweep from 135 deg (7:30) to 405 deg (4:30). */
-const KNOB_CX = 22;
-const KNOB_CY = 22;
-const KNOB_R = 17;
-const START_DEG = 135;
-const SWEEP_DEG = 270;
 
 interface Saved {
-	/** Panels folded, by `<id>@<orbit>`: the same firmware on the same orbit stays folded in the next song or session. */
+	/** Panels folded to their knobs, by `<id>@<orbit>`: the same firmware on the same orbit stays folded in the next song or session. */
 	folded: string[];
+	/** Panels folded to a slice with their name, by `<id>@<orbit>`. */
+	sliced?: string[];
+	/** Rack cards folded to a slice, by `<part>/<card>`. */
+	cardsFolded?: string[];
 }
 const saved = (vscode.getState() as Saved | undefined) ?? { folded: [] };
 const folded = new Set(saved.folded);
-const keep = () => vscode.setState({ folded: [...folded] } satisfies Saved);
+const sliced = new Set(saved.sliced ?? []);
+const cardsFolded = new Set(saved.cardsFolded ?? []);
+const keep = () => vscode.setState({ folded: [...folded], sliced: [...sliced], cardsFolded: [...cardsFolded] } satisfies Saved);
+/** Where a panel's fold arrow has it now. */
+const foldOf = (key: string): PanelFold => (sliced.has(key) ? 'slice' : folded.has(key) ? 'knobs' : 'open');
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
-const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) => {
-	const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-	return node;
-};
-
-interface Knob {
-	cell: HTMLElement;
-	arc: SVGPathElement;
-	needle: SVGLineElement;
-	valueEl: HTMLElement;
+/** A firmware parameter's knob. While the hand holds it, a frame's value does not pull it back (`control.held`). */
+interface ParamKnob {
 	param: DeviceParam;
-	current: number;
-	/** True while the hand holds it: a frame's value does not pull it back. */
-	held: boolean;
+	control: Knob;
 }
 
 interface Panel {
@@ -77,7 +66,7 @@ interface Panel {
 	image: ImageData;
 	led: HTMLElement;
 	ledTimer?: ReturnType<typeof setTimeout>;
-	knobs: Map<number, Knob>;
+	knobs: Map<number, ParamKnob>;
 	frames: number;
 	drawing: boolean;
 }
@@ -85,200 +74,72 @@ interface Panel {
 const app = document.getElementById('app')!;
 const empty = app.appendChild(el('div', 'empty', 'No firmware plays. A song with s("vibefm1:<id>") shows its device here while it plays.'));
 const row = app.appendChild(el('div', 'panels'));
+// The Racks sit first in the row: each part's whole chain. A firmware is one device of it, so its panel goes inside the
+// Rack of the part that plays it, in line with the part's other devices. A panel of a part that is not selected is not
+// shown: a row of them beside the Racks lined up with nothing. Only when no Rack is shown do the panels stand in the row.
+const rack = new RackStack(post, () => refresh(), {
+	has: (key) => cardsFolded.has(key),
+	toggle: (key) => {
+		if (!cardsFolded.delete(key)) cardsFolded.add(key);
+		keep();
+	},
+});
+row.appendChild(rack.root);
 const panels = new Map<string, Panel>();
+/**
+ * The firmware screens in the view's sight. A panel in a Rack low in the column is out of sight in a short panel, and
+ * each of its frames (480 x 320 RGB565, about 300 KB) costs the engine, the host, the workbench and this page.
+ */
+const screens = new Sight(() => refresh());
+/** Firmware parts with no copy running: a box each where the panel would be. */
+const idle = new IdleBoxes();
 const id = (d: { engine: string; key: string }) => `${d.engine}/${d.key}`;
 let devices: ViewDevice[] = [];
+/** How many Racks the host asked for: none, and the panels stand in the row. */
+let racksShown = 0;
 /** What this page is, from the host: a tab with one device (`only`), the devices in tabs (`out`). */
 let page: { only?: string; out: string[] } = { out: [] };
 /** The panel that fills the view, by `<engine>/<key>`. */
 let maximized: string | undefined;
 
-// ---- lightweight knob context menu ------------------------------------------------------
+// ---- knob context menu -------------------------------------------------------------------
 
-let activeMenu: HTMLElement | undefined;
-function closeMenu(): void {
-	activeMenu?.remove();
-	activeMenu = undefined;
-}
-window.addEventListener('pointerdown', (e) => {
-	if (activeMenu && !activeMenu.contains(e.target as Node)) closeMenu();
-});
-window.addEventListener('keydown', (e) => {
-	if (e.key === 'Escape') closeMenu();
-});
-window.addEventListener('blur', closeMenu);
-
-function openKnobMenu(event: MouseEvent, knob: Knob, onReset: () => void): void {
-	event.preventDefault();
-	closeMenu();
-	const menu = document.body.appendChild(el('div', 'knob-menu'));
-	const vp = formatVpSnippet(knob.param, knob.current);
-	const vpSlider = formatVpSliderSnippet(knob.param, knob.current);
-
-	const addItem = (label: string, run: () => void) => {
-		const btn = menu.appendChild(el('button', 'knob-menu-item', label));
-		btn.addEventListener('click', () => {
-			closeMenu();
-			run();
-		});
-	};
-	addItem(`Copy ${vp}`, () => post({ type: 'copyText', text: vp }));
-	addItem('Insert slider at cursor', () => post({ type: 'insertText', text: vpSlider }));
-	menu.appendChild(el('div', 'knob-menu-sep'));
-	addItem(`Reset to default (${format(knob.param, knob.param.def)})`, onReset);
-
-	menu.style.left = '0px';
-	menu.style.top = '0px';
-	const rect = menu.getBoundingClientRect();
-	const x = Math.min(event.clientX, Math.max(4, window.innerWidth - rect.width - 6));
-	const y = Math.min(event.clientY, Math.max(4, window.innerHeight - rect.height - 6));
-	menu.style.left = `${x}px`;
-	menu.style.top = `${y}px`;
-	activeMenu = menu;
+function openKnobMenu(event: MouseEvent, knob: ParamKnob, device: { engine: string; key: string }, onReset: () => void): void {
+	const vp = formatVpSnippet(knob.param, knob.control.value);
+	showMenu(event.clientX, event.clientY, [
+		{ label: `Copy ${vp}`, run: () => post({ type: 'copyText', text: vp }) },
+		// The code changes only through these two: a turned knob changes the sound only.
+		// Insert slider writes `const <NAME> = slider(...)` above the part that plays this device and `.vp("<id>", <NAME>)` on it.
+		{ label: 'Insert slider', run: () => post({ type: 'insertSlider', engine: device.engine, key: device.key, index: knob.param.index, value: knob.control.value }) },
+		'separator',
+		{ label: `Reset to default (${format(knob.param, knob.param.def)})`, run: onReset },
+	]);
 }
 
-// ---- SVG rotary arc math ----------------------------------------------------------------
-
-function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
-	const rad = (deg * Math.PI) / 180;
-	return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
-}
-
-function arcPath(startDeg: number, endDeg: number): string {
-	const span = endDeg - startDeg;
-	if (Math.abs(span) < 0.5) return '';
-	const from = span >= 0 ? startDeg : endDeg;
-	const to = span >= 0 ? endDeg : startDeg;
-	const [x1, y1] = polar(KNOB_CX, KNOB_CY, KNOB_R, from);
-	const [x2, y2] = polar(KNOB_CX, KNOB_CY, KNOB_R, to);
-	const large = to - from > 180 ? 1 : 0;
-	return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${KNOB_R} ${KNOB_R} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-}
-
-const TRACK_ARC = arcPath(START_DEG, START_DEG + SWEEP_DEG);
-
-function updateKnobVisual(knob: Knob, value: number): void {
-	const { param } = knob;
+/** A knob of a firmware parameter. Each step of a turn goes to the firmware at once; the code does not change. */
+function buildKnob(device: ViewDevice, param: DeviceParam): ParamKnob {
 	const lo = Math.min(param.min, param.max);
 	const hi = Math.max(param.min, param.max);
-	const span = hi - lo || 1;
-	const norm = Math.max(0, Math.min(1, (value - lo) / span));
-	const angle = START_DEG + norm * SWEEP_DEG;
-
-	// Bipolar parameters (e.g. -1..1 pan/detune) sweep from 0 instead of min.
-	const originDeg = lo < 0 && hi > 0 ? START_DEG + ((0 - lo) / span) * SWEEP_DEG : START_DEG;
-	knob.arc.setAttribute('d', arcPath(originDeg, angle));
-
-	const [nx1, ny1] = polar(KNOB_CX, KNOB_CY, 5, angle);
-	const [nx2, ny2] = polar(KNOB_CX, KNOB_CY, 12.5, angle);
-	knob.needle.setAttribute('x1', nx1.toFixed(2));
-	knob.needle.setAttribute('y1', ny1.toFixed(2));
-	knob.needle.setAttribute('x2', nx2.toFixed(2));
-	knob.needle.setAttribute('y2', ny2.toFixed(2));
-	knob.valueEl.textContent = format(param, value);
-	knob.current = value;
-	knob.cell.setAttribute('aria-valuenow', String(value));
-}
-
-function buildKnob(device: ViewDevice, param: DeviceParam): Knob {
-	const cell = el('div', 'knob-cell');
-	cell.tabIndex = 0;
-	cell.setAttribute('role', 'slider');
-	cell.setAttribute('aria-label', param.name || param.id);
-	cell.setAttribute('aria-valuemin', String(param.min));
-	cell.setAttribute('aria-valuemax', String(param.max));
-	cell.title = `${param.name || param.id} (${param.id}) - Drag vertically, Shift+drag for fine, double-click to reset, right-click for code`;
-
-	const dial = cell.appendChild(el('div', 'knob-dial'));
-	const svg = svgEl('svg', { viewBox: '0 0 44 44', width: 42, height: 42, class: 'knob-svg' });
-	svg.appendChild(svgEl('path', { d: TRACK_ARC, class: 'knob-track' }));
-	const arc = svg.appendChild(svgEl('path', { d: '', class: 'knob-arc' }));
-	svg.appendChild(svgEl('circle', { cx: KNOB_CX, cy: KNOB_CY, r: 12.5, class: 'knob-cap' }));
-	const needle = svg.appendChild(svgEl('line', { class: 'knob-needle' }));
-	dial.appendChild(svg);
-
-	const nameEl = cell.appendChild(el('span', 'pname', param.name || param.id));
-	nameEl.title = param.id;
-	const valueEl = cell.appendChild(el('span', 'pvalue', format(param, param.def)));
-
-	const knob: Knob = { cell, arc, needle, valueEl, param, current: param.def, held: false };
-	updateKnobVisual(knob, param.def);
-
-	const commit = (next: number) => {
-		const clamped = clampParamValue(param, next);
-		if (clamped === knob.current) return;
-		updateKnobVisual(knob, clamped);
-		request(device.engine, { action: 'param', key: device.key, index: param.index, value: clamped });
-	};
-
-	// Vertical drag with Shift fine-control (0.1x sensitivity).
-	dial.addEventListener('pointerdown', (e) => {
-		if (e.button !== 0) return;
-		e.preventDefault();
-		dial.setPointerCapture(e.pointerId);
-		knob.held = true;
-		cell.classList.add('dragging');
-		let lastY = e.clientY;
-		let accum = knob.current;
-		const span = Math.abs(param.max - param.min) || 1;
-		const move = (ev: PointerEvent) => {
-			const dy = lastY - ev.clientY;
-			lastY = ev.clientY;
-			const sensitivity = ev.shiftKey ? 0.1 : 1;
-			accum = Math.max(Math.min(param.min, param.max), Math.min(Math.max(param.min, param.max), accum + (dy / 140) * span * sensitivity));
-			commit(accum);
-		};
-		const end = () => {
-			knob.held = false;
-			cell.classList.remove('dragging');
-			dial.removeEventListener('pointermove', move);
-			dial.removeEventListener('pointerup', end);
-			dial.removeEventListener('pointercancel', end);
-		};
-		dial.addEventListener('pointermove', move);
-		dial.addEventListener('pointerup', end);
-		dial.addEventListener('pointercancel', end);
+	const send = (value: number) => request(device.engine, { action: 'param', key: device.key, index: param.index, value });
+	const control = createKnob({
+		label: param.name || param.id,
+		title: `${param.name || param.id} (${param.id}) - Drag vertically, Shift+drag for fine, double-click to reset, right-click for code`,
+		min: param.min,
+		max: param.max,
+		...(param.steps > 1 && hi > lo ? { step: (hi - lo) / (param.steps - 1) } : {}),
+		value: param.def,
+		def: param.def,
+		format: (value) => format(param, value),
+		onInput: send,
+		onMenu: (event) =>
+			openKnobMenu(event, knob, device, () => {
+				control.set(param.def);
+				send(param.def);
+			}),
 	});
-
-	// Double-click resets to firmware default.
-	dial.addEventListener('dblclick', (e) => {
-		e.preventDefault();
-		commit(param.def);
-	});
-
-	// Mouse wheel increments smoothly; Shift+wheel is finer.
-	cell.addEventListener(
-		'wheel',
-		(e) => {
-			e.preventDefault();
-			const span = Math.abs(param.max - param.min) || 1;
-			const step = param.steps > 1 ? span / (param.steps - 1) : span * (e.shiftKey ? 0.005 : 0.025);
-			commit(knob.current + (e.deltaY < 0 ? step : -step));
-		},
-		{ passive: false },
-	);
-
-	// Keyboard accessibility.
-	cell.addEventListener('keydown', (e) => {
-		const span = Math.abs(param.max - param.min) || 1;
-		const step = param.steps > 1 ? span / (param.steps - 1) : span * (e.shiftKey ? 0.01 : 0.05);
-		if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-			e.preventDefault();
-			commit(knob.current + step);
-		} else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-			e.preventDefault();
-			commit(knob.current - step);
-		} else if (e.key === 'Home') {
-			e.preventDefault();
-			commit(param.min);
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			commit(param.max);
-		}
-	});
-
-	cell.addEventListener('contextmenu', (e) => openKnobMenu(e, knob, () => commit(param.def)));
-
+	const knob: ParamKnob = { param, control };
+	// The label is cut to its cell: the whole name and the id are in its tooltip.
+	control.root.querySelector('.pname')?.setAttribute('title', `${param.name || param.id} (${param.id})`);
 	return knob;
 }
 
@@ -288,29 +149,63 @@ window.addEventListener('message', (event: MessageEvent<ToDevices>) => {
 	const message = event.data;
 	if (message.type === 'devices') {
 		devices = message.devices;
+		idle.set(message.idle ?? []);
 		show();
 	} else if (message.type === 'page') {
 		page = message;
 		app.classList.toggle('tab', !!page.only);
 		show();
 	} else if (message.type === 'frame') paint(message);
+	else if (message.type === 'racks') {
+		racksShown = page.only ? 0 : message.racks.length;
+		rack.set(page.only ? [] : message.racks);
+		empty.hidden = message.racks.length > 0 || devices.length > 0;
+	} else if (message.type === 'rackMapMode') rack.setMapping(message.on);
+	else if (message.type === 'spectrum') rack.spectrum(message.chain, message.bins, message.wave);
+	else if (message.type === 'rackLive') rack.live(message.slider, message.value);
 });
 
 // A hidden view stops the drawing; shown again, the open panels ask for frames again.
-document.addEventListener('visibilitychange', refresh);
+document.addEventListener('visibilitychange', () => {
+	refresh();
+	rack.visibility();
+});
 
-/** A panel's screen draws while it can be seen: not folded (folded shows only the knobs), not in a tab, the page shown, and not behind a maximized one. */
+/**
+ * A panel's screen draws while it can be seen: open (not its knobs only, not a slice), not in a tab, the page shown, in
+ * the view's sight (not scrolled away), and not behind a maximized one.
+ */
 function visible(panel: Panel): boolean {
 	const key = id(panel.device);
 	if (document.hidden) return false;
 	if (page.only) return page.only === key;
-	if (page.out.includes(key) || folded.has(panel.device.key)) return false;
+	if (!panel.root.isConnected || panel.root.closest('.panel.rack.folded') || !screens.has(panel.canvas)) return false;
+	if (page.out.includes(key) || foldOf(panel.device.key) !== 'open') return false;
 	return !maximized || maximized === key;
 }
 
-function refresh(): void {
+/**
+ * Each panel goes in the Rack of the part that plays it while that Rack is drawn. A panel whose part has no Rack shown
+ * is taken out of the page, unless no Rack is shown at all: then it stands in the row. A maximized panel stays in the
+ * row, which is what fills the view. The node moves or waits; it is not built again.
+ */
+function place(): void {
 	for (const [key, panel] of panels) {
-		panel.root.classList.toggle('folded', !page.only && folded.has(panel.device.key));
+		const { song, chain } = panel.device;
+		const inRack = !page.only && maximized !== key && chain !== undefined ? rack.slot(song, chain) : undefined;
+		const host = inRack ?? (page.only || maximized === key || !racksShown ? row : undefined);
+		if (!host) panel.root.remove();
+		else if (panel.root.parentElement !== host) host.appendChild(panel.root);
+	}
+	const inRow = !page.only && !maximized && !racksShown;
+	idle.place((song, chain) => (page.only ? undefined : rack.slot(song, chain)), inRow ? row : undefined);
+}
+
+function refresh(): void {
+	place();
+	for (const [key, panel] of panels) {
+		panel.root.classList.toggle('folded', !page.only && foldOf(panel.device.key) === 'knobs');
+		panel.root.classList.toggle('sliced', !page.only && foldOf(panel.device.key) === 'slice');
 		panel.root.classList.toggle('out', !page.only && page.out.includes(key));
 		panel.root.classList.toggle('max', maximized === key);
 		setDrawing(panel, visible(panel));
@@ -325,6 +220,7 @@ function show(): void {
 	for (const [key, panel] of panels) {
 		if (wanted.has(key)) continue;
 		clearTimeout(panel.ledTimer);
+		screens.forget(panel.canvas);
 		panel.root.remove();
 		panels.delete(key);
 		if (maximized === key) maximized = undefined;
@@ -337,17 +233,18 @@ function show(): void {
 			syncHeader(known.root, device);
 			continue;
 		}
-		known?.root.remove();
-		const panel = build(device);
-		panels.set(key, panel);
-		row.appendChild(panel.root);
+		if (known) {
+			screens.forget(known.canvas);
+			known.root.remove();
+		}
+		panels.set(key, build(device));
 	}
-	empty.hidden = list.length > 0;
+	empty.hidden = list.length > 0 || rack.shown();
 	refresh();
 }
 
 function sameParams(a: DeviceParam[], b: DeviceParam[]): boolean {
-	return a.length === b.length && a.every((p, i) => p.id === b[i].id && p.min === b[i].min && p.max === b[i].max);
+	return a.length === b.length && a.every((p, i) => p.id === b[i]?.id && p.min === b[i]?.min && p.max === b[i]?.max);
 }
 
 function setDrawing(panel: Panel, on: boolean): void {
@@ -409,13 +306,12 @@ function build(device: ViewDevice): Panel {
 	const key = id(device);
 	const root = el('section', 'panel');
 	root.title = `${device.id} on orbit ${device.orbit}, played by ${device.song}`;
-
-	const where = whereOf(device);
-	const led = header(root, device.id.toUpperCase(), where, device.color, {
+	const led = header(root, device.id.toUpperCase(), whereOf(device), device.color, {
 		fold: () => {
+			// The arrow goes open -> knobs only -> slice -> open.
 			if (page.out.includes(key)) page = { ...page, out: page.out.filter((k) => k !== key) };
-			else if (folded.has(device.key)) folded.delete(device.key);
-			else folded.add(device.key);
+			else if (folded.delete(device.key)) sliced.add(device.key);
+			else if (!sliced.delete(device.key)) folded.add(device.key);
 			keep();
 			refresh();
 		},
@@ -425,30 +321,35 @@ function build(device: ViewDevice): Panel {
 		},
 		out: () => post({ type: 'takeOut', engine: device.engine, key: device.key }),
 	});
-
 	const body = root.appendChild(el('div', 'body'));
+	const { canvas, image } = buildScreen(device, body, led);
+	screens.watch(canvas);
+	const knobs = device.params.length ? buildParams(device, body.appendChild(el('div', 'params-pane'))) : new Map<number, ParamKnob>();
+	return { device, root, canvas, image, led, knobs, frames: 0, drawing: false };
+}
 
-	// Hardware display bezel + aligned tactile F1-F6 soft keys
+/** The firmware's display in a hardware bezel, and the F1 to F6 soft keys under it. */
+function buildScreen(device: ViewDevice, body: HTMLElement, led: HTMLElement): { canvas: HTMLCanvasElement; image: ImageData } {
 	const screen = body.appendChild(el('div', 'screen'));
-	const bezel = screen.appendChild(el('div', 'bezel'));
-	const canvas = bezel.appendChild(el('canvas'));
+	const canvas = screen.appendChild(el('div', 'bezel')).appendChild(el('canvas'));
 	canvas.width = W;
 	canvas.height = H;
 	canvas.title = "The firmware's display. Scroll wheel turns its DATA encoder.";
-	const image = canvas.getContext('2d')!.createImageData(W, H);
-
+	const context = canvas.getContext('2d');
+	if (!context) throw new Error('no 2d context for the firmware screen');
 	const keys = screen.appendChild(el('div', 'keys'));
 	for (let i = 0; i < 6; i++) {
 		const button = keys.appendChild(el('button', 'key', `F${i + 1}`));
+		const press = (down: 0 | 1) => request(device.engine, { action: 'control', key: device.key, event: BUTTON, id: i, down, value: 0 });
 		button.addEventListener('pointerdown', (e) => {
 			button.setPointerCapture(e.pointerId);
 			button.classList.add('pressed');
 			led.classList.add('active');
-			request(device.engine, { action: 'control', key: device.key, event: BUTTON, id: i, down: 1, value: 0 });
+			press(1);
 		});
 		const up = () => {
 			button.classList.remove('pressed');
-			request(device.engine, { action: 'control', key: device.key, event: BUTTON, id: i, down: 0, value: 0 });
+			press(0);
 		};
 		button.addEventListener('pointerup', up);
 		button.addEventListener('pointercancel', up);
@@ -461,81 +362,60 @@ function build(device: ViewDevice): Panel {
 		},
 		{ passive: false },
 	);
+	return { canvas, image: context.createImageData(W, H) };
+}
 
-	// SVG rotary arc knob grid + parameter search & auto-grouping for large synths
-	const knobs = new Map<number, Knob>();
-	if (device.params.length) {
-		const paramsPane = body.appendChild(el('div', 'params-pane'));
-		let activeGroup: ParamGroupId | 'ALL' = 'ALL';
-		let query = '';
+/** A knob per parameter, with a search and group pills above them when there are many. */
+function buildParams(device: ViewDevice, pane: HTMLElement): Map<number, ParamKnob> {
+	const knobs = new Map<number, ParamKnob>(device.params.map((param) => [param.index, buildKnob(device, param)]));
+	const grid = el('div', 'params');
+	const emptyFilter = el('div', 'params-empty', 'No parameters match.');
+	emptyFilter.hidden = true;
+	const filter = { group: 'ALL' as ParamGroupId | 'ALL', query: '' };
+	const apply = () => {
+		const shown = new Set(filterDeviceParams(device.params, filter.group, filter.query).map((p) => p.index));
+		for (const [index, knob] of knobs) knob.control.root.hidden = !shown.has(index);
+		emptyFilter.hidden = shown.size > 0;
+	};
+	if (device.params.length > GROUP_TOOLBAR_THRESHOLD) paramsToolbar(device, pane.appendChild(el('div', 'params-toolbar')), filter, apply);
+	pane.appendChild(grid);
+	for (const knob of knobs.values()) grid.appendChild(knob.control.root);
+	grid.appendChild(emptyFilter);
+	return knobs;
+}
 
-		const knobCells = new Map<number, HTMLElement>();
-		for (const param of device.params) {
-			const knob = buildKnob(device, param);
-			knobs.set(param.index, knob);
-			knobCells.set(param.index, knob.cell);
-		}
-
-		const grid = el('div', 'params');
-		const emptyFilter = el('div', 'params-empty', 'No parameters match.');
-		emptyFilter.hidden = true;
-
-		const applyFilter = () => {
-			const visibleParams = filterDeviceParams(device.params, activeGroup, query);
-			const visibleSet = new Set(visibleParams.map((p) => p.index));
-			for (const [idx, cell] of knobCells) {
-				cell.hidden = !visibleSet.has(idx);
-			}
-			emptyFilter.hidden = visibleParams.length > 0;
-		};
-
-		if (device.params.length > GROUP_TOOLBAR_THRESHOLD) {
-			const toolbar = paramsPane.appendChild(el('div', 'params-toolbar'));
-			const searchRow = toolbar.appendChild(el('div', 'params-search'));
-			const searchInput = searchRow.appendChild(el('input'));
-			searchInput.placeholder = `Search ${device.params.length} params...`;
-			searchInput.spellcheck = false;
-			const clearBtn = searchRow.appendChild(el('button', 'params-clear', '\u00d7'));
-			clearBtn.title = 'Clear filter';
-			clearBtn.hidden = true;
-			clearBtn.addEventListener('click', () => {
-				query = '';
-				searchInput.value = '';
-				clearBtn.hidden = true;
-				applyFilter();
-			});
-			searchInput.addEventListener('input', () => {
-				query = searchInput.value;
-				clearBtn.hidden = !query;
-				applyFilter();
-			});
-
-			const groups = paramGroups(device.params);
-			if (groups.length > 1) {
-				const tabs = toolbar.appendChild(el('div', 'param-groups'));
-				const buttons: { id: ParamGroupId | 'ALL'; node: HTMLButtonElement }[] = [];
-				const addTab = (gid: ParamGroupId | 'ALL', label: string) => {
-					const btn = tabs.appendChild(el('button', `pg-pill${gid === 'ALL' ? ' on' : ''}`, label));
-					btn.addEventListener('click', () => {
-						activeGroup = gid;
-						for (const item of buttons) item.node.classList.toggle('on', item.id === activeGroup);
-						applyFilter();
-					});
-					buttons.push({ id: gid, node: btn });
-				};
-				addTab('ALL', `All (${device.params.length})`);
-				for (const g of groups) addTab(g.id, `${g.id} ${g.count}`);
-			}
-		}
-
-		paramsPane.appendChild(grid);
-		for (const param of device.params) {
-			grid.appendChild(knobCells.get(param.index)!);
-		}
-		grid.appendChild(emptyFilter);
-	}
-
-	return { device, root, canvas, image, led, knobs, frames: 0, drawing: false };
+/** The search field and the group pills of a firmware with many parameters. */
+function paramsToolbar(device: ViewDevice, toolbar: HTMLElement, filter: { group: ParamGroupId | 'ALL'; query: string }, apply: () => void): void {
+	const searchRow = toolbar.appendChild(el('div', 'params-search'));
+	const searchInput = searchRow.appendChild(el('input'));
+	searchInput.placeholder = `Search ${device.params.length} params...`;
+	searchInput.spellcheck = false;
+	const clearBtn = searchRow.appendChild(el('button', 'params-clear', '\u00d7'));
+	clearBtn.title = 'Clear filter';
+	clearBtn.hidden = true;
+	const setQuery = (query: string) => {
+		filter.query = query;
+		searchInput.value = query;
+		clearBtn.hidden = !query;
+		apply();
+	};
+	clearBtn.addEventListener('click', () => setQuery(''));
+	searchInput.addEventListener('input', () => setQuery(searchInput.value));
+	const groups = paramGroups(device.params);
+	if (groups.length < 2) return;
+	const tabs = toolbar.appendChild(el('div', 'param-groups'));
+	const pills: { group: ParamGroupId | 'ALL'; node: HTMLButtonElement }[] = [];
+	const addPill = (group: ParamGroupId | 'ALL', label: string) => {
+		const node = tabs.appendChild(el('button', `pg-pill${group === 'ALL' ? ' on' : ''}`, label));
+		node.addEventListener('click', () => {
+			filter.group = group;
+			for (const pill of pills) pill.node.classList.toggle('on', pill.group === group);
+			apply();
+		});
+		pills.push({ group, node });
+	};
+	addPill('ALL', `All (${device.params.length})`);
+	for (const g of groups) addPill(g.id, `${g.id} ${g.count}`);
 }
 
 function format(param: DeviceParam, v: number): string {
@@ -550,7 +430,7 @@ function paint(message: Extract<ToDevices, { type: 'frame' }>): void {
 	const px = new Uint16Array(message.px.buffer, message.px.byteOffset, message.px.byteLength >> 1);
 	const rgba = new Uint32Array(panel.image.data.buffer);
 	for (let i = 0; i < px.length && i < rgba.length; i++) {
-		const v = px[i];
+		const v = px[i] ?? 0;
 		const r = (((v >> 11) & 31) * 255) / 31;
 		const gr = (((v >> 5) & 63) * 255) / 63;
 		const b = ((v & 31) * 255) / 31;
@@ -559,8 +439,8 @@ function paint(message: Extract<ToDevices, { type: 'frame' }>): void {
 	panel.canvas.getContext('2d')!.putImageData(panel.image, 0, 0);
 	for (const [index, knob] of panel.knobs) {
 		const v = message.values[index];
-		if (knob.held || v === undefined || Number.isNaN(v)) continue;
-		if (Math.abs(v - knob.current) > 1e-6) updateKnobVisual(knob, v);
+		if (v === undefined || Number.isNaN(v)) continue;
+		if (Math.abs(v - knob.control.value) > 1e-6) knob.control.set(v);
 	}
 	panel.frames++;
 	pulseLed(panel);
@@ -574,10 +454,13 @@ function report(): void {
 		panels: [...panels.values()].map((p) => ({
 			key: p.device.key,
 			open: visible(p),
+			fold: foldOf(p.device.key),
 			frames: p.frames,
-			where: p.root.querySelector(':scope > header > .where')?.textContent ?? '',
+			where: `${p.root.closest('.panel.rack') ? 'rack: ' : ''}${p.root.querySelector(':scope > header > .where')?.textContent ?? ''}`,
 			color: p.root.style.getPropertyValue('--track-color') || undefined,
 		})),
+		idle: idle.report(),
+		...rack.state(),
 	});
 }
 

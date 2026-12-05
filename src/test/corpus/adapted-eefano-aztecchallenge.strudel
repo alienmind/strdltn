@@ -1,0 +1,26 @@
+// @title Pyramid Run
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Aztec Challenge" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/aztecchallenge.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60), let parts = {name: n(...)} object of clips, three named JS labels sid1: sid2: sid3: like SID voices, each a "<a1@2 ~ b ...>/16".pickRestart(parts) string of part names with @ weights, degree accidentals 1b and 2#, .sub(7), scale per voice, sound alternated by "<triangle@17 sawtooth@8>/16", .color() per voice, ._scope()
+// @credits eefano
+
+setcps(168/60)
+let parts =
+{a1:n("<0>/32")
+,a2:n("<-7>/32")
+,a3:n("<-14@3 [2 5]*4 2@3 >/4")
+,b:n("<0 ~ 0 ~@2 0 ~ 0>*4".sub(7))
+,c1:n("<0 2@2 1 3b 2@2 1>")
+,c2:n("<<0 2b> 4 3 2 3 4 5 4>*2")
+,d1:n("<0 2@2 1 3b 2@2 1>/2")
+,d2:n("<<-7 -5b> -3 -2 -4 -2 -3 -4 -5>")
+,e1:n("<0 0 ~ 2 0 0 ~ 2 0 0 ~ 2 3 2 1 0 2 2 ~ 3 2 2 ~ 3 2 2 ~ 3 2 1 0 -1#>*2")
+,e2:n("<-1@2 3b ~ 1@2 3b 4 >*2")
+,e3:n("<4@3 2 2#@3 3 6@2 5 4# 2#@3 3 6@2 5 4# 2#@3 2 0@8>/2")
+}
+sid1: "<a1@2 b ~ c1@2 b a1@2 e1@3 e2 e1@3 e2 e1@3 e2 e1@3 e2>/16".pickRestart(parts).scale('d2:dorian').s('gm_lead_2_sawtooth').lpf(3600).color('yellow').gain(0.9)._scope()
+sid2: "<a2@2 c2@2 b@2 d1 a2@2 e1@3 e2 e1@3 e2 e1@3 e2 e1@3 e2>/16".pickRestart(parts).scale('d3:dorian').s('sawtooth').lpf(2800).color('cyan')._scope()
+sid3: "<a3@2 ~@2 b@2 d2 a3@2 ~@4 e3@4 e3@4 e3@4>/16".pickRestart(parts).scale('d4:dorian').s("<triangle@17 sawtooth@8>/16").color('magenta')._scope()

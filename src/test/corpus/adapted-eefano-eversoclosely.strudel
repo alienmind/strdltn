@@ -1,0 +1,39 @@
+// @title The Tightly Watched Border (coda)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "The Everso Closely Guarded Line (Coda)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/eversoclosely.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setCps(bpm/60*3/4/9) nine-bar cycle, setDefaultVoicings('legacy'), const chord string *9, a phrase object with numeric keys (mels) picked by section strings, nested [[a@25 ~@29],b]@2 overlaps, one top-level stack( ... ) of six voices with .room() after it, .sub()/.add() octave moves on note names, sound alternated by "<gm_reed_organ@10 gm_church_organ:1@4 ~@2>", .midichan() on two voices, .color() per voice, drum section strings .pickOut({rd:..., bd:..., sd:..., cr:..., mt:..., lt:...}) on bank("Linn9000")
+// @credits eefano
+setCps(96/60*3/4/9)
+setDefaultVoicings('legacy')
+const epic = "<G Em C G Am D Bm C D>*9";
+const mels ={0:"g4@2 b g4 e4 c4 a b g4"
+            ,1:"b@7 d4@3 e4@6 g4@2 d4@7 g4@2"
+            ,2:"b@6 d4 e4 [g4@3 f#4]@2 e4 ~ d4@2 [e4@3 g4]@2 a4 [g4@5 ~]@4 b4@2 ~ d5@2"
+            ,3:"d4@2 b c4@2 e4 ~ g4@2 e4@2 d4 ~ c4@2 a@2 b ~ d4@2 g4@2 e4 ~ g4@2"
+            ,4:"g4 b4 d5 [c5 b4 a4]@6 g4 e4 d4 [c4 d4]@4 e4@3 g4 a4 [b4 a4]@4 g4@2"
+            ,5:"d4 g4 b4 [d5 e5 d5]@6 b4 g4 e4 [d4 e4]@4 g4@3 b4 a4 [g4 f#4]@4 g4@2"
+            ,6:"b4 a4 g4 e4 d4 e4 g4 [a4@2 b4] [[c5@3 b4]@2 a4]"
+            ,7:"[d5 c5]@6 <b4 [b4 b4@2]>@3 [a4@3 g4]@2 e4 [d4 e4 g4 a4]@8 b4 c5 <[d5@2 ~ b4@2] [a4@3 g4@2]>@5"
+            ,8:"[~@25 g4@29]/2"
+            ,9:"<0,1,2,3,4,5,6,7>*9"}
+stack
+("<0 1 2 3 4 0 1 2 3 [4@26 ~] 0 1 2 3 [[4@25 ~@29],8]@2 >".pickRestart(mels).sub(12).note().s("gm_overdriven_guitar").gain(.8)
+,"<~ ~ ~ ~ 5 5 6 7@2 [2@4 ~] 5 5 6 7 [[5@25 ~@29],8]@2>".pickRestart(mels).note().s("gm_tenor_sax").gain(.8).color("yellow")
+,"<1@14 [[4@25 ~@29],8]@2>".pickRestart(mels).add(24).note().s("gm_ocarina").gain(.3).color("red")
+,"<9@14 ~@2>".pickRestart(mels).n().chord(epic).anchor("D4").voicing().s("<gm_reed_organ@10 gm_church_organ:1@4 ~@2>").gain("<.25@10 .45@4 ~@2>").color("green").midichan(3)
+,"<0@14 [[4@25 ~@29],8]@2>".pickRestart(mels).sub(24).note().s("gm_electric_bass_finger").lpf(400).gain(.77).color("blue")
+,"<0 [0@2 1@2 0 2@4] 0!3 [0@2 1@2 0 2@4] 0!3 [0@26 ~] 0 [0@2 1@2 0 2@4] 0!2 3@2>".pickRestart(
+  ["<rd*3 , <<bd [~ bd] <bd sd>> ~ sd>*3 , cr/9>*9"
+  ,"[[bd [sd,cr] ~]!2@3]*9/2"
+  ,"<[bd,[~ sd@10]] [[[sd,cr] ~]!2]@4 sd [bd,[~ bd@10]] lt mt >*9*3"
+  ,"< [<[bd,[~ sd@10]]!2 ~> <[sd,cr]!2 [bd,[~ sd@10]]> [sd,cr] ~ [bd,cr]!2 ~ [bd,cr,cr] ~]*3 ~*4 >"
+  ]).pickOut({rd:s('rd').velocity(.12).hpf(9000).pan(.45),
+               bd:s('bd').velocity(.5).lpf(2500),
+                sd:s('sd').velocity(.5).hpf(200),
+                cr:s('cr').velocity(.1).pan(.55),
+                mt:s('mt').velocity(.3).pan(.6),
+                lt:s('lt').velocity(.3).pan(.7)
+}).bank("Linn9000").speed(.95).gain(.7).color("cyan").midichan(10) ).room(.8)

@@ -1,0 +1,25 @@
+// @title Glue Strings
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, mini-notation built from strings (s(m('[bd <hh oh>]*' + n)), single-quoted strings joined with +), a const number fed into the pattern, setcpm
+
+// Breakbeat in G minor at 128 bpm. The density of the drums is a number joined into the mini string
+setcpm(128/4)
+
+const n = 2
+const fill = 'sd*4'
+
+// Kick with alternating hats, n times a bar
+$beat: s(m('[bd <hh oh>]*' + n)).bank("RolandTR909")
+
+// Snare: on 2 and 4, a roll in the last bar of four
+$snare: s(m('<[~ sd]*2 [~ sd]*2 [~ sd]*2 [~ ' + fill + ']>')).bank("RolandTR909").gain(.7)
+
+// Bass: the root is a string joined into the riff
+const root = 'g1'
+$bass: note(m('[' + root + ' ~ ' + root + ' bb1] [c2 ~ d2 ' + root + ']')).s("sawtooth").lpf(700).decay(.2).sustain(.1).gain(.6)
+
+// Chords from a list of strings
+const chords = ['[g3,bb3,d4]', '[eb3,g3,bb3]', '[c3,eb3,g3]', '[d3,f#3,a3]']
+$chords: note(m('<' + chords.join(' ') + '>')).struct("~ x ~ x").s("gm_epiano1").room(.3).gain(.5)

@@ -1,0 +1,41 @@
+// @title Four Neighbours
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Three Friends" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/threefriends.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: anonymous $: parts (5), setcpm, total-length comment, one long chord string with @ and nested [] inside < > into chord().anchor().voicing().layer(x=>..., x=>...) of two organs, long degree line with _ holds and nested [] inside < > in .scale("x:dorian") layered as guitar and bass, stacked chord degrees [0,2,4] with b accidentals and ~@59 tail, drum section string "<0@20 1@2 ...>".pickRestart([...]) of stacked [cr,bd] patterns, all(x=>x.room()) with a commented-out ribbon
+// @credits eefano
+
+// "Four Neighbours" (sketch)
+// total length: 80
+setcpm(120)  
+
+$:chord(`<Am@4 D@2 Am@4 Em@2 G@4 C@2 F@2 Am@2 D@2 Bm@4 C@2 [Dm@5 Am@12 Em@7]@12
+          [C@5 Dm@7]@6 Am@2 ~@8 Am ~ G ~ Dm@2 G@2 Am@3 Bm C@2 Em@2 D@2 G@4 Dm@2 Em>`)
+  .anchor("d6").voicing()
+  .layer(x=>x.s("gm_drawbar_organ").hpf(300).gain(.35).attack(.05).release(.2).pan(.62),
+            x=>x.s("gm_church_organ:2").gain(.3).transpose(-12).release(.3).pan(.38))
+
+$: n(`<0 [~ 2] 4 2 5 [~ 4] 2 [~ 0] 4 [[5@3 ~] 2@3]@2 [-3@3 ~] [-1@3 ~]@2 [~ 0@3]@2 1 -4 
+      -3 [~ 0] [2 -5@3]@2 1 [2 4] 5 -2 [~ 2] 4 6 5 [4 2] 0 [1 -1@3]@2 [~ -5] 0 [2 1 _ 0]@2 
+      [-1 1 _ 2 _ 4]@3 [0 -7] -2 -4 [~ -3] [~ -1] [~ -2 _ -3]@2 [-5@3 ~]@2 2 0 [1 2] 
+      -3 -2 0 [1 2] -5 [~@2 2@3 ~@3]@2 [~ 0 ~ 1]@2 [2 -3] -1 [3 2 _ 1]@2 [4 0 _ 2 _ 5]@3 
+      4 [2 3] [4 2 _ 1]@2 [0 1] [2 0] [-1 0] [~ 4] [-2@3 ~]@2 [~ 1] [2 0 _ 1]@2 [0 2]>`)
+  .scale("a3:dorian")
+  .layer(x=>x.s("gm_overdriven_guitar:3").lpf(3000).gain(.5),
+         x=>x.s("gm_electric_bass_finger:2").lpf(220).gain(1.2).transpose(-12))
+
+$: n(`<[0,2,4]@2 [-1,1,3]@2 [[-3,0,2]@3 ~]@2 [[0,2,4]@5 [1,3,5]@3]@4 [-3,0,2]!2 ~ [-2,0,3]@2 
+       [-3,-1,1] [-4,-2,0] [-2,0,2b] [-3,-1b,1]@2 [-4,-2,0]@2 [-3,-1,1]@2 ~@56 >`)
+  .scale("a4:dorian").s("gm_choir_aahs:6").clip(.98).gain(.8).attack(.05).release(.07).hpf(600)
+
+$: s("<0@18 1@2 0@3 2 0@2 3@4 1@2 0@4 4@12 0@4 7@4 0@4 7@2 5@2 0@3 3@2 6@3 7@3 3 6*2 6 0@2 [7 1]>"
+     .pickRestart(["<[cr,bd]@2 [~ bd] sd@4 <[bd sd@3] [bd [sd ~]]>@4>*2",
+  "<[cr,bd]@3 [sd,[sd@7 ~]]>*2","[cr,bd]", "<bd ~ sd ~ [cr,bd]@2 sd ~>*2",
+  "<sd ~ sd [bd,cr]*2@6 ~ [cr,bd]@2 sd@2 bd@3 ~ sd sd ~ [bd [bd,cr]@3]@4>*2",
+  "<sd ~ sd!2>*2","<[~ bd] sd bd>","<bd@2 sd bd@3 sd@2>*2"])).gain(.25)    
+
+$: s('hh*2').gain(.22)
+all(x=>x.room(.65)  //.ribbon(60,40)
+)

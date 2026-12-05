@@ -1,0 +1,40 @@
+// @title Lazy Arrangement in A Dorian
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Strudel pattern thread (13 posts, about 12 patterns)" by yaxu, froos and others, https://club.tidalcycles.org/t/strudel-pattern-thread/4044, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: file 1 of 4 from the thread; one top-level stack() whose parts are bare mini-notation strings with methods ("0*2 <...>".scale().note()), mask + random as form (.mask("x | x | ~".slow(8)) picks on/off per section at random), scale names with a space (scale('A1 dorian')), "x(5,8,1)" euclid with rotation, "[hh | hh*2]" random choice, "<~ [7,~ 6@3]>/4" polyphony with @, echo(), jux(rev), cutoff alias with sine/perlin, a comment naming each part, commented-out mask, .slow() on the whole stack as tempo
+// @credits yaxu, froos and others
+
+samples({
+  bd: ['bd/BT0AADA.wav','bd/BT0A0D3.wav'],
+  sd: ['sd/rytm-01-classic.wav'],
+  hh: ['hh/000_hh3closedhh.wav'],
+}, 'github:tidalcycles/Dirt-Samples/master/');
+stack(
+  // bass
+  "0 <3(5,8,1) [2 4](3,8)>".scale('A1 dorian').note().s('sawtooth').cutoff(1200).slow(2)
+  .mask("x | x | ~".slow(8))
+  , // chord stabs
+  "[0,2,<4 [4 6]>] ~".scale('A3 dorian').note().legato(.25).s('sawtooth').cutoff(sine.range(600,1800).slow(11)).echo(3,1/8,.4)
+  //.mask("x | ~".slow(8))
+  , // high bell
+  "<[4,~ 6@3,~@2 2@2] ~>/4".scale('A4 dorian').note().s('triangle').cutoff(1500)
+  .mask("x | ~".slow(16)),
+  // soft pad
+  "2,6".scale('A3 dorian').note().attack(.4).s('square').cutoff(perlin.range(300,1500).slow(6)).velocity(.25)
+  .mask("x | x | ~".slow(16))
+  , // drums
+  "bd [~ bd]".s().mask("x | x | x | ~".slow(8)),
+  "~ sd".s().mask("x | ~ | ~".slow(8)),
+  "[hh | hh*2] hh".fast(2).s()
+  .mask("x | ~".slow(16))
+  , // tune
+  "[0 ~ 2] ~ [4 ~ 2 ~] [~ 1@1.5 0]"
+  .slow(2)
+  .scale('A4 dorian').note().s('sawtooth')
+  .cutoff(sine.range(500,2500).slow(5))
+  .jux(rev)
+  .mask("x | ~ | ~".slow(16)),
+).slow(1.5)

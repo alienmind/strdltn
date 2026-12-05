@@ -1,0 +1,20 @@
+// @title polyrhythm polymetre
+// @by lmorv
+// @license MIT
+// @source https://github.com/lmorv/CART398-LiveCoding-/blob/main/Week02/01-polyrhythm-polymetre.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels toplevel-expr mini-poly{} mini-nested<>[] mini-colon
+// The original code follows, unchanged.
+
+// @title polyrhythm-polymetre
+// @by Leo
+
+stack (
+s("<[lt ht mt], [rim:1 casio] [rim:1 casio:4 rim]>*2").gain(1),
+  
+s("{jazz casio rim, hh hh:2}*2").gain(.4), // polymetre framing using {}
+s("[- jazz casio rim, hh hh:2]*2").gain(.3), // polyrhythm feaming using []
+  
+note("[c d e f g a b c4, c d e f g a b]*2").gain(.6),
+note("{- c d e f g a b c4, c d e f g a b}*2").gain(.3)
+)

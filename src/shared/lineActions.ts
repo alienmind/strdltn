@@ -1,7 +1,9 @@
-// Per-line editor gutter actions (M = Mute, S = Solo, C = MIDI Capture).
+// Per-line editor gutter actions (M = Mute, S = Solo, C = MIDI Capture, and the clip editor of a melody or drum part).
 // Pure functions so both the Strudel editor gutter and unit tests share one source of truth.
 import { readChains } from './chains.ts';
+import { type ClipKind, clipKinds } from './clip.ts';
 import { sliderAt } from './knob.ts';
+import { must } from './must.ts';
 
 export interface LineAction {
 	/** 0-based index into `readChains(code).chains`, present on the start line of a labeled chain. */
@@ -14,6 +16,8 @@ export interface LineAction {
 	sliderFrom?: number;
 	/** Mapped CC number on that slider, if `.knob(cc)` is present. */
 	cc?: number;
+	/** On the start line of a melody or drum part: the button that opens its piano roll or step sequencer. */
+	clip?: ClipKind;
 }
 
 const SLIDER_RE = /\bslider\s*\(/;
@@ -26,7 +30,7 @@ function lineOfOffset(lineStarts: number[], offset: number): number {
 	let hi = lineStarts.length - 1;
 	while (lo < hi) {
 		const mid = (lo + hi + 1) >> 1;
-		if (lineStarts[mid] <= offset) lo = mid;
+		if (must(lineStarts[mid], 'the start of a line') <= offset) lo = mid;
 		else hi = mid - 1;
 	}
 	return lo;
@@ -59,6 +63,7 @@ export function lineActionMap(code: string): Map<number, LineAction> {
 
 	const model = readChains(code);
 	if (!('error' in model)) {
+		const kinds = clipKinds(code, model);
 		model.chains.forEach((chain, index) => {
 			const startLine = lineOfOffset(starts, chain.from);
 			const endLine = lineOfOffset(starts, Math.max(chain.from, chain.to - 1));
@@ -70,37 +75,44 @@ export function lineActionMap(code: string): Map<number, LineAction> {
 			entry.chain = index;
 			entry.muted = chain.muted;
 			entry.solo = chain.solo;
+			if (kinds[index]) entry.clip = kinds[index];
 		});
-	} else {
-		let chainIndex = 0;
-		lines.forEach((text, line) => {
-			const match = FALLBACK_CHAIN_RE.exec(text);
-			if (!match) return;
-			const label = match[1];
-			// Skip JS object properties indented deeply inside blocks; top-level chains have no leading indent.
-			if (/^\s+/.test(text)) return;
-			const muted = label.startsWith('_') || label.endsWith('_');
-			const base = label.replace(/^_+|_+$/g, '');
-			const solo = base.length > 1 && base.startsWith('S');
-			const entry = put(line);
-			entry.chain = chainIndex++;
-			entry.muted = muted;
-			entry.solo = solo;
-		});
-	}
+	} else markFallbackChains(lines, put);
+	markSliders(code, lines, starts, put);
+	return map;
+}
 
+/** While the code does not parse: M and S on the lines that look like a chain, so the gutter does not flicker away. */
+function markFallbackChains(lines: string[], put: (line: number) => LineAction): void {
+	let chainIndex = 0;
+	lines.forEach((text, line) => {
+		const match = FALLBACK_CHAIN_RE.exec(text);
+		if (!match) return;
+		const label = match[1] ?? '';
+		// Skip JS object properties indented deeply inside blocks; top-level chains have no leading indent.
+		if (/^\s+/.test(text)) return;
+		const muted = label.startsWith('_') || label.endsWith('_');
+		const base = label.replace(/^_+|_+$/g, '');
+		const solo = base.length > 1 && base.startsWith('S');
+		const entry = put(line);
+		entry.chain = chainIndex++;
+		entry.muted = muted;
+		entry.solo = solo;
+	});
+}
+
+/** The knob button of each line with a slider, and its CC when it is mapped. */
+function markSliders(code: string, lines: string[], starts: number[], put: (line: number) => LineAction): void {
 	lines.forEach((text, line) => {
 		const match = SLIDER_RE.exec(text);
 		if (!match) return;
-		const from = sliderAt(code, starts[line] + match.index + match[0].length);
+		const from = sliderAt(code, must(starts[line], 'the start of a line') + match.index + match[0].length);
 		if (from === undefined) return;
 		const ccMatch = KNOB_RE.exec(text);
 		const entry = put(line);
 		entry.sliderFrom = from;
 		entry.cc = ccMatch ? Number(ccMatch[1]) : undefined;
 	});
-
-	return map;
 }
 
 /**
@@ -149,4 +161,23 @@ export function lineActionSvg(action: LineAction | undefined, learning = false):
 	}
 
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="54" height="15" viewBox="0 0 54 15">${parts.join('')}</svg>`;
+}
+
+/** A button of a part's first line in VS Code's text editor (a CodeLens): Mute, Solo, and the clip editor of a melody or drum part. */
+export interface PartButton {
+	button: 'mute' | 'solo' | 'clip';
+	title: string;
+	tooltip: string;
+}
+
+/** The buttons of the Strudel editor's margin for a part's first line, as words: VS Code's text editor shows them as a CodeLens. */
+export function partButtons(action: LineAction): PartButton[] {
+	if (action.chain === undefined) return [];
+	const buttons: PartButton[] = [
+		{ button: 'mute', title: action.muted ? 'Unmute' : 'Mute', tooltip: action.muted ? 'Unmute this part (M)' : 'Mute this part (M)' },
+		{ button: 'solo', title: action.solo ? 'Unsolo' : 'Solo', tooltip: action.solo ? 'Unsolo this part (S)' : 'Solo this part (S)' },
+	];
+	if (action.clip === 'melody') buttons.push({ button: 'clip', title: 'Piano roll', tooltip: 'Open the piano roll of this part (in the Strudel editor)' });
+	if (action.clip === 'drums') buttons.push({ button: 'clip', title: 'Step sequencer', tooltip: 'Open the step sequencer of this part (in the Strudel editor)' });
+	return buttons;
 }

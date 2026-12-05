@@ -1,5 +1,6 @@
 // Platform target mapping and CLI argument builders for native fm1-live emulation.
-// @credits Joakim Eriksson (fm1-emu) — MIT licensed native JIT emulator for M-VAVE FM-1 .fwsc firmwares.
+// fm1-emu is an MIT licensed native JIT emulator for M-VAVE FM-1 .fwsc firmwares.
+// @credits Joakim Eriksson
 
 export const FM1_NATIVE_VERSION = '0.5.1';
 const RELEASE_BASE = `https://github.com/joakimeriksson/fm1-emu/releases/download/v${FM1_NATIVE_VERSION}`;
@@ -75,7 +76,7 @@ export function isShrubFileName(name: string): boolean {
 }
 
 /**
- * Finds `binary` (e.g. `fm1-live.exe`) inside a zip's entry map, normalizing Windows backslashes
+ * Finds `binary` (e.g. `fm1-live.exe`) inside the entry map of a zip or a tar, normalizing Windows backslashes
  * (`fm1-emu-0.5.1-windows-x86_64\fm1-live.exe`) as well as POSIX forward slashes.
  */
 export function findZipBinaryEntry<T>(entries: Record<string, T>, binary: string): [string, T] | undefined {

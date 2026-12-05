@@ -5,11 +5,13 @@
   "scripts": {
     "voice": "node scripts/make_voice_elevenlabs.mjs",
     "voice:walkthrough": "node scripts/make_voice_elevenlabs.mjs walkthrough",
+    "voice:daw": "node scripts/make_voice_elevenlabs.mjs daw",
     "voices": "node scripts/make_voice_elevenlabs.mjs voices",
     "voice:piper": "python -I scripts/make_voice.py en_US-ryan-high",
     "capture": "node scripts/capture.mjs promo",
     "capture:walkthrough": "node scripts/capture.mjs walkthrough",
     "capture:fm1": "node scripts/capture.mjs fm1",
+    "capture:daw": "node scripts/capture.mjs daw",
     "studio": "remotion studio src/index.ts --public-dir=../tmp/promo",
     "render": "remotion render src/index.ts Promo ../tmp/promo/out/promo.mp4 --public-dir=../tmp/promo",
     "render:draft": "remotion render src/index.ts Promo ../tmp/promo/out/promo-draft.mp4 --public-dir=../tmp/promo --scale=0.5",
@@ -17,6 +19,8 @@
     "render:walkthrough-draft": "remotion render src/index.ts Walkthrough ../tmp/walkthrough/out/walkthrough-draft.mp4 --public-dir=../tmp/walkthrough --scale=0.5",
     "render:fm1": "remotion render src/index.ts Fm1 ../tmp/fm1/out/fm1.mp4 --public-dir=../tmp/fm1 --codec=h264 --crf=18 --audio-codec=aac --audio-bitrate=320k",
     "render:fm1-draft": "remotion render src/index.ts Fm1 ../tmp/fm1/out/fm1-draft.mp4 --public-dir=../tmp/fm1 --scale=0.5",
+    "render:daw": "remotion render src/index.ts Daw ../tmp/daw/out/daw.mp4 --public-dir=../tmp/daw --codec=h264 --crf=18 --audio-codec=aac --audio-bitrate=320k",
+    "render:daw-draft": "remotion render src/index.ts Daw ../tmp/daw/out/daw-draft.mp4 --public-dir=../tmp/daw --scale=0.5",
     "showcase": "node scripts/showcase.mjs",
     "render:showcase": "remotion render src/index.ts Showcase ../tmp/showcase/out/showcase.mp4 --public-dir=../tmp/showcase --codec=h264 --crf=16 --audio-codec=aac --audio-bitrate=320k",
     "render:showcase-draft": "remotion render src/index.ts Showcase ../tmp/showcase/out/showcase-draft.mp4 --public-dir=../tmp/showcase --scale=0.5 --audio-codec=aac --audio-bitrate=320k"

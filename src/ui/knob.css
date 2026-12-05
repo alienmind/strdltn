@@ -1,0 +1,98 @@
+/* The rotary knob of src/ui/knob.ts, the same in every view. A view may size it or tint it with --track-color. */
+@import '../shared/tokens.css';
+.knob-cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	padding: 3px 2px;
+	border-radius: 5px;
+	outline: none;
+	touch-action: none;
+	transition: background 0.1s ease;
+}
+.knob-cell:not(.disabled):hover,
+.knob-cell.dragging {
+	background: var(--strdltn-neutral-faint);
+}
+.knob-cell:focus-visible {
+	box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
+}
+.knob-cell.disabled .knob-dial {
+	opacity: 0.5;
+	cursor: default;
+}
+.knob-dial {
+	cursor: ns-resize;
+	line-height: 0;
+}
+.knob-svg {
+	display: block;
+	overflow: visible;
+}
+.knob-track {
+	fill: none;
+	stroke: var(--strdltn-neutral-line);
+	stroke-width: 3.2;
+	stroke-linecap: round;
+}
+.knob-arc {
+	fill: none;
+	stroke: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
+	stroke-width: 3.4;
+	stroke-linecap: round;
+}
+.knob-cap {
+	fill: var(--vscode-editor-background, var(--strdltn-editor));
+	stroke: var(--strdltn-neutral-bold);
+	stroke-width: 1.2;
+}
+.knob-cell.dragging .knob-cap {
+	stroke: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
+}
+.knob-needle {
+	stroke: var(--vscode-foreground, var(--strdltn-light));
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+.knob-cell .pname {
+	max-width: 100%;
+	font-size: 10px;
+	line-height: 1.15;
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.knob-cell .pvalue {
+	max-width: 100%;
+	font-size: 9.5px;
+	line-height: 1.1;
+	color: var(--vscode-descriptionForeground);
+	font-variant-numeric: tabular-nums;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+	.knob-cell {
+		transition: none;
+	}
+}
+/* A knob on a signal (src/devices/components/sine.ts): the signal's range as a band on the arc and a dot at its value
+   now, instead of the needle. Not dimmed: it does not turn, but it shows what plays. */
+.knob-cell.signal.disabled .knob-dial { opacity: 1; }
+.knob-cell.signal .knob-arc,
+.knob-cell.signal .knob-needle { display: none; }
+.knob-lfo-band {
+	fill: none;
+	stroke: var(--track-color, var(--vscode-focusBorder));
+	stroke-width: 3.4;
+	stroke-linecap: round;
+	opacity: 0.55;
+}
+.knob-lfo-dot {
+	fill: var(--vscode-foreground);
+	stroke: var(--track-color, var(--vscode-focusBorder));
+	stroke-width: 1;
+}

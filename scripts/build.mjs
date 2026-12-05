@@ -1,7 +1,9 @@
-// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the firmware screen popup, and the firmware worklet (browser).
+// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is a popup of the editor's webview), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { context } from 'esbuild';
+import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
 // development build would stay in dist/ and end up in the .vsix.
@@ -18,6 +20,14 @@ try {
 
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
+
+/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
+const midiLoader = {
+	name: 'midi-loader',
+	setup(build) {
+		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/extension/midiLoader.ts') } : undefined));
+	},
+};
 
 const shared = {
 	bundle: true,
@@ -39,13 +49,14 @@ const builds = [
 	},
 	{
 		...shared,
-		// The thread that owns the MIDI ports (src/extension/midi.ts). @julusian/midi is bundled; its
-		// loader looks for the native binaries in <this file's folder>/prebuilds, copied below.
+		// The thread that owns the MIDI ports (src/extension/midi.ts). The JavaScript of @julusian/midi is bundled; its
+		// binary is dist/native/midi-<platform>-<arch>.node, from the fork's release (scripts/native.mjs).
 		entryPoints: ['src/extension/midi-worker.ts'],
 		outfile: 'dist/midi-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
 		target: 'node20',
+		plugins: [midiLoader],
 	},
 	{
 		...shared,
@@ -55,6 +66,7 @@ const builds = [
 		platform: 'node',
 		format: 'cjs',
 		target: 'node20',
+		plugins: [midiLoader],
 	},
 	{
 		...shared,
@@ -71,6 +83,17 @@ const builds = [
 		outfile: 'dist/webview.js',
 		platform: 'browser',
 		// ESM so that upstream `import(src)` (Hydra from a CDN) and `import.meta.url` keep working.
+		format: 'esm',
+		target: 'es2022',
+	},
+	{
+		...shared,
+		// The engine page, served by the extension host to VS Code's integrated browser (src/extension/engineServer.ts).
+		// Its CSS is imported by main.ts and lands in dist/engine.css.
+		entryPoints: ['src/engine/main.ts'],
+		outfile: 'dist/engine.js',
+		platform: 'browser',
+		// ESM for the same reason as the webview's: Hydra from a CDN with import().
 		format: 'esm',
 		target: 'es2022',
 	},
@@ -130,6 +153,17 @@ const builds = [
 	},
 	{
 		...shared,
+		// The audio probe alone, pasted into the console of upstream Strudel's page to compare with `strdltn: Measure
+		// audio`. Shipped in the .vsix: `strdltn: Copy the audio probe for the browser` puts it on the clipboard.
+		entryPoints: ['src/webview/audioProbeConsole.ts'],
+		outfile: 'dist/strdltn-audio-probe.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+		sourcemap: false,
+	},
+	{
+		...shared,
 		// Loaded with audioWorklet.addModule() from beside webview.js. A worklet scope has no modules to import.
 		entryPoints: ['src/webview/vibe/worklet.ts'],
 		outfile: 'dist/vibe-worklet.js',
@@ -161,8 +195,7 @@ if (process.argv.includes('--test')) {
 }
 
 await writeFunctions();
-// The prebuilt binaries of @julusian/midi for every platform, 2.2 MB, as the .vsix ships only dist/.
-cpSync('node_modules/@julusian/midi/prebuilds', 'dist/prebuilds', { recursive: true });
+await copyNative();
 // Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen (UX-5).
 mkdirSync('dist/welcome', { recursive: true });
 for (const [src, dest] of [

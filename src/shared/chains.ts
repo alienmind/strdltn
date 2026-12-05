@@ -13,9 +13,16 @@
 // index of a slider here is its index there.
 //
 // To change the behavior, add a case to chains.test.ts first.
-import { parse } from 'acorn';
 import { buildColorEdit, findColorComment, nextUnusedColor } from './colors.ts';
-import { sliderLabel, visualLabel } from './context.ts';
+import { visualLabel } from './context.ts';
+import { readSliders } from './chainSliders.ts';
+import { walk } from './chainWalk.ts';
+import { findTempo, type Tempo } from './tempo.ts';
+import { type AstNode as Node, parseSong } from './ast.ts';
+import { must } from './must.ts';
+import { textMemo } from './textMemo.ts';
+
+export { isReference, isSliderCall, numberOf, walk } from './chainWalk.ts';
 
 export interface MixerSlider {
 	/** Its place among the sliders of the song, in the order of the code. */
@@ -37,7 +44,7 @@ export interface MixerSlider {
 	chains: number[];
 	/**
 	 * True when nothing uses it: not a chain, not `setcps()`, not `all(...)`. The Master
-	 * shows it dimmed, "not used by any chain"; the maintainer took one for a broken fader.
+	 * shows it dimmed, "not used by any chain"; otherwise it looks like a broken fader.
 	 */
 	unused?: boolean;
 	/** The CC of `.knob(cc)` on the slider call, when a knob is mapped to it. */
@@ -94,6 +101,54 @@ export interface DuckCable {
 	/** The chain that is ducked, or undefined for an orbit no chain plays on. */
 	to?: number;
 	orbit: number;
+	/**
+	 * A member of the stack of `to` (`StackMember.index`) when the cable lands on that member and not on the whole group:
+	 * the members play on different orbits and only some are on this one.
+	 */
+	member?: number;
+}
+
+/**
+ * A part made of `stack(a, b, c)`: the Faders view draws it as a group strip with a strip per member inside its
+ * border. A member that is itself a `stack(...)` is a group of its own, nested.
+ */
+export interface StackGroup {
+	index: number;
+	/** The part it is in. */
+	chain: number;
+	/** The member that is this stack, for a nested one. Undefined for the stack the part is made of. */
+	member?: number;
+	/** The `stack(...)` call. */
+	from: number;
+	to: number;
+	/** Its members, by `StackMember.index`, in the order of the code. */
+	members: number[];
+}
+
+export interface StackMember {
+	index: number;
+	chain: number;
+	/** The group it is a member of, by `StackGroup.index`. */
+	parent: number;
+	/** The group this member is, when it is a `stack(...)` itself. */
+	stack?: number;
+	/** "bd" for `s("bd*4")`, as an anonymous part is named; else its place, "2". */
+	name: string;
+	/** The member's expression. */
+	from: number;
+	to: number;
+	/** Its own spine ends with `.hush()`, upstream's way to silence one pattern of a stack. */
+	muted: boolean;
+	/**
+	 * `.hush()` can be written on it: a call, a name, or a double-quoted string (mini-notation). A single-quoted string is
+	 * a plain string in Strudel and has no `.hush()`, so M and S are disabled there.
+	 */
+	mutable: boolean;
+	/** Its `.orbit(n)`, else the one it inherits from the part (1 by default). Undefined when not a literal. */
+	orbit?: number;
+	/** The slider of a `.gain()` inside it, and every other slider used inside it (not inside a nested member). */
+	gain?: number;
+	controls: number[];
 }
 
 export interface MixerModel {
@@ -104,91 +159,16 @@ export interface MixerModel {
 	global: number[];
 	/** The song's `setcpm()` or `setcps()`, when it has one. */
 	tempo?: Tempo;
-}
-
-/**
- * The tempo a song sets. Strudel counts cycles, not beats: `setcpm(140/4)` is 140 BPM in
- * 4/4, as upstream's own documentation of `setcpm` says. With no call, the scheduler runs
- * at 0.5 cycles a second (`this.cps = 0.5` in cyclist.mjs of @strudel/core 1.2.6), so 120
- * BPM.
- */
-export interface Tempo {
-	/** Beats a minute at 4 beats a cycle, or undefined when the value is not a plain number (a slider, a pattern). */
-	bpm?: number;
-	/** The whole statement. */
-	from: number;
-	to: number;
+	/** The `stack(...)` groups of the parts and their members. Empty when no part is a stack. */
+	stacks: StackGroup[];
+	members: StackMember[];
 }
 
 export { DEFAULT_BPM } from './controls.ts';
-const TEMPO_CALLS: Record<string, number> = { setcpm: 4, setCpm: 4, setcps: 240, setCps: 240 };
-
-/** The last top-level `setcpm(...)` or `setcps(...)`; the last one is what the song plays at. */
-function findTempo(statements: Node[]): { statement: Node; bpm?: number } | undefined {
-	for (let i = statements.length - 1; i >= 0; i--) {
-		const statement = statements[i];
-		const call = statement.type === 'ExpressionStatement' ? (statement.expression as Node) : undefined;
-		if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !(call.callee.name in TEMPO_CALLS)) continue;
-		const value = arithmetic(call.arguments[0] as Node | undefined);
-		const bpm = value === undefined ? undefined : Math.round(value * TEMPO_CALLS[call.callee.name] * 100) / 100;
-		return { statement, bpm };
-	}
-	return undefined;
-}
-
-/** A number, or plain arithmetic of numbers (`140/4`). Anything else is not read. */
-function arithmetic(node: Node | undefined): number | undefined {
-	if (!node) return undefined;
-	if (node.type === 'BinaryExpression' && ['+', '-', '*', '/'].includes(node.operator)) {
-		const a = arithmetic(node.left);
-		const b = arithmetic(node.right);
-		if (a === undefined || b === undefined) return undefined;
-		return node.operator === '+' ? a + b : node.operator === '-' ? a - b : node.operator === '*' ? a * b : b === 0 ? undefined : a / b;
-	}
-	if (node.type === 'ParenthesizedExpression') return arithmetic(node.expression);
-	return numberOf(node);
-}
 
 /**
- * The edit of the BPM box. A number writes `setcpm(<bpm>/4)`, in place of the song's tempo
- * call or as the first statement of the song (after its header comments). No number (a
- * double click) takes the call out, line and all, so the song plays at Strudel's default.
- */
-export function tempoEdit(code: string, bpm: number | undefined): { from: number; to: number; insert: string } | undefined {
-	let program: Node;
-	try {
-		program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
-	} catch {
-		return undefined;
-	}
-	const statements = (program.body as Node[]) ?? [];
-	const found = findTempo(statements);
-	if (bpm === undefined) {
-		if (!found) return undefined;
-		let { start, end } = found.statement;
-		// The whole line when the call is alone on it.
-		const lineStart = code.lastIndexOf('\n', start - 1) + 1;
-		const lineEnd = code.indexOf('\n', end);
-		if (!code.slice(lineStart, start).trim() && !code.slice(end, lineEnd < 0 ? code.length : lineEnd).trim()) {
-			start = lineStart;
-			end = lineEnd < 0 ? code.length : lineEnd + 1;
-		}
-		return { from: start, to: end, insert: '' };
-	}
-	if (!Number.isFinite(bpm) || bpm <= 0) return undefined;
-	const call = `setcpm(${Math.round(bpm * 100) / 100}/4)`;
-	if (found) {
-		const expression = found.statement.expression as Node;
-		return { from: expression.start, to: expression.end, insert: call };
-	}
-	const first = statements[0];
-	const at = first ? first.start : code.length;
-	return { from: at, to: at, insert: `${call}\n` };
-}
-
-/**
- * The label a chain gets when its M or S button is clicked, in upstream's own syntax
- * (decision 5 of doc/DAW-PLAN.md): muted `_kick`, soloed `Skick`, both `Skick_`. Upstream
+ * The label a chain gets when its M or S button is clicked, in upstream's own syntax:
+ * muted `_kick`, soloed `Skick`, both `Skick_`. Upstream
  * silences a label that starts or ends with `_` before it looks at the solo, so the last
  * form is muted, as a muted and soloed track of Live is. The button flips one of the two
  * and keeps the other.
@@ -263,14 +243,14 @@ export function gainEdit(code: string, chain: number): { from: number; to: numbe
 			return { from: argument.start, to: argument.end, insert: `slider(${code.slice(argument.start, argument.end)}, 0, ${Math.max(1, level)})` };
 		}
 		// A gain that is not a number (a knob, `.gain(KICK)`, or a pattern) is scaled by the fader, not replaced: a
-		// second `.gain(...)` after it would win, and the knob went silent (the maintainer, 2026-11-22).
+		// second `.gain(...)` after it would win, and the knob went silent.
 		if (argument) {
 			const text = code.slice(argument.start, argument.end);
 			const simple = ['Identifier', 'Literal', 'CallExpression', 'MemberExpression', 'TemplateLiteral'].includes(argument.type);
 			return { from: argument.start, to: argument.end, insert: `${simple ? text : `(${text})`}.mul(slider(1, 0, 1))` };
 		}
 		// An unused constant named after the chain (`KICK` or `KICK_VOL` for kick) is what the
-		// gain was before: use it, rather than a new slider beside it (the maintainer, 2026-11-22).
+		// gain was before: use it, rather than a new slider beside it.
 		const own = model.sliders.find((s) => s.unused && s.constant && sameName(s.constant, target.name));
 		return { from: expression.end, to: expression.end, insert: `.gain(${own?.constant ?? 'slider(1, 0, 1)'})` };
 	}
@@ -300,7 +280,7 @@ export function gainEdit(code: string, chain: number): { from: number; to: numbe
 export type Edits = { edits: { from: number; to: number; insert: string }[] } | { refused: string };
 
 /** The last call of a method on the chain's own spine, `a.b().c()`: the one that counts. */
-function spineCall(expression: Node, names: string[]): Node | undefined {
+export function spineCall(expression: Node, names: string[]): Node | undefined {
 	for (let node = expression; node?.type === 'CallExpression' && node.callee.type === 'MemberExpression'; node = node.callee.object) {
 		if (names.includes(node.callee.property?.name)) return node;
 	}
@@ -382,8 +362,8 @@ export function unduckEdits(code: string, from: number, orbit: number): Edits {
 }
 
 /** The labeled statements that are chains, in the order of the code, as `readChains` finds them. */
-function chainStatements(code: string): Node[] {
-	const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+export function chainStatements(code: string): Node[] {
+	const program = parseSong(code);
 	return findChains((program.body as Node[]) ?? []);
 }
 
@@ -408,15 +388,24 @@ function findChains(statements: Node[]): Node[] {
 	return [];
 }
 
-function expressionOf(statement: Node): Node {
+export function expressionOf(statement: Node): Node {
 	return (statement.type === 'LabeledStatement' ? statement.body.expression : statement.expression) as Node;
 }
 
-/** The model of a song, or the error of the parser when the code does not parse (half typed). */
+/**
+ * The model of a song, or the error of the parser when the code does not parse (half typed). One model per text is
+ * shared by every reader, so a reader reads it and never writes into it (it is frozen under the unit tests).
+ */
 export function readChains(code: string): MixerModel | { error: string } {
+	return chainsMemo(code);
+}
+
+const chainsMemo = textMemo(readChainsOnce, { size: 8, shared: true });
+
+function readChainsOnce(code: string): MixerModel | { error: string } {
 	let program: Node;
 	try {
-		program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as unknown as Node;
+		program = parseSong(code);
 	} catch (error) {
 		return { error: (error as Error).message };
 	}
@@ -461,98 +450,168 @@ export function readChains(code: string): MixerModel | { error: string } {
 		usedColors.add(picked.hex);
 	});
 
-	// Sliders, in the order of the code.
-	const sliders: MixerSlider[] = [];
-	const sliderAt = new Map<Node, number>();
-	walk(program, [], (node, parents) => {
-		if (!isSliderCall(node)) return;
-		const [value, min, max, step] = node.arguments as Node[];
-		const member = parents[parents.length - 1];
-		const call = parents[parents.length - 2];
-		const knob =
-			member?.type === 'MemberExpression' && member.object === node && member.property?.name === 'knob' && call?.type === 'CallExpression' && call.callee === member
-				? numberOf(call.arguments[0])
-				: undefined;
-		sliderAt.set(node, sliders.length);
-		sliders.push({
-			index: sliders.length,
-			from: value.start,
-			to: value.end,
-			value: numberOf(value) ?? 0,
-			min: numberOf(min) ?? 0,
-			max: numberOf(max) ?? 1,
-			step: numberOf(step),
-			label: '',
-			detail: sliderLabel(code, value.start).text,
-			chains: [],
-			...(knob === undefined ? {} : { knob, ...lineOf(code, value.start) }),
-		});
-	});
-
-	// Constants that hold sliders: `const KICK_VOL = slider(...)`, and constants made of
-	// those, `const LOUD = KICK_VOL.mul(2)`. Only top level `const`: a `let` can change.
-	const constants = new Map<string, Set<number>>();
-	/** The declarations of those constants. What is inside them is a definition, not a use. */
-	const definitions: Node[] = [];
-	for (const statement of statements) {
-		if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') continue;
-		for (const declarator of statement.declarations as Node[]) {
-			if (declarator.id?.type !== 'Identifier' || !declarator.init) continue;
-			const held = new Set<number>();
-			const own: number[] = [];
-			walk(declarator.init, [], (node) => {
-				const index = sliderAt.get(node);
-				if (index !== undefined) held.add(index), own.push(index);
-				if (node.type === 'Identifier') constants.get(node.name)?.forEach((i) => held.add(i));
-			});
-			if (!held.size) continue;
-			constants.set(declarator.id.name, held);
-			definitions.push(declarator);
-			if (own.length === 1) sliders[own[0]].constant = declarator.id.name;
-		}
-	}
-
-	// Where each slider is used: in which chain, as the argument of which call.
-	const used = new Set<number>();
-	const chainOf = (position: number) => chains.findIndex((chain) => chain.from <= position && position < chain.to);
-	walk(program, [], (node, parents) => {
-		const parent = parents[parents.length - 1];
-		let held: number[] = [];
-		const direct = sliderAt.get(node);
-		if (direct !== undefined) held = [direct];
-		else if (node.type === 'Identifier' && constants.has(node.name) && isReference(node, parent)) held = [...constants.get(node.name)!];
-		if (!held.length || definitions.some((d) => parents.includes(d))) return;
-		const chain = chainOf(node.start);
-		const call = feedingCall(node, parents);
-		for (const index of held) {
-			const slider = sliders[index];
-			used.add(index);
-			if (!slider.label && call) slider.label = call;
-			if (chain >= 0 && !slider.chains.includes(chain)) {
-				slider.chains.push(chain);
-				const target = chains[chain];
-				if (call === 'gain' && target.gain === undefined) target.gain = index;
-				else if (target.gain !== index && !target.controls.includes(index)) target.controls.push(index);
-			}
-		}
-	});
-	for (const slider of sliders) if (!slider.label) slider.label = slider.detail;
-	for (const slider of sliders) if (!used.has(slider.index)) slider.unused = true;
+	const { sliders, uses } = readSliders(code, program, statements, chains);
 	for (const chain of chains) chain.controls.sort((a, b) => a - b);
 
-	// Duck cables: from the chain that ducks to every chain on a ducked orbit.
-	const ducks: DuckCable[] = [];
-	chains.forEach((chain, from) => {
-		for (const orbit of chain.ducks ?? []) {
-			const targets = chains.map((other, index) => (other.orbit === orbit && index !== from ? index : -1)).filter((i) => i >= 0);
-			if (!targets.length) ducks.push({ from, orbit });
-			for (const to of targets) ducks.push({ from, to, orbit });
-		}
-	});
+	const { stacks, members } = readStacks(chainNodes, uses);
+
+	const ducks = duckCables(chains, stacks, members);
 
 	const global = sliders.filter((slider) => !slider.chains.length).map((slider) => slider.index);
 	const tempo = findTempo(statements);
-	return { chains, sliders, ducks, global, ...(tempo ? { tempo: { bpm: tempo.bpm, from: tempo.statement.start, to: tempo.statement.end } } : {}) };
+	return { chains, sliders, ducks, global, ...(tempo ? { tempo: { bpm: tempo.bpm, from: tempo.statement.start, to: tempo.statement.end } } : {}), stacks, members };
+}
+
+/**
+ * Duck cables: from the chain that ducks to every chain on a ducked orbit. A stack whose members set orbits of their
+ * own has no one orbit: the cable lands on the group when every member plays on the ducked orbit, else on the
+ * members that do.
+ */
+function duckCables(chains: MixerChain[], stacks: StackGroup[], members: StackMember[]): DuckCable[] {
+	const ducks: DuckCable[] = [];
+	chains.forEach((chain, from) => {
+		for (const orbit of chain.ducks ?? []) {
+			const before = ducks.length;
+			chains.forEach((other, to) => {
+				if (to === from) return;
+				if (other.orbit === orbit) return void ducks.push({ from, to, orbit });
+				if (other.orbit !== undefined) return;
+				const group = stacks.find((g) => g.chain === to && g.member === undefined);
+				const leaves = group ? leafMembers(group, stacks, members) : [];
+				if (!leaves.length) return;
+				if (leaves.every((m) => m.orbit === orbit)) return void ducks.push({ from, to, orbit });
+				for (const m of leaves) if (m.orbit === orbit) ducks.push({ from, to, orbit, member: m.index });
+			});
+			if (ducks.length === before) ducks.push({ from, orbit });
+		}
+	});
+
+	return ducks;
+}
+
+/** The root of a spine `a.b().c()`: what the calls hang on. */
+function spineRoot(expression: Node): Node {
+	let node = expression;
+	while (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression') node = node.callee.object;
+	return node;
+}
+
+function isStack(node: Node): boolean {
+	return node?.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'stack';
+}
+
+/** The `stack(...)` groups of the parts, nested ones too, and their members, in the order of the code. */
+function readStacks(chainNodes: Node[], uses: { slider: number; at: number; call?: string }[]): { stacks: StackGroup[]; members: StackMember[] } {
+	const stacks: StackGroup[] = [];
+	const members: StackMember[] = [];
+	const group = (chain: number, call: Node, member: number | undefined, orbit: number | undefined): number => {
+		const index = stacks.length;
+		const entry: StackGroup = { index, chain, ...(member === undefined ? {} : { member }), from: call.start, to: call.end, members: [] };
+		stacks.push(entry);
+		(call.arguments as Node[]).forEach((argument, place) => {
+			if (argument.type === 'SpreadElement') return;
+			const own = spineCall(argument, ['orbit', 'o']);
+			const orbitHere = own ? integerOf(own.arguments[0]) : orbit;
+			const at = members.length;
+			const mutable =
+				['CallExpression', 'Identifier', 'MemberExpression'].includes(argument.type) || (argument.type === 'Literal' && typeof argument.value === 'string' && String(argument.raw).startsWith('"'));
+			const added: StackMember = {
+				index: at,
+				chain,
+				parent: index,
+				name: isStack(spineRoot(argument)) ? `stack ${place + 1}` : (chainInstrument(argument) ?? String(place + 1)),
+				from: argument.start,
+				to: argument.end,
+				muted: !!spineCall(argument, ['hush']),
+				mutable,
+				...(orbitHere === undefined ? {} : { orbit: orbitHere }),
+				controls: [],
+			};
+			members.push(added);
+			entry.members.push(at);
+			const root = spineRoot(argument);
+			if (isStack(root)) added.stack = group(chain, root, at, orbitHere);
+		});
+		return index;
+	};
+	chainNodes.forEach((statement, chain) => {
+		const expression = expressionOf(statement);
+		const root = spineRoot(expression);
+		if (!isStack(root)) return;
+		const own = spineCall(expression, ['orbit', 'o']);
+		group(chain, root, undefined, own ? integerOf(own.arguments[0]) : 1);
+	});
+	// Each slider use belongs to the innermost member it is in.
+	for (const use of uses) {
+		let inner: StackMember | undefined;
+		for (const m of members) if (m.from <= use.at && use.at < m.to && (!inner || m.to - m.from < inner.to - inner.from)) inner = m;
+		if (!inner) continue;
+		if (use.call === 'gain' && inner.gain === undefined) inner.gain = use.slider;
+		else if (inner.gain !== use.slider && !inner.controls.includes(use.slider)) inner.controls.push(use.slider);
+	}
+	for (const m of members) m.controls.sort((a, b) => a - b);
+	return { stacks, members };
+}
+
+/** The members of a group that are not stacks themselves, nested ones opened up. */
+export function leafMembers(group: StackGroup, stacks: StackGroup[], members: StackMember[]): StackMember[] {
+	return group.members.flatMap((i) => {
+		const m = must(members[i], 'a member of a stack');
+		return m.stack === undefined ? [m] : leafMembers(must(stacks[m.stack], 'a nested stack'), stacks, members);
+	});
+}
+
+/**
+ * M or S of a member of a stack. M writes `.hush()` at the end of the member, or takes its own off. S hushes every
+ * other member of the same stack and unhushes this one; on a member that is soloed so, it unhushes the others again.
+ * One edit list, so one undo.
+ */
+export function memberToggleEdits(code: string, member: number, button: 'mute' | 'solo'): Edits {
+	const model = readChains(code);
+	if ('error' in model) return { refused: 'The code does not parse right now' };
+	const target = model.members[member];
+	if (!target) return { refused: 'No such member' };
+	if (!target.mutable) return { refused: `${target.name} cannot take .hush(): make it a call or a "mini-notation" string` };
+	const nodes = memberNodes(code);
+	const hush = (m: StackMember, on: boolean): { from: number; to: number; insert: string } | undefined => {
+		if (on === m.muted || !m.mutable) return undefined;
+		if (on) return { from: m.to, to: m.to, insert: '.hush()' };
+		const call = spineCall(nodes.get(m.from), ['hush']);
+		return call && { from: call.callee.object.end, to: call.end, insert: '' };
+	};
+	const edits: { from: number; to: number; insert: string }[] = [];
+	if (button === 'mute') {
+		const edit = hush(target, !target.muted);
+		if (edit) edits.push(edit);
+	} else {
+		const stack = must(model.stacks[target.parent], 'the stack of a member');
+		const siblings = stack.members.filter((i) => i !== member).map((i) => must(model.members[i], 'a member of a stack'));
+		const soloed = !target.muted && siblings.length > 0 && siblings.every((m) => m.muted);
+		for (const m of siblings) {
+			const edit = hush(m, !soloed);
+			if (edit) edits.push(edit);
+		}
+		const own = hush(target, false);
+		if (own) edits.push(own);
+	}
+	return { edits: edits.sort((a, b) => b.from - a.from) };
+}
+
+/** The members' expressions by where they start. */
+function memberNodes(code: string): Map<number, Node> {
+	const out = new Map<number, Node>();
+	const visit = (call: Node) => {
+		for (const argument of call.arguments as Node[]) {
+			out.set(argument.start, argument);
+			const root = spineRoot(argument);
+			if (isStack(root)) visit(root);
+		}
+	};
+	for (const statement of chainStatements(code)) {
+		const root = spineRoot(expressionOf(statement));
+		if (isStack(root)) visit(root);
+	}
+	return out;
 }
 
 /**
@@ -611,7 +670,7 @@ function chainInstrument(expression: Node | undefined): string | undefined {
 	if (soundArg) {
 		const fw = /^(?:vibefm1|fm1)\s*:\s*(.+)$/i.exec(soundArg.trim());
 		if (fw) {
-			const id = /[A-Za-z0-9][A-Za-z0-9._-]*/.exec(fw[1])?.[0];
+			const id = /[A-Za-z0-9][A-Za-z0-9._-]*/.exec(fw[1] ?? '')?.[0];
 			if (id) return id;
 		}
 		const tokens = [
@@ -669,7 +728,7 @@ function integerOf(node: Node | undefined): number | undefined {
 /**
  * `"2:3"`, `"2,3,4"`, `"2 3"` or `2`. A pattern that changes (`"<2 3>"`) is not a list we can draw.
  * We write `"2:3"`, as upstream documents it. `"2,3,4"` is read too, but it is a stack: the
- * chain plays once per orbit, so the demo's kick sounded four times over (measured 2026-11-21).
+ * chain plays once per orbit, so the demo's kick sounded four times over (measured).
  */
 function orbitList(node: Node | undefined): number[] | undefined {
 	const value = node?.type === 'Literal' ? node.value : undefined;
@@ -677,83 +736,6 @@ function orbitList(node: Node | undefined): number[] | undefined {
 	if (typeof value !== 'string' || !/^[\d\s,:]+$/.test(value)) return undefined;
 	const list = value.split(/[\s,:]+/).filter(Boolean).map(Number);
 	return list.length ? list : undefined;
-}
-
-export function numberOf(node: Node | undefined): number | undefined {
-	if (node?.type === 'Literal' && typeof node.value === 'number') return node.value;
-	if (node?.type === 'UnaryExpression' && node.operator === '-' && node.argument.type === 'Literal' && typeof node.argument.value === 'number') return -node.argument.value;
-	return undefined;
-}
-
-function isSliderCall(node: Node): boolean {
-	return node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'slider' && node.arguments.length > 0;
-}
-
-/** An identifier that reads a variable, not the name of a property or a declaration. */
-function isReference(node: Node, parent: Node | undefined): boolean {
-	if (!parent) return true;
-	if (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) return false;
-	if (parent.type === 'Property' && parent.key === node && !parent.computed && parent.value !== node) return false;
-	if (parent.type === 'VariableDeclarator' && parent.id === node) return false;
-	return true;
-}
-
-/**
- * The call whose arguments hold `node`, going up through anything that is not a call:
- * `.gain(KICK_VOL)` and `.gain(KICK_VOL.mul(2))` give "gain", `.lpf(sine.range(200,
- * slider(...)))` gives "range", as the stage's rule does. Arithmetic is not the call a
- * slider feeds: `.lpf(curve.mul(OPEN))` gives "lpf", where a song scales a curve of its
- * arrangement with a slider (music/demo.strudel).
- */
-const ARITHMETIC = new Set(['mul', 'add', 'sub', 'div', 'mod']);
-
-function feedingCall(node: Node, parents: Node[]): string | undefined {
-	let child = node;
-	for (let i = parents.length - 1; i >= 0; i--) {
-		const parent = parents[i];
-		if (parent.type === 'CallExpression' && (parent.arguments as Node[]).includes(child)) {
-			const callee = parent.callee;
-			if (callee.type === 'MemberExpression' && !callee.computed && ARITHMETIC.has(callee.property.name)) {
-				child = parent;
-				continue;
-			}
-			if (callee.type === 'MemberExpression' && !callee.computed) return callee.property.name;
-			if (callee.type === 'Identifier') return callee.name;
-			return undefined;
-		}
-		if (/Statement|Declaration|Function/.test(parent.type)) return undefined;
-		child = parent;
-	}
-	return undefined;
-}
-
-// ---- a walker for acorn's tree --------------------------------------------------------
-
-// The tree is read loosely: acorn's own types would need a type guard at every step.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any;
-
-/** Calls `visit` for every node in the order of the code, with the nodes above it. */
-export function walk(node: Node, parents: Node[], visit: (node: Node, parents: Node[]) => void): void {
-	visit(node, parents);
-	parents.push(node);
-	for (const key in node) {
-		if (key === 'type' || key === 'start' || key === 'end') continue;
-		const value = node[key];
-		if (Array.isArray(value)) {
-			for (const child of value) if (child && typeof child.type === 'string') walk(child, parents, visit);
-		} else if (value && typeof value.type === 'string') {
-			walk(value, parents, visit);
-		}
-	}
-	parents.pop();
-}
-
-/** The line that holds `offset`, 1-based, and its code without the indent. */
-function lineOf(code: string, offset: number): { line: number; code: string } {
-	const start = code.lastIndexOf('\n', offset - 1) + 1;
-	const end = code.indexOf('\n', offset);
-	return { line: code.slice(0, start).split('\n').length, code: code.slice(start, end < 0 ? undefined : end).trim() };
 }
 
 /** `KICK`, `KICK_VOL`, `kickGain` and `$kick` name the same thing. */

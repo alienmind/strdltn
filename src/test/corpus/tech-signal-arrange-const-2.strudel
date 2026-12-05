@@ -1,0 +1,30 @@
+// @title Pressure Front
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: song-level arrange with named constants for the bar counts (let sect1 = 4 style: const A = 4, const B = 8), the same section played twice, signals as automation on several parts (perlin, sine, saw on lpf, room and gain), stack(...) inline in the arrange, setcps
+
+// Electro in E minor at 128 bpm
+setcps(128/60/4)
+
+const A = 4
+const B = 8
+const OUT = 4
+
+const drums = stack(
+  s("bd ~ ~ bd ~ ~ bd ~, ~ ~ sd ~").bank("RolandTR808"),
+  s("hh*8").bank("RolandTR808").gain(perlin.range(.2, .5))
+)
+const bass = n("<0 0 3 [5 3]>").struct("x ~ x x ~ x x ~").scale("e1:minor").s("square")
+  .lpf(sine.range(300, 1800).slow(8)).lpq(8).decay(.2).sustain(0).gain(.55)
+const stabs = note("<[e4,g4,b4] [c4,e4,g4] [a3,c4,e4] [b3,d#4,f#4]>").struct("~ x ~ ~ ~ x ~ ~").s("sawtooth")
+  .lpf(saw.range(800, 2400).slow(16)).room(sine.range(.1, .6).slow(16)).gain(.35)
+const zap = n("[0 7]*2").scale("e5:minor").s("sine").decay(.1).sustain(0).gain(perlin.range(0, .3).slow(2))
+
+$: arrange(
+  [A, stack(drums)],
+  [B, stack(drums, bass, stabs)],
+  [A, stack(stabs, zap)],
+  [B, stack(drums, bass, stabs, zap)],
+  [OUT, stack(drums.lpf(sine.range(400, 4000).slow(4)))]
+)

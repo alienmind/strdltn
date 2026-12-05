@@ -8,7 +8,7 @@
 //
 // To change the behavior, edit the rules here and add a case to context.test.ts.
 
-import { parse } from 'acorn';
+import { type AstNode, parseSong } from './ast.ts';
 
 /** Which rule produced a label. Shown as a tooltip in the stage. */
 export type LabelRule = 'pattern label' | 'variable' | 'property' | 'call' | 'comment' | 'code';
@@ -39,12 +39,12 @@ const MAX = 40;
 export function visualLabel(code: string, position: number): ContextLabel {
 	const lines = code.split('\n');
 	const start = statementStart(lines, lineOf(code, position));
-	const first = lines[start];
+	const first = lineAt(lines, start);
 	const named = patternLabel(first);
 	if (named) return { text: named, rule: 'pattern label' };
 	const variable = declaredName(first);
 	if (variable) return { text: humanize(variable), rule: 'variable' };
-	const comment = commentAbove(lines, start) ?? trailingComment(lines[lineOf(code, position)]);
+	const comment = commentAbove(lines, start) ?? trailingComment(lineAt(lines, lineOf(code, position)));
 	if (comment) return { text: shorten(comment), rule: 'comment' };
 	return { text: shorten(first.trim().replace(/^\$\w*:\s*/, '')), rule: 'code' };
 }
@@ -72,10 +72,10 @@ export function sliderLabel(code: string, position: number): ContextLabel {
 	const before = callStart >= 0 ? code.slice(0, callStart) : code.slice(0, position);
 
 	const variable = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$/.exec(before);
-	if (variable) return { text: humanize(variable[1]), rule: 'variable' };
+	if (variable?.[1]) return { text: humanize(variable[1]), rule: 'variable' };
 	const property = /([A-Za-z_$][\w$]*)\s*:\s*$/.exec(before);
 	// `$bass: slider(...)` is a pattern label, not a property. It is handled as a call owner below.
-	if (property && !/^\s*\$?\w*:\s*$/.test(lineText(before))) return { text: humanize(property[1]), rule: 'property' };
+	if (property?.[1] && !/^\s*\$?\w*:\s*$/.test(lineText(before))) return { text: humanize(property[1]), rule: 'property' };
 
 	const call = enclosingCall(before);
 	if (call) {
@@ -84,9 +84,9 @@ export function sliderLabel(code: string, position: number): ContextLabel {
 		return { text: shorten(prefix + humanize(call)), rule: 'call' };
 	}
 
-	const comment = trailingComment(lines[line]) ?? commentAbove(lines, statementStart(lines, line));
+	const comment = trailingComment(lineAt(lines, line)) ?? commentAbove(lines, statementStart(lines, line));
 	if (comment) return { text: shorten(comment), rule: 'comment' };
-	return { text: shorten(lines[line].trim()), rule: 'code' };
+	return { text: shorten(lineAt(lines, line).trim()), rule: 'code' };
 }
 
 // ---- the pieces -----------------------------------------------------------------------
@@ -95,6 +95,11 @@ function lineOf(code: string, position: number): number {
 	let line = 0;
 	for (let index = code.indexOf('\n'); index >= 0 && index < position; index = code.indexOf('\n', index + 1)) line++;
 	return line;
+}
+
+/** Line `line` of `lines`. lineOf never counts past the last line, so the empty fallback is only for a caller's slip. */
+function lineAt(lines: readonly string[], line: number): string {
+	return lines[line] ?? '';
 }
 
 /** The text of the last line of `text`. */
@@ -115,8 +120,8 @@ function lineText(text: string): string {
 function statementStart(lines: string[], line: number): number {
 	let start = line;
 	while (start > 0) {
-		const current = lines[start];
-		const above = lines[start - 1].trim();
+		const current = lineAt(lines, start);
+		const above = lineAt(lines, start - 1).trim();
 		if (above === '') break;
 		const midChain = /^[.)\]}]/.test(current.trim());
 		if (above.startsWith('//')) {
@@ -134,7 +139,7 @@ function statementStart(lines: string[], line: number): number {
 		start--;
 	}
 	// Never answer with a comment line: step back down to the code.
-	while (start < line && lines[start].trim().startsWith('//')) start++;
+	while (start < line && lineAt(lines, start).trim().startsWith('//')) start++;
 	return start;
 }
 
@@ -177,7 +182,7 @@ function declaredName(line: string): string | undefined {
  */
 function commentAbove(lines: string[], start: number): string | undefined {
 	for (let line = start - 1; line >= 0; line--) {
-		const text = lines[line].trim();
+		const text = lineAt(lines, line).trim();
 		if (!text.startsWith('//')) return undefined;
 		const comment = text.replace(/^\/+\s*/, '').trim();
 		if (isWords(comment) && !comment.startsWith('@')) return comment;
@@ -238,7 +243,7 @@ export function insideString(code: string, position: number): boolean {
 
 /**
  * An argument form of an insert: inside the empty parentheses of one of `calls`, `.midi(|)`, the click types `text`
- * (`'M-VAVE FM-1'`) and not the whole call, which gave `.midi(.midi('M-VAVE FM-1'))` (the maintainer, 2026-11-22).
+ * (`'M-VAVE FM-1'`) and not the whole call, which gave `.midi(.midi('M-VAVE FM-1'))`.
  */
 export interface InsertArgument {
 	calls: string[];
@@ -253,8 +258,8 @@ export function chooseInsert(code: string, position: number, text: string, bare?
 	if (argument) {
 		const before = code.slice(code.lastIndexOf('\n', position - 1) + 1, position);
 		const after = code.slice(position, position + 200);
-		const call = /(?<![\w$])([A-Za-z_$][\w$]*)\s*\(\s*$/.exec(before);
-		if (call && argument.calls.includes(call[1]) && /^\s*\)/.test(after)) return argument.text;
+		const call = /(?<![\w$])([A-Za-z_$][\w$]*)\s*\(\s*$/.exec(before)?.[1];
+		if (call && argument.calls.includes(call) && /^\s*\)/.test(after)) return argument.text;
 	}
 	if (bare !== undefined && insideString(code, position)) return bare;
 	return text;
@@ -306,74 +311,78 @@ function stringBoundsOnLine(code: string, position: number): { start: number; en
  * `position`, or undefined when the chain already has that exact bank.
  */
 function bankCallEdit(code: string, position: number, bank: string): InsertEdit | undefined {
-	const quoted = `"${bank}"`;
 	// Try AST walk first so multiline chains (`s("bd")\n  .gain(0.8)\n  .bank("RolandTR808")`) are handled accurately.
 	try {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const program = parse(code, { ecmaVersion: 2022, allowAwaitOutsideFunction: true, sourceType: 'script' }) as any;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		let foundCall: any;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		let foundParents: any[] = [];
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const visit = (node: any, parents: any[]) => {
-			if (!node || typeof node !== 'object') return;
-			if (node.type === 'CallExpression' && node.start <= position && position <= node.end) {
-				const callee = node.callee;
-				const name =
-					callee?.type === 'Identifier'
-						? callee.name
-						: callee?.type === 'MemberExpression' && !callee.computed
-							? callee.property?.name
-							: undefined;
-				if (name === 's' || name === 'sound') {
-					foundCall = node;
-					foundParents = [...parents];
-				}
-			}
-			parents.push(node);
-			for (const key in node) {
-				if (key === 'type' || key === 'start' || key === 'end') continue;
-				const value = node[key];
-				if (Array.isArray(value)) {
-					for (const child of value) if (child && typeof child.type === 'string') visit(child, parents);
-				} else if (value && typeof value.type === 'string') {
-					visit(value, parents);
-				}
-			}
-			parents.pop();
-		};
-		visit(program, []);
-		if (foundCall) {
-			// Walk up to the outermost call on this chain spine.
-			let top = foundCall;
-			for (let i = foundParents.length - 1; i >= 1; i--) {
-				const member = foundParents[i];
-				const call = foundParents[i - 1];
-				if (member.type === 'MemberExpression' && member.object === top && call.type === 'CallExpression' && call.callee === member) {
-					top = call;
-					i--;
-				} else {
-					break;
-				}
-			}
-			// Walk down the spine looking for `.bank(...)`.
-			for (let node = top; node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression'; node = node.callee.object) {
-				if (node.callee.property?.name === 'bank') {
-					const arg = node.arguments?.[0];
-					if (arg?.type === 'Literal' && typeof arg.value === 'string') {
-						if (arg.value === bank) return undefined;
-						const q = code[arg.start] === "'" ? "'" : '"';
-						return { from: arg.start, to: arg.end, insert: `${q}${bank}${q}` };
-					}
-					return undefined;
-				}
-			}
-			return { from: foundCall.end, to: foundCall.end, insert: `.bank(${quoted})` };
-		}
+		const found = soundCallAt(parseSong(code), position);
+		if (found) return bankOnChain(code, found.call, found.parents, bank);
 	} catch {
 		// Code has a temporary syntax error elsewhere; fall back to local line scan below.
 	}
+	return bankLineEdit(code, position, bank);
+}
+
+/** The innermost `s(...)` or `sound(...)` call that holds `position`, with the nodes above it. */
+function soundCallAt(program: AstNode, position: number): { call: AstNode; parents: AstNode[] } | undefined {
+	let found: { call: AstNode; parents: AstNode[] } | undefined;
+	const visit = (node: AstNode, parents: AstNode[]) => {
+		if (!node || typeof node !== 'object') return;
+		if (node.type === 'CallExpression' && node.start <= position && position <= node.end) {
+			const callee = node.callee;
+			const name =
+				callee?.type === 'Identifier'
+					? callee.name
+					: callee?.type === 'MemberExpression' && !callee.computed
+						? callee.property?.name
+						: undefined;
+			if (name === 's' || name === 'sound') found = { call: node, parents: [...parents] };
+		}
+		parents.push(node);
+		for (const key in node) {
+			if (key === 'type' || key === 'start' || key === 'end') continue;
+			const value = node[key];
+			if (Array.isArray(value)) {
+				for (const child of value) if (child && typeof child.type === 'string') visit(child, parents);
+			} else if (value && typeof value.type === 'string') {
+				visit(value, parents);
+			}
+		}
+		parents.pop();
+	};
+	visit(program, []);
+	return found;
+}
+
+/** The bank edit on the chain of a sound call: its `.bank(...)` changed, or one added after the call. */
+function bankOnChain(code: string, soundCall: AstNode, parents: AstNode[], bank: string): InsertEdit | undefined {
+	// Walk up to the outermost call on this chain spine.
+	let top = soundCall;
+	for (let i = parents.length - 1; i >= 1; i--) {
+		const member = parents[i];
+		const call = parents[i - 1];
+		if (member.type === 'MemberExpression' && member.object === top && call.type === 'CallExpression' && call.callee === member) {
+			top = call;
+			i--;
+		} else {
+			break;
+		}
+	}
+	// Walk down the spine looking for `.bank(...)`.
+	for (let node = top; node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression'; node = node.callee.object) {
+		if (node.callee.property?.name === 'bank') {
+			const arg = node.arguments?.[0];
+			if (arg?.type === 'Literal' && typeof arg.value === 'string') {
+				if (arg.value === bank) return undefined;
+				const q = code[arg.start] === "'" ? "'" : '"';
+				return { from: arg.start, to: arg.end, insert: `${q}${bank}${q}` };
+			}
+			return undefined;
+		}
+	}
+	return { from: soundCall.end, to: soundCall.end, insert: `.bank("${bank}")` };
+}
+
+/** While the code does not parse: the bank after the closing parenthesis of the string at `position`, on its line. */
+function bankLineEdit(code: string, position: number, bank: string): InsertEdit | undefined {
 	const bounds = stringBoundsOnLine(code, position);
 	if (!bounds) return undefined;
 	const closeParen = code.indexOf(')', bounds.end + 1);
@@ -382,15 +391,16 @@ function bankCallEdit(code: string, position: number, bank: string): InsertEdit 
 	const tail = code.slice(closeParen + 1, lineEndIdx < 0 ? code.length : lineEndIdx);
 	const existing = /\.bank\s*\(\s*(['"])([^'"]*)\1\s*\)/.exec(tail);
 	if (existing) {
-		if (existing[2] === bank) return undefined;
-		const quote = existing[1];
+		// Both groups are not optional, so the defaults never apply.
+		const [whole, quote = '"', value = ''] = existing;
+		if (value === bank) return undefined;
 		const matchStart = closeParen + 1 + existing.index;
-		const argOffset = existing[0].indexOf(quote);
+		const argOffset = whole.indexOf(quote);
 		const from = matchStart + argOffset;
-		const to = from + existing[2].length + 2;
+		const to = from + value.length + 2;
 		return { from, to, insert: `${quote}${bank}${quote}` };
 	}
-	return { from: closeParen + 1, to: closeParen + 1, insert: `.bank(${quoted})` };
+	return { from: closeParen + 1, to: closeParen + 1, insert: `.bank("${bank}")` };
 }
 
 /**

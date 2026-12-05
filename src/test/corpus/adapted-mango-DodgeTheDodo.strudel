@@ -1,0 +1,38 @@
+// @title Pelican Detour
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "DodgeTheDodo" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/DodgeTheDodo.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle over ref()) instead of fetch+eval, setcpm(x*0.85), silent intro sound("<-!4>"), chord("<[X@3 Y@5] <...>>").voicing() with @ inside nested < >, piano with trans and decay, shaker const with attack/early and when("[0 1]*8", ...), arrange([4,partA],[2,intro]), two anonymous $: parts with toggle([...]) selecting the section, slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+
+setcpm(34*0.85)
+const intro = sound("<-!4>")
+const partA = chord("<[Dm2@5 Bb2@3] <[C2@5 Gm2@3] [Gm2@5 A2@3]>>").voicing()
+  .sound("piano")
+  .trans("-12")
+  .decay(1.9)
+//$: n("0,4").scale("<D:dorian Bb:lydian>").sound("piano")
+const shaker = sound("sh*8").bank("lm1")
+  .gain(slider(0.9))
+  .attack(0.7)
+  .early(0.3)
+  .when("[1 0]*4",x=>x.lpf(7000))
+
+const melody = arrange(
+  [4, partA],
+  [2, intro]
+)
+$: toggle([melody,partA,intro],'<')
+$: shaker
+//$: melody.gain(0).color('red')

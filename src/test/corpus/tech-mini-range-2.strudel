@@ -1,0 +1,21 @@
+// @title Counting Bells
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: anonymous $: parts, mini-notation .. range in notes and in sample numbers (n("0 .. 5"), s("hh").n("0 .. 3")), ranges inside [ ] mixed with plain steps, setcpm
+
+// Electro-pop in E major at 112 bpm
+setcpm(112/4)
+
+// Drums: the hats walk through four samples of the bank
+$: s("bd ~ [~ bd] ~, ~ sd").bank("RolandTR808")
+$: s("hh*4").n("0 .. 3").bank("RolandTR808").gain(.4)
+
+// Bells: a range up, two held notes
+$: n("[0 .. 5] 4 2").scale("e5:major").s("gm_glockenspiel").room(.5).gain(.35)
+
+// Bass: root and a short climb
+$: n("<0 3 4 [2 .. 4]>").scale("e2:major").s("gm_synth_bass_1").gain(.8)
+
+// Chords: a triad built from a range of every other degree
+$: n("<[0,2,4] [3,5,7] [4,6,8] [5,7,9]>").scale("e3:major").s("gm_pad_poly").attack(.2).gain(.3)

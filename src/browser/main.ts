@@ -5,19 +5,25 @@
 // by our rules: picking something shows Contents alone below Controls, at full height. One view, because VS Code gives
 // an extension no way to fold one of its views (measured in 1.147). See "Browser" in doc/ARCHITECTURE.md.
 import './browser.css';
-import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
+import { type BrowserFilterState, type BrowserPage, type BrowserPanes, type FromBrowser, type HotSwapState, pageOf, scoped, type ToBrowser } from '../shared/browser.ts';
 import { CATEGORIES, type CatalogItem, COLOR_COUNT, colorsOf, emptyUserIndex, inCategory, opens, parentOf, PLACES, type SavedSearch, soundCode, tagsOf, type UserIndex } from '../shared/catalog.ts';
 import { DROP_MIME, dropLine } from '../shared/drop.ts';
 import { BrowserHistory, type BrowserHistoryState, type BrowserSnapshot, describeSnapshot } from '../shared/history.ts';
 import { chipGroups, filterItems, groupItems } from '../shared/search.ts';
 import { TAG_GROUPS } from '../shared/tags.ts';
+import { button } from './button.ts';
 import { createControls } from './controls.ts';
+import { createViewToggles } from './viewToggles.ts';
 import { icon } from './icons.ts';
 import { playPreview, stopPreview } from './preview.ts';
 import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
+import { must } from '../shared/must.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
+import { placeAt } from '../ui/popover.ts';
+import '../ui/callout.ts';
+import { describeSearch, iconOf, isSavedSearch, variationLabel } from '../shared/rowText.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void; getState(): unknown; setState(state: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromBrowser>();
 const post = (message: FromBrowser) => vscode.postMessage(message);
 
 /** A sound with more variations than this shows the first ones. The rest still play with `name:n`. */
@@ -108,29 +114,13 @@ const record = (options?: { replace?: boolean }) => {
 const DEFAULT_SPLIT_RATIO = 0.42;
 /** Below this sidebar width (px), collapse two-column split back to stacked accordion. */
 // Two columns only where both can show names: at 280 px a 300 px side bar (VS Code's
-// default) split, and the Library cut every name to "So..." and "Dr..." (UX review, 2026-11-29).
+// default) split, and the Library cut every name to "So..." and "Dr...".
 const SPLIT_MIN_WIDTH = 440;
 let splitRatio = typeof saved?.splitRatio === 'number' ? Math.max(0.25, Math.min(0.65, saved.splitRatio)) : DEFAULT_SPLIT_RATIO;
 let isSplit = false;
 
 const keep = () =>
 	vscode.setState({ sections, headings, chipsOpen: [...chipsOpen], panes, tree: [...tree], history: history.toState(), splitRatio } satisfies Saved);
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
-const button = (name: string, title: string, onClick: (event: MouseEvent) => void, className = 'icon-button') => {
-	const b = el('button', className);
-	b.innerHTML = icon(name);
-	b.title = title;
-	b.addEventListener('click', (event) => {
-		event.stopPropagation();
-		onClick(event);
-	});
-	return b;
-};
 const rowKey = (row: Row) => (row.type === 'heading' ? `h:${row.key}` : row.type === 'item' ? row.item.id : `${row.item.id}#${row.index}`);
 const colorVar = (color: number) => `var(--c${color})`;
 const filtered = () => !!(filter.query.trim() || filter.chips.length || filter.color || filter.place || filter.builtin !== undefined);
@@ -247,10 +237,18 @@ const backButton = navButtons.appendChild(button('back', 'Back (Alt+Left)', () =
 const forwardButton = navButtons.appendChild(button('forward', 'Forward (Alt+Right)', () => goForward(), 'nav-button'));
 let nativeRunning = new Set<string>();
 let flashEnabled = false;
+/** A sound hot-swap is locked (UX-4): Contents shows its list, the keys step through it. Set by the host. */
+let swap: HotSwapState | undefined;
+/** The row whose name is being typed over (F2, Rename..., a new track), and the field over it. */
+let renaming: string | undefined;
+let renameBox: HTMLInputElement | undefined;
+// The hot-swap button: locks the Browser to the sound under the cursor of the song (Ctrl+Alt+H in the editor).
+const swapButton = searchbar.insertBefore(button('swap', 'Hot-swap the sound under the cursor (Ctrl+Alt+H): Up and Down swap it in the playing song, Enter keeps, Esc reverts', () => post({ type: 'hotSwap' })), navButtons);
+const showToggles = createViewToggles(controlsPane.body, post);
 // The colors and the Built-in button, right under the search: they filter like it does.
 const colorbar = controlsPane.body.appendChild(el('div', 'colorbar'));
 // The tags picked in the Filter popup, as pills under the colors: only these stay on screen
-// (the maintainer, 2026-11-29: every tag group over Results was too much).
+// (every tag group over Results was too much).
 const activeTags = controlsPane.body.appendChild(el('div', 'active-tags'));
 // The Filter popup: every tag group of what the other filters leave. Opened from the colorbar.
 const filterPop = controlsPane.body.appendChild(el('div', 'filter-pop'));
@@ -276,14 +274,13 @@ resultsBox.tabIndex = 0;
 const spacer = resultsBox.appendChild(el('div', 'spacer'));
 const details = contentsPane.body.appendChild(el('div', 'details'));
 const referenceNav = referencePane.body.appendChild(el('div', 'nav'));
-// The user manual of the latest release, under the Reference: it is reference too (the maintainer,
-// 2026-11-29; it sat at the foot of the Library before).
+// The user manual of the latest release, under the Reference: it is reference too.
 const manual = referencePane.body.appendChild(el('button', 'manual-link', 'User manual (PDF)'));
 manual.title = 'Opens the user manual of the latest release in your browser';
 manual.addEventListener('click', () => post({ type: 'openManual' }));
 
 /**
- * The fold rules the maintainer asked for (2026-11-25 and 2026-11-26). Controls stays open unless folded by its own
+ * The fold rules. Controls stays open unless folded by its own
  * header. Opening Reference folds Library and Contents so Reference gets the height.
  */
 function togglePane(id: Pane): void {
@@ -439,7 +436,13 @@ document.addEventListener('keydown', (event) => {
 			goForward();
 		}
 	}
-	if (event.key === 'Escape') closePopups();
+	if (event.key === 'Escape') {
+		if (swap && !renaming) {
+			event.preventDefault();
+			post({ type: 'hotSwapEnd', keep: false });
+		}
+		closePopups();
+	}
 });
 document.addEventListener('mouseup', (event) => {
 	if (event.button === 3) {
@@ -483,6 +486,8 @@ function setQuery(query: string): void {
 
 /** A change made in this view. The host keeps it across reloads. */
 function setFilter(change: Partial<BrowserFilterState>, options?: { replace?: boolean }): void {
+	// Another pick while locked: the sound stays what it is now, as Enter would keep it.
+	if (swap) post({ type: 'hotSwapEnd', keep: true });
 	filter = { ...filter, ...change };
 	headings = {};
 	record(options);
@@ -502,7 +507,8 @@ function update(): void {
 	drawNav();
 	drawActiveTags();
 	const shown = drawChips();
-	results = filterItems(scoped(items, filter), filter, user);
+	results = swap ? swap.ids.flatMap((id) => items.find((item) => item.id === id) ?? []) : filterItems(scoped(items, filter), filter, user);
+	swapButton.classList.toggle('on', !!swap);
 	drawPanes();
 	buildRows();
 	drawResultbar();
@@ -582,8 +588,8 @@ function drawNav(): void {
 			: [
 					section('collections', 'Collections', (body) => {
 						for (const saved of user.searches) {
-							const row = body.appendChild(navRow('save', saved.name, undefined, isSaved(saved)));
-							row.title = describeSearch(saved);
+							const row = body.appendChild(navRow('save', saved.name, undefined, isSavedSearch(saved, filter)));
+							row.title = describeSearch(saved, user.colorNames);
 							row.addEventListener('click', () => applySearch(saved));
 							row.addEventListener('contextmenu', (event) => {
 								event.preventDefault();
@@ -621,38 +627,7 @@ function drawTree(body: HTMLElement, of: BrowserPage): void {
 		const unfolded = foldable && tree.has(category.id);
 		const on = filter.category === category.id && !filter.group;
 		const row = body.appendChild(navRow(category.icon, category.label, mine.length, on, parent ? 1 : 0, foldable ? unfolded : undefined));
-		if (category.id === 'sounds' || category.id === 'plugins' || category.id === 'fm1') {
-			const galleryBtn = button(
-				'gallery',
-				'Open Full-Screen Synths Gallery tab',
-				() => post({ type: 'openGallery', tab: category.id === 'sounds' ? 'synths' : 'fm1' }),
-				'info-btn gallery-btn',
-			);
-			row.insertBefore(galleryBtn, row.lastChild);
-		}
-		if (category.id === 'plugins' || category.id === 'fm1') {
-			if (category.id === 'plugins') {
-				const reposBtn = el('button', 'info-btn repos-btn', '+');
-				reposBtn.title = 'Manage firmware repositories (The Firmware Hub, shrub.audio, or add custom URLs)';
-				reposBtn.addEventListener('click', (event) => {
-					event.stopPropagation();
-					post({ type: 'manageRepos' });
-				});
-				row.insertBefore(reposBtn, row.lastChild);
-			}
-			const info = el('button', 'info-btn', '?');
-			info.title = 'FM-1 synth technologies (WASM, FWSC, MIDI) and repositories';
-			info.addEventListener('mouseenter', () => openPluginPopover(row, false));
-			info.addEventListener('mouseleave', () => {
-				if (!popoverPinned) popoverHideTimer = setTimeout(() => closePopover(), 180);
-			});
-			info.addEventListener('click', (event) => {
-				event.stopPropagation();
-				if (popover && popoverPinned) closePopover();
-				else openPluginPopover(row, true);
-			});
-			row.insertBefore(info, row.lastChild);
-		}
+		categoryButtons(row, category.id);
 		row.addEventListener('click', (event) => {
 			if ((event.target as HTMLElement).closest('.info-btn')) return;
 			if ((event.target as HTMLElement).closest('.twisty')) {
@@ -664,15 +639,64 @@ function drawTree(body: HTMLElement, of: BrowserPage): void {
 			if (foldable) tree.add(category.id);
 			pick(on ? { category: 'all', scope: undefined } : { category: category.id, scope: undefined });
 		});
-		if (!unfolded) continue;
-		for (const group of groups) {
-			const groupOn = filter.category === category.id && filter.group === group.key;
-			const groupRow = body.appendChild(navRow('', group.label, group.items.length, groupOn, parent ? 2 : 1));
-			groupRow.addEventListener('click', () => pick(groupOn ? { category: category.id, scope: undefined } : { category: category.id, group: group.key, scope: undefined }));
-			// A bank's button types `.bank("...")`, as its heading in the results did.
-			if (group.insert) {
-				groupRow.insertBefore(button('insert', `Insert ${group.insert} at the cursor`, () => post({ type: 'insertText', text: group.insert! })), groupRow.lastChild);
-			}
+		if (unfolded) groupRows(body, category.id, groups, parent ? 2 : 1);
+	}
+}
+
+/** The buttons of a category's row in the tree: the Gallery, a new track under Songs, the repositories and the help of firmwares. */
+function categoryButtons(row: HTMLElement, id: string): void {
+	if (id === 'sounds' || id === 'plugins' || id === 'fm1') {
+		const galleryBtn = button(
+			'gallery',
+			'Open Full-Screen Synths Gallery tab',
+			() => post({ type: 'openGallery', tab: id === 'sounds' ? 'synths' : 'fm1' }),
+			'info-btn gallery-btn',
+		);
+		row.insertBefore(galleryBtn, row.lastChild);
+	}
+	if (id === 'songs') {
+		const add = el('button', 'info-btn repos-btn', '+');
+		add.title = 'New track (strdltn: New Track): a song with a starter beat, in the folder picked under Songs';
+		add.addEventListener('click', (event) => {
+			event.stopPropagation();
+			post({ type: 'newTrack', group: filter.category === 'songs' ? filter.group : undefined });
+		});
+		row.insertBefore(add, row.lastChild);
+	}
+	if (id === 'plugins' || id === 'fm1') {
+		if (id === 'plugins') {
+			const reposBtn = el('button', 'info-btn repos-btn', '+');
+			reposBtn.title = 'Manage firmware repositories (The Firmware Hub, shrub.audio, or add custom URLs)';
+			reposBtn.addEventListener('click', (event) => {
+				event.stopPropagation();
+				post({ type: 'manageRepos' });
+			});
+			row.insertBefore(reposBtn, row.lastChild);
+		}
+		const info = el('button', 'info-btn', '?');
+		info.title = 'FM-1 synth technologies (WASM, FWSC, MIDI) and repositories';
+		info.addEventListener('mouseenter', () => openPluginPopover(row, false));
+		info.addEventListener('mouseleave', () => {
+			if (!popoverPinned) popoverHideTimer = setTimeout(() => closePopover(), 180);
+		});
+		info.addEventListener('click', (event) => {
+			event.stopPropagation();
+			if (popover && popoverPinned) closePopover();
+			else openPluginPopover(row, true);
+		});
+		row.insertBefore(info, row.lastChild);
+	}
+}
+
+/** The rows of an unfolded category's groups, `depth` in. */
+function groupRows(body: HTMLElement, category: BrowserFilterState['category'], groups: ReturnType<typeof groupsOf>, depth: number): void {
+	for (const group of groups) {
+		const groupOn = filter.category === category && filter.group === group.key;
+		const groupRow = body.appendChild(navRow('', group.label, group.items.length, groupOn, depth));
+		groupRow.addEventListener('click', () => pick(groupOn ? { category, scope: undefined } : { category, group: group.key, scope: undefined }));
+		// A bank's button types `.bank("...")`, as its heading in the results did.
+		if (group.insert) {
+			groupRow.insertBefore(button('insert', `Insert ${group.insert} at the cursor`, () => post({ type: 'insertText', text: group.insert! })), groupRow.lastChild);
 		}
 	}
 }
@@ -745,32 +769,28 @@ function toggleChip(tag: string, add: boolean): void {
 
 function drawResultbar(): void {
 	resultbar.replaceChildren();
+	if (swap) {
+		const badge = resultbar.appendChild(el('span', 'swap-badge', `Hot-swap: ${swap.label} (Enter keeps, Esc reverts)`));
+		badge.title = swap.kind === 'bank' ? 'Up and Down put the next bank with the same sound in the song' : 'Up and Down put the next sound of the same kind in the song';
+		resultbar.appendChild(el('span', 'summary', `${results.length} ${swap.kind === 'bank' ? 'banks' : 'sounds'}`));
+		resultbar.appendChild(button('insert', 'Keep this sound (Enter)', () => post({ type: 'hotSwapEnd', keep: true })));
+		resultbar.appendChild(button('close', 'Put the original back (Esc)', () => post({ type: 'hotSwapEnd', keep: false })));
+		return;
+	}
 	const scopes: Record<BrowserPage, string> = { library: 'Library', reference: 'Reference', results: '' };
 	const category = filter.category !== 'all' ? CATEGORIES.find((c) => c.id === filter.category)?.label : filter.scope ? scopes[filter.scope] : '';
 	const noun = filter.query.trim() ? (results.length === 1 ? 'result' : 'results') : results.length === 1 ? 'item' : 'items';
 	const summaryParts = [`${results.length} ${noun}`];
-	if (filter.color) summaryParts.push(user.colorNames[filter.color - 1]);
+	if (filter.color) summaryParts.push(user.colorNames[filter.color - 1] ?? '');
 	if (filter.place) summaryParts.push(PLACES.find((p) => p.id === filter.place)?.label ?? '');
 	if (filter.builtin !== undefined) summaryParts.push(filter.builtin ? 'built in' : 'not built in');
 	resultbar.appendChild(el('span', 'summary', summaryParts.filter(Boolean).join(' - ')));
-	// Removable category / group breadcrumb pill (e.g. `Drums > RolandTR909 x`).
-	if (category || filter.group) {
-		const crumb = resultbar.appendChild(el('span', 'crumb'));
-		if (category) {
-			const catBtn = crumb.appendChild(el('button', 'crumb-part', category));
-			catBtn.title = filter.group ? `Show all of ${category}` : `Clear ${category} filter`;
-			catBtn.addEventListener('click', () => {
-				if (filter.group) setFilter({ group: undefined });
-				else setFilter({ category: 'all', scope: undefined, group: undefined });
-			});
-		}
-		if (filter.group) {
-			if (category) crumb.appendChild(el('span', 'crumb-sep', '>'));
-			crumb.appendChild(el('span', 'crumb-group', filter.group));
-		}
-		const clearCrumb = crumb.appendChild(el('button', 'crumb-clear', '\u00d7'));
-		clearCrumb.title = 'Clear category/group filter';
-		clearCrumb.addEventListener('click', () => setFilter({ category: 'all', scope: undefined, group: undefined }));
+	if (category || filter.group) drawCrumb(category);
+	if (filter.category === 'songs') {
+		const add = resultbar.appendChild(el('button', 'elsewhere new-track'));
+		add.innerHTML = `${icon('add')}<span>New track</span>`;
+		add.title = `A new track${filter.group && filter.group !== '.' ? ` in ${filter.group}` : ''}, with a starter beat (strdltn: New Track)`;
+		add.addEventListener('click', () => post({ type: 'newTrack', group: filter.group }));
 	}
 	if (filter.category === 'sounds' || filter.category === 'fm1' || filter.category === 'plugins') {
 		const galleryBtn = resultbar.appendChild(el('button', 'elsewhere gallery-open'));
@@ -796,12 +816,32 @@ function drawResultbar(): void {
 	}
 }
 
+/** The removable category and group pill of the result bar (`Drums > RolandTR909 x`). */
+function drawCrumb(category: string | undefined): void {
+	const crumb = resultbar.appendChild(el('span', 'crumb'));
+	if (category) {
+		const catBtn = crumb.appendChild(el('button', 'crumb-part', category));
+		catBtn.title = filter.group ? `Show all of ${category}` : `Clear ${category} filter`;
+		catBtn.addEventListener('click', () => {
+			if (filter.group) setFilter({ group: undefined });
+			else setFilter({ category: 'all', scope: undefined, group: undefined });
+		});
+	}
+	if (filter.group) {
+		if (category) crumb.appendChild(el('span', 'crumb-sep', '>'));
+		crumb.appendChild(el('span', 'crumb-group', filter.group));
+	}
+	const clearCrumb = crumb.appendChild(el('button', 'crumb-clear', '×'));
+	clearCrumb.title = 'Clear category/group filter';
+	clearCrumb.addEventListener('click', () => setFilter({ category: 'all', scope: undefined, group: undefined }));
+}
+
 /**
- * Contents: a flat list, in the order of the groups the trees show, with no headings: the groups are in the trees now
- * (the maintainer, 2026-11-25).
+ * Contents: a flat list, in the order of the groups the trees show, with no headings: the groups are in the trees.
  */
 function buildRows(): void {
-	const groups = groupItems(results, filter.category === 'all');
+	// The hot-swap's list keeps the host's order: Up and Down step through it as the host does.
+	const groups = swap ? [{ items: results }] : groupItems(results, filter.category === 'all');
 	rows = [];
 	for (const group of groups) {
 		for (const item of group.items) {
@@ -844,7 +884,7 @@ function rowAt(y: number): number {
 	let high = tops.length - 1;
 	while (low < high) {
 		const mid = (low + high + 1) >> 1;
-		if (tops[mid] <= y) low = mid;
+		if ((tops[mid] ?? 0) <= y) low = mid;
 		else high = mid - 1;
 	}
 	return Math.max(0, low);
@@ -861,7 +901,8 @@ function drawRows(): void {
 		spacer.appendChild(el('div', 'empty', emptyText()));
 		return;
 	}
-	for (let index = first; index < last; index++) spacer.appendChild(drawRow(rows[index], index));
+	rows.slice(first, last).forEach((row, offset) => spacer.appendChild(drawRow(row, first + offset)));
+	placeRename();
 }
 
 /** What an empty Results says. An empty FM-1 Synths says how a firmware gets there. */
@@ -881,107 +922,128 @@ function drawRow(row: Row, index: number): HTMLElement {
 	const depth = row.type === 'heading' ? 0 : row.depth;
 	node.style.paddingLeft = `${4 + depth * 14}px`;
 	const twisty = node.appendChild(el('span', 'twisty'));
-	if (row.type === 'heading') {
-		node.classList.add('heading');
-		if (row.open) node.classList.add('open');
+	if (row.type === 'heading') headingRow(node, twisty, row);
+	else itemRow(node, twisty, row, index, isPreviewing);
+	rowEvents(node, row, index, key);
+	return node;
+}
+
+function headingRow(node: HTMLElement, twisty: HTMLElement, row: Extract<Row, { type: 'heading' }>): void {
+	node.classList.add('heading');
+	if (row.open) node.classList.add('open');
+	twisty.innerHTML = icon('chevron');
+	node.appendChild(el('span', 'label', row.label));
+	node.appendChild(el('span', 'detail', String(row.count)));
+	const actions = node.appendChild(el('span', 'actions'));
+	if (row.insert) actions.appendChild(button('insert', `Insert ${row.insert} at the cursor`, () => post({ type: 'insertText', text: row.insert! })));
+}
+
+function itemRow(node: HTMLElement, twisty: HTMLElement, row: Exclude<Row, { type: 'heading' }>, index: number, isPreviewing: boolean): void {
+	const { item } = row;
+	if (row.type === 'item' && item.count) {
+		if (openItems.has(item.id)) node.classList.add('open');
 		twisty.innerHTML = icon('chevron');
-		node.appendChild(el('span', 'label', row.label));
-		node.appendChild(el('span', 'detail', String(row.count)));
-		const actions = node.appendChild(el('span', 'actions'));
-		if (row.insert) actions.appendChild(button('insert', `Insert ${row.insert} at the cursor`, () => post({ type: 'insertText', text: row.insert! })));
+		twisty.addEventListener('click', (event) => {
+			event.stopPropagation();
+			toggleItem(item);
+		});
+	}
+	const kindIcon = el('span');
+	kindIcon.innerHTML = icon(iconOf(item));
+	node.appendChild(kindIcon);
+	const label = row.type === 'variation' ? variationLabel(item, row.index) : item.label;
+	node.appendChild(el('span', 'label', label));
+	if (isPreviewing) {
+		const eq = node.appendChild(el('span', 'mini-eq'));
+		eq.title = 'Previewing';
+		eq.innerHTML = '<i></i><i></i><i></i>';
+	}
+	// The bank or folder, unless a group is picked in the tree and says it already.
+	const detail = item.detail ?? (!filter.group && item.group !== '.' ? item.group : '');
+	node.appendChild(el('span', 'detail', row.type === 'item' ? [item.count ? String(item.count) : '', detail].filter(Boolean).join('  ') : ''));
+	const squares = node.appendChild(el('span', 'squares'));
+	for (const color of colorsOf(item, user)) squares.appendChild(el('span', 'sq')).style.background = colorVar(color);
+	const actions = node.appendChild(el('span', 'actions'));
+	if (isTall(row)) firmwarePicture(node, item);
+	rowActions(actions, item, rowKey(row), index, row.type === 'variation' ? row.index : undefined);
+}
+
+/** The firmware's display, centered in the row and pre-loaded from Hub/vendor thumbnails or the worker. */
+function firmwarePicture(node: HTMLElement, item: CatalogItem): void {
+	node.classList.add('tall');
+	const picture = node.appendChild(el('div', 'picture'));
+	if (item.image) {
+		const image = picture.appendChild(el('img'));
+		image.src = item.image;
+		image.alt = `The screen of ${item.label}`;
+		image.draggable = false;
 	} else {
-		const { item } = row;
-		if (row.type === 'item' && item.count) {
-			if (openItems.has(item.id)) node.classList.add('open');
-			twisty.innerHTML = icon('chevron');
-			twisty.addEventListener('click', (event) => {
-				event.stopPropagation();
-				toggleItem(item);
-			});
-		}
-		const kindIcon = el('span');
-		kindIcon.innerHTML = icon(iconOf(item));
-		node.appendChild(kindIcon);
-		const label = row.type === 'variation' ? variationLabel(item, row.index) : item.label;
-		node.appendChild(el('span', 'label', label));
-		if (isPreviewing) {
-			const eq = node.appendChild(el('span', 'mini-eq'));
-			eq.title = 'Previewing';
-			eq.innerHTML = '<i></i><i></i><i></i>';
-		}
-		// The bank or folder, unless a group is picked in the tree and says it already.
-		const detail = item.detail ?? (!filter.group && item.group !== '.' ? item.group : '');
-		node.appendChild(el('span', 'detail', row.type === 'item' ? [item.count ? String(item.count) : '', detail].filter(Boolean).join('  ') : ''));
-		const squares = node.appendChild(el('span', 'squares'));
-		for (const color of colorsOf(item, user)) squares.appendChild(el('span', 'sq')).style.background = colorVar(color);
-		const actions = node.appendChild(el('span', 'actions'));
-		const index_ = row.type === 'variation' ? row.index : undefined;
-		if (isTall(row)) {
-			node.classList.add('tall');
-			// The firmware's display, centered in the row and pre-loaded from Hub/vendor thumbnails or the worker.
-			const picture = node.appendChild(el('div', 'picture'));
-			if (item.image) {
-				const image = picture.appendChild(el('img'));
-				image.src = item.image;
-				image.alt = `The screen of ${item.label}`;
-				image.draggable = false;
-			} else {
-				picture.appendChild(
-					el('span', '', item.externalUrl ? (item.repo ?? 'External') : item.runtime === 'hardware' ? 'FM-1 MIDI' : item.runtime === 'fwsc' ? 'FM-1 .fwsc' : 'No preview yet'),
-				);
-			}
-			const runtimeLabel = item.externalUrl ? 'EXT' : item.runtime === 'hardware' ? 'MIDI' : item.runtime === 'fwsc' ? 'FWSC' : 'WASM';
-			picture.appendChild(el('span', `badge runtime runtime-${item.runtime ?? 'vibe'}`, runtimeLabel));
-			// Said by the badge unless the tree's Available is picked, which says it already.
-			if (item.available && filter.group !== 'Available') picture.appendChild(el('span', 'badge', 'Available'));
-		}
-		if (item.sound && !item.externalUrl)
-			actions.appendChild(
-				button('play', 'Play once', () => {
-					setPreviewing(key);
-					post({ type: 'play', id: item.id, index: index_ });
-				}),
-			);
-		if (item.available)
-			actions.appendChild(
-				button(
-					item.externalUrl ? 'open' : 'install',
-					item.externalUrl ? `Get from ${item.repo ?? item.externalUrl} (double click)` : 'Install into the project (double click)',
-					() => post({ type: 'install', id: item.id }),
-				),
-			);
-		else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
-		else actions.appendChild(button('insert', 'Insert at the cursor (Enter)', () => post({ type: 'insert', id: item.id, index: index_ })));
-		// A song's code, without its header, at the cursor, as a snippet's (DAW-PLAN "Insert a song").
-		if (item.kind === 'song') actions.appendChild(button('insert', 'Insert at the cursor: the song\'s code, without its header', () => post({ type: 'insertSong', id: item.id })));
-		// A function's example from the reference, as it is (DAW-PLAN "Insert an example").
-		if (item.kind === 'function' && item.code) actions.appendChild(button('snippet', 'Insert an example', () => post({ type: 'insertText', text: item.code! })));
-		// The firmware's display, run in a popup without sound (VIBE .wasm firmwares only).
-		if (item.kind === 'firmware' && item.runtime !== 'hardware' && item.runtime !== 'fwsc') actions.appendChild(button('screen', 'Show the screen', () => post({ type: 'screen', id: item.id })));
-		if (item.kind === 'firmware' && (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl))) {
-			const fwId = item.id.slice('firmware:'.length);
-			const running = nativeRunning.has(fwId);
-			actions.appendChild(
-				button(
-					'screen',
-					running ? 'Stop native fm1-live emulator' : 'Run natively in fm1-live (240 MHz JIT, zero dropouts)',
-					() => post({ type: 'runNative', id: item.id }),
-					running ? 'icon-button on' : 'icon-button',
-				),
-			);
-		}
-		if (item.kind === 'firmware' && item.editorUrl) actions.appendChild(button('open', 'Open synth editor', () => post({ type: 'openEditor', id: item.id })));
-		if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
-		else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
-		// Colors and tags have their own button: a right click or the keys 1 to 7 were the
-		// only ways in, and the maintainer found no way to put a sound in a collection.
-		actions.appendChild(
-			button('tag', 'Colors and tags', (event) => {
-				if (!selection.has(key)) select(index, false, false);
-				openMenu(event, ['colors', 'separator', { label: 'Edit tags...', run: () => editTags() }]);
-			}),
+		picture.appendChild(
+			el('span', '', item.externalUrl ? (item.repo ?? 'External') : item.runtime === 'hardware' ? 'FM-1 MIDI' : item.runtime === 'fwsc' ? 'FM-1 .fwsc' : 'No preview yet'),
 		);
 	}
+	const runtimeLabel = item.externalUrl ? 'EXT' : item.runtime === 'hardware' ? 'MIDI' : item.runtime === 'fwsc' ? 'FWSC' : 'WASM';
+	picture.appendChild(el('span', `badge runtime runtime-${item.runtime ?? 'vibe'}`, runtimeLabel));
+	// Said by the badge unless the tree's Available is picked, which says it already.
+	if (item.available && filter.group !== 'Available') picture.appendChild(el('span', 'badge', 'Available'));
+}
+
+/** The buttons of a row: play, install or open or insert, the kind's own, copy, and colors and tags. */
+function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index: number, index_: number | undefined): void {
+	if (item.sound && !item.externalUrl)
+		actions.appendChild(
+			button('play', 'Play once', () => {
+				setPreviewing(key);
+				post({ type: 'play', id: item.id, index: index_ });
+			}),
+		);
+	if (item.available)
+		actions.appendChild(
+			button(
+				item.externalUrl ? 'open' : 'install',
+				item.externalUrl ? `Get from ${item.repo ?? item.externalUrl} (double click)` : 'Install into the project (double click)',
+				() => post({ type: 'install', id: item.id }),
+			),
+		);
+	else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
+	else actions.appendChild(button('insert', 'Insert at the cursor (Enter)', () => post({ type: 'insert', id: item.id, index: index_ })));
+	// A song's code, without its header, at the cursor, as a snippet's (DAW-PLAN "Insert a song").
+	if (item.kind === 'song') actions.appendChild(button('insert', 'Insert at the cursor: the song\'s code, without its header', () => post({ type: 'insertSong', id: item.id })));
+	// A function's example from the reference, as it is (DAW-PLAN "Insert an example").
+	if (item.kind === 'function' && item.code) actions.appendChild(button('snippet', 'Insert an example', () => post({ type: 'insertText', text: item.code! })));
+	if (item.kind === 'firmware') firmwareActions(actions, item);
+	if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
+	else if (!opens(item)) actions.appendChild(button('copy', 'Copy the name', () => post({ type: 'copy', id: item.id, index: index_ })));
+	// Colors and tags have their own button: a right click or the keys 1 to 7 were the
+	// only ways in, and there was no visible way to put a sound in a collection.
+	actions.appendChild(
+		button('tag', 'Colors and tags', (event) => {
+			if (!selection.has(key)) select(index, false, false);
+			openMenu(event, ['colors', 'separator', { label: 'Edit tags...', run: () => editTags() }]);
+		}),
+	);
+}
+
+/** A firmware's screen (VIBE .wasm only), its native run in fm1-live, and its synth editor. */
+function firmwareActions(actions: HTMLElement, item: CatalogItem): void {
+	// The firmware's display, run in a popup without sound (VIBE .wasm firmwares only).
+	if (item.runtime !== 'hardware' && item.runtime !== 'fwsc') actions.appendChild(button('screen', 'Show the screen', () => post({ type: 'screen', id: item.id })));
+	if (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl)) {
+		const running = nativeRunning.has(item.id.slice('firmware:'.length));
+		actions.appendChild(
+			button(
+				'screen',
+				running ? 'Stop native fm1-live emulator' : 'Run natively in fm1-live (240 MHz JIT, zero dropouts)',
+				() => post({ type: 'runNative', id: item.id }),
+				running ? 'icon-button on' : 'icon-button',
+			),
+		);
+	}
+	if (item.editorUrl) actions.appendChild(button('open', 'Open synth editor', () => post({ type: 'openEditor', id: item.id })));
+}
+
+/** A row's click, double click, drag into a song or a view, and context menu. */
+function rowEvents(node: HTMLElement, row: Row, index: number, key: string): void {
 	node.addEventListener('click', (event) => onRowClick(index, event));
 	node.addEventListener('dblclick', () => openRow(rows[index]));
 	if (row.type !== 'heading') {
@@ -1000,25 +1062,14 @@ function drawRow(row: Row, index: number): HTMLElement {
 	node.addEventListener('contextmenu', (event) => {
 		event.preventDefault();
 		if (!selection.has(key)) select(index, false, false);
-		openMenu(event, menuFor(rows[index]));
+		openMenu(event, menuFor(rows[index] ?? row));
 	});
-	return node;
 }
 
 /**
  * `bd:3` under the bank `akaixr10`, not `akaixr10_bd:3`: the heading already names the
  * bank, as the row of the sound does. Play, insert and copy still use the full name.
  */
-function variationLabel(item: CatalogItem, index: number): string {
-	return `${item.label}:${item.variations?.[index] ?? index}`;
-}
-
-function iconOf(item: CatalogItem): string {
-	if (item.kind === 'render') return 'render';
-	if (item.kind !== 'sound') return item.kind;
-	return CATEGORIES.find((c) => c.id === item.category)?.icon ?? 'sample';
-}
-
 /** Tells the host a drag ended, and whether it was let go outside this page (the drop relay). */
 function dragEnded(event: DragEvent): void {
 	// Where it was let go, not the drop effect: a release on a target that cannot take drops and
@@ -1034,7 +1085,6 @@ function drawDetails(): void {
 	const row = rows[cursor];
 	if (!row || row.type === 'heading') return;
 	const { item } = row;
-	const key = rowKey(row);
 	const variationIndex = row.type === 'variation' ? row.index : undefined;
 	const title = details.appendChild(el('h3'));
 	title.innerHTML = icon(iconOf(item));
@@ -1042,36 +1092,41 @@ function drawDetails(): void {
 	const kind = CATEGORIES.find((c) => c.id === item.category)?.label ?? item.kind;
 	details.appendChild(el('div', 'sub', [kind, item.group, item.count ? `${item.count} variations` : '', item.path ?? ''].filter(Boolean).join('  -  ')));
 	// 40px zoomable waveform with live playhead and `.begin()`/`.end()` trim handles for samples and drums.
-	if (item.kind === 'sound' && item.urls?.length) {
-		const idx = variationIndex ?? 0;
-		const url = item.urls[((idx % item.urls.length) + item.urls.length) % item.urls.length];
-		const initialTrim = trims.get(key) ?? { begin: 0, end: 1 };
-		disposeWaveform = mountWaveform(details, {
-			url,
-			trim: initialTrim,
-			onTrimChange: (next) => trims.set(key, next),
-			onPlay: (t) => {
-				setPreviewing(key);
-				void playPreview({ kind: 'sample', url, begin: t.begin, end: t.end }, (text) => post({ type: 'log', message: text }));
-			},
-			onInsertTrimmed: (t) => {
-				const base = soundCode(item, variationIndex)?.code ?? `s("${item.label}")`;
-				post({ type: 'insertText', text: `${base}${trimSuffix(t)}` });
-			},
-			onDragTrimmed: (event, t) => {
-				if (!event.dataTransfer) return;
-				event.dataTransfer.effectAllowed = 'copy';
-				event.dataTransfer.setData(DROP_MIME, JSON.stringify({ id: item.id, index: variationIndex }));
-				event.dataTransfer.setData('text/plain', `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`);
-				post({ type: 'dragItem', id: item.id, index: variationIndex, trim: trimSuffix(t) || undefined });
-			},
-			onDragEnd: dragEnded,
-		});
-	}
-	const tags = tagsOf(item, user);
-	const colors = colorsOf(item, user);
-	// The collections of this item, as the dots of Collections: a click puts it in one or
-	// takes it out. With several rows selected, it applies to all of them.
+	if (item.kind === 'sound' && item.urls?.length) disposeWaveform = detailsWaveform(item, item.urls, rowKey(row), variationIndex);
+	detailsCollect(item);
+	detailsTags(item);
+	detailsBody(item);
+}
+
+function detailsWaveform(item: CatalogItem, urls: string[], key: string, variationIndex: number | undefined): () => void {
+	const idx = variationIndex ?? 0;
+	const url = must(urls[((idx % urls.length) + urls.length) % urls.length], 'the sample url');
+	const code = (t: TrimRange) => `${soundCode(item, variationIndex)?.code ?? `s("${item.label}")`}${trimSuffix(t)}`;
+	return mountWaveform(details, {
+		url,
+		trim: trims.get(key) ?? { begin: 0, end: 1 },
+		onTrimChange: (next) => trims.set(key, next),
+		onPlay: (t) => {
+			setPreviewing(key);
+			void playPreview({ kind: 'sample', url, begin: t.begin, end: t.end }, (text) => post({ type: 'log', message: text }));
+		},
+		onInsertTrimmed: (t) => post({ type: 'insertText', text: code(t) }),
+		onDragTrimmed: (event, t) => {
+			if (!event.dataTransfer) return;
+			event.dataTransfer.effectAllowed = 'copy';
+			event.dataTransfer.setData(DROP_MIME, JSON.stringify({ id: item.id, index: variationIndex }));
+			event.dataTransfer.setData('text/plain', code(t));
+			post({ type: 'dragItem', id: item.id, index: variationIndex, trim: trimSuffix(t) || undefined });
+		},
+		onDragEnd: dragEnded,
+	});
+}
+
+/**
+ * The collections of this item, as the dots of Collections: a click puts it in one or takes it out. With several rows
+ * selected, it applies to all of them. Then Install, the firmware's buttons and Tags.
+ */
+function detailsCollect(item: CatalogItem): void {
 	const targets = selectedItems().some((selected) => selected.id === item.id) ? selectedItems() : [item];
 	const collect = details.appendChild(el('div', 'collect'));
 	for (let color = 1; color <= COLOR_COUNT; color++) {
@@ -1086,48 +1141,52 @@ function drawDetails(): void {
 		install.title = item.externalUrl ? `Open ${item.externalUrl} to download` : 'Install it into the firmware folder of the project';
 		install.addEventListener('click', () => post({ type: 'install', id: item.id }));
 	}
-	if (item.kind === 'firmware' && item.runtime !== 'hardware' && item.runtime !== 'fwsc') {
-		const screen = collect.appendChild(el('button', 'chip more', 'Screen...'));
-		screen.title = "Show the firmware's display, run without sound";
-		screen.addEventListener('click', () => post({ type: 'screen', id: item.id }));
-	}
-	if (item.kind === 'firmware' && (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl))) {
-		const fwId = item.id.slice('firmware:'.length);
-		const running = nativeRunning.has(fwId);
-		const nativeBtn = collect.appendChild(el('button', `chip ${running ? 'on' : 'more'}`, running ? 'Stop Native' : 'Run Native'));
-		nativeBtn.title = running
-			? 'Stop the running native fm1-live emulator'
-			: 'Run natively in fm1-live (240 MHz JIT on Windows, macOS, Linux)';
-		nativeBtn.addEventListener('click', () => post({ type: 'runNative', id: item.id }));
-	}
-	if (flashEnabled && item.kind === 'firmware' && (item.runtime === 'fwsc' || item.runtime === 'hardware')) {
-		const flashBtn = collect.appendChild(el('button', 'chip more', 'Flash to FM-1...'));
-		flashBtn.title = 'Experimental (use at your own risk): flash this .fwsc firmware to a connected M-VAVE FM-1 over USB-MIDI SysEx';
-		flashBtn.addEventListener('click', () => post({ type: 'flashHardware', id: item.id }));
-	}
-	if (item.kind === 'firmware' && item.editorUrl) {
-		const editorBtn = collect.appendChild(el('button', 'chip more', 'Editor...'));
-		editorBtn.title = `Open ${item.editorUrl}`;
-		editorBtn.addEventListener('click', () => post({ type: 'openEditor', id: item.id }));
-	}
+	if (item.kind === 'firmware') detailsFirmware(collect, item);
 	const tagButton = collect.appendChild(el('button', 'chip more', 'Tags...'));
 	tagButton.title = 'Add or remove your own tags';
 	tagButton.addEventListener('click', () => {
 		if (!targets.some((target) => selectedItems().includes(target))) select(cursor, false, false);
 		editTags();
 	});
-	if (tags.length || colors.length) {
-		const box = details.appendChild(el('div', 'tags'));
-		for (const color of colors) {
-			const chip = box.appendChild(el('span', 'chip on', user.colorNames[color - 1]));
-			chip.style.background = colorVar(color);
-		}
-		for (const tag of tags) {
-			const chip = box.appendChild(el('span', `chip${filter.chips.includes(tag) ? ' on' : ''}`, tag));
-			chip.title = 'Filter by this tag';
-			chip.addEventListener('click', () => toggleChip(tag, true));
-		}
+}
+
+/** A firmware's Screen, Run Native, Flash to FM-1 and Editor chips. */
+function detailsFirmware(collect: HTMLElement, item: CatalogItem): void {
+	const chip = (label: string, title: string, message: FromBrowser, className = 'chip more') => {
+		const node = collect.appendChild(el('button', className, label));
+		node.title = title;
+		node.addEventListener('click', () => post(message));
+	};
+	if (item.runtime !== 'hardware' && item.runtime !== 'fwsc') chip('Screen...', "Show the firmware's display, run without sound", { type: 'screen', id: item.id });
+	if (item.id === 'firmware:shrub' || item.id === 'firmware:shrub-midi' || (item.runtime === 'fwsc' && !item.externalUrl)) {
+		const running = nativeRunning.has(item.id.slice('firmware:'.length));
+		const title = running ? 'Stop the running native fm1-live emulator' : 'Run natively in fm1-live (240 MHz JIT on Windows, macOS, Linux)';
+		chip(running ? 'Stop Native' : 'Run Native', title, { type: 'runNative', id: item.id }, `chip ${running ? 'on' : 'more'}`);
 	}
+	if (flashEnabled && (item.runtime === 'fwsc' || item.runtime === 'hardware'))
+		chip('Flash to FM-1...', 'Experimental (use at your own risk): flash this .fwsc firmware to a connected M-VAVE FM-1 over USB-MIDI SysEx', { type: 'flashHardware', id: item.id });
+	if (item.editorUrl) chip('Editor...', `Open ${item.editorUrl}`, { type: 'openEditor', id: item.id });
+}
+
+/** The item's collections and tags as chips; a tag filters by it. */
+function detailsTags(item: CatalogItem): void {
+	const tags = tagsOf(item, user);
+	const colors = colorsOf(item, user);
+	if (!tags.length && !colors.length) return;
+	const box = details.appendChild(el('div', 'tags'));
+	for (const color of colors) {
+		const chip = box.appendChild(el('span', 'chip on', user.colorNames[color - 1]));
+		chip.style.background = colorVar(color);
+	}
+	for (const tag of tags) {
+		const chip = box.appendChild(el('span', `chip${filter.chips.includes(tag) ? ' on' : ''}`, tag));
+		chip.title = 'Filter by this tag';
+		chip.addEventListener('click', () => toggleChip(tag, true));
+	}
+}
+
+/** The item's picture, description, fields and code (the first 30 lines). */
+function detailsBody(item: CatalogItem): void {
 	if (item.image) {
 		const picture = details.appendChild(el('img', 'picture'));
 		picture.src = item.image;
@@ -1154,15 +1213,16 @@ function drawDetails(): void {
 function select(index: number, add: boolean, range: boolean): void {
 	if (range && anchor >= 0) {
 		if (!add) selection.clear();
-		for (let i = Math.min(anchor, index); i <= Math.max(anchor, index); i++) if (rows[i].type !== 'heading') selection.add(rowKey(rows[i]));
+		for (const row of rows.slice(Math.min(anchor, index), Math.max(anchor, index) + 1)) if (row.type !== 'heading') selection.add(rowKey(row));
 	} else if (add) {
-		const key = rowKey(rows[index]);
+		const key = rowKey(must(rows[index], 'the selected row'));
 		if (selection.has(key)) selection.delete(key);
 		else selection.add(key);
 		anchor = index;
 	} else {
 		selection.clear();
-		if (rows[index].type !== 'heading') selection.add(rowKey(rows[index]));
+		const row = must(rows[index], 'the selected row');
+		if (row.type !== 'heading') selection.add(rowKey(row));
 		anchor = index;
 	}
 	cursor = index;
@@ -1184,6 +1244,11 @@ function moveCursor(index: number, extend: boolean): void {
 function onRowClick(index: number, event: MouseEvent): void {
 	resultsBox.focus();
 	const row = rows[index];
+	if (!row) return;
+	if (swap && row.type !== 'heading') {
+		select(index, false, false);
+		return post({ type: 'hotSwapPick', id: row.item.id });
+	}
 	if (row.type === 'heading' && !event.ctrlKey && !event.shiftKey) {
 		cursor = index;
 		return toggleHeading(row);
@@ -1201,7 +1266,7 @@ function playRow(row: Row): void {
 	const trim = trims.get(key);
 	if (trim && (trim.begin > 0.005 || trim.end < 0.995) && row.item.urls?.length) {
 		const idx = row.type === 'variation' ? row.index : 0;
-		const url = row.item.urls[((idx % row.item.urls.length) + row.item.urls.length) % row.item.urls.length];
+		const url = must(row.item.urls[((idx % row.item.urls.length) + row.item.urls.length) % row.item.urls.length], 'the sample url');
 		void playPreview({ kind: 'sample', url, begin: trim.begin, end: trim.end }, (text) => post({ type: 'log', message: text }));
 		return;
 	}
@@ -1210,10 +1275,11 @@ function playRow(row: Row): void {
 
 /**
  * A double click: a song or a snippet opens its file, anything else is what Enter does.
- * Enter still types a snippet, so the keyboard keeps a way to insert one (the maintainer,
- * 2026-11-22, item 12 of doc/TODO.md).
+ * Enter still types a snippet, so the keyboard keeps a way to insert one.
  */
 function openRow(row: Row | undefined): void {
+	// A double click in the hot-swap's list keeps that sound (the first click picked it), as Enter does.
+	if (swap) return post({ type: 'hotSwapEnd', keep: true });
 	if (row?.type !== 'heading' && row?.item.kind === 'snippet') return post({ type: 'open', id: row.item.id });
 	activate(row);
 }
@@ -1253,6 +1319,11 @@ function selectedItems(): CatalogItem[] {
 
 function onResultsKey(event: KeyboardEvent): void {
 	const row = rows[cursor];
+	if (swap && swapKey(event)) return;
+	if (event.key === 'F2' && row && row.type === 'item' && renamable(row.item)) {
+		event.preventDefault();
+		return startRename(row.item.id);
+	}
 	switch (event.key) {
 		case 'ArrowDown':
 			event.preventDefault();
@@ -1282,7 +1353,7 @@ function onResultsKey(event: KeyboardEvent): void {
 			event.preventDefault();
 			if (row?.type === 'heading' && row.open) return toggleHeading(row);
 			if (row?.type === 'item' && openItems.has(row.item.id)) return toggleItem(row.item);
-			for (let i = cursor - 1; i >= 0; i--) if (rows[i].type === 'heading' || (row?.type === 'variation' && rows[i].type === 'item')) return moveCursor(i, false);
+			for (let i = cursor - 1; i >= 0; i--) if (rows[i]?.type === 'heading' || (row?.type === 'variation' && rows[i]?.type === 'item')) return moveCursor(i, false);
 			return;
 		}
 		case 'Enter':
@@ -1294,13 +1365,30 @@ function onResultsKey(event: KeyboardEvent): void {
 	}
 	if (/^[0-7]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
 		event.preventDefault();
-		const color = Number(event.key);
-		const targets = selectedItems();
-		if (!targets.length) return;
-		// A color that every selected row has is taken off; otherwise it is put on all of them.
-		const on = color === 0 ? false : !targets.every((item) => colorsOf(item, user).includes(color));
-		post({ type: 'color', ids: targets.map((item) => item.id), color, on });
+		colorKey(Number(event.key));
 	}
+}
+
+/** Up and Down step the hot-swap, Enter keeps what it put in. True when the key was one of them. */
+function swapKey(event: KeyboardEvent): boolean {
+	if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+		event.preventDefault();
+		post({ type: 'hotSwapStep', delta: event.key === 'ArrowDown' ? 1 : -1 });
+		return true;
+	}
+	if (event.key !== 'Enter') return false;
+	event.preventDefault();
+	post({ type: 'hotSwapEnd', keep: true });
+	return true;
+}
+
+/** Keys 1 to 7 put a color on the selected rows, 0 takes them off. */
+function colorKey(color: number): void {
+	const targets = selectedItems();
+	if (!targets.length) return;
+	// A color that every selected row has is taken off; otherwise it is put on all of them.
+	const on = color === 0 ? false : !targets.every((item) => colorsOf(item, user).includes(color));
+	post({ type: 'color', ids: targets.map((item) => item.id), color, on });
 }
 
 // ---- menus and dialogs ------------------------------------------------------------------
@@ -1318,7 +1406,7 @@ function menuFor(row: Row): MenuEntry[] {
 	const index = row.type === 'variation' ? row.index : undefined;
 	const entries: MenuEntry[] = ['colors', 'separator'];
 	if (item.sound) entries.push({ label: 'Play once', run: () => playRow(row) });
-	if (opens(item)) entries.push({ label: item.kind === 'render' ? 'Play' : 'Open', run: () => post({ type: 'open', id: item.id }) });
+	if (opens(item)) entries.push({ label: item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', run: () => post({ type: 'open', id: item.id }) });
 	else if (item.available) entries.push({ label: 'Install', run: () => post({ type: 'install', id: item.id }) });
 	else entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insert', id: item.id, index }) });
 	if (item.kind === 'song') entries.push({ label: 'Insert at the cursor', run: () => post({ type: 'insertSong', id: item.id }) });
@@ -1333,9 +1421,77 @@ function menuFor(row: Row): MenuEntry[] {
 		entries.push({ label: 'Flash to FM-1 hardware (experimental)...', run: () => post({ type: 'flashHardware', id: item.id }) });
 	}
 	if (item.kind === 'firmware' && item.editorUrl) entries.push({ label: 'Open synth editor', run: () => post({ type: 'openEditor', id: item.id }) });
-	entries.push({ label: opens(item) ? 'Copy the path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name', run: () => post({ type: 'copy', id: item.id, index }) });
+	if (renamable(item)) {
+		// The Explorer's menu for a song or a snippet file, with both Reveal entries.
+		entries.push(
+			'separator',
+			{ label: 'Rename... (F2)', run: () => startRename(item.id) },
+			{ label: 'Reveal in Explorer', run: () => post({ type: 'reveal', id: item.id, os: false }) },
+			{ label: 'Reveal in File Explorer', run: () => post({ type: 'reveal', id: item.id, os: true }) },
+			{ label: 'Copy path', run: () => post({ type: 'copyPath', id: item.id }) },
+			{ label: 'Delete...', run: () => post({ type: 'delete', id: item.id }) },
+			'separator',
+		);
+	}
+	entries.push({ label: opens(item) ? 'Copy the relative path' : item.kind === 'snippet' ? 'Copy the code' : 'Copy the name', run: () => post({ type: 'copy', id: item.id, index }) });
 	entries.push('separator', { label: 'Edit tags...', run: () => editTags() });
 	return entries;
+}
+
+/** Songs and snippets are files: they rename, delete and reveal as in the Explorer (#5). */
+function renamable(item: CatalogItem): boolean {
+	return item.kind === 'song' || item.kind === 'snippet';
+}
+
+/**
+ * The inline rename: a field over the row's name, with the name without `.strudel` selected. Enter renames, Escape or
+ * a click away gives up. Over the row and not inside it: the rows are drawn again on every scroll, and the field would go
+ * with them.
+ */
+function startRename(id: string): void {
+	const index = rows.findIndex((row) => row.type === 'item' && row.item.id === id);
+	renaming = id;
+	if (index < 0) return; // Placed when the row comes (a new track's items are on their way).
+	moveCursor(index, false);
+	const item = (rows[index] as Extract<Row, { type: 'item' }>).item;
+	renameBox?.remove();
+	const input = (renameBox = resultsBox.appendChild(el('input', 'rename-box')));
+	input.type = 'text';
+	input.spellcheck = false;
+	input.value = item.kind === 'snippet' ? item.id.slice('snippet:'.length).split('/').pop()! : item.label;
+	let done = false;
+	const finish = (keep: boolean) => {
+		if (done) return;
+		done = true;
+		const name = input.value.trim();
+		input.remove();
+		if (renameBox === input) renameBox = undefined;
+		renaming = undefined;
+		resultsBox.focus();
+		if (keep && name && name !== item.label) post({ type: 'rename', id, name });
+	};
+	input.addEventListener('keydown', (event) => {
+		event.stopPropagation();
+		if (event.key === 'Enter') finish(true);
+		else if (event.key === 'Escape') finish(false);
+	});
+	input.addEventListener('blur', () => finish(true));
+	placeRename();
+	input.focus();
+	input.select();
+}
+
+/** Keeps the rename field over its row as the list scrolls; starts one that waited for its row. */
+function placeRename(): void {
+	if (!renaming) return;
+	const index = rows.findIndex((row) => row.type === 'item' && row.item.id === renaming);
+	if (!renameBox) {
+		if (index >= 0) startRename(renaming);
+		return;
+	}
+	if (index < 0) return;
+	// The list is the positioned box that scrolls: a top in its content scrolls with the rows.
+	renameBox.style.top = `${tops[index] ?? 0}px`;
 }
 
 function openMenu(event: MouseEvent, entries: MenuEntry[]): void {
@@ -1369,9 +1525,7 @@ function openMenu(event: MouseEvent, entries: MenuEntry[]): void {
 			});
 		}
 	}
-	const box = menu.getBoundingClientRect();
-	menu.style.left = `${Math.min(event.clientX, window.innerWidth - box.width - 4)}px`;
-	menu.style.top = `${Math.min(event.clientY, window.innerHeight - box.height - 4)}px`;
+	placeAt(menu, event.clientX, event.clientY);
 }
 
 function closeMenu(): void {
@@ -1430,17 +1584,10 @@ function textField(into: HTMLElement, value: string, placeholder: string): HTMLI
 
 function renameColor(color: number): void {
 	let input: HTMLInputElement;
-	openDialog(`Rename the color "${user.colorNames[color - 1]}"`, (into) => (input = textField(into, user.colorNames[color - 1], 'Name')), 'Rename', () =>
+	const name = user.colorNames[color - 1] ?? '';
+	openDialog(`Rename the color "${name}"`, (into) => (input = textField(into, name, 'Name')), 'Rename', () =>
 		post({ type: 'renameColor', color, name: input.value }),
 	);
-}
-
-function describeSearch(search: SavedSearch): string {
-	return [search.query && `"${search.query}"`, search.category !== 'all' && search.category, search.color && user.colorNames[search.color - 1], ...search.chips].filter(Boolean).join(', ');
-}
-
-function isSaved(search: SavedSearch): boolean {
-	return search.query === filter.query && search.category === filter.category && search.color === filter.color && search.place === filter.place && search.builtin === filter.builtin && search.chips.join() === filter.chips.join();
 }
 
 function applySearch(saved: SavedSearch): void {
@@ -1454,7 +1601,7 @@ function searchbarSync(): void {
 
 function saveSearch(): void {
 	let input: HTMLInputElement;
-	const proposal = filter.query.trim() || filter.chips.map((chip) => chip.slice(chip.indexOf('/') + 1)).join(' ') || (filter.color ? user.colorNames[filter.color - 1] : 'My search');
+	const proposal = filter.query.trim() || filter.chips.map((chip) => chip.slice(chip.indexOf('/') + 1)).join(' ') || (filter.color ? (user.colorNames[filter.color - 1] ?? '') : 'My search');
 	openDialog('Save this search under Collections', (into) => (input = textField(into, proposal, 'Name')), 'Save', () => {
 		const name = input.value.trim();
 		if (name) post({ type: 'saveSearch', search: { name, query: filter.query, category: filter.category, place: filter.place, builtin: filter.builtin, color: filter.color, chips: [...filter.chips] } });
@@ -1474,7 +1621,7 @@ function editTags(): void {
 	const boxes: { tag: string; input: HTMLInputElement; mixed: boolean }[] = [];
 	let fresh: HTMLInputElement;
 	openDialog(
-		targets.length === 1 ? `Tags of "${targets[0].label}"` : `Tags of ${targets.length} items`,
+		targets.length === 1 ? `Tags of "${targets[0]?.label}"` : `Tags of ${targets.length} items`,
 		(into) => {
 			for (const tag of [...known].sort((a, b) => a.localeCompare(b))) {
 				const have = targets.filter((item) => tagsOf(item, user).includes(tag)).length;
@@ -1502,20 +1649,74 @@ function editTags(): void {
 
 // ---- messages ---------------------------------------------------------------------------
 
+function initFromHost(message: Extract<ToBrowser, { type: 'init' }>): void {
+	filter = message.filter;
+	items = message.items;
+	user = message.user;
+	preview = message.preview;
+	flashEnabled = !!message.flashEnabled;
+	app.hidden = false;
+	searchbarSync();
+	initialized = true;
+	history.seed(snapshot());
+	update();
+}
+
+/** Panes, the filter's box and a row selected (with its menu open) as the host asks, for the pictures of the docs. */
+function stageFromHost(message: Extract<ToBrowser, { type: 'stage' }>): void {
+	Object.assign(panes, message.panes ?? {});
+	if (message.filterOpen !== undefined) setFilterOpen(message.filterOpen);
+	update();
+	const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
+	if (index >= 0) moveCursor(index, false);
+	// The right-click menu of that row, where a right click would open it: for the pictures.
+	if (index >= 0 && message.menu) {
+		const box = resultsBox.getBoundingClientRect();
+		const y = box.top + (tops[index] ?? 0) - resultsBox.scrollTop + rowHeight() / 2;
+		openMenu(new MouseEvent('contextmenu', { clientX: box.left + 60, clientY: y }), menuFor(must(rows[index], 'the selected row')));
+	}
+}
+
+/** Hot-swap starts or ends: Contents shows the sound being swapped, with the keyboard in the results. */
+function hotSwapFromHost(message: Extract<ToBrowser, { type: 'hotSwap' }>): void {
+	swap = message.swap;
+	if (swap) {
+		closePopups();
+		panes.contents = true;
+		showContents();
+	}
+	update();
+	if (!swap) return;
+	const current = swap.current;
+	const index = rows.findIndex((row) => row.type !== 'heading' && row.item.id === current);
+	if (index >= 0) moveCursor(index, false);
+	else {
+		selection.clear();
+		drawRows();
+	}
+	resultsBox.focus();
+}
+
+function filterFromHost(message: Extract<ToBrowser, { type: 'filter' }>): void {
+	filter = message.filter;
+	searchbarSync();
+	headings = {};
+	// A filter set by a command or the test: Contents shows it, and the tree unfolds to it, as a click would.
+	if (message.show) {
+		showContents();
+		const parent = parentOf(filter.category);
+		if (parent) tree.add(parent);
+		if (filter.group || CATEGORIES.some((c) => parentOf(c.id) === filter.category)) tree.add(filter.category);
+	}
+	record();
+	update();
+}
+
 window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 	const message = event.data;
 	switch (message.type) {
 		case 'init':
-			filter = message.filter;
-			items = message.items;
-			user = message.user;
-			preview = message.preview;
-			flashEnabled = !!message.flashEnabled;
-			app.hidden = false;
-			searchbarSync();
-			initialized = true;
-			history.seed(snapshot());
-			return update();
+			return initFromHost(message);
 		case 'items':
 			items = message.items;
 			return update();
@@ -1525,6 +1726,8 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 		case 'preview':
 			preview = message.on;
 			return update();
+		case 'toggles':
+			return showToggles(message.values);
 		case 'focusSearch':
 			return focusSearch();
 		case 'controls':
@@ -1541,30 +1744,15 @@ window.addEventListener('message', (event: MessageEvent<ToBrowser>) => {
 		case 'flashEnabled':
 			flashEnabled = message.on;
 			return update();
-		case 'stage': {
-			Object.assign(panes, message.panes ?? {});
-			if (message.filterOpen !== undefined) setFilterOpen(message.filterOpen);
-			update();
-			const index = message.select ? rows.findIndex((row) => row.type !== 'heading' && row.item.id === message.select) : -1;
-			if (index >= 0) moveCursor(index, false);
-			return;
-		}
+		case 'stage':
+			return stageFromHost(message);
+		case 'hotSwap':
+			return hotSwapFromHost(message);
+		case 'rename':
+			return startRename(message.id);
 		case 'filter':
-			filter = message.filter;
-			searchbarSync();
-			headings = {};
-			// A filter set by a command or the test: Contents shows it, and the tree unfolds to it, as a click would.
-			if (message.show) {
-				showContents();
-				const parent = parentOf(filter.category);
-				if (parent) tree.add(parent);
-				if (filter.group || CATEGORIES.some((c) => parentOf(c.id) === filter.category)) tree.add(filter.category);
-			}
-			record();
-			update();
-			return;
+			return filterFromHost(message);
 	}
 });
-
 update();
 post({ type: 'ready' });

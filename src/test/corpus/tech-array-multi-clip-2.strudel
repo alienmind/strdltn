@@ -1,0 +1,27 @@
+// @title Stacked Deck
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, each part with its own array selector that plays several clips at once ("<0@4 [0,1]@4 [0,1,2]@8>".pickRestart([...])), clips written inline in the array, ~ rests in the selector, setcpm
+
+// Drum and bass in C minor at 174 bpm, 24 bars round
+setcpm(174/4)
+
+// Drums: break, then break plus ride, then break, ride and an extra kick
+$drums: "<0@4 [0,1]@4 [0,1,2]@8 [0,1]@8>".pickRestart([
+  s("bd ~ ~ ~ ~ ~ bd ~, ~ ~ sd ~ ~ ~ sd ~"),
+  s("[~ hh]*8").gain(.3),
+  s("~ ~ ~ ~ ~ ~ ~ bd")
+]).bank("RolandTR909")
+
+// Bass: sub alone, then the sub with a growl over it
+$bass: "<~@4 0@8 [0,1]@12>".pickRestart([
+  note("<c1 c1 ab0 bb0>").s("sine").gain(.9),
+  note("<[c2 ~ c2 eb2] [~ c2 g1 ~]>").s("sawtooth").lpf(sine.range(400, 1500).slow(4)).lpq(6).gain(.35)
+])
+
+// Keys: chords alone, then chords plus a bell line
+$keys: "<0@8 [0,1]@8 0@8>".pickRestart([
+  note("<[c4,eb4,g4,bb4] [ab3,c4,eb4,g4]>/2").s("gm_epiano1").room(.5).gain(.4),
+  n("<[0 ~ 2 4] [7 ~ 4 ~]>").scale("c5:minor").s("gm_music_box").delay(.4).gain(.3)
+])

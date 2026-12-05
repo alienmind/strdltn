@@ -17,7 +17,7 @@ import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
-// A copy of music/ with every song as committed (workspace.mjs): the take neither plays nor writes the maintainer's edits.
+// A copy of the template with every song as committed (workspace.mjs): the take neither plays nor writes the maintainer's edits.
 const ws = stableCopy(repo, 'showcase');
 const out = join(repo, 'tmp', 'showcase');
 const FPS = 30;
@@ -25,8 +25,8 @@ const FPS = 30;
 // pictures where it is busy (5 to 13 a second in the BUILD), so 1920x1080, with the panel at 57% of the height so
 // the cables still show (the maintainer, 2026-11-22). SIZE=2560x1440 for another.
 const [W, H] = (process.env.SIZE ?? '1920x1200').split('x').map(Number);
-// The song of the take: the demo without its explanatory comments (the maintainer, 2026-11-22). SONG=... for another.
-const SONG = process.env.SONG ?? 'sea_of_souls.strudel';
+// The song of the take: the demo. SONG=... for another.
+const SONG = process.env.SONG ?? 'demo.strudel';
 
 const exe = process.env.VSCODE_EXE ?? join(repo, '.vscode-test', readdirSync(join(repo, '.vscode-test')).find((d) => d.startsWith('vscode-win32')), 'Code.exe');
 const profile = mkdtempSync(join(tmpdir(), 'showcase-'));

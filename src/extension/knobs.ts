@@ -2,7 +2,7 @@
 // plus host-side MIDI learn shared across both editors, the Mixer, and Ctrl+Alt+K.
 // Uses the same `lineActionMap` and badge visuals as the Strudel editor so both views stay 1:1.
 import * as vscode from 'vscode';
-import { knobEdits, sliderAt, unmapKnobEdit } from '../shared/knob';
+import { knobEdits, removeKnobEdits, sliderAt, unmapKnobEdits } from '../shared/knob';
 import { type LineAction, lineActionMap, lineActionStateKey, lineActionSvg } from '../shared/lineActions';
 import { lf, lineColumn } from '../shared/sync';
 import type { MidiBridge } from './midi';
@@ -129,6 +129,7 @@ export class KnobLearn implements vscode.Disposable {
 		const { textEditor: editor, selections, kind } = event;
 		if (kind !== vscode.TextEditorSelectionChangeKind.Mouse || selections.length !== 1 || !editor.document.uri.path.endsWith('.strudel')) return;
 		const [selection] = selections;
+		if (!selection) return;
 		const wholeLine =
 			selection.start.character === 0 &&
 			((selection.end.line === selection.start.line + 1 && selection.end.character === 0) ||
@@ -170,21 +171,38 @@ export class KnobLearn implements vscode.Disposable {
 	 */
 	async learn(document: vscode.TextDocument, from: number | undefined, toggle = false): Promise<void> {
 		if (from === undefined) return this.say('warning', 'Put the cursor in a slider(...) call first');
-		const unmap = toggle ? unmapKnobEdit(lf(document.getText()), from) : undefined;
-		if (unmap) {
-			await this.apply(document, lf(document.getText()), [unmap]);
-			return this.say('check', 'Knob taken off the slider');
-		}
+		if (toggle && unmapKnobEdits(lf(document.getText()), from)) return this.unmap(document, from);
 		this.say('loading~spin', 'Move a knob on your MIDI controller (10 s)', LEARN_MS + 1000);
-		this.setLearning({ document, from });
-		const cc = await this.midi.captureCC(LEARN_MS).finally(() => this.setLearning(undefined));
-		if (cc === 'noMidi') return this.say('warning', 'No MIDI here: knobs work on desktop VS Code only');
+		const learning = { document, from };
+		this.setLearning(learning);
+		// A newer learn may have started meanwhile: its state stays.
+		const cc = await this.midi.captureCC(LEARN_MS).finally(() => this.learning === learning && this.setLearning(undefined));
+		if (cc === 'cancelled') return;
+		if (cc === 'noMidi') return this.say('warning', 'No MIDI here: knobs need MIDI support, on desktop VS Code');
 		if (cc === undefined) return this.say('warning', 'No knob moved: nothing mapped');
 		const text = lf(document.getText());
 		const edits = knobEdits(text, from, cc);
 		if (!edits) return this.say('warning', 'The slider is gone from the code');
 		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
 		this.say('check', `Knob on CC ${cc} mapped to the slider`);
+	}
+
+	/** Takes the knob off the slider whose number starts at `from`. Never starts a learn: Remove in the MIDI mappings. */
+	async unmap(document: vscode.TextDocument, from: number): Promise<void> {
+		const text = lf(document.getText());
+		const edits = unmapKnobEdits(text, from);
+		if (!edits) return this.say('warning', 'That slider has no knob any more');
+		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
+		this.say('check', 'Knob taken off the slider');
+	}
+
+	/** Every knob and the snippet out of the song: the right-click of MAPPINGS in Music Controls. */
+	async unmapAll(document: vscode.TextDocument): Promise<void> {
+		const text = lf(document.getText());
+		const edits = removeKnobEdits(text);
+		if (!edits.length) return this.say('check', 'The song has no MIDI knob mappings');
+		if (!(await this.apply(document, text, edits))) return this.say('warning', 'The code could not be changed');
+		this.say('check', 'Every MIDI knob mapping taken out of the song');
 	}
 
 	/** Offsets of `text` (`\n` line ends), as one edit, then the song is evaluated again where it plays. */

@@ -2,19 +2,31 @@
 // with real screenshots, "Play the demo song" hero CTA, "Try it" actions, and persisted opt-out.
 import './welcome.css';
 import { type FromWelcome, type ToWelcome, WELCOME_CARDS } from '../shared/welcome.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: FromWelcome): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromWelcome>();
 const post = (message: FromWelcome) => vscode.postMessage(message);
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
-
 const app = document.getElementById('app')!;
+
+/** The buttons under the pitch: the demo, the guided tour, the game, the gallery and the manual. */
+function heroActions(ctaRow: HTMLElement, hasDemo: boolean): void {
+	const playBtn = ctaRow.appendChild(el('button', 'btn-hero-primary'));
+	playBtn.innerHTML =
+		'<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg><span>Play the demo song</span>';
+	playBtn.title = hasDemo ? 'Open demo.strudel and start playing' : 'Open a starter .strudel beat and start playing';
+	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
+	const tourBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Start the guided tour'));
+	tourBtn.title = 'A walk through Strudel code and the views, one bubble at a time: each step waits until you have done it';
+	tourBtn.addEventListener('click', () => post({ type: 'action', action: 'startTour' }));
+	const tutorialBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Play the tutorial'));
+	tutorialBtn.title = 'A game in short stages, from a first kick to an arrangement: write the code, press Verify, hear it pass';
+	tutorialBtn.addEventListener('click', () => post({ type: 'action', action: 'playTutorial' }));
+	const galleryBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Browse Synths Gallery'));
+	galleryBtn.addEventListener('click', () => post({ type: 'action', action: 'tryDevices' }));
+	const manualBtn = ctaRow.appendChild(el('button', 'btn-hero-ghost', 'User Manual (PDF)'));
+	manualBtn.addEventListener('click', () => post({ type: 'action', action: 'openManual' }));
+}
 
 function render(state: ToWelcome): void {
 	app.replaceChildren();
@@ -43,18 +55,9 @@ function render(state: ToWelcome): void {
 		),
 	);
 
-	const ctaRow = heroLeft.appendChild(el('div', 'hero-actions'));
-	const playBtn = ctaRow.appendChild(el('button', 'btn-hero-primary'));
-	playBtn.innerHTML =
-		'<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg><span>Play the demo song</span>';
-	playBtn.title = state.hasDemo ? 'Open demo.strudel and start playing' : 'Open a starter .strudel beat and start playing';
-	playBtn.addEventListener('click', () => post({ type: 'action', action: 'playDemo' }));
+	heroActions(heroLeft.appendChild(el('div', 'hero-actions')), state.hasDemo);
 
-	const galleryBtn = ctaRow.appendChild(el('button', 'btn-hero-secondary', 'Browse Synths Gallery'));
-	galleryBtn.addEventListener('click', () => post({ type: 'action', action: 'tryDevices' }));
-
-	const manualBtn = ctaRow.appendChild(el('button', 'btn-hero-ghost', 'User Manual (PDF)'));
-	manualBtn.addEventListener('click', () => post({ type: 'action', action: 'openManual' }));
+	if (state.linux) setup(shell.appendChild(el('section', 'setup-section')), state.linux);
 
 	// ---- Colorful Onboarding Cards Grid ----
 	const gridSection = shell.appendChild(el('section', 'cards-section'));
@@ -90,18 +93,33 @@ function render(state: ToWelcome): void {
 		el(
 			'span',
 			'',
-			'Import the clean "Strudel" VS Code profile to unpin Ports, Comments, and Debug Console and put Faders and Devices front and center.',
+			'Import the clean "strdltn" VS Code profile to unpin Ports, Comments, and Debug Console and put Faders, Devices and Visuals front and center. The button opens the Profiles editor with the address of the file in the clipboard: the arrow next to New Profile, Import Profile..., Ctrl+V, Enter, then Create at the bottom. Nothing is saved before Create.',
 		),
 	);
 	const profileBtn = tip.appendChild(el('button', 'btn-hero-secondary', 'Import clean DAW Profile'));
 	profileBtn.addEventListener('click', () => post({ type: 'action', action: 'importProfile' }));
 
-	// ---- Footer with persisted opt-out ----
-	const foot = shell.appendChild(el('footer', 'welcome-footer'));
+	footer(shell.appendChild(el('footer', 'welcome-footer')), state.dismissed);
+}
+
+/** On Linux: what the performance helper found, and its details. */
+function setup(section: HTMLElement, linux: NonNullable<ToWelcome['linux']>): void {
+	section.appendChild(el('h2', 'setup-title', 'Optional setup'));
+	const line = section.appendChild(el('div', 'setup-row'));
+	const copy = line.appendChild(el('div', 'setup-copy'));
+	copy.appendChild(el('strong', '', `Linux performance: ${linux.state}`));
+	copy.appendChild(el('span', '', linux.summary));
+	const button = line.appendChild(el('button', 'btn-hero-secondary', 'Details...'));
+	button.title = 'What strdltn found on this computer and what would help, with commands to copy';
+	button.addEventListener('click', () => post({ type: 'action', action: 'linuxPerformance' }));
+}
+
+/** The footer: the box that stops the tab opening by itself, and how to open it again. */
+function footer(foot: HTMLElement, dismissed: boolean): void {
 	const label = foot.appendChild(el('label', 'dismiss-toggle'));
 	const checkbox = label.appendChild(el('input'));
 	checkbox.type = 'checkbox';
-	checkbox.checked = state.dismissed;
+	checkbox.checked = dismissed;
 	checkbox.addEventListener('change', () => post({ type: 'setDismissed', dismissed: checkbox.checked }));
 	label.appendChild(el('span', '', 'Do not show me this again'));
 

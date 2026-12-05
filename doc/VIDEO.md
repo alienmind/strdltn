@@ -29,6 +29,80 @@ through the extension's API, as the other scenes are.
 
 Nothing here needs a paid service.
 
+## Name and topics
+
+The product is written **[str]dltn Live[code]** in captions, titles and end cards, and said **"Strudelton Livecode"**
+by the voice (short form: written [str]dltn, said "Strudelton"). The script holds the written form; the voice script's
+`SAY` table makes the spoken one, so the two never get mixed in a script. Codespaces are not part of any video: they
+are irrelevant to what the videos show.
+
+## The 0.7.0 video: from editor to DAW (plan)
+
+Asked by the maintainer on 2026-11-30. The next video run uses this storyline in place of the walkthrough's: what 0.7.0
+added to turn the IDE into a DAW. The script is `video/strdltn-v0.7.0.json`: draft 1 (2026-12-02, 13 scenes) was
+approved on 2026-12-05 with Live's view names; draft 2 (2026-12-05, 14 scenes, below) adds launch quantization to the
+Session scene and gives the piano roll with the song scale, the drums and the device chain a scene each, asked by the
+maintainer because they had one sentence or none. Nothing is voiced or rendered before the maintainer's look at draft 2.
+The song is `examples/12-video.strudel`, written as clips per part and automation curves, so the scenes work on a full
+track instead of building one from nothing. Each scene has a `code` field: the lines the zoom shows.
+
+**The song's material per scene.** Session and Arrangement: every part's clips (`const BASS = {...}` and its
+`pickRestart` selector, the snare's `Roll@8`). Piano roll: `const SCALE = "f:phrygian"`, which `$bass`, `$acid`,
+`$squelch`, `$pad` and `$fm` follow with `.scale(SCALE)` (the bass and the squelch write their degrees 7 lower, so they
+play the octave they played before; measured with upstream: the same notes over all 202 bars), and the bass clip Verse.
+Drums: `$perc` in the MELODIC section (bars 106 to 146), `s(stack("rim(3,8)", "{mt ~ ~ ht? ~}%16".palindrome()))` on
+the TR-808, which the step sequencer shows as rim forward on 16 steps and mt and ht on 5 of 16, ping-pong. Device chain:
+`$roll` in the ACID section (note, s, Amp Envelope with `.decay(.15)`, Low-pass 500 with resonance 6, Distort, orbit,
+scope), all plain numbers that a drag can write. Macros: `// @macro 1 BUILDUP` opens the pad's and the rolling hats'
+filters (`BUILDUP.range(1, 2)/*macro PAD_OPEN*/`, `BUILDUP.range(1, 1.5)/*macro HATS_OPEN*/`); at 0 the song plays as
+written. The snapshot line and the `// @quantize` line are written by their scenes. `$noise`, white noise in the BUILD
+whose decay rides a triangle, is a technique from the corpus (`adapted-brucelane-tuto2_switch_angel.strudel`).
+
+Commands, as for the FM-1 video: `pnpm --dir video run voice:daw` (ElevenLabs), `pnpm --dir video run capture:daw`,
+`render:daw-draft`, `render:daw`, or `pnpm daw` at the root for capture and render. The capture steps
+(`video/scripts/scenes-daw.cjs`) are written from the steps of draft 2; voiced (ElevenLabs), not captured yet. Where a
+step has no reliable hand gesture the scene does the nearest visible one (the Quantization pick and the macro and
+snapshot moves go in through the test API while the pointer rests on their controls).
+
+**The idea of every scene.** Do one thing in a visual view (Arrangement, Session, Rack, piano roll, faders), the way a
+Live user would, then zoom into the code and show the lines that changed: the code is the song, and the picture and the
+code are one thing. The zoom is the payoff of each scene. The voice says what we see, in plain words. It may name the
+Strudel idea now and then ("that is an arrange curve", "each clip is a string, picked with pickRestart") and never
+explains it: no syntax lessons, no jargon beyond the name.
+
+**Form.** About 2:30 to 3:00. One song made from almost nothing to a full track, so the scenes build on each other.
+Captions write [str]dltn Live[code]; the voice says "Strudelton Livecode" ("Name and topics" above). No Codespaces.
+Desktop VS Code, dark theme, the central viewport large.
+
+| Scene | On screen (visual) | Zoom into the code | Voice, roughly |
+|---|---|---|---|
+| 01-hook | The song playing in the Editor view: the code lights up, the Faders move | `$kick` and `$bass` with their highlight | "This is [str]dltn Live[code]... that code is standard Strudel code." |
+| 02-four-views | The title bar: Strudel, Text, Arrangement, Session; click through them, Tab between Arrangement and Session | The same lines as before | "One song, four views..." |
+| 03-session | Session: QUANT in the transport set to 2 Bars; launch the bass's Drop clip; the countdown runs, the clip lands | `// @quantize 2bars`, `const BASS = {...}` and its `pickRestart` selector | "Set the launch quantization in the transport, as in Live... a countdown shows when it lands" |
+| 04-arrangement | Arrangement: drag, stretch and duplicate the snare's Roll clip | The snare's selector string | "The code follows every move of the hand." |
+| 05-clip-code | Double click a vocals clip: its code popup; click it, land on the line; Back | The VOCALS entry | "Every clip knows where it lives." |
+| 06-piano-roll | Music Controls show the song scale, F phrygian; the bass clip Verse in the piano roll on the scale's rows, Scale lit; draw two notes | `const SCALE = "f:phrygian"`, the Verse string, `.scale(SCALE)` on the parts | "Draw in the piano roll, locked to the song's scale. Set that scale once, in Music Controls, and every part follows it." |
+| 07-drums | MELODIC playing; the Rack of `$perc`: the Drum Rack on the TR-808, click the sh pad (a row comes, then goes); the step sequencer: rim forward, mt and ht on 5 of 16, ping-pong | `s(stack("rim(3,8)", "{mt ~ ~ ht? ~}%16".palindrome()))`, `// @drums sh` | "Drums get a Drum Rack... Each row has its own length, rate, direction and swing... Each row is plain Strudel." |
+| 08-device-chain | ACID playing; the Rack of `$roll` left to right; turn the resonance, drag the filter node and the decay corner, switch Distort off and on | `.lpf(...)`, `.lpq(...)`, `.decay(...)`, `/* .distort(ROLL_GRIT) */` | "Every part is a chain of devices, like in Live... Switch a device off, and it turns into a comment." |
+| 09-midi | MIDI on the Rack of `$bass`: MIDI Keyboard, a scripted melody, a small keyboard in a corner; record into a clip; Render .mid | `.midiin('MIDI Keyboard')`, `"~"/*off "..."*/`, the recorded clip | "Pick a MIDI keyboard on the rack..." |
+| 10-automation | Record Automation: ride the vocals' gain; the lane in the Arrangement; bend a segment | `.gain(arrange([...])/*auto VOL*/)` | "...that is an arrange curve. It plays anywhere." |
+| 11-faders | Faders: turn BUILDUP (pad and hats open together); store snapshot 1; move two faders; morph back | `// @macro 1 BUILDUP`, `BUILDUP.range(...)`, `// @snapshot 1 ...` | "One knob can drive a whole build-up..." |
+| 12-code | Help under the pointer, the signature help, a section from the sections menu, Collapse and Expand | The tinted blocks and `// @color` | "And the code itself got friendlier..." |
+| 13-learn | The guided tour, two steps; the tutorial game's first stage, Verify | none | "New to Strudel?..." |
+| 14-close | The whole window playing; the end card | none | "No hidden files: the code is the song." |
+
+Voice of draft 2: 455 words, about 3:02 at 2.5 words a second, before the zoom holds (estimated, not voiced).
+
+**Capture.** Uses the scripted capture of "Capture pipeline": each scene is a take with real mouse gestures on the
+webviews, then a cut to a zoomed crop of the same capture at the changed lines, made in Remotion (a highlight on the
+diff, held about 2 s; decided 2026-11-30).
+
+**The MIDI scene without hardware (decided 2026-11-30).** The song names a neutral port, `.midiin('MIDI Keyboard')`; the
+engine listens to a port name even when no device has it. The take plays a scripted melody with the test API's
+`midiInject('MIDI Keyboard', [0x90, note, velocity])` (and the note offs), so the notes pass the host bridge and the
+part's real sound chain: the sound is real. Remotion draws a small piano keyboard in a corner whose keys light from the
+same list of notes and times, so the picture matches the sound. Only the keyboard is a mockup.
+
 ## Layout
 
 As in MuseColor: a `video/` folder with its own `package.json` (not part of the extension build, the typecheck or
@@ -67,7 +141,7 @@ Built on 2026-11-29 for draft 4 of the promo and draft 6 of the walkthrough; the
 
 How it runs:
 
-- The workspace is a fresh copy of `music/` in `tmp/<recording>/ws` (its `.strdltn` pack cache kept), so the
+- The workspace is a fresh copy of `strdltn-template/` in `tmp/<recording>/ws` (its `.strdltn` pack cache kept), so the
   maintainer's songs are never written; Record writes its takes there. The profile is kept in `tmp/video-profile`,
   so packs, firmwares and the hub's pictures stay warm between runs. The window has its own debugging port (9347)
   and the runner ends it by its process id, never another VS Code.
@@ -129,7 +203,7 @@ In this order. Each step fixes the input of the next.
 The capture differs from MuseColor's: the subject is a VS Code window, not a web page in Chrome. What we already
 have in `scripts/test-vscode.mjs` covers most of it:
 
-- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`music/`, or a
+- A throwaway VS Code with its own profile, the extension from `dist/`, the workspace of the scene (`strdltn-template/`, or a
   copy set up for the video). Settings for a clean window: no welcome tab, no chat, a fixed zoom level, one theme.
 - The window size set through DevTools (`Browser.setWindowBounds`). Capture at 1920x1080 or larger, so a zoom up
   to about 1.5x stays sharp.
@@ -208,7 +282,7 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
 
 ## Showcase
 
-A third video, made on 2026-11-22: `music/sea_of_souls.strudel` played from start to end in one take, picture and
+A third video, made on 2026-11-22: `strdltn-template/sea_of_souls.strudel` (the demo without its comments; removed since, the showcase now plays `demo.strudel`) played from start to end in one take, picture and
 sound together, no voice. The opening clicks the [str]dltn icon, Songs, the song and Play; then the editor glides to
 the parts of each section, the Faders view unfolds, a knob is mapped to the bass's squelch and turned, a DJ filter is typed
 in and swept with a knob before the BREAKDOWN, and OBERVAVE plays in the FINAL DROP. Knobs come through loopMIDI.
@@ -225,7 +299,7 @@ and the poster. Retaken on 2026-11-29 with 0.6.0 (`pnpm showcase`, one runner): 
 0.748 (-2.5 dB); the master is 111 MB, the 1280x800 web copy 18 MB, now the asset `strdltn-showcase.mp4` of the
 release v0.6.0, and the poster a 1280x800 frame at 2:30. The full method,
 every problem met and its fix are in `tmp/RECORDING.md` (kept out of git, as the maintainer asked). What matters most:
-one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `music/sea_of_souls.strudel`); a screenshot when
+one take, because the knobs change the sound; the page laid out at 1920x1200 and the real window set to that size with `SetWindowPos` (before 2026-11-29 the page was laid out at 1920x1080 in a smaller window, and the Faders view was cut); the Browser back on Controls and the Library once the song plays, not on the search results; Hydra only in the first 4 bars of the DROP (`HYDRA_DARK` in `strdltn-template/sea_of_souls.strudel`, a file removed since); a screenshot when
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 
@@ -248,7 +322,7 @@ click in the code and Play. The title bar loses its "[Extension Development Host
 All three are assets of the release v0.6.0, captured with the screen grab (`gdigrab`, 30 fps, x264) with the screen
 unlocked: `strdltn-showcase.mp4` (3 min 15 s, 1280x800, 17 MB), `strdltn-promo.mp4` (1 min 5 s, 1280x720, 9 MB) and
 `strdltn-walkthrough.mp4` (4 min 41 s, 1280x720, 32 MB). Voices from ElevenLabs, kept in `tmp/<recording>/voice/`
-with their per-line cache, so a retake of the picture spends no credits. The capture plays a copy of `music/` with the
+with their per-line cache, so a retake of the picture spends no credits. The capture plays a copy of `strdltn-template/` with the
 demo's Hydra block commented out (it hid the code); the Visuals scenes start the native editor's stage before they
 record, because the stage brings the Faders view forward a few seconds after Play. Known flaws: the per-line scopes in
 the editor are flat, because the song's last line `all(x=>x.fft(4).scope(...))` sends every note to analyser 1 (see
@@ -262,7 +336,7 @@ the first attempts.
 
 A second video, about 6 minutes: a short intro, then the Faders view, the synths and the Browser in detail, then the
 editor, MIDI, the native editor and its visuals, recording, help, and files. Its song is
-`music/examples/12-video.strudel`, made for it: Sea of Souls (the demo) with the acid techno and the melodic techno
+`strdltn-template/examples/12-video.strudel`, made for it: Sea of Souls (the demo) with the acid techno and the melodic techno
 examples as two more sections of one arrangement, so the long video does not sit on one sound. Everything is in F
 phrygian at 133 BPM: the acid techno's bass moves from C to F, and the melodic techno's `Dm7 Bbmaj7 F C` becomes
 `Fm7 Dbmaj7 Ab Ebm`, the same i VI III VII. The DJ filter (`djf`) sweeps each hand-off over 4 bars. The take plays it
@@ -277,11 +351,11 @@ show it).
 
 ### Workspace of a take
 
-Every recording (promo, walkthrough, FM-1, showcase) plays a fresh copy of `music/` in `tmp/video-ws/<name>`
-(`video/scripts/workspace.mjs`), never `music/` itself. In the copy, every file git has is put back as committed:
-the maintainer's edits in `music/` are performances and work in progress, and they stay there, out of every take. A
+Every recording (promo, walkthrough, FM-1, showcase) plays a fresh copy of `strdltn-template/` in `tmp/video-ws/<name>`
+(`video/scripts/workspace.mjs`), never `strdltn-template/` itself. In the copy, every file git has is put back as committed:
+the maintainer's edits in `strdltn-template/` are performances and work in progress, and they stay there, out of every take. A
 file git does not have yet is copied as it is. We added this after the FM-1 take of 2026-11-29 came out silent: an
-uncommitted solo and a fader at 0 in example 11 had gone into it. The showcase used to open `music/` directly.
+uncommitted solo and a fader at 0 in example 11 had gone into it. The showcase used to open `strdltn-template/` directly.
 
 ### One take
 
@@ -355,7 +429,7 @@ walkthrough: one take (see "One take"), the ElevenLabs voice, captions, and the 
 `Fm1` (`video/src/Walkthrough.tsx` without chapter titles). `pnpm fm1` records and renders it into `tmp/fm1/out/fm1.mp4`;
 the voice first: `node video/scripts/make_voice_elevenlabs.mjs fm1`. Not recorded yet.
 
-Two songs, both in `music/examples/`:
+Two songs, both in `strdltn-template/examples/`:
 
 | Song | What it shows |
 |---|---|
@@ -390,7 +464,7 @@ Two takes, made the same way, one after the other.
 
 Setup, the same for both, before the first frame:
 
-1. A copy of `music/` as the workspace (the capture writes to songs; the template stays as it is).
+1. A copy of `strdltn-template/` as the workspace (the capture writes to songs; the template stays as it is).
 2. Warm the caches in a first run: the sample packs, OBERVAVE installed, the hub's pictures loaded. A scene that
    opens on a loading state is unusable.
 3. The window at 1920x1200 with `SetWindowPos` and the Browser open in the side bar, as the integration test does
@@ -410,7 +484,7 @@ integration test on 2026-11-29).
 
 ## Licences
 
-- **Our song.** `music/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
+- **Our song.** `strdltn-template/demo.strudel` is the maintainer's own song. Its samples come from packs with their own
   licences: check those the song uses before publishing.
 - **Firmware.** OBERVAVE is GPL-3.0 (zvenson). Showing it running is fine; credit it in the description.
 - **Voice.** Each text-to-speech voice has its own terms. Check the exact voice for commercial use.
@@ -422,7 +496,7 @@ integration test on 2026-11-29).
 | Topic | Decision | Why |
 |---|---|---|
 | Voice | Piper `en_US-ryan-high`, the model MuseColor downloaded (`voiceModels` in the config) | Free and offline. The final engine is the maintainer's choice |
-| Name | Not spoken; on the end card only | How "[str]dltn" is pronounced is the maintainer's to say |
+| Name | Written "[str]dltn Live[code]" in captions and cards; spoken "Strudelton Livecode" | The voice script's `SAY` table (video/scripts/make_voice_elevenlabs.mjs) turns the written name into the spoken one |
 | Song | `demo.strudel` from its DROP | The maintainer's own song, and the energy is there |
 | Scenes | Hook, Browser, Faders, Devices (OBERVAVE from the VIBE FM SDK), files, end card | The features of the README, and the firmwares |
 | End card | Logo, "A live coding DAW for Strudel, in VS Code", `github.com/alienmind/strdltn`, the not-official note and the credits | The URL last, as asked |
@@ -436,4 +510,3 @@ integration test on 2026-11-29).
 - The demo's levels (it clips by 8.3 dB), then record the song again.
 - Final voice engine, and its terms for commercial use.
 - A vertical cut.
-- Whether to show a Codespace in the browser too.

@@ -1,0 +1,85 @@
+// @title Elbow Grease Strut
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "JerkItOut" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/JerkItOut.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, three register()ed instrument helpers (stChords, stBass, stClick) applied to bare mini strings, setCps(bpm/60/16), riff and chord strings as consts with | alternatives, an array of chord variants indexed by number, click consts, one stack() per section, nested arrange() for chorus and form with a 0.5 length, three anonymous $: parts (toggle selector plus two silent color() clocks), slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+register('stChords',p=>p
+  .sound("gm_electric_guitar_jazz")
+  .sustain(8)
+  .chord()
+  .voicing()
+  .gain(mute(slider(0.4),'k'))
+)
+register('stBass',p=>p
+  .gain(mute(slider(0.38),'j'))
+  .distort(1.2)
+  .sound("gm_reed_organ")
+  .scale("A0:major")
+  )
+register('stClick',p=>p
+  .gain(mute(slider(0.25),'#'))
+  )
+setCps(124/60/16)
+
+const riffA = "[4@2 6 7 6 - [[4 -]|4@2]@2 2@2 3 4 2 [[2 -]|2@2]@2 1]*2"
+const riffFill = "[4!2 2 1 2!4 6!2 7 6 4!4]*2"
+const riffChorus1 = "[2 4] [5 4]".trans(12).attack(0.3)
+const riffChorus2 = "[4 2] 0".trans(12).attack(0.3)
+
+const chordsA = "[[A|A!2] D [E@5 F#m@3|E A]@2]*2"
+const chordsVariants = ["[A C#m D E]*2",
+                     "[A^7 C#m D^7 E]*2",
+                     "[A Dm D E]*2",
+                     "[A C#m Bm E]*2",
+                     "[A F D E]*2",
+                     "[Aadd9 C#m D G]*2"]
+const chordsFill = "[A*2 E D*2 C#m]*2"
+const chordsChorus1 = "D^7 A E F#m"
+const chordsChorus2 = "D^7 A E@2"
+
+const clickA = s("white*4").decay(0.06)
+const clickFill = s("[white white*2]*2").decay(0.06)
+const clickChorus = s("hh:1*4").distort(0.8)
+
+const stackA = stack(
+  riffA.stBass(),chordsA.stChords(),clickA.stClick()
+)
+const stackVariant = stack(
+  chordsVariants[2].stChords(),clickA.stClick()
+)
+const stackFill = stack(
+  riffFill.stBass(),chordsFill.stChords(),clickFill.stClick()
+)
+const stackChorus1 = stack(
+  riffChorus1.stBass(),chordsChorus1.stChords(),clickChorus.stClick()
+)
+const stackChorus2 = stack(
+  riffChorus2.stBass(),chordsChorus2.stChords(),clickChorus.stClick()
+)
+const chorus = arrange(
+  [1,stackChorus1],
+  [1,stackChorus2]
+)
+const form = arrange(
+  [3,stackA],
+  [0.5,stackFill],
+  [1,stackChorus1],
+  [1,stackChorus2],
+)
+$:toggle([stackA,form,chorus,stackVariant],'<')
+$:form.gain(0).color('red')
+$:chorus.gain(0).color('green')

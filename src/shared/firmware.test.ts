@@ -22,6 +22,7 @@ import {
 	SHRUB_THUMB_URL,
 	SHRUB_WASM_URL,
 } from './firmware.ts';
+import { must } from './must.ts';
 
 const A = 'https://raw.githubusercontent.com/Vibe-FM-SDK/vibe-fm-sdk/main/firmwares/obervave.wasm';
 const B = 'https://thefirmwarehub.com/fw/vibe/boom-native-vibe.zip';
@@ -59,7 +60,7 @@ test('the id of a firmware from an address', () => {
 });
 
 test('the snippet of a firmware', () => {
-	// With $:, or only the song's last bare pattern would play (hand test, 2026-11-24).
+	// With $:, or only the song's last bare pattern would play (found in a hand test).
 	assert.deepEqual(firmwareCode('obervave'), { code: '$: note("c2 eb2 g2 bb2").s("vibefm1:obervave")', name: 'vibefm1:obervave' });
 });
 
@@ -92,7 +93,7 @@ test('a quote in an address is escaped', () => {
 	assert.equal(firmwareLoadEdit('', "https://example.com/it's.wasm")?.text, "firmware('https://example.com/it\\'s.wasm')\n");
 });
 
-// Two entries as index.json had them on 2026-11-22, and the kinds of broken ones a lenient reader skips.
+// Two entries as index.json had them when we measured it, and the kinds of broken ones a lenient reader skips.
 const INDEX = [
 	{ id: 'echofield-vibe', file: 'firmware/echofield-vibe.wasm?v=20261114133610', name: 'ECHOFIELD', version: '1.0.0', author: 'PhilipsKnobs', description: 'A granular instrument', license: 'MIT', order: 50, stage: { w: 960, h: 540 } },
 	{ id: 'obervave', file: 'firmware/obervave.wasm?v=20261113121501', name: 'OBERVAVE', version: '3.9', author: 'zvenson', license: 'GPL-3.0', order: 0, cheat: 'firmware/obervave.cheat.html' },
@@ -106,9 +107,9 @@ const INDEX = [
 test('the hub list: addresses made absolute, missing fields left out, broken entries skipped', () => {
 	const list = parseHubIndex(INDEX);
 	assert.deepEqual(list.map((f) => f.id), ['echofield-vibe', 'obervave', 'valve']);
-	assert.equal(list[0].url, 'https://play.thefirmwarehub.com/firmware/echofield-vibe.wasm?v=20261114133610');
-	assert.equal(list[1].cheat, 'https://play.thefirmwarehub.com/firmware/obervave.cheat.html');
-	assert.equal(list[2].license, undefined);
+	assert.equal(must(list[0], 'list[0]').url, 'https://play.thefirmwarehub.com/firmware/echofield-vibe.wasm?v=20261114133610');
+	assert.equal(must(list[1], 'list[1]').cheat, 'https://play.thefirmwarehub.com/firmware/obervave.cheat.html');
+	assert.equal(must(list[2], 'list[2]').license, undefined);
 	assert.deepEqual(parseHubIndex({ not: 'a list' }), []);
 });
 
@@ -146,12 +147,12 @@ test('parseHubCatalog reads real FM-1 .fwsc packages and skips invalid entries',
 		],
 	});
 	assert.deepEqual(list.map((f) => f.id), ['felucca', 'obervave']);
-	assert.equal(list[0].runtime, 'fwsc');
-	assert.equal(list[0].license, 'GPL-3.0');
-	assert.equal(list[0].description, 'Wavetable synth');
-	assert.equal(list[0].sha256, 'abc123');
-	assert.equal(list[0].editor, 'https://example.com/editor');
-	assert.equal(list[1].url, 'https://thefirmwarehub.com/fw/obervave.fwsc');
+	assert.equal(must(list[0], 'list[0]').runtime, 'fwsc');
+	assert.equal(must(list[0], 'list[0]').license, 'GPL-3.0');
+	assert.equal(must(list[0], 'list[0]').description, 'Wavetable synth');
+	assert.equal(must(list[0], 'list[0]').sha256, 'abc123');
+	assert.equal(must(list[0], 'list[0]').editor, 'https://example.com/editor');
+	assert.equal(must(list[1], 'list[1]').url, 'https://thefirmwarehub.com/fw/obervave.fwsc');
 });
 
 test('mergeHubFirmwares prefers VIBE .wasm over .fwsc when both exist for the same synth', () => {
@@ -189,16 +190,16 @@ test('built-in repositories include The Firmware Hub and direct-download SHRUB (
 	assert.ok(shrubRepo);
 	const entries = parseRepoPayload(shrubRepo);
 	assert.equal(entries.length, 2);
-	assert.equal(entries[0].id, 'shrub-wasm');
-	assert.equal(entries[0].runtime, 'vibe');
-	assert.equal(entries[0].url, SHRUB_WASM_URL);
-	assert.equal(entries[0].externalUrl, undefined);
-	assert.equal(entries[1].id, 'shrub');
-	assert.equal(entries[1].runtime, 'fwsc');
-	assert.equal(entries[1].url, SHRUB_FWSC_URL);
-	assert.equal(entries[1].externalUrl, undefined);
-	assert.equal(entries[1].editor, 'https://shrub.audio/editor/');
-	assert.equal(entries[1].repo, 'shrub.audio');
+	assert.equal(must(entries[0], 'entries[0]').id, 'shrub-wasm');
+	assert.equal(must(entries[0], 'entries[0]').runtime, 'vibe');
+	assert.equal(must(entries[0], 'entries[0]').url, SHRUB_WASM_URL);
+	assert.equal(must(entries[0], 'entries[0]').externalUrl, undefined);
+	assert.equal(must(entries[1], 'entries[1]').id, 'shrub');
+	assert.equal(must(entries[1], 'entries[1]').runtime, 'fwsc');
+	assert.equal(must(entries[1], 'entries[1]').url, SHRUB_FWSC_URL);
+	assert.equal(must(entries[1], 'entries[1]').externalUrl, undefined);
+	assert.equal(must(entries[1], 'entries[1]').editor, 'https://shrub.audio/editor/');
+	assert.equal(must(entries[1], 'entries[1]').repo, 'shrub.audio');
 });
 
 test('firmwareThumbnailUrl resolves lightweight Hub and SHRUB screen thumbnails', () => {
@@ -218,15 +219,15 @@ test('parseCustomRepos and parseRepoPayload handle JSON catalogs, direct firmwar
 		'not-a-url',
 	]);
 	assert.equal(repos.length, 3);
-	assert.equal(repos[0].kind, 'auto');
-	assert.equal(repos[1].kind, 'external');
-	assert.equal(repos[1].name, 'Cool Synth');
-	const extEntries = parseRepoPayload(repos[1]);
-	assert.equal(extEntries[0].externalUrl, 'https://coolsynth.audio/');
-	assert.equal(extEntries[0].repo, 'Cool Synth');
-	const wasmEntries = parseRepoPayload(repos[2]);
-	assert.equal(wasmEntries[0].runtime, 'vibe');
-	assert.equal(wasmEntries[0].id, 'custom');
+	assert.equal(must(repos[0], 'repos[0]').kind, 'auto');
+	assert.equal(must(repos[1], 'repos[1]').kind, 'external');
+	assert.equal(must(repos[1], 'repos[1]').name, 'Cool Synth');
+	const extEntries = parseRepoPayload(must(repos[1], 'repos[1]'));
+	assert.equal(must(extEntries[0], 'extEntries[0]').externalUrl, 'https://coolsynth.audio/');
+	assert.equal(must(extEntries[0], 'extEntries[0]').repo, 'Cool Synth');
+	const wasmEntries = parseRepoPayload(must(repos[2], 'repos[2]'));
+	assert.equal(must(wasmEntries[0], 'wasmEntries[0]').runtime, 'vibe');
+	assert.equal(must(wasmEntries[0], 'wasmEntries[0]').id, 'custom');
 });
 
 test('parseHubCatalog takes the hub card as the picture of a .fwsc firmware', () => {
@@ -236,6 +237,16 @@ test('parseHubCatalog takes the hub card as the picture of a .fwsc firmware', ()
 			{ id: 'zp12', name: 'zp12', pkg: 'fw/zp12-3.0.fwsc', card: null },
 		],
 	});
-	assert.equal(a22.imageUrl, 'https://thefirmwarehub.com/fw/cards/a22-f6d7e2ac.w640.webp');
-	assert.equal(plain.imageUrl, undefined);
+	assert.equal(must(a22, 'the a22 entry').imageUrl, 'https://thefirmwarehub.com/fw/cards/a22-f6d7e2ac.w640.webp');
+	assert.equal(must(plain, 'the plain entry').imageUrl, undefined);
+});
+
+test('a stored name becomes a safe file name and back', async () => {
+	const { storeFileName, storeNameOf } = await import('./firmware.ts');
+	assert.equal(storeFileName('psnd3'), 'psnd3');
+	assert.equal(storeFileName('../x'), '..%2Fx');
+	assert.equal(storeFileName('..'), '%2E%2E');
+	assert.equal(storeFileName('a b'), 'a%20b');
+	for (const name of ['settings', '../x', '..', 'a b', 'ü']) assert.equal(storeNameOf(storeFileName(name)), name);
+	assert.equal(storeNameOf('a b'), undefined);
 });

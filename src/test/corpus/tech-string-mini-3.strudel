@@ -1,0 +1,28 @@
+// @title Knob Text
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, mini-notation built from strings with numbers joined in (m('bd(' + hits + ',8)'), 'hh*' + rate), String repeat() for a run of rests, setcpm
+
+// Afro house in D minor at 122 bpm. Euclid hits, hat rate and the bass rests are numbers set at the top
+setcpm(122/4)
+
+const hits = 3
+const rate = 16
+const rest = '~ '.repeat(3)
+
+// Kick: four on the floor, a euclid tom over it
+$kick: s(m('bd*4')).bank("RolandTR909")
+$toms: s(m('lt(' + hits + ',8,2)')).bank("RolandTR909").gain(.5)
+
+// Shaker-like hats at the chosen rate
+$hats: s(m('hh*' + rate)).bank("RolandTR909").gain(m('[.4 .2 .3 .2]*' + rate / 4))
+
+// Bass: a note, then rests, built from the string above
+$bass: note(m('<[d2 ' + rest + 'f2 ' + rest + '] [a1 ' + rest + 'c2 ' + rest + ']>')).s("gm_acoustic_bass").gain(.9)
+
+// Marimba-like pattern on a scale
+$marimba: n(m('<[0 2 4 2] [3 ~ 2 0]>*2')).scale("d4:dorian").s("gm_xylophone").room(.3).gain(.4)
+
+// Pad
+$pad: note(m('<[d3,f3,a3,c4] [bb2,d3,f3,a3]>')).s("gm_pad_warm").attack(.4).room(.5).gain(.3)

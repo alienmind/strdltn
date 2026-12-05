@@ -23,50 +23,112 @@ grew beyond a VS Code extension.
 | Where | What |
 |---|---|
 | `github.com/alienmind/strdltn` | This repo |
-| `../alienmind-www` | The maintainer's home page. It shows `doc/ABOUT.md` of this repo |
 | `README.md` | What a user gets, with the full feature list |
 | `doc/ARCHITECTURE.md` | How every shipped part works, and every fact we measured about VS Code |
 | `doc/TODO.md` | Concise live pointer list of remaining work, open spikes, and decisions waiting for the maintainer |
 | `doc/NEW_FEATURES.md` | Detailed pending architecture and designs for UNBUILT features only (shrinks as TODO items land) |
 | `doc/PENDING-TESTING.md` | Live, branch-agnostic checklist of features waiting for the maintainer's batched manual test run |
+| `doc/PERFORMANCE.md` | What a playing song costs in CPU and memory, measured, and the ranked list of changes that lower it, with the experiment branches |
 | `doc/DRAWER_OF_FAILED_IDEAS.md` | What we tried or designed and dropped, with the reason. Read it before a spike |
 | `doc/VIDEO.md` | How to make the promo video: script, voice, scripted capture of a VS Code window, Remotion |
 
 ### State
 
-Read the top of `doc/TODO.md` for the current state. It says which branch holds the
-work, what is released, and what the next step is. The same file lists the decisions
-that wait for the maintainer, the spikes that are still to run ("Spikes to run"), and
-the plan for the local model.
+Read `doc/TODO.md` from the top. "Now" says which branch holds the work, what is released and
+what is next. Then one section per release (what goes in it), "Later", "Decisions waiting for the
+maintainer", "Open questions" with the spikes, and the known gaps. Background for the items is under
+"Details" at the end.
 
 ### How to work here
 
 | Command | Use |
 |---|---|
-| `pnpm build`, `pnpm typecheck` | After every change |
+| `pnpm build`, `pnpm typecheck`, `pnpm lint` | After every change. `pnpm lint` (oxlint, `.oxlintrc.json`) fails on `any`, an empty block or a correctness error, and warns on a function over 60 lines or a file over 600: a warning in a file you touch is yours to fix |
 | `pnpm test:unit` | Fast. After every change |
-| `pnpm test:quick` | The integration test without the long parts, silent, about 5 minutes. Not during the work: see below |
-| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of `music/`, and prints what happened as JSON. About ten minutes. Once, before a pull request is opened or finished. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
+| `pnpm test:smoke` | The integration test's smoke suite: one step per area (the editor, Music Controls, the Faders buttons, the Arrangement and Session, the clip editors, the tour, the Rack), without the long parts. About 2 minutes (95 s of steps, measured on 2026-12-01). During the work, after a change that a unit test cannot see |
+| `pnpm test:quick` | Every step of the integration test without the long parts (the pack downloads, the play of every template file, Hydra). About 9 minutes (estimated from the full run's step times, not measured). When a change reaches areas outside the smoke suite |
+| `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON and a pass and fail table of its checks. About 14 minutes (787 s of steps, measured on 2026-12-01). Once, before a pull request is opened or finished, or before a beta. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
 | `pnpm promote` | Installs a build into the maintainer's own VS Code. Only on request |
-| `pnpm reference`, `pnpm tutorial` | Write `music/reference/` again from upstream. After a Strudel update |
+| `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream. After a Strudel update |
 
-When the integration test runs: only when a pull request is about to be opened or
-finished for the maintainer to merge, as the last check, and then once. Not after each
-change: it takes too long. During the work, `pnpm typecheck` and `pnpm test:unit` are the
-checks. The maintainer asked for this on 2026-11-21.
+When the full integration test runs: only when a pull request is about to be opened or
+finished for the maintainer to merge, or before a beta, as the last check, and then once.
+Not after each change: it takes too long. During the work, `pnpm typecheck` and
+`pnpm test:unit` are the checks, and `pnpm test:smoke` when a change is in the UI or the
+engine. The maintainer asked for this on 2026-11-21, and for the smoke suite on 2026-12-01.
 
 What to know about the real test:
 
-- It makes sound on the maintainer's speakers. Say so before a run if the maintainer is
-  at the machine.
+- It is silent: the window starts with Chromium's `--mute-audio` (the engine runs as always).
+  `pnpm test:vscode --audible` plays it on the speakers; say so before such a run.
+- `STRDLTN_TEST_ONLY=<step,step>` runs named steps alone (names in `src/test/m0.ts`); the end
+  of a run prints the seconds each step took. The smoke suite is the list `SMOKE` there.
+- A step waits for what it needs with `until`, `changes` or `renewed` (`src/test/m0/wait.ts`)
+  or a gesture's `until`, not with a fixed `sleep`. A fixed wait is only for what nothing
+  reports (a measurement over time, a check that nothing happens, a picture), short, with a
+  comment that says why.
 - Do not build while it runs. A build empties `dist/`, and the test window loads from
   there.
 - It writes screenshots to `.strdltn/tmp/shots/`. Look at them: they are how we see the UI.
 - It records, it does not assert. Read the JSON.
-- `music/demo.strudel` is the maintainer's own song and the subject of the test. Do
-  not replace it with another one.
+- `demo.strudel` is the maintainer's own song and the subject of the test. Do not replace it
+  with another one. The test plays the copy in `src/test/workspace/`; the template keeps its own.
+
+### Code standards
+
+The maintainer asked on 2026-11-30 for more professional code, starting from the Uncle Bob
+skills (`github.com/robert-hoffmann/uncle-bob`, MIT, copied unchanged at commit `3185d18`
+into `.agents/skills/`, license in `.agents/skills/LICENSE.uncle-bob`). Load them for
+work on the extension:
+
+| Skill | Load it when |
+|---|---|
+| `.agents/skills/ub-quality/SKILL.md` | Any change or review of code. Read its `references/design-patterns.md` (KISS, DRY, YAGNI, single responsibility, separation of concerns) and the refactoring part of `references/documentation-structure-refactoring.md` |
+| `.agents/skills/ub-ts/SKILL.md` | TypeScript types, `tsconfig.json`, data that crosses a boundary (a webview message, a JSON file) |
+| `.agents/skills/ub-css/SKILL.md` | Any `.css` file |
+
+Where a skill and this file disagree, this file wins. The known disagreements:
+
+- **No separator-column alignment.** `ub-quality` wants `key : value` in one column. This
+  code base is `key: value` with tabs, in 17000 lines. Keep the style of the file. Do not
+  realign.
+- **No fold regions and no `===` section banners.** A file that needs them is too long:
+  split it.
+- **Writing.** The "Writing" rules below (plain ASCII, plain language, comments say why,
+  one-line commit messages) win over the skills' rules for documents and answers. The
+  skills' "notes" in an answer (environment note, version note...) are not wanted.
+- **Planning.** `doc/TODO.md` and `doc/NEW_FEATURES.md` are the plan. Do not create
+  `.ub-workflows/`. `ub-workflow` and `ub-governance` are not installed.
+- **Tokens.** Our token source is `src/shared/tokens.css` and `src/shared/colors.ts`, not a
+  DTCG JSON file.
+
+Rules of our own, from the review of 0.7.0 (`doc/NEW_FEATURES.md` section 13, "Review"):
+
+- **Look for the existing piece first.** Before writing a helper, a knob, a popover, a
+  canvas routine or a color, search `src/shared/` and `src/ui/`. A second copy of something
+  that exists is a defect, also when it is three lines long.
+- **Logic goes in `src/shared/` as pure functions with a unit test beside it.** A page
+  (`src/<view>/main.ts`) draws and sends what the hand does. A host class
+  (`src/extension/<view>.ts`) reads the document and writes edits. Neither parses code.
+- **Size limits for new and touched code:** a function of at most about 60 lines, a file of
+  at most about 600. A file already over the limit does not grow: take a piece out first.
+  `activate()` in `src/extension/extension.ts` gets no new inline code, only a call.
+- **No module-level `let` state in a new page.** A class or a factory function that owns its
+  state, so the same piece can be mounted twice and in another view.
+- **No `any` in new code** outside the calls into `@strudel/*`, which has no types. Data
+  from a webview message or a JSON file is `unknown` until it is checked.
+- **No color literals in a view.** A color is a token in `src/shared/tokens.css` or a track
+  color from `src/shared/colors.ts`.
+- **No silent `catch`.** A caught error is logged to the output channel or the comment says
+  why it is safe to drop.
 
 ### Standing instructions from the maintainer
+
+- **Golden rule: the code is the song.** Every feature produces standard Strudel code that
+  plays on strudel.cc, and the code is the only source of truth for the song. Use Strudel's
+  own primitives (`arrange`, `slider`, signals, `.range`) before inventing a format. When
+  something has no Strudel form, it goes in a comment in the song (`// @color`, `/*lfo X*/`),
+  never in a side file. View state (folds, zoom, which tab) may live outside the song.
 
 - **Releases are the maintainer's call.** Do not change the version, tag, publish or
   promote unless told to. Collect work on a feature branch.
@@ -78,8 +140,9 @@ What to know about the real test:
   commits before you write. Commit only the files you changed, by name, and leave the
   uncommitted changes of another session alone.
 - **Strudel comes from upstream npm, pinned.** No fork, no submodule, no patches.
-- **Our name is [str]dltn Live[code], short `strdltn`.** The side bar and the docs say
-  [str]dltn Live[code]. Commands, settings and ids use `strdltn` (extension id
+- **Our name is [str]dltn Live[code], short `strdltn`.** The docs and the Marketplace name say
+  [str]dltn Live[code]. Every label inside VS Code (the side bar, the panel tabs, commands, settings) and every id use
+  `strdltn` (extension id
   `alienmind.strdltn`, publisher `alienmind` on the Marketplace). "Strudel" is only used for the language and for the
   upstream editor.
 - **This project and vstrudel must not collide.** The maintainer still runs vstrudel in
@@ -100,7 +163,7 @@ What to know about the real test:
   branch name, so the file carries cleanly across merges and the maintainer can batch many
   feature branches into a single manual test pass.
 - **Stay harness-agnostic.** Canonical AI assistant rules live in `AGENTS.md` and `CLAUDE.md`
-  (and `music/AGENTS.md` + `music/.agents/skills/` for music projects). Any
+  (and `strdltn-template/AGENTS.md` + `strdltn-template/.agents/skills/` for music projects). Any
   harness-specific file (`GEMINI.md`, `.github/copilot-instructions.md`,
   `.github/instructions/*.instructions.md`, `.claude/skills/*`) must stay a thin `@`
   reference with no duplicated rules.
@@ -257,6 +320,11 @@ Comments say what the code cannot: the constraint, the trap, the thing that was 
 and cost a day. Not what the next line does. They may be as long as the mechanism needs.
 State the point and stop.
 
+No history in comments: no dates, no "the maintainer asked", no "decided on", no "step N of
+the redesign", no "until X it was Y". A comment explains the code as it is. Who decided
+what and when goes in the docs (`doc/TODO.md`, `doc/ARCHITECTURE.md`, the drawer) and in
+git history.
+
 ### Commit messages
 
 ONE LINE. `type: what changed`, stated plainly. No body. No scope suffix by default.
@@ -298,6 +366,6 @@ and every fact we measured about the platform. Implementation detail goes here.
 `README.md` is for a user: what the project does and how to use it. No implementation
 detail.
 
-`doc/ABOUT.md` is the public page of the project. The home page builds it into a web
-page, with the images that sit beside it in `doc/`. It is written for somebody who has
-never seen the project. When a release changes what a user can do, update it.
+`doc/ABOUT.md` is the public page of the project, with the images that sit beside it in
+`doc/`. It is written for somebody who has never seen the project. When a release changes
+what a user can do, update it.

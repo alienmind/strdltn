@@ -27,6 +27,8 @@ export type FromVibeWorklet =
 	/** The display, 480 x 320 RGB565 (transferred), and the parameters' values. */
 	| { t: 'frame'; px: ArrayBuffer; values: number[] }
 	| { t: 'log'; text: string }
+	/** The firmware wrote (or, `data` null, deleted) a stored file: the page hands it to the host, which keeps it on disk. */
+	| { t: 'store'; name: string; data: ArrayBuffer | null }
 	| { t: 'crash'; error: string };
 
 class VibeProcessor extends AudioWorkletProcessor {
@@ -37,11 +39,25 @@ class VibeProcessor extends AudioWorkletProcessor {
 	/** Drawing: on while a panel is open; `waiting` while a frame is in flight; blocks since the last draw. */
 	private drawing = { on: false, waiting: false, blocks: 0, last: undefined as Uint16Array | undefined, values: '' };
 
-	constructor(options: { processorOptions: { module: WebAssembly.Module; events?: VibeEvent[]; clock?: { frame: number; cycle: number; cps: number; playing: boolean } } }) {
+	constructor(options: {
+		processorOptions: {
+			module: WebAssembly.Module;
+			events?: VibeEvent[];
+			clock?: { frame: number; cycle: number; cps: number; playing: boolean };
+			/** The files the firmware stored in an earlier session, by name. It reads them with vibe_host_store. */
+			store?: Record<string, ArrayBuffer>;
+		};
+	}) {
 		super();
 		const send = (m: FromVibeWorklet) => this.port.postMessage(m);
 		try {
-			this.core = new VibeCore(options.processorOptions.module, sampleRate, { log: (text) => send({ t: 'log', text }) });
+			const files = new Map(Object.entries(options.processorOptions.store ?? {}));
+			this.core = new VibeCore(
+				options.processorOptions.module,
+				sampleRate,
+				{ log: (text) => send({ t: 'log', text }), store: (name, data) => this.port.postMessage({ t: 'store', name, data } satisfies FromVibeWorklet, data ? [data] : []) },
+				files,
+			);
 			send({ t: 'ready', sdk: this.core.sdk, params: this.core.params });
 			// A render gives its copy every note up front: offline, a message would arrive after the render ended.
 			for (const e of options.processorOptions.events ?? []) this.core.schedule(e);
@@ -72,7 +88,8 @@ class VibeProcessor extends AudioWorkletProcessor {
 			core.frame = currentFrame;
 			this.started = true;
 		}
-		const [left, right] = outputs[0];
+		const [left, right] = outputs[0] ?? [];
+		if (!left) return true;
 		const { frame, cycle, cps, playing } = this.clock;
 		// Strudel counts cycles, a firmware quarter notes. A cycle is one bar of four, as setcpm(bpm / 4) assumes.
 		const at = cycle + ((currentFrame - frame) / sampleRate) * cps;

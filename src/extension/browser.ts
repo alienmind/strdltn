@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { MidiPorts } from '../shared/midi';
 import type { InsertArgument } from '../shared/context';
-import type { BrowserFilterState, BrowserPage, FromBrowser, ToBrowser } from '../shared/browser';
+import type { BrowserFilterState, BrowserPage, FromBrowser, HotSwapState, ToBrowser } from '../shared/browser';
 import {
 	type CatalogItem,
 	type FunctionDoc,
@@ -11,23 +11,26 @@ import {
 	midiItem,
 	readUserIndex,
 	renderItem,
-	soundCode,
 	snippetItem,
 	songItem,
 	soundItems,
 	type UserIndex,
 	writeUserIndex,
 } from '../shared/catalog';
-import { availableFirmware, firmwareCode, HARDWARE_FM1_PROFILES, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
+import { availableFirmware, HARDWARE_FM1_PROFILES, type HubFirmware, type InstalledFirmware } from '../shared/firmware';
 import type { SoundInfo } from '../shared/protocol';
 import { filterItems } from '../shared/search';
-import { parseSnippet, setSnippetTags } from '../shared/snippet';
+import { setSnippetTags } from '../shared/snippet';
+import { indexTags, snippetWords } from '../shared/tagEdits';
+import { NEW_TRACK, renamedFile, starterTrack, uniqueTrackName } from '../shared/songFiles';
 import type { SongList } from './files';
 import type { SnippetLibrary } from './snippets';
 import type { ControlsState, FromControls } from '../shared/controls';
 import type { GalleryTab } from '../shared/gallery';
 import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, type PreviewPlan, previewPlan } from '../shared/preview';
 import { setPage } from './surface';
+import { copyRow, firmwareRow, insertRow, insertSong, openRow, playRow, type RowHost } from './browserRows';
+import { ViewTogglesHost } from './viewToggles';
 import { DropRelay } from '../shared/dropRelay';
 
 /** The file in the root of the project that keeps the colors, tags and saved searches. */
@@ -39,7 +42,7 @@ export interface BrowserActions {
 	preview(name: string, index: number): void;
 	/** True while a song plays: then the engine plays previews, on its beat. */
 	playing(): boolean;
-	/** Play, Stop or BPM of Music Controls, for the song the Mixer shows. */
+	/** Play, Stop, BPM, Bars and the rest of Music Controls, for the song the Mixer shows. */
 	control(message: FromControls): void;
 	/** `bare` goes in instead when the cursor is inside a string. `bank` adds/updates `.bank("...")` inside `s("...")`. */
 	insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): Promise<void>;
@@ -71,6 +74,12 @@ export interface BrowserActions {
 	wantFirmware(): void;
 	/** Opens the optional Full-Screen Synths Gallery editor tab (UX-10). */
 	openGallery?(tab?: GalleryTab): void;
+	/** The hot-swap: lock at the cursor of the song in front, step, pick, end (src/extension/hotSwap.ts). */
+	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;
+	/** Stops a song that plays, before its file is deleted. */
+	stopSong?(uri: vscode.Uri): void;
+	/** Plays a stage of the tutorial game: its file in the Strudel editor, with the HUD (src/extension/tutorial.ts). */
+	openTutorial?(id: string): Promise<void>;
 }
 
 const FILTER_KEY = 'strdltn.browserFilter';
@@ -81,7 +90,7 @@ const NO_FILTER: BrowserFilterState = { category: 'all', query: '', chips: [] };
 /**
  * The Browser: three views in the side bar, like the browser of Live. Library (sounds,
  * renders, MIDI ports, songs and snippets, with the one search field, the colors and the
- * Built-in button) and Reference (functions, later the tutorial) pick what is shown;
+ * Built-in button) and Reference (functions and the tutorial's stages) pick what is shown;
  * Results shows it, from both, in one list with chips and a details pane. A tree cannot
  * show colors, chips or a search field, so these replaced the old trees.
  *
@@ -114,6 +123,22 @@ export class BrowserView {
 	private lastDrag?: { id: string; index?: number; trim?: string; at: number };
 	/** Matches the end of a Browser drag with the pointer coming into a target: see src/shared/dropRelay.ts. */
 	private readonly relay = new DropRelay();
+	private readonly toggles = new ViewTogglesHost((message) => this.post(message, 'library'));
+	/** What the actions of a row (browserRows.ts) read of this host. */
+	private get rowHost(): RowHost {
+		return {
+			actions: this.actions,
+			output: this.output,
+			songs: this.songs,
+			extensionUri: this.context.extensionUri,
+			item: (id) => this.item(id),
+			webview: (page) => this.views.get(page)?.webview,
+			sounds: () => this.sounds,
+			controls: () => this.controls,
+			post: (message, page) => this.post(message, page),
+			open: (item) => this.open(item),
+		};
+	}
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -129,6 +154,11 @@ export class BrowserView {
 		songs.onDidChange(() => this.rebuild());
 	}
 
+	/** Upstream's reference of every function, for the help under the pointer. */
+	functionDocs(): readonly FunctionDoc[] {
+		return this.functions;
+	}
+
 	async start(): Promise<void> {
 		try {
 			const file = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'functions.json');
@@ -142,6 +172,13 @@ export class BrowserView {
 
 	setSounds(sounds: SoundInfo[]): void {
 		this.sounds = sounds;
+		this.rebuild();
+	}
+
+	/** The stages of the tutorial game, with the stars won, for Reference > Tutorial. */
+	private tutorial: CatalogItem[] = [];
+	setTutorial(items: CatalogItem[]): void {
+		this.tutorial = items;
 		this.rebuild();
 	}
 
@@ -179,6 +216,7 @@ export class BrowserView {
 				});
 				view.webview.onDidReceiveMessage((message: FromBrowser) => void this.handle(message, page));
 				view.onDidDispose(() => this.views.get(page) === view && this.views.delete(page));
+				view.onDidChangeVisibility(() => view.visible && this.controls && void view.webview.postMessage({ type: 'controls', state: this.controls } satisfies ToBrowser));
 			},
 		};
 	}
@@ -297,19 +335,12 @@ export class BrowserView {
 
 	/** Resolves a dropped item by its MIME id, falling back to the last Browser drag within 15 seconds. */
 	resolveDrop(id?: string, index?: number): { item: CatalogItem; index?: number; trim?: string } | undefined {
-		if (id) {
-			const trim = this.lastDrag?.id === id ? this.lastDrag.trim : undefined;
-			this.lastDrag = undefined;
-			const item = this.item(id);
-			return item ? { item, index, trim } : undefined;
-		}
-		if (this.lastDrag && Date.now() - this.lastDrag.at < 15000) {
-			const drag = this.lastDrag;
-			this.lastDrag = undefined;
-			const item = this.item(drag.id);
-			return item ? { item, index: drag.index, trim: drag.trim } : undefined;
-		}
-		return undefined;
+		const drag = this.lastDrag;
+		if (!id && !(drag && Date.now() - drag.at < 15000)) return undefined;
+		this.lastDrag = undefined;
+		const item = this.item(id ?? drag!.id);
+		if (!item) return undefined;
+		return id ? { item, index, trim: drag?.id === id ? drag.trim : undefined } : { item, index: drag!.index, trim: drag!.trim };
 	}
 
 	/** The pointer came into a drop target (the Strudel editor, the Mixer's strips). `drop` does the drop there, if this ends a Browser drag. */
@@ -333,7 +364,7 @@ export class BrowserView {
 		// A webview URL is the same for every view of the Browser; without a view yet there are no pictures to show.
 		const webview = [...this.views.values()][0]?.webview;
 		const images = webview ? Object.fromEntries(Object.entries(this.images).map(([id, uri]) => [id, webview.asWebviewUri(uri).toString()])) : {};
-		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem)];
+		this.items = [...soundItems(this.sounds), ...firmwareItems(this.firmware, availableFirmware(this.hub, this.firmware), engine, images, fm1Engine), ...snippetItems, ...this.songs.all().map(songItem), ...renders, ...midi, ...this.functions.map(functionItem), ...this.tutorial];
 		// A pack loads hundreds of sounds one by one, and each change would send 2000 items.
 		clearTimeout(this.pushTimer);
 		this.pushTimer = setTimeout(() => {
@@ -353,9 +384,11 @@ export class BrowserView {
 	/** What Music Controls show, kept for a Library page that starts later. */
 	private controls?: ControlsState;
 
+	/** Music Controls are posted only to a Library in sight; the last state comes when it shows again. */
 	setControls(state: ControlsState): void {
 		this.controls = state;
-		this.post({ type: 'controls', state }, 'library');
+		const view = this.views.get('library');
+		if (view?.visible) void view.webview.postMessage({ type: 'controls', state } satisfies ToBrowser);
 	}
 
 	/**
@@ -380,153 +413,56 @@ export class BrowserView {
 
 	/** What a message of the webview asks. Public for the integration test, which cannot click in a webview. */
 	async handle(message: FromBrowser, page: BrowserPage = 'library'): Promise<void> {
+		const rows = this.rowHost;
 		switch (message.type) {
-			case 'ready': {
-				// The first view: the pictures get their webview URLs now.
-				if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
-				// Pre-load the FM-1 catalog and lightweight (~2-7 KB) screen thumbnails right away so
-				// previews are ready even before firmwares are downloaded.
-				this.actions.wantFirmware();
-				const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
-				this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
-				if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
-				return;
-			}
-			case 'play': {
-				const item = this.item(message.id);
-				if (!item?.sound) return;
-				const index = message.index ?? item.index ?? 0;
-				const bpm = this.controls?.tempo?.bpm ?? DEFAULT_PREVIEW_BPM;
-				const duration = previewCycleSeconds({ bpm });
-				if (item.kind === 'firmware' && item.runtime === 'hardware') {
-					const id = item.id.slice('firmware:'.length);
-					const profile = HARDWARE_FM1_PROFILES.find((p) => p.id === id);
-					const sent = await this.actions.previewMidi(profile?.defaultPort ?? 'FM-1', Math.round(duration * 1000));
-					if (sent) this.output.appendLine(`browser: preview ${item.label} -> MIDI ${sent}`);
-					else void vscode.window.setStatusBarMessage(`strdltn: connect ${profile?.defaultPort ?? 'M-VAVE FM-1'} over MIDI to preview ${item.label}`, 4000);
-					return;
-				}
-				// While a song plays, route previews to its engine so they land on the next beat.
-				// Exception: a firmware the playing engine does not hold yet (e.g. Available) plays in the Browser.
-				if (this.actions.playing()) {
-					if (item.kind !== 'firmware' || item.index !== undefined) {
-						this.actions.preview(item.sound, index);
-						return;
-					}
-				}
-				if (item.kind === 'firmware') {
-					const id = item.id.slice('firmware:'.length);
-					const webview = this.views.get(page)?.webview;
-					const file = webview ? await this.actions.firmwareFile(id) : undefined;
-					if (!file || !webview) return;
-					if (item.runtime === 'fwsc') {
-						const emu = await this.actions.emuWasmFile();
-						if (!emu) return;
-						const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'fm1-worklet.js')).toString();
-						return this.post(
-							{
-								type: 'playPreview',
-								plan: { kind: 'fm1', id, url: webview.asWebviewUri(file).toString(), emuUrl: webview.asWebviewUri(emu).toString(), workletUrl, bpm, duration },
-							},
-							page,
-						);
-					}
-					const workletUrl = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'vibe-worklet.js')).toString();
-					return this.post({ type: 'playPreview', plan: { kind: 'firmware', id, url: webview.asWebviewUri(file).toString(), workletUrl, bpm, duration } }, page);
-				}
-				const plan = previewPlan(this.sounds.find((sound) => sound.name === item.sound), index);
-				if (plan) return this.post({ type: 'playPreview', plan: { ...plan, duration } }, page);
-				this.actions.preview(item.sound, index);
-				return;
-			}
-			case 'insert': {
-				const item = this.item(message.id);
-				if (!item) return;
-				if (item.kind === 'song' || item.kind === 'render') return this.open(item);
-				// An Available firmware is installed first: Enter and a double click do that.
-				if (item.kind === 'firmware' && item.available) return this.actions.install(item.id.slice('firmware:'.length));
-				if (item.kind === 'firmware' && item.runtime === 'hardware') return this.actions.insertHardware(item.id.slice('firmware:'.length));
-				if (item.kind === 'firmware') {
-					const code = firmwareCode(item.id.slice('firmware:'.length), item.runtime);
-					return this.actions.insertFirmware(code.code, code.name, item.runtime === 'fwsc' ? undefined : item.url);
-				}
-				if (item.kind === 'sound') {
-					const sound = soundCode(item, message.index);
-					if (sound) return this.actions.insert(sound.code, sound.short ?? sound.name, undefined, sound.bank);
-					return;
-				}
-				// A device's name alone when the cursor is in a string: `.midi('|')`.
-				if (item.kind === 'midi' && item.insert) return this.actions.insert(item.insert, item.label, item.argument);
-				if (item.insert) return this.actions.insert(item.insert);
-				return;
-			}
+			case 'ready':
+				return this.pageReady(page);
+			case 'play':
+				return playRow(rows, message, page);
+			case 'insert':
+				return insertRow(rows, message);
 			case 'insertText':
 				return this.actions.insert(message.text);
-			case 'install': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware' && item.available) await this.actions.install(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'installAll': {
+			case 'install':
+			case 'screen':
+			case 'openEditor':
+			case 'runNative':
+			case 'flashHardware':
+				return firmwareRow(rows, message.type, message.id);
+			case 'installAll':
 				if (message.ids.length) await this.actions.installAll(message.ids);
 				return;
-			}
-			case 'screen': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') this.actions.showScreen(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'openEditor': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') this.actions.openEditor(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'runNative': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') await this.actions.runNative(item.id.slice('firmware:'.length));
-				return;
-			}
 			case 'manageRepos':
-				await this.actions.manageRepos();
-				return;
-			case 'flashHardware': {
-				const item = this.item(message.id);
-				if (item?.kind === 'firmware') await this.actions.flashHardware(item.id.slice('firmware:'.length));
-				return;
-			}
-			case 'insertSong': {
-				const item = this.item(message.id);
-				const uri = item?.kind === 'song' && item.path ? this.songs.uri(item.path) : undefined;
-				if (!uri) return;
-				const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-				// The header (`// @title`, `// @by`...) describes the song; only its code goes in, as for a snippet.
-				const code = parseSnippet(item!.label, text).code;
-				if (code.trim()) return this.actions.insert(code);
-				return;
-			}
-			case 'copy': {
-				const item = this.item(message.id);
-				const text =
-					item &&
-					(item.kind === 'sound'
-						? soundCode(item, message.index)?.name
-						: item.kind === 'firmware'
-							? item.runtime === 'hardware'
-								? (HARDWARE_FM1_PROFILES.find((p) => p.id === item.id.slice('firmware:'.length))?.defaultPort ?? 'M-VAVE FM-1')
-								: firmwareCode(item.id.slice('firmware:'.length), item.runtime).name
-							: item.kind === 'song' || item.kind === 'render'
-								? item.path
-								: item.kind === 'midi'
-									? item.label
-									: item.insert);
-				if (text) await vscode.env.clipboard.writeText(text);
-				return;
-			}
-			case 'open': {
-				const item = this.item(message.id);
-				if (item) await this.open(item);
-				return;
-			}
+				return this.actions.manageRepos();
+			case 'insertSong':
+				return insertSong(rows, message.id);
+			case 'copy':
+				return copyRow(rows, message.id, message.index);
+			case 'open':
+				return openRow(rows, message.id);
+			case 'setToggle':
+				return this.toggles.set(message.setting, message.on);
+			default:
+				return this.handleUser(message, page);
+		}
+	}
+
+	/** A view is ready: it gets the items, the user's colors and tags, the filter and Music Controls. */
+	private pageReady(page: BrowserPage): void {
+		// The first view: the pictures get their webview URLs now.
+		if (Object.keys(this.images).length && !this.items.some((item) => item.image)) this.rebuild();
+		// Pre-load the FM-1 catalog and lightweight (~2-7 KB) screen thumbnails right away so
+		// previews are ready even before firmwares are downloaded.
+		this.actions.wantFirmware();
+		const flashEnabled = vscode.workspace.getConfiguration('strdltn').get<boolean>('experimental.fm1Flash', false);
+		this.post({ type: 'init', page, items: this.items, user: this.user, preview: this.preview, filter: this.filter, flashEnabled }, page);
+		if (page === 'library' && this.controls) this.post({ type: 'controls', state: this.controls }, page);
+		if (page === 'library') this.toggles.send();
+	}
+
+	/** The user's colors, tags, searches and filter, and Music Controls. */
+	private async handleUser(message: FromBrowser, page: BrowserPage): Promise<void> {
+		switch (message.type) {
 			case 'color':
 				for (const id of message.ids) {
 					const entry = (this.user.items[id] ??= {});
@@ -540,7 +476,10 @@ export class BrowserView {
 			case 'tags':
 				return this.setTags(message.ids, message.add, message.remove);
 			case 'renameColor':
-				if (message.color >= 1 && message.color <= this.user.colorNames.length) this.user.colorNames[message.color - 1] = message.name.trim() || this.user.colorNames[message.color - 1];
+				{
+					const old = this.user.colorNames[message.color - 1];
+					if (old !== undefined) this.user.colorNames[message.color - 1] = message.name.trim() || old;
+				}
 				return this.saveUser();
 			case 'saveSearch':
 				this.user.searches = [...this.user.searches.filter((s) => s.name !== message.search.name), message.search];
@@ -560,11 +499,15 @@ export class BrowserView {
 			case 'focusSearch':
 				return this.focusSearch();
 			case 'transport':
-				if (message.action === 'stop') this.post({ type: 'stopPreview' });
-				return this.actions.control(message);
 			case 'tempo':
-			case 'limiter':
-			case 'seek':
+			case 'midiMap':
+			case 'midiMapMenu':
+			case 'overdub':
+			case 'recordInput':
+			case 'automation':
+			case 'songScale':
+			case 'length':
+			case 'quantize':
 				return this.actions.control(message);
 			case 'dragItem':
 				this.lastDrag = { id: message.id, index: message.index, trim: message.trim, at: Date.now() };
@@ -575,10 +518,42 @@ export class BrowserView {
 				if (!message.outside) this.lastDrag = undefined;
 				this.relay.end(message.outside);
 				return;
+			default:
+				return this.handleView(message);
+		}
+	}
+
+	/** The rest: the manual, the gallery, the hot-swap, the files of the songs, the page's log. */
+	private async handleView(message: FromBrowser): Promise<void> {
+		switch (message.type) {
 			case 'openManual':
 				return void vscode.env.openExternal(vscode.Uri.parse(MANUAL_URL));
 			case 'openGallery':
 				return this.actions.openGallery?.(message.tab);
+			case 'hotSwap':
+			case 'hotSwapStep':
+			case 'hotSwapPick':
+			case 'hotSwapEnd':
+				return this.actions.hotSwap?.(message);
+			case 'newTrack':
+				return void (await this.newTrack(message.group));
+			case 'rename': {
+				const result = await this.renameFile(message.id, message.name);
+				if ('error' in result) void vscode.window.showErrorMessage(`strdltn: ${result.error}`);
+				return;
+			}
+			case 'delete':
+				return void (await this.deleteFile(message.id, true));
+			case 'reveal': {
+				const uri = this.fileOf(message.id);
+				if (uri) await vscode.commands.executeCommand(message.os ? 'revealFileInOS' : 'revealInExplorer', uri);
+				return;
+			}
+			case 'copyPath': {
+				const uri = this.fileOf(message.id);
+				if (uri) await vscode.env.clipboard.writeText(uri.scheme === 'file' ? uri.fsPath : uri.toString());
+				return;
+			}
 			case 'log':
 				this.output.appendLine(`browser: ${message.message}`);
 				if (message.message.startsWith('preview:')) this.previews.push(message.message);
@@ -586,17 +561,132 @@ export class BrowserView {
 		}
 	}
 
+	/** The hot-swap is locked or ended: Contents shows its list, and the Browser comes to the front with the keys in it. */
+	async setHotSwap(swap: HotSwapState | undefined): Promise<void> {
+		if (swap && !this.hotSwapShown) await vscode.commands.executeCommand('strdltn.browser.focus').then(undefined, () => undefined);
+		this.hotSwapShown = !!swap;
+		this.post({ type: 'hotSwap', swap }, 'library');
+	}
+
+	private hotSwapShown = false;
+
+	/** The file of a song or snippet row. */
+	fileOf(id: string): vscode.Uri | undefined {
+		const item = this.item(id);
+		if (item?.kind === 'song' && item.path) return this.songs.uri(item.path);
+		if (id.startsWith('snippet:')) return this.snippets.find(id.slice('snippet:'.length))?.uri;
+		return undefined;
+	}
+
+	/**
+	 * `+` of Songs (`strdltn.newTrack`): `New Track.strudel` (or `New Track 2.strudel`...) with a starter beat, in the
+	 * folder of `group` (the one picked in the Songs tree), else the workspace root. It opens in the Strudel editor, and
+	 * the Browser shows it in Songs with its name ready to be typed over. Undefined without a folder to write in.
+	 */
+	async newTrack(group?: string, rename = true): Promise<{ uri: vscode.Uri; path?: string; id?: string } | undefined> {
+		const picked = group ?? (this.filter.category === 'songs' ? this.filter.group : undefined);
+		const folder = this.songs.folderOf(picked);
+		if (!folder) {
+			void vscode.window.showInformationMessage('strdltn: open a folder first: a new track is a file in it.');
+			return undefined;
+		}
+		let taken: string[] = [];
+		try {
+			taken = (await vscode.workspace.fs.readDirectory(folder)).map(([name]) => name);
+		} catch {
+			await vscode.workspace.fs.createDirectory(folder);
+		}
+		const name = uniqueTrackName(taken);
+		const uri = vscode.Uri.joinPath(folder, name);
+		await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(starterTrack(name.slice(0, -'.strudel'.length) || NEW_TRACK)));
+		await this.songs.refresh();
+		this.rebuild();
+		const path = this.songs.pathOf(uri);
+		const id = path && `song:${path}`;
+		await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
+		if (path) {
+			const cut = path.lastIndexOf('/');
+			this.show({ category: 'songs', group: cut >= 0 ? path.slice(0, cut) : '.', query: '', chips: [] });
+			if (rename && id) {
+				await vscode.commands.executeCommand('strdltn.browser.focus').then(undefined, () => undefined);
+				// After the items reach the page (they go 150 ms after a rebuild), or the row is not there yet.
+				setTimeout(() => this.post({ type: 'rename', id }, 'library'), 400);
+			}
+		}
+		this.output.appendLine(`browser: new track ${vscode.workspace.asRelativePath(uri)}`);
+		return { uri, path, id };
+	}
+
+	/**
+	 * Renames a song or snippet file (F2 in the Browser): `typed` with `.strudel` kept, in the same folder. A
+	 * WorkspaceEdit.renameFile, so VS Code moves open editors with it.
+	 */
+	async renameFile(id: string, typed: string): Promise<{ uri: vscode.Uri; path?: string } | { error: string }> {
+		const uri = this.fileOf(id);
+		if (!uri) return { error: 'that row is not a song or a snippet file.' };
+		const result = renamedFile(typed);
+		if ('error' in result) return result;
+		const target = vscode.Uri.joinPath(uri, '..', result.name);
+		if (target.toString() === uri.toString()) return { uri, path: this.songs.pathOf(uri) };
+		// Windows does not tell names apart by case: renaming "a" to "A" is a rename, not a clash.
+		const caseOnly = target.path.toLowerCase() === uri.path.toLowerCase();
+		const exists = await vscode.workspace.fs.stat(target).then(
+			() => true,
+			() => false,
+		);
+		if (!caseOnly && exists) return { error: `${result.name} is there already.` };
+		const edit = new vscode.WorkspaceEdit();
+		edit.renameFile(uri, target, { overwrite: false });
+		if (!(await vscode.workspace.applyEdit(edit))) return { error: `VS Code did not rename ${uri.path.split('/').pop()}.` };
+		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
+		this.rebuild();
+		this.output.appendLine(`browser: renamed ${vscode.workspace.asRelativePath(uri)} to ${result.name}`);
+		return { uri: target, path: this.songs.pathOf(target) };
+	}
+
+	/**
+	 * Deletes a song or snippet file: asks first (unless `ask` is false, for the integration test), stops the song when
+	 * it plays, closes its tabs that have no unsaved changes, and moves the file to the trash. Where there is no trash
+	 * (a remote), it asks again before deleting for good.
+	 */
+	async deleteFile(id: string, ask: boolean): Promise<boolean> {
+		const uri = this.fileOf(id);
+		if (!uri) return false;
+		const name = uri.path.split('/').pop();
+		if (ask) {
+			const answer = await vscode.window.showWarningMessage(`Delete ${name}?`, { modal: true, detail: 'It moves to the trash. A song that plays stops first.' }, 'Move to Trash');
+			if (answer !== 'Move to Trash') return false;
+		}
+		this.actions.stopSong?.(uri);
+		const tabs = vscode.window.tabGroups.all
+			.flatMap((group) => group.tabs)
+			.filter((tab) => (tab.input as { uri?: vscode.Uri } | undefined)?.uri?.toString() === uri.toString() && !tab.isDirty);
+		if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
+		try {
+			await vscode.workspace.fs.delete(uri, { useTrash: true });
+		} catch (error) {
+			if (ask) {
+				const answer = await vscode.window.showWarningMessage(`${name} could not go to the trash (${(error as Error).message}). Delete it for good?`, { modal: true }, 'Delete');
+				if (answer !== 'Delete') return false;
+			}
+			await vscode.workspace.fs.delete(uri, { useTrash: false });
+		}
+		await Promise.all([this.songs.refresh(), this.snippets.refresh()]);
+		this.rebuild();
+		this.output.appendLine(`browser: deleted ${vscode.workspace.asRelativePath(uri)}`);
+		return true;
+	}
+
 	private async open(item: CatalogItem): Promise<void> {
-		// A render opens in VS Code's own media preview, which plays .wav and .mp3.
-		// A song or a snippet opens in the Strudel editor by name, not by `vscode.open`: the
-		// native editor is never the default (the maintainer, 2026-11-22), and `vscode.open`
-		// follows the user's `workbench.editorAssociations`. The header of a snippet shows in
-		// the Strudel editor too, so its tags can still be edited by hand there.
+		// A render opens in VS Code's own media preview, which plays .wav and .mp3. A song or a snippet opens in the
+		// Strudel editor by name, not by `vscode.open`, which follows `workbench.editorAssociations` (the native editor
+		// is never the default). The header of a snippet shows in the Strudel editor too, so its tags can be edited there.
 		if (item.kind === 'render') {
 			const uri = item.path && this.songs.uri(item.path);
 			if (uri) await vscode.commands.executeCommand('vscode.open', uri);
 			return;
 		}
+		if (item.kind === 'tutorial') return this.actions.openTutorial?.(item.id.slice('tutorial:'.length));
 		const uri =
 			item.kind === 'song' ? item.path && this.songs.uri(item.path) : item.kind === 'snippet' ? this.snippets.find(item.id.slice('snippet:'.length))?.uri : undefined;
 		if (uri) await vscode.commands.executeCommand('vscode.openWith', uri, 'strdltn.editor');
@@ -613,25 +703,17 @@ export class BrowserView {
 		for (const id of ids) {
 			const item = this.item(id);
 			const snippet = item?.kind === 'snippet' ? this.snippets.find(id.slice('snippet:'.length)) : undefined;
-			const free = (tags: string[]) => tags.filter((tag) => tag.startsWith('Tag/'));
 			if (snippet && item) {
-				const words = new Set(free(item.tags).map((tag) => tag.slice(4)));
-				free(add).forEach((tag) => words.add(tag.slice(4)));
-				free(remove).forEach((tag) => words.delete(tag.slice(4)));
 				const document = await vscode.workspace.openTextDocument(snippet.uri);
 				const before = document.getText();
-				const after = setSnippetTags(before, [...words]);
+				const after = setSnippetTags(before, snippetWords(item.tags, add, remove));
 				if (after !== before) {
 					edit.replace(snippet.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
 					editsFiles = true;
 				}
 			}
-			const rest = (tags: string[]) => (snippet ? tags.filter((tag) => !tag.startsWith('Tag/')) : tags);
 			const entry = (this.user.items[id] ??= {});
-			const tags = new Set(entry.tags ?? []);
-			rest(add).forEach((tag) => tags.add(tag));
-			rest(remove).forEach((tag) => tags.delete(tag));
-			entry.tags = [...tags].sort();
+			entry.tags = indexTags(entry.tags, add, remove, !!snippet);
 		}
 		if (editsFiles) {
 			await vscode.workspace.applyEdit(edit);

@@ -27,14 +27,14 @@ export function findFirmwareUrls(text: string): string[] {
 			end++;
 		}
 		const args = code.slice(call.index + call[0].length, end - 1);
-		for (const match of args.matchAll(URL_STRING)) urls.push(match[2]);
+		for (const [, , url] of args.matchAll(URL_STRING)) if (url) urls.push(url);
 	}
 	return [...new Set(urls)];
 }
 
 /** The file name to keep a download under: the last part of the address, or `firmware`. */
 export function firmwareFileName(url: string): string {
-	const name = decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() ?? '');
+	const name = decodeURIComponent((url.split(/[?#]/)[0] ?? '').split('/').pop() ?? '');
 	return /^[\w.-]+$/.test(name) ? name : 'firmware';
 }
 
@@ -43,7 +43,7 @@ export function firmwareFileName(url: string): string {
  * `boom-native-vibe.zip` is `boom-native` and `obervave.wasm` is `obervave`. The engine and the Library both use it.
  */
 export function firmwareIdFromUrl(url: string): string {
-	const file = url.split(/[?#]/)[0].split('/').pop() ?? '';
+	const file = (url.split(/[?#]/)[0] ?? '').split('/').pop() ?? '';
 	return file
 		.replace(/\.[^.]*$/, '')
 		.replace(/-vibe$/, '')
@@ -119,7 +119,7 @@ const NOTES = 'c2 eb2 g2 bb2';
 /**
  * What insert at the cursor types for a firmware: a line that plays it, and the bare name for inside a string.
  * The line starts with `$:`: without it, only the last bare pattern of a song plays, so a second instrument would be
- * silent (found in the hand test, 2026-11-24). No `.progNum()`: what a program number means differs per firmware, and a
+ * silent (found in a hand test). No `.progNum()`: what a program number means differs per firmware, and a
  * program change reloads a sound.
  */
 export function firmwareCode(id: string, runtime: FirmwareRuntime = 'vibe'): { code: string; name: string } {
@@ -146,7 +146,7 @@ export function midimapLoadEdit(text: string, profile: HardwareFirmwareProfile):
 	const line = `midimaps({ '${profile.id}': { ${entries} } })\n`;
 	const lines = text.split('\n');
 	let at = -1;
-	while (at + 1 < lines.length && /^\s*\/\/.*/.test(lines[at + 1])) at++;
+	while (at + 1 < lines.length && /^\s*\/\/.*/.test(lines[at + 1] ?? '')) at++;
 	const offset = lines.slice(0, at + 1).reduce((n, l) => n + l.length + 1, 0);
 	if (offset > text.length) return { offset: text.length, text: `\n${line}` };
 	return { offset, text: line };
@@ -351,7 +351,7 @@ export function parseRepoPayload(repo: FirmwareRepo, json?: unknown): HubFirmwar
 }
 
 /**
- * Reads the Playground's `index.json` (fields measured on 2026-11-22, ARCHITECTURE "The hub's catalogs"). Leniently:
+ * Reads the Playground's `index.json` (fields as measured, ARCHITECTURE "The hub's catalogs"). Leniently:
  * an entry without an id or a `.wasm` is left out, and unknown fields are ignored.
  */
 export function parseHubIndex(json: unknown, base = HUB_INDEX, repo = 'The Firmware Hub'): HubFirmware[] {
@@ -418,7 +418,7 @@ export function parseHubCatalog(json: unknown, base = HUB_CATALOG, repo = 'The F
 		const cheat = text(e.cheat);
 		const editor = text(e.editor);
 		// The picture the hub shows. The address guessed from the id (`img/w160/<id>.webp`) is a 404 for
-		// many firmwares (a22, abyss, adrift on 2026-11-29), and their rows stayed without a picture.
+		// many firmwares (a22, abyss, adrift), and their rows stayed without a picture.
 		const card = text(e.card);
 		let imageUrl: string | undefined;
 		try {
@@ -493,12 +493,13 @@ export function firmwareLoadEdit(text: string, url: string): { offset: number; t
 	});
 	if (at < 0) {
 		at = -1;
-		while (at + 1 < lines.length && /^\s*(\/\/.*)?\r?$/.test(lines[at + 1]) && lines[at + 1].trim()) at++;
+		for (let next = lines[at + 1]; next !== undefined && /^\s*(\/\/.*)?\r?$/.test(next) && next.trim(); next = lines[at + 1]) at++;
 	} else {
 		// A call over several lines ends at the line that closes it.
 		let depth = 0;
-		for (let i = at; i < lines.length; i++) {
-			for (const c of lines[i].replace(/(^|[^:])\/\/.*$/, '$1')) depth += c === '(' ? 1 : c === ')' ? -1 : 0;
+		for (const [i, text] of lines.entries()) {
+			if (i < at) continue;
+			for (const c of text.replace(/(^|[^:])\/\/.*$/, '$1')) depth += c === '(' ? 1 : c === ')' ? -1 : 0;
 			at = i;
 			if (depth <= 0) break;
 		}
@@ -506,4 +507,24 @@ export function firmwareLoadEdit(text: string, url: string): { offset: number; t
 	const offset = lines.slice(0, at + 1).reduce((n, l) => n + l.length + 1, 0);
 	if (offset > text.length) return { offset: text.length, text: `\n${line}` };
 	return { offset, text: line };
+}
+
+/**
+ * The file on disk for a name a firmware stores with `vibe_host_store` (`settings`, `psnd3`): the name with every
+ * character but letters, digits, `.`, `_` and `-` written as `%XX`, so no name can reach outside its folder
+ * (`..`, `/`). A name that is only dots is encoded whole.
+ */
+export function storeFileName(name: string): string {
+	const encoded = [...new TextEncoder().encode(name)].map((byte) => (/[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`)).join('');
+	return /^\.+$/.test(encoded) ? encoded.replace(/\./g, '%2E') : encoded;
+}
+
+/** The stored name of a file `storeFileName` wrote, or undefined for a file it would not write. */
+export function storeNameOf(file: string): string | undefined {
+	try {
+		const name = decodeURIComponent(file);
+		return storeFileName(name) === file ? name : undefined;
+	} catch {
+		return undefined;
+	}
 }

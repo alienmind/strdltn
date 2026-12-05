@@ -7,9 +7,9 @@ import './screen.css';
 import { unzipSync } from 'fflate';
 import type { FromScreen, ScreenFirmware, ToScreen } from '../shared/screen.ts';
 import { VIBE_EV, VIBE_SCREEN, VibeCore } from '../webview/vibe/core.ts';
+import { el, vscodeApi } from '../ui/dom.ts';
 
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
-const vscode = acquireVsCodeApi();
+const vscode = vscodeApi<FromScreen>();
 const post = (message: FromScreen) => vscode.postMessage(message);
 
 const RATE = 48000;
@@ -18,13 +18,6 @@ const BLOCK = 128;
 const MAX_CATCH_UP = RATE / 10;
 /** Ids of vibe.h: VB_F1..VB_F6 are 0..5, VE_DATA is 6. */
 const VE_DATA = 6;
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-};
 
 const app = document.getElementById('app')!;
 const header = app.appendChild(el('header'));
@@ -175,7 +168,7 @@ function tick(now: number): void {
 function paint(px: Uint16Array): void {
 	const rgba = new Uint32Array(image.data.buffer);
 	for (let i = 0; i < px.length && i < rgba.length; i++) {
-		const v = px[i];
+		const v = px[i] ?? 0;
 		const r = (((v >> 11) & 31) * 255) / 31;
 		const g = (((v >> 5) & 63) * 255) / 63;
 		const b = ((v & 31) * 255) / 31;

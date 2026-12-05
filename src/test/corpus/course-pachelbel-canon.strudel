@@ -1,0 +1,33 @@
+// @title Canon in D, opening
+// @by Egor P. (Sunset Sequence course)
+// @license CC0-1.0
+// @source https://github.com/paramonovea-lang/sunsetsequence/blob/main/content/course-source/tracks.html
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 stack arrange cat-seq mask chords tempo variables mini-nested<>[]
+// The original code follows, unchanged.
+
+// J. Pachelbel · Canon in D · opening, simplified · strings & harpsichord
+setcpm(66/4)
+
+// the "ground": 8 bass notes that repeat through the whole piece (2 bars)
+const ground = note("<[d3 a2 b2 f#2] [g2 d2 g2 a2]>")
+// the chord above each bass note
+const chords = chord("<[D A Bm F#m] [G D G A]>")
+// the violin melody: three 2-bar lines
+const melody = note(cat(
+  "[f#5 e5 d5 c#5]", "[b4 a4 b4 c#5]",                          // line 1: falling quarter notes
+  "[d5 c#5 b4 a4]",  "[g4 f#4 g4 e4]",                          // line 2: the same shape, lower
+  "[d4 f#4 a4 g4 f#4 d4 f#4 e4]", "[d4 b3 d4 a4 g4 b4 a4 g4]",  // line 3: eighth notes
+))
+
+const piece = stack(
+  ground.s("gm_cello").gain(.8),                                         // bars 1-16
+  chords.voicing().s("gm_harpsichord").gain(.5).mask("<0!2 1!14>"),      // from bar 3
+  // the canon: three violins play the SAME melody, each entering 2 bars after the last
+  melody.late(4).s("gm_violin").room(.4).mask("<0!4 1!12>"),             // violin 1 from bar 5
+  melody.late(6).s("gm_violin").room(.4).pan(.3).mask("<0!6 1!10>"),     // violin 2 from bar 7
+  melody.late(8).s("gm_violin").room(.4).pan(.7).mask("<0!8 1!8>"),      // violin 3 from bar 9
+)
+
+// 16 bars, then it starts again from the beginning
+$: arrange([16, piece])

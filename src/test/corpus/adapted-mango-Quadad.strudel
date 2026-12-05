@@ -1,0 +1,40 @@
+// @title Paper Kite Steps
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Quadad" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/Quadad.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, setcpm(13), chord-symbol string with *2 .chord().voicing() on gm_koto with patterned bpf("f:q ..."), melody const n("<[[-|0] ...]>") with b accidental and @ inside nested [ ], lastOf(4, x=>n(...)) replacement, named $melody: and $click: parts plus one anonymous $:, a commented second voice, an unused string const, rim:N sample indices
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+setcpm(14)
+
+const chords = "Dm7*2 G7*2 C^7*2 A7*2".chord()
+  .voicing()
+  .sound("gm_koto")
+  .bpf("1800:3 2600:2 1200:4 3000:1")
+
+
+const melody_steps = n("<[[0|-] 2 [-@2 3b] [4 2]]>")
+  .lastOf(4,x=>n("<[[4 3] [2 0@3 1@2 -@2]@2 [0 -1]]>"))
+  .scale("d4:minor")
+
+$melody: melody_steps
+  .sound("gm_shakuhachi")
+  .room(0.35)
+  .gain(mute(slider(0.75),'k'))
+//$second:n("0 2 3b 4").sound("piano").scale("d:minor")
+$: chords
+const unusedFill = "rim:1 - oh:1 - hh rim:1*2"
+$click: sound("[hh - rim:1*2 -]")
+.lastOf(4,x=>sound("[[rim:1 -] - hh [- rolandcompurhythm1000_perc]]"))

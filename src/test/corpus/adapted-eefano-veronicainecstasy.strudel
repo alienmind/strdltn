@@ -1,0 +1,25 @@
+// @title Monica In Rapture
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Veronica In Ecstasy (Chorus)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/veronicainecstasy.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...) with .cpm().room() then legacy .piano() (missing in Strudel 1.2.6) and a commented-out pianoroll, setDefaultVoicings('legacy'), chord string as const with [ ] pairs inside < >, long nested-bracket melody with *3 and [~ ~ x] triplets slowed by .slow(11), a commented-out octave line, chord().anchor().voicing().struct("<...!8 ...>"), rootNotes(2).note().struct(...), room and rsize driven by slider()
+// @credits eefano
+
+// "Monica In Rapture" (refrain)
+setDefaultVoicings('legacy')
+const chrds = "<D [A C] [Eb Bb] [F E] [G C] [D E] [Am C#] [G C] [C# Am] [G A] [G A]>";
+const meldy = `[[a5]*3 [b5 [~ ~ a5]]]  [[a5 g5 a5] [[b5 a5 ~] g5]]
+               [[g5 g5 [a5 b5]] [[bb5 ~ f5] f5]]  [[f5 e5 [f5 g5]] [e6 b5 g5]]
+               [[d5 [ ~ ~ e5]]  [[f#5 g5] a5 a5]]  [[a5]*3 [g5 e5 d5]]
+               [[c#5 [ ~ ~ e5]] [[c5 e5] f5 c5]]  [[d5 e5 f5] [g5 a5 b5]]
+               [[a5 f5 c#5] [[e5 ~] e5]] ~ [~@3 [~ ~ a5]]`.slow(11);
+stack(
+  meldy.clip(0.9).note(),
+  //meldy.transpose("-12").note(),
+  chord(chrds).anchor("A4").voicing().struct("<[[x ~ x] [x x@2] [x ~ ~] x]!8 [x!4] [x ~ x ~]!2>").gain(0.6),
+  chrds.rootNotes(2).note().struct("<[x ~ x@2]*2!9 [x ~ [~ x ~] ~]!2>").gain(0.6),
+).cpm(112/4).room(0.4).piano()//.pianoroll()
+ .room(    slider(1.6,0,10))
+  .rsize(   slider(3,0,8,1))

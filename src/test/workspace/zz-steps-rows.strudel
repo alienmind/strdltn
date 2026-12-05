@@ -1,0 +1,3 @@
+setcpm(120/4)
+// @drums oh
+$beat: s("bd*4, ~ sd ~ sd, hh*8").bank("RolandTR909")

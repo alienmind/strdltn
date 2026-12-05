@@ -1,66 +1,25 @@
 import * as vscode from 'vscode';
-import { DocumentWrites, lf, lineColumn, SyncHost, type SyncUpdate } from '../shared/sync';
-import { type EditorAction, type EditorSettings, type EngineState, type FromWebview, type Mode, type ScopeFrame, type SoundInfo, type ToWebview } from '../shared/protocol';
-import { findPackSources } from '../shared/packs';
-import type { PackCache } from './packs';
-import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
-import { type FirmwareCache, scanFirmware } from './firmware';
-import { scanSamples } from './samples';
-import { isMidiMessage, type MidiBridge } from './midi';
+import { DocumentWrites, lf, SyncHost, type SyncUpdate } from '../shared/sync';
+import { songErrorDiagnostic } from './songError';
+import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
+import type { TutorialHud } from '../shared/tutorial';
+import type { EvalTiming } from '../shared/quantize';
+import { PageResources } from './pageResources';
+import { editorSettings } from './editorSettings';
+import type { SessionHost } from './sessionHostApi';
+import { isMidiMessage } from './midi';
 import type { InsertArgument } from '../shared/context';
-import type { DeviceInfo, DeviceRequest } from '../shared/devices';
+import type { ToArrangement } from '../shared/arrangement';
+import type { DeviceRequest } from '../shared/devices';
 import type { SessionSurface } from './visuals';
+import type { PageMode } from '../shared/viewHistory';
+import { Answers } from '../shared/answers';
+import { editorPageHtml } from './editorPage';
+import { EngineWants } from '../shared/engineWants';
+import { readEngineClock } from '../shared/engineEvents';
+import type { ToClipPopup } from '../shared/clipView';
 
-/** What a session needs from the extension, and what it tells it. */
-export interface SessionHost {
-	output: vscode.OutputChannel;
-	packs: PackCache;
-	firmwareCache: FirmwareCache;
-	midi: MidiBridge;
-	/** Evaluation errors go here, so they show in the Problems view and as squiggles in the native editor. */
-	diagnostics: vscode.DiagnosticCollection;
-	onDispose(session: Session): void;
-	onSounds(sounds: SoundInfo[]): void;
-	/** The waves of the song's inline scopes, for the Mixer. */
-	onScopes?(document: vscode.TextDocument, scopes: ScopeFrame[]): void;
-	/** MIDI learn for a slider of the song, by where its number starts. */
-	onKnobLearn?(document: vscode.TextDocument, from: number | undefined, toggle?: boolean): Promise<void>;
-	/** M or S line action clicked in the code editor gutter. */
-	onToggleChain?(document: vscode.TextDocument, chain: number, button: 'mute' | 'solo'): Promise<void>;
-	/** A knob that waits for pickup moved, for the Mixer's dim handle. */
-	onKnobGhost?(document: vscode.TextDocument, from: number, value: number | undefined): void;
-	/** A slider of the song moved live, for the Mixer. */
-	onSliderLive?(document: vscode.TextDocument, from: number, value: number): void;
-	/** The engine state, the error or the active tab changed. The status bar follows. */
-	onState(session: Session): void;
-	/** The firmware copies this engine runs, for the Devices view. */
-	onDevices?(session: Session, devices: DeviceInfo[]): void;
-	/** A display frame of one of them. */
-	onFrame?(session: Session, key: string, px: Uint8Array, values: number[]): void;
-	/** A recording or a render came back: write it next to the song. */
-	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
-	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
-	onDrop?(document: vscode.TextDocument, offset: number, info: { id?: string; index?: number; text?: string }): Promise<void>;
-	/** The pointer came into the editor at `offset`: the drop relay of the Browser decides whether it was a drop. */
-	onPointerEnter?(document: vscode.TextDocument, offset: number): void;
-	/** Engine asks for the cached `fm1_web.wasm` file so it can emulate `.fwsc` firmwares. */
-	onWantEmuWasm?(): Promise<vscode.Uri | undefined>;
-	/** Live scheduler clock snapshot while playing, for the Browser Transport HUD. */
-	onClock?(document: vscode.TextDocument, clock: { cycle: number; cps: number; at: number }): void;
-	/** Initial Master safety limiter state sent when a webview becomes ready. */
-	limiterEnabled?(): boolean;
-}
-
-/** The settings `strdltn.editor.*`. An empty font and a size of 0 mean: as the VS Code editor. */
-export function editorSettings(): EditorSettings {
-	const ours = vscode.workspace.getConfiguration('strdltn.editor');
-	const editor = vscode.workspace.getConfiguration('editor');
-	return {
-		theme: ours.get('theme', 'strudelTheme'),
-		fontFamily: ours.get('fontFamily', '') || editor.get('fontFamily', 'monospace'),
-		fontSize: ours.get('fontSize', 0) || editor.get('fontSize', 14),
-	};
-}
+export type { SessionHost } from './sessionHostApi';
 
 /**
  * One webview bound to one text document. The same class backs both layouts: the
@@ -76,7 +35,13 @@ export class Session {
 	/** True while a write is on its way into the document. */
 	private writing = false;
 	private playWhenReady = false;
+	/** Stop was sent and the page has not reported it yet: a report sent before the page got Stop is stale. */
+	private stopping = false;
+	/** What the page is asked to stream: activity, meters, spectrum. */
+	private readonly wants = new EngineWants((message) => this.post(message), () => this.ready);
 	private readonly disposables: vscode.Disposable[] = [];
+	/** The samples, firmwares and packs the page loads. */
+	private readonly resources: PageResources;
 	/** False until the webview has its content. */
 	ready = false;
 	state: EngineState = { started: false, audio: 'suspended', needsClick: false };
@@ -97,7 +62,7 @@ export class Session {
 	lastActiveAt = Date.now();
 
 	constructor(
-		private readonly context: vscode.ExtensionContext,
+		context: vscode.ExtensionContext,
 		readonly document: vscode.TextDocument,
 		readonly panel: SessionSurface,
 		readonly mode: Mode,
@@ -115,7 +80,8 @@ export class Session {
 				...workspaceFolders,
 			],
 		};
-		panel.webview.html = this.html();
+		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
+		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
 
 		this.disposables.push(
 			panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
@@ -124,18 +90,16 @@ export class Session {
 				this.documentChanged(event);
 			}),
 			vscode.workspace.onDidChangeTextDocument((event) => {
-				// The squiggle marks a place in the text that was evaluated. After an edit
-				// it would mark something else. The status bar keeps the message.
+				// The squiggle marks a place of the text evaluated; after an edit it would mark something else.
 				if (event.document === document && event.contentChanges.length) host.diagnostics.delete(document.uri);
 			}),
-			// A pack finished downloading: the webview can now play it from the cache.
-			// The cache was emptied: the webview goes back to the network, and nothing
-			// is downloaded again until the song is opened or edited.
-			host.packs.onDidChange((what) => void this.sendPacks(what === 'cached')),
-			host.firmwareCache.onDidChange(() => void this.sendFirmwareCache()),
+			// A pack downloaded: the webview plays it from the cache. The cache emptied: the webview goes back to the
+			// network, and nothing is downloaded again until the song is opened or edited.
+			host.packs.onDidChange((what) => void this.resources.sendPacks(what === 'cached')),
+			host.firmwareCache.onDidChange(() => void this.resources.sendFirmwareCache()),
 			vscode.workspace.onDidChangeConfiguration((event) => {
-				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
-				this.post({ type: 'settings', settings: editorSettings() });
+				if (!event.affectsConfiguration('strdltn.editor') && !event.affectsConfiguration('strdltn.visuals') && !event.affectsConfiguration('strdltn.engine.latency') && !event.affectsConfiguration('strdltn.experimental.samplePrefetch') && !event.affectsConfiguration('editor.fontFamily') && !event.affectsConfiguration('editor.fontSize')) return;
+				this.post({ type: 'settings', settings: editorSettings(host.engineSilent()) });
 			}),
 			panel.onDidChangeViewState(() => {
 				if (panel.active) this.lastActiveAt = Date.now();
@@ -144,7 +108,7 @@ export class Session {
 		);
 		panel.onDidDispose(() => {
 			this.disposables.forEach((d) => d.dispose());
-			clearTimeout(this.packsTimer);
+			this.resources.dispose();
 			host.diagnostics.delete(document.uri);
 			host.midi.forget(this.midiId);
 			host.onDispose(this);
@@ -168,6 +132,26 @@ export class Session {
 	/** Puts the cursor of the Strudel editor at an offset and scrolls to it. */
 	select(offset: number): void {
 		this.post({ type: 'select', offset });
+	}
+
+	/** What the page's viewport shows: the code, the Arrangement or the Session. */
+	viewMode: PageMode = 'strudel';
+
+	/** Collapse or Expand: every part of the song folds, or everything unfolds. */
+	foldParts(fold: boolean): true {
+		this.post({ type: 'foldParts', fold });
+		return true;
+	}
+
+	showMode(mode: PageMode): void {
+		this.viewMode = mode;
+		this.post({ type: 'viewMode', mode });
+		this.host.onViewMode?.(this, mode);
+	}
+
+	/** A message of the Arrangement's host for the Arrangement or Session in the page's viewport. */
+	arrangement(message: ToArrangement): void {
+		this.post({ type: 'arrangement', message });
 	}
 
 	/** Which slider of this song waits for a CC, for the red knob button. */
@@ -201,66 +185,110 @@ export class Session {
 		if (this.ready) this.post({ type: 'seek', cycle });
 	}
 
-	private packsTimer: ReturnType<typeof setTimeout> | undefined;
-	/** After an edit, wait until the typing stops. A half typed `samples('github:...` is not a pack. */
-	private sendPacksSoon(): void {
-		clearTimeout(this.packsTimer);
-		this.packsTimer = setTimeout(() => {
-			void this.sendPacks();
-			void this.sendFirmwareCache();
-		}, 1500);
+	/** The Racks shown are of parts `chains` (`$lead`, `$#0`): the engine sends their spectrum and wave. Empty stops it. */
+	spectrum(chains: string[]): void {
+		this.wants.setSpectrum(chains);
 	}
 
-	/**
-	 * Tells the webview which remote packs the song loads, with the cached copy of the
-	 * ones we have, and starts the download of the others. The webview registers them at
-	 * once, so their sounds are in the Sounds view before the song has played.
-	 */
-	private async sendPacks(download = true): Promise<void> {
-		const folder = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-		if (!this.ready || !folder) return;
-		const sources = findPackSources(this.document.getText());
-		const packs = await Promise.all(sources.map((source) => this.host.packs.info(source, folder, this.panel.webview)));
-		this.post({ type: 'packs', packs });
-		if (download) for (const pack of packs) if (!pack.cached) void this.host.packs.ensure(pack.source, folder);
+	/** A song tab shows the Arrangement or the Session: the engine samples its parts after each evaluation. */
+	wantActivity(on: boolean): void {
+		this.wants.setActivity(on);
 	}
 
-	/**
-	 * Tells the webview which firmware addresses of the song are cached, with the URL of each copy, and starts the
-	 * download of the others. The webview loads a cached one from the copy and the rest from the network.
-	 */
-	private async sendFirmwareCache(): Promise<void> {
-		const folder = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-		if (!this.ready || !folder) return;
-		const map: FirmwareCacheMap = {};
-		for (const url of findFirmwareUrls(this.document.getText())) {
-			const cached = await this.host.firmwareCache.cached(url, folder, this.panel.webview);
-			if (cached) map[url] = cached;
-			else void this.host.firmwareCache.ensure(url, folder);
-		}
-		this.post({ type: 'firmwareCache', map });
+	/** A Faders view in sight shows this song: the engine reads the meters of the whole mix and of `parts`, and sends `scopes`. */
+	wantMeters(parts: string[] | false): void {
+		this.wants.setMeters(parts);
+	}
+
+	/** The meters and the spectrum wanted of this song's engine now. */
+	get streams(): { meters: string[] | false; spectrum: string[] } {
+		return this.wants.streams;
+	}
+
+	private readonly cursors = new Answers<number>();
+
+	/** Where the cursor of the Strudel editor is, as an offset of the text with `\n` line endings. Undefined before the page is ready or without an answer in 2 s. */
+	askCursor(): Promise<number | undefined> {
+		return this.cursors.ask((id) => {
+			if (this.ready) this.post({ type: 'askCursor', id });
+			return this.ready;
+		}, 2000);
+	}
+
+	/** The clip editor popup over the page's viewport (src/extension/clipSlot.ts). */
+	clipEditor(message: ToClipPopup): void {
+		this.post(message);
+	}
+
+	/** Asks what part `chain` (its label) plays from cycle `from` for `cycles` cycles. Answered with `clipHaps`. False before the page is ready. */
+	clipQuery(id: number, chain: string, from: number, cycles: number): boolean {
+		if (!this.ready) return false;
+		this.post({ type: 'clipQuery', id, chain, from, cycles });
+		return true;
+	}
+
+	/** Asks for the haps of parts `chains` (all when undefined) in [0, cycles), for Render to .mid. Answered with `midiHaps`. */
+	midiQuery(id: number, chains: string[] | undefined, cycles: number): boolean {
+		if (!this.ready) return false;
+		this.post({ type: 'midiQuery', id, ...(chains ? { chains } : {}), cycles });
+		return true;
+	}
+
+	/** Asks for every hap of every part in [0, cycles) after evaluating the code as it is, for the tutorial's Verify. False before the page is ready. */
+	tutorialQuery(id: number, cycles: number): boolean {
+		if (!this.ready) return false;
+		this.post({ type: 'tutorialQuery', id, cycles });
+		return true;
+	}
+
+	/** The tutorial HUD of this page; null takes it away. */
+	tutorialHud(hud: TutorialHud | null): void {
+		if (this.ready) this.post({ type: 'tutorial', hud });
+	}
+
+	/** Ctrl+Alt+V in this tab: the page does what its Verify button does (plays, then asks the host to verify). */
+	tutorialVerify(): void {
+		if (this.ready) this.post({ type: 'tutorialVerify' });
+	}
+
+	/** A cell of the Session grid: a part (its engine label) loops a section or a clip from the next bar line, or stops there. */
+	launchClip(launch: Omit<Extract<ToWebview, { type: 'launchClip' }>, 'type'>): void {
+		if (this.ready) this.post({ type: 'launchClip', ...launch });
+	}
+
+	/** Jumps to the start of a section at the next bar line: a scene launch of the Session grid. */
+	launch(section: number): void {
+		if (this.ready) this.post({ type: 'launch', section });
 	}
 
 	/** Scans the samples folder again, after files were added or removed. */
 	async refreshSamples(): Promise<void> {
 		if (!this.ready) return;
-		this.post({ type: 'samples', samples: await scanSamples(await this.samplesFolder(), this.panel.webview) });
+		this.post({ type: 'samples', samples: await this.resources.samples() });
 	}
 
 	/** Scans the firmware folder again, after files were added or removed. */
 	async refreshFirmware(): Promise<void> {
 		if (!this.ready) return;
-		this.post({ type: 'firmware', firmware: await scanFirmware(await this.firmwareFolder(), this.panel.webview) });
+		this.post({ type: 'firmware', firmware: await this.resources.firmware() });
 	}
 
-	play(): void {
-		if (this.ready) this.post({ type: 'play' });
-		else this.playWhenReady = true;
+	/** Plays or evaluates the song; `at: 'now'` for an edit from a view, heard at once whatever the quantization (`evalTiming`). */
+	play(at: EvalTiming = 'boundary'): void {
+		this.stopping = false;
+		if (this.ready) return this.post(at === 'now' ? { type: 'play', at } : { type: 'play' });
+		// A page that never loads takes every Play here and stays silent: the line is the trace of that.
+		this.host.output.appendLine(`[${this.mode}] play waits for the page to load`);
+		this.playWhenReady = true;
 	}
 
 	stop(): void {
 		// Stop also ends a recording, as Live's Stop does: the take so far is kept.
 		if (this.recording) this.record(false);
+		// Stopped from now on: an edit that lands before the page reports it (a clip take written by the same Stop)
+		// must not play the song again through evaluateIfPlaying.
+		this.state = { ...this.state, started: false };
+		this.stopping = true;
 		this.post({ type: 'stop' });
 	}
 
@@ -296,52 +324,42 @@ export class Session {
 		);
 	}
 
-	private post(message: ToWebview): void {
+	private logLine(line: string): void {
+		this.logs.push(line);
+		this.host.output.appendLine(line);
+	}
+
+	post(message: ToWebview): void {
 		void this.panel.webview.postMessage(message);
+		this.host.onPost?.(this, message);
 	}
 
 	/** A message of the page. Public so the integration test can send what the page would. */
 	async receive(message: FromWebview): Promise<void> {
 		if (isMidiMessage(message)) return this.host.midi.receive(this.midiId, (m) => this.post(m), message);
+		if (message.type === 'ready') return this.pageReady();
+		if (this.relayPage(message) || this.relayPlayback(message)) return;
 		switch (message.type) {
-			case 'ready': {
-				const samples = await scanSamples(await this.samplesFolder(), this.panel.webview);
-				const firmware = await scanFirmware(await this.firmwareFolder(), this.panel.webview);
-				this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
-				this.writes = new DocumentWrites(this.sync.text);
-				this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings() });
-				if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
-				this.ready = true;
-				this.host.onState(this);
-				void this.sendPacks();
-				void this.sendFirmwareCache();
-				if (this.playWhenReady) {
-					this.playWhenReady = false;
-					this.post({ type: 'play' });
-				}
-				break;
-			}
 			case 'push':
 				this.applyPush(message.version, message.updates);
 				break;
 			case 'state':
-				this.state = message.state;
+				// The page reports its state on every evaluation; one sent while Stop was on its way says it still
+				// plays, and an edit landing then (the take that Stop writes) would play the song again.
+				if (!message.state.started) this.stopping = false;
+				this.state = this.stopping ? { ...message.state, started: false } : message.state;
 				this.host.onState(this);
 				break;
 			case 'evaluated':
 				this.showError(message.error);
+				this.host.onEvaluated?.(this, !message.error, message.code, message.at);
 				break;
-			case 'knobLearnAt':
-				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);
+			case 'functionDoc':
+				this.post({ type: 'functionDoc', id: message.id, doc: this.host.functionDoc?.(message.name) });
 				break;
-			case 'toggleChain':
-				void this.host.onToggleChain?.(this.document, message.chain, message.button);
-				break;
-			case 'dropItem':
-				void this.host.onDrop?.(this.document, message.offset, message);
-				break;
-			case 'pointerEnter':
-				this.host.onPointerEnter?.(this.document, message.offset);
+			case 'viewJump':
+				this.viewMode = 'strudel';
+				this.host.onViewJump?.(this, message.offset);
 				break;
 			case 'wantEmuWasm':
 				void this.host.onWantEmuWasm?.().then(
@@ -355,113 +373,170 @@ export class Session {
 				this.post({ type: 'cachedFiles', id: message.id, base: cached && `${this.panel.webview.asWebviewUri(cached).toString()}/` });
 				break;
 			}
-			case 'sounds':
-				this.host.onSounds(message.sounds);
+			case 'cursor':
+				this.cursors.answer(message.id, message.offset);
 				break;
-			case 'scopes':
-				this.host.onScopes?.(this.document, message.scopes);
+			case 'firmwareStoreRead': {
+				const files = (await this.host.onFirmwareStoreRead?.(this, message.firmware).catch(() => undefined)) ?? {};
+				this.post({ type: 'firmwareStoreFiles', id: message.id, files });
 				break;
-			case 'clock':
-				this.host.onClock?.(this.document, { cycle: message.cycle, cps: message.cps, at: message.at });
-				break;
-			case 'sliderLive':
-				this.host.onSliderLive?.(this.document, message.from, message.value);
-				break;
-			case 'knobGhost':
-				this.host.onKnobGhost?.(this.document, message.from, message.value);
-				break;
-			case 'devices':
-				this.host.onDevices?.(this, message.devices);
-				break;
-			case 'frame':
-				this.host.onFrame?.(this, message.key, message.px, message.values);
-				break;
+			}
 			case 'audio':
-				if (message.kind === 'render') {
-					this.rendering = false;
-					this.renderDone?.();
-				}
-				else this.recording = false;
-				this.host.onState(this);
+				this.takeEnded(message.kind);
 				await this.host.onAudio?.(this, message.kind, message.wav, { seconds: message.seconds, peak: message.peak });
 				break;
 			case 'audioError':
 				// In the log too: the notification alone left no trace for the Output channel or the test.
-				this.logs.push(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
-				this.host.output.appendLine(this.logs[this.logs.length - 1]);
-				if (message.kind === 'render') {
-					this.rendering = false;
-					this.renderDone?.();
-				}
-				else this.recording = false;
-				this.host.onState(this);
+				this.logLine(`[${this.mode}] error: ${message.kind} failed: ${message.message}`);
+				this.takeEnded(message.kind);
 				void vscode.window.showErrorMessage(`strdltn: ${message.kind === 'render' ? 'the render' : 'the recording'} failed: ${message.message}`);
 				break;
-			case 'log': {
-				const line = `[${this.mode}] ${message.level}: ${message.message}`;
-				this.logs.push(line);
-				this.host.output.appendLine(line);
+			case 'log':
+				this.logLine(`[${this.mode}] ${message.level}: ${message.message}`);
 				break;
-			}
 		}
 	}
 
-	/**
-	 * Shows the error of an evaluation as a problem of the document, or takes the old
-	 * one away after a good evaluation. An error we could not place goes on the first
-	 * line: the Problems view needs a line, and the message is what matters.
-	 */
-	private showError(error?: { message: string; from?: number; to?: number }): void {
-		this.error = error?.message;
-		if (!error) {
-			this.host.diagnostics.delete(this.document.uri);
-		} else {
-			const placed = error.from !== undefined && error.to !== undefined && error.to <= this.document.getText().length;
-			const range = placed
-				? (() => {
-						// The offsets are in the webview's text with `\n` line endings. Line and column fit the document whatever its line endings.
-						const text = lf(this.document.getText());
-						const from = lineColumn(text, error.from!);
-						const to = lineColumn(text, error.to!);
-						return new vscode.Range(from.line, from.character, to.line, to.character);
-					})()
-				: this.document.lineAt(0).range;
-			const diagnostic = new vscode.Diagnostic(range, error.message, vscode.DiagnosticSeverity.Error);
-			diagnostic.source = 'strdltn';
-			this.host.diagnostics.set(this.document.uri, [diagnostic]);
-		}
+	/** A recording or a render came back or failed: the transport says so again. */
+	private takeEnded(kind: 'record' | 'render'): void {
+		if (kind === 'render') {
+			this.rendering = false;
+			this.renderDone?.();
+		} else this.recording = false;
 		this.host.onState(this);
 	}
 
-	/**
-	 * The samples folder nearest to the file: beside it, or in a parent folder, up to
-	 * the workspace root. A song in a subfolder of a bigger repo then still finds the
-	 * samples that belong to it.
-	 */
-	private samplesFolder(): Promise<vscode.Uri> {
-		return this.nearestFolder(vscode.workspace.getConfiguration('strdltn').get<string>('samplesFolder', 'samples'));
-	}
-
-	/** The firmware folder nearest to the file, found the same way as the samples. */
-	private firmwareFolder(): Promise<vscode.Uri> {
-		return this.nearestFolder(vscode.workspace.getConfiguration('strdltn').get<string>('firmwareFolder', 'firmware'));
-	}
-
-	private async nearestFolder(name: string): Promise<vscode.Uri> {
-		const root = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
-		let folder = vscode.Uri.joinPath(this.document.uri, '..');
-		for (;;) {
-			const candidate = vscode.Uri.joinPath(folder, name);
-			try {
-				const stat = await vscode.workspace.fs.stat(candidate);
-				if (stat.type & vscode.FileType.Directory) return candidate;
-			} catch {
-				// Not here, look one folder up.
-			}
-			const parent = vscode.Uri.joinPath(folder, '..');
-			if (!root || folder.toString() === root.toString() || parent.toString() === folder.toString()) return candidate;
-			folder = parent;
+	/** The page has loaded: it gets the song, the samples, the firmwares and the state it missed. */
+	private async pageReady(): Promise<void> {
+		const samples = await this.resources.samples();
+		const firmware = await this.resources.firmware();
+		this.sync = new SyncHost(lf(this.document.getText()), this.sync.version + 1);
+		this.writes = new DocumentWrites(this.sync.text);
+		this.post({ type: 'init', text: this.sync.text, version: this.sync.version, mode: this.mode, samples, firmware, settings: editorSettings(this.host.engineSilent()) });
+		if (this.host.limiterEnabled?.()) this.post({ type: 'limiter', on: true });
+		this.wants.replay(!!this.host.activityWanted?.(), this.host.metersWanted?.(this) ?? false);
+		this.ready = true;
+		this.host.onState(this);
+		void this.resources.sendPacks();
+		void this.resources.sendFirmwareCache();
+		if (this.playWhenReady) {
+			this.playWhenReady = false;
+			this.post({ type: 'play' });
 		}
+		this.host.onReady?.(this);
+	}
+
+	/** What the page asks of the views that sit around it: the tutorial, the clips, the gutter, a drop. True when the message was one of them. */
+	private relayPage(message: FromWebview): boolean {
+		switch (message.type) {
+			case 'tutorial':
+				this.host.onTutorial?.(this, message.action);
+				return true;
+			case 'tutorialHaps':
+				this.host.onTutorialHaps?.(this, message);
+				return true;
+			case 'tutorialView':
+				this.host.onTutorialView?.(this, message.view);
+				return true;
+			case 'tutorialPlace':
+				this.host.onTutorialPlace?.(message.place);
+				return true;
+			case 'clipHaps':
+				this.host.onClipHaps?.(this, message.id, message.haps);
+				return true;
+			case 'midiHaps':
+				this.host.onMidiHaps?.(this, message);
+				return true;
+			case 'audioMeasured':
+				this.host.onAudioMeasured?.(message);
+				return true;
+			case 'knobLearnAt':
+				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);
+				return true;
+			case 'mappingRemove':
+				void this.host.onMappingRemove?.(this, message.cc, message.line);
+				return true;
+			case 'toggleChain':
+				void this.host.onToggleChain?.(this.document, message.chain, message.button);
+				return true;
+			case 'arrangement':
+				this.host.onArrangement?.(this, message.message);
+				return true;
+			case 'openClip':
+				this.host.onOpenClip?.(this.document, message.chain, message.cursor);
+				return true;
+			case 'clipEditor':
+			case 'clipEditorClosed':
+				this.host.onClipEditor?.(this, message);
+				return true;
+			case 'dropItem':
+				void this.host.onDrop?.(this.document, message.offset, message);
+				return true;
+			case 'pointerEnter':
+				this.host.onPointerEnter?.(this.document, message.offset);
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/** What the engine reports while it plays, passed on to the host as it is. True when the message was one of them. */
+	private relayPlayback(message: FromWebview): boolean {
+		switch (message.type) {
+			case 'sounds':
+				this.host.onSounds(message.sounds);
+				return true;
+			case 'firmwareStore':
+				this.host.onFirmwareStore?.(this, message.firmware, message.name, message.data);
+				return true;
+			case 'scopes':
+				this.host.onScopes?.(this.document, message.scopes);
+				return true;
+			case 'clock': {
+				const clock = readEngineClock(message);
+				if (clock) this.host.onClock?.(this.document, clock);
+				return true;
+			}
+			case 'activity':
+				this.host.onActivity?.(this.document, message.report);
+				return true;
+			case 'clipLaunches':
+				this.host.onClipLaunches?.(this.document, message.launches);
+				return true;
+			case 'jump': {
+				const { type: _type, ...jump } = message;
+				this.host.onJump?.(this.document, jump);
+				return true;
+			}
+			case 'sliderLive':
+				this.host.onSliderLive?.(this.document, message.from, message.value, message.id);
+				return true;
+			case 'knobGhost':
+				this.host.onKnobGhost?.(this.document, message.from, message.value);
+				return true;
+			case 'devices':
+				this.host.onDevices?.(this, message.devices);
+				return true;
+			case 'frame':
+				this.host.onFrame?.(this, message.key, message.px, message.values);
+				return true;
+			case 'spectrum':
+				this.host.onSpectrum?.(this, message.chain, message.bins, message.wave);
+				return true;
+			case 'caret':
+				this.host.onCaret?.(this, message.offset, message.anchor ?? message.offset);
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/** The error of an evaluation as a problem of the document, or the old one taken away after a good evaluation. */
+	private showError(error?: { message: string; from?: number; to?: number }): void {
+		this.error = error?.message;
+		if (!error) this.host.diagnostics.delete(this.document.uri);
+		else this.host.diagnostics.set(this.document.uri, [songErrorDiagnostic(this.document, error)]);
+		this.host.onState(this);
 	}
 
 	/**
@@ -476,7 +551,7 @@ export class Session {
 		this.post({ type: 'changes', updates: accepted.map((a) => a.update) });
 		for (const { changes } of accepted) this.writes.add(changes);
 		void this.write();
-		this.sendPacksSoon();
+		this.resources.sendSoon();
 	}
 
 	/** Writes what is queued into the document, one write at a time. A refused write is queued again. */
@@ -504,7 +579,7 @@ export class Session {
 		const outside = this.writes.changed(text, edits);
 		if (outside) {
 			this.post({ type: 'changes', updates: [this.sync.change(outside)] });
-			this.sendPacksSoon();
+			this.resources.sendSoon();
 		}
 		void this.write();
 	}
@@ -515,183 +590,5 @@ export class Session {
 		this.writes = new DocumentWrites(this.sync.text);
 		this.host.output.appendLine(`[${this.mode}] text sync started over at version ${this.sync.version}`);
 		this.post({ type: 'reset', text: this.sync.text, version: this.sync.version });
-	}
-
-	private html(): string {
-		const webview = this.panel.webview;
-		const script = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js'));
-		// What each relaxed rule is for:
-		// - 'unsafe-eval': Strudel evaluates the user's code.
-		// - data: in script-src: superdough loads its AudioWorklets from data: URLs.
-		// - https://unpkg.com: upstream initHydra() imports hydra-synth from there at run time.
-		// - 'unsafe-inline' styles: CodeMirror and the Strudel themes inject style elements.
-		// - https: in connect-src: sample packs such as github:tidalcycles/dirt-samples.
-		const csp = [
-			`default-src 'none'`,
-			`script-src ${webview.cspSource} https://unpkg.com data: blob: 'unsafe-eval'`,
-			`worker-src ${webview.cspSource} data: blob:`,
-			`style-src ${webview.cspSource} 'unsafe-inline'`,
-			`img-src ${webview.cspSource} https: data: blob:`,
-			`media-src ${webview.cspSource} https: data: blob:`,
-			`font-src ${webview.cspSource} https: data:`,
-			`connect-src ${webview.cspSource} https: data: blob:`,
-		].join('; ');
-		return /* html */ `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-	html, body { height: 100%; margin: 0; padding: 0; background: var(--background, #222); color: var(--foreground, #fff); }
-	/* Above the fullscreen canvas that upstream getDrawContext() appends to the body. */
-	#editor { position: relative; z-index: 1; min-height: 100%; }
-	/* The canvases of ._scope() and ._pianoroll() are block widgets of CodeMirror. A canvas is
-	   inline by default, so it sat on a line box a few pixels taller than itself, and
-	   CodeMirror, which measures the canvas, did not count them: every widget above a line
-	   moved the clicks there further down (measured in the integration test). */
-	#editor .cm-content > canvas { display: block; }
-	/* !important because StrudelMirror sets an inline display:block on its root. */
-	body.stage #editor { display: none !important; }
-	#dock { position: relative; z-index: 1; display: none; flex-direction: column; gap: 14px; padding: 10px 12px; font: 12px var(--vscode-font-family, sans-serif); }
-	body.stage #dock { display: flex; }
-	.dock-group h2 { margin: 0 0 6px; padding-bottom: 3px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-		opacity: .7; border-bottom: 1px solid rgba(128, 128, 128, .35); }
-	/* A song may draw a full page visual behind the stage. Frosted backdrop keeps rows crisp over Hydra. */
-	.dock-group {
-		padding: 8px 10px;
-		border-radius: 6px;
-		background: rgba(14, 16, 20, .64);
-		border: 1px solid rgba(255, 255, 255, .1);
-		backdrop-filter: blur(8px);
-		-webkit-backdrop-filter: blur(8px);
-	}
-	.dock-row { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 10px; padding: 3px 0; }
-	.dock-slot canvas { max-width: 100%; height: auto !important; }
-	.dock-label { display: flex; flex-direction: column; min-width: 0; }
-	.dock-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-	.dock-label small { opacity: .55; font-size: 10px; }
-	.dock-slot { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
-	.dock-slot input[type=range] { flex: 1; max-width: 320px; accent-color: var(--vscode-focusBorder, #3794ff); }
-	.dock-slot output { width: 64px; font-family: var(--vscode-editor-font-family, monospace); font-variant-numeric: tabular-nums; opacity: .85; }
-	/* Line actions (track color bar + M / S / C), left of the line numbers (main.ts, lineActions). */
-	.strdltn-actions .cm-gutterElement { padding: 0 3px 0 3px; display: flex; align-items: center; }
-	.strdltn-act-row { display: inline-grid; grid-template-columns: 3px 15px 15px 15px; gap: 2px; align-items: center; }
-	.strdltn-act-color { display: inline-block; width: 3px; height: 100%; min-height: 15px; border-radius: 1px; background: transparent; }
-	.strdltn-act-gap { display: inline-block; width: 15px; height: 15px; }
-	.strdltn-act { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px;
-		font: 700 9px/1 var(--vscode-font-family, sans-serif); cursor: pointer; user-select: none;
-		color: var(--vscode-descriptionForeground, #8b949e); background: rgba(128, 128, 128, .12); border: 1px solid rgba(128, 128, 128, .25); opacity: .72; }
-	.strdltn-act:hover { opacity: 1; border-color: rgba(255, 255, 255, .45); color: var(--vscode-editor-foreground, #fff); }
-	/* Harmonized M (amber) and S (vivid blue) matching Mixer strips and native editor badges. */
-	.strdltn-act-m.on { background: #e5a00d; border-color: #e5a00d; color: #111; opacity: 1; }
-	.strdltn-act-s.on { background: var(--vscode-charts-blue, #3794ff); border-color: var(--vscode-charts-blue, #3794ff); color: #fff; opacity: 1; }
-	.strdltn-act-c.on { background: var(--vscode-charts-green, #3fb950); border-color: var(--vscode-charts-green, #3fb950); color: #111; opacity: 1; }
-	.strdltn-act-c.learning { background: var(--vscode-charts-red, #f85149); border-color: var(--vscode-charts-red, #f85149); color: #fff; opacity: 1; animation: strdltn-learn 1s ease-in-out infinite; }
-	@keyframes strdltn-learn { 50% { opacity: .45; } }
-	/* Glassmorphic audio unlock overlay. Clicking anywhere on #unlock enables Web Audio. */
-	#unlock {
-		position: fixed;
-		z-index: 4;
-		inset: 0;
-		display: none;
-		align-items: center;
-		justify-content: center;
-		background: rgba(10, 12, 16, 0.58);
-		backdrop-filter: blur(10px);
-		-webkit-backdrop-filter: blur(10px);
-		color: #fff;
-		font-family: var(--vscode-font-family, system-ui, sans-serif);
-		cursor: pointer;
-	}
-	#unlock.visible { display: flex; }
-	.unlock-card {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 10px;
-		padding: 22px 30px;
-		border-radius: 12px;
-		background: rgba(24, 27, 34, 0.78);
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
-		text-align: center;
-	}
-	.unlock-mark { font-size: 14px; font-weight: 700; letter-spacing: .04em; opacity: .9; }
-	.unlock-mark em { font-style: normal; color: #3fb950; }
-	.unlock-play {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		padding: 9px 22px;
-		border-radius: 999px;
-		border: 0;
-		background: #3fb950;
-		color: #0b130d;
-		font-size: 14px;
-		font-weight: 700;
-		cursor: pointer;
-		box-shadow: 0 4px 14px rgba(63, 185, 80, 0.35);
-	}
-	.unlock-play:hover { filter: brightness(1.08); }
-	.unlock-hint { font-size: 11.5px; opacity: .72; max-width: 280px; }
-	/* Compact inline dismissible eval error toast with Jump-to-error button. */
-	#error-toast {
-		position: fixed;
-		z-index: 3;
-		left: 14px;
-		right: 14px;
-		bottom: 12px;
-		display: none;
-		align-items: center;
-		gap: 8px;
-		padding: 7px 10px;
-		border-radius: 6px;
-		border: 1px solid rgba(241, 76, 76, 0.55);
-		background: rgba(38, 16, 18, 0.92);
-		backdrop-filter: blur(8px);
-		-webkit-backdrop-filter: blur(8px);
-		color: #ffd6d6;
-		font: 12px/1.35 var(--vscode-font-family, system-ui, sans-serif);
-		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-	}
-	#error-toast.visible { display: flex; }
-	#error-toast .err-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #f14c4c; }
-	#error-toast .err-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); font-size: 11.5px; }
-	#error-toast .err-jump {
-		flex: none;
-		padding: 3px 8px;
-		border-radius: 4px;
-		border: 1px solid rgba(255, 255, 255, .25);
-		background: rgba(241, 76, 76, 0.25);
-		color: #fff;
-		font-size: 11px;
-		font-weight: 600;
-		cursor: pointer;
-	}
-	#error-toast .err-jump:hover { background: rgba(241, 76, 76, 0.45); }
-	#error-toast .err-close { flex: none; width: 20px; height: 20px; border: 0; background: none; color: inherit; opacity: .75; font-size: 15px; line-height: 1; cursor: pointer; }
-	#error-toast .err-close:hover { opacity: 1; }
-</style>
-</head>
-<body>
-<div id="editor"></div>
-<div id="dock"></div>
-<div id="error-toast" role="alert">
-	<span class="err-dot"></span>
-	<span class="err-msg"></span>
-	<button class="err-jump" type="button" hidden>Jump to error</button>
-	<button class="err-close" type="button" title="Dismiss">&times;</button>
-</div>
-<div id="unlock">
-	<div class="unlock-card">
-		<div class="unlock-mark"><em>[str]</em>dltn Live<em>[code]</em></div>
-		<button class="unlock-play" type="button">&#9654; Enable Audio &amp; Play</button>
-		<div class="unlock-hint">Webviews require one click before starting Web Audio.</div>
-	</div>
-</div>
-<script type="module" src="${script}"></script>
-</body>
-</html>`;
 	}
 }

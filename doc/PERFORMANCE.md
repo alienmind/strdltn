@@ -639,6 +639,14 @@ panel closed right after Play, so nothing delays it), the page never answers and
 failed: the page did not answer` after the timeout. With 2 s between Play and the command, it measured. A user who
 runs "Measure audio" with no song playing in browser mode (it presses Play itself) would meet the same.
 
+**Recommendation.** On this PC the engine page is the fix and the song's webview is not: no setting of ours brings the
+webview near the page (0 underruns against 11-54 s of sound lost in about two minutes). The page also had more
+headroom: a lead of about 370 ms against 207-246 ms, and a tenth of the long tasks. This rests on counters, not on
+listening, on one machine, two runs a row, with Hydra off. We suggest moving the engine page as the default forward,
+at least on Linux, once three things are done: EP9 by ear on this PC, one measured run with Hydra on (the stage draws
+Hydra in the page's own renderer, so it may take some of that margin), and EP31 fixed (Measure audio that reaches the
+page before it plays). EP30's wrong "Normal" row does not block it.
+
 ## Measuring what is heard
 
 The method from 2026-12-03 on, after the listening round above. The numbers come from the slow PC where the stutter

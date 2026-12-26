@@ -1,10 +1,10 @@
 {
-	"title": "Strudel functions, explained",
+	"title": "Learn with [str]dltn Live[code]",
 	"language": "en",
 	"recording": "functions",
 	"song": "functions.strudel",
-	"heading": "Strudel, function by function",
-	"subtitle": "What each one does, what its numbers mean, and why it sounds that way",
+	"heading": "Learn with [str]dltn Live[code]",
+	"subtitle": "A visual introduction to the Strudel language",
 	"endSeconds": 6,
 	"layout": {
 		"w": 2560,
@@ -76,11 +76,11 @@
 		{
 			"id": "00-start",
 			"title": "How to read this",
-			"voice": "This is a guided tour of Strudel, a language for making music with code. We go through every function that changes a pattern or a sound: what it does, what its numbers mean, and why it sounds that way. The pictures are the devices of [str]dltn Live[code], an editor for Strudel. (pause 2) A part is one line. It starts with notes and a sound. Then come functions, each after a dot. Each one takes what came before, changes it, and hands it on. In the brackets are its parameters, the numbers you play with. Below the code, the Rack shows the same line as a row of devices, left to right, as the sound goes. (pause 1.5) Change a number in the code, and the knob follows. (pause 1.5) Turn the knob, and the code follows. (pause 2) Time in Strudel is counted in cycles. A cycle is one turn of a loop, here two seconds. Here are the notes in the piano roll. Time goes from left to right, and pitch goes up. Each block is a note, as long as it sounds. What is between the quotes shares the cycle equally: four notes, a quarter each. (pause 2) Square brackets squeeze two notes into one step. (pause 2) Angle brackets take one per cycle, so the next one has another note. (pause 3) And a star repeats a note inside its step. (pause 4) Drums work the same way. Each name is a short recording, a sample: bd is the bass drum, sd the snare, hh the hi-hat. In the step sequencer, each sound has a row, and a lit step is a hit. Time goes from left to right again. (pause 2) The Drum Rack has a pad for each sound of the machine. Bank picks which machine. This is a Roland TR nine-oh-nine. (pause 2) And this is an eight-oh-eight. (pause 2.8)",
+			"voice": "This is [str]dltn Live[code], an editor that shows you what your music code does. In this guide we use it to understand Strudel, a language for making music with code. We go through every function that changes a pattern or a sound: what it does, what its numbers mean, and why it sounds that way. (pause 2) A part is one line. It starts with notes and a sound. Then come functions, each after a dot. Each one takes what came before, changes it, and hands it on. In the brackets are its parameters, the numbers you play with. Below the code, the Rack shows the same line as a row of devices, left to right, as the sound goes. (pause 1.5) Change a number in the code, and the knob follows. (pause 1.5) Turn the knob, and the code follows. (pause 2) Time in Strudel is counted in cycles. A cycle is one turn of a loop, here two seconds. Here are the notes in the piano roll. Time goes from left to right, and pitch goes up. Each block is a note, as long as it sounds. What is between the quotes shares the cycle equally: four notes, a quarter each. (pause 2) Square brackets squeeze two notes into one step. (pause 2) Angle brackets take one per cycle, so the next one has another note. (pause 3) And a star repeats a note inside its step. (pause 4) Drums work the same way. Each name is a short recording, a sample: bd is the bass drum, sd the snare, hh the hi-hat. In the step sequencer, each sound has a row, and a lit step is a hit. Time goes from left to right again. (pause 2) The Drum Rack has a pad for each sound of the machine. Bank picks which machine. This is a Roland TR nine-oh-nine. (pause 2) And this is an eight-oh-eight. (pause 2.8)",
 			"steps": [
 				{
 					"part": "hello",
-					"cue": "This is a guided tour of Strudel, a language for making music with code. We go through every function that changes a pattern or a sound: what it does, what its numbers mean, and why it sounds that way. The pictures are the devices of [str]dltn Live[code], an editor for Strudel.",
+					"cue": "This is [str]dltn Live[code], an editor that shows you what your music code does. In this guide we use it to understand Strudel, a language for making music with code. We go through every function that changes a pattern or a sound: what it does, what its numbers mean, and why it sounds that way.",
 					"cards": [
 						"Notes",
 						"s"

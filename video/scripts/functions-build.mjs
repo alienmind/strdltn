@@ -85,7 +85,7 @@ mkdirSync(join(video, 'songs'), { recursive: true });
 writeFileSync(join(video, 'songs', 'functions.strudel'), song);
 writeFileSync(
 	join(video, 'strudel-functions.json'),
-	`${JSON.stringify({ title: 'Strudel functions, explained', language: 'en', recording: 'functions', song: 'functions.strudel', heading: 'Strudel, function by function', subtitle: 'What each one does, what its numbers mean, and why it sounds that way', endSeconds: 6, layout: { w: 2560, h: 1600, zoomLevel: 3.47 }, sound: { open: 0.9, underVoice: 0.3 }, say, scenes }, null, '\t')}\n`,
+	`${JSON.stringify({ title: 'Learn with [str]dltn Live[code]', language: 'en', recording: 'functions', song: 'functions.strudel', heading: 'Learn with [str]dltn Live[code]', subtitle: 'A visual introduction to the Strudel language', endSeconds: 6, layout: { w: 2560, h: 1600, zoomLevel: 3.47 }, sound: { open: 0.9, underVoice: 0.3 }, say, scenes }, null, '\t')}\n`,
 );
 const characters = scenes.reduce((n, s) => n + s.voice.replace(/\(pause[^)]*\) */g, '').length, 0);
 const music = scenes.flatMap((s) => [...s.voice.matchAll(/\(pause ([\d.]+)\)/g)]).reduce((n, m) => n + Number(m[1]), 0);

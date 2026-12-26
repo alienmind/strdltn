@@ -46,18 +46,18 @@ export type WalkthroughProps = {
 const LEVELS = { open: 0.85, underVoice: 0.18 };
 const SHORT_WAIT = 2;
 
-const Title = ({ frames, heading, subtitle }: { frames: number; heading?: string; subtitle: string }) => {
+const Title = ({ frames, heading, subtitle }: { frames: number; heading: string; subtitle: string }) => {
   const frame = useCurrentFrame();
   const o = interpolate(frame, [8, 24, frames - 20, frames], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', fontFamily: FONT, opacity: o }}>
       <div style={{ background: 'rgba(8, 10, 14, 0.82)', padding: '34px 64px', borderRadius: 22, textAlign: 'center', boxShadow: '0 10px 50px rgba(0,0,0,.5)' }}>
         <div style={{ fontSize: 92, fontWeight: 800, color: '#fff', letterSpacing: -1 }}>
-          {heading ?? (
-            <>
-              <span style={{ color: ACCENT }}>[str]</span>dltn Live<span style={{ color: ACCENT }}>[code]</span>
-            </>
-          )}
+          {heading.split(/(\[\w+\])/).map((piece) => (
+            <span key={piece} style={piece.startsWith('[') ? { color: ACCENT } : undefined}>
+              {piece}
+            </span>
+          ))}
         </div>
         <div style={{ fontSize: 38, fontWeight: 500, color: '#ddd', marginTop: 10 }}>{subtitle}</div>
       </div>
@@ -81,7 +81,7 @@ const Chapter = ({ index, title }: { index: number; title: string }) => {
 /** The take as a scene sees it: its camera wishes in the scene's own time, for the caption to stay out of the way. */
 const shifted = (take: Capture, seconds: number): Capture => ({ ...take, zoom: take.zoom.map((z) => ({ ...z, t: z.t - seconds })) });
 
-export const Walkthrough = ({ take, scenes, endSeconds, heading, subtitle = 'A tour of the VS Code extension', chapters = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
+export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Live[code]', subtitle = 'A tour of the VS Code extension', chapters = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
   const fps = config.fps;
   if (!take) return <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }} />;
   const total = take.frames.length;

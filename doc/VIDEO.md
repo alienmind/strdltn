@@ -579,7 +579,7 @@ Code that the grab does not see.
 
 ## The functions video
 
-A tutorial of every Strudel function that changes a sound or a pattern: 15 chapters, 94 parts, about 31 minutes. It
+Title: "Learn with [str]dltn Live[code]", subtitle: "A visual introduction to the Strudel language". A tutorial of every Strudel function that changes a sound or a pattern: 15 chapters, 94 parts, about 31 minutes. It
 explains the language and the sound behind it, and is not a promo. Each part is one line of one song. The voice says what
 its functions do and what each number means, the Rack shows them as devices, and the composition frames the line, enlarges
 the devices live from the same picture and lists the names the part stands for.

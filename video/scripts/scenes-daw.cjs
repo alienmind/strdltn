@@ -1,4 +1,4 @@
-// The 0.7 video's scenes (video/strdltn-v0.7.0.json), as driver.cjs plays them: one take (capture.mjs, ONE_TAKE) of
+// The 0.8 video's scenes (video/strdltn-v0.8.0.json), as driver.cjs plays them: one take (capture.mjs, ONE_TAKE) of
 // examples/12-video.strudel, which plays on from the first scene to the last. Each scene's steps are groups spread over
 // the length of its voice, as in scenes-fm1.cjs. A group that fails says so in driver.log and the take goes on.
 //
@@ -194,15 +194,26 @@ const session = {
 
 const arrangement = {
 	id: '04-arrangement',
+	// Four gestures and the code: longer than the voice.
+	extra: 4,
 	before: (ctx) => ctx.cmd('strdltn.view.arrangement'),
 	run: async (ctx) => {
-		// The snare's Roll clip, bars 42 to 50.
 		let spot;
 		await steps(ctx, [
+			// The snare rests from bar 66 to 146: a double click draws an empty clip of one bar there, its right edge makes it 8.
 			async () => {
 				await fit(ctx);
+				spot = await laneSpot(ctx, 'snare', 72.5);
+				await ctx.zoom(laneBox(spot, 30, 92), 0);
+				await ctx.click({ x: spot.x, y: spot.y }, { double: true });
+				await ctx.sleep(500);
+				const edge = await laneSpot(ctx, 'snare', 73);
+				await ctx.drag({ x: edge.x - 2, y: edge.y }, null, { by: { x: 7 * edge.zoom, y: 0 } });
+				ctx.say(`04 drawn: ${ctx.text().match(/^\$snare: s\("[^"]*"/m)?.[0]}`);
+			},
+			// The Roll clip, bars 42 to 50, two bars later.
+			async () => {
 				spot = await laneSpot(ctx, 'snare', 46);
-				await ctx.zoom(laneBox(spot, 30, 62), 0);
 				await ctx.drag({ x: spot.x, y: spot.y }, null, { by: { x: 2 * spot.zoom, y: 0 } });
 			},
 			// Moved, it ends on bar 52: its right edge, a few pixels in, made two bars longer.
@@ -314,12 +325,14 @@ async function darkPad(ctx) {
 
 const drums = {
 	id: '07-drums',
-	before: (ctx) => ctx.cmd('strdltn.view.code'),
+	before: async (ctx) => {
+		await ctx.cmd('strdltn.view.code');
+		ctx.say(`07 MELODIC landed: ${await launchSection(ctx, SECTION.MELODIC)}`);
+	},
 	run: async (ctx) => {
 		let pad;
 		await steps(ctx, [
 			async () => {
-				ctx.say(`07 MELODIC landed: ${await launchSection(ctx, SECTION.MELODIC)}`);
 				await rackOf(ctx, '$perc');
 				await ctx.zoom({ region: 'panel' }, 0);
 				await ctx.hover({ css: '[data-card="drum-rack"]' });
@@ -369,12 +382,14 @@ async function decayCorner(ctx) {
 
 const deviceChain = {
 	id: '08-device-chain',
-	before: (ctx) => ctx.cmd('strdltn.view.code'),
+	before: async (ctx) => {
+		await ctx.cmd('strdltn.view.code');
+		ctx.say(`08 ACID landed: ${await launchSection(ctx, SECTION.ACID)}`);
+	},
 	run: async (ctx) => {
 		let distort;
 		await steps(ctx, [
 			async () => {
-				ctx.say(`08 ACID landed: ${await launchSection(ctx, SECTION.ACID)}`);
 				await rackOf(ctx, '$roll');
 				await ctx.zoom({ region: 'panel' }, 0);
 				await ctx.drag({ css: '.rack-knob[data-param="lpq"] .knob-dial', reveal: true }, null, { by: { x: 0, y: -40 } });
@@ -404,9 +419,29 @@ const deviceChain = {
 	},
 };
 
+const KEYBOARD = 'MIDI Keyboard';
+/** Notes played on a keyboard, as the MIDI bridge takes them from a port: [MIDI pitch, ms held], legato. */
+async function playKeys(ctx, notes) {
+	for (const [pitch, held] of notes) {
+		ctx.api.midiInject(KEYBOARD, [0x90, pitch, 100]);
+		await ctx.sleep(held);
+		ctx.api.midiInject(KEYBOARD, [0x80, pitch, 0]);
+	}
+}
+// F phrygian, the song's scale, an eighth at 133 BPM being 226 ms.
+const RIFF = [29, 41, 32, 41, 34, 41, 32, 36].map((pitch) => [pitch, 226]);
+
 const midi = {
 	id: '09-midi',
-	before: (ctx) => ctx.cmd('strdltn.view.code'),
+	// The take needs its count-in and a few bars: longer than the voice.
+	extra: 4,
+	before: async (ctx) => {
+		await ctx.api.browserMessage({ type: 'recordInput', input: 'all' });
+		await ctx.api.browserMessage({ type: 'overdub', on: false });
+		await ctx.cmd('strdltn.view.code');
+		// A section where the bass has a clip: the take goes into the clip that plays.
+		ctx.say(`09 DROP landed: ${await launchSection(ctx, SECTION.DROP)}`);
+	},
 	run: async (ctx) => {
 		await steps(ctx, [
 			async () => {
@@ -418,9 +453,25 @@ const midi = {
 				await ctx.hover({ css: '.menu .menu-item', nth: 1 });
 			},
 			async () => {
-				await ctx.hover({ css: '.menu .menu-item', nth: 2 });
-				await ctx.sleep(1200);
 				await ctx.key('Escape');
+				await ctx.zoom({ region: 'panel' }, 0);
+				const live = { css: '.rack .part-live' };
+				await ctx.click(live);
+				await playKeys(ctx, RIFF);
+				await ctx.click(live);
+			},
+			// A: a bar of count-in, then the keys go into the bass's clip. A again ends the take, and it is written.
+			async () => {
+				const phase = () => ctx.api.clips().find((c) => c.label === '$bass')?.record.phase;
+				const arm = { css: '.rack .part-arm' };
+				await ctx.click(arm);
+				if (!(await ctx.until(() => phase() === 'recording', 6000))) throw new Error(`the take did not start: ${phase()}`);
+				await playKeys(ctx, RIFF);
+				await ctx.click(arm);
+				await ctx.sleep(400);
+				ctx.say(`09 take: ${ctx.text().match(/^ {2}Drop: .*$/m)?.[0]}`);
+				await zoomCode(ctx, 'const BASS = {', 1100, 300);
+				await ctx.sleep(900);
 			},
 			// The notification with the .mid file's name is the proof: toasts show for this scene.
 			async () => {
@@ -438,8 +489,34 @@ const midi = {
 	},
 };
 
+/** The points of a slider's automation lane, `[bar, value, bend?]`. */
+async function lanePoints(ctx, name) {
+	const lane = (await ctx.api.automation(ctx.uri)).view.lanes.find((l) => l.key.includes(name));
+	if (!lane) throw new Error(`no automation lane ${name}`);
+	return lane.points;
+}
+
+/** The two neighbouring points farthest apart in time. */
+function longestSegment(points) {
+	const pairs = points.slice(1).map((p, i) => [points[i], p]);
+	if (!pairs.length) throw new Error('no segment drawn');
+	return pairs.reduce((best, pair) => (pair[1][0] - pair[0][0] > best[1][0] - best[0][0] ? pair : best));
+}
+
+/** Where a bar and a value (0 to 1) of an automation lane are on the screen, the Arrangement fitted. */
+async function automationSpot(ctx, name) {
+	const timeline = await ctx.find({ css: '.arrangement .timeline' });
+	const head = await ctx.find({ css: '.arrangement .head.auto', has: name });
+	if (!timeline || !head) throw new Error(`no lane ${name}`);
+	const zoom = Math.max(2, (timeline.w - 8) / SONG_BARS);
+	const pad = 5;
+	return { top: head.y, x: (bar) => timeline.x + bar * zoom, y: (value) => head.y + pad + (1 - value) * (head.h - 2 * pad) };
+}
+
 const automation = {
 	id: '10-automation',
+	// The lane is drawn and bent on camera: longer than the voice.
+	extra: 3,
 	before: (ctx) => ctx.cmd('strdltn.view.code'),
 	run: async (ctx) => {
 		const record = { css: 'button.record.automation' };
@@ -460,6 +537,18 @@ const automation = {
 				await ctx.click({ css: '.tool[data-show="lanes"]' });
 				await ctx.zoom({ region: 'editor' }, 0);
 				await ctx.hover({ css: '.arrangement .head.auto', has: 'VOCALS_VOL' });
+			},
+			// A ramp drawn by hand after the ride, then its line pulled up into a curve with Shift.
+			async () => {
+				const spot = await automationSpot(ctx, 'VOCALS_VOL');
+				const at = (bar, value) => ({ x: spot.x(bar), y: spot.y(value) });
+				await ctx.zoom({ box: { x: spot.x(100) - 40, y: spot.top - 60, w: spot.x(170) - spot.x(100) + 80, h: 170 } }, 0);
+				await ctx.drag(at(110, 0.15), at(160, 0.9));
+				await ctx.sleep(500);
+				const points = await lanePoints(ctx, 'VOCALS_VOL');
+				const [a, b] = longestSegment(points.filter(([bar]) => bar >= 105 && bar <= 165));
+				await ctx.drag(at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), null, { by: { x: 0, y: 55 }, modifiers: ['shift'] });
+				ctx.say(`10 bent: ${JSON.stringify((await lanePoints(ctx, 'VOCALS_VOL')).filter(([bar]) => bar >= 105 && bar <= 165))}`);
 			},
 			async () => {
 				await showView(ctx, 'code');

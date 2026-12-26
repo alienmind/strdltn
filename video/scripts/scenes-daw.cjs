@@ -743,7 +743,7 @@ const faders = {
 			[
 				'One knob can drive',
 				async (cue) => {
-					await ctx.hover({ css: '.macro-bar .macros .knob-dial' });
+					await ctx.hover({ css: '.macro-bar .macros .macro' });
 					cue.seen();
 					for (const v of [0.1, 0.25, 0.4, 0.55, 0.7, 0.8]) {
 						await api.mixerMacro(0, { value: v });

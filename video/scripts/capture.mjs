@@ -107,6 +107,9 @@ writeFileSync(
 		'extensions.ignoreRecommendations': true,
 		'telemetry.telemetryLevel': 'off',
 		'strdltn.midi.debug': false,
+		// Off by default: the scopes and piano rolls of the song were empty boxes in the take of 2026-12-05.
+		'strdltn.visuals.inEditor': true,
+		'strdltn.stage.showCode': true,
 	}),
 );
 const env = Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(ELECTRON_|VSCODE_)/.test(n)));

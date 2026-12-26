@@ -34,9 +34,13 @@ async function showView(ctx, view) {
 
 /** The camera on the code that holds `text`, scrolled into sight in the Strudel editor. */
 async function zoomCode(ctx, text, w = 1000, h = 360) {
-	await ctx.scroll(text, 700);
-	await ctx.sleep(300);
-	const box = await ctx.codeBox(text, w, h);
+	// Again when the line is not drawn yet: the editor lays its lines out anew after a view was shown over it.
+	let box;
+	for (let tries = 0; tries < 3 && !box; tries++) {
+		await ctx.scroll(text, 700);
+		await ctx.sleep(300);
+		box = await ctx.codeBox(text, w, h);
+	}
 	if (box) await ctx.zoom({ box }, 0);
 	else ctx.say(`${ctx.id}: no code line ${text}`);
 }
@@ -500,6 +504,35 @@ const faders = {
 	},
 };
 
+const live = {
+	id: '11b-live',
+	run: async (ctx) => {
+		const strip = `section.strip[data-chain="${ctx.chain('bass')}"]`;
+		await steps(ctx, [
+			async () => {
+				// The Faders show the strips of the parts under the cursor.
+				await ctx.api.revealText('$bass:');
+				if (!(await ctx.click(panelTab('Faders')))) await ctx.cmd('strdltn.mixer.focus');
+				await ctx.zoom({ region: 'panel' }, 0);
+				await ctx.click({ css: `${strip} input[type=range]` }, { right: true });
+				await ctx.sleep(500);
+				await ctx.click({ css: '.menu .menu-item', text: 'Modulate' });
+				await ctx.sleep(600);
+				await ctx.zoom({ css: '.popover.lfo' }, 40);
+			},
+			async () => {
+				await ctx.key('Escape');
+				await ctx.zoom({ region: 'panel' }, 0);
+				const button = { css: `${strip} .part-live` };
+				await ctx.click(button);
+				await ctx.sleep(1800);
+				await ctx.click(button);
+			},
+		]);
+	},
+	after: (ctx) => ctx.key('Escape'),
+};
+
 const code = {
 	id: '12-code',
 	before: (ctx) => ctx.cmd('strdltn.view.code'),
@@ -585,4 +618,4 @@ const close = {
 
 // The scene's id goes into the ctx its steps see, so a failed step names its scene in driver.log.
 const withId = (scene) => ({ ...scene, run: (ctx) => scene.run({ ...ctx, id: scene.id }) });
-exports.list = [hook, fourViews, session, arrangement, clipCode, pianoRoll, drums, deviceChain, midi, automation, faders, code, learn, close].map(withId);
+exports.list = [hook, fourViews, session, arrangement, clipCode, pianoRoll, drums, deviceChain, midi, automation, faders, live, code, learn, close].map(withId);

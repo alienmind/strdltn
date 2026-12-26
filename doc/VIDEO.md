@@ -42,9 +42,36 @@ Asked by the maintainer on 2026-11-30. The next video run uses this storyline in
 added to turn the IDE into a DAW. The script is `video/strdltn-v0.7.0.json`: draft 1 (2026-12-02, 13 scenes) was
 approved on 2026-12-05 with Live's view names; draft 2 (2026-12-05, 14 scenes, below) adds launch quantization to the
 Session scene and gives the piano roll with the song scale, the drums and the device chain a scene each, asked by the
-maintainer because they had one sentence or none. Nothing is voiced or rendered before the maintainer's look at draft 2.
+maintainer because they had one sentence or none; draft 3 (2026-12-26, 15 scenes) is below.
 The song is `examples/12-video.strudel`, written as clips per part and automation curves, so the scenes work on a full
 track instead of building one from nothing. Each scene has a `code` field: the lines the zoom shows.
+
+### Draft 3: the next take (plan of 2026-12-26)
+
+Draft 2 was voiced, captured in one take and rendered on 2026-12-05 (`tmp/daw/out/daw.mp4`, 3:33). Watched as one
+picture every 14 s, its voice and structure hold, and the picture has these faults:
+
+| Scene | Fault in the take | For draft 3 |
+|---|---|---|
+| 01, 07 to 12 | Empty gaps under the parts: "Visuals in editor" is off by default since 0.7.0-beta8, so scopes and piano rolls were blank | Done: the capture's profile turns it on |
+| 07-drums, 11-faders | "no code line" in `driver.log`: the camera did not reach `$perc:` and the BUILDUP macro at the first try | Done: the zoom scrolls and looks up to three times |
+| 05-clip-code | The popup is seen at the top of the song, not at the vocals' clip | To check in the new take; if it stays, scroll the popup to the clip before the zoom |
+| 08, 10 | The code of another part is on screen while the voice says "a chain of devices" and "it shows as a lane" | To check: the first group waits for the section to land (up to 8 s); launch the section in `before` |
+| 04, 09, 10 | The voice says "draw a clip", "record a take straight into a clip" and "bend it into a curve"; the steps drag a clip, open the MIDI menu and point at the lane | Add the gestures (pencil in the Arrangement, A on the bass strip with `midiInject`, a drag on a lane's segment), or shorten the three lines |
+
+New in draft 3: scene `11b-live`, an LFO from a fader's menu and L, a part played from a MIDI controller. Its steps are
+written, not run yet. Fixed since the take and seen in it: the gain faders follow the hand, and Music Controls say how
+many parts follow the song scale ("5 of 5" on this song, beside the scale in 06). Left out on purpose: the standalone
+app and the engine page (experimental), the performance work (nothing to see).
+
+To make it, from the root, in this order (the voice first: the capture paces each scene by its length):
+
+1. `pnpm --dir video run voice:daw`: ElevenLabs. Lines that did not change come from the cache in `tmp/daw/voice`, so only
+   `11b-live` costs credits (99 characters).
+2. Copy `tmp/daw/captures` and `tmp/daw/audio` elsewhere if the old take should be kept: the next step writes over them.
+3. `pnpm --dir video run capture:daw`: about 4 minutes, silent, a VS Code window of 1920x1200. Read
+   `tmp/daw/signals/driver.log` after it: no "no code line", no "step n:" line.
+4. `pnpm --dir video run render:daw-draft`, look at every scene against the table above, then `render:daw`.
 
 **The song's material per scene.** Session and Arrangement: every part's clips (`const BASS = {...}` and its
 `pickRestart` selector, the snare's `Roll@8`). Piano roll: `const SCALE = "f:phrygian"`, which `$bass`, `$acid`,
@@ -60,7 +87,7 @@ whose decay rides a triangle, is a technique from the corpus (`adapted-brucelane
 
 Commands, as for the FM-1 video: `pnpm --dir video run voice:daw` (ElevenLabs), `pnpm --dir video run capture:daw`,
 `render:daw-draft`, `render:daw`, or `pnpm daw` at the root for capture and render. The capture steps
-(`video/scripts/scenes-daw.cjs`) are written from the steps of draft 2; voiced (ElevenLabs), not captured yet. Where a
+(`video/scripts/scenes-daw.cjs`) are written from the steps of the script. Where a
 step has no reliable hand gesture the scene does the nearest visible one (the Quantization pick and the macro and
 snapshot moves go in through the test API while the pointer rests on their controls).
 
@@ -87,6 +114,7 @@ Desktop VS Code, dark theme, the central viewport large.
 | 09-midi | MIDI on the Rack of `$bass`: MIDI Keyboard, a scripted melody, a small keyboard in a corner; record into a clip; Render .mid | `.midiin('MIDI Keyboard')`, `"~"/*off "..."*/`, the recorded clip | "Pick a MIDI keyboard on the rack..." |
 | 10-automation | Record Automation: ride the vocals' gain; the lane in the Arrangement; bend a segment | `.gain(arrange([...])/*auto VOL*/)` | "...that is an arrange curve. It plays anywhere." |
 | 11-faders | Faders: turn BUILDUP (pad and hats open together); store snapshot 1; move two faders; morph back | `// @macro 1 BUILDUP`, `BUILDUP.range(...)`, `// @snapshot 1 ...` | "One knob can drive a whole build-up..." |
+| 11b-live | Right-click the bass's gain fader, Modulate (LFO), its popover; then L on the bass strip, on and off | none | "Right click a fader to put an LFO on it. Press L on a part, and your MIDI controller plays it live." |
 | 12-code | Help under the pointer, the signature help, a section from the sections menu, Collapse and Expand | The tinted blocks and `// @color` | "And the code itself got friendlier..." |
 | 13-learn | The guided tour, two steps; the tutorial game's first stage, Verify | none | "New to Strudel?..." |
 | 14-close | The whole window playing; the end card | none | "No hidden files: the code is the song." |

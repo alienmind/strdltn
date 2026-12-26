@@ -3,7 +3,7 @@
   "language": "en",
   "recording": "daw",
   "song": "examples/12-video.strudel",
-  "status": "Draft 2 for the maintainer to refine (2026-12-05): the Session scene sets the launch quantization; the clip editors split into the piano roll with the song scale and the drums (Drum Rack and the step sequencer's rows), the Rack scene is the device chain. Not voiced, not captured, not rendered. Each scene: do one thing in a visual view, then zoom into the code lines it changed.",
+  "status": "Draft 3 (2026-12-26), after the first full render of 2026-12-05: the voice of the 14 scenes is unchanged, so ElevenLabs is only asked for the new scene 11b-live (an LFO from a fader, a part played live). The capture shows the inline visuals. Draft 3 is not voiced, captured or rendered yet. Each scene: do one thing in a visual view, then zoom into the code lines it changed.",
   "scenes": [
     {
       "id": "01-hook",
@@ -126,6 +126,17 @@
       ],
       "zoom": "The macro knob, the snapshot buttons, then the code.",
       "code": "// @macro 1 BUILDUP, const BUILDUP = slider(0, 0, 1), BUILDUP.range(1, 2)/*macro PAD_OPEN*/ and BUILDUP.range(1, 1.5)/*macro HATS_OPEN*/; the new // @snapshot 1 line."
+    },
+    {
+      "id": "11b-live",
+      "voice": "Right click a fader to put an LFO on it. Press L on a part, and your MIDI controller plays it live.",
+      "screen": "The Faders view on the bass: right-click its gain fader, Modulate (LFO), the popover with its wave pills and the code it writes; Escape. Then L on the bass strip lights, and goes off again.",
+      "steps": [
+        "Right-click the bass's gain fader; pick Modulate (LFO); hold on the popover; Escape.",
+        "Click L on the bass strip; hold; click it again."
+      ],
+      "zoom": "The fader's menu, the LFO popover, then the L button of the strip.",
+      "code": "The code line in the LFO popover; .midiin(...) on $bass while L is lit, gone after the second click."
     },
     {
       "id": "12-code",

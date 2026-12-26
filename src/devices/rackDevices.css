@@ -73,7 +73,7 @@
 .drum-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .drum-body .pads { flex: none; width: 214px; }
 /* The machine the sounds come from: its photo or its drawn front, and its name on a plate under it. */
-.machine-box { width: 190px; flex: none; margin: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--strdltn-dev-line); border-radius: 6px; background: radial-gradient(90% 80% at 50% 40%, var(--strdltn-dev-raised-top), var(--strdltn-dev-well)); }
+.machine-box { width: 190px; flex: none; margin: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--strdltn-dev-line); border-radius: 6px; background: var(--strdltn-dev-well); }
 .machine-photo { flex: 1; min-height: 0; margin: 6px 6px 3px; width: calc(100% - 12px); object-fit: contain; filter: drop-shadow(0 3px 4px var(--strdltn-dev-drop)); }
 .machine-box > .machine-front { flex: 1; min-height: 0; }
 .machine-front .plot { border: 0; background: none; }

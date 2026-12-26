@@ -1,14 +1,11 @@
 Photos of drum machines and synths, src/devices/machines/*.webp
 
-All from Wikimedia Commons (commons.wikimedia.org). Each was cropped to the machine, some had a plain background
-taken away, and all were made small. A changed photo keeps the license of its original.
+All from Wikimedia Commons (commons.wikimedia.org). Each was cut out of its background, the bright ones were
+made darker, and all were made small. A changed photo keeps the license of its original.
 
 AkaiMPC60.webp: Akai MPC60.jpg
   by Kimi95, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0)
   https://commons.wikimedia.org/wiki/File:Akai_MPC60.jpg
-AlesisHR16.webp: Alesis HR-16B, HR-16.jpg
-  by Shawn's_Studio.jpg: Angie Schwendemann derivative work: Shoulder-synth (talk), CC BY 2.0 (https://creativecommons.org/licenses/by/2.0)
-  https://commons.wikimedia.org/wiki/File:Alesis_HR-16B,_HR-16.jpg
 AlesisSR16.webp: Alesis SR-16, Devi Ever OK.jpg
   by David McMahon, CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0)
   https://commons.wikimedia.org/wiki/File:Alesis_SR-16,_Devi_Ever_OK.jpg
@@ -57,9 +54,6 @@ MoogConcertMateMG1.webp: Realistic Concertmate MG-1.jpg
 OberheimDMX.webp: Oberheim DMX with factory MIDI.jpg
   by Alison, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)
   https://commons.wikimedia.org/wiki/File:Oberheim_DMX_with_factory_MIDI.jpg
-RhythmAce.webp: Ace Tone Rhythm Ace FR-3 - "The Synth World in Naniwa" screenings, talk, and live - UPLINK, Shibuya, 2014-08-24.jpg
-  by Kazuhisa OTSUBO from Tokyo, Japan, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0)
-  https://commons.wikimedia.org/wiki/File:Ace_Tone_Rhythm_Ace_FR-3_-_%22The_Synth_World_in_Naniwa%22_screenings,_talk,_and_live_-_UPLINK,_Shibuya,_2014-08-24.jpg
 RolandCompurhythm8000.webp: Roland CR-8000 CompuRhythm.jpg
   by Blair Rideout, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0)
   https://commons.wikimedia.org/wiki/File:Roland_CR-8000_CompuRhythm.jpg

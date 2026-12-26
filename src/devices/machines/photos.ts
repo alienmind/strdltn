@@ -1,7 +1,6 @@
 // The small photos of the machines, from Wikimedia Commons, with who took them. Written by scripts/machine-photos.py;
 // the pages and licenses are in CREDITS.txt.
 import AkaiMPC60 from './AkaiMPC60.webp';
-import AlesisHR16 from './AlesisHR16.webp';
 import AlesisSR16 from './AlesisSR16.webp';
 import CasioSK1 from './CasioSK1.webp';
 import CasioVL1 from './CasioVL1.webp';
@@ -18,7 +17,6 @@ import LinnLM2 from './LinnLM2.webp';
 import MPC1000 from './MPC1000.webp';
 import MoogConcertMateMG1 from './MoogConcertMateMG1.webp';
 import OberheimDMX from './OberheimDMX.webp';
-import RhythmAce from './RhythmAce.webp';
 import RolandCompurhythm8000 from './RolandCompurhythm8000.webp';
 import RolandJD990 from './RolandJD990.webp';
 import RolandMC202 from './RolandMC202.webp';
@@ -38,7 +36,6 @@ import YamahaRY30 from './YamahaRY30.webp';
 
 export const MACHINE_PHOTOS: Readonly<Record<string, { readonly file: string; readonly credit: string }>> = {
 	AkaiMPC60: { file: AkaiMPC60, credit: 'Kimi95, CC BY 3.0, Wikimedia Commons' },
-	AlesisHR16: { file: AlesisHR16, credit: 'Shawns_Studio.jpg: Angie Schwendemann derivative work: Shoulder-synth (talk), CC BY 2.0, Wikimedia Commons' },
 	AlesisSR16: { file: AlesisSR16, credit: 'David McMahon, CC BY-SA 2.0, Wikimedia Commons' },
 	CasioSK1: { file: CasioSK1, credit: 'Vlad Spears, CC BY-SA 2.0, Wikimedia Commons' },
 	CasioVL1: { file: CasioVL1, credit: 'Dontpanic, CC BY-SA 3.0, Wikimedia Commons' },
@@ -55,7 +52,6 @@ export const MACHINE_PHOTOS: Readonly<Record<string, { readonly file: string; re
 	MPC1000: { file: MPC1000, credit: 'paulkhor, CC BY 2.0, Wikimedia Commons' },
 	MoogConcertMateMG1: { file: MoogConcertMateMG1, credit: 'Realistic_Concertmate_MG-1_(with_cable).jpg: glacial23 derivative work: Shoulder-synth (talk), CC BY-SA 2.0, Wikimedia Commons' },
 	OberheimDMX: { file: OberheimDMX, credit: 'Alison, CC BY-SA 4.0, Wikimedia Commons' },
-	RhythmAce: { file: RhythmAce, credit: 'Kazuhisa OTSUBO from Tokyo, Japan, CC BY 2.0, Wikimedia Commons' },
 	RolandCompurhythm8000: { file: RolandCompurhythm8000, credit: 'Blair Rideout, CC BY 2.0, Wikimedia Commons' },
 	RolandJD990: { file: RolandJD990, credit: 'Matt Perry, CC BY-SA 3.0, Wikimedia Commons' },
 	RolandMC202: { file: RolandMC202, credit: 'Leftblank at English Wikipedia, CC BY 3.0, Wikimedia Commons' },

@@ -70,6 +70,8 @@ To do for 0.8.0:
 - **A new showcase** (`doc/VIDEO.md`, "Showcase"): the demo song from start to end with no voice, recorded again with the
   new device look, the camera going close to what is new (Oscillator, the drum machine's picture, filter, chord keys).
   After the functions video and the 0.8 video.
+- **Every video in German too** (the functions video, the 0.8 video, the titles of the showcase), with the same voice.
+  `doc/VIDEO.md`, "Languages". Each after its English version is accepted, so a change is not translated twice.
 - **A new public page** (`doc/ABOUT.md`): redesigned around large pictures of the devices (a line of code over its Rack, the
   Oscillator, the TR-909 in the Drum Rack, the filter, the chord keys), with the new videos. The same new pictures go into
   `README.md` and the welcome screen (`doc/screenshot-*.png`), which show the old look.

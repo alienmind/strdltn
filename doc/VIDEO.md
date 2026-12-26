@@ -383,6 +383,20 @@ line costs only that line. The key is `ELEVENLABS_API_KEY`, in the git-ignored `
 `npx -y @elevenlabs/cli@latest onboard init` wrote on 2026-11-29; the script loads it and never prints it. About 700
 characters for the promo and 3,300 for the walkthrough per full pass.
 
+## Languages
+
+Every video is made in English and in German, with the same voice id: the voice was cloned from English speech and the model
+speaks other languages with it. If the accent is not good enough, the maintainer records German speech for a voice of its own.
+`node scripts/voice_sample.mjs de <text file> <out.wav>` makes a short read to judge.
+
+A German version is a recording of its own, because the gestures wait for spoken words. Expected, not built yet:
+
+- A script with the same parts, code and gestures, and other words: voice, titles, captions, and the words a cue waits for.
+- `language` of the script goes to ElevenLabs as the language code.
+- `spoken` in `make_voice_elevenlabs.mjs` splits words at `[A-Za-z]`, which cuts a word at an umlaut.
+- The names of functions need their German `say` table.
+- VS Code and the extension stay in English in the picture.
+
 ## Narration
 
 The maintainer found draft 1 robotic: every line was a feature list squeezed into one sentence ("Faders and

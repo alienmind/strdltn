@@ -15,6 +15,11 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const lanes = process.argv.slice(2).filter((argument) => !argument.startsWith('--'));
 if (!lanes.length) throw new Error('No lanes: name the steps, for example `pnpm test:lanes typing rack,rackMore`');
+// Two runs at once would share ports, logs and pictures, and mix up their answers.
+for (const index of lanes.keys()) {
+	const busy = await fetch(`http://127.0.0.1:${9539 + index}/json/version`).then(() => true, () => false);
+	if (busy) throw new Error(`A test window of another run is open on port ${9539 + index}: wait for it to end`);
+}
 if (!process.argv.includes('--no-build')) execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--test'], { cwd: root, stdio: 'ignore' });
 const out = join(root, '.strdltn', 'tmp', 'lanes');
 mkdirSync(out, { recursive: true });

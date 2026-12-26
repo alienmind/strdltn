@@ -140,6 +140,11 @@ Bugs:
    playing then). B12 ("and 90 after the change", the firmware's parameter)
    read 20 once in a quiet run against the beta7 vsix and passed in the run before. TOUR1 (the first bubble drawn
    at the drums in the Strudel editor) failed once in a smoke run on 2026-12-05 and passed in the next.
+   Seen on 2026-12-26 with VS Code 1.151.1, steps run a few at a time, the same before (`aa87f03`) and after the bug
+   fixes of that day, not looked into: W16 (a pick in Sections switches to the Arrangement); STEPS1, STEPS3 and STEPS4
+   (a drag across the kick row writes no polymeter); TOUR3, TOUR5, TOUR8 and TOUR9 (the click on a cell of the Sequence
+   goes nowhere, the rest follows); RACKD2 and RACKD5 fail after `macros` and `rackMore` and pass alone. On a loaded PC
+   the gesture steps fail in numbers: run them with one window (`STRDLTN_TEST_WINDOWS=1`) then.
 5. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
    blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.
 6. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence

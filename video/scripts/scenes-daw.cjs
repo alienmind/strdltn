@@ -23,6 +23,8 @@ async function steps(ctx, groups) {
 			ctx.say(`${ctx.id} step ${i}: ${error?.message ?? error}`);
 		}
 	}
+	// The last picture, mostly the code, stays long enough to read when the gestures ran past the voice.
+	await ctx.sleep(1800);
 }
 
 /** The song tab in a view, by its title bar button as a hand would; the command when the button is not found. */
@@ -36,7 +38,7 @@ async function showView(ctx, view) {
 async function zoomCode(ctx, text, w = 1000, h = 360) {
 	// Again when the line is not drawn yet: the editor lays its lines out anew after a view was shown over it.
 	let box;
-	for (let tries = 0; tries < 3 && !box; tries++) {
+	for (let tries = 0; tries < 5 && !box; tries++) {
 		await ctx.scroll(text, 700);
 		await ctx.sleep(300);
 		box = await ctx.codeBox(text, w, h);
@@ -477,6 +479,10 @@ const midi = {
 				await ctx.toasts(true);
 				await ctx.zoom({ region: 'sidebar' }, 0);
 				await ctx.click({ css: '.render-midi' });
+				// The list of lengths: 16 bars, since the whole song holds the window for some 12 s.
+				await ctx.sleep(500);
+				await ctx.type('16');
+				await ctx.key('Enter');
 				await ctx.sleep(2500);
 				await ctx.full();
 			},
@@ -560,11 +566,14 @@ const automation = {
 				const spot = await automationSpot(ctx, 'VOCALS_VOL');
 				const at = (bar, value) => ({ x: spot.x(bar), y: spot.y(value) });
 				await ctx.zoom({ box: { x: spot.x(100) - 40, y: spot.top - 60, w: spot.x(170) - spot.x(100) + 80, h: 170 } }, 0);
-				await ctx.drag(at(110, 0.15), at(160, 0.9));
+				// In short steps: the hand's path is an arc, and over the whole length it leaves the lane.
+				const [from, to] = [at(110, 0.15), at(160, 0.9)];
+				const step = { x: (to.x - from.x) / 5, y: (to.y - from.y) / 5 };
+				await ctx.drag(from, null, { steps: Array(5).fill(step) });
 				await ctx.sleep(500);
 				const points = await lanePoints(ctx, 'VOCALS_VOL');
 				const [a, b] = longestSegment(points.filter(([bar]) => bar >= 105 && bar <= 165));
-				await ctx.drag(at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), null, { by: { x: 0, y: 55 }, modifiers: ['shift'] });
+				await ctx.drag(at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), null, { by: { x: 0, y: 12 }, modifiers: ['shift'] });
 				ctx.say(`10 bent: ${JSON.stringify((await lanePoints(ctx, 'VOCALS_VOL')).filter(([bar]) => bar >= 105 && bar <= 165))}`);
 			},
 			async () => {

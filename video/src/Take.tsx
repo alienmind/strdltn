@@ -153,7 +153,8 @@ export const Caption = ({ text, voiceSeconds, delay, take }: { text: string; voi
   for (const z of take?.zoom ?? []) if (z.t <= frame / fps) wish = z.rect;
   const top = !!take && (!wish || wish.y + wish.h / 2 > take.window.h * 0.5);
   const clean = text.replace(/\(pause\)/g, '').replace(/\s+/g, ' ').trim();
-  const parts = clean.match(/[^.?!]+[.?!]+/g)?.map((p) => p.trim()) ?? [clean];
+  // A dot inside a word, as in 0.8, ends no sentence.
+  const parts = clean.match(/(?:[^.?!]|[.?!](?=\S))+[.?!]+/g)?.map((p) => p.trim()) ?? [clean];
   const total = parts.reduce((n, p) => n + p.length, 0);
   // A leading (pause) is silence before the words: the captions wait for it.
   const lead = /^\s*\(pause\)/.test(text) ? 0.8 : 0;

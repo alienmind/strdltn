@@ -64,7 +64,8 @@ MIDI in latency in Diagnostics; publishing on Open VSX (waits for the token, "No
 
 To do for 0.8.0:
 
-- **The 0.8 video**, from editor to DAW: `video/strdltn-v0.8.0.json`, plan and commands in `doc/VIDEO.md`.
+- **The 0.8 video**, from editor to DAW: `video/strdltn-v0.8.0.json`, plan and commands in `doc/VIDEO.md`. Taken on
+  2026-12-26; waits for the maintainer to watch it.
 
 ## 0.8.1 - known bugs and code health
 
@@ -93,6 +94,8 @@ Bugs:
    - AR8: a double click on the last point of an automation lane removes nothing.
    - Faders: once, after every tab was closed and the song opened again, the meters stayed at -Inf for a whole play
      with the Faders shown; a switch to Devices and back brought them back.
+   - Render to `.mid` of a long song holds the window: some 12 s for the 202 bars of 12-video (seen once in a video
+     take, the cause not looked into).
    - CH1: the preview of `sos-vocals` plays `00-silence.mp3`, a silent file.
    - The performance check counts underruns over the whole play: on 2 E-cores with the helper, 1 underrun in the 64
      measured bars became 8 and 42 while the check and Diagnostics ran just after. Once, a check run at once after

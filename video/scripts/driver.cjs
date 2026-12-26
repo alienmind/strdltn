@@ -89,7 +89,7 @@ exports.run = async () => {
 			// The line on screen, from the DOM: CodeMirror's coordsAtPos can be off by the height of the scope and
 			// pianoroll widgets above (measured: 80 px low near the end of the demo).
 			const line = text.trim().split('\n')[0];
-			const at = await rpc('find', { target: { css: '.cm-line', has: line } });
+			const at = await rpc('find', { target: { css: '.cm-line', has: line, start: true } });
 			return at ? { x: at.x - 10, y: at.y + at.h / 2 - h / 3, w, h } : null;
 		},
 		cc: (number, value) => api.midiSend(MIDI_PORT, [0xb0, number, Math.max(0, Math.min(127, Math.round(value)))]),

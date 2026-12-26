@@ -46,7 +46,7 @@ maintainer because they had one sentence or none; draft 3 (2026-12-26, 15 scenes
 The song is `examples/12-video.strudel`, written as clips per part and automation curves, so the scenes work on a full
 track instead of building one from nothing. Each scene has a `code` field: the lines the zoom shows.
 
-### Draft 3: the next take (plan of 2026-12-26)
+### Draft 3: the take of 0.8.0 (2026-12-26)
 
 Draft 2 was voiced, captured in one take and rendered on 2026-12-05 (`tmp/daw/out/daw.mp4`, 3:33). Watched as one
 picture every 14 s, its voice and structure hold, and the picture has these faults:
@@ -57,10 +57,12 @@ picture every 14 s, its voice and structure hold, and the picture has these faul
 | 07-drums, 11-faders | "no code line" in `driver.log`: the camera did not reach `$perc:` and the BUILDUP macro at the first try | Done: the zoom scrolls and looks up to three times |
 | 05-clip-code | The popup is seen at the top of the song, not at the vocals' clip | To check in the new take; if it stays, scroll the popup to the clip before the zoom |
 | 08, 10 | The code of another part is on screen while the voice says "a chain of devices" and "it shows as a lane" | Done: 07, 08 and 09 launch their section in `before` |
-| 04, 09, 10 | The voice says "draw a clip", "record a take straight into a clip" and "bend it into a curve"; the steps drag a clip, open the MIDI menu and point at the lane | Done: 04 draws a clip (a double click, then its edge), 09 plays with L and records with A through `midiInject`, 10 draws a ramp and bends it with Shift |
+| 04, 09, 10 | The voice says "draw a clip", "record a take straight into a clip" and "bend it into a curve"; the steps drag a clip, open the MIDI menu and point at the lane | Done: 04 draws a clip (a double click), 09 plays with L and records with A through `midiInject`, 10 draws a ramp and bends it with Shift |
 
 New in draft 3: scene `11b-live`, an LFO from a fader's menu and L, a part played from a MIDI controller. Its steps and
-the new ones of 04, 09 and 10 are written, not run yet. All 15 scenes are voiced (2026-12-26, 175 s), 01 and 14 with 0.8. Fixed since the take and seen in it: the gain faders follow the hand, and Music Controls say how
+the new ones of 04, 09 and 10 ran in the take of 2026-12-26 (all 15 scenes, 4:35). In it 09 and 10 run 12 to 18 s past
+their voice, so the gestures at their end have no words over them. 04 stretches the Roll clip, not the drawn one: one
+bar at Fit is too narrow to have an edge. 09 exports 16 bars, since the whole song held the window for some 12 s. All 15 scenes are voiced (2026-12-26, 175 s), 01 and 14 with 0.8. Fixed since the take and seen in it: the gain faders follow the hand, and Music Controls say how
 many parts follow the song scale ("5 of 5" on this song, beside the scale in 06). Left out on purpose: the standalone
 app and the engine page (experimental), the performance work (nothing to see).
 

@@ -83,6 +83,13 @@ const ws = stableCopy(repo, RECORDING);
 
 const exe = process.env.VSCODE_EXE ?? join(repo, '.vscode-test', readdirSync(join(repo, '.vscode-test')).find((d) => d.startsWith('vscode-win32')), 'Code.exe');
 const profile = join(repo, 'tmp', 'video-profile');
+// A port of its own, so the window is found and closed by it and never the maintainer's VS Code.
+const PORT = 9347;
+// Two runners on one port take each other's requests and both takes stand still.
+if (await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)) {
+	console.error(`[runner] a capture window already runs on port ${PORT}: end it first.`);
+	process.exit(1);
+}
 const signals = join(assets, 'signals');
 rmSync(signals, { recursive: true, force: true });
 mkdirSync(signals, { recursive: true });
@@ -127,13 +134,6 @@ Object.assign(env, {
 	CAP_SONG: song,
 	CAP_ONE_TAKE: ONE_TAKE ? '1' : '',
 });
-// A port of its own, so the window is found and closed by it and never the maintainer's VS Code.
-const PORT = 9347;
-// Two runners on one port take each other's requests and both takes stand still.
-if (await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)) {
-	console.error(`[runner] a capture window already runs on port ${PORT}: end it first.`);
-	process.exit(1);
-}
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
@@ -355,10 +355,10 @@ async function find(target) {
 	// The page that had this selector last time answers first; a busy page takes a second or more, and the scene waits.
 	const pages = await visiblePages();
 	const known = pages.find((p) => p.id === foundIn.get(target.css ?? 'code'));
-	const answer = known && await findIn(known, expression);
+	const answer = known && await findIn(known, expression, target.start);
 	if (answer) return answer;
 	const rest = pages.filter((p) => p !== known);
-	const boxes = await Promise.all(rest.map((p) => findIn(p, expression)));
+	const boxes = await Promise.all(rest.map((p) => findIn(p, expression, target.start)));
 	const hit = boxes.findIndex(Boolean);
 	if (hit < 0) return null;
 	foundIn.set(target.css ?? 'code', rest[hit].id);
@@ -375,8 +375,11 @@ async function visiblePages() {
 	return all.map((p, i) => ({ ...p, outer: Array.isArray(boxes) ? boxes[i] : null })).filter((p) => p.outer);
 }
 
-/** The box `expression` answers in one page, on the window; null when it is not there or scrolled out of sight. */
-async function findIn({ url, outer }, expression) {
+/**
+ * The box `expression` answers in one page, on the window; null when it is not there or scrolled out of sight: its
+ * middle, or with `start` its left end (a line of code can be wider than the window).
+ */
+async function findIn({ url, outer }, expression, start = false) {
 	let s;
 	try {
 		s = await session(url);
@@ -384,7 +387,7 @@ async function findIn({ url, outer }, expression) {
 		if (!inner || typeof inner !== 'object') return null;
 		const box = { x: outer.x + inner.x, y: outer.y + inner.y, w: inner.w, h: inner.h };
 		const cy = box.y + box.h / 2;
-		const cx = box.x + box.w / 2;
+		const cx = start ? box.x + 1 : box.x + box.w / 2;
 		return cy < outer.y || cy > outer.y + outer.h || cx < outer.x || cx > outer.x + outer.w ? null : box;
 	} catch {
 		// A page that closed while it was asked: the target is not there.

@@ -1,10 +1,11 @@
 // The popup of a clip's code: a double click on a clip in the Arrangement or the Session shows the part's lines, with
 // the highlighting, the line numbers and the theme of the Strudel editor, over the viewport. A click in it goes to that
 // place of the code. It is a second EditorView on the editor's own state made read-only, so it has every extension of
-// the editor and cannot change the song.
+// the editor and cannot change the song. The inline visuals stay with the editor (inlineWidgets.ts).
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { el } from '../ui/dom';
+import { withoutInlineWidgets } from './inlineWidgets';
 import './clipPopup.css';
 
 export interface ClipPopupOptions {
@@ -49,7 +50,7 @@ export class ClipPopup {
 		close.addEventListener('click', () => this.close());
 		const body = box.appendChild(el('div', 'clip-popup-code'));
 		body.title = 'Click to go to this place of the code';
-		const state = options.state.update({
+		const state = withoutInlineWidgets(options.state).update({
 			effects: StateEffect.appendConfig.of([EditorView.editable.of(false), EditorState.readOnly.of(true)]),
 			selection: EditorSelection.range(options.from, options.to),
 		}).state;

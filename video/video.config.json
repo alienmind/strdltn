@@ -1,5 +1,6 @@
 {
   "voice": "elevenlabs",
+  "voiceDelay": 0.3,
   "voiceModels": "../../musicapp/tmp/promo/voices",
   "fps": 30,
   "width": 1920,

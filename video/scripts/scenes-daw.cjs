@@ -1,9 +1,11 @@
 // The 0.8 video's scenes (video/strdltn-v0.8.0.json), as driver.cjs plays them: one take (capture.mjs, ONE_TAKE) of
-// examples/12-video.strudel, which plays on from the first scene to the last. Each scene's steps are groups spread over
-// the length of its voice, as in scenes-fm1.cjs. A group that fails says so in driver.log and the take goes on.
+// examples/12-video.strudel, which plays on from the first scene to the last. Each gesture of a scene is a cue: it is
+// named by the words it must be on screen with (cues.cjs). One that fails says so in driver.log and the take goes on.
 //
 // The Arrangement's lanes are one canvas, so a clip has no element to aim at: its place is worked out from the
 // timeline's box after Fit (zoom = (width - 8) / bars, no scroll) and the lane's header, which sits level with it.
+const { START, END } = require('./cues.cjs');
+
 const RIGHT_PARK = { x: 1840, y: 170 };
 // 12-video.strudel: 202 bars; its sections in the order of the Session's scene buttons.
 const SONG_BARS = 202;
@@ -13,25 +15,27 @@ const panelTab = (name) => ({ in: 'workbench', css: '.part.panel .action-item', 
 // A button of the song tab's title bar, by its command title.
 const titleButton = (title) => ({ in: 'workbench', css: '.editor-actions .action-label', title: `^strdltn: ${title}` });
 
-/** The groups of a scene, each started at its share of the scene. */
-async function steps(ctx, groups) {
-	for (let i = 0; i < groups.length; i++) {
-		await ctx.at((ctx.S * i) / groups.length);
-		try {
-			await groups[i]();
-		} catch (error) {
-			ctx.say(`${ctx.id} step ${i}: ${error?.message ?? error}`);
-		}
-	}
-	// The last picture, mostly the code, stays long enough to read when the gestures ran past the voice.
-	await ctx.sleep(1800);
+/** Seconds a gesture needs before what it shows is there: a press on a button, code brought to the camera, both. */
+const PRESS = 1.2;
+const CODE = 1.9;
+const PRESS_CODE = 3.2;
+
+/** The code that holds `text` under the camera, on the cue's words. `view`: first back from another view, by its button. */
+function showCode(ctx, text, { w, h, view = false } = {}) {
+	const run = async (cue) => {
+		if (view) await showView(ctx, 'code');
+		await zoomCode(ctx, text, w, h);
+		// Half way in, the camera's move shows the lines.
+		cue.seen({ t: ctx.t0 + ctx.now() + 0.5 });
+	};
+	return [run, { lead: view ? PRESS_CODE : CODE }];
 }
 
 /** The song tab in a view, by its title bar button as a hand would; the command when the button is not found. */
 async function showView(ctx, view) {
 	const titles = { arrangement: 'Arrangement', session: 'Session', code: 'Code' };
 	if (!(await ctx.click(titleButton(titles[view])))) await ctx.cmd(`strdltn.view.${view}`);
-	await ctx.sleep(500);
+	await ctx.sleep(200);
 }
 
 /** The camera on the code that holds `text`, scrolled into sight in the Strudel editor. */
@@ -39,8 +43,8 @@ async function zoomCode(ctx, text, w = 1000, h = 360) {
 	// Again when the line is not drawn yet: the editor lays its lines out anew after a view was shown over it.
 	let box;
 	for (let tries = 0; tries < 5 && !box; tries++) {
-		await ctx.scroll(text, 700);
-		await ctx.sleep(300);
+		await ctx.scroll(text, 500);
+		await ctx.sleep(200);
 		box = await ctx.codeBox(text, w, h);
 	}
 	if (box) await ctx.zoom({ box }, 0);
@@ -127,149 +131,202 @@ const hook = {
 		await ctx.seek(DROP_BAR);
 		await ctx.sleep(800);
 	},
-	run: async (ctx) => {
-		await steps(ctx, [
-			() => ctx.full(),
-			() => zoomCode(ctx, '$kick:', 1000, 220),
-			() => zoomCode(ctx, '$bass:', 1100, 300),
-			() => ctx.full(),
-		]);
-	},
+	cues: (ctx) => [
+		[START, () => ctx.full()],
+		['your code editor', ...showCode(ctx, '$kick:', { h: 220 })],
+		["the song's code", ...showCode(ctx, '$bass:', { w: 1100, h: 300 })],
+		['And that code', () => ctx.full()],
+	],
 };
+
+/** The song as plain text: VS Code's own editor in a second tab, so the page that plays the song stays. */
+async function openText(ctx) {
+	await ctx.cmd('vscode.openWith', ctx.uri, 'default', { preview: false });
+	await ctx.sleep(200);
+}
+async function closeText(ctx) {
+	const { vscode } = ctx;
+	const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText);
+	if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
+	await ctx.cmd('vscode.openWith', ctx.uri, 'strdltn.editor');
+}
 
 const fourViews = {
 	id: '02-four-views',
-	run: async (ctx) => {
+	cues: (ctx) => {
 		const mode = () => ctx.api.arrangement().state?.mode;
-		await steps(ctx, [
-			async () => {
-				await ctx.zoom({ region: 'editor' }, 0);
-				await showView(ctx, 'arrangement');
-			},
-			() => showView(ctx, 'session'),
+		const tab = async (want) => {
+			await ctx.key('Tab');
 			// Tab goes between the two when the page lets the key through to VS Code; the command when it does not.
-			async () => {
-				for (const want of ['arrangement', 'session']) {
-					await ctx.key('Tab');
-					if (!(await ctx.until(() => mode() === want, 1500))) await ctx.cmd('strdltn.view.toggleArrangementSession');
-					await ctx.sleep(900);
-				}
-			},
-			async () => {
-				await showView(ctx, 'code');
-				await ctx.full();
-			},
-		]);
+			if (!(await ctx.until(() => mode() === want, 1200))) await ctx.cmd('strdltn.view.toggleArrangementSession');
+			await ctx.sleep(500);
+		};
+		return [
+			['The Editor view', () => ctx.zoom({ region: 'editor' }, 0)],
+			['Plain text', () => openText(ctx), { lead: 0.5 }],
+			[
+				'The Arrangement view',
+				async () => {
+					await closeText(ctx);
+					await showView(ctx, 'arrangement');
+				},
+				{ lead: 1.7 },
+			],
+			['the Session view', () => showView(ctx, 'session'), { lead: PRESS }],
+			[
+				'Switch any time',
+				async (cue) => {
+					await tab('arrangement');
+					cue.seen();
+					await tab('session');
+				},
+			],
+			[
+				'keeps going',
+				async () => {
+					await showView(ctx, 'code');
+					await ctx.full();
+				},
+				{ lead: PRESS },
+			],
+		];
 	},
+	after: closeText,
 };
 
 const session = {
 	id: '03-session',
 	before: (ctx) => ctx.cmd('strdltn.view.session'),
-	run: async (ctx) => {
+	cues: (ctx) => {
 		const drop = { css: '.session .slot.filled', title: '^Clip Drop of bass in DROP', reveal: true };
-		await steps(ctx, [
+		return [
+			[START, () => ctx.zoom({ region: 'editor' }, 0)],
+			['every part has its clips', () => ctx.hover(drop)],
 			// The menu is a <select>: its native list does not take DevTools input, so the hand points at it and the pick
 			// goes in as the page sends it.
-			async () => {
-				await ctx.zoom({ region: 'sidebar' }, 0);
-				await ctx.hover({ css: '.song-quantize select' });
-				await ctx.api.browserMessage({ type: 'quantize', value: '2bars' });
-				await ctx.sleep(1200);
-			},
-			async () => {
-				await ctx.zoom({ region: 'editor' }, 0);
-				await ctx.click(drop);
-				await ctx.zoom(drop, 160);
-				const landed = await ctx.until(() => ctx.api.arrangement().launches.some((l) => l.chain === '$bass'), 9000);
-				ctx.say(`03 bass Drop launched: ${landed}`);
-			},
-			async () => {
-				await showView(ctx, 'code');
-				await zoomCode(ctx, '// @quantize', 1000, 200);
-				await ctx.sleep(1500);
-				await zoomCode(ctx, 'const BASS = {', 1100, 300);
-			},
-		]);
+			[
+				'Set the launch quantization',
+				async (cue) => {
+					await ctx.zoom({ region: 'sidebar' }, 0);
+					await ctx.hover({ css: '.song-quantize select' });
+					cue.seen();
+					await ctx.api.browserMessage({ type: 'quantize', value: '2bars' });
+				},
+				{ lead: 1 },
+			],
+			[
+				'as in Live',
+				async (cue) => {
+					await cue.until('and launch one', 1);
+					await ctx.zoom({ region: 'editor' }, 0);
+				},
+			],
+			['launch one', () => ctx.click(drop), { lead: 1 }],
+			[
+				'a countdown shows',
+				async () => {
+					await ctx.zoom(drop, 160);
+					const landed = await ctx.until(() => ctx.api.arrangement().launches.some((l) => l.chain === '$bass'), 9000);
+					ctx.say(`03 bass Drop launched: ${landed}`);
+				},
+			],
+			['A clip is just', ...showCode(ctx, 'const BASS = {', { w: 1100, h: 300, view: true })],
+			['the song picks them', ...showCode(ctx, '$bass:', { w: 1100, h: 220 })],
+		];
 	},
 };
 
 const arrangement = {
 	id: '04-arrangement',
-	// The gestures and the code: longer than the voice.
-	extra: 4,
 	before: (ctx) => ctx.cmd('strdltn.view.arrangement'),
-	run: async (ctx) => {
-		let spot;
-		await steps(ctx, [
-			// The snare rests from bar 66 to 146: a double click draws an empty clip of one bar there. One bar is about 7 px
-			// wide at Fit, too narrow to have an edge to take (clipEditing.ts), so the stretch is shown on the Roll clip.
-			async () => {
-				await fit(ctx);
-				spot = await laneSpot(ctx, 'snare', 72.5);
-				await ctx.zoom(laneBox(spot, 30, 92), 0);
-				await ctx.click({ x: spot.x, y: spot.y }, { double: true });
-				await ctx.sleep(500);
-				ctx.say(`04 drawn: ${ctx.text().match(/^\$snare: s\("[^"]*"/m)?.[0]}`);
-			},
+	cues: (ctx) => {
+		// The snare rests from bar 66 to 146: a double click draws an empty clip of one bar there. One bar is about 7 px
+		// wide at Fit, too narrow to have an edge to take (clipEditing.ts), so the stretch is shown on the Roll clip.
+		const lane = (bar) => laneSpot(ctx, 'snare', bar);
+		return [
+			[
+				START,
+				async () => {
+					await fit(ctx);
+					await ctx.zoom(laneBox(await lane(72.5), 30, 92), 0);
+				},
+			],
+			[
+				'draw a clip',
+				async () => {
+					const spot = await lane(72.5);
+					await ctx.click({ x: spot.x, y: spot.y }, { double: true });
+					await ctx.sleep(300);
+					ctx.say(`04 drawn: ${ctx.text().match(/^\$snare: s\("[^"]*"/m)?.[0]}`);
+				},
+				{ lead: PRESS },
+			],
 			// The Roll clip, bars 42 to 50, two bars later.
-			async () => {
-				spot = await laneSpot(ctx, 'snare', 46);
-				await ctx.drag({ x: spot.x, y: spot.y }, null, { by: { x: 2 * spot.zoom, y: 0 } });
-			},
+			[
+				'drag it',
+				async () => {
+					const spot = await lane(46);
+					await ctx.drag({ x: spot.x, y: spot.y }, null, { by: { x: 2 * spot.zoom, y: 0 } });
+					await ctx.sleep(300);
+				},
+				{ lead: PRESS },
+			],
 			// Moved, it ends on bar 52: its right edge, a few pixels in, made two bars longer.
-			async () => {
-				await ctx.sleep(600);
-				const edge = await laneSpot(ctx, 'snare', 52);
-				await ctx.drag({ x: edge.x - 3, y: edge.y }, null, { by: { x: 2 * edge.zoom, y: 0 } });
-				await ctx.sleep(600);
-				await ctx.key('d', ['ctrl']);
-			},
-			async () => {
-				await showView(ctx, 'code');
-				await zoomCode(ctx, '$snare:', 1200, 200);
-			},
-		]);
+			[
+				'stretch it',
+				async () => {
+					const edge = await lane(52);
+					await ctx.drag({ x: edge.x - 3, y: edge.y }, null, { by: { x: 2 * edge.zoom, y: 0 } });
+					await ctx.sleep(300);
+				},
+				{ lead: PRESS },
+			],
+			['copy it', () => ctx.key('d', ['ctrl']), { lead: 0.1 }],
+			['The code follows', ...showCode(ctx, '$snare:', { w: 1200, h: 200, view: true })],
+		];
 	},
 };
 
 const clipCode = {
 	id: '05-clip-code',
 	before: (ctx) => ctx.cmd('strdltn.view.arrangement'),
-	run: async (ctx) => {
-		await steps(ctx, [
-			// The vocals' Phrase clip, bars 26 to 42.
-			async () => {
-				await fit(ctx);
-				const spot = await laneSpot(ctx, 'vocals', 34);
-				await ctx.zoom({ region: 'editor' }, 0);
-				await ctx.click({ x: spot.x, y: spot.y }, { double: true });
-				await ctx.sleep(700);
-				await ctx.zoom({ css: '.clip-popup-box' }, 30);
-			},
-			async () => {
-				await ctx.click({ css: '.clip-popup-code' });
-				await ctx.sleep(400);
-				await zoomCode(ctx, 'const VOCALS = {', 1100, 320);
-			},
-			async () => {
-				await ctx.zoom({ region: 'editor' }, 0);
-				await ctx.cmd('strdltn.view.back');
-			},
-		]);
+	cues: (ctx) => {
+		// The vocals' Phrase clip, bars 26 to 42.
+		const phrase = async () => {
+			const { x, y } = await laneSpot(ctx, 'vocals', 34);
+			return { x, y };
+		};
+		return [
+			[
+				START,
+				async () => {
+					await ctx.zoom({ region: 'editor' }, 0);
+					await fit(ctx);
+				},
+			],
+			['where it lives', async () => ctx.hover(await phrase())],
+			[
+				'Double click it',
+				async () => {
+					await ctx.click(await phrase(), { double: true });
+					await ctx.sleep(300);
+					await ctx.zoom({ css: '.clip-popup-box' }, 30);
+				},
+			],
+			['one more click', () => ctx.click({ css: '.clip-popup-code' }), { lead: 1 }],
+			['right there', ...showCode(ctx, 'const VOCALS = {', { w: 1100, h: 320 })],
+		];
 	},
 };
 
 /** The bass's clip Verse (bars 26 to 42) in the piano roll: Edit notes in its code popup, the API when that fails. */
 async function openVerse(ctx) {
-	await ctx.cmd('strdltn.view.arrangement');
-	await fit(ctx);
 	const spot = await laneSpot(ctx, 'bass', 34);
 	await ctx.click({ x: spot.x, y: spot.y }, { double: true });
-	await ctx.sleep(600);
+	await ctx.sleep(400);
 	if (!(await ctx.click({ css: '.clip-popup .tool', text: 'Edit notes' }))) await ctx.api.clipOpen(ctx.uri, '$bass', 26);
 	await ctx.until(() => ctx.api.clips().some((c) => c.visible), 5000);
-	await ctx.sleep(600);
+	await ctx.sleep(300);
 }
 
 /**
@@ -286,32 +343,49 @@ async function drawTwoNotes(ctx) {
 	const across = (f) => roll.x + keys + (roll.w - keys) * f;
 	await ctx.zoom({ box: roll }, 20);
 	await ctx.click({ x: across(0.3), y: middle });
-	await ctx.sleep(700);
+	await ctx.sleep(200);
 	await ctx.click({ x: across(0.58), y: middle - 24 });
 }
 
 const pianoRoll = {
 	id: '06-piano-roll',
-	run: async (ctx) => {
-		await steps(ctx, [
+	before: (ctx) => ctx.cmd('strdltn.view.arrangement'),
+	cues: (ctx) => [
+		[
+			START,
 			async () => {
-				await ctx.zoom({ css: '.controls-scale' }, 60);
-				await ctx.hover({ css: '.controls-scale .scale-root' });
-				await ctx.sleep(500);
-				await ctx.hover({ css: '.controls-scale .scale-mode' });
+				await ctx.zoom({ region: 'editor' }, 0);
+				await fit(ctx);
 			},
+		],
+		[
+			'Open a clip',
 			async () => {
 				await openVerse(ctx);
 				await ctx.zoom({ css: '.clip-editor-box' }, 10);
-				await ctx.hover({ css: '.clip-editor .tool', text: 'Scale' });
 			},
-			() => drawTwoNotes(ctx),
+			{ lead: PRESS },
+		],
+		['Draw in the piano roll', () => drawTwoNotes(ctx), { lead: PRESS }],
+		["locked to the song's scale", () => ctx.hover({ css: '.clip-editor .tool', text: 'Scale' })],
+		[
+			'Set that scale once',
 			async () => {
-				await backToCode(ctx);
-				await zoomCode(ctx, 'const BASS = {', 1100, 300);
+				await ctx.zoom({ css: '.controls-scale' }, 60);
+				await ctx.hover({ css: '.controls-scale .scale-root' });
+				await ctx.hover({ css: '.controls-scale .scale-mode' });
 			},
-		]);
-	},
+			{ lead: 1 },
+		],
+		[
+			'every part follows it',
+			async (cue) => {
+				await backToCode(ctx);
+				await showCode(ctx, 'const BASS = {', { w: 1100, h: 300 })[0](cue);
+			},
+			{ lead: CODE + 0.3 },
+		],
+	],
 	after: backToCode,
 };
 
@@ -329,34 +403,43 @@ const drums = {
 	before: async (ctx) => {
 		await ctx.cmd('strdltn.view.code');
 		ctx.say(`07 MELODIC landed: ${await launchSection(ctx, SECTION.MELODIC)}`);
+		await rackOf(ctx, '$perc');
 	},
-	run: async (ctx) => {
-		let pad;
-		await steps(ctx, [
-			async () => {
-				await rackOf(ctx, '$perc');
-				await ctx.zoom({ region: 'panel' }, 0);
-				await ctx.hover({ css: '[data-card="drum-rack"]' });
-			},
-			async () => {
-				pad = await darkPad(ctx);
-				if (!pad) throw new Error('no dark pad on $perc');
-				await ctx.click(pad);
-				await ctx.sleep(1500);
-				await ctx.zoom({ css: '[data-card="sequence"]', reveal: true }, 30);
-				await ctx.sleep(1800);
-				await ctx.click({ css: pad.css.replace(':not(.on)', '') });
-			},
-			async () => {
-				if (!(await ctx.click({ css: '[data-card="sequence"] .card-expand', reveal: true }))) await ctx.api.clipOpen(ctx.uri, '$perc');
-				await ctx.sleep(800);
-				await ctx.zoom({ css: '.clip-editor-box' }, 10);
-			},
-			async () => {
-				await backToCode(ctx);
-				await zoomCode(ctx, '$perc:', 1100, 200);
-			},
-		]);
+	cues: (ctx) => {
+		const rack = '[data-card="drum-rack"]';
+		return [
+			[START, () => ctx.zoom({ region: 'panel' }, 0)],
+			['Drum Rack', () => ctx.hover({ css: rack })],
+			['a pad per sound', () => ctx.hover({ css: `${rack} .pad.on` })],
+			[
+				'Click a pad',
+				async () => {
+					const pad = await darkPad(ctx);
+					if (!pad) throw new Error('no dark pad on $perc');
+					await ctx.click(pad);
+				},
+				{ lead: 1 },
+			],
+			['its row joins', () => ctx.zoom({ css: '[data-card="sequence"]', reveal: true }, 30), { lead: 0.4 }],
+			[
+				'Each row has its own',
+				async () => {
+					if (!(await ctx.click({ css: '[data-card="sequence"] .card-expand', reveal: true }))) await ctx.api.clipOpen(ctx.uri, '$perc');
+					await ctx.sleep(400);
+					await ctx.zoom({ css: '.clip-editor-box' }, 10);
+				},
+				{ lead: PRESS },
+			],
+			['these toms', () => ctx.hover({ css: '.clip-editor-box', text: '' })],
+			[
+				'Each row is plain',
+				async (cue) => {
+					await backToCode(ctx);
+					await showCode(ctx, '$perc:', { w: 1100, h: 200 })[0](cue);
+				},
+				{ lead: CODE + 0.3 },
+			],
+		];
 	},
 	after: backToCode,
 };
@@ -386,37 +469,51 @@ const deviceChain = {
 	before: async (ctx) => {
 		await ctx.cmd('strdltn.view.code');
 		ctx.say(`08 ACID landed: ${await launchSection(ctx, SECTION.ACID)}`);
+		await rackOf(ctx, '$roll');
 	},
-	run: async (ctx) => {
-		let distort;
-		await steps(ctx, [
-			async () => {
-				await rackOf(ctx, '$roll');
-				await ctx.zoom({ region: 'panel' }, 0);
-				await ctx.drag({ css: '.rack-knob[data-param="lpq"] .knob-dial', reveal: true }, null, { by: { x: 0, y: -40 } });
-			},
-			async () => {
-				const node = await filterNode(ctx);
-				if (node) await ctx.drag(node, null, { by: { x: 45, y: -12 } });
-				else ctx.say('08: no filter node');
-				const corner = await decayCorner(ctx);
-				if (corner) await ctx.drag(corner, null, { by: { x: 25, y: 0 } });
-				else ctx.say('08: no envelope');
-			},
-			async () => {
-				const id = cardId(ctx, /distort/i);
-				if (!id) throw new Error('no Distort card');
-				distort = { css: `[data-card="${id}"] .power`, reveal: true };
-				await ctx.zoom({ css: `[data-card="${id}"]` }, 40);
-				await ctx.click(distort);
-				await ctx.sleep(1800);
-				await ctx.click(distort);
-			},
-			async () => {
-				await ctx.cmd('workbench.action.focusActiveEditorGroup');
-				await zoomCode(ctx, '$roll:', 1100, 200);
-			},
-		]);
+	cues: (ctx) => {
+		const point = (css) => () => ctx.hover({ css, reveal: true }, { rest: false });
+		const distort = () => cardId(ctx, /distort/i);
+		return [
+			[START, () => ctx.zoom({ region: 'panel' }, 0)],
+			// Along the chain, a device at its name.
+			['sound', point('[data-card="notes"]')],
+			['envelope', point('.adsr-device')],
+			['filter', point('[data-card="filter"]')],
+			['distortion', () => point(`[data-card="${distort()}"]`)()],
+			['a scope at the end', point('[data-card="output"]')],
+			['Turn a knob', () => ctx.drag({ css: '.rack-knob[data-param="lpq"] .knob-dial', reveal: true }, null, { by: { x: 0, y: -40 } }), { lead: PRESS }],
+			[
+				'drag the filter curve',
+				async () => {
+					const node = await filterNode(ctx);
+					if (!node) throw new Error('no filter node');
+					await ctx.drag(node, null, { by: { x: 45, y: -12 } });
+				},
+				{ lead: PRESS },
+			],
+			[
+				'shape the envelope',
+				async () => {
+					const corner = await decayCorner(ctx);
+					if (!corner) throw new Error('no envelope');
+					await ctx.drag(corner, null, { by: { x: 25, y: 0 } });
+				},
+				{ lead: PRESS },
+			],
+			[
+				'Switch a device off',
+				async () => {
+					const id = distort();
+					if (!id) throw new Error('no Distort card');
+					await ctx.zoom({ css: `[data-card="${id}"]`, reveal: true }, 40);
+					await ctx.click({ css: `[data-card="${id}"] .power`, reveal: true });
+				},
+				{ lead: PRESS },
+			],
+			// The lines after $roll's first one hold the device that is off.
+			['it turns into a comment', ...showCode(ctx, '$roll:', { w: 1100, h: 240 })],
+		];
 	},
 };
 
@@ -434,59 +531,81 @@ const RIFF = [29, 41, 32, 41, 34, 41, 32, 36].map((pitch) => [pitch, 226]);
 
 const midi = {
 	id: '09-midi',
-	// The take needs its count-in and a few bars: longer than the voice.
-	extra: 4,
 	before: async (ctx) => {
 		await ctx.api.browserMessage({ type: 'recordInput', input: 'all' });
 		await ctx.api.browserMessage({ type: 'overdub', on: false });
 		await ctx.cmd('strdltn.view.code');
 		// A section where the bass has a clip: the take goes into the clip that plays.
 		ctx.say(`09 DROP landed: ${await launchSection(ctx, SECTION.DROP)}`);
+		await rackOf(ctx, '$bass');
 	},
-	run: async (ctx) => {
-		await steps(ctx, [
-			async () => {
-				await rackOf(ctx, '$bass');
-				await ctx.zoom({ region: 'panel' }, 0);
-				await ctx.click({ css: '.rack-midi' });
-				await ctx.sleep(500);
-				await ctx.zoom({ css: '.menu' }, 40);
-				await ctx.hover({ css: '.menu .menu-item', nth: 1 });
-			},
-			async () => {
-				await ctx.key('Escape');
-				await ctx.zoom({ region: 'panel' }, 0);
-				const live = { css: '.rack .part-live' };
-				await ctx.click(live);
-				await playKeys(ctx, RIFF);
-				await ctx.click(live);
-			},
+	cues: (ctx) => {
+		const live = { css: '.rack .part-live' };
+		const arm = { css: '.rack .part-arm' };
+		const phase = () => ctx.api.clips().find((c) => c.label === '$bass')?.record.phase;
+		return [
+			[START, () => ctx.zoom({ region: 'panel' }, 0)],
+			[
+				'Pick a MIDI keyboard',
+				async () => {
+					await ctx.click({ css: '.rack-midi' });
+					await ctx.sleep(200);
+					await ctx.zoom({ css: '.menu' }, 40);
+					await ctx.hover({ css: '.menu .menu-item', nth: 1 });
+				},
+				{ lead: 1 },
+			],
+			[
+				'the part follows your fingers',
+				async () => {
+					await ctx.key('Escape');
+					await ctx.zoom({ region: 'panel' }, 0);
+					const pressed = await ctx.click(live);
+					if (!pressed) throw new Error('no L on the rack');
+					await playKeys(ctx, RIFF);
+				},
+				{ lead: PRESS },
+			],
+			['its own notes waiting', ...showCode(ctx, '$bass:', { w: 1100, h: 220 })],
 			// A: a bar of count-in, then the keys go into the bass's clip. A again ends the take, and it is written.
-			async () => {
-				const phase = () => ctx.api.clips().find((c) => c.label === '$bass')?.record.phase;
-				const arm = { css: '.rack .part-arm' };
-				await ctx.click(arm);
-				if (!(await ctx.until(() => phase() === 'recording', 6000))) throw new Error(`the take did not start: ${phase()}`);
-				await playKeys(ctx, RIFF);
-				await ctx.click(arm);
-				await ctx.sleep(400);
-				ctx.say(`09 take: ${ctx.text().match(/^ {2}Drop: .*$/m)?.[0]}`);
-				await zoomCode(ctx, 'const BASS = {', 1100, 300);
-				await ctx.sleep(900);
-			},
+			[
+				'Record a take',
+				async (cue) => {
+					await ctx.zoom({ region: 'panel' }, 0);
+					await ctx.click(live);
+					cue.seen(await ctx.click(arm));
+				},
+				{ lead: 2.4 },
+			],
+			[
+				'then play',
+				async (cue) => {
+					if (!(await ctx.until(() => phase() === 'recording', 6000))) throw new Error(`the take did not start: ${phase()}`);
+					cue.seen();
+					await playKeys(ctx, RIFF);
+					await ctx.click(arm);
+					await ctx.sleep(300);
+					ctx.say(`09 take: ${ctx.text().match(/^ {2}Drop: .*$/m)?.[0]}`);
+				},
+			],
+			['your notes are in the code', ...showCode(ctx, 'const BASS = {', { w: 1100, h: 300 })],
+			// The list of lengths: 16 bars, since the whole song holds the window for some 12 s.
+			[
+				'pick how many bars',
+				async () => {
+					await ctx.toasts(true);
+					await ctx.zoom({ region: 'sidebar' }, 0);
+					await ctx.click({ css: '.render-midi' });
+					await ctx.full();
+					await ctx.sleep(300);
+					await ctx.type('16');
+				},
+				{ lead: PRESS },
+			],
 			// The notification with the .mid file's name is the proof: toasts show for this scene.
-			async () => {
-				await ctx.toasts(true);
-				await ctx.zoom({ region: 'sidebar' }, 0);
-				await ctx.click({ css: '.render-midi' });
-				// The list of lengths: 16 bars, since the whole song holds the window for some 12 s.
-				await ctx.sleep(500);
-				await ctx.type('16');
-				await ctx.key('Enter');
-				await ctx.sleep(2500);
-				await ctx.full();
-			},
-		]);
+			['export them', () => ctx.key('Enter'), { lead: 0.2 }],
+			[END, () => ctx.sleep(600)],
+		];
 	},
 	after: async (ctx) => {
 		await ctx.key('Escape');
@@ -532,55 +651,80 @@ async function laneInSight(ctx, name) {
 
 const automation = {
 	id: '10-automation',
-	// The lane is drawn and bent on camera: longer than the voice.
-	extra: 3,
 	before: async (ctx) => {
-		await ctx.cmd('strdltn.view.code');
 		// The Faders view shows the strip of the part the cursor is in.
+		await ctx.cmd('strdltn.view.code');
 		await ctx.api.revealText('$vocals:');
 		await ctx.cmd('strdltn.mixer.focus');
 	},
-	run: async (ctx) => {
+	cues: (ctx) => {
 		const record = { css: 'button.record.automation' };
 		const fader = () => ({ css: `section.strip[data-chain="${ctx.chain('vocals')}"] input[type=range]` });
-		await steps(ctx, [
-			async () => {
-				await ctx.zoom({ region: 'sidebar' }, 0);
-				if (!(await ctx.click(record))) ctx.api.automationRecord(true);
-				await ctx.zoom({ region: 'panel' }, 0);
-				await ctx.hover(fader());
-				// The vocals' fader (0 to 1) down and up again, as a hand rides it.
-				await ride(ctx, 'VOCALS_VOL', [0.5, 0.42, 0.34, 0.28, 0.34, 0.45, 0.56, 0.62, 0.56]);
-				if (!(await ctx.click(record))) ctx.api.automationRecord(false);
-			},
-			async () => {
-				await showView(ctx, 'arrangement');
-				await fit(ctx);
-				await ctx.click({ css: '.tool[data-show="lanes"]' });
-				await ctx.zoom({ region: 'editor' }, 0);
-				await laneInSight(ctx, 'VOCALS_VOL');
-				await ctx.hover({ css: '.arrangement .head.auto', has: 'VOCALS_VOL' });
-			},
+		let spot;
+		const at = (bar, value) => ({ x: spot.x(bar), y: spot.y(value) });
+		return [
+			[
+				START,
+				async () => {
+					await ctx.zoom({ region: 'sidebar' }, 0);
+					if (!(await ctx.click(record))) ctx.api.automationRecord(true);
+					await ctx.zoom({ region: 'panel' }, 0);
+				},
+			],
+			[
+				'Ride a fader',
+				async (cue) => {
+					await ctx.hover(fader());
+					cue.seen();
+					// The vocals' fader (0 to 1) down and up again, as a hand rides it.
+					await ride(ctx, 'VOCALS_VOL', [0.5, 0.42, 0.34, 0.28, 0.34, 0.45, 0.56, 0.62, 0.56], 230);
+				},
+			],
+			[
+				'the move is saved',
+				async () => {
+					if (!(await ctx.click(record))) ctx.api.automationRecord(false);
+				},
+				{ lead: 1 },
+			],
+			[
+				'It shows as a lane',
+				async (cue) => {
+					await ctx.zoom({ region: 'editor' }, 0);
+					await showView(ctx, 'arrangement');
+					cue.seen();
+					await fit(ctx);
+					await ctx.click({ css: '.tool[data-show="lanes"]' });
+					await laneInSight(ctx, 'VOCALS_VOL');
+				},
+				{ lead: PRESS },
+			],
 			// A ramp drawn by hand after the ride, then its line pulled up into a curve with Shift.
-			async () => {
-				const spot = await automationSpot(ctx, 'VOCALS_VOL');
-				const at = (bar, value) => ({ x: spot.x(bar), y: spot.y(value) });
-				await ctx.zoom({ box: { x: spot.x(100) - 40, y: spot.top - 60, w: spot.x(170) - spot.x(100) + 80, h: 170 } }, 0);
-				// In short steps: the hand's path is an arc, and over the whole length it leaves the lane.
-				const [from, to] = [at(110, 0.15), at(160, 0.9)];
-				const step = { x: (to.x - from.x) / 5, y: (to.y - from.y) / 5 };
-				await ctx.drag(from, null, { steps: Array(5).fill(step) });
-				await ctx.sleep(500);
-				const points = await lanePoints(ctx, 'VOCALS_VOL');
-				const [a, b] = longestSegment(points.filter(([bar]) => bar >= 105 && bar <= 165));
-				await ctx.drag(at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), null, { by: { x: 0, y: 12 }, modifiers: ['shift'] });
-				ctx.say(`10 bent: ${JSON.stringify((await lanePoints(ctx, 'VOCALS_VOL')).filter(([bar]) => bar >= 105 && bar <= 165))}`);
-			},
-			async () => {
-				await showView(ctx, 'code');
-				await zoomCode(ctx, '.gain(arrange(', 1200, 220);
-			},
-		]);
+			[
+				'you can draw',
+				async () => {
+					spot = await automationSpot(ctx, 'VOCALS_VOL');
+					await ctx.zoom({ box: { x: spot.x(100) - 40, y: spot.top - 60, w: spot.x(170) - spot.x(100) + 80, h: 170 } }, 0);
+					// In short steps: the hand's path is an arc, and over the whole length it leaves the lane.
+					const [from, to] = [at(110, 0.15), at(160, 0.9)];
+					const step = { x: (to.x - from.x) / 4, y: (to.y - from.y) / 4 };
+					await ctx.drag(from, null, { steps: Array(4).fill(step) });
+					await ctx.sleep(200);
+				},
+				{ lead: PRESS },
+			],
+			[
+				'bend a line',
+				async () => {
+					const points = await lanePoints(ctx, 'VOCALS_VOL');
+					const [a, b] = longestSegment(points.filter(([bar]) => bar >= 105 && bar <= 165));
+					await ctx.drag(at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), null, { by: { x: 0, y: 12 }, modifiers: ['shift'] });
+					ctx.say(`10 bent: ${JSON.stringify((await lanePoints(ctx, 'VOCALS_VOL')).filter(([bar]) => bar >= 105 && bar <= 165))}`);
+				},
+				{ lead: PRESS },
+			],
+			['In the code', ...showCode(ctx, '.gain(arrange(', { w: 1200, h: 220, view: true })],
+		];
 	},
 	after: async (ctx) => {
 		ctx.api.automationRecord(false);
@@ -590,60 +734,83 @@ const automation = {
 
 const faders = {
 	id: '11-faders',
-	run: async (ctx) => {
+	cues: (ctx) => {
 		const { api } = ctx;
-		await steps(ctx, [
-			async () => {
-				await ctx.zoom({ region: 'panel' }, 0);
-				await ctx.hover({ css: '.macro-bar .macros' });
-				for (const v of [0.1, 0.25, 0.4, 0.55, 0.7, 0.8]) {
-					await api.mixerMacro(0, { value: v });
-					await ctx.sleep(250);
-				}
-			},
-			async () => {
-				await ctx.hover({ css: '.macro-bar .slots' });
-				await api.mixerSnapshot(0, 'store');
-				await ride(ctx, 'PAD_VOL', [0.2, 0.12, 0.06]);
-				await ride(ctx, 'HH_VOL', [0.12, 0.06, 0.02]);
-			},
-			async () => {
-				await ctx.hover({ css: '.macro-bar .morph' });
-				for (let i = 1; i <= 8; i++) {
-					api.mixerMorph(0, i / 8);
-					await ctx.sleep(250);
-				}
-				await zoomCode(ctx, '// @macro 1 BUILDUP', 1100, 260);
-			},
-		]);
+		return [
+			[START, () => ctx.zoom({ region: 'panel' }, 0)],
+			['macros', () => ctx.hover({ css: '.macro-bar .macros' })],
+			['snapshots', () => ctx.hover({ css: '.macro-bar .slots' }), { lead: 0.7 }],
+			[
+				'One knob can drive',
+				async (cue) => {
+					await ctx.hover({ css: '.macro-bar .macros .knob-dial' });
+					cue.seen();
+					for (const v of [0.1, 0.25, 0.4, 0.55, 0.7, 0.8]) {
+						await api.mixerMacro(0, { value: v });
+						await ctx.sleep(200);
+					}
+				},
+			],
+			[
+				'Store a snapshot',
+				async (cue) => {
+					await ctx.hover({ css: '.macro-bar .slots' });
+					await api.mixerSnapshot(0, 'store');
+					cue.seen();
+					await ride(ctx, 'PAD_VOL', [0.2, 0.12, 0.06], 120);
+					await ride(ctx, 'HH_VOL', [0.12, 0.06, 0.02], 120);
+				},
+			],
+			[
+				'morph back to it',
+				async (cue) => {
+					await ctx.hover({ css: '.macro-bar .morph' });
+					cue.seen();
+					for (let i = 1; i <= 8; i++) {
+						api.mixerMorph(0, i / 8);
+						await ctx.sleep(120);
+					}
+				},
+			],
+			['All of it', ...showCode(ctx, '// @macro 1 BUILDUP', { w: 1100, h: 260 })],
+		];
 	},
 };
 
 const live = {
 	id: '11b-live',
-	run: async (ctx) => {
-		const strip = `section.strip[data-chain="${ctx.chain('bass')}"]`;
-		await steps(ctx, [
-			async () => {
-				// The Faders show the strips of the parts under the cursor.
-				await ctx.api.revealText('$bass:');
-				if (!(await ctx.click(panelTab('Faders')))) await ctx.cmd('strdltn.mixer.focus');
-				await ctx.zoom({ region: 'panel' }, 0);
-				await ctx.click({ css: `${strip} input[type=range]` }, { right: true });
-				await ctx.sleep(500);
-				await ctx.click({ css: '.menu .menu-item', text: 'Modulate' });
-				await ctx.sleep(600);
-				await ctx.zoom({ css: '.popover.lfo' }, 40);
-			},
-			async () => {
-				await ctx.key('Escape');
-				await ctx.zoom({ region: 'panel' }, 0);
-				const button = { css: `${strip} .part-live` };
-				await ctx.click(button);
-				await ctx.sleep(1800);
-				await ctx.click(button);
-			},
-		]);
+	before: async (ctx) => {
+		// The Faders show the strips of the parts under the cursor.
+		await ctx.api.revealText('$bass:');
+		await ctx.cmd('strdltn.mixer.focus');
+	},
+	cues: (ctx) => {
+		const strip = `section.strip[data-chain="${ctx.chain?.('bass')}"]`;
+		const button = { css: `${strip} .part-live` };
+		return [
+			[START, () => ctx.zoom({ region: 'panel' }, 0)],
+			['Right click a fader', () => ctx.click({ css: `${strip} input[type=range]` }, { right: true }), { lead: 1 }],
+			[
+				'put an LFO on it',
+				async () => {
+					await ctx.click({ css: '.menu .menu-item', text: 'Modulate' });
+					await ctx.sleep(400);
+					await ctx.zoom({ css: '.popover.lfo' }, 40);
+				},
+				{ lead: 1 },
+			],
+			[
+				'Press L',
+				async () => {
+					await ctx.key('Escape');
+					await ctx.zoom({ region: 'panel' }, 0);
+					await ctx.click(button);
+				},
+				{ lead: PRESS },
+			],
+			['your MIDI controller', () => playKeys(ctx, RIFF), { lead: 0 }],
+			[END, () => ctx.click(button)],
+		];
 	},
 	after: (ctx) => ctx.key('Escape'),
 };
@@ -651,37 +818,25 @@ const live = {
 const code = {
 	id: '12-code',
 	before: (ctx) => ctx.cmd('strdltn.view.code'),
-	run: async (ctx) => {
-		await steps(ctx, [
-			async () => {
-				await zoomCode(ctx, '$acid:', 1100, 320);
-				await ctx.hover({ code: '.lpf(perlin' });
-				await ctx.sleep(1800);
-				// A scratch line under BEAT; the song is put back after the scene, and Undo takes it out on camera.
-				await ctx.click({ code: 'const BEAT = 60 / 133', at: 'end' });
-				await ctx.key('Enter');
-				await ctx.type('x.rib(');
-				await ctx.sleep(1500);
-				await ctx.key('Escape');
-				for (let i = 0; i < 3; i++) await ctx.key('z', ['ctrl']);
-			},
-			// The title bar's list of sections: MELODIC shows in the Arrangement; the Code button comes back.
+	cues: (ctx) => [
+		['the code itself', ...showCode(ctx, '$acid:', { w: 1100, h: 320 })],
+		['Rest the pointer', () => ctx.hover({ code: '.lpf(perlin' })],
+		// The title bar's list of sections: MELODIC shows in the Arrangement; the Code button comes back.
+		[
+			'Jump to a section',
 			async () => {
 				await ctx.zoom({ region: 'editor' }, 0);
 				if (!(await ctx.click(titleButton('Show a section')))) await ctx.cmd('strdltn.view.sections');
-				await ctx.sleep(500);
+				await ctx.sleep(300);
 				await ctx.type('MELODIC');
 				await ctx.key('Enter');
-				await ctx.sleep(1500);
+				await ctx.sleep(900);
 				await showView(ctx, 'code');
 			},
-			async () => {
-				await ctx.click(titleButton('Collapse all parts'));
-				await ctx.sleep(2200);
-				await ctx.click(titleButton('Expand all parts'));
-			},
-		]);
-	},
+			{ lead: PRESS },
+		],
+		['Fold the parts', () => ctx.click(titleButton('Collapse all parts')), { lead: 1 }],
+	],
 	after: async (ctx) => {
 		await ctx.key('Escape');
 		await ctx.cmd('strdltn.parts.expand');
@@ -690,28 +845,35 @@ const code = {
 
 const learn = {
 	id: '13-learn',
-	run: async (ctx) => {
+	cues: (ctx) => {
 		const { api } = ctx;
-		await steps(ctx, [
-			async () => {
-				await api.tourStart(true);
-				await ctx.sleep(800);
-				await ctx.zoom({ css: '.tour-callout:not([hidden])' }, 60);
-				for (let i = 0; i < 2; i++) {
-					if (!(await ctx.click({ css: '.tour-callout:not([hidden]) .tour-skip' }))) await api.tourAction('skip');
-					await ctx.sleep(900);
-				}
-				if (!(await ctx.click({ css: '.tour-callout:not([hidden]) .tour-stop' }))) await api.tourAction('stop');
-			},
-			async () => {
-				const stage = await api.tutorialOpen('1-1');
-				ctx.say(`13 tutorial: ${stage?.uri}`);
-				await ctx.sleep(1200);
-				await ctx.zoom({ region: 'editor' }, 0);
-				const verify = { css: 'button', text: 'Verify' };
-				if (!(await ctx.click(verify)) && stage) await api.tutorialVerify(ctx.vscode.Uri.parse(stage.uri));
-			},
-		]);
+		const callout = '.tour-callout:not([hidden])';
+		const press = async (what) => {
+			if (!(await ctx.click({ css: `${callout} .tour-${what}` }))) await api.tourAction(what);
+		};
+		return [
+			[START, () => api.tourStart(true)],
+			['A guided tour', () => ctx.zoom({ css: callout }, 60), { lead: 0.5 }],
+			['walks you', () => press('skip')],
+			[
+				'And a little game',
+				async (cue) => {
+					await press('stop');
+					const stage = await api.tutorialOpen('1-1');
+					ctx.say(`13 tutorial: ${stage?.uri}`);
+					await ctx.zoom({ region: 'editor' }, 0);
+					cue.seen();
+				},
+				{ lead: 2.2 },
+			],
+			[
+				'one level at a time',
+				async () => {
+					if (!(await ctx.click({ css: 'button', text: 'Verify' }))) throw new Error('no Verify button');
+				},
+				{ lead: 1 },
+			],
+		];
 	},
 	after: songToFront,
 };
@@ -720,17 +882,16 @@ const close = {
 	id: '14-close',
 	// Five seconds more than the voice, for the end card over the song.
 	extra: 5,
-	run: async (ctx) => {
-		await steps(ctx, [
+	cues: (ctx) => [
+		[
+			START,
 			async () => {
 				await ctx.cmd('strdltn.view.code');
 				await ctx.full();
 				await ctx.park(RIGHT_PARK.x, RIGHT_PARK.y);
 			},
-		]);
-	},
+		],
+	],
 };
 
-// The scene's id goes into the ctx its steps see, so a failed step names its scene in driver.log.
-const withId = (scene) => ({ ...scene, run: (ctx) => scene.run({ ...ctx, id: scene.id }) });
-exports.list = [hook, fourViews, session, arrangement, clipCode, pianoRoll, drums, deviceChain, midi, automation, faders, live, code, learn, close].map(withId);
+exports.list = [hook, fourViews, session, arrangement, clipCode, pianoRoll, drums, deviceChain, midi, automation, faders, live, code, learn, close];

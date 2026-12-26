@@ -7,6 +7,9 @@
 //   node scripts/capture.mjs promo 03-mixer      one scene
 //   node scripts/capture.mjs walkthrough         every scene of the walkthrough, each with its own sound
 //
+// CAP_EXTENSION: the folder of the extension to load, instead of this repository. A copy of package.json, dist, media and
+// syntaxes keeps a take safe from a build made while it runs (a build empties dist/).
+//
 // The runner (this file, outside VS Code) owns the picture, the pointer, the keys and the sound: it records the
 // window's repaints, moves the real pointer along human paths (cursor.mjs) and logs them for the composition, types,
 // and pulls the sound from the engine's test hook (`record` in src/webview/main.ts). The driver (driver.cjs, inside
@@ -22,11 +25,11 @@ import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
+import { RECORDINGS } from './recordings.mjs';
 import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const repo = resolve(video, '..');
-const RECORDINGS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json', daw: 'strdltn-v0.8.0.json' };
 const RECORDING = RECORDINGS[process.argv[2]] ? process.argv[2] : 'promo';
 const only = (RECORDINGS[process.argv[2]] ? process.argv[3] : process.argv[2]) ?? '';
 // The walkthrough and the FM-1 video are one take: one screen grab and one sound from the first scene to the last,
@@ -39,14 +42,17 @@ const script = JSON.parse(readFileSync(join(video, RECORDINGS[RECORDING]), 'utf8
 // The song the engine plays now: a scene of a one-take recording may open another (op `useSong`).
 let song = script.song ?? config.song;
 const durations = JSON.parse(readFileSync(join(assets, 'voice', config.voice, 'durations.json'), 'utf8'));
+// When each word is said, for the scenes with cues (cues.cjs); a voice made before words.json has none.
+const wordsFile = join(assets, 'voice', config.voice, 'words.json');
 const FPS = config.fps;
 const [W, H] = (process.env.SIZE ?? '1920x1200').split('x').map(Number);
 // A scene lasts its line, plus the air before (the line starts 0.3 s in) and after.
-const AIR = 0.3 + 0.9;
+const AIR = config.voiceDelay + 0.9;
 const sceneSeconds = Object.fromEntries(script.scenes.map((s) => [s.id, Math.round(((durations[s.id] ?? 3) + AIR) * 100) / 100]));
 
-// The end card's logo, in the composition's public folder.
+// The end card's logo and the script, in the composition's public folder (OneTake in src/Root.tsx reads the script).
 mkdirSync(assets, { recursive: true });
+writeFileSync(join(assets, 'script.json'), JSON.stringify(script));
 cpSync(join(repo, 'doc', 'logo.jpg'), join(assets, 'logo.jpg'));
 
 // The workspace: a fresh copy of the template for each run, its pack cache kept. Outside tmp/<recording>, which is the
@@ -133,10 +139,11 @@ Object.assign(env, {
 	CAP_SONG_SECONDS: String(config.songSeconds),
 	CAP_SONG: song,
 	CAP_ONE_TAKE: ONE_TAKE ? '1' : '',
+	CAP_WORDS: existsSync(wordsFile) ? wordsFile : '',
 });
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
-	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
+	`--extensionDevelopmentPath=${resolve(process.env.CAP_EXTENSION ?? repo)}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
 	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ws,
 ], { env, stdio: 'ignore' });
@@ -442,6 +449,7 @@ async function click(target, { double = false, right = false, modifiers = [] } =
 	const m = mods(modifiers);
 	await press('mousePressed', button, 1, m);
 	log('down');
+	const t = now();
 	await sleep(timing.hold(random) * 1000);
 	await press('mouseReleased', button, 1, m);
 	log('up');
@@ -454,7 +462,7 @@ async function click(target, { double = false, right = false, modifiers = [] } =
 		log('up');
 	}
 	await sleep(120);
-	return box;
+	return { ...box, t };
 }
 
 /**
@@ -469,6 +477,7 @@ async function drag(from, to, { real = true, by, modifiers = [], steps } = {}) {
 	if (real) await press('mousePressed', 'left', 1, m);
 	pressed = true;
 	log('down');
+	const t = now();
 	await sleep(timing.dragWait * 1000);
 	let end;
 	if (by) end = { x: cursor.x + by.x, y: cursor.y + by.y };
@@ -485,7 +494,7 @@ async function drag(from, to, { real = true, by, modifiers = [], steps } = {}) {
 	if (real) await press('mouseReleased', 'left', 1, m);
 	pressed = false;
 	log('up');
-	return { from: box, to: { ...cursor } };
+	return { from: box, to: { ...cursor }, t };
 }
 
 async function key(k, modifiers = []) {
@@ -603,7 +612,8 @@ async function recordSong(seconds) {
 
 const manifestFile = join(assets, 'captures', 'manifest.json');
 mkdirSync(join(assets, 'captures'), { recursive: true });
-const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
+// A one take holds the scenes of this run and no other: the marks of an older take are of another grab.
+const manifest = !ONE_TAKE && existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
 
 async function sceneStart({ id }) {
 	if (ONE_TAKE) return oneTakeStart(id);
@@ -626,6 +636,7 @@ async function sceneEnd() {
 	const seconds = end - scene.start;
 	const count = Math.round(seconds * FPS);
 	manifest[scene.id] = {
+		...manifest[scene.id],
 		seconds: Math.round(seconds * 100) / 100,
 		window: { w: area?.w ?? W, h: area?.h ?? H },
 		video: 'take.mp4',
@@ -712,6 +723,7 @@ const OPS = {
 	sceneStart,
 	sceneEnd,
 	takeEnd,
+	speech: ({ id, stretches, cues }) => { Object.assign((manifest[id] ??= {}), { speech: stretches, cues }); return true; },
 	/** The engine to record from and scroll in is the one that plays this song now. */
 	useSong: ({ file }) => {
 		song = file;

@@ -7,7 +7,7 @@ import walkthrough from '../walkthrough.json';
 import { Promo, type PromoProps, type SceneData } from './Promo';
 import { Showcase, type ShowcaseProps } from './Showcase';
 import type { Capture } from './Take';
-import { Walkthrough, type WalkScene, type WalkthroughProps } from './Walkthrough';
+import { Walkthrough, type Stretch, type WalkScene, type WalkthroughProps } from './Walkthrough';
 
 const CLOSE_AIR = 2.4; // seconds the end card stays after its line
 
@@ -17,19 +17,33 @@ async function json<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-type OneTakeManifest = Record<string, { start: number; end?: number }> & { take?: Capture };
+type OneTakeManifest = Record<string, { start: number; end?: number; speech?: Stretch[] }> & { take?: Capture };
+type Script = { recording: string; subtitle?: string; endSeconds?: number; scenes: { id: string; voice: string; title?: string }[] };
+/** words.json, written by the voice script: the sentences of each scene with their seconds in its wav. */
+type Words = Record<string, { sentences: { text: string; start: number; end: number }[] }>;
+
+/** The second of the scene where second `t` of its voice is heard. */
+function heard(t: number, speech: Stretch[]) {
+  const stretch = speech.findLast((s) => s.from <= t) ?? speech[0];
+  return stretch.at + t - stretch.from;
+}
 
 /** A one-take recording (capture.mjs, ONE_TAKE): the take, and each scene from its mark to the next one. */
 async function oneTake(list: { id: string; voice: string; title?: string }[], extra: Partial<WalkthroughProps>) {
   const manifest = await json<OneTakeManifest>('captures/manifest.json');
   const voice = await json<Record<string, number>>(`voice/${config.voice}/durations.json`);
+  // A voice made before words.json has none: its captions go by the length of the sentences.
+  const words = await json<Words>(`voice/${config.voice}/words.json`).catch((): Words => ({}));
   const take = manifest.take ?? null;
   const total = take ? take.frames.length : 1;
   const marked = list.filter((s) => manifest[s.id] && typeof manifest[s.id].start === 'number');
   const scenes: WalkScene[] = marked.map((s, i) => {
     const from = Math.round(manifest[s.id].start * config.fps);
     const next = i + 1 < marked.length ? Math.round(manifest[marked[i + 1].id].start * config.fps) : total;
-    return { id: s.id, title: s.title ?? '', text: s.voice, from, frames: next - from, voiceSeconds: voice[s.id] ?? 0 };
+    const voiceSeconds = voice[s.id] ?? 0;
+    const speech = manifest[s.id].speech ?? [{ from: 0, to: voiceSeconds, at: config.voiceDelay }];
+    const sentences = (words[s.id]?.sentences ?? []).map(({ text, start, end }) => ({ text, start: heard(start, speech), end: heard(end, speech) }));
+    return { id: s.id, title: s.title ?? '', text: s.voice, from, frames: next - from, voiceSeconds, speech, sentences };
   });
   return { durationInFrames: Math.max(1, total), props: { take, scenes, endSeconds: 6, ...extra } };
 }
@@ -95,6 +109,20 @@ export const Root = () => (
     durationInFrames={config.fps * 60}
     defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
     calculateMetadata={() => oneTake(fm1.scenes, { endSeconds: 5, subtitle: 'FM-1 features', chapters: false })}
+  />
+  {/* Any one-take recording, by the script that capture.mjs left in its folder: --public-dir=../tmp/<recording>. */}
+  <Composition
+    id="OneTake"
+    component={Walkthrough}
+    fps={config.fps}
+    width={config.width}
+    height={config.height}
+    durationInFrames={config.fps * 60}
+    defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
+    calculateMetadata={async () => {
+      const script = await json<Script>('script.json');
+      return oneTake(script.scenes, { endSeconds: script.endSeconds ?? 5, ...(script.subtitle ? { subtitle: script.subtitle } : {}), chapters: script.scenes.some((s) => s.title) });
+    }}
   />
   {/* The 0.8 video, from editor to DAW: one take of the video song, rendered with --public-dir=../tmp/daw. */}
   <Composition

@@ -6,6 +6,7 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
+const { cues } = require('./cues.cjs');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const signals = process.env.CAP_SIGNALS;
@@ -13,6 +14,11 @@ const ws = process.env.CAP_WS;
 const only = process.env.CAP_ONLY || '';
 const recording = process.env.CAP_RECORDING || 'promo';
 const seconds = JSON.parse(process.env.CAP_SCENES);
+// When each word of each scene's voice is said (words.json), for the scenes with cues.
+const words = process.env.CAP_WORDS ? JSON.parse(fs.readFileSync(process.env.CAP_WORDS, 'utf8')) : {};
+// What the hand and the camera did, with the time each showed: a gesture without a `seen` of its own is timed by it.
+const acts = [];
+const ACTS = ['click', 'drag', 'hover', 'type', 'key', 'wheel', 'zoom'];
 // The song of the recording (its script's `song`); a scene with a `song` of its own opens that one (one take).
 const SONG = process.env.CAP_SONG || 'demo.strudel';
 const ONE_TAKE = process.env.CAP_ONE_TAKE === '1';
@@ -28,6 +34,7 @@ const MIDI_PORT = 'loopMIDI Port';
 let n = 0;
 async function rpc(op, body = {}) {
 	const id = String(++n).padStart(5, '0');
+	const asked = Date.now() / 1000;
 	fs.writeFileSync(path.join(signals, `${id}.req.tmp`), JSON.stringify({ op, ...body }));
 	fs.renameSync(path.join(signals, `${id}.req.tmp`), path.join(signals, `${id}.req`));
 	const res = path.join(signals, `${id}.res`);
@@ -35,7 +42,10 @@ async function rpc(op, body = {}) {
 	await sleep(5);
 	const text = fs.readFileSync(res, 'utf8');
 	fs.rmSync(res);
-	return JSON.parse(text);
+	const answer = JSON.parse(text);
+	// A click and a drag say when they pressed; a rest shows at its end, the camera, a key and typing from their start.
+	if (ACTS.includes(op) && answer !== null) acts.push({ op, t: answer?.t ?? (op === 'hover' ? Date.now() / 1000 : asked) });
+	return answer;
 }
 const say = (line) => fs.appendFileSync(path.join(signals, 'driver.log'), `[driver] ${line}\n`);
 
@@ -65,6 +75,7 @@ exports.run = async () => {
 		},
 		rpc,
 		say,
+		acts,
 		sleep,
 		until,
 		BAR,
@@ -206,7 +217,10 @@ exports.run = async () => {
 					const ms = t0 * 1000 + s * 1000 - Date.now();
 					if (ms > 0) await sleep(ms);
 				};
-				await scene.run({ ...ctx, S, at, original });
+				const now = () => Date.now() / 1000 - t0;
+				const own = { ...ctx, id: scene.id, S, t0, at, now, original, voice: words[scene.id] };
+				if (scene.cues) await cues(own, scene.cues(own));
+				else await scene.run(own);
 				await at(S);
 				await rpc('sceneEnd', { id: scene.id });
 			} catch (error) {

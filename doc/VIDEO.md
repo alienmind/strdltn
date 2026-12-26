@@ -60,8 +60,7 @@ picture every 14 s, its voice and structure hold, and the picture has these faul
 | 04, 09, 10 | The voice says "draw a clip", "record a take straight into a clip" and "bend it into a curve"; the steps drag a clip, open the MIDI menu and point at the lane | Done: 04 draws a clip (a double click), 09 plays with L and records with A through `midiInject`, 10 draws a ramp and bends it with Shift |
 
 New in draft 3: scene `11b-live`, an LFO from a fader's menu and L, a part played from a MIDI controller. Its steps and
-the new ones of 04, 09 and 10 ran in the take of 2026-12-26 (all 15 scenes, 4:35). In it 09 and 10 run 12 to 18 s past
-their voice, so the gestures at their end have no words over them. 04 stretches the Roll clip, not the drawn one: one
+the new ones of 04, 09 and 10 ran in the take of 2026-12-26 (all 15 scenes, 4:35). 04 stretches the Roll clip, not the drawn one: one
 bar at Fit is too narrow to have an edge. 09 exports 16 bars, since the whole song held the window for some 12 s. All 15 scenes are voiced (2026-12-26, 175 s), 01 and 14 with 0.8. Fixed since the take and seen in it: the gain faders follow the hand, and Music Controls say how
 many parts follow the song scale ("5 of 5" on this song, beside the scale in 06). Left out on purpose: the standalone
 app and the engine page (experimental), the performance work (nothing to see).
@@ -133,6 +132,24 @@ engine listens to a port name even when no device has it. The take plays a scrip
 part's real sound chain: the sound is real. Remotion draws a small piano keyboard in a corner whose keys light from the
 same list of notes and times, so the picture matches the sound. Only the keyboard is a mockup.
 
+### Voice and picture of draft 3
+
+The maintainer saw the picture run beside the voice in the video of 2026-12-26. Measured on that take:
+
+| Checked | Result |
+|---|---|
+| The grab against the clock of the manifest | No offset and no drift: the screen changes 0.10 to 0.20 s after a press on a view's button, at 16 s and at 235 s of the take, in `take.mp4` and in the rendered video. `take.mp4` is 275.13 s, the manifest says 275.07 s; its 43 missing frames keep their times |
+| The gestures against the words | This is the fault. A scene's steps started at equal shares of the scene, and a step that ran over pushed the ones after it. "Record a take" was said at 8.3 s of its scene and pressed at 16.5; "export the whole song" at 10.8 and 26.3; "in the code, that is an arrange curve" at 9.6 and 23.6; "set that scale" came 6 s after the scale was shown |
+| The captions | Each sentence had a share of the voice by its length, not its real time |
+
+So the gestures are cues now (see "Cues"), the captions use the real times, and the lines of 09 and 10 changed: 09 says
+what the count-in, the keys and the export of some bars show, 10 says the ramp that is drawn before it is bent. 06 draws
+the notes before it shows the scale, as the voice does.
+
+Tested so far: the times of the words, the cues against a clock of a test, and the composition on the old take, where
+the voice after two waits was heard within one frame of its place. Not done yet: a take with these cues (the screen was
+locked). The leads in `scenes-daw.cjs` are estimated from the old take's log, so expect to tune some of them.
+
 ## Layout
 
 As in MuseColor: a `video/` folder with its own `package.json` (not part of the extension build, the typecheck or
@@ -163,6 +180,7 @@ Built on 2026-11-29 for draft 4 of the promo and draft 6 of the walkthrough; the
 | File | What it does |
 |---|---|
 | `video/scripts/capture.mjs` | The runner, outside VS Code: starts the capture's VS Code, sizes the real window to 1920x1200 with `SetWindowPos` and lays the page out at the same size (`Emulation.setDeviceMetricsOverride`), hides scrollbars and notification toasts, clicks the audio overlay, records each scene's repaints (a screenshot when the screencast sends nothing for 0.2 s), moves the real pointer, types, and pulls the sound from the engine's test hook. It finds what to click by CSS selector, text or title in any webview or in the workbench, or by a place in the code (`coords` of the hook) |
+| `video/scripts/cues.cjs` | A scene's gestures on the words of its voice (see "Cues") |
 | `video/scripts/cursor.mjs` | The pointer's paths, after "Cursor" below, seeded by the scene's id |
 | `video/scripts/driver.cjs` | Inside VS Code: opens the demo, plays it, puts each scene's stage up through the extension's API and asks the runner for each visible action by a file in the signal folder (`<n>.req`, answered `<n>.res`). After each scene it puts the song's text back and saves it |
 | `video/scripts/scenes-promo.cjs`, `scenes-walkthrough.cjs` | The scenes' steps: `before` (off camera), `run` (on camera, `at(s)` waits for second s of the scene), `after` |
@@ -175,7 +193,8 @@ How it runs:
   maintainer's songs are never written; Record writes its takes there. The profile is kept in `tmp/video-profile`,
   so packs, firmwares and the hub's pictures stay warm between runs. The window has its own debugging port (9347)
   and the runner ends it by its process id, never another VS Code.
-- A scene lasts its voice plus 1.2 s at least; it runs longer when its steps take longer. The camera takes boxes
+- A scene lasts its voice plus 1.2 s at least; it runs longer when its steps take longer. In a scene with cues the steps
+  follow the words ("Cues"). The camera takes boxes
   (a part of VS Code, an element, a box around a line of code) and eases between them in 1.1 s, up to 1.75x.
 - Captions sit at the top while the camera frames the lower half of the window or the whole of it (the Faders view
   is at the bottom), and at the bottom otherwise.
@@ -214,6 +233,71 @@ free; the workspace copy now sits outside the public folder in `tmp/video-ws/`).
 not open VS Code (the runner waited for a window that never came, then failed in `attach`); not yet diagnosed.
 The maintainer paused the walkthrough to change the capture method after seeing dropped frames and a soft picture
 in the showcase, which uses the same screencast.
+
+## Cues
+
+A gesture of a one-take scene is tied to the words it must be on screen with. The scene has a `cues` function in
+place of `run`; it gets the driver's `ctx` and returns the list:
+
+```js
+const { START, END } = require('./cues.cjs');
+
+const session = {
+	id: '03-session',
+	cues: (ctx) => [
+		[START, () => ctx.zoom({ region: 'editor' }, 0)],
+		['Set the launch quantization', async (cue) => {
+			await ctx.hover({ css: '.song-quantize select' });
+			cue.seen();
+		}, { lead: 1 }],
+		['launch one', () => ctx.click(drop)],
+	],
+};
+```
+
+A scene with a `run` of its own can call `await cues(ctx, [...])` instead.
+
+| Part | What |
+|---|---|
+| The text | Words of the scene's `voice`, in the order of the voice. Case and punctuation do not count. `START` is the start of the scene, before the voice; `END` is after its last word |
+| `lead` | How many seconds before its words the gesture starts, 0.8 if not given. A press needs about 1.2 (the hand's way and its rest), code brought to the camera 1.9, the Code button and then the code 3.2 |
+| `cue.seen()` | Call it when what the words speak of is on screen; `cue.seen(await ctx.click(...))` takes the time of the press. Without it the first press, key or wheel of the gesture counts, else its first rest of the pointer, else its first camera move |
+| `cue.until(text, lead)` | Waits, inside a gesture, for later words |
+| `wait: false` | The voice does not wait for this one |
+
+When a gesture shows more than 0.35 s after its words, the voice waits: the composition cuts it at the last comma or
+full stop before those words and plays the rest later, so the words fall on the gesture and an overrun never moves to the
+next one. `captures/manifest.json` has the stretches of each scene's voice (`speech`: from, to, at) and the cues as they
+happened (`cues`). A scene lasts until its voice and its gestures are done, so it needs no `extra`.
+
+The word times are in `tmp/<recording>/voice/<voice>/words.json`, which `make_voice_elevenlabs.mjs` writes with
+ElevenLabs' forced alignment: per scene its sentences and words as the script writes them, with start and end in the
+scene's wav, pauses included, and the quiet moment before each word where the voice can be cut. The times that the speech
+request itself can answer (`convertWithTimestamps`) are not used: with `eleven_v4` they were up to 0.6 s late on a word
+before a comma or a full stop, against the alignment (measured on four scenes, 2026-12-26).
+
+| Command (from `video/`) | What |
+|---|---|
+| `pnpm cues <recording>` | The cues of every scene with the second of their words; fails on one that is not in the voice. Before a take |
+| `python -I scripts/check_sync.py <recording>` | After a take: how far each cue was from its words, how long the voice waited |
+| `python -I scripts/check_sync.py <recording> <video.mp4>` | Also contact sheets in `tmp/<recording>/out/check/`: a frame 0.5 s after the words of each cue, and one at the start of each sentence |
+
+`driver.log` has the same per cue, and a WARNING for words that are not in the voice and for a wait over 2.5 s: that
+gesture wants a longer lead or fewer steps.
+
+### A new recording
+
+1. A script in `video/` with a `recording` name of its own, `song` and `scenes` (`scripts/recordings.mjs` finds it).
+   `subtitle` and `endSeconds` are for the title and the end card.
+2. `node scripts/make_voice_elevenlabs.mjs <recording>`.
+3. The scenes in `video/scripts/scenes-<recording>.cjs`, then `pnpm cues <recording>`.
+4. `node scripts/capture.mjs <recording>`, or with a list of scene ids after it to tune some of them. A take replaces the
+   one before it, a partial one too: copy `captures/` and `audio/` first if it should be kept.
+5. `pnpm exec remotion render src/index.ts OneTake ../tmp/<recording>/out/<name>.mp4 --public-dir=../tmp/<recording>`,
+   with `--scale=0.5` for a draft. `OneTake` reads the script that the capture left in the folder.
+
+`CAP_EXTENSION=<folder>` makes the capture load the extension from a copy (package.json, dist, media, syntaxes and
+language-configuration.json) and not from the repository, whose `dist/` a build empties.
 
 ## Recipe
 

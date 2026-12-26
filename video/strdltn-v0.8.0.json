@@ -46,8 +46,7 @@
         "Drag the Roll clip by two bars; stretch its end; duplicate it."
       ],
       "zoom": "The clip under the hand, then the code.",
-      "code": "The snare's selector string: Roll@8 moves and grows in \"<~@10 Intro@16 Beat@16 Roll@8 ...>\".",
-      "extra": 4
+      "code": "The snare's selector string: Roll@8 moves and grows in \"<~@10 Intro@16 Beat@16 Roll@8 ...>\"."
     },
     {
       "id": "05-clip-code",
@@ -97,7 +96,7 @@
     },
     {
       "id": "09-midi",
-      "voice": "Want to play it yourself? Pick a MIDI keyboard on the rack, and the part follows your fingers, its own notes waiting in a comment. Record a take straight into a clip. Or export the whole song as a MIDI file.",
+      "voice": "Want to play it yourself? Pick a MIDI keyboard on the rack, and the part follows your fingers, its own notes waiting in a comment. Record a take straight into a clip: a bar of count-in, then play, and your notes are in the code. Or pick how many bars, and export them as a MIDI file.",
       "screen": "The MIDI button of the Rack: pick MIDI Keyboard; a scripted melody plays (a small keyboard drawn in a corner lights its keys); Record into a clip; then Render .mid in Music Controls.",
       "steps": [
         "Click MIDI on the Rack of $bass: its menu of MIDI out and MIDI in; Escape. Click L, play a riff, click L again.",
@@ -105,12 +104,11 @@
         "Click Render .mid in Music Controls; the notification names the .mid file."
       ],
       "zoom": "The Rack's MIDI menu, the clip filling with notes, the .mid file name in the notification.",
-      "code": ".midiin('MIDI Keyboard') and note(\"~\"/*off \"...\"*/); the recorded clip string.",
-      "extra": 4
+      "code": ".midiin('MIDI Keyboard') and note(\"~\"/*off \"...\"*/); the recorded clip string."
     },
     {
       "id": "10-automation",
-      "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the Arrangement view, where you can bend it into a curve. In the code, that is an arrange curve. It plays anywhere.",
+      "voice": "Ride a fader while it plays, and the move is saved as automation. It shows as a lane in the Arrangement view, where you can draw, and bend a line into a curve. In the code, that is an arrange curve. It plays anywhere.",
       "screen": "Record Automation on; ride a gain fader in the Faders view for four bars; stop. The lane in the Arrangement; drag a point, bend a segment.",
       "steps": [
         "Click the automation record button; ride the vocals gain fader down and up; click it again.",
@@ -119,8 +117,7 @@
         "Back to the code: the new arrange curve."
       ],
       "zoom": "The fader, then the lane, then the code.",
-      "code": ".gain(arrange([...])/*auto VOL*/) with its new points.",
-      "extra": 3
+      "code": ".gain(arrange([...])/*auto VOL*/) with its new points."
     },
     {
       "id": "11-faders",

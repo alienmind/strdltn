@@ -143,15 +143,21 @@ export const Take = ({ take, dir }: { take: Capture; dir: string }) => {
   );
 };
 
-/** One sentence of a line on screen at a time, each for a share of the line proportional to its length. */
-export const Caption = ({ text, voiceSeconds, delay, take }: { text: string; voiceSeconds: number; delay: number; take?: Capture | null }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  // Out of the way of what the camera shows: at the top while it frames the lower half of the window (the Faders
-  // view, the Devices view) or the whole window, whose bottom is the Faders view; at the bottom otherwise.
-  let wish: Rect | null = null;
-  for (const z of take?.zoom ?? []) if (z.t <= frame / fps) wish = z.rect;
-  const top = !!take && (!wish || wish.y + wish.h / 2 > take.window.h * 0.5);
+/** A sentence of the voice and when it is said, in seconds of the scene. */
+export type Sentence = { text: string; start: number; end: number };
+
+/** How long before its first word a sentence shows, and how long after its last one it stays, in seconds. */
+const CAPTION = { lead: 0.1, stay: 0.7 };
+
+/** The sentence on screen at second `t`, and how long it has been there. */
+function sentenceAt(t: number, sentences: Sentence[]) {
+  const i = sentences.findLastIndex((s) => s.start - CAPTION.lead <= t);
+  if (i < 0 || t > sentences[i].end + CAPTION.stay) return null;
+  return { text: sentences[i].text, since: t - sentences[i].start + CAPTION.lead };
+}
+
+/** The sentence at second `t` of a voice whose times nobody measured: each gets a share of it by its length. */
+function sentenceByLength(t: number, text: string, voiceSeconds: number, delay: number) {
   const clean = text.replace(/\(pause\)/g, '').replace(/\s+/g, ' ').trim();
   // A dot inside a word, as in 0.8, ends no sentence.
   const parts = clean.match(/(?:[^.?!]|[.?!](?=\S))+[.?!]+/g)?.map((p) => p.trim()) ?? [clean];
@@ -160,23 +166,28 @@ export const Caption = ({ text, voiceSeconds, delay, take }: { text: string; voi
   const lead = /^\s*\(pause\)/.test(text) ? 0.8 : 0;
   const tail = /\(pause\)\s*$/.test(text) ? 0.8 : 0;
   const speaking = Math.max(0.5, voiceSeconds - lead - tail);
-  const t = (frame / fps - delay - lead) / speaking;
-  if (t < 0 || t > 1.08 || !clean) return null;
-  let acc = 0;
-  let current = parts[parts.length - 1];
+  const share = (t - delay - lead) / speaking;
+  if (share < 0 || share > 1.08 || !clean) return null;
   let start = 0;
   for (const part of parts) {
-    const share = part.length / total;
-    if (t < acc + share) {
-      current = part;
-      start = acc;
-      break;
-    }
-    acc += share;
-    start = acc;
+    if (share < start + part.length / total || part === parts[parts.length - 1]) return { text: part, since: (share - start) * speaking };
+    start += part.length / total;
   }
-  const local = (t - start) * speaking * fps;
-  const appear = interpolate(local, [0, 5], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  return null;
+}
+
+/** One sentence of a scene's voice on screen at a time, while it is said (`sentences`, else by its length). */
+export const Caption = ({ text, voiceSeconds, delay, sentences, take }: { text: string; voiceSeconds: number; delay: number; sentences?: Sentence[]; take?: Capture | null }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  // Out of the way of what the camera shows: at the top while it frames the lower half of the window (the Faders
+  // view, the Devices view) or the whole window, whose bottom is the Faders view; at the bottom otherwise.
+  let wish: Rect | null = null;
+  for (const z of take?.zoom ?? []) if (z.t <= frame / fps) wish = z.rect;
+  const top = !!take && (!wish || wish.y + wish.h / 2 > take.window.h * 0.5);
+  const current = sentences?.length ? sentenceAt(frame / fps, sentences) : sentenceByLength(frame / fps, text, voiceSeconds, delay);
+  if (!current) return null;
+  const appear = interpolate(current.since * fps, [0, 5], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <AbsoluteFill style={{ justifyContent: top ? 'flex-start' : 'flex-end', alignItems: 'center', paddingBottom: 64, paddingTop: 70 }}>
       <div
@@ -196,7 +207,7 @@ export const Caption = ({ text, voiceSeconds, delay, take }: { text: string; voi
           boxShadow: '0 10px 40px rgba(0,0,0,.45)',
         }}
       >
-        {current}
+        {current.text}
       </div>
     </AbsoluteFill>
   );

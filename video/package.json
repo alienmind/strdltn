@@ -6,6 +6,7 @@
     "voice": "node scripts/make_voice_elevenlabs.mjs",
     "voice:walkthrough": "node scripts/make_voice_elevenlabs.mjs walkthrough",
     "voice:daw": "node scripts/make_voice_elevenlabs.mjs daw",
+    "cues": "node scripts/cues.cjs",
     "voices": "node scripts/make_voice_elevenlabs.mjs voices",
     "voice:piper": "python -I scripts/make_voice.py en_US-ryan-high",
     "capture": "node scripts/capture.mjs promo",

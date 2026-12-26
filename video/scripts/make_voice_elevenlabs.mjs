@@ -5,6 +5,7 @@
 //   node scripts/make_voice_elevenlabs.mjs walkthrough      walkthrough.json         -> tmp/walkthrough/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs fm1              fm1.json                 -> tmp/fm1/voice/<voice>/
 //   node scripts/make_voice_elevenlabs.mjs daw              strdltn-v0.8.0.json      -> tmp/daw/voice/<voice>/
+//   node scripts/make_voice_elevenlabs.mjs <recording>      any script in video/ with that `recording` (recordings.mjs)
 //   node scripts/make_voice_elevenlabs.mjs voices           lists the account's premade voices, makes no speech
 //
 // The key: ELEVENLABS_API_KEY, from the environment or from the .env at the repository root that
@@ -14,11 +15,15 @@
 // `previousText` / `nextText` (ElevenLabs' request stitching), so the scenes sound like one read and not like
 // clips. A `(pause)` is silence. A request is kept in a cache under the voice folder, keyed by its text, its
 // neighbours, the voice, the model and the settings, so changing one line makes only that line again.
+//
+// It also writes words.json: when each word is said (words.mjs), which paces the capture (cues.cjs) and the captions.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
+import { RECORDINGS } from './recordings.mjs';
+import { sentencesOf, wordsOf } from './words.mjs';
 
 const video = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(video, '..');
@@ -41,9 +46,9 @@ if (what === 'voices') {
 }
 
 if (!settings.voiceId) throw new Error('Set elevenlabs.voiceId in video/video.config.json');
-const SCRIPTS = { promo: 'script.json', walkthrough: 'walkthrough.json', fm1: 'fm1.json', daw: 'strdltn-v0.8.0.json' };
-const scriptFile = SCRIPTS[what] ?? 'script.json';
-const assets = join(root, 'tmp', SCRIPTS[what] ? what : 'promo');
+const scriptFile = RECORDINGS[what];
+if (!scriptFile) throw new Error(`No recording ${what}: one of ${Object.keys(RECORDINGS).join(', ')}`);
+const assets = join(root, 'tmp', what);
 const out = join(assets, 'voice', config.voice);
 const cache = join(out, 'cache');
 mkdirSync(cache, { recursive: true });
@@ -102,14 +107,18 @@ const SAY = [
 ];
 const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text);
 
-/** The line as stretches of speech and pauses, in order. */
+/** The line as stretches of speech (`text` as said, `written` as in the script) and pauses, in order. */
 function parts(voice) {
-	return spoken(voice)
+	return voice
 		.split(/(\(pause\))/)
 		.map((part) => part.trim())
 		.filter(Boolean)
-		.map((part) => (part === '(pause)' ? { pause: true } : { text: part }));
+		.map((part) => (part === '(pause)' ? { pause: true } : { text: spoken(part), written: part }));
 }
+
+/** What this run asked ElevenLabs for: characters of speech made, seconds of speech aligned. */
+let spent = 0;
+let aligned = 0;
 
 async function speak(text, previousText, nextText) {
 	const request = {
@@ -122,13 +131,27 @@ async function speak(text, previousText, nextText) {
 	};
 	const key = createHash('sha256').update(JSON.stringify({ voice: settings.voiceId, ...request })).digest('hex').slice(0, 20);
 	const file = join(cache, `${key}.pcm`);
-	if (existsSync(file)) return readFileSync(file);
-	const stream = await client.textToSpeech.convert(settings.voiceId, request);
-	const chunks = [];
-	for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-	const pcm = Buffer.concat(chunks);
-	writeFileSync(file, pcm);
-	return pcm;
+	const timesFile = join(cache, `${key}.times.json`);
+	if (!existsSync(file)) {
+		const chunks = [];
+		for await (const chunk of await client.textToSpeech.convert(settings.voiceId, request)) chunks.push(Buffer.from(chunk));
+		spent += text.length;
+		writeFileSync(file, Buffer.concat(chunks));
+	}
+	const pcm = readFileSync(file);
+	// Forced alignment of the audio with its text, not the times the speech request can answer: with eleven_v4 those were
+	// up to 0.6 s late on a word before a comma or a full stop (measured on four scenes).
+	if (!existsSync(timesFile)) writeFileSync(timesFile, JSON.stringify(await align(file, pcm, text)));
+	return { pcm, times: JSON.parse(readFileSync(timesFile, 'utf8')) };
+}
+
+/** When each character of `text` is said in the speech: `[character, start, end]`, in seconds. */
+async function align(file, pcm, text) {
+	const wavFile = file.replace(/\.pcm$/, '.wav');
+	writeFileSync(wavFile, wav(pcm));
+	const answer = await client.forcedAlignment.create({ file: createReadStream(wavFile), text });
+	aligned += pcm.length / 2 / RATE;
+	return answer.characters.map((c) => [c.text, c.start, c.end]);
 }
 
 const scenes = JSON.parse(readFileSync(join(video, scriptFile), 'utf8')).scenes;
@@ -136,23 +159,36 @@ const scenes = JSON.parse(readFileSync(join(video, scriptFile), 'utf8')).scenes;
 const stretches = scenes.flatMap((scene) => parts(scene.voice).filter((part) => !part.pause).map((part) => part.text));
 let index = 0;
 const durations = {};
+const timed = {};
 let total = 0;
 for (const scene of scenes) {
 	const pieces = [];
+	const words = [];
+	let at = 0;
+	const add = (pcm) => {
+		pieces.push(pcm);
+		at += pcm.length / 2 / RATE;
+	};
 	for (const part of parts(scene.voice)) {
 		if (part.pause) {
-			pieces.push(silence(PAUSE_SECONDS));
+			add(silence(PAUSE_SECONDS));
 			continue;
 		}
-		pieces.push(await speak(part.text, stretches[index - 1], stretches[index + 1]), silence(GAP_SECONDS));
+		const speech = await speak(part.text, stretches[index - 1], stretches[index + 1]);
+		words.push(...wordsOf(part.written, speech.times, speech.pcm, RATE, at));
+		add(speech.pcm);
+		add(silence(GAP_SECONDS));
 		index++;
 	}
 	const pcm = loud(Buffer.concat(pieces));
 	writeFileSync(join(out, `${scene.id}.wav`), wav(pcm));
 	const seconds = pcm.length / 2 / RATE;
 	durations[scene.id] = Math.round(seconds * 100) / 100;
+	timed[scene.id] = { seconds: durations[scene.id], sentences: sentencesOf(words) };
 	total += seconds;
 	console.log(`${scene.id.padEnd(16)} ${seconds.toFixed(2).padStart(6)} s`);
 }
 writeFileSync(join(out, 'durations.json'), JSON.stringify(durations, null, 2));
+writeFileSync(join(out, 'words.json'), JSON.stringify(timed, null, 1));
+console.log(`asked: ${spent} characters of speech, ${aligned.toFixed(1)} s of speech aligned`);
 console.log(`total voice ${total.toFixed(1)} s -> ${out}`);

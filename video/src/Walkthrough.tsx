@@ -5,7 +5,10 @@
 // "Recordings"). The FM-1 video is made the same way.
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import config from '../video.config.json';
-import { ACCENT, Caption, EndCard, FONT, Take, type Capture } from './Take';
+import { ACCENT, Caption, EndCard, FONT, Take, type Capture, type Sentence } from './Take';
+
+/** A stretch of a scene's voice: `from` to `to` in its wav, heard from second `at` of the scene (video/scripts/cues.cjs). */
+export type Stretch = { from: number; to: number; at: number };
 
 export interface WalkScene {
   id: string;
@@ -15,6 +18,10 @@ export interface WalkScene {
   from: number;
   frames: number;
   voiceSeconds: number;
+  /** The voice cut where it waits for a gesture; one stretch when it never does. */
+  speech: Stretch[];
+  /** Each sentence with its seconds in the scene, from words.json; empty for a voice without it. */
+  sentences: Sentence[];
 }
 
 export type WalkthroughProps = {
@@ -28,9 +35,9 @@ export type WalkthroughProps = {
   chapters?: boolean;
 };
 
-const VOICE_DELAY = 0.3;
 // The take's own sound: up where nobody speaks, down under the voice, with 0.3 s ramps.
 const SOUND = { open: 0.85, underVoice: 0.18 };
+const SHORT_WAIT = 2;
 
 const Title = ({ frames, subtitle }: { frames: number; subtitle: string }) => {
   const frame = useCurrentFrame();
@@ -69,7 +76,9 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
   const total = take.frames.length;
   const endFrames = Math.round(endSeconds * fps);
   // Where a voice speaks, in seconds of the take.
-  const voices = scenes.map((s) => ({ a: s.from / fps + VOICE_DELAY, b: s.from / fps + VOICE_DELAY + s.voiceSeconds }));
+  const voices = scenes.flatMap((s) => s.speech.map(({ from, to, at }) => ({ a: s.from / fps + at, b: s.from / fps + at + to - from })));
+  // A short wait of the voice keeps the music down: up and down again within a sentence would pump.
+  for (let i = 1; i < voices.length; i++) if (voices[i].a - voices[i - 1].b < SHORT_WAIT) voices[i - 1].b = voices[i].a;
   const ramp = 0.3;
   // Where two parts overlap, a song switch (driver.cjs, switchSong): the old one fades out and the new one in across
   // the overlap, equal power, so the music never halts (the maintainer, 2026-11-29).
@@ -102,11 +111,13 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
       <Take take={take} dir="captures/take" />
       {scenes.map((scene, i) => (
         <Sequence key={scene.id} from={scene.from} durationInFrames={Math.max(1, scene.frames)}>
-          <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={VOICE_DELAY} take={shifted(take, scene.from / fps)} />
+          <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={config.voiceDelay} sentences={scene.sentences} take={shifted(take, scene.from / fps)} />
           {chapters && i > 0 ? <Chapter index={i} title={scene.title} /> : null}
-          <Sequence from={Math.round(VOICE_DELAY * fps)}>
-            <Audio src={staticFile(`voice/${config.voice}/${scene.id}.wav`)} />
-          </Sequence>
+          {scene.speech.map(({ from, to, at }) => (
+            <Sequence key={from} from={Math.round(at * fps)} durationInFrames={Math.max(1, Math.round((to - from) * fps))}>
+              <Audio src={staticFile(`voice/${config.voice}/${scene.id}.wav`)} trimBefore={Math.round(from * fps)} />
+            </Sequence>
+          ))}
         </Sequence>
       ))}
       <Sequence durationInFrames={Math.round(4.5 * fps)}>

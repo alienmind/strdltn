@@ -206,6 +206,9 @@ and the part we need is small).
   (`applyEdit` gives false). An edit from elsewhere that crossed our write is then moved
   over what we have not written yet and passed on, and our write is moved over it and
   made again. `reset` starts the sync over and is only for a write refused 20 times.
+  A write that changes nothing (a closing quote typed over the one the editor put there) is
+  dropped: VS Code sends no change event for it, so it would stay on its way for ever, and
+  nothing typed after it would reach the file (GitHub issue 19).
 - Every text and offset between the two sides has `\n` line endings, as CodeMirror
   does. The host goes to the document by line and column, which do not depend on the
   line ending, and VS Code turns an inserted `\n` into the file's own line ending. The
@@ -743,7 +746,7 @@ whose loose end is a marker under the pointer, drawn by the same spring as the o
 The strip under the pointer is outlined in the focus color when it takes the cable, in
 the error color when it does not, and the cable turns red. Dropped on a strip, the page
 sends `duck`; the host edits the text with `duckEdits` in `src/shared/chains.ts`: the
-target's orbit joins the `.duck("...")` of the first chain, or `.duck("n")` is added. A
+target's orbit (its own, or the one of the `const` it plays: `chainRouting.ts`) joins the `.duck("...")` of the first chain, or `.duck("n")` is added. A
 target with no `.orbit()` of its own plays on orbit 1 with most of the song, so it gets
 the next free orbit (one more than any orbit or duck in the song) in the same
 `WorkspaceEdit`, and one undo takes both back. A cable is pulled off by its end at the
@@ -1021,6 +1024,14 @@ pixels above the real one, and CodeMirror's `posAtCoords` disagreeing with its o
 `coordsAtPos`. A fresh `requestMeasure()` did not change it, nor did an
 `estimatedHeight` for upstream's `BlockWidget`. The rule `#editor .cm-content > canvas {
 display: block; }` in the page of the session fixed all six.
+
+`BlockWidget.eq` of upstream says that every inline widget equals every other. With two scopes in a song CodeMirror
+kept the canvas of one for the other, and the second part's lines were not drawn (GitHub issue 19).
+`src/webview/widgetIdentity.ts` replaces it: two widgets are equal when they stand for the same canvas id.
+
+A press on the thin edge of an inline slider, inside selected text, starts the browser's drag of that text (measured in
+Edge on 2026-12-26: a press on the handle or the track moves the slider, one on the 4 px margin gives a `dragstart` on
+the widget). `src/webview/sliderGestures.ts` stops a `dragstart` whose press began on a slider.
 
 ## Snippets
 
@@ -1469,7 +1480,9 @@ Visuals in editor (`strdltn.visuals.inEditor`, default off, because on slower ha
 view (`src/browser/viewToggles.ts`, the setting's host side `src/extension/viewToggles.ts`, the list in
 `src/shared/viewToggles.ts`) writes the user setting, and every song webview takes it with its other settings at once
 (`visualsGate`: off, the frame loop of the painters, the highlight and the Drawer is paused and Hydra's loop is closed).
-The same in both engine hosts. The engine page's stage does not read it: its tab draws only while it is in sight.
+The same in both engine hosts. While it is off each inline widget shows "visuals are off - click to show them"
+(`src/webview/visualsNote.ts`), and a click on it turns the setting on (`showVisuals`); the highlight is cleared and the
+full-page canvases are hidden, so nothing stays on its last frame. The engine page's stage does not read it: its tab draws only while it is in sight.
 
 Transport: Server-Sent Events from the host to the page (`/<token>/events`, one command per event, each with an id),
 `POST /<token>/report` back with the answer to an id or the page's state, and `POST /<token>/ask` for a question of the
@@ -1646,8 +1659,8 @@ Text mode's CodeLens (OE5).
 
 **Buttons in Text mode.** The song tab's title bar has the same buttons in both editors (their `when` holds
 `resourceExtname == .strudel`). The Strudel editor's margin has M, S, C and the clip button on a part's lines; VS Code's
-text editor cannot put a clickable button in the margin, so it shows the same M, S, C badges as decorations with
-their actions in the hover (`KnobLearn`), and a CodeLens above each part's first line with Mute, Solo and the part's
+text editor cannot put a clickable button in the margin, so it shows only what is on, as decorations: M of a muted
+part, S of a soloed one, C of a mapped slider, with the actions in the hover (`KnobLearn`), and a CodeLens above each part's first line with Mute, Solo and the part's
 piano roll or step sequencer (`PartLenses`, `src/extension/partLenses.ts`, from `lineActionMap`). The clip editor is a
 popup over the Strudel editor's page, so its lens switches the tab to the Strudel editor first, which stops a song
 that plays in the stage. Not the same: the inline widgets (sliders, scopes, piano roll visuals) need the page;
@@ -3165,7 +3178,7 @@ the string read back still fits it (`hh*8` reads back on 16 steps and is shown o
 | page | host | `notes`, `drums`, `length`, `state` | An edit, another length, what the page drew (for the integration test: `api.clipOpen`, `api.clipShow`, `api.clips`, `api.clipMessage`) |
 | page | host | `clip {clip}`, `follow {on}`, `drums {drums, part}` | A clip tab, the Follow toggle, a step of another drum part's group (that part becomes the tab's part) |
 | page | host | `scaleLock {scale?, follow?}` | The Scale button: lock to a scale (`follow`: write `.scale(SCALE)`), or unlock without `scale` |
-| Music Controls | host | `songScale {action: 'set', value}`, `songScale {action: 'follow'}` | Write `const SCALE`; make the equal literal scales follow it. `ControlsState.scale` carries `{ value, followable }` back |
+| Music Controls | host | `songScale {action: 'set', value}`, `songScale {action: 'follow', only?}` | Write `const SCALE`; make the literal scales follow it, or the ones equal to `only`. `ControlsState.scale` carries `{ value, following, own }` back |
 
 ### Checked
 
@@ -3207,10 +3220,11 @@ The song scale is one constant, `const SCALE = "g:phrygian"` at the start of a l
 Parts follow it with `.scale(SCALE)`: plain Strudel, so the song plays on strudel.cc, and changing the constant moves
 every such part while parts with note names or their own literal stay. Music Controls show it as a root and a mode
 (two selects, `src/browser/songScale.ts`); picking a root writes the constant before the first line of code when the
-song has none, and a change replaces only its string. The `...` menu "Make every scale follow the song scale" writes
-`.scale(SCALE)` in place of each `.scale("...")` literal that plays the same scale as the constant (`G3:phrygian` equals
-`g:phrygian`, octave 3 being the default; `G2:phrygian` does not), as one edit. It compares with the constant's value
-now, not the value before a change: the page keeps no history of the control. The scale lock offers the song scale
+song has none, and a change replaces only its string. The button after the selects reads "2 of 5": the
+parts that follow, of the ones whose scale could. It is lit while some do not, and its menu makes them follow, all or
+one scale at a time: `.scale(SCALE)` in place of each `.scale("...")` literal, as one edit. A literal in an octave of its
+own (`G2:phrygian`; octave 3 is the default) and a pattern of scales are not counted: the constant has no octave, so
+such a part would jump. The scale lock offers the song scale
 first and then writes `.scale(SCALE)`; the host reads a part with `.scale(SCALE)` as having the constant's scale
 (`withSongScale`), so its rows, recording and unlock work as for a literal.
 
@@ -4469,6 +4483,10 @@ itself and `demo.strudel` plays with sound in the browser.
 throwaway profile. The test drives the extension through its commands and reads the logs
 of the webviews through the object that `activate` returns. It records facts instead of
 asserting them and prints them as JSON.
+
+`pnpm test:lanes "a,b" c` (`scripts/test-lanes.mjs`) runs named steps in windows side by side, a lane per argument, each
+with its own profile and its own copy of the build and the workspace (`--isolated`). Two windows at a time by default.
+A window that takes long to close after the last result was written is ended, and the run reports.
 
 Three sizes of the same test. `pnpm test:smoke` (`--smoke`, which sets `STRDLTN_TEST_SMOKE`)
 runs the steps of the list `SMOKE` in `src/test/m0.ts`, one per area, for a check during the

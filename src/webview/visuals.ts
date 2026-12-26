@@ -9,8 +9,14 @@ export class Visuals {
 	private readonly hydra = new FrameGate();
 	private readonly state: VisualsState = { playing: false, codeShown: true, wanted: true };
 	private fps = 60;
+	private mirror: Pick<DrawerMirror, 'highlight'> | undefined;
 
-	constructor(core: DrawCore, warn: (message: string) => void) {
+	/** `note`: what the inline widgets show while the visuals are off. The stage has none. */
+	constructor(
+		core: DrawCore,
+		warn: (message: string) => void,
+		private readonly note?: { setWanted(wanted: boolean): void; show(): void },
+	) {
 		this.clock = new DrawClock(core, warn);
 		fullPageCanvas();
 	}
@@ -32,6 +38,7 @@ export class Visuals {
 
 	/** Takes over the painters and the Drawer of a new StrudelMirror. */
 	install(mirror: DrawerMirror & { drawer: { framer: Framer } }): void {
+		this.mirror = mirror;
 		this.clock.install(mirror.drawer.framer, drawerFrame(mirror));
 		this.apply();
 	}
@@ -53,6 +60,7 @@ export class Visuals {
 	/** After it: on success the painters the new code dropped end; on an error the old ones go on. */
 	afterEval(ok: boolean): void {
 		this.clock.evaluated(ok);
+		if (!this.state.wanted) this.note?.show();
 	}
 
 	setPlaying(playing: boolean): void {
@@ -66,6 +74,9 @@ export class Visuals {
 		if (this.state.wanted === wanted) return;
 		this.state.wanted = wanted;
 		this.apply();
+		// The paused loop leaves its last frame: the notes that sounded then would stay lit.
+		if (!wanted) this.mirror?.highlight([], 0);
+		this.note?.setWanted(wanted);
 	}
 
 	setCodeShown(shown: boolean): void {

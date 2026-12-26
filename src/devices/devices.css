@@ -275,7 +275,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .panel.rack.folded { min-width: 0; }
 .panel.rack.folded > .rack-main { display: none; }
 .panel.rack.folded > header { border-bottom: 0; }
-.panel.rack.folded > header > :not(.fold):not(.name):not(.swatch):not(.rack-chain) { display: none; }
+.panel.rack.folded > header > :not(.fold):not(.name):not(.swatch):not(.rack-chain):not(.rack-expand) { display: none; }
 .rack-chain { display: none; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; color: var(--vscode-descriptionForeground); }
 .panel.rack.folded .rack-chain { display: block; }
 .chain-piece { cursor: pointer; border-radius: 3px; padding: 0 2px; }
@@ -389,6 +389,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .curve-box { position: relative; width: 180px; flex: none; }
 /* The Distort device: the transfer curve left of its knobs, as Saturator's display. */
 .distort-device .card-head .distort-type { margin-left: auto; }
+.pg-pill:disabled { opacity: .45; cursor: default; }
 .distort-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
 .distort-box { position: relative; align-self: stretch; aspect-ratio: 1; flex: none; }
 .filter-curve {

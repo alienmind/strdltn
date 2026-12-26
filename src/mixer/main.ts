@@ -109,6 +109,11 @@ const release = () => {
 		draw();
 	}
 };
+/** Draws the strips again, or once the fader in the hand is let go. */
+const redraw = () => {
+	if (dragging) drawLater = true;
+	else draw();
+};
 window.addEventListener('pointerup', release);
 window.addEventListener('pointercancel', release);
 
@@ -118,8 +123,7 @@ function setModel(message: Extract<ToMixer, { type: 'model' }>): void {
 	error = message.error;
 	lfos = message.lfos ?? [];
 	buses = message.buses ?? {};
-	if (dragging) drawLater = true;
-	else draw();
+	redraw();
 }
 
 window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
@@ -133,19 +137,19 @@ window.addEventListener('message', (event: MessageEvent<ToMixer>) => {
 			break;
 		case 'limiter':
 			limiter = message.on;
-			draw();
+			redraw();
 			break;
 		case 'cables':
 			cables.setShown(message.on);
 			strips.classList.toggle('hide-cables', !message.on);
-			draw();
+			redraw();
 			break;
 		case 'mapMode':
 			setMidiMap(message.on);
 			break;
 		case 'parts':
 			stripButtons.set(message);
-			if (!dragging) draw();
+			redraw();
 			break;
 		case 'title':
 			foldAll(message.action === 'expand');
@@ -193,8 +197,7 @@ function setOpen(open: Set<string>, names: string[]): void {
 function setSight(chains: number[]): void {
 	sight.clear();
 	for (const chain of chains) sight.add(chain);
-	if (dragging) drawLater = true;
-	else draw();
+	redraw();
 }
 
 /** A slider moved live in the song: its faders and values follow. Not while a fader is held: that move is the one coming back. */

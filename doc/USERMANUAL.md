@@ -228,9 +228,9 @@ How a visual or a slider on the stage gets its name, first rule that fits:
 3. the comment above the line: `// Rolling hihat` is "Rolling hihat";
 4. the code itself, cut short.
 
-The native editor shows the same three aligned **M / S / C** line action badges beside the
-line numbers. Hover a badge for one-click **M** (Mute), **S** (Solo) and **C** (MIDI Capture)
-links, or right click a line number for the same actions.
+The native editor shows a badge beside the line numbers for what is on: **M** on a muted part, **S** on a soloed one,
+**C** on a slider mapped to a MIDI knob. Click **Mute** or **Solo** above a part, or hover the start of its line, or
+right click the line number.
 
 The stage plays in the **strdltn::Visuals** tab of the bottom panel, next to the Faders view and Devices tabs. It keeps playing while another tab is in front. Playing another file in the native editor moves the stage to that file.
 

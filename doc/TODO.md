@@ -7,7 +7,8 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 ## Now
 
 - **Released:** 0.6.1 (tag `v0.6.1`). `main` has everything up to it.
-- **In work:** 0.7.0 on the branch `feature/arrangement`, pull request #18. Decided by the maintainer on 2026-12-01:
+- **In work:** 0.7.0 on the branch `feature/arrangement`. Pull request #18 was closed
+  without a merge on 2026-12-13, so the branch has no open pull request and CI does not run on it. Decided by the maintainer on 2026-12-01:
   everything planned for 0.7.1 went into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
   frozen; it closes when the list below is built and the maintainer's test pass is done.
 - **In work, performance:** every change of `doc/PERFORMANCE.md` planned for 0.7.0, built in waves on this branch and
@@ -102,19 +103,13 @@ Bugs:
    - AR4: after a switch between two song tabs, the title bar lights the mode icon of the tab before.
    - AR5: with Follow on (the default), a section picked from the Sections icon opens the Arrangement but the view stays
      on the playhead, not on the section's first bar. With Follow off it works.
-   - CE4: the piano roll's Scale menu opens behind the roll: `.menu` has `z-index: 30` (`src/ui/menu.css`), the popup
-     `.clip-editor-popup` 45 (`src/webview/clipPopup.css`).
    - CE1: drawing a note that needs a second layer resets `.velocity("1 0.37 1 ~")` to `.velocity(1)`.
    - GT2: the tour's bubbles 11 (Filter card) and 13 (bass fader) in a low panel dock at the top right of the song tab
      instead of beside their card; bubble 19 (launch a Session cell) shows in the Browser while the tab is on the code.
-   - RK2: with `.distort("3:.5:diode")` the type button is disabled but not greyed; the Distort card is cut off (Drive
-     clipped, Volume not visible).
-   - RD6: a folded Rack hides its expand button (`.panel.rack.folded > header > :not(...)` in `devices.css`), so
-     "expand also opens a folded Rack" cannot be done by hand.
+   - RK2: the Distort card is cut off (Drive clipped, Volume not visible).
    - RD8: on the Filter's envelope picture (`.lpenv`) only the decay corner writes; the attack and release corners
      write nothing. The value labels under the Filter knobs are clipped.
-   - RD5: plain fractions show as signals: the Time knob of `off(1/8, ...)` and the Amount of `swingBy(1/3, 4)` read
-     "~ modulated". SQ1: the Rack's Sequence card draws no playhead (the popup does).
+   - SQ1: the Rack's Sequence card draws no playhead (the popup does).
    - AR8: a double click on the last point of an automation lane removes nothing.
    - Faders: once, after every tab was closed and the song opened again, the meters stayed at -Inf for a whole play
      with the Faders shown; a switch to Devices and back brought them back.
@@ -127,8 +122,7 @@ Bugs:
    - "[engines] strdltn::Visuals played with no stage to own it" logged 4 times in a row after a switch to the Strudel
      editor.
    - Engine page (`browser`, experimental): a scene launch never lands (EP11, 3 of 3; it lands in `webview` mode); a
-     song switch leaves the first song's silent webview saying it plays (EP3); "Visuals in editor" off freezes the
-     highlight and the piano roll picture instead of clearing them (EP15); after a takeover the previous song's
+     song switch leaves the first song's silent webview saying it plays (EP3); after a takeover the previous song's
      firmware stays listed under the new song (EP29); Render of a song with `arrange()` and no `// @length` renders 16
      cycles, and a Play on another song during a render writes a short clipped file and leaves Music Controls saying
      playing (EP25); a reload of the engine page while it plays goes silent while the song shows playing; the page's
@@ -185,31 +179,6 @@ Docs and video:
     of date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
     history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
     parts first. The house rules for writing apply. Do it after the performance work, so the new parts go in once.
-
-### Bugs of 0.7.0
-
-Found after beta8, to fix later.
-
-1. **"unexpected ast format without body expression" marks line 1.** A song whose last statement is not an
-   expression (`const bass = ...` at the end, never played) makes upstream's transpiler throw with no position
-   (`@strudel/transpiler` 1.2.6, `transpiler.mjs:194`). `songErrorDiagnostic` (`src/extension/songError.ts`) puts an
-   error with no position on line 1, which can be an empty line far from the cause. Fix: for this message, mark the
-   song's last statement, with a unit test.
-2. **A duck target played through a `const` shows as "orbit N (empty)".** With `const bass = note(...).o(3)` and
-   `$bass: bass.gain(...)`, a kick's `.duck("3:4")` finds no part on orbit 3: the Faders read the orbit from the `$`
-   line only, not from the `const` it names. No cable to the bass strip; the kick's strip lists "orbit 3 (empty)"
-   (`src/mixer/main.ts`, the `empty` notes). Fix: follow a `$` line that is one identifier (or starts with one) to its
-   `const` when reading the orbit. Workaround: `.o(3)` on the `$bass:` line.
-3. **The M S C badges in Text mode look like buttons and do nothing on a click.** They are a `before` decoration
-   picture (`src/extension/knobs.ts`, `badgeType`), and VS Code gives an extension no click on a decoration. Mute and
-   Solo work from the CodeLens above the line; C works by clicking the line number (a whole-line mouse selection,
-   `gutterClick`). Fix: make the badges show state only (lit when muted, soloed, mapped) so they do not read as
-   buttons, or drop M and S from them and keep the CodeLens.
-4. **A gain fader made from `.gain(0)` cannot be moved.** G on a part whose gain is the number 0 writes
-   `slider(0, 0, 1)` (`gainEdit` in `src/shared/chains.ts` keeps the level). The strip shows -Inf with the handle half
-   way up, and dragging it does nothing that can be controlled. Not diagnosed: look at the fader's dB taper at 0 and at
-   whether the drag starts from the handle or from the value. Also: a gain of 0 should probably give a fader at 1,
-   or the step of the slider is too coarse.
 
 ## 0.7.5 - planned
 

@@ -11,7 +11,7 @@ export type GestureAction =
 	| ({ click: true; dx?: number; dy?: number } & Mods)
 	| { dblclick: true; dx?: number; dy?: number }
 	| { rightclick: true }
-	| ({ drag: number; dx?: number } & Mods)
+	| ({ drag: number; dx?: number; hold?: number } & Mods)
 	| ({ wheel: number; dx?: number } & Mods)
 	| { hover: true }
 	| ({ key: string } & Mods)

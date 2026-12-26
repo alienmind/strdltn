@@ -7,16 +7,19 @@
 // 2. "[mini] parse error at line N": mini-notation gives the line of the string.
 // 3. "x is not defined", or "Cannot access 'x' before initialization": the first use of `x`.
 // 4. "....x is not a function": the first call of `.x(`.
-// 5. A message that shows a call, `name('...')`: the first call of `name(`.
+// 5. "unexpected ast format without body expression": the last statement, which plays nothing.
+// 6. A message that shows a call, `name('...')`: the first call of `name(`.
 //
 // Rules 3 and 4 take the first place the name is written outside a comment. When the
 // name is written more than once, that may be the wrong one.
+
+import { parseSong } from './ast.ts';
 
 export interface ErrorPlace {
 	from: number;
 	to: number;
 	/** The rule that found the place, as in the list above. */
-	rule: 'position' | 'mini line' | 'name' | 'call' | 'shown call';
+	rule: 'position' | 'mini line' | 'name' | 'call' | 'last statement' | 'shown call';
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -54,12 +57,27 @@ export function locateError(code: string, error: { message?: string; pos?: unkno
 			return { from, to: from + call.length, rule: 'call' };
 		}
 	}
-	// 5. A message that shows the call it is about, as our MIDI messages do ("for example midin('...')").
+	// Upstream's transpiler returns the value of the last statement. A `const` there has none, and the message has no place.
+	if (message === 'unexpected ast format without body expression') return lastStatement(code);
+	// 6. A message that shows the call it is about, as our MIDI messages do ("for example midin('...')").
 	for (const [, quoted = ''] of message.matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)\(['"]/g)) {
 		const found = new RegExp(`(?<![\\w$])${escape(quoted)}\\s*\\(`).exec(bare);
 		if (found) return { from: found.index, to: found.index + quoted.length, rule: 'shown call' };
 	}
 	return undefined;
+}
+
+/** The first line of the song's last statement. */
+function lastStatement(code: string): ErrorPlace | undefined {
+	try {
+		const last = parseSong(code).body.at(-1);
+		if (!last) return undefined;
+		const end = code.indexOf('\n', last.start);
+		return { from: last.start, to: end < 0 ? last.end : Math.min(end, last.end), rule: 'last statement' };
+	} catch {
+		// Not our parser's code, though the transpiler read it: an error without a place.
+		return undefined;
+	}
 }
 
 /**

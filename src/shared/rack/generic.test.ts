@@ -53,6 +53,13 @@ test('a documented string argument is a chip, a pattern for a number is modulate
 	assert.equal(must(card('$a: s("bd").wobble(sine.range(1, 4), .5)\n', 'wobble').params[0], 'params[0]').kind, 'modulated');
 });
 
+test('a plain fraction is a number a knob can turn', () => {
+	const song = '$a: s("bd").wobble(1/8, .5)\n';
+	const rate = must(card(song, 'wobble').params[0], 'params[0]');
+	assert.deepEqual([rate.kind, rate.value], ['literal', 0.125]);
+	assert.equal(apply(song, rackValueEdits(song, 0, [{ card: 'o0', param: 'wobble#0', value: 0.5 }], SIGNATURES)), song.replace('1/8', '0.5'));
+});
+
 test('a function nobody documents (a registered one) shows its raw arguments', () => {
 	const song = 'register("myfx", (a, b, pat) => pat)\n$a: s("bd").myfx(3, "up", x => x)\n';
 	const myfx = readRack(song, 0, SIGNATURES)!.cards.find((c) => c.title === 'myfx')!;

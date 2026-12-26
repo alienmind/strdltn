@@ -47,6 +47,7 @@ maintainer", "Open questions" with the spikes, and the known gaps. Background fo
 | `pnpm test:unit` | Fast. After every change |
 | `pnpm test:smoke` | The integration test's smoke suite: one step per area (the editor, Music Controls, the Faders buttons, the Arrangement and Session, the clip editors, the tour, the Rack), without the long parts. About 2 minutes (95 s of steps, measured on 2026-12-01). During the work, after a change that a unit test cannot see |
 | `pnpm test:quick` | Every step of the integration test without the long parts (the pack downloads, the play of every template file, Hydra). About 9 minutes (estimated from the full run's step times, not measured). When a change reaches areas outside the smoke suite |
+| `pnpm test:lanes "a,b" c` | Named steps in windows side by side, a lane per argument (two windows at a time). The quickest way to check the steps a change touches |
 | `pnpm test:vscode` | The real test. It starts a VS Code window, plays every file of its own copy of the template (`src/test/workspace/`), and prints what happened as JSON and a pass and fail table of its checks. About 14 minutes (787 s of steps, measured on 2026-12-01). Once, before a pull request is opened or finished, or before a beta. Set `VSCODE_EXE` to the installed `Code.exe` to skip a download |
 | `pnpm promote` | Installs a build into the maintainer's own VS Code. Only on request |
 | `pnpm reference`, `pnpm tutorial` | Write `strdltn-template/reference/` again from upstream. After a Strudel update |

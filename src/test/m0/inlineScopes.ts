@@ -3,7 +3,7 @@
 // stay readable in the editor and in the file, each with a canvas of its own under it that draws.
 import * as vscode from 'vscode';
 import { type Ctx, lf } from './context';
-import { look, lookUntil } from './gesture';
+import { gesture, look, lookUntil } from './gesture';
 
 const FIRST = ['setcpm(140/4)', '', '//@color green', '$kick: note("c4 e4 b2").s("supersaw").lpf(3000)._scope()'].join('\n');
 const SECOND = ['', '//@color blue', '$sythn: note("c a b d").s("sine")._scope()'].join('\n');
@@ -57,6 +57,32 @@ export async function runInlineScopes(t: Ctx): Promise<void> {
 			await vscode.workspace.fs.delete(uri);
 		}
 	}
+	seen.off = await visualsOff(t).catch((error: unknown) => String(error));
 	steps.inlineScopes = seen;
 	await t.backToDemo();
+}
+
+/** IS3: with "Visuals in editor" off a scope says so, and a click on it turns them on. */
+async function visualsOff(t: Ctx): Promise<unknown> {
+	const { closeTabs, expect, folder, openSong, session, shot, until } = t;
+	const uri = vscode.Uri.joinPath(folder, 'zz-scopes-off.strudel');
+	const setting = () => vscode.workspace.getConfiguration('strdltn.visuals');
+	const painted = (r: { read?: { elements: { painted?: boolean }[] } }) => r.read?.elements.map((e) => e.painted);
+	try {
+		await setting().update('inEditor', false, vscode.ConfigurationTarget.Global);
+		await openSong(uri, FIRST, true);
+		await until(() => !!session('editor', uri)?.started, 20000);
+		const off = await lookUntil(t, CANVAS, (r) => !!painted(r)?.[0], 5000);
+		await shot('inline-scopes-off');
+		expect('IS3', 'visuals off: the scope of a playing part has a note on it', painted(off), [true]);
+		await gesture(t, CANVAS, [{ click: true }]);
+		await until(() => setting().get('inEditor') === true, 5000);
+		expect('IS3', 'a click on it turns the visuals on', setting().get('inEditor'), true);
+		return off.read;
+	} finally {
+		await setting().update('inEditor', true, vscode.ConfigurationTarget.Global);
+		await vscode.commands.executeCommand('strdltn.stop');
+		await closeTabs(uri);
+		await vscode.workspace.fs.delete(uri);
+	}
 }

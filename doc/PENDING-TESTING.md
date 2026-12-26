@@ -107,6 +107,19 @@ there too: the engine page's measure report named "playback".
 |---|---------|---------|
 | LT3 | With playback, play a MIDI keyboard into a part (`midikeys`) | The notes come clearly later than with interactive; say if balanced is still fine to play along |
 
+### Bugs of 0.7.0 fixed after beta8
+
+Any PC, a new song: `const bass = note("c2 eb2").s("sawtooth").o(3)`, `$kick: s("bd*4").gain(0).duck("3")`,
+`$bass: bass.gain(slider(0.8, 0, 1))`.
+
+| # | Do this | Should happen |
+|---|---------|---------------|
+| BG1 | Faders: press G on kick, then drag both gain faders by the handle, slowly and fast | The handle follows the hand, up is louder; no jump to silence |
+| BG2 | Look at the cable of kick in the Faders | It goes to the bass strip; no "orbit 3 (empty)" |
+| BG3 | Ctrl+A in the Strudel editor, then drag the inline slider several times, also from its edge | The slider moves or nothing does; the text is never dragged |
+| BG4 | Text mode: mute kick with the line above it, then unmute | An amber M in the margin while muted; no grey M, S or C otherwise |
+| BG5 | Add `const last = note("c2")` as the last line, play | The error marks that line, not line 1 |
+
 ### Visuals off by default
 
 "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`) are off by default,
@@ -115,6 +128,7 @@ because on a slow PC their drawing breaks the sound up. Any PC, a fresh profile 
 | # | Do this | Should happen |
 |---|---------|---------------|
 | VD1 | Open `demo.strudel`, play | No scopes, piano rolls, Hydra or highlight in the editor; the two chips under the Browser's search are off |
+| VD4 | Same song, still off: look at a part with `._scope()`, then click its box | It says "visuals are off - click to show them"; the click turns the visuals on |
 | VD2 | Turn "Visuals in editor" on | The editor draws them at once; after a reload they are still on |
 | VD3 | Open the stage, turn "Code on stage" on | The code shows on the stage |
 
@@ -148,7 +162,7 @@ underruns (`doc/PERFORMANCE.md`, "Slower hardware, beta7"). What is left is by e
 | # | Do this | Should happen |
 |---|---------|---------------|
 | CE1 | New song with `$lead: note("c3 e3 g3 b3").s("sawtooth")`, Ctrl+Enter, open its piano roll (the notes button in the margin): click empty space, drag a note, drag its right edge, Delete one, drag a velocity stem, right-click a note three times | Each gesture rewrites the string at once and plays without a stop; one Ctrl+Z per gesture; the stem pales the note; right-clicks show a small triangle and write `?0.25`, `?`, `?0.75` |
-| CE4 | New song with `$lead: note("g3 bb3 c4 b3").s("sawtooth")`, open its piano roll, click Scale, pick G, phrygian; Music Controls' Scale row: pick G phrygian, then `...` | The rows become degrees with names, the `b3` note is grey with its label, the sound is the same. Music Controls writes `const SCALE = "g:phrygian"`; `...` offers to make every scale follow it |
+| CE4 | New song with `$lead: note("g3 bb3 c4 b3").s("sawtooth")`, open its piano roll, click Scale, pick G, phrygian; Music Controls' Scale row: pick G phrygian, then the button beside it | The rows become degrees with names, the `b3` note is grey with its label, the sound is the same. Music Controls writes `const SCALE = "g:phrygian"`; the button says how many parts follow it ("0 of 1") and offers to make the others follow |
 
 ### Rack and Devices
 

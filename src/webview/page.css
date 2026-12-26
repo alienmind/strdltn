@@ -18,6 +18,15 @@ body {
 	min-height: 100%;
 }
 
+/* "Visuals in editor" is off: the full-page canvases of Hydra and of `all(...)` painters keep their last picture. */
+body.visuals-off #hydra-canvas,
+body.visuals-off #test-canvas {
+	visibility: hidden;
+}
+body.visuals-off #editor .cm-content > canvas {
+	cursor: pointer;
+}
+
 /* The canvases of ._scope() and ._pianoroll() are block widgets of CodeMirror. A canvas is inline by default, so it sat
    on a line box a few pixels taller than itself, and CodeMirror, which measures the canvas, did not count them: every
    widget above a line moved the clicks there further down (measured in the integration test). */

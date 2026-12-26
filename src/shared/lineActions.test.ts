@@ -74,7 +74,9 @@ test('lineActionStateKey and lineActionSvg match M / S / C badge states, track c
 	assert.ok(combinedSvg.includes('#f08c2e'));
 	assert.ok(combinedSvg.includes('#e5a00d') && combinedSvg.includes('>M<'));
 	assert.ok(combinedSvg.includes('#3794ff') && combinedSvg.includes('>S<'));
-	assert.ok(combinedSvg.includes('>C<'));
+	// Not mapped, not muted: nothing that looks like a button.
+	assert.ok(!combinedSvg.includes('>C<'));
+	assert.equal(lineActionSvg({ chain: 0, muted: false, solo: false, sliderFrom: 20 }), lineActionSvg(undefined));
 });
 
 test('lineActionMap propagates owning chain color across multi-line chain blocks', () => {

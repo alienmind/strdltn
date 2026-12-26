@@ -47,6 +47,13 @@ test('a message that shows the call it is about', () => {
 	assert.equal(marked(code, { message }), 'midin (shown call)');
 });
 
+test('a song that ends in a statement that plays nothing', () => {
+	const message = 'unexpected ast format without body expression';
+	assert.equal(marked('\n$a: s("bd")\nconst bass = note("c2")\n  .s("saw")\n// the end\n', { message }), 'const bass = note("c2") (last statement)');
+	assert.equal(marked('const a = 1', { message }), 'const a = 1 (last statement)');
+	assert.equal(locateError('const = ', { message }), undefined);
+});
+
 test('an error we cannot place', () => {
 	assert.equal(locateError('s("bd")', { message: 'something else' }), undefined);
 });

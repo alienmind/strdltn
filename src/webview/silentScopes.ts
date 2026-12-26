@@ -23,18 +23,24 @@ type Drawing = (this: DrawingPattern, config?: DrawingConfig) => unknown;
 const drawn = new WeakMap<HTMLCanvasElement | OffscreenCanvas, number>();
 const REDRAW_MS = 500;
 
-/** The widget's canvas, cleared, with the note in the editor's own description color. */
 function drawNote(ctx: CanvasRenderingContext2D): void {
 	const now = performance.now();
 	if (now - (drawn.get(ctx.canvas) ?? -Infinity) < REDRAW_MS) return;
 	drawn.set(ctx.canvas, now);
+	writeNote(ctx, NOTE);
+}
+
+/** A widget's canvas, cleared, with one line of text in the editor's own description color. */
+export function writeNote(ctx: CanvasRenderingContext2D, text: string): void {
 	const { width, height } = ctx.canvas;
 	ctx.clearRect(0, 0, width, height);
 	const style = getComputedStyle(document.body);
 	ctx.fillStyle = style.getPropertyValue('--vscode-descriptionForeground').trim() || style.color;
-	ctx.font = `${Math.max(10, Math.round(height * 0.28))}px ${style.fontFamily}`;
+	// By the height of a scope, 60 px; a pitch wheel is square, and its text would not fit the width.
+	const size = Math.min(height, 60 * window.devicePixelRatio);
+	ctx.font = `${Math.max(10, Math.round(Math.min(size * 0.28, width / text.length * 1.6)))}px ${style.fontFamily}`;
 	ctx.textBaseline = 'middle';
-	ctx.fillText(NOTE, Math.round(height * 0.2), height / 2);
+	ctx.fillText(text, Math.round(size * 0.2), height / 2);
 }
 
 /** Wraps the audio drawings of `prototype` once: a silent page's inline widget shows the note, every other call is upstream's. */

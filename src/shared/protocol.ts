@@ -287,6 +287,8 @@ export type FromWebview =
 	| { type: 'sliderLive'; from: number; value: number; id?: string }
 	/** MIDI learn for the slider whose number starts at `from` (undefined: no slider there). The host does the learn. */
 	| { type: 'knobLearnAt'; from?: number; toggle?: boolean }
+	/** A click on an inline widget while "Visuals in editor" is off: turn it on. */
+	| { type: 'showVisuals' }
 	/** Remove in the MIDI mappings popup: the knob off the slider of this row. The host posts `mappings` again after it. */
 	| { type: 'mappingRemove'; cc: number; line: number }
 	/** The clip button of chain `chain` in the gutter: open its piano roll or step sequencer. `cursor`: the page's cursor, which picks the clip. */

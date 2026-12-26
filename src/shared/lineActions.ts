@@ -129,8 +129,10 @@ export function lineActionStateKey(action: LineAction | undefined, learning = fa
 }
 
 /**
- * Renders the track-color bar + 3-column aligned M / S / C badge strip (54x15 px) matching the Strudel editor's
- * `.strdltn-act-row` CSS (`3px bar + 15px 15px 15px`). M active is amber (#e5a00d); S active is vivid blue (#3794ff).
+ * Renders the track-color bar + 3-column aligned M / S / C badge strip (54x15 px) on the Strudel editor's
+ * `.strdltn-act-row` grid (`3px bar + 15px 15px 15px`). VS Code gives no click on a decoration, so only what is on is
+ * drawn: M of a muted part in amber (#e5a00d), S of a soloed one in blue (#3794ff), C of a mapped or learning slider.
+ * An unlit badge would read as a button that does not work; the CodeLens and the hover have the actions.
  */
 export function lineActionSvg(action: LineAction | undefined, learning = false): string {
 	const parts: string[] = [];
@@ -144,20 +146,13 @@ export function lineActionSvg(action: LineAction | undefined, learning = false):
 				`<text x="${ox + x + 7.5}" y="10.8" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="9.5" font-weight="700" fill="${text}">${label}</text>`,
 		);
 	};
-	const offFill = 'rgba(128,128,128,0.14)';
-	const offStroke = 'rgba(128,128,128,0.32)';
-	const offText = '#8b949e';
-
 	if (action?.chain !== undefined) {
 		if (action.muted) pill(0, 'M', '#e5a00d', '#e5a00d', '#111111');
-		else pill(0, 'M', offFill, offStroke, offText);
 		if (action.solo) pill(17, 'S', '#3794ff', '#3794ff', '#ffffff');
-		else pill(17, 'S', offFill, offStroke, offText);
 	}
 	if (action?.sliderFrom !== undefined) {
 		if (learning) pill(34, 'C', '#f85149', '#f85149', '#ffffff');
 		else if (action.cc !== undefined) pill(34, 'C', '#3fb950', '#3fb950', '#111111');
-		else pill(34, 'C', offFill, offStroke, offText);
 	}
 
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="54" height="15" viewBox="0 0 54 15">${parts.join('')}</svg>`;

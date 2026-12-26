@@ -11,10 +11,17 @@ export const SONG_SCALE = 'SCALE';
 /** The roots the scale menus offer, spelled as keys usually are. */
 export const SCALE_ROOTS = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
 
-/** What Music Controls show: the song's scale, and how many literal scales equal it (what "follow" would change). */
+/** Parts' scales that do not follow the song's: one name, and how many `.scale("...")` calls have it. */
+export interface OwnScale {
+	name: string;
+	count: number;
+}
+
+/** What Music Controls show: the song's scale, how many `.scale(SCALE)` calls follow it, and the literal scales that could. */
 export interface SongScaleView {
 	value?: string;
-	followable: number;
+	following: number;
+	own: OwnScale[];
 }
 
 const CONSTANT = /^const\s+SCALE\s*=\s*(["'`])([^"'`\n]*)\1/m;
@@ -51,6 +58,8 @@ function firstCodeLine(code: string): number {
 	return Math.min(at, code.length);
 }
 
+const FOLLOWS = /\.scale\(\s*SCALE\s*\)/g;
+
 /** Two scale names play the same notes: `G3:phrygian` and `g:phrygian` do (octave 3 is the default). */
 function sameScale(a: string, b: string): boolean {
 	const x = readScale(a);
@@ -59,36 +68,45 @@ function sameScale(a: string, b: string): boolean {
 	return x.root === y.root && x.steps.join() === y.steps.join();
 }
 
-/** Every `.scale("...")` with a literal name outside a `//` comment: the span of the quoted argument and the name. */
+/** Not after a `//` on its line. */
+function inCode(code: string, at: number): boolean {
+	return !code.slice(code.lastIndexOf('\n', at) + 1, at).includes('//');
+}
+
+/**
+ * Every `.scale("...")` with a literal name that could be `.scale(SCALE)`: the span of the quoted argument and the name.
+ * Not a pattern of scales, and not one in an octave of its own: the constant has none, so the part would jump.
+ */
 function scaleLiterals(code: string): { from: number; to: number; name: string }[] {
 	const out: { from: number; to: number; name: string }[] = [];
 	for (const match of code.matchAll(LITERAL)) {
-		const lineStart = code.lastIndexOf('\n', match.index) + 1;
-		if (code.slice(lineStart, match.index).includes('//')) continue;
+		if (!inCode(code, match.index)) continue;
 		const [whole, quote = '', name = ''] = match;
+		if (!readScale(name) || !sameScale(name, scaleValue(scaleParts(name).root, scaleParts(name).mode))) continue;
 		const from = match.index + whole.indexOf(quote);
 		out.push({ from, to: from + name.length + 2, name });
 	}
 	return out;
 }
 
-/** The literal scales that equal the song's scale. */
-function followable(code: string): { from: number; to: number }[] {
-	const song = readSongScale(code);
-	return song ? scaleLiterals(code).filter((l) => sameScale(l.name, song.value)) : [];
-}
-
-/** "Make every scale follow the song's scale": `.scale(SCALE)` in place of each literal that equals it, as one edit. */
-export function followSongScaleEdits(code: string): { edits: TextEdit[] } | { refused: string } {
+/** `.scale(SCALE)` in place of the literal scales that equal `only`, or of every one, as one edit. */
+export function followSongScaleEdits(code: string, only?: string): { edits: TextEdit[] } | { refused: string } {
 	if (!readSongScale(code)) return { refused: `the song has no ${SONG_SCALE} constant` };
-	const spans = followable(code);
-	if (!spans.length) return { refused: 'no part has a scale equal to the song scale' };
-	return { edits: spans.map((s) => ({ ...s, insert: SONG_SCALE })).sort((a, b) => b.from - a.from) };
+	const spans = scaleLiterals(code).filter((l) => only === undefined || sameScale(l.name, only));
+	if (!spans.length) return { refused: 'no part has a scale of its own that can follow the song scale' };
+	return { edits: spans.map(({ from, to }) => ({ from, to, insert: SONG_SCALE })).sort((a, b) => b.from - a.from) };
 }
 
 export function songScaleView(code: string): SongScaleView {
 	const song = readSongScale(code);
-	return { ...(song ? { value: song.value } : {}), followable: followable(code).length };
+	const own: OwnScale[] = [];
+	for (const { name } of song ? scaleLiterals(code) : []) {
+		const same = own.find((o) => sameScale(o.name, name));
+		if (same) same.count++;
+		else own.push({ name, count: 1 });
+	}
+	const following = [...code.matchAll(FOLLOWS)].filter((m) => inCode(code, m.index)).length;
+	return { ...(song ? { value: song.value } : {}), following, own };
 }
 
 /** A part written `.scale(SCALE)` reads the song's scale, so the piano roll shows its notes and records into it. */

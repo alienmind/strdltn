@@ -144,6 +144,41 @@ test('orbit and duck: literal, list forms, unknown', () => {
 	);
 });
 
+test('a chain on a constant plays on the orbit of the constant', () => {
+	const m = model(
+		[
+			'const bass = note("c2").s("sawtooth").o(3)',
+			'const loud = bass.gain(1)',
+			'const many = s("x").orbit(pick([1, 2], 0))',
+			'const self = self.fast(2)',
+			'$kick: s("bd*4").duck("3:4")',
+			'$bass: bass.gain(.5)',
+			'$loud: loud',
+			'$own: bass.orbit(5)',
+			'$many: many.gain(.5)',
+			'$self: self',
+			'$plain: s("hh")',
+		].join('\n'),
+	);
+	assert.deepEqual(
+		m.chains.map((c) => c.orbit),
+		[1, 3, 3, 5, undefined, 1, 1],
+	);
+	assert.deepEqual(
+		m.ducks.map((d) => [d.from, d.to, d.orbit]),
+		[
+			[0, 1, 3],
+			[0, 2, 3],
+			// Nothing plays on orbit 4.
+			[0, undefined, 4],
+		],
+	);
+	// A cable dropped on it uses the orbit it has: no second `.orbit()`.
+	const song = 'const bass = note("c2").o(3)\n$kick: s("bd*4")\n$bass: bass.gain(.5)\n';
+	const at = song.indexOf('\n$bass');
+	assert.deepEqual(duckEdits(song, 0, 1), { edits: [{ from: at, to: at, insert: '.duck("3")' }] });
+});
+
 test('duck "1" reaches every chain on the default orbit, not itself', () => {
 	const m = model('$k: s("bd").duck(1)\n$a: s("x")\n$b: s("y").orbit(2)');
 	assert.deepEqual(

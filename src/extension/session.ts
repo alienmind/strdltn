@@ -5,7 +5,7 @@ import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '..
 import type { TutorialHud } from '../shared/tutorial';
 import type { EvalTiming } from '../shared/quantize';
 import { PageResources } from './pageResources';
-import { editorSettings } from './editorSettings';
+import { editorSettings, turnOnVisuals } from './editorSettings';
 import type { SessionHost } from './sessionHostApi';
 import { isMidiMessage } from './midi';
 import type { InsertArgument } from '../shared/context';
@@ -449,6 +449,9 @@ export class Session {
 				return true;
 			case 'audioMeasured':
 				this.host.onAudioMeasured?.(message);
+				return true;
+			case 'showVisuals':
+				void turnOnVisuals();
 				return true;
 			case 'knobLearnAt':
 				void this.host.onKnobLearn?.(this.document, message.from, message.toggle);

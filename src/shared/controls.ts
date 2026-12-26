@@ -83,9 +83,9 @@ export type FromControls =
 	| MachineControl
 	/** Record Automation on or off; Re-enable Automation of the song in front. */
 	| { type: 'automation'; action: 'record' | 'reenable' }
-	/** The scale control: `set` writes `const SCALE = "<value>"`; `follow` writes `.scale(SCALE)` for each equal literal. */
+	/** The scale control: `set` writes `const SCALE = "<value>"`; `follow` writes `.scale(SCALE)` for each literal scale, or for those equal to `only`. */
 	| { type: 'songScale'; action: 'set'; value: string }
-	| { type: 'songScale'; action: 'follow' }
+	| { type: 'songScale'; action: 'follow'; only?: string }
 	/** The Bars field: the song made `bars` long (songLength.ts). */
 	| { type: 'length'; bars: number }
 	/** The Quantization menu: `// @quantize <value>` written (src/shared/quantize.ts). */

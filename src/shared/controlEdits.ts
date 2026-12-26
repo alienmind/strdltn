@@ -26,7 +26,7 @@ export function controlEdits(code: string, message: SongControl): Edits {
 		const value = readQuantize(message.value);
 		return value ? { edits: quantizeEdits(code, value) } : { refused: `${String(message.value)} is not a launch quantization` };
 	}
-	if (message.type === 'songScale') return message.action === 'set' ? songScaleEdits(code, message.value) : followSongScaleEdits(code);
+	if (message.type === 'songScale') return message.action === 'set' ? songScaleEdits(code, message.value) : followSongScaleEdits(code, message.only);
 	const change = tempoEdit(code, message.bpm);
 	return { edits: change ? [change] : [] };
 }

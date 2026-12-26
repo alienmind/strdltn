@@ -6,9 +6,15 @@ import { argSpec, KNOWN } from './ranges.ts';
 import type { ParamSpec, RackParam, Signature } from './types.ts';
 import type { SpineItem } from './spine.ts';
 
+/** A number as the code writes it: `.5`, `"2"`, or a fraction such as `1/8`, which a knob replaces with its value. */
 export function literalNumber(node: Node): number | undefined {
 	const n = numberOf(node);
 	if (n !== undefined) return n;
+	if (node?.type === 'BinaryExpression' && node.operator === '/') {
+		const over = numberOf(node.left);
+		const under = numberOf(node.right);
+		return over !== undefined && under ? over / under : undefined;
+	}
 	if (node?.type === 'Literal' && typeof node.value === 'string' && /^\s*-?(\d+\.?\d*|\.\d+)\s*$/.test(node.value)) return Number(node.value);
 	return undefined;
 }

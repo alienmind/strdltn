@@ -22,3 +22,8 @@ export function editorSettings(silent = false): EditorSettings {
 		...(silent ? { silent: true } : {}),
 	};
 }
+
+/** "Visuals in editor" on, in the user's settings as the switch of the Browser view writes it: it holds in every window. */
+export async function turnOnVisuals(): Promise<void> {
+	await vscode.workspace.getConfiguration('strdltn.visuals').update('inEditor', true, vscode.ConfigurationTarget.Global);
+}

@@ -2,7 +2,8 @@
 @import '../shared/tokens.css';
 .menu {
 	position: fixed;
-	z-index: 30;
+	/* Over every popup of the pages it can open in, the clip editors (45) and the MIDI mappings (50) too. */
+	z-index: 60;
 	display: flex;
 	flex-direction: column;
 	min-width: 160px;

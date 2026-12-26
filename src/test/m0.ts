@@ -24,6 +24,7 @@ import { runFiles } from './m0/files';
 import { runGesturesDevices } from './m0/gesturesDevices';
 import { runGesturesViews } from './m0/gesturesViews';
 import { runIdle } from './m0/idle';
+import { runHandControls } from './m0/handControls';
 import { runInlineScopes } from './m0/inlineScopes';
 import { runLiveArm } from './m0/liveArm';
 import { runFirmware } from './m0/firmware';
@@ -72,6 +73,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['rackPictures', runRackPictures],
 	['typing', runTyping],
 	['inlineScopes', runInlineScopes],
+	['handControls', runHandControls],
 	['editorFeatures', runEditorFeatures],
 	['gesturesDevices', runGesturesDevices],
 	['stepsRows', runStepsRows],
@@ -149,6 +151,8 @@ export async function run(): Promise<void> {
 		result.error = String((error as Error)?.stack ?? error);
 	}
 	result.songsRestored = await songs?.restore().catch((error: unknown) => [String(error)]);
+	// The runner closes a window that hangs on its way out after this (scripts/test-vscode.mjs).
+	result.ended = true;
 	save();
 	// Revert rather than save: the test must not write to the template.
 	await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor').then(undefined, () => undefined);

@@ -14,9 +14,9 @@
 //
 // To change the behavior, add a case to chains.test.ts first.
 import { buildColorEdit, findColorComment, nextUnusedColor } from './colors.ts';
+import { constantValues, integerOf, routing, spineRoot } from './chainRouting.ts';
 import { visualLabel } from './context.ts';
 import { readSliders } from './chainSliders.ts';
-import { walk } from './chainWalk.ts';
 import { findTempo, type Tempo } from './tempo.ts';
 import { type AstNode as Node, parseSong } from './ast.ts';
 import { must } from './must.ts';
@@ -410,6 +410,7 @@ function readChainsOnce(code: string): MixerModel | { error: string } {
 		return { error: (error as Error).message };
 	}
 	const statements = (program.body as Node[]) ?? [];
+	const constants = constantValues(statements);
 
 	// Chains, in the order of the code.
 	const chains: MixerChain[] = [];
@@ -432,7 +433,7 @@ function readChainsOnce(code: string): MixerModel | { error: string } {
 			muted: label.startsWith('_') || label.endsWith('_'),
 			solo: label.length > 1 && label.startsWith('S'),
 			controls: [],
-			...routing(expression),
+			...routing(expression, constants),
 			...(spineCall(expression, ['_scope']) ? { scope: true } : {}),
 			...(explicitColor
 				? { color: explicitColor.hex, colorName: explicitColor.name, colorExplicit: true }
@@ -487,13 +488,6 @@ function duckCables(chains: MixerChain[], stacks: StackGroup[], members: StackMe
 	});
 
 	return ducks;
-}
-
-/** The root of a spine `a.b().c()`: what the calls hang on. */
-function spineRoot(expression: Node): Node {
-	let node = expression;
-	while (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression') node = node.callee.object;
-	return node;
 }
 
 function isStack(node: Node): boolean {
@@ -688,54 +682,6 @@ function chainInstrument(expression: Node | undefined): string | undefined {
 	if (midimapArg) return midimapArg.trim();
 	if (midiArg) return midiArg.trim();
 	return undefined;
-}
-
-/**
- * `.orbit(n)` and `.duck("...")` of a chain. Only the calls of the chain itself count, the
- * spine `a.b().c().d()`. One inside a function (`.sometimes(x => x.orbit(3))`) makes the
- * value unknown, because it changes from event to event.
- */
-function routing(expression: Node): Pick<MixerChain, 'orbit' | 'orbitSet' | 'ducks' | 'duckUnknown'> {
-	const spine = new Set<Node>();
-	for (let node = expression; node?.type === 'CallExpression' && node.callee.type === 'MemberExpression'; node = node.callee.object) spine.add(node);
-	let orbit: number | undefined;
-	let orbitUnknown = false;
-	let ducks: number[] | undefined;
-	let duckUnknown = false;
-	walk(expression, [], (node) => {
-		const method = node.type === 'CallExpression' && node.callee.type === 'MemberExpression' ? (node.callee.property.name as string) : undefined;
-		if (method === 'orbit' || method === 'o') {
-			// The walk meets the last call of the spine first, and the last call is the one that counts.
-			const value = spine.has(node) ? integerOf(node.arguments[0]) : undefined;
-			if (value === undefined) orbitUnknown = true;
-			else orbit ??= value;
-		} else if (method === 'duck' || method === 'duckorbit') {
-			const list = spine.has(node) ? orbitList(node.arguments[0]) : undefined;
-			if (list) ducks = [...new Set([...(ducks ?? []), ...list])];
-			else duckUnknown = true;
-		}
-	});
-	return { orbit: orbitUnknown ? undefined : (orbit ?? 1), ...(orbit !== undefined && !orbitUnknown ? { orbitSet: true } : {}), ...(ducks ? { ducks } : {}), ...(duckUnknown ? { duckUnknown } : {}) };
-}
-
-/** `2` or `"2"`. */
-function integerOf(node: Node | undefined): number | undefined {
-	const value = node?.type === 'Literal' ? node.value : undefined;
-	const number = typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value;
-	return typeof number === 'number' && Number.isInteger(number) ? number : undefined;
-}
-
-/**
- * `"2:3"`, `"2,3,4"`, `"2 3"` or `2`. A pattern that changes (`"<2 3>"`) is not a list we can draw.
- * We write `"2:3"`, as upstream documents it. `"2,3,4"` is read too, but it is a stack: the
- * chain plays once per orbit, so the demo's kick sounded four times over (measured).
- */
-function orbitList(node: Node | undefined): number[] | undefined {
-	const value = node?.type === 'Literal' ? node.value : undefined;
-	if (typeof value === 'number') return Number.isInteger(value) ? [value] : undefined;
-	if (typeof value !== 'string' || !/^[\d\s,:]+$/.test(value)) return undefined;
-	const list = value.split(/[\s,:]+/).filter(Boolean).map(Number);
-	return list.length ? list : undefined;
 }
 
 /** `KICK`, `KICK_VOL`, `kickGain` and `$kick` name the same thing. */

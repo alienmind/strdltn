@@ -23,15 +23,28 @@ test('setting the song scale replaces the constant, or writes it before the firs
 	assert.equal(apply(block, songScaleEdits(block, 'c:major').edits), '/* a song\n   by me */\nconst SCALE = "c:major"\n$a: note("c3")\n');
 });
 
-test('follow: each literal scale equal to the song scale becomes SCALE, other octaves and scales stay', () => {
-	const result = followSongScaleEdits(SONG);
-	assert.ok('edits' in result);
-	assert.equal(apply(SONG, result.edits), SONG.replace('.scale("g:phrygian")', '.scale(SCALE)'));
-	assert.deepEqual(songScaleView(SONG), { value: 'g:phrygian', followable: 1 });
-	const g3 = 'const SCALE = "g:phrygian"\n$a: n("0").scale("G3:phrygian")\n// $b: n("0").scale("g:phrygian")\n';
-	assert.equal(songScaleView(g3).followable, 1);
+test('follow: every literal scale becomes SCALE, or only the ones of one name; other octaves stay', () => {
+	const all = followSongScaleEdits(SONG);
+	assert.ok('edits' in all);
+	assert.equal(apply(SONG, all.edits), SONG.replace('.scale("g:phrygian")', '.scale(SCALE)'));
+	// The song scale changed after the parts were written: they still can follow.
+	const moved = 'const SCALE = "a:minor"\n$a: n("0").scale("c:minor")\n$b: n("0").scale("C3:minor")\n$c: n("0").scale("d:dorian")\n$d: n("0").scale("c2:minor")\n';
+	const some = followSongScaleEdits(moved, 'c:minor');
+	assert.ok('edits' in some);
+	assert.equal(apply(moved, some.edits), moved.replace('"c:minor"', 'SCALE').replace('"C3:minor"', 'SCALE'));
+	const every = followSongScaleEdits(moved);
+	assert.ok('edits' in every && every.edits.length === 3);
 	assert.ok('refused' in followSongScaleEdits('$a: n("0").scale("g:phrygian")'));
-	assert.ok('refused' in followSongScaleEdits('const SCALE = "c:major"\n$a: n("0").scale("g:phrygian")'));
+	assert.ok('refused' in followSongScaleEdits('const SCALE = "c:major"\n$a: n("0").scale("<c:major a:minor>")'));
+	assert.ok('refused' in followSongScaleEdits(moved, 'e:major'));
+});
+
+test('the view counts what follows the song scale and what has a scale of its own', () => {
+	assert.deepEqual(songScaleView(SONG), { value: 'g:phrygian', following: 1, own: [{ name: 'g:phrygian', count: 1 }] });
+	const mixed = 'const SCALE = "a:minor"\n$a: n("0").scale("c:minor")\n$b: n("0").scale("C3:minor")\n$c: n("0").scale("d:dorian")\n// $d: n("0").scale("d:dorian").scale(SCALE)\n';
+	assert.deepEqual(songScaleView(mixed), { value: 'a:minor', following: 0, own: [{ name: 'c:minor', count: 2 }, { name: 'd:dorian', count: 1 }] });
+	// Without the constant there is nothing to follow.
+	assert.deepEqual(songScaleView('$a: n("0").scale("c:minor")'), { following: 0, own: [] });
 });
 
 test('a part with .scale(SCALE) reads the song scale', () => {

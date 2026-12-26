@@ -36,8 +36,20 @@
 
 .controls .controls-scale button.scale-more {
 	flex: none;
-	width: 22px;
+	width: auto;
+	padding: 0 5px;
 	height: 20px;
 	font-size: 11px;
+	white-space: nowrap;
 	border-color: var(--vscode-panel-border, var(--strdltn-neutral-soft));
+}
+
+.controls .controls-scale button.scale-more[hidden] {
+	display: none;
+}
+
+/* Some parts keep a scale of their own: the button is the offer to make them follow. */
+.controls .controls-scale button.scale-more.waiting {
+	color: var(--strdltn-amber);
+	border-color: currentColor;
 }

@@ -53,7 +53,9 @@ import { dockGroup, dockRow } from './dockRows';
 import { SongClock } from './songClock';
 import { installTestHook } from './testHook';
 import { installSilentScopes } from './silentScopes';
+import { sliderGestures } from './sliderGestures';
 import { SongTakes } from './songTakes';
+import { VisualsNote } from './visualsNote';
 import { installWidgetIdentity } from './widgetIdentity';
 
 const REPL_ID = 'strdltn';
@@ -439,13 +441,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 	if (mode === 'editor') mirror.editor.dispatch({ effects: StateEffect.appendConfig.of([tutorialExtension(), partBlocksExtension('tint'), functionHelp.extension(), signatureHelp((name) => functionHelp.ask(name))]) });
 	initTutorial({ post, editor: () => mirror?.editor, audio: () => strudelWebaudio.getAudioContext(), play });
 	listenIfTheCodeHasKnobs();
-
-	// A double click on a slider's widget starts MIDI learn for it. Upstream's widget input
-	// carries `from`, where its number starts.
-	(mirror.editor.dom as HTMLElement).addEventListener('dblclick', (event) => {
-		const input = (event.target as HTMLElement).closest?.('.cm-slider')?.querySelector('input') as (HTMLInputElement & { from?: number }) | null;
-		if (input?.from !== undefined) post({ type: 'knobLearnAt', from: input.from });
-	});
+	sliderGestures(mirror.editor.dom, (from) => post({ type: 'knobLearnAt', from }));
 
 	unlockElement.addEventListener('click', audioUnlocked);
 	postState();
@@ -977,7 +973,7 @@ const songMeters = new SongMeters({
 	},
 	here: () => sound.here,
 });
-const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], (message) => log('warn', message));
+const visuals = new Visuals(strudelCore as unknown as ConstructorParameters<typeof Visuals>[0], (message) => log('warn', message), new VisualsNote(() => mirror?.editor.dom, () => post({ type: 'showVisuals' })));
 const visualBudget = new VisualBudget({ context: () => strudelWebaudio.getAudioContext(), visuals, meters: songMeters, note: (line) => log('warn', line) });
 const idleAudio = new IdleAudio({
 	context: () => strudelWebaudio.getAudioContext(),

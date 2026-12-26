@@ -7,7 +7,7 @@ import type { FromDevices, RackView } from '../../shared/devices.ts';
 import type { RackCard, RackParam } from '../../shared/rack/types.ts';
 import { el } from '../../ui/dom.ts';
 import { createKnob, type Knob } from '../../ui/knob.ts';
-import { showMenu } from '../../ui/menu.ts';
+import { showMenu, showMenuUnder } from '../../ui/menu.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
 import { type SignalDots, signalKnob } from './sine.ts';
@@ -41,14 +41,38 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 		power.addEventListener('click', () => host.post({ type: 'rackBypass', card: card.id }));
 	}
 	head.appendChild(el('span', 'title', card.title));
+	if (card.target) head.appendChild(el('span', 'card-target', `\u2192 ${card.target}`)).title = `Moves ${card.target}`;
+	if (card.silent) head.appendChild(el('span', 'card-silent', 'SuperDirt only')).title = 'Only SuperDirt plays this, through .osc(): the browser makes no change to the sound';
 	callsLine(node, card.resolves);
 	titleHelp(head, [card.help]);
 	const knobs = node.appendChild(el('div', 'card-knobs'));
-	for (const param of card.params) knobs.appendChild(param.kind === 'text' ? textCell(param) : knob(card, param, host));
-	if (!card.params.length) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));
+	for (const param of card.params) knobs.appendChild(cellOf(card, param, host));
+	if (!card.params.length && !card.face) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));
 	if (card.section === 'pattern') reorderable(node, card, host);
 	node.title = card.calls.length ? '' : card.title;
 	return node;
+}
+
+function cellOf(card: RackCard, param: RackParam, host: GenericHost): HTMLElement {
+	if (param.options && !card.bypassed && (param.kind === 'text' || param.kind === 'missing')) return choiceCell(card, param, param.options, host);
+	return param.kind === 'text' ? textCell(param) : knob(card, param, host);
+}
+
+/** A name out of a list: a button with the name now, and the others in its menu. */
+function choiceCell(card: RackCard, param: RackParam, options: readonly string[], host: GenericHost): HTMLElement {
+	const cell = el('div', `knob-cell rack-knob text choice ${param.kind}`);
+	cell.dataset.param = param.name;
+	const now = param.text?.replace(/^["'`]|["'`]$/g, '');
+	const button = cell.appendChild(el('button', `pg-pill${now === undefined ? '' : ' on'}`, now ?? options[0]));
+	button.title = `${param.label}: ${now === undefined ? `${options[0]} until you pick one` : now}. Click to pick another`;
+	button.addEventListener('click', () =>
+		showMenuUnder(
+			button.getBoundingClientRect(),
+			options.map((value) => ({ label: `${value === now ? '\u2713 ' : ''}${value}`, run: () => host.post({ type: 'rackText', card: card.id, param: param.name, value }) })),
+		),
+	);
+	cell.appendChild(el('span', 'pname', param.label));
+	return cell;
 }
 
 /** A name or mini-notation, shown as the code has it. */

@@ -10,7 +10,7 @@ export const adsr: RackComponentSpec = {
 			summary: 'Amp Envelope: how each note rises, holds and fades (attack, decay, sustain, release), and its level.',
 			section: 'source',
 			order: 1,
-			calls: ['attack', 'decay', 'sustain', 'release', 'gain', 'velocity'],
+			calls: ['attack', 'decay', 'sustain', 'release', 'gain', 'velocity', 'adsr', 'ad', 'ds', 'ar'],
 			aliases: { att: 'attack', dec: 'decay', sus: 'sustain', rel: 'release', vel: 'velocity' },
 			add: '.attack(.01).release(.2)',
 			// The four envelope knobs always: a call not written shows its default and is written when turned.

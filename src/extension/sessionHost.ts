@@ -75,9 +75,11 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onEvaluated: (session, ok, code, at) => {
 			p.remoteEngine.evaluated(session, ok, code, at);
 			p.clips.evaluated(session.document);
+			if (ok) p.rack.songEvaluated(session.document);
 			p.stageCode.follow();
 		},
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
+		onLensHaps: (answer) => p.rack.lens.answer(answer),
 		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
 		onAudioMeasured: (answer) => p.measureAudio.answer(answer),
 	};

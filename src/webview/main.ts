@@ -11,6 +11,7 @@ import * as strudelDraw from '@strudel/draw';
 import * as strudelHydra from '@strudel/hydra';
 import { getWidgetID, transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
+import { LensEngine } from './lens';
 import { type ActivityReport, audible, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
@@ -255,6 +256,9 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 		case 'clipQuery':
 			post(clipHaps(message.id, message.chain, message.from, message.cycles));
 			break;
+		case 'lensQuery':
+			void lens.answer(message, Number(mirror?.repl?.scheduler?.cps ?? 0.5)).then(post);
+			break;
 		case 'midiQuery':
 			void midiHaps(message.id, message.chains, message.cycles).then(post);
 			break;
@@ -362,6 +366,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			visuals.afterEval(true);
 			samplePrefetch.evaluated();
 			evaluations++;
+			lens.songEvaluated(mirror.code);
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
 			rememberKnobs(mirror.code);
@@ -1087,6 +1092,7 @@ function clipHaps(id: number, chain: string, from: number, cycles: number): Extr
 
 /** Evaluations that went well, counted by `afterEval`: a render that evaluates first sees whether it did. */
 let evaluations = 0;
+const lens = new LensEngine();
 /** The fields of a hap's value a .mid file reads (`hapToNote` in src/shared/midiRender.ts). */
 const MIDI_FIELDS = ['note', 'freq', 'n', 's', 'velocity', 'gain', 'midichan', 'clip', 'legato'] as const;
 /** At most this many haps of one part go to the host; more is a part no DAW wants as one track. */

@@ -23,6 +23,7 @@ export function setupRack(p: Parts): vscode.Disposable[] {
 		machine: p.machine,
 		midi: p.midi,
 		armPart: (document, chain) => p.clips.armPart(document, chain),
+		session: (document) => sessions.ready(document),
 		signatures: () => p.browser.functionDocs(),
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
 		visible: () => p.devices.visible,

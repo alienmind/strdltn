@@ -1,6 +1,7 @@
 // The types of the Rack's model: the cards of a part as readRack (read.ts) builds them, and what the model takes in.
 import type { FunctionDoc } from '../catalog.ts';
 import type { FilterSpec } from '../filterCurve.ts';
+import type { Face } from './faces.ts';
 import type { ChainPiece } from './summary.ts';
 
 export type RackSection = 'pattern' | 'source' | 'audio' | 'send' | 'other';
@@ -21,6 +22,8 @@ export interface ParamSpec {
 	log?: boolean;
 	step?: number;
 	text?: boolean;
+	/** The names the argument takes, upstream's default first: the card offers them as a menu. */
+	options?: readonly string[];
 }
 
 export interface RackParam {
@@ -45,11 +48,13 @@ export interface RackParam {
 	def: number;
 	log?: boolean;
 	step?: number;
+	/** The names it takes, for the menu of a `text` or a `missing` one. */
+	options?: readonly string[];
 	/** Where the argument is in the code. */
 	from?: number;
 	to?: number;
-	/** A missing argument of a call: written at `at`, after `before` (`, `). Without it a missing knob is a new call. */
-	insert?: { at: number; before: string };
+	/** A missing argument of a call: written at `at`, between `before` (`, `) and `after`. Without it a missing knob is a new call. */
+	insert?: { at: number; before: string; after?: string };
 }
 
 export interface RackCall {
@@ -81,6 +86,12 @@ export interface RackCard {
 	bypassable: boolean;
 	/** A component's card: the calls it stands for as the code writes them, in code order, once each. */
 	resolves?: string[];
+	/** The control a modulator (`lfo`, `env`, `bmod`) moves: the one it names, else the one before it in the chain. */
+	target?: string;
+	/** Only SuperDirt hears it: the browser's engine has no use for the call. */
+	silent?: boolean;
+	/** The picture of what the call did to the notes, for a pattern function without a component (faces.ts). */
+	face?: Face;
 	/** What the card does, from upstream's reference (help.ts): the host adds it to the cards it sends. */
 	help?: CardHelp;
 }
@@ -98,6 +109,8 @@ export interface RackAddable {
 	kind: string;
 	title: string;
 	section: RackSection;
+	/** The family of a pattern function (faces.ts): a heading of the menu. */
+	group?: string;
 }
 
 export interface Rack {

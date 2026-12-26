@@ -1204,6 +1204,7 @@
 		"manual": "node scripts/manual-pdf.mjs",
 		"reference": "node scripts/build-reference.mjs",
 		"tutorial": "node scripts/build-tutorial.mjs",
+		"devices": "node scripts/devices-doc.mjs",
 		"test:unit": "node --test \"src/**/*.test.ts\""
 	},
 	"devDependencies": {

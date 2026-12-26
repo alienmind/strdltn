@@ -4,6 +4,7 @@
 import type { FilterSlope } from './filterCurve.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { SampleRef } from './rack/sampler.ts';
+import type { LensData } from './rack/lens.ts';
 import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
 import type { IdleFirmware } from './idleFirmware.ts';
@@ -71,8 +72,13 @@ export type ToDevices =
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
 	| { type: 'rackLive'; slider: number; value: number }
+	/** What the calls of a part did, by card; `waiting`: the song's text is not evaluated yet. */
+	| { type: 'lens'; chain: number; cards: LensCards; waiting?: boolean }
 	/** MIDI map mode, for every Rack: the MAP button of Music Controls. */
 	| { type: 'rackMapMode'; on: boolean };
+
+/** The notes around the call of each card with a face, by the card's id. */
+export type LensCards = Readonly<Record<string, LensData>>;
 
 /** What the Rack shows: the part's cards, and the song and whether it plays. */
 export interface RackView extends Rack {
@@ -123,6 +129,8 @@ export interface RackPageState {
 	spectrumNonzero: number;
 	/** Wave frames the Rack's scope card drew. */
 	scopeFrames: number;
+	/** The cards whose picture of the notes was drawn, with how many notes each has after its call. */
+	lens?: Record<string, number>;
 }
 
 /** The three states of a firmware panel's fold arrow, in the order it goes through them. */
@@ -151,6 +159,8 @@ export type FromDevices =
 	/** `+ Add effect`, or a double click on the filter curve (with the frequency clicked). */
 	| { type: 'rackAdd'; kind: string; values?: Record<string, number>; chain?: number }
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
+	/** A choice of a card's menu, written as a string; `raw`: a list of numbers, written as it is. */
+	| { type: 'rackText'; card: string; param: string; value: string; raw?: boolean; chain?: number }
 	/** A type picked on the Distort card: `.disttype("<type>")`. */
 	| { type: 'rackDistType'; card: string; distType: string; chain?: number }
 	/**

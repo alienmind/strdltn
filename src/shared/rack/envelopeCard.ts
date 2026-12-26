@@ -46,9 +46,32 @@ export interface CardEnvelope {
 
 const paramOf = (card: RackCard, prefix: string, stage: Stage): RackParam | undefined => card.params.find((p) => p.name === `${prefix}${stage}`);
 
+/** The calls that set more than one stage, with what upstream gives a field left out. */
+const LINES: Readonly<Record<string, readonly [stages: readonly Stage[], missing?: (first: number) => number]>> = {
+	adsr: [STAGES],
+	ad: [['attack', 'decay'], (attack) => attack],
+	ds: [['decay', 'sustain'], () => 0],
+	ar: [['attack', 'release'], (attack) => attack],
+};
+
+/** What `.adsr(".1:.2:.5:.3")`, `.ad(".1:.2")`, `.ds(...)` and `.ar(...)` say, a stage a field; nothing for a pattern of them. */
+function lineOf(card: RackCard): WrittenAdsr {
+	const written: WrittenAdsr = {};
+	for (const { name, text } of card.params) {
+		const [stages, missing] = LINES[name] ?? [];
+		const fields = /^\s*(["'`]?)([\d.\s:]+)\1\s*$/.exec(text ?? '')?.[2]?.split(':').map(Number);
+		if (!stages || !fields) continue;
+		stages.forEach((stage, i) => {
+			const value = fields[i] ?? missing?.(fields[0] ?? 0);
+			if (Number.isFinite(value)) written[stage] = value;
+		});
+	}
+	return written;
+}
+
 /** The envelope `card` plays: the knobs written, the rest as superdough fills them in from `defaults`. */
 export function cardEnvelope(card: RackCard, defaults: Adsr, prefix = ''): CardEnvelope {
-	const written: WrittenAdsr = {};
+	const written: WrittenAdsr = prefix ? {} : lineOf(card);
 	const free = {} as Record<Stage, boolean>;
 	for (const stage of STAGES) {
 		const param = paramOf(card, prefix, stage);

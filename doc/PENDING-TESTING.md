@@ -46,6 +46,7 @@ $vox: s("sos-vocals:1").begin(.1).end(.6).loop(1)
 | # | Do this | Should happen |
 |---|---------|---------------|
 | 2.1 | Select every part and scroll through the Racks | Every card is readable, nothing is cut off, the pictures move with the sound. Say which look wrong or too small |
+| 2.1b | Add `$new: n("0 2 4 7").scale("C:minor").s("wt_digital").wt(.3).warp(.4).rev().echo(3, 1/8, .5).lfo({ c: "lpf", rate: 2 }).lpf(800)`; turn the knobs of `echo`, pick another warp mode and LFO shape, add `euclid` and `degrade` from `+ Add effect` | Each card draws what its call does to the notes and follows the code; each change is heard; nothing stutters while the pictures update |
 | 2.2 | Rack of `$bass`: turn Drive, pick Diode, Fold and Chebyshev from the type button of Distort; drag the filter's node; drag the corners of its envelope picture | Each is heard and the curve follows the hand |
 | 2.3 | Rack of `$beat`: click cells of the Sequence, drag from bd's first cell to its fifth, right-click hh > Ping-pong, press Expand, set sd to %8 and bd's swing to 20% | You hear bd loop 5 steps against the bar, the hats turn around, the swing; the row tools are easy to reach |
 | 2.4 | Piano roll of `$lead` or `$bass` (the notes button in the margin): draw a note, move it, make it longer, delete it, drag a velocity stem, right-click a note three times | Each is heard without a stop and is one Ctrl+Z; the right clicks write `?0.25`, `?`, `?0.75` |

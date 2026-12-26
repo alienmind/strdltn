@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackValueEdits } from '../shared/rack/edits';
+import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
@@ -10,12 +10,11 @@ import { cardHelp } from '../shared/rack/help';
 import { readRack } from '../shared/rack/read';
 import { sampleOfPart } from '../shared/rack/sampler';
 import type { Rack, RackChange } from '../shared/rack/types';
-import { bankEdits, drumKit, drumMachinesWith, type Generator, readGenerator } from '../shared/generator';
+import { drumKit, type Generator, readGenerator } from '../shared/generator';
 import { generatorToggleEdits, liveEdits, midiInEdits } from '../shared/midiIn';
 import { midiRouteEdits, unmidiEdits } from '../shared/midiRoutes';
 import { orbitPeers, partMidi, rackCps } from '../shared/rack/songFacts';
-import { padsEdits, readPads } from '../shared/padMap';
-import { rackMapEdits } from '../shared/rackMap';
+import { readPads } from '../shared/padMap';
 import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
@@ -23,6 +22,9 @@ import { lf, lineColumn } from '../shared/sync';
 import { onStrudelSelection } from './editorSelection';
 import type { MachineControls } from './machine';
 import type { MidiBridge } from './midi';
+import { RackAsk } from './rackAsk';
+import { RackLens } from './rackLens';
+import type { Session } from './session';
 
 export interface RackActions {
 	/** The song the Faders view shows: the Rack shows a part of the same song. */
@@ -57,6 +59,8 @@ export interface RackActions {
 	signatures(): readonly FunctionDoc[];
 	/** The clip of a part in clip form that plays now (or the first): what its Sequence card shows. */
 	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
+	/** The page of the song's editor, when it is ready: it evaluates the song and says what the calls of a part did. */
+	session(document: vscode.TextDocument): Session | undefined;
 	/** The Devices view can be seen. Hidden, it has no page (not retained), and a page that comes says `ready`. */
 	visible(): boolean;
 }
@@ -78,8 +82,6 @@ function labelEdits(text: string, chain: number, button: 'mute' | 'solo'): Edits
 const PAUSE = 300;
 /** How often the song in front is looked at for a change the events did not report. */
 const POLL_MS = 1000;
-/** How long map mode waits for a knob or a pad on the MIDI controller. */
-const LEARN_MS = 10_000;
 
 /**
  * The Racks in the Devices view (UX-7, UX-8): the cards of the parts of the song the Faders view shows that are selected:
@@ -127,11 +129,16 @@ export class RackHost {
 	/** What the page drew last, and the last write. For the integration test. */
 	private page?: RackPageState;
 	private lastWrite?: RackWrite;
+	/** The pictures of what each pattern function did. */
+	readonly lens: RackLens;
+	private readonly ask: RackAsk;
 
 	constructor(
 		context: vscode.ExtensionContext,
 		private readonly actions: RackActions,
 	) {
+		this.lens = new RackLens({ session: () => this.document && actions.session(this.document), post: (message) => actions.post(message) });
+		this.ask = new RackAsk(actions, { write: (...args) => this.write(...args), send: () => this.send() });
 		actions.machine.mapMode.onChange((on) => actions.post({ type: 'rackMapMode', on }));
 		// The A buttons follow the part armed: each change of the take's phase redraws.
 		actions.machine.onChange(() => this.send());
@@ -253,7 +260,13 @@ export class RackHost {
 		}));
 		this.midi = partMidi(text, this.racks.map((rack) => rack.chain));
 		this.send();
+		void this.lens.show(text, this.racks);
 		this.followSpectrum();
+	}
+
+	/** The song was evaluated: what its calls do can be asked now. */
+	songEvaluated(document: vscode.TextDocument): void {
+		if (document === this.document && this.actions.visible() && !this.stale) void this.lens.show(lf(document.getText()), this.racks);
 	}
 
 	private viewOf(rack: Rack | undefined): RackView | undefined {
@@ -381,6 +394,11 @@ export class RackHost {
 		// to the first Rack would write the wrong part.
 		const target = wanted === undefined ? this.rack : this.racks.find((r) => r.chain === wanted);
 		if (!document || !target) return undefined;
+		return this.partMessage(document, target, message);
+	}
+
+	/** A message about a part shown: an edit of its line, or what its pads, clip and MIDI button ask for. */
+	private async partMessage(document: vscode.TextDocument, target: Rack, message: FromDevices): Promise<RackWrite | undefined> {
 		const chain = target.chain;
 		const text = lf(document.getText());
 		switch (message.type) {
@@ -396,6 +414,8 @@ export class RackHost {
 				return this.write(document, text, `add ${message.kind}`, rackAddEdits(text, chain, message.kind, message.values, this.actions.signatures()));
 			case 'rackSlope':
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
+			case 'rackText':
+				return this.write(document, text, `choose ${message.param} ${message.value}`, rackTextEdits(text, chain, message, this.actions.signatures()));
 			case 'rackDistType':
 				return this.write(document, text, `distort type ${message.distType}`, distortTypeEdits(text, chain, message.card, message.distType, this.actions.signatures()));
 			case 'rackExpand':
@@ -423,8 +443,8 @@ export class RackHost {
 
 	/** The MIDI button of a Rack (an out port and channel, or an input), its L and A, and map mode on a knob or a pad. */
 	private async midiMessage(document: vscode.TextDocument, text: string, chain: number, message: Extract<FromDevices, { type: 'rackMidiOut' | 'rackMidiIn' | 'rackMap' | 'rackLive' | 'rackArm' | 'rackPadMap' }>): Promise<RackWrite | undefined> {
-		if (message.type === 'rackMap') return this.map(document, chain, message.card, message.param);
-		if (message.type === 'rackPadMap') return this.mapPad(document, chain, message.sound);
+		if (message.type === 'rackMap') return this.ask.map(document, chain, message.card, message.param);
+		if (message.type === 'rackPadMap') return this.ask.mapPad(document, chain, message.sound);
 		if (message.type === 'rackArm') return void this.actions.armPart(document, chain);
 		if (message.type === 'rackLive') return this.write(document, text, 'live', liveEdits(text, chain, this.actions.machine.recordInput.value));
 		if (message.type === 'rackMidiIn') return this.write(document, text, `midi in ${message.port ?? 'off'}`, midiInEdits(text, chain, message.port));
@@ -455,7 +475,7 @@ export class RackHost {
 				return undefined;
 			}
 			case 'rackBank':
-				return this.pickBank(document, chain);
+				return this.ask.pickBank(document, chain, this.drums.get(chain));
 		}
 	}
 
@@ -474,56 +494,6 @@ export class RackHost {
 		}
 		if (!written.length) return phase === 'end' ? (this.lastWrite = { action: 'slider', line: this.partText(document) }) : undefined;
 		return this.write(document, text, `set ${written.map((c) => `${c.card}.${c.param}`).join(',')}`, rackValueEdits(text, chain, written, this.actions.signatures()));
-	}
-
-	/** Map mode: waits for a CC (10 s), then pins and maps the knob in one edit. */
-	private async map(document: vscode.TextDocument, chain: number, card: string, param: string): Promise<RackWrite | undefined> {
-		const waiting = vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
-		const cc = await this.actions.midi.captureCC(LEARN_MS);
-		if (cc === 'cancelled') {
-			// Another learn took over or map mode ended: no message of ours, the page only gets its state again.
-			waiting.dispose();
-			return void this.send();
-		}
-		if (cc === 'noMidi' || cc === undefined) {
-			vscode.window.setStatusBarMessage(`strdltn: ${cc === 'noMidi' ? 'no MIDI here: knobs need MIDI support, on desktop VS Code' : 'no knob moved: nothing mapped'}`, 5000);
-			this.send();
-			return undefined;
-		}
-		const text = lf(document.getText());
-		return this.write(document, text, `map ${card}.${param} cc ${cc}`, rackMapEdits(text, chain, card, param, cc, this.actions.signatures()));
-	}
-
-	/** Map mode on a pad: waits for a note on of REC IN (10 s), then writes `// @pads <sound>=<note>` above the part. */
-	private async mapPad(document: vscode.TextDocument, chain: number, sound: string): Promise<RackWrite | undefined> {
-		const waiting = vscode.window.setStatusBarMessage(`$(loading~spin) strdltn: play the pad for ${sound} on your MIDI controller (10 s)`, LEARN_MS + 1000);
-		const note = await this.actions.midi.captureNote(LEARN_MS, this.actions.machine.recordInput.value);
-		waiting.dispose();
-		if (note === 'cancelled') return void this.send();
-		if (note === 'noMidi' || note === undefined) {
-			vscode.window.setStatusBarMessage(`strdltn: ${note === 'noMidi' ? 'no MIDI here: pads need MIDI support, on desktop VS Code' : 'no note played: nothing mapped'}`, 5000);
-			return void this.send();
-		}
-		const text = lf(document.getText());
-		return this.write(document, text, `pad ${sound} note ${note}`, padsEdits(text, chain, sound, note));
-	}
-
-	/** The drum machine of a drum part, picked from those that have all its sounds. */
-	private async pickBank(document: vscode.TextDocument, chain: number): Promise<RackWrite | undefined> {
-		const drumRack = this.drums.get(chain)?.drumRack;
-		if (!drumRack) return undefined;
-		const machines = drumMachinesWith(this.actions.catalog(), drumRack.sounds);
-		if (!machines.length) {
-			void vscode.window.showInformationMessage(`strdltn: no drum machine in the sound list has all of ${drumRack.sounds.join(', ')}.`);
-			return undefined;
-		}
-		const picked = await vscode.window.showQuickPick(
-			machines.map((label) => ({ label, ...(label === drumRack.bank ? { description: 'now' } : {}) })),
-			{ placeHolder: `Drum machine for ${drumRack.sounds.join(', ')}` },
-		);
-		if (!picked || picked.label === drumRack.bank) return undefined;
-		const text = lf(document.getText());
-		return this.write(document, text, `bank ${picked.label}`, bankEdits(text, chain, picked.label));
 	}
 
 	/** One WorkspaceEdit, one undo step; then the song plays the change where it plays. */

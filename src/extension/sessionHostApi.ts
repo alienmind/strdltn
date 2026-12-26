@@ -51,6 +51,8 @@ export interface SessionHost {
 	onEvaluated?(session: Session, ok: boolean, code?: string, at?: EvalTiming): void;
 	/** The answer to `clipQuery`. */
 	onClipHaps?(session: Session, id: number, haps: ClipHap[] | undefined): void;
+	/** The answer to `lensQuery`. */
+	onLensHaps?(answer: Extract<FromWebview, { type: 'lensHaps' }>): void;
 	/** The answer to `midiQuery`, for Render to .mid. */
 	onMidiHaps?(session: Session, answer: Extract<FromWebview, { type: 'midiHaps' }>): void;
 	/** The answer to `measureAudio`, for `strdltn: Measure audio`. */

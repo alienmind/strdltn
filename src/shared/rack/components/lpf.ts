@@ -5,6 +5,8 @@ import type { FilterBand, FilterSlope, FilterSpec, FilterType } from '../../filt
 import type { RackCard, RackComponentSpec } from '../types.ts';
 
 const env = (p: string) => [`${p}env`, `${p}attack`, `${p}decay`, `${p}sustain`, `${p}release`];
+/** The LFO of a cutoff. */
+const lfo = (p: string) => ['rate', 'depth', 'depthfrequency', 'sync', 'shape', 'skew', 'dc'].map((n) => `${p}${n}`);
 const envAliases = (p: string) => ({ [`${p}e`]: `${p}env`, [`${p}a`]: `${p}attack`, [`${p}d`]: `${p}decay`, [`${p}s`]: `${p}sustain`, [`${p}r`]: `${p}release` });
 
 export const lpf: RackComponentSpec = {
@@ -16,8 +18,8 @@ export const lpf: RackComponentSpec = {
 			summary: 'Low-pass filter: lets the lows through and cuts above the cutoff, with its resonance and envelope.',
 			section: 'audio',
 			order: 10,
-			calls: ['lpf', 'lpq', ...env('lp')],
-			aliases: { cutoff: 'lpf', ctf: 'lpf', lp: 'lpf', resonance: 'lpq', ...envAliases('lp') },
+			calls: ['lpf', 'lpq', ...env('lp'), ...lfo('lp')],
+			aliases: { cutoff: 'lpf', ctf: 'lpf', lp: 'lpf', resonance: 'lpq', lpdepthfreq: 'lpdepthfrequency', ...envAliases('lp') },
 			add: '.lpf(1200).lpq(2)',
 		},
 		{
@@ -26,8 +28,8 @@ export const lpf: RackComponentSpec = {
 			summary: 'High-pass filter: lets the highs through and cuts below the cutoff, with its resonance and envelope.',
 			section: 'audio',
 			order: 11,
-			calls: ['hpf', 'hpq', ...env('hp')],
-			aliases: { hcutoff: 'hpf', hp: 'hpf', hresonance: 'hpq', ...envAliases('hp') },
+			calls: ['hpf', 'hpq', ...env('hp'), ...lfo('hp')],
+			aliases: { hcutoff: 'hpf', hp: 'hpf', hresonance: 'hpq', hpdepthfreq: 'hpdepthfrequency', ...envAliases('hp') },
 			add: '.hpf(150).hpq(1)',
 		},
 		{
@@ -36,11 +38,11 @@ export const lpf: RackComponentSpec = {
 			summary: 'Band-pass filter: keeps a band around the cutoff, with its Q and envelope.',
 			section: 'audio',
 			order: 12,
-			calls: ['bpf', 'bpq', ...env('bp')],
-			aliases: { bandf: 'bpf', bp: 'bpf', bandq: 'bpq', ...envAliases('bp') },
+			calls: ['bpf', 'bpq', ...env('bp'), ...lfo('bp')],
+			aliases: { bandf: 'bpf', bp: 'bpf', bandq: 'bpq', bpdepthfreq: 'bpdepthfrequency', ...envAliases('bp') },
 			add: '.bpf(1000).bpq(2)',
 		},
-		{ kind: 'ftype', title: 'Slope', summary: 'Slope of the filters: 12 dB, 24 dB or the ladder.', section: 'audio', order: 13, calls: ['ftype'], add: ".ftype('24db')" },
+		{ kind: 'ftype', title: 'Slope', summary: 'Slope of the filters: 12 dB, 24 dB or the ladder with its drive, and where the filter envelope is centered (fanchor).', section: 'audio', order: 13, calls: ['ftype', 'drive', 'fanchor'], shown: 0, add: ".ftype('24db')" },
 		{ kind: 'vowel', title: 'Vowel', summary: 'Vowel: a formant filter that makes the sound speak a vowel.', section: 'audio', order: 14, calls: ['vowel'], add: '.vowel("a")' },
 	],
 };
@@ -78,7 +80,7 @@ function bandOf(live: RackCard[], { kind, type, freq, q, env }: (typeof FILTER_B
 export function filterOf(cards: RackCard[]): { filter?: FilterSpec } {
 	const live = cards.filter((c) => !c.bypassed);
 	const bands = FILTER_BANDS.flatMap((band) => bandOf(live, band) ?? []);
-	const slopeText = live.find((c) => c.kind === 'ftype')?.params[0]?.text?.replace(/["'`]/g, '').trim();
+	const slopeText = live.find((c) => c.kind === 'ftype')?.params.find((p) => p.name === 'ftype')?.text?.replace(/["'`]/g, '').trim();
 	const slope: FilterSlope = slopeText === '24db' || slopeText === '2' ? '24db' : slopeText === 'ladder' || slopeText === '1' ? 'ladder' : '12db';
 	const vowelText = live.find((c) => c.kind === 'vowel')?.params[0]?.text?.replace(/["'`]/g, '').trim();
 	if (!bands.length && !vowelText) return {};

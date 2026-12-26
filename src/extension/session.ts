@@ -222,6 +222,12 @@ export class Session {
 		return true;
 	}
 
+	/** Asks what the calls of a part did, for the Rack's pictures. Answered with `lensHaps`. */
+	lensQuery(question: Omit<Extract<ToWebview, { type: 'lensQuery' }>, 'type'>): boolean {
+		if (this.ready) this.post({ type: 'lensQuery', ...question });
+		return this.ready;
+	}
+
 	/** Asks for the haps of parts `chains` (all when undefined) in [0, cycles), for Render to .mid. Answered with `midiHaps`. */
 	midiQuery(id: number, chains: string[] | undefined, cycles: number): boolean {
 		if (!this.ready) return false;
@@ -440,6 +446,9 @@ export class Session {
 				return true;
 			case 'clipHaps':
 				this.host.onClipHaps?.(this, message.id, message.haps);
+				return true;
+			case 'lensHaps':
+				this.host.onLensHaps?.(message);
 				return true;
 			case 'midiHaps':
 				this.host.onMidiHaps?.(this, message);

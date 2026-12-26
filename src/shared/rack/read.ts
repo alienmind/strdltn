@@ -11,9 +11,11 @@
 import { chainStatements, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import { type AstNode as Node, parseSongWithComments } from '../ast.ts';
 import { must } from '../must.ts';
-import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SOURCE, SOURCE_TEXT } from './calls.ts';
+import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, SILENT, SOURCE, SOURCE_TEXT } from './calls.ts';
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
 import { filterOf } from './components/lpf.ts';
+import { FAMILIES, familyOf } from './faces.ts';
+import { isModulator, MODULATORS, modulatorParams, modulatorTarget } from './modulators.ts';
 import { argParams, paramOf } from './params.ts';
 import { argSpec, KNOWN, saysRange, text } from './ranges.ts';
 import { type Bypassed, bypassedOf, type SpineItem, spineOf } from './spine.ts';
@@ -58,7 +60,12 @@ export function readRack(code: string, chain: number, signatures: Signatures = [
 	const docs = indexOf(signatures);
 	const cards = [rootCard(code, root), ...new CardReader(code, model, bypassed, docs).read(all)];
 	addMissingKnobs(code, model, cards);
-	for (const card of cards) if (componentCard(card.kind)) card.resolves = resolvedCalls(card.calls);
+	for (const card of cards) {
+		if (componentCard(card.kind)) card.resolves = resolvedCalls(card.calls);
+		if (SILENT.has(docs.get(card.kind)?.name ?? card.kind)) card.silent = true;
+		const face = card.section === 'pattern' || card.section === 'source' ? familyOf(card.id === 'source' ? card.title : card.kind, docs.get(card.kind))?.face : undefined;
+		if (face) card.face = face;
+	}
 	cards.sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.order - b.order || (a.calls[0]?.from ?? 0) - (b.calls[0]?.from ?? 0));
 	const addable = addableOf(cards, signatures, docs);
 	return { chain, name: part.name, label: part.label, ...(part.color ? { color: part.color } : {}), cards, pieces: chainPieces(code, cards), ...filterOf(cards), addable };
@@ -78,7 +85,7 @@ function rootCard(code: string, root: Node): RackCard {
  */
 class CardReader {
 	private readonly cards: RackCard[] = [];
-	private readonly count = { source: 0, pattern: 0, other: 0 };
+	private readonly count = { source: 0, pattern: 0, modulator: 0, other: 0 };
 	/** The cards that gather calls, by kind and comment. */
 	private readonly byKey = new Map<string, RackCard>();
 
@@ -95,7 +102,7 @@ class CardReader {
 	}
 
 	read(all: SpineItem[]): RackCard[] {
-		for (const item of all) this.add(item);
+		all.forEach((item, i) => (isModulator(item.name) ? this.modulator(item, all.slice(0, i)) : this.add(item)));
 		return this.cards;
 	}
 
@@ -107,24 +114,48 @@ class CardReader {
 		const signature = this.docs.get(item.name);
 		if (!off && SOURCE.has(item.name)) return this.source(item, base);
 		const claim = claimOf(item.name, signature);
-		if (PATTERN_FX.has(item.name) || (!claim && patternFile(signature))) {
+		const name = signature?.name ?? item.name;
+		const placed = claim ? undefined : (placeOf(item.name) ?? placeOf(name));
+		if (PATTERN_FX.has(item.name) || (!claim && !placed && (patternFile(signature) || familyOf(item.name)))) {
 			const n = this.count.pattern++;
 			const params = argParams(this.code, this.model, item, signature);
 			this.cards.push({ id: `p${n}`, kind: item.name, title: item.name, section: 'pattern', order: n, ...base, params, bypassable: true });
 			return;
 		}
 		if (claim) return this.claimed(item, base, claim.card, claim.param);
-		const name = signature?.name ?? item.name;
-		const placed = placeOf(name) ?? placeOf(item.name);
 		if (placed) {
 			const { kind, place } = placed;
 			const card = this.gather(off ? `${kind}~${item.comment}` : kind, { kind, title: item.name, section: place.section, order: place.order, bypassable: place.bypassable ?? true }, base);
-			card.params = argParams(this.code, this.model, item, signature);
+			const params = argParams(this.code, this.model, item, signature);
+			const at = place.several ? card.params.length : 0;
+			card.params = place.several ? [...card.params, ...params.map((p, i) => ({ ...p, name: `${kind}#${at + i}` }))] : params;
 			return;
 		}
 		const n = this.count.other++;
 		const params = argParams(this.code, this.model, item, signature);
 		this.cards.push({ id: off ? `o${n}~` : `o${n}`, kind: name, title: item.name, section: 'other', order: 100 + n, ...base, params, bypassable: !item.name.startsWith('_') && item.name !== 'p' });
+	}
+
+	/** `.lfo({...})`, `.env({...})` and `.bmod({...})`: a device each, as they add up. `before` holds the calls it may move. */
+	private modulator(item: SpineItem, before: SpineItem[]): void {
+		const n = this.count.modulator++;
+		const off = item.comment !== undefined;
+		const held = item.comment === undefined ? undefined : must(this.bypassed[item.comment], 'the comment of a bypassed modulator').comment;
+		const params = modulatorParams(this.code, this.model, item);
+		const target = modulatorTarget(params, before);
+		this.cards.push({
+			id: `m${n}${off ? '~' : ''}`,
+			kind: item.name,
+			title: MODULATORS[item.name]?.title ?? item.name,
+			section: 'audio',
+			order: 40 + n,
+			bypassed: off,
+			calls: [{ name: item.name, from: item.dot, to: item.end }],
+			...(held ? { comment: { from: held.start, to: held.end } } : {}),
+			params,
+			...(target ? { target } : {}),
+			bypassable: true,
+		});
 	}
 
 	private source(item: SpineItem, base: Pick<RackCard, 'bypassed' | 'calls'>): void {
@@ -170,7 +201,7 @@ function addMissingKnobs(code: string, model: MixerModel, cards: RackCard[]): vo
 		if (!spec || card.bypassed) continue;
 		spec.calls.forEach((name, i) => {
 			const knob = KNOWN[name]?.[0];
-			if (i >= (spec.shown ?? 3) || !knob || knob.text || card.params.some((p) => p.name === name)) return;
+			if (i >= (spec.shown ?? 3) || !knob || (knob.text && !knob.options) || card.params.some((p) => p.name === name)) return;
 			card.params.push(paramOf(code, model, name, undefined, knob, undefined, 0));
 		});
 		card.params.sort((a, b) => spec.calls.indexOf(a.name) - spec.calls.indexOf(b.name));
@@ -186,15 +217,17 @@ function addableOf(cards: RackCard[], signatures: Signatures, docs: Map<string, 
 	const present = new Set(cards.filter((c) => !c.bypassed).map((c) => c.kind));
 	const documented = (name: string) => !signatures.length || docs.has(name);
 	const devices = [
-		...COMPONENT_CARDS.filter((c) => c.add).map((c) => ({ kind: c.kind, title: c.title, section: c.section, order: c.order, call: must(c.calls[0], `the first call of ${c.kind}`) })),
-		...Object.entries(PLACES).filter(([, p]) => p.add).map(([kind, p]) => ({ kind, title: kind, section: p.section, order: p.order, call: kind })),
+		...COMPONENT_CARDS.filter((c) => c.add).map((c) => ({ kind: c.kind, title: c.title, section: c.section, order: c.order, call: must(c.calls[0], `the first call of ${c.kind}`), group: undefined })),
+		...Object.entries(PLACES).filter(([, p]) => p.add).map(([kind, p]) => ({ kind, title: kind, section: p.section, order: p.order, call: kind, group: p.group })),
 	]
 		.filter((d) => !present.has(d.kind) && documented(d.call))
 		.sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.order - b.order)
-		.map(({ kind, title, section }) => ({ kind, title, section }));
+		.map(({ kind, title, section, group }) => ({ kind, title, section, ...(group ? { group } : {}) }));
+	const modulators = Object.entries(MODULATORS).filter(([kind]) => documented(kind)).map(([kind, { title }]) => ({ kind, title, section: 'audio' as const, group: 'Modulators' }));
 	const pattern = Object.keys(PATTERN_ADD).filter(documented).map((kind) => ({ kind, title: kind, section: 'pattern' as const }));
-	const others = signatures.filter((s) => offered(s, docs) && !present.has(s.name)).map((s) => ({ kind: s.name, title: s.name, section: 'other' as const }));
-	return [...devices, ...pattern, ...others];
+	const families = FAMILIES.flatMap((family) => Object.entries(family.calls).filter(([kind, add]) => add && documented(kind)).map(([kind]) => ({ kind, title: kind, section: 'pattern' as const, group: family.title })));
+	const others = signatures.filter((s) => offered(s, docs) && !present.has(s.name) && !SILENT.has(s.name)).map((s) => ({ kind: s.name, title: s.name, section: 'other' as const }));
+	return [...devices, ...modulators, ...pattern, ...families, ...others];
 }
 
 /** A documented control of one number, with a range the reference says, that nothing here places already. */

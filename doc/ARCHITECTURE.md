@@ -2187,8 +2187,8 @@ sideways. Every Rack ends on a scope (below).
 an argument) and makes a card of each, in this order of questions:
 
 1. A Source call (`SOURCE` in `calls.ts`): a card of its own.
-2. A pattern FX (`PATTERN_FX`), or a documented function of upstream's `pattern.mjs`, `signal.mjs`, `euclid.mjs` or
-   `pick.mjs` that no component claims: a pattern card of its own (`p0`, `p1`...).
+2. A pattern FX (`PATTERN_FX`), a function of a family (`faces.ts`), or a documented function of upstream's `pattern.mjs`,
+   `signal.mjs`, `euclid.mjs` or `pick.mjs` that no component claims: a pattern card of its own (`p0`, `p1`...).
 3. A call a component claims (`claimOf` in `components/index.ts`): the component's card, which gathers all its calls
    (`.delay(.4).delaytime(.375)` is one Delay card with two knobs).
 4. A placed control (`PLACES`: `coarse`, `crush`, `pan`, `postgain`, `djf`, `orbit`): a card of its own in superdough's
@@ -2322,6 +2322,34 @@ the part (`.dist(2).distvol(.4)`, `.delay(.3).delaytime(.25).delayfeedback(.4)`,
 low end of its range, `.leslie(0)`). With the reference loaded, a call it does not document is not offered, so a function
 upstream drops leaves the menu.
 
+The pattern functions of a family are listed under the family's title, the modulators, distortions and worklets under theirs
+(`RackAddable.group`). A function that needs an argument only the song knows (`pick`) is not offered.
+
+**Coverage.** `standingOf` (`coverage.ts`) says for each function of `@strudel/reference` where the Rack shows it: a device, a
+picture of the notes, the source, a signal, "SuperDirt only", or no transformation of a part and why. `coverage.test.ts`
+walks upstream's list with it, so a function a Strudel update adds fails the test until it has a place, and
+`pnpm devices` writes `doc/DEVICES.md` from it. `SILENT` (`calls.ts`) holds the controls superdough 1.3.0 does not read
+(found by reading its sources): their card says "SuperDirt only".
+
+**Pictures of the notes.** The card of `.rev()` or `.euclid(3, 8)` draws what the engine plays before and after the call, not a
+guess of what the function should do:
+
+1. `lensPlan` (`lensCode.ts`) takes the part's chain apart: a program that applies one call after the other and keeps the
+   pattern after each, with only the song's declarations the part uses. Visuals and outputs are left out.
+2. `RackLens` (`src/extension/rackLens.ts`) sends it to the engine page as `lensQuery`. `LensEngine` (`src/webview/lens.ts`)
+   evaluates it beside the song and queries 8 cycles, at most 600 notes and 60 ms, since that page also schedules the
+   notes. It answers only for a text the page has already evaluated (slider numbers aside); for code still being typed
+   the picture stays, dimmed.
+3. `lens.ts` turns the notes before and after into cables, changed cycles, fates (kept, changed, added, gone), numbers or
+   sample pieces, and `src/ui/lensPlots.ts` draws them by the face of the family.
+
+A part that cannot run apart from its song (it reads something the song makes on the way) says "no picture here", with the
+error in the tooltip. A note after a call is matched to the one before by the atoms of the code it comes from
+(`LensHap.at`).
+
+**A name out of a list.** A parameter with `options` (`choice()` of `ranges.ts`: `warpmode`, `fmwave`, `ftype`, LFO shapes, vowels) is a
+button with a menu; a pick sends `rackText` and `rackTextEdits` writes the name.
+
 **Component library.** A component is named after the method it stands for and has up to two files of that name:
 
 | Component | Model: `src/shared/rack/components/` claims | Page: `src/devices/components/` draws |
@@ -2340,6 +2368,13 @@ upstream drops leaves the menu.
 | `duck` | `duck`, `duckdepth`, `duckattack`, `duckonset` (not bypassable) | The gain of the ducked orbits over one cycle as a beat strip: down to `1 - sqrt(depth)` at each hit of the part's Sequence (4 beats without one), back over the attack (`duckCurve`), one cycle as long as the song's |
 | `chord`, `scale` | - (Source calls) | One keyboard per bar with the chord's notes lit and the root marked (`chordBars`, `harmony.ts`, common symbols only); the scale's notes lit (`scaleKeys`, the piano roll's `readScale`). `chord` also claims the root card and draws `chord(...)` roots, any other root the generic way |
 | `degradeBy`, `every` | - (pattern FX) | The chance cards (`degradeBy`, `sometimesBy`, `often`...) as the chance of each step of the part to play or change; `every`, `firstOf`, `lastOf` as a strip of 8 cycles lit where they apply (`chance.ts`) |
+| `lens` | Every pattern function without a picture of its own (`FAMILIES` of `faces.ts`): the card gets a `face` | The picture of what the call did to the notes, see "Pictures of the notes" |
+| `fmi` (FM Operators) | `fmi2`..`fmi8`, their ratios, waves and envelopes, and the matrix `fmi00`..`fmi88` (`operators.ts`); `fm1` is the FM card's `fmi` | The operators as numbered circles, a column per step from the sound, a line per wire as thick as its index |
+| `wt`, `pw`, `vib`, `noise`, `partials`, `bytebeat`, `zzfx` | The synths' controls (`components/wt.ts`, `source.ts`): Wavetable, Warp, Pulse Width, Vibrato, Noise, Crackle, Harmonics, Byte Beat, ZzFX | `synthPictures.ts`: the table as stacked frames with the position and its reach; a sine read through the warp (22 modes, `warp.ts`); the pulse; the vibrato's sine; the bytes of the formula as a raster (`byteBeat.ts` reads the formula itself, it does not evaluate it); the pitch of a ZzFX sound. `partials.ts`: a bar per harmonic to drag and the wave they make |
+| `transient`, `bus` | Stretch, Transient; Bus, Dry, Outputs | A hit before and after; the ways the sound takes, as thick as their level |
+| `vowel` | `vowel` | A mouth in the shape of the vowel and the formants; a menu of the vowels |
+| `lfo` | `.lfo({...})`, `.env({...})`, `.bmod({...})` (`modulators.ts`), a card each, as they add up | The wave, the envelope or the bus that moves the control; the head names the control (the one written, else the last before the call) |
+| `FX` | `.FX(...)`, `.K(...)`, `.worklet(...)` (`patch.ts`) | The effects or modules as boxes in the order of the sound |
 | `sine` | - | Any generic knob whose argument is a signal `readSignal` knows (`sine`, `saw`, `perlin`, `rand`... with `slow`, `fast`, `range`, `rangex`, `segment`; `src/shared/rack/signal.ts`): its range as a band on the arc, a dot at its value moving while the song plays (at the song's cycles a second; its phase is the page's own), its name under the knob (`~ sine/4`). Called from `generic.ts` |
 | `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
 | `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |

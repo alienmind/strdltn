@@ -37,6 +37,7 @@ import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
 import { runRack } from './m0/rack';
 import { runRackComponents } from './m0/rackComponents';
+import { runRackDevices } from './m0/rackDevices';
 import { runRackMore } from './m0/rackMore';
 import { runRackPictures } from './m0/rackPictures';
 import { runQuantize } from './m0/quantize';
@@ -71,6 +72,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['rackMore', runRackMore],
 	['rackComponents', runRackComponents],
 	['rackPictures', runRackPictures],
+	['rackDevices', runRackDevices],
 	['typing', runTyping],
 	['inlineScopes', runInlineScopes],
 	['handControls', runHandControls],

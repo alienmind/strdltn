@@ -9,6 +9,8 @@ import type { FilterSlope } from '../filterCurve.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
+import { familyOf } from './faces.ts';
+import { MODULATORS } from './modulators.ts';
 import { argSpec, KNOWN } from './ranges.ts';
 import { readRack, type Signatures } from './read.ts';
 import type { Rack, RackCard, RackChange, RackParam } from './types.ts';
@@ -26,7 +28,7 @@ function rackOrRefuse(code: string, chain: number, signatures: Signatures): Rack
 
 /** Where a knob that is not in the code yet is written: as a missing argument of its call, or a call after the card's last. */
 function missingEdit(card: RackCard, param: RackParam, value: string): { at: number; insert: string } | undefined {
-	if (param.insert) return { at: param.insert.at, insert: `${param.insert.before}${value}` };
+	if (param.insert) return { at: param.insert.at, insert: `${param.insert.before}${value}${param.insert.after ?? ''}` };
 	const end = card.calls[card.calls.length - 1]?.to;
 	return end === undefined ? undefined : { at: end, insert: `.${param.name}(${value})` };
 }
@@ -74,6 +76,24 @@ export function rackValueEdits(code: string, chain: number, changes: RackChange[
 	}
 	for (const [at, insert] of inserts) edits.push({ from: at, to: at, insert });
 	return { edits: edits.sort((a, b) => b.from - a.from) };
+}
+
+/**
+ * A choice of a card's menu written as a string: over the text the code has, or as the call or argument it lacks.
+ * `raw` is code of our own (the list of the Harmonics card), written as it is.
+ */
+export function rackTextEdits(code: string, chain: number, change: { card: string; param: string; value: string; raw?: boolean }, signatures: Signatures = []): Edits {
+	const rack = rackOrRefuse(code, chain, signatures);
+	if ('refused' in rack) return rack;
+	const card = rack.cards.find((c) => c.id === change.card);
+	const param = card?.params.find((p) => p.name === change.param);
+	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
+	// A list of numbers, or a plain name: nothing that could end the string or the call it is written in.
+	if (!(change.raw ? /^\[[\d\s.,-]*\]$/ : /^[\w .:#-]+$/).test(change.value)) return { refused: `${change.value} cannot be written` };
+	const written = change.raw ? change.value : `"${change.value}"`;
+	if (param.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: written }] };
+	const missing = missingEdit(card, param, written);
+	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
 }
 
 /** Pin as slider: a plain number becomes `slider(value, min, max)`, so it moves live from then on. */
@@ -152,7 +172,7 @@ export function rackOrderEdits(code: string, chain: number, order: string[], sig
 
 /** What Add effect writes for `kind`: a component's calls, a placed control's, a pattern FX's, or a documented control at its default. */
 function addText(kind: string, signatures: Signatures): string | undefined {
-	const known = componentCard(kind)?.add ?? PLACES[kind]?.add ?? PATTERN_ADD[kind];
+	const known = componentCard(kind)?.add ?? PLACES[kind]?.add ?? PATTERN_ADD[kind] ?? MODULATORS[kind]?.add ?? familyOf(kind)?.calls[kind];
 	if (known) return known;
 	const signature = signatures.find((s) => s.name === kind);
 	const param = signature?.params?.[0];
@@ -191,7 +211,7 @@ export function rackAddEdits(code: string, chain: number, kind: string, values?:
 export function rackSlopeEdits(code: string, chain: number, slope: FilterSlope, signatures: Signatures = []): Edits {
 	const rack = rackOrRefuse(code, chain, signatures);
 	if ('refused' in rack) return rack;
-	const param = rack.cards.find((c) => c.kind === 'ftype' && !c.bypassed)?.params[0];
+	const param = rack.cards.find((c) => c.kind === 'ftype' && !c.bypassed)?.params.find((p) => p.name === 'ftype');
 	if (param?.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: `'${slope}'` }] };
 	const statement = chainStatements(code)[chain];
 	const end = expressionOf(statement).end;

@@ -1,12 +1,12 @@
 // One drawing of a Rack: what its components registered (spectrum, moves, reports, disposal) and the knobs it made.
 // A redraw throws the drawing away and makes a new one, so nothing of an old card stays listening.
-import type { FromDevices, RackPageState, RackView } from '../../shared/devices.ts';
+import type { FromDevices, LensCards, RackPageState, RackView } from '../../shared/devices.ts';
 import type { RackCard, RackChange, RackParam } from '../../shared/rack/types.ts';
 import { el } from '../../ui/dom.ts';
 import type { Knob } from '../../ui/knob.ts';
 import { genericCard, type GenericHost } from './generic.ts';
 import { SignalDots } from './sine.ts';
-import { songCps, type RackContext } from './types.ts';
+import { type LensView, songCps, type RackContext } from './types.ts';
 
 export interface DrawingHost {
 	post(message: FromDevices): void;
@@ -20,6 +20,9 @@ export class RackDrawing implements RackContext, GenericHost {
 	readonly view: RackView;
 	readonly knobs: { card: RackCard; param: RackParam; control: Knob }[] = [];
 	readonly dots: SignalDots;
+	private readonly lenses: { card: string; fn: (view: LensView) => void }[] = [];
+	private lensCards: LensCards = {};
+	private lensWaiting = true;
 	/** The place of the part's firmware panel, once the Rack has put it (`placeInstrument`). */
 	instrument?: HTMLElement;
 	/** The card the place goes after, as a component asked. */
@@ -50,6 +53,23 @@ export class RackDrawing implements RackContext, GenericHost {
 
 	onSpectrum(fn: (bins: number[], wave: number[]) => void): void {
 		this.spectra.push(fn);
+	}
+
+	onLens(card: string, fn: (view: LensView) => void): void {
+		this.lenses.push({ card, fn });
+		fn(this.lensOf(card));
+	}
+
+	private lensOf(card: string): LensView {
+		const data = this.lensCards[card];
+		return { waiting: this.lensWaiting, ...(data ? { data } : {}) };
+	}
+
+	/** What the engine says of the calls of this part. */
+	lens(cards: LensCards, waiting: boolean): void {
+		this.lensCards = cards;
+		this.lensWaiting = waiting;
+		for (const { card, fn } of this.lenses) fn(this.lensOf(card));
 	}
 
 	onDispose(fn: () => void): void {
@@ -103,7 +123,8 @@ export class RackDrawing implements RackContext, GenericHost {
 	}
 
 	report(): Partial<RackPageState> {
-		return Object.assign({}, ...this.reports.map((fn) => fn()));
+		const lens = Object.fromEntries(this.lenses.flatMap(({ card }) => (this.lensCards[card] ? [[card, this.lensCards[card].after.length]] : [])));
+		return Object.assign({ lens }, ...this.reports.map((fn) => fn()));
 	}
 
 	dispose(): void {

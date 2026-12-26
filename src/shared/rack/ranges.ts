@@ -5,6 +5,9 @@
 //
 // To change the behavior, add a case to ranges.test.ts first.
 import type { ParamSpec, SignatureParam } from './types.ts';
+import { VOWELS } from './vowels.ts';
+import { operatorKnobs } from './operators.ts';
+import { WARP_MODES } from './warp.ts';
 
 const time = (label: string, def: number, max = 2): ParamSpec => ({ label, min: 0, max, def });
 const unit = (label: string, def: number): ParamSpec => ({ label, min: 0, max: 1, def });
@@ -12,6 +15,9 @@ const freq = (label: string, def: number): ParamSpec => ({ label, min: 20, max: 
 const whole = (label: string, min: number, max: number, def: number): ParamSpec => ({ label, min, max, def, step: 1 });
 const factor = (label: string, min: number): ParamSpec => ({ label, min, max: 16, def: 2 });
 export const text = (label: string): ParamSpec => ({ label, min: 0, max: 1, def: 0, text: true });
+
+/** A name out of a list: a menu on the card, upstream's default first. */
+const choice = (label: string, options: readonly string[]): ParamSpec => ({ ...text(label), options });
 
 const pulses = whole('Pulses', 0, 16, 3);
 const steps = whole('Steps', 1, 16, 8);
@@ -25,11 +31,24 @@ const envelope = (prefix: string): Record<string, ParamSpec[]> => ({
 	[`${prefix}release`]: [time('Release', 0.1)],
 });
 
+/** superdough's LFO shapes by name (helpers.mjs, `getModulationShapeInput`). */
+export const LFO_SHAPE_NAMES = ['tri', 'sine', 'ramp', 'saw', 'square'] as const;
+/** The LFO of a filter's cutoff, a wavetable's position or its warp. */
+const mover = (prefix: string, depth: number, offset = 0): Record<string, ParamSpec[]> => ({
+	[`${prefix}rate`]: [{ label: 'LFO rate', min: 0, max: 20, def: 1 }],
+	[`${prefix}depth`]: [{ label: 'LFO depth', min: 0, max: depth, def: depth > 1 ? 1 : 0.5 }],
+	[`${prefix}sync`]: [{ label: 'LFO sync', min: 0, max: 16, def: 1 }],
+	[`${prefix}shape`]: [choice('LFO shape', LFO_SHAPE_NAMES)],
+	[`${prefix}skew`]: [unit('LFO skew', 0.5)],
+	[`${prefix}dc`]: [{ label: 'LFO offset', min: -1, max: 1, def: offset }],
+});
+const distortion = (def: number): ParamSpec[] => [{ label: 'Drive', min: 0, max: 10, def }, unit('Volume', 1)];
+
 /**
  * The calls we know, by argument. The controls are superdough 1.3.0's (the names of @strudel/core 1.2.6's
  * `registerControl` calls in controls.mjs), the pattern FX @strudel/core's.
  */
-export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
+const KNOWN_CALLS: Readonly<Record<string, readonly ParamSpec[]>> = {
 	// The Amp Envelope.
 	attack: [time('Attack', 0.001)],
 	decay: [time('Decay', 0.1)],
@@ -37,11 +56,28 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	release: [time('Release', 0.01, 4)],
 	gain: [{ label: 'Gain', min: 0, max: 2, def: 1 }],
 	velocity: [unit('Velocity', 1)],
+	// Of a sample only, in seconds.
+	nudge: [{ label: 'Nudge', min: -0.1, max: 0.1, def: 0, step: 0.001 }],
+	adsr: [text('A:D:S:R')],
+	ad: [text('A:D')],
+	ds: [text('D:S')],
+	ar: [text('A:R')],
+	// ZzFX, by zzfx_fork.mjs. A jump is in Hz.
+	slide: [{ label: 'Slide', min: -5, max: 5, def: 0 }],
+	deltaSlide: [{ label: 'Slide bend', min: -20, max: 20, def: 0 }],
+	pitchJump: [{ label: 'Jump', min: -1000, max: 1000, def: 0 }],
+	pitchJumpTime: [unit('Jump time', 0)],
+	curve: [{ label: 'Curve', min: 0, max: 3, def: 1 }],
+	zrand: [unit('Random', 0)],
+	znoise: [unit('Noise', 0)],
+	zmod: [{ label: 'Mod', min: 0, max: 50, def: 0 }],
+	zcrush: [unit('Crush', 0)],
+	zdelay: [unit('Echo', 0)],
 	// FM, Unison and the Pitch Envelope at the source, with superdough's defaults.
 	fmi: [{ label: 'Index', min: 0, max: 16, def: 0 }],
 	fmh: [{ label: 'Ratio', min: 0.25, max: 16, def: 1 }],
-	fmwave: [text('Wave')],
-	fmenv: [text('Env')],
+	fmwave: [choice('Wave', ['sine', 'triangle', 'sawtooth', 'square', 'white', 'pink', 'brown'])],
+	fmenv: [choice('Env', ['exp', 'lin'])],
 	fmattack: [time('Attack', 0.001)],
 	fmdecay: [time('Decay', 0.001)],
 	fmsustain: [unit('Sustain', 1)],
@@ -65,6 +101,39 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	loopEnd: [unit('Loop end', 1)],
 	clip: [{ label: 'Clip', min: 0, max: 4, def: 1 }],
 	cut: [whole('Cut group', 0, 16, 0)],
+	duration: [time('Length', 0.25, 8)],
+	unit: [choice('Unit', ['r', 'c', 's'])],
+	stretch: [{ label: 'Pitch', min: 0.25, max: 4, def: 1 }],
+	transient: [{ label: 'Hit', min: -1, max: 1, def: 0 }],
+	transsustain: [{ label: 'Tail', min: -1, max: 1, def: 0 }],
+	// The synths' own controls.
+	pw: [unit('Width', 0.5)],
+	pwrate: [{ label: 'Rate', min: 0, max: 20, def: 1 }],
+	pwsweep: [unit('Sweep', 0.3)],
+	vib: [{ label: 'Rate', min: 0, max: 16, def: 5 }],
+	vibmod: [{ label: 'Depth', min: 0, max: 12, def: 0.5 }],
+	noise: [unit('Amount', 0.3)],
+	density: [unit('Density', 0.03)],
+	partials: [text('Levels')],
+	phases: [text('Phases')],
+	byteBeatExpression: [text('Formula')],
+	byteBeatStartTime: [whole('Start', 0, 65536, 0)],
+	wt: [unit('Position', 0)],
+	wtenv: [unit('Env', 0)],
+	...mover('wt', 1),
+	wtattack: [time('Attack', 0)],
+	wtdecay: [time('Decay', 0.5)],
+	wtsustain: [unit('Sustain', 0)],
+	wtrelease: [time('Release', 0.1)],
+	wtphaserand: [unit('Phase rand', 0)],
+	warp: [unit('Amount', 0)],
+	warpmode: [choice('Mode', WARP_MODES)],
+	warpenv: [unit('Env', 0)],
+	...mover('warp', 1),
+	warpattack: [time('Attack', 0)],
+	warpdecay: [time('Decay', 0.5)],
+	warpsustain: [unit('Sustain', 0)],
+	warprelease: [time('Release', 0.1)],
 	// The filters.
 	lpf: [freq('Freq', 1000)],
 	lpq: [{ label: 'Q', min: 0, max: 30, def: 1 }],
@@ -75,8 +144,16 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	bpf: [freq('Freq', 1000)],
 	bpq: [{ label: 'Q', min: 0.1, max: 30, def: 1 }],
 	...envelope('bp'),
-	ftype: [text('Slope')],
-	vowel: [text('Vowel')],
+	...mover('lp', 4, -0.5),
+	...mover('hp', 4, -0.5),
+	...mover('bp', 4, -0.5),
+	lpdepthfrequency: [{ label: 'LFO Hz', min: 0, max: 8000, def: 1000, step: 1 }],
+	hpdepthfrequency: [{ label: 'LFO Hz', min: 0, max: 8000, def: 1000, step: 1 }],
+	bpdepthfrequency: [{ label: 'LFO Hz', min: 0, max: 8000, def: 1000, step: 1 }],
+	ftype: [choice('Slope', ['12db', '24db', 'ladder'])],
+	drive: [{ label: 'Drive', min: 0, max: 5, def: 0.69 }],
+	fanchor: [unit('Env center', 0.5)],
+	vowel: [choice('Vowel', VOWELS)],
 	// The other audio FX, in superdough's order.
 	coarse: [whole('Coarse', 1, 32, 1)],
 	crush: [{ label: 'Bits', min: 1, max: 16, def: 16 }],
@@ -85,12 +162,20 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	dist: [{ label: 'Drive', min: 0, max: 10, def: 0 }],
 	distvol: [unit('Volume', 1)],
 	disttype: [text('Type')],
+	soft: distortion(1),
+	hard: distortion(1),
+	cubic: distortion(1),
+	diode: distortion(1),
+	asym: distortion(1),
+	fold: distortion(1),
+	sinefold: distortion(1),
+	chebyshev: distortion(1),
 	tremolo: [{ label: 'Rate', min: 0, max: 16, def: 4 }],
 	tremolosync: [{ label: 'Sync', min: 0, max: 16, def: 4 }],
 	tremolodepth: [unit('Depth', 1)],
 	tremoloskew: [unit('Skew', 0.5)],
 	tremolophase: [unit('Phase', 0)],
-	tremoloshape: [text('Shape')],
+	tremoloshape: [choice('Shape', LFO_SHAPE_NAMES)],
 	compressor: [{ label: 'Threshold', min: -60, max: 0, def: -20 }],
 	compressorRatio: [{ label: 'Ratio', min: 1, max: 20, def: 4 }],
 	compressorKnee: [{ label: 'Knee', min: 0, max: 40, def: 10 }],
@@ -113,6 +198,13 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	roomlp: [freq('Low-pass', 10000)],
 	roomdim: [freq('Dim', 8000)],
 	ir: [text('IR')],
+	irspeed: [{ label: 'IR speed', min: 0.1, max: 4, def: 1 }],
+	irbegin: [unit('IR begin', 0)],
+	FXrelease: [time('Release', 0.1, 8)],
+	bus: [whole('Bus', 1, 16, 1)],
+	busgain: [{ label: 'Level', min: 0, max: 2, def: 1 }],
+	dry: [unit('Dry', 1)],
+	channels: [text('Channels')],
 	djf: [unit('Filter', 0.5)],
 	duck: [text('Orbits')],
 	duckdepth: [unit('Depth', 1)],
@@ -163,7 +255,25 @@ export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = {
 	pressBy: [unit('Amount', 0.5)],
 	shuffle: [whole('Pieces', 1, 16, 4)],
 	scramble: [whole('Pieces', 1, 16, 4)],
+	transpose: [whole('Semitones', -24, 24, 12)],
+	scaleTranspose: [whole('Steps', -14, 14, 2)],
+	slice: [pieces, text('Order')],
+	splice: [pieces, text('Order')],
+	loopAt: [cycles],
+	euclidLegatoRot: [pulses, steps, whole('Rotate', 0, 16, 0)],
+	euclidish: [pulses, steps, unit('Groove', 0.5)],
+	compress: [unit('Begin', 0.25), unit('End', 0.75)],
+	zoom: [unit('Begin', 0.25), unit('End', 0.75)],
+	focus: [unit('Begin', 0.25), unit('End', 0.75)],
+	fastGap: [factor('Factor', 1)],
+	range: [{ label: 'Low', min: -24, max: 127, def: 0 }, { label: 'High', min: -24, max: 127, def: 12 }],
+	repeatCycles: [cycles],
+	pace: [whole('Steps', 1, 32, 8)],
+	seed: [whole('Seed', 0, 64, 1)],
 };
+
+/** Those, and the controls of the FM operators, which are the ones of the first with a number. */
+export const KNOWN: Readonly<Record<string, readonly ParamSpec[]>> = { ...KNOWN_CALLS, ...operatorKnobs(KNOWN_CALLS) };
 
 /** `between 0 and 1`, `between 1 (for drastic ...) to 16`, `from 0 to 1`, `(0 to 1)`, `(0-127)`. */
 const BETWEEN = /(?:between|from|\()\s*(-?\d*\.?\d+)\s*(?:\([^)]*\)\s*)?(?:and|to|-)\s*(-?\d*\.?\d+)/i;

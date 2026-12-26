@@ -16,12 +16,16 @@ import { duck } from './duck.ts';
 import { every } from './every.ts';
 import { fast } from './fast.ts';
 import { fmi } from './fmi.ts';
+import { FX } from './FX.ts';
+import { lens } from './lens.ts';
+import { lfo } from './lfo.ts';
 import { lpf } from './lpf.ts';
 import { midi } from './midi.ts';
 import { note } from './note.ts';
 import { off } from './off.ts';
 import { orbit } from './orbit.ts';
 import { pan } from './pan.ts';
+import { partials } from './partials.ts';
 import { penv } from './penv.ts';
 import { room } from './room.ts';
 import { s } from './s.ts';
@@ -29,11 +33,14 @@ import { scale } from './scale.ts';
 import { shape } from './shape.ts';
 import { struct } from './struct.ts';
 import { swing } from './swing.ts';
+import { synthPictures } from './synthPictures.ts';
 import type { RackComponent } from './types.ts';
+import { vowel } from './vowel.ts';
+import type { RackCard } from '../../shared/rack/types.ts';
 
-export const COMPONENTS: readonly RackComponent[] = [note, bank, s, begin, chord, scale, adsr, fmi, detune, penv, lpf, crush, shape, distort, compressor, pan, duck, delay, room, orbit, arp, off, swing, fast, struct, degradeBy, every, _scope, midi];
+export const COMPONENTS: readonly RackComponent[] = [note, bank, s, begin, chord, scale, adsr, fmi, detune, penv, lpf, crush, shape, distort, compressor, pan, duck, delay, room, orbit, arp, off, swing, fast, struct, degradeBy, every, partials, vowel, lfo, FX, synthPictures, _scope, midi];
 
-/** The component that draws cards of `kind`, if any: else the card is generic. */
-export function componentOf(kind: string): RackComponent | undefined {
-	return COMPONENTS.find((c) => c.draw && c.claims.includes(kind));
+/** The component that draws `card`: the picture of what the call did for one with a face, else the one that claims its kind, if any. */
+export function componentOf(card: RackCard): RackComponent | undefined {
+	return card.face ? lens : COMPONENTS.find((c) => c.draw && c.claims.includes(card.kind));
 }

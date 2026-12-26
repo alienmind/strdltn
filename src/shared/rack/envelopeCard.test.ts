@@ -45,3 +45,9 @@ test('a filter band reads its own envelope by prefix', () => {
 	assert.equal(env.adsr.attack, 0.3);
 	assert.equal(env.adsr.sustain, 1);
 });
+
+test('an envelope written as one line gives the picture its stages, a call after it takes over', () => {
+	const line = cardEnvelope(amp('$a: s("saw").adsr(".1:.2:.5:.3")\n'), defaultEnvelope('"saw"'));
+	assert.deepEqual(line.adsr, { attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.3 });
+	assert.equal(cardEnvelope(amp('$a: s("saw").adsr(".1:.2:.5:.3").attack(.4)\n'), defaultEnvelope('"saw"')).adsr.attack, 0.4);
+});

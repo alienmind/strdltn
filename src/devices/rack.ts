@@ -3,7 +3,7 @@
 // sends what the hand does. Each card is drawn by the component that claims its kind (components/, one file per
 // method: the Filter device of `lpf`, the scope of `_scope`...), else as a generic card (components/generic.ts).
 // See "Rack" in doc/ARCHITECTURE.md.
-import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
+import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
 import { melodyClaims } from '../shared/rack/calls.ts';
 import type { ChainPiece } from '../shared/rack/summary.ts';
 import { sameRackView } from '../shared/rack/sameView.ts';
@@ -52,6 +52,8 @@ export class RackPanel {
 	/** MIDI map mode (MAP in Music Controls): a click on a knob maps it to the next CC instead of turning it. */
 	private mapping = false;
 	private drawing?: RackDrawing;
+	/** What the calls of the part did, as the engine said last: a redraw shows it again. */
+	private lensKnown: { cards: LensCards; waiting: boolean } = { cards: {}, waiting: true };
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
 	/** Whether the Rack is in the view's sight, not scrolled away in the column: only then are its spectrum and wave asked for. */
@@ -118,6 +120,12 @@ export class RackPanel {
 		if (!this.dragging) this.drawing?.live(slider, value);
 	}
 
+	lens(cards: LensCards, waiting: boolean): void {
+		this.lensKnown = { cards, waiting };
+		this.drawing?.lens(cards, waiting);
+		this.changed();
+	}
+
 	spectrum(bins: number[], wave?: number[]): void {
 		this.drawing?.spectrum(bins, wave ?? []);
 		this.spectrumFrames++;
@@ -139,6 +147,7 @@ export class RackPanel {
 			spectrumFrames: this.spectrumFrames,
 			spectrumNonzero: report.spectrumNonzero ?? 0,
 			scopeFrames: report.scopeFrames ?? 0,
+			...(report.lens ? { lens: report.lens } : {}),
 		};
 	}
 
@@ -175,6 +184,7 @@ export class RackPanel {
 			hold: () => (this.dragging = true),
 			wheel: (change) => this.wheel(change),
 		});
+		this.drawing.lens(this.lensKnown.cards, this.lensKnown.waiting);
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
 		this.root.classList.toggle('folded', this.folded);
@@ -360,7 +370,7 @@ export class RackPanel {
 		let root: HTMLElement | undefined;
 		for (const card of view.cards) {
 			if (claimed.has(card.id)) continue;
-			const component = componentOf(card.kind);
+			const component = componentOf(card);
 			const nodes = component?.draw ? component.draw(card, drawing) : [drawing.card(card)];
 			for (const node of nodes) place(node, card.section);
 			if (card.id === 'source') root = nodes[0];
@@ -411,12 +421,11 @@ export class RackPanel {
 		const view = this.view;
 		if (!view) return;
 		const entries: MenuEntry[] = [];
-		let section: RackSection | undefined;
+		let heading: string | undefined;
 		for (const item of view.addable) {
-			if (item.section !== section) {
-				section = item.section;
-				entries.push({ heading: SECTION_TITLES[section] });
-			}
+			const under = item.group ?? SECTION_TITLES[item.section];
+			if (under !== heading) entries.push({ heading: under });
+			heading = under;
 			entries.push({ label: item.title, run: () => this.post({ type: 'rackAdd', kind: item.kind }) });
 		}
 		showMenuUnder(anchor.getBoundingClientRect(), entries, 'end');

@@ -57,7 +57,8 @@ From editor to DAW. Built, waiting for the manual test pass:
 
 Built on 2026-12-01, waiting for the manual test pass with the rest: the guided tour (7 sections, 23 steps, unlocking
 the game's chapters); the Rack's pictures (envelope, signal knobs, compressor, duck, shape, crush, distort, chord,
-scale, chance, conditions, Sampler waveform, arp, off, swing, fast, struct, delay, reverb); step sequencer rows with
+scale, chance, conditions, Sampler waveform, arp, off, swing, fast, struct, delay, reverb); a device or a picture of
+the notes for every transformation function of Strudel (`doc/DEVICES.md`); step sequencer rows with
 their own length, rate, direction and swing; Expand all and Collapse all per Rack; the box of a firmware part that is
 not running; L (Live) and A (Arm) per part, drum pads mapped by MIDI note in `// @pads`; CC badges in map mode; the
 MIDI in latency in Diagnostics; publishing on Open VSX (waits for the token, "Now").

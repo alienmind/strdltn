@@ -1,7 +1,7 @@
 // The Racks of the Devices view: one per selected part, one under the other, as tracks of Live show their devices.
 // Each Rack sends its messages with its part's chain, so the host writes the right part; the spectrum is asked for
 // once for all of them.
-import type { FromDevices, RackPageState, RackView } from '../shared/devices.ts';
+import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
 import { chainsKey } from '../shared/rack/sight.ts';
 import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
@@ -66,6 +66,11 @@ export class RackStack {
 
 	spectrum(chain: number, bins: number[], wave?: number[]): void {
 		this.panels.get(chain)?.spectrum(bins, wave);
+	}
+
+	/** What the calls of a part did, for the pictures of its cards. */
+	lens(chain: number, cards: LensCards, waiting: boolean): void {
+		this.panels.get(chain)?.lens(cards, waiting);
 	}
 
 	setMapping(on: boolean): void {

@@ -391,7 +391,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .distort-device .card-head .distort-type { margin-left: auto; }
 .pg-pill:disabled { opacity: .45; cursor: default; }
 .distort-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
-.distort-box { position: relative; align-self: stretch; aspect-ratio: 1; flex: none; }
+.distort-box { position: relative; align-self: stretch; width: 84px; flex: none; }
 .filter-curve {
 	position: absolute;
 	inset: 0;
@@ -446,7 +446,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pad-note { font-size: 8px; line-height: 1; color: var(--vscode-descriptionForeground); }
 /* The calls a card of several stands for, under its title. */
 .card-calls { flex: none; height: 12px; font-size: 9.5px; line-height: 12px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.filter-bands .card-calls { display: none; }
+/* The bands say which calls they are. */
+.filter-device .card-calls { display: none; }
 .filter-bands .band-env { width: 96px; }
 /* The Sequence card of a drum part: its string as a step grid, one row per sound. */
 .rack-card.sequence { width: 280px; }
@@ -526,7 +527,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .rack-instrument > .panel.idle { width: 120px; }
 /* The picture cards of the component library (src/devices/components/): the picture's width left of the knobs. */
 .adsr-device .env-box { width: 150px; }
-.compressor-device .compressor-box, .shape-device .shape-box { aspect-ratio: 1; }
+.compressor-device .compressor-box, .shape-device .shape-box { width: 84px; }
 .crush-device .crush-box { width: 120px; }
 .duck-device .duck-box { width: 160px; }
 .fmi-device .fmi-box, .penv-device .penv-box { width: 120px; }
@@ -556,3 +557,24 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .seq-cells { touch-action: none; }
 .seq-cell.beyond { opacity: .35; background: transparent; outline: 1px dashed var(--strdltn-neutral-soft); outline-offset: -1px; }
 .seq-meter { margin-left: 2px; font-weight: 400; color: var(--vscode-descriptionForeground); }
+
+/* The picture of what a pattern function did (components/lens.ts), dimmed while the song's new text is not evaluated. */
+.lens-device .lens-box { width: 170px; transition: opacity .2s; }
+/* A square by its width: a box as wide as `aspect-ratio` makes it is not counted in the width of its card, which cuts the knobs. */
+.lens-device.face-ring .lens-box { width: 84px; }
+.lens-device.face-cycles .lens-box, .lens-device.face-dice .lens-box { width: 190px; }
+.lens-box.waiting { opacity: .45; }
+.sound-device .sound-box { width: 130px; }
+.square-device .square-box { width: 84px; }
+.vowel-device .vowel-box { width: 210px; }
+.partials-device .partials-box { width: 190px; }
+.partials-device .partials-wave { width: 80px; }
+.filter-bands .band-lfo { width: 84px; }
+/* A name out of a list, and the words in a card's head. */
+.rack-knob.choice.missing .pg-pill { opacity: .55; }
+.card-target { font-size: 10px; font-weight: 500; color: var(--strdltn-midi); }
+.card-silent { padding: 0 4px; border-radius: 3px; font-size: 9px; font-weight: 500; color: var(--strdltn-warn); background: var(--strdltn-neutral-faint); }
+/* The effects of `.FX(...)` and the modules of `.K(...)`, in the order of the sound. */
+.fx-chain { display: flex; align-items: center; gap: 3px; height: 100%; }
+.fx-box { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 44px; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--track-color, var(--strdltn-neutral-strong)); background: var(--strdltn-neutral-faint); font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; white-space: nowrap; }
+.fx-box span { color: var(--vscode-descriptionForeground); }

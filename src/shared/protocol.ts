@@ -9,6 +9,7 @@ import type { LatencyHint } from './latency';
 import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
+import type { LensHap } from './rack/lens';
 import type { SyncUpdate } from './sync';
 import type { HudPlace, TutorialAction, TutorialHud } from './tutorial';
 import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
@@ -183,6 +184,12 @@ export type ToWebview =
 	/** Keep the main thread busy for `ms`: the host finds this page's process by its CPU time. */
 	/** A clip editor asks what part `chain` (its label, `$#0` for the first `$:`) plays from cycle `from` for `cycles` cycles. */
 	| { type: 'clipQuery'; id: number; chain: string; from: number; cycles: number }
+	/**
+	 * The Rack asks what the calls of a part did: `code` is the part's chain taken apart (src/shared/rack/lensCode.ts), run
+	 * beside the song when `source` is the text this page evaluated last. `steps`: the calls asked about. Answered with
+	 * `lensHaps`.
+	 */
+	| { type: 'lensQuery'; id: number; source: string; code: string; steps: number[] }
 	/** The clip editor popup over the viewport: open it on a part (`title`), a message for it, or take it away. */
 	| ToClipPopup
 	/**
@@ -297,6 +304,8 @@ export type FromWebview =
 	| FromClipPopup
 	/** The answer to `clipQuery`; no `haps` when the engine has no pattern for the part (not evaluated yet). */
 	| { type: 'clipHaps'; id: number; haps?: ClipHap[]; error?: string }
+	/** The answer to `lensQuery`: the notes of the pattern after each call from cycle `base` on; `waiting` when the text is not evaluated. */
+	| { type: 'lensHaps'; id: number; haps?: LensHap[][]; errors?: Record<number, string>; base?: number; cycles?: number; waiting?: boolean; error?: string }
 	/** The answer to `midiQuery`: the song's cps and each part's haps; `error` when the song does not evaluate. */
 	| { type: 'midiHaps'; id: number; cps: number; parts?: { chain: string; haps: RenderHap[] }[]; error?: string }
 	/** M or S button clicked in the code editor's line-actions gutter for chain `chain`. */

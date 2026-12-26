@@ -20,7 +20,7 @@ export function literalNumber(node: Node): number | undefined {
 }
 
 function baseParam(name: string, call: string | undefined, spec: ParamSpec): RackParam {
-	return { name, ...(call ? { call } : {}), label: spec.label, kind: 'missing', min: spec.min, max: spec.max, def: spec.def, ...(spec.log ? { log: true } : {}), ...(spec.step ? { step: spec.step } : {}) };
+	return { name, ...(call ? { call } : {}), label: spec.label, kind: 'missing', min: spec.min, max: spec.max, def: spec.def, ...(spec.log ? { log: true } : {}), ...(spec.step ? { step: spec.step } : {}), ...(spec.options ? { options: spec.options } : {}) };
 }
 
 /** A slider (with or without its `.knob(cc)`), inline or through a constant that holds one. */
@@ -45,6 +45,9 @@ export function paramOf(code: string, model: MixerModel, name: string, call: str
 	return { ...base, ...at, kind: 'modulated' };
 }
 
+/** `rev` in `.someCycles(rev)`, `n("<0 3>")` in `.add(...)`: the reference has no name for it, and it is the change the call makes. */
+const named = (spec: ParamSpec, arg: Node): ParamSpec => (/^arg \d+$/.test(spec.label) && (arg.type === 'Identifier' || arg.type === 'CallExpression') ? { ...spec, label: 'change' } : spec);
+
 const isFunction = (arg: Node) => arg?.type === 'ArrowFunctionExpression' || arg?.type === 'FunctionExpression';
 
 /**
@@ -59,7 +62,7 @@ export function argParams(code: string, model: MixerModel, item: SpineItem, sign
 	const params = item.args.flatMap((arg: Node, i: number) => {
 		if (isFunction(arg) || declared[i]?.type === 'function') return [];
 		const spec = argSpec(known, i, declared[i], literalNumber(arg));
-		return [paramOf(code, model, `${item.name}#${i}`, item.name, spec, arg, item.shift)];
+		return [paramOf(code, model, `${item.name}#${i}`, item.name, named(spec, arg), arg, item.shift)];
 	});
 	const next = item.args.length;
 	const more = declared[next];

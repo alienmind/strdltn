@@ -92,6 +92,8 @@ export async function runRack(t: Ctx): Promise<void> {
 			// The stack part in the Faders view: its group, unfolded, its members, a member muted and back.
 			await vscode.commands.executeCommand('strdltn.mixer.focus').then(undefined, () => undefined);
 			t.allStrips();
+			// The Faders page may open here for the first time: it reports its groups once it has drawn them.
+			await until(async () => ((await api.mixerGroups(['grp'])).page?.length ?? 0) > 0, 8000);
 			results.stacks = await api.mixerGroups(['grp']);
 			await shot('mixer-stack');
 			// The member's M is awaited; the Faders model and the page's groups follow a moment after.

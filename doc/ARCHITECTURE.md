@@ -2578,7 +2578,7 @@ editor popup over the viewport on that clip. The page loads `dist/webview.css` n
 The popup is a second CodeMirror view on the editor's state, without its inline visuals (`src/webview/inlineWidgets.ts`):
 upstream's `BlockWidget` gives every view the same canvas element, so with a canvas in sight in both views each took it
 back from the other in its mutation observer, without end, and the page froze (measured on 2026-12-26 with
-`strdltn.visuals.inEditor` on, 4 of 4 runs of the video's scenes 04 and 05; none after the fix, 1 run).
+`strdltn.visuals.inEditor` on, 3 of 3 runs of the video's scenes 04 and 05; not after the fix, 1 run).
 
 Keys: Tab switches Arrangement and Session while either is in front; Shift+Tab opens the clip editor popup of the part
 at the cursor (Live's Device and Clip View); Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and

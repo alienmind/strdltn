@@ -3176,6 +3176,9 @@ first. `strdltn.clip.open` with the cursor inside a clips object opens the part 
 `clip {clip}` and turns Follow off; Follow (`follow {on}`) makes the host look at each new bar of the clock and switch
 to the clip that plays (it keeps the last clip in an empty run).
 
+The step sequencer is as high as the ring panel beside it: under the last row `drawLanes` draws dim, empty lanes on the
+same columns, only whole ones, and they take no height of their own, so a song with many drum parts scrolls as before.
+
 The step sequencer shows every drum part of the song (parts whose clip kind is drums), one group per part with its
 name, color and clip at the left, all in one scene: a bar of the song (`sceneBar`). The bar is the one a double click
 gave or the bar playing when the tab opened, while the selected clip plays there; else a bar of the selected clip where

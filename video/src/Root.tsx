@@ -37,8 +37,11 @@ async function oneTake(list: { id: string; voice: string; title?: string }[], ex
   const voice = await json<Record<string, number>>(`voice/${config.voice}/durations.json`);
   // A voice made before words.json has none: its captions go by the length of the sentences.
   const words = await json<Words>(`voice/${config.voice}/words.json`).catch((): Words => ({}));
-  const take = manifest.take ?? null;
-  const total = take ? take.frames.length : 1;
+  const recorded = manifest.take ?? null;
+  // The picture runs on while the sound is saved, minutes for a long take: the video ends with its sound.
+  const heardTo = Math.max(...(recorded?.audio ?? []).map((a) => (a.seconds ? a.offset + a.seconds : Infinity)));
+  const total = recorded ? Math.min(recorded.frames.length, Math.ceil(heardTo * config.fps)) : 1;
+  const take = recorded && { ...recorded, frames: recorded.frames.slice(0, total) };
   const marked = list.filter((s) => manifest[s.id] && typeof manifest[s.id].start === 'number');
   const scenes: WalkScene[] = marked.map((s, i) => {
     const from = Math.round(manifest[s.id].start * config.fps);

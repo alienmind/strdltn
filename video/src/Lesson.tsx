@@ -1,6 +1,6 @@
 // What a tutorial's step speaks of, over the take: a frame around its line of code and its devices, the devices again
 // large in the middle, live from the same picture, and the names of the functions the step stands for.
-import { AbsoluteFill, Easing, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Easing, Img, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { ACCENT, FONT, type Capture, type Rect } from './Take';
 
 /** A step as it came on screen (video/scripts/capture.mjs, `mark`): seconds of the take, boxes in pixels of the page; `again`: another view of the step before it; `code`: its line, where something hides it. */
@@ -32,6 +32,7 @@ const Frame = ({ box, opacity }: { box: Rect; opacity: number }) => (
 
 /** The part of the take in `box` (pixels of the page; `home` in the video), grown from its place by `grown` to as large as the stage takes it. */
 const Large = ({ take, dir, box, home, k, grown, wide, from }: { take: Capture; dir: string; box: Rect; home: Rect; k: number; grown: number; wide: number; from: number }) => {
+  const frame = useCurrentFrame();
   const most = Math.min(wide / home.w, STAGE.h / home.h, LARGEST);
   if (most < WORTH || grown <= 0) return null;
   const s = 1 + (most - 1) * grown;
@@ -40,7 +41,11 @@ const Large = ({ take, dir, box, home, k, grown, wide, from }: { take: Capture; 
   const top = STAGE.y + (STAGE.h - home.h * most) / 2;
   return (
     <div style={{ position: 'absolute', left: home.x + (left - home.x) * grown, top: home.y + (top - home.y) * grown, width: w, height: h, overflow: 'hidden', borderRadius: 14, border: `3px solid ${ACCENT}`, boxShadow: `0 ${18 * grown}px ${70 * grown}px rgba(0,0,0,.8)`, background: '#0b0d10' }}>
-      <OffthreadVideo muted src={staticFile(`${dir}/${take.video}`)} trimBefore={from} style={{ position: 'absolute', left: -box.x * k * s, top: -box.y * k * s, width: take.window.w * k * s, height: take.window.h * k * s, maxWidth: 'none' }} />
+      {take.video ? (
+        <OffthreadVideo muted src={staticFile(`${dir}/${take.video}`)} trimBefore={from} style={{ position: 'absolute', left: -box.x * k * s, top: -box.y * k * s, width: take.window.w * k * s, height: take.window.h * k * s, maxWidth: 'none' }} />
+      ) : (
+        <Img src={staticFile(`${dir}/${take.frames[Math.min(from + frame, take.frames.length - 1)]}`)} style={{ position: 'absolute', left: -box.x * k * s, top: -box.y * k * s, width: take.window.w * k * s, height: take.window.h * k * s, maxWidth: 'none' }} />
+      )}
     </div>
   );
 };

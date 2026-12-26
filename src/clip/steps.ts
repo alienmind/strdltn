@@ -16,6 +16,8 @@ import { type ClipHost, clipCycles, clipPosition, toolButton } from './state.ts'
 
 const RING = 160;
 const R = 64;
+/** Empty lanes drawn under the parts: more than fit the tallest window, the ones that do not fit are hidden. */
+const LANES = 24;
 
 /** A group as drawn: its cells by row, for the playhead and the recording's hits. */
 interface Drawn {
@@ -95,6 +97,7 @@ export class StepSequencer {
 		if (!this.host.state.model || !this.drums) return;
 		this.grid.replaceChildren();
 		this.drawn = this.groups.map((group, g) => this.drawGroup(group, g));
+		this.drawLanes();
 		this.markHits();
 		this.drawRing();
 		this.lastStep = -1;
@@ -118,7 +121,7 @@ export class StepSequencer {
 		}
 		// A row longer than the grid widens every row of its part, so the columns stay one under the other.
 		const columns = Math.max(drums.steps, ...drums.rows.map((row) => row.hits.length));
-		rows.style.setProperty('--cell', columns > 16 ? '18px' : '22px');
+		rows.style.setProperty('--cell', cellSize(columns));
 		drums.rows.forEach((row, r) => {
 			const line = this.drawRow(rows, g, drums, r, columns);
 			drawn.cells.push(line.cells);
@@ -127,6 +130,22 @@ export class StepSequencer {
 			drawn.rates.push(rowRate(row, drums.steps));
 		});
 		return drawn;
+	}
+
+	/** Dim lanes on the selected part's columns from the last row down to the bottom, so the grid is as high as the ring beside it. */
+	private drawLanes(): void {
+		const columns = Math.max(16, this.drawn[this.current]?.cells[0]?.length ?? 0);
+		const box = this.grid.appendChild(el('div', 'part lanes'));
+		box.setAttribute('aria-hidden', 'true');
+		box.appendChild(el('div', 'part-head'));
+		const rows = box.appendChild(el('div', 'part-rows'));
+		rows.style.setProperty('--cell', cellSize(columns));
+		for (let i = 0; i < LANES; i++) {
+			const line = rows.appendChild(el('div', 'row'));
+			line.appendChild(el('div', 'head'));
+			const strip = line.appendChild(el('div', 'cells'));
+			for (let s = 0; s < columns; s++) strip.appendChild(el('div', `lane-cell${s % 4 === 0 && s ? ' group' : ''}`));
+		}
 	}
 
 	private drawRow(parent: HTMLElement, g: number, drums: Drums, r: number, columns: number): { cells: HTMLElement[]; led: HTMLElement } {
@@ -269,5 +288,6 @@ export class StepSequencer {
 	}
 }
 
+const cellSize = (columns: number) => (columns > 16 ? '18px' : '22px');
 const range = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i);
 

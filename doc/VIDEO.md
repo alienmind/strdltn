@@ -591,7 +591,9 @@ A part can do something while the voice speaks, so a number is heard and seen as
 
 From `video/`: `node scripts/functions-build.mjs`, `node scripts/make_voice_elevenlabs.mjs functions`,
 `CAP_PICTURE=devtools node scripts/capture.mjs functions [scene,scene]`, `python scripts/level_parts.py functions`, then
-`pnpm exec remotion render src/index.ts OneTake ../tmp/functions/out/functions.mp4 --public-dir=../tmp/functions`.
+`node scripts/render_long.mjs functions OneTake ../tmp/functions/out/functions.mp4`. That script renders in pieces of
+200 s: Remotion draws about 3 frames a second when it takes them out of a 2560 by 1600 video, and 16 from picture files,
+measured on 2026-12-26. A last argument starts again at that piece.
 
 A script can ask for a window of its own with `layout` (`w`, `h`, `zoomLevel`): this one records 2560 by 1600 with VS Code
 at zoom 3.47, so the enlarged devices stay sharp.

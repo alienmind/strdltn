@@ -60,8 +60,11 @@
 	.roll canvas { position: absolute; inset: 0; display: block; }
 
 	/* Step sequencer: rows of cells and the ring beside them (under them when narrow). */
-	.seq { flex: 1; min-width: 0; display: flex; gap: 16px; padding: 10px; overflow: auto; align-items: flex-start; }
+	/* One height for both: the editor's, or the ring panel's where that is higher. */
+	.seq { flex: 1; min-width: 0; display: grid; grid-template-columns: max-content max-content; grid-auto-rows: minmax(max-content, 1fr); gap: 16px; padding: 10px; overflow: auto; }
+	.grid, .ring-panel { padding: 8px; border-radius: 6px; border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft)); background: var(--strdltn-surface-raised); }
 	.grid { display: flex; flex-direction: column; gap: 4px; --cell: 30px; }
+	.ring { flex: none; }
 	/* A drum part of the song: its name and clip at the left, its rows at the right. The selected part is tinted. */
 	.part { display: flex; gap: 6px; padding: 3px 4px; border-left: 3px solid color-mix(in srgb, var(--track-color, var(--vscode-focusBorder)) 45%, transparent); border-radius: 4px; }
 	.part.selected { border-left-color: var(--track-color, var(--vscode-focusBorder)); background: color-mix(in srgb, var(--track-color, var(--vscode-focusBorder)) 14%, transparent); }
@@ -71,6 +74,12 @@
 	.part-clip { font-size: 9.5px; color: var(--vscode-descriptionForeground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.part-rows { display: flex; flex-direction: column; gap: 3px; min-width: 0; --cell: 30px; }
 	.part .empty { padding-top: 3px; }
+	/* The free lanes take no height of their own. A lane that does not fit whole wraps out of sight. */
+	.part.lanes { flex: 1 0 0; min-height: 0; overflow: hidden; border-left-color: transparent; padding-block: 0; }
+	.lanes .part-rows { flex: 1; width: 0; height: 0; min-height: 100%; flex-flow: column wrap; align-content: flex-start; overflow: hidden; }
+	.lanes .row { width: 100%; flex: none; }
+	.lanes .row .head { box-sizing: border-box; border-left-color: transparent; background: color-mix(in srgb, var(--vscode-foreground) 3%, transparent); }
+	.lane-cell { box-sizing: border-box; flex: none; width: var(--cell); height: var(--cell); border-radius: 3px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 6%, transparent); background: color-mix(in srgb, var(--vscode-foreground) 2%, transparent); }
 	.clip-tabs { display: inline-flex; gap: 2px; }
 	.row { display: flex; align-items: center; gap: 8px; }
 	.row .head {
@@ -102,7 +111,7 @@
 		border: 1px solid var(--strdltn-neutral-soft);
 		position: relative;
 	}
-	.cell.group { margin-left: 6px; }
+	.cell.group, .lane-cell.group { margin-left: 6px; }
 	.cell.beat { background: color-mix(in srgb, var(--vscode-foreground) 4%, var(--strdltn-surface-recessed)); }
 	.cell.on { background: color-mix(in srgb, var(--track-color) 100%, var(--strdltn-surface-recessed)); border-color: color-mix(in srgb, black 35%, var(--track-color)); /* the track color darkened */ }
 	.cell.chance { background: repeating-linear-gradient(135deg, var(--track-color) 0 3px, color-mix(in srgb, var(--track-color) 35%, var(--strdltn-surface-recessed)) 3px 6px); }
@@ -118,11 +127,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 6px;
-		padding: 8px;
-		border-radius: 6px;
-		border: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-soft));
 		border-top: 3px solid var(--track-color);
-		background: var(--strdltn-surface-raised);
 	}
 	.ring-track { fill: none; stroke: var(--strdltn-neutral-soft); stroke-width: 1; }
 	.ring-shape { fill: color-mix(in srgb, var(--track-color) 25%, transparent); stroke: var(--track-color); stroke-width: 1; }
@@ -135,7 +140,7 @@
 	.pill.on { background: var(--track-color); color: var(--strdltn-on-accent); border-color: transparent; }
 
 	@container (max-width: 520px) {
-		.seq { flex-direction: column; }
+		.seq { grid-template-columns: max-content; grid-auto-rows: auto; }
 	}
 
 	/* Colors the canvas reads (a computed color is a plain rgb()). */

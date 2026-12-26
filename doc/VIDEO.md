@@ -56,20 +56,20 @@ picture every 14 s, its voice and structure hold, and the picture has these faul
 | 01, 07 to 12 | Empty gaps under the parts: "Visuals in editor" is off by default since 0.7.0-beta8, so scopes and piano rolls were blank | Done: the capture's profile turns it on |
 | 07-drums, 11-faders | "no code line" in `driver.log`: the camera did not reach `$perc:` and the BUILDUP macro at the first try | Done: the zoom scrolls and looks up to three times |
 | 05-clip-code | The popup is seen at the top of the song, not at the vocals' clip | To check in the new take; if it stays, scroll the popup to the clip before the zoom |
-| 08, 10 | The code of another part is on screen while the voice says "a chain of devices" and "it shows as a lane" | To check: the first group waits for the section to land (up to 8 s); launch the section in `before` |
-| 04, 09, 10 | The voice says "draw a clip", "record a take straight into a clip" and "bend it into a curve"; the steps drag a clip, open the MIDI menu and point at the lane | Add the gestures (pencil in the Arrangement, A on the bass strip with `midiInject`, a drag on a lane's segment), or shorten the three lines |
+| 08, 10 | The code of another part is on screen while the voice says "a chain of devices" and "it shows as a lane" | Done: 07, 08 and 09 launch their section in `before` |
+| 04, 09, 10 | The voice says "draw a clip", "record a take straight into a clip" and "bend it into a curve"; the steps drag a clip, open the MIDI menu and point at the lane | Done: 04 draws a clip (a double click, then its edge), 09 plays with L and records with A through `midiInject`, 10 draws a ramp and bends it with Shift |
 
-New in draft 3: scene `11b-live`, an LFO from a fader's menu and L, a part played from a MIDI controller. Its steps are
-written, not run yet. Fixed since the take and seen in it: the gain faders follow the hand, and Music Controls say how
+New in draft 3: scene `11b-live`, an LFO from a fader's menu and L, a part played from a MIDI controller. Its steps and
+the new ones of 04, 09 and 10 are written, not run yet. All 15 scenes are voiced (2026-12-26, 175 s), 01 and 14 with 0.8. Fixed since the take and seen in it: the gain faders follow the hand, and Music Controls say how
 many parts follow the song scale ("5 of 5" on this song, beside the scale in 06). Left out on purpose: the standalone
 app and the engine page (experimental), the performance work (nothing to see).
 
 To make it, from the root, in this order (the voice first: the capture paces each scene by its length):
 
-1. `pnpm --dir video run voice:daw`: ElevenLabs. Lines that did not change come from the cache in `tmp/daw/voice`, so only
-   `11b-live` costs credits (99 characters).
+1. `pnpm --dir video run voice:daw`: ElevenLabs. Lines that did not change come from the cache in `tmp/daw/voice` and cost
+   no credits.
 2. Copy `tmp/daw/captures` and `tmp/daw/audio` elsewhere if the old take should be kept: the next step writes over them.
-3. `pnpm --dir video run capture:daw`: about 4 minutes, silent, a VS Code window of 1920x1200. Read
+3. `pnpm --dir video run capture:daw`: about 4 minutes, silent, the PC unlocked (it records the screen), a VS Code window of 1920x1200. Read
    `tmp/daw/signals/driver.log` after it: no "no code line", no "step n:" line.
 4. `pnpm --dir video run render:daw-draft`, look at every scene against the table above, then `render:daw`.
 

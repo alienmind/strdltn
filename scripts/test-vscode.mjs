@@ -12,6 +12,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { KNOWN_FAILURES, runFailed } from './known-failures.mjs';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 
 const root = resolve(import.meta.dirname, '..');
@@ -472,7 +473,7 @@ async function sizeWindow(targets) {
 
 /**
  * The checks of the run (src/test/m0/checks.ts), one line each, by the id of doc/PENDING-TESTING.md, and the counts.
- * A failed check does not change the exit code: the result JSON above is what a person reads.
+ * A failed check that is not in scripts/known-failures.mjs makes the run exit with 1.
  */
 function printChecks(result) {
 	const checks = Array.isArray(result.checks) ? result.checks : [];
@@ -486,6 +487,8 @@ function printChecks(result) {
 	const ids = new Set(checks.map((check) => check.id));
 	const failedIds = new Set(failed.map((check) => check.id));
 	console.log(`\n${checks.length - failed.length} of ${checks.length} checks passed; ${ids.size - failedIds.size} of ${ids.size} ids all passed.${failedIds.size ? ` Failed: ${[...failedIds].join(', ')}` : ''}`);
+	const known = [...failedIds].filter((id) => Object.hasOwn(KNOWN_FAILURES, String(id)));
+	if (known.length) console.log(`known failures, not counted: ${known.join(', ')}`);
 	if (result.errors) console.log(`steps that threw: ${Object.keys(result.errors).join(', ')}`);
 	const seconds = Object.entries(result.stepSeconds ?? {}).sort((a, b) => b[1] - a[1]);
 	if (seconds.length) console.log(`step seconds (${seconds.reduce((sum, [, s]) => sum + s, 0)} in all): ${seconds.map(([name, s]) => `${name} ${s}`).join(', ')}`);
@@ -545,13 +548,14 @@ function report(code) {
 	running = false;
 	clearTimeout(timeout);
 	console.log(existsSync(out) ? readFileSync(out, 'utf8') : 'no result file was written');
-	if (existsSync(out)) printChecks(JSON.parse(readFileSync(out, 'utf8')));
+	const result = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : undefined;
+	if (result) printChecks(result);
 	try {
 		rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 	} catch {
 		// VS Code can still hold a file for a moment. The folder is in the temp directory.
 	}
-	process.exit(code);
+	process.exit(code || (!result || runFailed(result) ? 1 : 0));
 }
 child.on('exit', (code) => report(code ?? 1));
 

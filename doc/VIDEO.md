@@ -383,6 +383,18 @@ line costs only that line. The key is `ELEVENLABS_API_KEY`, in the git-ignored `
 `npx -y @elevenlabs/cli@latest onboard init` wrote on 2026-11-29; the script loads it and never prints it. About 700
 characters for the promo and 3,300 for the walkthrough per full pass.
 
+## Holes in a take
+
+The voice of a take waits for what its words speak of (`cues.cjs`). On a busy computer each wait is seconds: the 0.8 video took
+398 s for 200 s of voice with another program using a core. `python scripts/tighten.py <recording>` takes whole bars of the song
+out where nobody speaks, picture and sound together, so the beat goes on over the cut; never inside a click or a drag. That
+take came to 310 s with 17 cuts. It writes `manifest-tight.json` and a new sound beside the recorded ones, and
+`node scripts/render_long.mjs daw OneTake <out.mp4> --tight` renders it.
+
+`CAP_PICTURE=devtools` (`repaints.mjs`) only saves the window's pictures during the take, to `.strdltn/tmp/pictures`, and makes
+the video after it. Encoding at the same time fell 75 s behind in a 3 minute take at 2560 pixels wide, and ended a long
+take with `write UNKNOWN`.
+
 ## Languages
 
 Every video is made in English and in German, with the same voice id: the voice was cloned from English speech and the model
@@ -412,6 +424,16 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
   it, no lesson on Strudel (the maintainer, 2026-11-29: drafts 3 to 5 sounded pretentious and over-explained).
 - No word that only the docs use: "chain" is "part", "orbit" is left out, "evaluate" is "play".
 - Read it aloud before generating the voice. If it trips you, rewrite it.
+
+## Showcase of 0.8
+
+`video/showcase-0.8.0.json` and `scripts/scenes-showcase-080.cjs`: the demo from bar 0 to its end, no voice, a close-up per
+section (the TR-909, the step sequencer, the bass and acid racks, the Arrangement, the Faders, the chord keys, the Session,
+OBERVAVE). Its scenes start on bars of the song. One take makes both languages, since only the titles differ:
+
+    CAP_PICTURE=devtools node scripts/capture.mjs showcase-080
+    node scripts/render_long.mjs showcase-080 OneTake ../tmp/showcase-080/out/showcase.mp4
+    node scripts/render_long.mjs showcase-080 OneTake ../tmp/showcase-080/out/showcase-de.mp4 --language=de
 
 ## Showcase
 

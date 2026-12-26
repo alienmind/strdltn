@@ -7,7 +7,7 @@
 	"subtitle": "Sea of Souls, played from its code",
 	"endSeconds": 6,
 	"numbered": false,
-	"layout": { "w": 2560, "h": 1440, "zoomLevel": 1.6 },
+	"layout": { "w": 2560, "h": 1440, "zoomLevel": 2.6 },
 	"sound": { "open": 1, "underVoice": 1 },
 	"status": "No voice: the demo song from its first bar to its last, a close-up per section. `translations` has the titles of the other language, for a second render of the same take.",
 	"scenes": [

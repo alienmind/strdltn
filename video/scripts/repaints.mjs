@@ -1,28 +1,38 @@
 // The picture of a take from the window's own repaints (DevTools' screencast), for a screen that is locked or a window
-// that is not in sight. A repaint comes with its time; ffmpeg gets the picture that was on screen at each frame of a
-// steady rate, so the video keeps the time of the gestures however unevenly the window paints.
+// that is not in sight. A repaint comes with its time. During the take each one is only saved: x264 could not keep up with
+// a 2560 wide window beside the engine (75 s behind after 3 minutes), and the backlog broke its pipe. The video is made
+// after the take, at a steady rate that keeps the time of the gestures however unevenly the window painted.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+/** The pictures as a list for ffmpeg's concat demuxer, each until the next one came. */
+function listOf(times, end) {
+	// A picture's own rate, 25 a second when not said, is the grid its time is rounded to.
+	const lines = times.map((at, i) => `file ${i}.jpg\noption framerate 1000\nduration ${Math.max(0.001, (times[i + 1] ?? end) - at).toFixed(6)}`);
+	// The demuxer uses a duration only when a file follows.
+	return `ffconcat version 1.0\n${lines.join('\n')}\nfile ${times.length - 1}.jpg\noption framerate 1000\n`;
+}
 
 /**
- * Starts a recording of the page at `url` into `file`. Resolves when the first picture is there: `startedAt` is its time
- * in seconds of the wall clock, `stop` ends the file and says how evenly the window painted.
+ * Starts a recording of the page at `url` into `file`, with its pictures in `folder`, which is emptied. Resolves when the
+ * first picture is there: `startedAt` is its time in seconds of the wall clock, `stop` makes the file and says how evenly
+ * the window painted.
  */
-export async function repaints({ ffmpeg, file, fps, url, w, h }) {
-	const ff = spawn(ffmpeg, ['-hide_banner', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', '-r', String(fps), file], { stdio: ['pipe', 'ignore', 'ignore'] });
-	const ended = once(ff, 'exit');
+export async function repaints({ ffmpeg, file, folder, fps, url, w, h }) {
+	rmSync(folder, { recursive: true, force: true });
+	mkdirSync(folder, { recursive: true });
 	const socket = new WebSocket(url);
 	let id = 0;
 	const send = (method, params = {}) => socket.send(JSON.stringify({ id: ++id, method, params }));
-
-	/** The picture on screen now, and the frames written so far. */
-	let last;
-	let written = 0;
-	let startedAt = 0;
-	const stats = { pictures: 0, longest: 0 };
-	let before = 0;
-	const fill = (until) => {
-		for (const want = Math.round((until - startedAt) * fps); written < want; written++) ff.stdin.write(last);
+	const times = [];
+	const saves = new Set();
+	let failed;
+	const save = (picture) => {
+		const saving = writeFile(join(folder, `${times.length}.jpg`), picture).catch((error) => (failed ??= error)).finally(() => saves.delete(saving));
+		saves.add(saving);
 	};
 
 	const first = new Promise((resolve, reject) => {
@@ -33,13 +43,8 @@ export async function repaints({ ffmpeg, file, fps, url, w, h }) {
 			if (message.method !== 'Page.screencastFrame') return;
 			const { data, metadata, sessionId } = message.params;
 			send('Page.screencastFrameAck', { sessionId });
-			const at = metadata.timestamp;
-			if (!last) startedAt = at;
-			else fill(at);
-			if (before) stats.longest = Math.max(stats.longest, at - before);
-			before = at;
-			stats.pictures++;
-			last = Buffer.from(data, 'base64');
+			save(Buffer.from(data, 'base64'));
+			times.push(metadata.timestamp);
 			resolve();
 		};
 	});
@@ -47,15 +52,21 @@ export async function repaints({ ffmpeg, file, fps, url, w, h }) {
 	send('Page.startScreencast', { format: 'jpeg', quality: 95, maxWidth: w, maxHeight: h, everyNthFrame: 1 });
 	await first;
 	return {
-		startedAt,
+		startedAt: times[0],
 		stop: async () => {
-			fill(Date.now() / 1000);
+			const end = Date.now() / 1000;
 			send('Page.stopScreencast');
 			socket.close();
-			ff.stdin.end();
-			await ended;
-			const seconds = written / fps;
-			console.log(`[picture] ${stats.pictures} repaints in ${seconds.toFixed(1)} s (${(stats.pictures / seconds).toFixed(0)} a second), the longest wait ${(stats.longest * 1000).toFixed(0)} ms`);
+			await Promise.all(saves);
+			if (failed) throw new Error(`a picture was not saved: ${failed.message}`);
+			const seconds = end - times[0];
+			const longest = Math.max(...times.map((at, i) => (times[i + 1] ?? end) - at));
+			console.log(`[picture] ${times.length} repaints in ${seconds.toFixed(1)} s (${(times.length / seconds).toFixed(0)} a second), the longest wait ${(longest * 1000).toFixed(0)} ms`);
+			const list = join(folder, 'list.txt');
+			writeFileSync(list, listOf(times, end));
+			const args = ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-g', String(fps * 2), '-pix_fmt', 'yuv420p', '-r', String(fps), '-frames:v', String(Math.round(seconds * fps)), file];
+			const [code] = await once(spawn(ffmpeg, args, { stdio: ['ignore', 'ignore', 'inherit'] }), 'exit');
+			if (code) throw new Error(`ffmpeg ended with ${code} on ${list}`);
 		},
 	};
 }

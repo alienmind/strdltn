@@ -1,14 +1,18 @@
 // The 0.8 showcase's scenes (video/showcase-0.8.0.json), as driver.cjs plays them: the demo from its first bar to its
 // last in one take, no voice. A scene starts on a bar of the song and shows one thing large while it plays there. The song
 // is changed only in what each scene puts back at its end, so the arrangement plays as written.
-const panelTab = (name) => ({ in: 'workbench', css: '.part.panel .action-item', text: `strdltn::${name}` });
+const { tallPanel } = require('./panel.cjs');
+
 const PARK = { x: 2440, y: 700 };
+/** The panel's height for a Rack's cards at their tallest, in pixels of the zoomed window. */
+const PANEL = 505;
 
 /** The song's bar `bar`, by the clock that started with it. */
 const atBar = (ctx, bar) => ctx.sleep(Math.max(0, (bar - ctx.songBar()) * ctx.BAR * 1000));
 
 /** The Rack of a part in the Devices view. */
 async function rackOf(ctx, part) {
+	await ctx.cmd('strdltn.devices.focus');
 	await ctx.api.rackSelect(ctx.uri.toString(), `$${part}`);
 	const there = await ctx.until(() => ctx.api.rackPage()?.part === part && (ctx.api.rackPage()?.cards.length ?? 0) > 0, 6000);
 	ctx.say(`${ctx.id} rack ${part}: ${there}, ${JSON.stringify(ctx.api.rackPage()?.cards)}`);
@@ -21,8 +25,8 @@ async function closeUp(ctx, card, pad = 40) {
 	if (!box) ctx.say(`${ctx.id}: WARNING, no card ${card}`);
 }
 
-/** The id of the Rack's card whose kind or title matches. */
-const cardId = (ctx, pattern) => ctx.api.rack()?.rack?.cards?.find((c) => pattern.test(`${c.kind} ${c.title}`))?.id;
+/** The id of the Rack's card with this title: `s` is the sound. */
+const cardId = (ctx, title) => ctx.api.rack()?.rack?.cards?.find((c) => c.title === title)?.id;
 
 async function showCode(ctx, text, w = 1300, h = 420) {
 	await ctx.scroll(text, 1200);
@@ -52,6 +56,7 @@ exports.setup = async (ctx) => {
 	await ctx.cmd('workbench.action.closeSidebar');
 	await ctx.cmd('strdltn.view.code');
 	await ctx.cmd('strdltn.devices.focus');
+	await tallPanel(ctx, PANEL);
 	await rackOf({ ...ctx, id: 'setup' }, 'vocals');
 	await ctx.scroll('$vocals:', 300);
 	await ctx.park(PARK.x, PARK.y);
@@ -94,7 +99,7 @@ exports.list = [
 			await rackOf(ctx, 'acid');
 		}]),
 	scene('05-acid', 34, 42,
-		[34, (ctx) => closeUp(ctx, cardId(ctx, /distort/i))],
+		[34, (ctx) => closeUp(ctx, cardId(ctx, 'Distort'))],
 		[35, (ctx) => ctx.drag(knob('distort'), null, { by: { x: 0, y: -70 } })],
 		[37, (ctx) => showCode(ctx, 'const ACID_DRIVE')],
 		[39.5, (ctx) => closeUp(ctx, 'filter')],
@@ -107,6 +112,8 @@ exports.list = [
 		[48.8, async (ctx) => {
 			await ctx.full();
 			await ctx.cmd('strdltn.mixer.focus');
+			// Every part's strip: the Faders show the parts of the selection.
+			ctx.api.mixerSelect(0, ctx.text().length);
 		}]),
 	scene('07-drop', 50, 58,
 		[50, (ctx) => ctx.zoom({ region: 'panel' }, 0)],
@@ -117,11 +124,11 @@ exports.list = [
 		}]),
 	scene('08-pad', 58, 70,
 		[58, async (ctx) => {
-			await ctx.click(panelTab('Devices'));
 			await rackOf(ctx, 'pad');
 			await ctx.zoom({ region: 'panel' }, 0);
 		}],
-		[60.5, (ctx) => closeUp(ctx, 'notes')],
+		[60.5, (ctx) => closeUp(ctx, cardId(ctx, 'scale'))],
+		[63, (ctx) => closeUp(ctx, cardId(ctx, 's'))],
 		[65.5, (ctx) => closeUp(ctx, 'filter')],
 		[69, (ctx) => ctx.full()]),
 	scene('09-session', 70, 80,
@@ -135,9 +142,8 @@ exports.list = [
 			await ctx.scroll('$fm:', 1200);
 		}]),
 	scene('10-synth', 80, 89,
-		[80, (ctx) => ctx.zoom({ region: 'panel' }, 0)],
-		[82, (ctx) => closeUp(ctx, 'notes')],
-		[86, async (ctx) => closeUp(ctx, ctx.api.rackPage()?.cards.find((id) => /synth|fm|oscillator/.test(id)) ?? 'notes')]),
+		[80.5, (ctx) => ctx.zoom({ region: 'panel' }, 0)],
+		[82.5, (ctx) => closeUp(ctx, cardId(ctx, 's'))]),
 	scene('11-outro', 89, 103,
 		[89, (ctx) => ctx.full()],
 		[91, (ctx) => ctx.scroll('$riser:', 2500)],

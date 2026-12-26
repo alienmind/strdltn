@@ -221,7 +221,7 @@ const FFMPEG = (() => {
 })();
 let area = null;
 async function grab(file) {
-	if (picture === 'devtools') return repaints({ ffmpeg: FFMPEG, file, fps: FPS, url: (await workbench()).webSocketDebuggerUrl, ...(LAYOUT ? { w: LAYOUT.w, h: LAYOUT.h } : { w: area?.w ?? W, h: area?.h ?? H }) });
+	if (picture === 'devtools') return repaints({ ffmpeg: FFMPEG, file, folder: join(repo, '.strdltn', 'tmp', 'pictures'), fps: FPS, url: (await workbench()).webSocketDebuggerUrl, ...(LAYOUT ? { w: LAYOUT.w, h: LAYOUT.h } : { w: area?.w ?? W, h: area?.h ?? H }) });
 	const args = ['-hide_banner', '-y', '-f', 'gdigrab', '-framerate', String(FPS), '-draw_mouse', '0'];
 	if (area) args.push('-offset_x', String(area.x), '-offset_y', String(area.y), '-video_size', `${area.w}x${area.h}`);
 	args.push('-i', 'desktop', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p', file);

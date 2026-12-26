@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { START } = require('./cues.cjs');
+const { tallPanel } = require('./panel.cjs');
 
 /** Seconds from the edit to the new part's sound and devices, which its first words wait for. */
 const LEAD = 0.9;
@@ -147,17 +148,8 @@ const stage = async (ctx) => {
 const setup = async (ctx) => {
 	await ctx.cmd('strdltn.view.code');
 	await stage(ctx);
-	// The panel as high as a whole Rack. Run from an extension, the size commands change the editor also when the panel
-	// has the focus: a lower editor is a higher panel.
-	const height = async () => Math.round((await ctx.find({ css: '.part.panel', in: 'workbench' }))?.h ?? 0);
-	const heights = [await height()];
-	while (heights.at(-1) < PANEL && heights.length < 10) {
-		await ctx.cmd('workbench.action.decreaseViewHeight');
-		await ctx.sleep(150);
-		heights.push(await height());
-	}
-	ctx.say(`${heights.at(-1) < PANEL ? 'WARNING: ' : ''}panel ${heights.join(', ')} px high of ${PANEL}`);
-	await ctx.cmd('workbench.action.focusActiveEditorGroup');
+	// The panel as high as a whole Rack.
+	await tallPanel(ctx, PANEL);
 	await ctx.park(2440, 760);
 };
 

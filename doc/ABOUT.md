@@ -53,7 +53,7 @@ Free and open source (AGPL-3.0-or-later, like Strudel). It runs on desktop VS Co
 in GitHub Codespaces, so you can also keep a music project as a repository and play it
 from a browser on any machine, with nothing installed.
 
-> **Version 0.7.0**: the song as a timeline. A new **strdltn::Arrangement** tab shows the
+> **Version 0.8.0**: the song as a timeline. A new **strdltn::Arrangement** tab shows the
 > song's sections as Ableton Live does, one lane per part with its clips, and a **Session** grid
 > launches a section on the next bar. Double-click a clip, or the new button beside a part, and
 > a **piano roll** or a **step sequencer** with a Euclid ring opens; what you draw is written

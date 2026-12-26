@@ -91,7 +91,7 @@ work on the extension:
 Where a skill and this file disagree, this file wins. The known disagreements:
 
 - **No separator-column alignment.** `ub-quality` wants `key : value` in one column. This
-  code base is `key: value` with tabs, in 17000 lines. Keep the style of the file. Do not
+  code base is `key: value` with tabs, in all of its 90000 lines. Keep the style of the file. Do not
   realign.
 - **No fold regions and no `===` section banners.** A file that needs them is too long:
   split it.
@@ -103,7 +103,7 @@ Where a skill and this file disagree, this file wins. The known disagreements:
 - **Tokens.** Our token source is `src/shared/tokens.css` and `src/shared/colors.ts`, not a
   DTCG JSON file.
 
-Rules of our own, from the review of 0.7.0 (`doc/NEW_FEATURES.md` section 13, "Review"):
+Rules of our own, from the review of 0.8.0 (`doc/NEW_FEATURES.md` section 13, "Review"):
 
 - **Look for the existing piece first.** Before writing a helper, a knob, a popover, a
   canvas routine or a color, search `src/shared/` and `src/ui/`. A second copy of something

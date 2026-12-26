@@ -7,42 +7,16 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
 ## Now
 
 - **Released:** 0.6.1 (tag `v0.6.1`). `main` has everything up to it.
-- **In work:** 0.7.0 on the branch `feature/arrangement`. Pull request #18 was closed
-  without a merge on 2026-12-13, so the branch has no open pull request and CI does not run on it. Decided by the maintainer on 2026-12-01:
-  everything planned for 0.7.1 went into 0.7.0 too, so the parts redone by it are tested once. 0.7.0 is no longer
-  frozen; it closes when the list below is built and the maintainer's test pass is done.
-- **In work, performance:** every change of `doc/PERFORMANCE.md` planned for 0.7.0, built in waves on this branch and
-  measured after each (decided by the maintainer on 2026-12-02). Built and measured: waves 0-5 (the stutter probe; C1, C2,
-  C3, C10; S1 priority, S3 tick; C6 Rack, C7 Faders; C4 frame rate, C5 query ahead, C8 canvas; C9 host parse). The
-  maintainer stopped the round there on 2026-12-03: wave 6 ("Show" buttons per view, a cap on open Racks) is not
-  built, and the shared engine left the round (now in 0.9.0). Results in `doc/PERFORMANCE.md`.
-- **Merged into 0.7.0 on 2026-12-04:** the engine page in the integrated browser, stages 1 to 3, as an experiment
-  behind `strdltn.experimental.engineHost` (default `webview`; default in 0.8.0 once its meters are cheap); the 0.7.0
-  extras (template pack bases, tour checks, Rack pictures, code health, engine threads in Diagnostics); the Linux
-  performance helper and `strdltn.engine.latency`; the native binaries in the vsix from the maintainer's forks. The
-  full integration test passed 400 of 400 on `8ebfc81`. The default product stays the webview with the priority
-  helper (`strdltn.engine.highPriority`).
-- **Engine page complete (branch `feature/engine-page-stage4`):** stage 4 and the gaps on top of stages 1 to 3, still
-  gated behind `strdltn.experimental.engineHost` = `browser`, the default still `webview`: Record, Render and Render
-  .mid in the page (the WAV back as raw parts), the song playing on across a mode switch, the Devices list on a
-  takeover, a note in a silent editor's inline audio widgets, the page's rows in the performance check, the governor
-  counting dropped slots, and the fallback when the browser's command is missing or does not open the page. What is
-  left is in `doc/NEW_FEATURES.md` section 11.
-- **Merged from `perf/faders-cost`:** what the Faders and the editor's visuals cost the sound, measured, and the
-  governor that steps them down on underruns in the song's webview too; the cables toggle (`doc/PERFORMANCE.md`
-  "Faders and the visuals that follow the sound"). Open: the residual underruns with the Faders shown.
-- **Decided by the maintainer on 2026-12-04:** the engine page (stages 1 to 4) is the shared engine; it is finished
-  now and stays gated behind `strdltn.experimental.engineHost` until the maintainer turns it on by default. The default
-  stays the per-tab webview engines, fixed so one song never plays in two engines; in Codespaces and wherever there
-  is no integrated browser they are the only engine. The webview prototype below is parked indefinitely. Manual
-  testing stops until everything in work is merged; then one last beta, tested automatically on the Linux PC and on
-  Windows.
-- **Experiment, shared engine:** the tag `archive/exp/shared-engine` (`c3cb44f`, the branch is deleted) holds the spikes of the shared
-  engine (answers in `doc/ARCHITECTURE.md` "Engine") and a prototype behind `strdltn.experimental.sharedEngine`. Its
-  behavior-neutral refactor (`2e4b289`) is already on this branch.
-- **After that:** 0.7.5, the clip and Arrangement model the corpus calls for and the features once planned for
-  0.7.1. There is no 0.7.1 plan: it comes back as a bug fixing release when bug reports arrive (decided on
-  2026-12-04).
+- **0.8.0, being released:** the branch `feature/arrangement`, with the pull request to `main` open again (#18 was closed
+  on 2026-12-13). It is the work the betas called 0.7.0 (`v0.7.0-beta1` to `beta8`): the maintainer decided on 2026-12-26
+  that it ships as 0.8.0. No 0.7.0 is released. The scope is frozen: only what the test pass finds goes in.
+- **Left before the tag:** the maintainer's test pass (sessions 1 to 4 of `doc/PENDING-TESTING.md`), the merge, the tag
+  `v0.8.0`, and the video ("0.8.0" below).
+- **Renamed plans:** 0.7.5 is 0.8.5, the old 0.8.0 (DJ, stage window, settings window) is 0.9.0, the old 0.9.0 (engine
+  replacement, the browser page) is 0.10.0. 0.8.1 takes the bugs known and not fixed in 0.8.0.
+- **The engine page** (the songs' sound in the integrated browser) is complete and stays behind
+  `strdltn.experimental.engineHost` until the maintainer makes it the default. The default is one webview engine per tab,
+  and one song never plays in two. The prototype of a shared webview engine is parked (tag `archive/exp/shared-engine`).
 - **For the maintainer to do:** add the trusted publishing policy on the Marketplace publisher page (owner
   `alienmind`, repository `strdltn`, workflow `ci.yml`, no environment). `ci.yml` already publishes with
   `vsce publish --oidc`; until the policy exists, a release does not publish by itself. Agreed on 2026-11-30.
@@ -50,7 +24,7 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   the publisher agreement, `npx ovsx create-namespace alienmind -p <token>`) and store the token as the repository
   secret `OVSX_PAT`. `ci.yml` then publishes each tagged release there too; until then that step is skipped.
 
-## 0.7.0 - in work
+## 0.8.0 - in work
 
 From editor to DAW. Built, waiting for the manual test pass:
 
@@ -88,16 +62,22 @@ their own length, rate, direction and swing; Expand all and Collapse all per Rac
 not running; L (Live) and A (Arm) per part, drum pads mapped by MIDI note in `// @pads`; CC badges in map mode; the
 MIDI in latency in Diagnostics; publishing on Open VSX (waits for the token, "Now").
 
-Still to build for 0.7.0. On 2026-12-04 the maintainer dropped 0.7.1: its bugs and its code health come here, its
-features go to 0.7.5, and a 0.7.1 comes back when bug reports arrive.
+To do for 0.8.0:
+
+- **The 0.8 video**, from editor to DAW: `video/strdltn-v0.8.0.json`, plan and commands in `doc/VIDEO.md`.
+
+## 0.8.1 - known bugs and code health
+
+Known in 0.8.0 and not fixed there: none loses a song or its sound in the default setup.
 
 Bugs:
 
-1. **The bugs of the review of 2026-12-01** not fixed yet (the report "strdltn 0.7.0 - review of
-   feature/arrangement"): the checks of page messages (V1 to V10), M1, M2, M3, M9, M19 to M21, M23, M24. For M20 and
+1. **The bugs of the review of 2026-12-01** not fixed yet (the report "strdltn 0.8.0 - review of
+   feature/arrangement"): the checks of page messages (V1 to V10; the messages of a song's page that write a file or edit
+   the song are checked in `src/shared/pageMessage.ts`, the other views' are not), M1, M2, M3, M9, M19 to M21, M23, M24. For M20 and
    M21 (converting a plain part to clips, and a gesture on a selector shorter than the song, can change what plays)
    the maintainer decided on 2026-12-03: repeat the runs to the song's length, so the sound stays the same, then edit.
-2. **What the maintainer's test of 0.7.0 finds** (`doc/PENDING-TESTING.md`). Found by the automated round of beta7 on
+2. **What the maintainer's test of 0.8.0 finds** (`doc/PENDING-TESTING.md`). Found by the automated round of beta7 on
    Windows (2026-12-04, the installed vsix, one test window at a time unless said); each was seen at least once,
    none is fixed:
    - AR4: after a switch between two song tabs, the title bar lights the mode icon of the tab before.
@@ -147,44 +127,37 @@ Bugs:
    the gesture steps fail in numbers: run them with one window (`STRDLTN_TEST_WINDOWS=1`) then.
 5. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
    blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.
-6. **Fixed on `fix/one-engine-per-song`, to merge: one song played in two engines at once, and Stop could not silence
-   one** (the maintainer's CE1 on 2026-12-04, `v0.7.0-beta6-14`): played in Text mode (the stage), switched the tab to
-   the Strudel editor, Ctrl+Enter there: the new edit played on top of the old, and only a window reload stopped the
-   old. The stage's session ended on the switch but its page in strdltn::Visuals kept playing with nothing that could
-   stop it. Now a stage that ends empties its page, a song that starts in one engine stops in the others, Stop reaches
-   every engine of the song, Music Controls' Stop every engine, the last tab of a song closing stops its stage, and
-   the Visuals view stops a page that plays with no stage ("One engine per song" in `doc/ARCHITECTURE.md`). Text mode
-   got the Mute, Solo and clip editor buttons as CodeLens on each part. Integration step `oneEngine` (in the smoke
-   suite); manual checks OE1-OE5.
 
 Code health:
 
-7. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
+6. **Code health, the rest:** 5 warnings of `pnpm lint` left, and the duplicates D2 to D9 of the review.
    `src/browser/main.ts` is about 1500 lines of code with its state in module variables: it needs turning into a
    class (or a few that own the results, the tree, the menus and the search) before it can be split under 600; its
    functions are under 60 lines now. `src/webview/main.ts`: the engine page has moved its meters, firmware and
    scope out (now about 1460 lines); its size and its two long functions (`init` and the one at the top) can be
    split now. The FM-1 worklet's `process` stays one function, for the render loop.
+7. **From the architecture review of 2026-12-26:** checks for the messages of the other views (Rack, Faders, Arrangement,
+   clips); the shared audio modules out of `src/webview/` (the engine page imports them); one `applyEdits`
+   (`src/extension/textEdits.ts`) in place of the copies in the host files; the color literals of
+   `src/webview/tutorial.ts` and `src/mixer/cables.ts` as tokens; the smoke suite in CI on one system, once the list in
+   `scripts/known-failures.mjs` is short; a page policy that keeps a song from sending to any address (`connect-src` is
+   open because songs load samples from anywhere).
 
-Docs and video:
+Docs:
 
-8. **The 0.7 video, from editor to DAW** (asked on 2026-12-02): draft 2 was voiced, captured and rendered on 2026-12-05.
-   Draft 3 (`video/strdltn-v0.7.0.json`, 15 scenes) adds the LFO and the live part and shows the inline visuals. To do:
-   decide on three voice lines that say more than their steps show (scenes 04, 09, 10), then voice, capture and render
-   by the list in `doc/VIDEO.md` ("Draft 3: the next take").
-9. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.7.0 does. Walk it against the
-   features of 0.7.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
+8. **Refresh `doc/USERMANUAL.md`** (asked on 2026-12-02): it lags behind what 0.8.0 does. Walk it against the
+   features of 0.8.0 (the four views, clips, the Rack, the clip editors, automation, the guided tour, the settings
    added by the performance waves) and fix or add what changed; its screenshots come from the integration test's
    `docShots` step.
-11. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out
+9. **Rewrite `doc/ARCHITECTURE.md` from scratch, much shorter** (asked on 2026-12-02): about 4000 lines, partly out
     of date, and hard for a person to read. Keep how each shipped part works and the measured platform facts; move
     history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
     parts first. The house rules for writing apply. Do it after the performance work, so the new parts go in once.
 
-## 0.7.5 - planned
+## 0.8.5 - planned
 
 The clip and Arrangement model the corpus calls for, set by the maintainer on 2026-12-03 as its own release so it is
-tested apart from the shared engine (now 0.9.0), and on 2026-12-04 the features that were planned for 0.7.1. Grouped
+tested apart from the shared engine (now 0.10.0), and on 2026-12-04 the features that were planned for 0.8.1. Grouped
 by what they share, so each group is designed once.
 
 1. **The model from the corpus.** The corpus run (`doc/CORPUS.md`; `pnpm test:corpus`, `scripts/test-corpus.mjs`,
@@ -199,7 +172,7 @@ by what they share, so each group is designed once.
    and `/` inside `< >` in `parseMini`, sections from named constants. The demo song may be rewritten in the
    majority technique if the results show one. On top of the model, the Arrangement features of section 9: a
    selection of several clips or a time range, a section's edge in the ruler, editing songs with `part(LIST)`. The
-   launch quantization chooser is built in 0.7.0 (the Quantization menu of Music Controls).
+   launch quantization chooser is built in 0.8.0 (the Quantization menu of Music Controls).
 2. **One picture for any mini-notation string** (`doc/NEW_FEATURES.md` section 15, spike MN1 first): drawn from
    upstream's query and parse tree, edits only where the text edit is exact, the leaf by context. It is the base of
    the Rack's Sound card (the `s` card as "Sound" with a select, layers and "Arrange"; a basic waveform such as
@@ -221,7 +194,7 @@ by what they share, so each group is designed once.
 7. **The performance check as a page of its own** (the maintainer's check PC1 on the Linux PC, 2026-12-04: the modal
    is hard to read and the multi-line rows are confusing; asked: rendered rows with colors, not text). A webview page
    like the other views, opened by `strdltn: Performance check` in an editor tab (later also in the settings window
-   of 0.8.0, `doc/NEW_FEATURES.md` section 19), built from the components in `src/ui/` and the tokens in
+   of 0.9.0, `doc/NEW_FEATURES.md` section 19), built from the components in `src/ui/` and the tokens in
    `src/shared/tokens.css` (our views use no React; the maintainer asked for "React components", read as components
    of their own). One row per measure: a colored mark (ok, ko, wr, in, --), the label, the value; a row with a fix
    unfolds to the "why" in plain words. Only the commands to paste into a terminal are text: in a monospace block
@@ -236,22 +209,22 @@ by what they share, so each group is designed once.
 9. **Native editor feedback (M2):** note highlighting through decorations, sliders in the stage with write-back, one
    undo history.
 
-Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.7.0 as `// @pads`.
+Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.8.0 as `// @pads`.
 
-## 0.8.0 - planned
+## 0.9.0 - planned
 
-The shared engine (`DAW-6`), item 1 here until 2026-12-03, moved to 0.9.0: it depends on the engine replacement.
+The shared engine (`DAW-6`), item 1 here until 2026-12-03, moved to 0.10.0: it depends on the engine replacement.
 
 1. **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
 3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2
 and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
-Split-Mono Cue is the way around it. Two decks were planned on the shared engine, now in 0.9.0: whether the decks wait
+Split-Mono Cue is the way around it. Two decks were planned on the shared engine, now in 0.10.0: whether the decks wait
 for it or start as two engines is for the maintainer (below).
 
 2. **The engine in a top-level page** (`DAW-7` widened, asked by the maintainer on 2026-12-03; design in
    `doc/NEW_FEATURES.md` section 11). The sound of a song runs in a page that is not an iframe, so Chromium gives its
-   audio thread real-time priority by itself, on every OS. The priority helper of 0.7.0 does that on Windows only.
-   Same messages as the shared engine of 0.9.0 (one engine, the views as mirrors), so the two are one design:
+   audio thread real-time priority by itself, on every OS. The priority helper of 0.8.0 does that on Windows only.
+   Same messages as the shared engine of 0.10.0 (one engine, the views as mirrors), so the two are one design:
    build the transport here, put the shared engine on it later. Spike E6 is answered: VS Code's integrated browser is a top-level page
    ("Integrated browser as the engine's page" in `doc/ARCHITECTURE.md`), so the page goes there first. Spike E7 is
    for the fallback only (VS Code for the Web, a VS Code without the integrated browser).
@@ -270,8 +243,7 @@ for it or start as two engines is for the maintainer (below).
 4. **Settings window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 19). A gear in the library view
    opens a page with every setting of the extension, made from `package.json`. Stage 3 is built, so it can start.
 
-
-Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one above:
+Moved into 0.9.0 from "Later" by the maintainer on 2026-12-03, after the one above:
 
 - **Ableton Push as a controller** ("Ableton Push" below).
 - **Import sample packs** from the file system ("Importing sample packs" below).
@@ -281,11 +253,11 @@ Moved into 0.8.0 from "Later" by the maintainer on 2026-12-03, after the one abo
   Strudel calls nearest to it, and what has no Strudel form is left out and listed; the result is plain code
   (golden rule). First step: a spike on a few real `.als` files of the maintainer, what is in them and what maps.
 
-## 0.9.0 - planned
+## 0.10.0 - planned
 
 Set by the maintainer on 2026-12-03, in this order:
 
-- **Engine replacement** (set for 0.9.0 by the maintainer on 2026-12-03 as "experimental `supradough` support";
+- **Engine replacement** (set for 0.10.0 by the maintainer on 2026-12-03 as "experimental `supradough` support";
   research in `doc/NEW_FEATURES.md` section 17): an engine that renders every voice in one AudioWorklet, as an
   engine to opt into. One synth on the audio thread could cost less than a chain of audio nodes per note and keep a
   busy page from making the music stutter (expected from the performance study, not measured). Upstream deleted
@@ -310,7 +282,7 @@ Set by the maintainer on 2026-12-03, in this order:
   Feasibility, read on 2026-12-04 (asked by the maintainer: a pure web app, every VS Code panel as a part of one page,
   from the same code base): feasible. What exists: the views are already browser pages (`src/webview`, `src/browser`,
   `src/mixer`, `src/devices`, `src/ui`, about 17 000 lines) that only talk through messages; the logic is pure in
-  `src/shared` (about 22 700 lines, no `vscode`); the engine page of 0.7.0 is already a top-level page with its own
+  `src/shared` (about 22 700 lines, no `vscode`); the engine page of 0.8.0 is already a top-level page with its own
   typed transport, and it gets the real-time audio thread by itself. What must be written: the host side
   (`src/extension`, about 16 500 lines; 138 files import `vscode`) behind a small host interface (files, settings,
   commands, notifications, panels, the song's text), with VS Code as one adapter and the browser as another (the File
@@ -319,7 +291,7 @@ Set by the maintainer on 2026-12-03, in this order:
   WebMIDI in a top-level page. Lost against VS Code: its text editor, git, terminal, AI assistants and extensions;
   fm1-live as a native program (the WASM emulator stays). The first step is the host interface, done inside the VS
   Code build so nothing breaks; size of the whole: several weeks, a guess.
-- **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the browser
+- **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.10.0 because the browser
   page above needs it): the native binding (`@julusian/midi`, a binary in the vsix, notes sent through the extension
   host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today
   the code talks to `MidiBridge`
@@ -349,7 +321,7 @@ Set by the maintainer on 2026-12-03, in this order:
   would cross the webview, the extension host and a native addon, adding latency and a new place to break, so worse
   than today (expected); (2) the engine itself runs outside Chromium, in a Node worker of the extension host, with a
   Web Audio implementation for Node (for example `node-web-audio-api`, Rust; whether it runs superdough's
-  AudioWorklets and offers ASIO is not checked) or the WASM engine of 0.9.0 (`dough-synth`), and a native output
+  AudioWorklets and offers ASIO is not checked) or the WASM engine of 0.10.0 (`dough-synth`), and a native output
   (ASIO or WASAPI exclusive on Windows, CoreAudio, JACK or PipeWire). Gain: output latency of a few ms instead of
   40-50, and an audio thread the driver runs at high priority on every OS. It does not give a slow CPU more time:
   the breaks measured so far are CPU time in the renderer. Licenses: Steinberg's ASIO SDK is offered under GPLv3 or
@@ -397,12 +369,12 @@ Set by the maintainer on 2026-12-03, in this order:
   rewrite does not touch. The audio is about 60 points: superdough builds a chain of browser audio nodes per note,
   and one synth in a single AudioWorklet would be cheaper and could schedule notes on the audio thread, which is
   what keeps a busy page from making the music stutter. Upstream had that engine in JavaScript (`supradough`,
-  deleted on 2026-10-15) and now builds it in C compiled to WASM (`dough-synth`; see "Engine replacement" in 0.9.0).
+  deleted on 2026-10-15) and now builds it in C compiled to WASM (`dough-synth`; see "Engine replacement" in 0.10.0).
   The pattern engine (`@strudel/core`, with `fraction.js` at 16% of the page's main thread in the profile) could be
   faster in WebAssembly, but a song is JavaScript that calls it with
   its own functions, so every call would cross the boundary, and the song must still play on strudel.cc (the golden
   rule). A rewrite of ours would also be a fork, against "Strudel comes from upstream npm, pinned". So the order is:
-  the measures of `doc/PERFORMANCE.md` first; then upstream's worklet engine as the engine (0.9.0, "Engine
+  the measures of `doc/PERFORMANCE.md` first; then upstream's worklet engine as the engine (0.10.0, "Engine
   replacement"). Upstream is now writing a native engine itself, so a rewrite of ours is not needed; a contribution
   upstream is written by the maintainer (their `AGENTS.md` does not accept LLM-written code).
 - **Our own build of Code-OSS** (asked by the maintainer on 2026-12-03). code-server (Coder), openvscode-server
@@ -411,12 +383,12 @@ Set by the maintainer on 2026-12-03, in this order:
   workbench's top-level page (web) or a hidden window of its own (desktop), on every OS, with only our extension
   and what it needs. The cost: a rebase on every monthly VS Code release, Open VSX instead of the Microsoft
   Marketplace (no Copilot, Pylance, Remote or Live Share), and installers, signing and updates of our own. To weigh
-  against the engine in a top-level page (0.8.0) once its spikes are done.
+  against the engine in a top-level page (0.9.0) once its spikes are done.
 - **Ideas** ("Noted for later" at the end).
 
 ## Decisions waiting for the maintainer
 
-- **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.7.0 behind
+- **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.8.0 behind
   the experimental setting, and the default stays the webview engines for now. Built since: Record, Render and
   Measure audio in the page, the Devices list on a song switch, a note in the inline audio widgets, the song kept
   playing across a mode switch, the fallback by the command's presence. The beta7 round on slower hardware
@@ -437,14 +409,14 @@ Set by the maintainer on 2026-12-03, in this order:
   `doc/PERFORMANCE.md`) and cost nothing measurable. Our guess: yes, after a listen on the slow PC. Render-ahead
   itself is dropped and stays on the tag `archive/exp/render-ahead`.
 
-- **Which engine for 0.9.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
+- **Which engine for 0.10.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
   questions for upstream in `doc/NEW_FEATURES.md` section 17.
 - **Ask the Strudel community about our name?** Their `AGENTS.md` asks projects not to use "strudel" in their name
   without their blessing. Ours is `strdltn` ([str]dltn Live[code]), and "Strudel" is only used for the language and
   the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
-- **DJ before or after the shared engine.** The two decks of 0.8.0 were planned on the shared engine, which moved to
-  0.9.0.
+- **DJ before or after the shared engine.** The two decks of 0.9.0 were planned on the shared engine, which moved to
+  0.10.0.
 - **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess
   (`doc/NEW_FEATURES.md` section 18).
 - **Default of `strdltn.faders.cables`**, built: on is our guess, so the Faders look the same for anyone who does not
@@ -479,16 +451,16 @@ the spike. None is started.
 
 | # | For | Question | How | Write the answer in |
 |---|---|---|---|---|
-| MN1 | Mini-notation picture (0.7.5) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
-| J1 | 0.8.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
-| J2 | 0.8.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
-| J4 | 0.8.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |
+| MN1 | Mini-notation picture (0.8.5) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
+| J1 | 0.9.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
+| J2 | 0.9.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
+| J4 | 0.9.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |
 | A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
-| A2 | 0.7.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
+| A2 | 0.8.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
-| E7 | 0.8.0 | How does an engine page in the user's browser hold up: a click per session, background tab throttling, how late the highlight and the scopes are when fed over a socket from the host? | A bare engine page served by the extension host, driven by `demo-vanilla.strudel` | "Engine" in `doc/ARCHITECTURE.md` |
-| E3 | 0.9.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
-| M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
+| E7 | 0.9.0 | How does an engine page in the user's browser hold up: a click per session, background tab throttling, how late the highlight and the scopes are when fed over a socket from the host? | A bare engine page served by the extension host, driven by `demo-vanilla.strudel` | "Engine" in `doc/ARCHITECTURE.md` |
+| E3 | 0.10.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
+| M1 | 0.10.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |
 | W1-W4 | Later | Welcome screen video: codec (VP9 `.webm`), size, first-start state, VS Code walkthrough | A test clip in `pnpm test:vscode` | `doc/NEW_FEATURES.md` section 4 |

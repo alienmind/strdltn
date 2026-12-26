@@ -17,7 +17,7 @@ display priority instead of real time. On 4 cores that gave about 600 underruns 
 on 2 cores 3780; the same song in a top-level page gave 5. Drawing, meters and our wrappers add load, but they were not
 the cause ("Audio thread in a webview").
 
-**Applied, in 0.7.0:**
+**Applied, in 0.8.0:**
 
 | Change | Effect, measured |
 |---|---|
@@ -54,8 +54,8 @@ engine page").
 that, as on slower hardware, the limit is CPU time: strudel.cc breaks there too. Memory is about 2-2.3 GB for VS
 Code with a song and every view, most of it VS Code's.
 
-**Next:** the governor watching dropped slots too (for the engine page), the engine page as the default in 0.8.0, the
-engine replacement with every voice in one worklet (0.9.0), and the two requests to upstream (scheduler options, a
+**Next:** the governor watching dropped slots too (for the engine page), the engine page as the default in 0.9.0, the
+engine replacement with every voice in one worklet (0.10.0), and the two requests to upstream (scheduler options, a
 sample cache that can be freed).
 
 ## Machines that reported problems
@@ -205,7 +205,7 @@ against 146, inside the spread of both runs (143-164 and 148-172). No slot was d
 
 On 2026-12-03 the maintainer played demo-vanilla.strudel with the song tab and the Faders shown on a second, slower
 PC, one build per wave (releases v0.7.0-beta1 to beta8, each with the same song). By ear, up to the first stutter:
-0.6.1 stutters at about bar 30; the 0.7.0 features before the waves (w0) play to bar 25 with slower Faders graphs;
+0.6.1 stutters at about bar 30; the 0.8.0 features before the waves (w0) play to bar 25 with slower Faders graphs;
 from w1 on every build stutters at bar 25, w3 worst, w4 better, w5 as w1. Upstream Strudel (the source of
 `@strudel/repl` 1.3.0, run with `pnpm dev` in a browser) played the same song clean past bar 40 on that PC.
 
@@ -472,7 +472,7 @@ song and harness as above, the helper on, 64 bars a run, private bytes of every 
   `doc/TODO.md`).
 
 The round stopped here (the maintainer, 2026-12-03). Not built: the "Show" buttons per view and a cap on open Racks
-(see "Ideas of the maintainer"); the shared engine (S5) left the round (now planned for 0.9.0, `doc/TODO.md`). From `w0` to `w5`: the song tab
+(see "Ideas of the maintainer"); the shared engine (S5) left the round (now planned for 0.10.0, `doc/TODO.md`). From `w0` to `w5`: the song tab
 187 -> 105, everything shown 251 -> 159, typing while playing 269 -> 165, stopped 68 -> 3, the vanilla demo 196 ->
 101 (strudel.cc: 128), and no dropped slot with 8 busy cores (w0: 19-113 a window).
 
@@ -810,7 +810,7 @@ layouts is not known (not profiled).
   down before it is on by default: find the extra cost of the hidden stage, and let the mirror skip what only an
   engine needs.
 
-## Baseline of 0.7.0
+## Baseline of 0.8.0
 
 | Scenario | Total CPU | Engine page | GPU | Workbench | Ext host | Faders | Devices | Total MB | Engine MB |
 |---|---|---|---|---|---|---|---|---|---|
@@ -863,11 +863,11 @@ Faders are not on screen because the first play reveals strdltn::Faders, and the
 ## The same song on strudel.cc and on 0.6.1
 
 The demo without the firmware (`.strdltn/tmp/perf/vanilla/demo-vanilla.strudel`: no MIDI, superdough and
-samples only, the same visuals) on strudel.cc in Chrome 158 and in 0.7.0, both seeked to cycle 74. "Gated" is
-0.7.0 with change C3 below. Full reports: `.strdltn/tmp/perf/STRUDELCC.md`, `V061.md`,
+samples only, the same visuals) on strudel.cc in Chrome 158 and in 0.8.0, both seeked to cycle 74. "Gated" is
+0.8.0 with change C3 below. Full reports: `.strdltn/tmp/perf/STRUDELCC.md`, `V061.md`,
 `experiments/engine-gap.md`.
 
-| At cycle 74 | strudel.cc | strdltn 0.7.0 | 0.7.0 gated |
+| At cycle 74 | strudel.cc | strdltn 0.8.0 | 0.8.0 gated |
 |---|---|---|---|
 | Playing, visible, total | 128 | 194 | 150 |
 | ... the page that plays | 104 | 136 | 129 |
@@ -881,9 +881,9 @@ samples only, the same visuals) on strudel.cc in Chrome 158 and in 0.7.0, both s
 | Memory of the page, playing (no seek) | 428 MB | 408 MB | - |
 | Memory of all processes, playing (no seek) | 0.8 GB | 1.8 GB | - |
 
-0.6.1 has no seek, so it was compared with 0.7.0 from the start of the song (13 scenarios, 3 runs each):
+0.6.1 has no seek, so it was compared with 0.8.0 from the start of the song (13 scenarios, 3 runs each):
 
-| No seek | 0.6.1 | 0.7.0 |
+| No seek | 0.6.1 | 0.8.0 |
 |---|---|---|
 | Playing, song tab only | 136 (101-153) | 132 |
 | Playing, drawing page hidden | 35 | 33 |
@@ -896,9 +896,9 @@ What this says:
 
 - The floor is strudel.cc: 128 with this song's visuals, 63 without, 36 for the sound alone. The visuals of the
   song cost about 65 points on strudel.cc itself.
-- 0.6.1 and 0.7.0 cost the same while playing; both lockfiles pin the same `@strudel/*` versions. The first
-  complaint came from a user of 0.6.1: the views of 0.7.0 are not the cause. What that user feels is the
-  drawing in the engine page, Stop that does not stop, and the Faders. One thing is worse in 0.7.0: typing
+- 0.6.1 and 0.8.0 cost the same while playing; both lockfiles pin the same `@strudel/*` versions. The first
+  complaint came from a user of 0.6.1: the views of 0.8.0 are not the cause. What that user feels is the
+  drawing in the engine page, Stop that does not stop, and the Faders. One thing is worse in 0.8.0: typing
   while stopped (15 -> 42), because the spectrum flows to the Devices page also when nothing plays.
 - The Strudel code view against VS Code's native editor: 188 against 173 on the full demo. The code view is
   not the problem.
@@ -968,12 +968,12 @@ the helper").
 |---|---|---|---|---|
 | S2 | Less drawing on the engine's main thread: C1, C4, C5 below | Main thread 77-91% busy -> room for the scheduler | - | CPU measured; dropped slots with these changes not measured |
 | S4 | Keep a hidden engine audible to Chromium during silence | No 1 Hz throttling after a silent passage: a hidden stage with 15 s of silence dropped 93 and 205 slots in 30 s without it, 0 with it (one stall in a first window, see "Engine" in ARCHITECTURE.md) | S | A 10 Hz tone at -66 dBFS while playing; built on the tag `archive/exp/shared-engine` only, not merged |
-| S5 | The shared engine (`DAW-6`, 0.9.0): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Prototype on the tag `archive/exp/shared-engine`. Measured with S1 on ("Shared engine" above): no fewer drops, and +12-53 points |
+| S5 | The shared engine (`DAW-6`, 0.10.0): the page that plays does not draw | The hidden stage dropped nothing under the load that made the song tab drop 2-5 | L | Prototype on the tag `archive/exp/shared-engine`. Measured with S1 on ("Shared engine" above): no fewer drops, and +12-53 points |
 
 A scheduler in a Worker does not help against a busy main thread: Web Audio nodes can only be created on the main
 thread, so the notes wait for it anyway. Measured in spike E4: a worker clock's messages arrived as late as a
 main-thread timer (p95 22 against 25 ms). A scheduler driven from the AudioWorklet needs an engine in the worklet
-(0.9.0, "Engine replacement" in `doc/NEW_FEATURES.md`). Meters
+(0.10.0, "Engine replacement" in `doc/NEW_FEATURES.md`). Meters
 off: 2-3 points of render capacity, not worth it.
 
 ### For CPU
@@ -1037,13 +1037,13 @@ that can be freed would give 1-4 MB. The only way under 1 GB is strdltn outside 
    unmounted (it is the engine for the native editor). Module-level state blocks mounting a view twice
    (`src/mixer/main.ts` 16 `let`, `src/webview/main.ts` 40). A second copy can only be a WebviewPanel; "Dock
    and float" already moves a view to a tab or a window. Verdict: not for performance.
-6. **The shared engine (0.9.0).** It helps stutters (S5), not CPU: the drawing still has to happen
+6. **The shared engine (0.10.0).** It helps stutters (S5), not CPU: the drawing still has to happen
    somewhere. S1 gives the same protection today for a fraction of the work. Two findings for its design: a
    hidden silent engine is throttled (S4), and highlight events sent through the host at 60 a second would
    cost each editor about 30 points (estimated from the 10-13 of the `scopes` stream at 21 a second). Its
    prototype was measured since: +12-53 points ("Shared engine" above).
 7. **Code view against native editor.** Not the culprit (15 points).
-8. **0.6.1.** Same as 0.7.0 while playing (see the tables above).
+8. **0.6.1.** Same as 0.8.0 while playing (see the tables above).
 9. **OS priorities.** Possible for the process (S1), not for a single thread, and not through `argv.json`.
 10. **A trimmed VS Code in the browser, or a page of our own.** Noted in `doc/TODO.md` under "Later" with the
     MIDI interface it needs. Only a page of our own gets under VS Code's 1 GB and 17-25 points.
@@ -1081,7 +1081,7 @@ After the measurements of 2026-12-03 and 2026-12-04 the order changes.
 - The tooling row (seek, a slider value API, an output tap for meters) is worth more than before: the engine page
   needs each of them a second time, and we carry a wrapper for each.
 - A scheduler that runs on the audio thread would end dropped slots for good. That is the engine replacement of
-  0.9.0 (`doc/NEW_FEATURES.md` section 17), not a patch.
+  0.10.0 (`doc/NEW_FEATURES.md` section 17), not a patch.
 - We do not patch `node_modules` and do not fork Strudel ("Tooling" in `CLAUDE.md`). Upstream takes no code, issue
   or pull request written by an LLM, so each of these is the maintainer's to write; we bring the numbers.
 

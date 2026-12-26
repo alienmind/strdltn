@@ -188,6 +188,11 @@ was tried); a build without it, a remote window or vscode.dev plays the songs in
 
 What helps when a song stutters is in the user manual, "Song stutters".
 
+**A song is a program.** Strudel code is JavaScript, here as on strudel.cc: playing a song runs it. In strdltn a song
+runs in a page of its own that reads only its samples, its firmwares and the pack cache, not the rest of your workspace,
+but it can use the network. Play songs from people you trust, or read them first. VS Code's Workspace Trust question
+covers the folder a song came in.
+
 ## Features
 
 **Editor**

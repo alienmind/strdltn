@@ -166,16 +166,16 @@ What is left, none of it needed for the page to work:
 |---|---|---|---|
 | **Batch A (Active: `feat/ui-overhaul`)** | Visual UX/UI Overhaul (`UX-10` Full-Screen Synths Gallery, `UX-5` Welcome Screen with screenshots, `UX-6` Devices SVG Rotary Knobs/Param Search/Bezel) | 2-3 sessions | None (pure visual/ergonomic wins; no deep DAW spikes) |
 | **Batch B (Interactive Tools)** | Built: `UX-4` hot-swap, `#5` songs as files and Places, `UX-6` runtime (`.vp()`, store, `.midi("vibefm1:...")`, cache clear), `#6d` tutorial game. Left: a new snippet from the Browser, the `UX-6` runtime remainder | - | - |
-| **Batch C1 (Track DSP UI)** | Built: `UX-7` Rack and `UX-8` filter curve with spectrum (0.7.0 step 7) | - | - |
+| **Batch C1 (Track DSP UI)** | Built: `UX-7` Rack and `UX-8` filter curve with spectrum (0.8.0 step 7) | - | - |
 | **Batch C2 (Mixer & DJ)** | Built: `#6b` stacks. Left: `DAW-5` remainder (Library MIDI note, MIDI learn on M/S) + `DAW-8` DJ Two-Deck Suite & Split-Mono Cue | 3-4 sessions | Spikes J1, J2, J4 |
 | **Batch C3 (Arrangement & Sequencing)** | `DAW-9/10` Recording, Arrangement & Session Matrix + `DAW-11` Sequencing/Slicer + `#17`/`#18` MIDI Clips | 4-6 sessions | Spikes A1-A3, Q1-Q2 |
 | **Batch C4 (Engine Architecture)** | `DAW-6` Shared Browser Engine + `DAW-7` Browser Page Engine (Codespaces WebMIDI) | Largest | Engine replacement (section 17); spike E3 |
 
-## 13. Devices as the place where a part is made (maintainer's review of 0.7.0 on 2026-11-30)
+## 13. Devices as the place where a part is made (maintainer's review of 0.8.0 on 2026-11-30)
 
-The maintainer tested 0.7.0 and found the views split in the wrong place: the Rack shows how a part sounds, and a
+The maintainer tested 0.8.0 and found the views split in the wrong place: the Rack shows how a part sounds, and a
 separate strdltn::Clip tab shows what it plays. Ableton Live shows both in one device chain. This section is the
-agreed redesign. It is built on `feature/arrangement`, inside 0.7.0 (PR #18 stays open), in the steps below. Nothing
+agreed redesign. It is built on `feature/arrangement`, inside 0.8.0 (PR #18 stays open), in the steps below. Nothing
 here is built. The piano roll itself stays as it is: the maintainer likes it.
 
 ### Decisions taken on 2026-11-30
@@ -184,7 +184,7 @@ here is built. The piano roll itself stays as it is: the maintainer likes it.
 |---|---|
 | Names of the two song views | Ableton's: the timeline stays strdltn::Arrangement, the grid becomes its own tab strdltn::Session. No mode switch |
 | Where the piano roll and step sequencer live | In the Devices view. A small card in the Rack, and Expand draws the editor over the whole Devices panel. No editor tabs |
-| Release | Inside 0.7.0, same branch |
+| Release | Inside 0.8.0, same branch |
 | Drum Rack source | `../m4l-gugelhupf/src/app/drums-midi/DrumRack.tsx` (243 lines, React). The maintainer's own code, AGPL-3.0-or-later like this repo, so it may be ported. This repo has no React: port it to plain DOM as the other views |
 
 ### Answers of the maintainer on 2026-11-30
@@ -480,7 +480,7 @@ A first batch, if the maintainer agrees: the envelope curve in `adsr`, `sine` fo
 
 ## 15. Rack: the Notes picture, `orbit()` as a jack, a readable folded chain, the Sound card (asked by the maintainer on 2026-12-02)
 
-Planned, not built. The mini-notation picture and `orbit()` as a jack are set for 0.7.5, the empty Notes card is a 0.7.0 bug; the rest is not scheduled.
+Planned, not built. The mini-notation picture and `orbit()` as a jack are set for 0.8.5, the empty Notes card is a 0.8.0 bug; the rest is not scheduled.
 
 ### Notes card shows nothing
 
@@ -665,7 +665,7 @@ Explorer's context menu as the way that always works.
 
 ---
 
-## 17. Engine replacement (0.9.0)
+## 17. Engine replacement (0.10.0)
 
 Research for replacing superdough with an engine that renders every voice in one AudioWorklet, done on 2026-12-03.
 Nothing here was played or measured: "read" means read in code, "expected" means it follows from the code but was not
@@ -685,7 +685,7 @@ pull requests must not be written by LLM agents, so any contribution upstream is
 - **`defaultOutput` becomes `onSchedule`** (commit `4a0d9de664`, not on npm yet), with or without a new engine; see
   `doc/TODO.md` "Later".
 
-So 0.9.0 is not planned on supradough. The checklist below was made from supradough 1.2.4 against superdough 1.3.0,
+So 0.10.0 is not planned on supradough. The checklist below was made from supradough 1.2.4 against superdough 1.3.0,
 and holds for any engine that replaces superdough, `dough-synth` included.
 
 ### Checklist for a replacement engine
@@ -778,7 +778,7 @@ For the maintainer to ask on the Strudel community channels or Codeberg:
 6. When do the `defaultOutput` -> `onSchedule` rename and the `@strudel/pattern` split reach npm?
 7. Is our name fine with them (the naming question under "Decisions waiting for the maintainer" in `doc/TODO.md`)?
 
-## 18. Stage window: visuals and a copy of the code (0.8.0, asked by the maintainer on 2026-12-04)
+## 18. Stage window: visuals and a copy of the code (0.9.0, asked by the maintainer on 2026-12-04)
 
 The engine page is also the stage. It can be moved to a window of its own (`workbench.action.moveEditorToNewWindow`),
 for a second screen or a projector, and keeps playing (measured, "Integrated browser as the engine's page" in
@@ -803,7 +803,7 @@ for a second screen or a projector, and keeps playing (measured, "Integrated bro
 - Known limit: inside VS Code a toast, a menu or a hover over the stage tab holds its picture still while the sound
   goes on. Whether a stage in its own window is hit less is not measured.
 
-## 19. Settings window (0.8.0, asked by the maintainer on 2026-12-04)
+## 19. Settings window (0.9.0, asked by the maintainer on 2026-12-04)
 
 The options have grown: 23 settings in `package.json` today (editor 5, firmware 5, samples 3, render 2, MIDI 2,
 library 2, engine 1, visuals 1, panels 1, arrangement 1), and this branch adds more. A user should reach every one

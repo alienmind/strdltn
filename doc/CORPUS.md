@@ -281,7 +281,7 @@ Found by reading our code, not by running the corpus. Each line names the code i
 - **Engine.** 25 tracks use APIs that @strudel 1.2.6 no longer has and will fail to evaluate; 19 fetch and `eval`
   code from GitHub at start; 2 read the mouse.
 
-## Deep test plan for 0.7.0
+## Deep test plan for 0.8.0
 
 To run later, after the performance work is merged. Not now.
 

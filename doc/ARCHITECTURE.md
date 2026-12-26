@@ -144,7 +144,7 @@ editor ends the stage of that file and empties its page, so one file never has t
 
 Each webview has its own engine. Switching layout destroys one webview and creates
 another, so the sound stops on a switch. What one shared engine would need is measured under "Engine"; the plan is in
-`doc/TODO.md` (0.9.0).
+`doc/TODO.md` (0.10.0).
 
 **VS Code's keys in the Strudel editor.** A key that CodeMirror does not handle leaves the
 webview, and VS Code runs whatever is bound to it. Measured by hand on 2026-11-22 (desktop,
@@ -163,8 +163,8 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | webview -> host | `ready` | The page loaded and wants its content |
 | host -> webview | `init {text, mode, samples, settings}` | Document text, layout, the sample map, and theme and font |
 | host -> webview | `settings {settings}` | A setting for theme or font changed |
-| webview -> host | `edit {text}` | The user changed the code in CodeMirror |
-| host -> webview | `update {text}` | The document changed from somewhere else |
+| webview -> host | `push {version, updates}` | The user changed the code in CodeMirror: the changes, on top of the version the page has |
+| host -> webview | `changes {updates}` | The changes the host took in, from this page or from somewhere else |
 | host -> webview | `play`, `stop` | A VS Code command was run |
 | host -> webview | `samples {samples}` | The samples folder changed. Register the new map |
 | host -> webview | `packs {packs}` | The remote sample packs of the song, with the cached copy of the ones we have |
@@ -825,7 +825,7 @@ acid, riser and pad on orbits 2 to 5. `src/shared/chains.test.ts` holds that tab
 
 The Faders view has no view switch and no MIDI strips: it is for levels. Which part plays which MIDI port and channel,
 and which keyboard plays a part, is set on the part being made, by the MIDI button at the left of its Rack's head (see
-"MIDI in the Rack" under "Devices"). The device strips with purple cables that 0.7.0 step 5 built in the Faders view
+"MIDI in the Rack" under "Devices"). The device strips with purple cables that 0.8.0 step 5 built in the Faders view
 are in the drawer of failed ideas.
 
 The pure logic stays for the Rack: `src/shared/midiRoutes.ts` has `readMidiRoutes` (part, port, channel),
@@ -844,7 +844,7 @@ Codespace or any remote window.
 
 ### LFO drawer
 
-Built for 0.7.0 step 5 (the LFO part of `DAW-11`). A right-click on a fader of the Faders view (a part's or a global
+Built for 0.8.0 step 5 (the LFO part of `DAW-11`). A right-click on a fader of the Faders view (a part's or a global
 one on the Master) offers "Modulate (LFO)...". The drawer is a popover: the wave (`sine`, `tri`, `saw`, `isaw`, `square`,
 `perlin`, `rand`, the continuous signals of `signal.mjs` in @strudel/core 1.2.6), the rate in cycles for one turn (4 is
 `.slow(4)`, 0.25 is `.fast(4)`), min and max (the slider's range to start with), the code it will write, and a curve of
@@ -873,7 +873,7 @@ from the knobs of the Devices view.
 
 ### Macros and snapshots
 
-Built for 0.7.0 step 5 (`UX-9`). The Macro bar sits under the toolbar of the Faders view: 8 macro knobs, Map, 8 snapshot
+Built for 0.8.0 step 5 (`UX-9`). The Macro bar sits under the toolbar of the Faders view: 8 macro knobs, Map, 8 snapshot
 slots and Morph.
 
 A macro turns several sliders of the song at once, each over a range of its own: at the macro's 0 the slider is at the
@@ -943,7 +943,7 @@ snapshot slots.
 
 ### Stacks
 
-Built for 0.7.0 step 7 (`#6b`). A part made of `stack(a, b, c)` is drawn as a group, as a group track of Live: the part's
+Built for 0.8.0 step 7 (`#6b`). A part made of `stack(a, b, c)` is drawn as a group, as a group track of Live: the part's
 strip and, after a click on "3 in stack" under its name, a strip per member inside a border in the part's color. The
 part's strip keeps what is the part's own: its name, M and S (its label, as for any part), its scope, its jack and its
 outer gain, the `.gain()` on the stack's spine; a slider used inside a member is on that member's strip. A member strip
@@ -982,7 +982,7 @@ in VS Code.
 ## Shared page pieces
 
 Every view's page builds its DOM from the same pieces in `src/ui/`. They hold no song logic (that is in `src/shared/`)
-and were written once on 2026-11-30, when the review of 0.7.0 found eleven copies of the DOM helper and four knobs.
+and were written once on 2026-11-30, when the review of 0.8.0 found eleven copies of the DOM helper and four knobs.
 
 | File | What |
 |---|---|
@@ -1175,7 +1175,7 @@ a GitHub template a user starts from. This repo holds it as the git submodule `s
 reference` and `pnpm tutorial` write into it). It was `template/` and then `music/` in this repo, and was split out on
 2026-11-30 with its history (`git subtree split`). The songs load their samples from
 `github:alienmind/strdltn-template/main/samples`; a copy made before the split points at `strdltn/main/music/samples`,
-which is gone from `main` once 0.7.0 is merged.
+which is gone from `main` once 0.8.0 is merged.
 
 The tests do not read the submodule: `src/test/workspace/` is a copy of the template as committed, opened by `pnpm
 test:vscode` and read by the unit tests, so a change to the template does not change what the tests play. Update the
@@ -2157,7 +2157,7 @@ the copy starts the part is no longer listed and the panel takes its place. The 
 
 ### Rack
 
-Built for 0.7.0 step 7 (`UX-7`), laid out again in step 1 of the redesign of 2026-11-30. The Racks are the first column
+Built for 0.8.0 step 7 (`UX-7`), laid out again in step 1 of the redesign of 2026-11-30. The Racks are the first column
 of the Devices view: for each selected part of the song the Faders view shows, its cards left to right as the sound goes
 through them, with an arrow between, and the Racks one under the other (the column scrolls). The parts are the one last
 clicked in the Faders view (its name), or every part a cursor or a selection touches in the Strudel editor (the page
@@ -2330,7 +2330,7 @@ upstream drops leaves the menu.
 | `distort` | `dist` (`distort`), `distvol`, `disttype`; `distortSettings` reads them, also from `distort("3:.5:diode")`; `distortCurve` is superdough 1.3.0's nine waveshapers written again (`src/shared/rack/distortion.ts`) | The Distort device, as Live's Saturator: the type as a menu in the head (S-Curve, Soft, Hard, Cubic, Diode, Asym, Fold, Sine Fold, Chebyshev; a pick writes `.disttype("...")` with `distortTypeEdits`, refused when the type is in the distort string), the transfer curve at the current drive left of the Drive and Volume knobs, following a knob in the hand |
 | `adsr` | `attack`, `decay`, `sustain`, `release`, `gain`, `velocity` (`att`, `rel`, `vel`...): Amp Envelope, its four envelope knobs always (`shown: 4`) | The envelope left of the knobs (`envelopeEditor.ts`): each stage in a quarter of the width, as wide as the square root of its time over its knob's range (`src/shared/envelope.ts`), so a short attack is still a corner to take. A corner dragged sends `rackKnob` (`move` for a slider, `end` for all on release): attack; decay and sustain; sustain; release (`envelopeChanges`, `src/shared/rack/envelopeCard.ts`). What is not written plays superdough's defaults (`adsrOf`, `getADSRValues`): a synth's for an oscillator or no `s`, a sample's otherwise. A stage on a pattern or a signal has no corner. A filter band whose code writes its envelope amount (`.lpenv(4)`, `hpenv`, `bpenv`) draws the same editor beside its knobs in the Filter device, with prefix `lp`/`hp`/`bp` and `FILTER_ADSR`'s defaults; without the amount superdough plays no filter envelope, so none is drawn |
 | `fmi`, `detune`, `penv` | FM (`fmi`, `fmh`, `fmwave`, `fmenv`, `fmattack`..`fmrelease`; `fm`), Unison (`detune`, `unison`, `spread`; `det`), Pitch Envelope (`penv`, `pattack`, `pdecay`, `psustain`, `prelease`, `pcurve`, `panchor`; `patt`...), all in the Source | FM: one cycle of the carrier bent by the modulator at the index and ratio, the plain sine dashed (`fmWave`, phase modulation as a picture of the shape). Unison: the voices as dots in a stereo field (`drawField`, `src/ui/field.ts`), across by `spread`, up and down by `detune` (`unisonVoices`: superdough's 5 voices, 0.18 and 0.6 by default). Pitch Envelope: the envelope's shape, upside down for a negative `penv`, its semitones in the hover (`pitchEnvelope`, `pitchAt`: superdough's defaults 0.2, 0.001, 1, 0.001, anchor at the sustain). `src/shared/rack/sourcePictures.ts` |
-| `pan`, `orbit` | - (placed controls) | Pan: a dot in the stereo field (`panOf`). Orbit: under its knob, the other parts on the same orbit (`RackView.orbitPeers`, `orbitPeers` of `src/shared/rack/songFacts.ts`), which share its delay, reverb and ducking. The jack with a cable to the other Rack is the 0.7.1 item "`orbit()` as a jack" |
+| `pan`, `orbit` | - (placed controls) | Pan: a dot in the stereo field (`panOf`). Orbit: under its knob, the other parts on the same orbit (`RackView.orbitPeers`, `orbitPeers` of `src/shared/rack/songFacts.ts`), which share its delay, reverb and ducking. The jack with a cable to the other Rack is the 0.8.1 item "`orbit()` as a jack" |
 | `shape`, `distort`, `tremolo`, `compressor`, `phaser` | Their calls and aliases (`dist`, `distvol`, `disttype`; `phaserdepth`, `ph`...) | Shape: superdough's waveshaper as a transfer curve (`shapers.ts`). Compressor: the soft-knee transfer curve in dB, -60 to 0, threshold marked, from the knobs or the `"threshold:ratio:knee"` string, else superdough's defaults -3, 10, 10 (`dynamics.ts`); the browser's own knee and makeup gain are not drawn |
 | `crush` | - (a placed control) | A sine before (dashed) and after the bit crusher: stair steps of `2^(bits-1)` (`shapers.ts`) |
 | `begin` | `begin`, `end`, `speed`, `loop`, `loopBegin`, `loopEnd`, `clip`, `cut` (`loopb`, `loope`, `legato`): Sampler, in the Source. `sampleOfPart` (`src/shared/rack/sampler.ts`) gives the host the file the part plays: its `s` as one sound, its `bank`, its number (`bd:3` or `.n(3)`, wrapping as superdough does), from the sound list; else the reason (a synth, a pattern of sounds, a sound not in the list). `samplerMarks` reads the handles | The Sampler device, as Simpler: the waveform of that file (`RackView.sample`) left of the knobs, with begin and end handles and the loop's when it loops. A handle let go writes its number as a knob does (`rackKnob`); a slider moves on every step; a mark written as a pattern is locked. A part with no sample file shows the knobs and the reason |
@@ -2477,7 +2477,7 @@ when it has a filter. Expected, not measured: the cost of these messages next to
 
 ### Filter curve
 
-Built for 0.7.0 step 7 (`UX-8`). The Filter device of the Rack draws, on a log axis from 20 Hz to 20 kHz and a dB axis
+Built for 0.8.0 step 7 (`UX-8`). The Filter device of the Rack draws, on a log axis from 20 Hz to 20 kHz and a dB axis
 from +24 to -48, the response of the part's filters in series, over the part's live spectrum.
 The band knobs stand on the left of the curve (180 px wide, the card's height), as an EQ Eight of Live; a knob in the
 hand moves its band on the curve at once, also on a plain number that is only written on release (`moveBand` of
@@ -2636,7 +2636,7 @@ was not measured.
 
 ## Arrangement view
 
-The Arrangement and the Session are two modes of the song's own tab ("Central viewport" above), built for 0.7.0
+The Arrangement and the Session are two modes of the song's own tab ("Central viewport" above), built for 0.8.0
 (`DAW-10`). They were first two tabs of the bottom panel, strdltn::Arrangement and strdltn::Session; those views were
 removed on 2026-11-30 because they duplicated the song tab's modes (see the drawer). One host class (`ArrangementView`)
 follows the song in front (the `.strudel` file of the active tab, kept while the focus is elsewhere) and feeds every
@@ -2804,7 +2804,7 @@ Measured in a muted test window on 2026-11-30: a part silent in section A, launc
 
 ### Clips of a part
 
-Built for 0.7.0 step 5 of the redesign. In Live a column of the Session view is one device chain with several clips in
+Built for 0.8.0 step 5 of the redesign. In Live a column of the Session view is one device chain with several clips in
 it. A part holds its clips the same way, in plain Strudel that plays on strudel.cc: an object of named strings, and one
 selector string that says which clip plays for how many bars.
 
@@ -3016,7 +3016,7 @@ the Rack; the maintainer moved it over the song.) The host (`ClipEditors`) talks
 and the page mounts `mountClipEditor` in a `ClipEditorPopup` (`src/webview/clipEditorPopup.ts`, held by the
 `Viewport`). The popup stays open while the viewport changes mode; a page that closes or reloads closes it or gets it
 back. A melody part gets a piano roll, a drum part a step sequencer with an Euclid ring. In a short window the velocity
-lane shrinks (28 to 64 px, 22% of the height) so the notes keep most of it. Built for 0.7.0 step 2 (`DAW-11`) on `feature/arrangement`. The code stays the
+lane shrinks (28 to 64 px, 22% of the height) so the notes keep most of it. Built for 0.8.0 step 2 (`DAW-11`) on `feature/arrangement`. The code stays the
 song: every edit is written into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 
 Ways in: a fourth button in the line actions of the Strudel editor, after M / S / C, on the first line of a melody part
@@ -3195,7 +3195,7 @@ song still plays.
 
 ### Scale lock and the song scale
 
-As Live's Scale mode in a MIDI clip, built on 2026-11-30 (0.7.0 redesign step 6). The choice is the code: a part with
+As Live's Scale mode in a MIDI clip, built on 2026-11-30 (0.8.0 redesign step 6). The choice is the code: a part with
 the lock off writes note names, `note("g3 bb3 c4")`, and the roll shows all twelve rows; with the lock on it writes
 degrees, `n("0 2 3").scale("g:phrygian")`, and the roll shows the scale's rows only (labelled `2 bb3`), so a dragged note
 or an arrow key moves one degree and a recorded key lands on the degree at or below it (`midiToDegree`). The Scale
@@ -3243,7 +3243,7 @@ a MIDI note map (`doc/TODO.md`, "Line actions: melody and drums"). Recording int
 
 ## MIDI clips
 
-Built for 0.7.0 step 3 (items 17 and 18) on `feature/arrangement`: a part or a whole song is written to a Standard MIDI
+Built for 0.8.0 step 3 (items 17 and 18) on `feature/arrangement`: a part or a whole song is written to a Standard MIDI
 File, and a MIDI keyboard (or the computer keyboard) is recorded into a part through the writers of the clip editors.
 
 ### MIDI files
@@ -3341,7 +3341,7 @@ program changes in a .mid file, and one tempo for the whole file (the cps at the
 
 ## Automation
 
-Built for 0.7.0 (`DAW-9`) on `feature/arrangement`: moves of sliders are recorded against the song's cycle and written
+Built for 0.8.0 (`DAW-9`) on `feature/arrangement`: moves of sliders are recorded against the song's cycle and written
 into the song as Strudel code, which the engine plays as any other code; the song tab's Arrangement draws and edits them
 as lanes. Only sliders so far: no code snapshots, mute/solo or deck controls. Song data lives in the song (the golden rule):
 no side file.
@@ -3420,7 +3420,7 @@ moved.
 ### The old file
 
 Builds of `feature/arrangement` before the curves kept lanes in `<song>.arrangement.json`. That file is not read: the
-import was removed before 0.7.0, as no release wrote it. The key `strdltn.automation.offered` may remain in an old
+import was removed before 0.8.0, as no release wrote it. The key `strdltn.automation.offered` may remain in an old
 `workspaceState` and is not used.
 
 ### Lanes in the Arrangement view
@@ -3807,9 +3807,21 @@ The webview CSP is relaxed in five places. Each one has a reason:
 |---|---|
 | `script-src 'unsafe-eval'` | Strudel evaluates the user's code |
 | `script-src data:` | superdough loads its AudioWorklets from `data:` URLs |
-| `script-src https://unpkg.com` | Upstream `initHydra()` imports `hydra-synth` from there at run time |
+| `script-src https://unpkg.com` | Upstream `initHydra()` imports `hydra-synth` from there at run time. Our wrapper names one version (`HYDRA_SRC` in `src/webview/visuals.ts`), unless the song passes a `src` |
 | `style-src 'unsafe-inline'` | CodeMirror and the Strudel themes inject style elements |
 | `connect-src https:` | Sample packs from the network |
+
+A song is a program: it runs in its page with `'unsafe-eval'` and may send to any `https:` address. What limits it is
+what the page can reach:
+
+- **Files:** `songRoots` (`src/extension/pageResources.ts`) lists the only folders the page may load from: every samples
+  and firmware folder that could belong to the song, `.strdltn/` of its workspace folder, the global firmware cache and
+  `dist/`. Before 0.8.0 it was the whole workspace. The engine page's server still serves the whole workspace folder,
+  behind its token.
+- **Messages:** `pageMessageProblem` (`src/shared/pageMessage.ts`) checks the shape of each message that writes a file or
+  edits the song, before `Session.receive` acts on it. A wrong one is dropped with a line in the output.
+- **Downloads:** the native fm1-live is checked against the sha256 of its release (`integrity` in
+  `src/shared/nativeFm1.ts`); a new version of it needs the new sums there.
 
 ## Upstream facts
 
@@ -4595,7 +4607,7 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
   (`strdltn-<version>.vsix`, and a copy as `strdltn.vsix` for the devcontainers) and renders
   `strdltn-manual.pdf`. Before `pnpm package` it runs `node scripts/native.mjs --attest`, which fills the cache of
   the native binaries and checks each archive with `gh attestation verify` ("Native binaries").
-- A beta is a tag of the release's version with a name after a dash (`v0.7.0-beta1`, `package.json` still `0.7.0`):
+- A beta is a tag of the release's version with a name after a dash (`v0.7.0-beta1`, `package.json` still `0.8.0`):
   the `release` job makes it a GitHub pre-release with the `.vsix` and the manual, for a manual install, and skips
   the Marketplace and Open VSX. Any other tag that does not match `package.json` fails before anything is published.
 - `release` (on tags `v*`): verifies the tag matches `package.json`, creates a GitHub release

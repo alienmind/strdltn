@@ -39,7 +39,7 @@ are irrelevant to what the videos show.
 ## The 0.7.0 video: from editor to DAW (plan)
 
 Asked by the maintainer on 2026-11-30. The next video run uses this storyline in place of the walkthrough's: what 0.7.0
-added to turn the IDE into a DAW. The script is `video/strdltn-v0.7.0.json`: draft 1 (2026-12-02, 13 scenes) was
+added to turn the IDE into a DAW. The script is `video/strdltn-v0.8.0.json`: draft 1 (2026-12-02, 13 scenes) was
 approved on 2026-12-05 with Live's view names; draft 2 (2026-12-05, 14 scenes, below) adds launch quantization to the
 Session scene and gives the piano roll with the song scale, the drums and the device chain a scene each, asked by the
 maintainer because they had one sentence or none; draft 3 (2026-12-26, 15 scenes) is below.

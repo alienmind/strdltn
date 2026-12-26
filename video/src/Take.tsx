@@ -14,6 +14,8 @@ export type Capture = {
   cursor: CursorPoint[];
   zoom: { t: number; rect: Rect | null }[];
   audio: { file: string; offset: number; peak?: number; seconds?: number }[];
+  /** The steps of a tutorial as they came on screen (Lesson.tsx). */
+  marks?: { t: number; step: string; line: Rect | null; cards: Rect[] }[];
 };
 
 /** Seconds a camera move takes, eased in and out. */
@@ -177,7 +179,7 @@ function sentenceByLength(t: number, text: string, voiceSeconds: number, delay: 
 }
 
 /** One sentence of a scene's voice on screen at a time, while it is said (`sentences`, else by its length). */
-export const Caption = ({ text, voiceSeconds, delay, sentences, take }: { text: string; voiceSeconds: number; delay: number; sentences?: Sentence[]; take?: Capture | null }) => {
+export const Caption = ({ text, voiceSeconds, delay, sentences, take, small = false }: { text: string; voiceSeconds: number; delay: number; sentences?: Sentence[]; take?: Capture | null; small?: boolean }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   // Out of the way of what the camera shows: at the top while it frames the lower half of the window (the Faders
@@ -189,11 +191,11 @@ export const Caption = ({ text, voiceSeconds, delay, sentences, take }: { text: 
   if (!current) return null;
   const appear = interpolate(current.since * fps, [0, 5], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
-    <AbsoluteFill style={{ justifyContent: top ? 'flex-start' : 'flex-end', alignItems: 'center', paddingBottom: 64, paddingTop: 70 }}>
+    <AbsoluteFill style={{ justifyContent: top ? 'flex-start' : 'flex-end', alignItems: 'center', paddingBottom: 64, paddingTop: small ? 26 : 70 }}>
       <div
         style={{
           fontFamily: FONT,
-          fontSize: 42,
+          fontSize: small ? 36 : 42,
           fontWeight: 600,
           color: '#fff',
           background: 'rgba(8, 10, 14, 0.82)',

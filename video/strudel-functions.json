@@ -1,0 +1,1405 @@
+{
+	"title": "Strudel functions, seen",
+	"language": "en",
+	"recording": "functions",
+	"song": "functions.strudel",
+	"subtitle": "Every Strudel function, seen and heard",
+	"endSeconds": 6,
+	"layout": {
+		"w": 2560,
+		"h": 1600,
+		"zoomLevel": 3.47
+	},
+	"sound": {
+		"open": 0.9,
+		"underVoice": 0.3
+	},
+	"say": {
+		"IterBack": "Iter-back",
+		"RepeatCycles": "Repeat-cycles",
+		"SwingBy": "Swing-by",
+		"PlyWith": "Ply-with",
+		"FirstOf": "First-of",
+		"lastOf": "last-of",
+		"SomeCycles": "Some-cycles",
+		"DegradeBy": "Degrade-by",
+		"SometimesBy": "Sometimes-by",
+		"almostNever": "almost-never",
+		"almostAlways": "almost-always",
+		"ScaleTranspose": "Scale-transpose",
+		"RootNotes": "Root-notes",
+		"PickRestart": "Pick-restart",
+		"LoopAt": "Loop-at",
+		"SuperDirt": "Super-dirt",
+		"ZzFX": "Z-Z-F-X",
+		"Wt": "W-T",
+		"ir": "I-R",
+		"Roomlp": "Room-L-P",
+		"Ftype": "F-type",
+		"Xfade": "X-fade",
+		"Vibmod": "Vib-mod",
+		"bmod": "B-mod",
+		"Rangex": "Range-X",
+		"Euclidish": "Euclid-ish",
+		"Postgain": "Post-gain",
+		"FX": "F-X"
+	},
+	"scenes": [
+		{
+			"id": "00-start",
+			"title": "How to read this",
+			"voice": "This is a visual tour of Strudel, the language for making music with code. Every function that changes a sound or a pattern, and what it does, drawn by [str]dltn Live[code]. (pause) A part is one line. It starts with notes and a sound. Then functions follow, each after a dot. Below the code, the Rack shows the same line as a row of devices. Left to right, in the order of the sound. (pause) Time runs in cycles. What is between the quotes shares one cycle. Square brackets squeeze notes into one step. Angle brackets take one per cycle. A star repeats. (pause) Drums work the same way. Each name is a sample. The Rack shows them as a step sequencer, and bank picks the drum machine.",
+			"steps": [
+				{
+					"part": "hello",
+					"cue": "This is a visual tour of Strudel, the language for making music with code. Every function that changes a sound or a pattern, and what it does, drawn by [str]dltn Live[code].",
+					"cards": [
+						"Notes",
+						"s"
+					],
+					"functions": [
+						"note",
+						"s"
+					]
+				},
+				{
+					"part": "line",
+					"cue": "A part is one line. It starts with notes and a sound. Then functions follow, each after a dot. Below the code, the Rack shows the same line as a row of devices. Left to right, in the order of the sound.",
+					"cards": [
+						"Notes",
+						"s",
+						"lpf",
+						"room"
+					],
+					"functions": []
+				},
+				{
+					"part": "cycle",
+					"cue": "Time runs in cycles. What is between the quotes shares one cycle. Square brackets squeeze notes into one step. Angle brackets take one per cycle. A star repeats.",
+					"cards": [
+						"Notes"
+					],
+					"functions": []
+				},
+				{
+					"part": "drums",
+					"cue": "Drums work the same way. Each name is a sample. The Rack shows them as a step sequencer, and bank picks the drum machine.",
+					"cards": [
+						"Drum Rack",
+						"Sequence"
+					],
+					"functions": [
+						"bank"
+					]
+				}
+			]
+		},
+		{
+			"id": "01-time",
+			"title": "Moving notes in time",
+			"voice": "Now the functions that move notes in time. Fast plays the pattern twice in a cycle. Slow stretches it over more. Hurry does it to the samples too. (pause) Rev plays it backwards. The picture shows the notes before, on top, and after, below. Each cable goes from where a note was, to where it plays now. (pause) Palindrome turns around every other cycle. (pause) Iter starts one step later each cycle. IterBack goes the other way. Shuffle and scramble cut the cycle in pieces, and mix them. (pause) Early and late shift everything by a part of a cycle. (pause) Press moves each note to the second half of its step, for an off beat. Brak breaks up every other cycle. (pause) Zoom plays only a part of the cycle, stretched to fill it. Compress does the opposite, and leaves a gap. Linger repeats the start. Ribbon loops a piece of a long pattern. (pause) Inside runs a function on half cycles. Outside runs it over several. And within, only in a part of the cycle. (pause) RepeatCycles plays each cycle twice before the next one. (pause) Some functions count in steps. Take keeps the first steps, drop leaves them out, shrink and grow do that a step at a time. Expand and contract change how long a step is. And pace sets how many steps fit in a cycle.",
+			"steps": [
+				{
+					"part": "fast",
+					"cue": "Now the functions that move notes in time. Fast plays the pattern twice in a cycle. Slow stretches it over more. Hurry does it to the samples too.",
+					"cards": [
+						"fast"
+					],
+					"functions": [
+						"fast",
+						"slow",
+						"hurry",
+						"cpm"
+					]
+				},
+				{
+					"part": "rev",
+					"cue": "Rev plays it backwards. The picture shows the notes before, on top, and after, below. Each cable goes from where a note was, to where it plays now.",
+					"cards": [
+						"rev"
+					],
+					"functions": [
+						"rev",
+						"revv"
+					]
+				},
+				{
+					"part": "palin",
+					"cue": "Palindrome turns around every other cycle.",
+					"cards": [
+						"palindrome"
+					],
+					"functions": [
+						"palindrome"
+					]
+				},
+				{
+					"part": "iter",
+					"cue": "Iter starts one step later each cycle. IterBack goes the other way. Shuffle and scramble cut the cycle in pieces, and mix them.",
+					"cards": [
+						"iter"
+					],
+					"functions": [
+						"iter",
+						"iterBack",
+						"shuffle",
+						"scramble"
+					]
+				},
+				{
+					"part": "late",
+					"cue": "Early and late shift everything by a part of a cycle.",
+					"cards": [
+						"late"
+					],
+					"functions": [
+						"early",
+						"late"
+					]
+				},
+				{
+					"part": "press",
+					"cue": "Press moves each note to the second half of its step, for an off beat. Brak breaks up every other cycle.",
+					"cards": [
+						"press"
+					],
+					"functions": [
+						"press",
+						"pressBy",
+						"brak"
+					]
+				},
+				{
+					"part": "zoom",
+					"cue": "Zoom plays only a part of the cycle, stretched to fill it. Compress does the opposite, and leaves a gap. Linger repeats the start. Ribbon loops a piece of a long pattern.",
+					"cards": [
+						"zoom"
+					],
+					"functions": [
+						"zoom",
+						"compress",
+						"focus",
+						"fastGap",
+						"linger",
+						"ribbon"
+					]
+				},
+				{
+					"part": "inside",
+					"cue": "Inside runs a function on half cycles. Outside runs it over several. And within, only in a part of the cycle.",
+					"cards": [
+						"inside"
+					],
+					"functions": [
+						"inside",
+						"outside",
+						"within",
+						"apply"
+					]
+				},
+				{
+					"part": "rep",
+					"cue": "RepeatCycles plays each cycle twice before the next one.",
+					"cards": [
+						"repeatCycles"
+					],
+					"functions": [
+						"repeatCycles"
+					]
+				},
+				{
+					"part": "steps",
+					"cue": "Some functions count in steps. Take keeps the first steps, drop leaves them out, shrink and grow do that a step at a time. Expand and contract change how long a step is. And pace sets how many steps fit in a cycle.",
+					"cards": [
+						"take",
+						"pace"
+					],
+					"functions": [
+						"take",
+						"drop",
+						"shrink",
+						"grow",
+						"expand",
+						"contract",
+						"extend",
+						"replicate",
+						"pace",
+						"zip",
+						"tour"
+					]
+				}
+			]
+		},
+		{
+			"id": "02-rhythm",
+			"title": "Rhythm",
+			"voice": "Rhythm. Euclid spreads three hits over eight steps, as evenly as it can. The device draws the cycle as a clock. Many rhythms of the world are a euclid. A third number turns the clock. (pause) Euclidish pulls the hits toward an even spacing. Somewhere in between, it grooves. (pause) Beat puts a hit on the steps you name, out of sixteen. Morph moves from one rhythm to another. (pause) Struct gives notes a rhythm. Every t is a hit. (pause) Mask lets a rhythm through where it says one, and silences it where it says zero. (pause) SwingBy delays every second step. More, and it shuffles. (pause) Segment takes a smooth signal, and reads it as eight notes.",
+			"steps": [
+				{
+					"part": "euclid",
+					"cue": "Rhythm. Euclid spreads three hits over eight steps, as evenly as it can. The device draws the cycle as a clock. Many rhythms of the world are a euclid. A third number turns the clock.",
+					"cards": [
+						"euclid"
+					],
+					"functions": [
+						"euclid",
+						"euclidRot",
+						"euclidLegato",
+						"euclidLegatoRot"
+					]
+				},
+				{
+					"part": "eish",
+					"cue": "Euclidish pulls the hits toward an even spacing. Somewhere in between, it grooves.",
+					"cards": [
+						"euclidish"
+					],
+					"functions": [
+						"euclidish"
+					]
+				},
+				{
+					"part": "beat",
+					"cue": "Beat puts a hit on the steps you name, out of sixteen. Morph moves from one rhythm to another.",
+					"cards": [
+						"beat"
+					],
+					"functions": [
+						"beat",
+						"morph"
+					]
+				},
+				{
+					"part": "struct",
+					"cue": "Struct gives notes a rhythm. Every t is a hit.",
+					"cards": [
+						"struct"
+					],
+					"functions": [
+						"struct"
+					]
+				},
+				{
+					"part": "mask",
+					"cue": "Mask lets a rhythm through where it says one, and silences it where it says zero.",
+					"cards": [
+						"mask"
+					],
+					"functions": [
+						"mask"
+					]
+				},
+				{
+					"part": "swing",
+					"cue": "SwingBy delays every second step. More, and it shuffles.",
+					"cards": [
+						"swingBy"
+					],
+					"functions": [
+						"swing",
+						"swingBy"
+					]
+				},
+				{
+					"part": "segm",
+					"cue": "Segment takes a smooth signal, and reads it as eight notes.",
+					"cards": [
+						"segment"
+					],
+					"functions": [
+						"segment"
+					]
+				}
+			]
+		},
+		{
+			"id": "03-copies",
+			"title": "Copies and echoes",
+			"voice": "Functions that make copies. Ply repeats each hit in its own space. PlyWith changes every repeat a bit more. (pause) Off plays a copy later, and changes it. Here, an eighth later, and an octave up. (pause) Superimpose lays a changed copy over the part. The outline is what was there. The filled notes are new. Layer plays only the copies. (pause) Echo repeats a sound, softer each time. Not an audio effect: these are real notes. Turn the count, and you see them. (pause) Jux plays the part on the left, and the changed part on the right. One word, and you have stereo.",
+			"steps": [
+				{
+					"part": "ply",
+					"cue": "Functions that make copies. Ply repeats each hit in its own space. PlyWith changes every repeat a bit more.",
+					"cards": [
+						"ply"
+					],
+					"functions": [
+						"ply",
+						"plyWith",
+						"plyForEach"
+					]
+				},
+				{
+					"part": "off",
+					"cue": "Off plays a copy later, and changes it. Here, an eighth later, and an octave up.",
+					"cards": [
+						"off"
+					],
+					"functions": [
+						"off"
+					]
+				},
+				{
+					"part": "super",
+					"cue": "Superimpose lays a changed copy over the part. The outline is what was there. The filled notes are new. Layer plays only the copies.",
+					"cards": [
+						"superimpose"
+					],
+					"functions": [
+						"superimpose",
+						"layer"
+					]
+				},
+				{
+					"part": "echo",
+					"cue": "Echo repeats a sound, softer each time. Not an audio effect: these are real notes. Turn the count, and you see them.",
+					"cards": [
+						"echo"
+					],
+					"functions": [
+						"echo",
+						"echoWith",
+						"stut"
+					],
+					"turn": [
+						"echo#0",
+						60
+					]
+				},
+				{
+					"part": "jux",
+					"cue": "Jux plays the part on the left, and the changed part on the right. One word, and you have stereo.",
+					"cards": [
+						"jux"
+					],
+					"functions": [
+						"jux",
+						"juxBy"
+					]
+				}
+			]
+		},
+		{
+			"id": "04-cycles",
+			"title": "Now and then",
+			"voice": "Music needs change. Every four cycles, this one plays backwards. FirstOf and lastOf say which of the four. (pause) When takes a pattern of zeros and ones. Eight cycles are drawn. The lit ones are changed. (pause) Chunk changes one quarter at a time, and moves on every cycle. (pause) SomeCycles rolls a dice for each cycle. (pause) Reset and restart start the pattern again, whenever another pattern says so.",
+			"steps": [
+				{
+					"part": "every",
+					"cue": "Music needs change. Every four cycles, this one plays backwards. FirstOf and lastOf say which of the four.",
+					"cards": [
+						"every"
+					],
+					"functions": [
+						"every",
+						"firstOf",
+						"lastOf"
+					]
+				},
+				{
+					"part": "when",
+					"cue": "When takes a pattern of zeros and ones. Eight cycles are drawn. The lit ones are changed.",
+					"cards": [
+						"when"
+					],
+					"functions": [
+						"when",
+						"whenKey",
+						"always",
+						"never",
+						"filterWhen"
+					]
+				},
+				{
+					"part": "chunk",
+					"cue": "Chunk changes one quarter at a time, and moves on every cycle.",
+					"cards": [
+						"chunk"
+					],
+					"functions": [
+						"chunk",
+						"chunkBack",
+						"fastChunk",
+						"chunkInto",
+						"chunkBackInto"
+					]
+				},
+				{
+					"part": "somec",
+					"cue": "SomeCycles rolls a dice for each cycle.",
+					"cards": [
+						"someCycles"
+					],
+					"functions": [
+						"someCycles",
+						"someCyclesBy"
+					]
+				},
+				{
+					"part": "reset",
+					"cue": "Reset and restart start the pattern again, whenever another pattern says so.",
+					"cards": [
+						"restart"
+					],
+					"functions": [
+						"reset",
+						"restart"
+					]
+				}
+			]
+		},
+		{
+			"id": "05-chance",
+			"title": "Chance",
+			"voice": "Chance. DegradeBy throws away notes at random. Point four is forty percent. (pause) SometimesBy changes notes at random. The yellow ones are higher here. Often, rarely, almostNever and almostAlways are the same, with a fixed chance. (pause) The dice repeat. Seed gives you another set of throws.",
+			"steps": [
+				{
+					"part": "degr",
+					"cue": "Chance. DegradeBy throws away notes at random. Point four is forty percent.",
+					"cards": [
+						"degradeBy"
+					],
+					"functions": [
+						"degradeBy",
+						"degrade",
+						"undegrade",
+						"undegradeBy"
+					]
+				},
+				{
+					"part": "some",
+					"cue": "SometimesBy changes notes at random. The yellow ones are higher here. Often, rarely, almostNever and almostAlways are the same, with a fixed chance.",
+					"cards": [
+						"sometimesBy"
+					],
+					"functions": [
+						"sometimesBy",
+						"sometimes",
+						"often",
+						"rarely",
+						"almostNever",
+						"almostAlways"
+					]
+				},
+				{
+					"part": "seed",
+					"cue": "The dice repeat. Seed gives you another set of throws.",
+					"cards": [
+						"degrade",
+						"seed"
+					],
+					"functions": [
+						"seed",
+						"withSeed"
+					]
+				}
+			]
+		},
+		{
+			"id": "06-numbers",
+			"title": "Numbers and harmony",
+			"voice": "Notes can be numbers. Scale turns them into the notes of a scale, and the keyboard shows which. (pause) So you can calculate with them. Add moves the melody up a step each cycle. The grey line is before, the colored one after. Sub, mul, div, round, floor and ceil do what they say. (pause) Range stretches a signal that goes from zero to one, to the numbers you need. Rangex does it for frequencies. (pause) Transpose moves by semitones. ScaleTranspose, by steps of the scale. (pause) Chord takes chord names, and voicing picks notes that lie well under the hand. RootNotes gives the bass. (pause) Arp plays a chord one note at a time, in the order you write.",
+			"steps": [
+				{
+					"part": "scale",
+					"cue": "Notes can be numbers. Scale turns them into the notes of a scale, and the keyboard shows which.",
+					"cards": [
+						"scale"
+					],
+					"functions": [
+						"scale"
+					]
+				},
+				{
+					"part": "add",
+					"cue": "So you can calculate with them. Add moves the melody up a step each cycle. The grey line is before, the colored one after. Sub, mul, div, round, floor and ceil do what they say.",
+					"cards": [
+						"add"
+					],
+					"functions": [
+						"add",
+						"sub",
+						"mul",
+						"div",
+						"round",
+						"floor",
+						"ceil",
+						"ratio",
+						"invert",
+						"log",
+						"withValue"
+					]
+				},
+				{
+					"part": "range",
+					"cue": "Range stretches a signal that goes from zero to one, to the numbers you need. Rangex does it for frequencies.",
+					"cards": [
+						"range"
+					],
+					"functions": [
+						"range",
+						"rangex",
+						"range2",
+						"toBipolar",
+						"fromBipolar"
+					]
+				},
+				{
+					"part": "trans",
+					"cue": "Transpose moves by semitones. ScaleTranspose, by steps of the scale.",
+					"cards": [
+						"transpose"
+					],
+					"functions": [
+						"transpose",
+						"scaleTranspose"
+					]
+				},
+				{
+					"part": "chord",
+					"cue": "Chord takes chord names, and voicing picks notes that lie well under the hand. RootNotes gives the bass.",
+					"cards": [
+						"chord",
+						"voicing"
+					],
+					"functions": [
+						"chord",
+						"voicing",
+						"voicings",
+						"rootNotes"
+					]
+				},
+				{
+					"part": "arp",
+					"cue": "Arp plays a chord one note at a time, in the order you write.",
+					"cards": [
+						"arp"
+					],
+					"functions": [
+						"arp",
+						"arpWith"
+					]
+				}
+			]
+		},
+		{
+			"id": "07-picks",
+			"title": "Picking patterns",
+			"voice": "Pick chooses from a list. This is how a song gets its sections. The top row shows which one plays. (pause) PickRestart starts the picked pattern from its beginning. Inhabit squeezes it into the step. (pause) Filter keeps the notes that pass your test. Here, everything but the hats. Hush silences the part. (pause) Xfade blends from one pattern to another. And as writes several controls from one string.",
+			"steps": [
+				{
+					"part": "pick",
+					"cue": "Pick chooses from a list. This is how a song gets its sections. The top row shows which one plays.",
+					"cards": [
+						"pick"
+					],
+					"functions": [
+						"pick",
+						"pickmod",
+						"pickF",
+						"pickmodF",
+						"pickOut",
+						"pickmodOut",
+						"choose",
+						"choose2",
+						"squeeze",
+						"tag"
+					]
+				},
+				{
+					"part": "pickr",
+					"cue": "PickRestart starts the picked pattern from its beginning. Inhabit squeezes it into the step.",
+					"cards": [
+						"pickRestart"
+					],
+					"functions": [
+						"pickRestart",
+						"pickmodRestart",
+						"pickReset",
+						"pickmodReset",
+						"inhabit",
+						"inhabitmod"
+					]
+				},
+				{
+					"part": "filt",
+					"cue": "Filter keeps the notes that pass your test. Here, everything but the hats. Hush silences the part.",
+					"cards": [
+						"filter"
+					],
+					"functions": [
+						"filter",
+						"filterHaps",
+						"filterValues",
+						"hush"
+					]
+				},
+				{
+					"part": "fade",
+					"cue": "Xfade blends from one pattern to another. And as writes several controls from one string.",
+					"cards": [],
+					"functions": [
+						"xfade",
+						"stepcat",
+						"polymeter",
+						"as",
+						"color",
+						"ref",
+						"onTriggerTime",
+						"binary"
+					]
+				}
+			]
+		},
+		{
+			"id": "08-synths",
+			"title": "Building a sound",
+			"voice": "Now the sound itself. The envelope is how a note comes and goes. Attack is the rise. Decay, the fall to the sustain level. Release, the end. You can drag the corners, and the code follows. Gain and velocity set how loud it is. (pause) Unison plays several copies of the wave. Detune pulls them apart in pitch, and spread, in the stereo field. (pause) A pulse wave is up for a part of its cycle. That part is the pulse width. Move it slowly, and the sound breathes. (pause) Vibrato bends the pitch up and down. Vib is how fast. Vibmod, how far. (pause) A pitch envelope starts high and falls. Fast, it is a kick drum. Slow, a laser. (pause) Partials builds a wave from its harmonics. Every bar is one. Drag them, like an organ. Phases shifts them. (pause) Noise mixes noise into the synth. Density sets how many clicks the crackle sound has. (pause) FM: one wave bends another. The index, how much. The ratio, which overtones. Whole numbers sound like a bell or an electric piano. Others, like metal. (pause) And you have eight of them. The picture shows how they are wired. A number after the name says which one. (pause) A wavetable is many waves in a stack. Wt is the position. An envelope or an LFO moves through it. (pause) Warp bends how the wave is read. There are twenty two ways: fold, mirror, sync, quantize, and more. Pick one from the menu. (pause) Byte beat makes sound from a formula. The picture is its bytes, one dot each. (pause) And ZzFX makes game sounds. Slides, jumps, and zaps.",
+			"steps": [
+				{
+					"part": "env",
+					"cue": "Now the sound itself. The envelope is how a note comes and goes. Attack is the rise. Decay, the fall to the sustain level. Release, the end. You can drag the corners, and the code follows. Gain and velocity set how loud it is.",
+					"cards": [
+						"Amp Envelope"
+					],
+					"functions": [
+						"velocity",
+						"gain",
+						"attack",
+						"decay",
+						"sustain",
+						"release",
+						"adsr"
+					],
+					"turn": [
+						"attack",
+						60
+					]
+				},
+				{
+					"part": "uni",
+					"cue": "Unison plays several copies of the wave. Detune pulls them apart in pitch, and spread, in the stereo field.",
+					"cards": [
+						"Unison"
+					],
+					"functions": [
+						"detune",
+						"unison",
+						"spread"
+					]
+				},
+				{
+					"part": "pw",
+					"cue": "A pulse wave is up for a part of its cycle. That part is the pulse width. Move it slowly, and the sound breathes.",
+					"cards": [
+						"Pulse Width"
+					],
+					"functions": [
+						"pw",
+						"pwrate",
+						"pwsweep"
+					],
+					"turn": [
+						"pw",
+						-50
+					]
+				},
+				{
+					"part": "vib",
+					"cue": "Vibrato bends the pitch up and down. Vib is how fast. Vibmod, how far.",
+					"cards": [
+						"Vibrato"
+					],
+					"functions": [
+						"vib",
+						"vibmod"
+					]
+				},
+				{
+					"part": "penv",
+					"cue": "A pitch envelope starts high and falls. Fast, it is a kick drum. Slow, a laser.",
+					"cards": [
+						"Pitch Envelope"
+					],
+					"functions": [
+						"pattack",
+						"pdecay",
+						"prelease",
+						"penv",
+						"pcurve",
+						"panchor",
+						"psustain"
+					]
+				},
+				{
+					"part": "part",
+					"cue": "Partials builds a wave from its harmonics. Every bar is one. Drag them, like an organ. Phases shifts them.",
+					"cards": [
+						"Harmonics"
+					],
+					"functions": [
+						"partials",
+						"phases"
+					]
+				},
+				{
+					"part": "noise",
+					"cue": "Noise mixes noise into the synth. Density sets how many clicks the crackle sound has.",
+					"cards": [
+						"Noise"
+					],
+					"functions": [
+						"noise",
+						"density"
+					]
+				},
+				{
+					"part": "fm",
+					"cue": "FM: one wave bends another. The index, how much. The ratio, which overtones. Whole numbers sound like a bell or an electric piano. Others, like metal.",
+					"cards": [
+						"FM"
+					],
+					"functions": [
+						"fmh",
+						"fmi",
+						"fmenv",
+						"fmattack",
+						"fmwave",
+						"fmdecay",
+						"fmsustain",
+						"fmrelease"
+					],
+					"turn": [
+						"fmi",
+						60
+					]
+				},
+				{
+					"part": "ops",
+					"cue": "And you have eight of them. The picture shows how they are wired. A number after the name says which one.",
+					"cards": [
+						"FM Operators"
+					],
+					"functions": []
+				},
+				{
+					"part": "wt",
+					"cue": "A wavetable is many waves in a stack. Wt is the position. An envelope or an LFO moves through it.",
+					"cards": [
+						"Wavetable"
+					],
+					"functions": [
+						"wt",
+						"wtenv",
+						"wtattack",
+						"wtdecay",
+						"wtsustain",
+						"wtrelease",
+						"wtrate",
+						"wtsync",
+						"wtdepth",
+						"wtshape",
+						"wtdc",
+						"wtskew",
+						"wtphaserand"
+					],
+					"turn": [
+						"wt",
+						60
+					]
+				},
+				{
+					"part": "warp",
+					"cue": "Warp bends how the wave is read. There are twenty two ways: fold, mirror, sync, quantize, and more. Pick one from the menu.",
+					"cards": [
+						"Warp"
+					],
+					"functions": [
+						"warp",
+						"warpattack",
+						"warpdecay",
+						"warpsustain",
+						"warprelease",
+						"warprate",
+						"warpdepth",
+						"warpshape",
+						"warpdc",
+						"warpskew",
+						"warpmode",
+						"warpenv",
+						"warpsync"
+					]
+				},
+				{
+					"part": "bytes",
+					"cue": "Byte beat makes sound from a formula. The picture is its bytes, one dot each.",
+					"cards": [
+						"Byte Beat"
+					],
+					"functions": [
+						"byteBeatExpression",
+						"byteBeatStartTime"
+					]
+				},
+				{
+					"part": "zap",
+					"cue": "And ZzFX makes game sounds. Slides, jumps, and zaps.",
+					"cards": [
+						"ZzFX"
+					],
+					"functions": []
+				}
+			]
+		},
+		{
+			"id": "09-samples",
+			"title": "Playing samples",
+			"voice": "Samples. Begin and end say which part you hear. Drag the handles on the wave. Speed plays it faster, or backwards with a minus. Loop repeats it. Clip cuts it to its step. And cut stops the one before. (pause) Stretch changes the pitch, and keeps the length. (pause) LoopAt fits a break to two cycles. Chop cuts it into sixteen pieces. The line is where the sample is read, over time. Striate mixes the pieces of all steps. (pause) Slice cuts it into eight, and you play the pieces in any order. Look at the jumps. Splice also changes the speed, so they fit. Bite does it to notes. (pause) Scrub moves through the sample, like a hand on a tape.",
+			"steps": [
+				{
+					"part": "samp",
+					"cue": "Samples. Begin and end say which part you hear. Drag the handles on the wave. Speed plays it faster, or backwards with a minus. Loop repeats it. Clip cuts it to its step. And cut stops the one before.",
+					"cards": [
+						"Sampler"
+					],
+					"functions": [
+						"begin",
+						"end",
+						"loop",
+						"loopBegin",
+						"loopEnd",
+						"cut",
+						"speed",
+						"unit",
+						"clip",
+						"duration"
+					]
+				},
+				{
+					"part": "stre",
+					"cue": "Stretch changes the pitch, and keeps the length.",
+					"cards": [
+						"Stretch"
+					],
+					"functions": [
+						"stretch"
+					]
+				},
+				{
+					"part": "chop",
+					"cue": "LoopAt fits a break to two cycles. Chop cuts it into sixteen pieces. The line is where the sample is read, over time. Striate mixes the pieces of all steps.",
+					"cards": [
+						"loopAt",
+						"chop"
+					],
+					"functions": [
+						"chop",
+						"striate",
+						"loopAt",
+						"loopAtCps"
+					]
+				},
+				{
+					"part": "slice",
+					"cue": "Slice cuts it into eight, and you play the pieces in any order. Look at the jumps. Splice also changes the speed, so they fit. Bite does it to notes.",
+					"cards": [
+						"slice"
+					],
+					"functions": [
+						"slice",
+						"splice",
+						"fit",
+						"bite"
+					]
+				},
+				{
+					"part": "scrub",
+					"cue": "Scrub moves through the sample, like a hand on a tape.",
+					"cards": [
+						"scrub"
+					],
+					"functions": [
+						"scrub"
+					]
+				}
+			]
+		},
+		{
+			"id": "10-filters",
+			"title": "Filters",
+			"voice": "Filters. A low pass filter takes away what is above its frequency. The curve shows what is left. Q makes a peak at the edge. Take the dot, and move it. (pause) The high pass takes away the low end. The band pass keeps only the middle. All three share one curve. (pause) Give the filter an envelope, and every note opens it and lets it close. That is the sound of acid. High pass and band pass have the same. (pause) Or an LFO, that moves it all the time. Ftype picks the kind of filter. Ladder is the classic one, and it has drive. (pause) The DJ filter is one knob. Left, the lows stay. Right, the highs. (pause) And vowel shapes the sound like a mouth.",
+			"steps": [
+				{
+					"part": "lpf",
+					"cue": "Filters. A low pass filter takes away what is above its frequency. The curve shows what is left. Q makes a peak at the edge. Take the dot, and move it.",
+					"cards": [
+						"lpf"
+					],
+					"functions": [
+						"lpf",
+						"lpq"
+					],
+					"turn": [
+						"lpf",
+						40
+					]
+				},
+				{
+					"part": "hpf",
+					"cue": "The high pass takes away the low end. The band pass keeps only the middle. All three share one curve.",
+					"cards": [
+						"lpf",
+						"hpf",
+						"bpf"
+					],
+					"functions": [
+						"hpf",
+						"hpq",
+						"bpf",
+						"bpq"
+					]
+				},
+				{
+					"part": "fenv",
+					"cue": "Give the filter an envelope, and every note opens it and lets it close. That is the sound of acid. High pass and band pass have the same.",
+					"cards": [
+						"lpf"
+					],
+					"functions": [
+						"lpattack",
+						"lpdecay",
+						"lpsustain",
+						"lprelease",
+						"lpenv",
+						"hpenv",
+						"hpattack",
+						"hpdecay",
+						"hpsustain",
+						"hprelease",
+						"hprate",
+						"hpsync",
+						"hpdepth",
+						"hpdepthfrequency",
+						"hpshape",
+						"hpdc",
+						"hpskew",
+						"bpenv",
+						"bpattack",
+						"bpdecay",
+						"bpsustain",
+						"bprelease",
+						"bprate",
+						"bpsync",
+						"bpdepth",
+						"bpdepthfrequency",
+						"bpshape",
+						"bpdc",
+						"bpskew"
+					]
+				},
+				{
+					"part": "flfo",
+					"cue": "Or an LFO, that moves it all the time. Ftype picks the kind of filter. Ladder is the classic one, and it has drive.",
+					"cards": [
+						"lpf"
+					],
+					"functions": [
+						"lprate",
+						"lpsync",
+						"lpdepth",
+						"lpdepthfrequency",
+						"lpshape",
+						"lpdc",
+						"lpskew",
+						"drive",
+						"ftype",
+						"fanchor"
+					]
+				},
+				{
+					"part": "djf",
+					"cue": "The DJ filter is one knob. Left, the lows stay. Right, the highs.",
+					"cards": [
+						"djf"
+					],
+					"functions": [
+						"djf"
+					]
+				},
+				{
+					"part": "vowel",
+					"cue": "And vowel shapes the sound like a mouth.",
+					"cards": [
+						"Vowel"
+					],
+					"functions": [
+						"vowel"
+					]
+				}
+			]
+		},
+		{
+			"id": "11-dirt",
+			"title": "Drive and dynamics",
+			"voice": "Distortion. The curve is the sound going in, and coming out. The flatter it gets, the dirtier. Choose the type in the menu. (pause) Every type is a function too. Soft, hard, cubic, diode, asym. And fold, which bends the wave back when it is too loud. (pause) Shape is the simple one. One number. (pause) Crush uses fewer bits. Coarse, fewer samples. Together, an old game console. (pause) A compressor turns down what is louder than the threshold. The curve bends there. (pause) Transient makes the hit harder, or softer. (pause) Postgain is the volume after all the effects. (pause) Tremolo moves the volume. Four times per cycle, as a square, it is a gate. (pause) The phaser sweeps a notch up and down the spectrum.",
+			"steps": [
+				{
+					"part": "dist",
+					"cue": "Distortion. The curve is the sound going in, and coming out. The flatter it gets, the dirtier. Choose the type in the menu.",
+					"cards": [
+						"Distort"
+					],
+					"functions": [
+						"distort",
+						"distortvol",
+						"distorttype"
+					],
+					"turn": [
+						"dist",
+						60
+					]
+				},
+				{
+					"part": "fold",
+					"cue": "Every type is a function too. Soft, hard, cubic, diode, asym. And fold, which bends the wave back when it is too loud.",
+					"cards": [
+						"fold"
+					],
+					"functions": [
+						"soft",
+						"hard",
+						"cubic",
+						"diode",
+						"asym",
+						"fold",
+						"sinefold",
+						"chebyshev"
+					]
+				},
+				{
+					"part": "shape",
+					"cue": "Shape is the simple one. One number.",
+					"cards": [
+						"Shape"
+					],
+					"functions": [
+						"shape"
+					]
+				},
+				{
+					"part": "crush",
+					"cue": "Crush uses fewer bits. Coarse, fewer samples. Together, an old game console.",
+					"cards": [
+						"crush",
+						"coarse"
+					],
+					"functions": [
+						"crush",
+						"coarse"
+					]
+				},
+				{
+					"part": "comp",
+					"cue": "A compressor turns down what is louder than the threshold. The curve bends there.",
+					"cards": [
+						"Compressor"
+					],
+					"functions": [
+						"compressor"
+					]
+				},
+				{
+					"part": "trans2",
+					"cue": "Transient makes the hit harder, or softer.",
+					"cards": [
+						"Transient"
+					],
+					"functions": [
+						"transient"
+					]
+				},
+				{
+					"part": "post",
+					"cue": "Postgain is the volume after all the effects.",
+					"cards": [
+						"postgain"
+					],
+					"functions": [
+						"postgain"
+					]
+				},
+				{
+					"part": "trem",
+					"cue": "Tremolo moves the volume. Four times per cycle, as a square, it is a gate.",
+					"cards": [
+						"Tremolo"
+					],
+					"functions": [
+						"tremolo",
+						"tremolosync",
+						"tremolodepth",
+						"tremoloskew",
+						"tremolophase",
+						"tremoloshape"
+					]
+				},
+				{
+					"part": "phas",
+					"cue": "The phaser sweeps a notch up and down the spectrum.",
+					"cards": [
+						"Phaser"
+					],
+					"functions": [
+						"phaser",
+						"phasersweep",
+						"phasercenter",
+						"phaserdepth"
+					]
+				}
+			]
+		},
+		{
+			"id": "12-space",
+			"title": "Space and routing",
+			"voice": "Pan places a sound between left and right. (pause) Delay repeats the sound. The bars are the repeats. Time is how far apart, feedback, how many. (pause) Reverb puts it in a room. Size is how long the room rings. Roomlp makes it darker. And ir loads the sound of a real room. (pause) Parts on the same orbit share one delay and one reverb. Give a part its own number, and it gets its own room. (pause) Duck turns another orbit down, whenever this part hits. That is the pump of dance music. (pause) Bus sends the sound to other parts. Dry sets how much still goes straight out. Channels picks the outputs of your audio interface.",
+			"steps": [
+				{
+					"part": "pan",
+					"cue": "Pan places a sound between left and right.",
+					"cards": [
+						"pan"
+					],
+					"functions": [
+						"pan"
+					]
+				},
+				{
+					"part": "delay",
+					"cue": "Delay repeats the sound. The bars are the repeats. Time is how far apart, feedback, how many.",
+					"cards": [
+						"Delay"
+					],
+					"functions": [
+						"delay",
+						"delayfeedback",
+						"delaysync"
+					],
+					"turn": [
+						"delayfeedback",
+						40
+					]
+				},
+				{
+					"part": "room",
+					"cue": "Reverb puts it in a room. Size is how long the room rings. Roomlp makes it darker. And ir loads the sound of a real room.",
+					"cards": [
+						"Reverb"
+					],
+					"functions": [
+						"room",
+						"roomlp",
+						"roomdim",
+						"roomfade",
+						"iresponse",
+						"irspeed",
+						"irbegin",
+						"roomsize"
+					]
+				},
+				{
+					"part": "orbit",
+					"cue": "Parts on the same orbit share one delay and one reverb. Give a part its own number, and it gets its own room.",
+					"cards": [
+						"orbit"
+					],
+					"functions": [
+						"orbit"
+					]
+				},
+				{
+					"part": "duck",
+					"cue": "Duck turns another orbit down, whenever this part hits. That is the pump of dance music.",
+					"cards": [
+						"Duck"
+					],
+					"functions": [
+						"duckorbit",
+						"duckdepth",
+						"duckonset",
+						"duckattack"
+					],
+					"with": "pad"
+				},
+				{
+					"part": "bus",
+					"cue": "Bus sends the sound to other parts. Dry sets how much still goes straight out. Channels picks the outputs of your audio interface.",
+					"cards": [
+						"Bus",
+						"Dry"
+					],
+					"functions": [
+						"bus",
+						"busgain",
+						"dry",
+						"channels"
+					]
+				}
+			]
+		},
+		{
+			"id": "13-motion",
+			"title": "Making it move",
+			"voice": "Almost any number can move. Write a signal in its place. Sine, saw, triangle, square, or random and perlin. The knob shows the range, and a dot that follows it. Even the mouse is a signal. (pause) Or write a slider. It is in the code, on the device, and on your MIDI controller. (pause) LFO is a modulator. You tell it which control to move. The device says which, next to its name. (pause) Env moves any control with an envelope, once for each note. (pause) And bmod moves it with the sound of another part. Here, the kick opens the filter. (pause) Strudel has a fixed order for its effects. With FX, you write your own. The boxes show it. K builds a modular synth, and worklet runs your own code. (pause) A few functions only work with SuperDirt, outside the browser. The card tells you so. No more wondering why you hear nothing.",
+			"steps": [
+				{
+					"part": "sig",
+					"cue": "Almost any number can move. Write a signal in its place. Sine, saw, triangle, square, or random and perlin. The knob shows the range, and a dot that follows it. Even the mouse is a signal.",
+					"cards": [
+						"lpf"
+					],
+					"functions": [
+						"sine",
+						"cosine",
+						"saw",
+						"isaw",
+						"tri",
+						"itri",
+						"square",
+						"sine2",
+						"cosine2",
+						"saw2",
+						"isaw2",
+						"tri2",
+						"itri2",
+						"square2",
+						"perlin",
+						"berlin",
+						"rand",
+						"rand2",
+						"randL",
+						"irand",
+						"brand",
+						"brandBy",
+						"run",
+						"binaryN",
+						"binaryL",
+						"binaryNL",
+						"time",
+						"per",
+						"perx",
+						"cyclesPer",
+						"mousex",
+						"mousey",
+						"keyDown"
+					]
+				},
+				{
+					"part": "slid",
+					"cue": "Or write a slider. It is in the code, on the device, and on your MIDI controller.",
+					"cards": [
+						"lpf"
+					],
+					"functions": [
+						"slider"
+					],
+					"turn": [
+						"lpf",
+						60
+					]
+				},
+				{
+					"part": "lfo",
+					"cue": "LFO is a modulator. You tell it which control to move. The device says which, next to its name.",
+					"cards": [
+						"LFO"
+					],
+					"functions": [
+						"lfo"
+					]
+				},
+				{
+					"part": "envm",
+					"cue": "Env moves any control with an envelope, once for each note.",
+					"cards": [
+						"Envelope"
+					],
+					"functions": [
+						"env"
+					]
+				},
+				{
+					"part": "bmod",
+					"cue": "And bmod moves it with the sound of another part. Here, the kick opens the filter.",
+					"cards": [
+						"Bus Mod"
+					],
+					"functions": [
+						"bmod"
+					],
+					"with": "bus"
+				},
+				{
+					"part": "fx",
+					"cue": "Strudel has a fixed order for its effects. With FX, you write your own. The boxes show it. K builds a modular synth, and worklet runs your own code.",
+					"cards": [
+						"FX"
+					],
+					"functions": [
+						"FX",
+						"K",
+						"worklet"
+					]
+				},
+				{
+					"part": "dirt",
+					"cue": "A few functions only work with SuperDirt, outside the browser. The card tells you so. No more wondering why you hear nothing.",
+					"cards": [
+						"squiz",
+						"leslie"
+					],
+					"functions": [
+						"squiz",
+						"leslie",
+						"accelerate",
+						"amp",
+						"channel",
+						"chorus",
+						"delayspeed",
+						"lock",
+						"lrate",
+						"lsize",
+						"octaves"
+					]
+				}
+			]
+		},
+		{
+			"id": "14-song",
+			"title": "All together",
+			"voice": "That was all of them. More than three hundred functions, and each one has its picture. Now put a few in one line. A bass, with a rhythm, a moving filter, an echo an octave up, some drive, and a room. (pause) The plus button in the Rack lists every function by what it does. Add one, look at what it changes, and turn its knobs. It writes the code for you. And the code plays anywhere Strudel does. (pause) [str]dltn Live[code] is free and open source. Have fun.",
+			"steps": [
+				{
+					"part": "song",
+					"cue": "That was all of them. More than three hundred functions, and each one has its picture. Now put a few in one line. A bass, with a rhythm, a moving filter, an echo an octave up, some drive, and a room.",
+					"cards": [],
+					"functions": [],
+					"with": "groove"
+				},
+				{
+					"part": "groove",
+					"cue": "The plus button in the Rack lists every function by what it does. Add one, look at what it changes, and turn its knobs. It writes the code for you. And the code plays anywhere Strudel does.",
+					"cards": [],
+					"functions": [],
+					"with": "song"
+				},
+				{
+					"part": "bye",
+					"cue": "[str]dltn Live[code] is free and open source. Have fun.",
+					"cards": [],
+					"functions": [],
+					"with": "song"
+				}
+			]
+		}
+	]
+}

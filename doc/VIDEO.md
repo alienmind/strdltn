@@ -563,6 +563,30 @@ line on orbit 6, and its screen shows in its own Devices panel. Measured 2026-11
 map for a real FM-1. No footage of the device is needed. Run Native is not shown: `fm1-live` opens a window outside VS
 Code that the grab does not see.
 
+## The functions video
+
+A tutorial of every Strudel function that changes a sound or a pattern: 15 chapters, 93 parts, about 14 minutes. Each
+part is one line of one song. The voice says what its functions do, the Rack shows them as devices, and the composition
+frames the line, enlarges the devices live from the same picture and lists the names the part stands for.
+
+| File | What |
+|---|---|
+| `video/functions/script.mjs` | The chapters: per part its code, the functions it stands for (`@Reverb` is all of that device), the cards to point at, the words |
+| `video/scripts/functions-build.mjs` | Writes `video/songs/functions.strudel` and `video/strudel-functions.json`. Fails when a function of upstream's reference that the Rack shows is in no part, so a Strudel update cannot leave one out |
+| `video/scripts/scenes-functions.cjs` | One take of the song: per part S on its line, its Rack, and a `mark` with the boxes of the line and the cards |
+| `video/src/Lesson.tsx` | Draws a `mark`: the frames, the large copy, the names |
+
+From `video/`: `node scripts/functions-build.mjs`, `node scripts/make_voice_elevenlabs.mjs functions`,
+`CAP_PICTURE=devtools node scripts/capture.mjs functions [scene,scene]`, then
+`pnpm exec remotion render src/index.ts OneTake ../tmp/functions/out/functions.mp4 --public-dir=../tmp/functions`.
+
+A script can ask for a window of its own with `layout` (`w`, `h`, `zoomLevel`): this one records 2560 by 1600 with VS Code
+at zoom 3.47, so the enlarged devices stay sharp.
+
+`CAP_PICTURE` picks where the picture comes from. `screen` grabs the window from the screen, which has to be unlocked with the
+window in sight. `devtools` takes the window's own repaints (`video/scripts/repaints.mjs`), so it also works on a locked
+screen; it is the default there.
+
 ## Recordings
 
 Two takes, made the same way, one after the other.

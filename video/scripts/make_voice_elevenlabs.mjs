@@ -105,7 +105,9 @@ const SAY = [
 	[/\[str\]dltn Live\b/g, 'Strudelton Livecode'],
 	[/\[str\]dltn/g, 'Strudelton'],
 ];
-const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text);
+/** Words of one script that are said in another way (its `say`): function names, in a video about functions. */
+let own = {};
+const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text).replace(/[A-Za-z]+/g, (word) => own[word] ?? word);
 
 /** The line as stretches of speech (`text` as said, `written` as in the script) and pauses, in order. */
 function parts(voice) {
@@ -154,7 +156,9 @@ async function align(file, pcm, text) {
 	return answer.characters.map((c) => [c.text, c.start, c.end]);
 }
 
-const scenes = JSON.parse(readFileSync(join(video, scriptFile), 'utf8')).scenes;
+const script = JSON.parse(readFileSync(join(video, scriptFile), 'utf8'));
+own = script.say ?? {};
+const { scenes } = script;
 // The whole read as one list of stretches, so each knows what is said before and after it, across scenes too.
 const stretches = scenes.flatMap((scene) => parts(scene.voice).filter((part) => !part.pause).map((part) => part.text));
 let index = 0;

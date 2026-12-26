@@ -5,6 +5,7 @@
 // "Recordings"). The FM-1 video is made the same way.
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import config from '../video.config.json';
+import { Lesson, type LessonStep } from './Lesson';
 import { ACCENT, Caption, EndCard, FONT, Take, type Capture, type Sentence } from './Take';
 
 /** A stretch of a scene's voice: `from` to `to` in its wav, heard from second `at` of the scene (video/scripts/cues.cjs). */
@@ -33,10 +34,14 @@ export type WalkthroughProps = {
   subtitle?: string;
   /** Chapter numbers and titles: off for the FM-1 video. */
   chapters?: boolean;
+  /** The steps of a tutorial, drawn over the take where it has marks for them. */
+  steps?: LessonStep[];
+  /** How loud the take is where nobody speaks, and under the voice. */
+  sound?: { open: number; underVoice: number };
 };
 
 // The take's own sound: up where nobody speaks, down under the voice, with 0.3 s ramps.
-const SOUND = { open: 0.85, underVoice: 0.18 };
+const LEVELS = { open: 0.85, underVoice: 0.18 };
 const SHORT_WAIT = 2;
 
 const Title = ({ frames, subtitle }: { frames: number; subtitle: string }) => {
@@ -70,7 +75,7 @@ const Chapter = ({ index, title }: { index: number; title: string }) => {
 /** The take as a scene sees it: its camera wishes in the scene's own time, for the caption to stay out of the way. */
 const shifted = (take: Capture, seconds: number): Capture => ({ ...take, zoom: take.zoom.map((z) => ({ ...z, t: z.t - seconds })) });
 
-export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of the VS Code extension', chapters = true }: WalkthroughProps) => {
+export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of the VS Code extension', chapters = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
   const fps = config.fps;
   if (!take) return <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }} />;
   const total = take.frames.length;
@@ -109,9 +114,19 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
   return (
     <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }}>
       <Take take={take} dir="captures/take" />
+      {(take.marks ?? []).map((mark, i, marks) => {
+        const from = Math.round(mark.t * fps);
+        // To the next step's edit, which comes about half a second before its mark.
+        const frames = Math.max(12, Math.round((i + 1 < marks.length ? marks[i + 1].t - 0.5 : total / fps - endSeconds) * fps) - from);
+        return (
+          <Sequence key={mark.step} from={from} durationInFrames={frames}>
+            <Lesson take={take} dir="captures/take" mark={mark} step={steps.find((s) => s.part === mark.step)} frames={frames} />
+          </Sequence>
+        );
+      })}
       {scenes.map((scene, i) => (
         <Sequence key={scene.id} from={scene.from} durationInFrames={Math.max(1, scene.frames)}>
-          <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={config.voiceDelay} sentences={scene.sentences} take={shifted(take, scene.from / fps)} />
+          <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={config.voiceDelay} sentences={scene.sentences} small={steps.length > 0} take={shifted(take, scene.from / fps)} />
           {chapters && i > 0 ? <Chapter index={i} title={scene.title} /> : null}
           {scene.speech.map(({ from, to, at }) => (
             <Sequence key={from} from={Math.round(at * fps)} durationInFrames={Math.max(1, Math.round((to - from) * fps))}>

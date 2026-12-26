@@ -230,9 +230,10 @@ exports.run = async () => {
 			mark = Date.now();
 			await scene.after?.(ctx);
 			took('after');
-			await ctx.restore(original);
+			// `keep`: what the scene did to the song stays for the next one.
+			if (!scene.keep) await ctx.restore(original);
 			took('restore');
-			await ctx.stage();
+			await (scenes.stage ?? ctx.stage)(ctx);
 			took('stage');
 		}
 		if (ONE_TAKE) await rpc('takeEnd');

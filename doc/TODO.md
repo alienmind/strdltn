@@ -67,6 +67,9 @@ To do for 0.8.0:
 
 - **The 0.8 video**, from editor to DAW: `video/strdltn-v0.8.0.json`, plan and commands in `doc/VIDEO.md`. Taken on
   2026-12-26; waits for the maintainer to watch it.
+- **A new showcase** (`doc/VIDEO.md`, "Showcase"): the demo song from start to end with no voice, recorded again with the
+  new device look, the camera going close to what is new (Oscillator, the drum machine's picture, filter, chord keys).
+  After the functions video and the 0.8 video.
 
 ## 0.8.1 - known bugs and code health
 

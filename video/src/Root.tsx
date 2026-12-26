@@ -6,6 +6,7 @@ import daw from '../strdltn-v0.8.0.json';
 import walkthrough from '../walkthrough.json';
 import { Promo, type PromoProps, type SceneData } from './Promo';
 import { Showcase, type ShowcaseProps } from './Showcase';
+import type { LessonStep } from './Lesson';
 import type { Capture } from './Take';
 import { Walkthrough, type Stretch, type WalkScene, type WalkthroughProps } from './Walkthrough';
 
@@ -18,7 +19,9 @@ async function json<T>(path: string): Promise<T> {
 }
 
 type OneTakeManifest = Record<string, { start: number; end?: number; speech?: Stretch[] }> & { take?: Capture };
-type Script = { recording: string; subtitle?: string; endSeconds?: number; scenes: { id: string; voice: string; title?: string }[] };
+type Script = { recording: string; subtitle?: string; endSeconds?: number; sound?: WalkthroughProps['sound']; scenes: { id: string; voice: string; title?: string; steps?: unknown[] }[] };
+/** The steps of a tutorial's script; another script's are notes in words. */
+const lessons = (script: Script) => script.scenes.flatMap((s) => (s.steps ?? []).filter((step): step is LessonStep => typeof step === 'object' && step !== null && 'part' in step));
 /** words.json, written by the voice script: the sentences of each scene with their seconds in its wav. */
 type Words = Record<string, { sentences: { text: string; start: number; end: number }[] }>;
 
@@ -121,7 +124,7 @@ export const Root = () => (
     defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
     calculateMetadata={async () => {
       const script = await json<Script>('script.json');
-      return oneTake(script.scenes, { endSeconds: script.endSeconds ?? 5, ...(script.subtitle ? { subtitle: script.subtitle } : {}), chapters: script.scenes.some((s) => s.title) });
+      return oneTake(script.scenes, { endSeconds: script.endSeconds ?? 5, ...(script.subtitle ? { subtitle: script.subtitle } : {}), chapters: script.scenes.some((s) => s.title), steps: lessons(script), ...(script.sound ? { sound: script.sound } : {}) });
     }}
   />
   {/* The 0.8 video, from editor to DAW: one take of the video song, rendered with --public-dir=../tmp/daw. */}

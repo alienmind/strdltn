@@ -7,6 +7,9 @@
 //   node scripts/capture.mjs promo 03-mixer      one scene
 //   node scripts/capture.mjs walkthrough         every scene of the walkthrough, each with its own sound
 //
+// CAP_PICTURE: `screen` records the window from the screen (it has to be unlocked and the window in sight), `devtools`
+// from the window's own repaints, which needs neither. Without it: the screen, or DevTools when the screen is locked.
+//
 // CAP_EXTENSION: the folder of the extension to load, instead of this repository. A copy of package.json, dist, media and
 // syntaxes keeps a take safe from a build made while it runs (a build empties dist/).
 //
@@ -26,6 +29,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { dirname, join, resolve } from 'node:path';
 import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
 import { RECORDINGS } from './recordings.mjs';
+import { repaints } from './repaints.mjs';
 import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
@@ -45,6 +49,11 @@ const durations = JSON.parse(readFileSync(join(assets, 'voice', config.voice, 'd
 // When each word is said, for the scenes with cues (cues.cjs); a voice made before words.json has none.
 const wordsFile = join(assets, 'voice', config.voice, 'words.json');
 const FPS = config.fps;
+// `layout` of a script: a page of its own size with VS Code's zoom level, so what the composition enlarges stays sharp.
+// The page answers in its zoomed pixels; `find` turns them into the page's, which the pointer and the camera use.
+const LAYOUT = script.layout;
+const ZOOM = 1.2 ** (LAYOUT?.zoomLevel ?? 0);
+const zoomed = (box) => (box ? { x: box.x * ZOOM, y: box.y * ZOOM, w: box.w * ZOOM, h: box.h * ZOOM } : null);
 const [W, H] = (process.env.SIZE ?? '1920x1200').split('x').map(Number);
 // A scene lasts its line, plus the air before (the line starts 0.3 s in) and after.
 const AIR = config.voiceDelay + 0.9;
@@ -87,6 +96,9 @@ const ws = stableCopy(repo, RECORDING);
 	}
 }
 
+// A song of a recording's own (video/songs/), not one of the template.
+if (existsSync(join(video, 'songs', song))) cpSync(join(video, 'songs', song), join(ws, song));
+
 const exe = process.env.VSCODE_EXE ?? join(repo, '.vscode-test', readdirSync(join(repo, '.vscode-test')).find((d) => d.startsWith('vscode-win32')), 'Code.exe');
 const profile = join(repo, 'tmp', 'video-profile');
 // A port of its own, so the window is found and closed by it and never the maintainer's VS Code.
@@ -112,7 +124,7 @@ writeFileSync(
 		'chat.disableAIFeatures': true,
 		'git.openRepositoryInParentFolders': 'never',
 		'git.enabled': false,
-		'window.zoomLevel': 0,
+		'window.zoomLevel': LAYOUT?.zoomLevel ?? 0,
 		'workbench.colorTheme': 'Default Dark Modern',
 		'workbench.tips.enabled': false,
 		'window.commandCenter': false,
@@ -143,6 +155,8 @@ Object.assign(env, {
 });
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
+	// A window behind others, or behind the lock screen, keeps painting.
+	'--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
 	`--extensionDevelopmentPath=${resolve(process.env.CAP_EXTENSION ?? repo)}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`, `--extensions-dir=${join(profile, 'extensions')}`,
 	'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ws,
@@ -189,6 +203,7 @@ let broken = '';
 child.on('exit', () => { broken ||= 'the VS Code window closed'; });
 async function attach() {
 	wb = await session((await workbench()).webSocketDebuggerUrl);
+	if (LAYOUT) await wb.send('Emulation.setDeviceMetricsOverride', { width: LAYOUT.w, height: LAYOUT.h, deviceScaleFactor: 1, mobile: false });
 }
 
 /**
@@ -204,6 +219,7 @@ const FFMPEG = (() => {
 })();
 let area = null;
 async function grab(file) {
+	if (picture === 'devtools') return repaints({ ffmpeg: FFMPEG, file, fps: FPS, url: (await workbench()).webSocketDebuggerUrl, ...(LAYOUT ? { w: LAYOUT.w, h: LAYOUT.h } : { w: area?.w ?? W, h: area?.h ?? H }) });
 	const args = ['-hide_banner', '-y', '-f', 'gdigrab', '-framerate', String(FPS), '-draw_mouse', '0'];
 	if (area) args.push('-offset_x', String(area.x), '-offset_y', String(area.y), '-video_size', `${area.w}x${area.h}`);
 	args.push('-i', 'desktop', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p', file);
@@ -238,6 +254,9 @@ function locked() {
 		return false;
 	}
 }
+
+const picture = process.env.CAP_PICTURE ?? (locked() ? 'devtools' : 'screen');
+console.log(`[picture] from ${picture === 'devtools' ? "the window's repaints" : 'the screen'}`);
 
 const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
 const HIDE_WORKBENCH = `(() => { if (document.getElementById('capture-css')) return; const s = document.createElement('style'); s.id = 'capture-css'; s.textContent = '.monaco-scrollable-element > .scrollbar, .monaco-scrollable-element > .shadow { display: none !important; } .notifications-toasts { display: none !important; }'; document.head.appendChild(s); })()`;
@@ -336,6 +355,9 @@ function size() {
 async function find(target) {
 	if (!target) return null;
 	if (target.x !== undefined && target.css === undefined) return { x: target.x, y: target.y, w: 0, h: 0 };
+	return zoomed(await findZoomed(target));
+}
+async function findZoomed(target) {
 	// `reveal`: scrolled into view first; a panel off the side of a row that scrolls is otherwise not there (SHRUB's
 	// Devices panel in the FM-1 takes of 2026-11-29).
 	const pick = `(doc, css, text, has, title, nth, reveal) => {
@@ -422,8 +444,10 @@ async function moveTo(point, { width = 24, slow = 1, button = 'none', modifiers 
 		if (wait > 0) await sleep(wait * 1000);
 		cursor.x = p.x;
 		cursor.y = p.y;
-		if (real) await wb.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button, buttons: button === 'left' ? 1 : 0, modifiers });
+		// Not awaited but for the last point: a page that paints slowly answers each move late, and the hand would slow down with it.
+		const sent = real ? wb.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button, buttons: button === 'left' ? 1 : 0, modifiers }) : undefined;
 		log('move');
+		if (p === points.at(-1)) await sent;
 	}
 }
 
@@ -527,6 +551,19 @@ async function zoom(target, pad = 40) {
 	return rect;
 }
 
+/** What a step of a tutorial speaks of: its line of code and its devices, as boxes for the composition. */
+async function mark(step, line, cards) {
+	// The last one first, so a row that scrolls ends with the first in sight.
+	for (const css of [...cards].reverse()) await find({ css, reveal: true });
+	await sleep(120);
+	const boxes = [];
+	for (const css of cards) boxes.push(await find({ css }));
+	const seen = boxes.filter(Boolean);
+	if (seen.length < cards.length) console.log(`[mark] ${step}: ${seen.length} of ${cards.length} devices in sight`);
+	timeline()?.marks?.push({ t: now() - timeline().start, step, line: await find(line), cards: seen });
+	return seen.length;
+}
+
 /** The engine that plays the song: the webview whose hook's text starts as the song does. */
 async function engine() {
 	const head = readFileSync(join(ws, song), 'utf8').split('\n')[0];
@@ -621,7 +658,7 @@ async function sceneStart({ id }) {
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
 	random = rng(id);
-	if (locked()) console.log(`[${id}] WARNING: the screen is locked, this scene records black`);
+	if (picture === 'screen' && locked()) console.log(`[${id}] WARNING: the screen is locked, this scene records black`);
 	scene = { id, dir, start: now(), cursor: [], zoom: [], audio: [] };
 	scene.grab = await grab(join(dir, 'take.mp4'));
 	scene.start = scene.grab.startedAt;
@@ -658,8 +695,8 @@ async function oneTakeStart(id) {
 		const dir = join(assets, 'captures', 'take');
 		rmSync(dir, { recursive: true, force: true });
 		mkdirSync(dir, { recursive: true });
-		if (locked()) console.log('[take] WARNING: the screen is locked, the take records black');
-		track = { start: now(), cursor: [], zoom: [], audio: [] };
+		if (picture === 'screen' && locked()) console.log('[take] WARNING: the screen is locked, the take records black');
+		track = { start: now(), cursor: [], zoom: [], audio: [], marks: [] };
 		track.grab = await grab(join(dir, 'take.mp4'));
 		track.start = track.grab.startedAt;
 		log(ibeam ? 'ibeam' : 'arrow');
@@ -706,11 +743,12 @@ async function takeEnd() {
 	const seconds = end - track.start;
 	manifest.take = {
 		seconds: Math.round(seconds * 100) / 100,
-		window: { w: area?.w ?? W, h: area?.h ?? H },
+		window: LAYOUT ? { w: LAYOUT.w, h: LAYOUT.h } : { w: area?.w ?? W, h: area?.h ?? H },
 		video: 'take.mp4',
 		frames: new Array(Math.round(seconds * FPS)).fill(''),
 		cursor: track.cursor,
 		zoom: track.zoom,
+		marks: track.marks,
 		audio: track.audio.filter((a) => a.file).map(({ file, offset, peak, seconds }) => ({ file, offset: Math.round(offset * 1000) / 1000, peak, seconds })),
 	};
 	writeFileSync(manifestFile, JSON.stringify(manifest));
@@ -738,6 +776,7 @@ const OPS = {
 	type: ({ text }) => type(text),
 	key: ({ key: k, modifiers }) => key(k, modifiers),
 	zoom: ({ target, pad }) => zoom(target, pad),
+	mark: ({ step, line, cards }) => mark(step, line, cards),
 	toasts: ({ on }) => { toasts = !!on; return tidyWorkbench(); },
 	scroll: async ({ text, ms }) => { const e = await engine(); const r = await e?.ev(`${HOOK}.scrollTo(${JSON.stringify(text)}, ${ms ?? 1500})`); e?.close(); return r; },
 	audioCut: ({ stopSong } = {}) => audioCut({ stopSong }),
@@ -778,7 +817,7 @@ try {
 		if (waited > 240) throw new Error('no steady VS Code window after 2 minutes');
 		await sleep(500);
 	}
-	if (locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it, keep the take window visible, and run again.');
+	if (picture === 'screen' && locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it, or record with CAP_PICTURE=devtools.');
 	size();
 	await attach();
 	tidying = setInterval(() => void tidy(), 1500);

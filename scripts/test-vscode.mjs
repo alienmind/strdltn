@@ -265,7 +265,7 @@ async function strudelEditorFrame(targets, workbench, match) {
 		// over the editor area, and the page inside fills it.
 		const box = await evaluate(
 			workbench,
-			`(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`,
+			`(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.top < innerHeight && r.left < innerWidth && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`,
 		);
 		if (box) return { session, box: { left: box.left + facts.inner.left, top: box.top + facts.inner.top } };
 		session.close();
@@ -354,7 +354,8 @@ const INNER = `(() => { const f = document.querySelector('iframe'); try { return
 
 /**
  * The element `nth` of `selector` in a webview, scrolled into view, and its middle in the window; or undefined. With
- * `wanted` (a target id from an earlier answer) that webview only; for a read again (`readOnly`) the element need not be there.
+ * `wanted` (a target id from an earlier answer) that webview only; a view of the panel that is not in front is an iframe
+ * of the same size parked outside the window (VS Code 1.151), so only a frame inside the window counts; for a read again (`readOnly`) the element need not be there.
  */
 async function gestureTarget(targets, workbench, selector, nth, wanted, readOnly) {
 	if (wanted && readOnly) {
@@ -367,7 +368,7 @@ async function gestureTarget(targets, workbench, selector, nth, wanted, readOnly
 		const session = await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined);
 		if (!session) continue;
 		const facts = await evaluate(session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); const f = document.querySelector('iframe'); const o = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return { x: r.left + r.width / 2 + o.left, y: r.top + r.height / 2 + o.top, width: innerWidth, height: innerHeight, visible: r.width > 0 && r.height > 0 } })()`);
-		const box = facts?.visible && (await evaluate(workbench, `(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.width > 0 && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`));
+		const box = facts?.visible && (await evaluate(workbench, `(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.width > 0 && r.top < innerHeight && r.left < innerWidth && r.bottom > 0 && r.right > 0 && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`));
 		if (box) return { session, id: target.id, x: box.left + facts.x, y: box.top + facts.y };
 		session.close();
 	}

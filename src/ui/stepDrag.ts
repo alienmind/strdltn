@@ -6,6 +6,8 @@
 // is taken from pointerup. A click from the keyboard (detail 0) has no pointer and comes to the cell.
 
 export interface RowActs {
+	/** The hand is on the row: a redraw now would take the cells away before the button is let go. */
+	hold?(): void;
 	step(step: number): void;
 	length(length: number): void;
 }
@@ -23,6 +25,7 @@ export function rowGestures(row: HTMLElement, cells: readonly HTMLElement[], len
 		const i = cells.findIndex((cell) => cell.contains(event.target as Node));
 		if (event.button !== 0 || i < 0 || (cells[i] as HTMLButtonElement).disabled) return;
 		from = to = i;
+		act.hold?.();
 		row.setPointerCapture(event.pointerId);
 	});
 	row.addEventListener('pointermove', (event) => {

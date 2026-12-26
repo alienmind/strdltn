@@ -110,21 +110,10 @@ Bugs:
      page not loading at window start, and Play right after closing the engine tab getting no answer.
 3. **The Notes card of the Rack draws nothing** (`doc/NEW_FEATURES.md` section 15): find why. Drawing the notes as the
    Arrangement's clips do, one shared routine in `src/ui/`, is the fix if the cause is that it has no picture.
-4. **Flaky checks:** TOUR6 (the Faders bubble at the bass fader) fails in some smoke runs and passed in others; A1
-   (12-video sampled with clips) failed once in three runs, and again in the full run of 2026-12-05 on Windows
-   (`e5c0889`, 420 of 421) while it passed alone right after, where W2 (the demo's Arrangement playhead moves) failed
-   instead; both wait on the Arrangement within 40 s. A1 failed again in the full run at `a157ca0` (445 of 446):
-   the demo's sampling report came in 941 ms, 12-video's never came (no `sampleMs`), though the static clips were
-   all there; so a longer wait will not help, the engine's sampling report of 12-video is lost after the earlier
-   steps. Not looked into yet; W2 fails when `arrangement` runs without `editor` before it (the demo is not
-   playing then). B12 ("and 90 after the change", the firmware's parameter)
-   read 20 once in a quiet run against the beta7 vsix and passed in the run before. TOUR1 (the first bubble drawn
-   at the drums in the Strudel editor) failed once in a smoke run on 2026-12-05 and passed in the next.
-   Seen on 2026-12-26 with VS Code 1.151.1, steps run a few at a time, the same before (`aa87f03`) and after the bug
-   fixes of that day, not looked into: W16 (a pick in Sections switches to the Arrangement); STEPS1, STEPS3 and STEPS4
-   (a drag across the kick row writes no polymeter); TOUR3, TOUR5, TOUR8 and TOUR9 (the click on a cell of the Sequence
-   goes nowhere, the rest follows); RACKD2 and RACKD5 fail after `macros` and `rackMore` and pass alone. On a loaded PC
-   the gesture steps fail in numbers: run them with one window (`STRDLTN_TEST_WINDOWS=1`) then.
+4. **Flaky checks** (`scripts/known-failures.mjs`): A1 (12-video sampled with clips) and W2 (the demo's playhead moves)
+   fail now and then in full runs: the engine's sampling report of 12-video never comes after the earlier steps, so a
+   longer wait does not help. B12 (a firmware's parameter "and 90 after the change") read 20 once, TOUR1 failed once.
+   On a loaded PC the gesture steps fail in numbers: one window then (`STRDLTN_TEST_WINDOWS=1`).
 5. **Template sample pack:** pushed on 2026-12-04 (template `9534cff`, paths that start with `/`); the vocals and
    blip load from GitHub here and on strudel.cc. Check SP1 confirms it by ear.
 

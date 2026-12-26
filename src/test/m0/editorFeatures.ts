@@ -2,6 +2,7 @@
 // section picker of the song tab's title bar.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
+import { lookUntil } from './gesture';
 
 type Results = Record<string, unknown>;
 
@@ -43,25 +44,30 @@ async function textEditorHelp(t: Ctx, out: Results): Promise<void> {
 
 /** W16: the section picker of the title bar switches the tab to the Arrangement. */
 async function sectionPicker(t: Ctx, out: Results): Promise<void> {
-	const { api, demo, until, shot, expect } = t;
+	const { api, demo, has, until, shot, expect } = t;
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
+	await until(() => has('editor', demo, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.view.code');
 	// The tab shows the code on its next frames; the code view reports nothing back.
 	await sleep(300);
 	const clockBefore = api.controls()?.clock?.cycle;
 	// The command waits for the quick pick; the first item, COUNTDOWN, is taken as Enter takes it.
-	const picking = vscode.commands.executeCommand('strdltn.view.sections');
-	// The quick pick opens and fills a moment later, and VS Code reports nothing of it to an extension.
+	let picked = false;
+	const picking = vscode.commands.executeCommand('strdltn.view.sections').then(() => (picked = true));
+	// The quick pick opens and fills a moment later, and VS Code reports nothing of it to an extension: Enter again
+	// until one lands.
 	await sleep(1000);
 	await shot('sections-pick');
-	await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+	await until(async () => {
+		if (!picked) await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+		return picked;
+	}, 5000);
 	await picking;
-	await until(() => api.arrangement().state?.mode === 'arrangement', 5000);
-	// For the picture only: the state is reported after the draw, the playhead moves on the frame after.
-	await sleep(300);
+	// The page itself: the Arrangement reports its state only once the song has played.
+	const timeline = await lookUntil(t, '.arrangement .timeline', (g) => (g.read?.count ?? 0) > 0, 5000);
 	await shot('sections-picked');
-	out.sections = { mode: api.arrangement().state?.mode, clockBefore, clockAfter: api.controls()?.clock?.cycle };
-	expect('W16', 'a pick switches the tab to the Arrangement', api.arrangement().state?.mode, 'arrangement');
+	out.sections = { timeline: timeline.read?.count, error: timeline.error, clockBefore, clockAfter: api.controls()?.clock?.cycle };
+	expect('W16', 'a pick switches the tab to the Arrangement', timeline.read?.count, 1);
 	await vscode.commands.executeCommand('strdltn.view.code');
 }
 

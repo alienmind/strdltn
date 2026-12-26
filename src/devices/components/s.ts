@@ -70,7 +70,8 @@ function rowMenu(event: MouseEvent, row: SequenceRow, index: number, steps: numb
 }
 
 /** One row: its name (with its badge, its menu and its ring), and its cells, a click a step and a drag its end. */
-function gridRow(box: HTMLElement, row: SequenceRow, index: number, sequence: Sequence, columns: number, send: (change: SequenceChange) => void): void {
+function gridRow(box: HTMLElement, row: SequenceRow, index: number, sequence: Sequence, columns: number, act: { send(change: SequenceChange): void; hold(): void }): void {
+	const { send } = act;
 	const line = box.appendChild(el('div', 'seq-row'));
 	const name = line.appendChild(el('span', 'seq-sound', row.sound));
 	const short = rowBadge(row, sequence.steps);
@@ -90,7 +91,7 @@ function gridRow(box: HTMLElement, row: SequenceRow, index: number, sequence: Se
 		cell.title = `${row.sound}, step ${step + 1}${beyond ? ', past the end of the row' : hit > 0 && hit < 1 ? `, plays ${Math.round(hit * 100)}% of the time` : ''}`;
 		return cell;
 	});
-	rowGestures(cells, buttons, row.hits.length, { step: (step) => send({ row: index, step }), length: (length) => send({ row: index, length }) });
+	rowGestures(cells, buttons, row.hits.length, { hold: act.hold, step: (step) => send({ row: index, step }), length: (length) => send({ row: index, length }) });
 }
 
 function grid(sequence: Sequence, ctx: RackContext): HTMLElement {
@@ -98,7 +99,7 @@ function grid(sequence: Sequence, ctx: RackContext): HTMLElement {
 	const send = (change: SequenceChange) => ctx.post({ type: 'rackStep', change, ...(sequence.clip ? { clip: sequence.clip } : {}) });
 	// A row longer than the grid widens every row, so the columns stay one under the other.
 	const columns = Math.max(sequence.steps, ...sequence.rows.map((row) => row.hits.length));
-	sequence.rows.forEach((row, index) => gridRow(box, row, index, sequence, columns, send));
+	sequence.rows.forEach((row, index) => gridRow(box, row, index, sequence, columns, { send, hold: () => ctx.hold() }));
 	return box;
 }
 

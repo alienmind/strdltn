@@ -22,6 +22,8 @@ export async function runDropRelay(t: Ctx): Promise<void> {
 		try {
 			await vscode.commands.executeCommand('vscode.openWith', uri, EDITOR);
 			await until(() => has('editor', uri, 'local samples'), 30000);
+			// The Browser finds what is dragged in the list the engine sends once its sounds are loaded.
+			await until(() => api.sounds().some((s) => s.name === 'bd'), 40000);
 			const lines = async () => (await textLf(uri)).split('\n').filter((line) => line.startsWith('$')).length;
 			const drag = async (id: string, end: () => Promise<void>, trim?: string) => {
 				const before = await lines();

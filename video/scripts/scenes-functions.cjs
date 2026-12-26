@@ -1,6 +1,7 @@
 // The functions video's scenes (video/strudel-functions.json, written by functions-build.mjs), as driver.cjs plays them:
 // one take of one song that has a line per group of functions. Each step of a scene is a cue on its first words: S on its
 // line, its Rack in the Devices view, and a mark for the composition, which draws the device large (src/Lesson.tsx).
+const fs = require('fs');
 const path = require('path');
 const { START } = require('./cues.cjs');
 const script = require(path.join(__dirname, '..', 'strudel-functions.json'));
@@ -9,6 +10,10 @@ const script = require(path.join(__dirname, '..', 'strudel-functions.json'));
 const LEAD = 0.9;
 /** The panel's height for a Rack's cards at their tallest (`--rack-card-h` in src/devices/rack.css) and its tabs, in pixels of the zoomed window. */
 const PANEL = 590;
+/** Seconds before its words that a number changes, and that the hand leaves for a knob. */
+const [CHANGE_LEAD, TURN_LEAD, EDITOR_LEAD] = [0.25, 1, 0.8];
+/** The song's drum parts, name and code. */
+const DRUMS = new Map([...fs.readFileSync(path.join(__dirname, '..', 'songs', script.song), 'utf8').matchAll(/^S?\$(\w+): (s\(.*)$/gm)].map(([, name, code]) => [name, code.trim()]));
 /** Words of a line that name its cue. */
 const WORDS = 4;
 /** The cards of the Rack's page that are not a card of its model. */
@@ -40,23 +45,95 @@ async function rack(ctx, part, names) {
 	}).filter(Boolean))];
 }
 
-async function show(ctx, step, seen) {
-	await solo(ctx, [step.part, ...(step.with ? [step.with] : [])]);
+/** Pieces of the part's line for others, `[from, to]`, and the song plays it: the number in the code, its knob and the sound at once. */
+async function change(ctx, part, pairs) {
+	const { vscode } = ctx;
+	const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === ctx.uri.toString());
+	const row = document.getText().split(/\r?\n/).findIndex((line) => line.startsWith(`S$${part}:`));
+	const old = row < 0 ? '' : document.lineAt(row).text;
+	const text = pairs.reduce((line, [from, to]) => line.replace(from, () => to), old);
+	if (text === old) return ctx.say(`${ctx.id} ${part}: WARNING, nothing to change for ${JSON.stringify(pairs)}`);
+	const edit = new vscode.WorkspaceEdit();
+	edit.replace(document.uri, document.lineAt(row).range, text);
+	await vscode.workspace.applyEdit(edit);
+	await ctx.cmd('strdltn.play');
+}
+
+/** A knob dragged up by `up` pixels, and the song plays the number it wrote. */
+async function turn(ctx, param, up) {
+	await ctx.drag({ css: `.rack-knob[data-param=${JSON.stringify(param)}]`, reveal: true }, null, { by: { x: 0, y: -up } });
+	await ctx.sleep(300);
+	await ctx.cmd('strdltn.play');
+	await ctx.park(ctx.PARK.x, ctx.PARK.y);
+}
+
+/**
+ * The drum parts that do not play, emptied while the step sequencer is open, as it has a row for each drum of the song;
+ * `silence` keeps the number of parts, and so their colors. They come back from the song as it was built.
+ */
+async function otherDrums(ctx, shown) {
+	const { vscode } = ctx;
+	const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === ctx.uri.toString());
+	const edit = new vscode.WorkspaceEdit();
+	document.getText().split(/\r?\n/).forEach((line, i) => {
+		const [, name, code] = /^\$(\w+): (.*)$/.exec(line) ?? [];
+		if (!name || !DRUMS.has(name)) return;
+		const wanted = shown ? DRUMS.get(name) : 'silence';
+		if (code !== wanted) edit.replace(document.uri, new vscode.Range(i, 0, i, line.length), `$${name}: ${wanted}`);
+	});
+	if (edit.size) await vscode.workspace.applyEdit(edit);
+}
+
+/** The part's piano roll or step sequencer over the song, and a mark of its own, so the picture shows it and not the cards. */
+async function openEditor(ctx, step) {
+	await ctx.api.clipOpen(ctx.uri, `S$${step.part}`);
+	if (!(await ctx.until(() => ctx.api.clips().some((c) => c.visible), 4000))) return ctx.say(`${ctx.id} ${step.part}: WARNING, no clip editor`);
+	await otherDrums(ctx, false);
+	await ctx.sleep(300);
+	await markEditor(ctx, step);
+}
+
+/** The editor hides the line, so its code goes with the mark, for the composition to write. */
+function markEditor(ctx, step) {
+	const line = ctx.text().split(/\r?\n/).find((l) => l.startsWith(`S$${step.part}: `)) ?? '';
+	return ctx.rpc('mark', { step: step.part, line: null, cards: ['.clip-editor-box'], again: true, code: line.replace(/^\S+ /, '') });
+}
+
+async function closeEditor(ctx, step, css) {
+	await otherDrums(ctx, true);
+	ctx.api.clipCloseAll();
+	await ctx.sleep(200);
+	await ctx.rpc('mark', { step: step.part, line: lineOf(step), cards: css, again: true });
+}
+
+const lineOf = (step) => ({ css: '.cm-line', has: `$${step.part}:`, start: true });
+
+async function show(ctx, step, cue) {
+	if (ctx.api.clips().length) await otherDrums(ctx, true);
+	ctx.api.clipCloseAll();
+	await solo(ctx, [step.part, ...(step.with ?? [])]);
 	await ctx.scroll(`$${step.part}:`, 400);
 	const cards = await rack(ctx, step.part, step.cards);
 	const css = cards.map((id) => `[data-card=${JSON.stringify(id)}]`);
-	await ctx.rpc('mark', { step: step.part, line: { css: '.cm-line', has: `$${step.part}:`, start: true }, cards: css });
-	seen();
+	await ctx.rpc('mark', { step: step.part, line: lineOf(step), cards: css });
+	cue.seen();
 	// What the song's page says of the line, for the log: an error, and a picture with no notes in it.
 	const wrong = ctx.vscode.languages.getDiagnostics(ctx.uri).map((d) => d.message);
 	const lens = Object.entries(ctx.api.rackPage()?.lens ?? {}).filter(([, notes]) => !notes).map(([card]) => card);
 	if (wrong.length || lens.length) ctx.say(`${ctx.id} ${step.part}: WARNING ${wrong.join('; ')} ${lens.length ? `no notes in ${lens.join(', ')}` : ''}`);
-	if (!step.turn) return;
-	const [param, up] = step.turn;
-	await ctx.sleep(1600);
-	await ctx.drag({ css: `.rack-knob[data-param=${JSON.stringify(param)}]`, reveal: true }, null, { by: { x: 0, y: -up } });
-	await ctx.sleep(300);
-	await ctx.park(ctx.PARK.x, ctx.PARK.y);
+	// What it does on later words, in their order.
+	const acts = [
+		...(step.change ?? []).map(([words, ...pairs]) => ({ words, lead: CHANGE_LEAD, run: async () => {
+			await change(ctx, step.part, pairs);
+			if (ctx.api.clips().some((clip) => clip.visible)) await markEditor(ctx, step);
+		} })),
+		...(step.turn ? [{ words: step.turn[2], lead: TURN_LEAD, run: () => turn(ctx, step.turn[0], step.turn[1]) }] : []),
+		...(step.editor ?? []).map((words, i) => ({ words, lead: EDITOR_LEAD, run: () => (i ? closeEditor(ctx, step, css) : openEditor(ctx, step)) })),
+	].sort((a, b) => step.cue.indexOf(a.words) - step.cue.indexOf(b.words));
+	for (const act of acts) {
+		await cue.until(act.words, act.lead);
+		await act.run();
+	}
 }
 
 const firstWords = (text) => text.split(/\s+/).slice(0, WORDS).join(' ');
@@ -90,7 +167,7 @@ exports.list = script.scenes.map((scene) => ({
 	keep: true,
 	cues: (ctx) => scene.steps.map((step, i) => [
 		i || scene.id !== script.scenes[0].id ? firstWords(step.cue) : START,
-		(c) => show({ ...ctx, PARK: { x: 2440, y: 760 } }, step, c.seen),
+		(c) => show({ ...ctx, PARK: { x: 2440, y: 760 } }, step, c),
 		{ lead: LEAD },
 	]),
 }));

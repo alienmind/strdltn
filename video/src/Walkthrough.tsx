@@ -31,6 +31,8 @@ export type WalkthroughProps = {
   /** Seconds of the end card, over the end of the take. */
   endSeconds: number;
   /** The big title over the start. */
+  /** In place of the product's name in it: a tutorial is about its subject. */
+  heading?: string;
   subtitle?: string;
   /** Chapter numbers and titles: off for the FM-1 video. */
   chapters?: boolean;
@@ -44,14 +46,18 @@ export type WalkthroughProps = {
 const LEVELS = { open: 0.85, underVoice: 0.18 };
 const SHORT_WAIT = 2;
 
-const Title = ({ frames, subtitle }: { frames: number; subtitle: string }) => {
+const Title = ({ frames, heading, subtitle }: { frames: number; heading?: string; subtitle: string }) => {
   const frame = useCurrentFrame();
   const o = interpolate(frame, [8, 24, frames - 20, frames], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', fontFamily: FONT, opacity: o }}>
       <div style={{ background: 'rgba(8, 10, 14, 0.82)', padding: '34px 64px', borderRadius: 22, textAlign: 'center', boxShadow: '0 10px 50px rgba(0,0,0,.5)' }}>
         <div style={{ fontSize: 92, fontWeight: 800, color: '#fff', letterSpacing: -1 }}>
-          <span style={{ color: ACCENT }}>[str]</span>dltn Live<span style={{ color: ACCENT }}>[code]</span>
+          {heading ?? (
+            <>
+              <span style={{ color: ACCENT }}>[str]</span>dltn Live<span style={{ color: ACCENT }}>[code]</span>
+            </>
+          )}
         </div>
         <div style={{ fontSize: 38, fontWeight: 500, color: '#ddd', marginTop: 10 }}>{subtitle}</div>
       </div>
@@ -75,15 +81,21 @@ const Chapter = ({ index, title }: { index: number; title: string }) => {
 /** The take as a scene sees it: its camera wishes in the scene's own time, for the caption to stay out of the way. */
 const shifted = (take: Capture, seconds: number): Capture => ({ ...take, zoom: take.zoom.map((z) => ({ ...z, t: z.t - seconds })) });
 
-export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of the VS Code extension', chapters = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
+export const Walkthrough = ({ take, scenes, endSeconds, heading, subtitle = 'A tour of the VS Code extension', chapters = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
   const fps = config.fps;
   if (!take) return <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }} />;
   const total = take.frames.length;
   const endFrames = Math.round(endSeconds * fps);
-  // Where a voice speaks, in seconds of the take.
-  const voices = scenes.flatMap((s) => s.speech.map(({ from, to, at }) => ({ a: s.from / fps + at, b: s.from / fps + at + to - from })));
+  // Where a voice speaks, in seconds of the take: its sentences, or the whole file of a voice without their times.
+  const voices = scenes.flatMap((s) =>
+    s.sentences.length
+      ? s.sentences.map(({ start, end }) => ({ a: s.from / fps + start, b: s.from / fps + end }))
+      : s.speech.map(({ from, to, at }) => ({ a: s.from / fps + at, b: s.from / fps + at + to - from })),
+  );
+  // A tutorial stops speaking for its listener to hear one change.
+  const shortWait = steps.length ? 1.2 : SHORT_WAIT;
   // A short wait of the voice keeps the music down: up and down again within a sentence would pump.
-  for (let i = 1; i < voices.length; i++) if (voices[i].a - voices[i - 1].b < SHORT_WAIT) voices[i - 1].b = voices[i].a;
+  for (let i = 1; i < voices.length; i++) if (voices[i].a - voices[i - 1].b < shortWait) voices[i - 1].b = voices[i].a;
   const ramp = 0.3;
   // Where two parts overlap, a song switch (driver.cjs, switchSong): the old one fades out and the new one in across
   // the overlap, equal power, so the music never halts (the maintainer, 2026-11-29).
@@ -119,7 +131,7 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
         // To the next step's edit, which comes about half a second before its mark.
         const frames = Math.max(12, Math.round((i + 1 < marks.length ? marks[i + 1].t - 0.5 : total / fps - endSeconds) * fps) - from);
         return (
-          <Sequence key={mark.step} from={from} durationInFrames={frames}>
+          <Sequence key={mark.t} from={from} durationInFrames={frames}>
             <Lesson take={take} dir="captures/take" mark={mark} step={steps.find((s) => s.part === mark.step)} frames={frames} />
           </Sequence>
         );
@@ -136,7 +148,7 @@ export const Walkthrough = ({ take, scenes, endSeconds, subtitle = 'A tour of th
         </Sequence>
       ))}
       <Sequence durationInFrames={Math.round(4.5 * fps)}>
-        <Title frames={Math.round(4.5 * fps)} subtitle={subtitle} />
+        <Title frames={Math.round(4.5 * fps)} heading={heading} subtitle={subtitle} />
       </Sequence>
       {take.audio.map((part, i) => (
         <Sequence key={part.file} from={Math.max(0, Math.round(part.offset * fps))}>

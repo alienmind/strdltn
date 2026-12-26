@@ -3,8 +3,8 @@
 import { AbsoluteFill, Easing, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { ACCENT, FONT, type Capture, type Rect } from './Take';
 
-/** A step as it came on screen (video/scripts/capture.mjs, `mark`): seconds of the take, boxes in pixels of the page. */
-export type Mark = { t: number; step: string; line: Rect | null; cards: Rect[] };
+/** A step as it came on screen (video/scripts/capture.mjs, `mark`): seconds of the take, boxes in pixels of the page; `again`: another view of the step before it; `code`: its line, where something hides it. */
+export type Mark = { t: number; step: string; line: Rect | null; cards: Rect[]; again?: boolean; code?: string };
 /** A step of the script: what it shows in words. */
 export type LessonStep = { part: string; functions: string[] };
 
@@ -58,6 +58,13 @@ const Names = ({ names, opacity }: { names: string[]; opacity: number }) => {
   );
 };
 
+/** The line of code, where the piano roll or the step sequencer is over it. */
+const Code = ({ code, opacity }: { code: string; opacity: number }) => (
+  <div style={{ position: 'absolute', left: 60, right: 60, top: 634, display: 'flex', justifyContent: 'center', opacity }}>
+    <span style={{ fontFamily: MONO, fontSize: code.length > 70 ? 30 : 42, fontWeight: 700, color: '#fff', background: 'rgba(8, 10, 14, .96)', border: `2px solid ${ACCENT}`, borderRadius: 12, padding: '10px 26px', whiteSpace: 'pre' }}>{code}</span>
+  </div>
+);
+
 /** One step, for as long as it is on screen; its frame 0 is the mark. */
 export const Lesson = ({ take, dir, mark, step, frames }: { take: Capture; dir: string; mark: Mark; step?: LessonStep; frames: number }) => {
   const frame = useCurrentFrame();
@@ -77,7 +84,8 @@ export const Lesson = ({ take, dir, mark, step, frames }: { take: Capture; dir: 
         <Frame key={`${card.x}`} box={screen(card)} opacity={show(4)} />
       ))}
       {box ? <Large take={take} dir={dir} box={box} home={screen(box)} k={k} grown={grown} wide={(step?.functions.length ?? 0) > LONG ? BESIDE : STAGE.w} from={Math.round(mark.t * fps)} /> : null}
-      <Names names={step?.functions ?? []} opacity={show(4)} />
+      {mark.code ? <Code code={mark.code} opacity={show(0)} /> : null}
+      <Names names={mark.again ? [] : (step?.functions ?? [])} opacity={show(4)} />
     </AbsoluteFill>
   );
 };

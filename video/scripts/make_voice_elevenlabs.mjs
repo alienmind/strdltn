@@ -56,7 +56,7 @@ mkdirSync(cache, { recursive: true });
 /** PCM at 24 kHz, 16 bit, mono: on every plan, and no decoder needed to measure or join it. */
 const RATE = 24000;
 const FORMAT = 'pcm_24000';
-/** A `(pause)` in a line: a beat of music with no voice. */
+/** A `(pause)` in a line: a beat of music with no voice. `(pause 2.5)` says its seconds. */
 const PAUSE_SECONDS = settings.pauseSeconds ?? 0.8;
 /** Silence after each stretch of speech inside a scene, so sentences do not run into a pause. */
 const GAP_SECONDS = 0.15;
@@ -112,10 +112,13 @@ const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text
 /** The line as stretches of speech (`text` as said, `written` as in the script) and pauses, in order. */
 function parts(voice) {
 	return voice
-		.split(/(\(pause\))/)
+		.split(/(\(pause(?: [\d.]+)?\))/)
 		.map((part) => part.trim())
 		.filter(Boolean)
-		.map((part) => (part === '(pause)' ? { pause: true } : { text: spoken(part), written: part }));
+		.map((part) => {
+			const pause = /^\(pause(?: ([\d.]+))?\)$/.exec(part);
+			return pause ? { pause: Number(pause[1] ?? PAUSE_SECONDS) } : { text: spoken(part), written: part };
+		});
 }
 
 /** What this run asked ElevenLabs for: characters of speech made, seconds of speech aligned. */
@@ -175,7 +178,7 @@ for (const scene of scenes) {
 	};
 	for (const part of parts(scene.voice)) {
 		if (part.pause) {
-			add(silence(PAUSE_SECONDS));
+			add(silence(part.pause));
 			continue;
 		}
 		const speech = await speak(part.text, stretches[index - 1], stretches[index + 1]);

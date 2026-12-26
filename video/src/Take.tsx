@@ -160,7 +160,7 @@ function sentenceAt(t: number, sentences: Sentence[]) {
 
 /** The sentence at second `t` of a voice whose times nobody measured: each gets a share of it by its length. */
 function sentenceByLength(t: number, text: string, voiceSeconds: number, delay: number) {
-  const clean = text.replace(/\(pause\)/g, '').replace(/\s+/g, ' ').trim();
+  const clean = text.replace(/\(pause[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   // A dot inside a word, as in 0.8, ends no sentence.
   const parts = clean.match(/(?:[^.?!]|[.?!](?=\S))+[.?!]+/g)?.map((p) => p.trim()) ?? [clean];
   const total = parts.reduce((n, p) => n + p.length, 0);

@@ -552,7 +552,7 @@ async function zoom(target, pad = 40) {
 }
 
 /** What a step of a tutorial speaks of: its line of code and its devices, as boxes for the composition. */
-async function mark(step, line, cards) {
+async function mark({ step, line, cards, again, code }) {
 	// The last one first, so a row that scrolls ends with the first in sight.
 	for (const css of [...cards].reverse()) await find({ css, reveal: true });
 	await sleep(120);
@@ -560,7 +560,7 @@ async function mark(step, line, cards) {
 	for (const css of cards) boxes.push(await find({ css }));
 	const seen = boxes.filter(Boolean);
 	if (seen.length < cards.length) console.log(`[mark] ${step}: ${seen.length} of ${cards.length} devices in sight`);
-	timeline()?.marks?.push({ t: now() - timeline().start, step, line: await find(line), cards: seen });
+	timeline()?.marks?.push({ t: now() - timeline().start, step, line: line ? await find(line) : null, cards: seen, ...(again ? { again } : {}), ...(code ? { code } : {}) });
 	return seen.length;
 }
 
@@ -776,7 +776,7 @@ const OPS = {
 	type: ({ text }) => type(text),
 	key: ({ key: k, modifiers }) => key(k, modifiers),
 	zoom: ({ target, pad }) => zoom(target, pad),
-	mark: ({ step, line, cards }) => mark(step, line, cards),
+	mark,
 	toasts: ({ on }) => { toasts = !!on; return tidyWorkbench(); },
 	scroll: async ({ text, ms }) => { const e = await engine(); const r = await e?.ev(`${HOOK}.scrollTo(${JSON.stringify(text)}, ${ms ?? 1500})`); e?.close(); return r; },
 	audioCut: ({ stopSong } = {}) => audioCut({ stopSong }),

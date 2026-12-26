@@ -565,19 +565,32 @@ Code that the grab does not see.
 
 ## The functions video
 
-A tutorial of every Strudel function that changes a sound or a pattern: 15 chapters, 93 parts, about 14 minutes. Each
-part is one line of one song. The voice says what its functions do, the Rack shows them as devices, and the composition
-frames the line, enlarges the devices live from the same picture and lists the names the part stands for.
+A tutorial of every Strudel function that changes a sound or a pattern: 15 chapters, 94 parts, about 31 minutes. It
+explains the language and the sound behind it, and is not a promo. Each part is one line of one song. The voice says what
+its functions do and what each number means, the Rack shows them as devices, and the composition frames the line, enlarges
+the devices live from the same picture and lists the names the part stands for.
+
+A part can do something while the voice speaks, so a number is heard and seen as it is named:
+
+| In `script.mjs` | What happens |
+|---|---|
+| `change: [['words', ['from', 'to']]]` | On those words, the text in the line is edited and the song plays it |
+| `turn: ['lpf', 60, 'words']` | On those words, the hand drags that knob up by 60 pixels (down when negative) |
+| `listen: 4` | Seconds of music alone after the part (2 when it does not say) |
+| `(pause 2)` in the words | Seconds of music alone at that place; the music opens up there |
+| `editor: ['words', 'words']` | On the first words the part's piano roll or step sequencer opens over the song, on the others (or at the end of the part) it closes. Its line of code is written large under it, as it changes |
+| `with: 'pad'` | Other parts that play along. `BAND` does the same for many parts: the electric piano, the bass and the drums behind an example. A part that explains a sound stays alone where they would hide it |
 
 | File | What |
 |---|---|
 | `video/functions/script.mjs` | The chapters: per part its code, the functions it stands for (`@Reverb` is all of that device), the cards to point at, the words |
 | `video/scripts/functions-build.mjs` | Writes `video/songs/functions.strudel` and `video/strudel-functions.json`. Fails when a function of upstream's reference that the Rack shows is in no part, so a Strudel update cannot leave one out |
 | `video/scripts/scenes-functions.cjs` | One take of the song: per part S on its line, its Rack, and a `mark` with the boxes of the line and the cards |
+| `video/scripts/level_parts.py` | After the capture: brings every part to one loudness, as a hi-hat alone is 20 dB under a chord. Fails when a part has no sound, which is how a sound name of a pack that is not loaded shows |
 | `video/src/Lesson.tsx` | Draws a `mark`: the frames, the large copy, the names |
 
 From `video/`: `node scripts/functions-build.mjs`, `node scripts/make_voice_elevenlabs.mjs functions`,
-`CAP_PICTURE=devtools node scripts/capture.mjs functions [scene,scene]`, then
+`CAP_PICTURE=devtools node scripts/capture.mjs functions [scene,scene]`, `python scripts/level_parts.py functions`, then
 `pnpm exec remotion render src/index.ts OneTake ../tmp/functions/out/functions.mp4 --public-dir=../tmp/functions`.
 
 A script can ask for a window of its own with `layout` (`w`, `h`, `zoomLevel`): this one records 2560 by 1600 with VS Code

@@ -389,13 +389,18 @@ Every video is made in English and in German, with the same voice id: the voice 
 speaks other languages with it. If the accent is not good enough, the maintainer records German speech for a voice of its own.
 `node scripts/voice_sample.mjs de <text file> <out.wav>` makes a short read to judge.
 
-A German version is a recording of its own, because the gestures wait for spoken words. Expected, not built yet:
+A German version is a recording of its own, `<recording>-de`, because the gestures wait for spoken words. It has the same
+song, scenes and gestures (`scripts/scenes.cjs`), and other words:
 
-- A script with the same parts, code and gestures, and other words: voice, titles, captions, and the words a cue waits for.
-- `language` of the script goes to ElevenLabs as the language code.
-- `spoken` in `make_voice_elevenlabs.mjs` splits words at `[A-Za-z]`, which cuts a word at an umlaut.
-- The names of functions need their German `say` table.
-- VS Code and the extension stay in English in the picture.
+| What | Where |
+|---|---|
+| The functions video | `video/functions/de.mjs`: titles, voice, the words of each gesture, how a function's name is said. `functions-build.mjs` writes `strudel-functions-de.json` from it and stops when a part or a word is missing |
+| The 0.8 video | `video/strdltn-v0.8.0-de.json`: `gestures` names the recording whose scenes it plays, `cues` gives the German words for each English cue |
+
+`language` of the script goes to ElevenLabs as the language code and picks the words of the end card. The steps are those of the
+English video with the other name: `make_voice_elevenlabs.mjs`, `cues.cjs`, `capture.mjs`, the render with the composition
+`OneTake`. VS Code and the extension stay in English in the picture. The German functions script is 22261 characters, 13%
+longer than the English one.
 
 ## Narration
 

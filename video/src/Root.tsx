@@ -19,7 +19,9 @@ async function json<T>(path: string): Promise<T> {
 }
 
 type OneTakeManifest = Record<string, { start: number; end?: number; speech?: Stretch[] }> & { take?: Capture };
-type Script = { recording: string; heading?: string; subtitle?: string; endSeconds?: number; sound?: WalkthroughProps['sound']; scenes: { id: string; voice: string; title?: string; steps?: unknown[] }[] };
+/** What a second render of the same take says in another language: `--props={"language":"de"}`. */
+type Translation = { heading?: string; subtitle?: string; titles?: Record<string, string> };
+type Script = { numbered?: boolean; translations?: Record<string, Translation>; recording: string; heading?: string; subtitle?: string; language?: WalkthroughProps['language']; endSeconds?: number; sound?: WalkthroughProps['sound']; scenes: { id: string; voice: string; title?: string; steps?: unknown[] }[] };
 /** The steps of a tutorial's script; another script's are notes in words. */
 const lessons = (script: Script) => script.scenes.flatMap((s) => (s.steps ?? []).filter((step): step is LessonStep => typeof step === 'object' && step !== null && 'part' in step));
 /** words.json, written by the voice script: the sentences of each scene with their seconds in its wav. */
@@ -34,9 +36,10 @@ function heard(t: number, speech: Stretch[]) {
 /** A one-take recording (capture.mjs, ONE_TAKE): the take, and each scene from its mark to the next one. */
 async function oneTake(list: { id: string; voice: string; title?: string }[], extra: Partial<WalkthroughProps>) {
   const manifest = await json<OneTakeManifest>('captures/manifest.json');
-  const voice = await json<Record<string, number>>(`voice/${config.voice}/durations.json`);
+  const silent = list.every((s) => !s.voice);
+  const voice = silent ? {} : await json<Record<string, number>>(`voice/${config.voice}/durations.json`);
   // A voice made before words.json has none: its captions go by the length of the sentences.
-  const words = await json<Words>(`voice/${config.voice}/words.json`).catch((): Words => ({}));
+  const words: Words = silent ? {} : await json<Words>(`voice/${config.voice}/words.json`).catch(() => ({}));
   const recorded = manifest.take ?? null;
   // The picture runs on while the sound is saved, minutes for a long take: the video ends with its sound.
   const heardTo = Math.max(...(recorded?.audio ?? []).map((a) => (a.seconds ? a.offset + a.seconds : Infinity)));
@@ -47,7 +50,7 @@ async function oneTake(list: { id: string; voice: string; title?: string }[], ex
     const from = Math.round(manifest[s.id].start * config.fps);
     const next = i + 1 < marked.length ? Math.round(manifest[marked[i + 1].id].start * config.fps) : total;
     const voiceSeconds = voice[s.id] ?? 0;
-    const speech = manifest[s.id].speech ?? [{ from: 0, to: voiceSeconds, at: config.voiceDelay }];
+    const speech = manifest[s.id].speech ?? (silent ? [] : [{ from: 0, to: voiceSeconds, at: config.voiceDelay }]);
     const sentences = (words[s.id]?.sentences ?? []).map(({ text, start, end }) => ({ text, start: heard(start, speech), end: heard(end, speech) }));
     return { id: s.id, title: s.title ?? '', text: s.voice, from, frames: next - from, voiceSeconds, speech, sentences };
   });
@@ -125,9 +128,13 @@ export const Root = () => (
     height={config.height}
     durationInFrames={config.fps * 60}
     defaultProps={{ take: null, scenes: [], endSeconds: 5 } satisfies WalkthroughProps}
-    calculateMetadata={async () => {
+    calculateMetadata={async ({ props }) => {
       const script = await json<Script>('script.json');
-      return oneTake(script.scenes, { endSeconds: script.endSeconds ?? 5, ...(script.heading ? { heading: script.heading } : {}), ...(script.subtitle ? { subtitle: script.subtitle } : {}), chapters: script.scenes.some((s) => s.title), steps: lessons(script), ...(script.sound ? { sound: script.sound } : {}) });
+      const { titles, ...other } = (props.language && script.translations?.[props.language]) || {};
+      const { heading, subtitle } = { ...script, ...other };
+      const language = props.language ?? script.language;
+      const scenes = script.scenes.map((s) => ({ ...s, title: titles?.[s.id] ?? s.title }));
+      return oneTake(scenes, { endSeconds: script.endSeconds ?? 5, ...(heading ? { heading } : {}), ...(subtitle ? { subtitle } : {}), ...(language ? { language } : {}), numbered: script.numbered ?? true, chapters: script.scenes.some((s) => s.title), steps: lessons(script), ...(script.sound ? { sound: script.sound } : {}) });
     }}
   />
   {/* The 0.8 video, from editor to DAW: one take of the video song, rendered with --public-dir=../tmp/daw. */}

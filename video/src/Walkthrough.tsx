@@ -6,7 +6,7 @@
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import config from '../video.config.json';
 import { Lesson, type LessonStep } from './Lesson';
-import { ACCENT, Caption, EndCard, FONT, Take, type Capture, type Sentence } from './Take';
+import { ACCENT, Caption, EndCard, FONT, Take, type Capture, type Language, type Sentence } from './Take';
 
 /** A stretch of a scene's voice: `from` to `to` in its wav, heard from second `at` of the scene (video/scripts/cues.cjs). */
 export type Stretch = { from: number; to: number; at: number };
@@ -34,8 +34,12 @@ export type WalkthroughProps = {
   /** In place of the product's name in it: a tutorial is about its subject. */
   heading?: string;
   subtitle?: string;
+  /** The language of the end card; English when not given. */
+  language?: Language;
   /** Chapter numbers and titles: off for the FM-1 video. */
   chapters?: boolean;
+  /** Whether a chapter's title has its number before it. */
+  numbered?: boolean;
   /** The steps of a tutorial, drawn over the take where it has marks for them. */
   steps?: LessonStep[];
   /** How loud the take is where nobody speaks, and under the voice. */
@@ -65,13 +69,13 @@ const Title = ({ frames, heading, subtitle }: { frames: number; heading: string;
   );
 };
 
-const Chapter = ({ index, title }: { index: number; title: string }) => {
+const Chapter = ({ index, title }: { index?: number; title: string }) => {
   const frame = useCurrentFrame();
   const o = interpolate(frame, [4, 14, 100, 115], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <AbsoluteFill style={{ fontFamily: FONT }}>
       <div style={{ position: 'absolute', left: 48, top: 40, opacity: o, background: 'rgba(8, 10, 14, 0.82)', color: '#fff', padding: '12px 26px', borderRadius: 14, fontSize: 34, fontWeight: 700, transform: `translateX(${(1 - o) * -16}px)` }}>
-        <span style={{ color: ACCENT, marginRight: 14 }}>{index}</span>
+        {index === undefined ? null : <span style={{ color: ACCENT, marginRight: 14 }}>{index}</span>}
         {title}
       </div>
     </AbsoluteFill>
@@ -81,7 +85,7 @@ const Chapter = ({ index, title }: { index: number; title: string }) => {
 /** The take as a scene sees it: its camera wishes in the scene's own time, for the caption to stay out of the way. */
 const shifted = (take: Capture, seconds: number): Capture => ({ ...take, zoom: take.zoom.map((z) => ({ ...z, t: z.t - seconds })) });
 
-export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Live[code]', subtitle = 'A tour of the VS Code extension', chapters = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
+export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Live[code]', subtitle = 'A tour of the VS Code extension', language = 'en', chapters = true, numbered = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
   const fps = config.fps;
   if (!take) return <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }} />;
   const total = take.frames.length;
@@ -139,7 +143,7 @@ export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Liv
       {scenes.map((scene, i) => (
         <Sequence key={scene.id} from={scene.from} durationInFrames={Math.max(1, scene.frames)}>
           <Caption text={scene.text} voiceSeconds={scene.voiceSeconds} delay={config.voiceDelay} sentences={scene.sentences} small={steps.length > 0} take={shifted(take, scene.from / fps)} />
-          {chapters && i > 0 ? <Chapter index={i} title={scene.title} /> : null}
+          {chapters && i > 0 && scene.title ? <Chapter {...(numbered ? { index: i } : {})} title={scene.title} /> : null}
           {scene.speech.map(({ from, to, at }) => (
             <Sequence key={from} from={Math.round(at * fps)} durationInFrames={Math.max(1, Math.round((to - from) * fps))}>
               <Audio src={staticFile(`voice/${config.voice}/${scene.id}.wav`)} trimBefore={Math.round(from * fps)} />
@@ -156,7 +160,7 @@ export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Liv
         </Sequence>
       ))}
       <Sequence from={Math.max(0, total - endFrames)} durationInFrames={endFrames}>
-        <EndCard frames={endFrames} />
+        <EndCard frames={endFrames} language={language} />
       </Sequence>
     </AbsoluteFill>
   );

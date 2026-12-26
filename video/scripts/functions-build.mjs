@@ -1,11 +1,14 @@
 // Writes the functions video's song and script from video/functions/script.mjs, and fails when a function of upstream's
 // reference that the Rack shows (src/shared/rack/coverage.ts) is in no part of it.
 //
+// The German script has the words of video/functions/de.mjs on the same parts, song and gestures.
+//
 //   node scripts/functions-build.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { reference } from '../../node_modules/@strudel/reference/dist/index.mjs';
 import { standingOf } from '../../src/shared/rack/coverage.ts';
+import * as de from '../functions/de.mjs';
 import { BAND, CHAPTERS, HELPERS, SAY } from '../functions/script.mjs';
 
 const video = resolve(import.meta.dirname, '..');
@@ -25,18 +28,36 @@ const expand = (names) => names.flatMap((name) => {
 const LISTEN = 2;
 /** Packs of sounds the parts play that the engine does not load by itself: a name that is not loaded is silent. */
 const PACKS = ['github:tidalcycles/dirt-samples', 'github:tidalcycles/uzu-wavetables'];
-/** Each change of a part finds its text in the line as the changes before it left it. */
-for (const { name, code, change = [], voice, turn, editor = [] } of CHAPTERS.flatMap((c) => c.parts)) {
+
+/** Each change of a part finds its text in the line as the changes before it left it, and the voice says the words of every gesture. */
+function checkPart({ name, code, change = [], voice, turn, editor = [] }) {
 	let line = code;
-	for (const [words, ...pairs] of change) {
-		if (!voice.includes(words)) throw new Error(`${name}: the voice does not say "${words}"`);
-		for (const [from, to] of pairs) {
-			if (line.split(from).length !== 2) throw new Error(`${name}: ${from} is not once in ${line}`);
-			line = line.replace(from, to);
-		}
+	for (const [from, to] of change.flatMap(([, ...pairs]) => pairs)) {
+		if (line.split(from).length !== 2) throw new Error(`${name}: ${from} is not once in ${line}`);
+		line = line.replace(from, to);
 	}
-	for (const words of editor) if (!voice.includes(words)) throw new Error(`${name}: the voice does not say "${words}"`);
-	if (turn && !voice.includes(turn[2])) throw new Error(`${name}: the voice does not say "${turn[2]}"`);
+	for (const words of [...change.map(([said]) => said), ...editor, ...(turn ? [turn[2]] : [])]) if (!voice.includes(words)) throw new Error(`${name}: the voice does not say "${words}"`);
+}
+
+/** The chapters with a translation's words: every part has to be in it, with words for each of its gestures. */
+function translated({ TITLES, PARTS }) {
+	return CHAPTERS.map((chapter) => ({
+		...chapter,
+		title: TITLES[chapter.id],
+		parts: chapter.parts.map((part) => {
+			const own = PARTS[part.name];
+			if (!own) throw new Error(`${part.name}: not translated`);
+			for (const key of ['change', 'editor']) if ((own[key]?.length ?? 0) !== (part[key]?.length ?? 0)) throw new Error(`${part.name}: ${part[key]?.length ?? 0} words for ${key}, not ${own[key]?.length ?? 0}`);
+			if (!!own.turn !== !!part.turn) throw new Error(`${part.name}: words for turn`);
+			return {
+				...part,
+				voice: own.voice,
+				...(part.change ? { change: part.change.map(([, ...pairs], i) => [own.change[i], ...pairs]) } : {}),
+				...(part.turn ? { turn: [part.turn[0], part.turn[1], own.turn] } : {}),
+				...(part.editor ? { editor: own.editor } : {}),
+			};
+		}),
+	}));
 }
 
 /** The parts that play along with one: its own `with`, or its band. */
@@ -48,25 +69,34 @@ const known = CHAPTERS.flatMap((c) => c.parts.map((part) => part.name));
 const strangers = [...Object.values(BAND).join(' ').split(' ').filter((name) => !known.includes(name)), ...Object.keys(BAND).join(' ').split(' ').filter((name) => !HELPERS[name])];
 if (strangers.length) throw new Error(`the band names no such part: ${strangers.join(' ')}`);
 
-const seen = new Set();
-const scenes = CHAPTERS.map(({ id, title, parts }) => ({
-	id,
-	title,
-	voice: parts.map((part) => `${part.voice} (pause ${part.listen ?? LISTEN})`).join(' '),
-	steps: parts.map((part) => {
-		// Each function once, in the part that speaks of it first.
-		const functions = expand(part.functions).filter((name) => !seen.has(name) && seen.add(name));
-		return { part: part.name, cue: part.voice.replace(/\(pause[^)]*\) */g, ''), cards: part.cards, functions, ...(alongWith(part) ? { with: alongWith(part) } : {}), ...(part.turn ? { turn: part.turn } : {}), ...(part.editor ? { editor: part.editor } : {}), ...(part.change ? { change: part.change } : {}) };
-	}),
-}));
+/** The scenes of a script, a chapter each, and the functions they show. */
+function scenesOf(chapters) {
+	const seen = new Set();
+	const scenes = chapters.map(({ id, title, parts }) => ({
+		id,
+		title,
+		voice: parts.map((part) => `${part.voice} (pause ${part.listen ?? LISTEN})`).join(' '),
+		steps: parts.map((part) => {
+			checkPart(part);
+			// Each function once, in the part that speaks of it first.
+			const functions = expand(part.functions).filter((name) => !seen.has(name) && seen.add(name));
+			return { part: part.name, cue: part.voice.replace(/\(pause[^)]*\) */g, ''), cards: part.cards, functions, ...(alongWith(part) ? { with: alongWith(part) } : {}), ...(part.turn ? { turn: part.turn } : {}), ...(part.editor ? { editor: part.editor } : {}), ...(part.change ? { change: part.change } : {}) };
+		}),
+	}));
+	return { scenes, seen };
+}
 
+/** How the voice says each name of two words in the text (`echoWith`: "echo-with"), and the script's own words. */
+function sayOf(scenes, own) {
+	const camel = scenes.flatMap((s) => s.voice.match(/\b[A-Za-z]+[a-z][A-Z][a-z]+\b/g) ?? []);
+	return { ...Object.fromEntries(camel.map((word) => [word, word.replace(/([a-z])([A-Z])/g, (_, a, b) => `${a}-${b.toLowerCase()}`)])), ...own };
+}
+
+const { seen } = scenesOf(CHAPTERS);
 const shown = [...standings].filter(([, s]) => s && s.as !== 'none' && s.as !== 'source').map(([name]) => name);
 const missing = shown.filter((name) => !seen.has(name));
 const unknown = [...seen].filter((name) => !standings.has(name));
 if (missing.length || unknown.length) throw new Error(`not in the script: ${missing.join(' ') || '-'}\nnot in the reference: ${unknown.join(' ') || '-'}`);
-
-const camel = scenes.flatMap((s) => s.voice.match(/\b[A-Za-z]+[a-z][A-Z][a-z]+\b/g) ?? []);
-const say = { ...Object.fromEntries(camel.map((word) => [word, word.replace(/([a-z])([A-Z])/g, (_, a, b) => `${a}-${b.toLowerCase()}`)])), ...SAY };
 
 const names = CHAPTERS.flatMap((c) => c.parts.map((part) => part.name));
 const twice = names.filter((name, i) => names.indexOf(name) !== i || HELPERS[name]);
@@ -83,10 +113,15 @@ const song = [
 ].join('\n');
 mkdirSync(join(video, 'songs'), { recursive: true });
 writeFileSync(join(video, 'songs', 'functions.strudel'), song);
-writeFileSync(
-	join(video, 'strudel-functions.json'),
-	`${JSON.stringify({ title: 'Learn with [str]dltn Live[code]', language: 'en', recording: 'functions', song: 'functions.strudel', heading: 'Learn with [str]dltn Live[code]', subtitle: 'A visual introduction to the Strudel language', endSeconds: 6, layout: { w: 2560, h: 1600, zoomLevel: 3.47 }, sound: { open: 0.9, underVoice: 0.3 }, say, scenes }, null, '\t')}\n`,
-);
-const characters = scenes.reduce((n, s) => n + s.voice.replace(/\(pause[^)]*\) */g, '').length, 0);
-const music = scenes.flatMap((s) => [...s.voice.matchAll(/\(pause ([\d.]+)\)/g)]).reduce((n, m) => n + Number(m[1]), 0);
-console.log(`${names.length} parts, ${seen.size} functions (${shown.length} to show), ${characters} characters of voice, ${Math.round(music)} s of music alone, about ${Math.round(characters / 775 + music / 60)} minutes`);
+
+/** Writes one language's script and says how long it will be. */
+function write(file, { chapters, own, ...head }) {
+	const { scenes } = scenesOf(chapters);
+	const script = { title: head.heading, ...head, song: 'functions.strudel', endSeconds: 6, layout: { w: 2560, h: 1600, zoomLevel: 3.47 }, sound: { open: 0.9, underVoice: 0.3 }, say: sayOf(scenes, own), scenes };
+	writeFileSync(join(video, file), `${JSON.stringify(script, null, '\t')}\n`);
+	const characters = scenes.reduce((n, s) => n + s.voice.replace(/\(pause[^)]*\) */g, '').length, 0);
+	const music = scenes.flatMap((s) => [...s.voice.matchAll(/\(pause ([\d.]+)\)/g)]).reduce((n, m) => n + Number(m[1]), 0);
+	console.log(`${file}: ${names.length} parts, ${seen.size} functions (${shown.length} to show), ${characters} characters of voice, ${Math.round(music)} s of music alone, about ${Math.round(characters / 775 + music / 60)} minutes`);
+}
+write('strudel-functions.json', { chapters: CHAPTERS, own: SAY, language: 'en', recording: 'functions', heading: 'Learn with [str]dltn Live[code]', subtitle: 'A visual introduction to the Strudel language' });
+write('strudel-functions-de.json', { chapters: translated(de), own: de.SAY, language: 'de', recording: 'functions-de', gestures: 'functions', heading: de.TITLE, subtitle: de.SUBTITLE });

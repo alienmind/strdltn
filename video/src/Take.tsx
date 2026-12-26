@@ -218,8 +218,24 @@ export const Caption = ({ text, voiceSeconds, delay, sentences, take, small = fa
 export const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 export const ACCENT = '#48C4F4';
 
+/** The end card's words in each language a video is made in. */
+const END_WORDS = {
+  en: {
+    line: 'A live coding DAW for Strudel, in VS Code',
+    free: 'Free and open source, AGPL-3.0. Not an official Strudel project, not endorsed by its authors.',
+    music: 'Music',
+  },
+  de: {
+    line: 'Eine Live-Coding-DAW für Strudel, in VS Code',
+    free: 'Frei und quelloffen, AGPL-3.0. Kein offizielles Strudel-Projekt und nicht von dessen Autoren unterstützt.',
+    music: 'Musik',
+  },
+};
+export type Language = keyof typeof END_WORDS;
+
 /** The end card: the logo, the line, the two addresses, the credits. */
-export const EndCard = ({ frames }: { frames: number }) => {
+export const EndCard = ({ frames, language = 'en' }: { frames: number; language?: Language }) => {
+  const words = END_WORDS[language];
   const frame = useCurrentFrame();
   const rise = interpolate(frame, [0, 14], [0, 1], { extrapolateRight: 'clamp' });
   const url = interpolate(frame, [16, 30], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
@@ -236,15 +252,15 @@ export const EndCard = ({ frames }: { frames: number }) => {
       }}
     >
       <Img src={staticFile('logo.jpg')} style={{ width: 820, borderRadius: 18, transform: `scale(${0.94 + 0.06 * rise})` }} />
-      <div style={{ fontSize: 42, fontWeight: 500, marginTop: 26 }}>A live coding DAW for Strudel, in VS Code</div>
+      <div style={{ fontSize: 42, fontWeight: 500, marginTop: 26 }}>{words.line}</div>
       <div style={{ marginTop: 34, opacity: url, transform: `translateY(${(1 - url) * 12}px)`, textAlign: 'center', fontFamily: 'Consolas, "Cascadia Code", monospace' }}>
         <div style={{ fontSize: 58, fontWeight: 700, color: ACCENT }}>www.alienmind.eu/strdltn</div>
         <div style={{ fontSize: 40, fontWeight: 600, marginTop: 12, opacity: 0.85 }}>github.com/alienmind/strdltn</div>
       </div>
       <div style={{ position: 'absolute', bottom: 28, fontSize: 19, opacity: 0.5, textAlign: 'center', lineHeight: 1.5 }}>
-        Free and open source, AGPL-3.0. Not an official Strudel project, not endorsed by its authors.
+        {words.free}
         <br />
-        Music: Sea of Souls (club mix) by AlienMind, CC BY-NC-SA 4.0. Firmware: OBERVAVE by zvenson, GPL-3.0.
+        {words.music}: Sea of Souls (club mix) by AlienMind, CC BY-NC-SA 4.0. Firmware: OBERVAVE by zvenson, GPL-3.0.
       </div>
     </AbsoluteFill>
   );

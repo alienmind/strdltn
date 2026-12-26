@@ -43,11 +43,15 @@ function find(words, text, from = 0) {
 	return -1;
 }
 
-/** Each cue with the index of its first word: null for START and END, -1 when its words are not in the voice after the cue before. */
-function place(words, list) {
+/**
+ * Each cue with the index of its first word: null for START and END, -1 when its words are not in the voice after the cue
+ * before. `translated`: the words of another language's voice for the cue's own.
+ */
+function place(words, list, translated = {}) {
 	let from = 0;
-	return list.map(([text, run, options = {}]) => {
-		if (text === START || text === END) return { text: text === START ? 'START' : 'END', run, options, word: null, end: text === END };
+	return list.map(([own, run, options = {}]) => {
+		if (own === START || own === END) return { text: own === START ? 'START' : 'END', run, options, word: null, end: own === END };
+		const text = translated[own] ?? own;
 		const word = find(words, text, from);
 		if (word >= 0) from = word + 1;
 		return { text, run, options, word };
@@ -105,7 +109,7 @@ async function cues(ctx, list) {
 	const waits = [];
 	const log = [];
 	let after = -1;
-	for (const cue of place(words, list)) {
+	for (const cue of place(words, list, ctx.translated)) {
 		const known = cue.word !== null && cue.word >= 0;
 		if (cue.word === -1) ctx.say(`${ctx.id} cue "${cue.text}": WARNING, not in the voice after the cue before it`);
 		const said = () => (known ? words[cue.word].start + offset : cue.end ? seconds + offset : null);
@@ -130,7 +134,8 @@ async function cues(ctx, list) {
 				/** What the words speak of is on screen now, or at the time the hand's `act` gives (a click, a drag). */
 				seen: (act) => settle(act?.t ? act.t - ctx.t0 : ctx.now()),
 				/** Waits for later words of this cue, `lead` seconds before them. */
-				until: async (text, lead = 0) => {
+				until: async (own, lead = 0) => {
+					const text = ctx.translated?.[own] ?? own;
 					settle(shownBy(ctx.acts.slice(acts).map((a) => ({ ...a, t: a.t - ctx.t0 })), start));
 					const word = find(words, text, Math.max(0, cue.word ?? 0));
 					if (word < 0) ctx.say(`${ctx.id} cue "${cue.text}": WARNING, no words "${text}" to wait for`);
@@ -162,11 +167,12 @@ function check(recording) {
 	const repo = path.resolve(__dirname, '..', '..');
 	const timed = JSON.parse(fs.readFileSync(path.join(repo, 'tmp', recording, 'voice', config.voice, 'words.json'), 'utf8'));
 	let missing = 0;
-	for (const scene of require(path.join(__dirname, `scenes-${recording}.cjs`)).list) {
+	const { scenes, translated } = require('./scenes.cjs').scenesOf(recording);
+	for (const scene of scenes.list) {
 		if (!scene.cues) continue;
 		const words = flat(timed[scene.id]);
 		console.log(`${scene.id}${words.length ? '' : ': no voice'}`);
-		for (const cue of place(words, scene.cues({}))) {
+		for (const cue of place(words, scene.cues({}), translated)) {
 			if (cue.word === -1) missing++;
 			console.log(`  ${cue.word === null ? cue.text.padStart(6) : cue.word < 0 ? 'NOT IN THE VOICE' : words[cue.word].start.toFixed(2).padStart(6)}  ${cue.word === null ? '' : cue.text}`);
 		}

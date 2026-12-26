@@ -1,0 +1,42 @@
+{
+	"title": "[str]dltn Live[code] 0.8 - Sea of Souls",
+	"language": "en",
+	"recording": "showcase-080",
+	"song": "demo.strudel",
+	"heading": "[str]dltn Live[code]",
+	"subtitle": "Sea of Souls, played from its code",
+	"endSeconds": 6,
+	"numbered": false,
+	"layout": { "w": 2560, "h": 1440, "zoomLevel": 1.6 },
+	"sound": { "open": 1, "underVoice": 1 },
+	"status": "No voice: the demo song from its first bar to its last, a close-up per section. `translations` has the titles of the other language, for a second render of the same take.",
+	"scenes": [
+		{ "id": "01-code", "title": "", "voice": "" },
+		{ "id": "02-kick", "title": "A drum machine from one line of code", "voice": "" },
+		{ "id": "03-steps", "title": "Every pattern in a step sequencer", "voice": "" },
+		{ "id": "04-bass", "title": "Code becomes devices", "voice": "" },
+		{ "id": "05-acid", "title": "Turn a knob, the code follows", "voice": "" },
+		{ "id": "06-build", "title": "The whole song in the Arrangement", "voice": "" },
+		{ "id": "07-drop", "title": "A mixer for every part", "voice": "" },
+		{ "id": "08-pad", "title": "Chords on the keys", "voice": "" },
+		{ "id": "09-session", "title": "Launch clips in the Session", "voice": "" },
+		{ "id": "10-synth", "title": "Real synths, by their name", "voice": "" },
+		{ "id": "11-outro", "title": "", "voice": "" }
+	],
+	"translations": {
+		"de": {
+			"subtitle": "Sea of Souls, gespielt aus dem Code",
+			"titles": {
+				"02-kick": "Eine Drummaschine aus einer Zeile Code",
+				"03-steps": "Jedes Pattern im Step-Sequencer",
+				"04-bass": "Aus Code werden Geräte",
+				"05-acid": "Dreh am Regler, und der Code folgt",
+				"06-build": "Der ganze Song im Arrangement",
+				"07-drop": "Ein Mixer für jeden Part",
+				"08-pad": "Akkorde auf den Tasten",
+				"09-session": "Clips starten in der Session",
+				"10-synth": "Echte Synthesizer, beim Namen genannt"
+			}
+		}
+	}
+}

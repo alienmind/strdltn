@@ -7,6 +7,7 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const { cues } = require('./cues.cjs');
+const { scenesOf } = require('./scenes.cjs');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const signals = process.env.CAP_SIGNALS;
@@ -170,7 +171,7 @@ exports.run = async () => {
 		tick = Date.now();
 	}, 50);
 
-	const scenes = require(path.join(__dirname, `scenes-${recording}.cjs`));
+	const { scenes, translated } = scenesOf(recording);
 	const want = (id) => !only || only.split(',').includes(id) || (only === 'scenes' && id !== 'song');
 	try {
 		await vscode.commands.executeCommand('workbench.action.closeAllEditors');
@@ -218,7 +219,7 @@ exports.run = async () => {
 					if (ms > 0) await sleep(ms);
 				};
 				const now = () => Date.now() / 1000 - t0;
-				const own = { ...ctx, id: scene.id, S, t0, at, now, original, voice: words[scene.id] };
+				const own = { ...ctx, id: scene.id, S, t0, at, now, original, voice: words[scene.id], translated };
 				if (scene.cues) await cues(own, scene.cues(own));
 				else await scene.run(own);
 				await at(S);

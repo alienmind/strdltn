@@ -45,7 +45,9 @@ const config = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8')
 const script = JSON.parse(readFileSync(join(video, RECORDINGS[RECORDING]), 'utf8'));
 // The song the engine plays now: a scene of a one-take recording may open another (op `useSong`).
 let song = script.song ?? config.song;
-const durations = JSON.parse(readFileSync(join(assets, 'voice', config.voice, 'durations.json'), 'utf8'));
+// A recording with no words has no voice.
+const spoken = script.scenes.some((s) => s.voice);
+const durations = spoken ? JSON.parse(readFileSync(join(assets, 'voice', config.voice, 'durations.json'), 'utf8')) : {};
 // When each word is said, for the scenes with cues (cues.cjs); a voice made before words.json has none.
 const wordsFile = join(assets, 'voice', config.voice, 'words.json');
 const FPS = config.fps;

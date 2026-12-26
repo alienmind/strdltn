@@ -107,7 +107,9 @@ const SAY = [
 ];
 /** Words of one script that are said in another way (its `say`): function names, in a video about functions. */
 let own = {};
-const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text).replace(/[A-Za-z]+/g, (word) => own[word] ?? word);
+/** The script's language when it is not English, the language of the voice: its text alone would be read with a guess. */
+let languageCode;
+const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text).replace(/\p{L}+/gu, (word) => (Object.hasOwn(own, word) ? own[word] : word));
 
 /** The line as stretches of speech (`text` as said, `written` as in the script) and pauses, in order. */
 function parts(voice) {
@@ -130,6 +132,7 @@ async function speak(text, previousText, nextText) {
 		text,
 		modelId: settings.model ?? 'eleven_v4',
 		outputFormat: FORMAT,
+		...(languageCode ? { languageCode } : {}),
 		voiceSettings: { stability: settings.stability ?? 0.5, similarityBoost: settings.similarityBoost ?? 0.75 },
 		...(previousText ? { previousText } : {}),
 		...(nextText ? { nextText } : {}),
@@ -161,6 +164,7 @@ async function align(file, pcm, text) {
 
 const script = JSON.parse(readFileSync(join(video, scriptFile), 'utf8'));
 own = script.say ?? {};
+if (script.language && script.language !== 'en') languageCode = script.language;
 const { scenes } = script;
 // The whole read as one list of stretches, so each knows what is said before and after it, across scenes too.
 const stretches = scenes.flatMap((scene) => parts(scene.voice).filter((part) => !part.pause).map((part) => part.text));

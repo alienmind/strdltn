@@ -1,10 +1,9 @@
-// The functions video's scenes (video/strudel-functions.json, written by functions-build.mjs), as driver.cjs plays them:
+// The functions video's scenes (the scripts that functions-build.mjs writes, one per language), as driver.cjs plays them:
 // one take of one song that has a line per group of functions. Each step of a scene is a cue on its first words: S on its
 // line, its Rack in the Devices view, and a mark for the composition, which draws the device large (src/Lesson.tsx).
 const fs = require('fs');
 const path = require('path');
 const { START } = require('./cues.cjs');
-const script = require(path.join(__dirname, '..', 'strudel-functions.json'));
 
 /** Seconds from the edit to the new part's sound and devices, which its first words wait for. */
 const LEAD = 0.9;
@@ -13,7 +12,7 @@ const PANEL = 590;
 /** Seconds before its words that a number changes, and that the hand leaves for a knob. */
 const [CHANGE_LEAD, TURN_LEAD, EDITOR_LEAD] = [0.25, 1, 0.8];
 /** The song's drum parts, name and code. */
-const DRUMS = new Map([...fs.readFileSync(path.join(__dirname, '..', 'songs', script.song), 'utf8').matchAll(/^S?\$(\w+): (s\(.*)$/gm)].map(([, name, code]) => [name, code.trim()]));
+const DRUMS = new Map([...fs.readFileSync(path.join(__dirname, '..', 'songs', 'functions.strudel'), 'utf8').matchAll(/^S?\$(\w+): (s\(.*)$/gm)].map(([, name, code]) => [name, code.trim()]));
 /** Words of a line that name its cue. */
 const WORDS = 4;
 /** The cards of the Rack's page that are not a card of its model. */
@@ -139,15 +138,15 @@ async function show(ctx, step, cue) {
 const firstWords = (text) => text.split(/\s+/).slice(0, WORDS).join(' ');
 
 /** The window as every scene has it: the song over a panel as high as a Rack, and no side bar. */
-exports.stage = async (ctx) => {
+const stage = async (ctx) => {
 	await ctx.cmd('workbench.action.closeSidebar');
 	await ctx.cmd('strdltn.devices.focus');
 	await ctx.cmd('workbench.action.focusActiveEditorGroup');
 };
 
-exports.setup = async (ctx) => {
+const setup = async (ctx) => {
 	await ctx.cmd('strdltn.view.code');
-	await exports.stage(ctx);
+	await stage(ctx);
 	// The panel as high as a whole Rack. Run from an extension, the size commands change the editor also when the panel
 	// has the focus: a lower editor is a higher panel.
 	const height = async () => Math.round((await ctx.find({ css: '.part.panel', in: 'workbench' }))?.h ?? 0);
@@ -162,12 +161,17 @@ exports.setup = async (ctx) => {
 	await ctx.park(2440, 760);
 };
 
-exports.list = script.scenes.map((scene) => ({
-	id: scene.id,
-	keep: true,
-	cues: (ctx) => scene.steps.map((step, i) => [
-		i || scene.id !== script.scenes[0].id ? firstWords(step.cue) : START,
-		(c) => show({ ...ctx, PARK: { x: 2440, y: 760 } }, step, c),
-		{ lead: LEAD },
-	]),
-}));
+/** The scenes of one language's script. */
+exports.of = (script) => ({
+	stage,
+	setup,
+	list: script.scenes.map((scene) => ({
+		id: scene.id,
+		keep: true,
+		cues: (ctx) => scene.steps.map((step, i) => [
+			i || scene.id !== script.scenes[0].id ? firstWords(step.cue) : START,
+			(c) => show({ ...ctx, PARK: { x: 2440, y: 760 } }, step, c),
+			{ lead: LEAD },
+		]),
+	})),
+});

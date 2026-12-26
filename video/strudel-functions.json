@@ -2,9 +2,9 @@
 	"title": "Learn with [str]dltn Live[code]",
 	"language": "en",
 	"recording": "functions",
-	"song": "functions.strudel",
 	"heading": "Learn with [str]dltn Live[code]",
 	"subtitle": "A visual introduction to the Strudel language",
+	"song": "functions.strudel",
 	"endSeconds": 6,
 	"layout": {
 		"w": 2560,

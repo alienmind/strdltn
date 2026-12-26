@@ -75,7 +75,7 @@ let workspace = join(root, 'src', 'test', 'workspace');
 if (process.argv.includes('--isolated')) {
 	const from = process.env.STRDLTN_TEST_EXTENSION ?? root;
 	extension = join(profile, 'extension');
-	for (const part of ['dist', 'media', 'syntaxes', 'package.json', 'language-configuration.json', 'README.md', 'LICENSE']) cpSync(join(from, part), join(extension, part), { recursive: true });
+	for (const part of ['dist', 'media', 'syntaxes', 'package.json', 'language-configuration.json', 'README.md', 'LICENSE', 'src/test/stress']) cpSync(join(from, part), join(extension, part), { recursive: true });
 	cpSync(workspace, join(profile, 'workspace'), { recursive: true });
 	workspace = join(profile, 'workspace');
 }

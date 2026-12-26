@@ -5,7 +5,6 @@
 import * as vscode from 'vscode';
 import { type Ctx, sleep } from './context';
 import { gesture, look, lookUntil } from './gesture';
-import { until } from './wait';
 
 type Results = Record<string, unknown>;
 const PORT = 'strdltn test';
@@ -138,17 +137,16 @@ async function foldsAndBadges(t: Ctx, file: vscode.Uri, out: Results): Promise<v
 }
 
 /**
- * The MIDI in latency line of `file`'s page in a new Diagnostics report, which Diagnostics copies to the clipboard when
- * it is done. The report has a section per open song, and the songs earlier steps left open say "no note played".
+ * The MIDI in latency line of `file`'s page in a new Diagnostics report. The report has a section per open song, and the
+ * songs earlier steps left open say "no note played". From the command's answer and not from the clipboard, which the
+ * test shares with whoever uses the computer.
  */
 async function latencyReport(file: vscode.Uri): Promise<string | undefined> {
-	await vscode.env.clipboard.writeText('');
-	await vscode.commands.executeCommand('strdltn.diagnostics');
-	await until(async () => (await vscode.env.clipboard.readText()) !== '', 5000);
+	const report = (await vscode.commands.executeCommand<string>('strdltn.diagnostics')) ?? '';
 	const name = file.path.split('/').pop() ?? '';
 	let mine = false;
 	const lines: string[] = [];
-	for (const line of (await vscode.env.clipboard.readText()).split('\n')) {
+	for (const line of report.split('\n')) {
 		if (line.startsWith('* ')) mine = line.startsWith(`* ${name} (`);
 		else if (mine && line.includes('MIDI in latency')) lines.push(line);
 	}

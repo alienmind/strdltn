@@ -150,8 +150,17 @@ exports.run = async () => {
 		},
 	};
 
+	// An extension host that stands still makes a scene late: how long, and in which scene.
+	let current = 'start';
+	let tick = Date.now();
+	const watch = setInterval(() => {
+		const late = Date.now() - tick - 50;
+		if (late > 400) say(`${current}: the extension host stood still for ${(late / 1000).toFixed(1)} s`);
+		tick = Date.now();
+	}, 50);
+
 	const scenes = require(path.join(__dirname, `scenes-${recording}.cjs`));
-	const want = (id) => !only || only === id || (only === 'scenes' && id !== 'song');
+	const want = (id) => !only || only.split(',').includes(id) || (only === 'scenes' && id !== 'song');
 	try {
 		await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 		await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar').then(undefined, () => undefined);
@@ -184,6 +193,7 @@ exports.run = async () => {
 				await ctx.switchSong(scene.song, scene.bar);
 				took('song switch');
 			}
+			current = scene.id;
 			const original = ctx.text();
 			try {
 				await scene.before?.(ctx);
@@ -216,6 +226,7 @@ exports.run = async () => {
 	} catch (error) {
 		fs.writeFileSync(path.join(signals, 'error.txt'), String(error?.stack ?? error));
 	}
+	clearInterval(watch);
 	// The copy of music/ may have been written; nothing of the template is.
 	fs.writeFileSync(path.join(signals, 'finished'), '');
 	await sleep(500);

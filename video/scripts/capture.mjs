@@ -3,6 +3,7 @@
 //   node scripts/capture.mjs                     the promo: the song bed and every scene
 //   node scripts/capture.mjs promo song          only the promo's song bed
 //   node scripts/capture.mjs promo scenes        only the promo's scenes
+//   node scripts/capture.mjs daw 04-arrangement,09-midi   only these scenes
 //   node scripts/capture.mjs promo 03-mixer      one scene
 //   node scripts/capture.mjs walkthrough         every scene of the walkthrough, each with its own sound
 //
@@ -85,6 +86,9 @@ const profile = join(repo, 'tmp', 'video-profile');
 const signals = join(assets, 'signals');
 rmSync(signals, { recursive: true, force: true });
 mkdirSync(signals, { recursive: true });
+// A capture window that was ended by force can leave this cache broken, and then every view of the next one stays
+// empty. VS Code makes it again.
+rmSync(join(profile, 'user', 'Service Worker'), { recursive: true, force: true });
 mkdirSync(join(profile, 'user', 'User'), { recursive: true });
 writeFileSync(
 	join(profile, 'user', 'User', 'settings.json'),
@@ -125,6 +129,11 @@ Object.assign(env, {
 });
 // A port of its own, so the window is found and closed by it and never the maintainer's VS Code.
 const PORT = 9347;
+// Two runners on one port take each other's requests and both takes stand still.
+if (await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)) {
+	console.error(`[runner] a capture window already runs on port ${PORT}: end it first.`);
+	process.exit(1);
+}
 const child = spawn(exe, [
 	`--remote-debugging-port=${PORT}`, '--mute-audio',
 	`--extensionDevelopmentPath=${repo}`, `--extensionTestsPath=${join(video, 'scripts', 'driver.cjs')}`,
@@ -168,6 +177,9 @@ let wb;
 let scene = null;
 /** The one take (ONE_TAKE): its grab, and the pointer, the camera and the sound in seconds from its first frame. */
 let track = null;
+/** Why the take cannot go on (the window closed, the song's page stopped answering); the run ends with it. */
+let broken = '';
+child.on('exit', () => { broken ||= 'the VS Code window closed'; });
 async function attach() {
 	wb = await session((await workbench()).webSocketDebuggerUrl);
 }
@@ -228,10 +240,23 @@ const UNTITLE = `(() => { const fix = () => { const w = document.createTreeWalke
 const HIDE_PAGE = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { if (!d || !d.head || d.getElementById('capture-css')) continue; const s = d.createElement('style'); s.id = 'capture-css'; s.textContent = '::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } * { scrollbar-width: none !important; }'; d.head.appendChild(s); } })()`;
 /** Toasts are hidden, except in a scene that shows one (the recording's notification). */
 let toasts = false;
+let tidyingPages = false;
 async function tidy() {
+	await tidyWorkbench();
+	// One round at a time: a page can take seconds to answer, and rounds on top of each other make it slower.
+	if (tidyingPages) return;
+	tidyingPages = true;
+	await tidyPages();
+	tidyingPages = false;
+}
+
+async function tidyWorkbench() {
 	await wb?.ev(HIDE_WORKBENCH);
 	await wb?.ev(UNTITLE);
 	await wb?.ev(`(() => { const s = document.getElementById('capture-css'); if (s) s.disabled = false; const t = document.getElementById('capture-toasts'); const want = ${toasts}; if (want && !t) { const e = document.createElement('style'); e.id = 'capture-toasts'; e.textContent = '.notifications-toasts { display: flex !important; }'; document.head.appendChild(e); } if (!want && t) t.remove(); })()`);
+}
+
+async function tidyPages() {
 	for (const t of await webviews()) {
 		try {
 			const s = await session(t.webSocketDebuggerUrl);
@@ -324,30 +349,49 @@ async function find(target) {
 	}`;
 	const args = [target.css, target.text ?? null, target.has ?? null, target.title ?? null, target.nth ?? 0, !!target.reveal].map((a) => JSON.stringify(a)).join(', ');
 	if (target.in === 'workbench') return wb.ev(`(${pick})(document, ${args})`);
-	for (const t of await webviews()) {
-		const id = new URL(t.url).searchParams.get('id');
-		const outer = await wb.ev(`(() => { const f = [...document.querySelectorAll('iframe')].find((f) => f.src.includes(${JSON.stringify(id)})); if (!f) return null; const r = f.getBoundingClientRect(); return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; })()`);
-		if (!outer) continue;
-		let s;
-		try {
-			s = await session(t.webSocketDebuggerUrl);
-			const expression = target.code !== undefined
-				? `(() => { const h = ${HOOK}; if (!h) return null; const text = h.text(); const at = text.indexOf(${JSON.stringify(target.code)}); if (at < 0) return null; const pos = at + (${JSON.stringify(target.at ?? 'start')} === 'end' ? ${JSON.stringify(target.code)}.length : 0); const c = h.coords(pos); if (!c) return null; const frame = document.querySelector('iframe'); const f = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }; return { x: f.left + c.x - 1, y: f.top + c.y - 9, w: 2, h: 18 }; })()`
-				: `(() => { const frame = document.querySelector('iframe'); const doc = frame ? frame.contentDocument : document; if (!doc) return null; const r = (${pick})(doc, ${args}); if (!r) return null; const f = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }; return { x: f.left + r.x, y: f.top + r.y, w: r.w, h: r.h }; })()`;
-			const inner = await s.ev(expression);
-			if (!inner || typeof inner !== 'object') continue;
-			const box = { x: outer.x + inner.x, y: outer.y + inner.y, w: inner.w, h: inner.h };
-			// Off the visible part of its view (scrolled away): not there.
-			const cy = box.y + box.h / 2;
-			const cx = box.x + box.w / 2;
-			if (cy < outer.y || cy > outer.y + outer.h || cx < outer.x || cx > outer.x + outer.w) continue;
-			return box;
-		} catch {
-		} finally {
-			s?.close();
-		}
+	const expression = target.code !== undefined
+		? `(() => { const h = ${HOOK}; if (!h) return null; const text = h.text(); const at = text.indexOf(${JSON.stringify(target.code)}); if (at < 0) return null; const pos = at + (${JSON.stringify(target.at ?? 'start')} === 'end' ? ${JSON.stringify(target.code)}.length : 0); const c = h.coords(pos); if (!c) return null; const frame = document.querySelector('iframe'); const f = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }; return { x: f.left + c.x - 1, y: f.top + c.y - 9, w: 2, h: 18 }; })()`
+		: `(() => { const frame = document.querySelector('iframe'); const doc = frame ? frame.contentDocument : document; if (!doc) return null; const r = (${pick})(doc, ${args}); if (!r) return null; const f = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }; return { x: f.left + r.x, y: f.top + r.y, w: r.w, h: r.h }; })()`;
+	// The page that had this selector last time answers first; a busy page takes a second or more, and the scene waits.
+	const pages = await visiblePages();
+	const known = pages.find((p) => p.id === foundIn.get(target.css ?? 'code'));
+	const answer = known && await findIn(known, expression);
+	if (answer) return answer;
+	const rest = pages.filter((p) => p !== known);
+	const boxes = await Promise.all(rest.map((p) => findIn(p, expression)));
+	const hit = boxes.findIndex(Boolean);
+	if (hit < 0) return null;
+	foundIn.set(target.css ?? 'code', rest[hit].id);
+	return boxes[hit];
+}
+
+/** Which web page had a selector the last time, by the selector. */
+const foundIn = new Map();
+
+/** The web pages that are on screen, with the box of each. */
+async function visiblePages() {
+	const all = (await webviews()).map((t) => ({ url: t.webSocketDebuggerUrl, id: new URL(t.url).searchParams.get('id') }));
+	const boxes = await wb.ev(`(() => { const frames = [...document.querySelectorAll('iframe')]; return ${JSON.stringify(all.map((p) => p.id))}.map((id) => { const f = frames.find((f) => f.src.includes(id)); if (!f || getComputedStyle(f).visibility === 'hidden') return null; const r = f.getBoundingClientRect(); return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; }); })()`);
+	return all.map((p, i) => ({ ...p, outer: Array.isArray(boxes) ? boxes[i] : null })).filter((p) => p.outer);
+}
+
+/** The box `expression` answers in one page, on the window; null when it is not there or scrolled out of sight. */
+async function findIn({ url, outer }, expression) {
+	let s;
+	try {
+		s = await session(url);
+		const inner = await s.ev(expression);
+		if (!inner || typeof inner !== 'object') return null;
+		const box = { x: outer.x + inner.x, y: outer.y + inner.y, w: inner.w, h: inner.h };
+		const cy = box.y + box.h / 2;
+		const cx = box.x + box.w / 2;
+		return cy < outer.y || cy > outer.y + outer.h || cx < outer.x || cx > outer.x + outer.w ? null : box;
+	} catch {
+		// A page that closed while it was asked: the target is not there.
+		return null;
+	} finally {
+		s?.close();
 	}
-	return null;
 }
 
 // The pointer: where it is, and every point it went through with its time, for the composition to draw.
@@ -609,6 +653,7 @@ async function oneTakeStart(id) {
 		// The page that records can go away under the take (the FM-1 take of 2026-11-29 ended with no sound): every
 		// 2 s, how much it holds, and the moment it stops answering.
 		let lastFrames = -1;
+		let unanswered = 0;
 		track.watch = setInterval(async () => {
 			const part = track?.audio.find((a) => a.engine);
 			if (!part) return;
@@ -618,6 +663,8 @@ async function oneTakeStart(id) {
 			} catch (error) {
 				frames = `error ${error?.message ?? error}`;
 			}
+			unanswered = typeof frames === 'number' ? 0 : unanswered + 1;
+			if (unanswered > 2) broken ||= `the song's page stopped answering ${(now() - track.start).toFixed(0)} s into the take`;
 			if (typeof frames !== 'number' || frames < lastFrames) console.log(`[take] ${(now() - track.start).toFixed(1)} s: recorder ${frames} (was ${lastFrames})`);
 			lastFrames = typeof frames === 'number' ? frames : lastFrames;
 		}, 2000);
@@ -676,7 +723,7 @@ const OPS = {
 	type: ({ text }) => type(text),
 	key: ({ key: k, modifiers }) => key(k, modifiers),
 	zoom: ({ target, pad }) => zoom(target, pad),
-	toasts: ({ on }) => { toasts = !!on; return tidy(); },
+	toasts: ({ on }) => { toasts = !!on; return tidyWorkbench(); },
 	scroll: async ({ text, ms }) => { const e = await engine(); const r = await e?.ev(`${HOOK}.scrollTo(${JSON.stringify(text)}, ${ms ?? 1500})`); e?.close(); return r; },
 	audioCut: ({ stopSong } = {}) => audioCut({ stopSong }),
 	audioResume: () => audioStart(),
@@ -721,16 +768,20 @@ try {
 	await attach();
 	tidying = setInterval(() => void tidy(), 1500);
 	while (!existsSync(join(signals, 'finished'))) {
+		if (broken) throw new Error(broken);
 		for (const want of readdirSync(signals).filter((f) => f.endsWith('.req')).sort()) {
 			const body = JSON.parse(readFileSync(join(signals, want), 'utf8'));
 			rmSync(join(signals, want));
 			let result;
+			const asked = now();
 			try {
 				result = await OPS[body.op](body);
 			} catch (error) {
 				console.log(`[${body.op}] failed:`, error?.message ?? error);
 				result = { error: String(error?.message ?? error) };
 			}
+			// A request that takes long makes the scene late.
+			if (body.op !== 'drag' && now() - asked > 1) console.log(`[${body.op}] ${(now() - asked).toFixed(1)} s: ${JSON.stringify(body.target ?? null)}`);
 			// Written whole, then renamed: the driver reads a .res as soon as it exists, and once read half of one
 			// ("Unexpected end of JSON input", take of 2026-11-29).
 			const res = join(signals, want.replace(/\.req$/, '.res'));
@@ -747,6 +798,8 @@ try {
 	process.exitCode = 1;
 } finally {
 	clearInterval(tidying);
+	clearInterval(track?.watch);
+	await (track ?? scene)?.grab?.stop().catch(() => undefined);
 	wb?.close();
 	await sleep(2000);
 	// Only this window: the process we started, and whatever still listens on our own debugging port.

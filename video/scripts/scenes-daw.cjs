@@ -194,21 +194,20 @@ const session = {
 
 const arrangement = {
 	id: '04-arrangement',
-	// Four gestures and the code: longer than the voice.
+	// The gestures and the code: longer than the voice.
 	extra: 4,
 	before: (ctx) => ctx.cmd('strdltn.view.arrangement'),
 	run: async (ctx) => {
 		let spot;
 		await steps(ctx, [
-			// The snare rests from bar 66 to 146: a double click draws an empty clip of one bar there, its right edge makes it 8.
+			// The snare rests from bar 66 to 146: a double click draws an empty clip of one bar there. One bar is about 7 px
+			// wide at Fit, too narrow to have an edge to take (clipEditing.ts), so the stretch is shown on the Roll clip.
 			async () => {
 				await fit(ctx);
 				spot = await laneSpot(ctx, 'snare', 72.5);
 				await ctx.zoom(laneBox(spot, 30, 92), 0);
 				await ctx.click({ x: spot.x, y: spot.y }, { double: true });
 				await ctx.sleep(500);
-				const edge = await laneSpot(ctx, 'snare', 73);
-				await ctx.drag({ x: edge.x - 2, y: edge.y }, null, { by: { x: 7 * edge.zoom, y: 0 } });
 				ctx.say(`04 drawn: ${ctx.text().match(/^\$snare: s\("[^"]*"/m)?.[0]}`);
 			},
 			// The Roll clip, bars 42 to 50, two bars later.
@@ -513,11 +512,28 @@ async function automationSpot(ctx, name) {
 	return { top: head.y, x: (bar) => timeline.x + bar * zoom, y: (value) => head.y + pad + (1 - value) * (head.h - 2 * pad) };
 }
 
+/** The Arrangement scrolled down, as a hand turns the wheel, to the automation lane `name`: the lanes are below the parts. */
+async function laneInSight(ctx, name) {
+	for (let tries = 0; tries < 6; tries++) {
+		const timeline = await ctx.find({ css: '.arrangement .timeline' });
+		const head = await ctx.find({ css: '.arrangement .head.auto', has: name });
+		// Clear of the overview at the bottom of the canvas.
+		if (timeline && head && head.y + head.h < timeline.y + timeline.h - 60) return;
+		await ctx.wheel({ css: '.arrangement .timeline' }, 240, 3);
+	}
+	throw new Error(`the lane ${name} did not come into sight`);
+}
+
 const automation = {
 	id: '10-automation',
 	// The lane is drawn and bent on camera: longer than the voice.
 	extra: 3,
-	before: (ctx) => ctx.cmd('strdltn.view.code'),
+	before: async (ctx) => {
+		await ctx.cmd('strdltn.view.code');
+		// The Faders view shows the strip of the part the cursor is in.
+		await ctx.api.revealText('$vocals:');
+		await ctx.cmd('strdltn.mixer.focus');
+	},
 	run: async (ctx) => {
 		const record = { css: 'button.record.automation' };
 		const fader = () => ({ css: `section.strip[data-chain="${ctx.chain('vocals')}"] input[type=range]` });
@@ -536,6 +552,7 @@ const automation = {
 				await fit(ctx);
 				await ctx.click({ css: '.tool[data-show="lanes"]' });
 				await ctx.zoom({ region: 'editor' }, 0);
+				await laneInSight(ctx, 'VOCALS_VOL');
 				await ctx.hover({ css: '.arrangement .head.auto', has: 'VOCALS_VOL' });
 			},
 			// A ramp drawn by hand after the ride, then its line pulled up into a curve with Shift.

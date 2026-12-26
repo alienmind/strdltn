@@ -42,7 +42,7 @@
       "voice": "In the Arrangement view, draw a clip, drag it, stretch it, copy it. The code follows every move of the hand.",
       "screen": "Arrangement: on the snare lane, drag the Roll clip two bars right, stretch it, Ctrl+D to duplicate it.",
       "steps": [
-        "Switch to the Arrangement; double click the snare's rest after the DROP: an empty clip of one bar; drag its edge to 8 bars.",
+        "Switch to the Arrangement; double click the snare's rest after the DROP: an empty clip of one bar.",
         "Drag the Roll clip by two bars; stretch its end; duplicate it."
       ],
       "zoom": "The clip under the hand, then the code.",

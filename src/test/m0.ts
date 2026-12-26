@@ -24,6 +24,7 @@ import { runFiles } from './m0/files';
 import { runGesturesDevices } from './m0/gesturesDevices';
 import { runGesturesViews } from './m0/gesturesViews';
 import { runIdle } from './m0/idle';
+import { runInlineScopes } from './m0/inlineScopes';
 import { runLiveArm } from './m0/liveArm';
 import { runFirmware } from './m0/firmware';
 import { runMacros } from './m0/macros';
@@ -70,6 +71,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['rackComponents', runRackComponents],
 	['rackPictures', runRackPictures],
 	['typing', runTyping],
+	['inlineScopes', runInlineScopes],
 	['editorFeatures', runEditorFeatures],
 	['gesturesDevices', runGesturesDevices],
 	['stepsRows', runStepsRows],

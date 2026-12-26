@@ -22,6 +22,8 @@ export interface ReadElement {
 	classes: string[];
 	text: string;
 	styles: Record<string, string>;
+	/** A canvas only: whether anything is drawn on it. */
+	painted?: boolean;
 }
 
 export interface Gestured {

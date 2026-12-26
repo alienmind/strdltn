@@ -54,6 +54,7 @@ import { SongClock } from './songClock';
 import { installTestHook } from './testHook';
 import { installSilentScopes } from './silentScopes';
 import { SongTakes } from './songTakes';
+import { installWidgetIdentity } from './widgetIdentity';
 
 const REPL_ID = 'strdltn';
 const vscode = vscodeApi<FromWebview>();
@@ -1303,6 +1304,7 @@ function viewport(): Viewport {
 	return songViewport;
 }
 initLimiter(() => songTakes.rendering);
+installWidgetIdentity(strudelCodemirror.BlockWidget);
 installSilentScopes(strudelCore.Pattern.prototype as unknown as Record<string, unknown>);
 
 const mappingsPopup = new MappingsPopup(document.body, post);

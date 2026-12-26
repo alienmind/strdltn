@@ -218,3 +218,16 @@ test('offsetAt clamps a line or a column past the end', () => {
 	// A column past its line runs on into the next line.
 	assert.equal(offsetAt('ab\ncd', 0, 4), 4);
 });
+
+test('a write that changes nothing does not hold back the ones after it', () => {
+	// A closing quote typed over the one the editor put there: VS Code takes the edit and reports no change.
+	const start = 's("bd")';
+	const writes = new DocumentWrites(start);
+	writes.add(ChangeSet.of({ from: 5, to: 6, insert: '"' }, start.length));
+	assert.equal(writes.take(), undefined);
+	writes.add(ChangeSet.of({ from: start.length, insert: '.gain(1)' }, start.length));
+	const edits = writes.take();
+	assert.deepEqual(edits, [{ start: { line: 0, character: 7 }, end: { line: 0, character: 7 }, text: '.gain(1)' }]);
+	assert.equal(writes.changed('s("bd").gain(1)', edits ?? []), undefined);
+	assert.equal(writes.take(), undefined);
+});

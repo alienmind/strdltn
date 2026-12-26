@@ -9,7 +9,7 @@
 // Other arguments go to VS Code, for example:
 //   pnpm test:vscode -- --autoplay-policy=no-user-gesture-required
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
@@ -66,18 +66,31 @@ writeFileSync(
 	}),
 );
 
+// --isolated: the window loads copies of the build and of the workspace, kept with its profile, so several windows run
+// side by side (scripts/test-lanes.mjs) and a build does not empty the dist/ of a running one. STRDLTN_TEST_EXTENSION
+// is another folder to take the build from.
+let extension = root;
+let workspace = join(root, 'src', 'test', 'workspace');
+if (process.argv.includes('--isolated')) {
+	const from = process.env.STRDLTN_TEST_EXTENSION ?? root;
+	extension = join(profile, 'extension');
+	for (const part of ['dist', 'media', 'syntaxes', 'package.json', 'language-configuration.json', 'README.md', 'LICENSE']) cpSync(join(from, part), join(extension, part), { recursive: true });
+	cpSync(workspace, join(profile, 'workspace'), { recursive: true });
+	workspace = join(profile, 'workspace');
+}
+
 const args = [
-	`--extensionDevelopmentPath=${root}`,
-	`--extensionTestsPath=${join(root, 'dist/test/m0.cjs')}`,
+	`--extensionDevelopmentPath=${extension}`,
+	`--extensionTestsPath=${join(extension, 'dist/test/m0.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`,
 	`--extensions-dir=${join(profile, 'extensions')}`,
 	'--disable-workspace-trust',
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--no-build'].includes(argument)),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--no-build', '--isolated'].includes(argument)),
 	// The test's own copy of the template, so a change to the template does not change what the test plays.
-	join(root, 'src', 'test', 'workspace'),
+	workspace,
 ];
 
 // A webview only starts audio after a real click inside it (measured, see
@@ -193,7 +206,8 @@ async function cdpSession(webSocketUrl) {
 // result goes to `<name>.done`.
 //
 // Actions: { click: offset } puts the pointer on that character of the Strudel editor in
-// front and clicks; { type: "text" } presses a key per character; { key: "Enter" } and
+// front and clicks; { type: "text" } presses a key per character; { insert: "text" } puts it in as one input, as an
+// input method does; { paste: "text" } pastes it; { key: "Enter" } and
 // { key: "z", ctrl: true }; { wait: ms }.
 
 const KEYS = {
@@ -303,6 +317,11 @@ async function runInputs(targets) {
 					await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', key: char });
 					if (action.delay) await new Promise((done) => setTimeout(done, action.delay));
 				}
+			} else if ('insert' in action) {
+				await workbench.send('Input.insertText', { text: action.insert });
+			} else if ('paste' in action) {
+				// The page's own paste event with its own data: the person's clipboard is not touched.
+				await evaluate(frame.session, `${HOOK}.paste(${JSON.stringify(action.paste)})`);
 			} else if ('key' in action) {
 				await key(action.key, action.ctrl);
 			} else if ('wait' in action) {
@@ -393,7 +412,7 @@ const readScript = (selector, nth, read = {}) => `(() => {
 	const d = ${INNER};
 	const all = [...(d ? d.querySelectorAll(${JSON.stringify(read.selector ?? selector)}) : [])];
 	const picked = ${read.all ? 'all' : `all.slice(${read.selector ? 0 : nth}, ${read.selector ? 1 : nth + 1})`};
-	return { count: all.length, elements: picked.map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, classes: [...e.classList], text: (e.textContent ?? '').trim().slice(0, 200), styles: Object.fromEntries(${JSON.stringify(read.styles ?? [])}.map((name) => [name, s.getPropertyValue(name)])) }; }) };
+	return { count: all.length, elements: picked.map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, classes: [...e.classList], text: (e.textContent ?? '').trim().slice(0, 200), ...(e.tagName === 'CANVAS' && e.width && e.height ? { painted: e.getContext('2d')?.getImageData(0, 0, e.width, e.height).data.some((v, i) => i % 4 === 3 && v > 0) } : {}), styles: Object.fromEntries(${JSON.stringify(read.styles ?? [])}.map((name) => [name, s.getPropertyValue(name)])) }; }) };
 })()`;
 
 async function runGestures(targets) {

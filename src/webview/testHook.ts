@@ -35,6 +35,12 @@ export function installTestHook({ editor, mode, record, perf }: TestHookDeps): v
 				requestAnimationFrame(() => requestAnimationFrame(done));
 			}),
 		text: () => editor().state.doc.toString(),
+		/** A paste at the cursor, through CodeMirror's own handler. */
+		paste: (text: string) => {
+			const clipboardData = new DataTransfer();
+			clipboardData.setData('text/plain', text);
+			editor().contentDOM.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+		},
 		scrollTo: (text: string, ms = 1800) => scrollTo(editor(), text, ms),
 		head: () => editor().state.selection.main.head,
 		focused: () => editor().hasFocus,

@@ -198,9 +198,17 @@ export class DocumentWrites {
 		this.queued = this.queued ? this.queued.compose(changes) : changes;
 	}
 
-	/** The next write, when none is on its way: the edits on the document, by line and column. */
+	/**
+	 * The next write, when none is on its way: the edits on the document, by line and column. A change that leaves the
+	 * text as it is (a closing quote typed over the one the editor put there) is not written: VS Code reports no change
+	 * for it, so it would count as on its way for ever and nothing typed after it would reach the document.
+	 */
 	take(): DocumentEdit[] | undefined {
 		if (this.writing || !this.queued) return undefined;
+		if (applyChanges(this.document, this.queued) === this.document) {
+			this.queued = undefined;
+			return undefined;
+		}
 		this.writing = this.queued;
 		this.queued = undefined;
 		return editsFromChanges(this.document, this.writing);

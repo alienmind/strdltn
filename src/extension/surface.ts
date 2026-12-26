@@ -12,7 +12,7 @@ export function setPage(context: vscode.ExtensionContext, webview: vscode.Webvie
 	const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 	const script = webview.asWebviewUri(vscode.Uri.joinPath(dist, `${name}.js`));
 	const style = webview.asWebviewUri(vscode.Uri.joinPath(dist, `${name}.css`));
-	const csp = [`default-src 'none'`, `script-src 'nonce-${nonce}'${(more.script ?? []).map((source) => ` ${source}`).join('')}`, `style-src ${webview.cspSource} 'unsafe-inline'`, `img-src ${webview.cspSource} data:`, ...(more.csp ?? [])].join('; ');
+	const csp = [`default-src 'none'`, `script-src 'nonce-${nonce}'${(more.script ?? []).map((source) => ` ${source}`).join('')}`, `style-src ${webview.cspSource} 'unsafe-inline'`, `img-src ${webview.cspSource} data:`, `font-src ${webview.cspSource}`, ...(more.csp ?? [])].join('; ');
 	webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">

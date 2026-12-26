@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildColorEdit, findColorComment, mixColors, nextUnusedColor, parseCssColor, resolveTrackColor, TRACK_PALETTE } from './colors.ts';
+import { buildColorEdit, findColorComment, mixColors, nearAmber, nextUnusedColor, parseCssColor, resolveTrackColor, TRACK_PALETTE } from './colors.ts';
 import { colorEdit, assignMissingColorEdits, readChains } from './chains.ts';
 import { must } from './must.ts';
 
@@ -85,4 +85,9 @@ test('a computed CSS color reads in every form the browser gives', () => {
 test('a mix lays one color over another', () => {
 	assert.equal(mixColors('#ffffff', '#000000', 0.25), 'rgb(64, 64, 64)');
 	assert.equal(mixColors('rgb(255, 0, 0)', 'rgb(0, 0, 255)', 1), 'rgb(255, 0, 0)');
+});
+
+test('nearAmber picks the track colors that amber marks would not stand out from', () => {
+	assert.deepEqual(TRACK_PALETTE.filter((c) => nearAmber(c.hex)).map((c) => c.name), ['orange', 'amber', 'yellow']);
+	assert.equal(nearAmber('#808080'), false);
 });

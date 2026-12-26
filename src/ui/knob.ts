@@ -1,6 +1,6 @@
 // The one rotary knob of the pages: the firmware panels and the Rack of the Devices view, the macro bar of the Faders
-// view and the Euclid ring of the clip editor. A 270 degree arc from 7:30 to 4:30 in the track color, a needle on a cap,
-// the name and the value under it. The arithmetic is in src/shared/knobMath.ts.
+// view and the Euclid ring of the clip editor. A 270 degree arc from 7:30 to 4:30 in the track color around a cap
+// (drawn by knob.css) with a needle, the name over it and the value under it. The arithmetic is in src/shared/knobMath.ts.
 //
 // A hand turns it by a vertical drag (Shift for fine), the wheel, or the arrow keys, Home and End; a double click puts
 // the default back. `onInput` hears every step, `onChange` the end of a gesture: the release of a drag, a pause in the
@@ -42,7 +42,7 @@ export interface Knob {
 }
 
 const CENTER = 22;
-const RADIUS = 17;
+const RADIUS = 19;
 const START = 135;
 const SWEEP = 270;
 
@@ -87,8 +87,8 @@ export function createKnob(options: KnobOptions): Knob {
 		value = next;
 		const angle = START + toNorm(range, next) * SWEEP;
 		arc.setAttribute('d', arcPath(START + originNorm(range) * SWEEP, angle));
-		const [x1, y1] = polar(5, angle);
-		const [x2, y2] = polar(12.5, angle);
+		const [x1, y1] = polar(6, angle);
+		const [x2, y2] = polar(12, angle);
 		needle.setAttribute('x1', x1.toFixed(2));
 		needle.setAttribute('y1', y1.toFixed(2));
 		needle.setAttribute('x2', x2.toFixed(2));
@@ -130,7 +130,7 @@ export function createKnob(options: KnobOptions): Knob {
 	return knob;
 }
 
-/** The knob's elements: the cell, the dial with its track, arc, cap and needle, the name and the value. */
+/** The knob's elements: the cell, the dial with its track, arc and needle, the name and the value. */
 function knobFrame(options: KnobOptions, enabled: boolean) {
 	const size = options.size ?? 42;
 	const root = el('div', `knob-cell${options.className ? ` ${options.className}` : ''}${enabled ? '' : ' disabled'}`);
@@ -139,13 +139,12 @@ function knobFrame(options: KnobOptions, enabled: boolean) {
 	root.setAttribute('aria-valuemin', String(Math.min(options.min, options.max)));
 	root.setAttribute('aria-valuemax', String(Math.max(options.min, options.max)));
 	if (options.title) root.title = options.title;
+	root.appendChild(el('span', 'pname', options.label));
 	const dial = root.appendChild(el('div', 'knob-dial'));
 	const svg = dial.appendChild(svgEl('svg', { viewBox: '0 0 44 44', width: size, height: size, class: 'knob-svg' }));
 	svg.appendChild(svgEl('path', { d: TRACK, class: 'knob-track' }));
 	const arc = svg.appendChild(svgEl('path', { d: '', class: 'knob-arc' }));
-	svg.appendChild(svgEl('circle', { cx: CENTER, cy: CENTER, r: 12.5, class: 'knob-cap' }));
 	const needle = svg.appendChild(svgEl('line', { class: 'knob-needle' }));
-	root.appendChild(el('span', 'pname', options.label));
 	const out = root.appendChild(el('span', 'pvalue'));
 	return { root, dial, arc, needle, out };
 }

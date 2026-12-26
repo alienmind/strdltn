@@ -112,3 +112,14 @@ export function mixColors(a: string, b: string, amount: number): string {
 	const channel = (i: 0 | 1 | 2) => Math.round(x[i] * amount + y[i] * (1 - amount));
 	return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
 }
+
+/**
+ * True for a track color near amber (red to yellow): the devices mark what changes in amber, so such a part needs the
+ * other mark color to tell the two apart.
+ */
+export function nearAmber(color: string): boolean {
+	const [r, g, b] = parseCssColor(color);
+	const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+	if (max - min < 24 || r !== max || g < b) return false;
+	return (g - b) / (max - min) > 0.2;
+}

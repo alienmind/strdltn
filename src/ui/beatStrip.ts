@@ -2,7 +2,7 @@
 // beat. A cell fills from the bottom as far as its value (a step's chance, a cycle where a function applies), and a
 // level can run over the strip as a line (the gain of a duck). A playhead marks where the song is.
 import { roundRect } from './canvas.ts';
-import { beginPlot, polyline } from './plot.ts';
+import { area, beginPlot, faded, glowLine, label, noteBlock, type Plot, polyline } from './plot.ts';
 
 export interface BeatStrip {
 	/** One value per cell, 0 (empty) to 1 (full). */
@@ -17,41 +17,42 @@ export interface BeatStrip {
 	readonly at?: number;
 }
 
-const PAD = 2;
+const PAD = 5;
 
 export function drawBeatStrip(canvas: HTMLCanvasElement, strip: BeatStrip): void {
-	const { g, width, height, line, grid, mark, text } = beginPlot(canvas);
+	const plot = beginPlot(canvas);
+	const { g, width, height, line, grid, mark, text } = plot;
 	const n = Math.max(1, strip.cells.length);
 	const cell = (width - 2 * PAD) / n;
 	const inner = height - 2 * PAD;
 	strip.cells.forEach((value, i) => {
 		const x = PAD + i * cell + 1;
 		const w = Math.max(1, cell - 2);
-		g.fillStyle = grid;
-		roundRect(g, x, PAD, w, inner, 2);
+		g.fillStyle = faded(grid, 0.6);
+		roundRect(g, x, PAD, w, inner, 3);
 		g.fill();
 		const full = Math.min(1, Math.max(0, value)) * inner;
 		if (full <= 0) return;
-		g.fillStyle = line;
-		g.globalAlpha = strip.curve ? 0.35 : 0.85;
-		roundRect(g, x, PAD + inner - full, w, full, 2);
-		g.fill();
-		g.globalAlpha = 1;
+		if (strip.curve) {
+			g.fillStyle = faded(line, 0.22);
+			roundRect(g, x, PAD + inner - full, w, full, 3);
+			g.fill();
+		} else noteBlock(plot, { x, y: PAD + inner - full, w, h: full }, line);
 	});
 	if (strip.beats > 0 && n > strip.beats) {
-		g.strokeStyle = text;
+		g.strokeStyle = faded(text, 0.6);
 		g.lineWidth = 1;
 		for (let b = 1; b < strip.beats; b++) {
 			const x = PAD + (b * (width - 2 * PAD)) / strip.beats;
 			polyline(g, [[x, 0], [x, height]]);
 		}
 	}
-	if (strip.labels) labels(g, strip.labels, cell, height, text);
+	if (strip.labels) labels(plot, strip.labels, strip.cells, cell);
 	if (strip.curve && strip.curve.length > 1) {
 		const m = strip.curve.length - 1;
-		g.strokeStyle = line;
-		g.lineWidth = 2;
-		polyline(g, strip.curve.map((v, i) => [PAD + (i / m) * (width - 2 * PAD), PAD + (1 - Math.min(1, Math.max(0, v))) * inner] as const));
+		const points = strip.curve.map((v, i) => [PAD + (i / m) * (width - 2 * PAD), PAD + (1 - Math.min(1, Math.max(0, v))) * inner] as const);
+		area(plot, points, height - PAD);
+		glowLine(plot, points);
 	}
 	if (strip.at !== undefined) {
 		g.strokeStyle = mark;
@@ -61,12 +62,9 @@ export function drawBeatStrip(canvas: HTMLCanvasElement, strip: BeatStrip): void
 	}
 }
 
-function labels(g: CanvasRenderingContext2D, texts: readonly string[], cell: number, height: number, color: string): void {
-	g.fillStyle = color;
-	g.font = '9px sans-serif';
-	g.textAlign = 'center';
-	g.textBaseline = 'top';
-	texts.forEach((label, i) => {
-		if (label) g.fillText(label, PAD + (i + 0.5) * cell, PAD + 2, Math.max(4, cell - 2));
+/** The label of each cell at its foot, bright on a filled one. */
+function labels(plot: Plot, texts: readonly string[], values: readonly number[], cell: number): void {
+	texts.forEach((text, i) => {
+		if (text) label(plot, text, PAD + (i + 0.5) * cell, plot.height - PAD - 3, { align: 'center', base: 'bottom', bold: true, color: (values[i] ?? 0) > 0.15 ? plot.key : plot.text, most: Math.max(4, cell - 3) });
 	});
 }

@@ -1,7 +1,7 @@
 // Three small plots of the sound devices: a response over the frequencies, the bytes of a formula as a raster, and
 // where a sound goes with its level on each way.
 import { roundRect } from './canvas.ts';
-import { beginPlot, fillUnder, polyline } from './plot.ts';
+import { area, beginPlot, dot, faded, ghostLine, glowLine, gridAt, label, node, type Plot } from './plot.ts';
 
 export interface ResponsePicture {
 	/** What is left of each frequency, 0 to 1, evenly over a log scale of 20 Hz to 20 kHz. */
@@ -10,24 +10,19 @@ export interface ResponsePicture {
 	ghosts?: readonly (readonly number[])[];
 }
 
+/** The places of a log scale of 20 Hz to 20 kHz that get a line, and a name when they are round. */
+const DECADES: readonly (readonly [number, string])[] = [[50, ''], [100, '100'], [200, ''], [500, ''], [1000, '1k'], [2000, ''], [5000, ''], [10000, '10k']];
+
 export function drawResponse(canvas: HTMLCanvasElement, { levels, ghosts = [] }: ResponsePicture): void {
-	const { g, width, height, line, grid } = beginPlot(canvas);
-	const points = (list: readonly number[]) => list.map((v, i) => [(i / (list.length - 1)) * width, 4 + (1 - v) * (height - 8)] as const);
-	g.strokeStyle = grid;
-	g.lineWidth = 1;
-	// 100 Hz, 1 kHz and 10 kHz.
-	for (const hz of [100, 1000, 10000]) {
-		const x = (Math.log10(hz / 20) / 3) * width;
-		polyline(g, [[x, 0], [x, height]]);
-	}
-	g.fillStyle = g.strokeStyle = line;
-	g.globalAlpha = 0.18;
-	fillUnder(g, points(levels), height);
-	g.globalAlpha = 0.4;
-	for (const ghost of ghosts) polyline(g, points(ghost));
-	g.globalAlpha = 1;
-	g.lineWidth = 2;
-	polyline(g, points(levels));
+	const plot = beginPlot(canvas);
+	const { width, height } = plot;
+	const x = (hz: number) => (Math.log10(hz / 20) / 3) * width;
+	const points = (list: readonly number[]) => list.map((v, i) => [(i / (list.length - 1)) * width, 6 + (1 - v) * (height - 10)] as const);
+	gridAt(plot, DECADES.map(([hz]) => x(hz)), [6]);
+	for (const [hz, name] of DECADES) if (name) label(plot, name, x(hz) + (hz > 5000 ? -3 : 3), height - 3, { base: 'bottom', align: hz > 5000 ? 'right' : 'left' });
+	area(plot, points(levels), height);
+	for (const ghost of ghosts) ghostLine(plot, points(ghost), plot.mark);
+	glowLine(plot, points(levels));
 }
 
 export function drawRaster(canvas: HTMLCanvasElement, { bytes, columns }: { bytes: readonly number[]; columns: number }): void {
@@ -49,31 +44,39 @@ export interface Way {
 	level: number;
 }
 
+/** The plug at the end of a wire. */
+function jack(plot: Plot, text: string, x: number, y: number, w: number, on: boolean): void {
+	const { g } = plot;
+	g.fillStyle = plot.well;
+	g.strokeStyle = on ? plot.line : plot.grid;
+	g.lineWidth = 1;
+	roundRect(g, x + 0.5, y - 8.5, w, 17, 4);
+	g.fill();
+	g.stroke();
+	label(plot, text, x + w / 2, y + 0.5, { align: 'center', base: 'middle', bold: true, color: on ? plot.ink : plot.text, most: w - 6 });
+}
+
 export function drawRoute(canvas: HTMLCanvasElement, ways: readonly Way[]): void {
-	const { g, width, height, line, grid, text } = beginPlot(canvas);
-	const from = { x: 8, y: height / 2 };
-	const end = width - 48;
-	g.font = '10px sans-serif';
-	g.textBaseline = 'middle';
+	const plot = beginPlot(canvas);
+	const { g, width, height, line, grid } = plot;
+	const from = { x: 12, y: height / 2 };
+	const end = width - 52;
 	ways.forEach((way, i) => {
 		const y = ((i + 0.5) / ways.length) * height;
-		g.strokeStyle = way.level > 0 ? line : grid;
-		g.lineWidth = way.level > 0 ? Math.min(8, 1 + way.level * 5) : 1;
-		g.globalAlpha = way.level > 0 ? 0.85 : 1;
-		g.beginPath();
-		g.moveTo(from.x, from.y);
-		g.bezierCurveTo(from.x + (end - from.x) / 2, from.y, from.x + (end - from.x) / 2, y, end, y);
-		g.stroke();
-		g.globalAlpha = 1;
-		g.fillStyle = grid;
-		roundRect(g, end, y - 8, 44, 16, 3);
-		g.fill();
-		g.fillStyle = text;
-		g.fillText(way.to, end + 4, y, 38);
+		const wire = (color: string, thick: number) => {
+			g.strokeStyle = color;
+			g.lineWidth = thick;
+			g.beginPath();
+			g.moveTo(from.x, from.y);
+			g.bezierCurveTo(from.x + (end - from.x) / 2, from.y, from.x + (end - from.x) / 2, y, end, y);
+			g.stroke();
+		};
+		const thick = Math.min(8, 1.5 + way.level * 3.5);
+		if (way.level > 0) wire(faded(line, 0.2), thick + 5);
+		wire(way.level > 0 ? line : grid, way.level > 0 ? thick : 1);
+		jack(plot, way.to, end, y, 46, way.level > 0);
 	});
-	g.fillStyle = line;
-	roundRect(g, 3, from.y - 8, 10, 16, 3);
-	g.fill();
+	node(plot, from.x, from.y, line, true, 4);
 }
 
 interface OperatorWire {
@@ -84,19 +87,17 @@ interface OperatorWire {
 
 /** FM operators as numbered circles, a column per step from the sound at the right (0), a line for each wire. */
 export function drawOperators(canvas: HTMLCanvasElement, wires: readonly OperatorWire[], depths: ReadonlyMap<number, number>): void {
-	const { g, width, height, line, text } = beginPlot(canvas);
+	const plot = beginPlot(canvas);
+	const { g, width, height, line, mark } = plot;
 	const columns = Math.max(1, ...depths.values());
+	const RADIUS = 10;
 	const at = new Map([...depths].map(([node, depth]) => {
 		const column = [...depths].filter(([, d]) => d === depth).map(([n]) => n);
-		return [node, { x: width - 16 - (depth / columns) * (width - 32), y: ((column.indexOf(node) + 0.5) / column.length) * height }] as const;
+		return [node, { x: width - 20 - (depth / columns) * (width - 40), y: ((column.indexOf(node) + 0.5) / column.length) * height }] as const;
 	}));
-	const RADIUS = 9;
-	g.strokeStyle = line;
 	for (const { from, to, index } of wires) {
 		const [a, b] = [at.get(from), at.get(to)];
 		if (!a || !b) continue;
-		g.lineWidth = Math.min(6, 1 + Math.abs(index) * 0.6);
-		g.globalAlpha = 0.75;
 		g.beginPath();
 		// An operator into itself is a loop over it.
 		if (from === to) g.arc(a.x, a.y - RADIUS, RADIUS * 0.8, 0, 2 * Math.PI);
@@ -104,23 +105,17 @@ export function drawOperators(canvas: HTMLCanvasElement, wires: readonly Operato
 			g.moveTo(a.x, a.y);
 			g.lineTo(b.x, b.y);
 		}
+		const thick = Math.min(6, 1.25 + Math.abs(index) * 0.6);
+		g.strokeStyle = faded(line, 0.2);
+		g.lineWidth = thick + 4;
+		g.stroke();
+		g.strokeStyle = line;
+		g.lineWidth = thick;
 		g.stroke();
 	}
-	g.globalAlpha = 1;
-	g.lineWidth = 1.5;
-	g.font = '10px sans-serif';
-	g.textAlign = 'center';
-	g.textBaseline = 'middle';
-	for (const [node, { x, y }] of at) {
-		g.beginPath();
-		g.arc(x, y, RADIUS + (node ? 0 : 2), 0, 2 * Math.PI);
-		// The wires end at the circle's edge: its inside is cut out of them.
-		g.globalCompositeOperation = 'destination-out';
-		g.fill();
-		g.globalCompositeOperation = 'source-over';
-		g.stroke();
-		g.fillStyle = text;
-		g.fillText(node ? String(node) : 'out', x, y + 0.5);
+	for (const [operator, { x, y }] of at) {
+		// The wires end at the circle's edge.
+		dot(g, x, y, RADIUS + (operator ? 0 : 3), plot.well, operator ? line : mark);
+		label(plot, operator ? String(operator) : 'out', x, y + 0.5, { align: 'center', base: 'middle', bold: true, size: operator ? 11 : 9, color: plot.ink });
 	}
-	g.textAlign = 'start';
 }

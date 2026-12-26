@@ -54,8 +54,9 @@ test('the sample file of a part: its s, its bank and its number, wrapping', () =
 	assert.deepEqual(sampleOfPart(rack('$a: s("bd").n(4).begin(.1)\n'), ITEMS), { sound: 'bd', url: 'bd1.wav' });
 	assert.deepEqual(sampleOfPart(rack('$a: s("bd").bank("rolandtr909").end(.5)\n'), ITEMS), { sound: 'rolandtr909_bd', url: '909bd.wav' });
 	assert.deepEqual(sampleOfPart(rack('$a: note("c3 e3").s("piano").begin(.2)\n'), ITEMS), { sound: 'piano', url: 'p.mp3' });
-	// No Sampler card: nothing to draw.
-	assert.equal(sampleOfPart(rack('$a: s("bd")\n'), ITEMS), undefined);
+	// No Sampler card: the file of the sound, and nothing for a sound without one.
+	assert.deepEqual(sampleOfPart(rack('$a: note("c3").s("piano")\n'), ITEMS), { sound: 'piano', url: 'p.mp3' });
+	assert.equal(sampleOfPart(rack('$a: note("c3").s("sawtooth")\n'), ITEMS), undefined);
 });
 
 test('a part that is not one sample file says why', () => {

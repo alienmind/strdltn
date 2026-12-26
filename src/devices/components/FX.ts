@@ -11,9 +11,11 @@ function chain(card: RackCard, ctx: RackContext, boxes: readonly { name: string;
 	boxes.forEach(({ name, full }, i) => {
 		if (i) row.appendChild(el('span', 'rack-arrow', '\u2192'));
 		const box = row.appendChild(el('span', 'fx-box'));
-		const [head = '', ...calls] = name.split(/(?=\.)/);
-		box.appendChild(el('b', '', head));
-		for (const call of calls.slice(0, 3)) box.appendChild(el('span', '', call.slice(1)));
+		for (const call of name.split(/\.(?=[a-z_]\w*\()/i).slice(0, 4)) {
+			const [, title = call, value] = /^(\w+)\((.*)\)$/s.exec(call) ?? [];
+			box.appendChild(el('b', '', title));
+			if (value) box.appendChild(el('span', '', value));
+		}
 		box.title = full;
 	});
 	const knobs = node.querySelector('.card-knobs');

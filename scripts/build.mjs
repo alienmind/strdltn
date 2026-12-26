@@ -34,6 +34,10 @@ const shared = {
 	sourcemap: !production,
 	minify: production,
 	logLevel: 'info',
+	// The font of the devices (src/ui/fonts) is copied beside the CSS that names it; the small photos of the drum machines
+	// (src/devices/machines) go into the page.
+	loader: { '.ttf': 'file', '.webp': 'dataurl' },
+	assetNames: '[name]',
 };
 
 const builds = [
@@ -205,6 +209,8 @@ for (const [src, dest] of [
 	['doc/screenshot-devices.png', 'dist/welcome/devices.png'],
 	['doc/screenshot-hydra.png', 'dist/welcome/midi.png'],
 	['doc/screenshot-stage.png', 'dist/welcome/render.png'],
+	// Who took the photos of the drum machines, which are inside devices.js.
+	['src/devices/machines/CREDITS.txt', 'dist/MACHINE-PHOTOS.txt'],
 ]) {
 	cpSync(src, dest);
 }

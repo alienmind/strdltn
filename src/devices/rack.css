@@ -1,0 +1,210 @@
+/* The Rack: the selected part's chain, left to right as the sound goes, in the look of a hardware rack: night panels,
+   one thin line, titles in small capitals. What is inside a card of its own kind is in rackDevices.css. */
+
+/* One Rack per selected part, one under the other. The height of the view sets the height of the cards. */
+.racks { container: racks / size; flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; padding-right: 8px; overflow-y: auto; }
+/* Stacked, a Rack is as tall as its cards and the column scrolls; a chain wider than the view scrolls inside its Rack, so
+   the head with its buttons stays. */
+.racks > .panel.rack { flex: none; }
+/* Every card of the Rack has one height, as the devices of a track in Live: as much as the view has under the Rack's
+   head and labels, and a card with more knobs grows sideways. */
+.panel.rack { --rack-card-h: clamp(124px, calc(100cqh - 86px), 196px); min-width: 260px; max-width: none; }
+.panel.rack.stale .rack-body { opacity: .55; }
+
+/* The head. */
+.panel.rack > header { gap: 8px; padding: 4px 8px; }
+.panel.rack .fold { color: var(--strdltn-dev-dim); }
+.panel.rack .swatch { width: 9px; height: 9px; border-radius: 3px; box-shadow: 0 0 6px var(--track-color, transparent); }
+.rack-tag, .rack-label { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--strdltn-dev-dim); }
+/* A part without a label is named from the comment above it, which can be a long sentence: one line, cut. */
+.rack-part { max-width: 22ch; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rack-part:hover { text-decoration: underline; }
+.panel.rack .note { font-size: 11px; color: var(--strdltn-dev-mark); }
+.panel.rack .gap { flex: 1; }
+.rack-sep { width: 1px; height: 12px; overflow: hidden; color: transparent; background: var(--strdltn-dev-line-strong); }
+
+/* Folded, a Rack is one row: its name, then its chain as code. A card folds the other way, to a slice. */
+.panel.rack.folded { min-width: 0; }
+.panel.rack.folded > .rack-main { display: none; }
+.panel.rack.folded > header { border-bottom: 0; }
+.panel.rack.folded > header > :not(.fold):not(.name):not(.swatch):not(.rack-chain):not(.rack-expand) { display: none; }
+.rack-chain { display: none; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; color: var(--strdltn-dev-dim); }
+.panel.rack.folded .rack-chain { display: block; }
+.chain-piece { cursor: pointer; border-radius: 3px; padding: 0 2px; }
+.chain-piece:hover, .chain-piece:focus-visible { color: var(--strdltn-dev-text); background: var(--strdltn-dev-raised); outline: none; }
+.chain-piece.off { opacity: .5; text-decoration: line-through; }
+.chain-dot { padding: 0 1px; font-weight: 700; color: var(--track-color, var(--strdltn-solo)); }
+
+/* The buttons of a Rack (MIDI, +, M, S, L, A): one square each. */
+.head-btn {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 20px;
+	padding: 0;
+	border-radius: 5px;
+	border: 1px solid var(--strdltn-dev-line-strong);
+	background: var(--strdltn-dev-raised);
+	color: var(--strdltn-dev-dim);
+	font-size: 10.5px;
+	font-weight: 600;
+	line-height: 1;
+	transition: color .1s ease, border-color .1s ease;
+}
+.head-btn:hover { color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-dim); }
+.head-btn:focus-visible, .rack-card button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.rack-add { font-size: 14px; font-weight: 400; }
+/* The M, S, L and A of the part, one over the other at the Rack's left; the cards scroll beside them. */
+.rack-main { flex: 1; min-height: 0; display: flex; }
+.rack-ms { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 24px 2px 6px 8px; }
+.rack-ms .ms-mute.on { color: var(--strdltn-on-mute); background: var(--strdltn-mute); border-color: var(--strdltn-mute); }
+.rack-ms .ms-solo.on { color: var(--strdltn-on-accent); background: var(--strdltn-solo); border-color: var(--strdltn-solo); }
+.rack-body { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: 0; padding: 5px 8px 7px 6px; overflow: auto hidden; scrollbar-width: thin; }
+
+/* A section: its name on a line that runs over its cards. */
+.rack-section { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.rack-label { display: flex; align-items: center; gap: 8px; height: 13px; white-space: nowrap; }
+.rack-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--strdltn-dev-line-strong), transparent); }
+.rack-row { display: flex; align-items: stretch; gap: 0; }
+/* The way of the sound from card to card: a chevron, drawn so it is the same in every font. */
+.rack-arrow { align-self: center; position: relative; width: 13px; height: 12px; flex: none; font-size: 0; }
+.rack-arrow::before {
+	content: '';
+	position: absolute;
+	inset: 3px auto auto 2px;
+	width: 5px;
+	height: 5px;
+	border: solid var(--track-color, var(--strdltn-dev-dim));
+	border-width: 1.5px 1.5px 0 0;
+	opacity: .75;
+	transform: rotate(45deg);
+}
+
+/* A card. The height is the same for every one: what does not fit is cut, not grown. */
+.rack-card {
+	flex: none;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	height: var(--rack-card-h);
+	min-width: 72px;
+	overflow: hidden;
+	padding: 0 7px 7px;
+	border: 1px solid var(--strdltn-dev-line);
+	border-radius: 8px;
+	background: linear-gradient(180deg, var(--strdltn-dev-raised), var(--strdltn-dev-panel) 25px);
+	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 2px 6px var(--strdltn-dev-drop);
+	transition: border-color .12s ease;
+}
+.rack-card:hover { border-color: var(--strdltn-dev-line-strong); }
+.rack-card.movable { cursor: grab; }
+.rack-card.lifted { opacity: .45; }
+.rack-card.drop-ok { outline: 2px dashed var(--track-color, var(--vscode-focusBorder)); outline-offset: -2px; }
+.rack-card.bypassed > :not(.card-head) { opacity: .4; filter: saturate(.25); }
+.rack-card.bypassed .title { color: var(--strdltn-dev-dim); }
+/* The device picked in the folded row, for a moment after the Rack opens. */
+.rack-card.found { border-color: var(--track-color, var(--vscode-focusBorder)); box-shadow: 0 0 0 1px var(--track-color, var(--vscode-focusBorder)), 0 0 14px var(--track-color, var(--vscode-focusBorder)); }
+
+.card-head { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 -7px; padding: 0 7px 0 8px; border-bottom: 1px solid var(--strdltn-dev-line); font-size: 11.5px; white-space: nowrap; }
+.card-head .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.card-head .gap { flex: 1; }
+/* The calls the card stands for, as the code writes them. */
+.card-calls { flex: 0 1 auto; max-width: 150px; font-family: var(--vscode-editor-font-family, monospace); font-size: 9.5px; color: var(--track-color, var(--strdltn-dev-dim)); opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+.card-target { font-size: 10px; color: var(--strdltn-dev-mark); }
+.card-silent { padding: 1px 5px; border-radius: 4px; font-size: 9px; color: var(--strdltn-dev-mark); background: color-mix(in srgb, var(--strdltn-dev-mark) 14%, transparent); }
+.card-note { font-size: 10px; color: var(--strdltn-dev-dim); padding: 2px; }
+/* The power LED: lit in the part's color while the card plays, dark when its calls are in a comment. */
+.power { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--strdltn-dev-faint); background: var(--strdltn-dev-well); }
+.power.on { background: var(--track-color, var(--strdltn-play)); border-color: color-mix(in srgb, var(--track-color, var(--strdltn-play)) 45%, var(--strdltn-dev-well)); box-shadow: 0 0 7px var(--track-color, var(--strdltn-play)); }
+.power:hover { border-color: var(--strdltn-dev-text); }
+
+/* The controls: in one row, or in two where the cards are tall enough, down and then across. */
+.card-knobs { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-rows: minmax(0, 1fr); align-items: center; justify-content: center; gap: 2px 4px; }
+.card-knobs > .knob-cell { min-width: 50px; max-width: 76px; }
+@container racks (min-height: 236px) {
+	.racks:not(.multi) .card-knobs:has(> :nth-child(2)) { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+	.racks:not(.multi) .card-knobs:has(> :nth-child(2)) .knob-svg { width: 36px; height: 36px; }
+	.racks:not(.multi) .card-knobs:has(> :nth-child(2)) > .knob-cell { padding: 0 2px; gap: 1px; }
+	.racks:not(.multi) .card-knobs:not(:has(> :nth-child(2))) .knob-svg { width: 52px; height: 52px; }
+}
+/* Not in the code yet: there to be turned, in grey. */
+.rack-knob.missing .knob-arc { stroke: var(--strdltn-dev-faint); filter: none; }
+.rack-knob.missing .knob-needle { stroke: var(--strdltn-dev-faint); }
+.rack-knob.missing .pvalue { color: var(--strdltn-dev-faint); background: none; }
+.rack-knob.missing:hover .knob-needle, .rack-knob.missing:hover .pvalue { color: var(--strdltn-dev-text); stroke: var(--strdltn-dev-text); }
+.rack-knob.modulated .pvalue { font-family: var(--vscode-editor-font-family, monospace); font-weight: 400; color: var(--device-mark, var(--strdltn-dev-mark)); }
+.rack-knob.modulated .knob-dial { cursor: default; }
+.rack-knob.text { justify-content: center; gap: 4px; min-width: 56px; max-width: 150px; }
+.rack-text { max-width: 100%; padding: 4px 7px; border: 1px solid var(--strdltn-dev-line); border-radius: 5px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; color: var(--strdltn-dev-text); background: var(--strdltn-dev-well); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-knob.choice.missing .pg-pill { opacity: .55; }
+/* A choice: a button that opens its menu. */
+.rack .pg-pill { padding: 2px 7px; border-radius: 5px; border: 1px solid var(--strdltn-dev-line-strong); font-size: 9.5px; font-weight: 600; color: var(--strdltn-dev-dim); background: var(--strdltn-dev-raised); }
+.rack .pg-pill:hover:not(:disabled) { color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-dim); }
+.rack .pg-pill.on { color: var(--strdltn-dev-well); background: var(--track-color, var(--strdltn-solo)); border-color: transparent; }
+.rack .pg-pill:disabled { opacity: .45; cursor: default; }
+.rack .choice .pg-pill { padding: 4px 16px 4px 8px; color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-line-strong); background: linear-gradient(45deg, transparent 50%, var(--strdltn-dev-dim) 50%) right 8px center / 4px 4px no-repeat, linear-gradient(135deg, var(--strdltn-dev-dim) 50%, transparent 50%) right 4px center / 4px 4px no-repeat, var(--strdltn-dev-well); }
+
+/* A card folded to a slice: its name upright, as a folded device of Live. The arrow stands at the head's right end. */
+.card-fold { flex: none; order: 9; width: 12px; padding: 0; font-size: 12px; color: var(--strdltn-dev-faint); margin-left: auto; }
+.card-fold::before { content: '\25C2'; }
+.card-fold:hover { color: var(--strdltn-dev-text); }
+.rack-card.collapsed { width: 26px !important; min-width: 0; padding: 0 2px 6px; }
+.rack-card.collapsed > :not(.card-head) { display: none; }
+.rack-card.collapsed > .card-head { flex-direction: column; align-items: center; gap: 6px; height: 100%; margin: 0; padding: 7px 0 0; border: 0; }
+.rack-card.collapsed > .card-head > :not(.card-fold):not(.title):not(.power) { display: none; }
+.rack-card.collapsed > .card-head .title { writing-mode: vertical-rl; transform: rotate(180deg); }
+.rack-card.collapsed .card-fold { order: 0; margin: 0; }
+.rack-card.collapsed .card-fold::before { content: '\25B8'; }
+
+/* Several Racks at once: shorter cards, smaller knobs, no section labels, so more of them fit on screen. */
+.racks.multi .panel.rack { --rack-card-h: 112px; }
+.racks.multi .rack-label { display: none; }
+.racks.multi .rack-ms { padding-top: 5px; gap: 3px; }
+.racks.multi .panel.rack > header { padding-top: 1px; padding-bottom: 1px; }
+.racks.multi .knob-svg { width: 32px; height: 32px; }
+.racks.multi .knob-cell { padding: 1px; gap: 1px; }
+
+/* The firmware panel of a part, inside its Rack after the card that names it: one card height, as every device of the
+   Rack. The screen scales to the body's height, the soft keys stand in a narrow column beside it, and the knobs run in
+   one row that scrolls sideways. Search and group pills need the room of the panel in the row, maximized or in a tab.
+   Without a panel the place takes no room. */
+.rack-instrument { flex: none; display: flex; align-items: stretch; gap: 0; }
+.rack-instrument:not(:has(> .panel)) { display: none; }
+.rack-instrument > .panel { height: var(--rack-card-h); border-top-width: 1px; }
+.rack-instrument > .panel > header { padding: 1px 6px; gap: 4px; font-size: 11px; }
+.rack-instrument .body { gap: 6px; padding: 5px 6px; }
+.rack-instrument .screen { flex-direction: row; gap: 4px; }
+.rack-instrument .bezel { padding: 3px; border-radius: 5px; }
+.rack-instrument .screen canvas { max-height: none; }
+.rack-instrument .keys { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; gap: 3px; padding: 0; }
+.rack-instrument .key { padding: 0 4px; font-size: 9px; }
+.rack-instrument .params-pane { width: 300px; }
+.rack-instrument .params-toolbar { display: none; }
+.rack-instrument .params { overflow-x: auto; overflow-y: hidden; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 56px; gap: 0 2px; padding: 0 2px; }
+.rack-instrument .panel.folded .body { padding-right: 4px; }
+
+/* MIDI button of a Rack: lit in the MIDI color when the part sends or takes MIDI. */
+.rack-midi.on { color: var(--strdltn-midi); border-color: var(--strdltn-midi); box-shadow: 0 0 4px var(--strdltn-midi); }
+/* A part sent to MIDI plays no sound: its audio effects and sends are dimmed, not taken out. */
+.rack.midi-out .rack-section.audio, .rack.midi-out .rack-section.send { opacity: .45; }
+/* Map mode: every knob that can take a CC is outlined; the one waiting for a CC blinks. */
+.rack.mapping .rack-knob:not(.text):not(.modulated) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 6px; }
+.rack.mapping .rack-knob.learning, .rack.mapping .pad.learning { animation: rack-learn .6s steps(2) infinite; }
+@keyframes rack-learn { 50% { outline-color: transparent; } }
+/* A knob mapped to a MIDI knob (`.knob(cc)`) shows its CC; a pad is mapped to the next note on. */
+.rack-knob { position: relative; }
+.cc-badge { display: none; }
+.rack.mapping .cc-badge { display: block; position: absolute; top: 12px; right: 0; padding: 0 3px; border-radius: 3px; font-size: 8px; line-height: 11px; color: var(--strdltn-on-accent); background: var(--strdltn-midi); pointer-events: none; }
+.rack.mapping .pad[data-sound] { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; cursor: copy; }
+/* A firmware part with no copy running: a box with the synth's name, the part and why, where its panel would be. */
+.panel.idle { width: 150px; border-style: dashed; border-top-style: solid; opacity: .75; }
+.panel.idle .idle-body { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; font-size: 11px; }
+.panel.idle .idle-part { font-weight: 600; }
+.panel.idle .idle-why { color: var(--strdltn-dev-dim); }
+.rack-instrument > .panel.idle { width: 120px; }
+@media (prefers-reduced-motion: reduce) {
+	.head-btn, .rack-card { transition: none; }
+}

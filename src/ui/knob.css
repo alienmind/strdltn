@@ -1,12 +1,14 @@
-/* The rotary knob of src/ui/knob.ts, the same in every view. A view may size it or tint it with --track-color. */
+/* The rotary knob of src/ui/knob.ts, the same in every view: the name, the dial, the value in a small display. A view may
+   size it or tint it with --track-color. */
 @import '../shared/tokens.css';
 .knob-cell {
+	--knob-color: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 2px;
 	padding: 3px 2px;
-	border-radius: 5px;
+	border-radius: 6px;
 	outline: none;
 	touch-action: none;
 	transition: background 0.1s ease;
@@ -23,52 +25,67 @@
 	cursor: default;
 }
 .knob-dial {
+	position: relative;
 	cursor: ns-resize;
 	line-height: 0;
 }
+/* The cap: a turned cylinder lit from above. The arc, the ring and the needle lie over it in the SVG. */
+.knob-dial::before {
+	content: '';
+	position: absolute;
+	inset: 18%;
+	border-radius: 50%;
+	background: linear-gradient(180deg, var(--strdltn-dev-raised-top), var(--strdltn-dev-raised));
+	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 0 0 1px var(--strdltn-dev-line-strong), 0 3px 5px var(--strdltn-dev-drop);
+}
 .knob-svg {
+	position: relative;
 	display: block;
 	overflow: visible;
 }
 .knob-track {
 	fill: none;
-	stroke: var(--strdltn-neutral-line);
-	stroke-width: 3.2;
+	stroke: var(--strdltn-dev-line-strong);
+	stroke-width: 3;
 	stroke-linecap: round;
+	opacity: 0.7;
 }
 .knob-arc {
 	fill: none;
-	stroke: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
-	stroke-width: 3.4;
+	stroke: var(--knob-color);
+	stroke-width: 3;
 	stroke-linecap: round;
+	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--knob-color) 55%, transparent));
 }
-.knob-cap {
-	fill: var(--vscode-editor-background, var(--strdltn-editor));
-	stroke: var(--strdltn-neutral-bold);
-	stroke-width: 1.2;
-}
-.knob-cell.dragging .knob-cap {
-	stroke: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
+.knob-cell.dragging .knob-dial::before {
+	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 0 0 1px var(--knob-color), 0 3px 5px var(--strdltn-dev-drop);
 }
 .knob-needle {
-	stroke: var(--vscode-foreground, var(--strdltn-light));
-	stroke-width: 2;
+	stroke: var(--strdltn-dev-text);
+	stroke-width: 2.4;
 	stroke-linecap: round;
 }
 .knob-cell .pname {
 	max-width: 100%;
 	font-size: 10px;
-	line-height: 1.15;
+	line-height: 1.2;
 	text-align: center;
+	color: var(--strdltn-dev-dim);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .knob-cell .pvalue {
+	min-width: 34px;
 	max-width: 100%;
-	font-size: 9.5px;
-	line-height: 1.1;
-	color: var(--vscode-descriptionForeground);
+	padding: 1px 5px;
+	border-radius: 4px;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1.3;
+	text-align: center;
+	color: var(--strdltn-dev-text);
+	background: var(--strdltn-dev-well);
 	font-variant-numeric: tabular-nums;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -86,13 +103,13 @@
 .knob-cell.signal .knob-needle { display: none; }
 .knob-lfo-band {
 	fill: none;
-	stroke: var(--track-color, var(--vscode-focusBorder));
-	stroke-width: 3.4;
+	stroke: var(--knob-color);
+	stroke-width: 3;
 	stroke-linecap: round;
-	opacity: 0.55;
+	opacity: 0.6;
 }
 .knob-lfo-dot {
-	fill: var(--vscode-foreground);
-	stroke: var(--track-color, var(--vscode-focusBorder));
-	stroke-width: 1;
+	fill: var(--strdltn-dev-text);
+	stroke: var(--knob-color);
+	stroke-width: 1.5;
 }

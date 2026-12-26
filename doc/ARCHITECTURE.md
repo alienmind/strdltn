@@ -2056,7 +2056,7 @@ left (frames stopped) -> open. The page's report gives each panel's `fold` (`ope
 each cell `min-width: 0`, a label too long cut with "..." and whole in its tooltip with the id), 8 px left and right of
 the columns; with the screen hidden the grid reaches the panel's right edge, so its scrollbar is the edge. A cell must
 not get `overflow: hidden`: the rows of the scrolling grid then collapse to nothing (seen in the probe of 2026-11-30).
-The knobs are `src/ui/knob.ts` at its 42 px, the size of the Rack's. Maximize (the diagonal arrow) hides the other panels and
+The knobs are `src/ui/knob.ts` at its 42 px. Maximize (the diagonal arrow) hides the other panels and
 gives the screen the room of the view; the screen keeps its 3:2 with `object-fit: contain`. Take out (the arrow up
 right) opens an editor tab `strdltn.deviceTab` with the same page for that one device. The firmware stays in the
 engine; only its picture moves. The host keeps, per copy, the page that asked to draw it last (`owner` in
@@ -2301,7 +2301,7 @@ The range always grows to hold the value written. A knob on a `slider(...)` take
 |---|---|---|
 | `slider` | `slider(...)` in the call, or a `const` that holds one slider | Moves live on every step through the path of a fader (`MixerView.moveSlider`): the engine changes the sound, the inline slider and the fader follow, the number is written 150 ms later |
 | `literal` | A number, or a string that is one number (`"800"`) | Changes nothing while held; on mouse-up (or 150 ms after the last wheel notch) the number is written in place, in its quotes for a string, as one edit, and the song is evaluated where it plays. Right-click: Pin as slider writes `slider(value, min, max)` with the knob's range |
-| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and says `~ modulated` |
+| `modulated` | A pattern or a signal (`sine.range(...)`, `"<400 800>"`) | None: the knob is dimmed and shows the code under it |
 | `text` | A name or mini-notation: `s`, `vowel`, `ftype`, `duck`, a string argument of a generic card | Shown as code, edited in the code |
 | `missing` | The card has no such call yet, or its call no such argument | Written on mouse-up, after the card's last call, or as the call's next argument |
 
@@ -2398,7 +2398,27 @@ disposes the drawing, so nothing of an old card keeps listening. A card no page 
 
 **Sample waveform.** The Library's Details pane and the Sampler card draw a sample with one widget, `WaveformView` (`src/ui/waveform.ts`, its colors in `waveform.css`), its arithmetic in `src/shared/waveform.ts` (peaks, marks kept apart, zoom around the pointer, `trimSuffix`). Both pages fetch and decode the file themselves through `decodeSample` (`src/ui/sampleBuffer.ts`, one fetch per file and page); the Devices page decodes with an `OfflineAudioContext`, which needs no click. For that the Devices page has the workspace folders as resource roots and `connect-src https: data: blob:`, as the Library has. Checked with a probe on 2026-12-01: a local `sos-vocals:1` and the default `bd` (from GitHub) drawn, a drag of the begin handle wrote `.begin(0.254)`.
 
-**Pictures.** A card's picture is drawn with the shared drawings of `src/ui/`: `plotBox` (`plot.ts`: a canvas in a recessed well that draws again when its box changes size, colors from CSS: `color` is the track color, `--plot-grid`, `--plot-mark`, `--plot-text`), `drawTransfer` (input across, output up; Distort, Shape, Compressor), `drawEnvelope`, `drawWave` (crush), `drawBeatStrip` (Duck, chance, every) and `drawKeyboards` (Chord, Scale). `pictureCard` (`components/picture.ts`) puts the picture left of the card's knobs and draws it again from a knob in the hand. Measured with a muted probe on 2026-12-01: every picture card drawn, a drag up on the middle corner of the Amp Envelope wrote `.sustain(0.802)`.
+**Look.** The Rack looks like the maintainer's Loudnalyzer plugin: night surfaces with one thin line, titles in small
+capitals, Inter as the font (`src/ui/fonts/`, two weights, copied to `dist/` by the build), the sound in the part's color and
+amber for what a hand or a pattern changes. A part whose own color is near amber gets cyan marks (`nearAmber` in
+`src/shared/colors.ts`, `--device-mark` on the Rack). The colors are the `--strdltn-dev-*` tokens of `tokens.css`, with a
+light set for `body.vscode-light`. `devices.css` has the view and the firmware panels, `rack.css` the Rack and its cards,
+`rackDevices.css` the size of each display and the parts only one device has. The height of the cards follows the
+view (`--rack-card-h`, 124 to 196 px, in `cqh` of the container `racks`); from 236 px of view the knobs stand in two rows.
+Several Racks at once use 112 px. A number says its unit (`ParamSpec.unit`: `s`, `Hz`, `dB`, `st`) in the scale the code uses, so
+0.10 s is `.attack(.1)`. The card of a part's sound (`components/soundCard.ts`) is an Oscillator for a
+synth: two turns of its wave over its harmonics in dB (`soundWave.ts`, `src/ui/synthPlots.ts`; a supersaw also shows its
+saws, a pattern of synths a pane each) and nine wave buttons that write the name (`rackText`). For a sample it draws the first 1.5 s of
+the file (`RackView.sample`).
+
+**Drum machines.** The Drum Rack shows the machine its bank comes from, with maker and model in text and no logo
+(`components/machineBox.ts`; `machineOf` in `src/shared/rack/machines.ts` knows the 71 banks of tidal-drum-machines and
+their short names). 35 have a small photo from Wikimedia Commons, with a license that allows it (public domain, CC BY, CC BY-SA); the
+others have a drawing of their front from a list of parts (`src/ui/machineFront.ts`). `scripts/machine-photos.py` crops and
+shrinks the photos into `src/devices/machines/` and writes `photos.ts` and `CREDITS.txt`, which the build copies to
+`dist/MACHINE-PHOTOS.txt`. The photos are data addresses in `devices.js`, about 470 KB of it.
+
+**Pictures.** A card's picture is drawn with the shared drawings of `src/ui/`: `plotBox` (`plot.ts`: a canvas in a recessed well that draws again when its box changes size, colors from CSS: `color` is the track color, `--plot-grid`, `--plot-mark`, `--plot-text`; and the strokes every picture uses: `glowLine`, `ghostLine`, `area`, `gridAt`, `noteBlock`, `node`, `label`), `drawTransfer` (input across, output up; Distort, Shape, Compressor), `drawEnvelope`, `drawWave` (crush), `drawBeatStrip` (Duck, chance, every) and `drawKeyboards` (Chord, Scale; white keys at least 15 px wide, one keyboard under the other before they go side by side). `pictureCard` (`components/picture.ts`) puts the picture left of the card's knobs and draws it again from a knob in the hand. Measured with a muted probe on 2026-12-01: every picture card drawn, a drag up on the middle corner of the Amp Envelope wrote `.sustain(0.802)`.
 
 **The song's tempo.** `RackView.cps` is the cycles a second the pictures run at (`rackCps` of `src/shared/rack/songFacts.ts`): the song's `setcpm`/`setcps` when it is a plain number, else the engine's clock (`RackHost.clockTick` from `onClock`), else Strudel's 0.5. The signal dots, the Duck's cycle and the Delay's grid read it (`songCps` of `src/devices/components/types.ts`). A new value sends the view again, which draws the Rack again.
 

@@ -55,10 +55,15 @@ const sourceValue = (rack: Rack, kind: string) => rack.cards.find((c) => !c.bypa
 /**
  * The sample file the part plays, for a part with a Sampler card: its `s` as one sound, the bank before it
  * (`RolandTR909_bd`, matched in any case as Strudel does) and its number (`bd:3` or `.n(3)`, wrapping as superdough's
- * getSoundIndex does). Undefined for a part without a Sampler card.
+ * getSoundIndex does). A part without a Sampler card gets the file for the picture of its sound, and no reason: that
+ * card draws something else then.
  */
 export function sampleOfPart(rack: Rack, items: readonly CatalogItem[]): SampleRef | undefined {
-	if (!rack.cards.some((c) => c.kind === 'begin')) return undefined;
+	const ref = fileOfPart(rack, items);
+	return 'url' in ref || rack.cards.some((c) => c.kind === 'begin') ? ref : undefined;
+}
+
+function fileOfPart(rack: Rack, items: readonly CatalogItem[]): SampleRef {
 	const text = soundText(rack);
 	if (text === undefined) return { reason: 'The part names no sound with s(...): it plays a synth, which has no sample to draw' };
 	const sound = oneSound(text);

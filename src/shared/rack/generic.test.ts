@@ -65,7 +65,7 @@ test('a function nobody documents (a registered one) shows its raw arguments', (
 	const myfx = readRack(song, 0, SIGNATURES)!.cards.find((c) => c.title === 'myfx')!;
 	assert.equal(myfx.section, 'other');
 	assert.deepEqual(myfx.params.map((p) => [p.label, p.kind, p.value ?? p.text, p.min, p.max]), [
-		['arg 1', 'literal', 3, 0, 6],
+		['Value', 'literal', 3, 0, 6],
 		['arg 2', 'text', '"up"', 0, 1],
 	]);
 	assert.equal(myfx.bypassable, true);

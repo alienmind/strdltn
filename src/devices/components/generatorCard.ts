@@ -1,5 +1,5 @@
 // The frame of a card of what a part plays (Notes, Sequence, Drum Rack): the LED that turns the part's own notes off and
-// on, the title, and Expand, which opens the part's piano roll or step sequencer over the view. And the line under a
+// on, the title, and Expand, which opens the part's piano roll or step sequencer over the view. And the line beside a
 // card's title that lists the calls a card of several stands for.
 import { el } from '../../ui/dom.ts';
 import type { RackContext } from './types.ts';
@@ -30,7 +30,9 @@ export function expandButton(head: HTMLElement, ctx: RackContext, what: string):
 export function callsLine(node: HTMLElement, calls: readonly string[] | undefined): void {
 	if (!calls?.length) return;
 	const text = calls.join(', ');
+	// `s` under the title `s` says nothing.
+	if (text === node.querySelector(':scope > .card-head > .title')?.textContent) return;
 	const line = el('div', 'card-calls', text);
 	line.title = text;
-	node.querySelector(':scope > .card-head')?.after(line);
+	node.querySelector(':scope > .card-head > .title')?.after(line);
 }

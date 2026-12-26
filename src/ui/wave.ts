@@ -1,13 +1,13 @@
 // A wave picture: values over time, left to right, on a scale from `range[0]` (bottom) to `range[1]` (top). A wave
 // before a device can stand faintly behind the wave after it (`ghost`), steps can be drawn as stairs (a bit crusher),
 // and a dot can ride the wave at a place across it (an LFO now).
-import { beginPlot, dot, polyline } from './plot.ts';
+import { area, beginPlot, dot, faded, ghostLine, glowLine, gridAt } from './plot.ts';
 
 export interface WavePicture {
 	readonly values: readonly number[];
 	/** The scale: [-1, 1] for a sound, [0, 1] for a signal, or a knob's range. */
 	readonly range: readonly [number, number];
-	/** Another wave behind it, dashed in the grid color: the wave before the device. */
+	/** Another wave behind it, dashed: the wave before the device. */
 	readonly ghost?: readonly number[];
 	/** Held from one value to the next, as stairs, instead of joined. */
 	readonly stepped?: boolean;
@@ -41,20 +41,19 @@ export function waveValueAt(values: readonly number[], at: number, stepped = fal
 }
 
 export function drawWave(canvas: HTMLCanvasElement, wave: WavePicture): void {
-	const { g, width, height, line, grid, mark } = beginPlot(canvas);
+	const plot = beginPlot(canvas);
+	const { g, width, height } = plot;
 	const [lo, hi] = wave.range;
-	const pad = 3;
+	const pad = 5;
 	const y = (v: number) => pad + (1 - (v - lo) / (hi - lo || 1)) * (height - 2 * pad);
-	g.strokeStyle = grid;
-	g.lineWidth = 1;
-	for (const v of wave.grid ?? []) polyline(g, [[0, y(v)], [width, y(v)]]);
-	if (wave.ghost?.length) {
-		g.setLineDash([3, 3]);
-		polyline(g, points(wave.ghost, false, width, y));
-		g.setLineDash([]);
-	}
-	g.strokeStyle = line;
-	g.lineWidth = 2;
-	polyline(g, points(wave.values, wave.stepped ?? false, width, y));
-	if (wave.at !== undefined) dot(g, wave.at * width, y(waveValueAt(wave.values, wave.at, wave.stepped)), 3.5, mark, grid);
+	gridAt(plot, [0.25, 0.5, 0.75].map((q) => q * width));
+	gridAt(plot, [], (wave.grid ?? []).map(y), faded(plot.text, 0.5));
+	const line = points(wave.values, wave.stepped ?? false, width, y);
+	area(plot, line, y(Math.min(hi, Math.max(lo, 0))), plot.line, 0.34);
+	if (wave.ghost?.length) ghostLine(plot, points(wave.ghost, false, width, y));
+	glowLine(plot, line);
+	if (wave.at === undefined) return;
+	const [x, top] = [wave.at * width, y(waveValueAt(wave.values, wave.at, wave.stepped))];
+	dot(g, x, top, 7, faded(plot.mark, 0.25));
+	dot(g, x, top, 3.5, plot.mark);
 }

@@ -11,6 +11,7 @@ import { showMenu } from '../../ui/menu.ts';
 import { rowGestures } from '../../ui/stepDrag.ts';
 import { callsLine, expandButton, generatorCard } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
+import { soundCard } from './soundCard.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 type Sequence = DrumPart['sequence'];
@@ -123,7 +124,7 @@ export const s: RackComponent = {
 	method: 's',
 	claims: ['s', 'sound'],
 	draw(card, ctx) {
-		const node = ctx.card(card);
+		const node = soundCard(card, card.params[0]?.text, ctx);
 		if (card.params.some((p) => /fm1:/i.test(p.text ?? ''))) ctx.instrumentAfter(node);
 		return [node];
 	},

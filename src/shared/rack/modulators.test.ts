@@ -39,6 +39,10 @@ test('a choice of a menu is written as a string', () => {
 	const warp = '$a: s("wt_x").warp(.5)\n';
 	assert.equal(apply(warp, rackTextEdits(warp, 0, { card: 'warp', param: 'warpmode', value: 'bendp' })), '$a: s("wt_x").warp(.5).warpmode("bendp")\n');
 	assert.ok('refused' in rackTextEdits(warp, 0, { card: 'warp', param: 'warpmode', value: '");alert(1)//' }));
+	const melody = '$a: note("c3").s("sawtooth").lpf(500)\n';
+	assert.equal(apply(melody, rackTextEdits(melody, 0, { card: 'src0', param: 's', value: 'sine' })), '$a: note("c3").s("sine").lpf(500)\n');
+	const root = '$a: s("sawtooth").lpf(500)\n';
+	assert.equal(apply(root, rackTextEdits(root, 0, { card: 'source', param: 's', value: 'sine' })), '$a: s("sine").lpf(500)\n');
 	const bars = '$a: s("user").partials([1, 0])\n';
 	assert.equal(apply(bars, rackTextEdits(bars, 0, { card: 'partials', param: 'partials', value: '[1, 0.5]', raw: true })), '$a: s("user").partials([1, 0.5])\n');
 });

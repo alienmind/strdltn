@@ -3,6 +3,7 @@
 // sends what the hand does. Each card is drawn by the component that claims its kind (components/, one file per
 // method: the Filter device of `lpf`, the scope of `_scope`...), else as a generic card (components/generic.ts).
 // See "Rack" in doc/ARCHITECTURE.md.
+import { nearAmber } from '../shared/colors.ts';
 import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
 import { melodyClaims } from '../shared/rack/calls.ts';
 import type { ChainPiece } from '../shared/rack/summary.ts';
@@ -187,6 +188,9 @@ export class RackPanel {
 		this.drawing.lens(this.lensKnown.cards, this.lensKnown.waiting);
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
+		// What a pattern or a hand changes is marked in amber, or in cyan where the part itself is close to amber.
+		if (view.color && nearAmber(view.color)) this.root.style.setProperty('--device-mark', 'var(--strdltn-dev-mark-cold)');
+		else this.root.style.removeProperty('--device-mark');
 		this.root.classList.toggle('folded', this.folded);
 		this.root.classList.toggle('stale', !!view.stale);
 		this.root.classList.toggle('midi-out', !!view.midi?.out);

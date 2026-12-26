@@ -20,7 +20,7 @@ export function literalNumber(node: Node): number | undefined {
 }
 
 function baseParam(name: string, call: string | undefined, spec: ParamSpec): RackParam {
-	return { name, ...(call ? { call } : {}), label: spec.label, kind: 'missing', min: spec.min, max: spec.max, def: spec.def, ...(spec.log ? { log: true } : {}), ...(spec.step ? { step: spec.step } : {}), ...(spec.options ? { options: spec.options } : {}) };
+	return { name, ...(call ? { call } : {}), label: spec.label, kind: 'missing', min: spec.min, max: spec.max, def: spec.def, ...(spec.log ? { log: true } : {}), ...(spec.step ? { step: spec.step } : {}), ...(spec.unit ? { unit: spec.unit } : {}), ...(spec.options ? { options: spec.options } : {}) };
 }
 
 /** A slider (with or without its `.knob(cc)`), inline or through a constant that holds one. */

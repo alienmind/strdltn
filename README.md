@@ -292,6 +292,9 @@ covers the folder a song came in.
   reverb, DJ filter, duck). Related calls are one card: `.delay(.4).delaytime(.25).delayfeedback(.4)` is a Delay with
   three knobs. Any other call is a card titled by its name, with a knob or a text for each argument as Strudel's own
   reference describes it, so a function a new Strudel adds shows up with its knobs.
+- The sound of a part has its own card: a synth is an Oscillator with its wave, its harmonics and a button for each other
+  wave; a sample shows its waveform. The Drum Rack shows the machine its sounds come from, such as the Roland TR-909, as a
+  small photo or drawing. The photos are from Wikimedia Commons; their authors are in `dist/MACHINE-PHOTOS.txt`.
 - A pattern function's card shows what it did to the notes: `.rev()` draws a cable from where each note was to where it
   plays now, `.euclid()` a ring, `.jux()` left and right, `.degrade()` the notes the dice threw out, `.chop()` the cuts
   of the sample. Which device shows which function is in [doc/DEVICES.md](doc/DEVICES.md).
@@ -299,7 +302,7 @@ covers the folder a song came in.
   partial, Pulse Width, Vibrato, Byte Beat, ZzFX. `.lfo()`, `.env()` and `.bmod()` are modulators that name the control
   they move. A control only SuperDirt reads says so.
 - A knob on a `slider(...)` moves the sound at once. A knob on a plain number writes it when you let go; right click
-  for Pin as slider. A value that is a pattern or a signal shows `~ modulated` and stays as it is. The power LED of a
+  for Pin as slider. A value that is a pattern or a signal shows its code on the knob and stays as it is. The power LED of a
   card bypasses it by putting its calls in a `/* comment */`, so the song still plays on strudel.cc; one undo
   each. `+ Add effect` appends an effect with its default values.
 - The filter cards share one curve from 20 Hz to 20 kHz: the response of the part's low-pass, high-pass and band-pass

@@ -1,6 +1,6 @@
 // The generic card of the Rack: what every card no component claims looks like. A head with the power LED and the
 // title, then a control per param: a knob for a number, the code as text for a name or mini-notation, a dimmed knob
-// that says `~ modulated` for a pattern or a signal. A knob on a slider moves the sound at once (`move` on each step);
+// that shows the code for a pattern or a signal. A knob on a slider moves the sound at once (`move` on each step);
 // a knob on a plain number changes only the code, when the hand lets go (`end`), as one edit. A pattern FX card is
 // dragged onto another to reorder the calls.
 import type { FromDevices, RackView } from '../../shared/devices.ts';
@@ -26,9 +26,9 @@ export interface GenericHost {
 }
 
 function shown(value: number, param: RackParam): string {
-	if (param.log || Math.abs(value) >= 100) return Math.round(value).toString();
-	if (param.step && param.step >= 1) return Math.round(value).toString();
-	return value.toFixed(Math.abs(value) >= 10 ? 1 : 2);
+	const whole = param.log || Math.abs(value) >= 100 || (param.step && param.step >= 1);
+	const number = whole ? Math.round(value).toString() : value.toFixed(Math.abs(value) >= 10 ? 1 : 2);
+	return param.unit ? `${number} ${param.unit}` : number;
 }
 
 export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
@@ -62,6 +62,7 @@ function cellOf(card: RackCard, param: RackParam, host: GenericHost): HTMLElemen
 function choiceCell(card: RackCard, param: RackParam, options: readonly string[], host: GenericHost): HTMLElement {
 	const cell = el('div', `knob-cell rack-knob text choice ${param.kind}`);
 	cell.dataset.param = param.name;
+	cell.appendChild(el('span', 'pname', param.label));
 	const now = param.text?.replace(/^["'`]|["'`]$/g, '');
 	const button = cell.appendChild(el('button', `pg-pill${now === undefined ? '' : ' on'}`, now ?? options[0]));
 	button.title = `${param.label}: ${now === undefined ? `${options[0]} until you pick one` : now}. Click to pick another`;
@@ -71,7 +72,6 @@ function choiceCell(card: RackCard, param: RackParam, options: readonly string[]
 			options.map((value) => ({ label: `${value === now ? '\u2713 ' : ''}${value}`, run: () => host.post({ type: 'rackText', card: card.id, param: param.name, value }) })),
 		),
 	);
-	cell.appendChild(el('span', 'pname', param.label));
 	return cell;
 }
 
@@ -79,8 +79,8 @@ function choiceCell(card: RackCard, param: RackParam, options: readonly string[]
 function textCell(param: RackParam): HTMLElement {
 	const cell = el('div', `knob-cell rack-knob ${param.kind}`);
 	cell.dataset.param = param.name;
-	cell.appendChild(el('span', 'rack-text', param.text ?? ''));
 	cell.appendChild(el('span', 'pname', param.label));
+	cell.appendChild(el('span', 'rack-text', param.text ?? ''));
 	cell.title = `${param.call ?? param.name}(${param.text ?? ''}): edit it in the code`;
 	return cell;
 }
@@ -108,7 +108,8 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 		def: param.def,
 		size: 42,
 		enabled: param.kind !== 'modulated' && !card.bypassed,
-		format: (value) => (param.kind === 'modulated' ? '~ modulated' : shown(value, param)),
+		// A pattern moves it: its code says more than a number.
+		format: (value) => (param.kind === 'modulated' ? (param.text ?? 'pattern') : shown(value, param)),
 		onInput: (value) => {
 			if (param.kind === 'slider') send(value, 'move');
 			host.moved(card, param, value);

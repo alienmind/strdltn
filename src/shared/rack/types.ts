@@ -22,6 +22,8 @@ export interface ParamSpec {
 	log?: boolean;
 	step?: number;
 	text?: boolean;
+	/** What the number counts, said after it: `s`, `Hz`, `dB`, `st` (semitones). */
+	unit?: string;
 	/** The names the argument takes, upstream's default first: the card offers them as a menu. */
 	options?: readonly string[];
 }
@@ -48,6 +50,8 @@ export interface RackParam {
 	def: number;
 	log?: boolean;
 	step?: number;
+	/** As `ParamSpec.unit`. */
+	unit?: string;
 	/** The names it takes, for the menu of a `text` or a `missing` one. */
 	options?: readonly string[];
 	/** Where the argument is in the code. */

@@ -4,9 +4,12 @@
 // it when recording and live: its `// @pads` note, else General MIDI (`padNotes`). In map mode a click maps it (rack.ts).
 import { padNotes } from '../../shared/gmDrums.ts';
 import { type DrumPart, padInUse } from '../../shared/rack/drums.ts';
+import { oneSound } from '../../shared/rack/sampler.ts';
 import { el } from '../../ui/dom.ts';
 import { callsLine, generatorCard } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
+import { machineBox } from './machineBox.ts';
+import { besideKnobs } from './picture.ts';
 import type { RackComponent, RackContext } from './types.ts';
 
 /** Pads of the Drum Rack card: 4 by 4, as Live shows one page of its Drum Rack. */
@@ -61,7 +64,10 @@ function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	button.addEventListener('click', () => ctx.post({ type: 'rackBank' }));
 	callsLine(node, bank ? ['bank'] : []);
 	titleHelp(head, [drums.drumRack.help]);
-	const pads = node.appendChild(el('div', 'pads'));
+	const body = node.appendChild(el('div', 'drum-body'));
+	const machine = machineBox(bank, ctx);
+	if (machine) body.appendChild(machine);
+	const pads = body.appendChild(el('div', 'pads'));
 	// Bottom-up, four to a row, as Live lays out its pads: the first sound at the bottom left.
 	for (let row = 3; row >= 0; row--) for (let column = 0; column < 4; column++) pads.appendChild(pad(shown[row * 4 + column], notes[row * 4 + column], drums, ctx));
 	return node;
@@ -71,5 +77,11 @@ export const bank: RackComponent = {
 	method: 'bank',
 	// A drum part's `bank` card, which the model hands over in `view.drums.claims`.
 	claims: ['bank'],
+	draw(card, ctx) {
+		const node = ctx.card(card);
+		const machine = machineBox(oneSound(card.params[0]?.text ?? '')?.name, ctx);
+		if (machine) besideKnobs(node, machine);
+		return [node];
+	},
 	lead: (ctx) => (ctx.view.drums ? [drumRackCard(ctx.view.drums, ctx)] : []),
 };

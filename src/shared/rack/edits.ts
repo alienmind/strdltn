@@ -90,7 +90,10 @@ export function rackTextEdits(code: string, chain: number, change: { card: strin
 	if (!card || !param || card.bypassed) return { refused: `No ${change.param} on ${change.card}` };
 	// A list of numbers, or a plain name: nothing that could end the string or the call it is written in.
 	if (!(change.raw ? /^\[[\d\s.,-]*\]$/ : /^[\w .:#-]+$/).test(change.value)) return { refused: `${change.value} cannot be written` };
-	const written = change.raw ? change.value : `"${change.value}"`;
+	const text = change.raw ? change.value : `"${change.value}"`;
+	// The root card's text is its whole call, `s("saw")`: the call stays around the new choice.
+	const root = card.kind === 'source' ? /^(\w+)\([\s\S]*\)$/.exec(param.text?.trim() ?? '')?.[1] : undefined;
+	const written = root ? `${root}(${text})` : text;
 	if (param.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: written }] };
 	const missing = missingEdit(card, param, written);
 	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };

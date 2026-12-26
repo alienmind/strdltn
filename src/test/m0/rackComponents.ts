@@ -1,5 +1,6 @@
 // Checks of the Rack's picture cards (first half of the component library): each card is drawn with its canvas, the
-// Amp Envelope's corner dragged by the mouse writes the code, a knob on a signal shows the signal.
+// Amp Envelope's corner dragged by the mouse writes the code, a knob on a signal shows the signal, a wave button of the
+// Oscillator writes its synth, and a drum part shows its machine.
 import * as vscode from 'vscode';
 import type { Ctx } from './context';
 import { gesture, look, lookUntil } from './gesture';
@@ -10,6 +11,8 @@ const SONG = `setcps(0.5)
 $amp: note("c3 e3 g3 b3").s("sawtooth").attack(.5).decay(.5).sustain(.5).release(.3)
 $lfo: note("c2 eb2").s("square").lpf(sine.slow(4).range(300, 3000)).gain(perlin.range(.3, .7))
 $dyn: s("bd*4").compressor(-30).compressorRatio(6).shape(.6).crush(4).duck(2).duckdepth(.8)
+$kit: s("bd*4, hh*8").bank("RolandTR909")
+$box: s("bd*4").bank("RolandTR626")
 $harm: chord("<Am7 Dm7 G7 C^7>").voicing().scale("C:minor").s("sawtooth").degradeBy(.3).every(4, x => x.fast(2))
 `;
 
@@ -62,6 +65,29 @@ async function signals(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	expect('RACKC2', 'each has its dot', dots.read?.count ?? 0, 2);
 }
 
+/** RACKC7: the Oscillator draws its wave, and the button of another wave writes its name. */
+async function oscillator(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
+	const { lineOf, changes, rackShow, shot, expectMatch, expectTrue } = t;
+	await rackShow(file, '$lfo');
+	const found = await lookUntil(t, '.oscillator-device .oscillator-box canvas', (g) => (g.read?.elements[0]?.rect.w ?? 0) > 100, 3000, ['width']);
+	expectTrue('RACKC7', 'the Oscillator draws the wave of $lfo', (found.read?.elements[0]?.rect.w ?? 0) > 100);
+	await shot('rackc-oscillator');
+	out.wavePicked = await changes(() => lineOf(file, '$lfo'), () => gesture(t, '.wave-button[data-wave="triangle"]', [{ click: true }]), 3000);
+	expectMatch('RACKC7', 'its triangle button writes .s("triangle")', String(out.wavePicked), /\.s\("triangle"\)/);
+}
+
+/** RACKC8: the Drum Rack shows the machine of its bank: a photo where there is one, else its drawn front. */
+async function machines(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
+	const { rackShow, shot, expectTrue } = t;
+	for (const [part, selector] of [['$kit', '[data-machine="RolandTR909"] img.machine-photo'], ['$box', '[data-machine="RolandTR626"] .machine-front canvas']] as const) {
+		await rackShow(file, part);
+		const found = await lookUntil(t, selector, (g) => (g.read?.elements[0]?.rect.w ?? 0) > 100, 3000);
+		out[part] = found.read?.elements[0]?.rect ?? found.error;
+		expectTrue('RACKC8', `${part} shows its drum machine`, (found.read?.elements[0]?.rect.w ?? 0) > 100);
+		await shot(`rackc-machine-${part.slice(1)}`);
+	}
+}
+
 export async function runRackComponents(t: Ctx): Promise<void> {
 	const out: Results = {};
 	t.steps.rackComponents = out;
@@ -69,7 +95,7 @@ export async function runRackComponents(t: Ctx): Promise<void> {
 	try {
 		await t.openSong(file, SONG, true);
 		await vscode.commands.executeCommand('strdltn.devices.focus');
-		for (const [name, part] of [['pictures', pictures], ['signals', signals], ['ampDrag', ampDrag]] as const) {
+		for (const [name, part] of [['pictures', pictures], ['signals', signals], ['ampDrag', ampDrag], ['oscillator', oscillator], ['machines', machines]] as const) {
 			// Each on its own, so one that throws does not hide the others; the error is in the result.
 			await part(t, file, out).catch((error: unknown) => (out[`${name}Error`] = String(error)));
 		}

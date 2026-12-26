@@ -1,13 +1,13 @@
 // The filter curve of the Rack (UX-8): the analytical response of a part's filters (src/shared/filterCurve.ts) over the
 // part's live spectrum, with a node per filter. A node is dragged (left and right the frequency, up and down the Q),
 // wheeled (fine Q), and a double click where there is no filter adds the nearest missing one. Colors come from the
-// canvas's CSS (`.filter-curve` in devices.css), so it follows the theme.
+// canvas's CSS (plot.css, `.filter-curve` in rackDevices.css), so it follows the theme.
 import type { FromDevices } from '../shared/devices.ts';
 import { bandDb, curvePoints, type FilterBand, type FilterSpec, formants, freqToUnit, ghostSpecs, unitToFreq } from '../shared/filterCurve.ts';
 import { FILTER_BANDS } from '../shared/rack/components/lpf.ts';
 import type { RackCard, RackChange, RackParam } from '../shared/rack/types.ts';
-import { cssContext, fitCanvas } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
+import { area, beginPlot, faded, ghostLine, glowLine, gridAt, label, node, type Plot } from '../ui/plot.ts';
 
 /** The Q axis of the curve's nodes, bottom to top. */
 const Q_MAX = 24;
@@ -32,14 +32,6 @@ interface CurveNode {
 	y: number;
 }
 
-interface CurveColors {
-	line: string;
-	grid: string;
-	label: string;
-	cap: string;
-	tint: Record<string, string>;
-}
-
 /** The frequency and Q parameters of a filter card that a node may write: not a modulated one. */
 function nodeParams(card: RackCard): { f?: RackParam; q?: RackParam } {
 	const editable = (p?: RackParam) => (p && (p.kind === 'slider' || p.kind === 'literal' || p.kind === 'missing') ? p : undefined);
@@ -53,7 +45,7 @@ const clampQ = (band: FilterBand, q: number) => Math.max(band.type === 'bandpass
 
 export class FilterCurve {
 	readonly root = el('div', 'curve-box');
-	private readonly canvas = this.root.appendChild(el('canvas', 'filter-curve'));
+	private readonly canvas = this.root.appendChild(el('canvas', 'plot filter-curve'));
 	private readonly resize = new ResizeObserver(() => this.draw());
 	private bins: number[] = [];
 	/** Frames of spectrum drawn, for the integration test. */
@@ -184,125 +176,70 @@ export class FilterCurve {
 
 	// ---- drawing --------------------------------------------------------------------------------------------------------
 
-	private colors(): CurveColors {
-		const style = getComputedStyle(this.canvas);
-		const line = style.color;
-		const read = (name: string) => style.getPropertyValue(name).trim() || line;
-		return { line, grid: read('--curve-grid'), label: read('--curve-label'), cap: read('--curve-cap'), tint: { highpass: read('--rack-hpf'), bandpass: read('--rack-bpf'), lowpass: line } };
-	}
-
 	draw(): void {
 		if (!this.canvas.isConnected) return;
-		const width = Math.max(1, this.canvas.clientWidth);
-		const height = Math.max(1, this.canvas.clientHeight);
-		fitCanvas(this.canvas, width, height);
-		const g = cssContext(this.canvas);
-		g.clearRect(0, 0, width, height);
-		const colors = this.colors();
+		const plot = beginPlot(this.canvas);
+		const { height } = plot;
 		const yOf = (db: number) => ((DB_TOP - Math.max(DB_BOTTOM, Math.min(DB_TOP, db))) / (DB_TOP - DB_BOTTOM)) * height;
-		this.drawGrid(g, width, height, colors, yOf);
-		this.drawSpectrum(g, width, height, colors);
+		this.drawGrid(plot, yOf);
+		this.drawSpectrum(plot);
 		if (!this.spec) return;
-		this.drawFormants(g, width, height, colors);
-		this.drawResponse(g, width, colors, yOf);
-		this.drawNodes(g, width, height, colors);
+		this.drawFormants(plot);
+		this.drawResponse(plot, yOf);
+		this.drawNodes(plot);
 	}
 
-	/** Decades and the 0 dB line. */
-	private drawGrid(g: CanvasRenderingContext2D, width: number, height: number, colors: CurveColors, yOf: (db: number) => number): void {
-		g.font = '9px var(--vscode-font-family, sans-serif)';
-		g.lineWidth = 1;
-		g.strokeStyle = colors.grid;
-		for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
-			const x = Math.round(freqToUnit(f) * width) + 0.5;
-			g.beginPath();
-			g.moveTo(x, 0);
-			g.lineTo(x, height);
-			g.stroke();
-			if (f === 100 || f === 1000 || f === 10000) {
-				g.fillStyle = colors.label;
-				g.fillText(f >= 1000 ? `${f / 1000}k` : String(f), x + 2, height - 3);
-			}
-		}
-		for (const db of [12, 0, -12, -24, -36]) {
-			const y = Math.round(yOf(db)) + 0.5;
-			g.globalAlpha = db === 0 ? 1 : 0.5;
-			g.beginPath();
-			g.moveTo(0, y);
-			g.lineTo(width, y);
-			g.stroke();
-		}
-		g.globalAlpha = 1;
+	/** Decades and the 0 dB line, with their names. */
+	private drawGrid(plot: Plot, yOf: (db: number) => number): void {
+		const x = (f: number) => freqToUnit(f) * plot.width;
+		gridAt(plot, [50, 100, 200, 500, 1000, 2000, 5000, 10000].map(x), [12, -12, -24, -36].map(yOf));
+		gridAt(plot, [], [yOf(0)], faded(plot.text, 0.5));
+		for (const [f, name] of [[100, '100'], [1000, '1k'], [10000, '10k']] as const) label(plot, name, x(f) + 3, plot.height - 3, { base: 'bottom' });
+		for (const db of [12, 0, -24]) label(plot, `${db > 0 ? '+' : ''}${db}`, plot.width - 4, yOf(db) - 1, { align: 'right', base: 'bottom', size: 8 });
 	}
 
 	/** The part's spectrum, as bars under the curve. */
-	private drawSpectrum(g: CanvasRenderingContext2D, width: number, height: number, colors: CurveColors): void {
+	private drawSpectrum(plot: Plot): void {
+		const { g, width, height } = plot;
 		if (!this.bins.length) return;
-		g.fillStyle = colors.line;
-		g.globalAlpha = 0.22;
+		const wash = g.createLinearGradient(0, 0, 0, height);
+		wash.addColorStop(0, faded(plot.line, 0.6));
+		wash.addColorStop(1, faded(plot.line, 0.12));
+		g.fillStyle = wash;
 		const w = width / this.bins.length;
 		this.bins.forEach((v, i) => {
 			const h = (v / 255) * height;
 			g.fillRect(i * w, height - h, Math.max(1, w - 1), h);
 		});
-		g.globalAlpha = 1;
 	}
 
 	/** The three formants of `.vowel()`, as dotted lines. */
-	private drawFormants(g: CanvasRenderingContext2D, width: number, height: number, colors: CurveColors): void {
-		const marks = formants(this.spec?.vowel);
-		if (!marks) return;
-		g.strokeStyle = colors.label;
-		g.fillStyle = colors.label;
-		g.setLineDash([2, 3]);
-		marks.forEach((f, i) => {
-			const x = freqToUnit(f) * width;
-			g.beginPath();
-			g.moveTo(x, 0);
-			g.lineTo(x, height);
-			g.stroke();
-			g.fillText(`F${i + 1}`, x + 2, 10);
+	private drawFormants(plot: Plot): void {
+		formants(this.spec?.vowel)?.forEach((f, i) => {
+			const x = freqToUnit(f) * plot.width;
+			ghostLine(plot, [[x, 0], [x, plot.height]]);
+			label(plot, `F${i + 1}`, x + 3, 3);
 		});
-		g.setLineDash([]);
 	}
 
 	/** The response, and dashed copies at the ends of a modulated frequency. */
-	private drawResponse(g: CanvasRenderingContext2D, width: number, colors: CurveColors, yOf: (db: number) => number): void {
+	private drawResponse(plot: Plot, yOf: (db: number) => number): void {
 		const spec = this.spec;
 		if (!spec) return;
-		const path = (s: FilterSpec) => {
-			g.beginPath();
-			curvePoints(s, Math.max(64, Math.round(width / 2))).forEach((p, i) => {
-				const x = freqToUnit(p.freq) * width;
-				if (i) g.lineTo(x, yOf(p.db));
-				else g.moveTo(x, yOf(p.db));
-			});
-		};
-		g.strokeStyle = colors.line;
-		g.lineWidth = 1;
-		g.setLineDash([4, 3]);
-		for (const ghost of ghostSpecs(spec)) {
-			path(ghost);
-			g.stroke();
-		}
-		g.setLineDash([]);
+		const points = (s: FilterSpec) => curvePoints(s, Math.max(64, Math.round(plot.width / 2))).map((p) => [freqToUnit(p.freq) * plot.width, yOf(p.db)] as const);
+		for (const ghost of ghostSpecs(spec)) ghostLine(plot, points(ghost), plot.mark);
 		if (!spec.bands.length) return;
-		g.lineWidth = 2;
-		path(spec);
-		g.stroke();
+		const curve = points(spec);
+		area(plot, curve, plot.height, plot.line, 0.38);
+		glowLine(plot, curve);
 	}
 
-	/** The nodes: high-pass cyan, band-pass amber, low-pass the track color; hollow when modulated. */
-	private drawNodes(g: CanvasRenderingContext2D, width: number, height: number, colors: CurveColors): void {
-		for (const node of this.nodes(width, height)) {
-			const tint = colors.tint[node.band.type] ?? colors.line;
-			g.beginPath();
-			g.arc(node.x, node.y, 5, 0, Math.PI * 2);
-			g.lineWidth = 1.5;
-			g.fillStyle = tint;
-			g.strokeStyle = node.band.modulated ? tint : colors.cap;
-			if (!node.band.modulated) g.fill();
-			g.stroke();
+	/** The nodes: high-pass cyan, band-pass amber, low-pass the track color; filled when a hand can take them, hollow when modulated. */
+	private drawNodes(plot: Plot): void {
+		const style = getComputedStyle(this.canvas);
+		const tint = (type: FilterBand['type']) => (type === 'lowpass' ? plot.line : style.getPropertyValue(type === 'highpass' ? '--rack-hpf' : '--rack-bpf').trim() || plot.line);
+		for (const { band, x, y } of this.nodes(plot.width, plot.height)) {
+			node(plot, x, Math.max(7, Math.min(plot.height - 7, y)), tint(band.type), !band.modulated, 5);
 		}
 	}
 }

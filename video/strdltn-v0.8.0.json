@@ -2,6 +2,7 @@
   "title": "[str]dltn Live[code] 0.8 - from editor to DAW",
   "language": "en",
   "recording": "daw",
+  "subtitle": "From editor to DAW",
   "song": "examples/12-video.strudel",
   "status": "Draft 3 (2026-12-26): 0.8 in the voice, the scene 11b-live, and the gestures of 04 (a clip drawn), 09 (a part played and a take recorded) and 10 (a curve drawn and bent). The capture shows the inline visuals. Each scene: do one thing in a visual view, then zoom into the code lines it changed.",
   "scenes": [

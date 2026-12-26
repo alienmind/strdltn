@@ -81,7 +81,7 @@ exports.list = [
 		[12, (ctx) => closeUp(ctx, 'drum-rack', 20)]),
 	scene('03-steps', 17, 26,
 		[17, async (ctx) => {
-			await ctx.api.clipOpen(ctx.uri, '$hh', 17);
+			await ctx.api.clipOpen(ctx.uri, '$kick', 17);
 			await ctx.sleep(300);
 			await ctx.zoom({ css: '.clip-editor-box' }, 20);
 		}],

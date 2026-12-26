@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { findFirmwareUrls, type FirmwareCacheMap } from '../shared/firmware';
 import { findPackSources, type PackInfo } from '../shared/packs';
 import type { FirmwareInfo, SampleMap, ToWebview } from '../shared/protocol';
+import { STRDLTN_DIR } from '../shared/workspace';
 import { type FirmwareCache, scanFirmware } from './firmware';
 import type { PackCache } from './packs';
 import { scanSamples } from './samples';
@@ -19,6 +20,33 @@ export interface PageResourcesDeps {
 	firmwareCache: FirmwareCache;
 	post(message: ToWebview): void;
 	ready(): boolean;
+}
+
+/** The name of the samples or the firmware folder, by its setting. */
+const folderName = (kind: 'samples' | 'firmware'): string => vscode.workspace.getConfiguration('strdltn').get<string>(`${kind}Folder`, kind);
+
+/**
+ * The folders a song's page may load files from: every samples and firmware folder `nearestFolder` could pick for the
+ * song, whether it exists yet or not, and `.strdltn/` with the cached packs. Not the whole workspace: a song is a
+ * program that can also send what it reads anywhere, and the workspace may hold more than music.
+ */
+export function songRoots(song: vscode.Uri): vscode.Uri[] {
+	const names = [folderName('samples'), folderName('firmware')];
+	const root = vscode.workspace.getWorkspaceFolder(song)?.uri;
+	const roots = root ? [vscode.Uri.joinPath(root, STRDLTN_DIR)] : [];
+	for (const folder of foldersUp(song, root)) roots.push(...names.map((name) => vscode.Uri.joinPath(folder, name)));
+	return roots;
+}
+
+/** The folder of the song and its parents, up to the workspace root. Only its own folder outside a workspace. */
+function foldersUp(song: vscode.Uri, root: vscode.Uri | undefined): vscode.Uri[] {
+	const folders: vscode.Uri[] = [];
+	for (let folder = vscode.Uri.joinPath(song, '..'); ; ) {
+		folders.push(folder);
+		const parent = vscode.Uri.joinPath(folder, '..');
+		if (!root || folder.toString() === root.toString() || parent.toString() === folder.toString()) return folders;
+		folder = parent;
+	}
 }
 
 export class PageResources {
@@ -97,29 +125,25 @@ export class PageResources {
 	 * samples that belong to it.
 	 */
 	private samplesFolder(): Promise<vscode.Uri> {
-		return this.nearestFolder(vscode.workspace.getConfiguration('strdltn').get<string>('samplesFolder', 'samples'));
+		return this.nearestFolder(folderName('samples'));
 	}
 
 	/** The firmware folder nearest to the file, found the same way as the samples. */
 	private firmwareFolder(): Promise<vscode.Uri> {
-		return this.nearestFolder(vscode.workspace.getConfiguration('strdltn').get<string>('firmwareFolder', 'firmware'));
+		return this.nearestFolder(folderName('firmware'));
 	}
 
 	private async nearestFolder(name: string): Promise<vscode.Uri> {
-		const document = this.deps.document;
-		const root = vscode.workspace.getWorkspaceFolder(document.uri)?.uri;
-		let folder = vscode.Uri.joinPath(document.uri, '..');
-		for (;;) {
-			const candidate = vscode.Uri.joinPath(folder, name);
+		const song = this.deps.document.uri;
+		const candidates = foldersUp(song, vscode.workspace.getWorkspaceFolder(song)?.uri).map((folder) => vscode.Uri.joinPath(folder, name));
+		for (const candidate of candidates) {
 			try {
 				const stat = await vscode.workspace.fs.stat(candidate);
 				if (stat.type & vscode.FileType.Directory) return candidate;
 			} catch {
 				// Not here, look one folder up.
 			}
-			const parent = vscode.Uri.joinPath(folder, '..');
-			if (!root || folder.toString() === root.toString() || parent.toString() === folder.toString()) return candidate;
-			folder = parent;
 		}
+		return candidates[candidates.length - 1] ?? song;
 	}
 }

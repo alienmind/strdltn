@@ -11,6 +11,8 @@ export interface NativeFm1Target {
 	key: NativePlatformKey;
 	asset: string;
 	url: string;
+	/** The archive's checksum, as the release of FM1_NATIVE_VERSION lists it: a new version needs new ones. */
+	integrity: string;
 	archive: 'zip' | 'tar.gz';
 	binary: string;
 	/** True when `fm1-live --usb` creates a virtual OS MIDI port automatically (macOS CoreMIDI / Linux ALSA). */
@@ -22,6 +24,7 @@ export const FM1_NATIVE_TARGETS: Record<NativePlatformKey, NativeFm1Target> = {
 		key: 'win32-x64',
 		asset: `fm1-emu-${FM1_NATIVE_VERSION}-windows-x86_64.zip`,
 		url: `${RELEASE_BASE}/fm1-emu-${FM1_NATIVE_VERSION}-windows-x86_64.zip`,
+		integrity: 'sha256-cpvnZ7/aWzFfrbnoaZv+Udt+avXFcLJ5IRlOzHnYljk=',
 		archive: 'zip',
 		binary: 'fm1-live.exe',
 		usbMidi: false,
@@ -30,6 +33,7 @@ export const FM1_NATIVE_TARGETS: Record<NativePlatformKey, NativeFm1Target> = {
 		key: 'darwin-arm64',
 		asset: `fm1-emu-${FM1_NATIVE_VERSION}-macos-arm64.tar.gz`,
 		url: `${RELEASE_BASE}/fm1-emu-${FM1_NATIVE_VERSION}-macos-arm64.tar.gz`,
+		integrity: 'sha256-td9V4UUCEK6Ivk3fqQPmCPpJWli/cnddMARzCOSLmJU=',
 		archive: 'tar.gz',
 		binary: 'fm1-live',
 		usbMidi: true,
@@ -38,6 +42,7 @@ export const FM1_NATIVE_TARGETS: Record<NativePlatformKey, NativeFm1Target> = {
 		key: 'linux-x64',
 		asset: `fm1-emu-${FM1_NATIVE_VERSION}-linux-x86_64.tar.gz`,
 		url: `${RELEASE_BASE}/fm1-emu-${FM1_NATIVE_VERSION}-linux-x86_64.tar.gz`,
+		integrity: 'sha256-K0tcyJvELtyR3GSDC5EmM73jW1+4pmwXM0HtmoUZF7c=',
 		archive: 'tar.gz',
 		binary: 'fm1-live',
 		usbMidi: true,
@@ -46,6 +51,7 @@ export const FM1_NATIVE_TARGETS: Record<NativePlatformKey, NativeFm1Target> = {
 		key: 'linux-arm64',
 		asset: `fm1-emu-${FM1_NATIVE_VERSION}-linux-arm64.tar.gz`,
 		url: `${RELEASE_BASE}/fm1-emu-${FM1_NATIVE_VERSION}-linux-arm64.tar.gz`,
+		integrity: 'sha256-Po9QtutTJH236RBA2QAIp+6iwo02iCGgeD0Wb1yoy88=',
 		archive: 'tar.gz',
 		binary: 'fm1-live',
 		usbMidi: true,

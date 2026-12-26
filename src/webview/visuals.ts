@@ -4,6 +4,12 @@ import { type DrawCore, DrawClock, type Framer } from './drawClock';
 import { type DrawerMirror, drawerFrame } from './drawerFrame';
 import { FrameGate } from './frameGate';
 
+/**
+ * The hydra-synth a song gets. Upstream's initHydra imports the newest one from unpkg.com, so a new release there could
+ * change or break every song; its render loop is also what `FrameGate` was measured with.
+ */
+const HYDRA_SRC = 'https://unpkg.com/hydra-synth@1.4.0/dist/hydra-synth.js';
+
 export class Visuals {
 	private readonly clock: DrawClock;
 	private readonly hydra = new FrameGate();
@@ -43,10 +49,10 @@ export class Visuals {
 		this.apply();
 	}
 
-	/** Upstream's initHydra for the song's scope: Hydra's render loop goes through the gate. */
+	/** Upstream's initHydra for the song's scope: a pinned hydra-synth unless the song names one, its render loop through the gate. */
 	wrapInitHydra<T>(initHydra: (options?: unknown) => Promise<T>): (options?: unknown) => Promise<T> {
 		return async (options) => {
-			const hydra = await this.hydra.during(() => initHydra(options));
+			const hydra = await this.hydra.during(() => initHydra({ src: HYDRA_SRC, ...(options as object | undefined) }));
 			this.capHydra();
 			return hydra;
 		};

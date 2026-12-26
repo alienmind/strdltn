@@ -184,7 +184,7 @@ export class NativeFm1Host implements vscode.Disposable {
 		const cached = join(cacheDir, target.binary);
 		if (existsSync(cached)) return cached;
 
-		const offer = { what: `the native FM-1 emulator (fm1-live ${FM1_NATIVE_VERSION})`, origin: 'Joakim Eriksson (fm1-emu), MIT license', url: target.url, storeDir: cacheDir };
+		const offer = { what: `the native FM-1 emulator (fm1-live ${FM1_NATIVE_VERSION})`, origin: 'Joakim Eriksson (fm1-emu), MIT license', url: target.url, storeDir: cacheDir, integrity: target.integrity };
 		const bytes = await askAndDownload(offer, this.output);
 		if (!bytes) return undefined;
 		try {

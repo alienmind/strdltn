@@ -8,6 +8,7 @@ test('resolves official fm1-emu native release targets for Windows, macOS arm64,
 	assert.equal(win.binary, 'fm1-live.exe');
 	assert.equal(win.archive, 'zip');
 	assert.equal(win.usbMidi, false);
+	assert.match(win.integrity, /^sha256-[A-Za-z0-9+/]{43}=$/);
 	assert.ok(win.url.includes(`v${FM1_NATIVE_VERSION}/fm1-emu-${FM1_NATIVE_VERSION}-windows-x86_64.zip`));
 
 	const mac = nativeTargetFor('darwin', 'arm64');

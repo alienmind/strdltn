@@ -4,7 +4,8 @@ import { songErrorDiagnostic } from './songError';
 import type { EditorAction, EngineState, FromWebview, Mode, ToWebview } from '../shared/protocol';
 import type { TutorialHud } from '../shared/tutorial';
 import type { EvalTiming } from '../shared/quantize';
-import { PageResources } from './pageResources';
+import { pageMessageProblem } from '../shared/pageMessage';
+import { PageResources, songRoots } from './pageResources';
 import { editorSettings, turnOnVisuals } from './editorSettings';
 import type { SessionHost } from './sessionHostApi';
 import { isMidiMessage } from './midi';
@@ -70,15 +71,9 @@ export class Session {
 	) {
 		this.sync = new SyncHost(lf(document.getText()));
 		this.writes = new DocumentWrites(this.sync.text);
-		const workspaceFolders = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri);
 		panel.webview.options = {
 			enableScripts: true,
-			localResourceRoots: [
-				vscode.Uri.joinPath(context.extensionUri, 'dist'),
-				vscode.Uri.joinPath(context.globalStorageUri, 'firmware'),
-				vscode.Uri.joinPath(document.uri, '..'),
-				...workspaceFolders,
-			],
+			localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist'), vscode.Uri.joinPath(context.globalStorageUri, 'firmware'), ...songRoots(document.uri)],
 		};
 		panel.webview.html = editorPageHtml(panel.webview, context.extensionUri);
 		this.resources = new PageResources({ document, addresses: panel.webview, packs: host.packs, firmwareCache: host.firmwareCache, post: (message) => this.post(message), ready: () => this.ready });
@@ -336,6 +331,8 @@ export class Session {
 
 	/** A message of the page. Public so the integration test can send what the page would. */
 	async receive(message: FromWebview): Promise<void> {
+		const problem = pageMessageProblem(message);
+		if (problem) return this.logLine(`[${this.mode}] a message of the page was dropped: ${problem}`);
 		if (isMidiMessage(message)) return this.host.midi.receive(this.midiId, (m) => this.post(m), message);
 		if (message.type === 'ready') return this.pageReady();
 		if (this.relayPage(message) || this.relayPlayback(message)) return;

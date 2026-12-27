@@ -404,9 +404,11 @@ and saved, and nothing in the video looks slowed: every time in the manifest is 
 31 s of the showcase, with a render running beside it: 80 pictures for each second of video and 0.1 s the longest wait, against 8 and
 3 s at the normal clock. A take lasts four times as long.
 
-The sound comes from the same take. An AudioContext cannot run slower, so it is suspended and resumed to keep just behind the
-slowed clock. No sample is lost over a suspend, so the recording has the sound at its normal speed, and in time with the picture. The log
-says how far the sound was from the clock: `ahead` has to stay below 0, or notes started late.
+The sound comes from the same take, at its normal speed and in time with the picture. The page's AudioContext is replaced by an
+offline one that is rendered 10.7 ms at a time, as far as the slowed clock is, so it makes every sample however busy the computer
+is. Suspending and resuming a real AudioContext was tried first and is wrong: each suspend throws away what the output had
+buffered, and the song came out at 134.6 BPM in place of 133 (measured on a whole take). The page has to be born with these clocks, so the
+driver opens the song only when they are in place, and the take ends at once when no sound is slowed.
 
 `SIZE=2560x1440` makes the real window as large as the page, on a screen that has the room. Without it the screen shows only a
 corner; the recording is whole either way. The window takes no input from the real mouse.

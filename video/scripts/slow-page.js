@@ -3,8 +3,8 @@
 // `__slow.set(at, factor)` the clocks run as always; from the moment `at` (the wall clock, in ms) a second lasts `factor`.
 // Every process gets the same `at`, so the times they send each other still agree.
 //
-// Sound: an AudioContext cannot run slower, but it can stand still. While slow it is suspended and resumed so it keeps to
-// the slowed clock. No sample is lost over a suspend, so what the page records is the sound at its normal speed.
+// Sound: an AudioContext cannot run slower, so the page gets one that is rendered offline, a step at a time. It makes every
+// sample however busy the computer is, and what the page records is the sound at its normal speed. Nothing is heard.
 (() => {
 	const root = globalThis;
 	if (root.__slow) return;
@@ -38,7 +38,6 @@
 		set(moment, by) {
 			at = moment;
 			factor = by;
-			for (const c of contexts) c.begin();
 		},
 		contexts: () => contexts.map((c) => c.report()),
 	};
@@ -71,74 +70,93 @@
 	const stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp').get;
 	Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get() { return elapsed(stamp.call(this)); } });
 
-	const base = BaseAudioContext.prototype;
-	const timeOf = Object.getOwnPropertyDescriptor(base, 'currentTime').get;
-	const stateOf = Object.getOwnPropertyDescriptor(base, 'state').get;
-	const { resume, suspend } = AudioContext.prototype;
-	// How far behind the slowed clock the sound is kept, in seconds: it runs from LATEST to SOONEST. Never ahead: a
-	// note scheduled for a moment that has passed starts late, and a suspend takes a while to come through.
-	const LATEST = -0.06;
-	const SOONEST = -0.035;
+	const Offline = root.OfflineAudioContext;
+	const timeOf = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime').get;
+	const { resume, suspend, startRendering } = Offline.prototype;
+	const RATE = 48000;
+	/** The frames of a step: 10.7 ms, four quanta. */
+	const STEP = 512;
+	/** Longer than any page lives, in seconds. It is memory of the page: 0.4 MB a second. */
+	const LONGEST = 1200;
 
-	class Pace {
-		constructor(context) {
-			this.context = context;
-			this.wanted = true;
-			this.slow = false;
-			this.switches = 0;
-			this.ahead = -Infinity;
-			this.behind = Infinity;
-			// First of all listeners: the page is not told of the suspends made here.
-			context.addEventListener('statechange', (event) => { if (this.slow) event.stopImmediatePropagation(); });
-			if (at !== Infinity) this.begin();
+	/**
+	 * The page's AudioContext, made of an offline one that is rendered a step at a time, as far as the clock is. A real one
+	 * can only be slowed by suspending it, and each suspend throws away what its output had buffered (1% of the song, measured).
+	 */
+	class AudioContext extends Offline {
+		#wanted = true;
+		#parked;
+		#from = 0;
+		#began = slowed(wall());
+		#frames = 0;
+		#behind = 0;
+
+		constructor() {
+			super(2, LONGEST * RATE, RATE);
+			contexts.push(this);
+			// The page is not told of the steps.
+			this.addEventListener('statechange', (event) => event.stopImmediatePropagation());
+			this.#step();
+			startRendering.call(this).catch((error) => console.warn('[slow]', error));
 		}
-		/** Where the sound should be on the slowed clock. */
-		target() {
-			return this.from + (slowed(wall()) - this.began) / 1000;
+		/** Where the sound should be, in seconds: the clock, one step ahead of what is rendered at most. */
+		#target() {
+			return this.#wanted ? this.#from + (slowed(wall()) - this.#began) / 1000 : this.#from;
 		}
-		begin() {
-			if (this.slow) return;
-			// Not started yet: it is paced from its first sound on.
-			if (stateOf.call(this.context) !== 'running' || wall() < at) return void later(() => this.begin(), 5);
-			this.slow = true;
-			this.from = timeOf.call(this.context) - SOONEST;
-			this.began = slowed(wall());
-			this.running = true;
-			this.step();
+		#step() {
+			this.#frames += STEP;
+			const at = this.#frames / RATE;
+			suspend.call(this, at).then(() => this.#next(at)).catch((error) => console.warn('[slow]', error));
 		}
-		step() {
-			const off = timeOf.call(this.context) - this.target();
-			this.ahead = Math.max(this.ahead, off);
-			this.behind = Math.min(this.behind, off);
-			if (this.wanted) {
-				const run = this.running ? off < SOONEST : off < LATEST;
-				if (run !== this.running) {
-					this.running = run;
-					this.switches++;
-					(run ? resume : suspend).call(this.context).catch((error) => console.warn('[slow]', error));
-				}
+		#next(at) {
+			if (!this.#wanted) {
+				this.#parked = () => this.#next(at);
+				return;
 			}
-			later(() => this.step(), 4);
+			const early = at - this.#target();
+			if (early > 0) return void later(() => this.#next(at), Math.max(1, early * 1000 * (wall() >= moment() ? factor : 1)));
+			this.#behind = Math.max(this.#behind, -early);
+			this.#step();
+			void resume.call(this);
 		}
-		report() {
-			return { slow: this.slow, switches: this.switches, ahead: this.ahead, behind: this.behind, at: timeOf.call(this.context) };
+		get currentTime() {
+			// Never before what is rendered: a note scheduled there would start late.
+			return Math.max(this.#target(), timeOf.call(this));
 		}
-	}
-	const paces = new WeakMap();
-	root.AudioContext = class AudioContext extends root.AudioContext {
-		constructor(...args) {
-			super(...args);
-			const pace = new Pace(this);
-			paces.set(this, pace);
-			contexts.push(pace);
+		get state() {
+			return this.#wanted ? 'running' : 'suspended';
+		}
+		get baseLatency() {
+			return 0.01;
+		}
+		get outputLatency() {
+			return 0;
 		}
 		resume() {
-			const pace = paces.get(this);
-			if (!pace?.slow) return resume.call(this);
-			pace.wanted = true;
+			if (!this.#wanted) {
+				this.#began = slowed(wall());
+				this.#wanted = true;
+				const parked = this.#parked;
+				this.#parked = undefined;
+				parked?.();
+			}
 			return Promise.resolve();
 		}
-	};
-	Object.defineProperty(base, 'currentTime', { configurable: true, get() { const p = paces.get(this); return p?.slow ? p.target() : timeOf.call(this); } });
-	Object.defineProperty(base, 'state', { configurable: true, get() { return paces.get(this)?.slow ? 'running' : stateOf.call(this); } });
+		suspend() {
+			this.#from = this.currentTime;
+			this.#wanted = false;
+			return Promise.resolve();
+		}
+		close() {
+			return this.suspend();
+		}
+		report() {
+			return { slow: at !== Infinity, behind: this.#behind, at: timeOf.call(this) };
+		}
+	}
+	const moment = () => at;
+	root.AudioContext = AudioContext;
+	root.webkitAudioContext = AudioContext;
+	// The page asks this to know that it renders a file: ours is no such context.
+	Object.defineProperty(Offline, Symbol.hasInstance, { value: (c) => Offline.prototype.isPrototypeOf(c) && !AudioContext.prototype.isPrototypeOf(c) });
 })();

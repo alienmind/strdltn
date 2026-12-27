@@ -12,7 +12,6 @@ import { delay } from './delay.ts';
 import { detune } from './detune.ts';
 import { distort } from './distort.ts';
 import { duck } from './duck.ts';
-import { every } from './every.ts';
 import { fast } from './fast.ts';
 import { fmi } from './fmi.ts';
 import { FX } from './FX.ts';
@@ -36,7 +35,7 @@ import type { RackComponent } from './types.ts';
 import { vowel } from './vowel.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
 
-export const COMPONENTS: readonly RackComponent[] = [note, bank, s, begin, chord, scale, adsr, fmi, detune, penv, lpf, crush, shape, distort, compressor, pan, duck, delay, room, orbit, arp, off, swing, fast, every, partials, vowel, lfo, FX, synthPictures, _scope, midi];
+export const COMPONENTS: readonly RackComponent[] = [note, bank, s, begin, chord, scale, adsr, fmi, detune, penv, lpf, crush, shape, distort, compressor, pan, duck, delay, room, orbit, arp, off, swing, fast, partials, vowel, lfo, FX, synthPictures, _scope, midi];
 
 /** The component that draws `card`: the picture of what the call did for one with a face, else the one that claims its kind, if any. */
 export function componentOf(card: RackCard): RackComponent | undefined {

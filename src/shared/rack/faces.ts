@@ -38,7 +38,7 @@ export const FAMILIES: readonly Family[] = [
 		title: 'Which cycles',
 		hint: 'Eight cycles, a cell each: lit where the function changed the notes, with the notes it plays there',
 		calls: {
-			when: '.when("<0 1>", rev)', whenKey: '', chunk: '.chunk(4, fast(2))', chunkBack: '.chunkBack(4, fast(2))', fastChunk: '.fastChunk(4, fast(2))',
+			every: '.every(4, rev)', firstOf: '.firstOf(4, rev)', lastOf: '.lastOf(4, rev)', when: '.when("<0 1>", rev)', whenKey: '', chunk: '.chunk(4, fast(2))', chunkBack: '.chunkBack(4, fast(2))', fastChunk: '.fastChunk(4, fast(2))',
 			chunkInto: '.chunkInto(4, fast(2))', chunkBackInto: '.chunkBackInto(4, fast(2))', someCycles: '.someCycles(rev)', someCyclesBy: '.someCyclesBy(.3, rev)', always: '.always(rev)',
 			never: '.never(rev)', filterWhen: '', reset: '.reset("<1 1*2>")', restart: '.restart("<1 1*2>")', resetAll: '', restartAll: '',
 		},
@@ -132,7 +132,7 @@ export const FAMILIES: readonly Family[] = [
 ];
 
 /** The functions whose own card has a picture of its component, which the lens does not draw again. */
-export const PICTURED: ReadonlySet<string> = new Set(['fast', 'slow', 'swing', 'swingBy', 'off', 'arp', 'every', 'firstOf', 'lastOf', 'scale', 'chord', 'orbit']);
+export const PICTURED: ReadonlySet<string> = new Set(['fast', 'slow', 'swing', 'swingBy', 'off', 'arp', 'scale', 'chord', 'orbit']);
 
 const BY_NAME = new Map<string, Family>();
 for (const family of FAMILIES) for (const name of Object.keys(family.calls)) BY_NAME.set(name, family);

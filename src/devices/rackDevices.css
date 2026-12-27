@@ -44,7 +44,6 @@
 .wave-button.on { color: var(--track-color, var(--strdltn-solo)); border-color: currentColor; background: var(--strdltn-dev-well); box-shadow: 0 0 6px color-mix(in srgb, currentColor 40%, transparent); }
 .wave-icon { display: block; width: 100%; height: 100%; }
 .wave-icon polyline { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.every-device .every-box { width: 160px; }
 .arp-box, .off-box, .swing-box, .fast-box, .delay-box, .room-box { width: 150px; }
 .arp-box.empty { opacity: .4; }
 .sound-device .sound-box { width: 156px; }

@@ -43,9 +43,6 @@ export const PATTERN_ADD: Readonly<Record<string, string>> = {
 	swingBy: '.swingBy(1/6, 4)',
 	swing: '.swing(4)',
 	off: '.off(1/8, x => x.add(note(12)))',
-	every: '.every(4, rev)',
-	firstOf: '.firstOf(4, rev)',
-	lastOf: '.lastOf(4, rev)',
 	arp: '.arp("0 1 2 1")',
 };
 

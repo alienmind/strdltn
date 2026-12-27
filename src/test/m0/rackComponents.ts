@@ -26,7 +26,7 @@ const CARDS: [string, string, string][] = [
 	['RACKC5', '$harm', '.chord-device'],
 	['RACKC5', '$harm', '.scale-device'],
 	['RACKC6', '$harm', '.face-dice'],
-	['RACKC6', '$harm', '.every-device'],
+	['RACKC6', '$harm', '.face-cycles'],
 ];
 
 async function pictures(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {

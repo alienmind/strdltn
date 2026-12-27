@@ -4622,7 +4622,7 @@ menu. `editorMessage(uri, { type: 'firmwareStore', firmware, name, data })` writ
 
 `.github/workflows/ci.yml` runs on pushes to `main`, on pull requests and on tags:
 
-- `verify`: matrix across `ubuntu-latest`, `macos-latest` and `windows-latest` running
+- `verify`: matrix across `ubuntu-latest` and `windows-latest`, and `macos-latest` on tags and on demand only, running
   `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test:unit`, and `pnpm build`.
 - `package-universal` (`ubuntu-latest`): builds the one `.vsix` for every platform
   (`strdltn-<version>.vsix`, and a copy as `strdltn.vsix` for the devcontainers) and renders

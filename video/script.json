@@ -85,7 +85,7 @@
     {
       "id": "09-close",
       "voice": "It's free and open source. Come and play.",
-      "screen": "End card: the logo, the name, www.alienmind.eu/strdltn and github.com/alienmind/strdltn.",
+      "screen": "End card: the logo, the name, www.strdltn.com and github.com/alienmind/strdltn.",
       "steps": [
         "End card (composition)."
       ],

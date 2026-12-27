@@ -637,7 +637,8 @@
 							[
 								".beat(\"0,7,10\", 16)",
 								".struct(morph([1,0,0,1,0,0,1,0], [1,0,1,0,1,0,1,0], .5))"
-							]
+							],
+							"struct"
 						]
 					]
 				},
@@ -758,7 +759,8 @@
 							[
 								".ply(8)",
 								".speed(1).plyWith(4, x => x.mul(speed(1.2)))"
-							]
+							],
+							"plyWith"
 						]
 					]
 				},
@@ -1224,7 +1226,8 @@
 							[
 								"note(\"a3 c4 e4 c4\").transpose(\"<0 5 7>\")",
 								"n(\"0 2 4 2\").scale(\"A3:minor\").scaleTranspose(\"<0 3 4>\")"
-							]
+							],
+							"Notes|scaleTranspose"
 						]
 					]
 				},
@@ -1376,7 +1379,8 @@
 							[
 								"xfade(s(\"bd*4\"), \"<0 .25 .5 .75 1>\", s(\"hh*8\"))",
 								"\"a4:.2 c5:1 e5:.2 g5:1\".as(\"note:clip\").s(\"piano\")"
-							]
+							],
+							"as"
 						]
 					]
 				}
@@ -1751,32 +1755,32 @@
 								"speed(-1)"
 							],
 							[
-								"begin(.1)",
-								"begin(.7)"
+								"begin(0)",
+								"begin(.8)"
 							],
 							[
-								"end(.6)",
+								"end(.2)",
 								"end(1)"
 							]
 						],
 						[
 							"Loop wiederholt es",
 							[
-								".begin(.7).end(1).speed(-1)",
-								".begin(.1).end(.2).speed(1).loop(1)"
+								".begin(.8).end(1).speed(-1)",
+								".begin(0).end(.2).speed(1).loop(1)"
 							]
 						],
 						[
 							"Clip schneidet es auf",
 							[
-								".begin(.1).end(.2).speed(1).loop(1)",
-								".begin(.1).speed(1).clip(.5)"
+								".begin(0).end(.2).speed(1).loop(1)",
+								".begin(0).end(.2).speed(1).clip(.15)"
 							]
 						],
 						[
 							"Und cut stoppt das",
 							[
-								".clip(.5)",
+								".clip(.15)",
 								".cut(1)"
 							]
 						]
@@ -1846,7 +1850,8 @@
 							[
 								"s(\"breaks165\").splice(8, \"0 1 <2 4> 3 [6 6] 5 0 7\")",
 								"note(\"a4 c5 e5 g5 e5 d5 c5 b4\").s(\"piano\").bite(4, \"0 2 1 3\")"
-							]
+							],
+							"Notes|bite"
 						]
 					]
 				},
@@ -1868,7 +1873,7 @@
 		{
 			"id": "10-filters",
 			"title": "Filter",
-			"voice": "Filter. Die meisten Klänge haben zu viel in sich, und ein Filter nimmt etwas weg. Ein Tiefpass lässt die Tiefen durch und schneidet ab, was über seiner Frequenz liegt, dem Cutoff. Die Kurve zeigt, was übrig bleibt. Bei sechshundert Hertz ist es dunkel. (pause 1.5) Bei dreitausend geht es auf. (pause 2) Q, oder Resonanz, macht eine Spitze an der Kante. Sie pfeift mit den Noten mit, und du kennst sie aus Acid. (pause 2) Ein Hochpass macht das Gegenteil: er nimmt die Tiefen weg. Mach das bei allem außer Bass und Kick, und ein Mix wird klar. (pause 2) Der Bandpass behält nur die Mitte, wie ein Telefon. (pause 2) Gib dem Filter eine Hüllkurve, und jede Note öffnet ihn und lässt ihn wieder zugehen. Lpenv sagt, wie weit er aufgeht, in Oktaven. Lpdecay, wie schnell er schließt. Eine gezupfte Saite macht das auch: erst hell, dann dunkler. (pause 1.5) Langsamer, und es macht wau. (pause 2) Hochpass und Bandpass haben dasselbe. (pause 2) Oder ein LFO: eine Welle, zu langsam zum Hören, die etwas anderes bewegt. Lprate sagt, wie schnell sie schwingt, lpdepth, wie weit. Ftype wählt die Art des Filters. Ladder ist der aus den alten Moog-Synthesizern, und mit drive knurrt er. (pause 2.8) Der DJ-Filter hat eine Zahl. Bei der Hälfte passiert nichts. (pause 2) Darunter ist er ein Tiefpass. (pause 3) Darüber ein Hochpass. (pause 3.2) Auch ein Mund ist ein Filter. Seine Form lässt manche Frequenzen durch, die Formanten, und daran unterscheiden wir ein A von einem E. Vowel setzt diesen Filter auf jeden Klang. (pause 4.8)",
+			"voice": "Filter. Die meisten Klänge haben zu viel in sich, und ein Filter nimmt etwas weg. Ein Tiefpass lässt die Tiefen durch und schneidet ab, was über seiner Frequenz liegt, dem Cutoff. Die Kurve zeigt, was übrig bleibt. Bei sechshundert Hertz ist es dunkel. (pause 1.5) Bei dreitausend geht es auf. (pause 2) Q, oder Resonanz, macht eine Spitze an der Kante. Sie pfeift mit den Noten mit, und du kennst sie aus Acid. (pause 4) Ein Hochpass macht das Gegenteil: er nimmt die Tiefen weg. Mach das bei allem außer Bass und Kick, und ein Mix wird klar. (pause 2) Der Bandpass behält nur die Mitte, wie ein Telefon. (pause 2) Gib dem Filter eine Hüllkurve, und jede Note öffnet ihn und lässt ihn wieder zugehen. Lpenv sagt, wie weit er aufgeht, in Oktaven. Lpdecay, wie schnell er schließt. Eine gezupfte Saite macht das auch: erst hell, dann dunkler. (pause 1.5) Mit einem längeren Decay schließt er langsam, wie ein Mund, der wau sagt. (pause 2) Hochpass und Bandpass haben dasselbe. (pause 2) Oder ein LFO: eine Welle, zu langsam zum Hören, die etwas anderes bewegt. Lprate sagt, wie schnell sie schwingt, lpdepth, wie weit. Ftype wählt die Art des Filters. Ladder ist der aus den alten Moog-Synthesizern, und mit drive knurrt er. (pause 4.4) Der DJ-Filter hat eine Zahl. Bei der Hälfte passiert nichts. (pause 2) Darunter ist er ein Tiefpass. (pause 3) Darüber ein Hochpass. (pause 3.2) Auch ein Mund ist ein Filter. Seine Form lässt manche Frequenzen durch, die Formanten, und daran unterscheiden wir ein A von einem E. Vowel setzt diesen Filter auf jeden Klang. (pause 4.8)",
 			"steps": [
 				{
 					"part": "lpf",
@@ -1879,6 +1884,9 @@
 					"functions": [
 						"lpf",
 						"lpq"
+					],
+					"with": [
+						"kick"
 					],
 					"change": [
 						[
@@ -1898,6 +1906,14 @@
 								"lpq(2)",
 								"lpq(18)"
 							]
+						],
+						[
+							"und du kennst sie aus",
+							[
+								"note(\"a1 a2 a1 c2 a1 g1 a2 e2\").s(\"sawtooth\").lpf(900).lpq(18)",
+								"n(irand(8).seg(16).rib(3, 1)).scale(\"a1:phrygian\").s(\"sawtooth\").lpf(180).lpenv(4).lpd(.14).lpq(11)"
+							],
+							"lpf"
 						]
 					]
 				},
@@ -1926,7 +1942,7 @@
 				},
 				{
 					"part": "fenv",
-					"cue": "Gib dem Filter eine Hüllkurve, und jede Note öffnet ihn und lässt ihn wieder zugehen. Lpenv sagt, wie weit er aufgeht, in Oktaven. Lpdecay, wie schnell er schließt. Eine gezupfte Saite macht das auch: erst hell, dann dunkler. Langsamer, und es macht wau. Hochpass und Bandpass haben dasselbe.",
+					"cue": "Gib dem Filter eine Hüllkurve, und jede Note öffnet ihn und lässt ihn wieder zugehen. Lpenv sagt, wie weit er aufgeht, in Oktaven. Lpdecay, wie schnell er schließt. Eine gezupfte Saite macht das auch: erst hell, dann dunkler. Mit einem längeren Decay schließt er langsam, wie ein Mund, der wau sagt. Hochpass und Bandpass haben dasselbe.",
 					"cards": [
 						"lpf"
 					],
@@ -1966,7 +1982,7 @@
 					],
 					"change": [
 						[
-							"Langsamer, und es macht",
+							"Mit einem längeren Decay",
 							[
 								"lpdecay(.15)",
 								"lpdecay(.45)"
@@ -1994,6 +2010,24 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"und mit drive knurrt",
+							[
+								"note(\"a1 a1 a2 a1 c2 a1 g1 e2\")",
+								"note(\"a1 a1 c2 g1\")"
+							],
+							[
+								".lpf(700).lpq(6).lprate(2).lpdepth(.7)",
+								".lpf(180).lpq(14).lprate(8).lpdepth(7)"
+							],
+							[
+								".drive(.4)",
+								".drive(2).gain(2)"
+							],
+							"lpf"
+						]
 					]
 				},
 				{
@@ -2040,7 +2074,7 @@
 		{
 			"id": "11-dirt",
 			"title": "Verzerrung und Dynamik",
-			"voice": "Verzerrung. Drück eine Welle gegen eine Decke, und ihre Spitzen werden flach. Diese Ecken sind neue Obertöne, darum klingt es lauter und heller. Die Kurve zeigt, was hineingeht, gegen das, was herauskommt. Die Zahl sagt, wie fest du drückst. (pause 2) Distortvol holt die Lautstärke wieder herunter. (pause 2) Es gibt viele Arten, an die Decke zu stoßen, und jede ist auch eine Funktion. Soft rundet die Spitzen, wie eine Röhre. (pause 2) Hard schneidet sie ab. (pause 2) Diode behandelt oben und unten verschieden. (pause 2) Asym auch, mit einer anderen Kurve. (pause 2) Und fold faltet die Welle zurück, immer wieder, bis sie klingt wie Metall. (pause 2) Shape ist die einfache Variante. Eine Zahl, von null bis knapp unter eins. (pause 2) Ein Computer speichert eine Welle als Reihe von Zahlen. Crush nimmt für jede weniger Bits, so bekommt die Welle Treppen. Bei sechzehn ist es sauber. (pause 2) Bei vier ist es rau. (pause 2) Coarse nimmt weniger Zahlen pro Sekunde: bei drei behält es eine von dreien. (pause 2) Ein Kompressor macht leiser, was lauter ist als der Threshold, hier minus zwanzig Dezibel. Die Ratio sagt, wie stark: bei acht zu eins wird aus acht Dezibel zu viel nur eins. Knee rundet die Ecke. Attack und release sagen, wie schnell er zupackt und wie schnell er loslässt. Laut und leise rücken näher zusammen. (pause 2) Transient arbeitet am Anfang jedes Klangs. Über null wird der Schlag härter. (pause 2.5) Unter null wird er weicher. (pause 3.2) Gain bestimmt den Pegel vor den Effekten, also auch, wie hart sie arbeiten. Postgain ist die Lautstärke danach. (pause 2) Tremolo bewegt die Lautstärke auf und ab. Tremolosync sagt, wie oft pro Zyklus, tremolodepth, wie tief. Mit einer Rechteckform schaltet es an und aus. Das ist das Gate aus der Trance-Musik. (pause 3.2) Ein Phaser mischt eine verschobene Kopie des Klangs dazu. Wo sich die beiden auslöschen, entstehen Löcher im Spektrum, und die Löcher wandern. Die erste Zahl sagt, wie schnell, depth, wie stark. (pause 3.2)",
+			"voice": "Verzerrung. Drück eine Welle gegen eine Decke, und ihre Spitzen werden flach. Diese Ecken sind neue Obertöne, darum klingt es lauter und heller. Die Kurve zeigt, was hineingeht, gegen das, was herauskommt. Die Zahl sagt, wie fest du drückst. (pause 2) Distortvol holt die Lautstärke wieder herunter. (pause 2) Es gibt viele Arten, an die Decke zu stoßen, und jede ist auch eine Funktion. Soft rundet die Spitzen, wie eine Röhre. (pause 2) Hard schneidet sie ab. (pause 2) Diode behandelt oben und unten verschieden. (pause 2) Asym auch, mit einer anderen Kurve. (pause 2) Und fold faltet die Welle zurück, immer wieder, bis sie klingt wie Metall. (pause 2) Shape ist die einfache Variante. Eine Zahl, von null bis knapp unter eins. (pause 2) Ein Computer speichert eine Welle als Reihe von Zahlen. Crush nimmt für jede weniger Bits, so bekommt die Welle Treppen. Bei sechzehn ist es sauber. (pause 2) Bei vier ist es rau. (pause 2) Coarse nimmt weniger Zahlen pro Sekunde: bei drei behält es eine von dreien. (pause 2) Ein Kompressor macht leiser, was lauter ist als der Threshold, hier minus zwanzig Dezibel. Die Ratio sagt, wie stark: bei acht zu eins wird aus acht Dezibel zu viel nur eins. Knee rundet die Ecke. Attack und release sagen, wie schnell er zupackt und wie schnell er loslässt. Laut und leise rücken näher zusammen. (pause 2) Transient arbeitet am Anfang jedes Klangs. Über null wird der Schlag härter. (pause 2.5) Unter null wird er weicher. (pause 3.2) Gain bestimmt den Pegel vor den Effekten, also auch, wie hart sie arbeiten. Postgain ist die Lautstärke danach. (pause 2) Tremolo bewegt die Lautstärke auf und ab. Tremolosync sagt, wie oft pro Zyklus, tremolodepth, wie tief. Mit einer Rechteckform schaltet es an und aus. Das ist das Gate aus der Trance-Musik. (pause 6.4) Ein Phaser mischt eine verschobene Kopie des Klangs dazu. Wo sich die beiden auslöschen, entstehen Löcher im Spektrum, und die Löcher wandern. Die erste Zahl sagt, wie schnell, depth, wie stark. (pause 3.2)",
 			"steps": [
 				{
 					"part": "dist",
@@ -2205,6 +2239,16 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"Das ist das Gate",
+							[
+								"note(\"<[a3,c4,e4] [f3,a3,c4]>\").s(\"sawtooth\").lpf(1200).tremolosync(4).tremolodepth(.8).tremoloshape(\"square\")",
+								"n(\"<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>\").scale(\"f3:phrygian\").s(\"supersaw\").detune(.6).trancegate(1.5, 45, 1).attack(.01).release(.1).lpf(2400).room(.5)"
+							],
+							"trancegate"
+						]
 					]
 				},
 				{
@@ -2496,15 +2540,15 @@
 						[
 							"Verzerre ihn erst und",
 							[
-								"FX(lpf(800), distort(1))",
-								"FX(distort(1), lpf(800))"
+								"FX(lpf(800), distort(\"2:.4\"))",
+								"FX(distort(\"2:.4\"), lpf(800))"
 							]
 						],
 						[
 							"Mit FX schreibst du",
 							[
-								"FX(distort(1), lpf(800))",
-								"FX(coarse(4), lpf(800), distort(1), delay(.4))"
+								"FX(distort(\"2:.4\"), lpf(800))",
+								"FX(coarse(4), lpf(800), distort(\"2:.4\"), delay(.4))"
 							]
 						]
 					]

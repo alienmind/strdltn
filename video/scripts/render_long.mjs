@@ -7,6 +7,7 @@
 // Remotion takes each frame of a large take out of its video for each place that shows it, about 3 a second at 2560 by
 // 1600. From picture files it draws 16 a second, but half an hour of pictures is over 20 GB. So a piece's pictures are
 // written over those of the piece before it. The pieces keep their sound uncompressed, so joining them leaves no gap.
+import { takeFrames } from './length.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -29,11 +30,12 @@ const ffmpeg = (...args) => execFileSync(join(compositor, process.platform === '
 const remotion = (...args) => execFileSync(process.execPath, [join(video, 'node_modules', '@remotion', 'cli', 'remotion-cli.js'), ...args], { cwd: video, stdio: ['ignore', 'ignore', 'inherit'] });
 
 const manifest = JSON.parse(readFileSync(join(assets, 'captures', options.includes('--tight') ? 'manifest-tight.json' : 'manifest.json'), 'utf8'));
-const { fps } = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8'));
+const { fps, voice } = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8'));
 const { take } = manifest;
 const recorded = take.video;
 // As long as src/Root.tsx makes it.
-const total = Math.min(take.frames.length, Math.ceil(Math.max(...take.audio.map((a) => a.offset + a.seconds)) * fps));
+const [script, words] = ['script.json', join('voice', voice, 'words.json')].map((name) => (existsSync(join(assets, name)) ? JSON.parse(readFileSync(join(assets, name), 'utf8')) : {}));
+const total = takeFrames(manifest, words, { fps, endSeconds: script.endSeconds ?? 5 });
 delete take.video;
 take.frames = take.frames.map((_, i) => `f${i % PIECE}.jpg`);
 

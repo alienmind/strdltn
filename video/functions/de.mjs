@@ -243,17 +243,17 @@ export const PARTS = {
 
 	lpf: {
 		voice: 'Filter. Die meisten Klänge haben zu viel in sich, und ein Filter nimmt etwas weg. Ein Tiefpass lässt die Tiefen durch und schneidet ab, was über seiner Frequenz liegt, dem Cutoff. Die Kurve zeigt, was übrig bleibt. Bei sechshundert Hertz ist es dunkel. (pause 1.5) Bei dreitausend geht es auf. (pause 2) Q, oder Resonanz, macht eine Spitze an der Kante. Sie pfeift mit den Noten mit, und du kennst sie aus Acid.',
-		change: ['Bei dreitausend geht es', 'Q, oder Resonanz, macht'],
+		change: ['Bei dreitausend geht es', 'Q, oder Resonanz, macht', 'und du kennst sie aus'],
 	},
 	hpf: {
 		voice: 'Ein Hochpass macht das Gegenteil: er nimmt die Tiefen weg. Mach das bei allem außer Bass und Kick, und ein Mix wird klar. (pause 2) Der Bandpass behält nur die Mitte, wie ein Telefon.',
 		change: ['Der Bandpass behält nur'],
 	},
 	fenv: {
-		voice: 'Gib dem Filter eine Hüllkurve, und jede Note öffnet ihn und lässt ihn wieder zugehen. Lpenv sagt, wie weit er aufgeht, in Oktaven. Lpdecay, wie schnell er schließt. Eine gezupfte Saite macht das auch: erst hell, dann dunkler. (pause 1.5) Langsamer, und es macht wau. (pause 2) Hochpass und Bandpass haben dasselbe.',
-		change: ['Langsamer, und es macht'],
+		voice: 'Gib dem Filter eine Hüllkurve, und jede Note öffnet ihn und lässt ihn wieder zugehen. Lpenv sagt, wie weit er aufgeht, in Oktaven. Lpdecay, wie schnell er schließt. Eine gezupfte Saite macht das auch: erst hell, dann dunkler. (pause 1.5) Mit einem längeren Decay schließt er langsam, wie ein Mund, der wau sagt. (pause 2) Hochpass und Bandpass haben dasselbe.',
+		change: ['Mit einem längeren Decay'],
 	},
-	flfo: { voice: 'Oder ein LFO: eine Welle, zu langsam zum Hören, die etwas anderes bewegt. Lprate sagt, wie schnell sie schwingt, lpdepth, wie weit. Ftype wählt die Art des Filters. Ladder ist der aus den alten Moog-Synthesizern, und mit drive knurrt er.' },
+	flfo: { voice: 'Oder ein LFO: eine Welle, zu langsam zum Hören, die etwas anderes bewegt. Lprate sagt, wie schnell sie schwingt, lpdepth, wie weit. Ftype wählt die Art des Filters. Ladder ist der aus den alten Moog-Synthesizern, und mit drive knurrt er.', change: ['und mit drive knurrt'] },
 	djf: {
 		voice: 'Der DJ-Filter hat eine Zahl. Bei der Hälfte passiert nichts. (pause 2) Darunter ist er ein Tiefpass. (pause 3) Darüber ein Hochpass.',
 		change: ['Darunter ist er ein', 'Darüber ein Hochpass'],
@@ -279,7 +279,7 @@ export const PARTS = {
 		change: ['Unter null wird er'],
 	},
 	post: { voice: 'Gain bestimmt den Pegel vor den Effekten, also auch, wie hart sie arbeiten. Postgain ist die Lautstärke danach.' },
-	trem: { voice: 'Tremolo bewegt die Lautstärke auf und ab. Tremolosync sagt, wie oft pro Zyklus, tremolodepth, wie tief. Mit einer Rechteckform schaltet es an und aus. Das ist das Gate aus der Trance-Musik.' },
+	trem: { voice: 'Tremolo bewegt die Lautstärke auf und ab. Tremolosync sagt, wie oft pro Zyklus, tremolodepth, wie tief. Mit einer Rechteckform schaltet es an und aus. Das ist das Gate aus der Trance-Musik.', change: ['Das ist das Gate'] },
 	phas: { voice: 'Ein Phaser mischt eine verschobene Kopie des Klangs dazu. Wo sich die beiden auslöschen, entstehen Löcher im Spektrum, und die Löcher wandern. Die erste Zahl sagt, wie schnell, depth, wie stark.' },
 
 	pan: { voice: 'Raum. Pan setzt einen Klang zwischen links und rechts. Null ist links, eins ist rechts, ein halb ist die Mitte. Mit einem langsamen Sinus wandert er hinüber.' },

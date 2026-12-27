@@ -30,6 +30,8 @@ export type WalkthroughProps = {
   scenes: WalkScene[];
   /** Seconds of the end card, over the end of the take. */
   endSeconds: number;
+  /** The second the last word is over: the end card waits for it. */
+  endAfter?: number;
   /** The big title over the start. */
   /** In place of the product's name in it: a tutorial is about its subject. */
   heading?: string;
@@ -85,11 +87,11 @@ const Chapter = ({ index, title }: { index?: number; title: string }) => {
 /** The take as a scene sees it: its camera wishes in the scene's own time, for the caption to stay out of the way. */
 const shifted = (take: Capture, seconds: number): Capture => ({ ...take, zoom: take.zoom.map((z) => ({ ...z, t: z.t - seconds })) });
 
-export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Live[code]', subtitle = 'A tour of the VS Code extension', language = 'en', chapters = true, numbered = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
+export const Walkthrough = ({ take, scenes, endSeconds, endAfter = 0, heading = '[str]dltn Live[code]', subtitle = 'A tour of the VS Code extension', language = 'en', chapters = true, numbered = true, steps = [], sound: SOUND = LEVELS }: WalkthroughProps) => {
   const fps = config.fps;
   if (!take) return <AbsoluteFill style={{ backgroundColor: '#0a0a0a' }} />;
   const total = take.frames.length;
-  const endFrames = Math.round(endSeconds * fps);
+  const endFrames = Math.max(1, Math.min(Math.round(endSeconds * fps), total - Math.round(endAfter * fps)));
   // Where a voice speaks, in seconds of the take: its sentences, or the whole file of a voice without their times.
   const voices = scenes.flatMap((s) =>
     s.sentences.length
@@ -132,11 +134,13 @@ export const Walkthrough = ({ take, scenes, endSeconds, heading = '[str]dltn Liv
       <Take take={take} dir="captures/take" />
       {(take.marks ?? []).map((mark, i, marks) => {
         const from = Math.round(mark.t * fps);
-        // To the next step's edit, which comes about half a second before its mark.
-        const frames = Math.max(12, Math.round((i + 1 < marks.length ? marks[i + 1].t - 0.5 : total / fps - endSeconds) * fps) - from);
+        // To the next step's edit, which comes about half a second before its mark; a view that takes over does so at its mark.
+        const next = marks[i + 1];
+        const until = !next ? total / fps - endFrames / fps : next.swap ? next.t : next.t - 0.5;
+        const frames = Math.max(next?.swap ? 1 : 12, Math.round(until * fps) - from);
         return (
           <Sequence key={mark.t} from={from} durationInFrames={frames}>
-            <Lesson take={take} dir="captures/take" mark={mark} step={steps.find((s) => s.part === mark.step)} frames={frames} />
+            <Lesson take={take} dir="captures/take" mark={mark} handsOver={!!next?.swap} step={steps.find((s) => s.part === mark.step)} frames={frames} />
           </Sequence>
         );
       })}

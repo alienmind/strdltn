@@ -15,7 +15,7 @@ export type Capture = {
   zoom: { t: number; rect: Rect | null }[];
   audio: { file: string; offset: number; peak?: number; seconds?: number }[];
   /** The steps of a tutorial as they came on screen (Lesson.tsx). */
-  marks?: { t: number; step: string; line: Rect | null; cards: Rect[] }[];
+  marks?: { t: number; step: string; line: Rect | null; cards: Rect[]; again?: boolean; swap?: boolean; code?: string; on?: string[] }[];
 };
 
 /** Seconds a camera move takes, eased in and out. */
@@ -254,7 +254,7 @@ export const EndCard = ({ frames, language = 'en' }: { frames: number; language?
       <Img src={staticFile('logo.jpg')} style={{ width: 820, borderRadius: 18, transform: `scale(${0.94 + 0.06 * rise})` }} />
       <div style={{ fontSize: 42, fontWeight: 500, marginTop: 26 }}>{words.line}</div>
       <div style={{ marginTop: 34, opacity: url, transform: `translateY(${(1 - url) * 12}px)`, textAlign: 'center', fontFamily: 'Consolas, "Cascadia Code", monospace' }}>
-        <div style={{ fontSize: 58, fontWeight: 700, color: ACCENT }}>www.alienmind.eu/strdltn</div>
+        <div style={{ fontSize: 58, fontWeight: 700, color: ACCENT }}>www.strdltn.com</div>
         <div style={{ fontSize: 40, fontWeight: 600, marginTop: 12, opacity: 0.85 }}>github.com/alienmind/strdltn</div>
       </div>
       <div style={{ position: 'absolute', bottom: 28, fontSize: 19, opacity: 0.5, textAlign: 'center', lineHeight: 1.5 }}>

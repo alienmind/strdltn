@@ -243,6 +243,8 @@ exports.run = async () => {
 			await (scenes.stage ?? ctx.stage)(ctx);
 			took('stage');
 		}
+		// The song plays on under the end card.
+		if (ONE_TAKE && scenes.outro) await sleep(scenes.outro * 1000);
 		if (ONE_TAKE) await rpc('takeEnd');
 		await vscode.commands.executeCommand('strdltn.stop');
 	} catch (error) {

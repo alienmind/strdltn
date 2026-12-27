@@ -17,7 +17,7 @@ const DRUMS = new Map([...fs.readFileSync(path.join(__dirname, '..', 'songs', 'f
 /** Words of a line that name its cue. */
 const WORDS = 4;
 /** The cards of the Rack's page that are not a card of its model. */
-const PAGE_CARDS = { Notes: 'notes', 'Drum Rack': 'drum-rack', Sequence: 'sequence', lpf: 'filter', hpf: 'filter', bpf: 'filter' };
+const PAGE_CARDS = { Notes: 'notes', 'Drum Rack': 'drum-rack', Sequence: 'sequence', lpf: 'filter', hpf: 'filter', bpf: 'filter', 'Low-pass': 'filter', 'High-pass': 'filter', 'Band-pass': 'filter' };
 
 /** S on the parts in `names` and on no other, in the song's text. */
 async function solo(ctx, names) {
@@ -37,12 +37,51 @@ async function solo(ctx, names) {
 async function rack(ctx, part, names) {
 	await ctx.api.rackSelect(ctx.uri.toString(), `S$${part}`);
 	await ctx.until(() => ctx.api.rackPage()?.part === part && (ctx.api.rackPage()?.cards.length ?? 0) > 0, 6000);
-	const cards = ctx.api.rack()?.rack?.cards ?? [];
+	return idsOf(ctx, part, names);
+}
+
+const cardsOf = (ctx) => ctx.api.rack()?.rack?.cards ?? [];
+const idCss = (ids) => ids.map((id) => `[data-card=${JSON.stringify(id)}]`);
+
+/** The page's ids of the cards named in the script. */
+function idsOf(ctx, part, names) {
+	const cards = cardsOf(ctx);
 	return [...new Set(names.map((name) => {
 		const id = PAGE_CARDS[name] ?? cards.find((c) => c.title === name || c.kind === name)?.id;
 		if (!id) ctx.say(`${ctx.id} ${part}: WARNING, no card ${name} in ${cards.map((c) => c.title).join(', ')}`);
 		return id;
 	}).filter(Boolean))];
+}
+
+/** What the cards say, to know when the Rack has read the line again. */
+const saying = (ctx) => JSON.stringify(cardsOf(ctx).map((c) => [c.title, c.params.map((p) => [p.name, p.kind, p.value, p.text])]));
+
+/** The cards to point at after a change: the step's that are still there, and those the change brought. */
+function namesAfter(ctx, names, before) {
+	const cards = cardsOf(ctx);
+	const kept = names.filter((name) => PAGE_CARDS[name] || cards.some((c) => c.title === name || c.kind === name));
+	const fresh = cards.map((c) => c.title).filter((title) => !before.includes(title));
+	return kept.length + fresh.length ? [...kept, ...fresh] : names;
+}
+
+/** The functions of the step that its line has now, for the composition to light. */
+function functionsOn(ctx, step) {
+	const line = ctx.text().split(/\r?\n/).find((l) => l.startsWith(`S$${step.part}: `)) ?? '';
+	return (step.functions ?? []).filter((name) => new RegExp(`\\b${name}\\b`).test(line));
+}
+
+/** After a change the frame and the magnifier go to the devices the line has now, once they are drawn. */
+async function follow(ctx, step, shown, run, named) {
+	const [said, before] = [saying(ctx), cardsOf(ctx).map((c) => c.title)];
+	await run();
+	await ctx.until(() => saying(ctx) !== said, 2500);
+	const ids = cardsOf(ctx).map((c) => c.id).join();
+	await ctx.until(() => ctx.api.rackPage()?.part === step.part && ctx.api.rackPage()?.cards.map((c) => c.id).join() === ids, 2500);
+	const names = named ? named.split('|') : namesAfter(ctx, shown.names, before);
+	shown.names = names;
+	shown.css = idCss(idsOf(ctx, step.part, names));
+	if (ctx.api.clips().some((clip) => clip.visible)) return markEditor(ctx, step);
+	await ctx.rpc('mark', { step: step.part, line: lineOf(step), cards: shown.css, again: true, swap: true, on: functionsOn(ctx, step) });
 }
 
 /** Pieces of the part's line for others, `[from, to]`, and the song plays it: the number in the code, its knob and the sound at once. */
@@ -114,8 +153,8 @@ async function show(ctx, step, cue) {
 	await solo(ctx, [step.part, ...(step.with ?? [])]);
 	await ctx.scroll(`$${step.part}:`, 400);
 	const cards = await rack(ctx, step.part, step.cards);
-	const css = cards.map((id) => `[data-card=${JSON.stringify(id)}]`);
-	await ctx.rpc('mark', { step: step.part, line: lineOf(step), cards: css });
+	const shown = { names: step.cards, css: idCss(cards) };
+	await ctx.rpc('mark', { step: step.part, line: lineOf(step), cards: shown.css, on: functionsOn(ctx, step) });
 	cue.seen();
 	// What the song's page says of the line, for the log: an error, and a picture with no notes in it.
 	const wrong = ctx.vscode.languages.getDiagnostics(ctx.uri).map((d) => d.message);
@@ -123,12 +162,9 @@ async function show(ctx, step, cue) {
 	if (wrong.length || lens.length) ctx.say(`${ctx.id} ${step.part}: WARNING ${wrong.join('; ')} ${lens.length ? `no notes in ${lens.join(', ')}` : ''}`);
 	// What it does on later words, in their order.
 	const acts = [
-		...(step.change ?? []).map(([words, ...pairs]) => ({ words, lead: CHANGE_LEAD, run: async () => {
-			await change(ctx, step.part, pairs);
-			if (ctx.api.clips().some((clip) => clip.visible)) await markEditor(ctx, step);
-		} })),
+		...(step.change ?? []).map(([words, ...rest]) => ({ words, lead: CHANGE_LEAD, run: () => follow(ctx, step, shown, () => change(ctx, step.part, rest.filter(Array.isArray)), rest.find((r) => typeof r === 'string')) })),
 		...(step.turn ? [{ words: step.turn[2], lead: TURN_LEAD, run: () => turn(ctx, step.turn[0], step.turn[1]) }] : []),
-		...(step.editor ?? []).map((words, i) => ({ words, lead: EDITOR_LEAD, run: () => (i ? closeEditor(ctx, step, css) : openEditor(ctx, step)) })),
+		...(step.editor ?? []).map((words, i) => ({ words, lead: EDITOR_LEAD, run: () => (i ? closeEditor(ctx, step, shown.css) : openEditor(ctx, step)) })),
 	].sort((a, b) => step.cue.indexOf(a.words) - step.cue.indexOf(b.words));
 	for (const act of acts) {
 		await cue.until(act.words, act.lead);
@@ -155,6 +191,7 @@ const setup = async (ctx) => {
 
 /** The scenes of one language's script. */
 exports.of = (script) => ({
+	outro: (script.endSeconds ?? 5) + 1.5,
 	stage,
 	setup,
 	list: script.scenes.map((scene) => ({

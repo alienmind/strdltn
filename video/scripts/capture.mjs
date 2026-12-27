@@ -563,7 +563,7 @@ async function zoom(target, pad = 40) {
 }
 
 /** What a step of a tutorial speaks of: its line of code and its devices, as boxes for the composition. */
-async function mark({ step, line, cards, again, code }) {
+async function mark({ step, line, cards, again, swap, code, on }) {
 	// The last one first, so a row that scrolls ends with the first in sight.
 	for (const css of [...cards].reverse()) await find({ css, reveal: true });
 	await sleep(120);
@@ -571,7 +571,7 @@ async function mark({ step, line, cards, again, code }) {
 	for (const css of cards) boxes.push(await find({ css }));
 	const seen = boxes.filter(Boolean);
 	if (seen.length < cards.length) console.log(`[mark] ${step}: ${seen.length} of ${cards.length} devices in sight`);
-	timeline()?.marks?.push({ t: now() - timeline().start, step, line: line ? await find(line) : null, cards: seen, ...(again ? { again } : {}), ...(code ? { code } : {}) });
+	timeline()?.marks?.push({ t: now() - timeline().start, step, line: line ? await find(line) : null, cards: seen, ...(again ? { again } : {}), ...(swap ? { swap } : {}), ...(code ? { code } : {}), ...(on?.length ? { on } : {}) });
 	return seen.length;
 }
 

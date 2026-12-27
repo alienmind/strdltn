@@ -30,10 +30,10 @@ const LISTEN = 2;
 /** Packs of sounds the parts play that the engine does not load by itself: a name that is not loaded is silent. */
 const PACKS = ['github:tidalcycles/dirt-samples', 'github:tidalcycles/uzu-wavetables'];
 
-/** Each change of a part finds its text in the line as the changes before it left it, and the voice says the words of every gesture. */
+/** Each change of a part, `[words, [from, to], ..., 'card|card']` (the cards only where they are not the ones the change brings), finds its text in the line as the changes before it left it, and the voice says the words of every gesture. */
 function checkPart({ name, code, change = [], voice, turn, editor = [] }) {
 	let line = code;
-	for (const [from, to] of change.flatMap(([, ...pairs]) => pairs)) {
+	for (const [from, to] of change.flatMap(([, ...pairs]) => pairs.filter(Array.isArray))) {
 		if (line.split(from).length !== 2) throw new Error(`${name}: ${from} is not once in ${line}`);
 		line = line.replace(from, to);
 	}
@@ -102,10 +102,16 @@ if (missing.length || unknown.length) throw new Error(`not in the script: ${miss
 const names = CHAPTERS.flatMap((c) => c.parts.map((part) => part.name));
 const twice = names.filter((name, i) => names.indexOf(name) !== i || HELPERS[name]);
 if (twice.length) throw new Error(`parts with one name: ${twice.join(' ')}`);
+/** Functions of our own that a part calls: the gate of the demo song. */
+const OWN_FUNCTIONS = [
+	'// @credits Switch Angel',
+	"register('trancegate', (density, seed, length, x) => x.struct(rand.mul(reify(density).add(.5)).round().seg(16).rib(seed, length)).clip(.7))",
+];
 const song = [
 	'// Every transformation function of Strudel, a line each. S on a line plays it alone.',
 	'setcpm(120/4)',
 	...PACKS.map((pack) => `samples('${pack}')`),
+	...OWN_FUNCTIONS,
 	...CHAPTERS.flatMap((c) => ['', `// ${c.title}`, ...c.parts.map((part) => `${part === CHAPTERS[0].parts[0] ? 'S' : ''}$${part.name}: ${part.code}`)]),
 	'',
 	'// Along with others',

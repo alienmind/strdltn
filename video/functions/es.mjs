@@ -243,17 +243,17 @@ export const PARTS = {
 
 	lpf: {
 		voice: 'Filtros. A la mayoría de los sonidos les sobra algo, y un filtro se lo quita. Un paso bajo deja pasar los graves, y corta lo que está por encima de su frecuencia, la frecuencia de corte. La curva enseña lo que queda. A seiscientos hercios es oscuro. (pause 1.5) A tres mil, se abre. (pause 2) La Q, o resonancia, hace un pico en el borde. Silba con las notas, y la conoces del acid.',
-		change: ['A tres mil, se', 'La Q, o resonancia,'],
+		change: ['A tres mil, se', 'La Q, o resonancia,', 'y la conoces del'],
 	},
 	hpf: {
 		voice: 'Un paso alto hace lo contrario: quita los graves. Hazlo con todo menos el bajo y el bombo, y la mezcla se aclara. (pause 2) El paso banda deja solo el centro, como un teléfono.',
 		change: ['El paso banda deja'],
 	},
 	fenv: {
-		voice: 'Dale una envolvente al filtro, y cada nota lo abre y deja que se cierre. Lpenv es cuánto se abre, en octavas. Lpdecay, lo rápido que se cierra. Una cuerda pulsada también lo hace: primero brillante, luego más oscura. (pause 1.5) Más lento, y dice uau. (pause 2) El paso alto y el paso banda tienen lo mismo.',
-		change: ['Más lento, y dice'],
+		voice: 'Dale una envolvente al filtro, y cada nota lo abre y deja que se cierre. Lpenv es cuánto se abre, en octavas. Lpdecay, lo rápido que se cierra. Una cuerda pulsada también lo hace: primero brillante, luego más oscura. (pause 1.5) Con un decay más largo, se cierra despacio, como una boca que dice guau. (pause 2) El paso alto y el paso banda tienen lo mismo.',
+		change: ['Con un decay más largo,'],
 	},
-	flfo: { voice: 'O un LFO: una onda demasiado lenta para oírla, que mueve otra cosa. Lprate es lo rápido que oscila, lpdepth, cuánto. Ftype elige el tipo de filtro. Ladder es el de los viejos sintetizadores Moog, y con drive, gruñe.' },
+	flfo: { voice: 'O un LFO: una onda demasiado lenta para oírla, que mueve otra cosa. Lprate es lo rápido que oscila, lpdepth, cuánto. Ftype elige el tipo de filtro. Ladder es el de los viejos sintetizadores Moog, y con drive, gruñe.', change: ['y con drive, gruñe'] },
 	djf: {
 		voice: 'El filtro de DJ tiene un solo número. A la mitad, no pasa nada. (pause 2) Por debajo, es un paso bajo. (pause 3) Por encima, un paso alto.',
 		change: ['Por debajo, es un', 'Por encima, un paso'],
@@ -279,7 +279,7 @@ export const PARTS = {
 		change: ['Por debajo, es más'],
 	},
 	post: { voice: 'Gain pone el nivel antes de los efectos, así que también cambia lo fuerte que trabajan. Postgain es el volumen después.' },
-	trem: { voice: 'Tremolo mueve el volumen arriba y abajo. Tremolosync es cuántas veces por ciclo, tremolodepth, con qué profundidad. Con una forma cuadrada, se enciende y se apaga. Ese es el gate de la música trance.' },
+	trem: { voice: 'Tremolo mueve el volumen arriba y abajo. Tremolosync es cuántas veces por ciclo, tremolodepth, con qué profundidad. Con una forma cuadrada, se enciende y se apaga. Ese es el gate de la música trance.', change: ['Ese es el gate'] },
 	phas: { voice: 'Un phaser le suma al sonido una copia desplazada de sí mismo. Donde las dos se anulan, hay agujeros en el espectro, y los agujeros se mueven. El primer número es la velocidad, depth, la fuerza.' },
 
 	pan: { voice: 'Espacio. Pan coloca un sonido entre la izquierda y la derecha. Cero es izquierda, uno es derecha, un medio es el centro. Con un seno lento, va caminando de un lado a otro.' },
@@ -320,5 +320,5 @@ export const PARTS = {
 	bye: { voice: 'Todo lo que hay aquí es Strudel normal y corriente. Para aprenderlo, coge una línea, cambia un número cada vez, y escucha lo que hace.' },
 };
 
-/** How the Spanish voice says a word that is written as code. English names that read as a Spanish word are written as they sound. */
-export const SAY = { late: 'leit', Late: 'Leit', Take: 'Teik', Pace: 'Peis', Size: 'Sais', Range: 'Reinch', Rangex: 'Reinch equis', Slide: 'Slaid', Slice: 'Slais', Splice: 'Splais', Bite: 'Bait', Ply: 'Plai', PlyWith: 'Plai with', Seed: 'Sid', Shape: 'Sheip', Coarse: 'Cors', Dry: 'Drai', drive: 'draiv', rate: 'reit', Scale: 'Skeil', Spread: 'Spred', Release: 'Rilís', release: 'rilís', Decay: 'Dikéi', decay: 'dikéi', bd: 'be de', sd: 'ese de', hh: 'hache hache', ZzFX: 'zeta zeta efe equis', Wt: 'Uve doble te', FX: 'efe equis', ir: 'i erre', Roomlp: 'Room ele pe', Ftype: 'Efe type', Xfade: 'Cross fade', bmod: 'be mod', Euclidish: 'Euclid-ish', Lpenv: 'Ele pe env', Lpdecay: 'Ele pe dikéi', Lprate: 'Ele pe reit', lpdepth: 'ele pe depth', Pwrate: 'Pe uve doble reit', pwsweep: 'pe uve doble sweep', Penv: 'Pe env', Pdecay: 'Pe dikéi', fmdecay: 'efe eme dikéi', vibmod: 'vib mod', Distortvol: 'Distort vol', Warpmode: 'Warp mode', Tremolosync: 'Trémolo sync', tremolodepth: 'trémolo depth', Tremolo: 'Trémolo', Delaytime: 'Delay time', Delayfeedback: 'Delay feedback', Duckdepth: 'Duck depth', duckattack: 'duck attack', Postgain: 'Post gain', LFO: 'ele efe o', FM: 'efe eme' };
+/** How the Spanish voice says a word that is written as code. English names that read as a Spanish word are written as they sound; the voice reads some hyphens out loud, "guion". */
+export const SAY = { DegradeBy: 'Degreid bai', EuclidRot: 'Euclid rot', PickRestart: 'Pick restart', SomeCyclesBy: 'Some cycles bai', Jux: 'Yaks', JuxBy: 'Yaks bai', late: 'leit', Late: 'Leit', Take: 'Teik', Pace: 'Peis', Size: 'Sais', Range: 'Reinch', Rangex: 'Reinch equis', Slide: 'Slaid', Slice: 'Slais', Splice: 'Splais', Bite: 'Bait', Ply: 'Plai', PlyWith: 'Plai with', Seed: 'Sid', Shape: 'Sheip', Coarse: 'Cors', Dry: 'Drai', drive: 'draiv', rate: 'reit', Scale: 'Skeil', Spread: 'Spred', Release: 'Rilís', release: 'rilís', Decay: 'Dikéi', decay: 'dikéi', bd: 'be de', sd: 'ese de', hh: 'hache hache', ZzFX: 'zeta zeta efe equis', Wt: 'Uve doble te', FX: 'efe equis', ir: 'i erre', Roomlp: 'Room ele pe', Ftype: 'Efe type', Xfade: 'Cross fade', bmod: 'be mod', Euclidish: 'Euclid-ish', Lpenv: 'Ele pe env', Lpdecay: 'Ele pe dikéi', Lprate: 'Ele pe reit', lpdepth: 'ele pe depth', Pwrate: 'Pe uve doble reit', pwsweep: 'pe uve doble sweep', Penv: 'Pe env', Pdecay: 'Pe dikéi', fmdecay: 'efe eme dikéi', vibmod: 'vib mod', Distortvol: 'Distort vol', Warpmode: 'Warp mode', Tremolosync: 'Trémolo sync', tremolodepth: 'trémolo depth', Tremolo: 'Trémolo', Delaytime: 'Delay time', Delayfeedback: 'Delay feedback', Duckdepth: 'Duck depth', duckattack: 'duck attack', Postgain: 'Post gain', LFO: 'ele efe o', FM: 'efe eme' };

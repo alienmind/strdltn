@@ -413,6 +413,10 @@ driver opens the song only when they are in place, and the take ends at once whe
 `SIZE=2560x1440` makes the real window as large as the page, on a screen that has the room. Without it the screen shows only a
 corner; the recording is whole either way. The window takes no input from the real mouse.
 
+The song's sound can be a second or two shorter than the clock of a long take. The video used to end with that sound, so the
+functions video stopped inside its last sentence, under the end card. `length.mjs` now ends it after the last word and the end
+card, the card waits for the last word, and the driver records on for it (`outro`).
+
 ## One scene again
 
 A long take with one bad scene is not recorded again as a whole. Move its `captures` and `audio` aside, record the scene alone
@@ -625,7 +629,7 @@ editor text. The camera may follow the cursor a little when it zooms; it never j
 
 A third short video, about 2 min 10 s (115 s of voice), for FM-1 owners, to post on Reddit. Title "[str]dltn - FM-1 features". Made like the
 walkthrough: one take (see "One take"), the ElevenLabs voice, captions, and the promo's end card pointing at
-`www.alienmind.eu/strdltn`. The script is `video/fm1.json`, the steps `video/scripts/scenes-fm1.cjs`, the composition
+`www.strdltn.com`. The script is `video/fm1.json`, the steps `video/scripts/scenes-fm1.cjs`, the composition
 `Fm1` (`video/src/Walkthrough.tsx` without chapter titles). `pnpm fm1` records and renders it into `tmp/fm1/out/fm1.mp4`;
 the voice first: `node video/scripts/make_voice_elevenlabs.mjs fm1`. Not recorded yet.
 

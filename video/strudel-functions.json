@@ -645,7 +645,8 @@
 							[
 								".beat(\"0,7,10\", 16)",
 								".struct(morph([1,0,0,1,0,0,1,0], [1,0,1,0,1,0,1,0], .5))"
-							]
+							],
+							"struct"
 						]
 					]
 				},
@@ -766,7 +767,8 @@
 							[
 								".ply(8)",
 								".speed(1).plyWith(4, x => x.mul(speed(1.2)))"
-							]
+							],
+							"plyWith"
 						]
 					]
 				},
@@ -1232,7 +1234,8 @@
 							[
 								"note(\"a3 c4 e4 c4\").transpose(\"<0 5 7>\")",
 								"n(\"0 2 4 2\").scale(\"A3:minor\").scaleTranspose(\"<0 3 4>\")"
-							]
+							],
+							"Notes|scaleTranspose"
 						]
 					]
 				},
@@ -1384,7 +1387,8 @@
 							[
 								"xfade(s(\"bd*4\"), \"<0 .25 .5 .75 1>\", s(\"hh*8\"))",
 								"\"a4:.2 c5:1 e5:.2 g5:1\".as(\"note:clip\").s(\"piano\")"
-							]
+							],
+							"as"
 						]
 					]
 				}
@@ -1759,32 +1763,32 @@
 								"speed(-1)"
 							],
 							[
-								"begin(.1)",
-								"begin(.7)"
+								"begin(0)",
+								"begin(.8)"
 							],
 							[
-								"end(.6)",
+								"end(.2)",
 								"end(1)"
 							]
 						],
 						[
 							"Loop repeats it",
 							[
-								".begin(.7).end(1).speed(-1)",
-								".begin(.1).end(.2).speed(1).loop(1)"
+								".begin(.8).end(1).speed(-1)",
+								".begin(0).end(.2).speed(1).loop(1)"
 							]
 						],
 						[
 							"Clip cuts it to",
 							[
-								".begin(.1).end(.2).speed(1).loop(1)",
-								".begin(.1).speed(1).clip(.5)"
+								".begin(0).end(.2).speed(1).loop(1)",
+								".begin(0).end(.2).speed(1).clip(.15)"
 							]
 						],
 						[
 							"And cut stops the",
 							[
-								".clip(.5)",
+								".clip(.15)",
 								".cut(1)"
 							]
 						]
@@ -1854,7 +1858,8 @@
 							[
 								"s(\"breaks165\").splice(8, \"0 1 <2 4> 3 [6 6] 5 0 7\")",
 								"note(\"a4 c5 e5 g5 e5 d5 c5 b4\").s(\"piano\").bite(4, \"0 2 1 3\")"
-							]
+							],
+							"Notes|bite"
 						]
 					]
 				},
@@ -1876,7 +1881,7 @@
 		{
 			"id": "10-filters",
 			"title": "Filters",
-			"voice": "Filters. Most sounds have too much in them, and a filter takes some away. A low pass lets the lows through, and cuts what is above its frequency, the cutoff. The curve shows what is left. At six hundred hertz, it is dark. (pause 1.5) At three thousand, it opens up. (pause 2) Q, or resonance, makes a peak at the edge. It whistles along with the notes, and you know it from acid. (pause 2) A high pass does the opposite: it takes away the low end. Do that to everything but the bass and the kick, and a mix gets clear. (pause 2) The band pass keeps only the middle, like a telephone. (pause 2) Give the filter an envelope, and every note opens it and lets it close. Lpenv is how far it opens, in octaves. Lpdecay, how fast it closes. A plucked string does that too: bright first, then darker. (pause 1.5) Slower, and it says wow. (pause 2) High pass and band pass have the same. (pause 2) Or an LFO: a wave too slow to hear, that moves something else. Lprate is how fast it swings, lpdepth how far. Ftype picks the kind of filter. Ladder is the one of the old Moog synths, and with drive, it growls. (pause 2.8) The DJ filter has one number. At a half, nothing happens. (pause 2) Below, it is a low pass. (pause 3) Above, a high pass. (pause 3.2) A mouth is a filter too. Its shape lets some frequencies through, called formants, and that is how we tell an a from an e. Vowel puts that filter on any sound. (pause 4.8)",
+			"voice": "Filters. Most sounds have too much in them, and a filter takes some away. A low pass lets the lows through, and cuts what is above its frequency, the cutoff. The curve shows what is left. At six hundred hertz, it is dark. (pause 1.5) At three thousand, it opens up. (pause 2) Q, or resonance, makes a peak at the edge. It whistles along with the notes, and you know it from acid. (pause 4) A high pass does the opposite: it takes away the low end. Do that to everything but the bass and the kick, and a mix gets clear. (pause 2) The band pass keeps only the middle, like a telephone. (pause 2) Give the filter an envelope, and every note opens it and lets it close. Lpenv is how far it opens, in octaves. Lpdecay, how fast it closes. A plucked string does that too: bright first, then darker. (pause 1.5) With a longer decay, it closes slowly, like a mouth saying wow. (pause 2) High pass and band pass have the same. (pause 2) Or an LFO: a wave too slow to hear, that moves something else. Lprate is how fast it swings, lpdepth how far. Ftype picks the kind of filter. Ladder is the one of the old Moog synths, and with drive, it growls. (pause 4.4) The DJ filter has one number. At a half, nothing happens. (pause 2) Below, it is a low pass. (pause 3) Above, a high pass. (pause 3.2) A mouth is a filter too. Its shape lets some frequencies through, called formants, and that is how we tell an a from an e. Vowel puts that filter on any sound. (pause 4.8)",
 			"steps": [
 				{
 					"part": "lpf",
@@ -1887,6 +1892,9 @@
 					"functions": [
 						"lpf",
 						"lpq"
+					],
+					"with": [
+						"kick"
 					],
 					"change": [
 						[
@@ -1906,6 +1914,14 @@
 								"lpq(2)",
 								"lpq(18)"
 							]
+						],
+						[
+							"and you know it from",
+							[
+								"note(\"a1 a2 a1 c2 a1 g1 a2 e2\").s(\"sawtooth\").lpf(900).lpq(18)",
+								"n(irand(8).seg(16).rib(3, 1)).scale(\"a1:phrygian\").s(\"sawtooth\").lpf(180).lpenv(4).lpd(.14).lpq(11)"
+							],
+							"lpf"
 						]
 					]
 				},
@@ -1934,7 +1950,7 @@
 				},
 				{
 					"part": "fenv",
-					"cue": "Give the filter an envelope, and every note opens it and lets it close. Lpenv is how far it opens, in octaves. Lpdecay, how fast it closes. A plucked string does that too: bright first, then darker. Slower, and it says wow. High pass and band pass have the same.",
+					"cue": "Give the filter an envelope, and every note opens it and lets it close. Lpenv is how far it opens, in octaves. Lpdecay, how fast it closes. A plucked string does that too: bright first, then darker. With a longer decay, it closes slowly, like a mouth saying wow. High pass and band pass have the same.",
 					"cards": [
 						"lpf"
 					],
@@ -1974,7 +1990,7 @@
 					],
 					"change": [
 						[
-							"Slower, and it says",
+							"With a longer decay, it",
 							[
 								"lpdecay(.15)",
 								"lpdecay(.45)"
@@ -2002,6 +2018,24 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"and with drive, it",
+							[
+								"note(\"a1 a1 a2 a1 c2 a1 g1 e2\")",
+								"note(\"a1 a1 c2 g1\")"
+							],
+							[
+								".lpf(700).lpq(6).lprate(2).lpdepth(.7)",
+								".lpf(180).lpq(14).lprate(8).lpdepth(7)"
+							],
+							[
+								".drive(.4)",
+								".drive(2).gain(2)"
+							],
+							"lpf"
+						]
 					]
 				},
 				{
@@ -2048,7 +2082,7 @@
 		{
 			"id": "11-dirt",
 			"title": "Drive and dynamics",
-			"voice": "Distortion. Push a wave against a ceiling, and its tops get flat. Those corners are new harmonics, so it sounds louder, and brighter. The curve is what goes in, against what comes out. The number is how hard you push. (pause 2) Distortvol brings the volume down again. (pause 2) There are many ways to hit the ceiling, and each is a function too. Soft rounds the tops, like a tube. (pause 2) Hard cuts them. (pause 2) Diode treats up and down differently. (pause 2) So does asym, with another curve. (pause 2) And fold bends the wave back down, again and again, until it rings like metal. (pause 2) Shape is the simple one. One number, from zero to just under one. (pause 2) A computer stores a wave as a row of numbers. Crush uses fewer bits for each, so the wave gets stairs. At sixteen, it is clean. (pause 2) At four, it is rough. (pause 2) Coarse uses fewer numbers per second: at three, it keeps one of three. (pause 2) A compressor turns down what is louder than the threshold, here minus twenty decibels. The ratio is how much: at eight to one, eight decibels too loud become one. Knee rounds the corner. Attack and release are how fast it grabs, and how fast it lets go. Loud and soft come closer together. (pause 2) Transient works on the start of each sound. Above zero, the hit gets harder. (pause 2.5) Below, it gets softer. (pause 3.2) Gain sets the level before the effects, so it also changes how hard they work. Postgain is the volume after them. (pause 2) Tremolo moves the volume up and down. Tremolosync is how often in a cycle, tremolodepth how deep. With a square shape, it switches on and off. That is the gate of trance music. (pause 3.2) A phaser adds a shifted copy of the sound to itself. Where the two cancel, there are holes in the spectrum, and the holes move. The first number is how fast, the depth how strong. (pause 3.2)",
+			"voice": "Distortion. Push a wave against a ceiling, and its tops get flat. Those corners are new harmonics, so it sounds louder, and brighter. The curve is what goes in, against what comes out. The number is how hard you push. (pause 2) Distortvol brings the volume down again. (pause 2) There are many ways to hit the ceiling, and each is a function too. Soft rounds the tops, like a tube. (pause 2) Hard cuts them. (pause 2) Diode treats up and down differently. (pause 2) So does asym, with another curve. (pause 2) And fold bends the wave back down, again and again, until it rings like metal. (pause 2) Shape is the simple one. One number, from zero to just under one. (pause 2) A computer stores a wave as a row of numbers. Crush uses fewer bits for each, so the wave gets stairs. At sixteen, it is clean. (pause 2) At four, it is rough. (pause 2) Coarse uses fewer numbers per second: at three, it keeps one of three. (pause 2) A compressor turns down what is louder than the threshold, here minus twenty decibels. The ratio is how much: at eight to one, eight decibels too loud become one. Knee rounds the corner. Attack and release are how fast it grabs, and how fast it lets go. Loud and soft come closer together. (pause 2) Transient works on the start of each sound. Above zero, the hit gets harder. (pause 2.5) Below, it gets softer. (pause 3.2) Gain sets the level before the effects, so it also changes how hard they work. Postgain is the volume after them. (pause 2) Tremolo moves the volume up and down. Tremolosync is how often in a cycle, tremolodepth how deep. With a square shape, it switches on and off. That is the gate of trance music. (pause 6.4) A phaser adds a shifted copy of the sound to itself. Where the two cancel, there are holes in the spectrum, and the holes move. The first number is how fast, the depth how strong. (pause 3.2)",
 			"steps": [
 				{
 					"part": "dist",
@@ -2213,6 +2247,16 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"That is the gate",
+							[
+								"note(\"<[a3,c4,e4] [f3,a3,c4]>\").s(\"sawtooth\").lpf(1200).tremolosync(4).tremolodepth(.8).tremoloshape(\"square\")",
+								"n(\"<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>\").scale(\"f3:phrygian\").s(\"supersaw\").detune(.6).trancegate(1.5, 45, 1).attack(.01).release(.1).lpf(2400).room(.5)"
+							],
+							"trancegate"
+						]
 					]
 				},
 				{
@@ -2504,15 +2548,15 @@
 						[
 							"Distort it first and",
 							[
-								"FX(lpf(800), distort(1))",
-								"FX(distort(1), lpf(800))"
+								"FX(lpf(800), distort(\"2:.4\"))",
+								"FX(distort(\"2:.4\"), lpf(800))"
 							]
 						],
 						[
 							"With FX, you write",
 							[
-								"FX(distort(1), lpf(800))",
-								"FX(coarse(4), lpf(800), distort(1), delay(.4))"
+								"FX(distort(\"2:.4\"), lpf(800))",
+								"FX(coarse(4), lpf(800), distort(\"2:.4\"), delay(.4))"
 							]
 						]
 					]

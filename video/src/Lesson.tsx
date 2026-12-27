@@ -3,8 +3,8 @@
 import { AbsoluteFill, Easing, Img, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { ACCENT, FONT, type Capture, type Rect } from './Take';
 
-/** A step as it came on screen (video/scripts/capture.mjs, `mark`): seconds of the take, boxes in pixels of the page; `again`: another view of the step before it; `code`: its line, where something hides it. */
-export type Mark = { t: number; step: string; line: Rect | null; cards: Rect[]; again?: boolean; code?: string };
+/** A step as it came on screen (video/scripts/capture.mjs, `mark`): seconds of the take, boxes in pixels of the page; `again`: another view of the step before it; `swap`: the same view with other devices, which takes over at once; `code`: its line, where something hides it; `on`: the functions its line has now. */
+export type Mark = { t: number; step: string; line: Rect | null; cards: Rect[]; again?: boolean; swap?: boolean; code?: string; on?: string[] };
 /** A step of the script: what it shows in words. */
 export type LessonStep = { part: string; functions: string[] };
 
@@ -50,12 +50,13 @@ const Large = ({ take, dir, box, home, k, grown, wide, from }: { take: Capture; 
   );
 };
 
-const Names = ({ names, opacity }: { names: string[]; opacity: number }) => {
+/** The functions of the step; those its line has now stand out from the ones it only names. */
+const Names = ({ names, on, opacity }: { names: string[]; on: string[]; opacity: number }) => {
   const size = names.length > 24 ? 21 : names.length > 12 ? 25 : 32;
   return (
     <div style={{ position: 'absolute', right: 44, top: 200, width: 440, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: size / 3, opacity }}>
       {names.map((name) => (
-        <span key={name} style={{ fontFamily: MONO, fontSize: size, fontWeight: 700, color: '#fff', background: 'rgba(8, 10, 14, .9)', border: `1.5px solid ${ACCENT}88`, borderRadius: 9, padding: `${size / 6}px ${size / 2.4}px` }}>
+        <span key={name} style={{ fontFamily: MONO, fontSize: size, fontWeight: 700, color: '#fff', background: 'rgba(8, 10, 14, .9)', border: `1.5px solid ${ACCENT}88`, borderRadius: 9, opacity: !on.length || on.includes(name) ? 1 : 0.45, padding: `${size / 6}px ${size / 2.4}px` }}>
           {name}
         </span>
       ))}
@@ -71,12 +72,16 @@ const Code = ({ code, opacity }: { code: string; opacity: number }) => (
 );
 
 /** One step, for as long as it is on screen; its frame 0 is the mark. */
-export const Lesson = ({ take, dir, mark, step, frames }: { take: Capture; dir: string; mark: Mark; step?: LessonStep; frames: number }) => {
+export const Lesson = ({ take, dir, mark, handsOver, step, frames }: { take: Capture; dir: string; mark: Mark; handsOver: boolean; step?: LessonStep; frames: number }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
-  const show = (at: number) => interpolate(frame, [at, at + 9, Math.max(at + 10, frames - 6), Math.max(at + 11, frames)], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const between = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+  /** In from `at` and out before the end; a view that takes over from another, or hands over to one, stays up there. */
+  const inAndOut = (at: number, until: number, over: number, out: number, easing?: (t: number) => number) =>
+    (mark.swap ? 1 : interpolate(frame, [at, until], [0, 1], { ...between, easing })) * (handsOver ? 1 : interpolate(frame, [Math.max(until + 1, frames - over), Math.max(until + 2, frames - out)], [1, 0], { ...between, easing }));
+  const show = (at: number) => inAndOut(at, at + 9, 6, 0);
   // Out of its place after a look at it there, and back before the next step.
-  const grown = interpolate(frame, [16, 32, Math.max(33, frames - 14), Math.max(34, frames - 2)], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
+  const grown = inAndOut(16, 32, 14, 2, Easing.inOut(Easing.cubic));
   const k = Math.max(width / take.window.w, height / take.window.h);
   const top = (height - take.window.h * k) / 2;
   const screen = (b: Rect): Rect => ({ x: b.x * k, y: b.y * k + top, w: b.w * k, h: b.h * k });
@@ -90,7 +95,7 @@ export const Lesson = ({ take, dir, mark, step, frames }: { take: Capture; dir: 
       ))}
       {box ? <Large take={take} dir={dir} box={box} home={screen(box)} k={k} grown={grown} wide={(step?.functions.length ?? 0) > LONG ? BESIDE : STAGE.w} from={Math.round(mark.t * fps)} /> : null}
       {mark.code ? <Code code={mark.code} opacity={show(0)} /> : null}
-      <Names names={mark.again ? [] : (step?.functions ?? [])} opacity={show(4)} />
+      <Names names={mark.again && !mark.swap ? [] : (step?.functions ?? [])} on={mark.on ?? []} opacity={show(4)} />
     </AbsoluteFill>
   );
 };

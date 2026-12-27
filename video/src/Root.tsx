@@ -1,3 +1,4 @@
+import { AIR, heard, takeFrames, voiceEnd } from '../scripts/length.mjs';
 import { Composition, staticFile } from 'remotion';
 import config from '../video.config.json';
 import script from '../script.json';
@@ -27,12 +28,6 @@ const lessons = (script: Script) => script.scenes.flatMap((s) => (s.steps ?? [])
 /** words.json, written by the voice script: the sentences of each scene with their seconds in its wav. */
 type Words = Record<string, { sentences: { text: string; start: number; end: number }[] }>;
 
-/** The second of the scene where second `t` of its voice is heard. */
-function heard(t: number, speech: Stretch[]) {
-  const stretch = speech.findLast((s) => s.from <= t) ?? speech[0];
-  return stretch.at + t - stretch.from;
-}
-
 /** A one-take recording (capture.mjs, ONE_TAKE): the take, and each scene from its mark to the next one. */
 async function oneTake(list: { id: string; voice: string; title?: string }[], extra: Partial<WalkthroughProps>) {
   const manifest = await json<OneTakeManifest>('captures/manifest.json');
@@ -41,9 +36,9 @@ async function oneTake(list: { id: string; voice: string; title?: string }[], ex
   // A voice made before words.json has none: its captions go by the length of the sentences.
   const words: Words = silent ? {} : await json<Words>(`voice/${config.voice}/words.json`).catch(() => ({}));
   const recorded = manifest.take ?? null;
-  // The picture runs on while the sound is saved, minutes for a long take: the video ends with its sound.
-  const heardTo = Math.max(...(recorded?.audio ?? []).map((a) => (a.seconds ? a.offset + a.seconds : Infinity)));
-  const total = recorded ? Math.min(recorded.frames.length, Math.ceil(heardTo * config.fps)) : 1;
+  const endSeconds = extra.endSeconds ?? 6;
+  const total = recorded ? takeFrames(manifest, words, { fps: config.fps, endSeconds }) : 1;
+  const spoken = voiceEnd(manifest, words);
   const take = recorded && { ...recorded, frames: recorded.frames.slice(0, total) };
   const marked = list.filter((s) => manifest[s.id] && typeof manifest[s.id].start === 'number');
   const scenes: WalkScene[] = marked.map((s, i) => {
@@ -54,7 +49,7 @@ async function oneTake(list: { id: string; voice: string; title?: string }[], ex
     const sentences = (words[s.id]?.sentences ?? []).map(({ text, start, end }) => ({ text, start: heard(start, speech), end: heard(end, speech) }));
     return { id: s.id, title: s.title ?? '', text: s.voice, from, frames: next - from, voiceSeconds, speech, sentences };
   });
-  return { durationInFrames: Math.max(1, total), props: { take, scenes, endSeconds: 6, ...extra } };
+  return { durationInFrames: Math.max(1, total), props: { take, scenes, endSeconds, ...(spoken ? { endAfter: spoken + AIR } : {}), ...extra } };
 }
 
 export const Root = () => (

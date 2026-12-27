@@ -2,6 +2,8 @@
 setcpm(120/4)
 samples('github:tidalcycles/dirt-samples')
 samples('github:tidalcycles/uzu-wavetables')
+// @credits Switch Angel
+register('trancegate', (density, seed, length, x) => x.struct(rand.mul(reify(density).add(.5)).round().seg(16).rib(seed, length)).clip(.7))
 
 // How to read this
 S$hello: note("e5 c5 d5 a4").s("piano")
@@ -80,8 +82,8 @@ $bytes: s("bytebeat").byteBeatExpression('t*(t>>11&t>>8&123&t>>3)').gain(.4)
 $zap: note("a4 e5 c5 g5").s("z_sine").slide(-.6).pitchJump(300).pitchJumpTime(.1)
 
 // Playing samples
-$samp: s("sos-vocals:1").begin(.1).end(.6).speed(1)
-$stre: s("sos-vocals:1").stretch(1.5).end(.6)
+$samp: s("sos-vocals:1").begin(0).end(.2).speed(1)
+$stre: s("sos-vocals:1").stretch(1.5).end(.25)
 $chop: s("breaks165").loopAt(2).chop(16)
 $slice: s("breaks165").slice(8, "0 1 <2 4> 3 [6 6] 5 0 7")
 $scrub: s("breaks165").fit().scrub("{0 .25 .5 .1 .75}%8")
@@ -119,7 +121,7 @@ $slid: note("a1 a1 a2 a1 c2 a1 g1 e2").s("sawtooth").lpf(slider(800, 100, 4000))
 $lfo: note("a1 a1 c2 g1").s("sawtooth").lpf(700).lfo({ c: "lpf", rate: 4, depth: .8 })
 $envm: note("a1 a1 c2 g1").s("sawtooth").lpf(400).env({ c: "lpf", a: .01, d: .2, depth: 3 })
 $bmod: note("<a2 f2>").s("sawtooth").lpf(600).bmod({ b: 1, c: "lpf", depth: 2 })
-$fx: note("a1 a1 c2 g1").s("sawtooth").FX(lpf(800), distort(1))
+$fx: note("a1 a1 c2 g1").s("sawtooth").FX(lpf(800), distort("2:.4"))
 $dirt: s("bd*4").squiz(2).leslie(1)
 
 // All together

@@ -20,25 +20,26 @@
 		"IterBack": "Iter-back",
 		"pressBy": "press-by",
 		"RepeatCycles": "Repeat-cycles",
-		"EuclidRot": "Euclid-rot",
+		"EuclidRot": "Euclid rot",
 		"SwingBy": "Swing-by",
 		"PlyWith": "Plai with",
-		"JuxBy": "Jux-by",
+		"JuxBy": "Yaks bai",
 		"FirstOf": "First-of",
 		"LastOf": "Last-of",
 		"SomeCycles": "Some-cycles",
-		"SomeCyclesBy": "Some-cycles-by",
-		"DegradeBy": "Degrade-by",
+		"SomeCyclesBy": "Some cycles bai",
+		"DegradeBy": "Degreid bai",
 		"SometimesBy": "Sometimes-by",
 		"AlmostAlways": "Almost-always",
 		"almostNever": "almost-never",
 		"ScaleTranspose": "Scale-transpose",
 		"RootNotes": "Root-notes",
-		"PickRestart": "Pick-restart",
+		"PickRestart": "Pick restart",
 		"pitchJump": "pitch-jump",
 		"pitchJumpTime": "pitch-jump-time",
 		"LoopAt": "Loop-at",
 		"SuperDirt": "Super-dirt",
+		"Jux": "Yaks",
 		"late": "leit",
 		"Late": "Leit",
 		"Take": "Teik",
@@ -660,7 +661,8 @@
 							[
 								".beat(\"0,7,10\", 16)",
 								".struct(morph([1,0,0,1,0,0,1,0], [1,0,1,0,1,0,1,0], .5))"
-							]
+							],
+							"struct"
 						]
 					]
 				},
@@ -781,7 +783,8 @@
 							[
 								".ply(8)",
 								".speed(1).plyWith(4, x => x.mul(speed(1.2)))"
-							]
+							],
+							"plyWith"
 						]
 					]
 				},
@@ -1247,7 +1250,8 @@
 							[
 								"note(\"a3 c4 e4 c4\").transpose(\"<0 5 7>\")",
 								"n(\"0 2 4 2\").scale(\"A3:minor\").scaleTranspose(\"<0 3 4>\")"
-							]
+							],
+							"Notes|scaleTranspose"
 						]
 					]
 				},
@@ -1399,7 +1403,8 @@
 							[
 								"xfade(s(\"bd*4\"), \"<0 .25 .5 .75 1>\", s(\"hh*8\"))",
 								"\"a4:.2 c5:1 e5:.2 g5:1\".as(\"note:clip\").s(\"piano\")"
-							]
+							],
+							"as"
 						]
 					]
 				}
@@ -1774,32 +1779,32 @@
 								"speed(-1)"
 							],
 							[
-								"begin(.1)",
-								"begin(.7)"
+								"begin(0)",
+								"begin(.8)"
 							],
 							[
-								"end(.6)",
+								"end(.2)",
 								"end(1)"
 							]
 						],
 						[
 							"Loop lo repite",
 							[
-								".begin(.7).end(1).speed(-1)",
-								".begin(.1).end(.2).speed(1).loop(1)"
+								".begin(.8).end(1).speed(-1)",
+								".begin(0).end(.2).speed(1).loop(1)"
 							]
 						],
 						[
 							"Clip lo recorta a",
 							[
-								".begin(.1).end(.2).speed(1).loop(1)",
-								".begin(.1).speed(1).clip(.5)"
+								".begin(0).end(.2).speed(1).loop(1)",
+								".begin(0).end(.2).speed(1).clip(.15)"
 							]
 						],
 						[
 							"Y cut corta el",
 							[
-								".clip(.5)",
+								".clip(.15)",
 								".cut(1)"
 							]
 						]
@@ -1869,7 +1874,8 @@
 							[
 								"s(\"breaks165\").splice(8, \"0 1 <2 4> 3 [6 6] 5 0 7\")",
 								"note(\"a4 c5 e5 g5 e5 d5 c5 b4\").s(\"piano\").bite(4, \"0 2 1 3\")"
-							]
+							],
+							"Notes|bite"
 						]
 					]
 				},
@@ -1891,7 +1897,7 @@
 		{
 			"id": "10-filters",
 			"title": "Filtros",
-			"voice": "Filtros. A la mayoría de los sonidos les sobra algo, y un filtro se lo quita. Un paso bajo deja pasar los graves, y corta lo que está por encima de su frecuencia, la frecuencia de corte. La curva enseña lo que queda. A seiscientos hercios es oscuro. (pause 1.5) A tres mil, se abre. (pause 2) La Q, o resonancia, hace un pico en el borde. Silba con las notas, y la conoces del acid. (pause 2) Un paso alto hace lo contrario: quita los graves. Hazlo con todo menos el bajo y el bombo, y la mezcla se aclara. (pause 2) El paso banda deja solo el centro, como un teléfono. (pause 2) Dale una envolvente al filtro, y cada nota lo abre y deja que se cierre. Lpenv es cuánto se abre, en octavas. Lpdecay, lo rápido que se cierra. Una cuerda pulsada también lo hace: primero brillante, luego más oscura. (pause 1.5) Más lento, y dice uau. (pause 2) El paso alto y el paso banda tienen lo mismo. (pause 2) O un LFO: una onda demasiado lenta para oírla, que mueve otra cosa. Lprate es lo rápido que oscila, lpdepth, cuánto. Ftype elige el tipo de filtro. Ladder es el de los viejos sintetizadores Moog, y con drive, gruñe. (pause 2.8) El filtro de DJ tiene un solo número. A la mitad, no pasa nada. (pause 2) Por debajo, es un paso bajo. (pause 3) Por encima, un paso alto. (pause 3.2) Una boca también es un filtro. Su forma deja pasar algunas frecuencias, los formantes, y así distinguimos una a de una e. Vowel le pone ese filtro a cualquier sonido. (pause 4.8)",
+			"voice": "Filtros. A la mayoría de los sonidos les sobra algo, y un filtro se lo quita. Un paso bajo deja pasar los graves, y corta lo que está por encima de su frecuencia, la frecuencia de corte. La curva enseña lo que queda. A seiscientos hercios es oscuro. (pause 1.5) A tres mil, se abre. (pause 2) La Q, o resonancia, hace un pico en el borde. Silba con las notas, y la conoces del acid. (pause 4) Un paso alto hace lo contrario: quita los graves. Hazlo con todo menos el bajo y el bombo, y la mezcla se aclara. (pause 2) El paso banda deja solo el centro, como un teléfono. (pause 2) Dale una envolvente al filtro, y cada nota lo abre y deja que se cierre. Lpenv es cuánto se abre, en octavas. Lpdecay, lo rápido que se cierra. Una cuerda pulsada también lo hace: primero brillante, luego más oscura. (pause 1.5) Con un decay más largo, se cierra despacio, como una boca que dice guau. (pause 2) El paso alto y el paso banda tienen lo mismo. (pause 2) O un LFO: una onda demasiado lenta para oírla, que mueve otra cosa. Lprate es lo rápido que oscila, lpdepth, cuánto. Ftype elige el tipo de filtro. Ladder es el de los viejos sintetizadores Moog, y con drive, gruñe. (pause 4.4) El filtro de DJ tiene un solo número. A la mitad, no pasa nada. (pause 2) Por debajo, es un paso bajo. (pause 3) Por encima, un paso alto. (pause 3.2) Una boca también es un filtro. Su forma deja pasar algunas frecuencias, los formantes, y así distinguimos una a de una e. Vowel le pone ese filtro a cualquier sonido. (pause 4.8)",
 			"steps": [
 				{
 					"part": "lpf",
@@ -1902,6 +1908,9 @@
 					"functions": [
 						"lpf",
 						"lpq"
+					],
+					"with": [
+						"kick"
 					],
 					"change": [
 						[
@@ -1921,6 +1930,14 @@
 								"lpq(2)",
 								"lpq(18)"
 							]
+						],
+						[
+							"y la conoces del",
+							[
+								"note(\"a1 a2 a1 c2 a1 g1 a2 e2\").s(\"sawtooth\").lpf(900).lpq(18)",
+								"n(irand(8).seg(16).rib(3, 1)).scale(\"a1:phrygian\").s(\"sawtooth\").lpf(180).lpenv(4).lpd(.14).lpq(11)"
+							],
+							"lpf"
 						]
 					]
 				},
@@ -1949,7 +1966,7 @@
 				},
 				{
 					"part": "fenv",
-					"cue": "Dale una envolvente al filtro, y cada nota lo abre y deja que se cierre. Lpenv es cuánto se abre, en octavas. Lpdecay, lo rápido que se cierra. Una cuerda pulsada también lo hace: primero brillante, luego más oscura. Más lento, y dice uau. El paso alto y el paso banda tienen lo mismo.",
+					"cue": "Dale una envolvente al filtro, y cada nota lo abre y deja que se cierre. Lpenv es cuánto se abre, en octavas. Lpdecay, lo rápido que se cierra. Una cuerda pulsada también lo hace: primero brillante, luego más oscura. Con un decay más largo, se cierra despacio, como una boca que dice guau. El paso alto y el paso banda tienen lo mismo.",
 					"cards": [
 						"lpf"
 					],
@@ -1989,7 +2006,7 @@
 					],
 					"change": [
 						[
-							"Más lento, y dice",
+							"Con un decay más largo,",
 							[
 								"lpdecay(.15)",
 								"lpdecay(.45)"
@@ -2017,6 +2034,24 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"y con drive, gruñe",
+							[
+								"note(\"a1 a1 a2 a1 c2 a1 g1 e2\")",
+								"note(\"a1 a1 c2 g1\")"
+							],
+							[
+								".lpf(700).lpq(6).lprate(2).lpdepth(.7)",
+								".lpf(180).lpq(14).lprate(8).lpdepth(7)"
+							],
+							[
+								".drive(.4)",
+								".drive(2).gain(2)"
+							],
+							"lpf"
+						]
 					]
 				},
 				{
@@ -2063,7 +2098,7 @@
 		{
 			"id": "11-dirt",
 			"title": "Distorsión y dinámica",
-			"voice": "Distorsión. Empuja una onda contra un techo, y sus picos se aplanan. Esas esquinas son armónicos nuevos, por eso suena más fuerte, y más brillante. La curva es lo que entra, frente a lo que sale. El número es cuánto empujas. (pause 2) Distortvol vuelve a bajar el volumen. (pause 2) Hay muchas formas de chocar con el techo, y cada una es también una función. Soft redondea los picos, como una válvula. (pause 2) Hard los corta. (pause 2) Diode trata distinto lo de arriba y lo de abajo. (pause 2) Asym también, con otra curva. (pause 2) Y fold dobla la onda hacia dentro, una y otra vez, hasta que suena a metal. (pause 2) Shape es la sencilla. Un número, de cero a casi uno. (pause 2) Un ordenador guarda una onda como una fila de números. Crush usa menos bits para cada uno, y a la onda le salen escalones. Con dieciséis, es limpio. (pause 2) Con cuatro, es áspero. (pause 2) Coarse usa menos números por segundo: con tres, se queda con uno de cada tres. (pause 2) Un compresor baja lo que pasa del umbral, aquí menos veinte decibelios. La ratio es cuánto: con ocho a uno, ocho decibelios de más se quedan en uno. Knee redondea la esquina. Attack y release son lo rápido que agarra, y lo rápido que suelta. Lo fuerte y lo flojo se acercan. (pause 2) Transient trabaja en el principio de cada sonido. Por encima de cero, el golpe es más duro. (pause 2.5) Por debajo, es más blando. (pause 3.2) Gain pone el nivel antes de los efectos, así que también cambia lo fuerte que trabajan. Postgain es el volumen después. (pause 2) Tremolo mueve el volumen arriba y abajo. Tremolosync es cuántas veces por ciclo, tremolodepth, con qué profundidad. Con una forma cuadrada, se enciende y se apaga. Ese es el gate de la música trance. (pause 3.2) Un phaser le suma al sonido una copia desplazada de sí mismo. Donde las dos se anulan, hay agujeros en el espectro, y los agujeros se mueven. El primer número es la velocidad, depth, la fuerza. (pause 3.2)",
+			"voice": "Distorsión. Empuja una onda contra un techo, y sus picos se aplanan. Esas esquinas son armónicos nuevos, por eso suena más fuerte, y más brillante. La curva es lo que entra, frente a lo que sale. El número es cuánto empujas. (pause 2) Distortvol vuelve a bajar el volumen. (pause 2) Hay muchas formas de chocar con el techo, y cada una es también una función. Soft redondea los picos, como una válvula. (pause 2) Hard los corta. (pause 2) Diode trata distinto lo de arriba y lo de abajo. (pause 2) Asym también, con otra curva. (pause 2) Y fold dobla la onda hacia dentro, una y otra vez, hasta que suena a metal. (pause 2) Shape es la sencilla. Un número, de cero a casi uno. (pause 2) Un ordenador guarda una onda como una fila de números. Crush usa menos bits para cada uno, y a la onda le salen escalones. Con dieciséis, es limpio. (pause 2) Con cuatro, es áspero. (pause 2) Coarse usa menos números por segundo: con tres, se queda con uno de cada tres. (pause 2) Un compresor baja lo que pasa del umbral, aquí menos veinte decibelios. La ratio es cuánto: con ocho a uno, ocho decibelios de más se quedan en uno. Knee redondea la esquina. Attack y release son lo rápido que agarra, y lo rápido que suelta. Lo fuerte y lo flojo se acercan. (pause 2) Transient trabaja en el principio de cada sonido. Por encima de cero, el golpe es más duro. (pause 2.5) Por debajo, es más blando. (pause 3.2) Gain pone el nivel antes de los efectos, así que también cambia lo fuerte que trabajan. Postgain es el volumen después. (pause 2) Tremolo mueve el volumen arriba y abajo. Tremolosync es cuántas veces por ciclo, tremolodepth, con qué profundidad. Con una forma cuadrada, se enciende y se apaga. Ese es el gate de la música trance. (pause 6.4) Un phaser le suma al sonido una copia desplazada de sí mismo. Donde las dos se anulan, hay agujeros en el espectro, y los agujeros se mueven. El primer número es la velocidad, depth, la fuerza. (pause 3.2)",
 			"steps": [
 				{
 					"part": "dist",
@@ -2228,6 +2263,16 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"Ese es el gate",
+							[
+								"note(\"<[a3,c4,e4] [f3,a3,c4]>\").s(\"sawtooth\").lpf(1200).tremolosync(4).tremolodepth(.8).tremoloshape(\"square\")",
+								"n(\"<[0,2,4] [7,9,11] [5,7,9] [6,8,10]>\").scale(\"f3:phrygian\").s(\"supersaw\").detune(.6).trancegate(1.5, 45, 1).attack(.01).release(.1).lpf(2400).room(.5)"
+							],
+							"trancegate"
+						]
 					]
 				},
 				{
@@ -2519,15 +2564,15 @@
 						[
 							"Distorsiónalo primero y filtra",
 							[
-								"FX(lpf(800), distort(1))",
-								"FX(distort(1), lpf(800))"
+								"FX(lpf(800), distort(\"2:.4\"))",
+								"FX(distort(\"2:.4\"), lpf(800))"
 							]
 						],
 						[
 							"Con FX escribes tu",
 							[
-								"FX(distort(1), lpf(800))",
-								"FX(coarse(4), lpf(800), distort(1), delay(.4))"
+								"FX(distort(\"2:.4\"), lpf(800))",
+								"FX(coarse(4), lpf(800), distort(\"2:.4\"), delay(.4))"
 							]
 						]
 					]

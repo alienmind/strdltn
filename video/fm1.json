@@ -109,7 +109,7 @@
     {
       "id": "11-close",
       "voice": "[str]dltn is free and open source. Bring your FM-1, and come and play.",
-      "screen": "End card: the logo, the name, www.alienmind.eu/strdltn and github.com/alienmind/strdltn.",
+      "screen": "End card: the logo, the name, www.strdltn.com and github.com/alienmind/strdltn.",
       "steps": [
         "End card (composition)."
       ],

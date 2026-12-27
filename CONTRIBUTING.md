@@ -1,0 +1,41 @@
+# Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/alienmind/strdltn/issues). For a bug, say your system,
+the version of VS Code and of the extension, and add the song if you can. "strdltn: Performance check" and the
+output channel `strdltn` help too.
+
+For a larger change, open an issue first, so we can agree on it before you spend time on it.
+
+## Build and test
+
+You need Node (the version in `.nvmrc`) and pnpm.
+
+    git clone --recurse-submodules https://github.com/alienmind/strdltn.git
+    cd strdltn
+    pnpm install
+    pnpm build
+
+F5 in VS Code opens a second window with the extension and the music template.
+
+| Command | What it does |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` | Fast checks. Run them before a pull request |
+| `pnpm test:smoke` | The main areas in a real VS Code window, about 2 minutes |
+| `pnpm test:vscode` | The whole integration test in a real window, about 14 minutes |
+
+How everything works is in [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md).
+
+## Rules for code
+
+- **The code is the song.** Every feature writes standard Strudel code that also plays on strudel.cc. What has no Strudel
+  form goes in a comment of the song, never in a file beside it.
+- Logic goes in `src/shared/` as pure functions with a unit test. A page draws, and the extension host reads and
+  writes the document.
+- Look in `src/shared/` and `src/ui/` before you write a helper: it may exist.
+- Colors come from `src/shared/tokens.css` and `src/shared/colors.ts`.
+- Strudel comes from npm with pinned versions, without patches.
+
+## License
+
+The project is AGPL-3.0-or-later, and so is what you contribute. A song or a sample by somebody else needs a license
+that allows it, and a credit.

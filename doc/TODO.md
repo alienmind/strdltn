@@ -79,6 +79,17 @@ To do for 0.8.0:
   saw the UI lag in it. How much of that is the recorder and how much is the extension is not measured.
 - **Every video in German too** (the functions video and the 0.8 video, not the showcase), with the same voice.
   `doc/VIDEO.md`, "Languages". Each after its English version is accepted, so a change is not translated twice.
+- **Corrections to the functions video**, collected while the maintainer watches the English version (2026-12-27). More are
+  coming: nothing is recorded or rendered again until the list is closed. What applies to German is checked there too.
+  1. Voice: "Lpenv" is said "el peh env", with a Spanish P. It has to be "el pee env". The `say` table of the script writes
+     it `L-P-env`. Listen to the other names spelled the same way: `Penv`, `Pdecay`, `Lpdecay`, `Lprate`, `lpdepth`,
+     `Pwrate`, `pwsweep`, `Roomlp`. English only: "peh" is right in German.
+  2. Voice: "Vibrato" is said the Spanish way. It is not in the `say` table yet.
+  3. Picture: the `djf` device stands still while the sound goes from low pass to high pass. The example writes a pattern,
+     `.djf("<.3 .5 .7>")`, and `playedValue` (`src/shared/rack/played.ts`) knows only a number or a slider, so the picture
+     stays at the default .5, a flat line. Expected fix, not tested: the example starts at `.djf(.5)` and the video changes
+     the number to .3 and .7 as the voice says it, as other parts do. That needs no change in the extension. The example of
+     `transient("<.8 -.8>")` goes through the same code: check it too.
 - **The public page** (`doc/ABOUT.md`) is redesigned and waits for the maintainer to read it. Its videos are assets of the
   release `v0.8.0` (`strdltn-showcase.mp4`, `strdltn-video.mp4`, `strdltn-strudel-tutorial.mp4`, the last two also with
   `-de`): the links work once they are uploaded there. The pictures of `README.md` and the welcome screen

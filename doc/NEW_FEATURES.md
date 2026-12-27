@@ -1381,6 +1381,30 @@ Which fits whom:
 **From one style to the other:** a command, `Rewrite the arrangement as sections` (or `as clips`), only when the user asks for it. It
 compares the events of every bar before and after and writes nothing when they differ. We use the same command for our own songs.
 
+### Names of sections
+
+A comment after the entry, on the same line, as people write it already (5 corpus songs, 29 sections):
+
+    $: arrange(
+      [16, stack(kick, hats)],        // INTRO
+      [32, stack(kick, hats, bass)],  // DROP: the bass comes in
+      [8, breakdown],
+    )
+
+| The entry | Its name |
+|---|---|
+| A stack or other code, with a comment | The comment up to the first `:`, so a remark can follow the name: `DROP` |
+| A `const` | The name of the `const`: `breakdown` |
+| A `const` with a comment of at most three words and no `:` | The comment. One `const` can be two sections: `[8, verse], // Verse 2` |
+| Neither | `S1`, `S2`... |
+
+- The comment belongs to its line: moving, copying or deleting a section takes it along. Our numbered list above the bar counts
+  (`0 COUNTDOWN  1 INTRO ...`) loses its count when a section is cut. It is still read, and no longer written.
+- Renaming a section in a view writes the comment. It never renames a `const`, which other sections may use.
+- `tupleLabel` in `src/shared/controls.ts` reads the comment today, the whole of it cut at 18 letters, and lets it win over a `const`.
+  In `course-open-road` that calls the section `intro` "guitar alone: hea". The rules above are a change to it, with its tests.
+- strudel.cc ignores comments, so nothing changes in what plays.
+
 ### Known problems
 
 - **Mute, solo and meters go by label.** A `const` inside a section has no label. The engine can already tell stack members

@@ -57,23 +57,26 @@ export async function slowMotion(port) {
 		else if (message.method === 'Target.detachedFromTarget') pages.delete(message.params.sessionId);
 	};
 	await watch();
+	const sounds = async () => {
+		const expression = `JSON.stringify([window, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentWindow } catch { return null } })].flatMap((w) => { try { return w?.__slow?.contexts() ?? [] } catch { return [] } }))`;
+		const said = await Promise.all([...pages].map((page) => send('Runtime.evaluate', { expression, returnByValue: true }, page)));
+		return said.flatMap((r) => JSON.parse(r.result?.result?.value ?? '[]'));
+	};
 	return {
 		start: async (factor) => {
 			// Half a second ahead, so every process has it before it counts.
 			state = { at: globalThis.__slow.wall() + 500, factor };
 			globalThis.__slow.set(state.at, factor);
 			await Promise.all([...pages].map(setIn));
-			console.log(`[slow] ${factor} times slower, in ${pages.size} pages`);
+			await new Promise((done) => { setTimeout(done, 500); });
+			// The song plays by now. A page whose sound was made before these clocks were in it plays on at its normal speed.
+			const paced = (await sounds()).filter((s) => s.slow).length;
+			console.log(`[slow] ${factor} times slower, in ${pages.size} pages, ${paced} with sound`);
+			if (!paced) throw new Error('no sound was slowed: the song would run away from the picture');
 			return state;
 		},
 		/** How well each page's sound kept to the slowed clock. */
-		report: async () => {
-			const expression = `JSON.stringify([window, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentWindow } catch { return null } })].flatMap((w) => { try { return w?.__slow?.contexts() ?? [] } catch { return [] } }))`;
-			for (const page of pages) {
-				const said = (await send('Runtime.evaluate', { expression, returnByValue: true }, page)).result?.result?.value;
-				if (said && said !== '[]') console.log('[slow] sound', said);
-			}
-		},
+		report: async () => console.log('[slow] sound', JSON.stringify(await sounds())),
 		close: () => socket.close(),
 	};
 }

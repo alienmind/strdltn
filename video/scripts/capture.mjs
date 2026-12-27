@@ -771,7 +771,7 @@ async function takeEnd() {
 
 const OPS = {
 	/** Slows every clock from here on; the driver slows its own by the answer. */
-	slow: () => slow?.start(SLOW) ?? null,
+	slow: () => slow?.start(SLOW).catch((error) => { broken = error.message; throw error; }) ?? null,
 	sceneStart,
 	sceneEnd,
 	takeEnd,
@@ -834,6 +834,8 @@ try {
 	if (picture === 'screen' && locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it, or record with CAP_PICTURE=devtools.');
 	size();
 	if (SLOW > 1) slow = await slowMotion(PORT);
+	// The driver opens the song after this: its page has to be born with the slowed clocks.
+	writeFileSync(join(signals, 'attached'), '');
 	await attach();
 	tidying = setInterval(() => void tidy(), 1500);
 	while (!existsSync(join(signals, 'finished'))) {

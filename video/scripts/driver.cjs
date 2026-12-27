@@ -175,6 +175,7 @@ exports.run = async () => {
 	const want = (id) => !only || only.split(',').includes(id) || (only === 'scenes' && id !== 'song');
 	try {
 		await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+		await until(() => fs.existsSync(path.join(signals, 'attached')), 60000);
 		await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar').then(undefined, () => undefined);
 		await ctx.open();
 		await ctx.stage();

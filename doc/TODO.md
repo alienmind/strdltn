@@ -90,6 +90,10 @@ To do for 0.8.0:
      stays at the default .5, a flat line. Expected fix, not tested: the example starts at `.djf(.5)` and the video changes
      the number to .3 and .7 as the voice says it, as other parts do. That needs no change in the extension. The example of
      `transient("<.8 -.8>")` goes through the same code: check it too.
+  4. Order in the same part: the voice says "At a half, nothing happens" while .3 plays, and "Below, it is a low pass" while
+     .5 plays. The change of the number on the spoken word (3) fixes this too.
+  5. Magnifier: at the start of the `djf` part it shows the filter of the part before for a moment, until the Rack changes.
+     Check the start of the other parts for the same.
 - **The public page** (`doc/ABOUT.md`) is redesigned and waits for the maintainer to read it. Its videos are assets of the
   release `v0.8.0` (`strdltn-showcase.mp4`, `strdltn-video.mp4`, `strdltn-strudel-tutorial.mp4`, the last two also with
   `-de`): the links work once they are uploaded there. The pictures of `README.md` and the welcome screen

@@ -83,10 +83,16 @@ To do for 0.8.0:
   coming: nothing is recorded or rendered again until the list is closed. What applies to German is checked there too.
   Then both languages are recorded again whole, in slow motion (`CAP_SLOW=4`, `doc/VIDEO.md`, "Slow motion"), for the
   higher picture rate of the showcase and the 0.8 video, and rendered one last time.
-  1. Voice: "Lpenv" is said "el peh env", with a Spanish P. It has to be "el pee env". The `say` table of the script writes
-     it `L-P-env`. Listen to the other names spelled the same way: `Penv`, `Pdecay`, `Lpdecay`, `Lprate`, `lpdepth`,
-     `Pwrate`, `pwsweep`, `Roomlp`. English only: "peh" is right in German.
-  2. Voice: "Vibrato" is said the Spanish way. It is not in the `say` table yet.
+  1. Voice, Spanish sounds. All 406 sentences of the English read were checked with a phoneme recognizer
+     (`wav2vec2-lv-60-espeak-cv-ft`). Wrong: `Lpenv` and `Lpdecay` ("el pay", should be "el pee"), "Vibrato" with a Spanish a and o,
+     `Vib` and `vibmod` ("veeb"), the t of "A t is a hit" ("tay", should be "tee"). To listen to: "FM" at the start of its
+     sentence ("fem"), and "an a from an e" (the a is short). The other sentences have no Spanish vowel. Measured on test
+     reads: the same words come out right when their sentence is asked for alone, and wrong with the text before it as
+     context; a language code of `en` changes nothing. So these sentences get a request of their own, without
+     `previousText`, and the recognizer checks the new read.
+  2. Voice, acronyms too slow: said as one word, fast ("Elefou" for LFO). Measured: `LFO` 0.7 s, `Wt` 0.7 s, `Lpenv`,
+     `Lpdecay`, `Lprate` and `lpdepth` 0.7 to 0.9 s, `Pwrate` and `pwsweep` 1.0 s, `ZzFX` 1.5 s. Four ways to write LFO are with the
+     maintainer to choose from.
   3. Picture: the `djf` device stands still while the sound goes from low pass to high pass. The example writes a pattern,
      `.djf("<.3 .5 .7>")`, and `playedValue` (`src/shared/rack/played.ts`) knows only a number or a slider, so the picture
      stays at the default .5, a flat line. Expected fix, not tested: the example starts at `.djf(.5)` and the video changes
@@ -96,6 +102,9 @@ To do for 0.8.0:
      .5 plays. The change of the number on the spoken word (3) fixes this too.
   5. Magnifier: at the start of the `djf` part it shows the filter of the part before for a moment, until the Rack changes.
      Check the start of the other parts for the same.
+- **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
+  ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
+  recording of its own, `functions-es`, because the gestures wait for spoken words.
 - **The public page** (`doc/ABOUT.md`) is redesigned and waits for the maintainer to read it. Its videos are assets of the
   release `v0.8.0` (`strdltn-showcase.mp4`, `strdltn-video.mp4`, `strdltn-strudel-tutorial.mp4`, the last two also with
   `-de`): the links work once they are uploaded there. The pictures of `README.md` and the welcome screen

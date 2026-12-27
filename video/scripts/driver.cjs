@@ -183,6 +183,11 @@ exports.run = async () => {
 		await ctx.play();
 		// The first run fetches the sample packs and the firmware; later runs have them in the cache.
 		await sleep(8000);
+		const slow = await rpc('slow');
+		if (slow) {
+			(0, eval)(fs.readFileSync(process.env.CAP_SLOW_SHIM, 'utf8'));
+			globalThis.__slow.set(slow.at, slow.factor);
+		}
 		await scenes.setup?.(ctx);
 		// `probe`: the stage is set and the window stays open until the file `probe-done` appears, to look at the pages.
 		if (only === 'probe') while (!fs.existsSync(path.join(signals, 'probe-done'))) await sleep(500);

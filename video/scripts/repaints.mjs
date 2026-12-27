@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { slowed } from './slow.mjs';
 
 /** The pictures as a list for ffmpeg's concat demuxer, each until the next one came. */
 function listOf(times, end) {
@@ -44,7 +45,7 @@ export async function repaints({ ffmpeg, file, folder, fps, url, w, h }) {
 			const { data, metadata, sessionId } = message.params;
 			send('Page.screencastFrameAck', { sessionId });
 			save(Buffer.from(data, 'base64'));
-			times.push(metadata.timestamp);
+			times.push(slowed(metadata.timestamp));
 			resolve();
 		};
 	});

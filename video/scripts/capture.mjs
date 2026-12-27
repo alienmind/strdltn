@@ -10,6 +10,8 @@
 // CAP_PICTURE: `screen` records the window from the screen (it has to be unlocked and the window in sight), `devtools`
 // from the window's own repaints, which needs neither. Without it: the screen, or DevTools when the screen is locked.
 //
+// CAP_SLOW: how many times slower every clock runs during the take (slow.mjs), so a busy window still gives every picture.
+//
 // CAP_EXTENSION: the folder of the extension to load, instead of this repository. A copy of package.json, dist, media and
 // syntaxes keeps a take safe from a build made while it runs (a build empties dist/).
 //
@@ -30,6 +32,7 @@ import { dirname, join, resolve } from 'node:path';
 import { aimAt, path as movePath, rng, timing } from './cursor.mjs';
 import { RECORDINGS } from './recordings.mjs';
 import { repaints } from './repaints.mjs';
+import { SHIM, slowMotion } from './slow.mjs';
 import { stableCopy } from './workspace.mjs';
 
 const video = resolve(import.meta.dirname, '..');
@@ -153,6 +156,7 @@ Object.assign(env, {
 	CAP_SONG_SECONDS: String(config.songSeconds),
 	CAP_SONG: song,
 	CAP_ONE_TAKE: ONE_TAKE ? '1' : '',
+	CAP_SLOW_SHIM: SHIM,
 	CAP_WORDS: existsSync(wordsFile) ? wordsFile : '',
 });
 const child = spawn(exe, [
@@ -257,7 +261,10 @@ function locked() {
 	}
 }
 
-const picture = process.env.CAP_PICTURE ?? (locked() ? 'devtools' : 'screen');
+const SLOW = Number(process.env.CAP_SLOW ?? 1);
+let slow;
+// The screen's own recorder keeps the wall clock.
+const picture = SLOW > 1 ? 'devtools' : process.env.CAP_PICTURE ?? (locked() ? 'devtools' : 'screen');
 console.log(`[picture] from ${picture === 'devtools' ? "the window's repaints" : 'the screen'}`);
 
 const OVERLAY = `(() => { for (const d of [document, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument } catch { return null } })]) { const o = d && d.getElementById('unlock'); if (o && o.classList.contains('visible')) { o.click(); return 'clicked'; } } return 'none'; })()`;
@@ -325,7 +332,7 @@ const MONITOR = (() => {
 function size() {
 	if (process.platform !== 'win32') return;
 	const script = [
-		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public struct PT { public int X, Y; } public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p); }'`,
+		`Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public struct PT { public int X, Y; } public class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool EnableWindow(IntPtr h, bool on); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref PT p); }'`,
 		'[W]::SetProcessDPIAware() | Out-Null',
 		// The Code.exe on our debugging port that owns a window: the process we started is only a launcher, and
 		// VS Code may replace its first window with the workspace's (the run of 2026-11-29 found a window of 0x0).
@@ -333,6 +340,8 @@ function size() {
 		'[W]::ShowWindow($h, 9) | Out-Null',
 		`[W]::SetWindowPos($h, [IntPtr](-1), ${MONITOR.x}, ${MONITOR.y}, ${W + 16}, ${H + 8}, 0x40) | Out-Null`,
 		'[W]::SetForegroundWindow($h) | Out-Null',
+		// The runner's hand works through DevTools: the real mouse over the window once opened a help box in a take.
+		'[W]::EnableWindow($h, $false) | Out-Null',
 		'Start-Sleep -Milliseconds 500',
 		'$r = New-Object RECT; [W]::GetClientRect($h, [ref]$r) | Out-Null',
 		'$p = New-Object PT; [W]::ClientToScreen($h, [ref]$p) | Out-Null',
@@ -740,6 +749,7 @@ async function takeEnd() {
 	if (!track) return null;
 	clearInterval(track.watch);
 	console.log('[take] sound:', await audioCut());
+	await slow?.report();
 	const end = now();
 	await track.grab.stop();
 	const seconds = end - track.start;
@@ -760,6 +770,8 @@ async function takeEnd() {
 }
 
 const OPS = {
+	/** Slows every clock from here on; the driver slows its own by the answer. */
+	slow: () => slow?.start(SLOW) ?? null,
 	sceneStart,
 	sceneEnd,
 	takeEnd,
@@ -821,6 +833,7 @@ try {
 	}
 	if (picture === 'screen' && locked()) throw new Error('the screen is locked: the screen grab would record black. Unlock it, or record with CAP_PICTURE=devtools.');
 	size();
+	if (SLOW > 1) slow = await slowMotion(PORT);
 	await attach();
 	tidying = setInterval(() => void tidy(), 1500);
 	while (!existsSync(join(signals, 'finished'))) {
@@ -857,6 +870,7 @@ try {
 	clearInterval(track?.watch);
 	await (track ?? scene)?.grab?.stop().catch(() => undefined);
 	wb?.close();
+	slow?.close();
 	await sleep(2000);
 	// Only this window: the process we started, and whatever still listens on our own debugging port.
 	try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}

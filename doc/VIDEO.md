@@ -396,6 +396,21 @@ take came to 310 s with 17 cuts. It writes `manifest-tight.json` and a new sound
 the video after it. Encoding at the same time fell 75 s behind in a 3 minute take at 2560 pixels wide, and ended a long
 take with `write UNKNOWN`.
 
+## Slow motion
+
+`CAP_SLOW=4` records with every clock four times slower: the window, its pages, the extension, the driver and the hand
+(`scripts/slow.mjs`, `scripts/slow-page.js`). The song's time goes slower with them, so each picture has four times longer to be drawn
+and saved, and nothing in the video looks slowed: every time in the manifest is a time of the slowed clock. Measured on the first
+31 s of the showcase, with a render running beside it: 80 pictures for each second of video and 0.1 s the longest wait, against 8 and
+3 s at the normal clock. A take lasts four times as long.
+
+The sound comes from the same take. An AudioContext cannot run slower, so it is suspended and resumed to keep just behind the
+slowed clock. No sample is lost over a suspend, so the recording has the sound at its normal speed, and in time with the picture. The log
+says how far the sound was from the clock: `ahead` has to stay below 0, or notes started late.
+
+`SIZE=2560x1440` makes the real window as large as the page, on a screen that has the room. Without it the screen shows only a
+corner; the recording is whole either way. The window takes no input from the real mouse.
+
 ## One scene again
 
 A long take with one bad scene is not recorded again as a whole. Move its `captures` and `audio` aside, record the scene alone
@@ -440,7 +455,7 @@ section (the TR-909, the step sequencer, the bass and acid racks, the Arrangemen
 OBERVAVE). Its scenes start on bars of the song. It is in English only, since nobody speaks in it. The take ends in the
 silence after the last bar, before the song starts again:
 
-    CAP_PICTURE=devtools node scripts/capture.mjs showcase-080
+    CAP_SLOW=4 node scripts/capture.mjs showcase-080
     node scripts/render_long.mjs showcase-080 OneTake ../tmp/showcase-080/out/showcase.mp4
 
 ## Showcase

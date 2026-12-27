@@ -852,14 +852,15 @@ day; "measured" points to a measurement in `doc/`; "expected" means not tested.
 | DJ, Push, sample pack import, wave editor, import from Ableton Live sets | 1.0.0 |
 | Public beta | Yes, at WP7. 0.9.0 is WP1 to WP10 with WP14 |
 | Browsers | Desktop Chrome and Edge, **and iPads and Android tablets** ("Browsers and tablets" below) |
+| The interface between our code and its host | **A model of our own, not a copy of the `vscode` API.** The web page is expected to be the main product; the extension is the part that may be dropped one day. VS Code gets a thin adapter |
 | Our name | `strdltn` stays and nobody has to be asked: the Strudel community knows it from Reddit and nobody objected |
 
 ### Summary
 
 - One static site. Its top-level page holds the shell and the sound (`src/engine/`, already a top-level page today).
   The views (`src/webview`, `src/browser`, `src/mixer`, `src/devices`...) stay the pages they are, each in a frame.
-- `src/extension` runs in the browser too, in a Web Worker, against our own implementation of the part of the
-  `vscode` API it uses. In VS Code the same modules get the real one.
+- The host classes (`src/extension` today) talk to our own model: `Song`, `Project`, `Views`, `Actions`, `Settings`, `Notices`,
+  `Store`. On the page the model is the real thing, in a Web Worker. In VS Code an adapter translates it to `vscode`.
 - A feature is written once, in `src/shared`, a page, or a host class. Only the two hosts differ.
 - First step: spike WEB1, which measures the sound with everything in one tab.
 - The public beta: work packages WP1 to WP7. Share links, Web MIDI, settings and touch follow, before 0.9.0 is called complete.
@@ -927,11 +928,40 @@ Node is used outside the native group in `firmware`, `hub`, `previews` (`createH
 | B | A thin shell of our own around the pages, with a new host written for it | Smallest download, no old code | The 14700 lines of host logic (text sync, Faders, Rack, clips, Arrangement, packs) are written twice, and every later feature too. This breaks "written once" |
 | C | Our own shell, and `src/extension` behind an interface with two implementations | One code base for the logic and the views. VS Code keeps working at each step | We write and keep a small implementation of the API we use |
 
-**Recommendation: C**, with one choice that makes it cheap: the interface keeps the names and shapes of `vscode`, cut
-down to the members we use. A module changes its import line and nothing else, and the TypeScript compiler proves that
-the real `vscode` satisfies the interface. An interface of our own design would mean touching all of the
-14700 lines before anything runs in a browser. Where the VS Code shape is a bad fit it can be replaced later, one
-piece at a time (MIDI first, WP9).
+**Chosen: C, with an interface of our own.** The host classes stop using `vscode` names and shapes. A copy of the
+`vscode` interface was weighed and dropped: it would change only import lines, but it promises to behave like VS Code in
+every detail, for ever, and keeps ideas that do not fit a song (line and column positions, editor tabs, edits that may be
+refused). The work it would save is small: of the 14725 lines of the 91 modules, 1291 name `vscode` (counted), 26
+modules have 5 such lines or fewer, and 6 have none at all.
+
+#### The model
+
+| Ours | What it is | Replaces | Lines that name it today |
+|---|---|---|---|
+| `Song` | The text with `\n` line endings and offsets, never lines and columns. `edit([{ from, to, insert }])` is one undo step. A version number, `onChange` with the edits and who made them, `undo`, `redo` | `TextDocument`, `Range`, `Position`, `WorkspaceEdit` | about 370, in 44 modules |
+| `Project` | Files by path from the project's root: `list`, `read`, `write`, `remove`, `watch`, and `url(path)` for a page to load one | `workspace.fs`, `Uri`, watchers, `asWebviewUri` | about 380, in 42 |
+| `Views` | Show, hide, which are in sight, a message to one and from one, its saved state | Webview panels and views, `tabGroups` | about 100, in 28 |
+| `Actions` | A named command with a title and a key; run one | `commands`, `setContext` | about 110, in 34 |
+| `Settings` | Typed by the list in `package.json`; read, write, `onChange` | `getConfiguration` | about 50, in 23 |
+| `Notices` | Say, warn, ask one of several, ask for a line, progress | Messages, quick pick, input box, status bar | about 95, in 34 |
+| `Store` | Small values kept between visits, for the project or for all | `ExtensionContext` | about 30, in 26 |
+
+The rest of the 1291 lines is mostly `Disposable` and events, which become one small `Signal` in `src/shared/`.
+The counts overlap where a line uses two of them.
+
+Rules of the model:
+
+- It says what a song tool needs, in our words. A member goes in when a second caller needs it, not because VS Code has it.
+- `edit` always lands or says why not, on every host. In VS Code an edit can be refused because the text changed
+  meanwhile: the adapter retries on the new text (`DocumentWrites` in `src/shared/sync.ts` does this today) and the host
+  classes never see it.
+- `Song` is the one place where the adapter is not thin. In VS Code the user's typing, git and AI assistants
+  change the document too, so it follows both ways, with `src/shared/sync.ts` as its core. `applyEdits`
+  (`src/extension/textEdits.ts`) already takes `{ from, to, insert }`, so the edits of most views need little change.
+- What only one host has (a real folder, native MIDI) is a capability of the model (`project.canOpenFolder`), never a
+  question for the host's name.
+- **Dropping VS Code one day** means deleting `src/host/vscode/` and the native modules. Nothing else may need to change;
+  the lint rule below proves it every day.
 
 #### Parts of the page
 
@@ -978,10 +1008,10 @@ standalone app by then, drop it (decision D8).
 |---|---|---|
 | `src/shared` | Pure logic | Nothing of a host, no DOM |
 | `src/ui`, the pages | Views | `src/shared` |
-| `src/host/api.ts` (new) | The interface: the cut-down `vscode` | Nothing |
-| `src/host/vscode/` (new) | The real `vscode`, handed on, and the native modules | `vscode`, Node |
-| `src/host/web/` (new) | The implementation in the worker | Browser API |
-| `src/extension` | Host classes, both hosts | `src/shared`, `src/host/api.ts` |
+| `src/host/model/` (new) | The model: types, and the parts that are the same everywhere (undo, `Signal`) | `src/shared` |
+| `src/host/vscode/` (new) | The adapter from the model to `vscode`, and the native modules | `src/host/model`, `vscode`, Node |
+| `src/host/web/` (new) | The model in the worker: storage, settings, messages to the shell | `src/host/model`, browser API |
+| `src/extension` | Host classes, both hosts. Renamed `src/app` when the last one is moved | `src/shared`, `src/host/model` |
 | `src/web` (new) | The shell in the top-level page | `src/shared`, `src/ui`, `src/engine` |
 
 - **Build:** `scripts/build.mjs` keeps its targets and gets `--web`, which writes `dist-web/` (shell, worker, service
@@ -998,7 +1028,7 @@ standalone app by then, drop it (decision D8).
 | Test | VS Code | Web |
 |---|---|---|
 | Unit tests (186 files) | Same | Same |
-| Contract test of the host API (new): the same cases for edits, crossing writes, `\r\n`, files, settings, watchers | Runs as a step of `src/test/m0.ts` | Runs in Node against `src/host/web` with an in-memory file system |
+| Contract test of the model (new): the same cases for edits, crossing writes, undo, `\r\n` files, files, settings, watchers | Runs as a step of `src/test/m0.ts` | Runs in Node against `src/host/web` with an in-memory file system |
 | Integration steps of `src/test/m0/` | As today | The same step files. They use the test API of `activate()` (`src/extension/api.ts`) and DevTools gestures. A second runner starts Chrome with a throwaway profile and `--mute-audio` |
 
   A step says which hosts it runs in. The steps for native parts, the text editor and the engine tab are VS Code only.
@@ -1151,20 +1181,20 @@ medium 500 to 1500, large more, or a change across most of a folder.
 
 The riskiest assumption is that one browser tab carries the engine, the host and the views and still sounds as clean as
 strudel.cc. The second is that the host classes run outside VS Code with little change. One spike answers both, in
-`.strdltn/tmp/web/`, with an esbuild alias for `vscode` and no edit in `src/`: a top-level page with `src/engine`, the
-host in a worker with enough of the API for `Session`, `MixerView` and `EnginePage`, one song from memory, and the song
+`.strdltn/tmp/web/`, on copies of three host classes and with no edit in `src/`: a top-level page with `src/engine`, the
+host in a worker with a first `Song`, `Project` and `Views` for `Session`, `MixerView` and `EnginePage`, one song from memory, and the song
 tab and Faders in sandboxed frames.
 
 | Check | Pass | Fail |
 |---|---|---|
 | Sound: `demo-vanilla.strudel`, 64 bars, Chrome, Faders shown, visuals in the editor off, three runs | All cores: at most 2 underruns and 0 dropped slots. 2 cores: at most 5 underruns and 25 dropped slots, what strudel.cc gave in a top-level tab | More than that in two of three runs |
 | Text: type in the song tab while a fader moves | Editor and document equal at the end | They differ |
-| Host: modules of `src/extension` that need more than another import | At most 10 of the 91 | More |
+| The model: the three host classes written against it | No member of it had to be shaped after `vscode` | `Song` or `Views` does not cover them |
 | Frames: scripts load, a workspace sample draws its waveform, one click starts the sound | All three, or a written way around | No way around |
 
 If the sound fails: measure again without Faders, then with the views in frames of the same origin, to see which part
-costs. If it still fails, the page ships with fewer views in sight while playing. If the host check fails, WP1 grows
-and C is weighed again. Size: medium, thrown away afterwards. Needs a machine with nothing else running.
+costs. If it still fails, the page ships with fewer views in sight while playing. If the model does not cover them, it is
+changed here, before 85 modules use it. Size: medium, thrown away afterwards. Needs a machine with nothing else running.
 
 #### WEB2 - Spike: the sound and a touch on real tablets
 
@@ -1186,8 +1216,8 @@ replacement (section 17). Size: small.
 
 | # | Result | Touches | Check | Needs | Size, and why |
 |---|---|---|---|---|---|
-| WP1 | The host interface inside the VS Code build. No change for a user | `src/host/api.ts`, `src/host/vscode/`, the import line of about 85 modules, the 21 native modules moved, Node calls of 8 modules behind the interface, `.oxlintrc.json`, both `tsconfig` | `typecheck`, `lint`, `test:unit`, then `test:vscode` once | WEB1, 0.8.0 merged | Large: small edits in over 100 files |
-| WP2 | The web host in a worker: documents, edits, files in memory and OPFS, settings, state, commands, dialogs | `src/host/web/`, `tsconfig.web.json` | The contract test in Node and in VS Code | WP1 | Large: about 90 API names |
+| WP1 | The model, and the host classes moved to it inside the VS Code build, one area after the other: WP1a `Settings`, `Notices`, `Store`, `Signal`; WP1b `Project`; WP1c `Song`; WP1d `Views`, `Actions` and the native modules moved. No change for a user | `src/host/model/`, `src/host/vscode/`, about 85 modules and 1300 lines in all, Node calls of 8 modules, `.oxlintrc.json`, both `tsconfig` | `typecheck`, `lint`, `test:unit`, `test:smoke` after each; `test:vscode` once at the end of each | WEB1, 0.8.0 merged | Large: four changes that can each be released |
+| WP2 | The model on the page: songs with undo, files in memory and OPFS, settings, store, actions, notices | `src/host/web/`, `tsconfig.web.json` | The contract test in Node and in VS Code | WP1 | Medium: seven interfaces of our own |
 | WP3 | The shell: song tabs, side bar, bottom panel, frames, theme, menu, keys, command list, notices | `src/web/`, `scripts/build.mjs`, a theme file | Each view opens and answers; pictures looked at | WP2 | Large: a new UI, the pages unchanged |
 | WP4 | Sound: the engine in the shell over a `MessagePort`, Play, Stop, meters, Record and Render as a download | `src/engine/control.ts`, `main.ts`, a web version of `enginePage.ts` (350 lines) | WEB1's sound check on the real build; `enginePage` steps still pass in VS Code | WP2, with WP3 | Medium: one transport and one class |
 | WP5 | Projects: template on the first visit, new, open, zip in and out, samples and packs through the service worker | `src/host/web/`, `src/web/`, `packs.ts`, `samples.ts` | A project with its own samples survives a reload and a zip round trip, on an iPad too | WP2, WP4 | Medium: two back ends, one service worker |
@@ -1207,8 +1237,9 @@ replacement (section 17). Size: small.
 - The beta has: every view, projects in the browser, zip, samples and packs, Record
   and Render. It does not have links, MIDI, firmwares or folders. Until WP8 it opens no link that contains a song.
 - 0.9.0 is WP1 to WP10 with WP14. WP11 to WP13 may ship as 0.9.x.
-- Every package leaves the extension releasable. WP1 is the only one that touches most of its files, so it starts when
-  no other branch is open.
+- Every package leaves the extension releasable. WP1 touches most of its files, so each of its four steps is merged before
+  the next, and no other branch stays open for long. After each step lint forbids that area's `vscode` names outside
+  `src/host/vscode`, so nothing slips back.
 - In the same change as each package: `doc/ARCHITECTURE.md`, `doc/TODO.md` and `doc/PENDING-TESTING.md`. Manual checks
   the terminal cannot prove: by ear on two PCs, an iPad and an Android tablet, a MIDI keyboard, Firefox, Safari on a Mac.
 
@@ -1218,8 +1249,9 @@ replacement (section 17). Size: small.
 |---|---|
 | The page's main thread carries the scheduler, the engine and the shell; slots drop on slow PCs | WEB1 first. The host is in a worker, the views in processes of their own, and the governor steps drawing down |
 | The song is evaluated twice (measured cost of the shared engine prototype: 12 to 53 points of a core) | Accepted for 0.9.0. Letting the engine page be the editor is a later step |
-| Our copy of the `vscode` API behaves differently in a detail (order of events, refused edits) | The contract test runs in both hosts. `src/shared/sync.ts` already holds the hard part as pure code |
-| The extension breaks while about 85 modules change | WP1 changes imports only and is proven by the full integration test before anything else lands |
+| The model behaves differently on the two hosts in a detail (order of events, crossing edits) | The contract test runs in both. `src/shared/sync.ts` already holds the hard part as pure code |
+| The model grows into a second `vscode` | The rule above: a member needs two callers and a name of ours. Reviewed at the end of each step of WP1 |
+| The extension breaks while about 85 modules change | Four steps by area, each proven by the integration test before the next |
 | Users lose songs in browser storage | `persist()`, export, a clear text, a folder on disk where possible |
 | A shared song does harm | The second origin, no autoplay, no secrets in the app origin. It can still use CPU and the network, as on strudel.cc |
 | A tablet is too slow for a full song, or the system ends the page for its memory | WEB2 before the layout is built |

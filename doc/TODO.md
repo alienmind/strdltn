@@ -220,8 +220,9 @@ strdltn as a web page, beside the VS Code extension and from the same code (deci
 packages in `doc/NEW_FEATURES.md` section 22). It starts after 0.8.0 is merged.
 
 1. **The web page** (`DAW-7`): our own page with the sound in it, the views as they are, and the host classes in a Web
-   Worker. Supported on desktop Chrome and Edge, iPads and Android tablets. First the spikes WEB1 (the sound with everything in
-   one tab) and WEB2 (the same on real tablets), then WP1 to WP7 as a public beta. Share links, MIDI, settings and touch
+   Worker. The host classes move from the `vscode` API to a model of our own (`Song`, `Project`, `Views`...), with VS Code
+   behind a thin adapter, because the page is expected to be the main product. Supported on desktop Chrome and Edge, iPads
+   and Android tablets. First the spikes WEB1 (the sound with everything in one tab) and WEB2 (the same on real tablets), then WP1 to WP7 as a public beta. Share links, MIDI, settings and touch
    complete 0.9.0.
 
 2. **The engine in a top-level page** (`DAW-7` widened, asked by the maintainer on 2026-12-03; design in

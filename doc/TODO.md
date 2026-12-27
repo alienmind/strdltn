@@ -122,6 +122,9 @@ To do for 0.8.0:
      draws all the cycles of its pattern (`<0 1 0 2>` shows two of four).
   12. The magnifier of `pickRestart` shows `pick`, the part before: the same fault as 5, so look for it in every part. The
      recorder has to wait until the device of the new part is in the Rack.
+  13. `xfade` as a DJ crossfader: a circled 1 on the left in one color, a circled 2 on the right in another, and between them a
+     segment for each number of the pattern in a blend of the two, by how loud each side is there. The handle follows the song
+     and the segment that plays is lit. The header has the position alone, `xfade (pos: "<0 .25 .5 .75 1>")`.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

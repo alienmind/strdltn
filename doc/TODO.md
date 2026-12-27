@@ -81,6 +81,8 @@ To do for 0.8.0:
   `doc/VIDEO.md`, "Languages". Each after its English version is accepted, so a change is not translated twice.
 - **Corrections to the functions video**, collected while the maintainer watches the English version (2026-12-27). More are
   coming: nothing is recorded or rendered again until the list is closed. What applies to German is checked there too.
+  Then both languages are recorded again whole, in slow motion (`CAP_SLOW=4`, `doc/VIDEO.md`, "Slow motion"), for the
+  higher picture rate of the showcase and the 0.8 video, and rendered one last time.
   1. Voice: "Lpenv" is said "el peh env", with a Spanish P. It has to be "el pee env". The `say` table of the script writes
      it `L-P-env`. Listen to the other names spelled the same way: `Penv`, `Pdecay`, `Lpdecay`, `Lprate`, `lpdepth`,
      `Pwrate`, `pwsweep`, `Roomlp`. English only: "peh" is right in German.

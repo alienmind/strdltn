@@ -24,13 +24,13 @@
 		"PlyWith": "Ply-with",
 		"JuxBy": "Jux-by",
 		"FirstOf": "First-of",
-		"lastOf": "last-of",
+		"LastOf": "Last-of",
 		"SomeCycles": "Some-cycles",
 		"SomeCyclesBy": "Some-cycles-by",
 		"DegradeBy": "Degrade-by",
 		"SometimesBy": "Sometimes-by",
+		"AlmostAlways": "Almost-always",
 		"almostNever": "almost-never",
-		"almostAlways": "almost-always",
 		"ScaleTranspose": "Scale-transpose",
 		"RootNotes": "Root-notes",
 		"PickRestart": "Pick-restart",
@@ -193,7 +193,7 @@
 		{
 			"id": "01-time",
 			"title": "Moving notes in time",
-			"voice": "Functions for time. Fast speeds the pattern up. Its number is a factor: two means twice in each cycle. The notes keep their pitch, they only come sooner. (pause 2) At four, it turns into a ripple. (pause 2) Below one, it slows down. Slow is the same, the other way round. Hurry also speeds up the samples, and those do go up in pitch. (pause 2) Rev plays the cycle backwards. Each cable in the picture goes from where a note was, to where it plays now. Each note still sounds forwards. (pause 2) Palindrome does that every other cycle: there, and back again. (pause 4) Iter cuts the cycle in parts, here four, and starts one part later each time. After four cycles you are home. (pause 5) IterBack goes the other way. Shuffle and scramble play the parts in random order. Shuffle uses each one once, scramble may repeat. (pause 2) Early and late shift everything by a part of a cycle. An eighth of a cycle is half a beat here. Against the other parts, a tiny shift is what people call feel: a bit late leans back, a bit early pushes. (pause 2) Press plays each note in the second half of its step. That is the off beat. PressBy lets you say how far. Brak squeezes every other cycle and moves it, for a broken beat. (pause 2) Zoom plays only a part of the cycle, stretched to fill it. The two numbers are where it begins and ends: a quarter, and three quarters. Compress does the opposite. It squeezes the cycle into that part, and leaves silence around it. Linger repeats the first bit until the cycle is over. Ribbon takes a loop out of a long pattern. (pause 2) Inside runs a function on a shorter cycle. Here, rev works on each half by itself. Outside does the same over several cycles. Within changes only one part of the cycle, between two times you give. (pause 2) RepeatCycles plays each cycle again before the next one. Here, twice. The melody takes twice as long, but the speed stays. (pause 3.2) Some functions count in steps, not in cycles. Take keeps the first ones, and drop leaves them out. Shrink and grow do it again and again, one step less or more each time. Pace says how many steps go into a cycle, so they keep an even speed, whatever their number. (pause 2)",
+			"voice": "Functions for time. Fast speeds the pattern up. Its number is a factor: two means twice in each cycle. The notes keep their pitch, they only come sooner. (pause 2) At four, it turns into a ripple. (pause 2) Below one, it slows down. (pause 2) Slow is the same, the other way round. (pause 2) Hurry also speeds up the samples, and those do go up in pitch. (pause 2) Rev plays the cycle backwards. Each cable in the picture goes from where a note was, to where it plays now. Each note still sounds forwards. (pause 2) Palindrome does that every other cycle: there, and back again. (pause 4) Iter cuts the cycle in parts, here four, and starts one part later each time. After four cycles you are home. (pause 5) IterBack goes the other way. (pause 4) Shuffle plays the parts in random order, each one once. (pause 3) Scramble picks them at random too, but it may repeat. (pause 3.2) Late shifts everything by a part of a cycle. An eighth of a cycle is half a beat here. (pause 2) Early shifts it the other way, so it comes sooner. (pause 2) Against the other parts, a tiny shift is what people call feel: a bit late leans back, a bit early pushes. (pause 2) Press plays each note in the second half of its step. That is the off beat. (pause 2) PressBy lets you say how far. Here, a quarter of the step. (pause 2) Brak squeezes every other cycle and moves it, for a broken beat. (pause 4) Zoom plays only a part of the cycle, stretched to fill it. The two numbers are where it begins and ends: a quarter, and three quarters. (pause 2) Compress does the opposite. It squeezes the cycle into that part, and leaves silence around it. (pause 2) Linger repeats the first bit until the cycle is over. Here, the first quarter. (pause 2) Ribbon takes a loop out of a long pattern. You say where it starts, and how long it is. (pause 2.8) Inside runs a function on a shorter cycle. Here, rev works on each half by itself. (pause 2) Outside does the same over several cycles. (pause 2) Within changes only one part of the cycle, between two times you give. Here, the first half plays an octave higher. (pause 2.8) RepeatCycles plays each cycle again before the next one. Here, twice. The melody takes twice as long, but the speed stays. (pause 3.2) Some functions count in steps, not in cycles. Take keeps the first ones, here two. (pause 2) Drop leaves them out. (pause 2) Shrink plays it again and again, one step less each time. (pause 2) Grow does it with one step more each time. (pause 2) Pace says how many steps go into a cycle, so they keep an even speed, whatever their number. (pause 2)",
 			"steps": [
 				{
 					"part": "fast",
@@ -225,6 +225,20 @@
 							[
 								".fast(4)",
 								".fast(.5)"
+							]
+						],
+						[
+							"Slow is the same,",
+							[
+								".fast(.5)",
+								".slow(2)"
+							]
+						],
+						[
+							"Hurry also speeds up",
+							[
+								".slow(2)",
+								".hurry(2)"
 							]
 						]
 					]
@@ -262,7 +276,7 @@
 				},
 				{
 					"part": "iter",
-					"cue": "Iter cuts the cycle in parts, here four, and starts one part later each time. After four cycles you are home. IterBack goes the other way. Shuffle and scramble play the parts in random order. Shuffle uses each one once, scramble may repeat.",
+					"cue": "Iter cuts the cycle in parts, here four, and starts one part later each time. After four cycles you are home. IterBack goes the other way. Shuffle plays the parts in random order, each one once. Scramble picks them at random too, but it may repeat.",
 					"cards": [
 						"Notes",
 						"iter"
@@ -276,11 +290,34 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"IterBack goes the other",
+							[
+								".iter(4)",
+								".iterBack(4)"
+							]
+						],
+						[
+							"Shuffle plays the parts",
+							[
+								".iterBack(4)",
+								".shuffle(4)"
+							]
+						],
+						[
+							"Scramble picks them at",
+							[
+								".shuffle(4)",
+								".scramble(4)"
+							]
+						]
 					]
 				},
 				{
 					"part": "late",
-					"cue": "Early and late shift everything by a part of a cycle. An eighth of a cycle is half a beat here. Against the other parts, a tiny shift is what people call feel: a bit late leans back, a bit early pushes.",
+					"cue": "Late shifts everything by a part of a cycle. An eighth of a cycle is half a beat here. Early shifts it the other way, so it comes sooner. Against the other parts, a tiny shift is what people call feel: a bit late leans back, a bit early pushes.",
 					"cards": [
 						"Notes",
 						"late"
@@ -293,11 +330,34 @@
 						"kit",
 						"bass",
 						"keys"
+					],
+					"change": [
+						[
+							"Early shifts it the",
+							[
+								".late(1/8)",
+								".early(1/8)"
+							]
+						],
+						[
+							"a bit late leans",
+							[
+								".early(1/8)",
+								".late(1/32)"
+							]
+						],
+						[
+							"a bit early pushes",
+							[
+								".late(1/32)",
+								".early(1/32)"
+							]
+						]
 					]
 				},
 				{
 					"part": "press",
-					"cue": "Press plays each note in the second half of its step. That is the off beat. PressBy lets you say how far. Brak squeezes every other cycle and moves it, for a broken beat.",
+					"cue": "Press plays each note in the second half of its step. That is the off beat. PressBy lets you say how far. Here, a quarter of the step. Brak squeezes every other cycle and moves it, for a broken beat.",
 					"cards": [
 						"Notes",
 						"press"
@@ -310,11 +370,27 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"PressBy lets you say",
+							[
+								".press()",
+								".pressBy(.25)"
+							]
+						],
+						[
+							"Brak squeezes every other",
+							[
+								".pressBy(.25)",
+								".brak()"
+							]
+						]
 					]
 				},
 				{
 					"part": "zoom",
-					"cue": "Zoom plays only a part of the cycle, stretched to fill it. The two numbers are where it begins and ends: a quarter, and three quarters. Compress does the opposite. It squeezes the cycle into that part, and leaves silence around it. Linger repeats the first bit until the cycle is over. Ribbon takes a loop out of a long pattern.",
+					"cue": "Zoom plays only a part of the cycle, stretched to fill it. The two numbers are where it begins and ends: a quarter, and three quarters. Compress does the opposite. It squeezes the cycle into that part, and leaves silence around it. Linger repeats the first bit until the cycle is over. Here, the first quarter. Ribbon takes a loop out of a long pattern. You say where it starts, and how long it is.",
 					"cards": [
 						"Notes",
 						"zoom"
@@ -330,11 +406,34 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"Compress does the opposite",
+							[
+								".zoom(.25, .75)",
+								".compress(.25, .75)"
+							]
+						],
+						[
+							"Linger repeats the first",
+							[
+								".compress(.25, .75)",
+								".linger(.25)"
+							]
+						],
+						[
+							"Ribbon takes a loop",
+							[
+								".linger(.25)",
+								".ribbon(0, .5)"
+							]
+						]
 					]
 				},
 				{
 					"part": "inside",
-					"cue": "Inside runs a function on a shorter cycle. Here, rev works on each half by itself. Outside does the same over several cycles. Within changes only one part of the cycle, between two times you give.",
+					"cue": "Inside runs a function on a shorter cycle. Here, rev works on each half by itself. Outside does the same over several cycles. Within changes only one part of the cycle, between two times you give. Here, the first half plays an octave higher.",
 					"cards": [
 						"Notes",
 						"inside"
@@ -348,6 +447,22 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"Outside does the same",
+							[
+								".inside(2, rev)",
+								".outside(2, rev)"
+							]
+						],
+						[
+							"Within changes only one",
+							[
+								".outside(2, rev)",
+								".within(0, .5, x => x.add(note(12)))"
+							]
+						]
 					]
 				},
 				{
@@ -363,7 +478,7 @@
 				},
 				{
 					"part": "steps",
-					"cue": "Some functions count in steps, not in cycles. Take keeps the first ones, and drop leaves them out. Shrink and grow do it again and again, one step less or more each time. Pace says how many steps go into a cycle, so they keep an even speed, whatever their number.",
+					"cue": "Some functions count in steps, not in cycles. Take keeps the first ones, here two. Drop leaves them out. Shrink plays it again and again, one step less each time. Grow does it with one step more each time. Pace says how many steps go into a cycle, so they keep an even speed, whatever their number.",
 					"cards": [
 						"Sequence",
 						"take",
@@ -384,6 +499,36 @@
 					],
 					"with": [
 						"bass"
+					],
+					"change": [
+						[
+							"Drop leaves them out",
+							[
+								".take(2)",
+								".drop(2)"
+							]
+						],
+						[
+							"Shrink plays it again",
+							[
+								".drop(2)",
+								".shrink(1)"
+							]
+						],
+						[
+							"Grow does it with",
+							[
+								".shrink(1)",
+								".grow(1)"
+							]
+						],
+						[
+							"Pace says how many",
+							[
+								".pace(8)",
+								".pace(12)"
+							]
+						]
 					]
 				}
 			]
@@ -391,7 +536,7 @@
 		{
 			"id": "02-rhythm",
 			"title": "Rhythm",
-			"voice": "Rhythm. Euclid takes two numbers: how many hits, and over how many steps. Then it spreads them as evenly as it can. Three over eight is the tresillo, the heart of a lot of Latin music. (pause 2) Five over eight, and it gets busier. (pause 2) EuclidRot takes a third number, that turns the clock, so the rhythm starts in another place. (pause 1.5) You can also write it in short, in brackets after the name. In the step sequencer you see which steps it hits. (pause 3) Euclidish slides between two ways to place the hits. Its third number is how far. At zero, they sit on the steps, like euclid. At one, they are all equally far apart, and off the steps. Somewhere in between, it grooves. (pause 2) Beat puts a hit on the steps you name, out of sixteen. Steps are counted from zero. Morph moves from one rhythm to another, by a number from zero to one. (pause 2) Struct gives notes a rhythm. A t is a hit, and a tilde is silence. The pitch comes from the left, the timing from the struct. (pause 2) Mask is a gate. Where it says one, the pattern comes through. Where it says zero, there is silence. (pause 2) SwingBy delays every second hit. The first number says how much. The second, into how many slices the cycle is cut. A third is the classic swing of jazz. (pause 2) At zero, it is straight again. (pause 2) Segment takes something smooth, and reads it a number of times per cycle. Here, a sine wave becomes eight notes. (pause 2) With sixteen, the curve gets finer. (pause 2.8)",
+			"voice": "Rhythm. Euclid takes two numbers: how many hits, and over how many steps. Then it spreads them as evenly as it can. Three over eight is the tresillo, the heart of a lot of Latin music. (pause 2) Five over eight, and it gets busier. (pause 2) EuclidRot takes a third number, that turns the clock, so the rhythm starts in another place. (pause 1.5) You can also write it in short, in brackets after the name. In the step sequencer you see which steps it hits. (pause 3) Euclidish slides between two ways to place the hits. Its third number is how far. At zero, they sit on the steps, like euclid. (pause 2) At one, they are all equally far apart, and off the steps. (pause 2) Somewhere in between, it grooves. (pause 2) Beat puts a hit on the steps you name, out of sixteen. Steps are counted from zero. (pause 2) Morph moves from one rhythm to another, by a number from zero to one. Here, it is halfway. (pause 2) Struct gives notes a rhythm. A t is a hit, and a tilde is silence. The pitch comes from the left, the timing from the struct. (pause 2) Mask is a gate. Where it says one, the pattern comes through. Where it says zero, there is silence. (pause 2) SwingBy delays every second hit. The first number says how much. The second, into how many slices the cycle is cut. A third is the classic swing of jazz. (pause 2) At zero, it is straight again. (pause 2) And swing is the short way to write that third. (pause 2) Segment takes something smooth, and reads it a number of times per cycle. Here, a sine wave becomes eight notes. (pause 2) With sixteen, the curve gets finer. (pause 2.8)",
 			"steps": [
 				{
 					"part": "euclid",
@@ -454,11 +599,34 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"At zero, they sit",
+							[
+								"12, .5)",
+								"12, 0)"
+							]
+						],
+						[
+							"At one, they are",
+							[
+								"12, 0)",
+								"12, 1)"
+							]
+						],
+						[
+							"Somewhere in between, it",
+							[
+								"12, 1)",
+								"12, .5)"
+							]
+						]
 					]
 				},
 				{
 					"part": "beat",
-					"cue": "Beat puts a hit on the steps you name, out of sixteen. Steps are counted from zero. Morph moves from one rhythm to another, by a number from zero to one.",
+					"cue": "Beat puts a hit on the steps you name, out of sixteen. Steps are counted from zero. Morph moves from one rhythm to another, by a number from zero to one. Here, it is halfway.",
 					"cards": [
 						"Drum Rack",
 						"Sequence",
@@ -470,6 +638,15 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"Morph moves from one",
+							[
+								".beat(\"0,7,10\", 16)",
+								".struct(morph([1,0,0,1,0,0,1,0], [1,0,1,0,1,0,1,0], .5))"
+							]
+						]
 					]
 				},
 				{
@@ -504,7 +681,7 @@
 				},
 				{
 					"part": "swing",
-					"cue": "SwingBy delays every second hit. The first number says how much. The second, into how many slices the cycle is cut. A third is the classic swing of jazz. At zero, it is straight again.",
+					"cue": "SwingBy delays every second hit. The first number says how much. The second, into how many slices the cycle is cut. A third is the classic swing of jazz. At zero, it is straight again. And swing is the short way to write that third.",
 					"cards": [
 						"Sequence",
 						"swingBy"
@@ -523,6 +700,13 @@
 							[
 								"swingBy(1/3, 4)",
 								"swingBy(0, 4)"
+							]
+						],
+						[
+							"And swing is the",
+							[
+								"swingBy(0, 4)",
+								"swing(4)"
 							]
 						]
 					]
@@ -551,11 +735,11 @@
 		{
 			"id": "03-copies",
 			"title": "Copies and echoes",
-			"voice": "Functions that make copies. Ply repeats each hit inside its own step. Two makes every hit a double. (pause 1.5) Eight makes a roll. The closer the hits, the more they melt into one sound. PlyWith changes every repeat a little more. (pause 2) Off takes a time, and a function. It plays a copy that much later, and the function changes the copy. Here, an eighth of a cycle later, and twelve semitones up. That is one octave: double the frequency. The melody answers itself. (pause 2.8) Superimpose lays a changed copy on top, at the same time. Seven semitones up is a fifth, the sound of a power chord. Layer does the same, but drops the original. (pause 2) Echo repeats a sound, softer each time. The first number is how many. The second, the time between them. The third, how much of the volume is left each time: point six is sixty percent. This is not an audio effect, these are real notes. Turn the count, and you see them. (pause 2) Jux plays the part on the left, and the changed part on the right. Two ears that hear something different: that is what makes a sound wide. JuxBy takes a number first, for how wide. One is all the way. (pause 2.8)",
+			"voice": "Functions that make copies. Ply repeats each hit inside its own step. Two makes every hit a double. (pause 1.5) Eight makes a roll. The closer the hits, the more they melt into one sound. (pause 1.5) PlyWith changes every repeat a little more. Here, each one is higher. (pause 2) Off takes a time, and a function. It plays a copy that much later, and the function changes the copy. Here, an eighth of a cycle later, and twelve semitones up. That is one octave: double the frequency. The melody answers itself. (pause 2.8) Superimpose lays a changed copy on top, at the same time. Seven semitones up is a fifth, the sound of a power chord. (pause 2) Layer does the same, but drops the original. (pause 2) Echo repeats a sound, softer each time. The first number is how many. The second, the time between them. The third, how much of the volume is left each time: point six is sixty percent. This is not an audio effect, these are real notes. Turn the count, and you see them. (pause 2) Jux plays the part on the left, and the changed part on the right. Two ears that hear something different: that is what makes a sound wide. (pause 2.5) JuxBy takes a number first, for how wide. One is all the way, and this is a half. (pause 2.8)",
 			"steps": [
 				{
 					"part": "ply",
-					"cue": "Functions that make copies. Ply repeats each hit inside its own step. Two makes every hit a double. Eight makes a roll. The closer the hits, the more they melt into one sound. PlyWith changes every repeat a little more.",
+					"cue": "Functions that make copies. Ply repeats each hit inside its own step. Two makes every hit a double. Eight makes a roll. The closer the hits, the more they melt into one sound. PlyWith changes every repeat a little more. Here, each one is higher.",
 					"cards": [
 						"Drum Rack",
 						"Sequence",
@@ -575,6 +759,13 @@
 							[
 								".ply(2)",
 								".ply(8)"
+							]
+						],
+						[
+							"PlyWith changes every repeat",
+							[
+								".ply(8)",
+								".speed(1).plyWith(4, x => x.mul(speed(1.2)))"
 							]
 						]
 					]
@@ -603,6 +794,15 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"Layer does the same",
+							[
+								".superimpose(",
+								".layer("
+							]
+						]
 					]
 				},
 				{
@@ -628,7 +828,7 @@
 				},
 				{
 					"part": "jux",
-					"cue": "Jux plays the part on the left, and the changed part on the right. Two ears that hear something different: that is what makes a sound wide. JuxBy takes a number first, for how wide. One is all the way.",
+					"cue": "Jux plays the part on the left, and the changed part on the right. Two ears that hear something different: that is what makes a sound wide. JuxBy takes a number first, for how wide. One is all the way, and this is a half.",
 					"cards": [
 						"Sequence",
 						"jux"
@@ -639,6 +839,15 @@
 					],
 					"with": [
 						"kick"
+					],
+					"change": [
+						[
+							"JuxBy takes a number",
+							[
+								".jux(rev)",
+								".juxBy(.5, rev)"
+							]
+						]
 					]
 				}
 			]
@@ -646,11 +855,11 @@
 		{
 			"id": "04-cycles",
 			"title": "Now and then",
-			"voice": "Every takes a number of cycles, and what to do then. Every four cycles, this one plays backwards. FirstOf and lastOf say which of the four. (pause 5.6) When takes a pattern of zeros and ones. Where it is one, the change happens. Here, in every third cycle. (pause 4) Chunk cuts the cycle in parts, and changes one of them at a time. The next cycle, the next part. With four, the doubled hit walks through the beat. (pause 4.8) SomeCycles throws a coin for each cycle. SomeCyclesBy takes the chance, from zero to one. (pause 4) Reset and restart begin the pattern again, whenever another pattern has a hit. Reset goes back to the start of the cycle. Restart goes back to the very first one. (pause 3.2)",
+			"voice": "Every takes a number of cycles, and what to do then. Every four cycles, this one plays backwards. (pause 4) FirstOf is another name for it: it changes the first of the four. (pause 4) LastOf changes the last one. (pause 8) When takes a pattern of zeros and ones. Where it is one, the change happens. Here, in every third cycle. (pause 4) Chunk cuts the cycle in parts, and changes one of them at a time. The next cycle, the next part. With four, the doubled hit walks through the beat. (pause 4.8) SomeCycles throws a coin for each cycle. (pause 4) SomeCyclesBy takes the chance, from zero to one. Here, eight in ten. (pause 4) Restart begins the pattern again, whenever another pattern has a hit. It goes back to the very first cycle. (pause 3) Reset goes back to the start of the cycle that is playing. (pause 3.2)",
 			"steps": [
 				{
 					"part": "every",
-					"cue": "Every takes a number of cycles, and what to do then. Every four cycles, this one plays backwards. FirstOf and lastOf say which of the four.",
+					"cue": "Every takes a number of cycles, and what to do then. Every four cycles, this one plays backwards. FirstOf is another name for it: it changes the first of the four. LastOf changes the last one.",
 					"cards": [
 						"Notes",
 						"every"
@@ -663,6 +872,22 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"FirstOf is another name",
+							[
+								".every(4, rev)",
+								".firstOf(4, rev)"
+							]
+						],
+						[
+							"LastOf changes the last",
+							[
+								".firstOf(4, rev)",
+								".lastOf(4, rev)"
+							]
+						]
 					]
 				},
 				{
@@ -704,7 +929,7 @@
 				},
 				{
 					"part": "somec",
-					"cue": "SomeCycles throws a coin for each cycle. SomeCyclesBy takes the chance, from zero to one.",
+					"cue": "SomeCycles throws a coin for each cycle. SomeCyclesBy takes the chance, from zero to one. Here, eight in ten.",
 					"cards": [
 						"Notes",
 						"someCycles"
@@ -716,11 +941,20 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"SomeCyclesBy takes the chance",
+							[
+								".someCycles(rev)",
+								".someCyclesBy(.8, rev)"
+							]
+						]
 					]
 				},
 				{
 					"part": "reset",
-					"cue": "Reset and restart begin the pattern again, whenever another pattern has a hit. Reset goes back to the start of the cycle. Restart goes back to the very first one.",
+					"cue": "Restart begins the pattern again, whenever another pattern has a hit. It goes back to the very first cycle. Reset goes back to the start of the cycle that is playing.",
 					"cards": [
 						"Sequence",
 						"restart"
@@ -731,6 +965,15 @@
 					],
 					"with": [
 						"bass"
+					],
+					"change": [
+						[
+							"Reset goes back to",
+							[
+								".restart(",
+								".reset("
+							]
+						]
 					]
 				}
 			]
@@ -738,7 +981,7 @@
 		{
 			"id": "05-chance",
 			"title": "Chance",
-			"voice": "Chance. DegradeBy throws notes away at random. The number is the chance, from zero to one. At point four, four in ten are gone. (pause 2) At point eight, only a few survive. (pause 2) SometimesBy changes notes instead of dropping them. First comes the chance, then what to do. Here, three in ten hats play at double speed, so an octave higher. Often, rarely, almostNever and almostAlways are the same, with a fixed chance. (pause 2) The dice are not really random. The same song throws the same numbers every time, so it sounds the same tomorrow. Seed gives you another set of throws. (pause 1.5) Try a few, and keep the one you like. (pause 2)",
+			"voice": "Chance. DegradeBy throws notes away at random. The number is the chance, from zero to one. At point four, four in ten are gone. (pause 2) At point eight, only a few survive. (pause 2) SometimesBy changes notes instead of dropping them. First comes the chance, then what to do. Here, three in ten hats play at double speed, so an octave higher. (pause 2) There are names for a fixed chance. Sometimes is half of the time. (pause 2) Often is three times in four. (pause 2) Rarely, one in four. (pause 2) AlmostAlways, nine in ten. (pause 2) And almostNever, one in ten. (pause 2) The dice are not really random. The same song throws the same numbers every time, so it sounds the same tomorrow. Seed gives you another set of throws. (pause 1.5) Try a few, and keep the one you like. (pause 2)",
 			"steps": [
 				{
 					"part": "degr",
@@ -769,7 +1012,7 @@
 				},
 				{
 					"part": "some",
-					"cue": "SometimesBy changes notes instead of dropping them. First comes the chance, then what to do. Here, three in ten hats play at double speed, so an octave higher. Often, rarely, almostNever and almostAlways are the same, with a fixed chance.",
+					"cue": "SometimesBy changes notes instead of dropping them. First comes the chance, then what to do. Here, three in ten hats play at double speed, so an octave higher. There are names for a fixed chance. Sometimes is half of the time. Often is three times in four. Rarely, one in four. AlmostAlways, nine in ten. And almostNever, one in ten.",
 					"cards": [
 						"Sequence",
 						"sometimesBy"
@@ -785,6 +1028,43 @@
 					"with": [
 						"kit",
 						"bass"
+					],
+					"change": [
+						[
+							"Sometimes is half of",
+							[
+								".sometimesBy(.3, ",
+								".sometimes("
+							]
+						],
+						[
+							"Often is three times",
+							[
+								".sometimes(",
+								".often("
+							]
+						],
+						[
+							"Rarely, one in four",
+							[
+								".often(",
+								".rarely("
+							]
+						],
+						[
+							"AlmostAlways, nine in ten",
+							[
+								".rarely(",
+								".almostAlways("
+							]
+						],
+						[
+							"And almostNever, one in",
+							[
+								".almostAlways(",
+								".almostNever("
+							]
+						]
 					]
 				},
 				{
@@ -818,7 +1098,7 @@
 		{
 			"id": "06-numbers",
 			"title": "Numbers and harmony",
-			"voice": "Notes can be numbers. Scale gives them a meaning: the root, and the kind of scale. Zero is the root, one the next note up. So any number you write is in key. In the piano roll, the rows are the notes of the scale. (pause 2) The same numbers in C major. (pause 2) (pause 2) And with numbers, you can calculate. Add moves the melody up: by nothing, then one step of the scale, then two, then three. The grey line is before, the colored one after. Sub, mul, div, round, floor and ceil do what they say. (pause 4.8) A signal like a sine goes from zero to one. Range stretches it to the numbers you need, from a low one to a high one. Here, they are the steps of a scale, from zero to nine. Rangex does it for frequencies, because our ears hear pitch as times two, not as plus some. (pause 2) Transpose moves notes by semitones, the smallest step on a piano. Twelve make an octave. Five and seven are the fourth and the fifth, the closest relatives of a note. ScaleTranspose moves by steps of the scale, so nothing falls out of key. (pause 4) Chord takes the names of chords. A chord is a few notes whose frequencies fit together. Voicing decides which octave each note goes in, so the hand moves as little as possible from one chord to the next. RootNotes gives the bass. (pause 5.6) Arp plays a chord one note at a time. The numbers say which note, counted from zero, and in what order. (pause 3.2)",
+			"voice": "Notes can be numbers. Scale gives them a meaning: the root, and the kind of scale. Zero is the root, one the next note up. So any number you write is in key. In the piano roll, the rows are the notes of the scale. (pause 2) The same numbers in C major. (pause 2) (pause 2) And with numbers, you can calculate. Add moves the melody up: by nothing, then one step of the scale, then two, then three. The grey line is before, the colored one after. (pause 3) Sub moves it down. (pause 3) Mul multiplies: times two, the jumps are twice as wide. (pause 2) Div divides. (pause 2) That can leave fractions. Round takes the nearest whole number, floor the one below, and ceil the one above. (pause 2.8) A signal like a sine goes from zero to one. Range stretches it to the numbers you need, from a low one to a high one. Here, they are the steps of a scale, from zero to nine. (pause 2) Rangex does it for frequencies, because our ears hear pitch as times two, not as plus some. (pause 2) Transpose moves notes by semitones, the smallest step on a piano. Twelve make an octave. Five and seven are the fourth and the fifth, the closest relatives of a note. (pause 3) ScaleTranspose moves by steps of the scale, so nothing falls out of key. (pause 5.6) Chord takes the names of chords. A chord is a few notes whose frequencies fit together. Voicing decides which octave each note goes in, so the hand moves as little as possible from one chord to the next. (pause 4) RootNotes gives the bass. (pause 5.6) Arp plays a chord one note at a time. The numbers say which note, counted from zero, and in what order. (pause 3.2)",
 			"steps": [
 				{
 					"part": "scale",
@@ -845,7 +1125,7 @@
 				},
 				{
 					"part": "add",
-					"cue": "And with numbers, you can calculate. Add moves the melody up: by nothing, then one step of the scale, then two, then three. The grey line is before, the colored one after. Sub, mul, div, round, floor and ceil do what they say.",
+					"cue": "And with numbers, you can calculate. Add moves the melody up: by nothing, then one step of the scale, then two, then three. The grey line is before, the colored one after. Sub moves it down. Mul multiplies: times two, the jumps are twice as wide. Div divides. That can leave fractions. Round takes the nearest whole number, floor the one below, and ceil the one above.",
 					"cards": [
 						"Notes",
 						"add"
@@ -862,6 +1142,50 @@
 						"invert",
 						"log",
 						"withValue"
+					],
+					"change": [
+						[
+							"Sub moves it down",
+							[
+								".add(\"<0 1 2 3>\")",
+								".sub(\"<0 1 2 3>\")"
+							]
+						],
+						[
+							"Mul multiplies: times two",
+							[
+								".sub(\"<0 1 2 3>\")",
+								".mul(2)"
+							]
+						],
+						[
+							"Div divides",
+							[
+								".mul(2)",
+								".div(2)"
+							]
+						],
+						[
+							"Round takes the nearest",
+							[
+								".div(2)",
+								".div(3).round()"
+							]
+						],
+						[
+							"floor the one below",
+							[
+								".round()",
+								".floor()"
+							]
+						],
+						[
+							"ceil the one above",
+							[
+								".floor()",
+								".ceil()"
+							]
+						]
 					]
 				},
 				{
@@ -876,6 +1200,15 @@
 						"range2",
 						"toBipolar",
 						"fromBipolar"
+					],
+					"change": [
+						[
+							"Rangex does it for",
+							[
+								".range(0, 9)",
+								".rangex(1, 9)"
+							]
+						]
 					]
 				},
 				{
@@ -892,6 +1225,15 @@
 					"with": [
 						"kit",
 						"bass"
+					],
+					"change": [
+						[
+							"ScaleTranspose moves by steps",
+							[
+								"note(\"a3 c4 e4 c4\").transpose(\"<0 5 7>\")",
+								"n(\"0 2 4 2\").scale(\"A3:minor\").scaleTranspose(\"<0 3 4>\")"
+							]
+						]
 					]
 				},
 				{
@@ -910,6 +1252,15 @@
 					"with": [
 						"kit",
 						"bass"
+					],
+					"change": [
+						[
+							"RootNotes gives the bass",
+							[
+								"chord(\"<Am7 Dm7 G7 C^7>\").voicing()",
+								"\"<Am7 Dm7 G7 C^7>\".rootNotes(2).note()"
+							]
+						]
 					]
 				},
 				{
@@ -933,7 +1284,7 @@
 		{
 			"id": "07-picks",
 			"title": "Picking patterns",
-			"voice": "Pick chooses from a list of patterns. The numbers say which one, counted from zero. This is how a song gets its sections: verse, chorus, verse. The top row shows which one plays. (pause 4.8) PickRestart starts the picked pattern from its beginning every time. Names work as well as numbers. And the at sign makes a step longer: a gets two cycles, b one. Inhabit squeezes the whole pattern into the step. (pause 4.8) Filter keeps the events that pass your test. Everything in Strudel is an event: a time, and a handful of values. Here, we keep the ones whose sound is not the hat. Hush silences the part. (pause 2) Xfade blends from one pattern to another. At zero you hear the first, at one the second, and halfway, both. And as writes several controls from one string. (pause 4.8)",
+			"voice": "Pick chooses from a list of patterns. The numbers say which one, counted from zero. This is how a song gets its sections: verse, chorus, verse. The top row shows which one plays. (pause 4.8) PickRestart starts the picked pattern from its beginning every time. Names work as well as numbers. And the at sign makes a step longer: a gets two cycles, b one. (pause 4) Inhabit squeezes the whole pattern into the step. (pause 4.8) Filter keeps the events that pass your test. Everything in Strudel is an event: a time, and a handful of values. Here, we keep the ones whose sound is not the hat. (pause 2) Hush silences the part. (pause 2) Xfade blends from one pattern to another. At zero you hear the first, at one the second, and halfway, both. (pause 5) And as writes several controls from one string. Here, each note, and how long it lasts. (pause 3.2)",
 			"steps": [
 				{
 					"part": "pick",
@@ -975,6 +1326,15 @@
 					"with": [
 						"keys",
 						"bass"
+					],
+					"change": [
+						[
+							"Inhabit squeezes the whole",
+							[
+								".pickRestart(",
+								".inhabit("
+							]
+						]
 					]
 				},
 				{
@@ -993,11 +1353,20 @@
 					],
 					"with": [
 						"bass"
+					],
+					"change": [
+						[
+							"Hush silences the part",
+							[
+								"!== \"hh\")",
+								"!== \"hh\").hush()"
+							]
+						]
 					]
 				},
 				{
 					"part": "fade",
-					"cue": "Xfade blends from one pattern to another. At zero you hear the first, at one the second, and halfway, both. And as writes several controls from one string.",
+					"cue": "Xfade blends from one pattern to another. At zero you hear the first, at one the second, and halfway, both. And as writes several controls from one string. Here, each note, and how long it lasts.",
 					"cards": [],
 					"functions": [
 						"xfade",
@@ -1008,6 +1377,15 @@
 						"ref",
 						"onTriggerTime",
 						"binary"
+					],
+					"change": [
+						[
+							"And as writes several",
+							[
+								"xfade(s(\"bd*4\"), \"<0 .25 .5 .75 1>\", s(\"hh*8\"))",
+								"\"a4:.2 c5:1 e5:.2 g5:1\".as(\"note:clip\").s(\"piano\")"
+							]
+						]
 					]
 				}
 			]
@@ -1015,7 +1393,7 @@
 		{
 			"id": "08-synths",
 			"title": "Building a sound",
-			"voice": "Now, the sound itself. Sound is air that moves back and forth. How often per second is its pitch. The shape of that movement is its color. A sine is the simplest: one single frequency. (pause 2) A triangle adds a few more above it, softly. (pause 2) A square has every second one, and sounds hollow. (pause 2) And a sawtooth has them all: bright, and a good start for almost anything. The bars under the wave are those frequencies, the harmonics. (pause 2) A note is not just on or off. It has a shape in time, and your ear knows an instrument by it. That is the envelope. Attack is how many seconds it takes to rise. Decay, to fall to the sustain level, where it stays while the note is held. Release is how long it rings after. (pause 1.5) A long attack, and it sounds like a bow on a string. (pause 3) No sustain, and it is plucked. (pause 2.5) Gain and velocity set how loud it all is. (pause 2) Unison plays several copies of the wave at once. Detune pulls them a tiny bit apart in pitch. They drift in and out of step, and that beating is what sounds big. Spread places them from left to right. (pause 2) One voice alone is thin. (pause 2.5) Seven are a wall. (pause 2) A pulse wave is up for one part of its turn, and down for the rest. That part is the pulse width. At a half, it is a square. The narrower it gets, the thinner and more nasal it sounds, because the harmonics change. Pwrate and pwsweep move it slowly. (pause 2) Vibrato bends the pitch up and down, as a singer does. Vib is how often per second, vibmod how far, in semitones. Five times a second, by half a semitone, is natural. (pause 2.5) By twelve, it is a siren. (pause 2) A pitch envelope starts the note somewhere else, and lets it fall to its place. Penv is how far, in semitones. Pdecay, how many seconds it takes. This sine falls two octaves in a blink, and that is all a kick drum is. (pause 2) Make it slower, and it is a laser. (pause 2) Every tone is a stack of sines: one at its pitch, and others at two, three, four times that frequency. Partials says how loud each one is. These are the first, the third, the fifth and the seventh, so it sounds hollow, like a clarinet. (pause 2) Drag the bars, like on an organ. Phases shifts them in time, which you see, but hardly hear. (pause 2) Noise is every frequency at once, so it has no pitch. A little of it adds breath. The number is how much. (pause 2) There is a crackle sound too, like dust on a record, and density sets how many clicks. (pause 2) FM: one wave bends the pitch of another, so fast that you do not hear a vibrato, but new harmonics. The index says how much, so how bright it gets. The ratio says where they fall. Whole numbers fit the note, like an electric piano. (pause 2.5) One point four does not fit, and rings like a bell. (pause 2.5) And fmdecay lets the brightness fade, as in anything you strike. (pause 2) And you have eight of these waves, called operators. They can bend each other, in chains. The picture shows how they are wired. A number after the name says which one. (pause 2) A wavetable is a stack of many waves. Wt is the position in the stack, from zero to one. Standing still, it is just one more wave. The life comes from moving through it: with an envelope on each note, or with an LFO, all the time. (pause 2) Warp bends the way the wave is read: some of it goes by faster, some slower. The number is how strong. Warpmode is the way: fold, mirror, sync, quantize, and more. Twenty two in all. (pause 2) Byte beat makes sound from a formula. The t counts up, thousands of times a second, and the result is the wave. The picture is its bytes, one dot each. (pause 2) And ZzFX makes the sounds of old games. Slide bends the pitch, pitchJump makes it leap, and pitchJumpTime says when. (pause 2)",
+			"voice": "Now, the sound itself. Sound is air that moves back and forth. How often per second is its pitch. The shape of that movement is its color. A sine is the simplest: one single frequency. (pause 2) A triangle adds a few more above it, softly. (pause 2) A square has every second one, and sounds hollow. (pause 2) And a sawtooth has them all: bright, and a good start for almost anything. The bars under the wave are those frequencies, the harmonics. (pause 2) A note is not just on or off. It has a shape in time, and your ear knows an instrument by it. That is the envelope. Attack is how many seconds it takes to rise. Decay, to fall to the sustain level, where it stays while the note is held. Release is how long it rings after. (pause 1.5) A long attack, and it sounds like a bow on a string. (pause 3) No sustain, and it is plucked. (pause 2.5) Gain and velocity set how loud it all is. (pause 2) Unison plays several copies of the wave at once. Detune pulls them a tiny bit apart in pitch. They drift in and out of step, and that beating is what sounds big. Spread places them from left to right. (pause 2) One voice alone is thin. (pause 2.5) Seven are a wall. (pause 2) A pulse wave is up for one part of its turn, and down for the rest. That part is the pulse width. At a half, it is a square. The narrower it gets, the thinner and more nasal it sounds, because the harmonics change. Pwrate and pwsweep move it slowly. (pause 2) Vibrato bends the pitch up and down, as a singer does. Vib is how often per second, vibmod how far, in semitones. Five times a second, by half a semitone, is natural. (pause 2.5) By twelve, it is a siren. (pause 2) A pitch envelope starts the note somewhere else, and lets it fall to its place. Penv is how far, in semitones. Pdecay, how many seconds it takes. This sine falls two octaves in a blink, and that is all a kick drum is. (pause 2) Make it slower, and it is a laser. (pause 2) Every tone is a stack of sines: one at its pitch, and others at two, three, four times that frequency. Partials says how loud each one is. These are the first, the third, the fifth and the seventh, so it sounds hollow, like a clarinet. (pause 2) Drag the bars, like on an organ. Phases shifts them in time, which you see, but hardly hear. (pause 2) Noise is every frequency at once, so it has no pitch. A little of it adds breath. The number is how much. (pause 2) There is a crackle sound too, like dust on a record, and density sets how many clicks. (pause 2.8) FM: one wave bends the pitch of another, so fast that you do not hear a vibrato, but new harmonics. The index says how much, so how bright it gets. The ratio says where they fall. Whole numbers fit the note, like an electric piano. (pause 2.5) One point four does not fit, and rings like a bell. (pause 2.5) And fmdecay lets the brightness fade, as in anything you strike. (pause 2) And you have eight of these waves, called operators. They can bend each other, in chains. The picture shows how they are wired. A number after the name says which one. (pause 2) A wavetable is a stack of many waves. Wt is the position in the stack, from zero to one. Standing still, it is just one more wave. The life comes from moving through it: with an envelope on each note, or with an LFO, all the time. (pause 2) Warp bends the way the wave is read: some of it goes by faster, some slower. The number is how strong. Warpmode is the way: fold, mirror, sync, quantize, and more. Twenty two in all. (pause 2) Byte beat makes sound from a formula. The t counts up, thousands of times a second, and the result is the wave. The picture is its bytes, one dot each. (pause 2) And ZzFX makes the sounds of old games. Slide bends the pitch, pitchJump makes it leap, and pitchJumpTime says when. (pause 2)",
 			"steps": [
 				{
 					"part": "wave",
@@ -1210,6 +1588,15 @@
 					"functions": [
 						"noise",
 						"density"
+					],
+					"change": [
+						[
+							"There is a crackle",
+							[
+								"note(\"a2 e3 c3 g3\").s(\"sawtooth\").noise(.3).lpf(3000)",
+								"s(\"crackle*4\").density(.2)"
+							]
+						]
 					]
 				},
 				{
@@ -1337,7 +1724,7 @@
 		{
 			"id": "09-samples",
 			"title": "Playing samples",
-			"voice": "Samples are recordings. Begin and end say which part you hear, from zero to one. Speed is how fast the tape runs. (pause 3) At double speed, it is an octave higher, and half as long. (pause 3) With a minus, it plays backwards. Begin and end then count from the back, so they move too. (pause 3) Loop repeats it. Clip cuts it to its step. And cut stops the one before, like an open hi-hat that closes. (pause 2) Speed changes pitch and length together. Stretch pulls them apart: it changes the pitch, and keeps the length. (pause 3.2) LoopAt fits a recording to a number of cycles, here two, so a break plays in time. Chop cuts it into pieces, sixteen here, so each one is a note of its own. The line is where the sample is read, over time. Striate also cuts, but the steps take turns. (pause 2.8) Slice cuts it into eight, and a pattern of numbers plays the pieces, in any order. This is how jungle and drum and bass were made. Splice also changes the speed of each piece, so it fills its step. Bite does the same to notes. (pause 3.2) Scrub moves through the sample, like a hand on a record. Each number is a place in it, from zero to one. (pause 2.8)",
+			"voice": "Samples are recordings. Begin and end say which part you hear, from zero to one. Speed is how fast the tape runs. (pause 3) At double speed, it is an octave higher, and half as long. (pause 3) With a minus, it plays backwards. Begin and end then count from the back, so they move too. (pause 3) Loop repeats it. (pause 3) Clip cuts it to its step. (pause 3) And cut stops the one before, like an open hi-hat that closes. (pause 2) Speed changes pitch and length together. Stretch pulls them apart: it changes the pitch, and keeps the length. (pause 3.2) LoopAt fits a recording to a number of cycles, here two, so a break plays in time. Chop cuts it into pieces, sixteen here, so each one is a note of its own. The line is where the sample is read, over time. (pause 3) Striate also cuts, but the steps take turns. (pause 2.8) Slice cuts it into eight, and a pattern of numbers plays the pieces, in any order. This is how jungle and drum and bass were made. (pause 3) Splice also changes the speed of each piece, so it fills its step. (pause 3) Bite does the same to notes. (pause 3.2) Scrub moves through the sample, like a hand on a record. Each number is a place in it, from zero to one. (pause 2.8)",
 			"steps": [
 				{
 					"part": "samp",
@@ -1379,6 +1766,27 @@
 								"end(.6)",
 								"end(1)"
 							]
+						],
+						[
+							"Loop repeats it",
+							[
+								".begin(.7).end(1).speed(-1)",
+								".begin(.1).end(.2).speed(1).loop(1)"
+							]
+						],
+						[
+							"Clip cuts it to",
+							[
+								".begin(.1).end(.2).speed(1).loop(1)",
+								".begin(.1).speed(1).clip(.5)"
+							]
+						],
+						[
+							"And cut stops the",
+							[
+								".clip(.5)",
+								".cut(1)"
+							]
 						]
 					]
 				},
@@ -1407,6 +1815,15 @@
 					],
 					"with": [
 						"sub"
+					],
+					"change": [
+						[
+							"Striate also cuts, but",
+							[
+								".chop(16)",
+								".striate(16)"
+							]
+						]
 					]
 				},
 				{
@@ -1423,6 +1840,22 @@
 					],
 					"with": [
 						"sub"
+					],
+					"change": [
+						[
+							"Splice also changes the",
+							[
+								".slice(",
+								".splice("
+							]
+						],
+						[
+							"Bite does the same",
+							[
+								"s(\"breaks165\").splice(8, \"0 1 <2 4> 3 [6 6] 5 0 7\")",
+								"note(\"a4 c5 e5 g5 e5 d5 c5 b4\").s(\"piano\").bite(4, \"0 2 1 3\")"
+							]
+						]
 					]
 				},
 				{
@@ -1443,7 +1876,7 @@
 		{
 			"id": "10-filters",
 			"title": "Filters",
-			"voice": "Filters. Most sounds have too much in them, and a filter takes some away. A low pass lets the lows through, and cuts what is above its frequency, the cutoff. The curve shows what is left. At six hundred hertz, it is dark. (pause 1.5) At three thousand, it opens up. (pause 2) Q, or resonance, makes a peak at the edge. It whistles along with the notes, and you know it from acid. (pause 2) A high pass does the opposite: it takes away the low end. Do that to everything but the bass and the kick, and a mix gets clear. The band pass keeps only the middle, like a telephone. (pause 2) Give the filter an envelope, and every note opens it and lets it close. Lpenv is how far it opens, in octaves. Lpdecay, how fast it closes. A plucked string does that too: bright first, then darker. (pause 1.5) Slower, and it says wow. (pause 2) High pass and band pass have the same. (pause 2) Or an LFO: a wave too slow to hear, that moves something else. Lprate is how fast it swings, lpdepth how far. Ftype picks the kind of filter. Ladder is the one of the old Moog synths, and with drive, it growls. (pause 2.8) The DJ filter has one number. At a half, nothing happens. Below, it is a low pass. Above, a high pass. (pause 4.8) A mouth is a filter too. Its shape lets some frequencies through, called formants, and that is how we tell an a from an e. Vowel puts that filter on any sound. (pause 4.8)",
+			"voice": "Filters. Most sounds have too much in them, and a filter takes some away. A low pass lets the lows through, and cuts what is above its frequency, the cutoff. The curve shows what is left. At six hundred hertz, it is dark. (pause 1.5) At three thousand, it opens up. (pause 2) Q, or resonance, makes a peak at the edge. It whistles along with the notes, and you know it from acid. (pause 2) A high pass does the opposite: it takes away the low end. Do that to everything but the bass and the kick, and a mix gets clear. (pause 2) The band pass keeps only the middle, like a telephone. (pause 2) Give the filter an envelope, and every note opens it and lets it close. Lpenv is how far it opens, in octaves. Lpdecay, how fast it closes. A plucked string does that too: bright first, then darker. (pause 1.5) Slower, and it says wow. (pause 2) High pass and band pass have the same. (pause 2) Or an LFO: a wave too slow to hear, that moves something else. Lprate is how fast it swings, lpdepth how far. Ftype picks the kind of filter. Ladder is the one of the old Moog synths, and with drive, it growls. (pause 2.8) The DJ filter has one number. At a half, nothing happens. (pause 2) Below, it is a low pass. (pause 3) Above, a high pass. (pause 3.2) A mouth is a filter too. Its shape lets some frequencies through, called formants, and that is how we tell an a from an e. Vowel puts that filter on any sound. (pause 4.8)",
 			"steps": [
 				{
 					"part": "lpf",
@@ -1481,14 +1914,22 @@
 					"cue": "A high pass does the opposite: it takes away the low end. Do that to everything but the bass and the kick, and a mix gets clear. The band pass keeps only the middle, like a telephone.",
 					"cards": [
 						"lpf",
-						"hpf",
-						"bpf"
+						"hpf"
 					],
 					"functions": [
 						"hpf",
 						"hpq",
 						"bpf",
 						"bpq"
+					],
+					"change": [
+						[
+							"The band pass keeps",
+							[
+								".hpf(900)",
+								".bpf(2500).bpq(2)"
+							]
+						]
 					]
 				},
 				{
@@ -1571,6 +2012,22 @@
 					],
 					"functions": [
 						"djf"
+					],
+					"change": [
+						[
+							"Below, it is a",
+							[
+								".djf(.5)",
+								".djf(.3)"
+							]
+						],
+						[
+							"Above, a high pass",
+							[
+								".djf(.3)",
+								".djf(.7)"
+							]
+						]
 					]
 				},
 				{
@@ -1591,7 +2048,7 @@
 		{
 			"id": "11-dirt",
 			"title": "Drive and dynamics",
-			"voice": "Distortion. Push a wave against a ceiling, and its tops get flat. Those corners are new harmonics, so it sounds louder, and brighter. The curve is what goes in, against what comes out. The number is how hard you push. (pause 2) Distortvol brings the volume down again. (pause 2) There are many ways to hit the ceiling, and each is a function too. Soft rounds the tops, like a tube. Hard cuts them. Diode and asym treat up and down differently. And fold bends the wave back down, again and again, until it rings like metal. (pause 2) Shape is the simple one. One number, from zero to just under one. (pause 2) A computer stores a wave as a row of numbers. Crush uses fewer bits for each, so the wave gets stairs. Sixteen is clean, four is rough. Coarse uses fewer numbers per second: at three, it keeps one of three. (pause 2) A compressor turns down what is louder than the threshold, here minus twenty decibels. The ratio is how much: at eight to one, eight decibels too loud become one. Knee rounds the corner. Attack and release are how fast it grabs, and how fast it lets go. Loud and soft come closer together. (pause 2) Transient works on the start of each sound. Above zero, the hit gets harder. Below, it gets softer. (pause 3.2) Gain sets the level before the effects, so it also changes how hard they work. Postgain is the volume after them. (pause 2) Tremolo moves the volume up and down. Tremolosync is how often in a cycle, tremolodepth how deep. With a square shape, it switches on and off. That is the gate of trance music. (pause 3.2) A phaser adds a shifted copy of the sound to itself. Where the two cancel, there are holes in the spectrum, and the holes move. The first number is how fast, the depth how strong. (pause 3.2)",
+			"voice": "Distortion. Push a wave against a ceiling, and its tops get flat. Those corners are new harmonics, so it sounds louder, and brighter. The curve is what goes in, against what comes out. The number is how hard you push. (pause 2) Distortvol brings the volume down again. (pause 2) There are many ways to hit the ceiling, and each is a function too. Soft rounds the tops, like a tube. (pause 2) Hard cuts them. (pause 2) Diode treats up and down differently. (pause 2) So does asym, with another curve. (pause 2) And fold bends the wave back down, again and again, until it rings like metal. (pause 2) Shape is the simple one. One number, from zero to just under one. (pause 2) A computer stores a wave as a row of numbers. Crush uses fewer bits for each, so the wave gets stairs. At sixteen, it is clean. (pause 2) At four, it is rough. (pause 2) Coarse uses fewer numbers per second: at three, it keeps one of three. (pause 2) A compressor turns down what is louder than the threshold, here minus twenty decibels. The ratio is how much: at eight to one, eight decibels too loud become one. Knee rounds the corner. Attack and release are how fast it grabs, and how fast it lets go. Loud and soft come closer together. (pause 2) Transient works on the start of each sound. Above zero, the hit gets harder. (pause 2.5) Below, it gets softer. (pause 3.2) Gain sets the level before the effects, so it also changes how hard they work. Postgain is the volume after them. (pause 2) Tremolo moves the volume up and down. Tremolosync is how often in a cycle, tremolodepth how deep. With a square shape, it switches on and off. That is the gate of trance music. (pause 3.2) A phaser adds a shifted copy of the sound to itself. Where the two cancel, there are holes in the spectrum, and the holes move. The first number is how fast, the depth how strong. (pause 3.2)",
 			"steps": [
 				{
 					"part": "dist",
@@ -1615,7 +2072,7 @@
 				},
 				{
 					"part": "fold",
-					"cue": "There are many ways to hit the ceiling, and each is a function too. Soft rounds the tops, like a tube. Hard cuts them. Diode and asym treat up and down differently. And fold bends the wave back down, again and again, until it rings like metal.",
+					"cue": "There are many ways to hit the ceiling, and each is a function too. Soft rounds the tops, like a tube. Hard cuts them. Diode treats up and down differently. So does asym, with another curve. And fold bends the wave back down, again and again, until it rings like metal.",
 					"cards": [
 						"fold"
 					],
@@ -1631,6 +2088,36 @@
 					],
 					"with": [
 						"kit"
+					],
+					"change": [
+						[
+							"Hard cuts them",
+							[
+								".soft(",
+								".hard("
+							]
+						],
+						[
+							"Diode treats up and",
+							[
+								".hard(",
+								".diode("
+							]
+						],
+						[
+							"So does asym, with",
+							[
+								".diode(",
+								".asym("
+							]
+						],
+						[
+							"And fold bends the",
+							[
+								".asym(",
+								".fold("
+							]
+						]
 					]
 				},
 				{
@@ -1645,7 +2132,7 @@
 				},
 				{
 					"part": "crush",
-					"cue": "A computer stores a wave as a row of numbers. Crush uses fewer bits for each, so the wave gets stairs. Sixteen is clean, four is rough. Coarse uses fewer numbers per second: at three, it keeps one of three.",
+					"cue": "A computer stores a wave as a row of numbers. Crush uses fewer bits for each, so the wave gets stairs. At sixteen, it is clean. At four, it is rough. Coarse uses fewer numbers per second: at three, it keeps one of three.",
 					"cards": [
 						"crush",
 						"coarse"
@@ -1653,6 +2140,22 @@
 					"functions": [
 						"crush",
 						"coarse"
+					],
+					"change": [
+						[
+							"At four, it is",
+							[
+								".crush(16)",
+								".crush(4)"
+							]
+						],
+						[
+							"Coarse uses fewer numbers",
+							[
+								".crush(4)",
+								".coarse(3)"
+							]
+						]
 					]
 				},
 				{
@@ -1673,6 +2176,15 @@
 					],
 					"functions": [
 						"transient"
+					],
+					"change": [
+						[
+							"Below, it gets softer",
+							[
+								".transient(.8)",
+								".transient(-.8)"
+							]
+						]
 					]
 				},
 				{
@@ -1833,11 +2345,11 @@
 		{
 			"id": "13-motion",
 			"title": "Making it move",
-			"voice": "Almost any number can move. Write a signal in its place. A sine swings smoothly, a saw climbs and drops, a square jumps. Range says between which values, and slow, over how many cycles. The knob shows the range, and a dot that follows it. (pause 1.5) Perlin wanders, like the wind. (pause 3) Even the mouse is a signal. (pause 2) Or write a slider, and move it by hand. After its value come the lowest and the highest. It is in the code, on the device, and on your MIDI controller. (pause 2) LFO is a modulator you can put on anything. The c names the control to move, rate is how fast, and depth how far. The device says what it moves, next to its name. A signal gives each note one value. A modulator keeps moving while the note sounds. (pause 2.8) Env does it with an envelope, once for each note. The a and the d are attack and decay, in seconds. So any effect can have the shape of a note. (pause 2) And bmod moves it with the sound of another part. The b is the bus it listens to. Here, the kick opens the filter of the synth. (pause 3.2) Strudel has a fixed order for its effects, and the order matters. Filter a sound and then distort it, and it growls. Distort it first and then filter, and it gets warm. With FX, you write your own order, and the boxes show it. K builds a modular synth, and worklet runs your own code. (pause 2) A few functions only work with SuperDirt, outside the browser. The card tells you so. (pause 2)",
+			"voice": "Almost any number can move. Write a signal in its place. A sine swings smoothly. (pause 3) A saw climbs and drops. (pause 3) A square jumps. (pause 2) Range says between which values, and slow, over how many cycles. The knob shows the range, and a dot that follows it. (pause 1.5) Perlin wanders, like the wind. (pause 3) Even the mouse is a signal. (pause 2) Or write a slider, and move it by hand. After its value come the lowest and the highest. It is in the code, on the device, and on your MIDI controller. (pause 2) LFO is a modulator you can put on anything. The c names the control to move, rate is how fast, and depth how far. The device says what it moves, next to its name. A signal gives each note one value. A modulator keeps moving while the note sounds. (pause 2.8) Env does it with an envelope, once for each note. The a and the d are attack and decay, in seconds. So any effect can have the shape of a note. (pause 2) And bmod moves it with the sound of another part. The b is the bus it listens to. Here, the kick opens the filter of the synth. (pause 3.2) Strudel has a fixed order for its effects, and the order matters. Filter a sound and then distort it, and it growls. (pause 3) Distort it first and then filter, and it gets warm. (pause 3) With FX, you write your own order, and the boxes show it. K builds a modular synth, and worklet runs your own code. (pause 2) A few functions only work with SuperDirt, outside the browser. The card tells you so. (pause 2)",
 			"steps": [
 				{
 					"part": "sig",
-					"cue": "Almost any number can move. Write a signal in its place. A sine swings smoothly, a saw climbs and drops, a square jumps. Range says between which values, and slow, over how many cycles. The knob shows the range, and a dot that follows it. Perlin wanders, like the wind. Even the mouse is a signal.",
+					"cue": "Almost any number can move. Write a signal in its place. A sine swings smoothly. A saw climbs and drops. A square jumps. Range says between which values, and slow, over how many cycles. The knob shows the range, and a dot that follows it. Perlin wanders, like the wind. Even the mouse is a signal.",
 					"cards": [
 						"lpf"
 					],
@@ -1881,10 +2393,38 @@
 					],
 					"change": [
 						[
+							"A saw climbs and",
+							[
+								"lpf(sine.",
+								"lpf(saw."
+							]
+						],
+						[
+							"A square jumps",
+							[
+								"lpf(saw.",
+								"lpf(square."
+							]
+						],
+						[
+							"Range says between which",
+							[
+								"lpf(square.",
+								"lpf(sine."
+							]
+						],
+						[
 							"Perlin wanders, like the",
 							[
 								"lpf(sine.",
 								"lpf(perlin."
+							]
+						],
+						[
+							"Even the mouse is",
+							[
+								"lpf(perlin.",
+								"lpf(mousex."
 							]
 						]
 					]
@@ -1959,6 +2499,22 @@
 					],
 					"with": [
 						"kit"
+					],
+					"change": [
+						[
+							"Distort it first and",
+							[
+								"FX(lpf(800), distort(1))",
+								"FX(distort(1), lpf(800))"
+							]
+						],
+						[
+							"With FX, you write",
+							[
+								"FX(distort(1), lpf(800))",
+								"FX(coarse(4), lpf(800), distort(1), delay(.4))"
+							]
+						]
 					]
 				},
 				{

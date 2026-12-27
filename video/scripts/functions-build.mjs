@@ -1,7 +1,7 @@
 // Writes the functions video's song and script from video/functions/script.mjs, and fails when a function of upstream's
 // reference that the Rack shows (src/shared/rack/coverage.ts) is in no part of it.
 //
-// The German script has the words of video/functions/de.mjs on the same parts, song and gestures.
+// The German and the Spanish script have the words of video/functions/de.mjs and es.mjs on the same parts, song and gestures.
 //
 //   node scripts/functions-build.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { reference } from '../../node_modules/@strudel/reference/dist/index.mjs';
 import { standingOf } from '../../src/shared/rack/coverage.ts';
 import * as de from '../functions/de.mjs';
+import * as es from '../functions/es.mjs';
 import { ALONE, BAND, CHAPTERS, HELPERS, SAY } from '../functions/script.mjs';
 
 const video = resolve(import.meta.dirname, '..');
@@ -126,3 +127,4 @@ function write(file, { chapters, own, alone, ...head }) {
 }
 write('strudel-functions.json', { chapters: CHAPTERS, own: SAY, alone: ALONE, language: 'en', recording: 'functions', heading: 'Learn with [str]dltn Live[code]', subtitle: 'A visual introduction to the Strudel language' });
 write('strudel-functions-de.json', { chapters: translated(de), own: de.SAY, language: 'de', recording: 'functions-de', gestures: 'functions', heading: de.TITLE, subtitle: de.SUBTITLE });
+write('strudel-functions-es.json', { chapters: translated(es), own: es.SAY, language: 'es', recording: 'functions-es', gestures: 'functions', heading: es.TITLE, subtitle: es.SUBTITLE });

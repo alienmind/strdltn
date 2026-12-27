@@ -95,9 +95,10 @@ To do for 0.8.0:
      .5 plays. The change of the number on the spoken word (3) fixes this too.
   5. Magnifier: at the start of the `djf` part it shows the filter of the part before for a moment, until the Rack changes.
      Check the start of the other parts for the same.
-  6. Sound device (`src/devices/components/soundCard.ts`): the name of the sound ("piano") takes a column right of the waveform.
-     It goes in the header, next to "Sound", as the Drum Rack shows its bank, so the device gets narrower. This is a change in
-     the extension, made before the tutorial is recorded again.
+  6. Text arguments of a device take a column of their own: "piano" in Sound, `"1 2 3 4"` in `take`, `"<1 [1 0]>"` in `mask`,
+     `rev` in `jux`. One rule for every device: a text or a function goes in the header, as the code has it,
+     `take (value: "1 2 3 4")`, and only what can be turned stays in the body. Go through all devices against this rule.
+     This is a change in the extension, made before the tutorial is recorded again.
   7. Drum Rack (`src/devices/components/bank.ts`): the pads do not react to the song. A lit pad only says that the Sequence has a
      row for its sound. A pad should flash on each hit of its sound, and a pad in use look calmer between hits, so the
      two are told apart. This is a change in the extension, made before the tutorial is recorded again.
@@ -107,6 +108,11 @@ To do for 0.8.0:
      `soft`, `hard`...). Each should be written into the line as the voice names it (`change` of the part), so its device
      shows and it is heard. The magnifier has to follow to the new device. Another 106 names are only listed, not spoken: they
      need to look different from the one that is playing.
+     The three scripts do this now, and every step of every example was evaluated (it found `add` on `n()`, which changed
+     nothing in the old video). Open: the picture side, the magnifier and the listed names.
+  9. `mask` (and `struct`): the picture is a step row of the first cycle only (`src/devices/components/struct.ts`), so
+     `<1 [1 0]>` is one lit square and says nothing. Draw every cycle of the pattern, with the hits of the part through it,
+     bright where the gate is open and dim where it is closed, and a line for now.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

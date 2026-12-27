@@ -19,7 +19,7 @@ $press: note("e5 c5 d5 a4").s("piano").press()
 $zoom: note("a4 c5 e5 g5 e5 d5 c5 b4").s("piano").zoom(.25, .75)
 $inside: note("e5 c5 d5 a4").s("piano").inside(2, rev)
 $rep: note("<[a4 c5 e5 c5] [f4 a4 c5 a4]>").s("piano").repeatCycles(2)
-$steps: s("bd hh sd oh").bank("LinnDrum").take("1 2 3 4").pace(8)
+$steps: s("bd hh sd oh").bank("LinnDrum").take(2).pace(8)
 
 // Rhythm
 $euclid: s("bd").bank("RolandTR808").euclid(3, 8)
@@ -42,7 +42,7 @@ $every: note("e5 c5 d5 a4").s("piano").every(4, rev)
 $when: note("e5 c5 d5 a4").s("piano").when("<0 0 1>", x => x.fast(2))
 $chunk: s("bd hh sd hh").bank("LinnDrum").chunk(4, x => x.ply(2))
 $somec: note("e5 c5 d5 a4").s("piano").someCycles(rev)
-$reset: s("bd hh sd cp").bank("LinnDrum").restart("<1 1 [1 1]>")
+$reset: s("<[bd hh sd hh] [bd cp sd [cp cp]]>").bank("LinnDrum").restart("<1 1 [1 1]>")
 
 // Chance
 $degr: s("hh*16").bank("RolandTR909").degradeBy(.4)
@@ -51,7 +51,7 @@ $seed: s("rim*8").bank("RolandTR808").degrade().seed(3)
 
 // Numbers and harmony
 $scale: n("0 2 4 7 6 4 2 1").scale("C:minor").s("piano")
-$add: n("0 4 2 4").add("<0 1 2 3>").scale("C:minor").s("piano")
+$add: "0 4 2 4".add("<0 1 2 3>").n().scale("C:minor").s("piano")
 $range: sine.segment(8).range(0, 9).round().n().scale("A4:minor:pentatonic").s("piano")
 $trans: note("a3 c4 e4 c4").transpose("<0 5 7>").s("piano")
 $chord: chord("<Am7 Dm7 G7 C^7>").voicing().s("gm_epiano1")
@@ -88,19 +88,19 @@ $scrub: s("breaks165").fit().scrub("{0 .25 .5 .1 .75}%8")
 
 // Filters
 $lpf: note("a1 a2 a1 c2 a1 g1 a2 e2").s("sawtooth").lpf(600).lpq(2)
-$hpf: s("bd hh sd hh").bank("LinnDrum").hpf(900).bpf(2500).bpq(2)
+$hpf: s("bd hh sd hh").bank("LinnDrum").hpf(900)
 $fenv: note("a1 a2 a1 c2 a1 g1 a2 e2").s("sawtooth").lpf(300).lpq(6).lpenv(4).lpdecay(.15).lpsustain(0)
 $flfo: note("a1 a1 a2 a1 c2 a1 g1 e2").s("sawtooth").lpf(700).lpq(6).lprate(2).lpdepth(.7).ftype("ladder").drive(.4)
-$djf: s("bd hh [sd,bd] hh").bank("RolandTR909").djf("<.3 .5 .7>")
+$djf: s("bd hh [sd,bd] hh").bank("RolandTR909").djf(.5)
 $vowel: note("a2 c3 e3 g3").s("supersaw").vowel("<a e i o>")
 
 // Drive and dynamics
 $dist: note("a1 a1 c2 g1").s("sawtooth").lpf(900).distort(2).distortvol(.3)
-$fold: note("a1 a1 c2 g1").s("sine").fold(3, .15)
+$fold: note("a1 a1 c2 g1").s("sine").soft(3, .15)
 $shape: s("bd hh sd hh").bank("LinnDrum").shape(.6)
-$crush: s("bd hh sd hh").bank("LinnDrum").crush(4).coarse(3)
+$crush: s("bd hh sd hh").bank("LinnDrum").crush(16)
 $comp: s("bd*4, hh*8, ~ sd ~ sd").bank("LinnDrum").compressor("-20:8:10:.002:.05")
-$trans2: s("bd sd").bank("LinnDrum").transient("<.8 -.8>")
+$trans2: s("bd sd").bank("LinnDrum").transient(.8)
 $post: s("bd hh sd hh").bank("LinnDrum").postgain(.7)
 $trem: note("<[a3,c4,e4] [f3,a3,c4]>").s("sawtooth").lpf(1200).tremolosync(4).tremolodepth(.8).tremoloshape("square")
 $phas: note("<[a3,c4,e4] [f3,a3,c4]>").s("sawtooth").phaser(1).phaserdepth(.8)
@@ -119,7 +119,7 @@ $slid: note("a1 a1 a2 a1 c2 a1 g1 e2").s("sawtooth").lpf(slider(800, 100, 4000))
 $lfo: note("a1 a1 c2 g1").s("sawtooth").lpf(700).lfo({ c: "lpf", rate: 4, depth: .8 })
 $envm: note("a1 a1 c2 g1").s("sawtooth").lpf(400).env({ c: "lpf", a: .01, d: .2, depth: 3 })
 $bmod: note("<a2 f2>").s("sawtooth").lpf(600).bmod({ b: 1, c: "lpf", depth: 2 })
-$fx: note("a1 a1 c2 g1").s("sawtooth").FX(coarse(4), lpf(800), distort(1), delay(.4))
+$fx: note("a1 a1 c2 g1").s("sawtooth").FX(lpf(800), distort(1))
 $dirt: s("bd*4").squiz(2).leslie(1)
 
 // All together

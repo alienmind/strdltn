@@ -81,7 +81,10 @@ export class SongTakes {
 		}
 		if (!deps.scheduler()?.started) await deps.play();
 		for (let waited = 0; waited < OUTPUT_WAIT_MS && !outputTap(); waited += 100) await pause(100);
-		const started = takes.start();
+		const started = await takes.ready().then(
+			() => takes.start(),
+			(error) => `the recorder did not load (${error instanceof Error ? error.message : String(error)})`,
+		);
 		if (!started.startsWith('recording')) deps.failed('record', `${started}. Click in ${deps.clickWhere} to enable audio, then press Record again`);
 		else deps.log('info', `record: ${started}`);
 	}
@@ -137,6 +140,7 @@ export class SongTakes {
 		const rate = context.sampleRate;
 		const seconds = cycles / cps;
 		deps.log('info', `render: ${cycles} cycles at ${(cps * 240).toFixed(1)} BPM, ${seconds.toFixed(1)} s, in real time with the speakers off`);
+		await takes.ready();
 		takes.start();
 		await deps.play();
 		const scheduler = deps.scheduler();

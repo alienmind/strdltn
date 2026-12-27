@@ -1993,8 +1993,10 @@ Built on 2026-11-22 on `feat/render`.
 | Record (the red circle) | What plays, in real time, as heard: it plays the song if it does not, and a second click or Stop ends the take | `<song>.rec-<YYYYMMDD-HHMMSS>.wav` and `.mp3`, a new pair per take |
 | Render audio (the arrow down) | The whole song from its start, played once with the speakers off, as long as it lasts | `<song>.wav` and `.mp3`, replaced at each render |
 
-**Record** uses the recorder of the engine (`recorder()` in `src/webview/main.ts`, first made for the promo video): a
-`ScriptProcessorNode` on superdough's `destinationGain`, the node in front of the speakers. For Record it keeps the
+**Record** uses the recorder of the engine (`src/webview/recorder.ts`, first made for the promo video): an
+AudioWorklet (`recorderWorklet.ts`) on superdough's `destinationGain`, the node in front of the speakers. It was a
+`ScriptProcessorNode`, which left out 3 to 5 ms now and then when the page was busy (measured with a ramp: 21 gaps in 16 s on
+a loaded PC). For Record it keeps the
 take as heard: a sample past full scale is clipped, as the speakers clipped it, and the host says the peak it found.
 
 **Render** plays the song once from cycle 0 through the live engine, with the speakers off, and records superdough's

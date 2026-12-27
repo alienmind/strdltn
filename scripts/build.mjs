@@ -184,6 +184,14 @@ const builds = [
 		format: 'iife',
 		target: 'es2022',
 	},
+	{
+		...shared,
+		entryPoints: ['src/webview/recorderWorklet.ts'],
+		outfile: 'dist/recorder-worklet.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+	},
 ];
 
 if (process.argv.includes('--test')) {

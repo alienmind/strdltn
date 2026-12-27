@@ -26,6 +26,7 @@ Speakers on, no MIDI, no typing except where said. The Faders and the Browser sh
 | 1.4 | Stop, wait 10 s, turn a knob of an OBERVAVE Rack, preview a sample, a wavetable and an FM-1 firmware in the Browser, then Play | Each sounds at once without a click, a new preview cuts the last; Play starts at once |
 | 1.5 | Record automation (circle in Music Controls) while moving a gain fader for four bars; play that part again | The curve plays back smoothly and the moves land on their beats |
 | 1.6 | Open the demo in VS Code's text editor, play it, close the bottom panel for 30 s, open it again | The music never stops or thins out; the stage draws again |
+| 1.7 | Record 30 s of the demo (red circle), then Render audio of `examples/01-chords-and-bass.strudel`, and listen to both files | Both sound as heard, without a gap or a click; the render ends with its tail |
 
 ## Session 2: hands
 

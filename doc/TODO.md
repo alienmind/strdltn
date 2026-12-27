@@ -116,6 +116,12 @@ To do for 0.8.0:
   10. `restart` and `reset`: the picture is right (checked against Strudel for `<1 1 [1 1]>`) but marks only the cycles that
      sound different. Mark each restart, and draw the cycles of a pattern longer than one: `restart` goes back to the first
      cycle, `reset` to the start of the one that plays, and with a pattern of one cycle the two look the same.
+  11. The pictures the engine feeds (`src/ui/lensPlots.ts`: `pick`, `restart`, `sometimes`...) stand still and show the first
+     cycles of the song, not the ones that play: "The top row shows which one plays" is not true, and at cycle 40 the dice are
+     others than the ones drawn. They need a playhead and the cycles around it, `pick` lights only the pick that plays, and
+     draws all the cycles of its pattern (`<0 1 0 2>` shows two of four).
+  12. The magnifier of `pickRestart` shows `pick`, the part before: the same fault as 5, so look for it in every part. The
+     recorder has to wait until the device of the new part is in the Rack.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

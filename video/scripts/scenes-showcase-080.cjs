@@ -50,6 +50,14 @@ const scene = (id, from, to, ...steps) => ({
 	},
 });
 
+/** The song from its first bar. The clock of the bars is the driver's own `ctx`: a scene has a copy of it. */
+async function fromTheTop(ctx) {
+	await ctx.seek(0);
+	ctx.songStart = Date.now();
+}
+/** Again once the recording runs, or its first words are missed. */
+let restart;
+
 exports.stage = async () => undefined;
 
 exports.setup = async (ctx) => {
@@ -61,15 +69,18 @@ exports.setup = async (ctx) => {
 	await ctx.scroll('$vocals:', 300);
 	await ctx.park(PARK.x, PARK.y);
 	await ctx.sleep(1500);
-	await ctx.seek(0);
-	ctx.songStart = Date.now();
+	await fromTheTop(ctx);
+	restart = () => fromTheTop(ctx);
 };
 
 const knob = (param) => ({ css: `.rack-knob[data-param="${param}"] .knob-dial`, reveal: true });
 
 exports.list = [
 	scene('01-code', 0, 10,
-		[0, (ctx) => ctx.full()],
+		[0, async (ctx) => {
+			await restart();
+			await ctx.full();
+		}],
 		[4, (ctx) => showCode(ctx, '$vocals:')],
 		[8.5, async (ctx) => {
 			await ctx.full();
@@ -144,8 +155,8 @@ exports.list = [
 	scene('10-synth', 80, 89,
 		[80.5, (ctx) => ctx.zoom({ region: 'panel' }, 0)],
 		[82.5, (ctx) => closeUp(ctx, cardId(ctx, 's'))]),
-	// The song is silent from bar 92.4 of this clock and starts again at 95.8: the end card stands on that silence.
-	scene('11-outro', 89, 95.7,
+	// The last note is in bar 100 and the song starts again at bar 104: the end card stands on the silence between.
+	scene('11-outro', 89, 102.5,
 		[89, (ctx) => ctx.full()],
 		[91, (ctx) => ctx.scroll('$riser:', 2500)]),
 ];

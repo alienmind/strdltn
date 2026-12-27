@@ -16,7 +16,8 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   a lower priority than a browser tab's (`doc/PERFORMANCE.md`): no work on the extension changes that. After 0.8.0 it gets fixes
   for serious bugs only (a song lost, no sound, a crash). Every feature is made for the web page.
 - **Next, in this order:** the spike WEB1 (`doc/NEW_FEATURES.md` section 22), then how strdltn writes an arrangement (section 23,
-  spike AF1 first), which is shared code and needs no VS Code. WEB2 and the work packages of the web page follow WEB1.
+  spike AF1 first): in sections by default, as most people do, our clips as the second style, and our own songs written again. It
+  is shared code and needs no VS Code. WEB2 and the work packages of the web page follow WEB1.
 - **Renamed plans:** 0.7.5 is 0.8.5, the web page, the stage window and the settings window are 0.9.0, the engine
   replacement is 0.10.0, and DJ, Push, pack import, the wave editor and Ableton import are 1.0.0. 0.8.1
   takes the bugs known and not fixed in 0.8.0.
@@ -388,8 +389,6 @@ Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web 
 
 ## Decisions waiting for the maintainer
 
-- **How a new song writes its arrangement:** by sections, by part, or as now (`doc/NEW_FEATURES.md` section 23, "Decisions left").
-  After spike AF1.
 - **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.8.0 behind
   the experimental setting, and the default stays the webview engines for now. Built since: Record, Render and
   Measure audio in the page, the Devices list on a song switch, a note in the inline audio widgets, the song kept

@@ -1327,7 +1327,7 @@ other authors' forms" in `doc/ARCHITECTURE.md`). The first cut of a part with no
 ### Proposal
 
 1. **A song keeps the form it has.** No tool changes one form into another. This is decided already.
-2. **A song with no form gets sections**, the form most people write:
+2. **A song with no form gets sections**, the form most people write, unless the setting below says clips:
 
        const kick = s("bd*4").bank("tr909")
        const bass = note("<c2 eb2>").s("sawtooth")
@@ -1341,8 +1341,45 @@ other authors' forms" in `doc/ARCHITECTURE.md`). The first cut of a part with no
    One line per section, so the text reads as the song goes. An entry is a row of the Session, a `const` is a part, and a part
    that changes in one section says so there.
 3. **A part that does not follow the sections gets its own `arrange`**, as the first cut writes today.
-4. **Our object form is still read and edited, and no longer written into new songs.** The demo and the template are written
-   again in the new form at the end, by the maintainer's call, and must play the same events.
+4. **Our object form stays as the second style**, for songs made to be improvised with.
+5. **Our own songs are written again in sections** (decided by the maintainer on 2026-12-27): `demo.strudel`,
+   `demo-vanilla.strudel` and `examples/12-video.strudel`, the three with an arrangement. They must play the same events. The other
+   songs of the template are loops, as most songs in the corpus are; whether they get sections is a musical choice, song by song.
+   Not before 0.8.0 is out: its videos show the demo as it is.
+
+### The two styles and the setting
+
+Decided by the maintainer on 2026-12-27: a setting picks the style, what people do is the default and our form is the second
+choice. `strdltn.arrangementStyle` exists already (`arrange` or `mask`, for the first cut of a part). It becomes:
+
+| Value | What is written |
+|---|---|
+| `sections` (default) | `$: arrange([16, intro], [8, stack(kick, bass)])`, and an `arrange` of its own for a part that does not follow the sections |
+| `clips` | `const BASS = { Verse: "...", Drop: "..." }` and `$bass: n("<Verse@16 Drop@8>".pickRestart(BASS))` |
+
+`mask` stays a way we read and edit, not one the setting offers. The setting only counts for a song that has no arrangement yet: a
+song with one keeps its style, whatever the setting says.
+
+| | Sections | Clips |
+|---|---|---|
+| Reads as | The song from top to bottom, one line per section | One line per part, each with its own timeline |
+| Other Strudel users know it | Yes, 27 songs | Hardly, 4 songs |
+| Add, move or repeat a section | One line | An edit in every part |
+| Move one part's clip against the others | Splits a section, or the part leaves the sections | One word in one string |
+| Variations of a part | A second `const`, or `bass.lpf(400)` in that section | A named clip in the object |
+| Spare clips that are not in the song, to launch live | None by itself: a `const` no section uses could be shown as one | Yes, any clip of the object. Works today |
+| An effect or automation over the whole song | Has to be split by section | One chain per part, so one curve. Works today |
+| Mute, solo, meter, Rack per part | Spike AF1 | Works today |
+
+Which fits whom:
+
+- **Arranged beforehand** (Arrangement view): sections. The song is a list of sections, and its text is that list.
+- **Improvised live** (Session view): clips. Each part has its own bank of clips, and one part changes while the others go on.
+- Both views work with both styles. Launching never writes the code (`src/shared/clipLaunch.ts`), so a song in sections can be
+  improvised with too: its scenes are the sections, its clips what each part plays in them. What it lacks is the spare clips.
+
+**From one style to the other:** a command, `Rewrite the arrangement as sections` (or `as clips`), only when the user asks for it. It
+compares the events of every bar before and after and writes nothing when they differ. We use the same command for our own songs.
 
 ### Known problems
 
@@ -1365,7 +1402,8 @@ other authors' forms" in `doc/ARCHITECTURE.md`). The first cut of a part with no
 | AF3 | `@` and `/` inside `< >` in `parseMini` | The strings of the corpus read the same as `@strudel/mini` |
 | AF4 | Writer: add, remove, move, resize, split and copy a section; put a part into a section or take it out | The round trip below passes |
 | AF5 | Views: a lane per part and a row per section from AF2; gestures call AF4 | The maintainer arranges a loop into a song without touching the text |
-| AF6 | The demo and the template in the new form | Same events as before |
+| AF6 | The setting, and the command that turns one style into the other | Every corpus song it accepts plays the same events after; the ones it refuses are listed with the reason |
+| AF7 | Our three arranged songs in sections | Same events as before, and the maintainer has listened |
 
 **Round trip, the check that matters.** In Node, without a window: evaluate each corpus song, make an edit, evaluate again and
 compare the events of every bar. The bars and parts not edited must be the same, and no text outside the edited span may change. The
@@ -1373,6 +1411,5 @@ songs that evaluate in Node set the coverage, and the check prints how many were
 
 ### Decisions left for the maintainer
 
-- **What a new song gets:** sections (our proposal), an `arrange` per part, or our object form as now. Best decided after AF1,
-  with the demo written in both forms side by side.
-- **Whether the demo is written again.**
+- **What happens if AF1 finds that a part in sections cannot have its own mute, meter and Rack:** wait with the default, or ship
+  it with that missing. The demo in both styles side by side will show it.

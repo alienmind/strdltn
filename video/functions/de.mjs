@@ -161,7 +161,7 @@ export const PARTS = {
 	zap: { voice: 'Und ZzFX macht Klänge wie in alten Spielen. Slide biegt die Tonhöhe, pitchJump lässt sie springen, und pitchJumpTime sagt, wann.' },
 
 	samp: {
-		voice: 'Samples sind Aufnahmen. Begin und end sagen, welchen Teil du hörst, von null bis eins. Speed ist, wie schnell das Band läuft. (pause 3) Bei doppeltem Tempo ist es eine Oktave höher und halb so lang. (pause 3) Mit einem Minus läuft es rückwärts. (pause 3) Loop wiederholt es. Clip schneidet es auf seinen Schritt zu. Und cut stoppt das vorherige, wie eine offene Hi-Hat, die sich schließt.',
+		voice: 'Samples sind Aufnahmen. Begin und end sagen, welchen Teil du hörst, von null bis eins. Speed ist, wie schnell das Band läuft. (pause 3) Bei doppeltem Tempo ist es eine Oktave höher und halb so lang. (pause 3) Mit einem Minus läuft es rückwärts. Begin und end zählen dann von hinten, also rücken sie mit. (pause 3) Loop wiederholt es. Clip schneidet es auf seinen Schritt zu. Und cut stoppt das vorherige, wie eine offene Hi-Hat, die sich schließt.',
 		change: ['Bei doppeltem Tempo ist', 'Mit einem Minus läuft'],
 	},
 	stre: { voice: 'Speed ändert Tonhöhe und Länge zusammen. Stretch trennt die beiden: es ändert die Tonhöhe und behält die Länge.' },

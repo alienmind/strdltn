@@ -280,6 +280,7 @@ before a comma or a full stop, against the alignment (measured on four scenes, 2
 |---|---|
 | `pnpm cues <recording>` | The cues of every scene with the second of their words; fails on one that is not in the voice. Before a take |
 | `python -I scripts/check_sync.py <recording>` | After a take: how far each cue was from its words, how long the voice waited |
+| `python -I scripts/check_silence.py <recording>` | After a take: each stretch of its sound that is silent for more than 1.5 s, with the words there. An example that plays nothing looks right in a picture |
 | `python -I scripts/check_sync.py <recording> <video.mp4>` | Also contact sheets in `tmp/<recording>/out/check/`: a frame 0.5 s after the words of each cue, and one at the start of each sentence |
 
 `driver.log` has the same per cue, and a WARNING for words that are not in the voice and for a wait over 2.5 s: that

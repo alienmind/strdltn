@@ -18,7 +18,7 @@
 //
 // It also writes words.json: when each word is said (words.mjs), which paces the capture (cues.cjs) and the captions.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
@@ -157,7 +157,9 @@ async function speak(text, previousText, nextText) {
 async function align(file, pcm, text) {
 	const wavFile = file.replace(/\.pcm$/, '.wav');
 	writeFileSync(wavFile, wav(pcm));
-	const answer = await client.forcedAlignment.create({ file: createReadStream(wavFile), text });
+	// The whole file at once and a short limit: a streamed upload can stand still until the SDK's limit of 240 s.
+	const upload = new File([readFileSync(wavFile)], 'line.wav', { type: 'audio/wav' });
+	const answer = await client.forcedAlignment.create({ file: upload, text }, { timeoutInSeconds: 30, maxRetries: 3 });
 	aligned += pcm.length / 2 / RATE;
 	return answer.characters.map((c) => [c.text, c.start, c.end]);
 }

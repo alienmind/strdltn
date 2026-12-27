@@ -1329,11 +1329,11 @@
 		{
 			"id": "09-samples",
 			"title": "Samples spielen",
-			"voice": "Samples sind Aufnahmen. Begin und end sagen, welchen Teil du hörst, von null bis eins. Speed ist, wie schnell das Band läuft. (pause 3) Bei doppeltem Tempo ist es eine Oktave höher und halb so lang. (pause 3) Mit einem Minus läuft es rückwärts. (pause 3) Loop wiederholt es. Clip schneidet es auf seinen Schritt zu. Und cut stoppt das vorherige, wie eine offene Hi-Hat, die sich schließt. (pause 2) Speed ändert Tonhöhe und Länge zusammen. Stretch trennt die beiden: es ändert die Tonhöhe und behält die Länge. (pause 3.2) LoopAt passt eine Aufnahme an eine Anzahl von Zyklen an, hier zwei, damit ein Break im Takt läuft. Chop schneidet sie in Stücke, hier sechzehn, und jedes ist eine eigene Note. Die Linie zeigt, wo das Sample gerade gelesen wird. Striate schneidet auch, aber die Schritte wechseln sich ab. (pause 2.8) Slice schneidet in acht Stücke, und ein Pattern aus Zahlen spielt sie, in jeder Reihenfolge. So sind Jungle und Drum and Bass entstanden. Splice ändert auch das Tempo jedes Stücks, damit es seinen Schritt füllt. Bite macht dasselbe mit Noten. (pause 3.2) Scrub fährt durch das Sample, wie eine Hand auf einer Schallplatte. Jede Zahl ist eine Stelle darin, von null bis eins. (pause 2.8)",
+			"voice": "Samples sind Aufnahmen. Begin und end sagen, welchen Teil du hörst, von null bis eins. Speed ist, wie schnell das Band läuft. (pause 3) Bei doppeltem Tempo ist es eine Oktave höher und halb so lang. (pause 3) Mit einem Minus läuft es rückwärts. Begin und end zählen dann von hinten, also rücken sie mit. (pause 3) Loop wiederholt es. Clip schneidet es auf seinen Schritt zu. Und cut stoppt das vorherige, wie eine offene Hi-Hat, die sich schließt. (pause 2) Speed ändert Tonhöhe und Länge zusammen. Stretch trennt die beiden: es ändert die Tonhöhe und behält die Länge. (pause 3.2) LoopAt passt eine Aufnahme an eine Anzahl von Zyklen an, hier zwei, damit ein Break im Takt läuft. Chop schneidet sie in Stücke, hier sechzehn, und jedes ist eine eigene Note. Die Linie zeigt, wo das Sample gerade gelesen wird. Striate schneidet auch, aber die Schritte wechseln sich ab. (pause 2.8) Slice schneidet in acht Stücke, und ein Pattern aus Zahlen spielt sie, in jeder Reihenfolge. So sind Jungle und Drum and Bass entstanden. Splice ändert auch das Tempo jedes Stücks, damit es seinen Schritt füllt. Bite macht dasselbe mit Noten. (pause 3.2) Scrub fährt durch das Sample, wie eine Hand auf einer Schallplatte. Jede Zahl ist eine Stelle darin, von null bis eins. (pause 2.8)",
 			"steps": [
 				{
 					"part": "samp",
-					"cue": "Samples sind Aufnahmen. Begin und end sagen, welchen Teil du hörst, von null bis eins. Speed ist, wie schnell das Band läuft. Bei doppeltem Tempo ist es eine Oktave höher und halb so lang. Mit einem Minus läuft es rückwärts. Loop wiederholt es. Clip schneidet es auf seinen Schritt zu. Und cut stoppt das vorherige, wie eine offene Hi-Hat, die sich schließt.",
+					"cue": "Samples sind Aufnahmen. Begin und end sagen, welchen Teil du hörst, von null bis eins. Speed ist, wie schnell das Band läuft. Bei doppeltem Tempo ist es eine Oktave höher und halb so lang. Mit einem Minus läuft es rückwärts. Begin und end zählen dann von hinten, also rücken sie mit. Loop wiederholt es. Clip schneidet es auf seinen Schritt zu. Und cut stoppt das vorherige, wie eine offene Hi-Hat, die sich schließt.",
 					"cards": [
 						"Sampler"
 					],
@@ -1362,6 +1362,14 @@
 							[
 								"speed(2)",
 								"speed(-1)"
+							],
+							[
+								"begin(.1)",
+								"begin(.7)"
+							],
+							[
+								"end(.6)",
+								"end(1)"
 							]
 						]
 					]

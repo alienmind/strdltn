@@ -72,9 +72,10 @@ To do for 0.8.0:
   After the functions video and the 0.8 video.
 - **Every video in German too** (the functions video, the 0.8 video, the titles of the showcase), with the same voice.
   `doc/VIDEO.md`, "Languages". Each after its English version is accepted, so a change is not translated twice.
-- **A new public page** (`doc/ABOUT.md`): redesigned around large pictures of the devices (a line of code over its Rack, the
-  Oscillator, the TR-909 in the Drum Rack, the filter, the chord keys), with the new videos. The same new pictures go into
-  `README.md` and the welcome screen (`doc/screenshot-*.png`), which show the old look.
+- **The public page** (`doc/ABOUT.md`) is redesigned and waits for the maintainer to read it. Its videos are assets of the
+  release `v0.8.0` (`strdltn-showcase.mp4`, `strdltn-video.mp4`, `strdltn-strudel-tutorial.mp4`, the last two also with
+  `-de`): the links work once they are uploaded there. The pictures of `README.md` and the welcome screen
+  (`doc/screenshot-*.png`) still show the old look: `scripts/doc-pictures.py` makes them after the full integration run.
 
 ## 0.8.1 - known bugs and code health
 

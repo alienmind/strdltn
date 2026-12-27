@@ -120,7 +120,7 @@ exports.list = [
 		[56.6, async (ctx) => {
 			await ctx.full();
 			await ctx.cmd('strdltn.view.code');
-			await ctx.scroll('all(x=>', 1500);
+			await ctx.scroll('$pad:', 1500);
 		}]),
 	scene('08-pad', 58, 70,
 		[58, async (ctx) => {

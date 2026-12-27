@@ -113,6 +113,9 @@ To do for 0.8.0:
   9. `mask` (and `struct`): the picture is a step row of the first cycle only (`src/devices/components/struct.ts`), so
      `<1 [1 0]>` is one lit square and says nothing. Draw every cycle of the pattern, with the hits of the part through it,
      bright where the gate is open and dim where it is closed, and a line for now.
+  10. `restart` and `reset`: the picture is right (checked against Strudel for `<1 1 [1 1]>`) but marks only the cycles that
+     sound different. Mark each restart, and draw the cycles of a pattern longer than one: `restart` goes back to the first
+     cycle, `reset` to the start of the one that plays, and with a pattern of one cycle the two look the same.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

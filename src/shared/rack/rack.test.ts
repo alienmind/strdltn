@@ -43,6 +43,18 @@ test('cards go pattern FX, source, audio FX in superdough order, then sends', ()
 	assert.deepEqual(rack.filter, { bands: [{ type: 'lowpass', freq: 800, q: 4 }], slope: '12db' });
 });
 
+test('a number beyond the range of its knob widens the range, so the knob says what plays', () => {
+	const param = (code: string, name: string) => readRack(code, 0)!.cards.flatMap((c) => c.params).find((p) => p.name === name)!;
+	const lpdepth = param('$a: s("saw").lpf(400).lpdepth(12)\n', 'lpdepth');
+	assert.deepEqual([lpdepth.value, lpdepth.min, lpdepth.max], [12, 0, 12]);
+	const inside = param('$a: s("saw").lpf(400).lpdepth(2)\n', 'lpdepth');
+	assert.deepEqual([inside.min, inside.max], [0, 8]);
+	const below = param('$a: s("saw").gain(-1)\n', 'gain');
+	assert.deepEqual([below.min, below.max], [-1, 2]);
+	// A knob on a logarithmic scale cannot start at zero.
+	assert.ok(param('$a: s("saw").lpf(0)\n', 'lpf').min > 0);
+});
+
 test('each call of the Source is its own card, in the order of the code, before the Amp Envelope', () => {
 	const pad = '$pad: chord(CHORDS).voicing().slow(2).s("vibefm1:obervave").octave(3).release(.4).attack(.1)\n';
 	const rack = readRack(pad, 0)!;

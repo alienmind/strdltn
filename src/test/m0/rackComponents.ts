@@ -44,12 +44,14 @@ async function pictures(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	}
 }
 
-/** RACKC1: the release-start corner of the Amp Envelope sits a little right of the middle of the picture: a drag up writes sustain. */
+/** RACKC1: the release-start corner of the Amp Envelope sits at three quarters of the picture: a drag up writes sustain. */
 async function ampDrag(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { lineOf, changes, rackShow, expectMatch } = t;
 	await rackShow(file, '$amp');
-	await lookUntil(t, '.adsr-device .env-box', (g) => (g.read?.count ?? 0) > 0, 3000);
-	out.ampDragged = await changes(() => lineOf(file, '$amp'), () => gesture(t, '.adsr-device .env-box', [{ drag: 20, fromX: 23 }]), 3000);
+	const look = await lookUntil(t, '.adsr-device .env-box', (g) => (g.read?.count ?? 0) > 0, 3000);
+	// The release starts at three quarters of the picture (src/shared/envelope.ts), inside its margin of 8 pixels.
+	const fromX = Math.round(((look.read?.elements[0]?.rect.w ?? 176) - 16) / 4);
+	out.ampDragged = await changes(() => lineOf(file, '$amp'), () => gesture(t, '.adsr-device .env-box', [{ drag: 20, fromX }]), 3000);
 	expectMatch('RACKC1', 'a corner of the envelope dragged up writes a higher sustain', String(out.ampDragged), /\.sustain\(0\.[6-9]\d*\)/);
 }
 

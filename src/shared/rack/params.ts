@@ -30,6 +30,12 @@ function sliderOf(model: MixerModel, arg: Node): MixerModel['sliders'][number] |
 	return node.type === 'Identifier' ? model.sliders.find((s) => s.constant === node.name) : undefined;
 }
 
+/** The range of a knob on a number the code writes beyond it: as far as the number, so the knob says what plays. */
+function reaching(spec: ParamSpec, value: number): { min: number; max: number } {
+	const [min, max] = [spec.min, spec.max];
+	return spec.options || (spec.log && value <= 0) ? { min, max } : { min: Math.min(min, value), max: Math.max(max, value) };
+}
+
 export function paramOf(code: string, model: MixerModel, name: string, call: string | undefined, spec: ParamSpec, arg: Node | undefined, shift: number): RackParam {
 	const base = baseParam(name, call, spec);
 	if (!arg) return base;
@@ -41,7 +47,7 @@ export function paramOf(code: string, model: MixerModel, name: string, call: str
 	const slider = shift ? undefined : sliderOf(model, arg);
 	if (slider) return { ...base, ...at, kind: 'slider', slider: slider.index, value: slider.value, min: slider.min, max: slider.max, ...(slider.step ? { step: slider.step } : {}) };
 	const value = literalNumber(arg);
-	if (value !== undefined) return { ...base, ...at, kind: 'literal', value };
+	if (value !== undefined) return { ...base, ...at, ...reaching(spec, value), kind: 'literal', value };
 	return { ...base, ...at, kind: 'modulated' };
 }
 

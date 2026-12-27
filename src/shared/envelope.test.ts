@@ -17,29 +17,29 @@ test('nothing written plays the defaults; a stage written changes the others as 
 	assert.equal(adsrOf({ sustain: 3 }, SYNTH_ADSR).sustain, 1);
 });
 
-test('the corners: each stage in its quarter, as wide as the square root of its share', () => {
-	const corners = envelopeCorners({ attack: 0.5, decay: 2, sustain: 0.5, release: 1 }, scale);
+test('the corners: each stage in its quarter, as wide as the cube root of its share, and the release in the last one', () => {
+	const corners = envelopeCorners({ attack: 0.25, decay: 2, sustain: 0.5, release: 0.5 }, scale);
 	assert.deepEqual(corners[0], [0, 0]);
 	assert.ok(near(must(corners[1], 'corners[1]')[0], 0.125) && must(corners[1], 'corners[1]')[1] === 1);
 	assert.ok(near(must(corners[2], 'corners[2]')[0], 0.375) && must(corners[2], 'corners[2]')[1] === 0.5);
-	assert.ok(near(must(corners[3], 'corners[3]')[0], 0.625));
-	assert.ok(near(must(corners[4], 'corners[4]')[0], 0.75) && must(corners[4], 'corners[4]')[1] === 0);
+	assert.ok(near(must(corners[3], 'corners[3]')[0], 0.75));
+	assert.ok(near(must(corners[4], 'corners[4]')[0], 0.875) && must(corners[4], 'corners[4]')[1] === 0);
 	// Longer than the scale fills the slot and no more.
 	assert.ok(near(must(envelopeCorners({ attack: 9, decay: 0, sustain: 1, release: 0 }, scale)[1], 'envelopeCorners[1]')[0], 0.25));
 });
 
 test('a corner dragged writes its stages, and goes back to where it was dragged', () => {
-	const adsr = { attack: 0.5, decay: 2, sustain: 0.5, release: 1 };
-	assert.ok(near(dragCorner(adsr, scale, 1, 0.125, 0.9).attack!, 0.5));
+	const adsr = { attack: 0.25, decay: 2, sustain: 0.5, release: 1 };
+	assert.ok(near(dragCorner(adsr, scale, 1, 0.125, 0.9).attack!, 0.25));
 	const decay = dragCorner(adsr, scale, 2, 0.25, 0.3);
-	assert.ok(near(decay.decay!, 0.5) && decay.sustain === 0.3);
+	assert.ok(near(decay.decay!, 0.25) && decay.sustain === 0.3);
 	assert.deepEqual(dragCorner(adsr, scale, 3, 0.9, 1.4), { sustain: 1 });
-	assert.ok(near(dragCorner(adsr, scale, 4, 0.875, 0).release!, 4));
+	assert.ok(near(dragCorner(adsr, scale, 4, 0.875, 0).release!, 0.5));
 	// Dragged left of its stage's start: no time, not a negative one.
 	assert.equal(dragCorner(adsr, scale, 2, 0, 0).decay, 0);
 	assert.deepEqual(dragCorner(adsr, scale, 0, 0.5, 0.5), {});
-	const again = { ...adsr, ...dragCorner(adsr, scale, 4, 0.7, 0) };
-	assert.ok(near(must(envelopeCorners(again, scale)[4], 'envelopeCorners[4]')[0], 0.7));
+	const again = { ...adsr, ...dragCorner(adsr, scale, 4, 0.8, 0) };
+	assert.ok(near(must(envelopeCorners(again, scale)[4], 'envelopeCorners[4]')[0], 0.8));
 });
 
 test('the nearest draggable corner within reach', () => {
@@ -49,13 +49,23 @@ test('the nearest draggable corner within reach', () => {
 	assert.equal(nearestCorner(points, 45, 45, 8), -1);
 });
 
-test('a short envelope is drawn at its own times and takes most of the width; a long one at its knobs ranges', () => {
+test('a short envelope is drawn over a second and takes most of the width; a long one at its knobs ranges', () => {
 	const short = { attack: 0.05, decay: 0.1, sustain: 0.4, release: 0.2 };
 	const fitted = fittedScale(short, scale);
-	assert.deepEqual(fitted, { attack: 0.25, decay: 0.25, release: 0.25 });
+	assert.deepEqual(fitted, { attack: 1, decay: 1, release: 1 });
 	assert.ok(must(envelopeCorners(short, fitted)[4], 'envelopeCorners[4]')[0] > 0.7);
 	assert.deepEqual(fittedScale({ ...short, release: 9 }, scale), scale);
 	// A corner dragged on past its slot goes as far as the knob does.
-	assert.equal(dragCorner(short, fitted, 1, 0.5, 1, scale).attack, 1);
+	assert.equal(dragCorner(short, fitted, 1, 0.5, 1, { ...scale, attack: 9 }).attack, 8);
 	assert.equal(dragCorner(short, fitted, 1, 1, 1, scale).attack, 2);
+});
+
+test('a longer decay is drawn wider, whatever its time', () => {
+	const widths = [0.02, 0.1, 0.15, 0.24, 0.45, 0.8].map((decay) => {
+		const adsr = { attack: 0.005, decay, sustain: 0, release: 0.1 };
+		const corners = envelopeCorners(adsr, fittedScale(adsr, scale));
+		return must(corners[2], 'decay')[0] - must(corners[1], 'attack')[0];
+	});
+	assert.deepEqual([...widths].sort((a, b) => a - b), widths);
+	assert.ok(must(widths[4], '.45') - must(widths[2], '.15') > 0.05);
 });

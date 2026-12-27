@@ -1,11 +1,11 @@
 // An ADSR envelope as a picture: where its corners are, and what a corner dragged to a new place writes. The amp
 // envelope of the Rack's Amp Envelope card and the filter envelope of its Filter device draw with this.
 //
-// The picture gives each stage a slot of its own, a quarter of the width: attack, decay, the note held at sustain,
-// release. Inside its slot a stage is as wide as the square root of its time over the slot's longest time, so a
-// short attack is still a corner the hand can take and a long release does not squeeze the rest. The longest time is
-// near the envelope's own times (`fittedScale`), not the knobs' ranges: most envelopes are far shorter than those, and
-// would stand squeezed at the left.
+// The picture gives attack, decay and release a slot of their own, a quarter of the width; the release starts at the
+// last quarter, and the note held at sustain fills what the attack and the decay leave, so the picture is always wide.
+// Inside its slot a stage is as wide as the cube root of its time over the slot's longest time, so a short attack is
+// still a corner the hand can take. The longest time is one second for every envelope that fits in it (`fittedScale`):
+// with a scale of its own for each, a longer decay could stand narrower than a shorter one.
 //
 // To change the behavior, add a case to envelope.test.ts first.
 
@@ -51,21 +51,22 @@ export interface EnvelopeScale {
 /** A corner of the picture: across 0 to 1 of the width, level 0 to 1. */
 export type Corner = readonly [x: number, level: number];
 
-/** The longest times a picture is drawn at, in seconds. */
-const SPANS = [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16];
+/** The shortest time a slot stands for, in seconds. */
+const SPAN = 1;
 /** How much longer than its longest stage a picture is, so the corner of that stage can be dragged on. */
 const ROOM = 1.2;
 
-/** The scale that shows `adsr` large: one time for all its stages, so they compare, and none longer than its knob goes. */
+/** The scale that shows `adsr`: one time for all its stages, so they compare, and none longer than its knob goes. */
 export function fittedScale({ attack, decay, release }: Adsr, most: EnvelopeScale): EnvelopeScale {
-	const needed = Math.max(attack, decay, release) * ROOM;
-	const span = SPANS.find((s) => s >= needed) ?? Infinity;
+	const span = Math.max(SPAN, Math.max(attack, decay, release) * ROOM);
 	return { attack: Math.min(span, most.attack), decay: Math.min(span, most.decay), release: Math.min(span, most.release) };
 }
 
 const SLOT = 0.25;
+/** Where the note is let go. */
+const HELD = 1 - SLOT;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const width = (time: number, longest: number) => SLOT * Math.sqrt(clamp01(time / (longest || 1)));
+const width = (time: number, longest: number) => SLOT * Math.cbrt(clamp01(time / (longest || 1)));
 
 /**
  * The five corners of the picture: the start, the top of the attack, the end of the decay, the start of the release
@@ -74,19 +75,18 @@ const width = (time: number, longest: number) => SLOT * Math.sqrt(clamp01(time /
 export function envelopeCorners(adsr: Adsr, scale: EnvelopeScale): [Corner, Corner, Corner, Corner, Corner] {
 	const peak = width(adsr.attack, scale.attack);
 	const decayed = peak + width(adsr.decay, scale.decay);
-	const held = decayed + SLOT;
 	const sustain = clamp01(adsr.sustain);
 	return [
 		[0, 0],
 		[peak, 1],
 		[decayed, sustain],
-		[held, sustain],
-		[held + width(adsr.release, scale.release), 0],
+		[HELD, sustain],
+		[HELD + width(adsr.release, scale.release), 0],
 	];
 }
 
 /** The time `dx` stands for, on past its slot as far as the knob goes. */
-const timeAt = (dx: number, longest: number, most: number) => Math.min(most, longest * Math.max(0, dx / SLOT) ** 2);
+const timeAt = (dx: number, longest: number, most: number) => Math.min(most, longest * Math.max(0, dx / SLOT) ** 3);
 
 /**
  * What a corner dragged to (x, level) writes: the top of the attack its attack, the end of the decay its decay and

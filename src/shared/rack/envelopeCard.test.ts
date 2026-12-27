@@ -28,13 +28,13 @@ test('the card plays its knobs, the rest filled in as superdough does', () => {
 });
 
 test('a corner dragged writes the knobs it moves, and not a modulated one', () => {
-	const card = amp('$a: note("c3").s("sawtooth").attack(.5).decay(2).sustain(.5).release(1)\n');
+	const card = amp('$a: note("c3").s("sawtooth").attack(.25).decay(2).sustain(.5).release(1)\n');
 	const env = cardEnvelope(card, SYNTH_ADSR);
 	assert.deepEqual(envelopeChanges(card, env, 2, 0.25, 0.3), [
-		{ card: 'adsr', param: 'decay', value: 0.5 },
+		{ card: 'adsr', param: 'decay', value: 0.25 },
 		{ card: 'adsr', param: 'sustain', value: 0.3 },
 	]);
-	assert.deepEqual(envelopeChanges(card, env, 4, 0.875, 0), [{ card: 'adsr', param: 'release', value: 4 }]);
+	assert.deepEqual(envelopeChanges(card, env, 4, 0.875, 0), [{ card: 'adsr', param: 'release', value: 0.3 }]);
 	const locked = amp('$a: note("c3").s("sawtooth").sustain("<.2 .8>")\n');
 	assert.deepEqual(envelopeChanges(locked, cardEnvelope(locked, SYNTH_ADSR), 3, 0.7, 0.9), []);
 });

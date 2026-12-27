@@ -83,16 +83,9 @@ To do for 0.8.0:
   coming: nothing is recorded or rendered again until the list is closed. What applies to German is checked there too.
   Then both languages are recorded again whole, in slow motion (`CAP_SLOW=4`, `doc/VIDEO.md`, "Slow motion"), for the
   higher picture rate of the showcase and the 0.8 video, and rendered one last time.
-  1. Voice, Spanish sounds. All 406 sentences of the English read were checked with a phoneme recognizer
-     (`wav2vec2-lv-60-espeak-cv-ft`). Wrong: `Lpenv` and `Lpdecay` ("el pay", should be "el pee"), "Vibrato" with a Spanish a and o,
-     `Vib` and `vibmod` ("veeb"), the t of "A t is a hit" ("tay", should be "tee"). To listen to: "FM" at the start of its
-     sentence ("fem"), and "an a from an e" (the a is short). The other sentences have no Spanish vowel. Measured on test
-     reads: the same words come out right when their sentence is asked for alone, and wrong with the text before it as
-     context; a language code of `en` changes nothing. So these sentences get a request of their own, without
-     `previousText`, and the recognizer checks the new read.
-  2. Voice, acronyms too slow: said as one word, fast ("Elefou" for LFO). Measured: `LFO` 0.7 s, `Wt` 0.7 s, `Lpenv`,
-     `Lpdecay`, `Lprate` and `lpdepth` 0.7 to 0.9 s, `Pwrate` and `pwsweep` 1.0 s, `ZzFX` 1.5 s. Four ways to write LFO are with the
-     maintainer to choose from.
+  1. Voice, Spanish sounds and slow acronyms: done in the English voice, checked with a phoneme recognizer (`doc/VIDEO.md`,
+     "How the voice says a word"). The next recording uses it.
+  2. Voice, German: the same check is not made yet. Its acronyms are still written with hyphens, which is slow.
   3. Picture: the `djf` device stands still while the sound goes from low pass to high pass. The example writes a pattern,
      `.djf("<.3 .5 .7>")`, and `playedValue` (`src/shared/rack/played.ts`) knows only a number or a slider, so the picture
      stays at the default .5, a flat line. Expected fix, not tested: the example starts at `.djf(.5)` and the video changes

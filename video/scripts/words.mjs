@@ -17,22 +17,35 @@ function quietest(pcm, rate, from, to) {
 
 const round = (seconds) => Math.round(seconds * 1000) / 1000;
 
+/** The words as said, as many as are written: "LP env" is two words said for the one written "Lpenv". */
+function joined(said, counts) {
+	let next = 0;
+	return counts.map((count) => {
+		const group = said.slice(next, (next += count));
+		return { said: group.map((w) => w.said).join(' '), start: group[0].start, end: group.at(-1).end };
+	});
+}
+
 /**
  * The words of a stretch of speech, `at` seconds into the scene's voice. `written` is its text in the script, `times`
- * the characters as said, `[character, start, end]`. A word's `cut` is the quiet moment before it.
+ * the characters as said, `[character, start, end]`, `spoken` how a written word is said. A word's `cut` is the quiet
+ * moment before it.
  */
-export function wordsOf(written, times, pcm, rate, at) {
-	const said = [];
+export function wordsOf(written, times, pcm, rate, at, spoken = (word) => word) {
+	const heard = [];
 	let word = null;
 	for (const [character, start, end] of times) {
 		if (/\s/.test(character) || !character) word = null;
 		else if (word) {
 			word.said += character;
 			word.end = Math.max(word.end, end);
-		} else said.push((word = { said: character, start, end }));
+		} else heard.push((word = { said: character, start, end }));
 	}
 	const texts = written.split(/\s+/).filter(Boolean);
-	if (texts.length !== said.length) throw new Error(`${texts.length} words written and ${said.length} said: ${written}`);
+	const counts = texts.map((text) => spoken(text).split(/\s+/).length);
+	const expected = counts.reduce((sum, count) => sum + count, 0);
+	if (expected !== heard.length) throw new Error(`${expected} words expected and ${heard.length} said: ${written}`);
+	const said = joined(heard, counts);
 	return said.map((w, i) => {
 		const before = i ? said[i - 1].end : 0;
 		const cut = quietest(pcm, rate, Math.min(before, w.start) - 0.03, w.start + 0.02);

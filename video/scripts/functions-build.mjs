@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { reference } from '../../node_modules/@strudel/reference/dist/index.mjs';
 import { standingOf } from '../../src/shared/rack/coverage.ts';
 import * as de from '../functions/de.mjs';
-import { BAND, CHAPTERS, HELPERS, SAY } from '../functions/script.mjs';
+import { ALONE, BAND, CHAPTERS, HELPERS, SAY } from '../functions/script.mjs';
 
 const video = resolve(import.meta.dirname, '..');
 const standings = new Map();
@@ -115,13 +115,14 @@ mkdirSync(join(video, 'songs'), { recursive: true });
 writeFileSync(join(video, 'songs', 'functions.strudel'), song);
 
 /** Writes one language's script and says how long it will be. */
-function write(file, { chapters, own, ...head }) {
+function write(file, { chapters, own, alone, ...head }) {
 	const { scenes } = scenesOf(chapters);
-	const script = { title: head.heading, ...head, song: 'functions.strudel', endSeconds: 6, layout: { w: 2560, h: 1600, zoomLevel: 3.47 }, sound: { open: 0.9, underVoice: 0.3 }, say: sayOf(scenes, own), scenes };
+	for (const sentence of Object.keys(alone ?? {})) if (!scenes.some((s) => s.voice.includes(sentence))) throw new Error(`read alone, but not in the script: ${sentence}`);
+	const script = { title: head.heading, ...head, song: 'functions.strudel', endSeconds: 6, layout: { w: 2560, h: 1600, zoomLevel: 3.47 }, sound: { open: 0.9, underVoice: 0.3 }, say: sayOf(scenes, own), ...(alone ? { alone } : {}), scenes };
 	writeFileSync(join(video, file), `${JSON.stringify(script, null, '\t')}\n`);
 	const characters = scenes.reduce((n, s) => n + s.voice.replace(/\(pause[^)]*\) */g, '').length, 0);
 	const music = scenes.flatMap((s) => [...s.voice.matchAll(/\(pause ([\d.]+)\)/g)]).reduce((n, m) => n + Number(m[1]), 0);
 	console.log(`${file}: ${names.length} parts, ${seen.size} functions (${shown.length} to show), ${characters} characters of voice, ${Math.round(music)} s of music alone, about ${Math.round(characters / 775 + music / 60)} minutes`);
 }
-write('strudel-functions.json', { chapters: CHAPTERS, own: SAY, language: 'en', recording: 'functions', heading: 'Learn with [str]dltn Live[code]', subtitle: 'A visual introduction to the Strudel language' });
+write('strudel-functions.json', { chapters: CHAPTERS, own: SAY, alone: ALONE, language: 'en', recording: 'functions', heading: 'Learn with [str]dltn Live[code]', subtitle: 'A visual introduction to the Strudel language' });
 write('strudel-functions-de.json', { chapters: translated(de), own: de.SAY, language: 'de', recording: 'functions-de', gestures: 'functions', heading: de.TITLE, subtitle: de.SUBTITLE });

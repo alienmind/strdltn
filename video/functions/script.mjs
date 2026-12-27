@@ -226,4 +226,20 @@ export const BAND = {
 };
 
 /** How the voice says a word that is written as code; one in camelCase is said in its parts. */
-export const SAY = { ZzFX: 'Z-Z-F-X', Wt: 'W-T', ir: 'I-R', Roomlp: 'Room-L-P', Ftype: 'F-type', Xfade: 'X-fade', Vibmod: 'Vib-mod', bmod: 'B-mod', Rangex: 'Range-X', Euclidish: 'Euclid-ish', Postgain: 'Post-gain', FX: 'F-X', RepeatCycles: 'Repeat-cycles', bd: 'B-D', sd: 'S-D', hh: 'H-H', Lpenv: 'L-P-env', Lpdecay: 'L-P-decay', Lprate: 'L-P-rate', lpdepth: 'L-P-depth', Pwrate: 'P-W-rate', pwsweep: 'P-W-sweep', Penv: 'P-env', Pdecay: 'P-decay', fmdecay: 'F-M-decay', vibmod: 'vib-mod', Distortvol: 'Distort-vol', Warpmode: 'Warp-mode', Tremolosync: 'Tremolo-sync', tremolodepth: 'tremolo-depth', Delaytime: 'Delay-time', Delayfeedback: 'Delay-feedback', Duckdepth: 'Duck-depth', duckattack: 'duck-attack' };
+export const SAY = { LFO: 'Ellefoe', ZzFX: 'zeezee effex', Wt: 'WT', ir: 'I-R', Roomlp: 'Room-L-P', Ftype: 'F-type', Xfade: 'X-fade', bmod: 'B-mod', Rangex: 'Range-X', Euclidish: 'Euclid-ish', Postgain: 'Post-gain', FX: 'F-X', RepeatCycles: 'Repeat-cycles', bd: 'B-D', sd: 'S-D', hh: 'H-H', Lpenv: 'LP env', Lpdecay: 'LP decay', Lprate: 'LP rate', lpdepth: 'LP depth', Pwrate: 'PW rate', pwsweep: 'PW sweep', Penv: 'P-env', Pdecay: 'P-decay', fmdecay: 'F-M-decay', Vib: 'Vibb', vibmod: 'vibbmod', Distortvol: 'Distort-vol', Warpmode: 'Warp-mode', Tremolosync: 'Tremolo-sync', tremolodepth: 'tremolo-depth', Delaytime: 'Delay-time', Delayfeedback: 'Delay-feedback', Duckdepth: 'Duck-depth', duckattack: 'duck-attack' };
+
+/**
+ * Sentences the voice reads on their own, and how they are said where that differs from the text. The voice is a clone with a
+ * Spanish accent: after other text it says "el pay", "veeb" and "tay" in these, and alone it does not.
+ */
+export const ALONE = {
+	'A t is a hit, and a tilde is silence.': 'A tee is a hit, and a tilde is silence.',
+	'Vibrato bends the pitch up and down, as a singer does.': '',
+	'Vib is how often per second, vibmod how far, in semitones.': '',
+	'FM: one wave bends the pitch of another, so fast that you do not hear a vibrato, but new harmonics.': '',
+	'Lpenv is how far it opens, in octaves.': '',
+	'Lpdecay, how fast it closes.': '',
+	'Lprate is how fast it swings, lpdepth how far.': '',
+	'Its shape lets some frequencies through, called formants, and that is how we tell an a from an e.':
+		'Its shape lets some frequencies through, called formants, and that is how we tell an ay from an ee.',
+};

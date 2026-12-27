@@ -107,9 +107,13 @@ const SAY = [
 ];
 /** Words of one script that are said in another way (its `say`): function names, in a video about functions. */
 let own = {};
+/** Sentences of the script that are asked for with no text around them, and how they are said (its `alone`). */
+let alone = {};
 /** The script's language when it is not English, the language of the voice: its text alone would be read with a guess. */
 let languageCode;
-const spoken = (text) => SAY.reduce((t, [from, to]) => t.replace(from, to), text).replace(/\p{L}+/gu, (word) => (Object.hasOwn(own, word) ? own[word] : word));
+/** In English the voice says "Strudel" the German way at times, with a "sh"; written like this it does not. */
+const english = (text) => (languageCode ? text : text.replace(/\bStrudel/g, 'Stroodle'));
+const spoken = (text) => english(SAY.reduce((t, [from, to]) => t.replace(from, to), text)).replace(/\p{L}+/gu, (word) => (Object.hasOwn(own, word) ? own[word] : word));
 
 /** The line as stretches of speech (`text` as said, `written` as in the script) and pauses, in order. */
 function parts(voice) {
@@ -119,8 +123,18 @@ function parts(voice) {
 		.filter(Boolean)
 		.map((part) => {
 			const pause = /^\(pause(?: ([\d.]+))?\)$/.exec(part);
-			return pause ? { pause: Number(pause[1] ?? PAUSE_SECONDS) } : { text: spoken(part), written: part };
-		});
+			return pause ? { pause: Number(pause[1] ?? PAUSE_SECONDS) } : { written: part };
+		})
+		.flatMap((part) => (part.pause ? [part] : stretchesOf(part.written)));
+}
+
+/** A stretch of speech, cut around the sentences that are read alone. */
+function stretchesOf(written) {
+	const sentence = Object.keys(alone).find((text) => written.includes(text));
+	if (!sentence) return written ? [{ text: spoken(written), written }] : [];
+	const from = written.indexOf(sentence);
+	const read = { text: spoken(alone[sentence] || sentence), written: sentence, alone: true };
+	return [...stretchesOf(written.slice(0, from).trim()), read, ...stretchesOf(written.slice(from + sentence.length).trim())];
 }
 
 /** What this run asked ElevenLabs for: characters of speech made, seconds of speech aligned. */
@@ -166,6 +180,7 @@ async function align(file, pcm, text) {
 
 const script = JSON.parse(readFileSync(join(video, scriptFile), 'utf8'));
 own = script.say ?? {};
+alone = script.alone ?? {};
 if (script.language && script.language !== 'en') languageCode = script.language;
 const { scenes } = script;
 // The whole read as one list of stretches, so each knows what is said before and after it, across scenes too.
@@ -187,8 +202,8 @@ for (const scene of scenes) {
 			add(silence(part.pause));
 			continue;
 		}
-		const speech = await speak(part.text, stretches[index - 1], stretches[index + 1]);
-		words.push(...wordsOf(part.written, speech.times, speech.pcm, RATE, at));
+		const speech = await (part.alone ? speak(part.text) : speak(part.text, stretches[index - 1], stretches[index + 1]));
+		words.push(...wordsOf(part.written, speech.times, speech.pcm, RATE, at, spoken));
 		add(speech.pcm);
 		add(silence(GAP_SECONDS));
 		index++;

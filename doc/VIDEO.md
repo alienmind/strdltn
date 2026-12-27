@@ -483,6 +483,26 @@ one take, because the knobs change the sound; the page laid out at 1920x1200 and
 the screencast sends nothing for 0.2 s; Hydra only in the drops and at half resolution, or the busy parts stutter
 (measured: 5 to 13 pictures a second in the BUILD before, 24 to 30 after).
 
+### How the voice says a word
+
+The voice is a clone of the maintainer's own and has a Spanish accent, so some English words come out Spanish. A script can say
+how a word is read, with its captions as written:
+
+| In the script | What it does |
+|---|---|
+| `say` | A word and how it is said: `Lpenv` as "LP env", `LFO` as "Ellefoe". It may be more than one word |
+| `alone` | A sentence that is asked for with no text around it, and how it is said if that differs |
+
+Measured on test reads (2026-12-27, `eleven_v4`):
+
+- Hyphens between letters make an acronym slow and the P Spanish: "L-P-env" was "el pay env". "LP env" is not. "LFO"
+  took 0.7 s, "Ellefoe" takes 0.47 s.
+- "Vibrato" and "Lpenv" were wrong with the text before them as context and right alone. A language code of `en` changed nothing.
+- "Strudel" was said with a German "sh" in some sentences. In an English script the voice maker writes "Stroodle".
+
+We found these with a phoneme recognizer (`onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX`, with `onnxruntime`), which writes down
+the sounds of a sentence. It is right about most vowels and is not proof: listen too.
+
 ### The showcase capture since 2026-11-29
 
 The take is the screen itself: ffmpeg's `gdigrab` (Remotion's own `ffmpeg.exe`) records the window's client area,

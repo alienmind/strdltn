@@ -72,6 +72,25 @@ async function padNotes(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await api.browserMessage({ type: 'midiMap', on: false });
 }
 
+/** KMAP1: map mode, a click on a knob of the Rack, a CC: a plain number is pinned and mapped, a slider in the Filter takes the new CC. */
+async function knobMap(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
+	const { api, lineOf, until, rackShow, expectMatch } = t;
+	await rackShow(file, '$lead');
+	await api.browserMessage({ type: 'midiMap', on: true });
+	await until(() => api.controls()?.midiMap === true, 3000);
+	for (const [param, cc] of [['gain', 21], ['lpf', 75], ['lpf', 74]] as const) {
+		const learning = `.rack-knob.learning[data-param="${param}"]`;
+		const clicked = await gesture(t, `.rack .rack-knob[data-param="${param}"] .knob-dial`, [{ click: true }], { read: { selector: learning, all: true }, until: (g) => (g.read?.count ?? 0) > 0, ms: 2000 });
+		out[`learning-${param}-${cc}`] = clicked.error ?? clicked.read?.count;
+		api.midiInject(PORT, [0xb0, cc, 64]);
+		await until(async () => (await lineOf(file, '$lead'))?.includes(`.knob(${cc})`) === true, 3000);
+		out[`mapped-${param}-${cc}`] = await lineOf(file, '$lead');
+	}
+	await api.browserMessage({ type: 'midiMap', on: false });
+	expectMatch('KMAP1', 'a plain number clicked in map mode is a slider on the CC that moved', out['mapped-gain-21'], /\.gain\(slider\([^()]*\)\.knob\(21\)\)/);
+	expectMatch('KMAP1', 'a slider in the Filter takes the new CC', out['mapped-lpf-75'], /\.lpf\(slider\([^()]*\)\.knob\(75\)\)/);
+}
+
 /** ARM1: A arms the part with no editor open, counts in, records; a note written; Stop ends and clears Armed. */
 async function arm(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	const { api, until, lineOf, expect, expectTrue, expectMatch, shot } = t;
@@ -188,7 +207,7 @@ export async function runLiveArm(t: Ctx): Promise<void> {
 		await openSong(file, SONG, false);
 		await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
 		// Each part on its own: a broken selector fails its checks, not the run.
-		for (const [name, step] of [['live', live], ['padNotes', padNotes], ['arm', arm], ['foldsAndBadges', foldsAndBadges], ['latency', latency]] as const) {
+		for (const [name, step] of [['live', live], ['knobMap', knobMap], ['padNotes', padNotes], ['arm', arm], ['foldsAndBadges', foldsAndBadges], ['latency', latency]] as const) {
 			await step(t, file, out).catch((error: unknown) => (out[`${name}Error`] = String(error)));
 			save();
 		}

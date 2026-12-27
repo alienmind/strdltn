@@ -106,6 +106,9 @@ args.unshift(`--remote-debugging-port=${DEBUG_PORT}`);
 // VS Code reads the word after a switch it does not know as its value, and the last word is the folder to open.
 const audible = process.argv.includes('--audible');
 if (!audible) args.unshift('--mute-audio');
+// A window covered by others draws no frames (Chromium stops its requestAnimationFrame), and then a check of a picture
+// fails. The run may stand behind the windows of whoever works at the computer, so it draws there too.
+args.unshift('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding');
 const overlayScript = (click) => `(() => {
 	const documents = [document, ...[...document.querySelectorAll('iframe')].map((frame) => { try { return frame.contentDocument; } catch { return null; } })];
 	for (const doc of documents) {

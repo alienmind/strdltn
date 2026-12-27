@@ -80,9 +80,8 @@ To do for 0.8.0:
 - **Every video in German too** (the functions video and the 0.8 video, not the showcase), with the same voice.
   `doc/VIDEO.md`, "Languages". Each after its English version is accepted, so a change is not translated twice.
 - **Corrections to the functions video**, collected while the maintainer watches the English version (2026-12-27). More are
-  coming: nothing is recorded or rendered again until the list is closed. What applies to German is checked there too.
-  Then both languages are recorded again whole, in slow motion (`CAP_SLOW=4`, `doc/VIDEO.md`, "Slow motion"), for the
-  higher picture rate of the showcase and the 0.8 video, and rendered one last time.
+  coming. **No video is recorded until every item here is fixed and checked** (the maintainer, 2026-12-27). Then all three
+  languages are recorded whole, in slow motion (`CAP_SLOW=4`, `doc/VIDEO.md`, "Slow motion"), and rendered one last time.
   1. Voice, Spanish sounds and slow acronyms: done in the English voice, checked with a phoneme recognizer (`doc/VIDEO.md`,
      "How the voice says a word"). The next recording uses it.
   2. Voice, German: the same check is not made yet. Its acronyms are still written with hyphens, which is slow.
@@ -125,6 +124,21 @@ To do for 0.8.0:
   13. `xfade` as a DJ crossfader: a circled 1 on the left in one color, a circled 2 on the right in another, and between them a
      segment for each number of the pattern in a blend of the two, by how loud each side is there. The handle follows the song
      and the segment that plays is lit. The header has the position alone, `xfade (pos: "<0 .25 .5 .75 1>")`.
+  14. The envelope pictures stood squeezed at the left, drawn at the knobs' ranges. Changed: drawn at the envelope's own times
+     (`fittedScale` in `src/shared/envelope.ts`). Not seen on the screen yet; `penv` and `env` draw with scales of their own.
+  15. Sizes: the devices need not be equally wide. One height for all, and three widths, S, M and L, by what the device
+     needs. A device takes the smallest that holds it, and its picture gets the room that is left. One that needs more
+     than L (a filter with three bands) is as wide as it needs.
+  16. Pulse Width stands still while its sweep moves the width: the picture follows it. The same for the other devices whose
+     sound moves by itself (tremolo, phaser, vibrato, the wavetable's LFO).
+  17. A switch for every animation inside the devices, on by default, to save the CPU of a slow computer
+     (`strdltn.devices.animations`).
+  18. A knob that follows a signal moves and its picture stands still (`pan(sine)`). Changed: the picture follows the signal,
+     on every device with a picture.
+  19. The ladder filter has to growl when the voice says so, and "the gate of trance music" plays the gate of the demo song.
+     Changed in `video/functions/script.mjs`; no new speech.
+  20. A Map button on the modulators (LFO, Envelope, Bus Mod), as in Live: what can be moved lights up, a click on a knob or
+     a device writes its name as the control. Changed: `src/devices/modMap.ts`.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.
@@ -355,6 +369,11 @@ Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web 
 
 ## Later - not scheduled
 
+- **A device for `K`, the modular synth** (asked by the maintainer on 2026-12-27, for a version after 1.0 at the earliest). `K()`
+  builds a graph of modules with Kabelsalat's functions, so a row of knobs says nothing about it: it needs a device larger than
+  the others, with each module as a box, its inputs and outputs as jacks and a cable per connection. Open: whether the page can
+  read the graph from the code alone, and whether a cable pulled by hand can be written back as code. Not looked into.
+
 - **Standalone app on Linux and macOS** (the zips of the release, `standalone/README.md`, "Packaged app"): built by
   `ci.yml` but not started on either system yet; the macOS app is signed ad hoc only, so Gatekeeper asks every user to
   open it anyway. To do: the checks SA6 to SA12 of `doc/PENDING-TESTING.md` on a Linux PC and a Mac, after the first
@@ -462,11 +481,11 @@ Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web 
 - **Which engine for 0.10.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
   questions for upstream in `doc/NEW_FEATURES.md` section 17.
-- **A website of our own, with 0.8.0:** a landing page with the videos, large pictures, the devices and the install button,
-  kept in this repo and published to Cloudflare Pages. The maintainer asked for it on 2026-12-27. `doc/ABOUT.md` stays as it is.
-  The browser version goes to the same address later, because songs kept in a browser belong to the address. A subdomain
-  needs one CNAME record at the DNS provider and no move of the domain. Open: the address (`strdltn.alienmind.eu` is our
-  proposal). Made after the device corrections, so its pictures show them.
+- **A website of our own, with 0.8.0** (the maintainer, 2026-12-27): `website/`, one static page for www.strdltn.com with
+  the links to the extension and "Available soon" for the browser version. Published to Cloudflare Pages, the domain stays
+  at Scaleway (bought on 2026-12-27). Visits are counted by Cloudflare Web Analytics, switched on in the Pages project
+  (Metrics); installs and downloads by the Marketplace and GitHub. `doc/ABOUT.md` stays as it is. Open: the Pages project, its DNS record, and new pictures after the device
+  corrections. The browser version goes to the same address later, because songs kept in a browser belong to the address.
 - **What the web page still needs decided:** its host and two addresses, where a song from a link may run, and the
   standalone app's future (`doc/NEW_FEATURES.md` section 22, "Decisions left").
 - **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess
@@ -577,16 +596,16 @@ Background for the items above.
 
 ## Publishing
 
-Decided on 2026-11-29: publish on the VS Code Marketplace, with `https://www.alienmind.eu/strdltn/` as the
-homepage. `package.json` has it as `homepage`, and `bugs` points at the GitHub issues.
+Decided on 2026-11-29: publish on the VS Code Marketplace. Its homepage is `https://www.strdltn.com/` since 2026-12-27, so
+the page has to be up before 0.8.0 is published. `package.json` has it as `homepage`, and `bugs` points at the GitHub issues.
 The publisher is `alienmind`, so the extension id is `alienmind.strdltn`. What we learned from
 code.visualstudio.com/api/working-with-extensions/publishing-extension on 2026-11-29:
 
 - The Marketplace hosts the `.vsix`; no link to a GitHub build is needed. The `.vsix` on GitHub
   Releases stays for people who install by hand.
-- The homepage is a plain link. It answers HEAD with 200 (checked).
+- The homepage is a plain link.
 - The verified-publisher check mark is separate and later: it needs a domain that is not a
-  subdomain (`alienmind.eu`, not `www.`), a DNS TXT record, and 6 months on the Marketplace.
+  subdomain (`strdltn.com`, not `www.`), a DNS TXT record, and 6 months on the Marketplace.
 - Azure DevOps global PATs are retired on 2026-12-01. The release workflow publishes with
   `VSCE_PAT`; it moves to GitHub Actions trusted publishing (`vsce publish` with OIDC), set up
   on the publisher's page.

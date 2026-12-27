@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { cacheSegments, hasOwnBases, packAddress, packFiles, remoteFolder, unsafeFile, type PackInfo } from '../shared/packs';
+import { cacheSegments, hasOwnBases, packAddress, packFileUrls, packFiles, relocateMap, remoteFolder, unsafeFile, type PackFile, type PackInfo } from '../shared/packs';
 import { ensureStrdltnDir, strdltnCacheDir } from './workspace';
+import type { PageAddresses } from './pageResources';
 
 interface PackState {
 	source: string;
@@ -73,15 +74,14 @@ export class PackCache {
 	}
 
 	/** What a webview needs to play `source` from the cache, or only the name when it is not cached yet. */
-	async info(source: string, workspaceFolder: vscode.Uri, webview: vscode.Webview): Promise<PackInfo> {
+	async info(source: string, workspaceFolder: vscode.Uri, webview: PageAddresses): Promise<PackInfo> {
 		const place = PackCache.place(source, workspaceFolder);
 		if (!place) return { source };
 		try {
 			await vscode.workspace.fs.stat(place.marker);
 			const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(place.map));
+			// The copy in the cache is already relocated: its paths are below the cache folder and it has no `_base`.
 			const map = JSON.parse(text) as Record<string, unknown>;
-			// The files sit below the cache folder at the paths the map names, so the
-			// map only needs a new base.
 			delete map._base;
 			this.states.set(place.marker.toString(), { source, folder: place.folder, files: packFiles(map).length, complete: true });
 			return { source, cached: { map, base: `${webview.asWebviewUri(place.folder).toString()}/` } };
@@ -139,20 +139,19 @@ export class PackCache {
 		const files = packFiles(map);
 		this.states.set(key, { source, folder: place.folder, files: files.length, complete: false });
 
-		// A sound may name its own `_base`. Then its files do not sit below one folder
-		// and the simple "same paths, new base" trick of info() would be wrong.
+		// A sound may name its own `_base`. Upstream then carries that base on to the
+		// sounds after it, an order rule we do not copy: such a pack plays from the network.
 		if (hasOwnBases(map)) throw new Error('the map uses more than one base address');
-		if (files.some(unsafeFile)) throw new Error('the map names a file by a full address, or outside its own folder');
-		// Upstream puts the base and the path together as they are. Only a base that
-		// ends in a slash gives the same file below our folder.
-		const fileBase = remoteFolder(typeof map._base === 'string' ? map._base : place.folderAddress);
-		if (!fileBase.startsWith('https://') || !fileBase.endsWith('/')) throw new Error(`the base address ${fileBase} is not an https folder`);
+		// The addresses upstream fetches, so a pack that fails upstream fails here too.
+		const located = packFileUrls(map, place.mapAddress, place.folderAddress, files);
+		const bad = located.find(({ url, path }) => !url.startsWith('https://') || unsafeFile(path));
+		if (bad) throw new Error(`the map names ${bad.file}, which is ${bad.url}, not a file below an https folder`);
 		PackCache.limit(files.length);
 
-		const failed = await this.fetchInto(workspaceFolder, place.folder, fileBase, files, source);
+		const failed = await this.fetchInto(workspaceFolder, place.folder, located, source);
 		if (failed) throw new Error(`${failed} of ${files.length} files did not download`);
 
-		await fs.writeFile(place.map, mapBytes);
+		await fs.writeFile(place.map, new TextEncoder().encode(JSON.stringify(relocateMap(map, located))));
 		// Written last: info() only trusts a folder that has it.
 		await fs.writeFile(place.marker, new TextEncoder().encode(`${source}\n`));
 		this.states.set(key, { source, folder: place.folder, files: files.length, complete: true });
@@ -172,13 +171,14 @@ export class PackCache {
 		if (!segments || !files.length || files.some(unsafeFile)) return undefined;
 		const folder = vscode.Uri.joinPath(PackCache.cacheRoot(workspaceFolder), ...segments);
 		const missing = await this.missing(folder, files);
+		const located = missing.map((file) => ({ file, url: address + file, path: file }));
 		if (!missing.length) return folder;
 		if (!PackCache.enabled()) return undefined;
 		const key = `files ${folder.toString()}`;
 		void this.once(key, async () => {
 			try {
 				PackCache.limit(files.length);
-				const failed = await this.fetchInto(workspaceFolder, folder, address, missing, base);
+				const failed = await this.fetchInto(workspaceFolder, folder, located, base);
 				this.output.appendLine(`[packs] ${base}: cached ${missing.length - failed} of ${missing.length} files`);
 				this.states.set(key, { source: base, folder, files: files.length, complete: !failed, note: failed ? `${failed} files did not download` : undefined });
 			} catch (error) {
@@ -201,8 +201,8 @@ export class PackCache {
 		return files.filter((_, index) => !there[index]);
 	}
 
-	/** Downloads `files` from `address` into `folder`, six at a time. Returns how many failed. */
-	private async fetchInto(workspaceFolder: vscode.Uri, folder: vscode.Uri, address: string, files: string[], title: string): Promise<number> {
+	/** Downloads each file from its `url` to its `path` below `folder`, six at a time. Returns how many failed. */
+	private async fetchInto(workspaceFolder: vscode.Uri, folder: vscode.Uri, files: PackFile[], title: string): Promise<number> {
 		const fs = vscode.workspace.fs;
 		await ensureStrdltnDir(workspaceFolder, 'cache');
 		await fs.createDirectory(folder);
@@ -211,14 +211,15 @@ export class PackCache {
 			let done = 0;
 			const queue = [...files];
 			const worker = async () => {
-				for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-					const target = vscode.Uri.joinPath(folder, ...file.split('/'));
+				for (let entry = queue.shift(); entry !== undefined; entry = queue.shift()) {
+					const { file, url, path } = entry;
+					const target = vscode.Uri.joinPath(folder, ...path.split('/'));
 					try {
 						await fs.stat(target);
 					} catch {
 						try {
 							// The names in a map are plain text, so a space or a "#" has to be escaped for the request.
-							const bytes = await get(address + file.split('/').map(encodeURIComponent).join('/'));
+							const bytes = await get(url.slice(0, url.length - file.length) + file.split('/').map(encodeURIComponent).join('/'));
 							// Written under another name first. A file with the right name is then
 							// always whole, also when the window was closed in the middle.
 							const part = target.with({ path: `${target.path}.part` });

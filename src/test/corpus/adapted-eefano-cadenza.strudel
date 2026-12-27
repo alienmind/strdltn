@@ -1,0 +1,16 @@
+// @title Turnaround Engine
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "The Cardiacs Cadence" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/cadenza.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, setDefaultVoicings('legacy'), one const chord cycle with @ weights moving by thirds, one top-level stack of three voices, patterned anchor "C4".transpose("<...>") and "E5".transpose("<...>/16"), early-Strudel .piano() (missing in 1.2.6 so this song is expected to fail), gain from cosine.segment(16).range().slow(), nested <0 <-12 -7>> transpose on a bass with struct("x!2"), .cpm(bpm/2).room().pianoroll() after the stack
+// @credits eefano
+setDefaultVoicings('legacy')
+const magic = "<C@3 Em A@3 C#m F#@3 A#m D@3 F#m>";
+
+stack(
+chord(magic).anchor("C4".transpose("<2 0 -2 0>")).voicing().struct("x").piano().gain(cosine.segment(16).range(0.5,1).slow(8)),
+chord(magic).anchor("E5".transpose("<0 -4 5 2>/16")).voicing().s("gm_drawbar_organ").gain(0.8),
+"<C2 A1 F#2 D2>/4".transpose("<0 <-12 -7>>").struct("x!2").note().lpf(180).s("gm_electric_bass_finger").gain(1)
+).cpm(112/2).room(0.5).pianoroll()

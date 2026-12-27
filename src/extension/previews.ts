@@ -34,6 +34,9 @@ export const previewKey = (text: string): string => createHash('sha256').update(
  * (`preview-worker.ts`) for local or VIBE-only `.wasm` firmwares. The hub's downloadable firmware files
  * are kept in `firmware/files/` so the screen popup, previews, and installs share one download.
  */
+/** How often new pictures reach the views while they are being made. */
+const PUBLISH_EVERY_MS = 2000;
+
 export class FirmwarePreviews implements vscode.Disposable {
 	readonly root: vscode.Uri;
 	private readonly images = new Map<string, vscode.Uri>();
@@ -149,8 +152,13 @@ export class FirmwarePreviews implements vscode.Disposable {
 				this.made.push(id);
 			}
 		}
-		clearTimeout(this.timer);
-		this.timer = setTimeout(() => this.changed.fire(), 150);
+		// At most one change every 2 s: each one makes the Browser post its whole list (2000 rows) to its page, and the
+		// pictures of a first start come for minutes, one every few hundred ms (measured: VS Code's main process at 25-40
+		// percent of a core on 2 cores while they came).
+		this.timer ??= setTimeout(() => {
+			this.timer = undefined;
+			this.changed.fire();
+		}, PUBLISH_EVERY_MS);
 	}
 
 	private pumpImages(): void {
@@ -253,6 +261,56 @@ export class FirmwarePreviews implements vscode.Disposable {
 				reject(error);
 			});
 		});
+	}
+
+	/** The parts of the global firmware cache that `clear` empties: downloads, pictures, the fm1-live runner, flash files. */
+	static readonly CACHE_PARTS = ['files', 'pictures', 'native', 'flash'];
+
+	/** How much the global firmware cache holds: files and bytes, over CACHE_PARTS. */
+	async usage(): Promise<{ files: number; bytes: number }> {
+		const total = { files: 0, bytes: 0 };
+		const walk = async (folder: vscode.Uri): Promise<void> => {
+			let entries: [string, vscode.FileType][] = [];
+			try {
+				entries = await vscode.workspace.fs.readDirectory(folder);
+			} catch {
+				return;
+			}
+			for (const [name, type] of entries) {
+				const uri = vscode.Uri.joinPath(folder, name);
+				if (type & vscode.FileType.Directory) await walk(uri);
+				else {
+					total.files++;
+					total.bytes += (await vscode.workspace.fs.stat(uri).then((s) => s.size, () => 0)) ?? 0;
+				}
+			}
+		};
+		for (const part of FirmwarePreviews.CACHE_PARTS) await walk(vscode.Uri.joinPath(this.root, part));
+		return total;
+	}
+
+	/**
+	 * Empties the global firmware cache: the hub downloads, the pictures, the fm1-live runner and the flash files. The
+	 * hub's lists (`repos/`) stay, so FM-1 Synths still lists the firmwares offline; everything else comes again when it
+	 * is needed. A part that cannot go (the runner while fm1-live runs, on Windows) is named in `kept`.
+	 */
+	async clear(): Promise<{ kept: string[] }> {
+		const kept: string[] = [];
+		for (const part of FirmwarePreviews.CACHE_PARTS) {
+			const uri = vscode.Uri.joinPath(this.root, part);
+			if (!(await exists(uri))) continue;
+			try {
+				await vscode.workspace.fs.delete(uri, { recursive: true, useTrash: false });
+			} catch (error) {
+				kept.push(`${part} (${(error as Error).message})`);
+			}
+		}
+		this.images.clear();
+		this.queued.clear();
+		this.keyItems.clear();
+		this.downloads.clear();
+		this.changed.fire();
+		return { kept };
 	}
 
 	dispose(): void {

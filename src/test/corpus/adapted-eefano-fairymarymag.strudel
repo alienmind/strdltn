@@ -1,0 +1,29 @@
+// @title Pixie Peg Gazette (wip)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Fairy Mary Mag" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/fairymarymag.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), const anch shared anchor pattern, three anonymous $: parts, chord("<... _ ...>/2") with _ holds, mode('above').n("0,1,2,3").voicing(), jux(late(.0005)) stereo widening, a silent marker part note(anch).s('hh').end(0) that draws the anchor line, multi-line backtick note string with nested [a@5 b@2 ...]@2, .color() per part, all(x => x.room().pianoroll({...})) with a commented ribbon
+// @credits eefano
+
+setcpm(96)
+
+const anch = "<a3>/2"
+
+$: chord("<D _ Bm _ G _ A _ F#m _ Em G Bm A D G A F#m Bm>/2")
+  .anchor(anch)
+  .mode('above').n("0,1,2,3").voicing().s("gm_choir_aahs:2").rel(.2).gain(.8).jux(late(.0005)).color('green')
+
+$: note(anch).s('hh').end(0).color('red')   // marks the anchor as the lower barrier of the voicing
+
+$: note(`<~ a4 f#4 d4 b4 [a4 g4] f#4 [e4 ~] d4 [e4 f#4]
+         b4 [~ a3] d4 [~ f#4] e4 [~ a4] c#4 a4 [b4 a4] ~
+         f#4 e4 d4 b3 [d4@5 a3@2 f#3@4 d3@3]@2 [~ d3@11]@6 ~@6>`)
+  .s("gm_choir_aahs:4").clip(.95).gain(1).delay(.5).dt(.5).dfb(.3).att(.02).color('gray')
+
+all(x => x.room(.5)
+  .pianoroll({ labels: false, fold: false, minMidi: 35, maxMidi: 125, cycles: 30 })
+
+  //.ribbon(20,10)
+)

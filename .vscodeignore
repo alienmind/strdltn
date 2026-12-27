@@ -1,10 +1,16 @@
 **
 !dist/**
-!bin/**
 !syntaxes/**
 !language-configuration.json
 !package.json
 !README.md
 !LICENSE
+!THIRD-PARTY-NOTICES.txt
 
 !media/**
+
+# The only native binaries are the ones scripts/native.mjs puts in dist/native/ from native.json. fm1-live is
+# downloaded on request.
+**/*.node
+!dist/native/*.node
+dist/prebuilds/**

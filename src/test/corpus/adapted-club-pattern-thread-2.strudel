@@ -1,0 +1,24 @@
+// @title Strings Built in Code
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Strudel pattern thread (13 posts, about 12 patterns)" by yaxu, froos and others, https://club.tidalcycles.org/t/strudel-pattern-thread/4044, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: file 2 of 4 from the thread; mini-notation built from strings in code: s(m('[bd <hh oh>]*' + steps)) with single quotes and m() so the transpiler leaves the pieces alone, a backtick template with ${} taking a name picked from a JS array (the 1.2.6 transpiler does not splice ${} into mini-notation: this gives one hap per cycle, and an interpolated string holding spaces or < > fails to parse), a let number spliced into a pattern string, three anonymous $: parts, "?" degrade inside groups, s("bd [<ht mt lt> sd] ...").n("<..>"), when("<0 0 <[1 0] 1>>", x => x.chop("32")), jux(rev), speed(stack(1,1.02)), .fast(bpm/60/2) as tempo on a part, setcps(); the mouse-driven pattern of the thread is left out because it needs a DOM
+// @credits yaxu, froos and others
+
+setcps(0.55)
+
+let steps = 3
+let fills = ['sd', 'cp', 'rim']
+let snare = fills[1]
+
+$: s(m('[bd <hh oh>]*' + steps)).bank("tr909").dec(.3)
+
+$: s(`~ ${snare}`).bank("tr909").gain(.7)
+
+$: s("bd [<lt mt ht> sd] bd? [sd cp?]").n("<0 1 2 3>")
+  .when("<0 0 <[1 0] 1>>", x => x.chop("32"))
+  .jux(rev)
+  .speed(stack(1,1.02))
+  .fast(120/60/2)

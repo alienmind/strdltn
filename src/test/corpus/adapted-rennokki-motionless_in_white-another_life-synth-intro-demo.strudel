@@ -1,0 +1,48 @@
+// @title Glass Engine Intro Sketch
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "motionless_in_white-another_life-synth-intro-demo" by rennokki, https://github.com/rennokki/strudel-experimental-songs/blob/main/songs/motionless_in_white/another_life/synth-intro-demo.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), comment naming the player before each part, two anonymous $: parts and one muted _$: part, MIDI numbers in nested <> inside [], .sound("<a@10 b@2>") and .lpf("<..@10 ..@2>"), struct("<1 ~ ...>*8") drum lanes in stack(), backtick note() with .trans("[a,b]@3 <...>"), .distort("x:y"), commented-out .echo(), ._pianoroll() with options
+// @credits rennokki
+
+setcpm(150/4)
+
+// Keys
+// Just a sketch of the hook.
+$: note("<[50 57 50 53 57 55 53 50] [50 57 50 <53 55 53 55> <57 53 57 55> <55 53 50 57> 53 52]>")
+.sound("<supersaw@10 sawtooth@2>")
+.lpf("<1300@10 700@2>")
+.gain(0.35)
+._pianoroll({ labels: true, cycles: 6, playhead: 0.2 })
+// Drums
+$: stack(
+  sound("rolandtr626_hh").struct("<1 1 1 1 1 1 1 1>*8")
+    .gain(0.03)
+    .pan(0.75),
+  sound("rolandtr626_bd").struct("<1 ~ 1 <~ 1 1 ~> ~ 1 <1 ~ ~ ~> ~>*8")
+    .gain(0.3)
+    .legato("<1.5 2 1.5 1.5>"),
+  sound("rolandtr707_sd").struct("<~ ~ <1 1 1 0> ~ ~ ~ <1 0 0 0> <~ 1 ~ ~>>*8")
+    .gain(0.2)
+    .legato("<1.2 1.5 1.2 1.2>")
+    .release(4)
+    .sustain(1.2)
+)
+._pianoroll({ labels: true, cycles: 6, playhead: 0.2 })
+
+// Rhythm guitar
+// Just a sketch.
+_$: note(`
+    <[D3,A3]*4 [D3,A3]*4 [C3,G3]*4 [C3,G3]*4>*2
+`)
+.trans(`
+  [0,7]@3 <[2,7] [[0,5] [0,3]]>
+`)
+.sound("gm_electric_guitar_muted")
+.gain(0.2)
+.distort(".8:1.2")
+// .echo(2, 1/64, .4)
+.legato(1.2)
+._pianoroll({ labels: true, cycles: 6, playhead: 0.2 })

@@ -1,0 +1,110 @@
+// @title Iron Valley Demo
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "rammstein-deutschland-demo" by rennokki, https://github.com/rennokki/strudel-experimental-songs/blob/main/songs/rammstein/deutschland/demo.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x/4), comment naming each player, five parts (three $: and two muted _$:), note() of nested <<..>>*16 in backticks, two chained .trans() calls (a number then a pattern), multi-line nested legato pattern, struct with patterned fast "[<1@2 1@2>]*<4@4 8@1 16@0.5 32@0.5>" for a ramp, drum stack() with struct lanes, chord stacks "[D2,A3,D3]@3" with nested @ inside < >*2, shared visOptions for ._punchcard() and a ._pianoroll()
+// @credits rennokki
+
+setcpm(124/4)
+
+const visOptions = { labels: true, cycles: 1, playhead: 0.2 }
+
+// Keys intro
+_$: note(`<
+  <C4 G3 C4 C4>
+  <G3 G3 C4 G3>
+  <C4 C4 G3 G3>
+  <G3 C4 C4 G3>
+>*16`)
+  .trans(-7)
+  .sound("gm_synth_brass_2")
+  .trans(`<
+     <2 2 7 2>
+     <4 2 2 5>
+     <2 7 2 2>
+     <5 2 4 2>
+  >*16`)
+  .legato(`<
+    <
+      <1 1.25 1 1>
+      <1 1 1 1.25>
+      <1.25 1.25 1 1>
+      <1 1 1.25 1>
+    >*16
+  >`)
+  ._punchcard(visOptions)
+
+// Guitar riff
+$: note(`D5*16`)
+  .trans(-12)
+  .sound("gm_overdriven_guitar")
+  .legato(`<
+    <
+      <1 1.25 1 1>
+      <1 1 1 1.25>
+      <1.25 1.25 1 1>
+      <1 1 1.25 1>
+    >*16
+  >`)
+  .trans(`<
+    <
+      <0 3 0 0>
+      <0 0 5 0>
+      <3 0 0 7>
+      <0 5 0 3>
+    >*16
+    <
+      <0 3 0 0>
+      <0 0 5 0>
+      <3 0 0 8>
+      <0 7 5 3>
+    >*16
+  >`)
+  // ._punchcard(visOptions)
+
+
+// Drums - ramp-up
+_$: sound(`<
+  linn9000_sd
+>`)
+.struct(`[<1@2 1@2>]*<4@4 8@1 16@0.5 32@0.5>`)
+.gain(0.3)
+.pan("<0.6 0.4 0.5 0.5>")
+
+// Drums - main
+$: stack(
+  sound("s50_oh").struct(`<1>*4`)
+    .gain(0.12)
+    .pan(0.7)
+    .sustain(0.6)
+    .decay(.4)
+    .legato(2),
+  sound("linn9000_sd")
+    .struct(`<~ <1 1 [1 1] 1> ~ 1>*4`)
+    .gain(0.4),
+  sound("linn9000_bd")
+    .gain(0.9)
+    .struct(`<1 [~ 1] 1 <1 1 1 [1 1]>>*4`),
+)
+._pianoroll({ labels: true, cycles: 1, playhead: 0.2 })
+
+// Bass guitar intro
+$: note(`<
+    [G1,D3,G2]@2
+    [[[[G1,D3,G2] [G1,D3,G2]]@1 [G1,D3,G2]@2]@3]@4
+    [[[[G1,D3,G2]]@1 [G1,D3,G2]@3]@3]@4
+    [G1,D3,G2]@2
+    [G1]@2
+  >*2`)
+  .trans(-5)
+  .sound("<gm_overdriven_guitar>")
+  .gain(.5)
+  .trans(`<
+    [0]@2
+    [[[[5 3]]@1 [7]@2]@3]@4
+    [[[[10]]@1 [8]@3]@3]@4
+    [5]@2
+    [12]@2
+  >*2`)

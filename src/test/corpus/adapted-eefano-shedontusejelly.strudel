@@ -1,0 +1,69 @@
+// @title He Keeps The Jam
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "She don't use jelly" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/shedontusejelly.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels lead:, rthm:, bass:, drum:, register()ed gString helper with the tuning as an argument, guitar() arrow function with pickOut per string, register()ed split helper, setCps, power-chord fingering dictionary, strumming dictionary from stack(timeCat(...)), const song = "<0 1@8 2>/4" with pickRestart([...]) per part, note:penv:patt values via .as("note:penv:patt"), chord:strum values split into fingers and strums, release picked per section, linndrum_ sample names in pickOut({...}), dist with a colon value, all(x=>x.rsize().room()) with a commented-out ribbon, color()
+// @credits eefano
+
+// "He Keeps The Jam" (sketch)
+const gString = register('gString', (n,tuning, pat) => 
+  (pat.fmap((v) => { if(v[n]=='x') return note(0).velocity(0);
+      return note(v[n]+tuning[n]); } 
+  ).innerJoin()));
+const guitar = (strums,fingers,tuning=[40,45,50,55,59,64]) => (strums.pickOut(
+    [fingers.pickOut(fingering).gString(0,tuning),fingers.pickOut(fingering).gString(1,tuning),fingers.pickOut(fingering).gString(2,tuning)
+    ,fingers.pickOut(fingering).gString(3,tuning),fingers.pickOut(fingering).gString(4,tuning),fingers.pickOut(fingering).gString(5,tuning)]));
+const split = register('split', (deflt, callback, pat) => callback(deflt.map((d,i)=> pat.withValue((v)=>{
+  const isobj = v.value !== undefined; const value = isobj ? v.value : v;
+  const result = Array.isArray(value)?(i<value.length?value[i]:d):(i==0?value:d);
+  return (i==0 && isobj) ? {...v,value:result} : result; }))));
+
+setCps(92 / 60 )
+const fingering = 
+{E5:"0:2:2:x:x:x",A5:"x:0:2:2:x:x",B5:"x:2:4:4:x:x",C5:"x:3:5:5:x:x",
+ E:"0:2:2:1:0:0",A:"5:7:7:6:5:5",B:"7:9:9:8:7:7"
+};
+const sk = 300, sh = silence, strumming = 
+{d: stack(0,timeCat([1,sh],[sk,1]),timeCat([2,sh],[sk,2]),timeCat([3,sh],[sk,3]),timeCat([4,sh],[sk,4]),timeCat([5,sh],[sk,5]))
+,u: stack(5,timeCat([1,sh],[sk,4]),timeCat([2,sh],[sk,3]),timeCat([3,sh],[sk,2]),timeCat([4,sh],[sk,1]),timeCat([5,sh],[sk,0]))
+};
+const song = "<0 1@8 2>/4"
+
+lead: song.pickRestart(
+  ["<~ ~ [~ b3:5:.5] ~>"
+  ,"<e4*2 [g4 e4] [b4:-3:.1 a4] [g4@2:2:.1 e4 d4]@2 e4 [b3 e4] [d4:2:.1 b3:-2:1] e4*2 >"
+  ,"<e4 ~@3>"
+  ]).as("note:penv:patt").release(song.pickRestart([0,0,2]))
+  .s("gm_overdriven_guitar:11").color('magenta').gain(.55).hpf(400).lpf(5000).pan(.55)
+
+rthm: song.pickRestart(
+  ["~"
+  ,"<[E5:d E5:u] E5:d [A5:d ~] [C5:d B5:u@2 B5:d]@2 [E5:d E5:d] [A5:d A5:u] [B5:d ~]>"
+  ,"<E5:d ~@3>"
+  ]).split([0,0],s=>guitar(s[1].pickRestart(strumming),s[0]).transpose(-12)
+  .release(song.pickRestart([.1,.1,2]))
+  .s("gm_overdriven_guitar:6").color('cyan').hpf(700).lpf(6000)).gain(1.5).pan(.35)
+
+bass: song.pickRestart(
+  ["~"
+  ,note("<e2*2 e2 [a1 ~] [c2 b1@2 b1]@2 e2*2 a1*2 [b1 ~]>")
+  ,"~"
+  ]).s("gm_electric_bass_finger").color('green').lpf(500).dist("4:.25")
+ 
+drum: song.pickRestart(
+  ["~"
+  ,"<cr,[hh!7 oh]*2,[[bd bd] sd bd [sd sd] [bd ~] [~ sd] [bd bd] sd]>/8"
+  ,"<cr,bd>/4"
+]).pickOut({
+  bd:s('linndrum_bd').hpf(50).lpf(2000).velocity(.8),
+  sd:s('linndrum_sd').hpf(200).velocity(.7),
+  hh:s('linndrum_hh').hpf(7000).speed(1.4).velocity(.3),
+  oh:s('linndrum_oh').hpf(7000).speed(1.1).velocity(.3),
+  cr:s('linndrum_cr').hpf(7000).speed(1.2).velocity(.3),
+}).color('yellow').gain(1.2)
+
+all(x=>x.rsize(.8).room(1.2)
+  //  .ribbon(1*4,2*4)
+  )

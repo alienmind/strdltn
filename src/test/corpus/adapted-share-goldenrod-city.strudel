@@ -1,0 +1,17 @@
+// @title Brass Town
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Goldenrod City - Pokemon (transcription, minified)" by tzwaan and Bisc, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: minified one-line parts, setCpm(n), four anonymous $: parts with no space after $:, backtick clip "<[...]*2[...]*2>/16" of semitone offsets with .add("<[68@5 75@3]!2 ..>/8") MIDI roots, "<..>/16".pick([clip, chord.arp()]) per part, chord stacks "[<-8 -6>,<-5 -4!3>,0]/2".arp("..".add("<1 0>")), struct("<[1@2 -[1 -]]!7 ...>"), .v("7:.03") vibrato, adsr("a:d:s"), lp("freq:q"), white noise drums with .seg(`<...>/16`) and dec(".1@2 .13"), lp("..".mul(500))
+// @credits tzwaan and Bisc
+
+// @title Brass Town
+// @by strdltn
+// Minified
+setCpm(52)
+$:note(`<[7 4 5 2[4 2][0 2][-1@3[-1 0]]@2 0 4[-3 5][4 2]<0 2 4 0 4 5 7 9>*4@2<-1 11>@2]*2[[4 7]@3 4[2 5]@3[2[-1 0]][0 4]@3 0 2<5<-1 7>>*2<0 2 5 4>*2<2[2 -1]>]*2>/16`.add("<[67@5 72@3]!2 79!2>/8")).s("sqr").v("6:.03").adsr("0:.3:.5").pan(.35).lp("2800:6")
+$:note("<[<- 0>0]1>/16".pick(["<[11 7 - 7][9 4 - 4][7 4 0 4][2 -1 0 2][4 0 - 0][4 0 4 7][0 2 7 11]<9[7 11 14 16 14 16 19 21]>>".add("60"),"[<-7 -5 -8!2>,<-3 -5!3>,0,<4 3!3>,<7 5>]/2".arp("0 1 2 1 0 3 2 1".add("<1 0>")).add("<72 71 69 71>/2")])).s("saw").adsr(".01:.25:.35").v("6:.03").lp("2400:6").pan(.65)
+$:note("<0 1>/16".pick(["<5 4 2 0 -1 7 12[0 12]>".add("43").struct("<[1 -[1 1]-]!7[1[1 -]_ 1]>"),"[0,<7<5 7>>,<10 11!2 10>,12]/2".arp("<[0 - 2 0 - 3 - -]<[- 1[2 3]-]!3[[0 1]-[2 3]1]>>").add("<c3 b2 a2 g2>/2")])).s("sqr").adsr("0:.12:.7").v("7:.1")
+$:s("white").seg(`<[<<4 0>4>!7<4[4 8]>*2]*2<[8[0 8]0 8]8>*16>/16`).dec(".1 .13@2 .1").pan(".8 .2 .5 1").gain(1.4).lp("4 _ 3 6 12 3 6 4".mul(500))

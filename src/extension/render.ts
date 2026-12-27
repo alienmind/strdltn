@@ -61,8 +61,8 @@ export async function encodeMp3(wav: Uint8Array, bitrate: number): Promise<Uint8
 	const left = new Int16Array(frames);
 	const right = new Int16Array(frames);
 	for (let i = 0; i < frames; i++) {
-		left[i] = samples[i * channels];
-		right[i] = samples[i * channels + (channels > 1 ? 1 : 0)];
+		left[i] = samples[i * channels] ?? 0;
+		right[i] = samples[i * channels + (channels > 1 ? 1 : 0)] ?? 0;
 	}
 	const encoder = new Mp3Encoder(2, rate, bitrate);
 	const parts: Uint8Array[] = [];

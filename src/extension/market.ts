@@ -49,6 +49,14 @@ export class FirmwareMarket implements vscode.Disposable {
 		void this.requestPictures();
 	}
 
+	/** Empties the global firmware cache (FirmwarePreviews.clear) and, while FM-1 Synths was seen, asks for the pictures again. */
+	async clearCache(): Promise<{ kept: string[] }> {
+		const result = await this.previews.clear();
+		this.push();
+		if (this.wanted) void this.requestPictures();
+		return result;
+	}
+
 	private changed(): void {
 		this.push();
 		if (this.wanted) void this.requestPictures();
@@ -148,14 +156,7 @@ export class FirmwareMarket implements vscode.Disposable {
 			void vscode.window.showInformationMessage('strdltn: all matching FM-1 firmwares are already installed.');
 			return;
 		}
-		if (list.length > 5) {
-			const choice = await vscode.window.showInformationMessage(
-				`Download and install ${list.length} FM-1 firmwares into firmware/?`,
-				{ modal: true, detail: 'Each firmware is saved into firmware/<id>/. You can cancel at any time.' },
-				`Install ${list.length} firmwares`,
-			);
-			if (!choice) return;
-		}
+		if (list.length > 5 && !(await confirmInstallAll(list.length))) return;
 		const CONCURRENCY = 4;
 		let done = 0;
 		let ok = 0;
@@ -172,6 +173,7 @@ export class FirmwareMarket implements vscode.Disposable {
 							return;
 						}
 						const fw = list[cursor++];
+						if (!fw) return;
 						progress.report({ message: `(${done + 1}/${list.length}) ${fw.name}` });
 						try {
 							const bytes = await vscode.workspace.fs.readFile(await this.previews.hubFile(fw.url));
@@ -274,4 +276,14 @@ export class FirmwareMarket implements vscode.Disposable {
 	dispose(): void {
 		this.disposables.forEach((d) => d.dispose());
 	}
+}
+
+/** More than a handful of downloads: the user says yes first. */
+async function confirmInstallAll(count: number): Promise<boolean> {
+	const choice = await vscode.window.showInformationMessage(
+		`Download and install ${count} FM-1 firmwares into firmware/?`,
+		{ modal: true, detail: 'Each firmware is saved into firmware/<id>/. You can cancel at any time.' },
+		`Install ${count} firmwares`,
+	);
+	return !!choice;
 }

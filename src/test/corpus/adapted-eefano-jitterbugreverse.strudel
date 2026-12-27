@@ -1,0 +1,33 @@
+// @title Backwards Lantern
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Jitterbug (Coda) - In Reverse" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/jitterbugreverse.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level stack(...), setDefaultVoicings('legacy'), long melody and chord strings as const variables with @ durations and ~@0.1 gaps reversed with .rev(), chord().anchor().voicing() twice on the same chords, .rootNotes(2) bass, gm_ soundfonts, .cpm() on the stack, room and rsize driven by slider()
+// @credits eefano
+
+// "Backwards Lantern" - played in reverse
+setDefaultVoicings('legacy')
+const melody = 
+  `e4@3 c4@4 a4@6 g4@4 b4@3 f#4@3 d4@4 e4@6 c#4@4 a3@3 b3@5 d4@4 g4@3 e4@3 a4@4 f#4@6 b4@4 c5@6 e4@3.9 ~@0.1 e4@3
+   d4@3 g4@4 f#4@5 a4@3 c5@4 b4@6 g4@4 d4@2.9 ~@0.1 d4@3 b3@4 c4@4 e4@6 g4@4 a4@6 f#4@4 d4@6 b3@3.9 ~@0.1
+   c4@3 e4@3.5 ~@0.5
+   e4@3 c4@4 a4@6 g4@4 b4@3 f#4@3 d4@4 e4@6 c#4@4 a3@3 b3@5 d4@4 g4@3 e4@3 a4@4 f#4@6 b4@4 c5@6 e4@3.9 ~@0.1 e4@3
+   a3@4 d4@4
+   f#4@4 a4@7.9 ~@0.1 g4@4 e4@4.9 ~@0.1 c4@3 d4@4 b3@6.9 ~@0.1 e4@2 a3@3.9 ~@0.1`
+  .rev();
+const chords = 
+ `Am@2 F@2 G E7@2 C@2 G Dm@2 Am@2 E Bb@2 F@2 C@2 G@2 Am Em@2 D@2 G Am@2 F@2 E Bm@2 C@2
+  Am E@2
+  F@2 C@2 G@2 Am@2 D Em@2 G@2 C Dm@2 Bb@2 F@2 A E@2 Am@2 B Em@2 C@2 D Gm@2 A@2
+  Am E@4 E7@2
+  Dm@2 G@2 C@2 F@2 Bb Am@2 Dm@2 G E@2 Am@2`
+  .rev();
+
+stack(  
+ chord(chords).anchor("D5").voicing().s("gm_rock_organ").pan(0.35).gain(0.85), 
+ chord(chords).anchor("A5").voicing().s("gm_pad_choir").pan(0.65).gain(0.85), 
+ chords.rootNotes(2).note().s("gm_lead_2_sawtooth").attack(0.15).sustain(1.1).lpf(900).gain(0.5),
+ melody.note().s("gm_lead_1_square").attack(0.03).sustain(1.4).lpf(1400).gain(0.7),
+).cpm(108/183).room(    slider(0.8,0,10)) .rsize(   slider(3,0,8,1))

@@ -1,0 +1,22 @@
+// @title Layer Cake
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: one anonymous $: part, several clips at once in an array selector ("<0@4 [0,1]@4 [0,1,2]@8 [0,1,2,3]@8>".pickRestart([...])), the clips as consts, layers added one by one, setcpm
+
+// Electro house in G minor at 126 bpm. Each run adds a layer: drums, then bass, then chords, then lead
+setcpm(126/4)
+
+const drums = stack(
+  s("bd*4"),
+  s("~ cp ~ cp").room(.2),
+  s("[~ hh]*4").gain(.4)
+).bank("RolandTR909")
+
+const bass = note("<[g1 ~ g2 g1] [eb1 ~ eb2 eb1] [bb1 ~ bb2 bb1] [f1 ~ f2 f1]>").s("sawtooth").lpf(700).decay(.2).sustain(.1).gain(.6)
+
+const chords = note("<[g3,bb3,d4] [eb3,g3,bb3] [bb3,d4,f4] [f3,a3,c4]>").struct("~ x ~ x").s("supersaw").lpf(2000).gain(.25)
+
+const lead = n("<[4 ~ 3 2] [0 ~ ~ 2] [4 5 4 2] [3 ~ 2 ~]>").scale("g4:minor").s("square").lpf(2500).delay(.3).gain(.3)
+
+$: "<0@4 [0,1]@4 [0,1,2]@8 [0,1,2,3]@8 [1,2]@4>".pickRestart([drums, bass, chords, lead])

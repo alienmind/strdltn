@@ -1,0 +1,17 @@
+// @title hysteria
+// @by fran0x
+// @license Apache-2.0
+// @source https://github.com/fran0x/neiro/blob/main/compositions/hysteria.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1
+// The original code follows, unchanged.
+
+$: note("45 45 55 45 55 57 45 55 45 52 45 53 53 52 50 52 45 45 55 45 55 57 45 60 45 57 45 60 60 57 60 62")
+  .slow(2)
+  .sound("gm_acoustic_bass")
+  .drive(.9)
+  .gain(1)
+  .lpf("500 2500")
+  .hpf(120)
+  .room(.05).size(.2)
+  .pan(-.1)

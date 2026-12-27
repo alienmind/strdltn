@@ -1,0 +1,25 @@
+// @title random freeze idiom
+// @by lestrrat
+// @license MIT
+// @source https://github.com/lestrrat/strudel-gen/blob/main/data/idioms/random-freeze.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels chance chop-ply-seg variables mini-?
+// The original code follows, unchanged.
+
+// @name: random-freeze
+// @cat: live-performance
+// @desc: Generate random pattern, then freeze a repeatable slice with ribbon()
+// @notes: Tweak the first ribbon() param (offset) to scrub through random space and find a pattern you like. The second param controls loop length in cycles.
+// @tags: random, freeze, ribbon, generative, live
+// @functions: s, degradeBy, ribbon, n, irand, segment, scale
+
+// Random clap pattern frozen at offset 19, looping 2 cycles
+const cp = s("cp!16?").degradeBy(0.6).ribbon(19, 2)
+
+// The technique works with any randomized pattern:
+// - Change offset (19) to explore different random configurations
+// - Change cycles (2) to control loop length
+// - Works with irand, rand, ?, degradeBy, etc.
+
+// Example with melodic randomness:
+// n(irand(8).segment(4)).scale("C:minor").ribbon(42, 4)

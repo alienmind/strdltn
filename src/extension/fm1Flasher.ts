@@ -30,21 +30,7 @@ export class Fm1Flasher {
 
 	/** Flashes a marketplace/installed firmware by id, or prompts for a local `.fwsc` file when `id` is omitted. */
 	async flash(id?: string): Promise<void> {
-		if (!vscode.workspace.getConfiguration('strdltn').get<boolean>(FLASH_SETTING, false)) {
-			void vscode.window.showWarningMessage(
-				'strdltn: hardware flashing is an experimental feature (use at your own risk). Enable strdltn.experimental.fm1Flash in Settings first.',
-			);
-			return;
-		}
-		if (vscode.env.remoteName) {
-			void vscode.window.showWarningMessage('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
-			return;
-		}
-		if (this.busy) {
-			void vscode.window.showWarningMessage('strdltn: a hardware firmware flash is already in progress.');
-			return;
-		}
-
+		if (!this.canFlash()) return;
 		const resolved = await this.resolveFwscBytes(id);
 		if (!resolved) return;
 
@@ -82,38 +68,11 @@ export class Fm1Flasher {
 				return;
 			}
 
-			const confirm = await vscode.window.showWarningMessage(
-				`Flash ${resolved.name} (${unwrapped.product}) to ${identity.text}?`,
-				{
-					modal: true,
-					detail: [
-						`Device: ${identity.text}${identity.loader ? ' [OTA update mode]' : ''} on MIDI port "${port}"`,
-						`Package: ${resolved.name} (${unwrapped.product}, ${(resolved.bytes.length / 1024).toFixed(0)} KB)`,
-						'',
-						'Do NOT unplug or power off your FM-1 while flashing. If interrupted, replug and run Flash again to resume.',
-					].join('\n'),
-				},
-				'Flash FM-1',
-			);
-			if (confirm !== 'Flash FM-1') return;
+			if (!(await confirmFlash(resolved, unwrapped.product, port, identity))) return;
 
 			this.output.show(true);
 			this.output.appendLine(`[fm1-flash] starting flash of ${resolved.name} (${unwrapped.product}) -> ${identity.text} on "${port}"`);
-
-			let reported = 0;
-			const result = await vscode.window.withProgress(
-				{ location: vscode.ProgressLocation.Notification, title: `Flashing ${resolved.name} to FM-1`, cancellable: false },
-				(progress) =>
-					this.runWorker({ mode: 'flash', fwscBytes: resolved.bytes, portHint: port }, (msg) => {
-						if (msg.type === 'progress') {
-							const pct = msg.percent ?? reported;
-							const inc = Math.max(0, pct - reported);
-							reported = Math.max(reported, pct);
-							progress.report({ message: msg.detail, ...(inc > 0 ? { increment: inc } : {}) });
-						}
-					}),
-			);
-
+			const result = await this.flashWithProgress(resolved, port);
 			if (result.done) {
 				const ok = result.done.identity.text === result.done.expected;
 				void vscode.window.showInformationMessage(
@@ -130,6 +89,47 @@ export class Fm1Flasher {
 			this.busy = false;
 			if (suspended) this.midi.resume();
 		}
+	}
+
+	/** The setting is on, the machine is the user's, MIDI support is there and no flash runs; else it says why not. */
+	private canFlash(): boolean {
+		if (!vscode.workspace.getConfiguration('strdltn').get<boolean>(FLASH_SETTING, false)) {
+			void vscode.window.showWarningMessage(
+				'strdltn: hardware flashing is an experimental feature (use at your own risk). Enable strdltn.experimental.fm1Flash in Settings first.',
+			);
+			return false;
+		}
+		if (vscode.env.remoteName) {
+			void vscode.window.showWarningMessage('strdltn: hardware flashing over USB-MIDI works on desktop VS Code only.');
+			return false;
+		}
+		// The flash worker loads the MIDI binary, which this build may not have for this platform.
+		if (!this.midi.workerEnv()) {
+			void vscode.window.showWarningMessage(`strdltn: hardware flashing needs MIDI, and this build has no MIDI binary for ${process.platform}-${process.arch}.`);
+			return false;
+		}
+		if (this.busy) {
+			void vscode.window.showWarningMessage('strdltn: a hardware firmware flash is already in progress.');
+			return false;
+		}
+		return true;
+	}
+
+	/** The flash in the worker, with its progress in a notification. */
+	private flashWithProgress(resolved: { name: string; bytes: Uint8Array }, port: string): ReturnType<Fm1Flasher['runWorker']> {
+		let reported = 0;
+		return Promise.resolve(
+			vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Flashing ${resolved.name} to FM-1`, cancellable: false }, (progress) =>
+				this.runWorker({ mode: 'flash', fwscBytes: resolved.bytes, portHint: port }, (msg) => {
+					if (msg.type === 'progress') {
+						const pct = msg.percent ?? reported;
+						const inc = Math.max(0, pct - reported);
+						reported = Math.max(reported, pct);
+						progress.report({ message: msg.detail, ...(inc > 0 ? { increment: inc } : {}) });
+					}
+				}),
+			),
+		);
 	}
 
 	private async resolveFwscBytes(id?: string): Promise<{ name: string; bytes: Uint8Array } | undefined> {
@@ -214,7 +214,7 @@ export class Fm1Flasher {
 		onEvent?: (msg: FlashWorkerMessage) => void,
 	): Promise<{ device?: { port: string; identity: Fm1Identity }; inputs: string[]; done?: { identity: Fm1Identity; expected: string } }> {
 		return new Promise((resolve, reject) => {
-			const worker = new Worker(path.join(this.dist, 'fm1-flash-worker.cjs'), { workerData: input });
+			const worker = new Worker(path.join(this.dist, 'fm1-flash-worker.cjs'), { workerData: input, env: this.midi.workerEnv() });
 			let settled = false;
 			worker.on('message', (msg: FlashWorkerMessage) => {
 				if (msg.type === 'log') {
@@ -247,4 +247,22 @@ export class Fm1Flasher {
 			});
 		});
 	}
+}
+
+/** The modal question before a flash: the device, the package, and the warning not to unplug. */
+async function confirmFlash(resolved: { name: string; bytes: Uint8Array }, product: string, port: string, identity: Fm1Identity): Promise<boolean> {
+	const confirm = await vscode.window.showWarningMessage(
+		`Flash ${resolved.name} (${product}) to ${identity.text}?`,
+		{
+			modal: true,
+			detail: [
+				`Device: ${identity.text}${identity.loader ? ' [OTA update mode]' : ''} on MIDI port "${port}"`,
+				`Package: ${resolved.name} (${product}, ${(resolved.bytes.length / 1024).toFixed(0)} KB)`,
+				'',
+				'Do NOT unplug or power off your FM-1 while flashing. If interrupted, replug and run Flash again to resume.',
+			].join('\n'),
+		},
+		'Flash FM-1',
+	);
+	return confirm === 'Flash FM-1';
 }

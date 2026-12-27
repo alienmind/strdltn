@@ -1,0 +1,46 @@
+// @title Night Bus DnB
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "dnb.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/dnb.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: const slider() used as lpf, plain JS label part (hi_elsewhere :), setcpm(36), seven anonymous $: parts, sound("~ sd ...").sound(bank_sd) double call, "rd:0" colon indices, .spiral() and .color() on every part, arrange([3, "..."], [1, "..."]) of bare strings then .note(), "<f2@2 g1@2>" @ inside < >, two unlabelled arrange() blocks after the parts, commented-out lines
+// @credits brucelane
+
+// dnb sketch
+const lpf = slider(820,400,4000)
+hi_elsewhere : note("a3 c4 e3 g3").decay(0.1).delay(1).sound("square").lpf(lpf)._punchcard()
+// chops: s("airglow").clip(1).slice(8, "3|5|3|7")
+setcpm(43)
+
+$: sound("~ ~ ~ ~ sd ~ ~ ~").sound("rolandmc303_sd").spiral().color("red")
+
+$: sound("bd ~ ~ bd ~ ~ ~ ~ ").sound("rolandmc303_bd").spiral().color("purple")
+
+ $: sound("~ ~ ~ ~ ~ ~ ~ ~").sound("rolandmc303_oh").spiral().color("blue")
+ $: sound("rd:0 ~ rd:2 ~ ~ rd:2 rd ~").sound("rolandmc303_rd").spiral().color("green")
+ $: sound("hh:0 ~ hh:2 ~ hh:2 hh ~ hh").sound("rolandmc303_hh").spiral().color("orange")
+
+ $: arrange(
+  [3, "a0 c1 e1 a1 g1 a0 c1 e1 "],
+   [1, "a1 c2 e1 g1 e1 a0 c1 d1 "]
+).decay(0.1).delay(1).note().sound("supersaw").lpf(lpf)._punchcard().color("yellow")
+
+ $: arrange(
+  [3, "a0@2 ~ ~ <c2@2 e1@2> ~ ~ "]
+).note().sound("square").spiral().color("orange")
+
+//$: sound("bd hh sd hh bd hh sd oh").spiral().color("green")
+
+   arrange(
+  [3, "a2 c3 e3 g3 a3 e3 c3 a2 g2"]
+).note().sound("gm_electric_guitar_clean").spiral().color("yellow")
+
+   arrange(
+  [2, "a1@4 ~ ~ ~ ~ "],
+  [1, "a1@4 ~ ~ a1 c2 "],
+  [1, "g1 e1@4 ~ ~ ~ "],
+  [2, "f1@4 ~ ~ ~ ~ "],
+  [1, "f1@4 ~ ~ ~ g1 "],
+  [1, "g1 a1@4 ~ ~ ~ "],
+).note().sound("gm_electric_bass_finger").spiral().color("magenta")

@@ -7,7 +7,7 @@ import type { SnippetInfo } from './snippet.ts';
 import { firmwareCode, type FirmwareRuntime, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type HubFirmware, type InstalledFirmware } from './firmware.ts';
 import { functionGroup, isPackTag, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
 
-export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware';
+export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'tutorial';
 
 /** The rows of "Library" in the Browser. */
 export const CATEGORIES = [
@@ -15,7 +15,7 @@ export const CATEGORIES = [
 	{ id: 'sounds', label: 'Sounds', icon: 'keyboard' },
 	{ id: 'drums', label: 'Drums', icon: 'drum' },
 	{ id: 'samples', label: 'Samples', icon: 'sample' },
-	// Plugins, as in Live: one child per kind of plugin, more kinds to come (the maintainer, 2026-11-24).
+	// Plugins, as in Live: one child per kind of plugin, more kinds to come.
 	// FM-1 Synths unifies all FM-1 technologies (VIBE .wasm, real .fwsc, Hardware MIDI) into Installed and Available,
 	// flagged with badges and filterable by Runtime/... and Repo/... tag chips.
 	{ id: 'plugins', label: 'Plugins', icon: 'plugin' },
@@ -28,6 +28,8 @@ export const CATEGORIES = [
 	{ id: 'snippets', label: 'Snippets', icon: 'snippet' },
 	// In the Reference view, not the Library (src/shared/browser.ts, `pageOf`).
 	{ id: 'functions', label: 'Functions', icon: 'function' },
+	// The stages of the tutorial game, also in the Reference (src/extension/tutorial.ts).
+	{ id: 'tutorial', label: 'Tutorial', icon: 'tutorial' },
 ] as const;
 export type CategoryId = (typeof CATEGORIES)[number]['id'];
 /** A category an item can be in: not All, and not a parent like Plugins, which shows its children's items. */
@@ -318,6 +320,134 @@ const RUNTIME_TAGS: Record<FirmwareRuntime, string> = {
 	hardware: 'Runtime/Hardware MIDI',
 };
 
+const describe = (fw: { name: string; version?: string; author?: string }) => [fw.version && `v${fw.version.replace(/^v/i, '')}`, fw.author].filter(Boolean).join('  ') || undefined;
+
+const firmwareTags = (fw: { author?: string; runtime?: FirmwareRuntime; repo?: string }) => [
+	'Source/Firmware',
+	'Sounds/Synth',
+	RUNTIME_TAGS[fw.runtime ?? 'vibe'],
+	...(fw.repo ? [`Repo/${fw.repo}`] : []),
+	...(fw.author ? [`Maker/${fw.author}`] : []),
+];
+
+const textOf = (fw: { id: string; name: string; author?: string; license?: string; description?: string; runtime?: FirmwareRuntime; repo?: string }) =>
+	[fw.id, fw.name, fw.author ?? '', fw.license ?? '', fw.description ?? '', fw.runtime ?? 'vibe', fw.repo ?? '', 'firmware vibe fm fm-1 synth plugin'].join(' ').toLowerCase();
+
+/** An installed firmware's row. `index` is its place in the engine's list, for a test note. */
+function installedItem(fw: InstalledFirmware, engine: string[], fm1Engine: string[], images: Record<string, string>): CatalogItem {
+	const runtime: FirmwareRuntime = fw.runtime ?? 'vibe';
+	const index = runtime === 'fwsc' ? fm1Engine.indexOf(fw.id) : engine.indexOf(fw.id);
+	const id = `firmware:${fw.id}`;
+	const snippet = firmwareCode(fw.id, runtime);
+	return {
+		id,
+		kind: 'firmware',
+		label: fw.name,
+		detail: describe(fw),
+		category: 'fm1',
+		place: 'project',
+		group: 'Installed',
+		groupRank: 0,
+		tags: firmwareTags({ ...fw, runtime }),
+		text: textOf({ ...fw, runtime }),
+		insert: snippet.code,
+		sound: runtime === 'fwsc' ? 'fm1' : 'vibefm1',
+		...(index >= 0 ? { index } : {}),
+		soundType: 'firmware',
+		runtime,
+		editorUrl: fw.editor,
+		description: fw.description,
+		// What insert types, with the load line a cached one also gets when the song has none (firmwareLoadEdit).
+		code: fw.url && runtime === 'vibe' ? `firmware('${fw.url}')\n${snippet.code}` : snippet.code,
+		fields: [
+			{ name: 'id', value: snippet.name },
+			{ name: 'runtime', value: runtime === 'fwsc' ? 'FM-1 .fwsc (fm1-emu)' : 'VIBE FM (.wasm)' },
+			...(fw.version ? [{ name: 'version', value: fw.version }] : []),
+			...(fw.author ? [{ name: 'author', value: fw.author }] : []),
+			...(fw.license ? [{ name: 'license', value: fw.license }] : []),
+			{ name: fw.from === 'cache' ? 'downloaded from' : 'file', value: fw.url ?? fw.path },
+		],
+		path: fw.path,
+		url: fw.url,
+		image: images[id],
+	};
+}
+
+/** A real FM-1 played over desktop MIDI. */
+function hardwareItem(profile: (typeof HARDWARE_FM1_PROFILES)[number], images: Record<string, string>): CatalogItem {
+	const id = `firmware:${profile.id}`;
+	const snippet = hardwareFirmwareCode(profile);
+	return {
+		id,
+		kind: 'firmware',
+		label: profile.name,
+		detail: profile.author,
+		category: 'fm1',
+		place: 'builtin',
+		group: 'Installed',
+		groupRank: 0,
+		tags: firmwareTags({ author: profile.author, runtime: 'hardware' }),
+		text: `${textOf({ ...profile, runtime: 'hardware' })} midi hardware`.toLowerCase(),
+		insert: snippet.code,
+		sound: 'midi',
+		soundType: 'firmware',
+		runtime: 'hardware',
+		editorUrl: profile.editor,
+		description: profile.description,
+		code: snippet.code,
+		fields: [
+			{ name: 'runtime', value: 'Real M-VAVE FM-1 over desktop MIDI' },
+			{ name: 'port', value: profile.defaultPort },
+			{ name: 'CC map', value: Object.entries(profile.midimap).map(([k, v]) => `${k}=CC${v}`).join(', ') },
+			{ name: 'author', value: profile.author },
+			{ name: 'license', value: profile.license },
+			...(profile.editor ? [{ name: 'editor', value: profile.editor }] : []),
+		],
+		image: images[id],
+	};
+}
+
+/** A firmware of the hub that is not installed. */
+function hubItem(fw: HubFirmware, images: Record<string, string>): CatalogItem {
+	const runtime: FirmwareRuntime = fw.runtime ?? 'vibe';
+	const id = `firmware:${fw.id}`;
+	const snippet = firmwareCode(fw.id, runtime);
+	return {
+		id,
+		kind: 'firmware',
+		label: fw.name,
+		detail: describe(fw),
+		category: 'fm1',
+		place: 'packs',
+		group: 'Available',
+		groupRank: 1,
+		tags: firmwareTags({ ...fw, runtime }),
+		text: textOf({ ...fw, runtime }),
+		sound: runtime === 'fwsc' ? 'fm1' : 'vibefm1',
+		soundType: 'firmware',
+		runtime,
+		editorUrl: fw.editor,
+		externalUrl: fw.externalUrl,
+		repo: fw.repo,
+		available: true,
+		description: fw.description,
+		code: snippet.code,
+		fields: [
+			{ name: 'id once installed', value: snippet.name },
+			{ name: 'runtime', value: runtime === 'fwsc' ? 'FM-1 .fwsc (fm1-live / fm1-emu)' : 'VIBE FM (.wasm)' },
+			...(fw.repo ? [{ name: 'repository', value: fw.repo }] : []),
+			...(fw.version ? [{ name: 'version', value: fw.version }] : []),
+			...(fw.author ? [{ name: 'author', value: fw.author }] : []),
+			...(fw.license ? [{ name: 'license', value: fw.license }] : []),
+			...(fw.editor ? [{ name: 'editor', value: fw.editor }] : []),
+			{ name: fw.externalUrl ? 'get from' : 'from', value: fw.externalUrl ?? fw.url },
+			...(fw.cheat ? [{ name: 'cheat sheet', value: fw.cheat }] : []),
+		],
+		url: fw.url,
+		image: images[id],
+	};
+}
+
 export function firmwareItems(
 	installed: InstalledFirmware[],
 	available: HubFirmware[] = [],
@@ -330,134 +460,14 @@ export function firmwareItems(
 		const known = byId.get(fw.id);
 		if (!known || (known.from === 'cache' && fw.from === 'folder')) byId.set(fw.id, fw);
 	}
-	const describe = (fw: { name: string; version?: string; author?: string }) => [fw.version && `v${fw.version.replace(/^v/i, '')}`, fw.author].filter(Boolean).join('  ') || undefined;
-	const tagsOf = (fw: { author?: string; runtime?: FirmwareRuntime; repo?: string }) => [
-		'Source/Firmware',
-		'Sounds/Synth',
-		RUNTIME_TAGS[fw.runtime ?? 'vibe'],
-		...(fw.repo ? [`Repo/${fw.repo}`] : []),
-		...(fw.author ? [`Maker/${fw.author}`] : []),
-	];
-	const textOf = (fw: { id: string; name: string; author?: string; license?: string; description?: string; runtime?: FirmwareRuntime; repo?: string }) =>
-		[fw.id, fw.name, fw.author ?? '', fw.license ?? '', fw.description ?? '', fw.runtime ?? 'vibe', fw.repo ?? '', 'firmware vibe fm fm-1 synth plugin'].join(' ').toLowerCase();
-	const own: CatalogItem[] = [...byId.values()]
-		.sort((a, b) => a.name.localeCompare(b.name))
-		.map((fw) => {
-			const runtime: FirmwareRuntime = fw.runtime ?? 'vibe';
-			const index = runtime === 'fwsc' ? fm1Engine.indexOf(fw.id) : engine.indexOf(fw.id);
-			const id = `firmware:${fw.id}`;
-			const snippet = firmwareCode(fw.id, runtime);
-			return {
-				id,
-				kind: 'firmware',
-				label: fw.name,
-				detail: describe(fw),
-				category: 'fm1',
-				place: 'project',
-				group: 'Installed',
-				groupRank: 0,
-				tags: tagsOf({ ...fw, runtime }),
-				text: textOf({ ...fw, runtime }),
-				insert: snippet.code,
-				sound: runtime === 'fwsc' ? 'fm1' : 'vibefm1',
-				...(index >= 0 ? { index } : {}),
-				soundType: 'firmware',
-				runtime,
-				editorUrl: fw.editor,
-				description: fw.description,
-				// What insert types, with the load line a cached one also gets when the song has none (firmwareLoadEdit).
-				code: fw.url && runtime === 'vibe' ? `firmware('${fw.url}')\n${snippet.code}` : snippet.code,
-				fields: [
-					{ name: 'id', value: snippet.name },
-					{ name: 'runtime', value: runtime === 'fwsc' ? 'FM-1 .fwsc (fm1-emu)' : 'VIBE FM (.wasm)' },
-					...(fw.version ? [{ name: 'version', value: fw.version }] : []),
-					...(fw.author ? [{ name: 'author', value: fw.author }] : []),
-					...(fw.license ? [{ name: 'license', value: fw.license }] : []),
-					{ name: fw.from === 'cache' ? 'downloaded from' : 'file', value: fw.url ?? fw.path },
-				],
-				path: fw.path,
-				url: fw.url,
-				image: images[id],
-			};
-		});
-	const hardware: CatalogItem[] = HARDWARE_FM1_PROFILES.map((profile) => {
-		const id = `firmware:${profile.id}`;
-		const snippet = hardwareFirmwareCode(profile);
-		return {
-			id,
-			kind: 'firmware',
-			label: profile.name,
-			detail: profile.author,
-			category: 'fm1',
-			place: 'builtin',
-			group: 'Installed',
-			groupRank: 0,
-			tags: tagsOf({ author: profile.author, runtime: 'hardware' }),
-			text: `${textOf({ ...profile, runtime: 'hardware' })} midi hardware`.toLowerCase(),
-			insert: snippet.code,
-			sound: 'midi',
-			soundType: 'firmware',
-			runtime: 'hardware',
-			editorUrl: profile.editor,
-			description: profile.description,
-			code: snippet.code,
-			fields: [
-				{ name: 'runtime', value: 'Real M-VAVE FM-1 over desktop MIDI' },
-				{ name: 'port', value: profile.defaultPort },
-				{ name: 'CC map', value: Object.entries(profile.midimap).map(([k, v]) => `${k}=CC${v}`).join(', ') },
-				{ name: 'author', value: profile.author },
-				{ name: 'license', value: profile.license },
-				...(profile.editor ? [{ name: 'editor', value: profile.editor }] : []),
-			],
-			image: images[id],
-		};
-	});
-	const hub: CatalogItem[] = [...available]
-		.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-		.map((fw) => {
-			const runtime: FirmwareRuntime = fw.runtime ?? 'vibe';
-			const id = `firmware:${fw.id}`;
-			const snippet = firmwareCode(fw.id, runtime);
-			return {
-				id,
-				kind: 'firmware',
-				label: fw.name,
-				detail: describe(fw),
-				category: 'fm1',
-				place: 'packs',
-				group: 'Available',
-				groupRank: 1,
-				tags: tagsOf({ ...fw, runtime }),
-				text: textOf({ ...fw, runtime }),
-				sound: runtime === 'fwsc' ? 'fm1' : 'vibefm1',
-				soundType: 'firmware',
-				runtime,
-				editorUrl: fw.editor,
-				externalUrl: fw.externalUrl,
-				repo: fw.repo,
-				available: true,
-				description: fw.description,
-				code: snippet.code,
-				fields: [
-					{ name: 'id once installed', value: snippet.name },
-					{ name: 'runtime', value: runtime === 'fwsc' ? 'FM-1 .fwsc (fm1-live / fm1-emu)' : 'VIBE FM (.wasm)' },
-					...(fw.repo ? [{ name: 'repository', value: fw.repo }] : []),
-					...(fw.version ? [{ name: 'version', value: fw.version }] : []),
-					...(fw.author ? [{ name: 'author', value: fw.author }] : []),
-					...(fw.license ? [{ name: 'license', value: fw.license }] : []),
-					...(fw.editor ? [{ name: 'editor', value: fw.editor }] : []),
-					{ name: fw.externalUrl ? 'get from' : 'from', value: fw.externalUrl ?? fw.url },
-					...(fw.cheat ? [{ name: 'cheat sheet', value: fw.cheat }] : []),
-				],
-				url: fw.url,
-				image: images[id],
-			};
-		});
+	const own = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name)).map((fw) => installedItem(fw, engine, fm1Engine, images));
+	const hardware = HARDWARE_FM1_PROFILES.map((profile) => hardwareItem(profile, images));
+	const hub = [...available].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map((fw) => hubItem(fw, images));
 	return [...own, ...hardware, ...hub];
 }
 
-/** Songs and audio open when picked; everything else is typed at the cursor. */
-export const opens = (item: CatalogItem): boolean => item.kind === 'song' || item.kind === 'render';
+/** Songs, audio and tutorial stages open when picked; everything else is typed at the cursor. */
+export const opens = (item: CatalogItem): boolean => item.kind === 'song' || item.kind === 'render' || item.kind === 'tutorial';
 
 /** What the build keeps of `@strudel/reference` for a function. See scripts/build.mjs. */
 export interface FunctionDoc {

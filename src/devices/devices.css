@@ -1,5 +1,8 @@
-/* The Devices view (UX-6 UI). Theme-aware VS Code variables + hardware bezel & SVG rotary arc knobs. */
+/* The Devices view. Theme-aware VS Code variables + hardware bezel & SVG rotary arc knobs. */
 @import '../shared/tokens.css';
+@import '../ui/fonts/inter.css';
+@import './rack.css';
+@import './rackDevices.css';
 * { box-sizing: border-box; }
 html, body {
 	margin: 0;
@@ -7,30 +10,34 @@ html, body {
 	height: 100%;
 	overflow: hidden;
 	color: var(--vscode-foreground);
-	font-family: var(--vscode-font-family);
+	font-family: var(--strdltn-dev-font);
 	font-size: var(--vscode-font-size, 13px);
 	background: transparent;
 	user-select: none;
 }
-#app { height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; height: 100%; display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 [hidden] { display: none !important; }
 
 .empty { padding: 10px 12px; color: var(--vscode-descriptionForeground); }
 
 /* Panels side by side, as devices in a track of Live. They scroll sideways. */
-.panels { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; }
+/* No padding at the right: the Racks' scroll bar is at the edge of the view; the Racks keep the margin inside. */
+.panels { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 6px 0 6px 8px; overflow-x: auto; overflow-y: hidden; }
+.panels > :last-child:not(.racks) { margin-right: 8px; }
 
 .panel {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
-	border: 1px solid var(--vscode-panel-border, #444);
-	border-top: 3px solid var(--track-color, var(--vscode-panel-border, #444));
-	border-radius: 6px;
-	background: var(--strdltn-surface-raised);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+	border: 1px solid var(--strdltn-dev-line);
+	border-top: 2px solid var(--track-color, var(--strdltn-dev-line-strong));
+	border-radius: 8px;
+	color: var(--strdltn-dev-text);
+	/* The part's color fades out of the top edge into the panel. */
+	background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, transparent) 13%, var(--strdltn-dev-panel)), var(--strdltn-dev-panel) 34px);
+	box-shadow: var(--strdltn-raised-shadow);
 }
 .panel header {
 	flex: none;
@@ -38,7 +45,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	align-items: center;
 	gap: 6px;
 	padding: 4px 8px;
-	border-bottom: 1px solid var(--vscode-panel-border, #444);
+	border-bottom: 1px solid var(--strdltn-dev-line);
 }
 .panel .swatch {
 	width: 8px;
@@ -49,25 +56,34 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .panel .fold::before { content: '\25BE'; display: inline-block; width: 1em; }
 .panel.folded .fold::before { content: '\25B8'; }
-.panel .name { font-weight: 600; letter-spacing: .04em; }
-.panel .where { color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; }
-/* Folded hides the screen, not the knobs: they fit in the panel's height and stay usable (the maintainer,
-   2026-11-29). A firmware without parameters has nothing left to show, so its body goes. */
+.panel .name { font-weight: 600; letter-spacing: .02em; }
+.panel .where { color: var(--strdltn-dev-dim); font-size: 11px; white-space: nowrap; }
+/* Folded hides the screen, not the knobs: they fit in the panel's height and stay usable.
+   A firmware without parameters has nothing left to show, so its body goes. */
 .panel.folded .screen { display: none; }
 .panel.folded .body:not(:has(.params-pane)) { display: none; }
+/* Folded to its knobs, the knob grid reaches the panel's right edge, so its scrollbar is the panel's edge. */
+.panel.folded .body { padding-right: 0; }
+/* The third state of a firmware panel's fold arrow: a narrow slice with the name upright, as a folded card. */
+.panel.sliced { width: 28px; min-width: 0; overflow: hidden; }
+.panel.sliced > .body { display: none; }
+.panel.sliced > header { flex-direction: column; align-items: center; gap: 6px; height: 100%; min-height: 150px; padding: 4px 2px; border-bottom: 0; }
+.panel.sliced > header > :not(.fold):not(.name):not(.swatch) { display: none; }
+.panel.sliced > header .name { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.panel.sliced .fold::before { content: '\25B8'; }
 
 /* Subtle active-LED glow in the device header */
 .activity-led {
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
-	background: rgba(128, 128, 128, 0.35);
+	background: var(--strdltn-neutral-medium);
 	transition: background 0.14s ease, box-shadow 0.14s ease;
 	flex: none;
 }
 .activity-led.active {
-	background: var(--track-color, #2ea043);
-	box-shadow: 0 0 6px var(--track-color, #2ea043);
+	background: var(--track-color, var(--strdltn-play));
+	box-shadow: 0 0 6px var(--track-color, var(--strdltn-play));
 }
 
 .body { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 8px; }
@@ -82,18 +98,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	justify-content: center;
 	padding: 5px;
 	border-radius: 6px;
-	background: linear-gradient(180deg, #1b1d22, #101114);
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.06);
+	/* A hardware bezel: dark in every theme, as the device it shows. Its screen and keys below keep their own shades. */
+	background: linear-gradient(180deg, var(--strdltn-bezel-top), var(--strdltn-bezel-bottom));
+	border: 1px solid var(--strdltn-highlight);
+	box-shadow: inset 0 2px 6px var(--strdltn-shade-heavy), 0 1px 0 var(--strdltn-highlight-faint);
 }
 .screen canvas {
 	aspect-ratio: 3 / 2;
 	height: 100%;
 	max-height: 310px;
 	image-rendering: pixelated;
-	background: #000;
+	background: var(--strdltn-screen);
 	border-radius: 3px;
-	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.85);
+	box-shadow: 0 0 0 1px var(--strdltn-shade-max);
 }
 .keys {
 	flex: none;
@@ -108,26 +125,28 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	font-weight: 600;
 	letter-spacing: 0.03em;
 	border-radius: 3px;
-	border: 1px solid rgba(128, 128, 128, 0.28);
-	background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.12)), var(--vscode-button-secondaryBackground, #3a3d41);
-	color: var(--vscode-button-secondaryForeground, #fff);
-	box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+	border: 1px solid var(--strdltn-neutral-soft);
+	background: linear-gradient(180deg, var(--strdltn-highlight), var(--strdltn-shade-faint)), var(--vscode-button-secondaryBackground, var(--strdltn-button-secondary));
+	color: var(--vscode-button-secondaryForeground, var(--strdltn-on-accent));
+	box-shadow: 0 1px 0 var(--strdltn-shade), inset 0 1px 0 var(--strdltn-highlight);
 	transition: transform 0.06s ease, background 0.08s ease;
 }
 .key:hover {
-	border-color: var(--track-color, var(--vscode-focusBorder, #3794ff));
+	border-color: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 }
 .key:active,
 .key.pressed {
 	transform: translateY(1px);
-	background: var(--track-color, var(--vscode-button-background, #0e639c));
-	color: #fff;
-	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+	background: var(--track-color, var(--vscode-button-background, var(--strdltn-button)));
+	color: var(--strdltn-on-accent);
+	box-shadow: inset 0 1px 3px var(--strdltn-shade-strong);
 }
 
-/* Parameters pane: optional search + prefix group pills above compact SVG rotary knob grid */
+/* Parameters pane: optional search + prefix group pills above compact SVG rotary knob grid. It grows into any width the
+   panel has beyond its own (a long header makes the panel wider), so the grid takes that room as more columns instead
+   of leaving an empty band at the right. */
 .params-pane {
-	flex: none;
+	flex: 1 0 auto;
 	width: 268px;
 	min-height: 0;
 	display: flex;
@@ -147,7 +166,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	padding: 0 6px;
 	border-radius: 4px;
 	background: var(--vscode-input-background);
-	border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, 0.28));
+	border: 1px solid var(--vscode-input-border, var(--strdltn-neutral-hover));
 }
 .params-search:focus-within {
 	border-color: var(--vscode-focusBorder);
@@ -181,7 +200,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	font-size: 10px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
-	border: 1px solid rgba(128, 128, 128, 0.25);
+	border: 1px solid var(--strdltn-neutral-soft);
 	color: var(--vscode-descriptionForeground);
 	background: transparent;
 }
@@ -190,11 +209,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	background: var(--vscode-list-hoverBackground);
 }
 .pg-pill.on {
-	color: #fff;
-	background: var(--track-color, var(--vscode-button-background, #0e639c));
+	color: var(--strdltn-on-accent);
+	background: var(--track-color, var(--vscode-button-background, var(--strdltn-button)));
 	border-color: transparent;
 }
 
+/* A regular grid: equal cells, the knob, its label and its value centered in each, a label too long cut with "...". The
+   same margin left and right of the columns. */
 .params {
 	flex: 1;
 	min-height: 0;
@@ -202,9 +223,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
 	align-content: start;
+	grid-auto-rows: max-content;
 	gap: 8px 4px;
-	padding: 2px 4px 4px 2px;
+	padding: 2px 8px 4px;
 }
+/* min-width 0 lets a long label shrink to its cell (it is cut in .pname); overflow stays visible, else the rows of
+   the scrolling grid collapse to nothing. */
+.params > .knob-cell { min-width: 0; }
 .params-empty {
 	grid-column: 1 / -1;
 	padding: 14px 4px;
@@ -213,108 +238,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 	color: var(--vscode-descriptionForeground);
 }
 
-/* Individual SVG rotary arc knob cell */
-.knob-cell {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 2px;
-	padding: 3px 2px;
-	border-radius: 5px;
-	outline: none;
-	transition: background 0.1s ease;
-}
-.knob-cell:hover,
-.knob-cell.dragging {
-	background: rgba(128, 128, 128, 0.12);
-}
-.knob-cell:focus-visible {
-	box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
-}
-.knob-dial {
-	cursor: ns-resize;
-	line-height: 0;
-}
-.knob-svg {
-	display: block;
-	overflow: visible;
-}
-.knob-track {
-	fill: none;
-	stroke: rgba(128, 128, 128, 0.24);
-	stroke-width: 3.2;
-	stroke-linecap: round;
-}
-.knob-arc {
-	fill: none;
-	stroke: var(--track-color, var(--vscode-focusBorder, #3794ff));
-	stroke-width: 3.4;
-	stroke-linecap: round;
-}
-.knob-cap {
-	fill: var(--vscode-editor-background, #1e1e1e);
-	stroke: rgba(128, 128, 128, 0.42);
-	stroke-width: 1.2;
-}
-.knob-cell.dragging .knob-cap {
-	stroke: var(--track-color, var(--vscode-focusBorder, #3794ff));
-}
-.knob-needle {
-	stroke: var(--vscode-foreground, #e5e5e5);
-	stroke-width: 2;
-	stroke-linecap: round;
-}
-.knob-cell .pname {
-	max-width: 100%;
-	font-size: 10px;
-	line-height: 1.15;
-	text-align: center;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.knob-cell .pvalue {
-	max-width: 100%;
-	font-size: 9.5px;
-	line-height: 1.1;
-	color: var(--vscode-descriptionForeground);
-	font-variant-numeric: tabular-nums;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-/* Right-click context menu for knobs */
-.knob-menu {
-	position: fixed;
-	z-index: 9999;
-	min-width: 170px;
-	padding: 4px;
-	border-radius: 5px;
-	background: var(--vscode-menu-background, var(--vscode-editorWidget-background, #252526));
-	color: var(--vscode-menu-foreground, var(--vscode-foreground));
-	border: 1px solid var(--vscode-menu-border, rgba(128, 128, 128, 0.35));
-	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-.knob-menu-item {
-	text-align: left;
-	padding: 4px 8px;
-	border-radius: 3px;
-	font-size: 11.5px;
-	white-space: nowrap;
-}
-.knob-menu-item:hover {
-	background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
-	color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
-}
-.knob-menu-sep {
-	height: 1px;
-	margin: 2px 4px;
-	background: var(--vscode-menu-separatorBackground, rgba(128, 128, 128, 0.25));
-}
 
 /* Header buttons on the right; the note shows on a panel that is in a tab. */
 .panel header .gap { flex: 1; }
@@ -342,8 +265,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 @media (prefers-reduced-motion: reduce) {
 	.activity-led,
-	.key,
-	.knob-cell {
+	.key {
 		transition: none;
 	}
 }

@@ -1,0 +1,27 @@
+// @title Endless Saltarello
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Endless Tarantella" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/tarantella.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels iamme:, funiculi:, funicula:, uagliu:, setcps, let pizza = rand.range(0,16).segment(16).slow(16) random index shared by parts with the run() version left as a comment, .pick([...]) of short degree phrases with @ and ~, a second index derived with pizza.pick([...]).fast(2), scale("x:minor") on gm_ soundfonts, stacked chord degrees [0,2,4]
+// @credits eefano
+
+// "Endless Saltarello"
+setcps(150/60)
+
+//let pizza = run(16).slow(16) 
+let pizza = rand.range(0,16).segment(16).slow(16)
+
+iamme: pizza.pick(["2 ~ 2","4 ~ 3","2","0 ~ 2","4 ~ 4","4 5 4","2","2 ~ 3","2@2 1","1 ~ 2","1@2 0","0 ~ 1","2 3 2","1 0 -1","0","4 ~ 5"])
+  .scale("d:dorian").s('gm_clarinet').note()
+
+let pasta = pizza.pick([0,0,1,1,0,0,2,2,0,0,1,1,2,2,0,0]).fast(2)
+
+funiculi: pasta.pick(["[0 ~] [4 ~]","[3 ~] [0 ~]","[4 ~] [1 ~]"]).slow(2)
+  .scale("d2:dorian").s('gm_tuba').note().lpf(800)
+
+funicula: pasta.pick(["[~@2 [0,2,4]]!2","[~@2 [3,5,0]]!2","[~@2 [4,6,1]]!2"]).slow(2)
+  .scale("d3:dorian").s('gm_harmonica').note()
+
+uagliu: s("tambourine*2")

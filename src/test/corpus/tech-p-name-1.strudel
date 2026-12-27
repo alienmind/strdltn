@@ -1,0 +1,22 @@
+// @title Named Wires
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: parts named with .p('name') at the end of each chain instead of a label, no $ labels, setcpm
+
+// Tech house in C minor at 124 bpm. Every part is a statement of its own, named by .p()
+setcpm(124/4)
+
+s("bd*4").bank("RolandTR909").p('kick')
+
+s("~ cp ~ cp").bank("RolandTR909").room(.15).p('clap')
+
+s("[~ hh]*4").bank("RolandTR909").gain(.4).p('hats')
+
+note("<[c2 ~ c2 c3] [ab1 ~ ab1 ab2] [eb2 ~ eb2 eb3] [bb1 ~ bb1 bb2]>")
+  .s("sawtooth").lpf(800).decay(.2).sustain(0).p('bass')
+
+note("<[c4,eb4,g4] [ab3,c4,eb4] [eb4,g4,bb4] [bb3,d4,f4]>")
+  .s("supersaw").lpf(1800).attack(.2).release(.5).gain(.25).p('pad')
+
+n("<[0 2 4 7] [7 4 2 0]>*2").scale("c4:minor").s("triangle").delay(.3).gain(.35).p('arp')

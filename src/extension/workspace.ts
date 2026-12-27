@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { STRDLTN_DIR, STRDLTN_GITIGNORE, strdltnSegments } from '../shared/workspace';
+import { STRDLTN_DIR, STRDLTN_GITIGNORE, type StrdltnKind, strdltnSegments } from '../shared/workspace';
 
 /** `<workspace>/.strdltn/cache[/...sub]`. */
 export function strdltnCacheDir(workspaceFolder: vscode.Uri, ...sub: string[]): vscode.Uri {
@@ -12,7 +12,7 @@ export function strdltnTmpDir(workspaceFolder: vscode.Uri, ...sub: string[]): vs
 }
 
 /** Ensures `<workspace>/.strdltn/<kind>[/...sub]` exists along with `.strdltn/.gitignore` ignoring `*`. */
-export async function ensureStrdltnDir(workspaceFolder: vscode.Uri, kind: 'cache' | 'tmp', ...sub: string[]): Promise<vscode.Uri> {
+export async function ensureStrdltnDir(workspaceFolder: vscode.Uri, kind: StrdltnKind, ...sub: string[]): Promise<vscode.Uri> {
 	const fs = vscode.workspace.fs;
 	const target = vscode.Uri.joinPath(workspaceFolder, ...strdltnSegments(kind, ...sub));
 	await fs.createDirectory(target);

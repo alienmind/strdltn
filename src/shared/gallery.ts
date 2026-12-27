@@ -1,4 +1,4 @@
-// Messages and filtering helpers for the full-screen Synths Gallery editor tab (UX-10).
+// Messages and filtering helpers for the full-screen Synths Gallery editor tab.
 import type { CatalogItem, UserIndex } from './catalog.ts';
 import type { PreviewPlan } from './preview.ts';
 import { filterItems } from './search.ts';

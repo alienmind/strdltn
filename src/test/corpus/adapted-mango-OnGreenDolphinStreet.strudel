@@ -1,0 +1,75 @@
+// @title On Copper Heron Lane
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "OnGreenDolphinStreet" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/OnGreenDolphinStreet.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute over ref()) instead of fetch+eval, bassline strings as consts (one with .sound() and .gain() on the bare string), three scale-form strings with @ inside < > and [ ] pairs, let parts built from n(...) with supersaw/saw, lpenv, diode, trans(-12), lastOf(N, x=>x.hpf().hpenv()) with patterned values, slow(2) on a bare string, let stackA/stackB = stack(...) with ? in drum strings and mute(slider()) gains, arrange([8,stackA],[8,stackB]), toggle() over an array of parts, two anonymous $: parts with a silent color('red') clock
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+
+const subbasslineA = "0 [- 2] [- 4]?0.7 [- 2]"
+const subbasslineB = "0*4 [0 -]*2"
+const bassline = "[0 0] - [- 0]?0.5 0 [- 0] [0 -] 0 -"
+  .sound("gm_agogo, gm_music_box")
+  .gain(mute(slider(0.08,0,1),'l'))
+
+const scaleA ="<f2:major@2 f2:minor@2 g2:dorian [g2:dorian gb2:major] f2:major@2>"
+const scaleB ="<f2:major@2 ab2:major@2 f2:major@2 ab2:major f2:major>"
+const scaleC = "<d2:minor@2 a2:minor@2 f2:major@4>"
+
+let subbassA = n(subbasslineA)
+  .sound("supersaw")
+  .lpf(280)
+  .lpenv(2)
+  .scale("f2:mixolydian")
+  .trans(-12)
+
+let subbassB = n(subbasslineB)
+  .sound("saw")
+  .lpf(160)
+  .scale(scaleB)
+  .diode(0.7)
+  .trans(-12)
+
+let bassA = n(bassline)
+  .scale(scaleA)
+  .lastOf(8, x => x.hpf("1200").hpenv(2))
+
+let bassB = n(bassline.slow(2))
+  .scale(scaleB)
+  .lastOf(4, x => x.hpf("<800!4 1300!4>").hpenv("3!4 2!4"))
+
+//$: s("cowbell").struct("[x - x -@2 x - -]*4").gain(2)
+
+let stackA = stack(
+  subbassA,
+  bassA,
+  s("hh:1 - [oh:1?0.6 -] hh*2").gain(mute(slider(0.5),'k')),
+  s("bd:1 - bd:1 -").gain(mute(slider(0.5),','))
+)
+
+let stackB = stack(
+  subbassB,
+  bassB,
+  s("hh*2 -@2 tb -@3 hh:1").gain(mute(slider(0.5),'k')),
+  s("bd:1 -").gain(mute(slider(0.5),','))
+)
+
+const form = arrange(
+ [8,stackA],
+ [8,stackB]
+)
+const parts = [stackA,form,stackB]
+let arrangement = toggle(parts,'<')
+$: arrangement
+$: form.gain(0).color('red')

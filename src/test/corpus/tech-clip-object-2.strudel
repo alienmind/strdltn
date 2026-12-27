@@ -1,0 +1,30 @@
+// @title Copper Wire
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, clips as an object of named patterns inside the first call (n("<Low@8 Climb@8>".pickRestart({Low: "...", Climb: "..."}))), n() with .scale(), euclid (5,8) in a clip, /2 inside a clip, signal on the filter, no song-level arrange, setcpm
+
+// Techno in D minor at 130 bpm, 32 bars round
+setcpm(130/4)
+
+// Kick: straight, with a broken euclid fill
+$kick: s("<Four@14 Fill@2 Four@16>".pickRestart({Four: "bd*4", Fill: "bd(5,8)"})).bank("RolandTR909")
+
+// Snare from bar 9, a double hit closing every second bar
+$snare: s("<~@8 Back@24>".pickRestart({Back: "<[~ sd ~ sd] [~ sd ~ [sd sd]]>"})).bank("RolandTR909").gain(.6)
+
+// Hats: off-beats, then sixteenths with a few dropped
+$hats: s("<Tick@16 Busy@16>".pickRestart({Tick: "[~ hh]*4", Busy: "hh*16"}))
+  .bank("RolandTR909").gain(.4).degradeBy(.15)
+
+// Bass by scale degree
+$bass: n("<Low@8 Climb@8 Low@8 Climb@8>".pickRestart({Low: "0 0 [~ 0] <3 5>", Climb: "0 2 3 [4 7]"}))
+  .scale("d2:minor").s("square").lpf(sine.range(300, 1400).slow(8)).decay(.15).sustain(.2).gain(.6)
+
+// Lead: a hook from bar 9 and its answer in the last 8 bars
+$lead: n("<~@8 Hook@16 Answer@8>".pickRestart({Hook: "<[0 2 4 ~] [5 4 2 ~] [3 ~ 2 0] [~ 4 ~ 2]>", Answer: "<[7 ~ 5 4] [2 ~ 0 ~]>"}))
+  .scale("d4:minor").s("triangle").delay(.3).delaytime(.375).room(.3).gain(.5)
+
+// Pad: a drone, then a chord every two bars
+$pad: n("<Drone@16 Move@16>".pickRestart({Drone: "[0,2,4]", Move: "<[0,2,4] [-2,0,3] [-3,0,2] [-1,1,4]>/2"}))
+  .scale("d3:minor").s("supersaw").lpf(1200).attack(.4).release(.8).gain(.25)

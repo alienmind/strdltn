@@ -1,0 +1,38 @@
+// @title Night Patrol Car
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "knight-rider-theme" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/knight-rider-theme.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60/4), no-label top-level stack() of four parts, multi-line backtick s("<[...]>") drum lines on linndrum and rolandcompurhythm1000 banks, eight-bar backtick note("<...>") with nested [ ] and ~ rests, .transpose(24) on triangle and sawtooth, trailing @ without a number, .scope() on the stack
+// @credits pandamusrex
+
+// Night Patrol Car
+
+setcps(136/60/4)
+
+stack(
+  s(`<
+    [tb ~ tb tb]
+    >`).bank("linndrum").lpf(2800).gain(0.4),
+  s(`<
+    [bd sd [bd bd] sd]
+    >`).bank("rolandcompurhythm1000").gain(1),
+  note(`<
+    [[a1 ~ a1 ~] [a1 ~ a1 ~] [a1 a1 ~ ~] [~]]
+    [[a1 ~ a1 ~] [a1 ~ a1 ~] [a1 a1 ~ ~] [~]]
+    [[f1 ~ f1 ~] [f1 ~ f1 ~] [f1 f1 ~ ~] [~]]
+    [[f1 ~ f1 ~] [f1 ~ f1 ~] [f1 f1 ~ ~] [~]]
+    [[d1 ~ d1 ~] [d1 ~ d1 ~] [d1 d1 ~ ~] [~]]
+    [[d1 ~ d1 ~] [d1 ~ d1 ~] [d1 d1 ~ ~] [~]]
+    [[e1 ~ e1 ~] [e1 ~ e1 ~] [e1 e1 ~ ~] [~]]
+    [[e1 ~ e1 ~] [e1 ~ e1 ~] [e1 e1 ~ ~] [~]]
+    >`).transpose(24).s("triangle"),
+  note(`<
+    [[e2@ f2 e2] [e2 e2 g2 e2] [f2 e2 e2 d2] [e2 e2 e2 c2]]
+    [[e2@ f2 e2] [e2 e2 g2 e2] [f2 e2 e2 d2] [e2 e2 e2 c2]]
+    [[c2@ d2 c2] [c2 c2 e2 c2] [d2 c2 c2 b1] [c2 c2 c2 a1]]
+    [[c2@ d2 c2] [c2 c2 e2 c2] [d2 c2 c2 b1] [c2 c2 c2 a1]]
+    >`).transpose(24).s("sawtooth").lpf(4500).gain(0.5),
+)
+.scope()

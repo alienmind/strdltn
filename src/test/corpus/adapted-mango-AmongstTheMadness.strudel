@@ -1,0 +1,50 @@
+// @title Lanterns Over Gravel
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "AmongstTheMadness" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/AmongstTheMadness.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute, alternate over ref()) instead of fetch+eval, partials arrays as variables, scale forms as mini strings of "root:mode" pairs, seq() of forms, arrange([1,formA],...), toggle() of scales and partials, square with partials() and penv/panchor/pdec, when(toggle([...]), x=>x.trans(24)), alternate() drum gains, no-label top-level stack() with .swing(), a silent color('red') clock part, | ? and : in mini-notation, slider(), setcpm(x/16)
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+const alternate = (main, alt, key) => ({ main: toggle([main, 0], key), alt: toggle([0, alt], key) })
+
+const glassy = [1, 0, 0.5, 0, 0.3, 0, 0.1]
+const hollow = [1, 0, 0.6, 0, 0, 0.2, 0, 0.1]
+const thin = [1,0.5,0]
+
+const formA = "[d2:minor [g2:dorian a2:phrygian]] [bb2:lydian [c2:mixolydian f2:major]]"
+const formB = "[g2:minor c2:mixolydian f2:major bb2:lydian] [e2:locrian [a2:phrygian a2:mixolydian]]"
+const formC = seq("[bb2:lydian c2:mixolydian d2:minor [e2:locrian a2:mixolydian]]",
+  "[g2:minor c2:mixolydian f2:major bb2:lydian e2:locrian a2:phrygian d2:minor a2:mixolydian]")
+const form = arrange([1,formA],[1,formB],[1,formC],[1,formA])
+const drums_alt = alternate(slider(0.15),slider(0.3),'#')
+
+setcpm(92/16)
+
+stack(
+note("[0 [- 2] - 4 [- 0] - [-7 -] 2]!4")
+  .scale(toggle(["d2:minor",form,formA,formB,formC],'<'))
+  .sound("square")
+  .partials(toggle([hollow,glassy,thin],'y'))
+  .penv(12).panchor(0).pdec(slider(0.03,0,0.25))
+  .when(toggle(["0","0","[0 1]*8"],'y'), x=>x.trans(24))
+  ,
+s("hh:2*16")
+  .bank('lm2')
+  .gain(drums_alt.main),
+s("[bd [- sd]?0.6 [bd|[bd bd]] - sd [- bd] [- sd] -]*4")
+  .bank('lm1')
+  .gain(mute(slider(0.8),'#')),
+s("hh:2*4").decay(0.08).gain(drums_alt.alt),
+note("0*4").scale(form).gain(0).color('red')
+  ).swing(16)

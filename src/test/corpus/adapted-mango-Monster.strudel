@@ -1,0 +1,38 @@
+// @title Gargoyle Pulse
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Monster" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/Monster.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute, alternate over ref()) instead of fetch+eval, register()ed stBass helper with supersaw/lpenv/attack, a dyad "[0,4]".euclid(n,8) inside note(), setcpm(x/2), scale("<X:minor Y:major Z:Major@2>") with @ inside < >, trans(-12), anonymous $: and named $click: parts, bpf("f:q"), alternate() gains, slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+const alternate = (main, alt, key) => ({ main: toggle([main, 0], key), alt: toggle([0, alt], key) })
+
+register('stBass',p=>p
+  .gain(mute(slider(0.4),'j'))
+  .sound("supersaw")
+  .lpf(260)
+  .lpenv(2.5)
+  .attack(0.2)
+  )
+const bassA = note("[0,2]".euclid(5,8))
+
+setcpm(98/2)
+const drums_alt = alternate(slider(0.5),slider(0.3),'#')
+$:bassA.scale("<F:minor Db:major Eb:Major@2>").trans(-12)
+.stBass()
+.gain(mute(slider(1),'j'))
+$click: sound("hh:1*4")
+  //.decay(0.2)
+  .bpf("4000:2")
+  .gain(drums_alt.main)

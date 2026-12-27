@@ -1,0 +1,29 @@
+// @title Salamander Redline
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "GeckoOverdrive" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/GeckoOverdrive.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: register()ed random scrub helper (irand().div().seg()), setcps(bpm/512), await samples('github:switchangel/breaks/'), no-label top-level stack() with a commented-out pad, note("[[...@n] [...]]/2") with @ weights, trans(-12), square superimpose(x=>x.detune()), lpf/distort, scale("X:Minor"), s("breaks:N").fit().scrub-helper(8).rib("N",4), slider() gains
+// @credits MangoMindset
+
+register ('scrubSteps', (x, pat) => pat.scrub(irand(2*x).div(2*x).seg(x)))
+setcps(140/512)
+
+await samples('github:switchangel/breaks/')
+
+stack(
+  //chord("<Dm@2 Dm7@2 Dm9@2>").voicing().sound("gm_pad_halo").gain(slider(0.2)),
+  note("[[4@3 -@3 2@4 -@2 3@3 - 1@4 0@2 1@2 -@2 3@2 -] [[0 -@2 0@3] [0@2 - 0 -@2 0]]]/2")
+  .trans(-12)
+  .sound("square")
+  .superimpose((x)=> x.detune("0.4"))
+  .lpf(200)
+  .distort("0.6")
+  .gain(slider(0.5))
+  .scale("D:Minor"),
+  s("breaks:1").fit()
+  .scrubSteps(8).rib("11",4)
+  .gain(slider(0.4)),
+  //sound("hh*8")
+)

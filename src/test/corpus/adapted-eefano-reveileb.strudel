@@ -1,0 +1,31 @@
+// @title Daybreak Bugle
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Reveileb" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/reveileb.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: anonymous $: parts (3), setcpm, "<0 0 1 2 ...>/8".pickRestart([...]) clips with n:penv values via .as("n:penv"), # in scale degrees with _ holds and *3 on < >, scale("x#3:minor"), const p section string shared by a pickRestart, stacked chords as [-7,-3,0,2,<4 ~>] degrees, s() drum line with stacked [bd,lt], all(x => x.fast().rev().slow()) to play the whole song reversed, commented-out ribbon
+// @credits eefano
+
+// "Daybreak Bugle"
+setcpm(122)
+
+$: "<0 0 1 2 3 4 3 4>/8".pickRestart([
+  "<0 ~ 2 ~ ~ 4 ~ ~ 2 ~ 1 ~ ~ 0 ~ 2 ~ ~ 4 ~ 3 2 ~ 1>*3",
+  "<4 [2 _ ~] 11:3@2 [9:-3@5 2]@2 [1 ~ 0] [2 ~ 4]>",
+  "<4 [5 _ ~] 11:2@2 10#:-2@3 ~>",
+  "<~@4 [[14 ~ 12] [11 _ 9]]*2@4 >",
+  "<11 [12 _ ~] ~ [~ ~ 14] 13 [11# _ ~] ~ ~ >"
+]).as("n:penv").clip(.95).scale("c#3:minor")
+  .s("square").rel(.05).room(.2).lpf(5000).gain(.5)
+
+const p = "<0 0 1 1>/16"
+$: n(p.pickRestart(["<[0 ~ 4]!8 [-3 ~ 1]!4 [-2# ~ 2]!4>",
+  "<[[-7 [-7,-5,-3,0,<2 ~>]]*2]@8 [-10 [-10,-6,-3,-1]]@4 [-9 [-9,-5,-2#,0]]@4>"
+]))
+  .scale("c#3:minor").s("saw").lpf(2200).room(.4)
+
+$: s("<[bd,lt] [hh,sd] hh [[bd,lt]*2,ht]>").gain(.8).room(.8)
+
+all(x => x.fast(8 * 8).rev().slow(8 * 8))
+//all(x=>x.ribbon(8*4,16))

@@ -1,0 +1,84 @@
+// @title Minuet in Rings
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "waltz_in_spirals_0rtsaZ" by NotJoeMartinez, https://github.com/NotJoeMartinez/strudel-beats/blob/main/refrences/waltz_in_spirals_0rtsaZ.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header with @title/@by, setcpm(x/3) for 3/4, one backtick chord progression shared by let parts, chord().ply().anchor("<..@24 ..@12>").voicing(), arp() with "[12 |0|0]" random choice added, arrow helper with sometimesBy and "a|b" choices, top-level arrange([bars, stack(n("-"), ...)]) of many sections, .trans() and .sound() swaps per section, duckorbit, sine.range().slow() signals, commented-out .color()
+// @credits NotJoeMartinez
+
+/*
+  @title   minuet_in_rings
+  @by      strdltn
+*/
+
+setcpm(150/3)
+
+let prog = `<
+  Dm Dm Gm A7
+  Dm Dm Bb A7
+  Gm Gm C F
+>`;
+
+let minuet = chord(prog).ply(3).anchor("<D4@24 D5@12>")
+  .voicing()
+  .gain("0.7 0.3 0.3")
+  .room(0.4)
+  .s('piano')
+  .duckorbit(2).duckdepth(0.3)
+  // .color("purple");
+
+let bass = chord(prog).ply(3).anchor("<D2@24 D3@12>")
+  .voicing()
+  .clip("1 0.6 0.4")
+  .gain("0.6 0.4 0.7")
+  .s('gm_bassoon')
+  // .color("brown");
+
+let arp_up = chord(prog).anchor("D5").ply(6)
+  .voicing().arp("0 2 1 3 2 4")
+  .gain("0.45")
+  .room(0.3)
+  .s('piano')
+  // .color("gold");
+
+let pad = chord(prog)
+  .voicing()
+  .gain(0.3)
+  .s('gm_string_ensemble_1')
+  .orbit(2)
+  // .color("teal");
+
+let pipe = chord(prog)
+  .voicing()
+  .arp("7,14")
+  .rel(0.3)
+  .gain(sine.range(0.6, 1.1).slow(6))
+  .pan(sine.range(0.3, 0.7).slow(16))
+  .s('gm_piccolo')
+  // .color("white");
+
+let reed = chord(prog).anchor("D4").ply(6)
+  .voicing().arp("4 3 2 1 0 1".add("[7 |0|0]*6"))
+  .gain("0.45")
+  .room(0.3)
+  .s('gm_clarinet')
+  // .color("olive");
+
+const unravel = (x, amt = 0.6) => x
+  .sometimesBy(amt, x => x.clip("0.4|0.8"))
+  .sometimesBy(amt, x => x.ply("2|4"));
+
+arrange(
+  [ 4, stack(n("-"), bass.gain(0.3).room(0.8))],
+  [ 8, stack(n("-"), bass, pad.att(0.2).rel(0.3).gain(0.3)).room(0.8)],
+  [12, stack(n("-"), bass.room(0.8), pad.room(0.8), unravel(minuet.degradeBy(0.2)).decay(0.6))],
+  [12, stack(n("-"), bass, pad, unravel(minuet, 0.3), unravel(arp_up).gain(0.9))],
+  [ 8, stack(n("-"), unravel(arp_up).crush("<12@4 6@4>").gain("<0.7@4 0.9@4>"))],
+  [ 2, n("-")],
+  [12, stack(n("-"), minuet.gain(1.1), reed, arp_up).room(0.5)],
+  [12, stack(n("-"), bass.trans(12).sound('gm_pizzicato_strings'), pad, minuet, pipe.gain(0.4), reed).trans(2).room(0.9)],
+  [ 8, stack(n("~"), minuet.arp("0,2"), unravel(arp_up, 0.3)).trans(2).room(1)],
+  [ 4, stack(n("-"), minuet.arp("0")).trans(14).room(1.4)],
+  [ 4, n("-")],
+);

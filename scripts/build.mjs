@@ -1,7 +1,9 @@
-// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the firmware screen popup, and the firmware worklet (browser).
+// Builds the bundles: the extension host (Node, CommonJS), its MIDI worker thread, the webview of the editor and the stage, the Browser view, the Mixer view, the Devices view, the Arrangement view (the clip editor is a popup of the editor's webview), the firmware screen popup, and the firmware worklet (browser).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { context } from 'esbuild';
+import { copyNative } from './native.mjs';
 
 // A production build writes no source maps. Without this, maps from an earlier
 // development build would stay in dist/ and end up in the .vsix.
@@ -19,11 +21,23 @@ try {
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
 
+/** In the MIDI workers, @julusian/midi loads its binary from the path the host gives (src/extension/midiLoader.ts). */
+const midiLoader = {
+	name: 'midi-loader',
+	setup(build) {
+		build.onResolve({ filter: /load-native\.js$/ }, (args) => (/[\\/]@julusian[\\/]midi[\\/]/.test(args.importer) ? { path: resolve('src/extension/midiLoader.ts') } : undefined));
+	},
+};
+
 const shared = {
 	bundle: true,
 	sourcemap: !production,
 	minify: production,
 	logLevel: 'info',
+	// The font of the devices (src/ui/fonts) is copied beside the CSS that names it; the small photos of the drum machines
+	// (src/devices/machines) go into the page.
+	loader: { '.ttf': 'file', '.webp': 'dataurl' },
+	assetNames: '[name]',
 };
 
 const builds = [
@@ -39,13 +53,14 @@ const builds = [
 	},
 	{
 		...shared,
-		// The thread that owns the MIDI ports (src/extension/midi.ts). @julusian/midi is bundled; its
-		// loader looks for the native binaries in <this file's folder>/prebuilds, copied below.
+		// The thread that owns the MIDI ports (src/extension/midi.ts). The JavaScript of @julusian/midi is bundled; its
+		// binary is dist/native/midi-<platform>-<arch>.node, from the fork's release (scripts/native.mjs).
 		entryPoints: ['src/extension/midi-worker.ts'],
 		outfile: 'dist/midi-worker.cjs',
 		platform: 'node',
 		format: 'cjs',
 		target: 'node20',
+		plugins: [midiLoader],
 	},
 	{
 		...shared,
@@ -55,6 +70,7 @@ const builds = [
 		platform: 'node',
 		format: 'cjs',
 		target: 'node20',
+		plugins: [midiLoader],
 	},
 	{
 		...shared,
@@ -71,6 +87,17 @@ const builds = [
 		outfile: 'dist/webview.js',
 		platform: 'browser',
 		// ESM so that upstream `import(src)` (Hydra from a CDN) and `import.meta.url` keep working.
+		format: 'esm',
+		target: 'es2022',
+	},
+	{
+		...shared,
+		// The engine page, served by the extension host to VS Code's integrated browser (src/extension/engineServer.ts).
+		// Its CSS is imported by main.ts and lands in dist/engine.css.
+		entryPoints: ['src/engine/main.ts'],
+		outfile: 'dist/engine.js',
+		platform: 'browser',
+		// ESM for the same reason as the webview's: Hydra from a CDN with import().
 		format: 'esm',
 		target: 'es2022',
 	},
@@ -112,7 +139,7 @@ const builds = [
 	},
 	{
 		...shared,
-		// The Full-Screen Synths Gallery editor tab (UX-10). Its CSS lands in dist/gallery.css.
+		// The Full-Screen Synths Gallery editor tab. Its CSS lands in dist/gallery.css.
 		entryPoints: ['src/gallery/main.ts'],
 		outfile: 'dist/gallery.js',
 		platform: 'browser',
@@ -121,12 +148,23 @@ const builds = [
 	},
 	{
 		...shared,
-		// The First-Install Welcome Screen editor tab (UX-5). Its CSS lands in dist/welcome.css.
+		// The First-Install Welcome Screen editor tab. Its CSS lands in dist/welcome.css.
 		entryPoints: ['src/welcome/main.ts'],
 		outfile: 'dist/welcome.js',
 		platform: 'browser',
 		format: 'iife',
 		target: 'es2022',
+	},
+	{
+		...shared,
+		// The audio probe alone, pasted into the console of upstream Strudel's page to compare with `strdltn: Measure
+		// audio`. Shipped in the .vsix: `strdltn: Copy the audio probe for the browser` puts it on the clipboard.
+		entryPoints: ['src/webview/audioProbeConsole.ts'],
+		outfile: 'dist/strdltn-audio-probe.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+		sourcemap: false,
 	},
 	{
 		...shared,
@@ -146,6 +184,14 @@ const builds = [
 		format: 'iife',
 		target: 'es2022',
 	},
+	{
+		...shared,
+		entryPoints: ['src/webview/recorderWorklet.ts'],
+		outfile: 'dist/recorder-worklet.js',
+		platform: 'browser',
+		format: 'iife',
+		target: 'es2022',
+	},
 ];
 
 if (process.argv.includes('--test')) {
@@ -161,9 +207,8 @@ if (process.argv.includes('--test')) {
 }
 
 await writeFunctions();
-// The prebuilt binaries of @julusian/midi for every platform, 2.2 MB, as the .vsix ships only dist/.
-cpSync('node_modules/@julusian/midi/prebuilds', 'dist/prebuilds', { recursive: true });
-// Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen (UX-5).
+await copyNative();
+// Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen.
 mkdirSync('dist/welcome', { recursive: true });
 for (const [src, dest] of [
 	['doc/manual/editor.png', 'dist/welcome/play.png'],
@@ -172,6 +217,8 @@ for (const [src, dest] of [
 	['doc/screenshot-devices.png', 'dist/welcome/devices.png'],
 	['doc/screenshot-hydra.png', 'dist/welcome/midi.png'],
 	['doc/screenshot-stage.png', 'dist/welcome/render.png'],
+	// Who took the photos of the drum machines, which are inside devices.js.
+	['src/devices/machines/CREDITS.txt', 'dist/MACHINE-PHOTOS.txt'],
 ]) {
 	cpSync(src, dest);
 }

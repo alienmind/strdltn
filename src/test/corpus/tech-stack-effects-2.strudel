@@ -1,0 +1,25 @@
+// @title Bus Compressor
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: no labels, a setcpm call then one top-level stack(...) with a comment naming each member, a chain of effects after the closing ) of the whole stack (.lpf with a signal, .shape, .room, .gain), nested stack for the drums
+
+// Lo-fi hip hop in D minor at 84 bpm. The whole mix goes through one filter that breathes
+setcpm(84/4)
+
+stack(
+  // drums: kick, snare and hats as one member
+  stack(
+    s("bd ~ ~ [~ bd] ~ ~ bd ~"),
+    s("~ sd"),
+    s("hh*8").gain("[.35 .2]*4")
+  ).bank("RolandTR808"),
+  // bass
+  note("<d2 [~ d2] bb1 [a1 c2]>").s("gm_acoustic_bass").gain(.9),
+  // piano chords, a little late for swing
+  note("<[d3,f3,a3,c4] [bb2,d3,f3,a3] [g2,bb2,d3,f3] [a2,c#3,e3,g3]>").s("gm_piano").late(.02).gain(.5),
+  // vibraphone tune
+  n("<[2 ~ 4 ~] [~ 3 2 ~] [0 ~ ~ 2] [1 ~ ~ ~]>").scale("d5:minor").s("gm_xylophone").gain(.3),
+  // tape hiss
+  s("pink").gain(.03)
+).lpf(sine.range(1800, 6000).slow(16)).shape(.15).room(.25).gain(.9)

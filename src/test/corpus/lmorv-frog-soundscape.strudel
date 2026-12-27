@@ -1,0 +1,36 @@
+// @title frog soundscape
+// @by lmorv
+// @license MIT
+// @source https://github.com/lmorv/CART398-LiveCoding-/blob/main/Week02/02-frog-soundscape-FAV.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): no-labels toplevel-expr stack mini-random| mini-? mini-nested<>[]
+// The original code follows, unchanged.
+
+// @title frog-soundscape
+// @by leo
+
+
+samples ({
+  frogAmbient: 'https://cdn.freesound.org/previews/710/710245_10954437-lq.mp3',
+
+  frosch: 'https://cdn.freesound.org/previews/275/275551_537412-lq.mp3',
+  
+  clicker: 'https://cdn.freesound.org/previews/203/203910_3564812-lq.mp3',
+
+  lowcroack: 'https://cdn.freesound.org/previews/631/631420_151878-lq.mp3',
+
+  bitfrog: 'https://cdn.freesound.org/previews/8/8727_22332-lq.mp3'
+  
+})
+stack(
+  s("[<25 12 15 6>] [frogAmbient?0.6 3]?0.6 [clicker] <clicker frosch> frosch [lowcroack | bitfrog*2]").gain(.6),
+  
+  s("misc*6 bd, bd!6").bank("KorgMinipops"),
+  
+  note("[c d e . f g a]?0.7, [c d e . f g a]?0.5 ").s("gm_pad_poly").gain(.7),
+  //note("[c d e . f g a]").s("gm_pad_poly").gain(.7),
+
+  s("[- bd*2 - bd@3 <bd lt*3>], [- - bd*2 - bd@3 <bd lt*6>]").bank("SimmonsSDS5").gain(.4),
+  //s("[- bd*2 - bd@3 <bd sd*2>], [- - bd*2 - bd@3 < - bd misc*2>]").bank("KorgMinipops"),
+
+)

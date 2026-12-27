@@ -1,0 +1,71 @@
+// The Arrangement and the Session (ArrangementView) made and wired, the view modes of a song tab, and the parts of the
+// code editor that go with them: function help, MIDI mappings, part shading.
+import * as vscode from 'vscode';
+import { ArrangementView } from './arrangement';
+import { ClipMidi } from './clipMidi';
+import { registerFunctionHelp } from './functionHelp';
+import { registerMappings } from './mappings';
+import type { Parts } from './parts';
+import { PartLenses } from './partLenses';
+import { PartShading } from './partShading';
+import { SongSplit } from './songSplit';
+import { ViewModes } from './viewModes';
+
+export function setupArrangement(p: Parts): vscode.Disposable[] {
+	const sessions = p.sessions;
+	p.clipMidi = new ClipMidi(p.output, p.midiExport, (document) => sessions.evaluateIfPlaying(document));
+	p.arrangement = new ArrangementView(p.context, p.output, {
+		want: (on) => sessions.wantActivity(on),
+		show: (mode) => p.viewModes.show(mode),
+		seek: (document, cycle) => sessions.ready(document)?.seek(cycle),
+		launch: (document, section) => {
+			const session = sessions.readyAndPlaying(document);
+			session?.launch(section);
+			return !!session;
+		},
+		launchClip: (document, launch) => {
+			const session = sessions.readyAndPlaying(document);
+			session?.launchClip(launch);
+			return !!session;
+		},
+		toggleChain: (document, chain, button) => p.edits.toggleChain(document, chain, button),
+		openClip: (document, chain, bar, clip) => void p.clipOpener.open(document, chain, { from: bar, clip }),
+		reveal: (document, offset) => void p.edits.revealOffset(document, offset),
+		evaluate: (document) => sessions.evaluateIfPlaying(document),
+		isPlaying: (document) => sessions.isPlaying(document),
+		play: (document) => sessions.play(document),
+		clipMidi: (document, part, message) => p.clipMidi.handle(document, part, message),
+		// Parts made after this one are not there yet for the song that is in front at the start.
+		fronted: (document) => setTimeout(() => p.songSplit.fronted(document), 0),
+		automation: (document) => p.automation.view(document),
+		automationPoints: (document, key, points) => p.automation.setPoints(document, key, points),
+		automationOn: (document, key, on) => p.automation.setOn(document, key, on),
+	});
+	p.songSplit = new SongSplit(p.context, p.output, {
+		engineFor: (document) => p.transport.engineFor(document),
+		front: () => sessions.front()?.document ?? sessions.last()?.document,
+		stop: (document) => p.transport.stopAll(...[...sessions.all].filter((s) => s.document === document)),
+	});
+	p.viewModes = new ViewModes({
+		frontPage: () => sessions.activeEditor(),
+		pageOf: (uri) => sessions.find(uri, 'editor'),
+		toggleEditor: () => p.transport.toggleMode(),
+		toggleDetail: () => void vscode.commands.executeCommand('strdltn.clip.open'),
+	});
+	return [
+		p.automation.onDidChange((uri) => {
+			p.mixer.refreshControls();
+			p.arrangement.automationChanged(uri);
+		}),
+		registerFunctionHelp(() => p.browser.functionDocs()),
+		p.viewModes,
+		...p.songSplit.register(),
+		...registerMappings({
+			front: () => p.mixer.front(),
+			pageOf: (document) => [...sessions.all].find((s) => s.document === document && s.mode === 'editor' && s.panel.visible),
+			knobs: p.knobs,
+		}),
+		new PartShading({ foldInPage: (fold) => !!sessions.activeEditor()?.foldParts(fold) }),
+		new PartLenses(),
+	];
+}

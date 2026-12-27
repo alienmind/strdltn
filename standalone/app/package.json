@@ -1,0 +1,6 @@
+{
+	"name": "strdltn-standalone",
+	"private": true,
+	"type": "module",
+	"main": "main.mjs"
+}

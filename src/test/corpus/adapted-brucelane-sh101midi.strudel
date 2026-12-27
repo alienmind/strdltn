@@ -1,0 +1,15 @@
+// @title Mono Synth Chords
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "sh101midi.js" by brucelane, https://github.com/brucelane/strudelpatches/blob/main/sh101midi.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: two anonymous $: parts, chord("<..>").voicing().midi(port), all(x => x.mul(postgain())) between the parts, supersaw with detune, rel, beat(n, 32).slow(2), orbit, fm/fmh, room/roomsize
+// @credits brucelane
+
+$: chord("<Am9 Fmaj7 Dm9 E7>").voicing().midi('ZOOM U-24 MIDI')
+all(x => x.mul(postgain(0.85)))
+
+$: s("supersaw").detune(.8)
+.rel(4).beat(5,32).slow(2).orbit(3)
+.fm(3).fmh(1.5).room(.8).roomsize(5)

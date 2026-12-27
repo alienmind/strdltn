@@ -1,0 +1,40 @@
+// @title first reveal
+// @by shubhamgags
+// @license AGPL-3.0
+// @source https://github.com/shubhamgags/strudel-cookbook/blob/main/examples/first-reveal/pattern.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 stack arrange tempo variables orbit mini-patterned-arg mini-nested<>[]
+// The original code follows, unchanged.
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Seed motif: Strudel contributors, First Notes; see ../../CREDITS.md.
+// Arrangement adaptations: 2026 Strudel Cookbook contributors (2026-10-22).
+setcpm(24)
+
+// The second ending resolves to C + G instead of D + B-flat.
+const melody = note("48 67 63 [62,58] 48 67 63 [60,55]")
+  .s("piano gm_voice_oohs piano gm_electric_guitar_muted")
+  .gain("[.8 .5 .65 .45]*2").room(.35).delay(.12).orbit(1)
+
+// C, A-flat, E-flat, B-flat: one bass note per cycle.
+const bass = note("<36 32 39 34>")
+  .s("triangle").lpf(500).gain(.24)
+
+// Soft vocal chords share the bass progression on a separate effects orbit.
+const chords = note("<[48,55,63] [44,51,60] [51,58,67] [46,53,62]>")
+  .s("gm_voice_oohs").attack(.3).release(.6)
+  .lpf(1800).gain(.16).room(.6).orbit(2)
+
+$: arrange(
+  [4, stack( // Build for 10 seconds: brighten the melody and add hi-hats.
+    melody.lpf("<600 1200 2400 5000>"),
+    bass.gain(.1),
+    s("hh*<2 4 8 16>").gain(.08)
+  )],
+  [8, stack( // Reveal for 20 seconds: chords and a fuller beat arrive together.
+    melody, bass, chords,
+    s("bd*4").gain(.45),
+    s("~ rim ~ rim").gain(.22),
+    s("hh*8").gain("[.12 .06]*4")
+  )]
+)

@@ -1,20 +1,23 @@
 // Runs src/test/m0.ts inside a real desktop VS Code and prints what it recorded.
 //
 // The instance has its own throwaway profile, so your own settings are not touched.
-// `--quick` (pnpm test:quick) is for a small change: no sound on the speakers, and
-// without the long parts (the pack downloads, the play of every template file, Hydra
-// and the wait with a hidden tab). The full run is the regression test and is audible.
+// `--smoke` (pnpm test:smoke) runs one step per area, for a check during the work.
+// `--quick` (pnpm test:quick) runs every step without the long parts (the pack downloads,
+// the play of every template file, Hydra and the wait with a hidden tab); --smoke skips
+// them too. The full run is the regression test. All of them are silent unless --audible.
 //
 // Other arguments go to VS Code, for example:
 //   pnpm test:vscode -- --autoplay-policy=no-user-gesture-required
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { KNOWN_FAILURES, runFailed } from './known-failures.mjs';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 
 const root = resolve(import.meta.dirname, '..');
-execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--test'], { cwd: root, stdio: 'inherit' });
+// --no-build: the corpus run (scripts/test-corpus.mjs) builds once and starts several windows on the same dist/.
+if (!process.argv.includes('--no-build')) execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--test'], { cwd: root, stdio: 'inherit' });
 
 // Set VSCODE_EXE to test against a VS Code you already have. Otherwise the stable
 // build is downloaded once into .vscode-test/. We do not default to the installed one:
@@ -27,17 +30,26 @@ const out = join(profile, 'result.json');
 // This script may itself be started from a VS Code terminal or extension. Those set
 // variables that would make the new Code.exe run as plain Node or attach to the parent.
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|VSCODE_)/.test(name)));
-env.VSTRUDEL_TEST_OUT = out;
-const quick = process.argv.includes('--quick') || process.env.VSTRUDEL_TEST_QUICK === '1';
-if (quick) env.VSTRUDEL_TEST_QUICK = '1';
+env.STRDLTN_TEST_OUT = out;
+// --smoke (pnpm test:smoke): the smoke suite of src/test/m0.ts, without the long parts as --quick.
+const smoke = process.argv.includes('--smoke');
+if (smoke) env.STRDLTN_TEST_SMOKE = '1';
+// --corpus (pnpm test:corpus): only the corpus step (src/test/m0/corpus.ts), over the songs of src/test/corpus/.
+const corpus = process.argv.includes('--corpus');
+if (corpus) {
+	env.STRDLTN_TEST_ONLY = 'corpus';
+	env.STRDLTN_TEST_CORPUS = '1';
+}
+const quick = smoke || process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
+if (quick) env.STRDLTN_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
 // They end up as .strdltn/tmp/shots/<name>.png, for a person or an agent to look at.
-const shots = join(root, '.strdltn', 'tmp', 'shots');
+const shots = process.env.STRDLTN_SHOTS_DIR ?? join(root, '.strdltn', 'tmp', 'shots');
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 const strdltnIgnore = join(root, '.strdltn', '.gitignore');
 if (!existsSync(strdltnIgnore)) writeFileSync(strdltnIgnore, '# Managed by strdltn (cache and temporary files). Safe to delete.\n*\n');
-env.VSTRUDEL_TEST_SHOTS = shots;
+env.STRDLTN_TEST_SHOTS = shots;
 
 // A quiet window for the screenshots: no welcome tab, no git question, no chat panel.
 mkdirSync(join(profile, 'user', 'User'), { recursive: true });
@@ -49,32 +61,54 @@ writeFileSync(
 		'workbench.secondarySideBar.defaultVisibility': 'hidden',
 		'chat.commandCenter.enabled': false,
 		'window.zoomLevel': 0,
+		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
+		'strdltn.visuals.inEditor': true,
+		'strdltn.stage.showCode': true,
 	}),
 );
 
+// --isolated: the window loads copies of the build and of the workspace, kept with its profile, so several windows run
+// side by side (scripts/test-lanes.mjs) and a build does not empty the dist/ of a running one. STRDLTN_TEST_EXTENSION
+// is another folder to take the build from.
+let extension = root;
+let workspace = join(root, 'src', 'test', 'workspace');
+if (process.argv.includes('--isolated')) {
+	const from = process.env.STRDLTN_TEST_EXTENSION ?? root;
+	extension = join(profile, 'extension');
+	for (const part of ['dist', 'media', 'syntaxes', 'package.json', 'language-configuration.json', 'README.md', 'LICENSE', 'src/test/stress']) cpSync(join(from, part), join(extension, part), { recursive: true });
+	cpSync(workspace, join(profile, 'workspace'), { recursive: true });
+	workspace = join(profile, 'workspace');
+}
+
 const args = [
-	`--extensionDevelopmentPath=${root}`,
-	`--extensionTestsPath=${join(root, 'dist/test/m0.cjs')}`,
+	`--extensionDevelopmentPath=${extension}`,
+	`--extensionTestsPath=${join(extension, 'dist/test/m0.cjs')}`,
 	`--user-data-dir=${join(profile, 'user')}`,
 	`--extensions-dir=${join(profile, 'extensions')}`,
 	'--disable-workspace-trust',
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => argument !== '--quick'),
-	join(root, 'music'),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--no-build', '--isolated'].includes(argument)),
+	// The test's own copy of the template, so a change to the template does not change what the test plays.
+	workspace,
 ];
 
 // A webview only starts audio after a real click inside it (measured, see
 // doc/ARCHITECTURE.md). The extension shows a "Click to enable audio" overlay for that.
 // Nobody is there to click in a test, so we click the overlay through the Chrome
 // DevTools Protocol. `userGesture: true` makes the browser treat it as a real click.
-const DEBUG_PORT = 9339;
+// Several corpus windows run side by side, each on its own port.
+const DEBUG_PORT = Number(process.env.STRDLTN_TEST_PORT ?? 9339);
 args.unshift(`--remote-debugging-port=${DEBUG_PORT}`);
-// Chromium's own switch. The engine runs as always, only the output of the window is
-// silent, so the test records the same facts. It goes in front: VS Code reads the word
-// after a switch it does not know as its value, and the last word is the folder to open.
-if (quick) args.unshift('--mute-audio');
+// Silent unless --audible is given: Chromium's own switch. The engine runs as always (the meters, scopes and spectrum
+// get their frames), only the output of the window is silent, so the test records the same facts. It goes in front:
+// VS Code reads the word after a switch it does not know as its value, and the last word is the folder to open.
+const audible = process.argv.includes('--audible');
+if (!audible) args.unshift('--mute-audio');
+// A window covered by others draws no frames (Chromium stops its requestAnimationFrame), and then a check of a picture
+// fails. The run may stand behind the windows of whoever works at the computer, so it draws there too.
+args.unshift('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding');
 const overlayScript = (click) => `(() => {
 	const documents = [document, ...[...document.querySelectorAll('iframe')].map((frame) => { try { return frame.contentDocument; } catch { return null; } })];
 	for (const doc of documents) {
@@ -100,6 +134,12 @@ function cdp(webSocketUrl, method, params) {
 	});
 }
 
+/** An answer to the test, written whole before the test can see it: the test reads it as soon as it is there. */
+function answer(file, value) {
+	writeFileSync(`${file}.part`, JSON.stringify(value));
+	renameSync(`${file}.part`, file);
+}
+
 const evaluateIn = async (webSocketUrl, expression, userGesture) =>
 	(await cdp(webSocketUrl, 'Runtime.evaluate', { expression, userGesture }))?.result?.value;
 
@@ -110,7 +150,7 @@ async function takeRequestedShots(targets) {
 	if (!workbench?.webSocketDebuggerUrl) return;
 	// VS Code puts "[Extension Development Host]" in the title of a window with an extension under
 	// development, and no setting takes it out. The pictures go into the docs and the manual, where
-	// it is noise (decision 11, 2026-11-29), so the text is taken out of the title bar before each
+	// it is noise, so the text is taken out of the title bar before each
 	// picture. Only the picture changes: the window keeps its title.
 	const untitle = `(() => {
 		const walker = document.createTreeWalker(document.querySelector('.part.titlebar') ?? document.body, NodeFilter.SHOW_TEXT);
@@ -170,7 +210,8 @@ async function cdpSession(webSocketUrl) {
 // result goes to `<name>.done`.
 //
 // Actions: { click: offset } puts the pointer on that character of the Strudel editor in
-// front and clicks; { type: "text" } presses a key per character; { key: "Enter" } and
+// front and clicks; { type: "text" } presses a key per character; { insert: "text" } puts it in as one input, as an
+// input method does; { paste: "text" } pastes it; { key: "Enter" } and
 // { key: "z", ctrl: true }; { wait: ms }.
 
 const KEYS = {
@@ -182,7 +223,22 @@ const KEYS = {
 	ArrowDown: { code: 'ArrowDown', keyCode: 40 },
 	Home: { code: 'Home', keyCode: 36 },
 	End: { code: 'End', keyCode: 35 },
+	Escape: { code: 'Escape', keyCode: 27 },
+	Delete: { code: 'Delete', keyCode: 46 },
+	Tab: { code: 'Tab', keyCode: 9 },
 };
+
+/** DevTools' modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
+const modifiersOf = (action) => (action.alt ? 1 : 0) | (action.ctrl ? 2 : 0) | (action.shift ? 8 : 0);
+
+/** One key, down and up, to the window: it goes where the focus is. */
+async function sendKey(workbench, name, modifiers = 0) {
+	const known = KEYS[name] ?? { code: `Key${name.toUpperCase()}`, keyCode: name.toUpperCase().charCodeAt(0) };
+	const base = { key: name, code: known.code, windowsVirtualKeyCode: known.keyCode, modifiers };
+	const typed = known.text && !(modifiers & 2);
+	await workbench.send('Input.dispatchKeyEvent', { type: typed ? 'keyDown' : 'rawKeyDown', ...base, ...(typed ? { text: known.text } : {}) });
+	await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+}
 
 /**
  * The test hook of our page. The DevTools target of a webview is VS Code's outer page; ours
@@ -212,7 +268,7 @@ async function strudelEditorFrame(targets, workbench, match) {
 		// over the editor area, and the page inside fills it.
 		const box = await evaluate(
 			workbench,
-			`(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`,
+			`(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.top < innerHeight && r.left < innerWidth && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`,
 		);
 		if (box) return { session, box: { left: box.left + facts.inner.left, top: box.top + facts.inner.top } };
 		session.close();
@@ -235,18 +291,14 @@ async function runInputs(targets) {
 		const log = [];
 		const frame = await strudelEditorFrame(targets, workbench, match);
 		if (!frame) {
-			writeFileSync(file.replace(/\.input$/, '.done'), JSON.stringify({ error: 'no Strudel editor in front' }));
+			answer(file.replace(/\.input$/, '.done'), { error: 'no Strudel editor in front' });
 			continue;
 		}
-		const key = async (name, ctrl = false) => {
-			const known = KEYS[name] ?? { code: `Key${name.toUpperCase()}`, keyCode: name.toUpperCase().charCodeAt(0) };
-			const base = { key: name, code: known.code, windowsVirtualKeyCode: known.keyCode, modifiers: ctrl ? 2 : 0 };
-			await workbench.send('Input.dispatchKeyEvent', { type: known.text && !ctrl ? 'keyDown' : 'rawKeyDown', ...base, ...(known.text && !ctrl ? { text: known.text } : {}) });
-			await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
-		};
+		const key = (name, ctrl = false) => sendKey(workbench, name, ctrl ? 2 : 0);
 		for (const action of actions) {
 			if ('click' in action) {
 				await evaluate(frame.session, `${HOOK}.reveal(${action.click})`);
+				// The editor scrolls on its next frames and reports nothing: the coordinates are read after.
 				await new Promise((done) => setTimeout(done, 150));
 				const at = await evaluate(frame.session, `${HOOK}.coords(${action.click})`);
 				if (!at) {
@@ -269,25 +321,139 @@ async function runInputs(targets) {
 					await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', key: char });
 					if (action.delay) await new Promise((done) => setTimeout(done, action.delay));
 				}
+			} else if ('insert' in action) {
+				await workbench.send('Input.insertText', { text: action.insert });
+			} else if ('paste' in action) {
+				// The page's own paste event with its own data: the person's clipboard is not touched.
+				await evaluate(frame.session, `${HOOK}.paste(${JSON.stringify(action.paste)})`);
 			} else if ('key' in action) {
 				await key(action.key, action.ctrl);
 			} else if ('wait' in action) {
 				await new Promise((done) => setTimeout(done, action.wait));
 			}
 		}
+		// The editor applies a key and its completion on later frames; what it holds is read after them.
 		await new Promise((done) => setTimeout(done, 300));
 		const text = await evaluate(frame.session, `${HOOK}.text()`);
 		const head = await evaluate(frame.session, `${HOOK}.head()`);
 		frame.session.close();
-		writeFileSync(file.replace(/\.input$/, '.done'), JSON.stringify({ log, text, head }));
+		answer(file.replace(/\.input$/, '.done'), { log, text, head });
+	}
+	workbench.close();
+}
+
+// ---- real mouse gestures on any webview element -----------------------------------------
+//
+// The test drops `<name>.gesture` = { selector, nth?, actions, read? } (src/test/m0/gesture.ts). The runner finds the
+// first webview whose page has a visible element for the selector, maps its middle into the window and sends real
+// input there. Actions: { click, dx?, dy?, ctrl?, shift?, alt? }, { dblclick, dx?, dy? }, { rightclick },
+// { drag: up, dx?, hold?, fromX?, shift?, ctrl? } (pixels up and right, after `hold` ms, from `fromX` right of the middle), { wheel: dy, dx?, ctrl?, shift? }, { hover },
+// { key: 'Escape', ctrl?, shift? } (to the focus), { wait: ms }. The answer `<name>.gestured` holds where it pressed,
+// the element's text after, and `read`: for each element of `read.selector` (the gesture's selector by default; the
+// first one only unless `read.all`), its box, classes, text and the computed styles of `read.styles`.
+
+/** The document of our page inside a webview's DevTools target: the frame inside VS Code's outer page. */
+const INNER = `(() => { const f = document.querySelector('iframe'); try { return f ? f.contentDocument : document } catch { return null } })()`;
+
+/**
+ * The element `nth` of `selector` in a webview, scrolled into view, and its middle in the window; or undefined. With
+ * `wanted` (a target id from an earlier answer) that webview only; a view of the panel that is not in front is an iframe
+ * of the same size parked outside the window (VS Code 1.151), so only a frame inside the window counts; for a read again (`readOnly`) the element need not be there.
+ */
+async function gestureTarget(targets, workbench, selector, nth, wanted, readOnly) {
+	if (wanted && readOnly) {
+		const target = targets.find((t) => t.id === wanted && t.webSocketDebuggerUrl);
+		const session = target && (await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined));
+		return session ? { session, id: target.id, x: 0, y: 0 } : undefined;
+	}
+	for (const target of targets) {
+		if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl || (wanted && target.id !== wanted)) continue;
+		const session = await cdpSession(target.webSocketDebuggerUrl).catch(() => undefined);
+		if (!session) continue;
+		const facts = await evaluate(session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); const f = document.querySelector('iframe'); const o = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return { x: r.left + r.width / 2 + o.left, y: r.top + r.height / 2 + o.top, width: innerWidth, height: innerHeight, visible: r.width > 0 && r.height > 0 } })()`);
+		const box = facts?.visible && (await evaluate(workbench, `(() => { const f = [...document.querySelectorAll('iframe')].map((i) => i.getBoundingClientRect()).find((r) => r.width > 0 && r.top < innerHeight && r.left < innerWidth && r.bottom > 0 && r.right > 0 && Math.abs(r.width - ${facts.width}) < 2 && Math.abs(r.height - ${facts.height}) < 2); return f && { left: f.left, top: f.top } })()`));
+		if (box) return { session, id: target.id, x: box.left + facts.x, y: box.top + facts.y };
+		session.close();
+	}
+	return undefined;
+}
+
+/** One action of a gesture at (x, y) of the window. */
+async function gestureAction(workbench, x, y, action) {
+	const mouse = (type, extra = {}) => workbench.send('Input.dispatchMouseEvent', { type, x, y, modifiers: modifiersOf(action), ...extra });
+	const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+	if ('drag' in action) {
+		// A drag of the browser's own (selected text, an image) would hand the mouse to Windows and wait there: it is
+		// caught instead, and cancelled at the end.
+		await workbench.send('Input.setInterceptDrags', { enabled: true });
+		const from = { x: x + (action.fromX ?? 0) };
+		await mouse('mouseMoved', from);
+		await mouse('mousePressed', { ...from, button: 'left', clickCount: 1 });
+		if (action.hold) await pause(action.hold);
+		for (let i = 1; i <= 10; i++) {
+			await mouse('mouseMoved', { x: from.x + ((action.dx ?? 0) * i) / 10, y: y - (action.drag * i) / 10, button: 'left', buttons: 1 });
+			await pause(20);
+		}
+		await mouse('mouseReleased', { x: from.x + (action.dx ?? 0), y: y - action.drag, button: 'left', clickCount: 1 });
+		await workbench.send('Input.setInterceptDrags', { enabled: false });
+	} else if ('wheel' in action) {
+		await mouse('mouseWheel', { deltaX: action.dx ?? 0, deltaY: action.wheel });
+	} else if ('dblclick' in action || 'click' in action) {
+		const at = { x: x + (action.dx ?? 0), y: y + (action.dy ?? 0) };
+		await mouse('mouseMoved', at);
+		for (const clickCount of 'dblclick' in action ? [1, 2] : [1]) {
+			await mouse('mousePressed', { ...at, button: 'left', clickCount });
+			await mouse('mouseReleased', { ...at, button: 'left', clickCount });
+		}
+	} else if ('rightclick' in action) {
+		await mouse('mouseMoved');
+		await mouse('mousePressed', { button: 'right', clickCount: 1 });
+		await mouse('mouseReleased', { button: 'right', clickCount: 1 });
+	} else if ('hover' in action) {
+		await mouse('mouseMoved');
+	} else if ('key' in action) {
+		await sendKey(workbench, action.key, modifiersOf(action));
+	} else if ('wait' in action) await pause(action.wait);
+	// A frame or two for the page to handle the input before the next action: a menu opens before its Escape.
+	await pause(120);
+}
+
+/** What the elements of `read` look like now: box, classes, text and the computed styles asked for. */
+const readScript = (selector, nth, read = {}) => `(() => {
+	const d = ${INNER};
+	const all = [...(d ? d.querySelectorAll(${JSON.stringify(read.selector ?? selector)}) : [])];
+	const picked = ${read.all ? 'all' : `all.slice(${read.selector ? 0 : nth}, ${read.selector ? 1 : nth + 1})`};
+	return { count: all.length, elements: picked.map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, classes: [...e.classList], text: (e.textContent ?? '').trim().slice(0, 200), ...(e.tagName === 'CANVAS' && e.width && e.height ? { painted: e.getContext('2d')?.getImageData(0, 0, e.width, e.height).data.some((v, i) => i % 4 === 3 && v > 0) } : {}), styles: Object.fromEntries(${JSON.stringify(read.styles ?? [])}.map((name) => [name, s.getPropertyValue(name)])) }; }) };
+})()`;
+
+async function runGestures(targets) {
+	const requests = readdirSync(shots).filter((file) => file.endsWith('.gesture'));
+	if (!requests.length) return;
+	const page = targets.find((target) => target.type === 'page' && target.url.startsWith('vscode-file://'));
+	if (!page?.webSocketDebuggerUrl) return;
+	const workbench = await cdpSession(page.webSocketDebuggerUrl);
+	for (const request of requests) {
+		const file = join(shots, request);
+		const { selector, nth = 0, actions = [], read, target } = JSON.parse(readFileSync(file, 'utf8'));
+		rmSync(file, { force: true });
+		const found = await gestureTarget(targets, workbench, selector, nth, target, !actions.length);
+		if (!found) {
+			answer(file.replace(/\.gesture$/, '.gestured'), { error: target ? 'the page is gone' : `no visible ${selector}` });
+			continue;
+		}
+		for (const action of actions) await gestureAction(workbench, found.x, found.y, action);
+		const after = await evaluate(found.session, `(() => { const d = ${INNER}; const e = d && d.querySelectorAll(${JSON.stringify(selector)})[${nth}]; return e ? e.textContent : null })()`);
+		const facts = await evaluate(found.session, readScript(selector, nth, read));
+		found.session.close();
+		answer(file.replace(/\.gesture$/, '.gestured'), { x: found.x, y: found.y, after, read: facts, target: found.id });
 	}
 	workbench.close();
 }
 
 // The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
-// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture (the
-// maintainer, 2026-11-29). DevTools' Browser.setWindowBounds, which the video capture used, does
-// nothing in VS Code's Electron (measured 2026-11-29: no bounds came back and the pictures stayed
+// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture.
+// DevTools' Browser.setWindowBounds, which the video capture used, does
+// nothing in VS Code's Electron (measured: no bounds came back and the pictures stayed
 // 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.
 const WINDOW = { width: 1920, height: 1200 };
 let sized = false;
@@ -310,14 +476,55 @@ async function sizeWindow(targets) {
 	}
 }
 
+/**
+ * The checks of the run (src/test/m0/checks.ts), one line each, by its id, and the counts.
+ * A failed check that is not in scripts/known-failures.mjs makes the run exit with 1.
+ */
+function printChecks(result) {
+	const checks = Array.isArray(result.checks) ? result.checks : [];
+	const cell = (value) => (value === undefined ? 'undefined' : JSON.stringify(value)).slice(0, 80);
+	console.log('\nchecks:');
+	for (const check of checks) {
+		const detail = check.ok ? '' : `  got ${cell(check.actual)}, want ${cell(check.expected)}`;
+		console.log(`${check.ok ? 'PASS' : 'FAIL'}  ${String(check.id).padEnd(6)} ${check.label}${detail}`);
+	}
+	const failed = checks.filter((check) => !check.ok);
+	const ids = new Set(checks.map((check) => check.id));
+	const failedIds = new Set(failed.map((check) => check.id));
+	console.log(`\n${checks.length - failed.length} of ${checks.length} checks passed; ${ids.size - failedIds.size} of ${ids.size} ids all passed.${failedIds.size ? ` Failed: ${[...failedIds].join(', ')}` : ''}`);
+	const known = [...failedIds].filter((id) => Object.hasOwn(KNOWN_FAILURES, String(id)));
+	if (known.length) console.log(`known failures, not counted: ${known.join(', ')}`);
+	if (result.errors) console.log(`steps that threw: ${Object.keys(result.errors).join(', ')}`);
+	const seconds = Object.entries(result.stepSeconds ?? {}).sort((a, b) => b[1] - a[1]);
+	if (seconds.length) console.log(`step seconds (${seconds.reduce((sum, [, s]) => sum + s, 0)} in all): ${seconds.map(([name, s]) => `${name} ${s}`).join(', ')}`);
+}
+
 let running = true;
+const listTargets = async () => (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+// The test's requests (pictures, input, gestures) are looked for often: the test waits for each answer, and a gesture
+// answered late is time lost on every one of them. A look is one directory read; the targets are fetched only when
+// something is asked.
 (async () => {
 	while (running) {
 		try {
-			const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+			if (readdirSync(shots).some((file) => /\.(request|input|gesture)$/.test(file))) {
+				const targets = await listTargets();
+				await takeRequestedShots(targets);
+				await runInputs(targets);
+				await runGestures(targets);
+			}
+		} catch {
+			// VS Code is still starting, or already gone.
+		}
+		await new Promise((done) => setTimeout(done, 30));
+	}
+})();
+// The window size and the audio overlay: each look opens a socket per webview, so less often.
+(async () => {
+	while (running) {
+		try {
+			const targets = await listTargets();
 			await sizeWindow(targets);
-			await takeRequestedShots(targets);
-			await runInputs(targets);
 			for (const target of targets) {
 				if (!target.url.startsWith('vscode-webview://') || !target.webSocketDebuggerUrl) continue;
 				// Look first without a gesture. An evaluation with userGesture gives the
@@ -330,20 +537,47 @@ let running = true;
 		} catch {
 			// VS Code is still starting, or already gone.
 		}
-		await new Promise((done) => setTimeout(done, 700));
+		await new Promise((done) => setTimeout(done, 400));
 	}
 })();
 
 const child = spawn(executable, args, { env, stdio: 'inherit' });
-const timeout = setTimeout(() => child.kill(), 15 * 60 * 1000);
-child.on('exit', (code) => {
+// A guard for a window that hangs: each step has its own limit (src/test/m0.ts), the full run with every example
+// played is well inside this.
+const timeout = setTimeout(() => child.kill(), (corpus ? 6 * 60 : 30) * 60 * 1000);
+let reported = false;
+/** Prints the result and ends the run. */
+function report(code) {
+	if (reported) return;
+	reported = true;
 	running = false;
 	clearTimeout(timeout);
 	console.log(existsSync(out) ? readFileSync(out, 'utf8') : 'no result file was written');
+	const result = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : undefined;
+	if (result) printChecks(result);
 	try {
 		rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 	} catch {
 		// VS Code can still hold a file for a moment. The folder is in the temp directory.
 	}
-	process.exit(code ?? 1);
-});
+	process.exit(code || (!result || runFailed(result) ? 1 : 0));
+}
+child.on('exit', (code) => report(code ?? 1));
+
+// VS Code sometimes takes more than a minute to close, after the test wrote its last result (measured on a loaded
+// Windows PC). The result is complete then: the window gets a moment to close by itself, is ended, and the run reports.
+const CLOSE_MS = 8000;
+const closing = setInterval(() => {
+	if (!existsSync(out) || Date.now() - statSync(out).mtimeMs < CLOSE_MS) return;
+	try {
+		if (!JSON.parse(readFileSync(out, 'utf8')).ended) return;
+	} catch {
+		// Half written: the next look reads it whole.
+		return;
+	}
+	clearInterval(closing);
+	console.log('test: the window did not close by itself, ended');
+	if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 });
+	else child.kill('SIGKILL');
+	report(0);
+}, 1000);

@@ -1,6 +1,6 @@
 allowBuilds:
   esbuild: true
   '@vscode/vsce-sign': true
-  # Its install script only checks for a prebuilt binary or compiles one with node-gyp.
-  # The prebuilt binaries ship in the package and the build copies them to dist/.
+  # Its install script only checks for a prebuilt binary or compiles one with node-gyp. Only its
+  # JavaScript is bundled; the binaries come from the fork's release (native.json, scripts/native.mjs).
   '@julusian/midi': false

@@ -1,0 +1,30 @@
+// @title Slow Ferry
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, clips as an object of named patterns inside the first call (note("<A@4 B@4>".pickRestart({A: "...", B: "..."}))), a clip that is two layers with a comma, a rest clip, multi-line clip object, no song-level arrange, setcpm
+
+// Dub in G minor at 75 bpm, 16 bars round
+setcpm(75/4)
+
+// Drums: one drop (kick and snare on 3), then steppers
+$drums: s("<Drop@8 Steppers@8>".pickRestart({Drop: "[~ ~ bd ~], [~ ~ sd ~]", Steppers: "bd*4, [~ ~ sd ~]"}))
+  .bank("RolandTR808").room(.2)
+
+// Hats: shuffled eighths
+$hats: s("<Shuffle@16>".pickRestart({Shuffle: "[hh ~ hh hh]*2"})).bank("RolandTR808").gain(.35)
+
+// Bass: deep and round, three phrases
+$bass: note("<A@4 B@4 A@4 C@4>".pickRestart({
+  A: "<[g1 ~ ~ g1 bb1 ~ d2 ~] [c2 ~ ~ c2 eb2 ~ d2 ~]>",
+  B: "<[g1 ~ bb1 ~ c2 ~ d2 c2] [eb1 ~ ~ eb1 f1 ~ g1 ~]>",
+  C: "[g1 ~ ~ ~ ~ ~ g1 f1]"
+})).s("gm_acoustic_bass").lpf(500).gain(.9)
+
+// Organ skank on the off-beats, silent for the last 4 bars
+$skank: note("<Skank@12 Rest@4>".pickRestart({Skank: "<[~ [g3,bb3,d4]]*2 [~ [c4,eb4,g4]]*2>", Rest: "~"}))
+  .s("gm_rock_organ").gain(.4).delay(.4).delaytime(.6).delayfeedback(.5)
+
+// Melodica tune in the second half
+$melodica: note("<~@8 Tune@8>".pickRestart({Tune: "<[d5 ~ bb4 c5] [d5 ~ ~ g4] [f5 eb5 d5 ~] [c5 ~ bb4 ~]>"}))
+  .s("gm_accordion").room(.5).gain(.4)

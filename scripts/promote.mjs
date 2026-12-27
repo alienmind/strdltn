@@ -1,8 +1,8 @@
-// Promotes the current checkout to the maintainer's own VS Code.
+// Promotes the current checkout to your own VS Code.
 //
-// Two copies of the extension exist on a maintainer's machine, and they must not mix:
+// Two copies of the extension exist on a developer's machine, and they must not mix:
 //   dist/   the work in progress. Only an Extension Development Host loads it (F5,
-//           `pnpm test:vscode`). An agent may rebuild it at any moment.
+//           `pnpm test:vscode`). A build may replace it at any moment.
 //   .bin/   the last promoted build, as a .vsix. This script installs it into the
 //           VS Code you work in every day. It changes only when this script runs.
 //
@@ -31,7 +31,7 @@ if (!release) console.warn(`warning: this is not the tagged release v${version},
 // A build that is not a release gets a version of its own, inside the package only.
 // A window that already runs 0.0.3 treats another 0.0.3 as the same extension and
 // keeps the view title and icon it registered (seen after a rename of the side panel).
-// package.json is not touched: the maintainer decides when the version changes.
+// package.json is not touched: the version changes only with a release.
 const time = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 const packageVersion = release ? '' : `${version}-dev.${time}`;
 

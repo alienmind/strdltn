@@ -1,0 +1,47 @@
+// @title Office Hours Machine (wip)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Human Performance" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/humanperformance.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60/2), one const song section string with @ lengths shared by four anonymous $: parts, register()ed zero helper that keeps a pattern's rhythm and sets every value to 0, chord sequence by song.pickRestart([...]) with .struct("x*4"), staggered [~@n x@40] strum stacks and a block chord picked by song.pick([cs, ds, ...]), instrument functions clean and distorted guitar switched by .pickF(song, [fn, ...]), mode('below') voicing, sax and bass degree lines with b accidentals, drum words .pickOut({...}) with linn9000_bd / linn9000_sd / linn9000_cr sounds, .color() per part, all(x => x.room()) with a commented ribbon
+// @credits eefano
+setcps(118 / 60 / 2)
+
+const song = "<0@2 1@8 1@8 1@4 2@2 3@16 4@4 1@8 1@8 2@2 3@16 4@4>"
+
+const zero = register('zero', (pat) => pat.withValue((v)=>0))
+
+const chseq = song.pickRestart(["~","<E@2 C#m@2 A@2 B@2 B F#m@2>","<E@3>".struct("x*4"),
+                           "<B@3 <C#m!2 A B E C#m A B>@9>*4".struct("x*4"),"<C#m@4>"])
+
+const cs = zero(chseq).pickRestart(["<[0,[~ 1@40],[~@2 2@40],[~@3 3@40]]@2>"])
+const ds= "<0@2 0@3 0 0@2 0!2 0@2>*4".pickRestart(["[0,1,2,3]"])
+
+const cln = x=>x.s("gm_electric_guitar_clean:2").lpf(1800).gain(.7)
+const dst = x=>x.s("gm_electric_guitar_clean:2").hpf(50).lpf(2000).clip(1).dist("8:0.06").gain(.7)
+
+$: n(song.pick([cs,cs,ds,ds,cs])).chord(chseq).mode('below').anchor('b4')
+  .voicing().pickF(song,[cln,cln,cln,dst,cln]).color('green')
+
+$: n(song.pickRestart(["~", "<~ 4 4 5 4 2 ~ ~ ~ 4 4 6 5 4 ~ ~ ~ 4 2 1 2 4 5 4 2 1 ~ 0 2 1 ~ ~ ~ 4 5 4 2 1@2 ~@5>*4",
+                       "<4@2 ~ [4 2] [5 4]@2 ~@100>*4",
+                       "<<[9!2 8 7]!2 [7!3 6] [7 6 4 7] [7!3 6] [7 6 4 7] [7!3 6] [7 6 4 7]> ~@2>","~"]))
+  .scale("e2:major").s("gm_tenor_sax:1").gain(1).color('yellow')
+
+$: n(song.pickRestart(["<~ [~ 0 1 1b]>",
+                       "<0 [2 2b] 4 [1 4] 3 [0 3] [5@3 5] [1@3 1] [-3@3 -3] [0 0] [0 0 1 1b]>",
+                       "<0>*4","<<0!2 1 0!2 1 0!2>@3 <-1!2 4 5 2 -1 4 3>@9>*4".struct("x*4"),"<1!4 4!4 -3!3 1 4 -3 1 1b>*4"]))
+  .scale("e2:major").s("gm_electric_bass_finger:3").clip(.95).lpf(350).gain(1).color('cyan')
+
+$: song.pickRestart(["<~>","<rd*4,[bd [~ sd]]>","<rd*4,[bd sd]*2>",
+                     "<cr@4 cr@8>*4,<bd ~ sd bd sd ~ sd!6>*4","~"]).pickOut({
+          rd:s("<hh:1>").speed(1.05).hpf(4000).velocity(.1),
+          bd:s('linn9000_bd').velocity(.55).lpf(500),
+          sd:s('linn9000_sd').velocity(.55).hpf(200),
+          cr:s('linn9000_cr').velocity(.2).pan(.55)}).speed(.95).gain(.6) .color('magenta')
+
+all(x => x
+     .room(.3)
+    //.ribbon(20*2,1*8)
+)

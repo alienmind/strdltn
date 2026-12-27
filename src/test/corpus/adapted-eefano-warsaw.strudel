@@ -1,0 +1,85 @@
+// @title Lodz At Dusk
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Warsaw" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/warsaw.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: plain JS labels orch: and drums:, setcpm, nk arrow helper n(x).scale(['X3','minor']), many const lines of degrees with # accidentals, @ and nested [] inside < >, deep and pads instrument arrow functions used with .apply(), one form string of stacked indexes "< 0@2 [0,1]@2 [0,1,2,5]@2 ...>/16".pickRestart({0:...,12:...}) for 13 numbered clips, drum form string the same way into named drum patterns then pickOut({h0:...,yy:...}) over tr808_, 9000_, linndrum_ and dr110_ sample names, penv/patt, lpa/lpe filter envelope, adsr([..]), all(x=>x.room()) with commented-out ribbon and _scope
+// @credits eefano
+
+// "Lodz At Dusk" (sketch)
+setcpm(152)
+const nk = x=>n(x).scale(['D3','minor'])
+
+const arpj = "<<2 4 5 7> 4>"; 
+const main = `<4 [5 7] [6@3 ~] [4 2] 3 [4 5] 6 [~ [5 4]] [3 2] [1 2] 0 2 4 3 [2@3 ~]@2
+      [~ 4] [2 3] [5@3 ~] [4@3 ~] [~ 2] [3 4] [0@3 ~]@2 [1 ~] [2 1] 0 [~ [2 1]] [0 1] [2 4] 3 0 >`;
+const bass = "<0 -2 -4 -3>/4"
+const chrd = "<[0,2,4] [-2,0,2] [-4,-2,0] [-3,-1,1]>/4"
+const brid = "<~ 7 9 7 6 ~ 4 ~ ~ 6 7 9 8 ~ 7 ~ ~ 4 5 6 4 2 1 2 4 ~@7>*2"
+const bas2 = "<4 4 3 1 4 4 5 3 4 4 3 1 2 2 4 4>/2".struct("x ~")
+const brd2 = "<2 1 0 1 -3 -2@2 4 2# 0 1 -3 -2@2 -5# 4>"
+const bas3 = "<-3 -4 -2 -1>/4"
+const chr2 = "<[0,2,4] [-1,1,4] [-2,1,3] [-1,1,3]>/4"
+const chr3 = "<[-3,0,2] [-1,1,3] [0,2,5] [-1,1,4]>/4"
+
+const deep = x=>x.s("saw").lpf(650).adsr([.02,0,1,.02]).pan(.5).gain(.8)
+const pads = x=>x.s("saw").gain(.15).lpf(2400).adsr([.05,0,1,.05])
+
+orch: `< 0@2 [0,2]@2 [0,1,2]@2 [0,1,2,3,5]@2 [1,3,5]@2 [1,2,5]@2 [0,1,3]@2 ~ 
+         [4,6]@2 [4,5,6]@2 7@2 [0,1,9]@2 [8,9,10]@2 [2,11,12] 
+         [0,1,2,12]@2 [0,1,2,3,5,12]@2 [4,5,6]@2 7@2 [8,9,10,1]@2
+         [9,10,0] [8,9,10,0] ~@3 >/16`.pickRestart(
+{0: nk(arpj).s('gm_acoustic_guitar_nylon').gain(1).release(1)
+,1: nk(main.add(7)).s("tri").gain(1)
+,2: nk(bass.sub(14)).s("saw").lpf(1300).clip(.2).adsr([.02,0,1,1.6]).pan(.5).gain(.8)
+,3: nk(chrd.add(7)).apply(pads)
+,4: nk(brid).s("tri").gain(1)
+,5: nk(main).s("square").gain(.5).clip(.6).lpf(650).lpa(.05).lpe(-100)
+,6: nk(bas2.sub(14)).apply(deep)
+,7: nk(brd2).s("gm_pad_halo:3").penv(.4).patt(10000).lpf(1300).clip(.2).adsr([0,.15,.6,1.5]).gain(1.2)
+,8: nk(bas3.sub(14)).apply(deep)
+,9: nk(bas3.sub(7).struct("<x@2 x@3 x@3>*2")).s("gm_pad_poly").gain(1.3).lpf(2000)
+,10:nk(chr2.add(7)).apply(pads)
+,11:nk(chr3.add(7)).apply(pads)
+,12:nk(bass.sub(7)).apply(deep)
+})
+  
+drums: `<0 [0,1] 1@6 [0,1,2]@2 [1,2]@2 [3,4] 
+         [1,2]@2 [5,6]@2 [7,2]@2 [0,1,2]@2 [1,3]@2 1 
+         1@4 8@2 [8,9] 8@4 [1,2]@2 [8,4]@2 [1 ~@31] >/16`.pickRestart(
+{0: "<h0, <[h0 <h0 ~!3>] ~>, <~@2 [c0 ~]!2 ~ ~ [c0 ~] ~>>"
+,1: "<hh*4, <[bd bd] sd bd [~ sd] [bd bd] sd bd [sd <sd!3 bd>]>>"
+,2: "<cp ~>/2"
+,3: "< cb*4@2 [cb*2 cb] [cb cb*2] cb*6@3 [cb*2 cb] >"
+,4: "<hh*4, [bx bx] sx [bx ~] sx bx [~ sx] [bx bx] sx >"
+,5: `< [cb*2 cb [cb cb*2] cb]*2@8 cb*6@3 [cb cb*2] cb*8@4 
+     cb*2 cb*12@6 [cb*2 cb] cb cb*2 cb*4@2 [cb cb*2] cb >`
+,6: `< [bx [~ bx] sx sx]*2@8 bx [~ bx] sx [bx ~] [sx ~]*2 [bx sx] [sx bx]*3@6 
+    [sx ~]*2 [bx sx] [sx bx]*2@4 [sx ~] bx sx bx [sx ~] [bx ~,h1*4]>`
+,7: "< <h1 ~>, < [sd*2 sd] ~!30 bx> >"
+,8: "<[k1 k0]@2 ~@6,rd*4,[oh ~]!2 oh ~ [oh ~] oh!2 ~, <[bd bd] sd bd [~ sd] bd sd [bd bd] [sd <sd!3 bd>]>>"
+,9: "<yy*2 ~ [rd,rd] ~>/4"
+
+}).pickOut(
+{h0: s("hh").gain(.2)
+,c0: s("cp").gain(.7).begin(0.1).speed(1.15)
+,hh: s("tr808_hh").gain(.3)
+,bd: s("bd").gain(.7)
+,sd: s("sd").gain(.7).lpf(7000).hpf(100)
+,cp: s("cp").gain(.5).begin(0.02).speed(.95)
+,cb: s("9000_cb").gain(.3).hpf(1000).speed(.92).clip(.5).release(.1)
+,bx: s("linndrum_bd").gain(.6)
+,sx: s("dr110_sd").speed(.85).gain(.9)
+,h1: s("linndrum_hh").gain(.3)
+,k0: s("cr").pan(.25).gain(.3)
+,k1: s("cr").pan(.75).gain(.3)
+,oh: s("oh").speed(1.08).gain(.4)
+,rd: s("rd").speed(1.02).gain(".55 .6")
+,yy: s("sleighbells").pan("<.35 .65>").speed(.45).gain(4)
+})
+
+all(x=>x.room(.18)
+ // .ribbon(36*16,16*3)
+ // ._scope()
+)

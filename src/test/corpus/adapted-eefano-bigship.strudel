@@ -1,0 +1,23 @@
+// @title Wide River (coda)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Big Ship (Coda)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/bigship.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, setDefaultVoicings('legacy'), const progression and matching anchor strings with ! and @ sped up by .fast(2), one top-level stack of six voices (violin arpeggio n().chord().voicing(), organ chords with patterned anchor, rootNotes(1).struct("x*2") bass, three drum lines with bank("AkaiLinn")), .cpm(bpm/4).room() after the stack
+// @credits eefano
+
+setDefaultVoicings('legacy')
+const progr = "<Em!2 C G Em C@2 Em!2 D Bm A@2 G C Em D@4>".fast(2);
+const anchr = "<E5 E5 G5 G5 E5 G5@2 E5 F#5 F#5 E5 E5@2 G5 G5 E5 F#5@4>".fast(2);
+
+stack(
+ n("0 2 1 3 2 -1").chord(progr).anchor("E5").voicing().s('gm_violin').clip(1).gain(0.3).room(0.1)
+, chord(progr).anchor(anchr).voicing().s('gm_drawbar_organ').clip(1).gain(0.9).room(0.3)
+, chord(progr).rootNotes(1).struct("x*2").s('gm_electric_bass_finger').clip(1).gain(1)
+
+, s("[bd ~ bd bd]*2").bank("AkaiLinn").lpf(220).gain(0.35)
+, s("[~ <sd [~ sd sd ~]>]*2").bank("AkaiLinn").hpf(250).lpf(4000).gain(0.30)
+, s("hh*8").gain(0.12)
+
+).cpm(112/4).room(0.3)//.pianoroll()

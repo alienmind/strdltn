@@ -1,0 +1,90 @@
+// @title Rolling Stones Chase
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Boulders - Crash Bandicoot (transcription)" by tzwaan, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setCpm(x/4), all(x=>stack(x.filterWhen(t=>t<n), x.rib(n,m).late(n).filterWhen(t=>t>=n))) to loop the tail of the song, ten anonymous $: parts, each a form string "<-@n 0@m ...>".pickRestart([backtick clips]) with .add("d2") or .add("d3,d2") roots, rhythm-only clips of 0 and - with *n, comma layered sound names "gm_melodic_tom,sin", patterned root "<d1@23 g1@2 ...>", .set("<a:b:c@45 ..>".as("rel:lp:lpq:lpdecay:fm:room")), fmwave/pattack/pdecay/penv/panchor pitch envelope, vowel, didgeridoo samples with "[1,2]" index stack, trailing blank lines
+// @credits tzwaan
+
+// @title rolling stones chase
+// @by strdltn
+
+setCpm(140/4)
+
+all(x=>stack(x.filterWhen(t=>t<11),x.rib(11,24).late(11).filterWhen(t=>t>=11)))
+
+$: note("<0@3 1@6 2 3@2[3,4]@24>".pickRestart([
+  `<0[0 - 0 0]0*2[- 0!3]0*2[0*2 0][0*2 0 0]*2@6 0[0*2 0]0*2 0>*4`,
+  `<0!3 [0 0*2]0*2 0 0>*4`,
+  `0!3 - 0!3 - 0!8`,
+  `<0 0 - 0!4 - 0*2 0!3 0!4[0!3 -]*3@12 0 - 0>*8`,
+  `<0 - -!30>*8`
+]).add("e2"))
+  .s("gm_melodic_tom")
+  .dist(1)
+  .lpf(800)
+  .release(.4)
+  .room(.4)
+
+$: note("<-@3 0@6 0 0@26>".pickRestart([
+  `<[0 2]0*4[2 -][0 2*2]2*2[0 -][0[0 2]][2 -][2 0][- 2][2 -]0*2[2[2 2]][0[2 -]]2*2[2 -]>*4`
+]).add("e3,e2"))
+  .s("gm_melodic_tom,sin")
+  .lpf(450)
+
+$: note("<-@6 0@3 0 0@26>".pickRestart([
+  `<[0 -]4 4 -[0 -][- 4*2]4[0 -]4 -[4 0]4 -[- 4*2]0[4*2 -]>*4`
+]).add("g5"))
+  .s("gm_melodic_tom")
+  .rel(.2)
+  .room(.7)
+
+$: note("<-@11 0@16 1@6 0@3>".pickRestart([
+  `<0!5[0 2][3 2]0>*4`,
+  `[0 - 0 0]*2`
+]).add("<e1@16 a1@2 e1@6 b1@4 e1@8>"))
+  .s("saw").lpf(450).clip(.8).rel(.1)
+
+$: note("<-@12 0@4 1@4 -@2 0@2 2@4 -@8>".pickRestart([
+  `<0 2 5[2 4][- 2][- 0]2[5 9]5 4 2[0 4][- 0]2 4 -3*2 0 -!15>*8`,
+  `<-3!2[-3 -1][- 0]!2[- -3][-1 0][-1 -3*2]-3 -!7>*4`,
+  `<0 0[0 2][- 4][- 4 - 0 2 4 2 0]@4[-3*2 -3 -<[- 2]->]*2@8>*4`
+]).add("e6")).s("gm_kalimba")
+  .dec(.2)
+  .room(.5)
+
+$: note("<-@27[0 1 0 1<1 ->@4]*2@8>".pickRestart([
+`[1 - 1 1]`,
+`[1 -]*2`
+]).add("c2"))
+.s("sd:2").lpf(3500).gain(.7).dec(.2)
+
+
+$: note("<-@30[e1,b1,e2]@3 bb2@3 -@4>")
+  .s("<[sin,gm_overdriven_guitar:2]@33 saw@7>")
+  .struct("[1 - 1 1]*2")
+  .decay(.2)
+  .set("<.1:900:0:0:0:.6@33 0:500:2:.1:1:0@7>".as("rel:lp:lpq:lpdecay:fm:room"))
+  .dist("1")
+  .fmh(.5)
+
+$: note("<-@27[g3,b3,e4,g5]-@12>").clip(4).s("triangle")
+  .fmwave("white").fm(1).fmh(0.5)
+  .pattack(.3).pdecay(6).penv(4).panchor(0)
+  .attack(.05)
+  .dist(1).room(1)
+  .lpf(1200).lpq(2)
+  .gain(.7)
+  .vowel("ae")
+
+$: note("<-@20 1 -@19>").add(note("a1"))
+  .s("didgeridoo:2")
+  .attack(1).release(3).dist(2).panchor(0).pattack(6).penv(-4).room(1)
+
+$: note("<-@10 1 -@9 1 -@12 1 -@7>").add(note("a1"))
+.s("didgeridoo:[0,2]")
+.decay(2).dist(1).lpf(1800).room(1)
+
+
+

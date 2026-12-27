@@ -1,0 +1,25 @@
+// @title Stair Climber
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, mini-notation .. range (n("0 .. 7"), n("[7 .. 0]")), n() with .scale(), setcpm
+
+// Trance in A minor at 138 bpm. The arp runs up and down the scale with .. ranges
+setcpm(138/4)
+
+// Kick and clap
+$kick: s("bd*4").bank("RolandTR909")
+$clap: s("~ cp ~ cp").bank("RolandTR909").room(.3).gain(.6)
+
+// Off-beat hats
+$hats: s("[~ hh]*4").bank("RolandTR909").gain(.4)
+
+// Arp: up the scale one bar, down the next, sixteenths
+$arp: n("<[0 .. 7] [7 .. 0]>*2").scale("<a3:minor f3:major c4:major g3:major>").s("supersaw")
+  .lpf(sine.range(800, 3000).slow(8)).decay(.12).sustain(0).delay(.25).gain(.3)
+
+// Rolling bass under it, off-beat eighths
+$bass: note("<a1 f1 c2 g1>").struct("[~ x]*4").s("sawtooth").lpf(500).gain(.6)
+
+// Lead: a short run with a range in it
+$lead: n("<[0 .. 4 ~ ~ ~] [4 ~ 2 ~ 0 ~ ~ ~]>").scale("a4:minor").s("square").lpf(2000).room(.4).gain(.3)

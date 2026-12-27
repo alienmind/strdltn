@@ -1,0 +1,15 @@
+// @title afterglow melody (one part file of a set)
+// @by calv-io-n
+// @license AGPL-3.0
+// @source https://github.com/calv-io-n/strudel-studio/blob/main/patterns/sets/afterglow/melody.strudel
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:2 signals tempo mini-nested<>[]
+// The original code follows, unchanged.
+
+// Afterglow · Melody · main hook · 174 BPM · A minor
+// Original eight-bar motif. C3 multisample is corrected down 12 semitones before repitching.
+// One cycle = one 4/4 bar. Sample slots are installed with this session.
+setCpm(174 / 4)
+
+$: note("<[e5 ~ b4 c5 ~ a4 ~ e5] [g5 e5 ~ d5 c5 ~ b4 ~] [c5 ~ e5 g5 ~ e5 c5 ~] [a5 g5 e5 ~ c5 ~ a4 ~] [e5 g5 ~ b5 g5 ~ e5 ~] [d5 ~ e5 g5 ~ e5 c5 ~] [b4 d5 ~ a5 g5 ~ d5 ~] [e5 d5 b4 ~ a4 ~ ~ ~]>").s(soundSlot("pluck")).transpose(-12).clip(1).attack(.008).release(.16).hpf(350).lpf(3200).gain(0.232).room(.2).delay(.18).delaytime(.25862).delayfeedback(.25)
+$: note("<[e5 ~ b4 c5 ~ a4 ~ e5] [g5 e5 ~ d5 c5 ~ b4 ~] [c5 ~ e5 g5 ~ e5 c5 ~] [a5 g5 e5 ~ c5 ~ a4 ~] [e5 g5 ~ b5 g5 ~ e5 ~] [d5 ~ e5 g5 ~ e5 c5 ~] [b4 d5 ~ a5 g5 ~ d5 ~] [e5 d5 b4 ~ a4 ~ ~ ~]>").s("sine").attack(.003).decay(.16).sustain(.1).release(.22).gain(0.08).room(.22)

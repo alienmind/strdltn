@@ -1,0 +1,31 @@
+// @title Why Is My Head So Slow
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Why does my brain works so bad?" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/whydoesmybrain.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: one anonymous $: part, setcpm, chord shapes as a dictionary of comma-separated semitone stacks picked with .pick(mychords) and added to root notes, arp shapes as a dictionary of mini patterns with - rests and @ picked into .arp(), comment per dictionary entry, s('piano'), _pianoroll() inline
+// @credits eefano
+
+// Why is my head so slow today?
+// an example of chords and arps kept in dictionaries
+
+setcpm(92/4*2)
+
+const mychords = {
+  m1:"0,3,7,12",          // minor 1
+  m2:"0,7,15,19",         // minor 2
+  M1:"0,4,7,12",          // major 1
+  M2:"0,7,16,19"          // major 2
+}
+const myarps = {
+  u: "3,2,1,0",          
+  a: "-@2 3 2 1 0@3",    
+  b: "-@2 [0,1]@2 2@4", 
+  c: "- 0 - 1 [2,3]@4"
+}
+
+$:   "<d3!4    bb2!4    f3!4    c3!4   >"
+.add("<m1!4    M1!4    M2!4    m2!4   >".pick(mychords))
+.arp("<a u b u c u a u b u ~ u c u a u>".pick(myarps))
+.note().s('piano')._pianoroll()

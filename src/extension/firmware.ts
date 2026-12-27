@@ -5,6 +5,7 @@ import { firmwareFileName, firmwareIdFromUrl, type FirmwareRuntime, type HubFirm
 import type { FirmwareInfo } from '../shared/protocol';
 import { STRDLTN_EXCLUDE_GLOB } from '../shared/workspace';
 import { ensureStrdltnDir, strdltnCacheDir } from './workspace';
+import type { PageAddresses } from './pageResources';
 
 /** A firmware id as the SDK allows it: letters, digits, `-`, `_`, `.`. Mini-notation keeps all of them in `vibefm1:<id>`. */
 const ID = /^[A-Za-z0-9._-]+$/;
@@ -17,7 +18,7 @@ const ID = /^[A-Za-z0-9._-]+$/;
  *
  * Like the samples, files are served with `asWebviewUri`, so this works in Codespaces too.
  */
-export async function scanFirmware(folder: vscode.Uri, webview: vscode.Webview): Promise<FirmwareInfo[]> {
+export async function scanFirmware(folder: vscode.Uri, webview: PageAddresses): Promise<FirmwareInfo[]> {
 	return (await listFolder(folder)).map(({ id, meta, file, runtime }) => info(id, meta, webview.asWebviewUri(file), runtime));
 }
 
@@ -213,7 +214,7 @@ export class FirmwareLibrary implements vscode.Disposable {
 				const folder = vscode.Uri.joinPath(root, hash);
 				// `.complete` is written last and names the address: a folder without it is a download that broke off.
 				const url = await readText(vscode.Uri.joinPath(folder, '.complete')).then(
-					(text) => text.split('\n')[0].trim(),
+					(text) => (text.split('\n')[0] ?? '').trim(),
 					() => '',
 				);
 				const id = firmwareIdFromUrl(url);
@@ -289,7 +290,7 @@ export class FirmwareCache {
 	}
 
 	/** The webview URL of the cached copy, or undefined while there is none. */
-	async cached(url: string, workspaceFolder: vscode.Uri, webview: vscode.Webview): Promise<string | undefined> {
+	async cached(url: string, workspaceFolder: vscode.Uri, webview: PageAddresses): Promise<string | undefined> {
 		const file = vscode.Uri.joinPath(FirmwareCache.folderOf(url, workspaceFolder), firmwareFileName(url));
 		try {
 			await vscode.workspace.fs.stat(vscode.Uri.joinPath(file, '..', '.complete'));

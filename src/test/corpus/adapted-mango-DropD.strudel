@@ -1,0 +1,15 @@
+// @title Open E Shuffle
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "DropD" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/DropD.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no-label top-level stack() with a comment naming each part, note() of two-note dyads [a, b] in deep nested [ ] with @ and *N, a click part of [hh, bd] chords *16, whole stack .slow(64)
+// @credits MangoMindset
+
+stack(
+//Bassline
+note("[[e [b, e]@2 -] [- [a, d] -@2] [[g, c]@2 -] -]*2 [[[[b, e]*2 -] -] [[a, d] -] - -]*4"),
+//Click
+sound("[[bd, hh] hh [hh, sd] [hh bd]]*16 [bd sd rd sd]*16").gain(0.3)
+).slow(64)

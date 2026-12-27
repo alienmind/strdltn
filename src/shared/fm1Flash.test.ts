@@ -74,7 +74,7 @@ test('parseRequest and buildResponse validate checksum and little-endian address
 		u[12] = (len >>> 8) & 0xff;
 		u[13] = (len >>> 16) & 0xff;
 		let sum = 0;
-		for (let i = 6; i < 14; i++) sum += u[i];
+		for (let i = 6; i < 14; i++) sum += u[i] ?? 0;
 		u[14] = ~sum & 0xff;
 		return [0xf0, ...pack7(u), 0xf7];
 	};

@@ -1,0 +1,27 @@
+// @title Prelude in C major BWV 846, bars 1-8
+// @by Egor P. (Sunset Sequence course)
+// @license CC0-1.0
+// @source https://github.com/paramonovea-lang/sunsetsequence/blob/main/content/course-source/tracks.html
+// Fetched 2026-12-02 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Techniques (found by grep): anon-parts:1 cat-seq chords tempo variables
+// The original code follows, unchanged.
+
+// J. S. Bach · Prelude in C major, BWV 846 · bars 1–8 · harpsichord
+setcpm(66/4)
+
+// each bar is one chord, written as its 5 notes from low to high
+const harmony = cat(
+  "[c4,e4,g4,c5,e5]",    // bar 1  C
+  "[c4,d4,a4,d5,f5]",    // bar 2  Dm7 over C
+  "[b3,d4,g4,d5,f5]",    // bar 3  G7 over B
+  "[c4,e4,g4,c5,e5]",    // bar 4  C
+  "[c4,e4,a4,e5,a5]",    // bar 5  Am over C
+  "[c4,d4,f#4,a4,d5]",   // bar 6  D7 over C
+  "[b3,d4,g4,d5,g5]",    // bar 7  G over B
+  "[b3,c4,e4,g4,c5]",    // bar 8  Cmaj7 over B
+)
+
+// Bach's figure: notes 1-2-3-4-5, then 3-4-5, played twice per bar (16 notes)
+$: note(harmony)
+  .arp("0 1 2 3 4 2 3 4 0 1 2 3 4 2 3 4")
+  .s("gm_harpsichord").room(.3)

@@ -23,6 +23,25 @@ const FIELD = /^@(\w+)\s+(.*\S)\s*$/;
 const QUOTED_TITLE = /^"([^"]+)"\s*(?:@by\s+(.*\S))?\s*$/;
 
 /**
+ * One line of the top of a snippet file: the text of a comment, whether it goes on with the field above (indented under
+ * it, or any line of a block comment) and whether a block comment is still open after it; or a blank line, or code.
+ */
+function headerLine(raw: string, inBlock: boolean): { content: string; continues: boolean; inBlock: boolean } | 'blank' | 'code' {
+	let line = raw.trim();
+	if (!inBlock && line.startsWith('/*')) {
+		inBlock = true;
+		line = line.slice(2).trim();
+	}
+	if (inBlock) {
+		const end = line.indexOf('*/');
+		const content = (end >= 0 ? line.slice(0, end) : line).replace(/^\*\s?/, '').trim();
+		return { content, continues: true, inBlock: end < 0 };
+	}
+	if (line.startsWith('//')) return { content: line.slice(2).trim(), continues: /^\s{2,}\S/.test(line.slice(2)), inBlock: false };
+	return line === '' ? 'blank' : 'code';
+}
+
+/**
  * Splits a file into header fields and code. The header is the run of comments at the
  * very top that carry `@name value` lines, as `//` lines or inside one block comment.
  * A top comment without any field is not a header and stays in the code. A value goes on
@@ -38,27 +57,11 @@ export function parseSnippet(name: string, text: string): SnippetInfo {
 	/** Adds a continuation line to the field just read; undefined after anything else. */
 	let open: ((more: string) => void) | undefined;
 	for (; index < lines.length; index++) {
-		let line = lines[index].trim();
-		if (!inBlock && line.startsWith('/*')) {
-			inBlock = true;
-			line = line.slice(2).trim();
-		}
-		let content: string;
-		/** A line that goes on with the field above: indented under it, or any line of a block. */
-		let continues: boolean;
-		if (inBlock) {
-			const end = line.indexOf('*/');
-			content = (end >= 0 ? line.slice(0, end) : line).replace(/^\*\s?/, '').trim();
-			if (end >= 0) inBlock = false;
-			continues = true;
-		} else if (line.startsWith('//')) {
-			content = line.slice(2).trim();
-			continues = /^\s{2,}\S/.test(line.slice(2));
-		} else if (line === '') {
-			continue;
-		} else {
-			break;
-		}
+		const read = headerLine(lines[index] ?? '', inBlock);
+		if (read === 'blank') continue;
+		if (read === 'code') break;
+		const { content, continues } = read;
+		inBlock = read.inBlock;
 		const field = FIELD.exec(content);
 		const quoted = QUOTED_TITLE.exec(content);
 		if (!field && continues && content !== '' && open) {
@@ -68,16 +71,17 @@ export function parseSnippet(name: string, text: string): SnippetInfo {
 		}
 		open = undefined;
 		if (field) {
-			if (field[1] === 'title') {
-				title = field[2];
+			const [, key = '', value = ''] = field;
+			if (key === 'title') {
+				title = value;
 				open = (more) => (title += ` ${more}`);
 			} else {
-				const entry = { name: field[1], value: field[2] };
+				const entry = { name: key, value };
 				fields.push(entry);
 				open = (more) => (entry.value += ` ${more}`);
 			}
 		} else if (quoted && !title) {
-			title = quoted[1];
+			title = quoted[1] ?? '';
 			if (quoted[2]) fields.push({ name: 'by', value: quoted[2] });
 		} else if (content !== '' && !inBlock) {
 			// An ordinary comment. If no field came before it, the file has no header.
@@ -117,15 +121,15 @@ export function setSnippetTags(text: string, tags: string[]): string {
 	if (tagLine >= 0) {
 		// Tags written over several lines become one line again.
 		while (continuation(lines[tagLine + 1])) lines.splice(tagLine + 1, 1);
-		if (value) lines[tagLine] = lines[tagLine].replace(/@tags\b.*$/, `@tags ${value}`);
+		if (value) lines[tagLine] = (lines[tagLine] ?? '').replace(/@tags\b.*$/, `@tags ${value}`);
 		else lines.splice(tagLine, 1);
 		return lines.join(eol);
 	}
 	if (!value) return text;
 	let last = -1;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i].trim();
-		if (/^\/\/\s*@\w+/.test(line) || (last >= 0 && last === i - 1 && continuation(lines[i]))) last = i;
+	for (const [i, text] of lines.entries()) {
+		const line = text.trim();
+		if (/^\/\/\s*@\w+/.test(line) || (last >= 0 && last === i - 1 && continuation(text))) last = i;
 		else if (line === '' || line.startsWith('//')) continue;
 		else break;
 	}

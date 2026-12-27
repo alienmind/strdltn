@@ -1,0 +1,31 @@
+// @title Sunday Carousel
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "FeelGoodInc" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/FeelGoodInc.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle over ref()) instead of fetch+eval, setcpm(x/16), basslines as const n("...").scale("X:minor") with nested [ ] and @ rests, lastOf(4, x=>n(...)) replacement, white noise click with decay, two anonymous $: parts, arrange([4,basslineA],[4,basslineB])
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+
+setcpm(128/16)
+
+const basslineA = n("[2 [- 2] [4 3] [- 0] [- 1@2 -@5]@4] [5 [- 4] [2 3] [- 4] [- 2@2 -@5]@4]").scale("F#:minor")
+const click = sound("white*8").decay(0.06)
+const basslineB = n("0 2 1 -1")
+  .lastOf(4,x=>n("[0 0 -] [2 -]*2 1*2 [-1 -1]"))
+  .scale("F#:minor")
+
+$: arrange(
+  [4,basslineA],
+  [4,basslineB]
+)
+$: click

@@ -1,0 +1,42 @@
+// The context menu of the Faders and Devices views: a list of actions at the pointer or under a button, as the page's
+// one popover (src/ui/popover.ts), so it closes the same way.
+import { el } from './dom.ts';
+import { type Anchor, closePopover, openPopover, placeAt, placeUnder } from './popover.ts';
+import './menu.css';
+
+export type MenuEntry = { label: string; run: () => void; disabled?: boolean } | { heading: string } | 'separator';
+
+function build(entries: readonly MenuEntry[], className: string): HTMLElement {
+	const menu = el('div', `menu${className ? ` ${className}` : ''}`);
+	for (const entry of entries) {
+		if (entry === 'separator') menu.appendChild(el('div', 'menu-sep'));
+		else if ('heading' in entry) menu.appendChild(el('div', 'menu-head', entry.heading));
+		else {
+			const button = menu.appendChild(el('button', 'menu-item', entry.label));
+			button.disabled = !!entry.disabled;
+			button.addEventListener('click', () => {
+				closePopover();
+				entry.run();
+			});
+		}
+	}
+	return menu;
+}
+
+/** A menu at a point, usually the pointer of a right click. */
+export function showMenu(x: number, y: number, entries: readonly MenuEntry[], className = ''): HTMLElement {
+	const menu = build(entries, className);
+	openPopover(menu);
+	placeAt(menu, x, y);
+	return menu;
+}
+
+/** A menu under a button. */
+export function showMenuUnder(anchor: Anchor, entries: readonly MenuEntry[], align: 'start' | 'end' = 'start', className = ''): HTMLElement {
+	const menu = build(entries, className);
+	openPopover(menu);
+	placeUnder(menu, anchor, align);
+	return menu;
+}
+
+export { closePopover as closeMenu };

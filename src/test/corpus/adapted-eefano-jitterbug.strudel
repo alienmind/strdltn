@@ -1,0 +1,32 @@
+// @title Fidget Dance (coda)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Jitterbug (Coda)" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/jitterbug.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, setDefaultVoicings('legacy'), melody and chord phrases as backtick strings with fractional @ (x@3.9 ~@0.1) each .slow(length) to its own bar count, two arrange([len, phrase], ...) calls that reuse phrases (melody, chords), one top-level stack of four voices, n(stack("0","1".late(.1),"2".late(.2)).fast(4)) rolled chords with .echo(2,1/6,.7), chords.rootNotes(2) lead bass, .cpm(bpm/4) then .room(slider(...)).rsize(slider(...)) on the stack
+// @credits eefano
+setDefaultVoicings('legacy')
+const m1 = `a4@3 e4@4 c5@6 b4@4 g4@3 e4@3 f#4@4 d4@6 c4@4 a3@3 e4@5 f4@4 d4@3 b3@3 e4@4 g4@6 b4@4 c5@6 a4@3.9 ~@0.1 a4@3`.slow(82/8);
+const m2 = `g4@3 e4@4 f4@5 a4@3 c5@4 b4@6 g4@4 d4@2.9 ~@0.1 d4@3 b3@4 c4@4 e4@6 g4@4 a4@6 c5@4 b4@6 e4@3.9 ~@0.1`.slow(73/8);
+const m3 = `e4@3 a4@3.5 ~@0.5`.slow(7/8);
+const m4 = `d4@4 g4@4 `.slow(8/8);
+const m5 = `f4@4 a4@7.9 ~@0.1 g4@4 e4@4.9 ~@0.1 c4@3 d4@4 b3@6.9 ~@0.1 e4@2 a3@3.9 ~@0.1`.slow(41/8);
+const melody = arrange([82/8,m1],[73/8,m2],[7/8,m3],[82/8,m1],[8/8,m4],[73/8,m2],[41/8,m5]);
+
+const h1 = `Am@2 F@2 C G@2 E@2 A Dm@2 G@2 C Em@2 Am@2 F#m@2 B@2 E C#m@2 F#@2 Bm D@2 G@2 E Am@2 Dm@2`.slow(40/4);
+const h2 = `Bb Eb@2`.slow(3/4);
+const h3 = `Em@2 C@2 D@2 G@2 Am F@2 G@2 Bm E@2 A@2 D@2 B F#m@2 G#m@2 C# Dm@2 G@2 E Am@2 A@2`.slow(35/4);
+const h4 = `F Bb@2`.slow(3/4);
+const h5 = `Dm G@4 C@2`.slow(7/4);
+const h6 = `Am@2 F@4 G@2 C@2 E@2 Am@2 Dm@2 E@2`.slow(20/4);
+const chords = arrange([40/4,h1],[3/4,h2],[35/4,h3],[3/4,h4],[40/4,h1],[7/4,h5],[35/4,h3],[20/4,h6]);
+
+stack(
+ n(stack("0","1".late(.1),"2".late(.2)).fast(4)).chord(chords).anchor("A5").voicing().s("gm_pad_choir").echo(2,1/6,.7).gain(0.8),
+ chords.rootNotes(2).note().s("gm_lead_2_sawtooth").attack(0.2).sustain(1.2).lpf(1000).gain(0.4),
+ melody.note().s("gm_lead_1_square").attack(0.02).sustain(1.5).lpf(1200).gain(0.75),
+ s("<hh*4>").bank('LinnDrum').gain(0.07)
+).cpm(108/4)
+.room(    slider(0.9,0,10))
+  .rsize(   slider(4,0,8,1))

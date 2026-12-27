@@ -1,0 +1,64 @@
+// @title Boil the Tide Away (wip)
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Don't you ail, flash the sea to steam" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/dontyouail.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), register('pkr', ...) short alias for pickRestart, one const song section string with @ lengths shared by six anonymous $: parts, const cho chord progression per section, chained song.pkr([...]).pkr([...]) for drum variations, drum words turned into sounds by .s(), struct(cho) to play on chord changes, mode('above') and mode('root') voicings, a custom .dict({'':['0 7 12 16']}) power chord, "note:clip" tuples read with .as("note:clip"), "-" rests inside < >, velocity(song.pkr([...])), .layer() of trumpet and trombone, all(x=>x.roomsize()) with a commented ribbon
+// @credits eefano
+setcpm(132)
+register('pkr',(arg,pat)=>pat.pickRestart(arg))
+
+const song = "<0@16 1@48 2@20 1@48 2@24 3@40 4@24 1@48 2@24 4@24 0@4 ~@16>"
+const cho = song.pkr([
+  "<E D _>/2",
+  "<A _ D _ E _ C#m F#m B E A D E B A D _ E B _>/2",
+  "<B E A E D G B C E _ D E _ D E _ D E _>/2",
+  "<C@4 F@4 G@4 Am@2 E@2 F@2 D@3 G@4 C@3 A@2 D@6 Bb@2 C F C@3 E@16>",
+  "<E D _ E D _ E A C B>/2"
+]);
+
+$: song.pkr(["<0@8 1@8>","<2@48>","<2@10 1@24>","<2@16 3 2@2 3 2@6 2@4 2@2 3 2@14>","<1@8 1@8>"])
+  .pkr([
+  "<[bd,cr] [bd,cr]@2>/2",
+  "<cr/2, bd sd bd*2 sd bd _ sd _ bd sd bd _ sd bd!2 sd _ bd sd!2 _ >*2",
+  "<cr/8,hh*4, <bd [bd bd]> sd>",
+  "<[hh,bd] [hh,sd]>*2"
+]).s().gain(.4).room(.3)
+
+$: n(song.pkr(["0,1,2,3","~","0,1,2,3","~","0,1,2,3"]).struct(cho))
+   .mode('above').chord(cho).anchor("b4").voicing()
+  .layer(x=>x.s("gm_pad_bowed:1").gain(.2).hpf(450).lpf(5000).transpose(-12),
+         x=>x.s("gm_drawbar_organ").clip(.9).gain(.3).hpf(450))
+  .room(1)
+
+$: chord(cho)
+  .dict({'':['0 7 12 16']})
+  .mode('root').anchor("e2").voicing().struct(song.pkr([cho,"x*2"]))
+   .s("gm_distortion_guitar:4").att(.03).rel(.05).hpf(200).lpf(1500).gain(1).room(.3)
+//._pianoroll({fold:false,})
+
+$: n(song.pkr(["0".struct(cho),"0*2"])).mode('root').chord(cho).anchor('e1').voicing()
+   .s("gm_electric_bass_finger:2").gain(.8)
+
+$: song.pkr([`~`,
+  `<- [e4 _ _ f#4:.8] g#4:1 _ a4:.8 [b4 _ _ a4:.8] g#4:.9 f#4:.9 e4:.9 [c#4 d4] e4:.7
+      [f#4 e4] [d4 c#4] [b3 c#4] [e4 _ _ f#4:.8] g#4:.9 _ [b4 _ _ a4:.8] g#4@2:.9>/2`,
+  `<b4:.9 [a4 g#4] f#4:.8 _ e4 d4:.9 [c#4 b3] a3:.9 [b3 c#4] d4:.9 [e4 f#4] g#4:.9 [a4 b4] e4:.9 e4*2 [f#4 g#4] a4@3 ~@100>`,
+  `~`]).as("note:clip")
+  .velocity(song.pkr([0,".8","1",0]))
+  .layer(x=>x.s("gm_trumpet:2").gain(1.4),
+         x=>x.s("gm_trombone:1").gain(.8).transpose(-12))
+  .room(.1).delay(.35).dfb(.2).dt(.5)
+
+$: song.pkr(["~","~","~",
+    `<- - [e4 _ _ g4:.8]@2 a4 c5 b4 _ a4 g4 e5 _ d5 c5 [b4 a4] g4 [a4 b4] c5
+          [d5 c5] b4 a4 g4 g4 a4 a4 [b4 g4] e4 d4 [g4 f#4] e4 a4!6
+          c5 b4 [a4 g4] f#4 e5!11 [e5 f#5] g5!7>`,
+    `<g5*2 [g5 a5] a5@4 ~@100>`])
+  .note().s("gm_overdriven_guitar:3").gain(.9)
+  .delay(.35).dt(.6).dfb(.15).vib(4).vibmod(.2).lpf(3000)
+
+all(x=>x.roomsize(3)
+//.ribbon(200,60)
+)

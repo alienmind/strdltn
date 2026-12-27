@@ -1,0 +1,54 @@
+// @title That Corner There
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "ThisHere" by MangoMindset, https://github.com/MangoMindset/strudels/blob/main/songs/ThisHere.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: inline helper library (toggle, mute, alternate over ref()) instead of fetch+eval, setcpm(130), register()ed acidenv, multi-line backtick scale form "<X:mode@n ... A:phrygian:dominant@2 ...>/3", bassline strings with *N@8 and /6, | and ? inside, anonymous $: stack() with toggle() between basslines, firstOf(4, x=>s(...)), chords [bd, sd] in < >, rm50 ride with ?, .when(toggle(["1","0"]), x=>x.rib(6,6)), two more anonymous $: parts (silent color('red') clock and alt metronome), slider()
+// @credits MangoMindset
+
+// inline helper library: Ctrl+<key> steps a toggle through its values
+const toggle = (values, key) => {
+  let i = 0
+  window.addEventListener?.('keydown', (e) => {
+    if (e.ctrlKey && e.key == key) { i = (i + 1) % values.length; e.preventDefault() }
+  })
+  return ref(() => values[i])
+}
+const mute = (gain, key) => toggle([gain, 0], key)
+const alternate = (main, alt, key) => ({ main: toggle([main, 0], key), alt: toggle([0, alt], key) })
+
+setcpm(124)
+register('acidenv', (x, pat) => pat.lpf(110)
+        .lpenv(x * 8).lps(.25).lpd(.1)
+)
+const form = `<G:mixolydian@8 C:mixolydian@4 G:mixolydian@2 D:mixolydian@2
+  C:mixolydian@2 B:phrygian:dominant@2 Bb:mixolydian@2
+ A:mixolydian@2 D:mixolydian@4 G:mixolydian@2 G:mixolydian@2>/3`
+const bassline1 = "<[[0 -1?]@6]*8@8 [[0 4@2] [- 4@2]!5 0@2 -@4]*4@8>/6"
+const bassline2 = "<[[[0 [1|-|3|-]?0.5 0]*4]@4 - [0 -2 -]]*8@8 [0 - -]*48@8>/6"
+const alt_drums =
+   alternate(slider(0.3),slider(0.95),'#')
+$: stack(
+n("<0 2 7 4 [5|0]>*3").scale(form)
+  .trans(-12)
+  .gain(mute(slider(0.45),'k'))
+.octave(-1).s("sawtooth").acidenv(slider(0.2))
+,
+// Base Loop
+n(toggle([bassline2,bassline1],'y'))
+  .scale(form).
+  trans(-24)
+  .gain(mute(slider(0.75),'j'))
+.octave(0).s("supersaw").acidenv(slider(0.33))
+,
+ s("<[bd, sd] - bd>")
+   .firstOf(4, x=>s("<[bd, sd] - [bd, cr]>"))
+   .gain(alt_drums.main)
+,
+s("[rd?0.4 [- rd rd?0.3] rd]/3").bank("rm50")
+  .gain(mute(slider(0.3),'#'))
+).when(toggle(["1","0"],'<'),x=>x.rib(4,6))
+
+$: n("0").scale(form).gain(0).color('red')
+$: sound("hh/3").decay(0.08).gain(alt_drums.alt)

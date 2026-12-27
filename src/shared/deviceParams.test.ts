@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DeviceParam } from './devices.ts';
+import { must } from './must.ts';
 import { clampParamValue, classifyParamGroup, filterDeviceParams, formatVpSliderSnippet, formatVpSnippet, paramGroups } from './deviceParams.ts';
 
 function p(index: number, id: string, name: string, min = 0, max = 1, def = 0.5, steps = 0, unit = ''): DeviceParam {
@@ -19,13 +20,13 @@ describe('Devices parameter grouping and formatting', () => {
 	];
 
 	it('classifies synth parameters by prefix and keyword', () => {
-		assert.equal(classifyParamGroup(params[0]), 'OSC');
-		assert.equal(classifyParamGroup(params[1]), 'FLT');
-		assert.equal(classifyParamGroup(params[2]), 'ENV');
-		assert.equal(classifyParamGroup(params[3]), 'MOD');
-		assert.equal(classifyParamGroup(params[4]), 'FX');
-		assert.equal(classifyParamGroup(params[5]), 'MIX');
-		assert.equal(classifyParamGroup(params[6]), 'OTHER');
+		assert.equal(classifyParamGroup(must(params[0], 'params[0]')), 'OSC');
+		assert.equal(classifyParamGroup(must(params[1], 'params[1]')), 'FLT');
+		assert.equal(classifyParamGroup(must(params[2], 'params[2]')), 'ENV');
+		assert.equal(classifyParamGroup(must(params[3], 'params[3]')), 'MOD');
+		assert.equal(classifyParamGroup(must(params[4], 'params[4]')), 'FX');
+		assert.equal(classifyParamGroup(must(params[5], 'params[5]')), 'MIX');
+		assert.equal(classifyParamGroup(must(params[6], 'params[6]')), 'OTHER');
 	});
 
 	it('builds non-empty groups in signal-flow order and filters by group/query', () => {
@@ -49,11 +50,11 @@ describe('Devices parameter grouping and formatting', () => {
 	});
 
 	it('clamps stepped values and formats .vp() and slider snippets', () => {
-		assert.equal(clampParamValue(params[0], 1.7), 2);
-		assert.equal(clampParamValue(params[0], 9), 3);
-		assert.equal(formatVpSnippet(params[1], 1450.4), '.vp("flt_cutoff", 1450)');
-		assert.equal(formatVpSliderSnippet(params[0], 2), '.vp("osc1_wave", slider(2, 0, 3, 1))');
-		assert.equal(formatVpSliderSnippet(params[4], 0.35), '.vp("fx_reverb", slider(0.35, 0, 1))');
+		assert.equal(clampParamValue(must(params[0], 'params[0]'), 1.7), 2);
+		assert.equal(clampParamValue(must(params[0], 'params[0]'), 9), 3);
+		assert.equal(formatVpSnippet(must(params[1], 'params[1]'), 1450.4), '.vp("flt_cutoff", 1450)');
+		assert.equal(formatVpSliderSnippet(must(params[0], 'params[0]'), 2), '.vp("osc1_wave", slider(2, 0, 3, 1))');
+		assert.equal(formatVpSliderSnippet(must(params[4], 'params[4]'), 0.35), '.vp("fx_reverb", slider(0.35, 0, 1))');
 	});
 });
 

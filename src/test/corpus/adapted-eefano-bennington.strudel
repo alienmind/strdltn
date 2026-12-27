@@ -1,0 +1,53 @@
+// @title Ferris Wheel Static
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Bennington" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/bennington.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60/4), six named JS labels (bass, gneeow, dindin, pads, voice, drums), each a "<0@3 1 ...>/8".pickRestart([n(...), ...]) of clips with one .scale() after it, nested [a@25 b@7]@2 sections, a silent preload clip n("<0>").gain(0), degree accidental 12#, layer(x=>x.pan(), x=>x.late().pan()) doubling, drums as section .pickRestart([word strings]).pickOut({bd:..., sd:..., cp:...}), linndrum_bd/linndrum_sd sounds, empty all(x=>x) with a commented ribbon
+// @credits eefano
+
+setcps(128 / 60 / 4)
+
+bass: "<0@2 1@2 0 1 0@2 0*4 [2@24 3@8]@2 0 [0 ~@31]>/8".pickRestart([
+  n("<5!3 [4 2] 5*2 5!2 4 7!3 [4 7] 9*2 9!2 8>*4"),
+  n("<[7*2 7!2 [4 5]]!2 [9*2 9!2 [4 5]] [9 10# 11 12] >"),
+  n("<[~ 7 10!2]!2 [~ 7 8!2] [~ 5 8!2] [5!2 12!2] [~ 5 9!2]!2>*2"),
+  n("<[~ 4 11!2]!3>*2")
+]).scale('d1:minor').s('sawtooth').clip(.9).lpf(320).lpe(1).gain(.9).room(.2)
+
+gneeow: "<0 ~@2 0 ~@5 ~ ~ 0 1>/8".pickRestart([
+  n("<~ [2,5,7]@3 ~@4>*2"),n("<[2,4,7]@2 ~@6>")
+]).scale('d5:minor').s('sawtooth').vib(4).vibmod(.35).gain(.55).room(.8)
+
+dindin: "<~ ~ 0@2 ~@3 0@2 ~@5>/8".pickRestart([
+  n("[2 4]*4").pan("[.4 .6]*4")
+]).scale('d6:minor').s('square').att(0).dec(.4).rel(.3).gain(.15)
+
+pads: "<5 ~ 0 ~ 1 0@2 ~@2 2 [3@24 4@8]@2 ~@2>/8".pickRestart([
+  n("<[0,2,4] [-2,0,3]>/2").lpf(1400).att(.4).rel(.5).gain(.7),
+  n("<~@4 9 [7 8] 6 -2 [0@3 ~]@2 ~@2 9 [8 7] 6 11 >*2").lpf(1400).att(.4).rel(.5).gain(1.2),
+  n("<[-2,1,3] [-4,-2,0]>/2").lpf(1400).gain(.5),
+  n("<[3,5,7]@2 [3,5,8]@2 [[2,4,7] [2,4,6] [2,5]]@3>*2").gain(.9),
+  n("<[4,6,9]@3 ~@4>*2").gain(.9),
+  n("<0>").gain(0) // preload
+]).scale('d4:minor').s('gm_pad_warm').room(.4)
+
+voice: "<~ 0 2 1 ~ 1 1*2 0 2 ~ [3@26 ~@6]@2 ~@2>/8".pickRestart([
+  n("<~@2 [4 4@3]@2 5 6 [4 3@3]@2 2 [3 4] [~ 2@3]@2 ~@8 [2 3@3]@2 4 5 4 [3 2@3]@2 [1 0@3]@2 ~>*4").gain(.4),
+  n("<~@4 2 [3 ~] [4 ~] [6 5@2 4@5]@4 ~@6 [4 4@3]@2 5 6 [4 3@3]@2 ~@4 >*4").gain(.4),
+  n("<~@3 4 5 6 [7 5@3]@2 ~@9 2 [3 4@2 5@2 4@2 2@3]@5 ~@6>*4").gain(.5),
+  n("<7 ~ 5 ~ 9 6 ~ ~ [7 8 7] 4 ~ 9 6 ~>*2").gain(.9).delay(.4).dt(.3).dfb(.7)
+]).scale('d3:minor').s('pulse').clip(.9).layer(x=>x.pan(.3),x=>x.late(.02).pan(.7)).room(.5)
+
+drums: "<[0,1,2] 2@2 [0,2] [0,2]@2 [0,1,2] 2@2 [2,[~ 1*2]] 2@2 [0,1,2] ~>/8".pickRestart([
+  "<[<bd ~@2 bd ~@4> ~]>*4",  "<~ ~ <cp ~> ~@5>*4",  "<sd bd>*4"
+]).pickOut({
+  bd:s('linndrum_bd').lpf(2800).room(.25).gain(.75),
+  sd:s('linndrum_sd').room(.25).gain(.65),
+  cp:s('cp').velocity(.6).room(.8)
+})
+
+all(x=>x
+    //.ribbon(12*8,1*8)
+   )

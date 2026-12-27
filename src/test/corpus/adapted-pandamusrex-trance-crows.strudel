@@ -1,0 +1,61 @@
+// @title Rook Gate Trance
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "trance-crows" by pandamusrex, https://github.com/pandamusrex/strudel-arrangements/blob/main/trance-crows.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: await initHydra({feedStrudel:1}) with a src(s0) Hydra chain using H("<...>"), register()ed fill as a raw new Pattern(state => ...) over TimeSpan/Hap that stretches each hap to the next onset, register()ed trancegate (struct(rand.mul().round().seg(16).rib()).fill().clip()), setcpm(bpm/4), eight named parts ($hh: $bd: $hh2: $crow: $bass: $pad: $bd2: $newnote:), random | choices in gain and transpose strings, scale("x:minor").transpose(), all(x=>x.fft().scope({...}))
+// @credits pandamusrex
+
+// Rook Gate Trance
+
+await initHydra({feedStrudel:1})
+
+// Stretch every hap until the next onset, so a gated pattern holds its notes
+register('fill', function (pat) {
+  return new Pattern(function (state) {
+    const pad = 1;
+    const wide = state.span;
+    const haps = pat.query(state.withSpan(s => new TimeSpan(s.begin.sub(pad), s.end.add(pad))));
+    const starts = haps.map(h => h.whole.begin).sort((a, b) => a.compare(b));
+    const out = [];
+    for (const h of haps) {
+      if (h.part.begin.gte(wide.end)) continue;
+      const next = starts.find(t => t.gte(h.whole.end));
+      if (!next || next.lte(wide.begin)) continue;
+      const whole = new TimeSpan(h.whole.begin, next);
+      const part = new TimeSpan(h.part.begin.max(wide.begin), next.min(wide.end));
+      out.push(new Hap(whole, part, h.value, h.context, h.stateful));
+    }
+    return out;
+  });
+});
+
+register('trancegate', (density, seed, length, x) => {
+  return x.struct(rand.mul(density).round().seg(16).rib(seed, length)).fill().clip(.6)
+})
+
+setcpm(136/4)
+
+src(s0).kaleid(H("<3 6 4>"))
+.diff(osc(2,0.3,4))
+.modulateScale(osc(1,-0.5,2))
+.out()
+
+$hh: sound("[~ hh] [hh hh ~ hh] [~ hh] hh")
+
+$bd:  sound("[bd bd bd bd]")
+
+$hh2: sound("[hh hh hh ~]*4")
+
+$crow: sound("crow").trancegate(1.4,12,1).gain("1 | 0")
+
+$bass: note("~ [0 ~ 0 ~] ~ ~").scale("g:minor").transpose(-12).sound("supersaw").gain(2)
+
+$pad: note("0,2,4").scale("g:minor").sound("saw").transpose("-12 | -9 | -10 | -7").gain(0.5).trancegate(1.6,30,1)
+
+$bd2: sound("bd").trancegate(1,7,1)
+
+$newnote: note("[0 -12 3 -12]*2").scale("g:minor").sound("supersaw").gain(1)
+
+all(x=>x.fft(4).scope({pos:0,smear:.9}))

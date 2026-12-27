@@ -1,0 +1,29 @@
+// @title Dice on the Dancefloor
+// @by strdltn corpus
+// @license AGPL-3.0-or-later
+// Written on 2026-12-03 for the strdltn corpus so the technique below has at least 3 songs, see INDEX.md.
+// Techniques: named $name: parts, random form with masks of three kinds (.mask("<1 0 1 1>".degradeBy(.4)), .mask("x | ~".slow(8)), .mask("<1 [1|0]>")), the mask shifted with .late so two parts with the same mask do not change together, setcpm
+
+// Disco in D major at 120 bpm
+setcpm(120/4)
+
+// Kick: always on
+$kick: s("bd*4").bank("RolandTR909")
+
+// Open hats on the off-beats, by chance
+$openhat: s("[~ oh]*4").bank("RolandTR909").gain(.35).mask("<1 0 1 1>".degradeBy(.4))
+
+// Clap and snare
+$clap: s("~ [cp,sd] ~ [cp,sd]").bank("RolandTR909").room(.2).mask("<1 [1|0]>")
+
+// Octave bass
+$bass: note("<[d2 d3]*4 [b1 b2]*4 [g1 g2]*4 [a1 a2]*4>").s("gm_synth_bass_2").gain(.8)
+  .mask("x | x | ~".slow(8))
+
+// Strings
+$strings: note("<[d4,f#4,a4] [b3,d4,f#4] [g3,b3,d4] [a3,c#4,e4]>").s("gm_string_ensemble_1").attack(.3).room(.4).gain(.35)
+  .mask("x | ~".slow(8).late(4))
+
+// Guitar chops on the sixteenths
+$guitar: note("<[d4,a4] [b3,f#4] [g3,d4] [a3,e4]>").struct("[~ x x ~]*2").s("gm_electric_guitar_muted").gain(.5)
+  .mask("<1 0 1 1>".degradeBy(.4).late(1))

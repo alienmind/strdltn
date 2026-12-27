@@ -1,0 +1,35 @@
+// @title The Farmer Counts
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "old mcdonalds has bad samples" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/oldmacdonald.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, one top-level expression, setDefaultVoicings('legacy'), array of sample names picked with "<...>".pick(beast) for a cumulative list, const chord, struct and transpose strings, "<[0,3] [0,1] ...>".pick([...]) as the song form with stacked indexes, stack() of melody, chord().anchor().voicing().struct() and n().chord() bass, legacy .piano() (missing in Strudel 1.2.6), .add(note(trnsp)) key changes, sample preload trick with gain(0), .cpm() and .room() on the whole song
+// @credits eefano
+
+// the farmer counts his noisy animals
+setDefaultVoicings('legacy')
+const beast = ["crow","space","gm_bird_tweet","space:4","clash","space:1"]
+const bsequ = "<~@2 0 ~@3 1 0 ~@3 2 1 0 ~@3 3 2 1 0 ~@3 4 3 2 1 0 ~@2>".pick(beast)
+const chrds = "G [C G] [D G] [G@3 ~]";
+const strct = "[[x ~]!2] [x ~ [x ~]!2  ~]";
+const bstrc = "[[~ x]!2] [~ x [~ x]!2  x]";
+const trnsp = "<0!4 2!5 4!6 5!7 7!8 ~>";
+
+"<[0,3] [0,1] 2 0!2 [0,1] [2,1] 2 0!2 [0,1] [2,1]!2 2 0!2 [0,1] [2,1]!3 2 0!2 [0,1] [2,1]!4 2 [0@7 ~] ~>".pick(
+[stack(
+  "B4*2 [D5 B4] A4*2 G4 E5*2 D5*2 G4@2".note().clip(0.9),
+  chord(chrds).anchor("A4").voicing().struct("[x ~]*4 [[x ~]*2 [x@3 ~]]").gain(0.6),
+  n("[1 2]*4").chord(chrds).anchor("G2").voicing().struct("[~ x]*8").gain(0.6),
+ ).piano().add(note(trnsp))
+,"~@7 [D5 E5]".note().clip(0.8).piano().add(note(trnsp)) 
+,stack(
+  stack(
+  "[[G4*2 ~]!2] [[B4 ~]!2 D5*2 ~]".note(),
+ chord("G").anchor("A4").voicing().struct(strct).gain(0.6),
+  "G2".struct(strct).note().gain(0.6)
+    ).clip(0.8).piano().add(note(trnsp)),
+ "G".struct(bstrc).s(bsequ).release(0))
+ 
+,"0,1,2,3,4,5".pick(beast).gain(0) // samples preload trick
+]).cpm(132/8).room(0.4)

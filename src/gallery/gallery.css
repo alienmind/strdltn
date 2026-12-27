@@ -27,7 +27,7 @@ body,
 	flex: 0 0 auto;
 	padding: 14px 20px 10px;
 	background: var(--vscode-sideBar-background);
-	border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.2));
+	border-bottom: 1px solid var(--vscode-panel-border, var(--strdltn-neutral-line));
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -49,7 +49,7 @@ body,
 
 .title-icon {
 	display: inline-flex;
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--vscode-textLink-foreground, var(--strdltn-blue));
 }
 
 .title-icon svg {
@@ -135,8 +135,8 @@ body,
 	height: 28px;
 	padding: 0 10px;
 	border-radius: var(--strdltn-radius-sm);
-	border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.28));
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.16));
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-hover));
+	background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
 	color: var(--vscode-button-secondaryForeground, inherit);
 	font: inherit;
 	font-size: 12px;
@@ -147,7 +147,7 @@ body,
 }
 
 .toolbar-btn:hover {
-	background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, 0.26));
+	background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-soft));
 }
 
 .toolbar-btn.primary-btn {
@@ -161,7 +161,7 @@ body,
 }
 
 .toolbar-btn.stop-btn {
-	border-color: rgba(229, 160, 13, 0.55);
+	border-color: color-mix(in srgb, var(--strdltn-amber) 55%, transparent);
 	color: var(--strdltn-mute);
 }
 
@@ -181,7 +181,7 @@ body,
 	height: 26px;
 	padding: 0 10px;
 	border-radius: 999px;
-	border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.22));
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-line));
 	background: transparent;
 	color: var(--vscode-foreground);
 	font: inherit;
@@ -234,7 +234,7 @@ body,
 .chip {
 	padding: 2px 8px;
 	border-radius: 999px;
-	border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-soft));
 	background: transparent;
 	color: inherit;
 	font: inherit;
@@ -280,7 +280,7 @@ body,
 	flex-direction: column;
 	border-radius: var(--strdltn-radius-md);
 	background: var(--vscode-sideBar-background);
-	border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.22));
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-line));
 	overflow: hidden;
 	transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
 }
@@ -288,24 +288,24 @@ body,
 .card:hover {
 	border-color: var(--vscode-focusBorder);
 	transform: translateY(-1px);
-	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+	box-shadow: 0 6px 18px var(--strdltn-shade-faint);
 }
 
 .card.playing {
 	border-color: var(--strdltn-solo);
-	box-shadow: 0 0 0 1px rgba(55, 148, 255, 0.45), 0 8px 22px rgba(55, 148, 255, 0.16);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--strdltn-blue) 45%, transparent), 0 8px 22px color-mix(in srgb, var(--strdltn-blue) 16%, transparent);
 }
 
 .card-stage {
 	position: relative;
 	aspect-ratio: 3 / 2;
 	width: 100%;
-	background: radial-gradient(circle at 50% 35%, rgba(55, 148, 255, 0.1), rgba(0, 0, 0, 0.36));
+	background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--strdltn-blue) 10%, transparent), var(--strdltn-shade));
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	overflow: hidden;
-	border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.16));
+	border-bottom: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-subtle));
 }
 
 .card-stage.playable {
@@ -317,7 +317,7 @@ body,
 	height: 92%;
 	object-fit: contain;
 	border-radius: 3px;
-	box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+	box-shadow: 0 3px 12px var(--strdltn-shade);
 }
 
 .stage-placeholder {
@@ -340,7 +340,7 @@ body,
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--vscode-textLink-foreground, #3794ff);
+	color: var(--vscode-textLink-foreground, var(--strdltn-blue));
 }
 
 .stage-art.group-soundfonts {
@@ -367,33 +367,33 @@ body,
 	font-weight: 700;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	background: rgba(20, 20, 24, 0.78);
-	color: #f0f0f0;
+	background: var(--strdltn-overlay);
+	color: var(--strdltn-light);
 	backdrop-filter: blur(4px);
 }
 
 .badge.runtime-vibe {
-	background: rgba(55, 148, 255, 0.85);
-	color: #fff;
+	background: color-mix(in srgb, var(--strdltn-blue) 85%, transparent);
+	color: var(--strdltn-on-accent);
 }
 
 .badge.runtime-fwsc {
-	background: rgba(168, 85, 247, 0.85);
-	color: #fff;
+	background: color-mix(in srgb, var(--strdltn-violet) 85%, transparent);
+	color: var(--strdltn-on-accent);
 }
 
 .badge.runtime-hardware {
-	background: rgba(229, 160, 13, 0.88);
-	color: #111;
+	background: color-mix(in srgb, var(--strdltn-amber) 88%, transparent);
+	color: var(--strdltn-on-mute);
 }
 
 .badge.status-inst {
-	background: rgba(46, 160, 67, 0.85);
-	color: #fff;
+	background: color-mix(in srgb, var(--strdltn-green-deep) 85%, transparent);
+	color: var(--strdltn-on-accent);
 }
 
 .badge.synth-badge {
-	background: rgba(128, 128, 128, 0.45);
+	background: var(--strdltn-neutral-bold);
 	color: var(--vscode-editor-foreground);
 }
 
@@ -404,8 +404,8 @@ body,
 	width: 28px;
 	height: 28px;
 	border-radius: 50%;
-	background: rgba(0, 0, 0, 0.65);
-	color: #fff;
+	background: var(--strdltn-shade-deep);
+	color: var(--strdltn-on-accent);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -519,8 +519,8 @@ body,
 	height: 25px;
 	padding: 0 9px;
 	border-radius: var(--strdltn-radius-sm);
-	border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
-	background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.16));
+	border: 1px solid var(--vscode-widget-border, var(--strdltn-neutral-soft));
+	background: var(--vscode-button-secondaryBackground, var(--strdltn-neutral-subtle));
 	color: var(--vscode-button-secondaryForeground, inherit);
 	font: inherit;
 	font-size: 11.5px;
@@ -546,8 +546,8 @@ body,
 }
 
 .card-btn.on {
-	background: rgba(46, 160, 67, 0.25);
-	border-color: rgba(46, 160, 67, 0.6);
+	background: color-mix(in srgb, var(--strdltn-green-deep) 25%, transparent);
+	border-color: color-mix(in srgb, var(--strdltn-green-deep) 60%, transparent);
 }
 
 .card-btn svg {
@@ -578,7 +578,7 @@ body,
 
 .icon-btn:hover {
 	opacity: 1;
-	background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+	background: var(--vscode-toolbar-hoverBackground, var(--strdltn-neutral-line));
 }
 
 .icon-btn svg {

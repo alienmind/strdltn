@@ -1,0 +1,52 @@
+// @title Grey Tuesday
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "New Order - Blue Monday (cover / remix)" by Lewis, https://github.com/terryds/awesome-strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header with @title/@by, setcpm(x/4), const clips (kicks, hats, snare stack, drum stacks, bass stacks, synth) with .bank(), "<sine, gm_synth_bass_1>" layered sound, n() with "<[...] [...]>@4" then .scale("d4:minor") and hpf("<a b>*12"), one top-level stack() of three arrange([bars, clip], [bars, silence]) lanes, .room() per lane, ._pianoroll()
+// @credits Lewis
+
+/*
+  @title Grey Tuesday
+  @by strdltn
+*/
+
+setcpm(126/4)
+
+const kick1 = sound("<[bd ~ bd*2 bd] [bd*4]>").bank("linn").decay(0.15)
+const kick2 = sound("[bd*4]").bank("linn").decay(.12)
+
+const hats1 = sound("[oh*2 oh]*4").bank("dmx").decay(.1).gain(.12)
+const hats2 = sound("[- oh]*4").bank("dmx").decay(.15).sustain(0.1).gain(.12)
+
+const snare = stack(
+  sound("[- sd]*2").bank("linn").gain(.5),
+  sound("[- - - cp]*2").bank("linn").gain(.1)
+)
+
+const drums1 = stack(kick1,hats1,snare)
+const drums2 = stack(kick2,hats2,snare)
+
+const drums3 = stack(
+  sound("bd - bd bd -").bank("linn").decay(0.15),
+  sound("oh oh - oh oh").bank("dmx").decay(0.2).sustain(0.1).gain(0.2)
+)
+
+const bass1 = stack(
+  note("<<[a1 a2*2]*2 [c2 c3*2]*2> [g1 g2*2]*2 [e1 e2*2]*2 [e1 e2*2]*2>*2"),
+).sound("<sine, gm_synth_bass_1>").decay(.2).sustain(.1)
+
+const bass2 = stack(
+  note("<<[a1 a2]*2 [c2 c3]*2> [g1 g2]*2 [e1 e2]*2 [f1 f2]*2>*2"),
+).sound("<sine, gm_synth_bass_1>").decay(.2).sustain(.4)
+
+const synth = stack(
+  n("<[[4 ~] [4 ~] 3 2] [[2 ~] [2 ~] 1 2]>@4 [0 ~] 0 2 [1 ~] 1 1 [2 ~] 2 4 [0 ~] 0 0"),
+).sound("<gm_lead_2_sawtooth>").slow(2).scale("a3:minor").attack(.05).hpf("<1500 800>*12").gain(".4")
+
+stack(
+  arrange([8,kick1],[16,drums1],[2,drums3],[16,drums2],[2,silence]).room(0.1),
+  arrange([8,silence],[16,synth],[18,silence]).room(0.05),
+  arrange([8,silence],[16,bass1],[2,silence],[16,bass2],[2,silence])
+  )._pianoroll()

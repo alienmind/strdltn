@@ -1,0 +1,35 @@
+// @title Paddle Steamer
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Clubbed" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/clubbed.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcps(bpm/60/3), guitar chord shapes as "x:0:2:2:1:0" colon tuples in a lookup object, up and down strums as string-index stacks in a strumming object picked by pickRestart, register()ed gString helper with 'x' muted strings, guitar(strums, fingers) JS function with pickOut per string, named JS labels guy: and drm:, section "<0@2 1 0 1 0>/24".pickRestart of chord strings into .layer() of strummed guitar (nested .layer(p=>p.pan(1), p=>p.pan(0).late())) and organ voicing with .mask("<~@3 1@6 ~@3>/12"), drums with .pick([...]) on bank("RolandTR808")
+// @credits eefano
+setcps(150/60/3)
+const standardtuning = [40,45,50,55,59,64];
+const fingering =
+{G:"3:2:0:0:0:3",Em:"0:2:2:0:0:0",C:"x:3:2:0:1:0",D:"x:0:0:2:3:2",Am:"x:0:2:2:1:0",Bm:"x:2:4:4:3:2",
+ D7:"x:0:0:2:1:2",Cmaj7:"x:3:2:0:0:0",
+};
+const strumming =
+{d: "<[0,2,3]*8>/3", u:"<[3,4,5]*8>/3"
+};
+const gString = register('gString', (n, pat) =>
+  (pat.fmap((v) => { if(v[n]=='x') return note(0).velocity(0);
+      return note(v[n]+standardtuning[n]); }
+  ).innerJoin()));
+const guitar = (strums,fingers) =>
+  (strums.pickRestart(strumming).pickOut(
+    [0,1,2,3,4,5].map(i => fingers.pickOut(fingering).gString(i))));
+
+guy: "<0@2 1 0@2 1>/24".pickRestart(["<G Em>/4","<C D7>/4"]).layer(
+  x=>guitar("<d u>/3",x).s("gm_electric_guitar_clean:2").clip(0.5).release(0.1).gain(0.9).room(0.2).layer(p=>p.pan(1),p=>p.pan(0).late(.01)),
+  x=>chord(x).anchor("a5").voicing().s("gm_percussive_organ").gain(0.8).mask("<~@2 1@8 ~@2>/12").room(.4)
+    )
+
+drm: "<~ 0 [0,1]@5 [1,2]@5 [0,1]@6 1@4 ~ >/6".pick([
+     s("<[hh hh]*2>"),
+     s("<[bd ~] sd [bd bd] sd [~ bd] [sd sd]>*2"),
+     s("<oh:1*4>")
+  ]).bank("RolandTR808").room(1).lpf(1800).gain(3.5)

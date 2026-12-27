@@ -26,7 +26,7 @@ export interface GalleryHost {
 }
 
 /**
- * Optional, closable full-screen Synths Gallery tab in the main editor area (UX-10).
+ * Optional, closable full-screen Synths Gallery tab in the main editor area.
  * Reuses the Browser's catalog items, audio preview engine, and firmware actions without
  * interrupting playback or the sidebar Browser when closed.
  */

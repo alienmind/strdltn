@@ -1,0 +1,43 @@
+// @title Crypt Sprite Chase
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Ghosts'n'Goblins C64" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/ghostsngoblinsc64.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(), register('pkr', ...) alias for pickRestart, one const section string so shared by five anonymous $: parts, so.pkr() choosing values as well as patterns (anchor, adsr arrays, penv, patt, clip, vib), additive organ by superimpose of four octave transposes with velocity(slider(...)), /3/8 and *2/3 speed changes, n().add("0,-7") octave doubling, degree accidentals like 3# and -1#, multi-line backtick canon with two voices in [a, <b>] /16/2, filter envelope lpenv/lpa/lps/lpd, drum words .s() with a section .mask(so.pkr([...])), bank("tr808"), all(x=>x.room().roomsize())
+// @credits eefano
+setcpm(124)
+register('pkr',(arg,pat)=>pat.pickRestart(arg))
+const so = "<0@4 1@12 2@16 3@4 4@12 2@16 3@4 4@12>/4"
+
+$: so.pkr(["<[<Am Dm> G F E]*2>/3/8","<[<Dm!2 G Dm> E]/2*8 _>/3/8","~"]).chord().anchor(so.pkr(["e5","e6"])).voicing()
+  .s("sine").superimpose(
+                  x=>x.transpose(12).velocity(slider(0.3,0,.5)),
+                  x=>x.transpose(24).velocity(slider(0.07,0,.25)),
+                  x=>x.transpose(36).velocity(slider(0.04,0,.125)),
+                  x=>x.transpose(48).velocity(slider(0.03,0,.0625)),
+                ).adsr(so.pkr([[0,.4,.1,2],[0,0,1,0]]))
+  .penv(so.pkr([0,7])).patt(so.pkr([0,.8])).clip(so.pkr([.5,.9])).vib(so.pkr([0,3])).vmod(.1).gain(.25)
+
+$: so.pkr(["<2 [3 2] 4 4 [5 4] 3 1 0 ~@16>/3","~"]).n().add("0,-7")
+  .s("tri").scale("e4:minor").lpf(2000).clip(.3).dec(.9).rel(.6).gain(.8)
+
+$: so.pkr(["<0 2 4 3 5 4 2 1 0 3 2 4 5 3 1 0>*2/3",
+           "<[<[-2 0 3 _]!2 [2 5 9 _] [-2 0 3 _]> [0 3 7 _]]*8@64>*2/3",
+           "<0 2 2 4 4 3 3# 4>*2",
+           "<0 2 2 4 4 3 [3# 4] [4 2]>*2"]).n().scale("e1:minor")
+  .transpose(so.pkr([0,0,"<0!4 7 0>/16",0,"<0!2 7 5>/8"]))
+  .s("saw").clip(.98).lpf(320).lpenv(100).lpa(0).lps(.0).lpd(0.1).gain(.9)
+
+$: so.pkr(["~","~",
+  "<4@5 6 5 3 2@5 3 4 2 1@5 0 -1 1# 0@7 ~>*2","~",
+   `<[2@9 3 4 3 2 1 -1# 0@4 2@6 1 0 -2 -1 -3 -4 -2@4 0@6 -1 -2 -3# -4 -2 -1 0 _ 1@4 -1#@4 0@6],
+    <~ [0@9 1 2 1 0 -2 -3 -2 -4@4 -3@6 -4!4 -5 -6 -5@4 -6@6 -5!4 -7 -8 -6# _ -5@4 -4@4 -3#@6]>>/16/2`])
+  .n().scale("e4:minor").transpose(so.pkr([0,0,"<~ ~ 0 0 7 0>/16",0]))
+  .s("square").clip(.99).lpf(2000).lpenv(100).lpa(.5).vib(4).vmod(.2).att(.01).gain(.4)
+
+$: so.pkr(["~","~",
+           "<<[bd,bd,<oh:1 rim>] [bd,<perc!2 cb!2>]*2> [sd,cp:2]>"]).s().mask(so.pkr([0,0,"<~ x!5>/16",0,1]))
+  .bank("tr808").gain(.9)
+
+all(x=>x.room(.45).roomsize(1.5))

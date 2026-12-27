@@ -1,0 +1,11 @@
+/* Inter, the font of the devices, in two weights: Latin characters, digits of equal width. SIL Open Font License, OFL.txt. */
+@font-face {
+	font-family: 'Inter';
+	font-weight: 400;
+	src: url('./Inter-Regular.ttf') format('truetype');
+}
+@font-face {
+	font-family: 'Inter';
+	font-weight: 600;
+	src: url('./Inter-SemiBold.ttf') format('truetype');
+}

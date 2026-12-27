@@ -1,0 +1,37 @@
+// @title Night Shift Dial
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "E-V-1" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/E-V-1.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: setcpm(x*2), three anonymous $: parts, section selector "<0@8 1@8 ...>/16".pickRestart([chord strings]) feeding .layer(x=>..., x=>...) of four voicings, n().chord(x).anchor().mode('root').voicing(), restart("x/N") on two levels, superimpose with .mask("<...>/128"), struct("<[~ x] ...>/2"), melody pickRestart of five degree strings with b/# accidentals and @ inside < >, layered pulse and sine with vib, drums with restart and patterned n("<0@2 [0,1]>/128"), bank("tr808"), all(x=>x.delay().room().postgain())
+// @credits eefano
+
+setcpm(124*2)
+
+$: "<0@8 1@8 2@4 0@4 1@6 2@2 0@4 ~@4>/16".pickRestart([`<Am F C G>/4`,`<Dm Bb F C>/4`,`<Em Am D G C F>/16`]).layer(
+  x=>n("<0 -2>/2".restart("x/5").restart("x/128")).late(.1).lpf(1800).chord(x).anchor('a2').mode('root').voicing()
+    .s("tri").clip(.4).rel(.2).superimpose(x=>x.mask("<~ x ~ x ~>/128").s("supersaw")),
+  x=>n("<[0,2] [1,3] [0,2,4] [1,2,4]>/2").chord(x).anchor('e3').mode('root').voicing()
+    .s("tri").clip(.4).rel(.2).hpf(300).gain(.6),
+  x=>chord(x).anchor('g4').s("supersaw").voicing().struct("<[x ~] [x ~ ~ x]>/2").gain(.3).rel(.2).mask("<~ x ~ ~ ~>/128"),
+  x=>chord(x).anchor('e5').s("gm_synth_strings_1").voicing().struct("x/4").gain(.5).rel(.2).mask("<~ ~ [x@5 ~ ~ ~] ~ ~>/128")
+)
+
+$: n("<0 ~ 0 1 ~@2 1 2 ~ 2 3 3 ~ 0 1 2 3 0 1 4@5 ~@2 2 ~ 3 ~@4>/16".pickRestart(
+  ["<2 [3 2b] <5 1> 0>/2",
+   "<0 2 4 _ 3# 2 1 _ 5 _ _ 4 2 _ ~@3>",
+   "<~ 2 1 2 4 _ ~ 2 1 0 1 _ 2 1 0 _ _>",
+   "<~ 5 4 2 _ 3b 2 1 _ ~ ~ 4 6 _ 5 _ >",
+   "<7 6 4 [5 6] 8@2 7 [6 5] 4@2 2@2 >/8"
+  ])).scale("A3:minor").layer(
+  x=>x.s("pulse").hpf('400').clip("<.4 .4 .7 .4 .4>/128"),
+  x=>x.mask("<~ x ~ x ~>/128").s("sine").vib(3).vibmod(.15).gain(1.1)
+  )
+
+$: s("<bd sd>/2,hh*2").restart("x/5").restart("x/128").n("<0@3 [0,1] [1,2] [0@5 ~]>/128").bank("tr808").gain(.45).lpf(5000)
+
+all(x=>x.dfb(0.0001).delay(.25).dt(0.3).room(.3)
+ //.ribbon(128*2,128)
+    .postgain(.85)
+   )

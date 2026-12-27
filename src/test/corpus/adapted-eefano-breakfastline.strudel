@@ -1,0 +1,32 @@
+// @title Bus Queue Theme
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Theme from The Breakfast Line" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/breakfastline.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, interval constants maj/imaj as mini strings added to root notes with .add(imaj), one long multi-line backtick melody [ ... ]/24 with @ durations and .clip() stored in a const, the same melody played twice an octave apart with transpose(-12) and opposite pans, one top-level stack of six voices with .cpm(bpm/2).room() after it, drum bar repeated with !23 then a fill
+// @credits eefano
+
+const maj = "[0,4,7]"
+const imaj = "[0,4,-5]"
+const melody =`[
+    e5@2 b4 d5@3 g5 f#5@2 e5@3 b4 c5@2 d5@2 a4 b4@3 g4@3
+    b4 c5 d5 e5 f#5 g5 a5@3 g5@3 e5 d5 b4 a4 b4 c5 d5 e5 f#5 g5 b4 e5
+    d5@2 e5 f#5@3 d5 c5 b4 a4 d5@2 e5@3 f#5@3 g5@6
+    a5 g5 f#5 e5 d5 c5 b4 a4 b4 c5 d5 e5 d5@2 c5 b4@3 a4 g4@2 e4@6
+    g4 a4@2 b4 d5 e5 e5@6 g5 f#5 e5 d5@3 b4 c5 d5 e5 f#5@2 g5 a5 b5 c6 a5@2
+    g5@2 f#5 e5 d5 c5 b4 a4 g4 f#4 g4 a4 b4 c5 d5 ]/24`.clip(0.9)
+stack(
+   // melody
+  melody.note().transpose(  0).s('gm_overdriven_guitar').pan(0.4).gain(0.70),
+  melody.note().transpose(-12).s('gm_overdriven_guitar').pan(0.6).gain(0.80),
+  // chords
+  "<E4 C4 G4 D4 A3 B3>*2".add(imaj)
+  .note().s('gm_string_ensemble_2').gain(0.6),
+  // bass
+  "<E2 C2 G1 D2 A1 B1>*2".clip(0.9)
+  .note().s('gm_electric_bass_finger').gain(0.7),
+  // drums
+  s("<[bd sd ~ bd sd ~]!23 [sd*3 bd*3]>").bank("AkaiLinn").gain(0.30),
+  s("hh*6").gain(0.10)
+).cpm(80/2).room(0.6)//.pianoroll()

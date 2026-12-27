@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import { shouldAutoShowWelcome, WELCOME_CARDS } from './welcome.ts';
 
 describe('Welcome Screen helpers', () => {
-	it('auto-shows only on first install outside test hosts', () => {
-		assert.equal(shouldAutoShowWelcome(false, false, false), true);
-		assert.equal(shouldAutoShowWelcome(true, false, false), false);
-		// Shown once already: closing the tab without the box ticked does not bring it back.
-		assert.equal(shouldAutoShowWelcome(false, true, false), false);
-		assert.equal(shouldAutoShowWelcome(false, false, true), false);
-		assert.equal(shouldAutoShowWelcome(true, true, true), false);
+	it('auto-shows on every start until dismissed, never in test hosts', () => {
+		assert.equal(shouldAutoShowWelcome(false, false), true);
+		assert.equal(shouldAutoShowWelcome(true, false), false);
+		assert.equal(shouldAutoShowWelcome(false, true), false);
+		assert.equal(shouldAutoShowWelcome(true, true), false);
 	});
 
 	it('defines all six onboarding feature cards in order', () => {

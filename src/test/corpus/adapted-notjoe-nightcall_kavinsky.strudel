@@ -1,0 +1,117 @@
+// @title Late Drive Signal
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "nightcall_kavinsky" by NotJoeMartinez, https://github.com/NotJoeMartinez/strudel-beats/blob/main/refrences/nightcall_kavinsky.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header with @title/@by, setcpm(bpm/4), seven anonymous $: parts, s("pulse").note(`<32 notes>`).fast(8) arpeggios with lpf/resonance/lpd/lpa/pw/delay("a:b:c:d")/diode("a:b"), pulse bass lines with !3 inside backtick < >, every part on orbit(2), section switching by .mask("<1!8 0!8>") and "<0!8 1!8>", kick with soft/postgain/duckatt/duckorbit, "<~ sd:N>".fast(4) snare, sawtooth chord stab with early("<...>".slow(2)), velocity, detune, bpf/bpa/bpd, ._punchcard() on every part
+// @credits NotJoeMartinez
+
+/*
+@title Late Drive Signal
+@by strdltn corpus (adapted)
+*/
+
+setcpm(96/4)
+
+$: s("pulse")
+.note(`<
+D3 F3 A3 D3 F3 A3 D3 F3
+Bb2 D3 F3 Bb2 D3 F3 Bb2 D3
+C3 E3 G3 C3 E3 G3 C3 E3
+A2 C#3 E3 A2 C#3 E3 A2 C#3
+>`)
+  .fast(8)
+  .lpf(340)
+  .resonance(5)
+  .lpd(.15)
+  .lpa(.02)
+  .pw(.55)
+  .delay(".2:.12:.25:.2")
+  .diode("2.2:.4")
+  .orbit(2)
+  .mask("<1!8 0!8>")
+._punchcard()
+$: s("pulse")
+.note(`<
+G3 Bb3 D4 G3 Bb3 D4 G3 Bb3
+Eb3 G3 Bb3 Eb3 G3 Bb3 Eb3 G3
+F3 A3 C4 F3 A3 C4 F3 A3
+A3 C#4 E4 A3 C#4 E4 A3 C#4
+>`)
+  .fast(8)
+  .lpf(380)
+  .resonance(5)
+  .lpd(.15)
+  .lpa(.02)
+  .pw(.55)
+  .delay(".2:.12:.25:.2")
+  .diode("2.2:.5")
+  .orbit(2)
+  .mask("<0!8 1!8>")
+._punchcard()
+$: note(`<
+D2!3 [~ F2]
+Bb1!3 [C2 D2]
+C2!3 [~ E2]
+A1!3 [C#2 E2]
+>`)
+  .velocity(.95)
+  .sound("pulse")
+  .fast(4)
+  .lpf(240)
+  .diode("2.2:.6")
+  .lpd(.8)
+  .orbit(2)
+  .mask("<1!8 0!8>")
+._punchcard()
+
+$: note(`<
+G2!3 [~ A2]
+Eb2!3 [~ D2]
+F2!3 [~ G2]
+A2!3 [~ A1]
+>`)
+  .s("pulse")
+  .lpf(300)
+  .diode("2.0:.6")
+  .lpd(.8)
+  .orbit(2)
+  .fast(4)
+  .mask("0!8 1!8")
+._punchcard()
+
+$: s("bd:3!4")
+.room("<0 .08>".fast(4))
+.soft(.6)
+.postgain(.95)
+.duckatt(.1)
+.duckorbit(2)
+.lpf(4500)
+._punchcard()
+
+$: s("<~ sd:2>".fast(4))
+  .vel(.45)
+  .room(.2)
+._punchcard()
+
+$: note(`<
+[D5, F5, A5]!3 [~ ]
+[Bb4, D5, F5]!3 [~ ]
+[C5, E5, G5]!3 [~ ]
+[A4, C#5, E5]!3 [~ ]
+>`)
+  .sound("sawtooth")
+  .early("<0 .25 .5 .25>".slow(2))
+  .velocity(.55)
+  .detune(-.4)
+  .fast(4)
+  .attack(.08)
+  .bpf(170)
+  .diode("1.8:.5")
+  .rel(.35)
+  .bpa(.1)
+  .bpd(.8)
+  .orbit(2)
+  .mask("<0!8 1!8>")
+._punchcard()

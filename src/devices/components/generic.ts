@@ -1,0 +1,160 @@
+// The generic card of the Rack: what every card no component claims looks like. A head with the power LED and the
+// title, then a control per param: a knob for a number, the code as text for a name or mini-notation, a dimmed knob
+// that shows the code for a pattern or a signal. A knob on a slider moves the sound at once (`move` on each step);
+// a knob on a plain number changes only the code, when the hand lets go (`end`), as one edit. A pattern FX card is
+// dragged onto another to reorder the calls.
+import type { FromDevices, RackView } from '../../shared/devices.ts';
+import type { RackCard, RackParam } from '../../shared/rack/types.ts';
+import { el } from '../../ui/dom.ts';
+import { createKnob, type Knob } from '../../ui/knob.ts';
+import { showMenu, showMenuUnder } from '../../ui/menu.ts';
+import { headLine, inHeadLine } from '../../shared/rack/headLine.ts';
+import { callsLine } from './generatorCard.ts';
+import { titleHelp } from './help.ts';
+import type { Motion } from './motion.ts';
+import { signalKnob } from './sine.ts';
+
+/** What a generic card needs of its Rack. */
+export interface GenericHost {
+	readonly view: RackView;
+	post(message: FromDevices): void;
+	/** A knob in the hand moved, before a plain number is written, or the signal of a knob did. */
+	moved(card: RackCard, param: RackParam, value: number): void;
+	hold(): void;
+	/** A knob was made: the Rack keeps it so a slider moved elsewhere turns it. */
+	knobAdded(card: RackCard, param: RackParam, control: Knob): void;
+	/** The loop of what moves in this drawing. */
+	readonly motion: Motion;
+}
+
+function shown(value: number, param: RackParam): string {
+	const whole = param.log || Math.abs(value) >= 100 || (param.step && param.step >= 1);
+	const number = whole ? Math.round(value).toString() : value.toFixed(Math.abs(value) >= 10 ? 1 : 2);
+	return param.unit ? `${number} ${param.unit}` : number;
+}
+
+export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
+	const node = el('div', `rack-card${card.bypassed ? ' bypassed' : ''}`);
+	node.dataset.card = card.id;
+	const head = node.appendChild(el('div', 'card-head'));
+	if (card.bypassable) {
+		const power = head.appendChild(el('button', `power${card.bypassed ? '' : ' on'}`));
+		power.title = card.bypassed ? 'Bypassed: its calls are in a /* comment */. Click to bring them back' : 'On. Click to bypass: its calls go into a /* comment */';
+		power.addEventListener('click', () => host.post({ type: 'rackBypass', card: card.id }));
+	}
+	head.appendChild(el('span', 'title', card.title));
+	// A control the code names is in the line of calls already.
+	if (card.target && !card.params.some((p) => p.name === 'control')) head.appendChild(el('span', 'card-target', `\u2192 ${card.target}`)).title = `Moves ${card.target}`;
+	if (card.silent) head.appendChild(el('span', 'card-silent', 'SuperDirt only')).title = 'Only SuperDirt plays this, through .osc(): the browser makes no change to the sound';
+	callsLine(node, headLine(card));
+	titleHelp(head, [card.help]);
+	const knobs = node.appendChild(el('div', 'card-knobs'));
+	for (const param of card.params) if (!inHeadLine(param)) knobs.appendChild(cellOf(card, param, host));
+	if (!card.params.length && !card.face) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));
+	if (card.section === 'pattern') reorderable(node, card, host);
+	node.title = card.calls.length ? '' : card.title;
+	return node;
+}
+
+function cellOf(card: RackCard, param: RackParam, host: GenericHost): HTMLElement {
+	if (param.options && !card.bypassed && (param.kind === 'text' || param.kind === 'missing')) return choiceCell(card, param, param.options, host);
+	return knob(card, param, host);
+}
+
+/** A name out of a list: a button with the name now, and the others in its menu. */
+function choiceCell(card: RackCard, param: RackParam, options: readonly string[], host: GenericHost): HTMLElement {
+	const cell = el('div', `knob-cell rack-knob text choice ${param.kind}`);
+	cell.dataset.param = param.name;
+	cell.appendChild(el('span', 'pname', param.label));
+	const now = param.text?.replace(/^["'`]|["'`]$/g, '');
+	const button = cell.appendChild(el('button', `pg-pill${now === undefined ? '' : ' on'}`, now ?? options[0]));
+	button.title = `${param.label}: ${now === undefined ? `${options[0]} until you pick one` : now}. Click to pick another`;
+	button.addEventListener('click', () =>
+		showMenuUnder(
+			button.getBoundingClientRect(),
+			options.map((value) => ({ label: `${value === now ? '\u2713 ' : ''}${value}`, run: () => host.post({ type: 'rackText', card: card.id, param: param.name, value }) })),
+		),
+	);
+	return cell;
+}
+
+function knobTitle(card: RackCard, param: RackParam): string {
+	const call = `.${param.call ?? param.name.replace(/#\d+$/, '')}()`;
+	if (param.kind === 'modulated') return `${call} follows ${param.text}: a pattern or a signal, so the knob does not change it. Edit it in the code`;
+	if (card.bypassed) return `${card.title} is bypassed. Turn it on to change ${param.label}`;
+	if (param.kind === 'slider') return `${param.label}: a slider, so it moves the sound at once. Drag up or down, Shift for fine, double-click for ${param.def}`;
+	if (param.kind === 'missing') return `${param.label}: not in the code yet. Turn it and ${param.insert ? `${call} gets it` : `${call} is written`} when you let go. Right-click to pin it as a slider`;
+	return `${param.label}: a plain number, written when you let go (the song plays it on its next evaluation). Right-click to pin it as a slider`;
+}
+
+function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement {
+	const send = (value: number, phase: 'move' | 'end') => host.post({ type: 'rackKnob', changes: [{ card: card.id, param: param.name, value }], phase });
+	const control = createKnob({
+		label: param.label,
+		className: `rack-knob ${param.kind}`,
+		title: knobTitle(card, param),
+		min: param.min,
+		max: param.max,
+		...(param.log ? { log: true } : {}),
+		...(param.step ? { step: param.step } : {}),
+		value: param.value ?? param.def,
+		def: param.def,
+		size: 42,
+		enabled: param.kind !== 'modulated' && !card.bypassed,
+		// A pattern moves it: its code says more than a number.
+		format: (value) => (param.kind === 'modulated' ? (param.text ?? 'pattern') : shown(value, param)),
+		onInput: (value) => {
+			if (param.kind === 'slider') send(value, 'move');
+			host.moved(card, param, value);
+		},
+		onChange: (value) => send(value, 'end'),
+		onHold: (held) => {
+			if (held) host.hold();
+		},
+		onMenu: (event) =>
+			showMenu(event.clientX, event.clientY, [
+				...(param.kind !== 'slider' ? [{ label: 'Pin as slider', run: () => host.post({ type: 'rackPin', card: card.id, param: param.name }) }] : []),
+				{
+					label: `Reset to default (${param.def})`,
+					run: () => {
+						control.set(param.def);
+						send(param.def, 'end');
+					},
+				},
+			]),
+	});
+	control.root.dataset.param = param.name;
+	signalKnob(control, param, host.motion, (value) => host.moved(card, param, value));
+	host.knobAdded(card, param, control);
+	return control.root;
+}
+
+/** A pattern FX card is dragged onto another: the order of the calls in the code changes. */
+function reorderable(node: HTMLElement, card: RackCard, host: GenericHost): void {
+	node.draggable = true;
+	node.classList.add('movable');
+	node.addEventListener('dragstart', (event) => {
+		event.dataTransfer?.setData('application/x-strdltn-rack', card.id);
+		node.classList.add('lifted');
+	});
+	node.addEventListener('dragend', () => node.classList.remove('lifted'));
+	node.addEventListener('dragover', (event) => {
+		if (!event.dataTransfer?.types.includes('application/x-strdltn-rack')) return;
+		event.preventDefault();
+		node.classList.add('drop-ok');
+	});
+	node.addEventListener('dragleave', () => node.classList.remove('drop-ok'));
+	node.addEventListener('drop', (event) => {
+		node.classList.remove('drop-ok');
+		const moved = event.dataTransfer?.getData('application/x-strdltn-rack');
+		if (!moved || moved === card.id) return;
+		event.preventDefault();
+		const order = host.view.cards.filter((c) => c.section === 'pattern').map((c) => c.id);
+		const from = order.indexOf(moved);
+		const to = order.indexOf(card.id);
+		if (from < 0 || to < 0) return;
+		order.splice(from, 1);
+		order.splice(to, 0, moved);
+		host.post({ type: 'rackOrder', order });
+	});
+}

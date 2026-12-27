@@ -1,7 +1,8 @@
 // Cases for sliders on knobs (knob.ts). Run with `pnpm test:unit`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findKnobs, hasKnobSnippet, KNOB_SNIPPET, knobEdits, type Pickup, pickup, removeKnobEdits, sliderAt, snap, unmapKnobEdit } from './knob.ts';
+import { must } from './must.ts';
+import { findKnobs, hasKnobSnippet, KNOB_SNIPPET, knobEdits, type Pickup, pickup, removeKnobEdits, sliderAt, snap, unmapKnobEdits } from './knob.ts';
 
 const apply = (code: string, edits: { from: number; to: number; insert: string }[]) =>
 	[...edits].sort((a, b) => b.from - a.from).reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
@@ -42,8 +43,20 @@ test('removing every knob takes out each .knob(cc) and the snippet, and nothing 
 
 test('a second click takes the knob off that slider only', () => {
 	const code = `${KNOB_SNIPPET}$: s("bd").gain(slider(0.3).knob(1)).lpf(slider(800, 200, 4000).knob(74))`;
-	assert.equal(apply(code, [unmapKnobEdit(code, code.indexOf('0.3'))!]), `${KNOB_SNIPPET}$: s("bd").gain(slider(0.3)).lpf(slider(800, 200, 4000).knob(74))`);
-	assert.equal(unmapKnobEdit('$: s("bd").gain(slider(0.3))', 22), undefined);
+	assert.equal(apply(code, unmapKnobEdits(code, code.indexOf('0.3'))!), `${KNOB_SNIPPET}$: s("bd").gain(slider(0.3)).lpf(slider(800, 200, 4000).knob(74))`);
+	assert.equal(unmapKnobEdits('$: s("bd").gain(slider(0.3))', 22), undefined);
+});
+
+test('taking the knob off a slider in parentheses keeps the closing parenthesis', () => {
+	const code = `${KNOB_SNIPPET}$: s("saw").lpf((slider(800, 200, 4000)).knob(74)).gain(slider(.5).knob(1))`;
+	const rest = `${KNOB_SNIPPET}$: s("saw").lpf((slider(800, 200, 4000))).gain(slider(.5).knob(1))`;
+	assert.equal(apply(code, unmapKnobEdits(code, code.indexOf('800'))!), rest);
+	assert.equal(apply(code, removeKnobEdits(code)), '$: s("saw").lpf((slider(800, 200, 4000))).gain(slider(.5))');
+});
+
+test('taking off the last knob takes the snippet out too', () => {
+	const code = `// @title Test\n${KNOB_SNIPPET}$: s("bd").gain(slider(0.3).knob(1))`;
+	assert.equal(apply(code, unmapKnobEdits(code, code.indexOf('0.3'))!), '// @title Test\n$: s("bd").gain(slider(0.3))');
 });
 
 test('learning where no slider starts does nothing', () => {
@@ -85,11 +98,11 @@ test('pickup: a slider moved by something else drops the knob until it catches u
 });
 
 test('pickup: a slider value that lags behind the knob does not make it let go', () => {
-	// The page reads the slider a few steps late during a fast turn (2026-11-22).
+	// The page reads the slider a few steps late during a fast turn.
 	let state: Pickup = { engaged: false };
 	const written: number[] = [];
 	for (let cc = 109; cc <= 127; cc++) {
-		const lagging = written.length > 3 ? written[written.length - 4] : 0.858;
+		const lagging = written.length > 3 ? must(written[written.length - 4], 'a written value') : 0.858;
 		const step = pickup(state, range, lagging, cc / 127);
 		state = step.state;
 		assert.notEqual(step.write, undefined, `CC ${cc} wrote nothing`);
@@ -111,4 +124,24 @@ test('the slider under the cursor, the inner one when two are nested', () => {
 	assert.equal(sliderAt(code, code.indexOf('0, 1')), code.indexOf('0.31'));
 	assert.equal(sliderAt(code, code.indexOf('slider(800')), code.indexOf('800'));
 	assert.equal(sliderAt(code, 2), undefined);
+});
+
+test('the knobs come out of a song written by an earlier version, its snippet line too', () => {
+	const older = "// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n";
+	const code = `${older}$: s("bd").gain(slider(0.3).knob(1))`;
+	let out = code;
+	for (const e of [...removeKnobEdits(code)].sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.insert + out.slice(e.to);
+	assert.equal(out, '$: s("bd").gain(slider(0.3))');
+});
+
+test('the snippet says where it comes from', () => {
+	assert.ok(KNOB_SNIPPET.startsWith('// [str]dltn:'));
+});
+
+test('mapping a knob in a song with the older snippet line writes the new one in the same edit', () => {
+	const older = "// .knob(cc) after a slider: in [str]dltn a MIDI knob on that CC moves the slider. Elsewhere it does nothing.\nregister('knob', (cc, pat) => pat)\n";
+	const code = `${older}$: s("bd").gain(slider(0.3))`;
+	let out = code;
+	for (const e of [...knobEdits(code, code.indexOf('0.3'), 5)!].sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.insert + out.slice(e.to);
+	assert.equal(out, `${KNOB_SNIPPET}$: s("bd").gain(slider(0.3).knob(5))`);
 });

@@ -1,0 +1,20 @@
+// @title Hallelujah Loop Sketch
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "praiseYouFatBoySlim" by NotJoeMartinez, https://github.com/NotJoeMartinez/strudel-beats/blob/main/beats/praiseYouFatBoySlim.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header with @title/@by, a "CPM = BPM / 4" comment, setcpm(bpm/4), an UPPERCASE const for the piano part (the original stops mid-statement at "const PIANO"; this one finishes it and plays it as a bare final expression)
+// @credits NotJoeMartinez
+
+/*
+  @title Hallelujah Loop Sketch
+  @by strdltn corpus (adapted)
+*/
+// CPM = BPM / 4
+
+setcpm(104/4)
+
+const PIANO = note("<[d4,f4,a4] [c4,e4,g4] [bb3,d4,f4] [c4,e4,g4]>").sound("piano")
+
+PIANO

@@ -1,6 +1,6 @@
 // Renders doc/USERMANUAL.md to strdltn-manual.pdf, for the release (ci.yml) and by hand
 // (`pnpm manual`). The Markdown becomes one HTML page with its images inlined, and a headless
-// Chrome or Edge prints it. No LaTeX and no pandoc: the CI runner and the maintainer's PC
+// Chrome or Edge prints it. No LaTeX and no pandoc: the CI runner and a developer's PC
 // both have a Chromium. Set CHROME to the browser's path when it is not found.
 //
 //   node scripts/manual-pdf.mjs [out.pdf]

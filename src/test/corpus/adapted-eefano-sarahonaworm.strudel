@@ -1,0 +1,39 @@
+// @title Martha On A Kite
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "Sarah On A Worm" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/sarahonaworm.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: anonymous $: parts (2), setcpm, register()ed toscale helper that turns a chord name into a scale and register()ed randvel helper, long backtick melody with @ inside < >/2, .layer(x=>..., x=>...) of several gm_ soundfonts, .mask("<0 1 1 1>/92") to bring layers in by section, chord string layered into chord().anchor().voicing() and n(irand().seg(1).pick([...])).scale(x.toscale()), gain "<...>/92" swells, all(x=>x.roomsize().room().postgain("<...>/2")), commented-out pianoroll part
+// @credits eefano
+
+// "Martha On A Kite"
+setcpm(84)
+const toscale = register('toscale', (pat) => pat.withValue((v)=>v.endsWith('m')?[v.substring(0,v.length-1),'minor']:[v,'major']));
+const randvel = register('randvel', (l,pat) => pat.velocity(rand.late(l).mul(.3).add(.7)))
+
+$: note(`<e6@3 d6 f#6 b5 e6 g6 a6 g6 e6 
+          d6@4 b5 d6 e6 f#6 a6 g6 e6 d6@2
+          b6 a6 g6 f#6 e6 d6 b5 d6 e6@2 
+          g6@2 [f#6 e6] [d6 b5] a5@2 b6@2 [a6 f#6] [e6 d6] e6@2>/2`)
+  .layer
+  (x=>x.s("gm_piccolo").randvel(17).gain("<.45 .5 .55 .5>/92")
+  ,x=>x.s("gm_cello").mask("<0 1 1 1>/92").transpose(-12).gain(.8).pan(.4)
+  ,x=>x.s("gm_oboe").mask("<0 0 1 0>/92").transpose(-12).randvel(29).gain(.55).pan(.56)
+)
+$: `<Em@3 C G D Em C D Bm C 
+     Em@3 C G D Am D Bm Em@2
+     G@2 D Em C G D Am Em@2
+     C@2 D G Em@2 Am@3 D Em@2>/2`
+  .layer
+  (x=>chord(x).anchor("a4").voicing().s("gm_bandoneon").mask("<0 1 1 1>/92").randvel(3).gain(.25).pan(.56)
+  ,x=>chord(x).anchor("a4").voicing().s("gm_string_ensemble_1").mask("<0 0 1 0>/92").att(.1).rel(.1).randvel(7).gain(.5).pan(.4)
+  ,x=>n(irand(7).seg(1).pick(["0","4","4 0","0 4","2 0","~ 4","~ 2"]).sub(7)).scale(x.toscale()).late(.02)
+    .s("gm_piano:3").randvel(5).gain("<.6 .65 .7 .65>/92").lpf(800)
+  ,x=>n(irand(3).seg(1).pick(["0,1 0","1,2 1","[0,1] [1,2]"])).chord(x).anchor("f4").voicing().late(.05)
+    .s("gm_piano:2").randvel(11).gain("<.4 .45 .5 .45>/92").pan(.5)
+  ,x=>n(irand(6).seg(1).pick(["2","0 1","[2 1] 0","4 2","[0 1] 2","[3 2] 1"]).add(14)).scale(x.toscale())
+    .s("gm_piano:1").randvel(23).gain("<.6 .65 .7 .65>/92").pan(.47)
+)
+//$: s('hh').note(30).end(0).label(time).pianoroll({ fold: false, labels: true, minMidi: 30, maxMidi: 50, cycles: 20 })
+all(x=>x.roomsize(4).room(.85).postgain("<.9@10 .95@10 1@8 1.05@6 1@4 1.05@2 1 .95 .9>/2"))

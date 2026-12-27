@@ -1,6 +1,7 @@
 // What the Browser plays for a preview when no song is playing, and the timing rules shared with the song's engine.
 // Any preview is time-limited (one cycle of the active song, or one cycle at 120 BPM when no song plays), fades out
 // smoothly, and disposes its nodes so nothing keeps sounding. See "Previews without a song" in doc/ARCHITECTURE.md.
+import { must } from './must.ts';
 import type { SoundInfo } from './protocol.ts';
 
 /** Standard tempo when no song sets one (120 BPM, 4 beats/cycle -> 2.0 s per loop). */
@@ -56,14 +57,15 @@ const NOISES = new Set(['white', 'pink', 'brown']);
 export function previewPlan(sound: SoundInfo | undefined, index: number): PreviewPlan | undefined {
 	if (!sound) return undefined;
 	if (sound.type === 'synth') {
-		if (WAVES[sound.name]) return { kind: 'oscillator', wave: WAVES[sound.name] };
+		const wave = WAVES[sound.name];
+		if (wave) return { kind: 'oscillator', wave };
 		if (NOISES.has(sound.name)) return { kind: 'noise', color: sound.name as 'white' | 'pink' | 'brown' };
 		return { kind: 'superdough', name: sound.name, index, pitched: true };
 	}
 	if ((sound.type === 'sample' || sound.type === 'wavetable') && sound.urls?.length) {
 		// The same wrap as superdough's getSoundIndex: n past the end starts again.
 		const i = ((index % sound.urls.length) + sound.urls.length) % sound.urls.length;
-		return { kind: 'sample', url: sound.urls[i], ...(sound.type === 'wavetable' ? { loop: true } : {}) };
+		return { kind: 'sample', url: must(sound.urls[i], 'a sample address'), ...(sound.type === 'wavetable' ? { loop: true } : {}) };
 	}
 	if (sound.type === 'soundfont') return { kind: 'superdough', name: sound.name, index, pitched: true };
 	if (sound.type === 'sample') return { kind: 'superdough', name: sound.name, index, pitched: false };
@@ -77,4 +79,26 @@ export function previewPlan(sound: SoundInfo | undefined, index: number): Previe
 export function playedShareOf(sliceSeconds: number, playSeconds: number): number {
 	if (!(sliceSeconds > 0) || !(playSeconds > 0)) return 1;
 	return Math.min(1, playSeconds / sliceSeconds);
+}
+
+/** The fields of upstream's Cyclist (cyclist.mjs, @strudel/core 1.2.6) that place a cycle in audio time. */
+export interface PreviewClock {
+	cps: number;
+	latency: number;
+	num_cycles_at_cps_change: number;
+	seconds_at_cps_change: number;
+}
+
+/**
+ * When a preview starts while the song plays: on the next beat that is still at least 50 ms away (a sound could not
+ * start sooner), four beats to a cycle. The scheduler's `latency` is in the formula: the song is heard that much after
+ * the scheduler's own `now()`. `at` is in the audio time of `currentTime`; `beat` counts from 1.
+ */
+export function previewBeat(clock: PreviewClock, currentTime: number): { at: number; beat: number } {
+	const beats = 4;
+	const timeOf = (c: number) => (c - clock.num_cycles_at_cps_change) / clock.cps + clock.seconds_at_cps_change + clock.latency;
+	const heard = (currentTime - clock.latency - clock.seconds_at_cps_change) * clock.cps + clock.num_cycles_at_cps_change;
+	let next = Math.ceil(heard * beats) / beats;
+	while (timeOf(next) < currentTime + 0.05) next += 1 / beats;
+	return { at: timeOf(next), beat: (Math.round(next * beats) % beats) + 1 };
 }

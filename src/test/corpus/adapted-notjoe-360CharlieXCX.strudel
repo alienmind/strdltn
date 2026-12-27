@@ -1,0 +1,119 @@
+// @title Full Circle Flash
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "360CharlieXCX" by NotJoeMartinez, https://github.com/NotJoeMartinez/strudel-beats/blob/main/refrences/360CharlieXCX.strudel, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: block comment header, let cpm = bpm/4 applied with .cpm(cpm), samples({name: 'file'}, base) object form (dirt-samples files instead of the original's vocal stems), let parts as arrange([N, "<[...] ...>*4"], ...) of bare strings then .note().sound() or .sound().bank(), lpf envelope chains (lpenv/lpa/lpd/lps), .transpose(-12) sub copies, let section_N = stack(...) with .mask("<[1 [1 0] 1 1] ...>/4") drop-outs, nested arrange() of sections, vocal slice(32, "<0 1 ...>") and begin()/end()/late() chops, lpf("<... [... 500]>/4") sweeps, a final arrange() of stacks with .cpm().punchcard({...}) (the original's .fontFamily() call, which 1.2.6 has no method for, became a punchcard option), @ inside < >, /4, : sample indices
+// @credits NotJoeMartinez
+
+/*
+  @title Full Circle Flash
+  @by strdltn corpus (adapted)
+*/
+
+let cpm = 126/4;
+
+samples({ shout: 'rave/AREUREADY.wav', strum: 'gtr/0001_cleanC.wav' }, 'github:tidalcycles/dirt-samples');
+
+// section 1: intro
+let lead_synth = arrange(
+  [3, "<[[d3,a3] - - f3] [- a3 - c4] [d4 - - a3] [- - - -]>*4"],
+  [1, "<[[c3,g3] - - e3] [- g3 - c4] [e4 - d4 -] [c4 - - -]>*4"]
+)
+  .note().sound("sawtooth")
+  .attack(0).decay(.2).sustain(0).release(.25)
+  .lpf(350).lpq(0).lpenv(3).lpa(0).lpd(.12).lps(0)
+  .delay(.25).delaytime(.375).delayfeedback(.15);
+
+let section_1 = lead_synth;
+// section 2: bass and drums come in
+let bass = arrange(
+  [2, "<[d2 - - d2] [- d2 -] [f2 - e2 -] [-]>*4"],
+  [1, "<[d2 - d2 -] [- d2 - c2] [f2 - e2 -] [-]>*4"],
+  [1, "<[c2 - -] [c2 - c2 -] [-] [a1 - - -]>*4"],
+)
+  .note().sound("gm_synth_bass_2:0")
+  .attack(0).decay(.4).release(.25)
+  .lpf(1600);
+
+let sub_bass = bass.transpose(-12);
+
+let bass_drum = arrange(
+  [2, "<[bd - - bd] [- bd -] [bd - bd -] [-]>*4"],
+  [1, "<[bd - bd -] [- bd - bd] [bd - bd -] [-]>*4"],
+  [1, "<[bd - -] [bd - bd -] [-] [bd - - -]>*4"],
+)
+  .sound().bank("RolandTR808").gain(1.4);
+
+let clap = arrange(
+  [4, "<[-] [- cp] [-] [cp cp]>*4"]
+)
+  .sound().bank("RolandTR808").gain(1.1);
+
+let drums = stack(bass_drum, clap);
+
+let section_2 = stack(lead_synth, bass, sub_bass, drums);
+
+// section 3: the drop
+let lead_saw = arrange(
+  [4, "<[a4 a4 - a4] [a4@2 a4 a4] [a4 - a4@2] [a4 a4 a4@2]>*4"]
+)
+  .note().sound("gm_lead_2_sawtooth:0")
+  .attack(0).decay(.25).sustain(0).release(.1)
+  .lpf(2800).lpenv(8).lpa(0).lpd(.2).lps(0).lpr(0)
+  .gain(.25);
+
+let flash = s("<[- - shout -] [-]>/4");
+let section_3 = stack(
+  lead_synth,
+  bass,
+  sub_bass,
+  drums.mask("<[1 1 [1 0] 1] [1 1 1 [0 1]]>/4"),
+  lead_saw.mask("<1 [1 1 [1 0] 1]>/4"),
+  flash
+);
+
+// section 4: filter dip
+let section_4 = stack(
+  lead_synth,
+  bass.lpf("<20000 [20000 20000 20000 400]>/4"),
+  sub_bass.lpf("<20000 [20000 20000 20000 400]>/4"),
+  drums.mask("<1 [1 1 [1 0] 1]>/4")
+);
+
+// instrumental arrangement
+let instrumental = arrange(
+  [4, section_1],
+  [8, section_2],
+  [8, section_3],
+  [4, section_4]
+).cpm(cpm);
+
+// one slice of the guitar sample per cycle
+let strums = s("strum").slice(32, "<0 4 8 12 16 20 24 28 2 6 10 14 18 22 26 30>").gain(.5).cpm(cpm);
+let cover = stack(instrumental, strums);
+
+// remix tail
+let hihats = arrange(
+  [4, "<[- hh hh -] [hh - hh hh] [- hh - hh] [hh hh - hh]>*4"]
+)
+  .sound().bank("RolandTR808").gain(.8);
+
+let shout_chop = s("<- - shout ->").begin(0.1).end(0.6).late(1/4).gain(.7);
+
+let section_5 = stack(
+  bass,
+  sub_bass,
+  bass_drum,
+  clap.mask("<1 [1 1 [1 0] 1]>/4"),
+  hihats.mask("<1 [1 1 1 [0 1]]>/4")
+);
+
+arrange(
+  [24, cover],
+  [8, stack(section_5, shout_chop.mask("<0 1>/4"))],
+  [4, stack(section_3, hihats.lpf("<800 1200 2000 0>"))]
+)
+  .cpm(cpm)
+  .punchcard({ fontFamily: 'x3270', flipTime: 1, fold: 0, stroke: 1, playheadColor: 'rgba(0, 0, 0, 0)' });

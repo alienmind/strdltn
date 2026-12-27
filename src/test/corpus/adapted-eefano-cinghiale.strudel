@@ -1,0 +1,24 @@
+// @title The Age of the Grey Fox
+// @by strdltn corpus (adapted)
+// @license AGPL-3.0-or-later
+// Adapted on 2026-12-03 for the strdltn corpus, see INDEX.md. Integration-test material, not run on every test.
+// Learned from "L'Era Del Cinghiale Bianco" by eefano, https://github.com/eefano/strudel-songs-collection/blob/main/cinghiale.js, which has no licence: its techniques are kept, its melodies
+// and rhythms are not.
+// Techniques: no labels, setCps() (capital C spelling), setDefaultVoicings('legacy'), one top-level stack of three parts with .room() after it, each part a "<0@16 1@14 >".pickRestart([...]) section switch, double pickRestart (section then phrase index) for the lead, phrase string .add("<0 1>"), fractional @ inside < >, patterned transpose("<[0 -5]@16 ...>"), n().scale("d4:major"), chord strings with @ and *4, drum strings as values turned into sounds by .s() with bank("YamahaRY30")
+// @credits eefano
+setCps(122/60/2)
+setDefaultVoicings('legacy')
+stack(
+  "<0@16 1@14 >".pickRestart(["<[0 2]!2 [0 1] [0 3]>/4","<[4!2]@14>"]).pickRestart(
+   ["<[4 5 6 5 4 6 5 4]!2>".add("<0 1>")
+   ,"<[6 7 8 7]*3@1.5 [6 ~!1]@0.5>"
+   ,"<8 [~ 6 5 7]>","<8 [~ 6 7 8]>"
+   ,"<6@3 5@3 4@5 5 6 8 4@3 5@3 6@5 ~@5>*4"
+  ]).n().scale("d4:major").transpose("<[0 -3]@16 [[0@7 -3@8]!2]@14 >").s("sawtooth").vib(4).vmod(0.1).clip(0.85).attack(0.05).release(0.1).gain(0.6)
+
+,"<0@16 [1!2]@14 >".pickRestart(["<[Bm A D@2]!2 [G D A@2]!2>/4","<Bm@3 A@3 D@5 ~@3 G@3 Em@3 A@5 ~@5>*4"])
+  .chord().anchor("D4").voicing().s("triangle").lpf(1100).attack(0.01).gain(0.35)
+
+,"<0@16 1@14 >".pickRestart(["[[bd ~] [sd <~!5 bd>]],<hh!23 oh>*4",
+                       "<[bd bd] sd bd [sd sd] bd [bd sd]>*2,<hh!11 oh>*4"]).s().bank("YamahaRY30").clip(1).gain(0.4)
+).room(0.4)

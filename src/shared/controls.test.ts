@@ -131,3 +131,8 @@ test('parseArrangement reads the sections of a song in clip form from its select
 		{ label: 'DROP', start: 12, cycles: 8 },
 	]);
 });
+
+test('sectionNames reads a list in a file with Windows line endings', () => {
+	const code = '// 0 INTRO  1 DROP\r\n\r\n$a: s("<A@4 B@8>".pickRestart(X))\r\n';
+	assert.deepEqual(sectionNames(code, code.indexOf('$a')), ['INTRO', 'DROP']);
+});

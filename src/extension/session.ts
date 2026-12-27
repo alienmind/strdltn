@@ -228,13 +228,6 @@ export class Session {
 		return this.ready;
 	}
 
-	/** Asks for the haps of parts `chains` (all when undefined) in [0, cycles), for Render to .mid. Answered with `midiHaps`. */
-	midiQuery(id: number, chains: string[] | undefined, cycles: number): boolean {
-		if (!this.ready) return false;
-		this.post({ type: 'midiQuery', id, ...(chains ? { chains } : {}), cycles });
-		return true;
-	}
-
 	/** Asks for every hap of every part in [0, cycles) after evaluating the code as it is, for the tutorial's Verify. False before the page is ready. */
 	tutorialQuery(id: number, cycles: number): boolean {
 		if (!this.ready) return false;
@@ -431,6 +424,7 @@ export class Session {
 
 	/** What the page asks of the views that sit around it: the tutorial, the clips, the gutter, a drop. True when the message was one of them. */
 	private relayPage(message: FromWebview): boolean {
+		if (message.type === 'songCompared') this.host.onSongCompared?.(message);
 		switch (message.type) {
 			case 'tutorial':
 				this.host.onTutorial?.(this, message.action);

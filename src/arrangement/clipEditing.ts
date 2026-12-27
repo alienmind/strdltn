@@ -7,6 +7,7 @@
 import type { Clip, Lane } from '../shared/arrangement.ts';
 import { songBars } from '../shared/arrangement.ts';
 import type { ClipGesture } from '../shared/clipEdit.ts';
+import { showMenu } from '../ui/menu.ts';
 import { type ClipSpot, type PaneHost } from './state.ts';
 import { LANE, RULER } from './timeline.ts';
 
@@ -58,6 +59,7 @@ export class ClipEditor {
 			return;
 		}
 		const spot = { lane, start: clip.start, bars: clip.bars };
+		if (!sameSpot(state.clipPick, spot)) state.midiFile = undefined;
 		state.clipPick = spot;
 		state.marker = { lane, bar: clip.start + clip.bars };
 		if (event.button === 0 && this.editable(lane, !!this.host.state.lanes[lane]?.generated)) {
@@ -110,6 +112,31 @@ export class ClipEditor {
 		if (bar < 0 || bar >= songBars(this.host.state.sections) || !this.editable(lane)) return;
 		this.send(lane, { op: 'draw', start: bar, bars: 1 });
 		this.host.state.clipPick = { lane, start: bar, bars: 1 };
+	}
+
+	/** A right click on a part lane: what the keys do, and the clip as a MIDI file. `start` has picked the clip there. */
+	menu(event: MouseEvent, lane: number, x: number): void {
+		const state = this.host.state;
+		const pick = state.clipPick?.lane === lane ? state.clipPick : undefined;
+		const bar = pick?.start ?? Math.max(0, Math.floor(this.barAt(x)));
+		if (bar >= songBars(state.sections)) return;
+		if (!pick) state.marker = { lane, bar };
+		const key = (name: string) => () => void this.key(new KeyboardEvent('keydown', { key: name, ctrlKey: name !== 'Delete' }));
+		const midiOut = (op: 'copy' | 'export') => () => void (pick && this.host.post({ type: 'clipMidi', op, chain: lane, start: pick.start, bars: pick.bars }));
+		const midiIn = (op: 'paste' | 'import') => () => this.host.post({ type: 'clipMidi', op, chain: lane, start: bar });
+		const ours = !!state.lanes[lane]?.form;
+		showMenu(event.clientX, event.clientY, [
+			{ label: 'Cut', run: key('x'), disabled: !pick || !ours },
+			{ label: 'Copy', run: key('c'), disabled: !pick || !ours },
+			{ label: 'Paste', run: key('v'), disabled: !state.clipboard || !ours },
+			{ label: 'Duplicate', run: key('d'), disabled: !pick || !ours },
+			{ label: 'Delete', run: key('Delete'), disabled: !pick || !ours },
+			'separator',
+			{ label: 'Copy as MIDI file', run: midiOut('copy'), disabled: !pick },
+			{ label: 'Paste MIDI file', run: midiIn('paste') },
+			{ label: 'Export as .mid...', run: midiOut('export'), disabled: !pick },
+			{ label: 'Import .mid here...', run: midiIn('import') },
+		]);
 	}
 
 	/** Delete, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D on the picked clip. False for any other key, or with nothing picked. */
@@ -194,6 +221,8 @@ export class ClipEditor {
 		return 'move';
 	}
 }
+
+const sameSpot = (a: ClipSpot | undefined, b: ClipSpot) => a?.lane === b.lane && a.start === b.start && a.bars === b.bars;
 
 function clamp(value: number, low: number, high: number): number {
 	return Math.max(low, Math.min(high, value));

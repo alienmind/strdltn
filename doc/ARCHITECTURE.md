@@ -3032,6 +3032,26 @@ author's form.
 Not built: a Rack per stack member (the Rack reads a chain's spine; the cursor in a member selects the whole part), a
 clip editor on a member or on an array clip, copy and paste of array clips, `@` and `/` inside `< >` in `parseMini`.
 
+### A song split into tracks
+
+The Arrangement has a lane per part, so a song with everything in one `$: arrange([4, intro], [8, stack(drums, bass)])` has one
+lane. `planReorganize` (`src/shared/reorganize.ts`) reads that arrange, follows its constants through `stack`, nested `arrange`,
+one-parameter helpers and the calls after them, and writes one part per instrument:
+`$bass: "<~@4 Drums@8>".pickRestart({ Drums: bass })`. `pickRestart` starts a clip again at every run, as `arrange` starts its
+pattern again in every entry. The names of the sections come from their comments, else from the names of their patterns, as a
+list above the parts (`// 0 INTRO  1 DROP`).
+
+`SongSplit` (`src/extension/songSplit.ts`) asks when a song comes to the front or 400 characters or more are pasted, once per song and
+window, and only when two instruments play at once (`worthReorganizing`). "Not for this song" is kept in the workspace state. The
+command is `strdltn.splitSong`.
+
+A call moved from a stack to its members gives the same notes for most functions, not for all. So the engine decides: `compareSong
+{code, cycles}` evaluates both versions of the stopped song without playing, counts every note with its time and all its values
+(`src/shared/sameNotes.ts`), evaluates the song again and answers `songCompared {notes, different}`. One difference and nothing is
+written. Checked in node over the songs of the test corpus that have such an arrange: no difference in any over one pass.
+From the second pass on, 5 of them differ: `arrange` goes on in a pattern longer than its section, `pickRestart` starts it again.
+The comparison covers one pass.
+
 ## Clip editors
 
 The clip editor of a part is a large popup over the central viewport of the song's tab (24 px from each edge), one at a
@@ -3286,7 +3306,7 @@ for one part; a file that is there is replaced only after a modal "Replace".
 
 | Part | File | What |
 |---|---|---|
-| Query | `src/webview/main.ts`, `midiHaps` | The parts' patterns as the Arrangement samples them (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced), queried over `[0, cycles)`: every onset that makes a sound, with the fields of its value a file needs (`note`, `freq`, `n`, `s`, `velocity`, `gain`, `midichan`, `clip`, `legato`). A stopped song is evaluated first without playing (`repl.evaluate(code, false)`), so the file is the code as it is now; a playing song gives what is heard. At most 20000 haps a part |
+| Query | `src/webview/partHaps.ts`, `PartHaps.midi` | The parts' patterns as the Arrangement samples them (`chainPatterns`, kept by the `.p` wrapper before a muted part is silenced), queried over `[0, cycles)`: every onset that makes a sound, with the fields of its value a file needs (`note`, `freq`, `n`, `s`, `velocity`, `gain`, `midichan`, `clip`, `legato`). A stopped song is evaluated first without playing (`repl.evaluate(code, false)`), so the file is the code as it is now; a playing song gives what is heard. At most 20000 haps a part |
 | Mapper | `src/shared/midiRender.ts` | `hapToNote`: a pitch from `note` (number or name) or `freq`; a drum sound (`isDrumWord`: `bd`, `tr909_sd`, `hh:3`) is its General MIDI note on channel 10 (`src/shared/gmDrums.ts`: bd 36, rim 37, sd 38, cp 39, hh 42, lt 45, oh 46, mt 47, cr 49, ht 50, rd 51, tamb 54, cb 56, sh 70, perc 75, any other drum word 76). `n` alone is no pitch: superdough 1.3.0 plays a synth from `note` or `freq` only (`getFrequencyFromValue`). Velocity from `velocity`, else `gain`, as 1 to 127; channel `midichan`, else 1 (10 for drums); length times `clip` (or `legato`). `noteEvents`: of two notes of one pitch and channel that overlap, the first stops where the second starts; of two on one tick the louder stays; a note past the end stops there. `audibleParts`: a song render leaves muted parts out, and keeps only the soloed ones when one is |
 | Writer | `src/shared/smf.ts` | `writeSmf`: format 1, 480 ticks a quarter, `MThd`, then one `MTrk` per track, every channel event with its status byte (no running status), events on one tick ordered meta, note off, the rest; `FF 2F 00` at the end. `readSmf` parses a file back (running status and SysEx too), for the tests |
 | Host | `src/extension/midiExport.ts`, `MidiExport` | The quick pick, the engine query (`midiQuery` -> `midiHaps`; a song without an engine is opened in the Strudel editor), the file, the message |
@@ -3296,6 +3316,22 @@ beats) and 4/4 (`FF 58`); then one track per part, named after its label without
 "part 1"). Haps without a pitch or a drum sound are left out and counted in Output > strdltn. Checked in the unit tests
 (`smf.test.ts`, `midiRender.test.ts`): the bytes of a small file one by one, variable-length quantities at every
 boundary, a rendered song read back. Not yet opened in a DAW.
+
+### A clip as a MIDI file
+
+The menu of a clip (right-click in the timeline, `ClipEditor.menu`) sends `clipMidi {op, chain, start, bars?}`.
+`ClipMidi` (`src/extension/clipMidi.ts`) asks the engine for the part's haps from the start of the song to the clip's end, so a clip
+made by code gives what it plays.
+
+| Piece | Where | What |
+|---|---|---|
+| Notes | `src/shared/midiClip.ts`, `clipNotes` | The haps that start inside the clip, from its first bar. A part without `velocity` has its gain as one, which is its place in the mix: those are raised together until the loudest is 100 |
+| Out | `clipFile`, `src/extension/fileClipboard.ts` | A file in the system's temp folder, then on the clipboard as a file: VS Code's clipboard holds only text, so this runs `Set-Clipboard -LiteralPath` (Windows), `osascript` (macOS), `wl-copy` or `xclip` (Linux). Refused when the extension host is remote. Only the read of the Windows clipboard's list is simple to check from a terminal; the macOS and Linux commands are not tested |
+| Drag | `src/arrangement/midiDrag.ts` | The `.mid` chip: `DownloadURL` with the file as a data URL. The file is asked for when the pointer enters the chip, since a drag must have its data at its start. Expected to work in a VS Code webview, not tested |
+| In | `midiInstruments`, `clipText`, `src/shared/midiPaste.ts` | One instrument per track and channel; channel 10 is drums. Times snap to the coarsest grid that fits (4 to 48 steps a bar). It goes in with the clip editor's paste when the part can take it, else as a new part `$name: note("<~@38 A@8 ~@46>".pickRestart({ A: "..." })).s("triangle")` |
+
+Limits: the string of a clip has no velocities; a note held over a bar line is cut there; a member of a stack has no label in
+the engine, so its clips cannot be copied as MIDI.
 
 ### Recording into a clip
 

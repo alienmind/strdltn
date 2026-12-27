@@ -19,7 +19,7 @@ import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/c
 import { locateError } from '../shared/diagnostic';
 import { DROP_MIME } from '../shared/drop';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
-import { type ClipHap, type EditorSettings, type RenderHap, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
+import { type ClipHap, type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
 import { findKnobs, type KnobBinding, type Pickup, pickup, sliderAt } from '../shared/knob';
 import { addFirmware, deviceRequest, firmwareTransport, initSongFirmware, previewFirmwares, pruneFm1, setFirmwareCache, setFirmwareList, stopFirmwares } from './songFirmware';
@@ -35,7 +35,8 @@ import { applyEditorSettings, sound } from './editorSettings';
 import { signatureHelp } from './signatureHelp';
 import { Launches } from './launches';
 import { playPreview } from './songPreview';
-import { CHAIN_KEY, labelNotes, tagParts } from './partTags';
+import { PartHaps } from './partHaps';
+import { labelNotes, tagParts } from './partTags';
 import { MappingsPopup } from './mappingsPopup';
 import { vscodeApi } from '../ui/dom';
 import { StutterProbe } from './stutterProbe';
@@ -260,13 +261,16 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void lens.answer(message, Number(mirror?.repl?.scheduler?.cps ?? 0.5)).then(post);
 			break;
 		case 'midiQuery':
-			void midiHaps(message.id, message.chains, message.cycles).then(post);
+			void partHaps.midi(message.id, message.chains, message.cycles).then(post);
+			break;
+		case 'compareSong':
+			void partHaps.compare(message.id, message.code, message.cycles).then(post);
 			break;
 		case 'tutorial':
 			if (mode === 'editor') setTutorialHud(message.hud);
 			break;
 		case 'tutorialQuery':
-			void tutorialHaps(message.id, message.cycles).then(post);
+			void partHaps.tutorial(message.id, message.cycles).then(post);
 			break;
 		case 'tutorialVerify':
 			void verifyFromPage();
@@ -365,7 +369,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		afterEval: ({ meta }: { meta: { widgets?: unknown[] } }) => {
 			visuals.afterEval(true);
 			samplePrefetch.evaluated();
-			evaluations++;
+			partHaps.evaluated();
 			lens.songEvaluated(mirror.code);
 			pruneFm1(mirror.code);
 			rememberSliders(meta?.widgets ?? []);
@@ -384,7 +388,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			visuals.afterEval(false);
 			log('error', `eval: ${error.message}`);
 			const place = locateError(mirror.code, error);
-			lastEvalError = { message: String(error.message), from: place?.from };
+			partHaps.evalFailed({ message: String(error.message), from: place?.from });
 			showErrorToast(String(error.message), place);
 			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
 		},
@@ -1019,13 +1023,19 @@ function sampleActivitySoon(): void {
 	activityTimer = setTimeout(() => void sampleActivity(run), 400);
 }
 
+/** The parts by engine label. A song without labels plays its last expression: the scheduler's pattern is its one part. */
+function songPatterns(): [string, any][] {
+	if (chainPatterns.size) return [...chainPatterns];
+	const pattern = launches.sections.songPattern ?? mirror?.repl?.scheduler?.pattern;
+	return pattern ? [['', pattern]] : [];
+}
+
 async function sampleActivity(run: number): Promise<void> {
 	const code = String(mirror?.code ?? '');
 	const sections = songSections(parseArrangement(code).sections);
 	const sampled = sampleBars(sections);
 	const scheduler = mirror?.repl?.scheduler;
-	// A song without labels plays its last expression: the scheduler's pattern is its one part.
-	const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : launches.sections.songPattern ?? scheduler?.pattern ? [['', launches.sections.songPattern ?? scheduler.pattern]] : [];
+	const patterns = songPatterns();
 	const cps = Number(scheduler?.cps ?? 0.5);
 	// A part made of `stack(...)` is sampled once; its notes say which member plays them (stackTags.ts).
 	const members = memberCounts(code);
@@ -1091,99 +1101,14 @@ function clipHaps(id: number, chain: string, from: number, cycles: number): Extr
 	}
 }
 
-/** Evaluations that went well, counted by `afterEval`: a render that evaluates first sees whether it did. */
-let evaluations = 0;
 const lens = new LensEngine();
-/** The fields of a hap's value a .mid file reads (`hapToNote` in src/shared/midiRender.ts). */
-const MIDI_FIELDS = ['note', 'freq', 'n', 's', 'velocity', 'gain', 'midichan', 'clip', 'legato'] as const;
-/** At most this many haps of one part go to the host; more is a part no DAW wants as one track. */
-const MAX_RENDER_HAPS = 20000;
-
-/**
- * Render to .mid: every hap with an onset and a sound that the parts play in [0, cycles), with the fields of its value a
- * MIDI file needs. A stopped song is evaluated first, without playing, so the file is the code as it is now; a playing
- * song gives its patterns of the last good evaluation, which is what is heard.
- */
-async function midiHaps(id: number, chains: string[] | undefined, cycles: number): Promise<Extract<FromWebview, { type: 'midiHaps' }>> {
-	const scheduler = mirror?.repl?.scheduler;
-	try {
-		if (!mirror) throw new Error('the editor is not loaded yet');
-		if (!scheduler?.started) {
-			const before = evaluations;
-			await mirror.repl.evaluate(mirror.code, false);
-			if (evaluations === before) throw new Error('the song does not evaluate: see the error in the editor');
-		}
-		const cps = Number(mirror.repl.scheduler?.cps ?? 0.5);
-		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (launches.sections.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', launches.sections.songPattern ?? mirror.repl.scheduler.pattern]] : [];
-		const parts: { chain: string; haps: RenderHap[] }[] = [];
-		for (const [chain, pattern] of patterns) {
-			if (chains && !chains.includes(chain)) continue;
-			const haps: RenderHap[] = [];
-			for (const hap of pattern.queryArc(0, cycles, { _cps: cps })) {
-				if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= MAX_RENDER_HAPS) continue;
-				let value: RenderHap['value'];
-				if (hap.value && typeof hap.value === 'object') {
-					const picked: Record<string, unknown> = {};
-					for (const key of MIDI_FIELDS) {
-						const v = hap.value[key];
-						if (typeof v === 'number' || typeof v === 'string') picked[key] = v;
-					}
-					value = picked;
-				} else if (typeof hap.value === 'number' || typeof hap.value === 'string') value = hap.value;
-				else continue;
-				haps.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value });
-			}
-			parts.push({ chain, haps });
-		}
-		return { type: 'midiHaps', id, cps, parts };
-	} catch (error) {
-		return { type: 'midiHaps', id, cps: Number(scheduler?.cps ?? 0.5), error: String((error as Error)?.message ?? error) };
-	}
-}
-
-/** The error of the last evaluation that failed, and where: the tutorial's Verify says it. */
-let lastEvalError: { message: string; from?: number } | undefined;
-
-/**
- * The tutorial's Verify: the code as it is now is evaluated (a stopped song stays stopped, a playing one takes the new
- * code as Ctrl+Enter would), then every hap with an onset of every part in [0, cycles) goes to the host with all the
- * plain fields of its value, so the checks see effects and banks (src/shared/tutorial.ts).
- */
-async function tutorialHaps(id: number, cycles: number): Promise<Extract<FromWebview, { type: 'tutorialHaps' }>> {
-	const cpsNow = () => Number(mirror?.repl?.scheduler?.cps ?? 0.5);
-	try {
-		if (!mirror) throw new Error('the editor is not loaded yet');
-		const before = evaluations;
-		lastEvalError = undefined;
-		await mirror.repl.evaluate(mirror.code, false);
-		if (evaluations === before) {
-			// Set by onEvalError during the await; TypeScript does not see that and keeps it undefined.
-			const failed = lastEvalError as { message: string; from?: number } | undefined;
-			return { type: 'tutorialHaps', id, cps: cpsNow(), error: failed?.message ?? 'the code does not evaluate', ...(failed?.from !== undefined ? { errorFrom: failed.from } : {}) };
-		}
-		const cps = cpsNow();
-		const patterns: [string, any][] = chainPatterns.size ? [...chainPatterns] : (launches.sections.songPattern ?? mirror.repl.scheduler?.pattern) ? [['', launches.sections.songPattern ?? mirror.repl.scheduler.pattern]] : [];
-		const parts: { chain: string; haps: RenderHap[] }[] = [];
-		for (const [chain, pattern] of patterns) {
-			const haps: RenderHap[] = [];
-			for (const hap of pattern.queryArc(0, cycles, { _cps: cps })) {
-				if (!hap?.hasOnset?.() || !audible(hap.value) || haps.length >= 4000) continue;
-				let value: RenderHap['value'];
-				if (hap.value && typeof hap.value === 'object') {
-					const picked: Record<string, unknown> = {};
-					for (const [key, v] of Object.entries(hap.value)) if (key !== CHAIN_KEY && (typeof v === 'number' || typeof v === 'string')) picked[key] = v;
-					value = picked;
-				} else if (typeof hap.value === 'number' || typeof hap.value === 'string') value = hap.value;
-				else continue;
-				haps.push({ begin: Number(hap.whole.begin), end: Number(hap.whole.end), value });
-			}
-			parts.push({ chain, haps });
-		}
-		return { type: 'tutorialHaps', id, cps, parts };
-	} catch (error) {
-		return { type: 'tutorialHaps', id, cps: cpsNow(), error: String((error as Error)?.message ?? error) };
-	}
-}
+const partHaps = new PartHaps({
+	code: () => (mirror ? String(mirror.code) : undefined),
+	started: () => !!mirror?.repl?.scheduler?.started,
+	cps: () => Number(mirror?.repl?.scheduler?.cps ?? 0.5),
+	evaluate: (code) => mirror.repl.evaluate(code, false),
+	patterns: () => songPatterns(),
+});
 
 /** The launches of the Session grid and the evaluations, on the song's launch quantization (launches.ts). */
 const launches = new Launches({

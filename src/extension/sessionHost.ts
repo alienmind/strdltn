@@ -81,6 +81,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onClipHaps: (_session, id, haps) => p.clipAnswers.answer(id, haps),
 		onLensHaps: (answer) => p.rack.lens.answer(answer),
 		onMidiHaps: (_session, answer) => p.midiExport.answer(answer),
+		onSongCompared: (answer) => p.songSplit.answers.answer(answer.id, answer),
 		onAudioMeasured: (answer) => p.measureAudio.answer(answer),
 	};
 }

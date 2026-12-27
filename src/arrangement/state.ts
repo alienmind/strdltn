@@ -49,6 +49,8 @@ export interface ArrangementState {
 	ghost: ClipSpot | undefined;
 	/** The clip copied last: its part and its bars. The host keeps its text (`copyClip`), which a paste puts in. */
 	clipboard: ClipSpot | undefined;
+	/** The picked clip as a .mid file, for a drag out of the page (midiDrag.ts). */
+	midiFile: { name: string; data: string } | undefined;
 }
 
 /** A clip of a part lane: the lane (the part's index) and its bars. */
@@ -86,6 +88,7 @@ export function newArrangementState(mode: ArrangementMode, saved: ArrangementSav
 		marker: undefined,
 		ghost: undefined,
 		clipboard: undefined,
+		midiFile: undefined,
 	};
 }
 

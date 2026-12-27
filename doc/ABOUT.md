@@ -72,10 +72,8 @@ ordinary Strudel. Copy the song into strudel.cc and it plays there.
 - **[Learn with [str]dltn Live[code]](https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-strudel-tutorial.mp4)**, a
   visual introduction to the Strudel language: every function that changes a pattern or a sound, what its numbers mean and
   why it sounds that way.
-  [Auf Deutsch](https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-strudel-tutorial-de.mp4)
 - **[From editor to DAW](https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-video.mp4)**, what is in
   version 0.8 in five minutes.
-  [Auf Deutsch](https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-video-de.mp4)
 - **A guided tour** in the editor, 23 steps from a first sound to a song.
 - **A tutorial game**, 20 stages that listen to what your code plays.
 

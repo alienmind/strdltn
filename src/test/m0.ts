@@ -35,6 +35,7 @@ import { runNativeEditor } from './m0/nativeEditor';
 import { runOneEngine } from './m0/oneEngine';
 import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
+import { runSongSplit } from './m0/songSplit';
 import { runRack } from './m0/rack';
 import { runRackComponents } from './m0/rackComponents';
 import { runRackDevices } from './m0/rackDevices';
@@ -62,6 +63,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['partClips', runPartClips],
 	['clipReading', runClipReading],
 	['midiClips', runMidiClips],
+	['songSplit', runSongSplit],
 	['liveArm', runLiveArm],
 	['automation', runAutomation],
 	['macros', runMacros],

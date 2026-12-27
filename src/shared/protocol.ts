@@ -198,6 +198,8 @@ export type ToWebview =
 	 * undefined) play in [0, cycles). Answered with `midiHaps`. A song not evaluated yet is evaluated without playing.
 	 */
 	| { type: 'midiQuery'; id: number; chains?: string[]; cycles: number }
+	/** Whether `code` plays the same notes as the song over [0, cycles), asked before a rewrite. Answered with `songCompared`. */
+	| { type: 'compareSong'; id: number; code: string; cycles: number }
 	/** Where the cursor of the Strudel editor is: answered with `cursor`. The sound hot-swap locks there. */
 	| { type: 'askCursor'; id: number }
 	/** The answer to `firmwareStoreRead`: the files a firmware stored before, by name. */
@@ -309,6 +311,8 @@ export type FromWebview =
 	| { type: 'lensHaps'; id: number; haps?: LensHap[][]; controls?: Record<number, LensHap[]>; errors?: Record<number, string>; base?: number; cycles?: number; waiting?: boolean; error?: string }
 	/** The answer to `midiQuery`: the song's cps and each part's haps; `error` when the song does not evaluate. */
 	| { type: 'midiHaps'; id: number; cps: number; parts?: { chain: string; haps: RenderHap[] }[]; error?: string }
+	/** The answer to `compareSong`: the notes of the song, and how many only one of the two versions has. */
+	| { type: 'songCompared'; id: number; notes?: number; different?: number; error?: string }
 	/** M or S button clicked in the code editor's line-actions gutter for chain `chain`. */
 	| { type: 'toggleChain'; chain: number; button: 'mute' | 'solo' }
 	/** Something (a Browser synth/sound/firmware or plain text) was dropped onto the Strudel editor at `offset`. */

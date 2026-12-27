@@ -2,6 +2,7 @@
 // into a format 1 Standard MIDI File (src/shared/midiRender.ts, src/shared/smf.ts) and writes it next to the song as
 // `<song>.mid`, or `<song>.<part>.mid` for one part. See "MIDI files" in doc/ARCHITECTURE.md.
 import * as vscode from 'vscode';
+import { Answers } from '../shared/answers';
 import { songBars, songSections } from '../shared/arrangement';
 import { parseArrangement } from '../shared/controls';
 import { audibleParts, midiFileName, partName, renderMidiFile } from '../shared/midiRender';
@@ -35,6 +36,8 @@ export interface MidiRenderResult {
 
 /** The default length without a song length: 8 bars. */
 const DEFAULT_CYCLES = 8;
+/** A stopped song is evaluated first, which waits for the sound packs on a first run. */
+const ANSWER_TIME = 30000;
 
 /** The song's length in cycles: `// @length` or the sum of its `arrange()` sections. Undefined for a song without either. */
 export function songLength(text: string): number | undefined {
@@ -45,8 +48,7 @@ export function songLength(text: string): number | undefined {
 }
 
 export class MidiExport {
-	private readonly answers = new Map<number, (answer: Answer) => void>();
-	private id = 0;
+	private readonly answers = new Answers<Answer>();
 
 	constructor(
 		private readonly output: vscode.OutputChannel,
@@ -56,7 +58,7 @@ export class MidiExport {
 
 	/** An engine answered `midiQuery`. */
 	answer(answer: Answer): void {
-		this.answers.get(answer.id)?.(answer);
+		this.answers.answer(answer.id, answer);
 	}
 
 	/** The quick pick of the length: 4, 8, 16, 32 bars and the song's length, the song's length first when it has one. */
@@ -72,10 +74,7 @@ export class MidiExport {
 		const text = lf(document.getText());
 		const cycles = options.cycles ?? (await this.askCycles(text));
 		if (!cycles) return { cancelled: true };
-		const session = await this.session(document);
-		if (!session) return this.fail(options, 'the song has no engine: open it in the Strudel editor first');
-		const answer = await this.query(session, options.part ? [options.part] : undefined, cycles);
-		if (!answer) return this.fail(options, 'the engine did not answer');
+		const answer = await this.notes(document, options.part ? [options.part] : undefined, cycles);
 		if (answer.error || !answer.parts) return this.fail(options, answer.error ?? 'the engine has no parts');
 		let parts = answer.parts;
 		if (!options.part) {
@@ -109,21 +108,15 @@ export class MidiExport {
 		return { error };
 	}
 
-	private query(session: Session, chains: string[] | undefined, cycles: number): Promise<Answer | undefined> {
-		const id = ++this.id;
-		if (!session.midiQuery(id, chains, cycles)) return Promise.resolve(undefined);
-		return new Promise((resolve) => {
-			// A stopped song is evaluated first, which waits for the sound packs on a first run.
-			const timer = setTimeout(() => {
-				this.answers.delete(id);
-				resolve(undefined);
-			}, 30000);
-			this.answers.set(id, (answer) => {
-				clearTimeout(timer);
-				this.answers.delete(id);
-				resolve(answer);
-			});
-		});
+	/** The notes of the parts `chains` (all when undefined) over [0, cycles), from the song's engine. */
+	async notes(document: vscode.TextDocument, chains: string[] | undefined, cycles: number): Promise<Answer | { error: string; parts?: undefined }> {
+		const session = await this.session(document);
+		if (!session) return { error: 'the song has no engine: open it in the Strudel editor first' };
+		const answer = await this.answers.ask((id) => {
+			if (session.ready) session.post({ type: 'midiQuery', id, ...(chains ? { chains } : {}), cycles });
+			return session.ready;
+		}, ANSWER_TIME);
+		return answer ?? { error: 'the engine did not answer' };
 	}
 }
 

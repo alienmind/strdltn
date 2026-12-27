@@ -50,7 +50,10 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
   into the part's string as plain mini-notation, so the song still plays on strudel.cc.
 - **MIDI clips**: Record in the piano roll or step sequencer plays a bar of count-in, then records a MIDI keyboard (or
   the computer keyboard, A to K) into the part, snapped to the grid, replacing or overdubbing.
-  Render to `.mid` writes the song or one part as a MIDI file for any DAW.
+  Render to `.mid` writes the song or one part as a MIDI file for any DAW. A right-click on a clip in the Arrangement
+  copies it as a MIDI file, or pastes one there.
+- **Split into tracks**: a song with all its instruments in one `arrange(...)` shows as one track. strdltn offers to
+  give each instrument a track with its own clips, and does it only when every note stays the same.
 - **Play a part from MIDI**: L beside M and S (in each Rack and on each Faders strip) lets your controller play the
   part in place of its notes, nothing written; A arms the part and records what you play into it, heard as you play.
   In MIDI MAP mode a click on a drum pad and a hit on your controller maps that pad (`// @pads sd=38`).
@@ -276,6 +279,10 @@ covers the folder a song came in.
   Command Palette, or Render part .mid in the piano roll or step sequencer for one part) asks how many bars and writes `<song>.mid`
   (or `<song>.<part>.mid`): a tempo track and one track per part, notes on channel 1 (or `midichan`), drums as General
   MIDI drum notes on channel 10.
+- One clip as a MIDI file: right-click it in the Arrangement. Copy as MIDI file puts a `.mid` on the clipboard, to paste in
+  a file browser; Export as .mid asks where to write it; the `.mid` chip in the toolbar is the picked clip, to drag out.
+  Paste MIDI file takes a `.mid` copied in a file browser, Import .mid here asks for one. The clipboard needs strdltn on
+  your own computer: in a Codespace use Export and Import. On Linux it needs `wl-clipboard` or `xclip`.
 
 **Devices**
 

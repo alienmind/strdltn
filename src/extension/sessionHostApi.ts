@@ -55,6 +55,8 @@ export interface SessionHost {
 	onLensHaps?(answer: Extract<FromWebview, { type: 'lensHaps' }>): void;
 	/** The answer to `midiQuery`, for Render to .mid. */
 	onMidiHaps?(session: Session, answer: Extract<FromWebview, { type: 'midiHaps' }>): void;
+	/** The answer to `compareSong`, for the split of a song into tracks. */
+	onSongCompared?(answer: Extract<FromWebview, { type: 'songCompared' }>): void;
 	/** The answer to `measureAudio`, for `strdltn: Measure audio`. */
 	onAudioMeasured?(answer: Extract<FromWebview, { type: 'audioMeasured' }>): void;
 	/** A knob that waits for pickup moved, for the Mixer's dim handle. */

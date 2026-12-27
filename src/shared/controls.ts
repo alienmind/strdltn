@@ -164,7 +164,7 @@ function tupleLabel(code: string, arg: AnyNode, fallback: string): string {
 	const second = arg.elements[1];
 	const lineEnd = code.indexOf('\n', arg.end);
 	const tail = code.slice(arg.end, lineEnd < 0 ? code.length : lineEnd);
-	const comment = /^[\s,]*\/\/\s*(.+)$/.exec(tail)?.[1]?.trim();
+	const comment = /^[\s,]*\/\/\s*(.+?)\r?$/.exec(tail)?.[1]?.trim();
 	if (comment) return comment.slice(0, 18);
 	if (second?.type === 'Identifier') return second.name;
 	if (second?.type === 'Literal' && typeof second.value === 'string') return second.value.slice(0, 16);
@@ -303,7 +303,8 @@ export function sectionNames(code: string, before: number): string[] {
 	};
 	let offset = 0;
 	for (const line of code.split('\n')) {
-		const comment = /^\s*\/\/(.*)$/.exec(line)?.[1];
+		// `.` does not match the `\r` of a file with Windows line endings, which would hide every comment.
+		const comment = /^\s*\/\/(.*?)\r?$/.exec(line)?.[1];
 		if (comment === undefined) close();
 		else {
 			for (const match of comment.matchAll(NAME_ENTRY)) entries.push([Number(match[1]), match[2] ?? '']);

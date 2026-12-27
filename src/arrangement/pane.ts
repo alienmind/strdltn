@@ -7,6 +7,7 @@ import type { AutomationLaneView } from '../shared/automation.ts';
 import { fitCanvas, pixelRatio, themeColors } from '../ui/canvas.ts';
 import { el } from '../ui/dom.ts';
 import { ClipEditor } from './clipEditing.ts';
+import { midiChip } from './midiDrag.ts';
 import { AutomationEditor } from './editing.ts';
 import { autoAt, autoBoxes, autoHeight, contentHeight, editable, type PaneHost, pointsOf, songNow, valueY } from './state.ts';
 import { drawLayer, drawPlayhead, LANE, NUMBERS, OVERVIEW, RULER, type TimelineView } from './timeline.ts';
@@ -72,6 +73,8 @@ export class TimelinePane {
 		});
 		group('Grid', 'How breakpoints and clips land on the timeline');
 		this.snapButton = tool('Snap', 'Snap automation breakpoints to the grid: a beat when beats show, else a bar', () => this.setSnap(!host.state.snap));
+		group('Clip', 'The clip picked in the timeline');
+		into.appendChild(midiChip(host));
 		group('View', 'What the timeline shows');
 		this.followButton = tool('Follow', 'Keep the playhead in sight while the song plays (F)', () => this.setFollow(!host.state.follow));
 		tool('-', 'Zoom out (-, or Ctrl+wheel)', () => this.zoomBy(1 / 1.5));
@@ -230,6 +233,7 @@ export class TimelinePane {
 			this.clips.end(event);
 		});
 		timeline.addEventListener('pointercancel', () => this.editor.end());
+		timeline.addEventListener('contextmenu', (event) => this.onContextMenu(event));
 		timeline.addEventListener('dblclick', (event) => this.onDoubleClick(event));
 		this.root.addEventListener('keydown', (event) => this.onKey(event));
 	}
@@ -272,6 +276,15 @@ export class TimelinePane {
 		}
 		const lane = hit ? undefined : this.clips.laneAt(y);
 		if (lane !== undefined && state.zoom) this.clips.start(event, lane, x);
+	}
+
+	private onContextMenu(event: MouseEvent): void {
+		event.preventDefault();
+		const rect = this.timeline.getBoundingClientRect();
+		const [x, y] = [event.clientX - rect.left, event.clientY - rect.top];
+		if (y >= this.height - OVERVIEW || !this.host.state.zoom || autoAt(this.host.state, y, this.height, x)) return;
+		const lane = this.clips.laneAt(y);
+		if (lane !== undefined) this.clips.menu(event, lane, x);
 	}
 
 	private onDoubleClick(event: MouseEvent): void {

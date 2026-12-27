@@ -12,6 +12,9 @@ import type { ArrangementStyle } from '../shared/arrangeCut';
 import { partRunGesture } from '../shared/runGestures';
 import { applyEdits } from './textEdits';
 
+export type ClipMidiMessage = Extract<FromArrangement, { type: 'clipMidi' }>;
+export type ClipFileMessage = Extract<ToArrangement, { type: 'clipFile' }>;
+
 export interface ArrangementActions {
 	/** A song tab shows the Arrangement or the Session, or none does: the engines sample their parts only while one does. */
 	want(on: boolean): void;
@@ -32,6 +35,10 @@ export interface ArrangementActions {
 	reveal(document: vscode.TextDocument, offset: number): void;
 	/** Evaluates the song again if it plays, so an edit of its clips is heard. */
 	evaluate(document: vscode.TextDocument): void;
+	/** The MIDI menu of a clip (src/extension/clipMidi.ts). `part`: its engine label and its index among the parts; none for a member of a stack. The answer to `drag` goes to the page. */
+	clipMidi(document: vscode.TextDocument, part: { label: string; chain: number } | undefined, message: ClipMidiMessage): Promise<ClipFileMessage | undefined>;
+	/** A song came to the front. */
+	fronted(document: vscode.TextDocument): void;
 	/** Starts the song, as Play in Music Controls does. */
 	play(document: vscode.TextDocument): void;
 	/** The song's automation lanes, as the view draws them. */
@@ -243,6 +250,9 @@ export class ArrangementView {
 			case 'clipEdit':
 				void this.clipEdit(message.chain, message.gesture);
 				return;
+			case 'clipMidi':
+				void this.clipMidi(message);
+				return;
 			case 'clipRename':
 				void this.renameClip(message.chain, message.key);
 				return;
@@ -336,6 +346,15 @@ export class ArrangementView {
 		if ('refused' in clip) void vscode.window.setStatusBarMessage(`strdltn: ${clip.refused}`, 5000);
 	}
 
+	private async clipMidi(message: ClipMidiMessage): Promise<void> {
+		if (!this.document) return;
+		const { parts, lanes } = this.partLanes();
+		const part = parts[message.chain];
+		const label = lanes[message.chain]?.chain;
+		const file = await this.actions.clipMidi(this.document, part && part.member === undefined && label ? { label, chain: part.chain } : undefined, message);
+		if (file) this.post(file);
+	}
+
 	/** The clipboard for a paste into `document`: from another song it is only text, its part and key mean nothing here. */
 	private pasted(document: vscode.TextDocument): CopiedClip | undefined {
 		const board = this.clipboard;
@@ -403,6 +422,7 @@ export class ArrangementView {
 
 	private use(document: vscode.TextDocument): void {
 		this.document = document;
+		this.actions.fronted(document);
 		this.read();
 		const playing = this.actions.isPlaying(document);
 		this.post({ type: 'playing', on: playing });

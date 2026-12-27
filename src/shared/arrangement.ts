@@ -349,6 +349,8 @@ export type ToArrangement =
 	| ({ type: 'jump' } & JumpState)
 	/** The parts launched by hand from the Session grid, and from when. */
 	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
+	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
+	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
 	/** Asks the page for a `state` report. For the integration test. */
 	| { type: 'report' }
 	/** Scroll the timeline so this bar is at its left (a section picked over the code or in the title bar). */
@@ -367,6 +369,12 @@ export type FromArrangement =
 	| { type: 'launchClip'; chain: number; section?: number; clip?: string }
 	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. */
 	| { type: 'clipEdit'; chain: number; gesture: ClipGesture }
+	/**
+	 * The clip's MIDI menu: the clip at these bars on the system clipboard as a .mid file, or written where the user
+	 * says; a .mid file from there put in at bar `start`. `drag`: the file's bytes, for a drag out of the page.
+	 */
+	| { type: 'clipMidi'; op: 'copy' | 'export' | 'drag'; chain: number; start: number; bars: number }
+	| { type: 'clipMidi'; op: 'paste' | 'import'; chain: number; start: number }
 	/** Ctrl+R or F2 on a clip: the host asks for its new name. */
 	| { type: 'clipRename'; chain: number; key: string }
 	/** M or S of a track: the host flips `_` or `S` in its label, as the Faders view does. */

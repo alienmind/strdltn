@@ -12,6 +12,7 @@ import type { AutomationView } from '../shared/automation.ts';
 import { type ArrangementSection, cycleToBarBeat } from '../shared/controls.ts';
 import { columnCells, isFilled, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
+import { takeMidiFile } from './midiDrag.ts';
 import { SessionGrid } from './grid.ts';
 import { TimelinePane } from './pane.ts';
 import { type ArrangementState, newArrangementState, type PaneHost, songNow } from './state.ts';
@@ -90,6 +91,9 @@ export class ArrangementPanel {
 			case 'automation':
 				this.setAutomation(message.automation);
 				return this.render();
+			case 'clipFile':
+				takeMidiFile(state, message);
+				return;
 			case 'showBar':
 				return this.pane.showBar(message.bar);
 			case 'clock':
@@ -142,6 +146,8 @@ export class ArrangementPanel {
 		state.sections = message.sections;
 		state.lanes = message.lanes;
 		state.sampled = message.sampled;
+		// The clip may play other notes now.
+		state.midiFile = undefined;
 		state.stale = !!message.stale;
 		// A song that says nowhere how long it is plays on: its lanes fade out to the right.
 		this.pane.root.classList.toggle('endless', !!message.endless);

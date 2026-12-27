@@ -485,7 +485,25 @@ several clips, as a column of Live's Session view does:
 (Ctrl at the drop: a copy), drag its edge to make it longer or shorter, double-click empty space for a new empty clip,
 and use Delete, Ctrl+C, Ctrl+X, Ctrl+V (at the thin marker of the last click) and Ctrl+D. A part with one plain string
 turns into this form on its first edit. Each gesture is one Ctrl+Z. Double-click a clip to see its code; Edit notes
-there opens its piano roll or step sequencer in a large popup over the song (Escape closes it). In the Session
+there opens its piano roll or step sequencer in a large popup over the song (Escape closes it).
+
+Right-click a clip for the same actions and for MIDI files:
+
+| Menu | What it does |
+|---|---|
+| Copy as MIDI file | Puts the clip on the clipboard as a `.mid` file: paste it in a file browser. It works for clips made by code too |
+| Paste MIDI file | Puts a `.mid` file you copied in a file browser at that bar. It becomes a clip of the track, or a new track when the track is made by code or plays the other kind (drums, melody). A file with several tracks asks which |
+| Export as .mid, Import .mid here | The same with a file dialog |
+
+The `.mid` chip in the toolbar is the picked clip as a file: drag it to a file browser. A clip that does not fit before the end of
+the song is cut there. The velocities of a pasted file are not kept.
+
+A song that has all its instruments in one `arrange(...)` shows as one track. When you open or paste one, strdltn asks whether to
+split it: each instrument gets a track, with a clip where it plays. It compares every note of both versions first and changes
+nothing when one differs. One Ctrl+Z brings the old song back. "strdltn: Split the song into tracks" in the Command Palette does it
+at any time. Past the end of the song, when it loops, a pattern longer than its section can start at another place than before.
+
+In the Session
 a part in this form has a cell per clip: click it to play that clip from the next boundary of the Quantization (the
 next bar at 1 Bar; the title of the scenes' column counts down to it), double-click an empty
 cell for a new clip, F2 to rename one. Songs arranged with `part(...)` lists play as before, but their clips are not

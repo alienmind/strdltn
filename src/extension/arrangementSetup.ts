@@ -2,15 +2,18 @@
 // code editor that go with them: function help, MIDI mappings, part shading.
 import * as vscode from 'vscode';
 import { ArrangementView } from './arrangement';
+import { ClipMidi } from './clipMidi';
 import { registerFunctionHelp } from './functionHelp';
 import { registerMappings } from './mappings';
 import type { Parts } from './parts';
 import { PartLenses } from './partLenses';
 import { PartShading } from './partShading';
+import { SongSplit } from './songSplit';
 import { ViewModes } from './viewModes';
 
 export function setupArrangement(p: Parts): vscode.Disposable[] {
 	const sessions = p.sessions;
+	p.clipMidi = new ClipMidi(p.output, p.midiExport, (document) => sessions.evaluateIfPlaying(document));
 	p.arrangement = new ArrangementView(p.context, p.output, {
 		want: (on) => sessions.wantActivity(on),
 		show: (mode) => p.viewModes.show(mode),
@@ -31,9 +34,17 @@ export function setupArrangement(p: Parts): vscode.Disposable[] {
 		evaluate: (document) => sessions.evaluateIfPlaying(document),
 		isPlaying: (document) => sessions.isPlaying(document),
 		play: (document) => sessions.play(document),
+		clipMidi: (document, part, message) => p.clipMidi.handle(document, part, message),
+		// Parts made after this one are not there yet for the song that is in front at the start.
+		fronted: (document) => setTimeout(() => p.songSplit.fronted(document), 0),
 		automation: (document) => p.automation.view(document),
 		automationPoints: (document, key, points) => p.automation.setPoints(document, key, points),
 		automationOn: (document, key, on) => p.automation.setOn(document, key, on),
+	});
+	p.songSplit = new SongSplit(p.context, p.output, {
+		engineFor: (document) => p.transport.engineFor(document),
+		front: () => sessions.front()?.document ?? sessions.last()?.document,
+		stop: (document) => p.transport.stopAll(...[...sessions.all].filter((s) => s.document === document)),
 	});
 	p.viewModes = new ViewModes({
 		frontPage: () => sessions.activeEditor(),
@@ -48,6 +59,7 @@ export function setupArrangement(p: Parts): vscode.Disposable[] {
 		}),
 		registerFunctionHelp(() => p.browser.functionDocs()),
 		p.viewModes,
+		...p.songSplit.register(),
 		...registerMappings({
 			front: () => p.mixer.front(),
 			pageOf: (document) => [...sessions.all].find((s) => s.document === document && s.mode === 'editor' && s.panel.visible),

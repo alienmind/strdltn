@@ -141,8 +141,10 @@ export function songSelectors(code: string): { selector: Selector; at: number }[
 	const names = declarations(program);
 	const out: { selector: Selector; at: number }[] = [];
 	const seen = new Set<number>();
-	walk(program, [], (node: Node) => {
+	walk(program, [], (node: Node, parents: Node[]) => {
 		if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression') return;
+		// A mask inside a clip (`pickRestart({ A: x.mask("<1 0>") })`) is what the clip plays, not when the part plays.
+		if (parents.some((parent) => PICKS.has(parent.callee?.property?.name) && parent.arguments[0]?.start <= node.start && node.end <= parent.arguments[0]?.end)) return;
 		const name = node.callee.property?.name;
 		const source = PICKS.has(name) ? node.callee.object : name === 'mask' ? node.arguments?.[0] : undefined;
 		const found = source && selectorString(code, source, names);

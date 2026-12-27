@@ -9,6 +9,7 @@ import type { Switch } from '../shared/switch';
 import type { ArrangementView } from './arrangement';
 import type { Automation } from './automation';
 import type { BrowserView } from './browser';
+import type { ClipMidi } from './clipMidi';
 import type { ClipOpener } from './clipOpener';
 import type { ClipEditors } from './clips';
 import type { ClipSlot } from './clipSlot';
@@ -41,6 +42,7 @@ import type { SnippetLibrary } from './snippets';
 import type { SongEdits } from './songEdits';
 import type { SongSessions } from './songSessions';
 import type { SoundMemory } from './soundMemory';
+import type { SongSplit } from './songSplit';
 import type { SongStatus } from './statusBar';
 import type { Place } from './surface';
 import type { GuidedTour } from './tour';
@@ -105,6 +107,7 @@ export interface Parts {
 	clips: ClipEditors;
 	clipOpener: ClipOpener;
 	midiExport: MidiExport;
+	clipMidi: ClipMidi;
 	/** `strdltn: Measure audio`, and the answers of the engines to it. */
 	measureAudio: MeasureAudio;
 	tutorial: TutorialGame;
@@ -113,5 +116,6 @@ export interface Parts {
 	tutorialAnswers: Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>;
 	arrangement: ArrangementView;
 	viewModes: ViewModes;
+	songSplit: SongSplit;
 	welcome: WelcomeScreen;
 }

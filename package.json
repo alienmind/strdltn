@@ -101,6 +101,10 @@
 				"icon": "$(export)"
 			},
 			{
+				"command": "strdltn.splitSong",
+				"title": "strdltn: Split the song into tracks"
+			},
+			{
 				"command": "strdltn.stopAll",
 				"title": "strdltn: Stop all"
 			},

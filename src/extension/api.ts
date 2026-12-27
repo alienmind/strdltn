@@ -20,6 +20,8 @@ import type { FirmwareMarket } from './market';
 import type { InstalledFirmware } from '../shared/firmware';
 import { readChains } from '../shared/chains';
 import type { ArrangementView } from './arrangement';
+import type { ClipMidi } from './clipMidi';
+import type { SongSplit, SplitResult } from './songSplit';
 import type { Automation } from './automation';
 import type { ClipEditors } from './clips';
 import type { ClipOpener } from './clipOpener';
@@ -118,6 +120,10 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	arrangementShow(mode: 'arrangement' | 'session'): ReturnType<ArrangementView['show']>;
 	/** Hands a message to the Arrangement's host as if its page had sent it: a scene launch, a seek. */
 	arrangementMessage(message: FromArrangement): void;
+	/** `strdltn.splitSong` on a song: its tracks and the notes compared, or why it was not split. */
+	splitSong(uri: vscode.Uri): Promise<SplitResult>;
+	/** A clip as a .mid file, as a drag out of the Arrangement gives it. */
+	clipFile(uri: vscode.Uri, part: { label: string; chain: number }, start: number, bars: number): Promise<{ name: string; data: string } | undefined>;
 	/** Opens the clip editor of part `label` of a song, as its gutter button does, and returns what its page reports. */
 	clipOpen(uri: vscode.Uri, label: string, from?: number): Promise<Extract<FromClip, { type: 'state' }> | undefined>;
 	/** Brings the clip tab of `label` to the front and returns what its page reports. */
@@ -273,6 +279,8 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 /** The parts of the extension the API reads. `activate()` builds them and hands them over. */
 export interface ApiDeps extends TutorialApiDeps {
 	arrangement: ArrangementView;
+	songSplit: SongSplit;
+	clipMidi: ClipMidi;
 	automation: Automation;
 	browser: BrowserView;
 	clips: ClipEditors;
@@ -490,11 +498,13 @@ function devicesApi(d: ApiDeps): Pick<StrdltnApi, 'devices' | 'devicesPlace'> {
 	};
 }
 
-function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangementShow' | 'arrangementMessage' | 'automationRecord' | 'automation'> {
+function arrangementApi(d: ApiDeps): Pick<StrdltnApi, 'arrangement' | 'arrangementShow' | 'arrangementMessage' | 'splitSong' | 'clipFile' | 'automationRecord' | 'automation'> {
 	return {
 	arrangement: () => d.arrangement.current(),
 	arrangementShow: (mode) => d.arrangement.show(mode),
 	arrangementMessage: (message) => d.arrangement.receive(message),
+	splitSong: async (uri) => d.songSplit.split(await vscode.workspace.openTextDocument(uri)),
+	clipFile: async (uri, part, start, bars) => d.clipMidi.handle(await vscode.workspace.openTextDocument(uri), part, { type: 'clipMidi', op: 'drag', chain: part.chain, start, bars }),
 	automationRecord: (on) => d.automation.setArmed(on ?? !d.automation.armed),
 	automation: async (uri) => {
 		const document = await vscode.workspace.openTextDocument(uri);

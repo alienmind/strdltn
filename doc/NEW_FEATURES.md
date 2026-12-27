@@ -836,3 +836,423 @@ Linux half is `C:\Users\jaime\src\strdltn-native\RESEARCH-PRIORITY-MAC-LINUX.md`
 - If `renice`, `taskpolicy -B` or Low Power Mode off measurably helps: the performance check offers the command with
   its undo, as Linux's `raiseAllCommand` does (`src/shared/performanceThreads.ts`); strdltn never runs root itself.
 - If the hidden webview's renderer is capped: say so in the performance check and point to the engine page.
+
+---
+
+## 22. The web page (0.9.0)
+
+The whole tool as a page in a browser, with no VS Code, while the VS Code extension goes on from the same code. Planned on
+2026-12-27 from the code and the docs. Nothing here is built and nothing was run. "Counted" means counted in the source that
+day; "measured" points to a measurement in `doc/`; "expected" means not tested.
+
+### Decisions taken on 2026-12-27
+
+| Question | Decided by the maintainer |
+|---|---|
+| DJ, Push, sample pack import, wave editor, import from Ableton Live sets | 1.0.0 |
+| Public beta | Yes, at WP7. 0.9.0 is WP1 to WP10 with WP14 |
+| Browsers | Desktop Chrome and Edge, **and iPads and Android tablets** ("Browsers and tablets" below) |
+| Our name | `strdltn` stays and nobody has to be asked: the Strudel community knows it from Reddit and nobody objected |
+
+### Summary
+
+- One static site. Its top-level page holds the shell and the sound (`src/engine/`, already a top-level page today).
+  The views (`src/webview`, `src/browser`, `src/mixer`, `src/devices`...) stay the pages they are, each in a frame.
+- `src/extension` runs in the browser too, in a Web Worker, against our own implementation of the part of the
+  `vscode` API it uses. In VS Code the same modules get the real one.
+- A feature is written once, in `src/shared`, a page, or a host class. Only the two hosts differ.
+- First step: spike WEB1, which measures the sound with everything in one tab.
+- The public beta: work packages WP1 to WP7. Share links, Web MIDI, settings and touch follow, before 0.9.0 is called complete.
+
+### What 0.9.0 is for a user
+
+A user opens an address, sees a song, clicks Play and hears it. The song tab (Strudel, Arrangement, Session), the
+Browser, Faders, Devices with the Rack, the clip editors and Music Controls are the ones of the extension.
+
+| Better than in VS Code | Why |
+|---|---|
+| Sound without the priority helper | A top-level page gets a real-time audio thread by itself: 5 underruns in 64 bars on 2 cores against 3780 in a webview (measured, `doc/PERFORMANCE.md` "Audio thread in a webview") |
+| MIDI from the page | Web MIDI works in a top-level page, after a permission question. It is refused in a webview and in the integrated browser (measured) |
+| Links to a song | The page has an address |
+| No install; expected less memory | strudel.cc took about 0.9 GB against 1.95 GB for VS Code (measured). Our page will be above strudel.cc; how far is for WEB1 |
+
+| Not on the page | Instead |
+|---|---|
+| fm1-live, the FM-1 flasher, the priority helper, the Linux and macOS performance parts | The WASM emulators stay. The rest is not needed or stays in VS Code |
+| VS Code's text editor (mode "Text"), git, terminal, AI assistants, other extensions | Strudel's own editor. Files leave by zip or by a real folder |
+| A folder on disk in Firefox and Safari | Browser storage, with zip import and export |
+
+Out of scope: accounts, a server, storing songs for users, working together on one song, pushing to GitHub, a phone
+layout, DJ decks.
+
+### Architecture
+
+#### What the code gives us (counted)
+
+| Part | Files | Lines | `vscode` |
+|---|---|---|---|
+| `src/shared` | 224, and 177 tests | 26188, and 12422 of tests | None. One module imports Node (`nativeBinaries.ts`) |
+| `src/ui` and the pages (`webview`, `engine`, `browser`, `mixer`, `devices`, `arrangement`, `clip`, `gallery`, `screen`, `welcome`) | 211 | 25409 | None. They reach the host only through `vscodeApi()` in `src/ui/dom.ts` |
+| `src/extension` | 117 | 17509 | 100 modules, 15875 lines; 9 of them import only its types |
+
+The 117 host modules by what the page needs of them:
+
+| Group | Modules | Lines | On the page |
+|---|---|---|---|
+| Native, or the loopback engine server: `audioThread`, `threadSetup`, `threadSources`, `processPriority`, `linux*`, `windowsThreads`, `performanceCheck`, `nativeFm1`, `fm1Flasher`, `fm1-flash-worker`, `nativeBinaries`, `download`, `midiNative`, `midiLoader`, `midi-worker`, `engineServer`, `engineChannel`, `engineFiles` | 21 | 2555 | Left out |
+| Only for VS Code's text editor: `partShading`, `partLenses`, `functionHover`, `functionHelp`, `editorSelection` | 5 | 229 | Left out |
+| The rest | 91 | about 14700 | Runs in both |
+
+The VS Code API used by the rest is about 90 names, types included. The most used, in modules out of all 100:
+
+| Need | API used | Modules |
+|---|---|---|
+| Documents and edits | `TextDocument` 41, `Range` 21, `WorkspaceEdit` and `applyEdit` 12, `openTextDocument` 10, `onDidChangeTextDocument` 10 | `session`, `textEdits`, `songEdits`, `songHistory`... |
+| Files | `Uri` 44, `workspace.fs` 22, `workspaceFolders` 15, `findFiles` 6, `createFileSystemWatcher` 3 | `files`, `samples`, `packs`, `firmware`... |
+| Settings and state | `getConfiguration` 28, `onDidChangeConfiguration` 13, `ExtensionContext` 30 | 29 settings in `package.json` |
+| Commands and keys | `registerCommand` 22, `executeCommand` 21 | 78 commands, 18 keys. `vscode.openWith` (9 calls) and `setContext` (7) are the built-in ones used most |
+| Views and tabs | `createWebviewPanel` 5, `registerWebviewViewProvider` 4, `tabGroups` 9, `registerCustomEditorProvider` 1 | `surface`, `transport`, `visuals`, `viewModes` |
+| Dialogs and notices | `showInformationMessage` 28, `showErrorMessage` 11, `showQuickPick` 8, `withProgress` 8, `showInputBox` 2, `showOpenDialog` 2 | many |
+| Secrets | none | |
+
+Node is used outside the native group in `firmware`, `hub`, `previews` (`createHash`), `enginePage` (`randomBytes`),
+`previews` and `midi` (`worker_threads`), `png` (`zlib`), `diagnostics` and `measureAudio` (`os`), and as
+`process.env` in `files` and `welcome`.
+
+#### Options
+
+| | Option | For | Against |
+|---|---|---|---|
+| A | VS Code's web workbench (Code - OSS as static files, or `monaco-vscode-api`) with strdltn as a web extension | Tabs, text editor, commands and settings come for free | The engine must still leave the webview, and the views stay frames in someone else's layout. A monthly VS Code to follow. A web extension runs in a worker with no child process and no Node `fs`, so every Node part is rewritten anyway. Weighed on 2026-12-02 too, and a page of our own was chosen |
+| B | A thin shell of our own around the pages, with a new host written for it | Smallest download, no old code | The 14700 lines of host logic (text sync, Faders, Rack, clips, Arrangement, packs) are written twice, and every later feature too. This breaks "written once" |
+| C | Our own shell, and `src/extension` behind an interface with two implementations | One code base for the logic and the views. VS Code keeps working at each step | We write and keep a small implementation of the API we use |
+
+**Recommendation: C**, with one choice that makes it cheap: the interface keeps the names and shapes of `vscode`, cut
+down to the members we use. A module changes its import line and nothing else, and the TypeScript compiler proves that
+the real `vscode` satisfies the interface. An interface of our own design would mean touching all of the
+14700 lines before anything runs in a browser. Where the VS Code shape is a bad fit it can be replaced later, one
+piece at a time (MIDI first, WP9).
+
+#### Parts of the page
+
+```
+top-level page (origin of the app)                     Web Worker
++------------------------------------------+           +-----------------------------+
+| shell: tabs, docks, menu, keys, dialogs  | messages  | src/extension, 91 modules   |
+| engine: src/engine (sound, stage, MIDI)  | <-------> | src/host/web: documents,    |
+|   +--------------+ +-------------------+ |           |   files, settings, commands |
+|   | frame: song  | | frames: Browser,  | |           +-----------------------------+
+|   | (webview.js, | | Faders, Devices   | |
+|   |  silent)     | | (as they are)     | |
+|   +--------------+ +-------------------+ |
++------------------------------------------+
+```
+
+- **The host in a worker.** In VS Code it is already another process that talks by messages, so nothing in it expects a
+  DOM. In a worker it cannot block the scheduler, which runs on the page's main thread (spike E4).
+- **The song tab is a silent webview** and the engine page plays, as with `strdltn.experimental.engineHost` =
+  `browser`. That mode is complete for VS Code ("Engine page" in `doc/ARCHITECTURE.md`): clock, sliders, launches,
+  meters, spectrum, firmwares, Record, Render. The price is known: the song is evaluated twice.
+- **`acquireVsCodeApi`** is given to each frame by a small script, as `scripts/smoke/smoke.html` already does for
+  `webview.js`. `getState` and `setState` are kept per view by the shell.
+- **Colors:** the pages read 75 `--vscode-*` variables (counted). The shell sets them from one theme file.
+- **Undo:** the song tab keeps CodeMirror's history. Undo in Music Controls is `SongHistory`, our own stack per song,
+  and works as it is. The other views use that stack too on the page, where VS Code's document undo does not exist.
+- **Commands, keys and settings** are read from `contributes` in `package.json` at build time, so both hosts have one
+  list. The `when` clauses of our keys need only `==`, `=~`, `&&` and `||`.
+
+#### standalone/
+
+It is not the start of the host interface: it runs the unchanged extension in a real VS Code web server (VSCodium) and
+stubs no API. What it gives us is the proof of the layout: the engine in a top-level page, the views as silent mirrors,
+0 underruns in most runs on 2 E-cores (`standalone/README.md`), and the tools (`engine/gauge.mjs`, `app/cdp.mjs`).
+The start of the frame half is `scripts/smoke/`.
+
+Recommendation: leave it as it is during 0.9.0. Afterwards it becomes the web build in Electron, with files on disk and
+native MIDI as extras. The VSCodium server (about 96 MB to download) and the proxy go away. If nobody uses the
+standalone app by then, drop it (decision D8).
+
+### One repo, two builds
+
+| Folder | Holds | May import |
+|---|---|---|
+| `src/shared` | Pure logic | Nothing of a host, no DOM |
+| `src/ui`, the pages | Views | `src/shared` |
+| `src/host/api.ts` (new) | The interface: the cut-down `vscode` | Nothing |
+| `src/host/vscode/` (new) | The real `vscode`, handed on, and the native modules | `vscode`, Node |
+| `src/host/web/` (new) | The implementation in the worker | Browser API |
+| `src/extension` | Host classes, both hosts | `src/shared`, `src/host/api.ts` |
+| `src/web` (new) | The shell in the top-level page | `src/shared`, `src/ui`, `src/engine` |
+
+- **Build:** `scripts/build.mjs` keeps its targets and gets `--web`, which writes `dist-web/` (shell, worker, service
+  worker, the pages, `functions.json`, the template). An esbuild alias picks `src/host/vscode` or `src/host/web`.
+- **Two activation lists.** `activate()` is already a list of setup calls. The web gets a list of its own without the
+  native and text editor parts; no `if (web)` inside a host class. What differs is asked as a capability
+  (`host.can.midiFlash`), never as a host name.
+- **The rule that keeps `vscode` out**, in three layers: (1) `no-restricted-imports` in `.oxlintrc.json` for `vscode`
+  and `node:*` everywhere but `src/host/vscode` and the tests; (2) a second `tsconfig.web.json` without the types
+  `vscode` and `node` (today's `tsconfig.json` gives both to every file), checked by `pnpm typecheck`; (3) the web
+  bundle fails to build when either gets in.
+- **Tests:**
+
+| Test | VS Code | Web |
+|---|---|---|
+| Unit tests (186 files) | Same | Same |
+| Contract test of the host API (new): the same cases for edits, crossing writes, `\r\n`, files, settings, watchers | Runs as a step of `src/test/m0.ts` | Runs in Node against `src/host/web` with an in-memory file system |
+| Integration steps of `src/test/m0/` | As today | The same step files. They use the test API of `activate()` (`src/extension/api.ts`) and DevTools gestures. A second runner starts Chrome with a throwaway profile and `--mute-audio` |
+
+  A step says which hosts it runs in. The steps for native parts, the text editor and the engine tab are VS Code only.
+  First target on the web is the smoke list (10 steps). CI builds both on every pull request.
+
+### Engine and page
+
+**One AudioContext** for songs, in the top-level page. The Browser's preview has a context of its own
+(`src/browser/preview.ts`); on the page its previews go to the engine (`relay` of `preview` exists).
+
+**Frames are kept for the views, never for the sound.** Three reasons: every page assumes it owns `document.body` and a
+global message listener; `src/webview/main.ts` (1337 lines) and `src/browser/main.ts` (1758) hold module-level state;
+and a frame with `sandbox` and without `allow-same-origin` gets its own process on desktop Chromium since version 127
+[1], so drawing stays off the engine's main thread, as in VS Code. Mounting views directly in the page can come
+later, view by view.
+
+What a sandboxed frame costs, all to be checked in WEB1: no `localStorage`, its scripts need
+`Access-Control-Allow-Origin` from the host, and the service worker does not serve it, so workspace samples for a
+waveform (`src/ui/sampleBuffer.ts`) must come through a message. On Firefox, Safari and Android the frames may share
+the main thread. iPads and Android tablets are supported, so WEB2 measures what that costs there.
+
+**Autoplay click:** one per load, the overlay of `src/engine/audioStart.ts`. The Play button sits in a frame, so its
+click may not count for the page: `allow="autoplay"` and activation across frames are for WEB1 to answer. The fallback
+is a Play button in the shell.
+
+**Transport:** `src/engine/control.ts` talks Server-Sent Events and POST to a loopback server. It becomes one
+interface with two ends: HTTP for VS Code, a `MessagePort` for the page.
+
+**COOP and COEP: not needed.** They are for `SharedArrayBuffer`, and the only use of it in `src/` is the native
+`midi-worker.ts`. Do not turn them on: with `COEP: require-corp`, embeds and some remote files break. To be looked
+at again with the engine replacement.
+
+#### Isolation
+
+A song is a program: it runs with `eval`, may fetch any address, and in the top-level page it can read everything its
+origin holds: the other projects, and the handles of folders the user opened. The engine cannot go into a sandboxed
+frame, because Chromium then takes the real-time audio thread away (measured). So the line is drawn between
+origins:
+
+| Origin | Runs | Can reach |
+|---|---|---|
+| App | The user's own projects | Their storage and folders |
+| Shared (a second host name, the same files) | A song from a link | Nothing of the user. Storage is empty and temporary |
+
+- A shared song opens as text and **never plays by itself**. Play is a click, below a line that says a song is code.
+- "Keep in my projects" sends the text to the app origin. There it opens as text again, and the first Play of a song
+  that came from outside (link, zip, GitHub) asks once.
+- No secret is ever stored in the app origin: no GitHub token, no key. This is why pushing to GitHub is out.
+- Two host names under one domain are two origins, so storage is separate. Different sites would be stronger
+  (Chromium may put two origins of one site in one process [1]). Two host names are enough for storage.
+- The page has a Content Security Policy like the one in `src/extension/editorPage.ts`. It cannot limit a song much,
+  because a song needs `unsafe-eval` and `https:`.
+
+#### Licenses
+
+- The code is AGPL-3.0-or-later, as Strudel is. Section 13 asks a modified version that users reach over a network to
+  offer them its source prominently [2]. The page shows "Source" in its menu and on the start screen, linked to the
+  exact commit of the build (`__BUILD__` exists), with `LICENSE` and `THIRD-PARTY-NOTICES.txt` served beside it. This
+  is our reading, not legal advice.
+- The machine photos (`src/devices/machines/CREDITS.txt`) need their credits on the page.
+- Default sounds are loaded from their own addresses, as strudel.cc does. We host none of them. For firmwares the page
+  loads what the user picks and hosts no copy.
+
+### Projects, samples and links
+
+**Storage.** `workspace.fs` gets one interface with two back ends:
+
+| Back end | Browsers | Use |
+|---|---|---|
+| Origin private file system (OPFS) | All current ones, since March 2023 [3] | The default. The first visit copies the template in |
+| A real folder (File System Access) | Chrome and Edge. Not in Firefox and Safari [4] | "Open folder". Chrome keeps the permission across visits since 122, if the user allows it [5]. Files edited outside are seen by reading again on focus |
+
+- Browser storage can be deleted: Safari removes it after 7 days of browser use without a visit, others when the disk
+  is full [6]. So the page calls `navigator.storage.persist()`, says where the songs are, and reminds of an export.
+- **Zip** import and export of a project, with `fflate`, already used in `src/`.
+- **GitHub:** open a public repository read-only as a copy. `api.github.com` and `raw.githubusercontent.com` answer
+  any origin (checked with one request each). Unauthenticated calls are limited per hour; one tree call and raw files
+  keep it low.
+
+**Samples and packs.** Host classes ask `asWebviewUri` for an address. On the page that is `/files/<path>`, answered
+by a service worker from OPFS or the folder. `PackCache` then works unchanged and writes `.strdltn/cache/` in OPFS.
+Packs that need an address with no CORS header play in VS Code only.
+
+**Firmwares.** From one request each: SHRUB (both files), fm1-emu's `fm1_web.wasm` and the catalog of The Firmware Hub
+answer any origin. The VIBE index at `play.thefirmwarehub.com` sends no `Access-Control-Allow-Origin`, so the page
+cannot read it; its `.wasm` files were not checked. We ask the hub to add the header. We do not run a proxy.
+
+**Offline:** the service worker keeps the app's own files, so the page starts without a network. Default sounds work
+offline once cached. Installing it as an app comes with a manifest.
+
+**Share links.** The golden rule makes them simple, because the text is the whole song:
+
+- We write the long form of strudel.cc, `#` and `code2hash(code)`, exported by `@strudel/core` 1.2.6 (URL-encoded
+  base64 of UTF-8). The same hash opens in both. That strudel.cc reads this form is from its docs and from memory; a
+  test by hand in WP8 proves it.
+- We read a pasted strudel.cc link of that form. Its short links point to its database [7]: we do not write there, and
+  reading them is out.
+- What does not travel: samples and firmwares of the project folder. The dialog lists what will be missing.
+- The text sits behind the `#`, so the web server never sees it. Very long songs make long links; the dialog offers the
+  file instead above a limit found by test.
+
+### Hosting
+
+Everything is static files. Needed from any host: HTTPS, two host names ("Isolation" above), and
+`Access-Control-Allow-Origin: *` on scripts for the sandboxed frames.
+
+| Host | Headers of our own | Notes |
+|---|---|---|
+| GitHub Pages | No [8] | Sends `Access-Control-Allow-Origin: *` (seen on one Pages site). Free, deploys from `ci.yml`. No headers of ours are needed in this plan; the CSP goes in a `<meta>`. A second host name needs a second Pages site |
+| A static host with a headers file (Cloudflare Pages [9], Netlify and similar) | Yes | Previews per branch, both host names from one build |
+| A bucket and a CDN, or our own server | Yes | More to look after |
+
+Recommendation: a static host with a headers file, because the CSP and caching can then be set properly. Host, account
+and name are the maintainer's (D3). `ci.yml` builds `dist-web/` as an artifact on every pull request; it deploys only
+on a tag, and only once the maintainer turned it on.
+
+### Browsers and tablets
+
+| Where | 0.9.0 says |
+|---|---|
+| Desktop Chrome and Edge | Supported, tested, everything above |
+| iPad (Safari; the other browsers there run on the same engine, WebKit) | Supported: opens, edits and plays by touch. No Web MIDI [10], no folder on disk [4] |
+| Android tablet (Chrome) | Supported: opens, edits and plays by touch. Web MIDI [10] |
+| Desktop Firefox | Should work, from browser storage. Web MIDI since 108 [10]. No folder on disk |
+| Desktop Safari | Should work. It has the iPad's engine, so most of what WEB2 finds holds there too. No Web MIDI [10], no folder |
+| Phone | A shared song opens and plays, read-only. No editing layout |
+
+AudioWorklet is in all of them (Chrome 66, Firefox 76, Safari 14.1) [11]. How well a song plays outside desktop Chromium has
+not been measured by us.
+
+What a tablet needs that the desktop page does not:
+
+| Need | What we know | Plan |
+|---|---|---|
+| The sound with less CPU, and the views perhaps on the engine's main thread | Not measured. The largest risk of tablet support | Spike WEB2, before WP3 fixes the layout |
+| Touch instead of a mouse | Nearly all gestures listen to pointer events already, which touch sends too. `src/browser/main.ts` and `src/webview/lineActionsGutter.ts` still have mouse-only ones, and only 4 rules set `touch-action` (counted) | WP14 |
+| Something in place of the right mouse button and of hover | Menus open on `contextmenu`, which Safari on an iPad does not send for a long press (from memory, for WEB2 to check). Help texts and some buttons show on hover | WP14: a long press of our own in `src/ui/`, buttons shown when the pointer is coarse |
+| Hit targets for a finger | Knobs and buttons are sized for a mouse | WP14: larger under `@media (pointer: coarse)` |
+| A layout for 1024 to 1366 pixels, upright too | The shell is new | WP3: one main view, the Browser and the bottom panel as drawers |
+| The keyboard on the screen, which covers half of it | Strudel's editor is CodeMirror 6, which supports touch. Not tried with our gutters and widgets | WP14: a row of keys for `"`, `(`, `<`, `~`, `*` and Play and Stop over the keyboard |
+| Songs that stay | Safari removes storage after 7 days of use without a visit [6]; a page added to the Home Screen is exempt (from memory, to check) | The manifest moves from WP13 to WP5, and the page asks an iPad user to add it to the Home Screen |
+| Sound that comes back | A tablet stops a page's sound when it goes to the background or a call comes | WP4: the engine page resumes on the next tap and says so |
+
+### Work packages
+
+Sizes are lines to write and files to touch, from the counts above, not time: small is up to about 500 new lines,
+medium 500 to 1500, large more, or a change across most of a folder.
+
+#### WEB1 - Spike: the sound with the whole tool in one tab
+
+The riskiest assumption is that one browser tab carries the engine, the host and the views and still sounds as clean as
+strudel.cc. The second is that the host classes run outside VS Code with little change. One spike answers both, in
+`.strdltn/tmp/web/`, with an esbuild alias for `vscode` and no edit in `src/`: a top-level page with `src/engine`, the
+host in a worker with enough of the API for `Session`, `MixerView` and `EnginePage`, one song from memory, and the song
+tab and Faders in sandboxed frames.
+
+| Check | Pass | Fail |
+|---|---|---|
+| Sound: `demo-vanilla.strudel`, 64 bars, Chrome, Faders shown, visuals in the editor off, three runs | All cores: at most 2 underruns and 0 dropped slots. 2 cores: at most 5 underruns and 25 dropped slots, what strudel.cc gave in a top-level tab | More than that in two of three runs |
+| Text: type in the song tab while a fader moves | Editor and document equal at the end | They differ |
+| Host: modules of `src/extension` that need more than another import | At most 10 of the 91 | More |
+| Frames: scripts load, a workspace sample draws its waveform, one click starts the sound | All three, or a written way around | No way around |
+
+If the sound fails: measure again without Faders, then with the views in frames of the same origin, to see which part
+costs. If it still fails, the page ships with fewer views in sight while playing. If the host check fails, WP1 grows
+and C is weighed again. Size: medium, thrown away afterwards. Needs a machine with nothing else running.
+
+#### WEB2 - Spike: the sound and a touch on real tablets
+
+Right after WEB1, with its page, served over HTTPS on the local network. It needs a real iPad and a real Android tablet: a
+desktop browser that pretends to be one has the desktop's processor and engine.
+
+| Check | Pass | Fail |
+|---|---|---|
+| Sound: `demo-vanilla.strudel`, 64 bars, one view in sight, three runs, underruns and dropped slots counted, and by ear | No break heard, and at most what WEB1 allows on 2 cores | Breaks heard in two of three runs |
+| Memory: the default sounds and `demo.strudel` loaded | The page is not reloaded by the system in 10 minutes | It is |
+| Touch: type a line, turn a knob, move a clip, open a menu | Each works or has a written way around | No way around |
+| One tap starts the sound, and it comes back after the page was in the background | Both | Either does not |
+
+If the sound fails: fewer voices and no pictures while playing on a tablet, then measure again. If it still fails, the
+maintainer decides between a tablet version that plays simple songs and tablet support after 0.9.0, with the engine
+replacement (section 17). Size: small.
+
+#### Packages
+
+| # | Result | Touches | Check | Needs | Size, and why |
+|---|---|---|---|---|---|
+| WP1 | The host interface inside the VS Code build. No change for a user | `src/host/api.ts`, `src/host/vscode/`, the import line of about 85 modules, the 21 native modules moved, Node calls of 8 modules behind the interface, `.oxlintrc.json`, both `tsconfig` | `typecheck`, `lint`, `test:unit`, then `test:vscode` once | WEB1, 0.8.0 merged | Large: small edits in over 100 files |
+| WP2 | The web host in a worker: documents, edits, files in memory and OPFS, settings, state, commands, dialogs | `src/host/web/`, `tsconfig.web.json` | The contract test in Node and in VS Code | WP1 | Large: about 90 API names |
+| WP3 | The shell: song tabs, side bar, bottom panel, frames, theme, menu, keys, command list, notices | `src/web/`, `scripts/build.mjs`, a theme file | Each view opens and answers; pictures looked at | WP2 | Large: a new UI, the pages unchanged |
+| WP4 | Sound: the engine in the shell over a `MessagePort`, Play, Stop, meters, Record and Render as a download | `src/engine/control.ts`, `main.ts`, a web version of `enginePage.ts` (350 lines) | WEB1's sound check on the real build; `enginePage` steps still pass in VS Code | WP2, with WP3 | Medium: one transport and one class |
+| WP5 | Projects: template on the first visit, new, open, zip in and out, samples and packs through the service worker | `src/host/web/`, `src/web/`, `packs.ts`, `samples.ts` | A project with its own samples survives a reload and a zip round trip, on an iPad too | WP2, WP4 | Medium: two back ends, one service worker |
+| WP6 | The smoke suite in Chrome, and both builds in CI | `scripts/test-web.mjs`, `src/test/m0.ts`, `m0/context.ts`, `ci.yml` | The 10 smoke steps pass in both, or are marked with a reason | WP3 to WP5 | Medium: 57 step files exist, the runner is new |
+| WP7 | Release needs: Source and licenses, start screen, help on storage, CSP, deploy job (off) | `src/web/`, `ci.yml`, `README.md`, `doc/ABOUT.md` | A read-through; page works from a static folder | WP3 | Small |
+| | **Public beta: WP1 to WP7** | | | | |
+| WP8 | Share links, the shared origin, "Keep in my projects", the question before the first Play | `src/shared/shareLink.ts`, `src/web/` | Our link plays on strudel.cc and theirs here; a shared song cannot read the app's storage | WP7, D3 | Medium: little code, two origins to test |
+| WP9 | One MIDI interface, Web MIDI as the second back end: ports, clock, input, recording, learn | `src/shared/midi*.ts`, `src/extension/midi.ts` (385 lines), `src/webview/midi.ts` | The loopMIDI spacing test of `doc/ARCHITECTURE.md`, both back ends | WP4 | Medium |
+| WP10 | Settings window, made from `package.json`, for both hosts | `src/settings/`, `src/shared/` | The unit test that every setting has a control | WP3 | Small: `doc/NEW_FEATURES.md` section 19 |
+| WP11 | Open a folder on disk (Chrome, Edge) | `src/host/web/` | Edit, save, change the file outside, see it | WP5 | Small |
+| WP12 | Firmwares on the page: catalogs that allow it, pictures, own files | `firmware.ts`, `hub.ts`, `previews.ts`, `preview-worker.ts` | `demo.strudel` plays with OBERVAVE | WP5 | Medium: a Node worker becomes a Web Worker |
+| WP13 | Offline start and install; open a public GitHub repository as a copy | The service worker, a manifest, `src/web/` | Starts with the network off; a repository opens | WP5 | Small |
+| WP14 | Touch: long press, `touch-action`, sizes for a finger, the row of keys, the two mouse-only files | `src/ui/`, the pages' CSS, `src/browser/main.ts`, `src/webview/lineActionsGutter.ts` | A checklist by hand on both tablets; a unit test for the long press | WEB2, WP3 | Medium: small changes in every view |
+
+- WP1 to WP4 are in order. WP5 and WP3 can overlap. WP8 to WP14 can go in any order; the beta says that touch is not
+  finished until WP14 is in.
+- The beta has: every view, projects in the browser, zip, samples and packs, Record
+  and Render. It does not have links, MIDI, firmwares or folders. Until WP8 it opens no link that contains a song.
+- 0.9.0 is WP1 to WP10 with WP14. WP11 to WP13 may ship as 0.9.x.
+- Every package leaves the extension releasable. WP1 is the only one that touches most of its files, so it starts when
+  no other branch is open.
+- In the same change as each package: `doc/ARCHITECTURE.md`, `doc/TODO.md` and `doc/PENDING-TESTING.md`. Manual checks
+  the terminal cannot prove: by ear on two PCs, an iPad and an Android tablet, a MIDI keyboard, Firefox, Safari on a Mac.
+
+### Risks
+
+| Risk | What we do |
+|---|---|
+| The page's main thread carries the scheduler, the engine and the shell; slots drop on slow PCs | WEB1 first. The host is in a worker, the views in processes of their own, and the governor steps drawing down |
+| The song is evaluated twice (measured cost of the shared engine prototype: 12 to 53 points of a core) | Accepted for 0.9.0. Letting the engine page be the editor is a later step |
+| Our copy of the `vscode` API behaves differently in a detail (order of events, refused edits) | The contract test runs in both hosts. `src/shared/sync.ts` already holds the hard part as pure code |
+| The extension breaks while about 85 modules change | WP1 changes imports only and is proven by the full integration test before anything else lands |
+| Users lose songs in browser storage | `persist()`, export, a clear text, a folder on disk where possible |
+| A shared song does harm | The second origin, no autoplay, no secrets in the app origin. It can still use CPU and the network, as on strudel.cc |
+| A tablet is too slow for a full song, or the system ends the page for its memory | WEB2 before the layout is built |
+| Two hosts to test by hand | The same steps run in both; the manual list says which host each check is for |
+| Download size: `engine.js` 3.5 MB and `webview.js` 3.8 MB in the present development build | Production build, compression, shared chunks if it is slow. Not measured |
+
+### Decisions left for the maintainer
+
+| # | Question | Recommendation |
+|---|---|---|
+| D3 | Host and the two host names | A static host with a headers file. Name and account are yours |
+| D4 | May a song from a link run in the app's origin after one question, or only in the second origin? | Only in the second origin until the user keeps it |
+| D7 | Does the extension need the engine page as its default first? | No. Independent |
+| D8 | The standalone app | Leave it during 0.9.0, then rebuild it on the web build or drop it |
+| D9 | Ask The Firmware Hub for a CORS header | Yes, you write to them |
+| D10 | Count visitors? | No analytics in 0.9.0 |
+
+### Sources
+
+Read on 2026-12-27. Browser facts are from these pages, not from tests of ours.
+
+1. Chromium, "Process Model and Site Isolation": https://chromium.googlesource.com/chromium/src/+show/main/docs/process_model_and_site_isolation.md
+2. GNU AGPL v3, section 13: https://www.gnu.org/licenses/agpl-3.0.en.html
+3. MDN, origin private file system: https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system
+4. caniuse, `showDirectoryPicker`: https://caniuse.com/mdn-api_window_showdirectorypicker (also lists Chrome for Android; read through a search summary)
+5. Chrome, persistent permissions: https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api
+6. MDN, storage quotas and eviction: https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
+7. Strudel, "Using Strudel in your Project": https://strudel.cc/technical-manual/project-start (read through a search summary)
+8. GitHub community, headers on Pages: https://github.com/orgs/community/discussions/13309 (read through a search summary)
+9. Cloudflare Pages, headers: https://developers.cloudflare.com/pages/configuration/headers/ (read through a search summary)
+10. caniuse, Web MIDI: https://caniuse.com/midi (Firefox asks the user to allow it per site; Firefox for Android has none)
+11. caniuse, AudioWorklet: https://caniuse.com/mdn-api_audioworklet
+
+`SharedArrayBuffer` needs cross-origin isolation:
+https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer. Limits of a VS Code
+web extension: https://code.visualstudio.com/api/extension-guides/web-extensions.

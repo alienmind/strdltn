@@ -12,8 +12,9 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   that it ships as 0.8.0. No 0.7.0 is released. The scope is frozen: only what the test pass finds goes in.
 - **Left before the tag:** the maintainer's test pass (sessions 1 to 4 of `doc/PENDING-TESTING.md`), the merge, the tag
   `v0.8.0`, and the video ("0.8.0" below).
-- **Renamed plans:** 0.7.5 is 0.8.5, the old 0.8.0 (DJ, stage window, settings window) is 0.9.0, the old 0.9.0 (engine
-  replacement, the browser page) is 0.10.0. 0.8.1 takes the bugs known and not fixed in 0.8.0.
+- **Renamed plans:** 0.7.5 is 0.8.5, the web page, the stage window and the settings window are 0.9.0, the engine
+  replacement is 0.10.0, and DJ, Push, pack import, the wave editor and Ableton import are 1.0.0. 0.8.1
+  takes the bugs known and not fixed in 0.8.0.
 - **The engine page** (the songs' sound in the integrated browser) is complete and stays behind
   `strdltn.experimental.engineHost` until the maintainer makes it the default. The default is one webview engine per tab,
   and one song never plays in two. The prototype of a shared webview engine is parked (tag `archive/exp/shared-engine`).
@@ -215,13 +216,13 @@ Dropped in this replanning: Drum Rack pads with a MIDI note map, built in 0.8.0 
 
 ## 0.9.0 - planned
 
-The shared engine (`DAW-6`), item 1 here until 2026-12-03, moved to 0.10.0: it depends on the engine replacement.
+strdltn as a web page, beside the VS Code extension and from the same code (decided on 2026-12-27; design, spikes and work
+packages in `doc/NEW_FEATURES.md` section 22). It starts after 0.8.0 is merged.
 
-1. **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
-3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2
-and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
-Split-Mono Cue is the way around it. Two decks were planned on the shared engine, now in 0.10.0: whether the decks wait
-for it or start as two engines is for the maintainer (below).
+1. **The web page** (`DAW-7`): our own page with the sound in it, the views as they are, and the host classes in a Web
+   Worker. Supported on desktop Chrome and Edge, iPads and Android tablets. First the spikes WEB1 (the sound with everything in
+   one tab) and WEB2 (the same on real tablets), then WP1 to WP7 as a public beta. Share links, MIDI, settings and touch
+   complete 0.9.0.
 
 2. **The engine in a top-level page** (`DAW-7` widened, asked by the maintainer on 2026-12-03; design in
    `doc/NEW_FEATURES.md` section 11). The sound of a song runs in a page that is not an iframe, so Chromium gives its
@@ -245,15 +246,17 @@ for it or start as two engines is for the maintainer (below).
 4. **Settings window** (asked on 2026-12-04; design in `doc/NEW_FEATURES.md` section 19). A gear in the library view
    opens a page with every setting of the extension, made from `package.json`. Stage 3 is built, so it can start.
 
-Moved into 0.9.0 from "Later" by the maintainer on 2026-12-03, after the one above:
-
-- **Ableton Push as a controller** ("Ableton Push" below).
-- **Import sample packs** from the file system ("Importing sample packs" below).
-- **Wave editor** on AudioMass ("Wave editor" below).
-- **Import from Ableton Live sets** (asked on 2026-12-03, no design yet): a Rack from the device chain of a Live
-  track, and a Session from a Live set's clips and scenes (`.als`, gzipped XML). Each Live device maps to the
-  Strudel calls nearest to it, and what has no Strudel form is left out and listed; the result is plain code
-  (golden rule). First step: a spike on a few real `.als` files of the maintainer, what is in them and what maps.
+5. **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.9.0 because the web
+   page needs it): the native binding (`@julusian/midi`, a binary in the vsix, notes sent through the extension
+   host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today
+   the code talks to `MidiBridge`
+   (`src/extension/midi.ts`) and its worker directly. To do: one interface in `src/shared/` for everything the rest
+   of the code needs from MIDI (list ports and hear them change, send a timed message, receive input, SysEx for the
+   FM-1 flasher), with the native binding as its first back end and WebMIDI as a second one that runs in a page.
+   Callers (the engine page, the Rack's MIDI button, knob learn, the Browser's hardware preview, the flasher) use
+   only the interface. Nothing changes for a song: `.midi()` stays upstream's. WebMIDI does not work in a VS Code
+   webview (measured on 1.130, "WebMIDI in the webview" in the drawer), so inside VS Code the native back end stays
+   until that changes: spike M1 checks 1.148 and the web build.
 
 ## 0.10.0 - planned
 
@@ -271,39 +274,23 @@ Set by the maintainer on 2026-12-03, in this order:
   song now plays on across the switch; when it becomes the default is the maintainer's call. The webview prototype
   is parked indefinitely. Without an integrated browser the songs keep one engine per tab, one song in one engine at
   a time, and a switch stops the sound.
-- **The engine as a browser page, which is strdltn outside VS Code** (`DAW-7`, `doc/NEW_FEATURES.md` section 11;
-  the two items merged by the maintainer on 2026-12-03). One page that mounts the engine and the views without
-  VS Code; inside VS Code it serves WebMIDI in Codespaces. Spike E3 first. The levels weighed on 2026-12-02 (from
-  `doc/PERFORMANCE.md`): (A) openvscode-server in a container with strdltn and a workspace installed: no port, but
-  it has a backend; (B) the web build of Code - OSS as static files with strdltn as a web extension: no backend,
-  the extension host becomes a Web Worker, so every Node part (the MIDI, flasher and preview workers, the sample
-  cache on disk) must be written again, and the playing cost stays; (C) a page of our own: the smallest, about
-  what strudel.cc costs (0.8 GB against 1.8 GB, and none of the 17-25 points of a core VS Code adds while
-  playing), with WebMIDI. C is the one this item builds. It needs the host classes to stop using the `vscode` API
-  directly, which the shared engine above prepares.
-  Feasibility, read on 2026-12-04 (asked by the maintainer: a pure web app, every VS Code panel as a part of one page,
-  from the same code base): feasible. What exists: the views are already browser pages (`src/webview`, `src/browser`,
-  `src/mixer`, `src/devices`, `src/ui`, about 17 000 lines) that only talk through messages; the logic is pure in
-  `src/shared` (about 22 700 lines, no `vscode`); the engine page of 0.8.0 is already a top-level page with its own
-  typed transport, and it gets the real-time audio thread by itself. What must be written: the host side
-  (`src/extension`, about 16 500 lines; 138 files import `vscode`) behind a small host interface (files, settings,
-  commands, notifications, panels, the song's text), with VS Code as one adapter and the browser as another (the File
-  System Access API for a folder, Chromium only; settings and the sample cache in browser storage); a page layout that
-  docks the views; the editor is Strudel's own CodeMirror, which the song tab and the stage already use. MIDI is
-  WebMIDI in a top-level page. Lost against VS Code: its text editor, git, terminal, AI assistants and extensions;
-  fm1-live as a native program (the WASM emulator stays). The first step is the host interface, done inside the VS
-  Code build so nothing breaks; size of the whole: several weeks, a guess.
-- **One MIDI interface with two back ends** (asked by the maintainer on 2026-12-02; in 0.10.0 because the browser
-  page above needs it): the native binding (`@julusian/midi`, a binary in the vsix, notes sent through the extension
-  host) is not wanted in the long run, and a standalone app must be able to use WebMIDI without a rewrite. Today
-  the code talks to `MidiBridge`
-  (`src/extension/midi.ts`) and its worker directly. To do: one interface in `src/shared/` for everything the rest
-  of the code needs from MIDI (list ports and hear them change, send a timed message, receive input, SysEx for the
-  FM-1 flasher), with the native binding as its first back end and WebMIDI as a second one that runs in a page.
-  Callers (the engine page, the Rack's MIDI button, knob learn, the Browser's hardware preview, the flasher) use
-  only the interface. Nothing changes for a song: `.midi()` stays upstream's. WebMIDI does not work in a VS Code
-  webview (measured on 1.130, "WebMIDI in the webview" in the drawer), so inside VS Code the native back end stays
-  until that changes: spike M1 checks 1.148 and the web build.
+
+## 1.0.0 - planned
+
+Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web page:
+
+- **DJ** (`DAW-8`, design in `doc/NEW_FEATURES.md` section 8): a Decks view with two decks, Sync and nudge, crossfader,
+  3-band kill EQ and filter, beat-repeat pads, and Split-Mono Cue (master left, cue right on headphones). Spikes J1, J2
+  and J4 first (see "Spikes"). The sound card output picker is blocked in a webview (spike S6, "Sound card" below);
+  Split-Mono Cue is the way around it. Two decks were planned on the shared engine, now in 0.10.0: whether the decks wait
+  for it or start as two engines is decided when DJ starts.
+- **Ableton Push as a controller** ("Ableton Push" below).
+- **Import sample packs** from the file system ("Importing sample packs" below).
+- **Wave editor** on AudioMass ("Wave editor" below).
+- **Import from Ableton Live sets** (asked on 2026-12-03, no design yet): a Rack from the device chain of a Live
+  track, and a Session from a Live set's clips and scenes (`.als`, gzipped XML). Each Live device maps to the
+  Strudel calls nearest to it, and what has no Strudel form is left out and listed; the result is plain code
+  (golden rule). First step: a spike on a few real `.als` files of the maintainer, what is in them and what maps.
 
 ## Later - not scheduled
 
@@ -414,11 +401,8 @@ Set by the maintainer on 2026-12-03, in this order:
 - **Which engine for 0.10.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
   questions for upstream in `doc/NEW_FEATURES.md` section 17.
-- **Ask the Strudel community about our name?** Their `AGENTS.md` asks projects not to use "strudel" in their name
-  without their blessing. Ours is `strdltn` ([str]dltn Live[code]), and "Strudel" is only used for the language and
-  the `.strudel` extension. Upstream does not accept LLM-written issues, so the maintainer would ask.
-- **DJ before or after the shared engine.** The two decks of 0.9.0 were planned on the shared engine, which moved to
-  0.10.0.
+- **What the web page still needs decided:** its host and two addresses, where a song from a link may run, and the
+  standalone app's future (`doc/NEW_FEATURES.md` section 22, "Decisions left").
 - **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess
   (`doc/NEW_FEATURES.md` section 18).
 - **Default of `strdltn.faders.cables`**, built: on is our guess, so the Faders look the same for anyone who does not
@@ -454,15 +438,16 @@ the spike. None is started.
 | # | For | Question | How | Write the answer in |
 |---|---|---|---|---|
 | MN1 | Mini-notation picture (0.8.5) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
-| J1 | 0.9.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
-| J2 | 0.9.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
-| J4 | 0.9.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |
+| J1 | 1.0.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
+| J2 | 1.0.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
+| J4 | 1.0.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |
 | A1 | Later | How long does an evaluation take, and can a recorded one apply ahead so it lands on its cycle? | Evaluate `demo.strudel` at known cycles, log the first event's cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | A2 | 0.8.0 test | Does automation playback sound smooth, and does a move land on its beat? | Record a gain and a filter sweep by hand, listen; read `leadMs` of `steps.automation` | "Automation" in `doc/ARCHITECTURE.md` |
 | A3 | Later | Does a recording exported with `arrange()` match its playback? | Compare haps cycle by cycle | "Recording" in `doc/ARCHITECTURE.md` |
 | E7 | 0.9.0 | How does an engine page in the user's browser hold up: a click per session, background tab throttling, how late the highlight and the scopes are when fed over a socket from the host? | A bare engine page served by the extension host, driven by `demo-vanilla.strudel` | "Engine" in `doc/ARCHITECTURE.md` |
-| E3 | 0.10.0 | Does the engine page work in a normal browser from a forwarded port with WebMIDI? | Serve `dist/`, open in Chrome, desktop and Codespace | "Engine" in `doc/ARCHITECTURE.md` |
-| M1 | 0.10.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
+| WEB1 | 0.9.0 | Does one browser tab carry the engine, the host and the views and sound as clean as strudel.cc? | A throwaway page in `.strdltn/tmp/web/`, on a quiet PC | "WEB1" in `doc/NEW_FEATURES.md` section 22 |
+| WEB2 | 0.9.0 | Does it play and answer to touch on a real iPad and a real Android tablet? | The page of WEB1 over the local network | "WEB2" there |
+| M1 | 0.9.0 | Does `navigator.requestMIDIAccess()` work in a webview of VS Code 1.148, and in a webview of the web build (vscode.dev)? | Call it in the engine page in both, log the error | "WebMIDI in the webview" in the drawer |
 | Q1 | Later | How exact is a tap from a bottom-panel view after the relay to the engine? | Tap on 32 beats of a click, log the offset | "Measured" in `doc/ARCHITECTURE.md` |
 | S7 | Later | Does the pack cache work in Codespaces? | `samples('github:eddyflux/crate')` in a Codespace | "Measured" in `doc/ARCHITECTURE.md` |
 | W1-W4 | Later | Welcome screen video: codec (VP9 `.webm`), size, first-start state, VS Code walkthrough | A test clip in `pnpm test:vscode` | `doc/NEW_FEATURES.md` section 4 |

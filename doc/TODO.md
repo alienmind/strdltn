@@ -98,6 +98,9 @@ To do for 0.8.0:
   6. Sound device (`src/devices/components/soundCard.ts`): the name of the sound ("piano") takes a column right of the waveform.
      It goes in the header, next to "Sound", as the Drum Rack shows its bank, so the device gets narrower. This is a change in
      the extension, made before the tutorial is recorded again.
+  7. Drum Rack (`src/devices/components/bank.ts`): the pads do not react to the song. A lit pad only says that the Sequence has a
+     row for its sound. A pad should flash on each hit of its sound, and a pad in use look calmer between hits, so the
+     two are told apart. This is a change in the extension, made before the tutorial is recorded again.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

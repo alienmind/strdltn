@@ -1383,26 +1383,26 @@ compares the events of every bar before and after and writes nothing when they d
 
 ### Names of sections
 
-A comment after the entry, on the same line, as people write it already (5 corpus songs, 29 sections):
+Decided by the maintainer on 2026-12-27: an annotation at the end of the entry's line, like our `// @color` and `// @length`.
 
     $: arrange(
-      [16, stack(kick, hats)],        // INTRO
-      [32, stack(kick, hats, bass)],  // DROP: the bass comes in
+      [16, stack(kick, hats)],        // @section Intro
+      [32, stack(kick, hats, bass)],  // @section Final Drop
       [8, breakdown],
     )
 
-| The entry | Its name |
-|---|---|
-| A stack or other code, with a comment | The comment up to the first `:`, so a remark can follow the name: `DROP` |
-| A `const` | The name of the `const`: `breakdown` |
-| A `const` with a comment of at most three words and no `:` | The comment. One `const` can be two sections: `[8, verse], // Verse 2` |
-| Neither | `S1`, `S2`... |
+The first of these that is there is the name:
 
-- The comment belongs to its line: moving, copying or deleting a section takes it along. Our numbered list above the bar counts
+1. What comes after `@section`, to the end of the line.
+2. The name of the `const`: `breakdown`.
+3. The first word of a plain comment, as other people write it (5 corpus songs): `// intro: just the amen break` is `intro`.
+4. `S1`, `S2`...
+
+- Our tools write only `@section`. Renaming a section in a view writes it, and never renames a `const`, which other sections may use.
+- It belongs to its line: moving, copying or deleting a section takes it along. Our numbered list above the bar counts
   (`0 COUNTDOWN  1 INTRO ...`) loses its count when a section is cut. It is still read, and no longer written.
-- Renaming a section in a view writes the comment. It never renames a `const`, which other sections may use.
-- `tupleLabel` in `src/shared/controls.ts` reads the comment today, the whole of it cut at 18 letters, and lets it win over a `const`.
-  In `course-open-road` that calls the section `intro` "guitar alone: hea". The rules above are a change to it, with its tests.
+- `tupleLabel` in `src/shared/controls.ts` reads a plain comment today, cut at 18 letters, before the `const`. It changes to the
+  order above, with its tests.
 - strudel.cc ignores comments, so nothing changes in what plays.
 
 ### Known problems

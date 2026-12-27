@@ -453,6 +453,11 @@ Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web 
 - **Which engine for 0.10.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
   questions for upstream in `doc/NEW_FEATURES.md` section 17.
+- **A website of our own, with 0.8.0:** a landing page with the videos, large pictures, the devices and the install button,
+  kept in this repo and published to Cloudflare Pages. The maintainer asked for it on 2026-12-27. `doc/ABOUT.md` stays as it is.
+  The browser version goes to the same address later, because songs kept in a browser belong to the address. A subdomain
+  needs one CNAME record at the DNS provider and no move of the domain. Open: the address (`strdltn.alienmind.eu` is our
+  proposal). Made after the device corrections, so its pictures show them.
 - **What the web page still needs decided:** its host and two addresses, where a song from a link may run, and the
   standalone app's future (`doc/NEW_FEATURES.md` section 22, "Decisions left").
 - **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess

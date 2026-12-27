@@ -44,6 +44,14 @@ def moved(events, by):
     return [{**e, 't': round(e['t'] + by, 4)} for e in events]
 
 
+def last_word(recording, scene, taken):
+    """When the last word of the scene ends in its take. Its voice goes on after it: a line may end with a pause."""
+    voice = read(os.path.join(ROOT, 'video', 'video.config.json'))['voice']
+    end = read(os.path.join(ROOT, 'tmp', recording, 'voice', voice, 'words.json'))[scene]['sentences'][-1]['end']
+    part = next(s for s in taken['speech'] if s['from'] < end <= s['to'])
+    return taken['start'] + part['at'] + end - part['from']
+
+
 def main(recording, scene, folder):
     captures, audio = (os.path.join(ROOT, 'tmp', recording, name) for name in ('captures', 'audio'))
     recorded = os.path.join(captures, 'manifest-recorded.json')
@@ -55,14 +63,15 @@ def main(recording, scene, folder):
     # Whole frames, so the picture and the sound are cut at the same moment.
     frame = lambda t: round(t * FPS)
     a, b = frame(old[scene]['start']), frame(old[after[0]]['start'])
-    p, q = frame(new[scene]['start']), frame(new[scene]['end'])
-    enter, later = (a - p) / FPS, (q - p - b + a) / FPS
 
     [part], [fresh] = old['take']['audio'], new['take']['audio']
     params, before = sound_of(os.path.join(audio, part['file']))
     others, replacement = sound_of(os.path.join(folder, 'audio', fresh['file']))
+    # The sound of a take starts a moment after its picture and ends before it: the scene is what has both.
+    p, q = max(frame(new[scene]['start']), int(fresh['offset'] * FPS) + 1), min(frame(new[scene]['end']), int((fresh['offset'] + len(replacement) / others.framerate) * FPS))
+    assert q / FPS > last_word(recording, scene, new[scene]), 'the sound of the new take ends before its last word'
+    enter, later = (a - p) / FPS, (q - p - b + a) / FPS
     assert (params.framerate, params.nchannels) == (others.framerate, others.nchannels), 'the two takes have the same kind of sound'
-    # A take is written with its own gain when it peaked above 1.
     at = lambda f, of: round((f / FPS - of['offset']) * params.framerate)
     joined = spliced(before, replacement, at(a, part), at(b, part), at(p, fresh), at(q, fresh), params.framerate)
     with wave.open(os.path.join(audio, 'take-0-patched.wav'), 'wb') as f:
@@ -72,7 +81,7 @@ def main(recording, scene, folder):
     video = f'patch-{scene}.mp4'
     shutil.copy(os.path.join(folder, 'captures', 'take', new['take']['video']), os.path.join(captures, 'take', video))
     out = {name: old[name] for name in names if name < scene}
-    out[scene] = {**new[scene], 'start': round(new[scene]['start'] + enter, 4), 'end': round(new[scene]['end'] + enter, 4)}
+    out[scene] = {**new[scene], 'start': round(new[scene]['start'] + enter, 4), 'end': round(q / FPS + enter, 4)}
     for name in after:
         out[name] = {**old[name], 'start': round(old[name]['start'] + later, 4), 'end': round(old[name]['end'] + later, 4)}
     take = old['take']

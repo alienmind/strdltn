@@ -95,6 +95,9 @@ To do for 0.8.0:
      .5 plays. The change of the number on the spoken word (3) fixes this too.
   5. Magnifier: at the start of the `djf` part it shows the filter of the part before for a moment, until the Rack changes.
      Check the start of the other parts for the same.
+  6. Sound device (`src/devices/components/soundCard.ts`): the name of the sound ("piano") takes a column right of the waveform.
+     It goes in the header, next to "Sound", as the Drum Rack shows its bank, so the device gets narrower. This is a change in
+     the extension, made before the tutorial is recorded again.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

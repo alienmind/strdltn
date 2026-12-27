@@ -1,4 +1,4 @@
-// Counts the techniques of doc/CORPUS.md "Techniques found" over the corpus and over the template songs, by pattern
+// Counts the techniques (arrange, pick, a mask...) over the corpus and over the template songs, by pattern
 // match on the code with comments taken out (as INDEX.md's tags were found; not by evaluating). Groups: the stored and
 // adapted tracks (`corpus`), the `tech-*` songs written to give a rare technique 3 songs (`fillers`), and the songs of
 // the test workspace (`template`). `node scripts/corpus-techniques.mjs` prints a Markdown table and the majority per

@@ -50,7 +50,7 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 	// For the picture only: mixerShow resolves on the page's report, the cables are drawn on the frame after.
 	await sleep(300);
 	await shot('mixer-bass');
-	// Spike W1: the Mixer moves to an editor tab, into a window of its own and back.
+	// The Mixer moves to an editor tab, into a window of its own and back.
 	// Each move should give a new page that unfolds bass again, from the host's memory.
 	const mixerMove = async (where: 'tab' | 'float' | 'dock') => {
 		const before = api.mixer().pages;

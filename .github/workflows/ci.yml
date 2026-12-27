@@ -142,8 +142,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release-artifacts/*.vsix release-artifacts/strdltn-manual.pdf $standalone scripts/macos-raise.sh --title "$GITHUB_REF_NAME" --generate-notes $prerelease
       # Trusted publishing, no token: the publisher `alienmind` has a policy for this repository
       # and this file (ci.yml), and vsce trades the job's OIDC token for a Marketplace token
-      # (--oidc, vsce 3.9.3 and later). A personal access token did not work for the
-      # maintainer (2026-11-29). vsce is the version of pnpm-lock.yaml.
+      # (--oidc, vsce 3.9.3 and later). vsce is the version of pnpm-lock.yaml.
       - name: Publish to the VS Code Marketplace
         if: steps.tag.outputs.beta != 'true'
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath release-artifacts/strdltn.vsix

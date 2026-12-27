@@ -20,7 +20,7 @@ export interface PageAudioDeps {
 }
 
 /**
- * The Faders' frames from the page: 10 a second, not the webview's 20. Measured on 2 E-cores (doc/PERFORMANCE.md): at
+ * The Faders' frames from the page: 10 a second, not the webview's 20. Measured on 2 E-cores: at
  * 20 a second the page dropped 37-95 slots in 64 bars, at 10 a second 18 and 18, with no meters 1 and 7. The page's
  * main thread runs the scheduler at Normal priority, and each frame reads every part's analysers and sends a POST.
  */

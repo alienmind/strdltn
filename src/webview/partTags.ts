@@ -2,7 +2,7 @@
 // wrapping upstream's `.p(label)` for an evaluation (the repl puts a fresh one in place just before `beforeEval`). The
 // song's webview and the engine page wrap it the same way, so a clip launched in the page plays the part the webview
 // draws. Anonymous `$:` are numbered in order, as the Mixer numbers its strips. Our key is one more value in the note,
-// which superdough ignores. This is spike D1 of doc/DAW-PLAN.md, built.
+// which superdough ignores.
 
 /** The key of a note's value that holds its part's label. */
 export const CHAIN_KEY = 'strdltnChain';

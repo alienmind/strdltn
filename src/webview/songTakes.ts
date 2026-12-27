@@ -1,7 +1,7 @@
 // Record and Render of a song, in the song's webview and in the engine page (src/engine/pageTakes.ts): the recorder of
 // recorder.ts on superdough's output, so a take is the whole mix as heard, firmwares included. Render plays the song
 // once from its first cycle through the live engine with the speakers off. An offline render (upstream's
-// renderPatternAudio) was dropped: the demo came out with most notes missing (doc/DRAWER_OF_FAILED_IDEAS.md).
+// renderPatternAudio) does not do: the demo comes out with most notes missing.
 import * as strudelWebaudio from '@strudel/webaudio';
 import { detachLimiter, reattachLimiter } from './limiter';
 import { setMidiMuted } from './midi';

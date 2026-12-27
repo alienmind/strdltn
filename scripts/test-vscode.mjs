@@ -474,7 +474,7 @@ async function sizeWindow(targets) {
 }
 
 /**
- * The checks of the run (src/test/m0/checks.ts), one line each, by the id of doc/PENDING-TESTING.md, and the counts.
+ * The checks of the run (src/test/m0/checks.ts), one line each, by its id, and the counts.
  * A failed check that is not in scripts/known-failures.mjs makes the run exit with 1.
  */
 function printChecks(result) {

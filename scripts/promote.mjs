@@ -1,8 +1,8 @@
-// Promotes the current checkout to the maintainer's own VS Code.
+// Promotes the current checkout to your own VS Code.
 //
-// Two copies of the extension exist on a maintainer's machine, and they must not mix:
+// Two copies of the extension exist on a developer's machine, and they must not mix:
 //   dist/   the work in progress. Only an Extension Development Host loads it (F5,
-//           `pnpm test:vscode`). An agent may rebuild it at any moment.
+//           `pnpm test:vscode`). A build may replace it at any moment.
 //   .bin/   the last promoted build, as a .vsix. This script installs it into the
 //           VS Code you work in every day. It changes only when this script runs.
 //

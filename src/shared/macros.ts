@@ -1,4 +1,4 @@
-// Macro knobs and slider snapshots of the Faders view (UX-9): the model the page draws, and the arithmetic of
+// Macro knobs and slider snapshots of the Faders view: the model the page draws, and the arithmetic of
 // morph. A macro turns several sliders of the song at once, each over a range of its own (min above max turns it the
 // other way). A snapshot keeps the value of every slider; recall jumps there, morph goes part of the way. Both are
 // kept in the song (macroCode.ts). Sliders are named as automation lanes are (`sliderKeys`): the constant, else

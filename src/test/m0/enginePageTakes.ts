@@ -1,5 +1,5 @@
-// Part of the integration step `enginePage`: Record and Render while the song sounds in the engine page (stage 4 of
-// `DAW-7`). Record makes a take of what the page plays and its WAV comes back by the page's binary route; Render plays
+// Part of the integration step `enginePage`: Record and Render while the song sounds in the engine page.
+// Record makes a take of what the page plays and its WAV comes back by the page's binary route; Render plays
 // the song once from its first cycle in the page with the speakers off; a recording that is on when another song takes
 // the page over ends there and is written next to the song it was made of.
 import * as vscode from 'vscode';

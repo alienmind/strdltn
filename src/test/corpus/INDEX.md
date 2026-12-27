@@ -1,8 +1,7 @@
 # Corpus of other people's Strudel songs
 
 Public Strudel code by other authors, collected on 2026-12-02 to test whether the song model of strdltn (parts,
-clips, sections, Rack, Faders) holds for styles other than the maintainer's. The plan that uses it is
-`doc/CORPUS.md`. These files are integration-test material. No test runs them yet, and none should run them on
+clips, sections, Rack, Faders) holds for styles other than ours. These files are integration-test material. No test runs them yet, and none should run them on
 every test run.
 
 **Licence rule.** A track is stored here only when its licence allows redistribution: AGPL, GPL, MIT, Apache,

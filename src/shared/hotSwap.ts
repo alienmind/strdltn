@@ -1,4 +1,4 @@
-// Sound hot-swap (UX-4): the Browser locks to the sound under the cursor, and Up and Down put the next sound of the
+// Sound hot-swap: the Browser locks to the sound under the cursor, and Up and Down put the next sound of the
 // same kind in its place while the song plays. Pure rules, no VS Code: where the token is, which items can take its
 // place, and the edits that put one in. The host (src/extension/hotSwap.ts) keeps the lock and writes the edits.
 import type { CatalogItem } from './catalog.ts';

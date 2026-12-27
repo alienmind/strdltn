@@ -210,7 +210,7 @@
 		.slot.queued .tri, .scene.queued .tri { animation: none; }
 	}
 
-	/* ---- Automation lanes under the parts (DAW-9) ---- */
+	/* ---- Automation lanes under the parts ---- */
 	.head.auto {
 		padding-left: 12px;
 		border-left-width: 3px;

@@ -1,5 +1,5 @@
 // The Mixer's model of a song: its chains, its sliders and its sidechain cables, read
-// from the code. See "Mixer panel" in doc/DAW-PLAN.md.
+// from the code.
 //
 // A chain is a line `$kick: ...` or `name: ...`. In JavaScript that is a labeled
 // statement, and the transpiler turns it into `....p('name')`. A slider belongs to a
@@ -288,8 +288,7 @@ export function spineCall(expression: Node, names: string[]): Node | undefined {
 }
 
 /**
- * A cable dropped from the duck jack of chain `from` onto chain `to` (see "Editing a
- * sidechain by cable" in doc/DAW-PLAN.md). The orbit of `to` joins the duck list of
+ * A cable dropped from the duck jack of chain `from` onto chain `to`. The orbit of `to` joins the duck list of
  * `from`. A target on no orbit of its own plays on orbit 1 with most of the song, so it
  * gets the next free orbit first. `move` is the orbit of a cable that was pulled off
  * another strip and dropped here: it leaves the list in the same edit.

@@ -1,7 +1,6 @@
 // MIDI through the extension host: what the webview, the host and its worker thread share.
 // A webview may not use WebMIDI (see the drawer), so our `.midi()` turns each hap into
-// bytes with the time they are due, and the worker sends them on that time (spike S5,
-// "MIDI" in doc/ARCHITECTURE.md). Pure functions, so the rules have unit tests.
+// bytes with the time they are due, and the worker sends them on that time (// "MIDI" in doc/ARCHITECTURE.md). Pure functions, so the rules have unit tests.
 // @credits Strudel contributors
 import { must } from './must.ts';
 

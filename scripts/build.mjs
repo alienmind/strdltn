@@ -139,7 +139,7 @@ const builds = [
 	},
 	{
 		...shared,
-		// The Full-Screen Synths Gallery editor tab (UX-10). Its CSS lands in dist/gallery.css.
+		// The Full-Screen Synths Gallery editor tab. Its CSS lands in dist/gallery.css.
 		entryPoints: ['src/gallery/main.ts'],
 		outfile: 'dist/gallery.js',
 		platform: 'browser',
@@ -148,7 +148,7 @@ const builds = [
 	},
 	{
 		...shared,
-		// The First-Install Welcome Screen editor tab (UX-5). Its CSS lands in dist/welcome.css.
+		// The First-Install Welcome Screen editor tab. Its CSS lands in dist/welcome.css.
 		entryPoints: ['src/welcome/main.ts'],
 		outfile: 'dist/welcome.js',
 		platform: 'browser',
@@ -208,7 +208,7 @@ if (process.argv.includes('--test')) {
 
 await writeFunctions();
 await copyNative();
-// Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen (UX-5).
+// Existing screenshots packaged into dist/welcome/ for the First-Install Welcome Screen.
 mkdirSync('dist/welcome', { recursive: true });
 for (const [src, dest] of [
 	['doc/manual/editor.png', 'dist/welcome/play.png'],

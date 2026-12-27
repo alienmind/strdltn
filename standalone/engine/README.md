@@ -45,7 +45,7 @@ than the server's loopback name 403.
 | `GET /<token>/files/<n>/<path>` | A sound or sample map of workspace folder `n` (the gauge has none) |
 
 Every control request answers 503 when no engine page answered. Without workspace folders a song's packs come from
-GitHub; the template's own pack from disk, which the spike's server did with git, is gone with it (the extension plays
+GitHub; the template's own pack from disk, which an earlier server did with git, is gone with it (the extension plays
 it from its pack cache).
 
 ## Gauge
@@ -79,7 +79,7 @@ To pin cores, start it with `start /affinity <mask>` from `cmd`; Chrome inherits
 
     start /affinity 0xF /wait node standalone/engine/gauge.mjs .strdltn/demo-vanilla.strudel --bars=64
 
-On the Core Ultra 7 258V of the spike, cores 0-3 are performance cores and 4-7 efficiency cores (efficiency class
+On the Core Ultra 7 258V , cores 0-3 are performance cores and 4-7 efficiency cores (efficiency class
 from `GetSystemCpuSetInformation`): `0xF` is four P-cores, `0xF0` four E-cores, `0xC0` two E-cores.
 
 ## Underruns on two efficiency cores

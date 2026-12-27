@@ -77,7 +77,7 @@ async function session(t: Ctx, out: Results): Promise<void> {
 	const clip = elements.findIndex((e) => e.classes.includes('filled') && !e.classes.includes('code'));
 	const code = elements.findIndex((e) => e.classes.includes('code'));
 	out.slots = { count: slots.read?.count, clip, code };
-	// No read-only mode (doc/CORPUS.md, decision 4): a part made by code, acid, has cells like any other part.
+	// No read-only mode: a part made by code, acid, has cells like any other part.
 	expect('C14', 'acid has no read-only code cells', code, -1);
 	if (clip >= 0) {
 		await gesture(t, '.slot', [{ click: true }], { nth: clip });

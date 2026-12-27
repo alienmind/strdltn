@@ -507,7 +507,7 @@ button:disabled { cursor: default; opacity: .35; }
 .lfo-chip { padding: 0 6px; height: 16px; border-radius: 999px; font-size: 10px; font-weight: 600; color: var(--track-color, var(--strdltn-solo)); border: 1px solid color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 55%, transparent); background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 10%, transparent); }
 .lfo-chip:hover { background: color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 25%, transparent); }
 
-/* A part made of stack(...) (#6b), as a group track: the part's strip and, unfolded, a strip per member inside the
+/* A part made of stack(...), as a group track: the part's strip and, unfolded, a strip per member inside the
    group's border, in the part's color. A nested stack is a group inside the group. */
 .group {
 	display: flex;

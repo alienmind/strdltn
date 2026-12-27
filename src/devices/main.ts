@@ -1,9 +1,9 @@
 // The Devices view: one panel per firmware copy that plays, side by side as devices sit in a track of Live. Each panel
 // shows the firmware's own display in a hardware bezel, its six soft keys, and its parameters as an SVG rotary arc
-// knob grid with search and prefix auto-grouping (UX-6 UI). The firmware runs in the engine's AudioWorklet; this page
+// knob grid with search and prefix auto-grouping. The firmware runs in the engine's AudioWorklet; this page
 // only draws what comes and sends back what the hand does. See "Devices" in doc/ARCHITECTURE.md.
 //
-// One frame in flight per panel (spike F1): the page answers each frame with `painted` once it is on the canvas, and
+// One frame in flight per panel: the page answers each frame with `painted` once it is on the canvas, and
 // only then does the worklet send the next. In a Codespace that keeps the delay at one frame instead of seconds.
 import './devices.css';
 import type { DeviceParam, DeviceRequest, FromDevices, PanelFold, ToDevices, ViewDevice } from '../shared/devices.ts';

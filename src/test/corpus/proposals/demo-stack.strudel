@@ -1,4 +1,4 @@
-// Proposal for the maintainer: src/test/workspace/demo.strudel written in one top-level stack(...). Same music, other form. Generated on 2026-12-03 from the corpus run, see doc/CORPUS.md.
+// Another form of src/test/workspace/demo.strudel written in one top-level stack(...). Same music, other form.
 // What changed: no part labels, one stack(...) with a comment above each member, one-clip parts placed by .mask("<0@n 1@m>"), the rest by array clips, the shared scope after the stack's ), Hydra moved above the stack.
 // @title Sea of Souls (club mix)
 // @by AlienMind & ElaDark (voices)

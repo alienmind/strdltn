@@ -88,7 +88,7 @@ const PAUSE = 300;
 const POLL_MS = 1000;
 
 /**
- * The Racks in the Devices view (UX-7, UX-8): the cards of the parts of the song the Faders view shows that are selected:
+ * The Racks in the Devices view: the cards of the parts of the song the Faders view shows that are selected:
  * the one last clicked in the Faders view, or those a cursor or a selection of either editor touches (every one, one
  * Rack under the other, the view scrolls); the first part until then. The host reads
  * the cards from the text (`readRack`), writes every change as one WorkspaceEdit, evaluates the song where it plays,

@@ -1,4 +1,4 @@
-// Cases for linuxProcesses.ts, with the process tree of the maintainer's Linux PC (Code OSS 1.138 on the system
+// Cases for linuxProcesses.ts, with the process tree of a Linux PC (Code OSS 1.138 on the system
 // Electron 42 of CachyOS, read with `ps` and `/proc` while a song played) and of VS Code's own Linux build.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -19,7 +19,7 @@ function forked(pid: number, ppid: number, args: string[], exe = args[0]): ProcE
 
 const RENDERER = ['--type=renderer', '--enable-crash-reporter=076e02ef-c4,no_channel', '--user-data-dir=/home/famil/.config/Code - OSS'];
 
-/** The maintainer's PC: main 1991, zygotes 1994, 1995, 1997, renderers under 1997, the extension host 2096. */
+/** That PC: main 1991, zygotes 1994, 1995, 1997, renderers under 1997, the extension host 2096. */
 const CODE_OSS: ProcEntry[] = [
 	exec(923, 1, ['/usr/lib/systemd/systemd', '--user']),
 	exec(1991, 923, [ELECTRON, '/usr/lib/code/code.mjs']),

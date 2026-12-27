@@ -38,7 +38,7 @@ export interface DeviceInfo {
 export type DeviceRequest =
 	/** A panel opened or closed: the firmware draws only while one is open. */
 	| { action: 'draw'; key: string; on: boolean }
-	/** The view painted the last frame: the next may come (one frame in flight per panel, spike F1). */
+	/** The view painted the last frame: the next may come (one frame in flight per panel). */
 	| { action: 'painted'; key: string }
 	| { action: 'param'; key: string; index: number; value: number }
 	/** A VIBE_EV_BUTTON (3) or VIBE_EV_ENCODER (4) event, ids as in vibe.h. */

@@ -1,6 +1,6 @@
 // Integration test that runs inside a real VS Code (see scripts/test-vscode.mjs).
 // It drives the extension through its commands and reads what the webviews logged. Most steps record facts; the
-// checks (m0/checks.ts) compare a fact with what doc/PENDING-TESTING.md says should happen, and never stop the run.
+// checks (m0/checks.ts) compare a fact with what should happen, and never stop the run.
 // The steps are in m0/, one file per area, and run in this order: each leaves the demo playing for the next.
 import * as vscode from 'vscode';
 import type { StrdltnApi } from '../extension/extension';

@@ -134,7 +134,7 @@ export type FromBrowser =
 	| { type: 'dragEnd'; outside: boolean }
 	/** "User manual (PDF)": the PDF of the latest release, in the user's browser. */
 	| { type: 'openManual' }
-	/** Expands Synths / FM-1 Synths into the full-screen editor-area Synths Gallery tab (UX-10). */
+	/** Expands Synths / FM-1 Synths into the full-screen editor-area Synths Gallery tab. */
 	| { type: 'openGallery'; tab?: GalleryTab }
 	/** The Hot-swap button: lock to the sound under the cursor of the song in front (`strdltn.hotSwap`). */
 	| { type: 'hotSwap' }

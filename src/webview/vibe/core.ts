@@ -187,7 +187,7 @@ export class VibeCore {
 	/**
 	 * Paints the display (vibe_wasm_draw runs the firmware's vibe_on_draw) and returns a copy of it, or undefined for
 	 * a firmware without one. The SDK calls drawing "the host's drawing thread", never inside vibe_on_audio: we call it
-	 * between two blocks. OBERVAVE takes 0.05 to 0.08 ms (spike F1, ARCHITECTURE "Firmware").
+	 * between two blocks. OBERVAVE takes 0.05 to 0.08 ms (ARCHITECTURE "Firmware").
 	 */
 	draw(): Uint16Array | undefined {
 		if (this.ss) {

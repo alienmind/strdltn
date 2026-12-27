@@ -3,7 +3,7 @@
 // native module's binary is in dist/native/ and is loaded from the path the host puts in
 // this thread's environment (midiLoader.ts).
 //
-// Measured in spike S5 ("MIDI" in doc/ARCHITECTURE.md): `Atomics.wait` sleeps in steps of
+// Measured ("MIDI" in doc/ARCHITECTURE.md): `Atomics.wait` sleeps in steps of
 // Windows' 15.6 ms timer tick, so the worker sleeps to SPIN_MS before an event and spins
 // from there. A WinMM port can be open once only, so this thread is the one owner.
 import { Input, Output } from '@julusian/midi';

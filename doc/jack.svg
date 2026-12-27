@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 160 48">
 	<!--
-		Design reference for the jacks of the Mixer (doc/DAW-PLAN.md, "Jacks").
+		Design reference for the jacks of the Mixer.
 		Four states, left to right: empty, hover, plugged with a sidechain cable,
 		plugged with a MIDI cable. The light comes from the top left. The hole looks
 		sunk because its inner wall is dark at the top left and lit at the bottom right,

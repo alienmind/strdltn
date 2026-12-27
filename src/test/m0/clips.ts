@@ -8,7 +8,7 @@ import { type Ctx, EDITOR } from './context';
 /** The piano roll and the step sequencer on a scratch song, an edit through each, scale lock. */
 export async function runClipEditors(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, has, problems, textLf, shot, evaluation } = t;
-	// 2a3h. Clip editors (DAW-11): a small song with a melody part and a drum part. The piano roll and the step
+	// 2a3h. Clip editors: a small song with a melody part and a drum part. The piano roll and the step
 	// sequencer open through the API as their gutter buttons open them (a popup over the song tab), an edit goes in through each as their page
 	// sends it, and we record the line after each write, that the song still plays without an error, and pictures.
 	{

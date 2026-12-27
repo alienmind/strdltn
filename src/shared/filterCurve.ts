@@ -1,4 +1,4 @@
-// The math of the filter curve in the Rack (UX-8): the response of a part's filters, drawn on a log axis from 20 Hz
+// The math of the filter curve in the Rack: the response of a part's filters, drawn on a log axis from 20 Hz
 // to 20 kHz, and the part's live spectrum cut into 64 log bands. No parser and no DOM, so the Devices page and the
 // host both use it, and src/shared/filterCurve.test.ts checks it.
 //

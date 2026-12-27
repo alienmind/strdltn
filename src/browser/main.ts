@@ -237,7 +237,7 @@ const backButton = navButtons.appendChild(button('back', 'Back (Alt+Left)', () =
 const forwardButton = navButtons.appendChild(button('forward', 'Forward (Alt+Right)', () => goForward(), 'nav-button'));
 let nativeRunning = new Set<string>();
 let flashEnabled = false;
-/** A sound hot-swap is locked (UX-4): Contents shows its list, the keys step through it. Set by the host. */
+/** A sound hot-swap is locked: Contents shows its list, the keys step through it. Set by the host. */
 let swap: HotSwapState | undefined;
 /** The row whose name is being typed over (F2, Rename..., a new track), and the field over it. */
 let renaming: string | undefined;
@@ -1007,9 +1007,9 @@ function rowActions(actions: HTMLElement, item: CatalogItem, key: string, index:
 		);
 	else if (opens(item)) actions.appendChild(button('open', item.kind === 'render' || item.kind === 'tutorial' ? 'Play' : 'Open', () => post({ type: 'open', id: item.id })));
 	else actions.appendChild(button('insert', 'Insert at the cursor (Enter)', () => post({ type: 'insert', id: item.id, index: index_ })));
-	// A song's code, without its header, at the cursor, as a snippet's (DAW-PLAN "Insert a song").
+	// A song's code, without its header, at the cursor, as a snippet's.
 	if (item.kind === 'song') actions.appendChild(button('insert', 'Insert at the cursor: the song\'s code, without its header', () => post({ type: 'insertSong', id: item.id })));
-	// A function's example from the reference, as it is (DAW-PLAN "Insert an example").
+	// A function's example from the reference, as it is.
 	if (item.kind === 'function' && item.code) actions.appendChild(button('snippet', 'Insert an example', () => post({ type: 'insertText', text: item.code! })));
 	if (item.kind === 'firmware') firmwareActions(actions, item);
 	if (item.kind === 'snippet') actions.appendChild(button('open', 'Open the file', () => post({ type: 'open', id: item.id })));
@@ -1438,7 +1438,7 @@ function menuFor(row: Row): MenuEntry[] {
 	return entries;
 }
 
-/** Songs and snippets are files: they rename, delete and reveal as in the Explorer (#5). */
+/** Songs and snippets are files: they rename, delete and reveal as in the Explorer. */
 function renamable(item: CatalogItem): boolean {
 	return item.kind === 'song' || item.kind === 'snippet';
 }

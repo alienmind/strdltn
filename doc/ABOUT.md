@@ -11,7 +11,7 @@ editor gets devices, a mixer, clips and a timeline. Every one of them is a view 
 <video controls preload="metadata" playsinline poster="screenshot-showcase.png" width="100%" src="https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-showcase.mp4">
   <a href="https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-showcase.mp4">Watch the showcase (MP4)</a>
 </video>
-<!-- VIDEO SPEC: the showcase of 0.8 (doc/VIDEO.md, "Showcase of 0.8"), an asset of the release v0.8.0. The address plays inline in
+<!-- VIDEO SPEC: the showcase of 0.8 , an asset of the release v0.8.0. The address plays inline in
   a <video> tag. The poster is a frame of the same take.
 -->
 
@@ -22,7 +22,7 @@ editor gets devices, a mixer, clips and a timeline. Every one of them is a view 
 ![A line of Strudel code with a kick drum above, and below it the same line as devices: a TR-909 with its pads, the step sequence, the envelope and the sidechain](screenshot-rack.png)
 <!-- SCREENSHOT SPEC: doc/screenshot-rack.png
   The whole window at 2560x1440 with VS Code's zoom level 2.6, demo.strudel playing in its INTRO, the cursor's part $kick in the
-  Devices view. A frame of the showcase take (video/scripts/scenes-showcase-080.cjs, 02-kick). The four device-*.png below it are cards
+  Devices view. A frame of the showcase take. The four device-*.png below it are cards
   cut out of the same take.
 -->
 

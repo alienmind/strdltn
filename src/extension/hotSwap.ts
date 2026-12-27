@@ -36,7 +36,7 @@ interface Lock {
 }
 
 /**
- * The sound hot-swap (UX-4), as Ableton Live's hot-swap: the Browser locks to the sound under the cursor, Up and Down
+ * The sound hot-swap, as Ableton Live's hot-swap: the Browser locks to the sound under the cursor, Up and Down
  * write the next sound of the same kind in its place while the song plays, Enter keeps it, Escape puts the original
  * back. Each step is a WorkspaceEdit of the token only, so both editors follow, and the song is evaluated again. The
  * steps are one undo group of Music Controls; Escape leaves no step there. VS Code's own undo of the document still

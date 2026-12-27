@@ -1,4 +1,4 @@
-// The Rack of the Devices view (UX-7): the cards of one part, left to right as the sound goes through them, with an
+// The Rack of the Devices view: the cards of one part, left to right as the sound goes through them, with an
 // arrow between. The host reads the cards from the code and writes every change back; this page lays them out and
 // sends what the hand does. Each card is drawn by the component that claims its kind (components/, one file per
 // method: the Filter device of `lpf`, the scope of `_scope`...), else as a generic card (components/generic.ts).

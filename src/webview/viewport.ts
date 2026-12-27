@@ -1,4 +1,4 @@
-// The central viewport of the Strudel editor's page: the code, the Arrangement or the Session (step 9 of the redesign).
+// The central viewport of the Strudel editor's page: the code, the Arrangement or the Session.
 // The Arrangement and the Session are one `ArrangementPanel` (src/arrangement/panel.ts), fed by the host through this
 // page's channel. A double click on a clip opens the popup of its code (clipPopup.ts); the clip editor of a part opens
 // over all of them (clipEditorPopup.ts).

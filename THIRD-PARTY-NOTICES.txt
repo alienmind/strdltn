@@ -1,7 +1,7 @@
 Third-party notices for [str]dltn Live[code]
 
 The extension ships native binaries built from these projects, in dist/native/. They were built by GitHub Actions
-in the maintainer's forks, with no change to the source of the libraries:
+in our forks, with no change to the source of the libraries:
 
 - dist/native/midi-<platform>-<arch>.node: node-midi 3.9.0 (github.com/alienmind/strdltn-node-midi, tag
   strdltn-v3.9.0-1, a fork of github.com/Julusian/node-midi), with RtMidi 6.1.0 (github.com/alienmind/strdltn-rtmidi,

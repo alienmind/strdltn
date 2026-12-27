@@ -9,7 +9,7 @@ export async function runMacros(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, renewed, has, problems, textLf, shot, evaluation } = t;
 	// Every edit of the Faders view is awaited; the model (and the LFOs and macros read with it) a moment after.
 	const model = () => api.mixer().model;
-	// 2a3k. MIDI strips, LFO drawer, macros and snapshots (DAW-5, DAW-11 LFO, UX-9) on a small song with two sliders
+	// 2a3k. MIDI strips, LFO drawer, macros and snapshots on a small song with two sliders
 	// and a part that sends MIDI to "strdltn test", a port no machine has, so its notes go nowhere (`findPort` gives
 	// undefined) but still pass the bridge and light the strip's LED. Through the API, as the page sends it: the MIDI
 	// view's strips and cables, a cable dropped and pulled off (the line after each), an LFO applied and removed (the

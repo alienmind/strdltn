@@ -1,4 +1,4 @@
-// The filter curve of the Rack (UX-8): the analytical response of a part's filters (src/shared/filterCurve.ts) over the
+// The filter curve of the Rack: the analytical response of a part's filters (src/shared/filterCurve.ts) over the
 // part's live spectrum, with a node per filter. A node is dragged (left and right the frequency, up and down the Q),
 // wheeled (fine Q), and a double click where there is no filter adds the nearest missing one. Colors come from the
 // canvas's CSS (plot.css, `.filter-curve` in rackDevices.css), so it follows the theme.

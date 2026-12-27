@@ -1,4 +1,4 @@
-// pnpm test:corpus: the corpus run of doc/CORPUS.md, every song of src/test/corpus/ and the template's songs as a
+// pnpm test:corpus: the corpus run: every song of src/test/corpus/ and the template's songs as a
 // control group, in test windows (step `corpus` of src/test/m0.ts). Not part of test:vscode.
 //
 // It builds once, then starts STRDLTN_CORPUS_WINDOWS windows (default 2) side by side, each on its own share of the

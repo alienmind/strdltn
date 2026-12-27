@@ -10,8 +10,7 @@ page of their own, in two windows of a pinned Electron. The first run downloads 
 pinned in `app/fetch.mjs`) and the VSCodium web server (about 96 MB, checked against its published `.sha256`) into
 `.strdltn/tmp/standalone/`, and builds the extension and the engine page when their builds are missing (`--build`
 builds them again). `folder` defaults to `strdltn-template/`. Closing the workbench window ends everything; Ctrl+C in
-the terminal too. This is a spike on the `exp/standalone` branch. It was run from this worktree, where the VSCodium server was already
-downloaded; the Electron download and extraction ran from scratch. A fresh clone was not tried.
+the terminal too. It is an experiment: a fresh clone was not tried.
 
 | Part | README | What |
 |---|---|---|
@@ -68,12 +67,12 @@ scratch copy of the template as the folder and `--remote-debugging-port=9340`. T
 strdltn side bar (screenshot), `demo-vanilla.strudel` opened through Quick Open, Play in Music Controls: the engine's
 `/state` said `started: true`, the cycle went up at 0.55 a second (133 bpm), AudioContext `running`, and the status
 bar said `strdltn: playing`. Closing the windows left no process of the app. Not checked: the copy to
-`Documents/strdltn` (the run gave a folder, to leave the maintainer's Documents alone), the sound by ear. The
+`Documents/strdltn` (the run gave a folder), the sound by ear. The
 `linux-x64` (205 MB) and `darwin-arm64` (196 MB) zips were built on Windows to look at their contents; neither was
 started, and those zips are not for users. The VSCodium server prints `File not found` for grammars of trimmed
 built-in extensions (merge-conflict, typescript-basics) in `server.log`; harmless as far as seen.
 
-## What the maintainer sees
+## What you see
 
 Two windows. `strdltn` is the workbench with the strdltn side bar, the Welcome tab and the folder. `strdltn stage` is
 the engine page: black until a song plays, then its Hydra and painters. Play, Stop and Ctrl+Enter in a song's Strudel
@@ -81,7 +80,7 @@ editor make the stage window play; the editor highlights, the bar counter moves,
 
 ## How it works
 
-Since stage 1 of the engine page (`doc/NEW_FEATURES.md` section 11) the engine page and its server are the extension's
+The engine page and its server are the extension's
 own (`src/engine/`, `src/extension/engineServer.ts`, `src/extension/enginePage.ts`); this app only opens the windows.
 
 - `app/launch.mjs` (plain Node) makes an address with a fresh token, `STRDLTN_ENGINE_URL=http://127.0.0.1:8801/<token>/`,
@@ -100,13 +99,12 @@ own (`src/engine/`, `src/extension/engineServer.ts`, `src/extension/enginePage.t
   the views) but their notes go nowhere, and each good evaluation goes to the page. Details in "Engine page" in
   `doc/ARCHITECTURE.md`.
 - Samples: the workspace's `samples/` folder and the pack cache (`.strdltn/cache/`), served by the extension's server
-  below the token. The template's pack plays from the cache once the extension has downloaded it; the spike's git
-  comparison against the template's checkout is gone.
+  below the token. The template's pack plays from the cache once the extension has downloaded it.
 
 Checked after the move on 2026-12-04, not by ear and not through the workbench: `launch.mjs` with a given address
 started, the stage window loaded the page once the extension served it, the page booted, and `POST /<token>/play`
 and `/stop` played and stopped a song (`started`, cycle 1.55 after 3 s, AudioContext `running`). The tables below were
-measured with the spike's own server.
+measured with an earlier server of its own.
 
 ## What works and what does not
 
@@ -123,7 +121,7 @@ by ear:
 | Highlight in the editor, bar counter in Music Controls | Screenshots; it is the webview's own silent scheduler, started a few tens of ms apart from the engine's (not measured) |
 | Template samples from disk | `/state` `packs` shows the pack served from `http://127.0.0.1:8801/samples/template/` |
 | Real-time audio thread | `Realtime AudioWorklet thread`, TimeCritical, in the engine renderer (gauge `--host=electron --threads`) |
-| WebMIDI in the engine page (the spike's page; the extension's page does not turn it on, MIDI stays with the webview) | Ports listed: loopMIDI Port, Vienna Instruments MIDI, UMC404HD 192k MIDI In; outputs loopMIDI Port, UMC404HD 192k MIDI Out |
+| WebMIDI in the engine page (an earlier page; the extension's page does not turn it on, MIDI stays with the webview) | Ports listed: loopMIDI Port, Vienna Instruments MIDI, UMC404HD 192k MIDI In; outputs loopMIDI Port, UMC404HD 192k MIDI Out |
 | The webviews are silent | Their renderer's `Semi-Realtime AudioWorklet thread` used 1.7 percent of a core while a song played, against 15 for the engine's |
 
 Does not work in standalone mode, or not checked:
@@ -133,7 +131,7 @@ Does not work in standalone mode, or not checked:
 - Record, Render and Render to `.mid` capture the webview: Record and Render give silent files (expected from the code,
   not tested); Render to `.mid` reads patterns and should still work (not tested). `strdltn: Measure audio` measures
   the silent webview; use `POST /measure` on the engine server.
-- Since stage 2 a seek, scene and clip launches, live slider moves, the limiter, previews and MIDI reach the engine
+- A seek, scene and clip launches, live slider moves, the limiter, previews and MIDI reach the engine
   page through the extension ("Engine page" in `doc/ARCHITECTURE.md`); MIDI goes through the extension host's bridge,
   not the page's WebMIDI. Not checked in the standalone app.
 - Firmware devices (VIBE FM, OBERVAVE, FM-1) are not in the engine page: `demo.strudel` does not play as written; the
@@ -150,9 +148,9 @@ Does not work in standalone mode, or not checked:
 
 Measured on 2026-12-04, Core Ultra 7 258V (cores 0-3 performance, 4-7 efficiency), Windows 11, 64 bars of
 `.strdltn/demo-vanilla.strudel` (133 bpm) played straight after launch, each run a new Electron profile. Underruns
-are `AudioContext.playbackStats` events, dropped slots and skips as the probe reports them. The maintainer's own
-Chrome was open during all runs (about 20 processes, idle as far as we know). Electron 45.6.1 is Chromium 156; last
-night's Chrome numbers are Chrome 158.
+are `AudioContext.playbackStats` events, dropped slots and skips as the probe reports them. Another
+Chrome was open during all runs (about 20 processes, idle as far as we know). Electron 45.6.1 is Chromium 156; the
+Chrome numbers are Chrome 158.
 
 ### Engine page alone
 
@@ -229,10 +227,9 @@ webview drawing Hydra a second time.
 
 ## Next
 
-The stages of `doc/NEW_FEATURES.md` section 11, built in the extension, bring the rest here too. Listen to it
-(`doc/PENDING-TESTING.md`, "Standalone app").
+What the extension's engine page learns comes here too. The app was not listened to by ear yet.
 
-## Spike E6: VS Code's integrated browser
+## VS Code's integrated browser
 
 Question: is a page in VS Code's integrated browser (the built-in browser editor, not the Simple Browser webview) a
 top-level frame, so that its AudioWorklet thread gets real-time priority? Answer: yes. Measured on 2026-12-04 with VS
@@ -277,7 +274,7 @@ and also after moving the browser editor to an auxiliary window. The page is its
   source). Measured with a song playing: a plain `showInformationMessage` toast made the page `hidden` with 0 frames
   a second; the audio stayed `running`, the cycle went on, 0 underruns and 0 dropped slots over the 64 bars; the page
   came back by itself when the toast timed out (between 5.5 and 9.5 s). A toast with buttons (the Git "repository
-  found in the parent folders" one) stays until dismissed, so the picture stays frozen (seen by the maintainer, not
+  found in the parent folders" one) stays until dismissed, so the picture stays frozen (seen, not
   measured). The quick open list here did not reach down to the page and did not pause it; a modal message from the
   extension is a native dialog on Windows and did not pause it. So the sound is safe; only the picture stops.
   `workbench.browser.dimOnOverlay` (default true) only turns off the dimming for overlays other than notifications;
@@ -331,6 +328,3 @@ empty workspace, so it is not comparable with the whole-app tables above.
 - Whether the integrated browser exists for an extension user who never turned on anything: it was on by default in
   this build with a new profile; an experiment may change that elsewhere.
 - Under real load (the strdltn webviews playing silently beside it) not measured.
-- The `openExternal` tries of this spike opened two tabs of the engine page (ports 8801 and 8802) in the maintainer's default
-  browser; one of them showed Chrome's MIDI prompt, which the maintainer allowed by hand. That grant sits in the
-  maintainer's Chrome profile for that origin. No measured run used those tabs.

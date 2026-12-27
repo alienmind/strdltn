@@ -23,7 +23,7 @@ interface Page {
  * and "Dock and float" in doc/ARCHITECTURE.md.
  *
  * A copy draws for one page at a time: the one that asked last (`owner`). Frames go only there, so one frame stays in
- * flight per copy (spike F1), whether the panel is in the view or taken out into a tab.
+ * flight per copy, whether the panel is in the view or taken out into a tab.
  */
 export class DevicesView implements Surface {
 	private readonly pages = new Set<Page>();

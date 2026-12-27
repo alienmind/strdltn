@@ -1,5 +1,5 @@
 // Sliders on knobs: `slider(800, 200, 4000).knob(74)` lets CC 74 of any MIDI input move
-// that slider, as a drag does (doc/TODO.md, "Sliders on knobs"). The song stays standard
+// that slider, as a drag does ("Sliders on knobs" in doc/ARCHITECTURE.md). The song stays standard
 // Strudel: it defines `knob` itself with the snippet below, which does nothing to the
 // sound, so it plays on strudel.cc too, without knobs. Here the page reads the bindings
 // from the code and moves the slider. Both sides of the rules are in this file, with

@@ -3,7 +3,7 @@
 // A silent webview (the song sounds in the engine page, src/engine/) runs no scheduler ticks: its Cyclist starts, stops
 // and holds the pattern, so the highlight, the painters and the inline widgets come from its own evaluation, and its
 // `now()` is the page's clock (`engineClock` from the host). Its own ticks would query the song a second time every
-// 25 ms on the cores the page needs, and drift from what is heard by the time the page took to start (spike E2 in
+// 25 ms on the cores the page needs, and drift from what is heard by the time the page took to start (see
 // doc/ARCHITECTURE.md). The page's clock reaches the views through the host, not through here.
 import { cycleAt, type EngineClock, readEngineEvent } from '../shared/engineEvents.ts';
 import { SCHEDULER_TICK_MS } from './schedulerTick.ts';

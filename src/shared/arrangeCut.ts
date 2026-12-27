@@ -1,5 +1,5 @@
-// A part placed in time by an `arrange` of its own, the form most corpus songs with a form use for sections
-// (doc/CORPUS.md): the part's pattern in a `const`, and the part's line an `arrange` over it.
+// A part placed in time by an `arrange` of its own, the form most corpus songs with a form use for sections:
+// the part's pattern in a `const`, and the part's line an `arrange` over it.
 //
 //     const bass = note("c2 eb2 g2 c3").s("sawtooth").lpf(600)
 //     $bass: arrange([4, bass], [4, silence], [24, bass])

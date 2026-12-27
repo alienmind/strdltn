@@ -1,6 +1,6 @@
 // The ThreadHost of this machine for src/extension/audioThread.ts: Windows through the priority helper in dist/native/,
 // Linux through `/proc`, `os.setPriority` and `chrt`. macOS has none: no process may raise a thread of another
-// without its task port (doc/TODO.md).
+// without its task port.
 import * as vscode from 'vscode';
 import type { NamedThread, ThreadLift } from '../shared/audioThread';
 import { priorityName } from '../shared/engineThreads';

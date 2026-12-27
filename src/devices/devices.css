@@ -1,4 +1,4 @@
-/* The Devices view (UX-6 UI). Theme-aware VS Code variables + hardware bezel & SVG rotary arc knobs. */
+/* The Devices view. Theme-aware VS Code variables + hardware bezel & SVG rotary arc knobs. */
 @import '../shared/tokens.css';
 @import '../ui/fonts/inter.css';
 @import './rack.css';

@@ -59,7 +59,7 @@ export interface AutomationActions {
 }
 
 /**
- * Automation of sliders (DAW-9), kept in the song as `arrange()` curves in place of the slider (src/shared/autoCode.ts):
+ * Automation of sliders, kept in the song as `arrange()` curves in place of the slider (src/shared/autoCode.ts):
  * the engine plays them as any code. Record Automation arms; while a song plays, every move of a slider by hand (an
  * editor widget, a fader, a MIDI knob) is kept against the heard cycle, and when the song stops each slider moved is
  * written once as a curve over the cycles the take covered. A move by hand on a slider whose curve plays turns the curve

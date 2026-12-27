@@ -6,7 +6,7 @@ import { type Ctx, EDITOR } from './context';
 /** The Rack of a lead part and a stack, written through its knobs and cards. */
 export async function runRack(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, renewed, steady, has, problems, textLf, shot, evaluation } = t;
-	// 2a3n. The Rack, the filter curve and stacks (UX-7, UX-8, #6b) through the API, as the Devices view's and the
+	// 2a3n. The Rack, the filter curve and stacks through the API, as the Devices view's and the
 	// Faders view's pages send it, on a small song with a lead part and a part made of stack(). The Rack's cards in
 	// order; then, with the lead's line and the song's health after each: a knob on a literal (lpf), Pin as slider (lpq),
 	// a bypass of the Delay on and off, Add effect (rev), a reorder of the pattern FX (rev before fast). The filter

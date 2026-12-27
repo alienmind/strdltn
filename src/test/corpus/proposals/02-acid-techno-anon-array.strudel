@@ -1,4 +1,4 @@
-// Proposal for the maintainer: src/test/workspace/examples/02-acid-techno.strudel written in anonymous $: parts with array clips. Same music, other form. Generated on 2026-12-03 from the corpus run, see doc/CORPUS.md.
+// Another form of src/test/workspace/examples/02-acid-techno.strudel written in anonymous $: parts with array clips. Same music, other form.
 // What changed: $name: parts are $: parts named by a comment above; the bass and the pad pick their root from an array by one shared selector string.
 // @title Acid techno
 // @details A track to play live. The sliders at the top are the mixer: start with everything down,

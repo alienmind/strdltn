@@ -13,7 +13,7 @@ export interface WelcomeHost {
 }
 
 /**
- * The Welcome tab (`Welcome to [str]dltn Live[code]`, UX-5). Opens by itself once per start of the extension (unless
+ * The Welcome tab (`Welcome to [str]dltn Live[code]`). Opens by itself once per start of the extension (unless
  * dismissed or inside an automated test host) and can be reopened anytime via `strdltn: Open Welcome Screen`. On Linux
  * it also shows what the performance helper found.
  */

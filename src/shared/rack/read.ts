@@ -1,4 +1,4 @@
-// The Rack of the Devices view (UX-7): the calls of one part as device cards, laid out left to right as the sound goes
+// The Rack of the Devices view: the calls of one part as device cards, laid out left to right as the sound goes
 // through them. Pattern FX first, in the order of the code, since they change what plays and their order matters;
 // then the Source (what the part starts from, then each call that picks the sound or the notes, a card each); then
 // the Audio FX in superdough's own order, which is fixed whatever order the code writes them in; then the sends of the

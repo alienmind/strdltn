@@ -6,12 +6,12 @@ import { raiseAllCommand } from './performanceThreads.ts';
 
 const EXE = '/usr/lib/electron42/electron';
 
-/** The Linux PC of the maintainer, set up: CachyOS rt kernel, power profile performance, PipeWire forced to 1024. */
+/** A Linux PC, set up: CachyOS rt kernel, power profile performance, PipeWire forced to 1024. */
 const LINUX: LinuxFacts = {
 	distro: { name: 'CachyOS', family: 'arch' },
 	kernel: { release: '6.18.0-1-cachyos-rt-bore', realtime: true },
 	cpu: { model: 'Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz', threads: 8 },
-	user: { name: 'jaime', groups: ['jaime', 'wheel', 'audio', 'realtime'], listedIn: ['wheel', 'audio', 'realtime'] },
+	user: { name: 'robin', groups: ['robin', 'wheel', 'audio', 'realtime'], listedIn: ['wheel', 'audio', 'realtime'] },
 	limitGroups: [{ group: 'realtime', file: '/etc/security/limits.d/99-realtime-privileges.conf', rtprio: 98, nice: -11 }],
 	limits: { rtprio: { soft: 98, hard: 98 }, nice: { soft: 31, hard: 31 } },
 	limitsOf: 'renderer',
@@ -105,7 +105,7 @@ test('the Linux PC set up: every row ok or info, in the fixed order', () => {
 	assert.ok(lines.includes('[ok] Main thread:          SCHED_RR 7, raised by strdltn (thread 8548)'));
 	assert.ok(lines.includes('[ok] RLIMIT_RTPRIO:        98 of the renderer'));
 	assert.ok(lines.includes('[ok] RLIMIT_NICE:          31 of the renderer, nice down to -11'));
-	assert.ok(lines.includes('[ok] Groups:               jaime wheel audio realtime; real-time by limits file: realtime (98)'));
+	assert.ok(lines.includes('[ok] Groups:               robin wheel audio realtime; real-time by limits file: realtime (98)'));
 	assert.ok(lines.includes('[ok] Sound server:         PipeWire, buffer 1024 frames (21.3 ms), forced'));
 	assert.ok(lines.includes('[ok] Underruns:            0 in 1:35 of sound (0.0 a minute)'));
 	assert.equal(checkSummary(rows), 'strdltn performance check: nothing failed.');
@@ -128,7 +128,7 @@ test('not found on Linux: the root one-liner with this VS Code\'s executable, an
 	assert.equal(checkSummary(rows), 'strdltn performance check: 3 failed.');
 });
 
-test('the one-liner keeps the maintainer\'s form and falls back to *electron* for an odd path', () => {
+test('the one-liner keeps its form and falls back to *electron* for an odd path', () => {
 	assert.equal(
 		raiseAllCommand('/usr/share/code/code'),
 		'sudo sh -c \'for f in /proc/[0-9]*/task/*/comm; do case "$(cat "$f" 2>/dev/null)" in "Semi-Realtime A"|"Realtime AudioW") p=${f#/proc/}; p=${p%%/*}; t=${f%/comm}; t=${t##*/}; case "$(readlink /proc/$p/exe)" in /usr/share/code/code) chrt -r -p 8 "$t" && chrt -r -p 7 "$p" && echo "raised renderer $p: audio thread $t RR 8, main thread $p RR 7";; esac;; esac; done\'',

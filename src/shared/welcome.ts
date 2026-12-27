@@ -1,4 +1,4 @@
-// Messages and pure helpers for the First-Install Welcome Screen tab (UX-5).
+// Messages and pure helpers for the First-Install Welcome Screen tab.
 
 export type WelcomeAction =
 	| 'playDemo'

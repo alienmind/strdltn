@@ -159,7 +159,7 @@ export class Session {
 		this.post({ type: 'knobLearn' });
 	}
 
-	/** A key of VS Code reached our command: CodeMirror runs the action. Logged for the keybinding spike. */
+	/** A key of VS Code reached our command: CodeMirror runs the action. Logged for the keybinding check. */
 	editorAction(action: EditorAction): void {
 		this.host.output.appendLine(`[keys] ${action}: the key reached VS Code, sent to the Strudel editor`);
 		this.post({ type: 'editorAction', action });

@@ -1,4 +1,4 @@
-// Pure helpers for Devices rotary knob grid, prefix auto-grouping, search, and code snippets (UX-6 UI).
+// Pure helpers for Devices rotary knob grid, prefix auto-grouping, search, and code snippets.
 import type { DeviceParam } from './devices.ts';
 
 export type ParamGroupId = 'OSC' | 'FLT' | 'ENV' | 'MOD' | 'FX' | 'MIX' | 'OTHER';

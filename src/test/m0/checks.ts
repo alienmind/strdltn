@@ -1,5 +1,5 @@
 // The assertions of the integration test. A check does not stop the run: it is recorded under `checks` in the result
-// file, keyed by the id of doc/PENDING-TESTING.md it covers, and scripts/test-vscode.mjs prints the table at the end.
+// file, keyed by the id of what it covers, and scripts/test-vscode.mjs prints the table at the end.
 import { isDeepStrictEqual } from 'node:util';
 
 export interface Check {

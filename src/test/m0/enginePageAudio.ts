@@ -1,5 +1,5 @@
-// Part of the integration step `enginePage`: what the engine page sends about its sound and its stage (stage 3 of
-// `DAW-7`). A song with a VIBE FM firmware plays in the page: the firmware runs there and the Devices view lists it, its
+// Part of the integration step `enginePage`: what the engine page sends about its sound and its stage.
+// A song with a VIBE FM firmware plays in the page: the firmware runs there and the Devices view lists it, its
 // screen comes up the binary route, the Faders get meters with real peaks (the silent webview has none), the Rack gets
 // the spectrum of a part, and "Code on stage" shows the song's code on the page with its notes lit.
 import * as vscode from 'vscode';

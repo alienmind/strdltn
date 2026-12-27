@@ -71,7 +71,7 @@ const PAUSE = 300;
 /**
  * The Mixer: a page in the bottom panel, or floating in a window of its own, with one strip per chain of the song in
  * front, its sliders as faders, and the sidechain cables. The host reads the model from
- * the text with `readChains`; the webview draws it. See "Mixer panel" in doc/DAW-PLAN.md.
+ * the text with `readChains`; the webview draws it.
  *
  * The song in front is the `.strudel` file of the active tab, in either editor. When the
  * focus goes to something else (the Mixer itself, a terminal, a stage) the Mixer keeps the

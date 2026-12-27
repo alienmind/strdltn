@@ -4,10 +4,10 @@ import { batchBChecks, snippetRename } from './batchBChecks';
 import { type Ctx, EDITOR, sleep } from './context';
 import { gesture } from './gesture';
 
-/** Batch B through the API, as the Browser and the Devices view send it. */
+/** Hot-swap, songs as files, Places and the firmware runtime through the API, as the Browser and the Devices view send it. */
 export async function runBatchB(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, has, problems, textLf, shot, restore, tabs } = t;
-	// 2a3l. Batch B (UX-4, #5, UX-6 runtime) through the API, as the Browser's and the Devices view's pages send it.
+	// 2a3l. The same steps through the API, as the Browser's and the Devices view's pages send it.
 	// Hot-swap: a lock on the kick of `s("bd*4").bank("RolandTR909")`, two steps down (the line each time), Escape (the
 	// line back, and no Undo step left in Music Controls), again with Enter (kept, one Undo step). Songs as files: a new
 	// track (the file and its starter), renamed (old name gone, new there, the editor on the new name), deleted. A Place

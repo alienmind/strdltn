@@ -2,7 +2,7 @@
 // src/test/corpus/ and, as a control group, the template's songs of the test workspace, one after the other in the
 // test window. Per song it records evaluation errors, sound, parts, clips, sections, the Session, the Rack, the
 // Faders, the clip editors, one edit through each view with the text around it, and the engine's CPU; a JSON per
-// song under STRDLTN_CORPUS_OUT. The plan is "Deep test plan" in doc/CORPUS.md. It records, it does not assert.
+// song under STRDLTN_CORPUS_OUT. It records, it does not assert.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';

@@ -1,6 +1,6 @@
 // The checks of the integration test that fail for a known reason, by their id. They are still run and still printed as
 // FAIL; they only do not make the run fail (scripts/test-vscode.mjs). Short on purpose: an entry goes when its bug or its
-// flaky wait is fixed, and doc/TODO.md ("Flaky checks") says what is known about each.
+// flaky wait is fixed.
 export const KNOWN_FAILURES = {
 	TOUR1: 'flaky',
 	A1: "flaky: the engine's sampling report of 12-video gets lost",

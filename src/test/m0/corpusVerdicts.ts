@@ -1,6 +1,6 @@
 // The verdicts of the corpus run (src/test/m0/corpus.ts): what a song's record says per check, as P (pass), p
-// (partial), F (fail) or - (not run). Pure, so the rules can be read in one place. The plan is "Deep test plan" in
-// doc/CORPUS.md; the run records what it saw, and these rules only sort it.
+// (partial), F (fail) or - (not run). Pure, so the rules can be read in one place. The run records
+// what it saw, and these rules only sort it.
 
 export type Verdict = 'P' | 'p' | 'F' | '-';
 
@@ -40,7 +40,7 @@ export interface SongRecord {
 export const CHECKS = ['evaluates', 'sounds', 'parts', 'clips', 'sections', 'session', 'rack', 'faders', 'clipEditors', 'roundTrip', 'cpu'] as const;
 
 const SILENT_DB = -60;
-/** Budget of doc/PERFORMANCE.md for a playing song: the engine's renderer, in percent of one core. */
+/** Budget for a playing song: the engine's renderer, in percent of one core. */
 const CPU_BUDGET = 100;
 
 export function verdicts(r: SongRecord): Record<string, Verdict> {

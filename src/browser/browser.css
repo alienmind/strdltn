@@ -1227,7 +1227,7 @@ svg {
 	width: 12px;
 	height: 12px;
 }
-/* The badge of a locked sound hot-swap (UX-4), where the result count is otherwise. */
+/* The badge of a locked sound hot-swap, where the result count is otherwise. */
 .resultbar .swap-badge {
 	flex: none;
 	max-width: 70%;

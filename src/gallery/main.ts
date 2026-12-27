@@ -1,4 +1,4 @@
-// Full-Screen Synths Gallery tab (UX-10): spacious responsive grid for FM-1 firmwares,
+// Full-Screen Synths Gallery tab: spacious responsive grid for FM-1 firmwares,
 // built-in Strudel synths, wavetables, and soundfonts, reusing Browser preview audio.
 import './gallery.css';
 import { type CatalogItem, emptyUserIndex, type UserIndex } from '../shared/catalog.ts';

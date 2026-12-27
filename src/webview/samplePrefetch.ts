@@ -1,5 +1,4 @@
-// Pre-fetch of the samples a playing song is about to use (`strdltn.experimental.samplePrefetch`, doc/PERFORMANCE.md
-// "Render-ahead and sample prefetch"): once a bar, and after an evaluation, the next bars of the song are queried and
+// Pre-fetch of the samples a playing song is about to use (`strdltn.experimental.samplePrefetch`): once a bar, and after an evaluation, the next bars of the song are queried and
 // the samples not decoded yet are fetched and decoded, one at a time in idle time, so decoding happens before a
 // sample's first hit and not on it.
 //

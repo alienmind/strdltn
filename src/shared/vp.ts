@@ -1,4 +1,4 @@
-// "Insert slider" on a knob of the Devices view (UX-6): the edits that put a firmware parameter on a slider of the
+// "Insert slider" on a knob of the Devices view: the edits that put a firmware parameter on a slider of the
 // part that plays the firmware. Apart from deviceParams.ts, which the Devices page loads, because this one parses the
 // song (acorn) and only the host needs it.
 import { chainStatements, expressionOf, readChains } from './chains.ts';

@@ -1,7 +1,7 @@
 // What an engine tells the pages that draw its song without playing it. A drawing page evaluates the same code itself
 // (its own pattern gives the highlight, the painters and the inline widgets) and needs only to know where the engine
 // is in time: one clock a few times a second, not every event. Highlight events at 60 a second through the host were
-// estimated at about 30 points of a core per page (doc/PERFORMANCE.md, "Ideas of the maintainer" 6).
+// estimated at about 30 points of a core per page.
 
 /** The engine's cycle at the wall time `at` (milliseconds of `Date.now()`, the same clock in every process), and its speed. */
 export interface EngineClock {

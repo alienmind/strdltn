@@ -2,7 +2,7 @@
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
 
-/** Welcome once, .gain(0) on a firmware line, and UX-12. */
+/** Welcome once, .gain(0) on a firmware line, and the panels that step aside. */
 export async function runPanels(t: Ctx): Promise<void> {
 	const { api, steps, folder, demo, save, session, until, has, started, text, restore } = t;
 	// 2a3d. The Welcome tab opens by itself once per start: a second call in the same start does not open it again.
@@ -72,7 +72,7 @@ export async function runPanels(t: Ctx): Promise<void> {
 		save();
 	}
 
-	// 2a3f. UX-12: the Faders, Devices and Visuals tabs hide while other code is in front and nothing plays.
+	// 2a3f. The Faders, Devices and Visuals tabs hide while other code is in front and nothing plays.
 	{
 		await vscode.commands.executeCommand('strdltn.stop');
 		await until(() => !started(demo), 5000);

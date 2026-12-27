@@ -7,7 +7,7 @@ const SLOW_PC: LinuxFacts = {
 	distro: { name: 'CachyOS', family: 'arch' },
 	kernel: { release: '6.18.0-1-cachyos-rt-bore', realtime: true },
 	cpu: { model: 'Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz', threads: 8 },
-	user: { name: 'jaime', groups: ['jaime', 'wheel', 'audio', 'realtime'], listedIn: ['wheel', 'audio', 'realtime'] },
+	user: { name: 'robin', groups: ['robin', 'wheel', 'audio', 'realtime'], listedIn: ['wheel', 'audio', 'realtime'] },
 	limitGroups: [{ group: 'realtime', file: '/etc/security/limits.d/99-realtime-privileges.conf', rtprio: 98, nice: -11 }],
 	limits: { rtprio: { soft: 98, hard: 98 }, nice: { soft: 31, hard: 31 } },
 	limitsOf: 'renderer',

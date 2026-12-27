@@ -1,4 +1,4 @@
-// First-Install Welcome Screen page (UX-5): colorful Eclipse/IDE-style onboarding tab
+// First-Install Welcome Screen page: colorful Eclipse/IDE-style onboarding tab
 // with real screenshots, "Play the demo song" hero CTA, "Try it" actions, and persisted opt-out.
 import './welcome.css';
 import { type FromWelcome, type ToWelcome, WELCOME_CARDS } from '../shared/welcome.ts';

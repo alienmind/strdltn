@@ -1,4 +1,4 @@
-// The Filter device (UX-8): the part's low-pass, high-pass and band-pass cards and its slope as one device, the band
+// The Filter device: the part's low-pass, high-pass and band-pass cards and its slope as one device, the band
 // knobs on the left and the curve (../curve.ts) on the right, as an EQ Eight of Live. It stands where the first filter
 // card would. The curve draws over the part's live spectrum and follows a knob in the hand. A band with an envelope
 // (`lpenv`, `hpenv`, `bpenv`) draws it beside its knobs, its corners under the hand as the Amp Envelope's.

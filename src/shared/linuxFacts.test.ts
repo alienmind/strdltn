@@ -67,8 +67,8 @@ test('stat: policy, real-time priority and nice, with a name that has spaces and
 test('status and /etc/group give the group names', () => {
 	const status = parseStatus('Name:\tcode\nUid:\t1000\t1000\t1000\t1000\nGid:\t1000\t1000\t1000\t1000\nGroups:\t967 995 998 1000 \n');
 	assert.deepEqual(status, { uid: 1000, groups: [967, 995, 998, 1000] });
-	const etc = 'root:x:0:root\nrealtime:x:967:jaime\naudio:x:995:jaime\nwheel:x:998:jaime\njaime:x:1000:\n';
-	assert.deepEqual(groupNames(status.groups, etc), ['realtime', 'audio', 'wheel', 'jaime']);
+	const etc = 'root:x:0:root\nrealtime:x:967:robin\naudio:x:995:robin\nwheel:x:998:robin\nrobin:x:1000:\n';
+	assert.deepEqual(groupNames(status.groups, etc), ['realtime', 'audio', 'wheel', 'robin']);
 	assert.deepEqual(parseStatus('Name: x\n'), { groups: [] });
 	assert.deepEqual(parseStatus('Name:\telectron\nState:\tS (sleeping)\nTgid:\t8548\nPid:\t8548\nPPid:\t1997\nUid:\t1000\t1000\t1000\t1000\n'), { uid: 1000, ppid: 1997, groups: [] });
 });

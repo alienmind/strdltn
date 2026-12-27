@@ -4,8 +4,8 @@
 //
 // @credits ableton-rackutils
 //
-// The physics and the constants are those of the cables that stay plugged in there (see
-// "The cables of ableton-rackutils" in doc/DAW-PLAN.md). Written again without React.
+// The physics and the constants are those of the cables that stay plugged in there.
+// Written again without React.
 // A cable being dragged is one more cable whose loose end is a marker under the pointer
 // (see main.ts), so it swings like the others.
 //

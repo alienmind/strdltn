@@ -133,7 +133,7 @@ export async function runEnginePage(t: Ctx): Promise<void> {
 	await vscode.workspace.fs.writeFile(other, new TextEncoder().encode(SAMPLES_SONG));
 	const config = vscode.workspace.getConfiguration('strdltn');
 	// The test window runs with --mute-audio: a hidden page then counts as silent, Chromium runs its timers once a
-	// second and its scheduler drops most slots (doc/PERFORMANCE.md "How it was measured"). The governor would take
+	// second and its scheduler drops most slots. The governor would take
 	// those for a busy machine and slow the meters to a frame every 600 ms; here it counts underruns only.
 	const query = process.env.STRDLTN_ENGINE_QUERY;
 	process.env.STRDLTN_ENGINE_QUERY = query ?? 'drops=0';

@@ -1,4 +1,4 @@
-// Checks of Batch B (hot-swap, songs as files, Places, the firmware runtime) and the rename of a snippet (B10).
+// Checks of the hot-swap, songs as files, Places and the firmware runtime, and of the rename of a snippet (B10).
 import * as vscode from 'vscode';
 import type { Ctx } from './context';
 

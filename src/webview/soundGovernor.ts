@@ -3,7 +3,7 @@
 // inline widgets and Hydra, and how often the meters and spectra are read for the Faders and the Rack
 // (src/shared/stageBudget.ts). Without `AudioContext.playbackStats` (a browser other than Chromium) it never lowers.
 // Given the scheduler, it also counts the slots the scheduler dropped: the engine page's audio thread is real-time and
-// does not underrun on a busy machine, its scheduler on the main thread drops slots instead (doc/PERFORMANCE.md).
+// does not underrun on a busy machine, its scheduler on the main thread drops slots instead.
 import { budgetNote, freshStageBudget, nextStageBudget, type StageBudget, withCeiling } from '../shared/stageBudget';
 import { frameRateOf } from '../shared/drawFrame';
 import { droppedBetween } from '../shared/stutter';

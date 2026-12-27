@@ -1,4 +1,4 @@
-// The Arrangement view and the Session grid (DAW-10): which part of a song plays in which bar. The engine samples each
+// The Arrangement view and the Session grid: which part of a song plays in which bar. The engine samples each
 // part's pattern after an evaluation (src/webview/main.ts, `sampleActivity`); this file holds everything around that
 // which needs no engine: which bars to sample, what a hap counts for, the clips, the geometry of the timeline, and the
 // bar a quantized launch lands on. Both sides import it. See "Arrangement view" in doc/ARCHITECTURE.md.

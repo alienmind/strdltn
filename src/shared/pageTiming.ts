@@ -7,7 +7,7 @@ export interface PageClockOptions {
 }
 
 /**
- * Measured on 2 E-cores, 64 bars of demo-vanilla (doc/PERFORMANCE.md): with a lead of 0.1 s the page dropped 0-16 slots
+ * Measured on 2 E-cores, 64 bars of demo-vanilla: with a lead of 0.1 s the page dropped 0-16 slots
  * and skipped 0-4 notes, where it dropped 22-74 and skipped 2-27 without; the webview with the audio helper dropped 18.
  * It is also how much later an edit is heard.
  */

@@ -463,7 +463,7 @@ Experimental, off by default: `strdltn.experimental.fm1Flash` enables direct USB
 flashing of `.fwsc` firmwares onto M-VAVE FM-1 hardware. Use at your own risk; the authors
 take no responsibility for bricked or damaged hardware.
 
-Not there yet: MIDI in Codespaces, sound across a switch of editor, the Marketplace. See `doc/TODO.md`.
+Not there yet: MIDI in Codespaces, sound across a switch of editor, the Marketplace.
 
 ## A closer look
 
@@ -735,4 +735,4 @@ Several snippets use techniques learned from Switch Angel, and her trance gate i
 ## How it is made
 
 [str]dltn Live[code] is developed with the help of [Claude Code](https://claude.com/claude-code). The
-architecture, the design, the methodology and the code review are the maintainer's.
+architecture, the design, the methodology and the code review are AlienMind's.

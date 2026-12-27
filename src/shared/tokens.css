@@ -107,7 +107,7 @@
 	--strdltn-error-text: #ffd6d6;
 	--strdltn-error-soft: rgba(241, 76, 76, 0.25);
 	--strdltn-error-hover: rgba(241, 76, 76, 0.45);
-	/* The devices of the Rack, in the look of the maintainer's Loudnalyzer plugin: night surfaces with one thin line, the
+	/* The devices of the Rack, in the look of our Loudnalyzer plugin: night surfaces with one thin line, the
 	   sound in the part's color, and a second color for what a hand or a pattern changes. */
 	--strdltn-dev-well: #0b0e14;
 	--strdltn-dev-panel: #12161f;

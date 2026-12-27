@@ -190,7 +190,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	/** The remote sample packs seen so far and whether they are in the cache. */
 	packs(): { source: string; files: number; complete: boolean; note?: string }[];
 	/**
-	 * Sound hot-swap (UX-4). `hotSwap` locks: at `offset` (of the `\n` text) of the song `uri`, or at the cursor of the
+	 * Sound hot-swap. `hotSwap` locks: at `offset` (of the `\n` text) of the song `uri`, or at the cursor of the
 	 * song in front, as `strdltn.hotSwap` does. Every call returns `hotSwapState()`: `active`, `kind` ('sound' | 'bank'),
 	 * `label`, `word`, `bank`, `original` ({word, bank}), `candidates` (count), `index`, `current` (item id), `line`
 	 * (the text of the token's line now), `steps`, `undoDepth` (Undo steps of Music Controls for the song).
@@ -224,7 +224,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	/** `strdltn.clearFirmwareCache` without its confirmation: `before`, `after` ({files, bytes}), and the parts `kept`. */
 	firmwareCacheClear(): Promise<{ before: { files: number; bytes: number }; after: { files: number; bytes: number }; kept: string[] }>;
 	/**
-	 * The Rack of the Devices view (UX-7, UX-8), for the song in front of the Faders view: `song`, `part` (its name),
+	 * The Rack of the Devices view, for the song in front of the Faders view: `song`, `part` (its name),
 	 * `rack` (`chain`, `name`, `cards` with `id`, `kind`, `title`, `section`, `bypassed`, `calls` and `params` of `name`,
 	 * `kind` 'slider' | 'literal' | 'modulated' | 'text' | 'missing', `value`, `slider`, `min`, `max`; `filter`;
 	 * `addable`), `page` (what the page drew: `cards`, `curve` with each band's dB at its cutoff, `spectrumFrames`,
@@ -256,7 +256,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	/** What the Rack's page drew last. */
 	rackPage(): RackPageState | undefined;
 	/**
-	 * The `stack(...)` groups of the song in front (#6b): `stacks` (`index`, `chain`, `member`, `from`, `to`,
+	 * The `stack(...)` groups of the song in front: `stacks` (`index`, `chain`, `member`, `from`, `to`,
 	 * `members`), `members` (`index`, `chain`, `parent`, `stack`, `name`, `muted`, `mutable`, `orbit`, `gain`,
 	 * `controls`, `text`) and `page` (the groups the Faders view drew: `name`, `open`, `members` with `name`,
 	 * `muted`, `mutable`, `open`, `faders`, `cables`).

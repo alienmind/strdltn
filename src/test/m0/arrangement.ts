@@ -5,7 +5,7 @@ import { type Ctx, EDITOR } from './context';
 /** demo.strudel and examples/12-video.strudel in the Arrangement and the Session, a scene launch and clip launches. */
 export async function runArrangement(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, until, has, shot } = t;
-	// 2a3g. The song tab's Arrangement and Session modes (DAW-10): demo.strudel while it plays, then
+	// 2a3g. The song tab's Arrangement and Session modes: demo.strudel while it plays, then
 	// examples/12-video.strudel. The sections and their names, the lanes and clips the engine sampled, the playhead, and
 	// a scene launch in Session mode that should land on the start of its section at the next bar line. Pictures of
 	// both modes.

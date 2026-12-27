@@ -5,7 +5,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 /** Installed and Available firmwares, the screen popup, Insert and an install. */
 export async function runFirmware(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, until, has, problems, text, lf, count, last, shot } = t;
-	// 7a3. FM-1 Synths under Plugins in the Library (Firmware Marketplace in doc/TODO.md). OBERVAVE, loaded by a song,
+	// 7a3. FM-1 Synths under Plugins in the Library. OBERVAVE, loaded by a song,
 	// is cached and listed under Installed. The hub's list fills Available, and each firmware gets a picture of its
 	// screen. The screen runs in the popup. Insert puts the line that plays OBERVAVE into a song without one, with the
 	// song's firmware() line first, once. A double click on an Available one installs it into firmware/, and a song

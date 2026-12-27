@@ -1,4 +1,4 @@
-// Cases for procWalk.ts, with a `/proc` shaped like the maintainer's Linux PC (Code OSS 1.138 on the system Electron 42
+// Cases for procWalk.ts, with a `/proc` shaped like a Linux PC (Code OSS 1.138 on the system Electron 42
 // of CachyOS): `status` with tab-separated fields, renderers whose `cmdline` is one string and whose `exe` link is
 // not readable, kernel threads with an empty `cmdline`, root's processes, and a process that ends during the walk.
 import assert from 'node:assert/strict';
@@ -65,7 +65,7 @@ test('isPidName takes the digits of a process and nothing else in /proc', () => 
 	for (const name of ['self', 'thread-self', 'sys', 'd', 'dd', '12a', '']) assert.equal(isPidName(name), false, name);
 });
 
-test('the walk finds the renderers of this VS Code on the maintainer machine', async () => {
+test('the walk finds the renderers of this VS Code on that PC', async () => {
 	const { entries, count } = await walkProc(machine(), 1000);
 	const found = findVsCode(entries, HOST).found;
 	assert.deepEqual(found.filter((p) => p.renderer).map((p) => p.pid), [2073, 8548, 9693]);

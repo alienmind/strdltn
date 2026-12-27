@@ -19,7 +19,7 @@ export type ToVibeWorklet =
 	| { t: 'dispose' }
 	/** A panel of the Devices view shows this copy: draw, or stop drawing. */
 	| { t: 'draw'; on: boolean }
-	/** The view painted the last frame. Only then is the next one sent: one frame in flight (spike F1). */
+	/** The view painted the last frame. Only then is the next one sent: one frame in flight. */
 	| { t: 'painted' };
 
 export type FromVibeWorklet =

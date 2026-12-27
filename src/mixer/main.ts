@@ -265,7 +265,7 @@ function draw(): void {
 	report();
 }
 
-// ---- stack groups (#6b) -----------------------------------------------------------------
+// ---- stack groups --------------------------------------------------------------------
 
 /** The jacks of member strips, by `StackMember.index`: a duck cable to one member lands there. */
 let memberJacks = new Map<number, Element>();

@@ -6,7 +6,7 @@ import { type Ctx, EDITOR, sleep } from './context';
 /** A take written as an arrange() curve, played, overridden by hand and re-enabled. */
 export async function runAutomation(t: Ctx): Promise<void> {
 	const { api, steps, folder, save, session, until, has, problems, shot } = t;
-	// 2a3j. Automation (DAW-9): a small song whose drums play through `const VOL = slider(...)`. Record Automation is
+	// 2a3j. Automation: a small song whose drums play through `const VOL = slider(...)`. Record Automation is
 	// armed through the API, the slider is moved through the path of the Faders view (`mixerSlider`) for about two
 	// cycles, and when Record goes off the take is written into the song as an `arrange()` curve in place of VOL
 	// (`/*auto VOL*/`). We record the line written, that the engine plays it without an error, that a move by hand

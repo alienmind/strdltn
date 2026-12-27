@@ -1,4 +1,4 @@
-# strdltn shell (spike)
+# strdltn shell
 
 The Code-OSS half of the standalone app (see `standalone/README.md`): the open-source
 VSCodium web server (reh-web) runs the Node extension host, and a window shows the web

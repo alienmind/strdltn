@@ -68,7 +68,7 @@ function base64Of(bytes: Uint8Array): string {
 export type Recorder = ReturnType<typeof recorder>;
 
 /**
- * For the test and the promo video (doc/VIDEO.md): records what superdough sends to the
+ * For the test and for videos: records what superdough sends to the
  * speakers, as a 16-bit stereo WAV that a runner pulls through DevTools in base64 chunks.
  * It taps `destinationGain`, the node in front of `ac.destination`, so it hears the whole
  * mix, firmwares included, and nothing else of the machine.

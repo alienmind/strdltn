@@ -6,7 +6,7 @@
 #                                            Low Power Mode off; prints each change and its undo
 #   sudo sh scripts/macos-raise.sh --undo    puts back what --raise changed (from its state file)
 #
-# What macOS allows (doc/NEW_FEATURES.md "Priority helper on macOS", with the sources):
+# What macOS allows:
 # - Reading the threads of a process of the same user, with their names and priorities, through proc_pidinfo
 #   (PROC_PIDLISTTHREADS, PROC_PIDTHREADINFO). No root needed. macOS has no command for it, so a few lines of python3
 #   through ctypes do it; python3 comes with the Xcode Command Line Tools (`xcode-select --install`, git needs them too).

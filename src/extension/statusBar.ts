@@ -74,7 +74,7 @@ export class SongStatus {
 	}
 
 	/**
-	 * `strdltn.showPanels`, the `when` of the Faders, Devices and Visuals views (UX-12): shown while a
+	 * `strdltn.showPanels`, the `when` of the Faders, Devices and Visuals views: shown while a
 	 * `.strudel` file is in front (Strudel editor or native) or a song plays, hidden on other code, unless
 	 * `strdltn.panels.autoHide` is off. The Strudel editor is a custom editor, so `activeTextEditor` is
 	 * undefined there: the active tab says which file is in front.

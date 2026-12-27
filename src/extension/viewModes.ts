@@ -25,7 +25,7 @@ export interface ViewModeActions {
 }
 
 /**
- * The song's central viewport (step 9 of the redesign): its tab shows the Strudel editor, VS Code's text editor, the
+ * The song's central viewport: its tab shows the Strudel editor, VS Code's text editor, the
  * Arrangement or the Session, switched by the buttons of its title bar, Live's keys, and Back and Forward. The context
  * key `strdltn.viewMode` picks the lit button. See "Central viewport" in doc/ARCHITECTURE.md.
  */

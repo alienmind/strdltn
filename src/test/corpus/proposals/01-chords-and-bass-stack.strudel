@@ -1,4 +1,4 @@
-// Proposal for the maintainer: src/test/workspace/examples/01-chords-and-bass.strudel written in one top-level stack(...). Same music, other form. Generated on 2026-12-03 from the corpus run, see doc/CORPUS.md.
+// Another form of src/test/workspace/examples/01-chords-and-bass.strudel written in one top-level stack(...). Same music, other form.
 // What changed: the four $name: parts are the members of one stack(...), each named by a comment above it.
 // @title Chords and bass
 // @details One chord progression drives three parts: a pad plays the chords, a bass plays their

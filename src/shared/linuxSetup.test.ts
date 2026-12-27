@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { copyText, listedGroups, parseLimitsConf, rootSections } from './linuxSetup.ts';
 
-const nobody = { groups: ['jaime', 'wheel'], listedIn: ['wheel'] };
+const nobody = { groups: ['robin', 'wheel'], listedIn: ['wheel'] };
 
 test('limits files: the groups with real-time or nice, soft lines and comments left out', () => {
 	const fedora = '# PipeWire\n@pipewire   - rtprio  95\n@pipewire   - nice    -19\n@pipewire   - memlock 4194304\n';
 	assert.deepEqual(parseLimitsConf('/etc/security/limits.d/25-pw-rlimits.conf', fedora), [{ group: 'pipewire', file: '/etc/security/limits.d/25-pw-rlimits.conf', rtprio: 95, nice: -19 }]);
-	assert.deepEqual(parseLimitsConf('a.conf', '@audio soft rtprio 95\njaime - rtprio 99\n@audio hard rtprio 70\n'), [{ group: 'audio', file: 'a.conf', rtprio: 70, nice: 0 }]);
+	assert.deepEqual(parseLimitsConf('a.conf', '@audio soft rtprio 95\nrobin - rtprio 99\n@audio hard rtprio 70\n'), [{ group: 'audio', file: 'a.conf', rtprio: 70, nice: 0 }]);
 	assert.deepEqual(parseLimitsConf('a.conf', '@audio - memlock unlimited\n'), []);
 });
 
 test('/etc/group lists the groups of the next login', () => {
-	assert.deepEqual(listedGroups('realtime:x:967:jaime,anna\naudio:x:995:anna\nwheel:x:998:jaime\n', 'jaime'), ['realtime', 'wheel']);
+	assert.deepEqual(listedGroups('realtime:x:967:robin,anna\naudio:x:995:anna\nwheel:x:998:robin\n', 'robin'), ['realtime', 'wheel']);
 });
 
 test('Arch: the realtime-privileges package and its group', () => {

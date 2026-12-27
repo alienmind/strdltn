@@ -1,4 +1,4 @@
-// Proposal for the maintainer: src/test/workspace/examples/03-melodic-techno.strudel written in one top-level stack(...). Same music, other form. Generated on 2026-12-03 from the corpus run, see doc/CORPUS.md.
+// Another form of src/test/workspace/examples/03-melodic-techno.strudel written in one top-level stack(...). Same music, other form.
 // What changed: the seven $name: parts are the members of one stack(...), each named by a comment above it.
 // @title Melodic techno
 // @details A slower, wider track built on four chords. The arpeggio and the stabs share one filter

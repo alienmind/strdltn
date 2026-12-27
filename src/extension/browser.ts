@@ -72,7 +72,7 @@ export interface BrowserActions {
 	previewMidi(portHint: string, durationMs: number): Promise<string | undefined>;
 	/** FM-1 Synths is in sight: read the hub's list and make the pictures that are missing. */
 	wantFirmware(): void;
-	/** Opens the optional Full-Screen Synths Gallery editor tab (UX-10). */
+	/** Opens the optional Full-Screen Synths Gallery editor tab. */
 	openGallery?(tab?: GalleryTab): void;
 	/** The hot-swap: lock at the cursor of the song in front, step, pick, end (src/extension/hotSwap.ts). */
 	hotSwap?(message: Extract<FromBrowser, { type: 'hotSwap' | 'hotSwapStep' | 'hotSwapPick' | 'hotSwapEnd' }>): Promise<void>;

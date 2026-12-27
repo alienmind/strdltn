@@ -1,4 +1,4 @@
-// The native binaries the .vsix ships, built by GitHub Actions in the maintainer's forks: node-midi (with RtMidi) for
+// The native binaries the .vsix ships, built by GitHub Actions in our forks: node-midi (with RtMidi) for
 // hardware MIDI, and the priority helper that raises the threads of a playing song on Windows. native.json at the repo
 // root names each release and the sha256 of each archive and of the `.node` inside it; scripts/native.mjs fetches the
 // archives, checks both sums and copies the binaries to dist/native/. The extension loads them from there

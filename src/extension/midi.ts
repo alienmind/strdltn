@@ -74,7 +74,7 @@ export class MidiBridge implements vscode.Disposable {
 
 	/**
 	 * The setting strdltn.midi.highPriority, off by default, and only while the worker runs.
-	 * High priority removed MIDI's late notes of 20 to 80 ms in spike S5, but it is the
+	 * High priority removed MIDI's late notes of 20 to 80 ms when measured, but it is the
 	 * priority of the whole extension host, so every other extension in it is raised too.
 	 * That is why it sits behind a setting.
 	 */

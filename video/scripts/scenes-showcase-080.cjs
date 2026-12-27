@@ -144,9 +144,8 @@ exports.list = [
 	scene('10-synth', 80, 89,
 		[80.5, (ctx) => ctx.zoom({ region: 'panel' }, 0)],
 		[82.5, (ctx) => closeUp(ctx, cardId(ctx, 's'))]),
-	scene('11-outro', 89, 103,
+	// The song is silent from bar 92.4 of this clock and starts again at 95.8: the end card stands on that silence.
+	scene('11-outro', 89, 95.7,
 		[89, (ctx) => ctx.full()],
-		[91, (ctx) => ctx.scroll('$riser:', 2500)],
-		[95, (ctx) => ctx.zoom({ region: 'editor' }, 0)],
-		[98, (ctx) => ctx.full()]),
+		[91, (ctx) => ctx.scroll('$riser:', 2500)]),
 ];

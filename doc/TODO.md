@@ -69,9 +69,9 @@ To do for 0.8.0:
 - **The 0.8 video**, from editor to DAW: `video/strdltn-v0.8.0.json`, plan and commands in `doc/VIDEO.md`. Taken on
   2026-12-26; waits for the maintainer to watch it.
 - **A new showcase** (`doc/VIDEO.md`, "Showcase"): the demo song from start to end with no voice, recorded again with the
-  new device look, the camera going close to what is new (Oscillator, the drum machine's picture, filter, chord keys).
-  After the functions video and the 0.8 video.
-- **Every video in German too** (the functions video, the 0.8 video, the titles of the showcase), with the same voice.
+  new device look. English only. Its take is kept and now ends with the song; it waits for a new render. The maintainer
+  saw the UI lag in it. How much of that is the recorder and how much is the extension is not measured.
+- **Every video in German too** (the functions video and the 0.8 video, not the showcase), with the same voice.
   `doc/VIDEO.md`, "Languages". Each after its English version is accepted, so a change is not translated twice.
 - **The public page** (`doc/ABOUT.md`) is redesigned and waits for the maintainer to read it. Its videos are assets of the
   release `v0.8.0` (`strdltn-showcase.mp4`, `strdltn-video.mp4`, `strdltn-strudel-tutorial.mp4`, the last two also with

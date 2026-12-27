@@ -437,11 +437,11 @@ sidechain cables write themselves back as code"). Rules for the lines, the promo
 
 `video/showcase-0.8.0.json` and `scripts/scenes-showcase-080.cjs`: the demo from bar 0 to its end, no voice, a close-up per
 section (the TR-909, the step sequencer, the bass and acid racks, the Arrangement, the Faders, the chord keys, the Session,
-OBERVAVE). Its scenes start on bars of the song. One take makes both languages, since only the titles differ:
+OBERVAVE). Its scenes start on bars of the song. It is in English only, since nobody speaks in it. The take ends in the
+silence after the last bar, before the song starts again:
 
     CAP_PICTURE=devtools node scripts/capture.mjs showcase-080
     node scripts/render_long.mjs showcase-080 OneTake ../tmp/showcase-080/out/showcase.mp4
-    node scripts/render_long.mjs showcase-080 OneTake ../tmp/showcase-080/out/showcase-de.mp4 --language=de
 
 ## Showcase
 

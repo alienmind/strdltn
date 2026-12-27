@@ -38,8 +38,9 @@ def main():
     recording = sys.argv[1]
     folder = pathlib.Path(__file__).resolve().parents[2] / "tmp" / recording
     manifest = json.loads((folder / "captures" / "manifest.json").read_text(encoding="utf8"))
-    since, found, at = None, 0, 0.0
-    for quiet in [*quiet_steps(folder / "audio" / "take-0.wav"), False]:
+    [part] = manifest["take"]["audio"]
+    since, found, at = None, 0, part["offset"]
+    for quiet in [*quiet_steps(folder / "audio" / part["file"]), False]:
         if quiet and since is None:
             since = at
         if not quiet and since is not None:

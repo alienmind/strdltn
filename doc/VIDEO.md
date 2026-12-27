@@ -396,6 +396,13 @@ take came to 310 s with 17 cuts. It writes `manifest-tight.json` and a new sound
 the video after it. Encoding at the same time fell 75 s behind in a 3 minute take at 2560 pixels wide, and ended a long
 take with `write UNKNOWN`.
 
+## One scene again
+
+A long take with one bad scene is not recorded again as a whole. Move its `captures` and `audio` aside, record the scene alone
+(`node scripts/capture.mjs functions 09-samples`), move the result to a folder of its own, put the first two back, and run
+`python scripts/patch_take.py functions 09-samples <folder>`. The manifest then names both videos (`take.keep`) and the sound is
+joined. After that `level_parts.py`, the checks and `render_long.mjs` as always.
+
 ## Languages
 
 Every video is made in English and in German, with the same voice id: the voice was cloned from English speech and the model

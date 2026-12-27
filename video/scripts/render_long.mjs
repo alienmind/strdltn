@@ -31,20 +31,20 @@ const remotion = (...args) => execFileSync(process.execPath, [join(video, 'node_
 const manifest = JSON.parse(readFileSync(join(assets, 'captures', options.includes('--tight') ? 'manifest-tight.json' : 'manifest.json'), 'utf8'));
 const { fps } = JSON.parse(readFileSync(join(video, 'video.config.json'), 'utf8'));
 const { take } = manifest;
-const source = join(assets, 'captures', 'take', take.video);
+const recorded = take.video;
 // As long as src/Root.tsx makes it.
 const total = Math.min(take.frames.length, Math.ceil(Math.max(...take.audio.map((a) => a.offset + a.seconds)) * fps));
 delete take.video;
 take.frames = take.frames.map((_, i) => `f${i % PIECE}.jpg`);
 
-/** Writes the pictures of the frames `from` to `to`, out of the ranges of the recording that the take keeps. */
+/** Writes the pictures of the frames `from` to `to`, out of the ranges of its videos that the take keeps. */
 function pictures(from, to) {
 	let start = 0;
-	for (const [a, b] of take.keep ?? [[0, total]]) {
+	for (const [a, b, name = recorded] of take.keep ?? [[0, total]]) {
 		const [first, last] = [Math.max(from, start), Math.min(to, start + b - a)];
 		if (first < last) {
 			const at = a + first - start;
-			ffmpeg(...(at ? ['-ss', String((at - 0.5) / fps)] : []), '-i', source, '-frames:v', String(last - first), '-q:v', '2', '-start_number', String(first - from), join(pub, 'captures', 'take', 'f%d.jpg'));
+			ffmpeg(...(at ? ['-ss', String((at - 0.5) / fps)] : []), '-i', join(assets, 'captures', 'take', name), '-frames:v', String(last - first), '-q:v', '2', '-start_number', String(first - from), join(pub, 'captures', 'take', 'f%d.jpg'));
 		}
 		start += b - a;
 	}

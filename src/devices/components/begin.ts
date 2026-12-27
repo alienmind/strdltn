@@ -30,8 +30,8 @@ function waveView(card: RackCard, ctx: RackContext, read: SamplerMarks): Wavefor
 	});
 }
 
-/** Fetches and draws the part's sample, or says why there is none to draw. */
-function loadSample(ctx: RackContext, box: HTMLElement, note: HTMLElement, view: WaveformView): void {
+/** Fetches and draws the part's sample, turned around when it plays backwards, or says why there is none to draw. */
+function loadSample(ctx: RackContext, box: HTMLElement, note: HTMLElement, view: WaveformView, backwards: boolean): void {
 	const ref = ctx.view.sample;
 	if (!ref || !('url' in ref)) {
 		box.classList.add('no-sample');
@@ -42,9 +42,10 @@ function loadSample(ctx: RackContext, box: HTMLElement, note: HTMLElement, view:
 	// Decoding needs a context but plays nothing: an offline one starts without a click in the page.
 	decodeSample(ref.url, new OfflineAudioContext(1, 1, 44100))
 		.then((buffer) => {
-			view.setSamples(buffer.getChannelData(0));
+			const samples = buffer.getChannelData(0);
+			view.setSamples(backwards ? samples.slice().reverse() : samples);
 			box.classList.add('drawn');
-			note.textContent = `${ref.sound} - ${buffer.duration.toFixed(2)} s`;
+			note.textContent = `${ref.sound} - ${buffer.duration.toFixed(2)} s${backwards ? ', backwards' : ''}`;
 		})
 		.catch((error: unknown) => {
 			box.classList.add('no-sample');
@@ -67,7 +68,7 @@ function samplerDevice(card: RackCard, ctx: RackContext): HTMLElement {
 		knobs.before(body);
 		body.appendChild(knobs);
 	} else node.appendChild(body);
-	loadSample(ctx, box, note, view);
+	loadSample(ctx, box, note, view, read.backwards);
 	ctx.onMove((moved, param, value) => {
 		if (moved.id !== card.id || !MARKS.includes(param.name as WaveMark)) return;
 		view.setMarks({ ...view.marks, [param.name]: value });

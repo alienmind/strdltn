@@ -34,7 +34,9 @@ test('a handle let go writes its number in place, or as a new call', () => {
 });
 
 test('the marks are the code\'s, with the loop from 0 to 1 when it loops and a pattern locked', () => {
-	assert.deepEqual(samplerMarks(sampler('$a: s("bd").begin(.1)\n')), { marks: { begin: 0.1, end: 1 }, locked: [], loop: false });
+	assert.deepEqual(samplerMarks(sampler('$a: s("bd").begin(.1)\n')), { marks: { begin: 0.1, end: 1 }, locked: [], loop: false, backwards: false });
+	assert.equal(samplerMarks(sampler('$a: s("bd").begin(.7).speed(-1)\n')).backwards, true);
+	assert.equal(samplerMarks(sampler('$a: s("bd").begin(.7).speed("<1 -1>")\n')).backwards, false);
 	assert.deepEqual(samplerMarks(sampler('$a: s("bd").loop(1).loopEnd(.5)\n')).marks, { begin: 0, end: 1, loopBegin: 0, loopEnd: 0.5 });
 	const locked = samplerMarks(sampler('$a: s("bd").begin("<0 .5>").end(.9)\n'));
 	assert.deepEqual(locked.locked, ['begin']);

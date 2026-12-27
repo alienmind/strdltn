@@ -14,6 +14,8 @@ export interface SamplerMarks {
 	/** Marks the code writes as a pattern or a signal: their handles do not move. */
 	locked: WaveMark[];
 	loop: boolean;
+	/** A speed below 0: superdough turns the sample around first, and begin and end count on the turned one. */
+	backwards: boolean;
 }
 
 const MARKS: readonly WaveMark[] = ['begin', 'end', 'loopBegin', 'loopEnd'];
@@ -30,7 +32,7 @@ export function samplerMarks(card: RackCard): SamplerMarks {
 	if (loopOn || loopBegin !== undefined) marks.loopBegin = loopBegin ?? 0;
 	if (loopOn || loopEnd !== undefined) marks.loopEnd = loopEnd ?? 1;
 	const locked = MARKS.filter((name) => param(name)?.kind === 'modulated');
-	return { marks, locked, loop: loopOn };
+	return { marks, locked, loop: loopOn, backwards: (valueOf(param('speed')) ?? 1) < 0 };
 }
 
 /** `"bd:3"` or `'bd'`: the sound and its number, when the string is one sound and not a pattern of them. */

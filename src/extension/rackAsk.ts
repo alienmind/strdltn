@@ -28,11 +28,9 @@ export class RackAsk {
 	async map(document: vscode.TextDocument, chain: number, card: string, param: string): Promise<RackWrite | undefined> {
 		const waiting = vscode.window.setStatusBarMessage('$(loading~spin) strdltn: move a knob on your MIDI controller (10 s)', 11000);
 		const cc = await this.actions.midi.captureCC(LEARN_MS);
-		if (cc === 'cancelled') {
-			// Another learn took over or map mode ended: no message of ours, the page only gets its state again.
-			waiting.dispose();
-			return void this.host.send();
-		}
+		waiting.dispose();
+		// Another learn took over or map mode ended: no message of ours, the page only gets its state again.
+		if (cc === 'cancelled') return void this.host.send();
 		if (cc === 'noMidi' || cc === undefined) {
 			vscode.window.setStatusBarMessage(`strdltn: ${cc === 'noMidi' ? 'no MIDI here: knobs need MIDI support, on desktop VS Code' : 'no knob moved: nothing mapped'}`, 5000);
 			this.host.send();

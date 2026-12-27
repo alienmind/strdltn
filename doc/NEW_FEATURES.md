@@ -1288,3 +1288,91 @@ Read on 2026-12-27. Browser facts are from these pages, not from tests of ours.
 `SharedArrayBuffer` needs cross-origin isolation:
 https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer. Limits of a VS Code
 web extension: https://code.visualstudio.com/api/extension-guides/web-extensions.
+
+## 23. How strdltn writes an arrangement
+
+What code our tools write when somebody arranges a song, taken from how other people write theirs. Planned on 2026-12-27 from
+the corpus (`doc/CORPUS.md`). It is shared code (`src/shared`) and the views' pages, so the web page and the extension both
+have it. Nothing here is built.
+
+### What people write
+
+Counted on 2026-12-27 over the stored and adapted songs, without the 25 songs written to fill gaps. A song can count in more
+than one row. A match on the text, not an evaluation.
+
+| Form | Example | Songs |
+|---|---|---|
+| Sections of the whole song, a stack per section | `$: arrange([16, intro], [8, stack(kick, bass)])` | 27 |
+| One part, a named pattern per section | `$: arrange([8, silence], [24, synth])` | 14 |
+| One part, patterns written in place | `$: arrange([3, "a b"], [1, "c d"])` | 9 |
+| Array of clips and a selector | `"<0@8 1@4>".pickRestart([...])` | 55 |
+| Mask per part | `.mask("<0!3 1>")` | 25 |
+| Object of named clips and a selector: **ours** | `"<Main@16 ~@8>".pickRestart(KICK)` | 4 |
+
+- Most songs (163 of 295) have no form at all: a loop.
+- Array selectors are often used for chords and melodies inside a part, not for the form of the song, so 55 is not 55 arranged
+  songs. How many are is not counted.
+- `arrange` is the word people use for the form, and mostly for whole sections. Our demo uses `arrange` only for automation
+  curves, and names its clips in the form that almost nobody else writes.
+
+### What is there already
+
+Our views read all of these forms except the first, and edit each in place without changing it to another ("Parts and clips in
+other authors' forms" in `doc/ARCHITECTURE.md`). The first cut of a part with no form writes the second form. Missing:
+
+- Sections of stacks are found as sections, but their members are not lanes and cannot be moved.
+- A bar count that is a name (`[INTRO, kick1]`) is not read.
+- `@` and `/` inside `< >` are refused by `parseMini` (125 and 114 songs), so those clips open read-only.
+
+### Proposal
+
+1. **A song keeps the form it has.** No tool changes one form into another. This is decided already.
+2. **A song with no form gets sections**, the form most people write:
+
+       const kick = s("bd*4").bank("tr909")
+       const bass = note("<c2 eb2>").s("sawtooth")
+
+       $: arrange(
+         [16, kick],
+         [16, stack(kick, bass)],
+         [8, bass.lpf(400)],
+       )
+
+   One line per section, so the text reads as the song goes. An entry is a row of the Session, a `const` is a part, and a part
+   that changes in one section says so there.
+3. **A part that does not follow the sections gets its own `arrange`**, as the first cut writes today.
+4. **Our object form is still read and edited, and no longer written into new songs.** The demo and the template are written
+   again in the new form at the end, by the maintainer's call, and must play the same events.
+
+### Known problems
+
+- **Mute, solo and meters go by label.** A `const` inside a section has no label. The engine can already tell stack members
+  apart (`src/webview/stackTags.ts`), by their place. A part used in five sections is five places and has to be one part. AF1 answers
+  whether the name of the `const` can be the key, also for `bass.lpf(400)`.
+- **`arrange` starts its pattern again in each entry.** A four bar phrase over two sections of 6 bars restarts at the
+  second. Splitting a section can therefore change what plays; the edit has to notice and say so, or not be offered.
+- **Automation over the whole song** (`arrange([10, "0.2"], ...)` on a control) counts bars from the start of the song. Inside
+  a section it would count from the start of the section. Curves have to be split by section, or stay on parts with
+  an `arrange` of their own.
+- **Clips not aligned to a section** split it, or move that part to point 3. Which one, when, is to be tried on real songs.
+
+### Work packages
+
+| # | What | Done when |
+|---|---|---|
+| AF1 | Spike: one part from a `const` used in several sections. Songs: `adapted-notjoe-360CharlieXCX`, `adapted-share-blue-monday`, `adapted-mango-JerkItOut`, `aalokok-w06-05`, and the demo written by hand in the new form | Each part has one meter, one mute and one Rack over all sections, or we know why not |
+| AF2 | Reader: one pure function from code to sections, parts and runs, for every form in the table, with named bar counts | The five songs and the 11 of the template give the sections and parts a person reads in them, written down by hand first |
+| AF3 | `@` and `/` inside `< >` in `parseMini` | The strings of the corpus read the same as `@strudel/mini` |
+| AF4 | Writer: add, remove, move, resize, split and copy a section; put a part into a section or take it out | The round trip below passes |
+| AF5 | Views: a lane per part and a row per section from AF2; gestures call AF4 | The maintainer arranges a loop into a song without touching the text |
+| AF6 | The demo and the template in the new form | Same events as before |
+
+**Round trip, the check that matters.** In Node, without a window: evaluate each corpus song, make an edit, evaluate again and
+compare the events of every bar. The bars and parts not edited must be the same, and no text outside the edited span may change. The
+songs that evaluate in Node set the coverage, and the check prints how many were left out.
+
+### Decisions left for the maintainer
+
+- **What a new song gets:** sections (our proposal), an `arrange` per part, or our object form as now. Best decided after AF1,
+  with the demo written in both forms side by side.
+- **Whether the demo is written again.**

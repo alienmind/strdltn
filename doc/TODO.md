@@ -12,6 +12,11 @@ here: git history and `doc/ARCHITECTURE.md` hold it. Detailed designs of unbuilt
   that it ships as 0.8.0. No 0.7.0 is released. The scope is frozen: only what the test pass finds goes in.
 - **Left before the tag:** the maintainer's test pass (sessions 1 to 4 of `doc/PENDING-TESTING.md`), the merge, the tag
   `v0.8.0`, and the video ("0.8.0" below).
+- **The extension is frozen after 0.8.0** (the maintainer, 2026-12-27). VS Code alone takes 1.2 GB, and a webview's sound gets
+  a lower priority than a browser tab's (`doc/PERFORMANCE.md`): no work on the extension changes that. After 0.8.0 it gets fixes
+  for serious bugs only (a song lost, no sound, a crash). Every feature is made for the web page.
+- **Next, in this order:** the spike WEB1 (`doc/NEW_FEATURES.md` section 22), then how strdltn writes an arrangement (section 23,
+  spike AF1 first), which is shared code and needs no VS Code. WEB2 and the work packages of the web page follow WEB1.
 - **Renamed plans:** 0.7.5 is 0.8.5, the web page, the stage window and the settings window are 0.9.0, the engine
   replacement is 0.10.0, and DJ, Push, pack import, the wave editor and Ableton import are 1.0.0. 0.8.1
   takes the bugs known and not fixed in 0.8.0.
@@ -80,7 +85,9 @@ To do for 0.8.0:
 
 ## 0.8.1 - known bugs and code health
 
-Known in 0.8.0 and not fixed there: none loses a song or its sound in the default setup.
+Known in 0.8.0 and not fixed there: none loses a song or its sound in the default setup. With the extension frozen, 0.8.1 is
+made only when a serious bug turns up. A bug below that is in shared code (`src/shared`, a page) is fixed for the web page; one
+that is VS Code's own stays.
 
 Bugs:
 
@@ -157,7 +164,10 @@ Docs:
     history and the long measurement logs out (git, `doc/PERFORMANCE.md`); one short section per part, a map of the
     parts first. The house rules for writing apply. Do it after the performance work, so the new parts go in once.
 
-## 0.8.5 - planned
+## 0.8.5 - not a release any more, its items go to the web page
+
+The extension is frozen, so these wait for the web page and are planned again after its beta. Item 1 goes first, as
+`doc/NEW_FEATURES.md` section 23.
 
 The clip and Arrangement model the corpus calls for, set by the maintainer on 2026-12-03 as its own release so it is
 tested apart from the shared engine (now 0.10.0), and on 2026-12-04 the features that were planned for 0.8.1. Grouped
@@ -378,6 +388,8 @@ Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web 
 
 ## Decisions waiting for the maintainer
 
+- **How a new song writes its arrangement:** by sections, by part, or as now (`doc/NEW_FEATURES.md` section 23, "Decisions left").
+  After spike AF1.
 - **When the engine page becomes the default.** Decided on 2026-12-04: its implementation is finished in 0.8.0 behind
   the experimental setting, and the default stays the webview engines for now. Built since: Record, Render and
   Measure audio in the page, the Devices list on a song switch, a note in the inline audio widgets, the song kept
@@ -439,6 +451,7 @@ the spike. None is started.
 | # | For | Question | How | Write the answer in |
 |---|---|---|---|---|
 | MN1 | Mini-notation picture (0.8.5) | Does every event of a real string map to a word of it, do node spans built from events stay right for rests and `?`, and what does a 64-cycle query cost per edit? | Node, every string of `strdltn-template/` and its `reference/`, upstream `@strudel/mini` 1.2.6 | `doc/NEW_FEATURES.md` section 15 |
+| AF1 | Arrangement form | Can one `const` used in several sections be one part: its meter, its mute, its Rack? | Node and the engine page, the five songs named in section 23 | `doc/NEW_FEATURES.md` section 23 |
 | J1 | 1.0.0 | How closely do two webviews agree on time through `getOutputTimestamp()` and the wall clock? | Two engines click on every beat; compare wall times | "Decks" in `doc/ARCHITECTURE.md` |
 | J2 | 1.0.0 | Can a deck's EQ, filter and fader chain sit between superdough's `destinationGain` and the destination and survive `reset()`? | In the webview with `demo.strudel` | "Decks" in `doc/ARCHITECTURE.md` |
 | J4 | 1.0.0 | How close does Sync by tempo nudge align two downbeats, and how fast? | Two songs at 128 and 124 BPM, offset per bar | "Decks" in `doc/ARCHITECTURE.md` |

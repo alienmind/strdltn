@@ -101,6 +101,12 @@ To do for 0.8.0:
   7. Drum Rack (`src/devices/components/bank.ts`): the pads do not react to the song. A lit pad only says that the Sequence has a
      row for its sound. A pad should flash on each hit of its sound, and a pad in use look calmer between hits, so the
      two are told apart. This is a change in the extension, made before the tutorial is recorded again.
+  8. Parts that explain several functions keep the device of the first: "Ribbon takes a loop out of a long pattern" over the `zoom`
+     device. It was made so, a line per family, to keep the video short. Counted: 28 of 94 parts, about 50 functions that
+     the voice explains and nothing shows (`compress`, `linger`, `ribbon`, `brak`, `morph`, `layer`, `striate`, `splice`,
+     `soft`, `hard`...). Each should be written into the line as the voice names it (`change` of the part), so its device
+     shows and it is heard. The magnifier has to follow to the new device. Another 106 names are only listed, not spoken: they
+     need to look different from the one that is playing.
 - **The functions video in Spanish too**, with the same voice: it is the maintainer's own, a professional clone in
   ElevenLabs. They approved a sample on 2026-12-27. It needs a script (`video/functions/es.mjs`, beside `de.mjs`) and a
   recording of its own, `functions-es`, because the gestures wait for spoken words.

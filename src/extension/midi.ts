@@ -274,7 +274,7 @@ export class MidiBridge implements vscode.Disposable {
 		this.fromWorker({ type: 'input', port, bytes, at: epochNow() });
 	}
 
-	/** MIDI bytes to an output at once, outside any song. For the video's capture (`midiSend` of the test API). */
+	/** MIDI bytes to an output at once, outside any song. `midiSend` of the test API. */
 	async sendNow(port: string, bytes: number[]): Promise<boolean> {
 		if (!(await this.listPorts())) return false;
 		this.send({ type: 'send', source: 'capture', events: [{ port, bytes, at: epochNow() }] });

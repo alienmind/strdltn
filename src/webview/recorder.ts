@@ -109,7 +109,7 @@ export function recorder() {
 			return `recording at ${ac.sampleRate} Hz`;
 		},
 		/**
-		 * Stops and builds the WAV. `normalize` (the promo video) scales it so its loudest sample sits at -0.4 dB: the
+		 * Stops and builds the WAV. `normalize` scales it so its loudest sample sits at -0.4 dB: the
 		 * mix can go past full scale, and a 16-bit file would clip. Without it (Record, Render) the take is what was
 		 * heard: above full scale it clips, as the speakers did. `from` and `count` keep part of the take, in frames.
 		 * Returns the chunks of 1 MB, the peak before any scaling (1 is full scale), and the length in seconds.

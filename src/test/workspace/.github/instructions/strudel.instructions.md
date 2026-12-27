@@ -1,5 +1,0 @@
----
-applyTo: "**/*.strudel"
----
-
-@../../AGENTS.md

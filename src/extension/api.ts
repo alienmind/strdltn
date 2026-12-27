@@ -189,9 +189,9 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 	 * (slider names in index order), `code` (the lines that hold them).
 	 */
 	mixerPerformance(): ReturnType<MixerView['performance']['state']>;
-	/** Puts the cursor of the song in front on the first place `text` is written. For the video's capture. */
+	/** Puts the cursor of the song in front on the first place `text` is written. */
 	revealText(text: string): Promise<boolean>;
-	/** Sends MIDI bytes to an output now: the video's capture plays a controller through a loopback port. */
+	/** Sends MIDI bytes to an output now, to play a controller through a loopback port. */
 	midiSend(port: string, bytes: number[]): Promise<boolean>;
 	/** The remote sample packs seen so far and whether they are in the cache. */
 	packs(): { source: string; files: number; complete: boolean; note?: string }[];

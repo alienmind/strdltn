@@ -1,10 +1,6 @@
 <p align="center">
   <img src="doc/logo.jpg" alt="[str]dltn Live[code] - your IDE is your DAW" width="760">
 </p>
-<!-- SCREENSHOT SPEC: doc/logo.jpg
-  Static project logo artwork (dark background, "[str]dltn Live[code]" typography with cyan "[str]" and "[code]").
-  Do not recapture; keep existing file.
--->
 
 # [str]dltn Live[code]
 
@@ -120,17 +116,6 @@ You can either use the specialized panels OR keep writing code OR a mix of both.
 > See `examples/07-vibefm1-obervave.strudel` and `examples/09-midi-out.strudel`.
 
 ![demo.strudel playing: the 4-pane Browser on the left, the Strudel editor with inline visuals in the center, and the Faders view with level meters and sidechain cables below](doc/screenshot-overview.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-overview.png
-  File: doc/screenshot-overview.png
-  Capture: Full VS Code window at 1440x900 (or 2880x1800 downscaled 50% to 1440x900).
-  Workspace / Song: strdltn-template/demo.strudel open in the Strudel editor and actively playing.
-  UI State:
-    - Left side bar: [str]dltn Browser visible with Controls pane open at top (Play lit green, Stop, Record, Render, Undo, Redo, BPM, Back/Forward, search box, preview speaker, 7 color dots, Built-in), Library/Contents showing Drums or Sounds with rows and tag chips, Reference collapsed at bottom.
-    - Center: Strudel editor showing demo.strudel with inline scopes/visuals, inline sliders, note outlines active, and knob buttons in the left gutter.
-    - Bottom panel: Faders tab active showing Master strip first, then song strips (with bass unfolded to show inner blue faders), active green level meters, pump meters, knob buttons, and orange dashed sidechain ducking cables.
-    - Status bar right: "strdltn: playing".
-  Must show: All three main regions (4-pane Browser, Strudel editor with live visuals, Faders with meters and cables) clearly legible in one window.
--->
 
 It also runs in **GitHub Codespaces**. That gives a second way to use it: keep each
 music project as a repository and open it in a browser from any machine, with nothing
@@ -329,15 +314,6 @@ covers the folder a song came in.
   downloaded into VS Code's storage, after a confirmation.
 
 ![OBERVAVE playing on two orbits, each with its own live screen, F1-F6 keys and parameter sliders in the Devices tab](doc/screenshot-devices.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-devices.png
-  File: doc/screenshot-devices.png
-  Capture: Cropped bottom panel (Devices tab) or full window showing Devices prominently (~1440x420 or half-size crop).
-  Workspace / Song: strdltn-template/examples/07-vibefm1-obervave.strudel open and playing.
-  UI State:
-    - Bottom panel switched to the Devices tab.
-    - At least two OBERVAVE device panels side by side (orbit 2 bass and orbit 3 pad, e.g. "56 DEEP BASS" and "44 DARK PAD").
-  Must show: Each panel's live 480x320 firmware display, the six soft keys F1 to F6 underneath, parameter sliders on the right, and fold/maximize/pop-out buttons in each panel header.
--->
 
 **Browser**
 
@@ -389,16 +365,6 @@ covers the folder a song came in.
 - The list is there as soon as VS Code starts, before you open a song.
 
 ![Plugins > FM-1 Synths in the Browser showing Installed, Hardware (MIDI) with SHRUB, and Available VIBE WASM and FWSC firmwares](doc/screenshot-fm1-synths.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-fm1-synths.png
-  File: doc/screenshot-fm1-synths.png
-  Capture: Cropped Browser side bar (~360px wide, full height) showing Plugins > FM-1 Synths.
-  Workspace / Song: strdltn-template/ workspace open (at least one installed firmware or default hub catalog loaded).
-  UI State:
-    - Controls pane open at top.
-    - Library folded after clicking Plugins > FM-1 Synths (or showing FM-1 Synths > Installed, Hardware (MIDI), Available).
-    - Contents pane showing Runtime chips (Runtime/VIBE WASM, Runtime/FM-1 Emulated, Runtime/Hardware MIDI), FM-1 rows with screen thumbnails and color-coded WASM (green), FWSC (orange) and MIDI (purple) badges, with SHRUB (FM-1 Hardware) selected so the Details pane at the bottom shows CC 74 / CC 16-19 details and the "Editor..." button.
-  Must show: Runtime chips, color-coded WASM / FWSC / MIDI badges, screen thumbnails on VIBE rows, and SHRUB details with the Editor button.
--->
 
 **Sounds**
 
@@ -487,30 +453,11 @@ the name of the pattern (`$kick:`), the name of a variable, the comment above th
 or the code itself. The sliders are faders in the Faders view.
 
 ![The native VS Code editor with the stage below it showing named visuals, and the Faders view in the bottom panel](doc/screenshot-stage.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-stage.png
-  File: doc/screenshot-stage.png
-  Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: strdltn-template/demo.strudel (or an example with inline scopes) switched to the native VS Code text editor (Ctrl+Alt+M) and playing.
-  UI State:
-    - Top editor group: native VS Code editor showing Strudel code with syntax highlighting and knob icons in the gutter left of line numbers.
-    - Lower editor group: Stage panel showing live named visuals/scopes (each labeled from its chain or comment).
-    - Bottom panel: Faders visible with live meters and strips.
-  Must show: Native VS Code editor on top, Stage with named scopes underneath, Faders at the bottom.
--->
 
 [Hydra](https://hydra.ojack.xyz) works as on strudel.cc: call `initHydra()` and the
 visuals draw behind your code, driven by your pattern.
 
 ![Hydra procedural visuals rendering behind the Strudel editor code](doc/screenshot-hydra.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-hydra.png
-  File: doc/screenshot-hydra.png
-  Capture: Full VS Code window at 1440x900 (or half-size downscale from 2880x1800).
-  Workspace / Song: strdltn-template/examples/06-hydra.strudel (or demo.strudel during a Hydra drop) open in the Strudel editor and playing.
-  UI State:
-    - Strudel editor focused and playing so Hydra canvas renders vivid geometric/shader shapes behind the code text.
-    - Code text legible over the Hydra background; active notes outlined.
-  Must show: Live Hydra visuals visible behind the Strudel code inside VS Code.
--->
 
 Edits made outside the editor, by git or another editor, show up at once, even while the
 song plays.
@@ -518,16 +465,6 @@ song plays.
 ### The Faders view and Music Controls
 
 ![The Faders view: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](doc/screenshot-music.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-music.png
-  File: doc/screenshot-music.png
-  Capture: Cropped Faders bottom panel (~1440x360).
-  Workspace / Song: strdltn-template/demo.strudel playing.
-  UI State:
-    - Title bar of the Faders view visible (Expand all, palette, plug icons).
-    - Master strip first with active stereo green meter and peak dB readout.
-    - Chain strips side by side (kick, bass unfolded showing inner blue faders, pad, hats, vocals, etc.), M and S buttons, knob buttons under faders, active green pump meters, jacks at the foot, and orange dashed sidechain cables from kick to ducked strips.
-  Must show: Master strip, unfolded inner blue faders, stereo level meters with peak dB, M/S, knob buttons, pump meters, and orange dashed ducking cables.
--->
 
 The bottom panel has a tab called Faders, for the song in front. Each part of the song
 (`$kick:`, `bass:`) is a strip with its faders and level meter. M mutes, S solos, a click
@@ -546,15 +483,6 @@ pane of the Browser. Every change is an edit of the song, so Undo takes it back.
 ### The Browser
 
 <img src="doc/screenshot-browser.png" alt="The 4-pane Browser: Controls at top with Play/Stop/Record/Render/Undo/Redo/BPM, Back/Forward and search, Library tree, Contents with chips and details, and Reference" width="300" align="right">
-<!-- SCREENSHOT SPEC: doc/screenshot-browser.png
-  File: doc/screenshot-browser.png
-  Capture: Cropped Browser side bar (~320-360px wide, ~750-900px tall).
-  Workspace / Song: strdltn-template/ workspace open.
-  UI State:
-    - Four stacked pane headers visible inside the Browser view: Controls (open), Library (showing Sounds, Drums, Samples, Plugins > FM-1 Synths, Render, MIDI, Songs, Snippets), Contents (open with tag chips, sound rows and Details pane at bottom), and Reference (collapsed at bottom).
-    - Controls pane clearly shows: Music Controls row (Play, Stop, Record, Render, Undo, Redo, BPM), Back/Forward arrows beside the Search box and speaker preview toggle, and the row of 7 color dots + Built-in toggle button.
-  Must show: All four pane headers (Controls, Library, Contents, Reference), Back/Forward and Undo/Redo buttons, colors + Built-in row, and Contents rows with chips.
--->
 
 The [str]dltn Live[code] icon in the activity bar opens the Browser, one view with four
 panes: **Controls**, **Library**, **Contents** (called **Results** while searching), and
@@ -738,8 +666,3 @@ packages unchanged.
 
 Several snippets use techniques learned from Switch Angel, and her trance gate is in
 `lib/function/trancegate.strudel` and on the demo's pad.
-
-## How it is made
-
-[str]dltn Live[code] is developed with the help of [Claude Code](https://claude.com/claude-code). The
-architecture, the design, the methodology and the code review are AlienMind's.

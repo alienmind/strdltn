@@ -76,7 +76,7 @@ export async function runPanels(t: Ctx): Promise<void> {
 	{
 		await vscode.commands.executeCommand('strdltn.stop');
 		await until(() => !started(demo), 5000);
-		const notes = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'AGENTS.md'));
+		const notes = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'reference', 'strudel-tutorial.md'));
 		await vscode.window.showTextDocument(notes, { preview: false });
 		await until(() => !api.panelsShown(), 3000);
 		const onMarkdown = api.panelsShown();

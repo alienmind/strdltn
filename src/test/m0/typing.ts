@@ -73,7 +73,7 @@ export async function runTyping(t: Ctx): Promise<void> {
 			const end = (await textLf(uri)).length;
 			const fast = '$extra: s("cp*2").gain(.3) // fast typing check 0123456789';
 			cases.fastTyping = await typingCase(uri, [{ click: end }, { type: fast }], insertAt(end, fast));
-			// Typing while the host changes the file somewhere else: an agent, a save that
+			// Typing while the host changes the file somewhere else: another program, a save that
 			// trims spaces, an insert from the Browser into the native editor.
 			const firstLineEnd = (await textLf(uri)).indexOf('\n');
 			const typed = ' and more words typed slowly here';

@@ -11,20 +11,12 @@ editor gets devices, a mixer, clips and a timeline. Every one of them is a view 
 <video controls preload="metadata" playsinline poster="screenshot-showcase.png" width="100%" src="https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-showcase.mp4">
   <a href="https://github.com/alienmind/strdltn/releases/download/v0.8.0/strdltn-showcase.mp4">Watch the showcase (MP4)</a>
 </video>
-<!-- VIDEO SPEC: the showcase of 0.8 , an asset of the release v0.8.0. The address plays inline in
-  a <video> tag. The poster is a frame of the same take.
--->
 
 [Download the latest release](https://github.com/alienmind/strdltn/releases/latest) | [User manual (PDF)](https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf) | [Source on GitHub](https://github.com/alienmind/strdltn)
 
 ## Code becomes devices
 
 ![A line of Strudel code with a kick drum above, and below it the same line as devices: a TR-909 with its pads, the step sequence, the envelope and the sidechain](screenshot-rack.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-rack.png
-  The whole window at 2560x1440 with VS Code's zoom level 2.6, demo.strudel playing in its INTRO, the cursor's part $kick in the
-  Devices view. A frame of the showcase take. The four device-*.png below it are cards
-  cut out of the same take.
--->
 
 Each function in a line is a device, from left to right, the way the sound goes. Turn a knob and the number in the
 code changes. Change the number and the knob turns. More than 300 functions of Strudel have a device or a
@@ -45,10 +37,6 @@ ordinary Strudel. Copy the song into strudel.cc and it plays there.
 ## From code to DAW
 
 ![The Arrangement with a lane per part and its clips, over the Faders with a strip per part and their level meters](screenshot-arrangement.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-arrangement.png
-  The whole window, demo.strudel playing in its DROP: the Arrangement fitted to the window, and the Faders with every part's strip.
-  A frame of the showcase take (07-drop).
--->
 
 - **Arrangement**: the song on a timeline, a lane per part. Draw, move, stretch and copy its clips.
 - **Session**: a grid of the same clips. Launch one, or a whole scene, on the next bar.
@@ -58,14 +46,8 @@ ordinary Strudel. Copy the song into strudel.cc and it plays there.
 - **Browser**: every sound, drum machine, synth, snippet and song, with a preview on a click.
 
 ![A step sequencer with the song's drums, a row each, beside a Euclid ring](screenshot-steps.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-steps.png
-  The clip editor over the song, $kick open in the INTRO. A frame of the showcase take (03-steps), cut to the popup.
--->
 
 ![The Session: a column per part and a row per section, with the clips that play lit](screenshot-session.png)
-<!-- SCREENSHOT SPEC: doc/screenshot-session.png
-  The Session view of demo.strudel in its FINAL DROP. A frame of the showcase take (09-session), cut to the editor.
--->
 
 ## Learn Strudel
 
@@ -91,9 +73,6 @@ repository in a Codespace. MIDI devices need VS Code on your computer.
 ## FM-1 synths
 
 ![OBERVAVE, a firmware of the M-VAVE FM-1, playing in a song with its live screen and its knobs](device-fm1.png)
-<!-- SCREENSHOT SPEC: doc/device-fm1.png
-  The Rack of $fm in demo.strudel's FINAL DROP. A frame of the showcase take (10-synth), cut to the Devices view.
--->
 
 Play the synths of the M-VAVE FM-1 without the hardware: open firmwares run inside the song with their own screens, and a
 real FM-1 plays over MIDI. The [user manual](https://github.com/alienmind/strdltn/releases/latest/download/strdltn-manual.pdf)

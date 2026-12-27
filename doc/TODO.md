@@ -481,11 +481,9 @@ Moved here from 0.9.0 by the maintainer on 2026-12-27, to make room for the web 
 - **Which engine for 0.10.0.** supradough is deleted upstream (its last npm release 1.2.4 lacks a filter fix);
   `dough-synth` with `@strudel/dough` is the candidate, not read yet: the maintainer reads it. Checklist and open
   questions for upstream in `doc/NEW_FEATURES.md` section 17.
-- **A website of our own, with 0.8.0** (the maintainer, 2026-12-27): `website/`, one static page for www.strdltn.com with
-  the links to the extension and "Available soon" for the browser version. Published to Cloudflare Pages, the domain stays
-  at Scaleway (bought on 2026-12-27). Visits are counted by Cloudflare Web Analytics, switched on in the Pages project
-  (Metrics); installs and downloads by the Marketplace and GitHub. `doc/ABOUT.md` stays as it is. Open: the Pages project, its DNS record, and new pictures after the device
-  corrections. The browser version goes to the same address later, because songs kept in a browser belong to the address.
+- **A website of our own, with 0.8.0:** `website/`, one static page for www.strdltn.com with the links to the extension and
+  "Available soon" for the browser version. `doc/ABOUT.md` stays as it is. Open: new pictures after the device corrections.
+  The browser version goes to the same address later, because songs kept in a browser belong to the address.
 - **What the web page still needs decided:** its host and two addresses, where a song from a link may run, and the
   standalone app's future (`doc/NEW_FEATURES.md` section 22, "Decisions left").
 - **Defaults of the two switches** "Visuals in editor" (`strdltn.visuals.inEditor`) and "Code on stage" (`strdltn.stage.showCode`), both built: both on is our guess

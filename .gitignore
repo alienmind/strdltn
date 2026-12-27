@@ -12,7 +12,7 @@ bin/
 # Firmwares installed from the Library are GPL and somebody else's: never in the repo.
 src/test/workspace/firmware/
 /firmware/
-# Local secrets written by `elevenlabs onboard`
+# Local secrets
 /.env
 
 # Copies of the corpus songs that pnpm test:corpus plays.

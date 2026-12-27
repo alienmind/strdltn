@@ -1,11 +1,13 @@
 // The Drum Rack card of a drum part (`bank`): its drum machine, and a pad per sound of the machine, as Live's Drum Rack.
-// A pad is lit while the Sequence has a row for its sound; a click turns the row on (the sound is heard) or off. The
+// A pad has the color of the part while the Sequence has a row for its sound, and lights up as the sound plays; a click turns the row on (the sound is heard) or off. The
 // machine button picks another that has these sounds and writes `.bank("...")`. A pad shows the MIDI note that plays
 // it when recording and live: its `// @pads` note, else General MIDI (`padNotes`). In map mode a click maps it (rack.ts).
 import { padNotes } from '../../shared/gmDrums.ts';
 import { type DrumPart, padInUse } from '../../shared/rack/drums.ts';
+import { playsHit } from '../../shared/rack/hits.ts';
 import { oneSound } from '../../shared/rack/sampler.ts';
 import { el } from '../../ui/dom.ts';
+import { flash } from '../../ui/flash.ts';
 import { callsLine, generatorCard } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
 import { machineBox } from './machineBox.ts';
@@ -62,7 +64,7 @@ function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	button.title = sounds.length ? 'Pick another drum machine that has these sounds: writes .bank("...")' : 'The sounds are not read from one string';
 	button.disabled = !sounds.length;
 	button.addEventListener('click', () => ctx.post({ type: 'rackBank' }));
-	callsLine(node, bank ? ['bank'] : []);
+	callsLine(node, bank ? 'bank' : '');
 	titleHelp(head, [drums.drumRack.help]);
 	const body = node.appendChild(el('div', 'drum-body'));
 	const machine = machineBox(bank, ctx);
@@ -70,6 +72,8 @@ function drumRackCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	const pads = body.appendChild(el('div', 'pads'));
 	// Bottom-up, four to a row, as Live lays out its pads: the first sound at the bottom left.
 	for (let row = 3; row >= 0; row--) for (let column = 0; column < 4; column++) pads.appendChild(pad(shown[row * 4 + column], notes[row * 4 + column], drums, ctx));
+	const sounding = [...pads.querySelectorAll<HTMLElement>('.pad[data-sound]')];
+	ctx.onHit((hit) => sounding.forEach((node) => playsHit(node.dataset.sound ?? '', hit) && flash(node)));
 	return node;
 }
 

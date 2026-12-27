@@ -6,7 +6,7 @@
 // The text of each function is what `+ Add effect` writes; empty for one that needs an argument only the song knows.
 import type { Signature } from './types.ts';
 
-export type Face = 'cables' | 'cycles' | 'stereo' | 'layers' | 'dice' | 'ring' | 'values' | 'slices' | 'keys' | 'picks' | 'lanes';
+export type Face = 'cables' | 'cycles' | 'stereo' | 'layers' | 'dice' | 'gate' | 'ring' | 'values' | 'slices' | 'keys' | 'picks' | 'fade' | 'lanes';
 
 export interface Family {
 	face: Face;
@@ -63,10 +63,16 @@ export const FAMILIES: readonly Family[] = [
 		title: 'Chance',
 		hint: 'What the dice did in four cycles: a filled note plays as it was, a hollow one is gone, a marked one was changed',
 		calls: {
-			degrade: '.degrade()', undegrade: '.undegrade()', undegradeBy: '.undegradeBy(.3)', sometimes: '.sometimes(x => x.speed(2))', sometimesBy: '.sometimesBy(.3, x => x.speed(2))',
+			degrade: '.degrade()', degradeBy: '.degradeBy(.3)', undegrade: '.undegrade()', undegradeBy: '.undegradeBy(.3)', sometimes: '.sometimes(x => x.speed(2))', sometimesBy: '.sometimesBy(.3, x => x.speed(2))',
 			often: '.often(x => x.speed(2))', rarely: '.rarely(x => x.speed(2))', almostNever: '.almostNever(x => x.speed(2))', almostAlways: '.almostAlways(x => x.speed(2))',
 			seed: '.seed(1)', withSeed: '', degradeByWith: '',
 		},
+	},
+	{
+		face: 'gate',
+		title: 'Gate',
+		hint: 'Four cycles, a line each: a filled note comes through, a hollow one is silenced',
+		calls: { mask: '.mask("<1 1 1 0>")' },
 	},
 	{
 		face: 'ring',
@@ -112,15 +118,21 @@ export const FAMILIES: readonly Family[] = [
 		),
 	},
 	{
+		face: 'fade',
+		title: 'Crossfade',
+		hint: 'The crossfader between the two patterns: a segment for each place it stands at, in a blend of the two colors by how loud each side is there',
+		calls: { xfade: '' },
+	},
+	{
 		face: 'lanes',
 		title: 'Shape the pattern',
 		hint: 'The notes before (top) and after (bottom)',
-		calls: { filter: '', filterHaps: '', filterValues: '', hush: '.hush()', xfade: '', as: '', velocity: '', stepcat: '', polymeter: '', ref: '', onTriggerTime: '', color: '', bypass: '', collect: '', hsl: '', hsla: '', s_polymeter: '', steps: '' },
+		calls: { filter: '', filterHaps: '', filterValues: '', hush: '.hush()', struct: '.struct("t ~ t t")', as: '', velocity: '', stepcat: '', polymeter: '', ref: '', onTriggerTime: '', color: '', bypass: '', collect: '', hsl: '', hsla: '', s_polymeter: '', steps: '' },
 	},
 ];
 
 /** The functions whose own card has a picture of its component, which the lens does not draw again. */
-export const PICTURED: ReadonlySet<string> = new Set(['fast', 'slow', 'struct', 'mask', 'swing', 'swingBy', 'off', 'arp', 'every', 'firstOf', 'lastOf', 'degradeBy', 'scale', 'chord', 'orbit']);
+export const PICTURED: ReadonlySet<string> = new Set(['fast', 'slow', 'swing', 'swingBy', 'off', 'arp', 'every', 'firstOf', 'lastOf', 'scale', 'chord', 'orbit']);
 
 const BY_NAME = new Map<string, Family>();
 for (const family of FAMILIES) for (const name of Object.keys(family.calls)) BY_NAME.set(name, family);

@@ -8,7 +8,6 @@ import { begin } from './begin.ts';
 import { chord } from './chord.ts';
 import { compressor } from './compressor.ts';
 import { crush } from './crush.ts';
-import { degradeBy } from './degradeBy.ts';
 import { delay } from './delay.ts';
 import { detune } from './detune.ts';
 import { distort } from './distort.ts';
@@ -31,14 +30,13 @@ import { room } from './room.ts';
 import { s } from './s.ts';
 import { scale } from './scale.ts';
 import { shape } from './shape.ts';
-import { struct } from './struct.ts';
 import { swing } from './swing.ts';
 import { synthPictures } from './synthPictures.ts';
 import type { RackComponent } from './types.ts';
 import { vowel } from './vowel.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
 
-export const COMPONENTS: readonly RackComponent[] = [note, bank, s, begin, chord, scale, adsr, fmi, detune, penv, lpf, crush, shape, distort, compressor, pan, duck, delay, room, orbit, arp, off, swing, fast, struct, degradeBy, every, partials, vowel, lfo, FX, synthPictures, _scope, midi];
+export const COMPONENTS: readonly RackComponent[] = [note, bank, s, begin, chord, scale, adsr, fmi, detune, penv, lpf, crush, shape, distort, compressor, pan, duck, delay, room, orbit, arp, off, swing, fast, every, partials, vowel, lfo, FX, synthPictures, _scope, midi];
 
 /** The component that draws `card`: the picture of what the call did for one with a face, else the one that claims its kind, if any. */
 export function componentOf(card: RackCard): RackComponent | undefined {

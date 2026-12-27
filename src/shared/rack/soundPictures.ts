@@ -26,6 +26,13 @@ export function pulseBounds(width: number, sweep: number): [number, number] {
 	return [clamp(width - sweep / 2, 0.01, 0.99), clamp(width + sweep / 2, 0.01, 0.99)];
 }
 
+/** The width after `seconds` of a sweep: a triangle around the width written, between the two bounds. */
+export function sweptWidth(width: number, sweep: number, rate: number, seconds: number): number {
+	const turn = (((seconds * rate) % 1) + 1) % 1;
+	const [narrow, wide] = pulseBounds(width, sweep);
+	return narrow + (wide - narrow) * (turn < 0.5 ? turn * 2 : 2 - turn * 2);
+}
+
 /** The pitch over one second, in semitones off the note. */
 export function vibratoWave(rate: number, depth: number, points = 257): number[] {
 	return over(points, (t) => Math.sin(TURN * rate * t) * depth);

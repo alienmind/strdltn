@@ -59,6 +59,7 @@ export class PageRelay {
 			case 'frame':
 			case 'scopes':
 			case 'spectrum':
+			case 'hits':
 			case 'firmwareStore':
 				void this.deps.owner()?.receive(message);
 				return;

@@ -105,14 +105,21 @@
 .rack-card.drop-ok { outline: 2px dashed var(--track-color, var(--vscode-focusBorder)); outline-offset: -2px; }
 .rack-card.bypassed > :not(.card-head) { opacity: .4; filter: saturate(.25); }
 .rack-card.bypassed .title { color: var(--strdltn-dev-dim); }
+/* The three widths of a device (sizes.ts); its picture takes the room its knobs leave. */
+.rack-card.size-s { width: var(--device-s); }
+.rack-card.size-m { width: var(--device-m); }
+.rack-card.size-l { width: var(--device-l); }
+.rack-card.size-s .card-calls, .rack-card.size-m .card-calls, .rack-card.size-l .card-calls { max-width: none; }
+.plot-row > .plot-box { flex: 1 0 auto; }
+.plot-row > .card-knobs { flex: 0 0 auto; }
 /* The device picked in the folded row, for a moment after the Rack opens. */
 .rack-card.found { border-color: var(--track-color, var(--vscode-focusBorder)); box-shadow: 0 0 0 1px var(--track-color, var(--vscode-focusBorder)), 0 0 14px var(--track-color, var(--vscode-focusBorder)); }
 
 .card-head { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 -7px; padding: 0 7px 0 8px; border-bottom: 1px solid var(--strdltn-dev-line); font-size: 11.5px; white-space: nowrap; }
-.card-head .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.card-head .title { flex: none; max-width: 100%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .card-head .gap { flex: 1; }
-/* The calls the card stands for, as the code writes them. */
-.card-calls { flex: 0 1 auto; max-width: 150px; font-family: var(--vscode-editor-font-family, monospace); font-size: 9.5px; color: var(--track-color, var(--strdltn-dev-dim)); opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+/* The calls the card stands for and the text they are given, as the code writes them. */
+.card-calls { flex: 0 1 auto; min-width: 0; max-width: 210px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--track-color, var(--strdltn-dev-dim)); opacity: .85; overflow: hidden; text-overflow: ellipsis; }
 .card-target { font-size: 10px; color: var(--strdltn-dev-mark); }
 .card-silent { padding: 1px 5px; border-radius: 4px; font-size: 9px; color: var(--strdltn-dev-mark); background: color-mix(in srgb, var(--strdltn-dev-mark) 14%, transparent); }
 .card-note { font-size: 10px; color: var(--strdltn-dev-dim); padding: 2px; }
@@ -192,6 +199,12 @@
 .rack.midi-out .rack-section.audio, .rack.midi-out .rack-section.send { opacity: .45; }
 /* Map mode: every knob that can take a CC is outlined; the one waiting for a CC blinks. */
 .rack.mapping .rack-knob:not(.text):not(.modulated) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 6px; }
+/* A modulator waits for its target: what it can move is lit, the rest steps back. */
+.rack.mod-mapping .rack-card:not(.map-device) { opacity: .4; }
+.rack.mod-mapping .rack-card.map-device { cursor: copy; border-color: var(--device-mark, var(--strdltn-dev-mark)); }
+.rack.mod-mapping .rack-card:has(.mod-map.on) { opacity: 1; }
+.rack.mod-mapping .rack-knob.map-target { outline: 1px solid var(--device-mark, var(--strdltn-dev-mark)); outline-offset: -1px; border-radius: 6px; background: color-mix(in srgb, var(--device-mark, var(--strdltn-dev-mark)) 16%, transparent); cursor: copy; }
+.mod-map.on { animation: rack-learn .6s steps(2) infinite; }
 .rack.mapping .rack-knob.learning, .rack.mapping .pad.learning { animation: rack-learn .6s steps(2) infinite; }
 @keyframes rack-learn { 50% { outline-color: transparent; } }
 /* A knob mapped to a MIDI knob (`.knob(cc)`) shows its CC; a pad is mapped to the next note on. */

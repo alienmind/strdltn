@@ -2,10 +2,11 @@ import * as vscode from 'vscode';
 import { type Edits, labelEdit, type MixerModel, readChains } from '../shared/chains';
 import type { FromDevices, RackPageState, RackView, ToDevices } from '../shared/devices';
 import { curveReport } from '../shared/filterCurve';
-import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
+import { engineLabel, formatRackValue, rackAddEdits, rackBypassEdits, rackMapEdits, rackOrderEdits, rackPinEdits, rackSlopeEdits, rackTextEdits, rackValueEdits } from '../shared/rack/edits';
 import { distortTypeEdits } from '../shared/rack/distortion';
 import type { FunctionDoc } from '../shared/catalog';
 import { type DrumPart, readDrumPart, sequenceEdits, withDrumHelp } from '../shared/rack/drums';
+import type { FromWebview } from '../shared/protocol';
 import { cardHelp } from '../shared/rack/help';
 import { readRack } from '../shared/rack/read';
 import { sampleOfPart } from '../shared/rack/sampler';
@@ -18,12 +19,13 @@ import { readPads } from '../shared/padMap';
 import { chainsInSight, spectrumLabels } from '../shared/rack/sight';
 import { chainsInRanges, chosenChains } from '../shared/selection';
 import type { CatalogItem } from '../shared/catalog';
+import type { Switch } from '../shared/switch';
 import { lf, lineColumn } from '../shared/sync';
 import { onStrudelSelection } from './editorSelection';
 import type { MachineControls } from './machine';
 import type { MidiBridge } from './midi';
 import { RackAsk } from './rackAsk';
-import { RackLens } from './rackLens';
+import { LENS_CYCLES, RackLens } from './rackLens';
 import type { Session } from './session';
 
 export interface RackActions {
@@ -61,6 +63,8 @@ export interface RackActions {
 	playingClip(document: vscode.TextDocument, chain: number): string | undefined;
 	/** The page of the song's editor, when it is ready: it evaluates the song and says what the calls of a part did. */
 	session(document: vscode.TextDocument): Session | undefined;
+	/** `strdltn.devices.animations`. */
+	animations: Pick<Switch, 'value' | 'onChange'>;
 	/** The Devices view can be seen. Hidden, it has no page (not retained), and a page that comes says `ready`. */
 	visible(): boolean;
 }
@@ -106,6 +110,8 @@ export class RackHost {
 	private clipChoice = new Map<string, string>();
 	/** The song bar of the last clock, so a Sequence in clip form follows the clip playing bar by bar. */
 	private bar?: number;
+	/** The first of the cycles the pictures of the pattern functions show: they follow the song. */
+	private lensFrom = 0;
 	/** The cycles a second of the engine's clock, for the pictures of a song whose tempo is not a plain number. */
 	private clockCps?: number;
 	/** MIDI out and in of each Rack's part, as the code says. */
@@ -260,13 +266,13 @@ export class RackHost {
 		}));
 		this.midi = partMidi(text, this.racks.map((rack) => rack.chain));
 		this.send();
-		void this.lens.show(text, this.racks);
+		void this.lens.show(text, this.racks, this.lensFrom);
 		this.followSpectrum();
 	}
 
 	/** The song was evaluated: what its calls do can be asked now. */
 	songEvaluated(document: vscode.TextDocument): void {
-		if (document === this.document && this.actions.visible() && !this.stale) void this.lens.show(lf(document.getText()), this.racks);
+		if (document === this.document && this.actions.visible() && !this.stale) void this.lens.show(lf(document.getText()), this.racks, this.lensFrom);
 	}
 
 	private viewOf(rack: Rack | undefined): RackView | undefined {
@@ -299,11 +305,22 @@ export class RackHost {
 		const before = rackCps(this.model?.tempo, this.clockCps);
 		if (document === this.document) this.clockCps = cps;
 		if (rackCps(this.model?.tempo, this.clockCps) !== before) this.send();
+		if (document === this.document) this.followClock(document, cycle, cps);
 		const bar = Math.floor(cycle);
 		if (document !== this.document || bar === this.bar) return;
 		this.bar = bar;
 		const following = this.racks.some((rack) => this.drums.get(rack.chain)?.sequence.clips && !this.clipChoice.has(this.clipKey(document, rack.name)));
 		if (following) this.refreshIfSeen();
+	}
+
+	/** The page's pictures run at the song's place, and those of the pattern functions show the cycles around it. */
+	private followClock(document: vscode.TextDocument, cycle: number, cps: number): void {
+		if (!this.actions.visible() || !this.racks.length) return;
+		this.actions.post({ type: 'clock', cycle, cps });
+		const from = Math.max(0, Math.floor(cycle / LENS_CYCLES) * LENS_CYCLES);
+		if (from === this.lensFrom) return;
+		this.lensFrom = from;
+		this.songEvaluated(document);
 	}
 
 	/** The MIDI ports of this machine changed: the MIDI button offers them. */
@@ -324,6 +341,12 @@ export class RackHost {
 	pageReady(): void {
 		this.refresh();
 		this.actions.post({ type: 'rackMapMode', on: this.actions.machine.mapMode.on });
+		this.sendAnimations();
+	}
+
+	/** `strdltn.devices.animations`: whether anything in the devices moves by itself. */
+	sendAnimations(): void {
+		this.actions.post({ type: 'animations', on: this.actions.animations.value });
 	}
 
 	/** The view's page went away (hidden or closed): no spectrum is wanted. */
@@ -344,11 +367,13 @@ export class RackHost {
 		if (slider) this.actions.post({ type: 'rackLive', slider: slider.index, value });
 	}
 
-	/** The engine sent the spectrum and wave of a part: passed on when it is the Rack's part of the Rack's song. */
-	spectrumFrame(document: vscode.TextDocument, chain: string, bins: number[], wave?: number[]): void {
-		const index = this.spectrumLabels.indexOf(chain);
+	/** The engine sent the spectrum and wave of a part, or its notes: passed on when it is a Rack's part of the Rack's song. */
+	partLive(document: vscode.TextDocument, message: Extract<FromWebview, { type: 'spectrum' | 'hits' }>): void {
+		const index = this.spectrumLabels.indexOf(message.chain);
 		const rack = this.racks[index];
 		if (!this.spectrumOn || document !== this.document || !rack) return;
+		if (message.type === 'hits') return this.actions.post({ type: 'hits', chain: rack.chain, hits: message.hits });
+		const { bins, wave } = message;
 		this.spectrumFrames++;
 		if (index <= this.binsRack) [this.binsRack, this.lastBins] = [index, bins];
 		this.actions.post({ type: 'spectrum', chain: rack.chain, bins, ...(wave ? { wave } : {}) });
@@ -416,6 +441,8 @@ export class RackHost {
 				return this.write(document, text, `slope ${message.slope}`, rackSlopeEdits(text, chain, message.slope, this.actions.signatures()));
 			case 'rackText':
 				return this.write(document, text, `choose ${message.param} ${message.value}`, rackTextEdits(text, chain, message, this.actions.signatures()));
+			case 'rackModMap':
+				return this.write(document, text, `map to ${message.control}`, rackMapEdits(text, chain, message.card, message.control, this.actions.signatures()));
 			case 'rackDistType':
 				return this.write(document, text, `distort type ${message.distType}`, distortTypeEdits(text, chain, message.card, message.distType, this.actions.signatures()));
 			case 'rackExpand':

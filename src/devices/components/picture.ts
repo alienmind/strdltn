@@ -12,7 +12,8 @@ export function besideKnobs(node: HTMLElement, picture: HTMLElement): void {
 	const knobs = node.querySelector(':scope > .card-knobs');
 	if (knobs) {
 		knobs.before(body);
-		body.appendChild(knobs);
+		if (knobs.children.length) body.appendChild(knobs);
+		else knobs.remove();
 	} else node.appendChild(body);
 }
 

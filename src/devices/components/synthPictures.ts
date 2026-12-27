@@ -5,7 +5,7 @@ import { playedValue } from '../../shared/rack/played.ts';
 import { distortCurve, type DistortType } from '../../shared/rack/distortion.ts';
 import { DISTORTIONS } from '../../shared/rack/calls.ts';
 import { byteBeatBytes } from '../../shared/rack/byteBeat.ts';
-import { moverOf, moverWave, tremoloWave } from '../../shared/rack/movers.ts';
+import { moverAt, moverOf, moverWave, tremoloWave } from '../../shared/rack/movers.ts';
 import * as sound from '../../shared/rack/soundPictures.ts';
 import { depthsOf, wiresOf } from '../../shared/rack/operators.ts';
 import type { RackCard } from '../../shared/rack/types.ts';
@@ -23,7 +23,10 @@ interface Picture {
 	title: string;
 	/** A square box, for a curve with the same scale on both axes. */
 	square?: boolean;
-	draw(canvas: HTMLCanvasElement, card: RackCard, ctx: RackContext): void;
+	/** `seconds` run while the song plays, for a sound that moves by itself; undefined when it rests. */
+	draw(canvas: HTMLCanvasElement, card: RackCard, ctx: RackContext, seconds?: number): void;
+	/** Whether the card's sound moves by itself now: only then is it drawn again and again. */
+	moves?(card: RackCard): boolean;
 }
 
 /** A card's number by its call, whichever way the card names its knob. */
@@ -31,13 +34,14 @@ const read = (card: RackCard, name: string, fallback: number) => playedValue(car
 const textOf = (card: RackCard, name: string) => card.params.find((p) => p.name === name && p.kind !== 'missing')?.text;
 const SOUND = { range: [-1.1, 1.1], grid: [0] } as const;
 
-function drawWavetable(canvas: HTMLCanvasElement, card: RackCard, ctx: RackContext): void {
+function drawWavetable(canvas: HTMLCanvasElement, card: RackCard, ctx: RackContext, seconds?: number): void {
 	const at = read(card, 'wt', 0);
 	const mover = moverOf(card, 'wt', songCps(ctx.view), { depth: 0.5, offset: 0 });
 	const moved = mover ? moverWave(mover, 1 / Math.max(0.01, mover.rate), 33) : [0];
 	const env = textOf(card, 'wtenv') ? read(card, 'wtenv', 0) : 0;
 	const reach = [at + Math.min(...moved, 0, env), at + Math.max(...moved, 0) + Math.max(0, env)] as const;
-	drawTable(canvas, { at, reach });
+	const now = mover && seconds !== undefined ? at + (moverAt(mover.shape, seconds * mover.rate, mover.skew) + mover.offset) * mover.depth : at;
+	drawTable(canvas, { at: Math.min(1, Math.max(0, now)), reach });
 }
 
 function drawWarp(canvas: HTMLCanvasElement, card: RackCard): void {
@@ -62,17 +66,18 @@ function drawZzfx(canvas: HTMLCanvasElement, card: RackCard): void {
 	drawWave(canvas, { values: hz, ghost: hz.map(() => 261.6), range: [0, Math.max(523, ...hz) * 1.05], grid: [] });
 }
 
-function drawTremolo(canvas: HTMLCanvasElement, card: RackCard, ctx: RackContext): void {
-	const seconds = 1 / songCps(ctx.view);
-	const gain = tremoloWave(card, songCps(ctx.view), seconds, Math.max(129, Math.round(canvas.clientWidth)));
-	drawWave(canvas, { values: gain, ghost: gain.map(() => 1), range: [0, 1.05], grid: [0] });
+function drawTremolo(canvas: HTMLCanvasElement, card: RackCard, ctx: RackContext, now?: number): void {
+	const cycle = 1 / songCps(ctx.view);
+	const gain = tremoloWave(card, songCps(ctx.view), cycle, Math.max(129, Math.round(canvas.clientWidth)));
+	drawWave(canvas, { values: gain, ghost: gain.map(() => 1), range: [0, 1.05], grid: [0], ...(now === undefined ? {} : { at: (now / cycle) % 1 }) });
 }
 
-function drawPhaser(canvas: HTMLCanvasElement, card: RackCard): void {
+function drawPhaser(canvas: HTMLCanvasElement, card: RackCard, _ctx: RackContext, seconds?: number): void {
 	const depth = read(card, 'phaserdepth', 0.75);
 	const center = read(card, 'phasercenter', 1000);
 	const sweep = read(card, 'phasersweep', 2000);
-	drawResponse(canvas, { levels: sound.notchCurve(center, depth), ghosts: [-sweep, sweep].map((cents) => sound.notchCurve(center, depth, cents)) });
+	const moved = seconds === undefined ? 0 : sweep * (2 * moverAt('tri', seconds * read(card, 'phaser', 1)) - 1);
+	drawResponse(canvas, { levels: sound.notchCurve(center, depth, moved), ghosts: [-sweep, sweep].map((cents) => sound.notchCurve(center, depth, cents)) });
 }
 
 function drawByteBeat(canvas: HTMLCanvasElement, card: RackCard): void {
@@ -84,23 +89,29 @@ function drawByteBeat(canvas: HTMLCanvasElement, card: RackCard): void {
 
 const before = (pair: { before: number[]; after: number[] }) => ({ values: pair.after, ghost: pair.before });
 
+const isWritten = (card: RackCard, ...names: string[]) => card.params.some((p) => names.includes(p.name) && p.kind !== 'missing');
+const sweeps = (card: RackCard) => isWritten(card, 'pwsweep', 'pwrate');
+
 const PICTURES: Readonly<Record<string, Picture>> = {
-	wt: { title: 'The place in the wavetable the oscillator reads, and the stretch its LFO and envelope move it over. The table drawn is an example, not the waves of the sound loaded', draw: drawWavetable },
+	wt: { title: 'The place in the wavetable the oscillator reads, and the stretch its LFO and envelope move it over. The table drawn is an example, not the waves of the sound loaded', draw: drawWavetable, moves: (card) => isWritten(card, 'wtrate', 'wtsync', 'wtdepth', 'wtshape') },
 	warp: { title: 'A sine read through the warp. The dashed line is the bend: which place of the wave is read at each moment', draw: drawWarp },
 	pw: {
 		title: 'Two turns of the pulse at its width; dashed, the widest the sweep makes it',
-		draw: (canvas, card) => {
+		moves: sweeps,
+		draw: (canvas, card, _ctx, seconds) => {
 			const width = read(card, 'pw', 0.5);
-			const sweep = textOf(card, 'pwsweep') || textOf(card, 'pwrate') ? read(card, 'pwsweep', 0.3) : 0;
-			drawWave(canvas, { values: sound.pulseWave(width, 257), ...(sweep ? { ghost: sound.pulseWave(sound.pulseBounds(width, sweep)[1], 257) } : {}), ...SOUND });
+			const sweep = sweeps(card) ? read(card, 'pwsweep', 0.3) : 0;
+			const now = seconds === undefined ? width : sound.sweptWidth(width, sweep, read(card, 'pwrate', 1), seconds);
+			drawWave(canvas, { values: sound.pulseWave(now, 257), ...(sweep ? { ghost: sound.pulseWave(sound.pulseBounds(width, sweep)[1], 257) } : {}), ...SOUND });
 		},
 	},
 	vib: {
 		title: 'The pitch over one second, in semitones off the note (the line)',
-		draw: (canvas, card) => {
+		moves: (card) => read(card, 'vib', 0) > 0,
+		draw: (canvas, card, _ctx, seconds) => {
 			const depth = read(card, 'vibmod', 0.5);
 			const range = Math.max(1, Math.abs(depth) * 1.15);
-			drawWave(canvas, { values: sound.vibratoWave(read(card, 'vib', 0), depth), range: [-range, range], grid: [0] });
+			drawWave(canvas, { values: sound.vibratoWave(read(card, 'vib', 0), depth), range: [-range, range], grid: [0], ...(seconds === undefined ? {} : { at: seconds % 1 }) });
 		},
 	},
 	noise: {
@@ -120,8 +131,8 @@ const PICTURES: Readonly<Record<string, Picture>> = {
 		},
 	},
 	coarse: { title: 'What coarse does to a sine (dashed): only every nth sample is taken, and held', draw: (canvas, card) => drawWave(canvas, { ...before(sound.coarseWave(read(card, 'coarse', 1))), stepped: true, ...SOUND }) },
-	tremolo: { title: 'The volume over one cycle of the song: the line on top is no change', draw: drawTremolo },
-	phaser: { title: 'The notch of the phaser over the frequencies, 20 Hz to 20 kHz; faint, the ends of its sweep', draw: drawPhaser },
+	tremolo: { title: 'The volume over one cycle of the song: the line on top is no change', draw: drawTremolo, moves: () => true },
+	phaser: { title: 'The notch of the phaser over the frequencies, 20 Hz to 20 kHz; faint, the ends of its sweep', draw: drawPhaser, moves: () => true },
 	djf: { title: 'What the DJ filter lets through, 20 Hz to 20 kHz: a low-pass left of the middle, a high-pass right of it', draw: (canvas, card) => drawResponse(canvas, { levels: sound.djfCurve(read(card, 'djf', 0.5)).levels }) },
 	postgain: {
 		title: 'The level after the effects: input across, output up. The dashed line is no change',
@@ -156,6 +167,14 @@ export const synthPictures: RackComponent = {
 	draw: (card, ctx) => {
 		const picture = PICTURES[card.kind];
 		if (!picture) return [ctx.card(card)];
-		return [pictureCard(card, ctx, picture.square ? 'square' : 'sound', picture.title, (canvas, shown) => picture.draw(canvas, shown, ctx)).node];
+		let seconds: number | undefined;
+		const { node, plot } = pictureCard(card, ctx, picture.square ? 'square' : 'sound', picture.title, (canvas, shown) => picture.draw(canvas, shown, ctx, seconds));
+		if (picture.moves?.(card) && !card.bypassed) {
+			ctx.onMotion(plot.root, (_cycle, now) => {
+				seconds = now;
+				plot.redraw();
+			});
+		}
+		return [node];
 	},
 };

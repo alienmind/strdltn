@@ -1,9 +1,7 @@
-// What the Rack draws for the calls that move notes in time: the groove of `swing` and `swingBy`, how many times a
-// cycle `fast` and `slow` play the pattern, and the steps a `struct` or `mask` string lets through. The page draws them
-// (src/devices/components/swing.ts, fast.ts, struct.ts).
+// What the Rack draws for the calls that move notes in time: the groove of `swing` and `swingBy`, and how many
+// times a cycle `fast` and `slow` play the pattern. The page draws them (src/devices/components/swing.ts, fast.ts).
 //
 // To change the behavior, add a case to timePictures.test.ts first.
-import { events, parseMini } from '../mini.ts';
 import { fractionOf } from './notePictures.ts';
 import { playedValue } from './played.ts';
 import type { RackCard } from './types.ts';
@@ -50,29 +48,4 @@ export function repeatBar(times: number, cap = 16): { begin: number; end: number
 	if (!(times > 0)) return [];
 	const n = Math.min(cap, Math.ceil(times - 1e-9));
 	return Array.from({ length: n }, (_, i) => ({ begin: i / times, end: Math.min(1, (i + 1) / times) }));
-}
-
-/** A step of a mask that lets nothing through: a rest, `0`, `f`, `false`. */
-const CLOSED = new Set(['~', '-', '0', 'f', 'false']);
-
-/**
- * The steps of the first cycle of a `struct` or `mask` string (`"t ~ t t"`, `"1 0 1 1"`), on the finest grid that holds
- * them (at most 32): 1 where a step lets the notes through, 0 where it does not. Undefined when it is not a string.
- */
-export function maskCells(text: string): number[] | undefined {
-	const source = /^\s*(["'`])([\s\S]*)\1\s*$/.exec(text)?.[2];
-	if (source === undefined) return undefined;
-	const node = parseMini(source);
-	if ('error' in node) return undefined;
-	const list = events(node, 0);
-	const size = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 24, 32].find((n) => list.every((e) => Math.abs(e.begin * n - Math.round(e.begin * n)) < 1e-6 && Math.abs(e.end * n - Math.round(e.end * n)) < 1e-6)) ?? 32;
-	const cells = Array.from({ length: size }, () => 0);
-	for (const e of list) {
-		if (CLOSED.has(e.value.toLowerCase())) continue;
-		const from = Math.round(e.begin * size);
-		const to = Math.max(from + 1, Math.round(e.end * size));
-		// `struct` starts a note at each step; a long step holds it, drawn as a lower cell after the first.
-		for (let i = from; i < to && i < size; i++) cells[i] = i === from ? 1 : 0.35;
-	}
-	return cells;
 }

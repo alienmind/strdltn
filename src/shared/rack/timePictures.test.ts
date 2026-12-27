@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readRack } from './read.ts';
-import { grooveOf, grooveSteps, maskCells, repeatBar, repeatsOf } from './timePictures.ts';
+import { grooveOf, grooveSteps, repeatBar, repeatsOf } from './timePictures.ts';
 
 const card = (code: string, kind: string) => readRack(code, 0)!.cards.find((c) => c.kind === kind)!;
 
@@ -33,14 +33,4 @@ test('the repeat bar has a block per copy, the last one cut at the cycle', () =>
 	assert.deepEqual(repeatBar(1.5), [{ begin: 0, end: 2 / 3 }, { begin: 2 / 3, end: 1 }]);
 	assert.equal(repeatBar(100).length, 16);
 	assert.deepEqual(repeatBar(0), []);
-});
-
-test('a mask is a row of cells on the finest grid that holds its steps', () => {
-	assert.deepEqual(maskCells('"t ~ t t"'), [1, 0, 1, 1]);
-	assert.deepEqual(maskCells('"1 0 1 1"'), [1, 0, 1, 1]);
-	// A step longer than the grid's holds its note: a lower cell after the first.
-	assert.deepEqual(maskCells('"t [t t] ~ t"'), [1, 0.35, 1, 1, 0, 0, 1, 0.35]);
-	assert.deepEqual(maskCells('"t@3 t"'), [1, 0.35, 0.35, 1]);
-	assert.deepEqual(maskCells('"<t f> t"'), [1, 1]);
-	assert.equal(maskCells('MASK'), undefined);
 });

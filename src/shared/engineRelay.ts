@@ -10,6 +10,7 @@ import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
 import type { FromWebview, ScopeFrame, ToWebview } from './protocol';
+import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
@@ -21,7 +22,7 @@ export type ToPage =
  * `showCode` is the key on the stage that hides or shows the code (`strdltn.stage.showCode`).
  */
 export type FromPage =
-	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'firmwareStore' | 'frame' }>
+	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'hits' | 'firmwareStore' | 'frame' }>
 	| { type: 'showCode'; on: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -142,6 +143,8 @@ function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined
 			return Array.isArray(value.scopes) && value.scopes.every(readScope) ? { type: 'scopes', scopes: value.scopes } : undefined;
 		case 'spectrum':
 			return str(value.chain) && numbers(value.bins) && optional(value.wave, numbers) ? { type: 'spectrum', chain: value.chain, bins: value.bins, ...(numbers(value.wave) ? { wave: value.wave } : {}) } : undefined;
+		case 'hits':
+			return str(value.chain) && Array.isArray(value.hits) && value.hits.every(isPartHit) ? { type: 'hits', chain: value.chain, hits: value.hits } : undefined;
 		case 'firmwareStore': {
 			const data = value.data === null ? null : readBytes(value.data);
 			return str(value.firmware) && str(value.name) && data !== undefined ? { type: 'firmwareStore', firmware: value.firmware, name: value.name, data } : undefined;

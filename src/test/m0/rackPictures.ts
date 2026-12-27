@@ -53,9 +53,9 @@ async function pictures(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	await shot('rackd-arp-off');
 	await rackShow(file, '$hats');
 	const hats: Results = {};
-	for (const name of ['swing', 'fast', 'struct', 'delay', 'room']) hats[name] = await drawn(name);
+	for (const name of ['swing', 'fast', 'lens', 'delay', 'room']) hats[name] = await drawn(name);
 	out.hats = hats;
-	expectTrue('RACKD5', 'swingBy, fast and struct draw their groove, repeats and mask row', hats.swing === true && hats.fast === true && hats.struct === true);
+	expectTrue('RACKD5', 'swingBy, fast and struct draw their groove, repeats and notes', hats.swing === true && hats.fast === true && hats.lens === true);
 	expectTrue('RACKD6', 'Delay and Reverb draw their taps and tail', hats.delay === true && hats.room === true);
 	await shot('rackd-hats');
 	out.fastKnob = await changes(() => lineOf(file, '$hats'), () => gesture(t, '.fast-device .rack-knob', [{ drag: 30 }]), 3000);

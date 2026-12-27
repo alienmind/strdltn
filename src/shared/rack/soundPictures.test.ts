@@ -5,7 +5,7 @@ import { byteBeatBytes } from './byteBeat.ts';
 import { moverAt, moverOf, moverShape, tremoloWave } from './movers.ts';
 import { partialsWave, readList, withLevel, writeList } from './partials.ts';
 import { readRack } from './read.ts';
-import { coarseWave, djfCurve, noisyWave, notchCurve, pulseBounds, pulseWave, shapedHit, vibratoWave } from './soundPictures.ts';
+import { coarseWave, djfCurve, noisyWave, notchCurve, pulseBounds, pulseWave, shapedHit, vibratoWave, sweptWidth } from './soundPictures.ts';
 import { formantCurve, mouth, vowelsOf } from './vowels.ts';
 import { WARP_MODES, warpCurve, warpedSine, warpMode } from './warp.ts';
 
@@ -71,4 +71,8 @@ test('a vowel opens and spreads the mouth', () => {
 	assert.ok(mouth('a').open > mouth('i').open && mouth('i').wide > mouth('u').wide);
 	assert.deepEqual(vowelsOf('"<a e i>"'), ['a', 'e', 'i']);
 	assert.ok(Math.max(...formantCurve('a')) > 0.9);
+});
+
+test('the sweep of a pulse goes from its narrowest to its widest and back', () => {
+	assert.deepEqual([0, 0.25, 0.5, 1].map((s) => Number(sweptWidth(0.5, 0.4, 1, s).toFixed(3))), [0.3, 0.5, 0.7, 0.3]);
 });

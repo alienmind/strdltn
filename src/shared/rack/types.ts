@@ -92,6 +92,8 @@ export interface RackCard {
 	resolves?: string[];
 	/** The control a modulator (`lfo`, `env`, `bmod`) moves: the one it names, else the one before it in the chain. */
 	target?: string;
+	/** Where a modulator's code takes the name of the control it is mapped to, and what goes around it. */
+	mapPlace?: { from: number; to: number; before: string; after: string };
 	/** Only SuperDirt hears it: the browser's engine has no use for the call. */
 	silent?: boolean;
 	/** The picture of what the call did to the notes, for a pattern function without a component (faces.ts). */

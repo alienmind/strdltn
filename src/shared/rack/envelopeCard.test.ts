@@ -20,7 +20,7 @@ test('a synth plays the synth envelope by default, a sample plays flat', () => {
 test('the card plays its knobs, the rest filled in as superdough does', () => {
 	const env = cardEnvelope(amp('$a: note("c3").s("sawtooth").attack(.2).release(1)\n'), SYNTH_ADSR);
 	assert.deepEqual(env.adsr, { attack: 0.2, decay: 0.001, sustain: 1, release: 1 });
-	assert.deepEqual(env.scale, { attack: 2, decay: 2, release: 4 });
+	assert.deepEqual(env.most, { attack: 2, decay: 2, release: 4 });
 	assert.deepEqual(env.free, { attack: true, decay: true, sustain: true, release: true });
 	const modulated = cardEnvelope(amp('$a: note("c3").s("sawtooth").attack(sine.range(.1, .5))\n'), SYNTH_ADSR);
 	assert.equal(modulated.free.attack, false);

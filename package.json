@@ -7,7 +7,7 @@
 	"publisher": "alienmind",
 	"license": "AGPL-3.0-or-later",
 	"icon": "media/icon.png",
-	"homepage": "https://www.alienmind.eu/strdltn/",
+	"homepage": "https://www.strdltn.com/",
 	"bugs": {
 		"url": "https://github.com/alienmind/strdltn/issues"
 	},
@@ -324,6 +324,16 @@
 				"title": "strdltn: Remove every MIDI knob mapping from the song"
 			},
 			{
+				"command": "strdltn.devices.still",
+				"title": "strdltn: Turn the animations of the devices off",
+				"icon": "$(debug-pause)"
+			},
+			{
+				"command": "strdltn.devices.animate",
+				"title": "strdltn: Turn the animations of the devices on",
+				"icon": "$(sparkle)"
+			},
+			{
 				"command": "strdltn.devices.float",
 				"title": "strdltn: Float the Devices view in an editor tab",
 				"icon": "$(window)"
@@ -578,6 +588,16 @@
 					"command": "strdltn.mixer.float",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@1"
+				},
+				{
+					"command": "strdltn.devices.still",
+					"when": "view == strdltn.devices && config.strdltn.devices.animations",
+					"group": "navigation@0"
+				},
+				{
+					"command": "strdltn.devices.animate",
+					"when": "view == strdltn.devices && !config.strdltn.devices.animations",
+					"group": "navigation@0"
 				},
 				{
 					"command": "strdltn.devices.float",
@@ -997,6 +1017,11 @@
 						"type": "boolean",
 						"default": true,
 						"description": "Draw the duck cables under the strips of the strdltn::Faders view. Off: no cable is drawn or animated and a jack offers no drag; the ducks stay in the song and keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
+					},
+					"strdltn.devices.animations": {
+						"type": "boolean",
+						"default": true,
+						"description": "What moves by itself in the devices of the strdltn::Devices view: the line of the song, the live spectrum and wave, the lights of the pads. Off saves the CPU of a slow computer; the devices still follow the code and the hand. The button in the view's title bar sets this too. View state only, never written into the song."
 					},
 					"strdltn.panels.autoHide": {
 						"type": "boolean",

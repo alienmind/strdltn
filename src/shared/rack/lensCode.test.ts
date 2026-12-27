@@ -32,3 +32,9 @@ test('a slider is its number, a visual and an output are left out', () => {
 test('a part with no picture to draw asks for nothing', () => {
 	assert.equal(plan('$a: s("bd").lpf(800)\n'), undefined);
 });
+
+test("the pattern a call follows comes along where its picture needs it", () => {
+	assert.match(must(plan('$a: s("bd*4").restart("<1 [1 1]>")\n')).code, /controls__\[1\] = \("<1 \[1 1\]>"\)/);
+	assert.match(must(plan('$a: xfade(s("bd"), "<0 1>", s("hh"))\n')).code, /controls__\[0\] = \("<0 1>"\)/);
+	assert.ok(!must(plan('$a: s("bd*4").rev()\n')).code.includes('controls__['));
+});

@@ -6,6 +6,7 @@
 import { nearAmber } from '../shared/colors.ts';
 import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
 import { melodyClaims } from '../shared/rack/calls.ts';
+import type { PartHit } from '../shared/rack/hits.ts';
 import type { ChainPiece } from '../shared/rack/summary.ts';
 import { sameRackView } from '../shared/rack/sameView.ts';
 import type { RackChange, RackSection } from '../shared/rack/types.ts';
@@ -17,6 +18,9 @@ import { Sight } from '../ui/sight.ts';
 import { chainRow } from './chainRow.ts';
 import { outputCard } from './components/_scope.ts';
 import { RackDrawing } from './components/context.ts';
+import { DeviceSizes } from './sizes.ts';
+import { ModMap } from './modMap.ts';
+import type { SongPlace } from './songPlace.ts';
 import { COMPONENTS, componentOf } from './components/index.ts';
 
 /** The sections of the Rack, left to right; `notes` holds the generator cards, what the part plays. */
@@ -55,9 +59,11 @@ export class RackPanel {
 	private drawing?: RackDrawing;
 	/** What the calls of the part did, as the engine said last: a redraw shows it again. */
 	private lensKnown: { cards: LensCards; waiting: boolean } = { cards: {}, waiting: true };
+	private readonly modMap = new ModMap(this.root, () => this.view, (message) => this.post(message));
 	private spectrumFrames = 0;
 	private spectrumWanted = false;
 	/** Whether the Rack is in the view's sight, not scrolled away in the column: only then are its spectrum and wave asked for. */
+	private readonly sizes = new DeviceSizes(this.body);
 	private readonly sight = new Sight(() => this.followSpectrum());
 	private dragging = false;
 	private later?: RackView;
@@ -70,6 +76,7 @@ export class RackPanel {
 		private readonly post: (message: FromDevices) => void,
 		private readonly changed: () => void,
 		private readonly folds: CardFolds,
+		private readonly place: SongPlace,
 	) {
 		this.root.hidden = true;
 		this.root.title = '';
@@ -95,6 +102,7 @@ export class RackPanel {
 		this.dragging = false;
 		this.set(undefined);
 		this.sight.disconnect();
+		this.sizes.dispose();
 		this.root.remove();
 	}
 
@@ -133,6 +141,16 @@ export class RackPanel {
 		if (this.spectrumFrames === 1 || this.spectrumFrames % 40 === 0) this.changed();
 	}
 
+	hits(hits: PartHit[]): void {
+		this.drawing?.hits(hits);
+	}
+
+	/** The animations were switched on or off: the drawing starts again, still or moving. */
+	animate(): void {
+		if (this.view) this.draw();
+		this.followSpectrum();
+	}
+
 	/** The page was hidden or shown: the spectrum stops or starts with it. */
 	visibility(): void {
 		this.followSpectrum();
@@ -162,7 +180,7 @@ export class RackPanel {
 
 	private followSpectrum(): void {
 		// The scope card is in every Rack, so the frames are wanted whenever the Rack can be seen.
-		const want = !!this.view && !this.folded && !this.root.hidden && !document.hidden && this.sight.has(this.root);
+		const want = this.place.animated && !!this.view && !this.folded && !this.root.hidden && !document.hidden && this.sight.has(this.root);
 		if (want === this.spectrumWanted) return;
 		this.spectrumWanted = want;
 		if (!want) this.spectrum([], []);
@@ -173,6 +191,7 @@ export class RackPanel {
 
 	private draw(): void {
 		const view = this.view;
+		this.modMap.stop();
 		this.head.replaceChildren();
 		this.ms.replaceChildren();
 		this.body.replaceChildren();
@@ -184,7 +203,7 @@ export class RackPanel {
 			post: (message) => this.post(message),
 			hold: () => (this.dragging = true),
 			wheel: (change) => this.wheel(change),
-		});
+		}, this.place);
 		this.drawing.lens(this.lensKnown.cards, this.lensKnown.waiting);
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
@@ -198,6 +217,7 @@ export class RackPanel {
 		// Folded, a Rack is its head and chain row: no card is built, so nothing of it draws, listens or asks for frames.
 		if (this.folded) return;
 		this.drawCards(view, this.drawing);
+		this.sizes.fit();
 		this.drawCcBadges(view);
 		this.drawMuteSolo(view);
 	}

@@ -1,7 +1,7 @@
 // The envelope picture of a card with its corners under the hand: a corner dragged writes the stages it moves as the
 // knobs would (`rackKnob`, `move` for a slider on each step, `end` for all on release), and a knob in the hand moves
 // the picture. The Amp Envelope card uses it; a filter band's envelope can too (`prefix` `lp`).
-import type { Adsr } from '../../shared/envelope.ts';
+import type { Adsr, EnvelopeScale } from '../../shared/envelope.ts';
 import { envelopeCorners, nearestCorner } from '../../shared/envelope.ts';
 import { cardEnvelope, type CardEnvelope, envelopeChanges } from '../../shared/rack/envelopeCard.ts';
 import type { RackCard, RackChange } from '../../shared/rack/types.ts';
@@ -24,6 +24,8 @@ class EnvelopeEditor {
 	private readonly moved = new Map<string, number>();
 	private hot = -1;
 	private held = -1;
+	/** The scale the hand took the corner at: another under a corner in the hand would move it away. */
+	private heldScale?: EnvelopeScale;
 
 	constructor(
 		private readonly card: RackCard,
@@ -48,7 +50,8 @@ class EnvelopeEditor {
 	}
 
 	private envelope(): CardEnvelope {
-		return cardEnvelope(withValues(this.card, this.moved), this.defaults, this.prefix);
+		const envelope = cardEnvelope(withValues(this.card, this.moved), this.defaults, this.prefix);
+		return this.heldScale ? { ...envelope, scale: this.heldScale } : envelope;
 	}
 
 	private local(event: PointerEvent): [number, number] {
@@ -72,6 +75,7 @@ class EnvelopeEditor {
 		if (corner < 0 || event.button !== 0) return;
 		event.preventDefault();
 		this.plot.canvas.setPointerCapture(event.pointerId);
+		this.heldScale = this.envelope().scale;
 		this.held = corner;
 		this.ctx.hold();
 		this.plot.redraw();
@@ -101,6 +105,7 @@ class EnvelopeEditor {
 	private release(): void {
 		if (this.held < 0) return;
 		this.held = -1;
+		this.heldScale = undefined;
 		this.send(
 			[...this.moved].map(([param, value]) => ({ card: this.card.id, param, value })),
 			'end',

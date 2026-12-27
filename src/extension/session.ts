@@ -530,7 +530,8 @@ export class Session {
 				this.host.onFrame?.(this, message.key, message.px, message.values);
 				return true;
 			case 'spectrum':
-				this.host.onSpectrum?.(this, message.chain, message.bins, message.wave);
+			case 'hits':
+				this.host.onPartLive?.(this, message);
 				return true;
 			case 'caret':
 				this.host.onCaret?.(this, message.offset, message.anchor ?? message.offset);

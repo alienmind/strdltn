@@ -43,6 +43,7 @@ export class PageAudio {
 			playing: () => deps.clock().playing,
 			scopes: (scopes) => deps.post({ type: 'scopes', scopes }),
 			spectrum: (chain, frame) => deps.post({ type: 'spectrum', chain, ...frame }),
+			hits: (chain, hits) => deps.post({ type: 'hits', chain, hits }),
 			// The page's clock and limiter have their own timers (clockReport.ts, songControls.ts).
 			tick: () => undefined,
 			here: () => true,

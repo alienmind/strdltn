@@ -32,7 +32,7 @@
 .distort-type { margin-left: 8px; }
 .crush-device .crush-box, .fmi-device .fmi-box, .penv-device .penv-box { width: 140px; }
 .duck-device .duck-box { width: 170px; }
-.detune-device .detune-box, .pan-device .pan-box { width: 110px; }
+.detune-device .detune-box, .pan-device .pan-box { width: 150px; }
 .chord-device .chord-box { width: 270px; }
 .scale-device .scale-box { width: 210px; }
 .wave-box { width: 170px; }
@@ -44,8 +44,8 @@
 .wave-button.on { color: var(--track-color, var(--strdltn-solo)); border-color: currentColor; background: var(--strdltn-dev-well); box-shadow: 0 0 6px color-mix(in srgb, currentColor 40%, transparent); }
 .wave-icon { display: block; width: 100%; height: 100%; }
 .wave-icon polyline { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.chance-device .chance-box, .every-device .every-box { width: 160px; }
-.arp-box, .off-box, .swing-box, .fast-box, .struct-box, .delay-box, .room-box { width: 150px; }
+.every-device .every-box { width: 160px; }
+.arp-box, .off-box, .swing-box, .fast-box, .delay-box, .room-box { width: 150px; }
 .arp-box.empty { opacity: .4; }
 .sound-device .sound-box { width: 156px; }
 .vowel-device .vowel-box { width: 250px; }
@@ -55,8 +55,11 @@
 /* What a pattern function did (components/lens.ts), dimmed while the song's new text is not evaluated. */
 .lens-device .lens-box { width: 210px; transition: opacity .2s; }
 .lens-device.face-ring .lens-box { width: 146px; }
-.lens-device.face-cycles .lens-box, .lens-device.face-dice .lens-box { width: 224px; }
+.lens-device.face-cycles .lens-box, .lens-device.face-dice .lens-box, .lens-device.face-fade .lens-box { width: 224px; }
 .lens-box.waiting { opacity: .45; }
+/* The place of the song: a line over the picture. */
+.song-line { position: absolute; left: -1px; top: 0; width: 2px; transform-origin: 1px 0; border-radius: 1px; background: var(--strdltn-dev-text); box-shadow: 0 0 6px var(--track-color, var(--strdltn-dev-text)); pointer-events: none; }
+.song-line[hidden] { display: none; }
 
 /* The scope: the part's wave in its color, the last card of every Rack. */
 .rack-card.output { min-width: 176px; }
@@ -96,12 +99,15 @@
 	overflow: hidden;
 }
 .pad.on {
-	--pad: var(--track-color, var(--strdltn-solo));
 	color: var(--strdltn-dev-text);
-	border-color: var(--pad);
-	background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 52%, var(--strdltn-dev-raised)), color-mix(in srgb, var(--pad) 26%, var(--strdltn-dev-raised)));
-	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 0 6px color-mix(in srgb, var(--pad) 45%, transparent);
+	border-color: color-mix(in srgb, var(--pad) 70%, var(--strdltn-dev-line-strong));
+	background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 26%, var(--strdltn-dev-raised)), color-mix(in srgb, var(--pad) 12%, var(--strdltn-dev-raised)));
 }
+/* The light of a pad or a step that sounds (src/ui/flash.ts), under the pad's text. */
+.pad, .seq-cell { --pad: var(--track-color, var(--strdltn-solo)); position: relative; isolation: isolate; }
+.pad::after, .seq-cell::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none; }
+.pad::after { background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 82%, var(--strdltn-white)), var(--pad)); box-shadow: inset 0 0 10px color-mix(in srgb, var(--strdltn-white) 45%, transparent); }
+.seq-cell::after { background: color-mix(in srgb, var(--pad) 25%, var(--strdltn-white)); }
 .pad:hover:not(:disabled) { border-color: var(--strdltn-dev-text); }
 .pad:active:not(:disabled) { background: var(--track-color, var(--strdltn-solo)); color: var(--strdltn-on-accent); }
 .pad.empty { border-color: var(--strdltn-dev-line); background: var(--strdltn-dev-well); box-shadow: none; }

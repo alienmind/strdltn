@@ -16,7 +16,7 @@ interface Key extends ParamSpec {
 }
 
 const knob = (label: string, min: number, max: number, def: number, ...aliases: string[]): Key => ({ label, min, max, def, aliases });
-const CONTROL: Readonly<Record<string, Key>> = { control: { ...text('Control'), aliases: ['c'] }, subControl: { ...text('Sub'), aliases: ['sc'] } };
+const CONTROL = { control: { ...text('Control'), aliases: ['c'] }, subControl: { ...text('Sub'), aliases: ['sc'] } } satisfies Readonly<Record<string, Key>>;
 const DEPTH: Readonly<Record<string, Key>> = { depth: knob('Depth', -4, 4, 1, 'dep', 'dr'), depthabs: knob('Depth abs', -5000, 5000, 0, 'da') };
 const FXI: Readonly<Record<string, Key>> = { fxi: { ...knob('FX index', 0, 16, 0), step: 1 } };
 
@@ -87,6 +87,16 @@ export function modulatorParams(code: string, model: MixerModel, item: SpineItem
 		const insert = insertOf(item, object, name);
 		return [{ ...paramOf(code, model, name, item.name, spec, undefined, item.shift), ...(insert ? { insert } : {}) }];
 	});
+}
+
+/** Where the name of the control is written: over the one there, or as a new key. */
+export function mapPlace(item: SpineItem): RackCard['mapPlace'] {
+	const object = item.args[0]?.type === 'ObjectExpression' ? item.args[0] : undefined;
+	if (item.comment !== undefined || (item.args[0] && !object)) return undefined;
+	const value = propertyOf(object, 'control', CONTROL.control)?.value;
+	if (value) return { from: value.start + item.shift, to: value.end + item.shift, before: '', after: '' };
+	const insert = insertOf(item, object, 'control');
+	return insert && { from: insert.at, to: insert.at, before: insert.before, after: insert.after ?? '' };
 }
 
 /** The control a modulator moves: the one it names, else the call before it that is not a modulator itself. */

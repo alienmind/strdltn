@@ -73,7 +73,7 @@ function filterDevice(cards: RackCard[], ctx: RackContext): HTMLElement {
 	head.appendChild(el('span', 'title', 'Filter'));
 	slopePills(head, ctx);
 	// One line for the device: the band cards inside do not repeat it (devices.css).
-	callsLine(node, resolvedCalls(cards.filter((c) => !c.bypassed).flatMap((c) => c.calls)));
+	callsLine(node, resolvedCalls(cards.filter((c) => !c.bypassed).flatMap((c) => c.calls)).join(', '));
 	titleHelp(head, cards.map((c) => c.help));
 	const body = node.appendChild(el('div', 'filter-body'));
 	const knobs = body.appendChild(el('div', 'filter-bands'));

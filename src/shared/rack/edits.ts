@@ -4,6 +4,7 @@
 // `signatures` readRack was given, so a card id means the same card. See "Rack" in doc/ARCHITECTURE.md.
 //
 // To change the behavior, add a case to rack.test.ts first.
+import { isMapTarget } from './mapTargets.ts';
 import { chainStatements, type Edits, expressionOf, type MixerModel, readChains } from '../chains.ts';
 import type { FilterSlope } from '../filterCurve.ts';
 import { must } from '../must.ts';
@@ -97,6 +98,16 @@ export function rackTextEdits(code: string, chain: number, change: { card: strin
 	if (param.from !== undefined && param.to !== undefined) return { edits: [{ from: param.from, to: param.to, insert: written }] };
 	const missing = missingEdit(card, param, written);
 	return missing ? { edits: [{ from: missing.at, to: missing.at, insert: missing.insert }] } : { refused: `${card.title} has no call to add ${param.name} to` };
+}
+
+/** Maps a modulator to a control: its name goes into the call's object. */
+export function rackMapEdits(code: string, chain: number, cardId: string, control: string, signatures: Signatures = []): Edits {
+	const rack = rackOrRefuse(code, chain, signatures);
+	if ('refused' in rack) return rack;
+	const place = rack.cards.find((c) => c.id === cardId)?.mapPlace;
+	if (!place) return { refused: `${cardId} cannot be mapped` };
+	if (!isMapTarget(control)) return { refused: `${control} cannot be moved` };
+	return { edits: [{ from: place.from, to: place.to, insert: `${place.before}"${control}"${place.after}` }] };
 }
 
 /** Pin as slider: a plain number becomes `slider(value, min, max)`, so it moves live from then on. */

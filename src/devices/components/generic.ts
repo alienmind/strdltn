@@ -8,21 +8,23 @@ import type { RackCard, RackParam } from '../../shared/rack/types.ts';
 import { el } from '../../ui/dom.ts';
 import { createKnob, type Knob } from '../../ui/knob.ts';
 import { showMenu, showMenuUnder } from '../../ui/menu.ts';
+import { headLine, inHeadLine } from '../../shared/rack/headLine.ts';
 import { callsLine } from './generatorCard.ts';
 import { titleHelp } from './help.ts';
-import { type SignalDots, signalKnob } from './sine.ts';
+import type { Motion } from './motion.ts';
+import { signalKnob } from './sine.ts';
 
 /** What a generic card needs of its Rack. */
 export interface GenericHost {
 	readonly view: RackView;
 	post(message: FromDevices): void;
-	/** A knob in the hand moved, before a plain number is written. */
+	/** A knob in the hand moved, before a plain number is written, or the signal of a knob did. */
 	moved(card: RackCard, param: RackParam, value: number): void;
 	hold(): void;
 	/** A knob was made: the Rack keeps it so a slider moved elsewhere turns it. */
 	knobAdded(card: RackCard, param: RackParam, control: Knob): void;
-	/** The loop of the signal dots of this drawing. */
-	readonly dots: SignalDots;
+	/** The loop of what moves in this drawing. */
+	readonly motion: Motion;
 }
 
 function shown(value: number, param: RackParam): string {
@@ -41,12 +43,13 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 		power.addEventListener('click', () => host.post({ type: 'rackBypass', card: card.id }));
 	}
 	head.appendChild(el('span', 'title', card.title));
-	if (card.target) head.appendChild(el('span', 'card-target', `\u2192 ${card.target}`)).title = `Moves ${card.target}`;
+	// A control the code names is in the line of calls already.
+	if (card.target && !card.params.some((p) => p.name === 'control')) head.appendChild(el('span', 'card-target', `\u2192 ${card.target}`)).title = `Moves ${card.target}`;
 	if (card.silent) head.appendChild(el('span', 'card-silent', 'SuperDirt only')).title = 'Only SuperDirt plays this, through .osc(): the browser makes no change to the sound';
-	callsLine(node, card.resolves);
+	callsLine(node, headLine(card));
 	titleHelp(head, [card.help]);
 	const knobs = node.appendChild(el('div', 'card-knobs'));
-	for (const param of card.params) knobs.appendChild(cellOf(card, param, host));
+	for (const param of card.params) if (!inHeadLine(param)) knobs.appendChild(cellOf(card, param, host));
 	if (!card.params.length && !card.face) knobs.appendChild(el('span', 'card-note', card.section === 'other' ? 'no knobs' : 'no value'));
 	if (card.section === 'pattern') reorderable(node, card, host);
 	node.title = card.calls.length ? '' : card.title;
@@ -55,7 +58,7 @@ export function genericCard(card: RackCard, host: GenericHost): HTMLElement {
 
 function cellOf(card: RackCard, param: RackParam, host: GenericHost): HTMLElement {
 	if (param.options && !card.bypassed && (param.kind === 'text' || param.kind === 'missing')) return choiceCell(card, param, param.options, host);
-	return param.kind === 'text' ? textCell(param) : knob(card, param, host);
+	return knob(card, param, host);
 }
 
 /** A name out of a list: a button with the name now, and the others in its menu. */
@@ -72,16 +75,6 @@ function choiceCell(card: RackCard, param: RackParam, options: readonly string[]
 			options.map((value) => ({ label: `${value === now ? '\u2713 ' : ''}${value}`, run: () => host.post({ type: 'rackText', card: card.id, param: param.name, value }) })),
 		),
 	);
-	return cell;
-}
-
-/** A name or mini-notation, shown as the code has it. */
-function textCell(param: RackParam): HTMLElement {
-	const cell = el('div', `knob-cell rack-knob ${param.kind}`);
-	cell.dataset.param = param.name;
-	cell.appendChild(el('span', 'pname', param.label));
-	cell.appendChild(el('span', 'rack-text', param.text ?? ''));
-	cell.title = `${param.call ?? param.name}(${param.text ?? ''}): edit it in the code`;
 	return cell;
 }
 
@@ -131,7 +124,7 @@ function knob(card: RackCard, param: RackParam, host: GenericHost): HTMLElement 
 			]),
 	});
 	control.root.dataset.param = param.name;
-	signalKnob(control, param, host.view.playing ? host.dots : undefined);
+	signalKnob(control, param, host.motion, (value) => host.moved(card, param, value));
 	host.knobAdded(card, param, control);
 	return control.root;
 }

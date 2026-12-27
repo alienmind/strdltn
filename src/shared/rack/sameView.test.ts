@@ -71,3 +71,13 @@ test('a bypassed card moved in the code is the same', () => {
 	assert.equal(sameRackView(moved(0), moved(7)), true);
 	assert.equal(sameRackView(moved(0), rack(0)), false);
 });
+
+test('a modulator moved in the code is the same, one mapped elsewhere is not', () => {
+	const moved = (shift: number, target = 'lpf') => {
+		const view = rack(shift);
+		Object.assign(view.cards[0]!, { target, mapPlace: { from: 30 + shift, to: 35 + shift, before: '', after: '' } });
+		return view;
+	};
+	assert.equal(sameRackView(moved(0), moved(7)), true);
+	assert.equal(sameRackView(moved(0), moved(0, 'pan')), false);
+});

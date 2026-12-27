@@ -1,11 +1,13 @@
 // One drawing of a Rack: what its components registered (spectrum, moves, reports, disposal) and the knobs it made.
 // A redraw throws the drawing away and makes a new one, so nothing of an old card stays listening.
 import type { FromDevices, LensCards, RackPageState, RackView } from '../../shared/devices.ts';
+import type { PartHit } from '../../shared/rack/hits.ts';
 import type { RackCard, RackChange, RackParam } from '../../shared/rack/types.ts';
 import { el } from '../../ui/dom.ts';
 import type { Knob } from '../../ui/knob.ts';
 import { genericCard, type GenericHost } from './generic.ts';
-import { SignalDots } from './sine.ts';
+import type { SongPlace } from '../songPlace.ts';
+import { Motion, type Move } from './motion.ts';
 import { type LensView, songCps, type RackContext } from './types.ts';
 
 export interface DrawingHost {
@@ -19,7 +21,7 @@ type Moved = (card: RackCard, param: RackParam, value: number) => void;
 export class RackDrawing implements RackContext, GenericHost {
 	readonly view: RackView;
 	readonly knobs: { card: RackCard; param: RackParam; control: Knob }[] = [];
-	readonly dots: SignalDots;
+	readonly motion: Motion;
 	private readonly lenses: { card: string; fn: (view: LensView) => void }[] = [];
 	private lensCards: LensCards = {};
 	private lensWaiting = true;
@@ -29,13 +31,16 @@ export class RackDrawing implements RackContext, GenericHost {
 	private instrumentNode?: HTMLElement;
 	private readonly host: DrawingHost;
 	private readonly moves: Moved[] = [];
+	/** Where each signal is: a picture made after its knob starts from there. */
+	private readonly signals = new Map<RackParam, { card: RackCard; value: number }>();
 	private readonly spectra: ((bins: number[], wave: number[]) => void)[] = [];
+	private readonly hitters: ((hit: PartHit) => void)[] = [];
 	private readonly disposals: (() => void)[] = [];
 	private readonly reports: (() => Partial<RackPageState>)[] = [];
 
-	constructor(view: RackView, host: DrawingHost) {
+	constructor(view: RackView, host: DrawingHost, place: SongPlace) {
 		this.view = view;
-		this.dots = new SignalDots(songCps(view));
+		this.motion = new Motion(songCps(view), place, view.playing);
 		this.host = host;
 	}
 
@@ -49,10 +54,21 @@ export class RackDrawing implements RackContext, GenericHost {
 
 	onMove(fn: Moved): void {
 		this.moves.push(fn);
+		for (const [param, { card, value }] of this.signals) fn(card, param, value);
 	}
 
 	onSpectrum(fn: (bins: number[], wave: number[]) => void): void {
 		this.spectra.push(fn);
+	}
+
+	onHit(fn: (hit: PartHit) => void): void {
+		this.hitters.push(fn);
+	}
+
+	/** The part's notes, sent ahead: each reaches the components when it is heard. */
+	hits(hits: PartHit[]): void {
+		if (!this.hitters.length) return;
+		for (const hit of hits) setTimeout(() => this.hitters.forEach((fn) => fn(hit)), hit.wait);
 	}
 
 	onLens(card: string, fn: (view: LensView) => void): void {
@@ -70,6 +86,10 @@ export class RackDrawing implements RackContext, GenericHost {
 		this.lensCards = cards;
 		this.lensWaiting = waiting;
 		for (const { card, fn } of this.lenses) fn(this.lensOf(card));
+	}
+
+	onMotion(node: Element, move: Move): void {
+		this.motion.add(node, move);
 	}
 
 	onDispose(fn: () => void): void {
@@ -102,6 +122,7 @@ export class RackDrawing implements RackContext, GenericHost {
 	}
 
 	moved(card: RackCard, param: RackParam, value: number): void {
+		if (param.kind === 'modulated') this.signals.set(param, { card, value });
 		for (const fn of this.moves) fn(card, param, value);
 	}
 
@@ -128,7 +149,8 @@ export class RackDrawing implements RackContext, GenericHost {
 	}
 
 	dispose(): void {
-		this.dots.dispose();
+		this.motion.dispose();
+		this.hitters.length = 0;
 		for (const fn of this.disposals) fn();
 	}
 }

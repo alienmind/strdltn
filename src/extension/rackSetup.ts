@@ -3,9 +3,11 @@ import * as vscode from 'vscode';
 import { DevicesView } from './devices';
 import type { Parts } from './parts';
 import { RackHost } from './rack';
+import { registerDeviceAnimations } from './deviceAnimations';
 
 export function setupRack(p: Parts): vscode.Disposable[] {
 	const sessions = p.sessions;
+	const animations = registerDeviceAnimations();
 	p.devices = new DevicesView(p.context, p.output, (document) => sessions.evaluateIfPlaying(document));
 	p.rack = new RackHost(p.context, {
 		front: () => p.mixer.front(),
@@ -26,11 +28,13 @@ export function setupRack(p: Parts): vscode.Disposable[] {
 		session: (document) => sessions.ready(document),
 		signatures: () => p.browser.functionDocs(),
 		playingClip: (document, chain) => p.clips.playingClip(document, chain),
+		animations: animations.on,
 		visible: () => p.devices.visible,
 	});
 	p.devices.setRack(p.rack);
 	// A page that is not retained goes with its hidden view without a word: the spectrum it asked for stops here, and
 	// the page loaded again on show asks for it again.
 	p.devices.place.onDidChangeVisible((visible) => visible || p.rack.pageGone());
-	return [p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), vscode.window.registerWebviewViewProvider('strdltn.devices', p.devices.place)];
+	animations.on.onChange(() => p.rack.sendAnimations());
+	return [...animations.disposables, p.midi.onPorts((ports) => p.rack.setMidiPorts(ports)), vscode.window.registerWebviewViewProvider('strdltn.devices', p.devices.place)];
 }

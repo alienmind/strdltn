@@ -26,12 +26,10 @@ export function expandButton(head: HTMLElement, ctx: RackContext, what: string):
 	button.addEventListener('click', () => ctx.post({ type: 'rackExpand' }));
 }
 
-/** `attack, decay, gain`: the calls a card resolves, as the code writes them. Nothing for none. */
-export function callsLine(node: HTMLElement, calls: readonly string[] | undefined): void {
-	if (!calls?.length) return;
-	const text = calls.join(', ');
-	// `s` under the title `s` says nothing.
-	if (text === node.querySelector(':scope > .card-head > .title')?.textContent) return;
+/** The line beside the title: the calls a card stands for and the text they are given (`headLine`). Nothing for none. */
+export function callsLine(node: HTMLElement, text: string): void {
+	node.querySelector(':scope > .card-head > .card-calls')?.remove();
+	if (!text) return;
 	const line = el('div', 'card-calls', text);
 	line.title = text;
 	node.querySelector(':scope > .card-head > .title')?.after(line);

@@ -2,9 +2,11 @@
 // Each Rack sends its messages with its part's chain, so the host writes the right part; the spectrum is asked for
 // once for all of them.
 import type { FromDevices, LensCards, RackPageState, RackView } from '../shared/devices.ts';
+import type { PartHit } from '../shared/rack/hits.ts';
 import { chainsKey } from '../shared/rack/sight.ts';
 import { el } from '../ui/dom.ts';
 import { type CardFolds, RackPanel } from './rack.ts';
+import { SongPlace } from './songPlace.ts';
 
 /** The messages of a Rack that are not about its part. */
 type MachineType = 'rackSpectrum' | 'rackMapMode';
@@ -24,6 +26,7 @@ export class RackStack {
 	private spectrumAsked = '';
 	/** MIDI map mode, for every Rack at once: the host says, Escape ends it. */
 	private mapping = false;
+	private readonly place = new SongPlace();
 
 	constructor(
 		private readonly post: (message: FromDevices) => void,
@@ -40,6 +43,7 @@ export class RackStack {
 
 	/** The Racks the host sends, in the order of the song: every part selected. */
 	set(views: RackView[]): void {
+		if (!views.some((view) => view.playing)) this.place.clear();
 		for (const [chain, panel] of this.panels) {
 			if (views.some((v) => v.chain === chain)) continue;
 			panel.dispose();
@@ -68,9 +72,25 @@ export class RackStack {
 		this.panels.get(chain)?.spectrum(bins, wave);
 	}
 
+	hits(chain: number, hits: PartHit[]): void {
+		this.panels.get(chain)?.hits(hits);
+	}
+
 	/** What the calls of a part did, for the pictures of its cards. */
 	lens(chain: number, cards: LensCards, waiting: boolean): void {
 		this.panels.get(chain)?.lens(cards, waiting);
+	}
+
+	/** Where the song is: every picture that moves runs from it. */
+	clock(cycle: number, cps: number): void {
+		this.place.set(cycle, cps);
+	}
+
+	/** The animations in the devices on or off, for every Rack. */
+	setAnimated(on: boolean): void {
+		if (on === this.place.animated) return;
+		this.place.animated = on;
+		for (const panel of this.panels.values()) panel.animate();
 	}
 
 	setMapping(on: boolean): void {
@@ -95,7 +115,7 @@ export class RackStack {
 	}
 
 	private add(chain: number): RackPanel {
-		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds);
+		const panel = new RackPanel((message) => this.fromPanel(chain, message), this.changed, this.folds, this.place);
 		this.panels.set(chain, panel);
 		panel.setMapping(this.mapping);
 		return panel;

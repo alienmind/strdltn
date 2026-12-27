@@ -3,7 +3,7 @@
 // corner dragged on the picture writes.
 //
 // To change the behavior, add a case to envelopeCard.test.ts first.
-import { type Adsr, adsrOf, dragCorner, type EnvelopeScale, SAMPLE_ADSR, SYNTH_ADSR, type WrittenAdsr } from '../envelope.ts';
+import { type Adsr, adsrOf, dragCorner, type EnvelopeScale, fittedScale, SAMPLE_ADSR, SYNTH_ADSR, type WrittenAdsr } from '../envelope.ts';
 import type { RackCard, RackChange, RackParam } from './types.ts';
 
 const STAGES = ['attack', 'decay', 'sustain', 'release'] as const;
@@ -38,8 +38,10 @@ export function soundOf(cards: readonly RackCard[]): string | undefined {
 
 export interface CardEnvelope {
 	adsr: Adsr;
-	/** A stage's full slot in the picture: its knob's range. */
+	/** A stage's full slot in the picture. */
 	scale: EnvelopeScale;
+	/** The longest time of each stage's knob. */
+	most: EnvelopeScale;
 	/** The stages a corner may write: a knob on a pattern or a signal, or a bypassed card, is not the hand's. */
 	free: Record<Stage, boolean>;
 }
@@ -79,7 +81,9 @@ export function cardEnvelope(card: RackCard, defaults: Adsr, prefix = ''): CardE
 		free[stage] = !card.bypassed && (param === undefined || param.kind === 'literal' || param.kind === 'slider' || param.kind === 'missing');
 	}
 	const max = (stage: Stage, fallback: number) => paramOf(card, prefix, stage)?.max || fallback;
-	return { adsr: adsrOf(written, defaults), scale: { attack: max('attack', 2), decay: max('decay', 2), release: max('release', 4) }, free };
+	const adsr = adsrOf(written, defaults);
+	const most = { attack: max('attack', 2), decay: max('decay', 2), release: max('release', 4) };
+	return { adsr, scale: fittedScale(adsr, most), most, free };
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -89,7 +93,7 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
  * named as the card's knobs. A stage the code does not write yet is written as a knob turned would.
  */
 export function envelopeChanges(card: RackCard, envelope: CardEnvelope, corner: number, x: number, level: number, prefix = ''): RackChange[] {
-	const moved = dragCorner(envelope.adsr, envelope.scale, corner, x, level);
+	const moved = dragCorner(envelope.adsr, envelope.scale, corner, x, level, envelope.most);
 	return STAGES.filter((stage) => moved[stage] !== undefined && envelope.free[stage] && paramOf(card, prefix, stage)).map((stage) => ({
 		card: card.id,
 		param: `${prefix}${stage}`,

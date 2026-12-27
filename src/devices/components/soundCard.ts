@@ -10,6 +10,7 @@ import { el, svgEl } from '../../ui/dom.ts';
 import { beginPlot, faded, gridAt, label, type PlotBox, plotBox } from '../../ui/plot.ts';
 import { decodeSample } from '../../ui/sampleBuffer.ts';
 import { drawSynths } from '../../ui/synthPlots.ts';
+import { headLine } from '../../shared/rack/headLine.ts';
 import { callsLine } from './generatorCard.ts';
 import { machineBox } from './machineBox.ts';
 import { besideKnobs } from './picture.ts';
@@ -86,8 +87,9 @@ export function soundCard(card: RackCard, text: string | undefined, ctx: RackCon
 	const node = ctx.card(card);
 	const synths = synthsOf(text);
 	const title = node.querySelector(':scope > .card-head > .title');
-	if (title) title.textContent = synths.length ? 'Oscillator' : 'Sound';
-	callsLine(node, [card.title]);
+	const name = synths.length ? 'Oscillator' : 'Sound';
+	if (title) title.textContent = name;
+	callsLine(node, headLine({ ...card, title: name }));
 	// `RolandTR909_bd`: the sound of a machine, named whole.
 	const machine = machineBox(oneSound(text ?? '')?.name.split('_')[0], ctx);
 	const { sample } = ctx.view;

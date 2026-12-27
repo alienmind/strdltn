@@ -130,7 +130,7 @@ function deviceReports(p: Parts): Partial<SessionHost> {
 		onFirmwareStore: (session, firmware, name, data) => void p.firmwareStore.write(session.document.uri, firmware, name, data),
 		onDevices: (session, list) => p.devices.setDevices(session, list),
 		onFrame: (session, key, px, values) => p.devices.frame(session, key, px, values),
-		onSpectrum: (session, chain, bins, wave) => p.rack.spectrumFrame(session.document, chain, bins, wave),
+		onPartLive: (session, message) => p.rack.partLive(session.document, message),
 	};
 }
 

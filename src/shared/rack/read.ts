@@ -15,7 +15,7 @@ import { PATTERN_ADD, PATTERN_FX, patternFile, placeOf, PLACES, resolvedCalls, S
 import { claimOf, COMPONENT_CARDS, componentCard } from './components/index.ts';
 import { filterOf } from './components/lpf.ts';
 import { FAMILIES, familyOf } from './faces.ts';
-import { isModulator, MODULATORS, modulatorParams, modulatorTarget } from './modulators.ts';
+import { isModulator, MODULATORS, modulatorParams, modulatorTarget, mapPlace } from './modulators.ts';
 import { argParams, paramOf } from './params.ts';
 import { argSpec, KNOWN, saysRange, text } from './ranges.ts';
 import { type Bypassed, bypassedOf, type SpineItem, spineOf } from './spine.ts';
@@ -76,6 +76,9 @@ function rootCard(code: string, root: Node): RackCard {
 	const rootName = root?.type === 'CallExpression' && root.callee.type === 'Identifier' ? (root.callee.name as string) : undefined;
 	const title = rootName === 'stack' ? `stack (${root.arguments.length})` : (rootName ?? 'Source');
 	const param: RackParam = { name: rootName ?? 'pattern', label: rootName ?? 'pattern', kind: 'text', text: code.slice(root.start, root.end), from: root.start, to: root.end, min: 0, max: 1, def: 0 };
+	const position = rootName === 'xfade' ? (root.arguments as Node[])[1] : undefined;
+	// The two sides of a crossfade are patterns of their own; the device is about where it stands.
+	if (position) Object.assign(param, { label: 'pos', text: code.slice(position.start, position.end), from: position.start, to: position.end });
 	return { id: 'source', kind: 'source', title, section: 'source', order: 0, bypassed: false, calls: [], params: [param], bypassable: false };
 }
 
@@ -143,6 +146,7 @@ class CardReader {
 		const held = item.comment === undefined ? undefined : must(this.bypassed[item.comment], 'the comment of a bypassed modulator').comment;
 		const params = modulatorParams(this.code, this.model, item);
 		const target = modulatorTarget(params, before);
+		const place = mapPlace(item);
 		this.cards.push({
 			id: `m${n}${off ? '~' : ''}`,
 			kind: item.name,
@@ -154,6 +158,7 @@ class CardReader {
 			...(held ? { comment: { from: held.start, to: held.end } } : {}),
 			params,
 			...(target ? { target } : {}),
+			...(place ? { mapPlace: place } : {}),
 			bypassable: true,
 		});
 	}

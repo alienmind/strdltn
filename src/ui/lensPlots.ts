@@ -1,16 +1,15 @@
 // The pictures of what a pattern function did, one per face (src/shared/rack/faces.ts), from the notes the engine
 // played before and after the call. The notes before stand faint or in outline, the notes after in the track color.
 import {
-	cables, changedCycles, cyclesToShow, fates, type LensData, type LensHap, numbers, pieces, pitchClasses, rowsOf, within,
+	cables, changedCycles, fates, hapAt, type LensData, type LensHap, numbers, pieces, pitchClasses, rowsOf, within,
 } from '../shared/rack/lens.ts';
 import type { Face } from '../shared/rack/faces.ts';
 import { roundRect } from './canvas.ts';
+import { drawFade } from './fadePlot.ts';
 import { drawKeyboards } from './keyboard.ts';
+import { cellOf, COUNT, NAMES, PAD, ringOf, SCALE } from './lensFrame.ts';
 import { area, beginPlot, brackets, dot, faded, ghostLine, glowLine, gridAt, label, node, noteBlock, type NoteLook, type Plot, polyline } from './plot.ts';
 
-const PAD = 6;
-/** The room at the left of two lanes for their names. */
-const NAMES = 24;
 /** The tallest a row of notes gets: one sound is a row, not a wall. */
 const ROW = 26;
 /** The thinnest block of a note: many rows overlap a little rather than thin to hairlines. */
@@ -69,7 +68,7 @@ function lanes(plot: Plot, data: LensData, cycles: number, between = 10): LaneBo
 }
 
 function drawCables(plot: Plot, data: LensData): void {
-	const cycles = cyclesToShow(data, 2);
+	const { cycles } = data;
 	const between = Math.min(46, plot.height * 0.34);
 	const bottom = lanes(plot, data, cycles, between);
 	const { g } = plot;
@@ -94,28 +93,45 @@ function drawCables(plot: Plot, data: LensData): void {
 	}
 }
 
-function drawCycles(plot: Plot, data: LensData): void {
+/** Where the pattern of `restart` or `reset` starts the notes again: a line with a flag. */
+function drawStarts(plot: Plot, starts: readonly LensHap[], x: (t: number) => number, top: number, height: number): void {
+	const { g } = plot;
+	for (const start of starts) {
+		if (start.v === 0 || ['f', 'false', '0'].includes(start.l)) continue;
+		const left = x(start.b);
+		g.fillStyle = plot.mark;
+		g.fillRect(left - 0.75, top, 1.5, height);
+		g.beginPath();
+		g.moveTo(left, top);
+		g.lineTo(left + 6, top + 3);
+		g.lineTo(left, top + 6);
+		g.fill();
+	}
+}
+
+function drawCycles(plot: Plot, data: LensData, at?: number): void {
 	const { g, width, height } = plot;
 	const changed = changedCycles(data);
-	const columns = Math.ceil(changed.length / 2);
-	const w = (width - 2 * PAD) / columns;
-	const h = (height - 2 * PAD) / 2;
 	const row = rowsOf(data.after);
+	const first = data.base ?? 0;
 	changed.forEach((on, c) => {
-		const box = { x: PAD + (c % columns) * w + 2, y: PAD + Math.floor(c / columns) * h + 2, w: w - 4, h: h - 4 };
-		g.fillStyle = on ? faded(plot.line, 0.16) : faded(plot.grid, 0.5);
+		const box = cellOf(c, changed.length, width, height);
+		const plays = at !== undefined && Math.floor(at) === c;
+		g.fillStyle = on || plays ? faded(plot.line, plays ? 0.3 : 0.16) : faded(plot.grid, 0.5);
 		roundRect(g, box.x, box.y, box.w, box.h, 3);
 		g.fill();
 		const notes = data.after.filter((n) => n.b >= c - 1e-4 && n.b < c + 1 - 1e-4).map((n) => ({ ...n, e: Math.min(n.e, c + 1) }));
-		lane(plot, notes, { x: (t) => box.x + 4 + (t - c) * (box.w - 7), top: box.y + 13, height: box.h - 16, row }, on ? plot.line : plot.text, on ? 'full' : 'faint');
-		label(plot, String(c + 1), box.x + 5, box.y + 3, { bold: true, color: on ? plot.mark : plot.text });
+		const x = (t: number) => box.x + 4 + (t - c) * (box.w - 7);
+		lane(plot, notes, { x, top: box.y + 13, height: box.h - 16, row }, on ? plot.line : plot.text, on ? 'full' : 'faint');
+		drawStarts(plot, (data.control ?? []).filter((s) => s.b >= c - 1e-4 && s.b < c + 1 - 1e-4), x, box.y + 12, box.h - 14);
+		label(plot, String(first + c + 1), box.x + 5, box.y + 3, { bold: true, color: on ? plot.mark : plot.text });
 		// The cycles the call changed stand in brackets.
 		if (on) brackets(plot, box, plot.mark);
 	});
 }
 
 function drawStereo(plot: Plot, data: LensData): void {
-	const cycles = cyclesToShow(data, 1);
+	const { cycles } = data;
 	const x = across(plot, cycles, NAMES);
 	gridLines(plot, cycles, x);
 	const mid = plot.height / 2;
@@ -131,7 +147,7 @@ function drawStereo(plot: Plot, data: LensData): void {
 }
 
 function drawLayers(plot: Plot, data: LensData): void {
-	const cycles = cyclesToShow(data, 1);
+	const { cycles } = data;
 	const x = across(plot, cycles);
 	gridLines(plot, cycles, x);
 	const found = fates(data, cycles);
@@ -154,17 +170,17 @@ function drawLayers(plot: Plot, data: LensData): void {
 }
 
 function drawDice(plot: Plot, data: LensData): void {
-	const cycles = Math.min(4, data.cycles);
+	const { cycles } = data;
 	const { width, height } = plot;
 	const found = fates(data, cycles);
 	const row = rowsOf(found.map((f) => f.hap));
 	// A line per cycle: the same place in the bar stands in one column, so the dice show down it.
 	const h = (height - 2 * PAD) / cycles;
 	for (let c = 0; c < cycles; c++) {
-		const x = (t: number) => PAD + 12 + (t - c) * (width - 2 * PAD - 12);
+		const x = (t: number) => PAD + COUNT + (t - c) * (width - 2 * PAD - COUNT);
 		const box = { x, top: PAD + c * h + 1, height: h - 3, row };
 		const of = (fate: string) => found.filter((f) => f.fate === fate && f.hap.b >= c - 1e-4 && f.hap.b < c + 1 - 1e-4).map((f) => ({ ...f.hap, e: Math.min(f.hap.e, c + 1) }));
-		label(plot, String(c + 1), PAD, PAD + (c + 0.5) * h, { base: 'middle', bold: true });
+		label(plot, String((data.base ?? 0) + c + 1), PAD - 2, PAD + (c + 0.5) * h, { base: 'middle', bold: true, most: COUNT });
 		lane(plot, of('kept'), box, plot.line);
 		lane(plot, [...of('changed'), ...of('added')], box, plot.mark);
 		lane(plot, of('gone'), box, plot.text, 'hollow');
@@ -174,9 +190,7 @@ function drawDice(plot: Plot, data: LensData): void {
 
 function drawRing(plot: Plot, data: LensData): void {
 	const { g, width, height } = plot;
-	const [cx, cy] = [width / 2, height / 2];
-	const outer = Math.min(cx, cy) - 11;
-	const inner = outer * 0.58;
+	const { cx, cy, outer, inner } = ringOf(width, height);
 	const point = (t: number, r: number) => [cx + Math.cos(t * 2 * Math.PI - Math.PI / 2) * r, cy + Math.sin(t * 2 * Math.PI - Math.PI / 2) * r] as const;
 	g.lineWidth = 1;
 	g.strokeStyle = faded(plot.text, 0.4);
@@ -208,13 +222,13 @@ function drawRing(plot: Plot, data: LensData): void {
 }
 
 function drawValues(plot: Plot, data: LensData): void {
-	const cycles = cyclesToShow(data, 2);
+	const { cycles } = data;
 	const found = numbers(data, cycles);
 	if (!found) return void lanes(plot, data, cycles);
 	const said = (v: number) => String(Number(v.toFixed(2)));
 	const { height } = plot;
 	const [lo, hi] = found.range;
-	const x = across(plot, cycles, NAMES + 6);
+	const x = across(plot, cycles, SCALE);
 	const y = (v: number) => height - PAD - 5 - ((v - lo) / (hi - lo)) * (height - 2 * PAD - 10);
 	gridLines(plot, cycles, x);
 	gridAt(plot, [], [y(lo), y((lo + hi) / 2), y(hi)]);
@@ -228,7 +242,7 @@ function drawValues(plot: Plot, data: LensData): void {
 }
 
 function drawSlices(plot: Plot, data: LensData): void {
-	const cycles = Math.min(2, data.cycles);
+	const { cycles } = data;
 	const x = across(plot, cycles);
 	gridLines(plot, cycles, x);
 	const y = (at: number) => plot.height - PAD - at * (plot.height - 2 * PAD);
@@ -250,8 +264,9 @@ function drawKeys(canvas: HTMLCanvasElement, data: LensData): void {
 	drawKeyboards(canvas, [...(before.lit.length ? [before] : []), { ...board('after', data.after), ...root }]);
 }
 
-function drawPicks(plot: Plot, data: LensData): void {
-	const cycles = cyclesToShow(data, 4) === 1 ? Math.min(2, data.cycles) : cyclesToShow(data, 4);
+function drawPicks(plot: Plot, data: LensData, at?: number): void {
+	const { cycles } = data;
+	const now = at === undefined ? undefined : hapAt(data.before, at);
 	const x = across(plot, cycles);
 	gridLines(plot, cycles, x);
 	const { g, height } = plot;
@@ -261,32 +276,36 @@ function drawPicks(plot: Plot, data: LensData): void {
 	for (const pick of picks) {
 		const share = names.length > 1 ? names.indexOf(pick.l) / (names.length - 1) : 0;
 		const [left, w] = [x(pick.b), Math.max(2, x(Math.min(cycles, pick.e)) - x(pick.b) - 2)];
-		g.fillStyle = faded(plot.mark, 0.22 + 0.5 * share);
+		// While the song plays, only the pick that sounds is lit.
+		const lit = pick === now;
+		g.fillStyle = now ? faded(lit ? plot.line : plot.mark, lit ? 1 : 0.16) : faded(plot.mark, 0.22 + 0.5 * share);
 		roundRect(g, left, PAD, w, tab, 4);
 		g.fill();
-		if (w > 12) label(plot, pick.l, left + w / 2, PAD + tab / 2 + 0.5, { align: 'center', base: 'middle', bold: true, size: 10, color: plot.key, most: w - 6 });
+		if (w > 12) label(plot, pick.l, left + w / 2, PAD + tab / 2 + 0.5, { align: 'center', base: 'middle', bold: true, size: 10, color: lit ? plot.well : plot.key, most: w - 6 });
 	}
 	const after = within(data.after, cycles);
 	lane(plot, after, { x, top: PAD + tab + 4, height: height - 2 * PAD - tab - 4, row: rowsOf(after) }, plot.line);
 }
 
-const FACES: Record<Exclude<Face, 'keys'>, (plot: Plot, data: LensData) => void> = {
+const FACES: Record<Exclude<Face, 'keys'>, (plot: Plot, data: LensData, at?: number) => void> = {
 	cables: drawCables,
 	cycles: drawCycles,
 	stereo: drawStereo,
 	layers: drawLayers,
 	dice: drawDice,
+	gate: drawDice,
 	ring: drawRing,
 	values: drawValues,
 	slices: drawSlices,
 	picks: drawPicks,
-	lanes: (plot, data) => void lanes(plot, data, cyclesToShow(data, 2)),
+	fade: drawFade,
+	lanes: (plot, data) => void lanes(plot, data, data.cycles),
 };
 
-/** Draws what a call did, by the face of its family. */
-export function drawLens(canvas: HTMLCanvasElement, face: Face, data: LensData): void {
+/** Draws what a call did in the cycles of `data`, by the face of its family; `at` is how far the song is into them. */
+export function drawLens(canvas: HTMLCanvasElement, face: Face, data: LensData, at?: number): void {
 	if (face === 'keys') drawKeys(canvas, data);
-	else FACES[face](beginPlot(canvas), data);
+	else FACES[face](beginPlot(canvas), data, at);
 }
 
 /** A line of words where the picture would be: why there is none. */

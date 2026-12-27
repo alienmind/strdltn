@@ -4,6 +4,7 @@
 import type { FilterSlope } from './filterCurve.ts';
 import type { DrumPart, SequenceChange } from './rack/drums.ts';
 import type { SampleRef } from './rack/sampler.ts';
+import type { PartHit } from './rack/hits.ts';
 import type { LensData } from './rack/lens.ts';
 import type { Rack, RackChange } from './rack/types.ts';
 import type { Generator } from './generator.ts';
@@ -70,6 +71,12 @@ export type ToDevices =
 	| { type: 'racks'; racks: RackView[] }
 	/** The selected part's spectrum (64 log bands, 0 to 255) and wave form (128 points, -1 to 1), while the Rack is shown. */
 	| { type: 'spectrum'; chain: number; bins: number[]; wave?: number[] }
+	/** The part's notes, each a little before it is heard. */
+	| { type: 'hits'; chain: number; hits: PartHit[] }
+	/** Where the song is, while it plays: the devices' pictures run from it. */
+	| { type: 'clock'; cycle: number; cps: number }
+	/** `strdltn.devices.animations`: whether anything in the devices moves by itself. */
+	| { type: 'animations'; on: boolean }
 	/** A slider of the song moved live (a fader, a knob, automation): the Rack's knob on it follows. */
 	| { type: 'rackLive'; slider: number; value: number }
 	/** What the calls of a part did, by card; `waiting`: the song's text is not evaluated yet. */
@@ -160,6 +167,7 @@ export type FromDevices =
 	| { type: 'rackAdd'; kind: string; values?: Record<string, number>; chain?: number }
 	| { type: 'rackSlope'; slope: FilterSlope; chain?: number }
 	/** A choice of a card's menu, written as a string; `raw`: a list of numbers, written as it is. */
+	| { type: 'rackModMap'; card: string; control: string; chain?: number }
 	| { type: 'rackText'; card: string; param: string; value: string; raw?: boolean; chain?: number }
 	/** A type picked on the Distort card: `.disttype("<type>")`. */
 	| { type: 'rackDistType'; card: string; distType: string; chain?: number }

@@ -15,6 +15,9 @@ import { spineOf } from './spine.ts';
 /** Calls that draw, send or print: a chain without them plays the same notes. */
 const OUTSIDE = /^(_.*|scope|tscope|fscope|spectrum|spiral|pitchwheel|pianoroll|punchcard|wordfall|markcss|drawLine|midi|osc|csound|csoundm|serial|mqtt|log|logValues|onTrigger|onTriggerTime|p|p1|p2|p3|d1|d2|d3|d4|draw|animate|hydra|K|worklet)$/;
 
+/** The calls whose picture needs their own pattern, and which argument it is: as a method, and as the start of the chain. */
+const CONTROLLED: Readonly<Record<string, { method: number; root?: number }>> = { restart: { method: 0 }, reset: { method: 0 }, mask: { method: 0 }, xfade: { method: 0, root: 1 } };
+
 export interface LensStep {
 	/** The pattern after this call; the one before it is `index - 1`. 0 is what the chain starts from. */
 	index: number;
@@ -23,7 +26,7 @@ export interface LensStep {
 }
 
 export interface LensPlan {
-	/** The program: its value is `{ patterns, errors }`, one pattern per index. */
+	/** The program: its value is `{ patterns, errors, controls }`, by index. */
 	code: string;
 	steps: LensStep[];
 }
@@ -121,11 +124,19 @@ export function lensPlan(code: string, rack: Rack): LensPlan | undefined {
 	const used = items.slice(0, last);
 	const cuts = cutsOf(code, statement);
 	const lines = declarationsFor(program, [root, ...used.flatMap((item) => item.args)]).map((node) => sliceWith(code, node.start, node.end, cutsOf(code, node)));
-	lines.push('const patterns__ = [];', 'const errors__ = {};', `let p__ = ${sliceWith(code, root.start, root.end, cuts)};`, 'patterns__.push(p__);');
+	lines.push('const patterns__ = [];', 'const errors__ = {};', 'const controls__ = {};', `let p__ = ${sliceWith(code, root.start, root.end, cuts)};`, 'patterns__.push(p__);');
+	const control = (index: number, arg: Node | undefined) => {
+		// A control that does not run leaves the picture without it.
+		if (arg) lines.push(`try { controls__[${index}] = (${sliceWith(code, arg.start, arg.end, cuts)}); } catch { /* no control */ }`);
+	};
+	const rootControl = root.type === 'CallExpression' && root.callee.type === 'Identifier' ? CONTROLLED[root.callee.name as string]?.root : undefined;
+	if (rootControl !== undefined) control(0, root.arguments[rootControl]);
 	used.forEach((item, i) => {
+		const place = Object.hasOwn(CONTROLLED, item.name) ? CONTROLLED[item.name] : undefined;
+		if (place) control(i + 1, item.args[place.method]);
 		if (!OUTSIDE.test(item.name)) lines.push(`try { p__ = (p__)${sliceWith(code, item.dot, item.end, cuts)}; } catch (error) { errors__[${i + 1}] = String(error?.message ?? error); }`);
 		lines.push('patterns__.push(p__);');
 	});
-	lines.push('({ patterns: patterns__, errors: errors__ })');
+	lines.push('({ patterns: patterns__, errors: errors__, controls: controls__ })');
 	return { code: `${lines.join('\n')}\n`, steps };
 }

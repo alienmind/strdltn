@@ -972,6 +972,7 @@ const songMeters = new SongMeters({
 	playing,
 	scopes: (scopes) => post({ type: 'scopes', scopes }),
 	spectrum: (chain, frame) => post({ type: 'spectrum', chain, ...frame }),
+	hits: (chain, hits) => post({ type: 'hits', chain, hits }),
 	tick: () => {
 		syncMasterLimiter();
 		songClock.postIfDue();

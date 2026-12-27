@@ -3,7 +3,9 @@
 //
 // The picture gives each stage a slot of its own, a quarter of the width: attack, decay, the note held at sustain,
 // release. Inside its slot a stage is as wide as the square root of its time over the slot's longest time, so a
-// short attack is still a corner the hand can take and a long release does not squeeze the rest.
+// short attack is still a corner the hand can take and a long release does not squeeze the rest. The longest time is
+// near the envelope's own times (`fittedScale`), not the knobs' ranges: most envelopes are far shorter than those, and
+// would stand squeezed at the left.
 //
 // To change the behavior, add a case to envelope.test.ts first.
 
@@ -49,6 +51,18 @@ export interface EnvelopeScale {
 /** A corner of the picture: across 0 to 1 of the width, level 0 to 1. */
 export type Corner = readonly [x: number, level: number];
 
+/** The longest times a picture is drawn at, in seconds. */
+const SPANS = [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16];
+/** How much longer than its longest stage a picture is, so the corner of that stage can be dragged on. */
+const ROOM = 1.2;
+
+/** The scale that shows `adsr` large: one time for all its stages, so they compare, and none longer than its knob goes. */
+export function fittedScale({ attack, decay, release }: Adsr, most: EnvelopeScale): EnvelopeScale {
+	const needed = Math.max(attack, decay, release) * ROOM;
+	const span = SPANS.find((s) => s >= needed) ?? Infinity;
+	return { attack: Math.min(span, most.attack), decay: Math.min(span, most.decay), release: Math.min(span, most.release) };
+}
+
 const SLOT = 0.25;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const width = (time: number, longest: number) => SLOT * Math.sqrt(clamp01(time / (longest || 1)));
@@ -71,23 +85,25 @@ export function envelopeCorners(adsr: Adsr, scale: EnvelopeScale): [Corner, Corn
 	];
 }
 
-const timeAt = (dx: number, longest: number) => longest * clamp01(dx / SLOT) ** 2;
+/** The time `dx` stands for, on past its slot as far as the knob goes. */
+const timeAt = (dx: number, longest: number, most: number) => Math.min(most, longest * Math.max(0, dx / SLOT) ** 2);
 
 /**
  * What a corner dragged to (x, level) writes: the top of the attack its attack, the end of the decay its decay and
- * sustain, the start of the release its sustain, the end its release. Only the stages that change.
+ * sustain, the start of the release its sustain, the end its release. Only the stages that change. `most`: the longest
+ * time of each knob, where the picture shows less.
  */
-export function dragCorner(adsr: Adsr, scale: EnvelopeScale, corner: number, x: number, level: number): Partial<Adsr> {
+export function dragCorner(adsr: Adsr, scale: EnvelopeScale, corner: number, x: number, level: number, most: EnvelopeScale = scale): Partial<Adsr> {
 	const corners = envelopeCorners(adsr, scale);
 	switch (corner) {
 		case 1:
-			return { attack: timeAt(x, scale.attack) };
+			return { attack: timeAt(x, scale.attack, most.attack) };
 		case 2:
-			return { decay: timeAt(x - corners[1][0], scale.decay), sustain: clamp01(level) };
+			return { decay: timeAt(x - corners[1][0], scale.decay, most.decay), sustain: clamp01(level) };
 		case 3:
 			return { sustain: clamp01(level) };
 		case 4:
-			return { release: timeAt(x - corners[3][0], scale.release) };
+			return { release: timeAt(x - corners[3][0], scale.release, most.release) };
 		default:
 			return {};
 	}

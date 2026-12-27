@@ -33,6 +33,10 @@ export interface LensData {
 	after: readonly LensHap[];
 	/** Cycles in the window. */
 	cycles: number;
+	/** The cycle of the song the window starts at; 0 when not said. */
+	base?: number;
+	/** What the call's own pattern says (the gate of `mask`, the restarts of `restart`, the place of `xfade`), where the picture needs it. */
+	control?: readonly LensHap[];
 	/** The call threw: what it said. */
 	error?: string;
 }
@@ -152,6 +156,41 @@ export function rowsOf(...lanes: readonly (readonly LensHap[])[]): (hap: LensHap
 /** The pitch classes (0 is C) the notes play, for a keyboard. */
 export function pitchClasses(haps: readonly LensHap[]): number[] {
 	return [...new Set(haps.flatMap((h) => (h.n === undefined ? [] : [((Math.round(h.n) % 12) + 12) % 12])))].sort((a, b) => a - b);
+}
+
+/** The cycles after which the haps come again (1 to `cycles`): the length of the pattern, as far as the window shows it. */
+export function periodOf(haps: readonly LensHap[], cycles: number): number {
+	const inCycle = (c: number) => haps.filter((h) => h.b >= c - NEAR && h.b < c + 1 - NEAR);
+	const again = (c: number, n: number) => {
+		const [first, later] = [inCycle(c), inCycle(c + n)];
+		return first.length === later.length && first.every((h) => later.some((l) => sameNote({ ...h, b: h.b + n, e: h.e + n }, l)));
+	};
+	for (let n = 1; n < cycles; n++) if (Array.from({ length: cycles - n }, (_, c) => c).every((c) => again(c, n))) return n;
+	return cycles;
+}
+
+/**
+ * The `count` cycles of `data` a picture shows when the song is `at` cycles into the window: the group the song is in, so
+ * the picture stands still while the song goes through it. The first ones with no `at`.
+ */
+export function windowAt(data: LensData, count: number, at?: number): LensData {
+	const last = Math.max(0, data.cycles - count);
+	const start = at === undefined || at < 0 || at >= data.cycles ? 0 : Math.min(last, Math.floor(at / count) * count);
+	const cut = (haps: readonly LensHap[]) => haps.filter((h) => h.b >= start - NEAR && h.b < start + count - NEAR).map((h) => ({ ...h, b: h.b - start, e: h.e - start }));
+	return { ...data, before: cut(data.before), after: cut(data.after), cycles: count, base: (data.base ?? 0) + start, ...(data.control ? { control: cut(data.control) } : {}) };
+}
+
+/** The hap that sounds at `at`, the last to start when several do. */
+export function hapAt(haps: readonly LensHap[], at: number): LensHap | undefined {
+	return haps.filter((h) => h.b <= at + NEAR && at < h.e - NEAR).sort((a, b) => b.b - a.b)[0];
+}
+
+/** How loud each side of `xfade` is at a place of the fader, and so how much of the right one is heard, all 0 to 1. */
+export function fadeOf(place: number): { left: number; right: number; share: number } {
+	const gain = (p: number) => (p < 0.5 ? 1 : 1 - (p - 0.5) / 0.5);
+	const at = Math.min(1, Math.max(0, place));
+	const [left, right] = [gain(at), gain(1 - at)];
+	return { left, right, share: right / (left + right) };
 }
 
 /** The fewest cycles (1, 2, 4 or 8) that show what the call does: up to the first cycle it changes and the one after. */

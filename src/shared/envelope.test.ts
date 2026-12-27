@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adsrOf, dragCorner, envelopeCorners, FILTER_ADSR, nearestCorner, SYNTH_ADSR } from './envelope.ts';
+import { adsrOf, dragCorner, envelopeCorners, FILTER_ADSR, fittedScale, nearestCorner, SYNTH_ADSR } from './envelope.ts';
 import { must } from './must.ts';
 
 const scale = { attack: 2, decay: 2, release: 4 };
@@ -47,4 +47,15 @@ test('the nearest draggable corner within reach', () => {
 	assert.equal(nearestCorner(points, 29, 22, 8), 2);
 	assert.equal(nearestCorner(points, 1, 49, 8), -1);
 	assert.equal(nearestCorner(points, 45, 45, 8), -1);
+});
+
+test('a short envelope is drawn at its own times and takes most of the width; a long one at its knobs ranges', () => {
+	const short = { attack: 0.05, decay: 0.1, sustain: 0.4, release: 0.2 };
+	const fitted = fittedScale(short, scale);
+	assert.deepEqual(fitted, { attack: 0.25, decay: 0.25, release: 0.25 });
+	assert.ok(must(envelopeCorners(short, fitted)[4], 'envelopeCorners[4]')[0] > 0.7);
+	assert.deepEqual(fittedScale({ ...short, release: 9 }, scale), scale);
+	// A corner dragged on past its slot goes as far as the knob does.
+	assert.equal(dragCorner(short, fitted, 1, 0.5, 1, scale).attack, 1);
+	assert.equal(dragCorner(short, fitted, 1, 1, 1, scale).attack, 2);
 });

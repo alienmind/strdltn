@@ -13,14 +13,16 @@ const PAD = 6;
 export function drawField(canvas: HTMLCanvasElement, picture: FieldPicture): void {
 	const plot = beginPlot(canvas);
 	const { g, width, height } = plot;
-	const px = (x: number) => PAD + ((x + 1) / 2) * (width - 2 * PAD);
-	const py = (y: number) => PAD + ((1 - y) / 2) * (height - 2 * PAD);
+	// One radius for both axes, so the rings are round in a box of any shape.
+	const radius = Math.min(width, height) / 2 - PAD;
+	const px = (x: number) => width / 2 + x * radius;
+	const py = (y: number) => height / 2 - y * radius;
 	gridAt(plot, [px(0)], [py(0)], faded(plot.text, 0.4));
 	// Rings around the listener.
 	g.strokeStyle = plot.grid;
 	for (const share of [0.5, 1]) {
 		g.beginPath();
-		g.ellipse(px(0), py(0), (px(1) - px(0)) * share, (py(-1) - py(0)) * share, 0, 0, 2 * Math.PI);
+		g.arc(px(0), py(0), radius * share, 0, 2 * Math.PI);
 		g.stroke();
 	}
 	label(plot, 'L', 4, 3, { bold: true });

@@ -22,7 +22,10 @@ interface Hap {
 interface Pat {
 	queryArc(from: number, to: number, controls?: Record<string, unknown>): Hap[];
 }
-const core = strudelCore as unknown as { evaluate(code: string, transpile: unknown): Promise<{ pattern?: { patterns: unknown[]; errors: Record<number, string> } }> };
+const core = strudelCore as unknown as {
+	evaluate(code: string, transpile: unknown): Promise<{ pattern?: { patterns: unknown[]; errors: Record<number, string>; controls: Record<number, unknown> } }>;
+	reify(value: unknown): Pat;
+};
 
 const CYCLES = 8;
 /** Values a cycle of a pattern without notes of its own (a signal) is read at. */
@@ -57,10 +60,10 @@ function lensHap(hap: Hap, base: number): LensHap {
 	return { b: round(Number(span.begin) - base), e: round(Number(span.end) - base), l: sound, ...said };
 }
 
-/** The first of the windows of `CYCLES` in which the pattern plays anything; the first of all when none does. */
-function firstSounding(pattern: Pat, until: number): number {
-	for (let from = 0; from < SEARCH && performance.now() < until; from += CYCLES) if (pattern.queryArc(from, from + CYCLES).some((hap) => audible(hap.value))) return from;
-	return 0;
+/** The first of the windows of `CYCLES` from cycle `start` on in which the pattern plays anything; the first of all when none does. */
+function firstSounding(pattern: Pat, start: number, until: number): number {
+	for (let from = start; from < start + SEARCH && performance.now() < until; from += CYCLES) if (pattern.queryArc(from, from + CYCLES).some((hap) => audible(hap.value))) return from;
+	return start;
 }
 
 /** The notes of `pattern` from cycle `base` on, a cycle at a time, as many as the time and the count allow. */
@@ -95,9 +98,10 @@ export class LensEngine {
 			if (!found) return { type: 'lensHaps', id };
 			const until = performance.now() + BUDGET_MS;
 			const last = found.patterns.at(-1);
-			const base = isPattern(last) ? firstSounding(last, until) : 0;
+			const base = isPattern(last) ? firstSounding(last, message.from ?? 0, until) : 0;
 			const haps = found.patterns.map((pattern, i) => (message.steps.some((s) => s === i || s === i + 1) && isPattern(pattern) ? hapsOf(pattern, base, cps, until) : []));
-			return { type: 'lensHaps', id, haps, errors: found.errors, base, cycles: CYCLES };
+			const controls = Object.fromEntries(Object.entries(found.controls).map(([index, value]) => [index, hapsOf(core.reify(value), base, cps, until)]));
+			return { type: 'lensHaps', id, haps, controls, errors: found.errors, base, cycles: CYCLES };
 		} catch (error) {
 			// The part does not run apart from its song (it reads something the song makes on the way): no picture.
 			return { type: 'lensHaps', id, error: String((error as Error)?.message ?? error) };

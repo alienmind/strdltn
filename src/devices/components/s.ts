@@ -5,8 +5,10 @@
 // wheel on the ring changes its hits). A part in clip form shows the clip playing, with a tab per clip. Expand opens the full step sequencer. A melody's `s` card stays its sound; one that names a firmware
 // (`.s("vibefm1:<id>")`, any text with `fm1:`) gets the place of the firmware's panel right after it.
 import type { DrumPart, SequenceChange, SequenceRow } from '../../shared/rack/drums.ts';
+import { hitStep } from '../../shared/rack/hits.ts';
 import { RATES, rowBadge, SWINGS } from '../../shared/stepRows.ts';
 import { el, svgEl } from '../../ui/dom.ts';
+import { flash } from '../../ui/flash.ts';
 import { showMenu } from '../../ui/menu.ts';
 import { rowGestures } from '../../ui/stepDrag.ts';
 import { callsLine, expandButton, generatorCard } from './generatorCard.ts';
@@ -101,6 +103,13 @@ function grid(sequence: Sequence, ctx: RackContext): HTMLElement {
 	// A row longer than the grid widens every row, so the columns stay one under the other.
 	const columns = Math.max(sequence.steps, ...sequence.rows.map((row) => row.hits.length));
 	sequence.rows.forEach((row, index) => gridRow(box, row, index, sequence, columns, { send, hold: () => ctx.hold() }));
+	const cells = [...box.querySelectorAll('.seq-cells')];
+	ctx.onHit((hit) =>
+		sequence.rows.forEach((row, index) => {
+			const cell = cells[index]?.children[hitStep(row, sequence.steps, hit) ?? -1];
+			if (cell) flash(cell);
+		}),
+	);
 	return box;
 }
 
@@ -110,7 +119,7 @@ function sequenceCard(drums: DrumPart, ctx: RackContext): HTMLElement {
 	node.dataset.card = 'sequence';
 	clipTabs(head, sequence, ctx);
 	expandButton(head, ctx, 'step sequencer');
-	callsLine(node, [sequence.call]);
+	callsLine(node, sequence.call);
 	titleHelp(head, [sequence.help]);
 	// The folded card shows the string itself (devices.css).
 	const text = node.appendChild(el('div', 'seq-text', sequence.text ?? ''));

@@ -5,6 +5,8 @@
 import * as strudelWebaudio from '@strudel/webaudio';
 import type { ScopeFrame } from '../shared/protocol';
 import { ChainMeters } from './chainMeters';
+import type { PartHit } from '../shared/rack/hits';
+import { HitStream } from './hitStream';
 import { LevelStream, SpectrumStream } from './levelStream';
 import { CHAIN_KEY } from './partTags';
 
@@ -12,6 +14,8 @@ export interface SongMetersDeps {
 	playing(): boolean;
 	scopes(scopes: ScopeFrame[]): void;
 	spectrum(chain: string, frame: { bins: number[]; wave?: number[] }): void;
+	/** The notes of a part a Rack in sight shows, as they go to the audio. */
+	hits(chain: string, hits: PartHit[]): void;
 	/** On every frame while the song plays, read or not. */
 	tick(): void;
 	/** This page makes the song's sound. */
@@ -20,12 +24,13 @@ export interface SongMetersDeps {
 	frameMs?: number;
 }
 
-type Output = (hap: { value?: Record<string, unknown> } | undefined, deadline: number, duration: number, cps: number, t: number) => unknown;
+type Output = (hap: { value?: Record<string, unknown>; whole?: { begin?: unknown } } | undefined, deadline: number, duration: number, cps: number, t: number) => unknown;
 
 export class SongMeters {
 	private readonly chains: ChainMeters;
 	private readonly levels: LevelStream;
 	private readonly spectra: SpectrumStream;
+	private readonly notes: HitStream;
 	private metersWanted = false;
 	/** The parts whose strips the Faders show; undefined: every part. */
 	private meterParts?: string[];
@@ -38,6 +43,7 @@ export class SongMeters {
 		);
 		this.levels = new LevelStream({ meters: this.chains, playing: deps.playing, now: () => strudelWebaudio.getAudioContext().currentTime, post: deps.scopes, tick: deps.tick, frameMs: deps.frameMs || undefined }, CHAIN_KEY);
 		this.spectra = new SpectrumStream({ meters: this.chains, playing: deps.playing, post: deps.spectrum });
+		this.notes = new HitStream(deps.hits);
 	}
 
 	/** A Faders view in sight shows this song, or no longer does; `parts`: the labels of the strips it shows. */
@@ -58,6 +64,7 @@ export class SongMeters {
 		const here = this.deps.here();
 		this.levels.setMetering(this.metersWanted && here && this.deps.frameMs !== 0, this.meterParts);
 		this.spectra.set(here ? this.spectrumWanted : []);
+		this.notes.set(here ? this.spectrumWanted : []);
 	}
 
 	/** The meters and spectra are read `factor` times less often while the sound is short of time; 1 is the normal pace. */
@@ -87,6 +94,8 @@ export class SongMeters {
 			this.levels.hit(hap?.value, t);
 			this.chains.wrapOrbits();
 			this.chains.current = String(hap?.value?.[CHAIN_KEY] ?? '');
+			const audio = strudelWebaudio.getAudioContext();
+			this.notes.add(this.chains.current, hap?.value, Number(hap?.whole?.begin), t - audio.currentTime + (audio.outputLatency || 0));
 			try {
 				return play(hap, deadline, duration, cps, t);
 			} finally {

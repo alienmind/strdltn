@@ -2345,6 +2345,12 @@ guess of what the function should do:
 3. `lens.ts` turns the notes before and after into cables, changed cycles, fates (kept, changed, added, gone), numbers or
    sample pieces, and `src/ui/lensPlots.ts` draws them by the face of the family.
 
+While the song plays the pictures are of the cycles it is in, with a line at its place. The host posts the song's place
+(`clock`), `SongPlace` (`src/devices/songPlace.ts`) runs on between two of them, and `RackLens` asks for the next 8 cycles
+when the song leaves the ones it has (`lensQuery.from`). `restart`, `reset`, `mask` and `xfade` also send the values of their
+own pattern (`lensHaps.controls`), so their pictures show the hits that start the notes again, the gate, or the crossfader's
+position. Each note heard also reaches the page (`hits.ts`, `hitStream.ts`), which lights its pad and its step.
+
 A part that cannot run apart from its song (it reads something the song makes on the way) says "no picture here", with the
 error in the tooltip. A note after a call is matched to the one before by the atoms of the code it comes from
 (`LensHap.at`).
@@ -2366,18 +2372,18 @@ button with a menu; a pick sends `rackText` and `rackTextEdits` writes the name.
 | `begin` | `begin`, `end`, `speed`, `loop`, `loopBegin`, `loopEnd`, `clip`, `cut` (`loopb`, `loope`, `legato`): Sampler, in the Source. `sampleOfPart` (`src/shared/rack/sampler.ts`) gives the host the file the part plays: its `s` as one sound, its `bank`, its number (`bd:3` or `.n(3)`, wrapping as superdough does), from the sound list; else the reason (a synth, a pattern of sounds, a sound not in the list). `samplerMarks` reads the handles, and whether a speed below 0 turns the sample around | The Sampler device, as Simpler: the waveform of that file (`RackView.sample`) left of the knobs, with begin and end handles and the loop's when it loops. A handle let go writes its number as a knob does (`rackKnob`); a slider moves on every step; a mark written as a pattern is locked. With a speed below 0 the waveform is drawn turned around: superdough reverses the sample first, so `begin` and `end` count on the reversed one (`superdough` 1.3.0, `sampler.mjs`). A part with no sample file shows the knobs and the reason |
 | `delay`, `room` | Delay (`delay`, `delaytime`, `delayfeedback`, `delaysync`), Reverb (`room`, `size`, `roomfade`, `roomlp`, `roomdim`, `ir`) | The Delay's taps on a beat strip (the hit, then each echo `feedback` times the last; lines every beat of the song's tempo; `delaytime` in seconds is put on that grid, `delayCycles`); the Reverb's tail (fade-in, 60 dB down at the size, gone at 1.5 times it, in dB so the fall is a line), dashed at full mix. `src/shared/rack/sendPictures.ts` |
 | `arp`, `off` | - (a Source card and a pattern FX card) | `arp`: the order of the chord's notes as steps on rows joined by a staircase (`arpSteps`, wrapped by the chord size the Notes give). `off`: the part's first cycle of notes faint and their copy later by the time and moved by `.add(n)` (`readOff`, `offEchoes`; one note a beat when the notes are not known). `src/shared/rack/notePictures.ts`, drawn by `noteLane.ts` |
-| `swing`, `fast`, `struct` | - (pattern FX cards: `swing`, `swingBy`, `fast`, `slow`, `struct`, `mask`) | The groove (two steps a slice, the second later by half the amount of a slice, straight places faint); a block per copy of the pattern in one cycle; the mask's first cycle as a step row (`maskCells`). `src/shared/rack/timePictures.ts` |
+| `swing`, `fast` | - (pattern FX cards: `swing`, `swingBy`, `fast`, `slow`) | The groove (two steps a slice, the second later by half the amount of a slice, straight places faint); a block per copy of the pattern in one cycle. `src/shared/rack/timePictures.ts` |
 | `duck` | `duck`, `duckdepth`, `duckattack`, `duckonset` (not bypassable) | The gain of the ducked orbits over one cycle as a beat strip: down to `1 - sqrt(depth)` at each hit of the part's Sequence (4 beats without one), back over the attack (`duckCurve`), one cycle as long as the song's |
 | `chord`, `scale` | - (Source calls) | One keyboard per bar with the chord's notes lit and the root marked (`chordBars`, `harmony.ts`, common symbols only); the scale's notes lit (`scaleKeys`, the piano roll's `readScale`). `chord` also claims the root card and draws `chord(...)` roots, any other root the generic way |
-| `degradeBy`, `every` | - (pattern FX) | The chance cards (`degradeBy`, `sometimesBy`, `often`...) as the chance of each step of the part to play or change; `every`, `firstOf`, `lastOf` as a strip of 8 cycles lit where they apply (`chance.ts`) |
+| `every` | - (pattern FX) | `every`, `firstOf`, `lastOf` as a strip of 8 cycles lit where they apply (`chance.ts`) |
 | `lens` | Every pattern function without a picture of its own (`FAMILIES` of `faces.ts`): the card gets a `face` | The picture of what the call did to the notes, see "Pictures of the notes" |
 | `fmi` (FM Operators) | `fmi2`..`fmi8`, their ratios, waves and envelopes, and the matrix `fmi00`..`fmi88` (`operators.ts`); `fm1` is the FM card's `fmi` | The operators as numbered circles, a column per step from the sound, a line per wire as thick as its index |
 | `wt`, `pw`, `vib`, `noise`, `partials`, `bytebeat`, `zzfx` | The synths' controls (`components/wt.ts`, `source.ts`): Wavetable, Warp, Pulse Width, Vibrato, Noise, Crackle, Harmonics, Byte Beat, ZzFX | `synthPictures.ts`: the table as stacked frames with the position and its reach; a sine read through the warp (22 modes, `warp.ts`); the pulse; the vibrato's sine; the bytes of the formula as a raster (`byteBeat.ts` reads the formula itself, it does not evaluate it); the pitch of a ZzFX sound. `partials.ts`: a bar per harmonic to drag and the wave they make |
 | `transient`, `bus` | Stretch, Transient; Bus, Dry, Outputs | A hit before and after; the ways the sound takes, as thick as their level |
 | `vowel` | `vowel` | A mouth in the shape of the vowel and the formants; a menu of the vowels |
-| `lfo` | `.lfo({...})`, `.env({...})`, `.bmod({...})` (`modulators.ts`), a card each, as they add up | The wave, the envelope or the bus that moves the control; the head names the control (the one written, else the last before the call) |
+| `lfo` | `.lfo({...})`, `.env({...})`, `.bmod({...})` (`modulators.ts`), a card each, as they add up | The wave, the envelope or the bus that moves the control; the head names the control (the one written, else the last before the call). Map in the head, as Live's LFO has: `ModMap` (`src/devices/modMap.ts`) lights every knob and device superdough can move (`mapTargets.ts`: its `CONTROL_TARGETS`, checked name by name against 1.3.0; only calls the code writes, since there is no node for the others), and a click on one sends `rackModMap`, which writes the `control` key (`rackMapEdits`). Escape or a click beside them leaves the code as it is |
 | `FX` | `.FX(...)`, `.K(...)`, `.worklet(...)` (`patch.ts`) | The effects or modules as boxes in the order of the sound |
-| `sine` | - | Any generic knob whose argument is a signal `readSignal` knows (`sine`, `saw`, `perlin`, `rand`... with `slow`, `fast`, `range`, `rangex`, `segment`; `src/shared/rack/signal.ts`): its range as a band on the arc, a dot at its value moving while the song plays (at the song's cycles a second; its phase is the page's own), its name under the knob (`~ sine/4`). Called from `generic.ts` |
+| `sine` | - | Any generic knob whose argument is a signal `readSignal` knows (`sine`, `saw`, `perlin`, `rand`... with `slow`, `fast`, `range`, `rangex`, `segment`; `src/shared/rack/signal.ts`): its range as a band on the arc, a dot at its value moving with the song. The card's picture gets each value too (`onMove`), so the dot of `pan` and the curve of a filter go with the knob, its name under the knob (`~ sine/4`). Called from `generic.ts` |
 | `midi` | `midi`, `midichan`: the MIDI out card | The MIDI button of the Rack's head |
 | `note` | - | The Notes card of a melody part (`note(...)`, `n(...)`) and its Expand to the piano roll |
 | `s` | A drum part's `s` or `sound` (`readDrumPart` of `drums.ts`) | The Sequence card of a drum part (the grid with Euclid rings, clip tabs, Expand to the step sequencer); a melody's `s` card, and the firmware panel's place after one that names `fm1:` |
@@ -2399,6 +2405,16 @@ disposes the drawing, so nothing of an old card keeps listening. A card no page 
 `generic.ts`.
 
 **Sample waveform.** The Library's Details pane and the Sampler card draw a sample with one widget, `WaveformView` (`src/ui/waveform.ts`, its colors in `waveform.css`), its arithmetic in `src/shared/waveform.ts` (peaks, marks kept apart, zoom around the pointer, `trimSuffix`). Both pages fetch and decode the file themselves through `decodeSample` (`src/ui/sampleBuffer.ts`, one fetch per file and page); the Devices page decodes with an `OfflineAudioContext`, which needs no click. For that the Devices page has the workspace folders as resource roots and `connect-src https: data: blob:`, as the Library has. Checked with a probe on 2026-12-01: a local `sos-vocals:1` and the default `bd` (from GitHub) drawn, a drag of the begin handle wrote `.begin(0.254)`.
+
+**What moves in a card.** One loop per drawing (`components/motion.ts`) moves the signal dots, the song line of a picture, the
+sweep of a pulse width, a wavetable, a vibrato, a tremolo, a phaser and an LFO, only for cards in sight and only while the song
+plays. `strdltn.devices.animations` (and the button in the view's title bar, `deviceAnimations.ts`) stops all of it, with the
+spectrum.
+
+**Head and size of a card.** The line beside a title is the same for every card (`headLine.ts`): the calls it stands for, each
+with its text arguments. A text has nothing to turn, so it is not among the knobs. A card is as high as the others and has one
+of three widths (`deviceSize.ts`: S 150, M 264, L 372 px), the smallest its content fits in, measured by `DeviceSizes`
+(`src/devices/sizes.ts`); the picture takes what is left. A card that needs more than L is as wide as it needs.
 
 **Look.** The Rack looks like the maintainer's Loudnalyzer plugin: night surfaces with one thin line, titles in small
 capitals, Inter as the font (`src/ui/fonts/`, two weights, copied to `dist/` by the build), the sound in the part's color and
@@ -4041,8 +4057,7 @@ handle), so `initHydra` runs inside `FrameGate.during` (`src/webview/frameGate.t
 `Sight` (`src/ui/sight.ts`) is an `IntersectionObserver` with the page's document as its root: an element is in sight
 when part of it shows in the webview, after the scrolling boxes above it cut it (the column of Racks, a Rack's row of
 cards), and the page is not hidden. The root is the document, not the top window, which is behind VS Code's nested
-cross-process frames. What depends on it: the signal dots of a knob on a signal (`SignalDots`, one per Rack drawing,
-at most 20 steps a second), the spectrum and wave of a Rack (each Rack watches its root), and a firmware screen (no
+cross-process frames. What depends on it: what moves in the cards (`Motion`, one per Rack drawing, at most 20 steps a second), the spectrum and wave of a Rack (each Rack watches its root), and a firmware screen (no
 frames are asked of the firmware host for a screen out of sight; a screen taken out into a tab always draws). A
 folded Rack builds only its head and chain row. A Rack sent again whose view differs only in code offsets
 (`sameRackView`, `src/shared/rack/sameView.ts`, tested: the offsets of calls, params, inserts and comments) keeps its

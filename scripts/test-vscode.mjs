@@ -344,7 +344,7 @@ async function runInputs(targets) {
 // The test drops `<name>.gesture` = { selector, nth?, actions, read? } (src/test/m0/gesture.ts). The runner finds the
 // first webview whose page has a visible element for the selector, maps its middle into the window and sends real
 // input there. Actions: { click, dx?, dy?, ctrl?, shift?, alt? }, { dblclick, dx?, dy? }, { rightclick },
-// { drag: up, dx?, hold?, shift?, ctrl? } (pixels up and right, after `hold` ms), { wheel: dy, dx?, ctrl?, shift? }, { hover },
+// { drag: up, dx?, hold?, fromX?, shift?, ctrl? } (pixels up and right, after `hold` ms, from `fromX` right of the middle), { wheel: dy, dx?, ctrl?, shift? }, { hover },
 // { key: 'Escape', ctrl?, shift? } (to the focus), { wait: ms }. The answer `<name>.gestured` holds where it pressed,
 // the element's text after, and `read`: for each element of `read.selector` (the gesture's selector by default; the
 // first one only unless `read.all`), its box, classes, text and the computed styles of `read.styles`.
@@ -383,14 +383,15 @@ async function gestureAction(workbench, x, y, action) {
 		// A drag of the browser's own (selected text, an image) would hand the mouse to Windows and wait there: it is
 		// caught instead, and cancelled at the end.
 		await workbench.send('Input.setInterceptDrags', { enabled: true });
-		await mouse('mouseMoved');
-		await mouse('mousePressed', { button: 'left', clickCount: 1 });
+		const from = { x: x + (action.fromX ?? 0) };
+		await mouse('mouseMoved', from);
+		await mouse('mousePressed', { ...from, button: 'left', clickCount: 1 });
 		if (action.hold) await pause(action.hold);
 		for (let i = 1; i <= 10; i++) {
-			await mouse('mouseMoved', { x: x + ((action.dx ?? 0) * i) / 10, y: y - (action.drag * i) / 10, button: 'left', buttons: 1 });
+			await mouse('mouseMoved', { x: from.x + ((action.dx ?? 0) * i) / 10, y: y - (action.drag * i) / 10, button: 'left', buttons: 1 });
 			await pause(20);
 		}
-		await mouse('mouseReleased', { x: x + (action.dx ?? 0), y: y - action.drag, button: 'left', clickCount: 1 });
+		await mouse('mouseReleased', { x: from.x + (action.dx ?? 0), y: y - action.drag, button: 'left', clickCount: 1 });
 		await workbench.send('Input.setInterceptDrags', { enabled: false });
 	} else if ('wheel' in action) {
 		await mouse('mouseWheel', { deltaX: action.dx ?? 0, deltaY: action.wheel });

@@ -28,11 +28,18 @@ const PARTS: readonly (readonly [name: string, code: string, pictures: number])[
 	['trans', 's("bd sd").transient("<.8 -.5>").stretch(.5)', 0],
 	['ops', 'note("c2").s("sine").fmi(2).fmh(1.5).fmi2(4).fmh2(3).fmi31(1).fmh3(7).fmi22(.5)', 0],
 	['zap', 'note("c4").s("z_sine").slide(-.6).pitchJump(300).pitchJumpTime(.2).ad(".01:.2")', 0],
+	['gate', 's("hh*8").mask("<1 [1 0]>")', 1],
+	['again', 's("<[bd hh sd hh] [bd cp sd cp]>").restart("<1 1 [1 1]>")', 1],
+	['rhythm', 'note("c3").struct("t ~ t t")', 1],
+	['fade', 'xfade(s("bd*4"), "<0 .25 .5 .75 1>", s("hh*8"))', 1],
+	['wide', 'note("c3").s("supersaw").unison(5).detune(.3).spread(.8).attack(.1).decay(.2).sustain(.5).release(.4)', 0],
+	['sides', 'note("c3").s("sawtooth").pan(sine.slow(2)).lpf(sine.range(300, 3000).slow(4))', 0],
 	['routes', 's("bd*4").bus(2).dry(.5).channels("1:2")', 0],
 	['old', 's("bd*4").squiz(2).leslie(1)', 0],
 ];
 
-const SONG = ['setcps(0.5)', ...PARTS.map(([name, code]) => `$${name}: ${code}.gain(0)`), ''].join('\n');
+const MAP = '$map: note("c2").s("sawtooth").lpf(600).lpq(4).pan(.5).gain(0).lfo({ c: "lpf", rate: 2 })';
+const SONG = ['setcps(0.5)', ...PARTS.map(([name, code]) => `$${name}: ${code}.gain(0)`), MAP, ''].join('\n');
 
 /** RACKE1: every part's Rack draws its cards, and the notes of each picture came from the engine. */
 async function cards(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
@@ -60,6 +67,23 @@ async function choice(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
 	expectTrue('RACKE2', 'the menu of a choice writes the name picked', /\.warpmode\("\w+"\)/.test(String(out.chosen)) && !/warpmode\("fold"\)/.test(String(out.chosen)));
 }
 
+/** RACKE3: Map lights what a modulator can move; a knob clicked, or a device, is written as its control. */
+async function mapping(t: Ctx, file: vscode.Uri, out: Results): Promise<void> {
+	const { lineOf, changes, rackShow, shot, expectTrue, expectMatch } = t;
+	await rackShow(file, '$map');
+	await gesture(t, '.mod-map', [{ click: true }]);
+	const lit = await lookUntil(t, '.rack-knob.map-target', (g) => (g.read?.count ?? 0) > 0, 3000);
+	out.mapTargets = lit.read?.elements.map((e) => e.text) ?? lit.error;
+	expectTrue('RACKE3', 'Map lights the knobs a modulator can move', (lit.read?.count ?? 0) >= 3);
+	await shot('devices-map');
+	out.mappedKnob = await changes(() => lineOf(file, '$map'), () => gesture(t, '.rack-knob.map-target[data-param="lpq"]', [{ click: true }]), 3000);
+	expectMatch('RACKE3', 'a click on a knob maps the LFO to it', String(out.mappedKnob), /\.lfo\(\{ c: "lpq"/);
+	await rackShow(file, '$map');
+	await gesture(t, '.mod-map', [{ click: true }]);
+	out.mappedDevice = await changes(() => lineOf(file, '$map'), () => gesture(t, '.pan-device .card-head .title', [{ click: true }]), 3000);
+	expectMatch('RACKE3', 'a click on a device maps it to its first knob', String(out.mappedDevice), /\.lfo\(\{ c: "pan"/);
+}
+
 export async function runRackDevices(t: Ctx): Promise<void> {
 	const { steps, folder, openSong, backToDemo } = t;
 	const out: Results = {};
@@ -69,8 +93,11 @@ export async function runRackDevices(t: Ctx): Promise<void> {
 		await vscode.commands.executeCommand('strdltn.stop');
 		await openSong(file, SONG, true);
 		await vscode.commands.executeCommand('strdltn.devices.focus').then(undefined, () => undefined);
+		// The page's first drawing, right after the view opens, takes longer than the ones after it.
+		await t.until(() => (t.api.rackPage()?.cards.length ?? 0) > 0, 20000);
 		await cards(t, file, out).catch((error: unknown) => (out.cardsError = String(error)));
 		await choice(t, file, out).catch((error: unknown) => (out.choiceError = String(error)));
+		await mapping(t, file, out).catch((error: unknown) => (out.mapError = String(error)));
 	} finally {
 		await vscode.commands.executeCommand('strdltn.stop');
 		const open = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === file.toString());

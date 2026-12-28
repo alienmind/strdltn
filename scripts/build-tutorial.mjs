@@ -1,5 +1,5 @@
 // Writes music/reference/strudel-tutorial.md from the workshop and the "learn" pages
-// of strudel.cc, for an AI assistant that edits a song: how the language is meant to be
+// of strudel.cc, for whoever edits a song: how the language is meant to be
 // used, with the examples of the site. The pages are fetched from the Strudel source at
 // the commit of the packages we pin, so the examples match the engine that plays them.
 //   pnpm tutorial

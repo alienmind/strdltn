@@ -26,7 +26,7 @@ export type { SessionHost } from './sessionHostApi';
  * One webview bound to one text document. The same class backs both layouts: the
  * Strudel editor (a custom editor tab) and the stage (a panel beside the native editor).
  * The document stays the source of truth, which is what gives us save, reload from
- * disk and edits by agents without any code here.
+ * disk and edits by other programs without any code here.
  */
 export class Session {
 	/** The version and the text (with `\n` line endings) both sides agree on. See src/shared/sync.ts. */

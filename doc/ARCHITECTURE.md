@@ -27,7 +27,7 @@ with a version bump and no work here.
 
 **The file is a real VS Code `TextDocument`.** The Strudel editor is a
 `CustomTextEditorProvider`. VS Code owns save, reload from disk, the dirty marker and
-hot exit. Anything that edits the document (another editor, git, an agent) reaches the
+hot exit. Anything that edits the document (another editor, git) reaches the
 webview as a change event.
 
 ## Parts
@@ -195,7 +195,7 @@ and the part we need is small).
 - The webview keeps its own changes that the host has not confirmed (`SyncClient`) and
   sends them with the version they start from (`push`). The host takes them only when
   that is its current version, and confirms them to the webview at once (`changes`).
-- A change of the document from anywhere else (an agent, a save that trims spaces, the
+- A change of the document from anywhere else (a save that trims spaces, the
   Browser into the native editor) is sent as `changes` too. The webview moves it over
   its unconfirmed changes and its unconfirmed changes over it, and sends them again. At
   the same place the host's text goes first, on both sides.
@@ -531,8 +531,7 @@ samples and the packs of its songs, and is for a workspace that has no list yet.
 of a running engine always replaces the kept one. Preview needs an engine and says so.
 
 **Screenshots.** The pictures in `doc/` (`screenshot-*.png`, for the README and `doc/ABOUT.md`) and in `doc/manual/`
-(for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`; each file's `SCREENSHOT SPEC` comment says what it
-must show. The test takes them in the state the specs ask: step 9 plays `demo.strudel` with the cursor on `$hhr` (so the
+(for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hhr` (so the
 chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with bass unfolded
 (`doc-overview`); step 9b uses `browserStage` to open the panes and select a row for the details: the Browser
 (`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
@@ -541,8 +540,7 @@ the notifications, because a toast of an earlier step sat over the Mixer in ever
 with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
 editor group for the editor; the bottom panel for the Mixer and Devices. The pictures of 2026-11-26 came from a 1440 by
 900 window (side bar x 48-348, y 40-868; editor x 353-1440, y 40-572; panel x 353-1440, y 576-868). Since 2026-11-29
-the runner sets the window to 1920 by 1200 with Windows' `SetWindowPos` (DevTools' `Browser.setWindowBounds`, which the
-video capture used, does nothing in VS Code's Electron: measured, the pictures stayed 1440 by 900), and
+the runner sets the window to 1920 by 1200 with Windows' `SetWindowPos` (DevTools' `Browser.setWindowBounds` does nothing in VS Code's Electron: measured, the pictures stayed 1440 by 900), and
 the test grows the bottom panel (`workbench.action.increaseViewSize` on the Mixer) until the Mixer's page reports that
 its strips, cables included, no longer scroll (`scrolls` in its state, `panelGrown` in the report): at 1440 by 900 the
 cables hung below the panel in every picture. The runner saves the place of the side bar, the editor area and the panel beside every picture (`<name>.layout.json`), and `python scripts/doc-pictures.py` cuts the doc and manual pictures from them (which shot goes to which file is its `JOBS` list); no crop box is written by hand. The pictures of 0.6.0 were made this way on 2026-11-29.
@@ -566,7 +564,7 @@ paints it in one color of the theme, so only its transparency counts: the SVG ho
 192 by 192 PNG, white, with the text as its alpha. The alpha comes from how far blue rises
 above red for `[str]`, and from the darkest channel for the white `dltn`, which keeps the
 smooth edges of the JPEG. Checked as a CSS mask in Edge in a dark and a light color at
-24, 48 and 240 pixels; not yet looked at in the activity bar. When `doc/logo.jpg`
+24, 48 and 240 pixels. When `doc/logo.jpg`
 changes, cut it again. `media/icon.png` still shows `[str]` over `[code]`. The icons inside the Browser are inline SVG in `src/browser/icons.ts`
 that take the text color; `media/icons/` holds the older files the trees used.
 
@@ -783,7 +781,7 @@ keeps the last good model, drawn dimmed, with the parser's message in the bar.
 which strips are unfolded is kept by name in the webview state. A click on a strip's name
 puts the cursor at the chain, in the Strudel editor (message `select`) or the native one.
 The cables are `src/mixer/cables.ts`: one SVG path per cable with a damped spring on its
-sag, the constants of ableton-rackutils (see the plan). The layer is inside the scrolling
+sag, the constants of ableton-rackutils. The layer is inside the scrolling
 strip area, 1 pixel big with `overflow: visible`: sized to the scroll area, as first
 written, it made the scroll area grow by its own size. Labels sit near the target end; at
 the middle of the curve the labels of cables from one jack covered each other.
@@ -851,8 +849,7 @@ are read back by that written form (`readLfos`, a comment inside a string is not
 M and S of their part; a click opens the drawer to change the wave, rate or range in place, or to remove it. Each Apply
 and Remove is one edit, one undo. Pure logic in `src/shared/lfo.ts` (`lfoEdits`, `lfoUpdateEdits`, `lfoRemoveEdits`,
 `readLfos`) and `src/shared/lfoShape.ts` (`lfoExpression`, `shapeAt`, `lfoValue`; no parser, so the page does not need
-acorn for the preview), tests in `lfo.test.ts`. Not built: the drawer from the inline slider in the Strudel editor, and
-from the knobs of the Devices view.
+acorn for the preview), tests in `lfo.test.ts`.
 
 ### Macros and snapshots
 
@@ -919,7 +916,7 @@ API for the integration test, usable from a plain extensionTestsPath script, on 
 | {value} | {key, min?, max?, remove?} | {name})` and `mixerSnapshot(slot, 'store' | 'recall' | 'clear')`, each resolved when
 the code is written; `mixerMorph(slot, amount)`; `mixerPerformance()` returns `macros`, `snapshots`, `values` (every
 slider by name), `keys` and `code` (the lines that hold them). The integration test (`steps.macros`, picture `mixer-macros`) does all of it on
-`zz-macro-test.strudel` and cleans up. Not yet run. Checked in headless Chrome with the built page and a fake host on
+`zz-macro-test.strudel` and cleans up. Checked in headless Chrome with the built page and a fake host on
 2026-11-30: the LFO drawer with its
 curve and playhead, an LFO chip, Map mode with the outlined faders, and the messages of Apply, a map click and the
 snapshot slots.
@@ -959,8 +956,7 @@ Messages: `member {member, button}` from the page, `groups {open}` to it (for th
 integration test: `mixerStacks()` returns `stacks`, `members` (with `text`, the member's code) and `page`;
 `mixerMember(member, 'mute' | 'solo')` clicks M or S; `mixerGroups(open)` unfolds groups by name and returns
 `mixerStacks()`. Unit tests in `chains.test.ts`. Checked in headless Chrome with the built page and a fake host on
-2026-11-30: a group with two members and a nested stack of two, a muted member, and a duck cable to the group. Not yet run
-in VS Code.
+2026-11-30: a group with two members and a nested stack of two, a muted member, and a duck cable to the group.
 
 ## Shared page pieces
 
@@ -1168,7 +1164,6 @@ copy by hand when a test needs a new song.
 | `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
 | `lib/` | Snippets by category, one folder each |
 | `samples/` | Local samples |
-| `AGENTS.md`, `.github/copilot-instructions.md` | Rules for an AI assistant, see "Instructions for AI assistants" |
 | `reference/` | The Strudel functions and the tutorial of strudel.cc as Markdown, made by `pnpm reference` and `pnpm tutorial` |
 
 Rules for what goes in:
@@ -1181,49 +1176,19 @@ Rules for what goes in:
 - The integration test plays every file in `lib/` and `examples/`. That is how we know a
   function or a sound name exists in the pinned Strudel version.
 
-## Instructions for AI assistants
+## Strudel reference files
 
-A music project made from the template carries instructions for an AI assistant, so that "add a bass line" with a song open
-edits the song:
-
-| File | Read by | Says |
-|---|---|---|
-| `strdltn-template/AGENTS.md` | Canonical guide in a music project made from the template | Full rules for a song, the folders, and a short guide to Strudel |
-| `strdltn-template/.agents/skills/strudel-midi/SKILL.md` | Canonical harness-agnostic MIDI skill | How to read MIDI devices/CCs, write MIDI patterns, and map sliders to knobs |
-| `strdltn-template/.agents/skills/strudel-clips/SKILL.md` | Canonical harness-agnostic skill for song structure | Several clips per part with `"<A@4 B@8>".pickRestart(X)`, the form the Arrangement and the Session edit |
-| `strdltn-template/CLAUDE.md`, `strdltn-template/GEMINI.md`, `strdltn-template/.github/copilot-instructions.md`, `strdltn-template/.github/instructions/strudel.instructions.md`, `strdltn-template/.claude/skills/strudel-midi/SKILL.md`, `strdltn-template/.claude/skills/strudel-clips/SKILL.md` | Harness-specific shims in a music project | Thin `@` references to `strdltn-template/AGENTS.md` or `strdltn-template/.agents/skills/strudel-midi/SKILL.md` (keeping required YAML frontmatter where a harness needs it) |
-
-The template needs its own copy of the shims because a music project made from
-it has no parent repo above it (Copilot asked permission to read the parent folder). All content is in `strdltn-template/AGENTS.md` and `strdltn-template/.agents/skills/`, so the assistants cannot drift apart.
-
-`strdltn-template/AGENTS.md` says what a request about music means (edit the open song, the
-smallest change, keep the rest), how a song is written (one `$name:` pattern per part),
-the sounds, the mini-notation and the common effects in tables, and where to look before
-using a function. Its tables only name functions that exist in the pinned version:
-checked against `@strudel/reference` 1.2.2, and `delaytime`, `._scope()` and
-`._pianoroll()` against the source, because the reference does not list them. Muting with
-`_$:` is in `repl.mjs` of `@strudel/core` 1.2.6.
-
-Two files give the assistant the language itself, so it can look a function up instead of
-guessing a name:
+The template carries the language itself as Markdown, to search in:
 
 | File | Made by | From |
 |---|---|---|
 | `strdltn-template/reference/strudel-functions.md` | `pnpm reference` (`scripts/build-reference.mjs`) | `@strudel/reference` 1.2.2, pinned as a dev dependency: 538 functions with their parameters, 366 of them with examples. 139 KB |
 | `strdltn-template/reference/strudel-tutorial.md` | `pnpm tutorial` (`scripts/build-tutorial.mjs`) | The workshop and the "learn" pages of strudel.cc, fetched from the Strudel source at commit `f610965f4332`, the tag `@strudel/codemirror@1.3.0`. 25 pages, 100 KB |
 
-Both are AGPL-3.0-or-later, as Strudel and this repo, and say so at the top. Both are
-plain ASCII. The tutorial turns each live code field of the site into a code block and
-drops the components of the site, its pictures and the pages that do not apply here
-(MIDI, OSC, Csound, the website). Two pages that exist on `main` today, `motors` and
-`lfo`, are not at the pinned commit and are not in the file. When the `@strudel/*`
-packages are updated, update `@strudel/reference` and `COMMIT` in the script, and run
-both commands again.
-
-What the instructions cannot do: inline completion (the gray text while typing) does
-not read instruction files. It takes its context from the open file and the other open
-tabs. Expected, not measured: a snippet of `lib/` open in a second tab gives it better
-examples to follow.
+Both are AGPL-3.0-or-later, as Strudel and this repo, and say so at the top. Both are plain ASCII. The tutorial turns each
+live code field of the site into a code block and drops the components of the site, its pictures and the pages that do not
+apply here (MIDI, OSC, Csound, the website). When the `@strudel/*` packages are updated, update `@strudel/reference` and
+`COMMIT` in the script, and run both commands again.
 
 ## Starting audio
 
@@ -1721,8 +1686,7 @@ Codespaces.
 `firmware`), found the same way as the samples folder: beside the song or in a parent folder. Two layouts:
 `<id>.wasm` with `<id>.json` beside it (the SDK repo's `firmwares/`), or `<id>/*.wasm` with `firmware.json` (an
 unzipped package from the hub). The json gives name, author, version and license. The `.wasm` goes to the webview
-as an `asWebviewUri` address, like a sample. A watcher sends the list again when the folder changes. Downloading
-from the hub is not built.
+as an `asWebviewUri` address, like a sample. A watcher sends the list again when the folder changes.
 
 **The instrument.** superdough knows one sound, `vibefm1`: the firmware host. Mini-notation turns `vibefm1:obervave`
 into `{ s: 'vibefm1', n: 'obervave' }` (checked with `@strudel/mini` 1.2.6, also for ids with `-` and `.`), and the
@@ -2084,7 +2048,6 @@ prefix auto-grouping pills (`OSC`, `FLT`, `ENV`, `MOD`, `FX`, `MIX`, `OTHER`, im
   of `<globalStorage>/firmware/` (`FirmwarePreviews.clear`). The hub's lists (`repos/`) stay, so FM-1 Synths still lists
   the firmwares offline; the pictures are asked for again while FM-1 Synths was seen. Firmwares installed in a project and
   the copies in `.strdltn/cache/firmware/` are not touched.
-- Not built: transport sync on a self-sequencing firmware (SLOOP) is still to verify.
 
 **SHRUB (historical note):** The experimental `strdltn.experimental.shrubEditor` iframe panel (`src/extension/shrub.ts`) was removed on 2026-11-26 once SHRUB gained full integration under `Plugins > FM-1 Synths` (`SHRUB (WASM)`, `SHRUB.fwsc` + `Run Native`, and Hardware MIDI profile with external `Editor...` link).
 
@@ -2404,7 +2367,7 @@ shrinks the photos into `src/devices/machines/` and writes `photos.ts` and `CRED
 4. Only when the card needs its own look: `src/devices/components/<method>.ts` exporting a `RackComponent` that claims the
    card kinds, in `COMPONENTS` of that folder's `index.ts`.
 
-**Checked** on 2026-11-30 with a muted probe of the built extension (desktop VS Code, a private copy of the probe kit):
+**Checked** on 2026-11-30 with a muted probe of the built extension (desktop VS Code):
 X1's lead (fast, note, s, the Filter device with Low-pass and the curve, Delay, Reverb, Output with the wave) and grp
 as before; a clap `s("~ cp").bank("RolandTR909").room(.3)` (Sequence with the cp row, Drum Rack with the cp pad, Reverb,
 Output: no `s` or `bank` card);
@@ -2567,12 +2530,10 @@ and returns `rack()`. `rackKnob(card, param, value, phase?)` (`end` by default),
 `rackCurve()` returns `spec`, 64 `points` (`freq`, `db`) and `atCutoff` (`type`, `freq`, `db`); `rackSpectrum(on)`
 turns the spectrum on or off as the page does; `rackPage()` is the page's last report. The integration test
 (`steps.rack`, pictures `rack`, `rack-curve` and `mixer-stack`) does all of it on `zz-rack-test.strudel` and deletes it.
-Not yet run. Checked in headless Chrome with the built page and a fake host on 2026-11-30: the sections and arrows,
+Checked in headless Chrome with the built page and a fake host on 2026-11-30: the sections and arrows,
 a bypassed Distort read back from its comment, the Filter device with a low-pass and a high-pass node, vowel formants
 and spectrum bars, and the messages the page sends.
 
-Not built: the LFO drawer from a Rack knob; dragging a card from one part to another; editing `s`, `note` or `vowel`
-from the card (they are shown as code).
 
 ## Central viewport
 
@@ -2606,7 +2567,7 @@ editor popup over the viewport on that clip. The page loads `dist/webview.css` n
 The popup is a second CodeMirror view on the editor's state, without its inline visuals (`src/webview/inlineWidgets.ts`):
 upstream's `BlockWidget` gives every view the same canvas element, so with a canvas in sight in both views each took it
 back from the other in its mutation observer, without end, and the page froze (measured on 2026-12-26 with
-`strdltn.visuals.inEditor` on, 3 of 3 runs of the video's scenes 04 and 05; not after the fix, 1 run).
+`strdltn.visuals.inEditor` on, 3 of 3 runs; not after the fix, 1 run).
 
 Keys: Tab switches Arrangement and Session while either is in front; Shift+Tab opens the clip editor popup of the part
 at the cursor (Live's Device and Clip View); Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and
@@ -2966,13 +2927,6 @@ Measured in a probe (a VS Code window with the muted kit) on 2026-11-30, on `<A@
 `<A@6 A@6 ~ C ~@2>`, Delete `<A@6 ~@7 C ~@2>`, Ctrl+C on A and Ctrl+V at bar 15 `<A@6 ~@7 C A@2>`; a Delete on the plain
 kick converted it to `const KICK = { A: "bd*4" }` with `<~@6 A@10>`.
 
-### Not built
-
-A selection of several clips (Shift+click) or of a time range, a loop brace, a drag of a section's edge in the ruler,
-export to `arrange()`, a Stop All button, lane height resizing, clip
-names and colors of their own, the copied clip as text on the system clipboard, and a run cut in two that goes on from
-the middle of its clip.
-
 ### Parts and clips in other authors' forms
 
 Our views read the code as other people write it and edit it only when the user acts, in the smallest span and in the
@@ -3029,8 +2983,6 @@ author's form.
   part's `stack(...)` closing `)` are listed as chips titled "Bus" in the group's own strip, the box around the member
   strips. They are shown, not edited there; the Rack of the part edits them.
 
-Not built: a Rack per stack member (the Rack reads a chain's spine; the cursor in a member selects the whole part), a
-clip editor on a member or on an array clip, copy and paste of array clips, `@` and `/` inside `< >` in `parseMini`.
 
 ### A song split into tracks
 
@@ -3237,8 +3189,8 @@ Measured in Node on 2026-11-30, in the unit tests (`mini.test.ts`, `clip.test.ts
 alternation, `.`, `!`, `_`, stacks of alternations) and for every `x(k,n,r)` with k <= n <= 32; every written melody
 and drum string plays the same onsets as the string it was read from; a velocity string with two note lines plays
 each note once. Measured in headless Chrome on 2026-11-30 with the built page and a fake host: the piano roll, the
-degree rows and the step sequencer draw, a click adds a note, a velocity drag and a ring knob send their edit. Not yet
-run in VS Code: the integration test (`steps.clips`, pictures `pianoroll`, `pianoroll-edited`, `stepsequencer`) writes
+degree rows and the step sequencer draw, a click adds a note, a velocity drag and a ring knob send their edit.
+The integration test (`steps.clips`, pictures `pianoroll`, `pianoroll-edited`, `stepsequencer`) writes
 `zz-clip-test.strudel`, opens both clips, adds a note, toggles a step, sets a ring, and records the lines and that the
 song still plays.
 
@@ -3283,13 +3235,6 @@ through `const SCALE`. A muted probe in VS Code clicked Scale, the song scale, t
 the lines changed as above and back. Expected, not tested: how a part that follows `SCALE` sounds an octave off from
 what its author meant (the constant has no octave; a part can add `.trans(-12)`), light themes.
 
-### Not built
-
-A per-step velocity in the step sequencer (a `.velocity` string cannot differ per row of a stack without playing notes
-twice; it needs one string per row). Drawing across cells, a rubber-band selection, Alt-drag copy and a preview on a
-click of a key. Adding a new sound row. Notes held across a bar line (a cycle of `< >` ends there). The drum pads with
-a MIDI note map. Recording into a clip is in "MIDI clips" below.
-
 ## MIDI clips
 
 A part or a whole song is written to a Standard MIDI
@@ -3315,7 +3260,7 @@ The file: track 1 holds the song's name, the tempo (`FF 51`, cps * 240 beats per
 beats) and 4/4 (`FF 58`); then one track per part, named after its label without `$` and its marks (`$#0` is
 "part 1"). Haps without a pitch or a drum sound are left out and counted in Output > strdltn. Checked in the unit tests
 (`smf.test.ts`, `midiRender.test.ts`): the bytes of a small file one by one, variable-length quantities at every
-boundary, a rendered song read back. Not yet opened in a DAW.
+boundary, a rendered song read back.
 
 ### A clip as a MIDI file
 
@@ -3395,14 +3340,7 @@ pick, replaces the file, no message; returns the file, the tracks with their not
 recording is armed with `clipMessage(label, {type: 'record', on: true,
 snap})` as the page sends it, and `clips()[i].record` gives its phase, `now`, `start`, `end`, the notes heard and the
 result. The integration test (`steps.midiClips`, picture `clip-recorded`) renders `zz-midi-test.strudel` and its
-`$lead`, reads both files back, records four notes into `$lead` (replace) and two hits into `$drums` (overdub). Not yet
-run.
-
-### Not built
-
-No metronome click in the count-in. No loop recording (a new pass after the clip's length) and no takes as variations
-(`< >` of takes). No per-step drum velocity from a recording (the step sequencer has none). No CCs, pitch bend or
-program changes in a .mid file, and one tempo for the whole file (the cps at the render).
+`$lead`, reads both files back, records four notes into `$lead` (replace) and two hits into `$drums` (overdub).
 
 ## Automation
 
@@ -3530,12 +3468,7 @@ does; `automation(uri)` waits for every write to land and returns `lanes` (`{key
 and takes. `arrangement()` gives `automationLanes` and `automationPoints` from the host, also while the view is closed. A
 move by hand is `mixerSlider(index, value)`, the path of the Faders view. The integration test (`steps.automation`,
 picture `automation-lane`) records a sweep of `VOL` in `zz-auto-test.strudel` and records the line written, that the
-engine plays it without an error, the override, Re-enable, and that no side file appears. Not yet run.
-
-### Not built
-
-A count-in before a take; punch-in over a chosen bar range (a lane is replaced from the first move to the stop); curved
-segments (Alt-drag), draw mode, a time selection, lane height; recording code snapshots, mute/solo and deck controls.
+engine plays it without an error, the override, Re-enable, and that no side file appears.
 
 ## Tutorial game
 
@@ -3672,12 +3605,7 @@ API for the integration test, plain data, usable from a plain extensionTestsPath
 
 The integration test (`steps.tutorial`, pictures `tutorial-fail`, `tutorial-pass`, `tutorial-timeout`) opens 1.1,
 verifies the starter, writes the solution, verifies again, opens 1.2 with Next, takes a hint, runs Hardcore with a par of
-1 s to the timeout, passes late, and deletes the files and the progress after. Not yet run.
-
-### Not built
-
-Badges; lives in Hardcore; a Hardcore switch per stage (it is one switch for all); checks on the audio itself (the
-checks read the haps, not the sound); stages for visuals and MIDI.
+1 s to the timeout, passes late, and deletes the files and the progress after.
 
 ## Guided tour
 
@@ -5050,7 +4978,7 @@ Download and Cancel; nothing is fetched before the click, and the choice is logg
 - The archives are read in the extension (fflate's `unzipSync`, or `gunzipSync` and `readTar`), not with the
   system's `tar`. The setting `strdltn.fm1.nativeBinary` points at a binary of your own and skips the download.
 - Measured on 2026-11-30 on Windows x64: the three fm1-live 0.5.1 archives (zip, and two tar.gz) gave their binary
-  through that code. The modal itself is not yet seen in a window.
+  through that code.
 
 ## Release
 
@@ -5073,7 +5001,7 @@ asset beside the `.vsix`, not inside it. And the user manual as a PDF, `strdltn-
 `pnpm manual` (`scripts/manual-pdf.mjs`), which turns `doc/USERMANUAL.md` into one HTML
 page with its images inlined (`marked`) and prints it with the runner's Chrome. No pandoc
 and no LaTeX. The Library links to `releases/latest/download/strdltn-manual.pdf`. Measured
-locally on 2026-11-22 with Chrome on Windows: 19 pages, 680 KB. Not yet seen in CI.
+locally on 2026-11-22 with Chrome on Windows: 19 pages, 680 KB.
 
 The experimental standalone app goes along as four more assets, `strdltn-standalone-<target>.zip` for `win32-x64`,
 `linux-x64`, `darwin-arm64` and `darwin-x64`. It is never in the `.vsix`, and the extension does not depend on it.

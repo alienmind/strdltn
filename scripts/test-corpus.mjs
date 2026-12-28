@@ -6,7 +6,7 @@
 // (STRDLTN_CORPUS_RUN, default `run`); a song with a JSON already is skipped, so a run that stopped goes on where it
 // was. At the end it writes summary.md beside them (scripts/corpus-summary.mjs).
 //
-// While another agent measures performance it holds MEASURING.lock in the folder above the repo: the run waits.
+// While a performance measurement runs, it holds MEASURING.lock in the folder above the repo: the run waits.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';

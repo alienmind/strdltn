@@ -1,6 +1,6 @@
 // The text of a song is held twice: in the VS Code document (the host) and in the editor
 // of a webview. Both can change it at the same moment: the user types in the webview
-// while an agent, a save that trims spaces, or the Browser edits the document. This file
+// while another program, a save that trims spaces, or the Browser edits the document. This file
 // keeps the two equal.
 //
 // The host is the authority and numbers the changes it accepts: the version. The webview

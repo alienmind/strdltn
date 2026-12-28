@@ -60,14 +60,14 @@ export function installTestHook({ editor, mode, record, perf }: TestHookDeps): v
 
 /**
  * Scrolls so the line that holds `text` sits a third of the way down, gliding over `ms` with an ease in and out, as a
- * hand on the wheel does. For the showcase video: a reveal jumps.
+ * hand on the wheel does; a reveal jumps.
  */
 function scrollTo(view: EditorView, text: string, ms: number): Promise<boolean> {
 	return new Promise<boolean>((done) => {
 		const at = view.state.doc.toString().indexOf(text);
 		if (at < 0) return done(false);
 		// The element that scrolls: in this page the editor grows with its text and the page scrolls, not CodeMirror's
-		// own scroller (a first take glided that one and nothing moved).
+		// own scroller.
 		const scroller = ([view.scrollDOM, document.scrollingElement, document.body] as (HTMLElement | null)[]).find(
 			(e) => e && e.scrollHeight > e.clientHeight + 10,
 		) ?? (document.scrollingElement as HTMLElement);

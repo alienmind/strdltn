@@ -30,7 +30,7 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	// The scopes of the song reach the Mixer while it plays, about 20 frames a second.
 	steps.mixerScopes = { frames: api.mixer().scopeFrames - framesBefore, scopes: api.mixer().lastScopes };
 	await shot('doc-overview');
-	// 9b. Pictures for doc/USERMANUAL.md, each in the state its SCREENSHOT SPEC asks for, while the demo plays. The
+	// 9b. Pictures for doc/USERMANUAL.md, each in the state it shows, while the demo plays. The
 	// side bar is cut out of these by hand.
 	const manualShots: Record<string, unknown> = {};
 	steps.manualShots = manualShots;

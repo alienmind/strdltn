@@ -43,7 +43,7 @@ if (corpus) {
 const quick = smoke || process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
 if (quick) env.STRDLTN_TEST_QUICK = '1';
 // The test asks for pictures of the window by dropping `<name>.request` files here.
-// They end up as .strdltn/tmp/shots/<name>.png, for a person or an agent to look at.
+// They end up as .strdltn/tmp/shots/<name>.png, to look at.
 const shots = process.env.STRDLTN_SHOTS_DIR ?? join(root, '.strdltn', 'tmp', 'shots');
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
@@ -452,7 +452,7 @@ async function runGestures(targets) {
 
 // The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
 // left the bottom panel too low for the Mixer and its cables, which scrolled in every picture.
-// DevTools' Browser.setWindowBounds, which the video capture used, does
+// DevTools' Browser.setWindowBounds does
 // nothing in VS Code's Electron (measured: no bounds came back and the pictures stayed
 // 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.
 const WINDOW = { width: 1920, height: 1200 };

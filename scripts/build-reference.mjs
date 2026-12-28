@@ -1,6 +1,6 @@
 // Writes music/reference/strudel-functions.md from the function reference upstream
 // publishes as @strudel/reference (the data behind https://strudel.cc/learn). The file
-// is for an AI assistant that edits a song: it can search it for a function before it
+// is for whoever edits a song: search it for a function before it
 // uses one, instead of guessing a name. Run it again after the package is updated:
 //   pnpm reference
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

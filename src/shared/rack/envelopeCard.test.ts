@@ -69,6 +69,6 @@ test('a corner of a filter envelope writes a stage the code does not have, and h
 });
 
 test('a value past the range of its knob is held to it', () => {
-	const turned = rackValueEdits('$a: note("c3").pan(.5)\n', 0, [{ card: 'pan', param: 'pan', value: -5 }]);
+	const turned = rackValueEdits('$a: note("c3").lpf(800).lpq(4)\n', 0, [{ card: 'lpf', param: 'lpq', value: -5 }]);
 	assert.ok('edits' in turned && turned.edits[0]?.insert === '0', JSON.stringify(turned));
 });

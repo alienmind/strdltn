@@ -53,6 +53,7 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 	// For the picture only: mixerShow resolves on the page's report, the cables are drawn on the frame after.
 	await sleep(300);
 	await shot('mixer-unfolded');
+	await hiddenExtras(t);
 	// The Mixer moves to an editor tab, into a window of its own and back.
 	// Each move should give a new page that unfolds growl again, from the host's memory.
 	const mixerMove = async (where: 'tab' | 'float' | 'dock') => {
@@ -78,6 +79,26 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 		expect('G6', `moved to ${where}, growl is unfolded again from the host's memory`, move?.unfolded?.includes('growl'), true);
 	}
 	save();
+}
+
+/** FADERS-EXTRAS: the scopes and the jacks hidden from the title bar are not made at all, and come back. */
+async function hiddenExtras(t: Ctx): Promise<void> {
+	const { api, until, expect, shot } = t;
+	const made = () => ({ scopes: api.mixer().state?.scopes ?? -1, jacks: api.mixer().state?.jacks ?? -1, cables: api.mixer().state?.cables ?? -1 });
+	const total = () => Object.values(made()).reduce((sum, n) => sum + n, 0);
+	const before = made();
+	try {
+		await vscode.commands.executeCommand('strdltn.faders.hideCables');
+		await vscode.commands.executeCommand('strdltn.faders.hideScopes');
+		await until(() => total() === 0, 5000);
+		expect('FADERS-EXTRAS', 'hidden, no scope, jack or cable is made', JSON.stringify(made()), JSON.stringify({ scopes: 0, jacks: 0, cables: 0 }));
+		await shot('mixer-plain');
+	} finally {
+		await vscode.commands.executeCommand('strdltn.faders.showCables');
+		await vscode.commands.executeCommand('strdltn.faders.showScopes');
+	}
+	await until(() => JSON.stringify(made()) === JSON.stringify(before), 5000);
+	expect('FADERS-EXTRAS', 'shown again, as many as before', JSON.stringify(made()), JSON.stringify(before));
 }
 
 /** M, S, G, BPM and cables on a scratch song. */

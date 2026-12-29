@@ -72,6 +72,8 @@ writeFileSync(
 		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
 		'strdltn.visuals.inEditor': true,
 		'strdltn.stage.showCode': true,
+		'strdltn.faders.cables': true,
+		'strdltn.faders.scopes': true,
 		// Pictures in another theme: STRDLTN_TEST_THEME="Default Light Modern", or "Default High Contrast".
 		...(process.env.STRDLTN_TEST_THEME ? { 'workbench.colorTheme': process.env.STRDLTN_TEST_THEME } : {}),
 	}),
@@ -250,6 +252,15 @@ async function sendKey(workbench, name, modifiers = 0) {
 	await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
+/** A key per character, to the window: they go where the focus is. */
+async function sendText(workbench, text, delay = 0) {
+	for (const char of text) {
+		await workbench.send('Input.dispatchKeyEvent', { type: 'keyDown', key: char, text: char, unmodifiedText: char });
+		await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', key: char });
+		if (delay) await new Promise((done) => setTimeout(done, delay));
+	}
+}
+
 /**
  * The test hook of our page. The DevTools target of a webview is VS Code's outer page; ours
  * is the frame inside it (same origin, so not a target of its own).
@@ -326,11 +337,7 @@ async function runInputs(targets) {
 				await new Promise((done) => setTimeout(done, 100));
 				log.push({ click: action.click, measured, geometry: await evaluate(frame.session, `${HOOK}.geometry(${action.click})`), at, before, after: await evaluate(frame.session, `${HOOK}.coords(${action.click})`), head: await evaluate(frame.session, `${HOOK}.head()`), focused: await evaluate(frame.session, `${HOOK}.focused()`) });
 			} else if ('type' in action) {
-				for (const char of action.type) {
-					await workbench.send('Input.dispatchKeyEvent', { type: 'keyDown', key: char, text: char, unmodifiedText: char });
-					await workbench.send('Input.dispatchKeyEvent', { type: 'keyUp', key: char });
-					if (action.delay) await new Promise((done) => setTimeout(done, action.delay));
-				}
+				await sendText(workbench, action.type, action.delay);
 			} else if ('insert' in action) {
 				await workbench.send('Input.insertText', { text: action.insert });
 			} else if ('paste' in action) {
@@ -421,6 +428,8 @@ async function gestureAction(workbench, x, y, action) {
 		await mouse('mouseReleased', { button: 'right', clickCount: 1 });
 	} else if ('hover' in action) {
 		await mouse('mouseMoved');
+	} else if ('type' in action) {
+		await sendText(workbench, action.type);
 	} else if ('key' in action) {
 		await sendKey(workbench, action.key, modifiersOf(action));
 	} else if ('wait' in action) await pause(action.wait);

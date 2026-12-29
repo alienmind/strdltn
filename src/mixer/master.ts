@@ -32,14 +32,12 @@ export function masterStrip(m: MixerModel | undefined, parts: MasterParts): HTML
 	const faders = strip.appendChild(el('div', 'body')).appendChild(el('div', 'faders'));
 	const box = faders.appendChild(el('div', 'fader'));
 	parts.addMeter(box, 'master');
-	box.appendChild(el('span', 'label', 'out'));
-	for (const name of ['detail', 'value']) box.appendChild(el('span', `${name} blank`));
-	box.appendChild(el('span', 'knob blank'));
+	box.appendChild(el('span', 'value', 'out'));
 	for (const index of open ? globals : []) {
 		const slider = m?.sliders[index];
 		if (slider) faders.appendChild(parts.fader(slider));
 	}
-	strip.appendChild(el('footer')).appendChild(limiterButton(parts.limiter));
+	strip.appendChild(el('div', 'ms')).appendChild(limiterButton(parts.limiter));
 	return strip;
 }
 

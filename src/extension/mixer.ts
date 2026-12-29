@@ -8,7 +8,8 @@ import { mixerSongEdits, type SongEdit } from '../shared/mixerSongEdits';
 import type { FromMixer, ToMixer } from '../shared/mixer';
 import type { ScopeFrame } from '../shared/protocol';
 import { ScopeTally } from '../shared/scopeTally';
-import { sightLabels, stackBuses } from '../shared/songParts';
+import { gainTexts, sightLabels, stackBuses } from '../shared/songParts';
+import { FADERS_EXTRAS, type FadersExtras } from './fadersExtras';
 import { withMapped } from '../shared/fadersSight';
 import { lf } from '../shared/sync';
 import { SliderWrites } from './sliderWrite';
@@ -39,8 +40,8 @@ export interface MixerActions {
 	controls(state: ControlsState): void;
 	/** The speaker guard: the LIM button of the Master strip. */
 	limiter?: Switch;
-	/** `strdltn.faders.cables`: the page draws the duck cables or none. */
-	cables?: Switch;
+	/** What the strips show on demand: jacks with cables, scopes. */
+	extras?: FadersExtras;
 	/** The machine's settings in Music Controls (MAP, recording); MAP also maps faders here. */
 	machine?: MachineControls;
 	/** A of a strip: arms the part's recording with no editor open, or ends the take. */
@@ -113,7 +114,7 @@ export class MixerView implements Surface {
 		private readonly actions: MixerActions,
 	) {
 		actions.limiter?.onChange((on) => this.post({ type: 'limiter', on }));
-		actions.cables?.onChange((on) => this.post({ type: 'cables', on }));
+		for (const extra of FADERS_EXTRAS) actions.extras?.[extra].onChange((on) => this.post({ type: 'extra', extra, on }));
 		actions.machine?.onChange(() => (this.sendControls(), this.sendParts()));
 		actions.machine?.mapMode.onChange((on) => this.post({ type: 'mapMode', on }));
 		context.subscriptions.push(
@@ -371,7 +372,7 @@ export class MixerView implements Surface {
 		// A page made by a move between dock and float starts with every strip folded.
 		if (this.unfolded) this.post({ type: 'show', unfold: this.unfolded });
 		this.post({ type: 'limiter', on: this.actions.limiter?.on ?? false });
-		this.post({ type: 'cables', on: this.actions.cables?.on ?? true });
+		for (const extra of FADERS_EXTRAS) this.post({ type: 'extra', extra, on: this.actions.extras?.[extra].on ?? false });
 		this.post({ type: 'mapMode', on: this.actions.machine?.mapMode.on ?? false });
 	}
 
@@ -565,7 +566,8 @@ export class MixerView implements Surface {
 
 	private send(): void {
 		const song = this.document?.uri.path.split('/').pop();
-		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: this.document ? stackBuses(lf(this.document.getText())) : undefined });
+		const text = this.document && lf(this.document.getText());
+		this.post({ type: 'model', song, model: this.model, error: this.error, lfos: this.lfos, buses: text === undefined ? undefined : stackBuses(text), gains: text === undefined ? undefined : gainTexts(text) });
 		this.sendSight();
 		// The names of the sliders come with the model.
 		this.performance.refresh(this.model);

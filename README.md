@@ -581,7 +581,8 @@ grouped as Performance, Editor, Views, Sounds and Samples, Render, Devices and F
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs in the Browser, each as a Place. Relative to the project, or absolute |
 | `strdltn.remoteSamples.cache`, `strdltn.remoteSamples.maxFiles` | Whether packs are copied into the project, and up to how many files |
-| `strdltn.faders.cables` | Draw the sidechain cables in the Faders view. Off saves the drawing; the ducks keep working. The eye in the view's title bar sets it too. Default on |
+| `strdltn.faders.cables` | Show the jacks of the strips in the Faders view and the sidechain cables between them. Hidden, the faders are longer, nothing is drawn, and the ducks keep working. The eye in the view's title bar sets it too. Default off |
+| `strdltn.faders.scopes` | Show a scope on each strip of the Faders view. The pulse button in the view's title bar sets it too. Default off |
 | `strdltn.devices.animations` | What moves by itself inside the devices (the song's line, the dots of signals, sweeps, the spectrum). Off saves CPU on a slow computer. The button in the view's title bar sets it too. Default on |
 | `strdltn.visuals.frameRate` | Frames a second of a song's visuals (scopes, piano rolls, the highlight, Hydra): 60, 30 or 15. 30 saves about a fifth of the CPU of a song with visuals. Default 60 |
 | `strdltn.engine.highPriority` | On Windows (x64 and arm64) and on Linux (as far as your account allows): give a playing song the audio priority a browser tab has, so the sound does not break up when the computer is busy. Default on |

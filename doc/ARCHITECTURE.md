@@ -640,7 +640,15 @@ has one; else the bar lines where the parts' clip selectors change run (`selecto
 lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, S2.
 Record Automation is described under "Automation".
 
-**Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).
+**Layout.** Every strip puts its parts in the same eight rows of one grid (`.strips` in `mixer.css`; strips and groups are
+subgrids of it): color bar (a click writes `// @color <name>`), header with fold arrow, name and duck mark, stack row, faders,
+LFO chips, buttons (M, S, L, A; LIM on Master), scope, jack. A row that no strip in sight uses has no height, the faders take
+all that is left (at least 110px, then the strips scroll), and every meter starts and ends at the same height, also inside
+a group and on Master. A fader has three rows of its own: the peak of a metered one or the label of a slider, the track, the
+value (`typeValue` in `src/mixer/faderParts.ts`: a click makes it a text field, and the strips are not drawn again until
+it is closed). A gain that has no slider shows as the code has it (`gainTexts` in `src/shared/songParts.ts`, sent with the
+model). The bus of a stack is one button that lists its calls in a popover. Scopes and jacks are hidden by default, see
+"Drawing in the Faders view".
 
 **Look.** A strip and a Rack share their pieces, one copy each in `src/ui/`: `panel.css` (the night surface, its line, the
 part's color fading out of the top edge, the fold arrow drawn from `aria-expanded`), `headButton.css` (the square M, S, L, A
@@ -1878,16 +1886,12 @@ read, with `new WebAssembly.Instance` on the page's main thread (no worker neede
 ## Level meters
 
 Each strip of the Mixer has a level meter behind its gain fader, as in Live's mixer: two bars, left and right, on a
-scale from 0 down to 60 dB, and above them the highest peak of the last 3 seconds in dB ("-Inf" in silence). It turns
+scale from 0 down to 60 dB, and above them the highest peak of the last 3 seconds in dB (a dash before any sound). It turns
 orange once the level went above 0 dB, where it clips at the speakers, and stays orange until a click. Live's number
 holds until a click; ours follows the level down after 3 s, because a held number after a gain fader was pulled down reads as a meter in front of the gain. A Master strip meters the whole mix. Since 2026-11-22 it comes first and is always
 there, dim when no song is shown, and the global sliders (in `setcps()` or used by no chain) are its inner sliders,
-folded and unfolded as a chain's own, so there is no strip "global" any more. Every
-fader has the same rows (top, track, label, detail, value, knob button; blank rows where a fader has nothing to show)
-and every track takes the free height of its strip, so faders, names and knob buttons line up across strips. The strips fill one grid row as tall as the panel minus 100px kept for the
-cables, and the tracks (60 to 400px) take what the fixed rows leave. An earlier fixed height, `100vh` minus a
-measured sum, cut off M, S, the scope and the jacks once the strip grew a color bar and a top toolbar
-(measured 2026-11-29); a panel too low for 60px tracks scrolls instead. Record had
+folded and unfolded as a chain's own, so there is no strip "global" any more. The rows
+of a strip are under "Layout"; a panel too low for them scrolls. Record had
 measured the demo peaking at +8.3 dB.
 
 The meters show the real audio, not the notes (the pump meter under the faders still shows the notes). superdough plays
@@ -4018,11 +4022,12 @@ changes; sizes come from a `ResizeObserver`; colors from tokens (`--strdltn-mete
 change. The cables (`src/mixer/cables.ts`) keep the jack positions measured after a change of layout (a strip that
 resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
 a CSS class for 140 ms, not a frame loop. Nothing on a strip that follows the level has a
-CSS transition: a transition on a value that changes 20 times a second animates on every display frame. The cables can be hidden (`strdltn.faders.cables`, a setting because it is view state and never
-goes into the song; `src/extension/fadersCables.ts` makes it a `Switch` that the eye buttons of the title bar and the
-Settings editor both change, sent to the page as `cables`). Hidden, `CableLayer` keeps the specs but builds no cable,
-observes no strip and runs no spring loop, no pulse starts, and `CableDrag` offers no drag (a cable in the hand would be
-the only one drawn); the jack's tooltip says why (`jackHint`, `src/shared/fadersView.ts`). The strips take the room
+CSS transition: a transition on a value that changes 20 times a second animates on every display frame. The jacks with
+their cables and the scopes are hidden unless `strdltn.faders.cables` and `strdltn.faders.scopes` are on, settings because
+they are view state and never go into the song. `src/extension/fadersExtras.ts` makes each a `Switch` that the buttons of
+the title bar and the Settings editor both change, sent to the page as `extra`. Hidden, no jack and no scope canvas is
+made, `CableLayer` builds no cable, observes no strip and runs no spring loop, and no pulse starts; a mark at a strip's
+name says that it ducks or is ducked (`duckHint`, `src/shared/fadersView.ts`). The strips take the room
 kept for the cables. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 

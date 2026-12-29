@@ -74,7 +74,7 @@ export class CableLayer {
 	/** The strips `strips` observes now. A drag sets the cables on every pointer move, so only a change is observed. */
 	private watched = new Set<Element>();
 	/** `strdltn.faders.cables`. Off, no cable is built and no frame loop runs; the specs wait for it to come back on. */
-	private visible = true;
+	private visible = false;
 	private specs: CableSpec[] = [];
 
 	/** `container` is the scrolling element the jacks live in. The layer scrolls with it and is clipped by it. */

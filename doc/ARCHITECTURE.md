@@ -4855,6 +4855,70 @@ What we learned from it:
 - The first notes after start are late (4 to 74 ms): the first send costs about 40 ms. A
   silent message at open warms it up.
 
+## Control surfaces
+
+`strdltn.experimental.controlSurfaces` (off by default) lets a Novation Launchkey MK3, an Ableton Push 2 or a Push 3 play
+the song in front: its pads hold a frame of cells of the Session, its faders or encoders the gains of those parts. The
+frame is drawn in the Session as Live draws one around the clips a surface controls. The profiles are written from the
+makers' documents and tested on simulated devices; no hardware has confirmed them yet.
+
+| File | What |
+|---|---|
+| `src/shared/controlSurface/model.ts` | What a hand does (`SurfaceAction`), a light (`LightTarget`, `LightColor`) and a device (`SurfaceProfile`) |
+| `launchkey.ts`, `push.ts`, `detect.ts` | The bytes of each device, and its ports by name |
+| `ring.ts`, `sessionPads.ts`, `levels.ts` | The frame, the light of each pad, faders with pickup and encoders |
+| `songSession.ts` | The Session and the levels of a song, from its lanes and its code |
+| `controller.ts`, `surfaces.ts` | One connected device on a `SurfaceHost`; all of them, as they are plugged in and out |
+| `midiPort.ts`, `webMidi.ts`, `simulator.ts` | The MIDI behind an interface: WebMIDI in a page, simulated devices |
+| `src/extension/surfaceMidi.ts`, `controlSurfaces.ts` | The MIDI of the extension host, and the `SurfaceHost` of the extension |
+| `src/arrangement/rings.ts` | The frames in the Session grid |
+
+**The song.** A pad does what a click on its cell does: `pressCell` (`src/shared/sessionGrid.ts`) decides for both, and
+the launch goes through `ArrangementView.fromPage` as the page's own message. A pad on an empty cell stops its part, as
+in Live. A fader goes through `MixerView.moveSlider`, so the sound follows at once and the number is written once, 150 ms
+after the last move: a ride of the fader is one edit. A part whose gain has no slider gets one with the first move that
+takes its level over, with the edit of its G button (`MixerView.toggle(chain, 'gain')`): a number becomes a slider around
+it, no gain becomes `.gain(slider(1, 0, 1))`, a pattern is scaled by a slider. Later values wait until the engine has
+evaluated that edit, because it moves only the sliders of its last evaluation. A member of a stack without a slider is
+left alone, and the status bar says why.
+
+**Pickup.** A fader stays where a hand left it, so it takes a level over only once it reaches it (`pickup` of
+`src/shared/knob.ts`), and again after the frame moves to other parts. The Faders view shows where it waits. Encoders
+have no position and need none.
+
+**Lights.** Every 50 ms the lights are worked out from the song and only the changed ones are sent. A pad has the hue of
+its part from the device's own color table; the clip that plays pulses with the beat, one that waits blinks green. The
+devices can blink by themselves, but only to a MIDI clock, so we do it.
+
+| | Launchkey MK3 | Push 2 and Push 3 |
+|---|---|---|
+| Port | The second one (DAW) | The second one (User) |
+| Taken over with | Note 12 on channel 16 (DAW mode) | SysEx, User mode |
+| Frame | 8 parts, 2 scenes | 8 parts, 8 scenes |
+| Move the frame | Scene up and down, Track left and right; with Shift by its size | Arrows; Page and Octave by its size |
+| Scenes | The two buttons right of the pads | The buttons right of the pads |
+| Stop a part | The buttons under the faders | The buttons under the display |
+| Stop every part | Shift and Arm/Select | Shift and Stop Clip |
+| Gains | Faders 1 to 8, with pickup | The 8 encoders above the display |
+| Play, stop | Play, Stop | Play |
+| Screen | The parts and scenes of the frame; a level while it moves | Not used |
+
+**Ports.** `MidiBridge.openSurface` opens both ports in the MIDI worker and answers when they are open. What the device
+sends goes to its controller alone, so its pads are never recorded as notes nor learned as a knob. `direct` sends
+bytes beside the queue, which would take a light for a note to end. A device whose port does not open is tried again
+every 5 seconds. The bridge gives every device back (lights off, mode off) before its worker ends. In a remote window the
+devices are at another computer, so the setting does nothing there.
+
+Measured on Windows 11 build 26300 with a loopMIDI port, whose driver may differ from that of a device: the worker returned
+a message in 9 to 11 ms, a page over WebMIDI in Chrome 159 in 1.4 ms; and two processes held the port at the same time.
+
+**In a browser.** `pnpm surface:page` serves a page on localhost with the same Session grid, the same core and WebMIDI, on
+a song without sound; it has a simulated Launchkey and Push too. Chrome asks the user for MIDI and refuses without an
+answer. SysEx is part of the same request: a Push needs it for User mode, a Launchkey only for its screen. A webview of
+VS Code has no MIDI, so there the extension host is the only way.
+
+`pnpm surface:probe` tries a device with neither: it lights a test picture and prints each control as the profile reads it.
+
 ## Sliders on knobs
 
 `slider(800, 200, 4000).knob(74)`: CC 74 of any MIDI input moves that slider, as a drag

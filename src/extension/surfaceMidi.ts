@@ -17,9 +17,16 @@ export class BridgeSurfaceMidi implements SurfaceMidi {
 			this.last = { inputs, outputs };
 			listener();
 		});
+		const losing = this.midi.onSurfacesLost(() => {
+			this.last = { inputs: [], outputs: [] };
+			listener();
+		});
 		// The ports come with the next message of the worker, which looks for new ones from then on.
 		void this.midi.listPorts();
-		return () => listening.dispose();
+		return () => {
+			listening.dispose();
+			losing.dispose();
+		};
 	}
 
 	async open(input: string, output: string, receive: (bytes: number[]) => void, farewell: () => number[][]): Promise<SurfacePort> {

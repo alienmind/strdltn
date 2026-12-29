@@ -41,6 +41,9 @@ export class MidiBridge implements vscode.Disposable {
 	private missingSaid = false;
 	/** The open control surfaces, by input. */
 	private readonly surfaces = new Map<string, { output: string; receive(bytes: number[]): void; farewell(): number[][]; opened(error?: string): void }>();
+	private readonly surfacesLost = new vscode.EventEmitter<void>();
+	/** The worker ended with the ports of the control surfaces. The next list of ports is the time to open them again. */
+	readonly onSurfacesLost = this.surfacesLost.event;
 	private statsWaiting: ((stats: Extract<FromMidiWorker, { type: 'stats' }>) => void)[] = [];
 
 	/** The setting strdltn.midi.debug: every message in and out goes to the Output as text. */
@@ -339,6 +342,7 @@ export class MidiBridge implements vscode.Disposable {
 	private leaveSurfaces(): void {
 		for (const { output, farewell } of this.surfaces.values()) this.direct(output, farewell());
 		this.surfaces.clear();
+		this.surfacesLost.fire();
 	}
 
 	/** Restarts the MIDI worker after hardware flashing completes. */
@@ -376,7 +380,11 @@ export class MidiBridge implements vscode.Disposable {
 			worker.on('message', (message: FromMidiWorker) => this.fromWorker(message));
 			worker.on('error', (error) => this.output.appendLine(`[midi] error: ${error.message}`));
 			worker.on('exit', (code) => {
-				if (this.worker === worker) this.worker = undefined;
+				if (this.worker === worker) {
+					this.worker = undefined;
+					this.surfaces.clear();
+					this.surfacesLost.fire();
+				}
 				this.applyPriority();
 				this.output.appendLine(`[midi] the worker ended (${code})`);
 			});

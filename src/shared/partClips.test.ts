@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fitRuns, nextKey, overwrite, parseRuns, partForm, placeRuns, selectorBounds, writeRuns } from './partClips.ts';
+import { readClipSource } from './clip.ts';
+import { clipCycle, fitRuns, nextKey, overwrite, parseRuns, partForm, placeRuns, selectorBounds, writeRuns } from './partClips.ts';
+import { melodyEdits, readMelody } from './pianoroll.ts';
 
 const SONG = `setcpm(120/4)
 const BASS = { A: "c2 ~ c2 eb2", B: "<f2 ab2> ~ c3 g2" }
@@ -9,6 +11,22 @@ $bass: note("<A@4 A@8 B@8>".pickRestart(BASS)).s("sawtooth")
 $lead: note("c4 e4 g4").s("square")
 $pad: note(irand(8)).s("sine")
 `;
+
+test('a clip is read from the bar of its own string that plays: every run starts it again', () => {
+	const song = 'const BASS = { A: "a1", B: "<c3 d3 e3>" }\n$bass: note("<A@4 B@4>".pickRestart(BASS))\n';
+	const form = partForm(song, 0);
+	if (form.form !== 'clips') throw new Error('not in clip form');
+	assert.deepEqual([4, 6, 7, 12, 0].map((bar) => clipCycle(form.clips, 'B', bar)), [0, 2, 3, 0, 0]);
+	const source = readClipSource(song, 0, 'B');
+	if (!source) throw new Error('no clip');
+	const at = clipCycle(form.clips, 'B', 4);
+	const melody = readMelody(source, 3, at);
+	if ('error' in melody) throw new Error(melody.error);
+	assert.deepEqual(melody.notes.map((n) => n.pitch), [48, 50, 52]);
+	const moved = melody.notes.map((n, i) => (i ? n : { ...n, pitch: 55 }));
+	const edits = melodyEdits(song, source, moved, 3, { style: 'names', flats: false, velocity: false, from: at });
+	assert.equal('edits' in edits && edits.edits[0]?.insert, '<g3 d3 e3>');
+});
 
 test('a selector reads as runs, with ~ for an empty run and 1 bar when no @', () => {
 	assert.deepEqual(parseRuns('<A@4 ~@2 B>'), [{ key: 'A', bars: 4 }, { bars: 2 }, { key: 'B', bars: 1 }]);

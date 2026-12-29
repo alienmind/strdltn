@@ -40,6 +40,12 @@ test('a song in clip form gets shorter: a run crossing the end is cut, a ramp cr
 	assert.equal(parseArrangement(out).lengthCycles, 6);
 });
 
+test('a selector that loops inside the song is written out to the old end before the song gets longer', () => {
+	const song = 'const A = { X: "bd" }\n$kick: s("<X@2 ~@2>".pickRestart(A))\n$hat: s("<X@8>".pickRestart(A))\n';
+	assert.match(lengthen(song, 12), /"<X@2 ~@2 X@2 ~@6>"/);
+	assert.match(lengthen(song, 6), /"<X@2 ~@2 X@2>"/);
+});
+
 test('the same length writes nothing', () => {
 	assert.deepEqual(songLengthEdits(clipSong, 16), { edits: [] });
 });

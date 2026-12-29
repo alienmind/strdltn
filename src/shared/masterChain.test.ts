@@ -5,14 +5,14 @@ import type { TextEdit } from './songHeader.ts';
 
 const apply = (code: string, edits: TextEdit[]) => edits.reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
 const SONG = '// @title Night drive\nsetcpm(30)\n$kick: s("bd*4")\n';
-const cam = { slot: 1, name: 'JamCam', id: 'eu.alienmind.jamcam' };
+const cam = { slot: 1, name: 'DAWCamWeb', id: 'eu.alienmind.dawcamweb' };
 
 test('a plugin goes after the leading comments and reads back', () => {
 	const code = apply(SONG, setPluginEdits(SONG, cam));
-	assert.equal(code, '// @title Night drive\n// @master 1 wclap "JamCam" id=eu.alienmind.jamcam\nsetcpm(30)\n$kick: s("bd*4")\n');
+	assert.equal(code, '// @title Night drive\n// @master 1 wclap "DAWCamWeb" id=eu.alienmind.dawcamweb\nsetcpm(30)\n$kick: s("bd*4")\n');
 	assert.deepEqual(readChain(code), [cam]);
-	assert.equal(apply('', setPluginEdits('', cam)), '// @master 1 wclap "JamCam" id=eu.alienmind.jamcam\n');
-	assert.equal(apply('// a', setPluginEdits('// a', cam)), '// a\n// @master 1 wclap "JamCam" id=eu.alienmind.jamcam');
+	assert.equal(apply('', setPluginEdits('', cam)), '// @master 1 wclap "DAWCamWeb" id=eu.alienmind.dawcamweb\n');
+	assert.equal(apply('// a', setPluginEdits('// a', cam)), '// a\n// @master 1 wclap "DAWCamWeb" id=eu.alienmind.dawcamweb');
 });
 
 test('a state replaces the line of its slot, and the same line is no edit', () => {

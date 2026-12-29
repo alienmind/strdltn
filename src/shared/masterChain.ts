@@ -1,6 +1,6 @@
 // The plugins on the master of a song, as comments of the song: strudel.cc plays it without them.
 //
-//   // @master 1 wclap "JamCam" id=eu.alienmind.jamcam state=V0RQMQ...
+//   // @master 1 wclap "DAWCamWeb" id=eu.alienmind.dawcamweb state=V0RQMQ...
 //
 // The slot orders the chain. The id names the plugin among those installed here: a song never says where a plugin
 // comes from. `state` is the plugin's own state in base64, left out while it is as the plugin starts. `off` at the end

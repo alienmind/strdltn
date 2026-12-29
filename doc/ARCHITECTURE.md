@@ -1965,7 +1965,7 @@ A song can have plugins on its master: CLAP plugins compiled to WebAssembly, one
 them in a comment, which strudel.cc skips:
 
 ```js
-// @master 1 wclap "JamCam" id=eu.alienmind.jamcam state=V0RQMQ...
+// @master 1 wclap "DAWCamWeb" id=eu.alienmind.dawcamweb state=V0RQMQ...
 ```
 
 The number is the place in the chain, ` off` at the end bypasses it, and `state` is the plugin's own state in base64, left out while

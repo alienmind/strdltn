@@ -14,6 +14,7 @@ import { runClipEditors, runPartClips } from './m0/clips';
 import { createContext, type Ctx } from './m0/context';
 import { type Snapshot, snapshotSongs } from './m0/workspaceSnapshot';
 import { runCorpus } from './m0/corpus';
+import { runControlSurfaces } from './m0/controlSurfaces';
 import { runControlsEdits, runControlsWhilePlaying } from './m0/controls';
 import { runDocShots } from './m0/docShots';
 import { runDropRelay } from './m0/dropRelay';
@@ -58,6 +59,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['dropRelay', runDropRelay],
 	['panels', runPanels],
 	['arrangement', runArrangement],
+	['controlSurfaces', runControlSurfaces],
 	['quantize', runQuantize],
 	['clipEditors', runClipEditors],
 	['partClips', runPartClips],

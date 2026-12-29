@@ -1,0 +1,122 @@
+// Step of the integration test: a simulated Launchkey, then a simulated Push, on the playing demo. The bytes are those
+// of the devices (src/shared/controlSurface/simulator.ts), and everything after them is the extension as it runs.
+import * as vscode from 'vscode';
+import { must } from '../../shared/must';
+import type { Ctx } from './context';
+
+/** The part and scene the pads launch: hh in KICK, the second row. */
+const COLUMN = 2;
+const SCENE = 1;
+const SCENE_DOWN = 107;
+const PAGE_DOWN = 54;
+
+export async function runControlSurfaces(t: Ctx): Promise<void> {
+	const { api, steps, demo, save } = t;
+	const results: Record<string, unknown> = {};
+	steps.controlSurfaces = results;
+	const original = await t.text(demo);
+	try {
+		await t.backToDemo();
+		await api.arrangementShow('session');
+		await t.until(() => api.arrangement().sampled, 40000);
+		results.launchkey = await pads(t);
+		results.faders = await faders(t);
+		results.push = await pushGrid(t);
+	} catch (error) {
+		results.error = String(error);
+	} finally {
+		api.surfaceSimulate(undefined);
+		t.expect('CS9', 'a surface taken out leaves no frame', api.surfaceState().rings, []);
+		await t.restore(demo, original);
+		await api.arrangementShow('arrangement');
+		await vscode.commands.executeCommand('strdltn.view.strudel');
+	}
+	t.expect('CS', 'the step ran to its end', results.error, undefined);
+	save();
+}
+
+async function pads(t: Ctx): Promise<unknown> {
+	const { api, until, expect, expectTrue, shot } = t;
+	const device = must(api.surfaceSimulate('launchkey'), 'the simulated Launchkey');
+	const hand = (messages: number[][]) => api.surfaceHand(messages);
+	const mine = () => api.arrangement().launches.find((l) => l.chain === api.arrangement().lanes[COLUMN]?.chain);
+	expectTrue('CS1', 'the Launchkey connects and is taken over', await until(() => device.taken && api.surfaceState().names.length === 1, 3000));
+	expect('CS1', 'its frame is on the first two scenes', api.surfaceState().rings, [{ column: 0, row: 0, columns: 8, rows: 2, name: 'Launchkey MK3', color: 0 }]);
+	expectTrue('CS1', 'its pads are lit', await until(() => device.pads().flat().some((light) => light > 0), 3000));
+
+	hand(device.press(COLUMN, SCENE));
+	expectTrue('CS2', 'a pad launches its cell', await until(() => mine()?.section === SCENE, 5000));
+	// A pad that plays is at full light in the first half of a beat and dimmer in the second.
+	const seen = new Set<number>();
+	expectTrue('CS2', 'its light pulses once it plays', await until(() => {
+		const position = api.controls()?.clock?.cycle ?? 0;
+		if (position > (mine()?.at ?? Infinity) + 0.1) seen.add(device.pads()[SCENE]![COLUMN]!);
+		return seen.size >= 2;
+	}, 8000));
+	await shot('surface-ring');
+	const page = await api.arrangementShow('session');
+	hand(device.press(COLUMN, SCENE));
+	const stopped = await until(() => mine() !== undefined && mine()?.section === undefined, 5000);
+	expectTrue('CS3', 'the same pad stops the part', stopped);
+
+	hand(device.button(104, 1));
+	expectTrue('CS4', 'a scene button launches the scene and clears the launches', await until(() => api.arrangement().launches.length === 0, 8000));
+	hand(device.button(SCENE_DOWN));
+	hand(device.button(SCENE_DOWN));
+	expect('CS5', 'the frame moves down', api.surfaceState().rings[0]?.row, 2);
+	await shot('surface-ring-moved');
+	return { screen: device.screen, lights: [...seen], page };
+}
+
+/** The number of the slider that holds the gain of the hats. */
+const hatLevel = async (t: Ctx) => Number(/HH_VOL=slider\(([\d.]+)/.exec(await t.textLf(t.demo))?.[1]);
+const hatLine = async (t: Ctx) => (await t.lineOf(t.demo, '$hh')) ?? '';
+
+async function faders(t: Ctx): Promise<unknown> {
+	const { api, until, expect, expectTrue, demo } = t;
+	const device = must(api.surfaceSimulate('launchkey'), 'the simulated Launchkey');
+	await until(() => device.taken, 3000);
+	const hand = (position: number) => api.surfaceHand(device.level(COLUMN, position));
+	const document = await vscode.workspace.openTextDocument(demo);
+	const before = await hatLevel(t);
+	hand(127);
+	await t.changes(() => hatLevel(t), () => undefined, 600);
+	expect('CS6', 'a fader away from its level waits for it', await hatLevel(t), before);
+
+	const version = document.version;
+	for (let position = 126; position >= 0; position--) hand(position);
+	for (let position = 0; position <= 64; position++) hand(position);
+	expectTrue('CS6', 'past the level it moves the gain', await until(async () => Math.abs((await hatLevel(t)) - 64 / 127) < 0.002, 4000));
+	const edits = document.version - version;
+	expectTrue('CS6', 'a whole ride of the fader is at most two edits', edits >= 1 && edits <= 2);
+
+	// A part whose gain is a number: the first move gives it a slider.
+	const text = await t.text(demo);
+	const at = text.indexOf('.gain(HH_VOL)');
+	const edit = new vscode.WorkspaceEdit();
+	edit.replace(demo, new vscode.Range(document.positionAt(at), document.positionAt(at + '.gain(HH_VOL)'.length)), '.gain(.5)');
+	await vscode.workspace.applyEdit(edit);
+	await until(() => api.surfaceState().levels[COLUMN]?.kind === 'fixed', 3000);
+	for (let position = 65; position >= 32; position--) hand(position);
+	expectTrue('CS7', 'a part with a plain gain gets a slider that follows the fader', await until(async () => /\.gain\(slider\(0?\.252, 0, 1\)\)/.test(await hatLine(t)), 6000));
+	const after = await hatLine(t);
+	expect('CS7', 'the song plays without an error', t.healthy(demo).error, undefined);
+	return { before, edits, after };
+}
+
+async function pushGrid(t: Ctx): Promise<unknown> {
+	const { api, until, expect, expectTrue } = t;
+	const device = must(api.surfaceSimulate('push'), 'the simulated Push');
+	expectTrue('CS8', 'a Push connects in User mode', await until(() => device.taken && api.surfaceState().names.length === 1, 3000));
+	api.surfaceHand(device.button(PAGE_DOWN));
+	expect('CS8', 'its frame holds the whole song', api.surfaceState().rings.map((r) => [r.column, r.row, r.columns, r.rows]), [[0, 0, 8, 8]]);
+	const level = () => {
+		const now = api.surfaceState().levels[0];
+		return now?.kind === 'slider' ? now.value : undefined;
+	};
+	const before = level() ?? 0;
+	api.surfaceHand(device.level(0, 21));
+	expectTrue('CS8', 'an encoder turns the level up by a tenth', await until(() => Math.abs((level() ?? 0) - before - 0.1) < 0.002, 3000));
+	await t.shot('surface-push');
+	return { lights: device.pads(), before, level: level() };
+}

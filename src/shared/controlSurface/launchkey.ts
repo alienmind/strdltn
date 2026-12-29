@@ -26,7 +26,7 @@ const CHANNEL_16 = 15;
 
 /** The hues of the device's table at full light: each is followed by a darker one two places on. */
 const HUES = ['#f9655f', '#feb35f', '#fffe63', '#c9fa5b', '#63fd60', '#64fa88', '#60fdc9', '#5efde2', '#5eebfe', '#61c7fa', '#615ffb', '#9963fe', '#f965fb', '#fb63b9'];
-const PALETTE: PaletteEntry[] = HUES.map((hex, i) => ({ hex, full: 5 + 4 * i, dim: 7 + 4 * i }));
+export const LAUNCHKEY_PALETTE: PaletteEntry[] = HUES.map((hex, i) => ({ hex, full: 5 + 4 * i, dim: 7 + 4 * i }));
 const WHITE = { full: 3, dim: 1 };
 
 /** The SysEx headers: the 88 has its own. A device ignores the other one, and the port's name does not say the size. */
@@ -83,7 +83,7 @@ function read(bytes: readonly number[]): SurfaceAction | undefined {
 }
 
 function light(target: LightTarget, color: LightColor): number[][] {
-	const index = paletteIndex(color, PALETTE, WHITE);
+	const index = paletteIndex(color, LAUNCHKEY_PALETTE, WHITE);
 	switch (target.kind) {
 		case 'pad':
 			return [noteOn(0, PAD_ROWS[target.row]! + target.column, index)];

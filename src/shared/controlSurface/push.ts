@@ -28,7 +28,7 @@ const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
 const TURN = 210;
 
 /** Entries of the pads' table by hue. A table loaded into the device by another program can hold other colors. */
-const PALETTE: PaletteEntry[] = [
+export const PUSH_PALETTE: PaletteEntry[] = [
 	{ hex: '#ff4032', full: 1, dim: 65 },
 	{ hex: '#c93c00', full: 3, dim: 69 },
 	{ hex: '#ffc516', full: 8, dim: 79 },
@@ -80,7 +80,7 @@ function read(bytes: readonly number[]): SurfaceAction | undefined {
 }
 
 function light(target: LightTarget, color: LightColor): number[][] {
-	const index = paletteIndex(color, PALETTE, WHITE);
+	const index = paletteIndex(color, PUSH_PALETTE, WHITE);
 	const white = color ? (color.dim ? 16 : 127) : 0;
 	switch (target.kind) {
 		case 'pad':

@@ -59,6 +59,9 @@ export class SongTakes {
 
 	constructor(private readonly deps: SongTakesDeps) {}
 
+	/** The render was cut off: the song stopped, also when another one started at once. */
+	private cut = false;
+
 	/** True while a render plays the song: firmwares hear that it plays, the limiter stays out. */
 	get rendering(): boolean {
 		return this.renderingNow;
@@ -66,6 +69,14 @@ export class SongTakes {
 
 	get recording(): boolean {
 		return this.takes.recording();
+	}
+
+	/**
+	 * The scheduler stopped. A render looks at it every 100 ms and misses a stop that a play follows at once (another
+	 * song in the engine page), so it is told.
+	 */
+	stopped(): void {
+		this.cut = true;
 	}
 
 	/**
@@ -145,6 +156,7 @@ export class SongTakes {
 		await deps.play();
 		const scheduler = deps.scheduler();
 		if (!scheduler?.started) throw new Error('the song did not start: see the error in the editor');
+		this.cut = false;
 		// Nothing past the song's length plays: stopped at the end, the scheduler had already queued the first notes of
 		// the next round, and they were in the tail (measured with an 8-bar song).
 		const kept = scheduler.pattern?.filterHaps?.((hap) => (hap.whole?.begin.valueOf() ?? 0) < cycles);
@@ -155,7 +167,7 @@ export class SongTakes {
 		const songEnd = from + Math.round((seconds + RENDER_PREROLL) * rate);
 		let lastLog = 0;
 		while (takes.frames() < songEnd) {
-			if (!deps.scheduler()?.started) throw new Error('stopped before the end');
+			if (this.cut || !deps.scheduler()?.started) throw new Error('stopped before the end');
 			const done = (takes.frames() - from) / (songEnd - from);
 			if (done - lastLog >= 0.1) {
 				lastLog = done;

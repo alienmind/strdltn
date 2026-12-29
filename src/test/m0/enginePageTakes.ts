@@ -80,6 +80,25 @@ async function switchWhileRecording(t: Ctx, song: vscode.Uri, stem: string, resu
 	await vscode.commands.executeCommand('vscode.openWith', song, EDITOR);
 }
 
+/** A render, then another song plays: the render ends without a file, and only the other song plays on. */
+async function switchWhileRendering(t: Ctx, song: vscode.Uri, stem: string, results: Record<string, unknown>): Promise<void> {
+	const folder = vscode.Uri.joinPath(song, '..');
+	const before = await wavs(folder, stem);
+	const evaluations = ((await t.api.engineState()) as EngineState | undefined)?.evaluations ?? 0;
+	await vscode.commands.executeCommand('strdltn.render');
+	await t.until(async () => (((await t.api.engineState()) as EngineState | undefined)?.evaluations ?? 0) > evaluations, 15000);
+	const first = vscode.Uri.joinPath(t.folder, 'examples', '12-video.strudel');
+	await vscode.commands.executeCommand('vscode.openWith', first, EDITOR);
+	await vscode.commands.executeCommand('strdltn.play');
+	results.renderCutStops = await t.until(() => t.session('editor', song)?.started === false && t.session('editor', first)?.started === true, 10000);
+	// A check that no file comes: a render that went on would have written it by its own length.
+	await sleep(RENDER_SECONDS * 1000 + 1500);
+	results.renderCutFiles = (await wavs(folder, stem)).length - before.length;
+	results.renderCutPlaysOn = t.session('editor', first)?.started === true;
+	await vscode.commands.executeCommand('strdltn.stop');
+	await vscode.commands.executeCommand('vscode.openWith', song, EDITOR);
+}
+
 export async function runPageTakes(t: Ctx, song: vscode.Uri, replace: (text: string) => Promise<void>, results: Record<string, unknown>): Promise<void> {
 	const folder = vscode.Uri.joinPath(song, '..');
 	const stem = (song.path.split('/').pop() ?? '').replace(/\.strudel$/, '');
@@ -91,6 +110,7 @@ export async function runPageTakes(t: Ctx, song: vscode.Uri, replace: (text: str
 		await render(t, song, stem, results);
 		await renderMidi(song, results);
 		await switchWhileRecording(t, song, stem, results);
+		await switchWhileRendering(t, song, stem, results);
 	} finally {
 		for (const name of await made()) if (!existing.includes(name)) await vscode.workspace.fs.delete(vscode.Uri.joinPath(folder, name)).then(undefined, () => undefined);
 	}
@@ -104,5 +124,6 @@ export function checkPageTakes(t: Ctx, r: Record<string, unknown>): void {
 	t.expect('ENGINE', 'the song stops after a render', r.stoppedAfterRender, true);
 	const midi = r.midi as { tracks?: unknown[]; error?: string } | undefined;
 	t.expectTrue('ENGINE', 'Render .mid works in browser mode', !midi?.error && (midi?.tracks?.length ?? 0) > 0);
+	t.expect('ENGINE', 'a render ends without a file when another song plays, and that song plays on', [r.renderCutStops, r.renderCutFiles, r.renderCutPlaysOn].join(), 'true,0,true');
 	t.expectTrue('ENGINE', 'a recording ends when another song takes the page over, next to its own song', !!r.recordedOnSwitch);
 }

@@ -120,9 +120,17 @@ export class RemoteEngine implements vscode.Disposable {
 		if (sameSong && step.owner === undefined) return;
 		if (step.owner !== before) this.endHandover();
 		this.owner = step.owner;
-		// Another song took the page over: the firmwares that run are its own now, and the first song's Devices view empties.
-		if (before && step.owner && before !== step.owner && !sameSong) void before.receive({ type: 'devices', devices: [] });
+		if (before && step.owner && before !== step.owner && !sameSong) this.overtaken(before);
 		for (const message of step.send) this.send(message, session);
+	}
+
+	/**
+	 * Another song took the page over from `session`: its silent webview stops with it, or it would go on saying that it
+	 * plays, and its Devices view empties, as the firmwares that run are the new song's.
+	 */
+	private overtaken(session: Session): void {
+		void session.receive({ type: 'devices', devices: [] });
+		if (session.state.started) session.stop();
 	}
 
 	/**

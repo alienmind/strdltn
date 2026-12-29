@@ -98,7 +98,10 @@ export class ControlSurfaces implements SurfaceHost, vscode.Disposable {
 	}
 
 	level(column: number): Level {
-		return this.part(column)?.level ?? { kind: 'none', reason: 'the code does not parse right now' };
+		const level = this.part(column)?.level ?? { kind: 'none', reason: 'the code does not parse right now' };
+		// While the slider is written the fader goes on from its own last value, not from the number still in the code.
+		const sent = this.creating.get(column);
+		return sent === undefined || level.kind === 'none' ? level : { ...level, value: sent };
 	}
 
 	setLevel(column: number, value: number): void {

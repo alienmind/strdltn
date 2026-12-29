@@ -4,9 +4,11 @@ import * as vscode from 'vscode';
 import { must } from '../../shared/must';
 import type { Ctx } from './context';
 
-/** The part and scene the pads launch: hh in KICK, the second row. */
-const COLUMN = 2;
+/** The cell the pads launch: bass in KICK, the second row. */
+const PART = 5;
 const SCENE = 1;
+/** The part the fader moves: hh. */
+const HATS = 2;
 const SCENE_DOWN = 107;
 const PAGE_DOWN = 54;
 
@@ -39,25 +41,27 @@ async function pads(t: Ctx): Promise<unknown> {
 	const { api, until, expect, expectTrue, shot } = t;
 	const device = must(api.surfaceSimulate('launchkey'), 'the simulated Launchkey');
 	const hand = (messages: number[][]) => api.surfaceHand(messages);
-	const mine = () => api.arrangement().launches.find((l) => l.chain === api.arrangement().lanes[COLUMN]?.chain);
+	const mine = () => api.arrangement().launches.find((l) => l.chain === api.arrangement().lanes[PART]?.chain);
 	expectTrue('CS1', 'the Launchkey connects and is taken over', await until(() => device.taken && api.surfaceState().names.length === 1, 3000));
 	expect('CS1', 'its frame is on the first two scenes', api.surfaceState().rings, [{ column: 0, row: 0, columns: 8, rows: 2, name: 'Launchkey MK3', color: 0 }]);
 	expectTrue('CS1', 'its pads are lit', await until(() => device.pads().flat().some((light) => light > 0), 3000));
 
-	hand(device.press(COLUMN, SCENE));
+	hand(device.press(PART, SCENE));
 	expectTrue('CS2', 'a pad launches its cell', await until(() => mine()?.section === SCENE, 5000));
 	// A pad that plays is at full light in the first half of a beat and dimmer in the second.
 	const seen = new Set<number>();
 	expectTrue('CS2', 'its light pulses once it plays', await until(() => {
 		const position = api.controls()?.clock?.cycle ?? 0;
-		if (position > (mine()?.at ?? Infinity) + 0.1) seen.add(device.pads()[SCENE]![COLUMN]!);
+		if (position > (mine()?.at ?? Infinity) + 0.1) seen.add(device.pads()[SCENE]![PART]!);
 		return seen.size >= 2;
 	}, 8000));
 	await shot('surface-ring');
 	const page = await api.arrangementShow('session');
-	hand(device.press(COLUMN, SCENE));
+	hand(device.press(PART, SCENE));
 	const stopped = await until(() => mine() !== undefined && mine()?.section === undefined, 5000);
 	expectTrue('CS3', 'the same pad stops the part', stopped);
+	hand(device.press(0, SCENE));
+	expectTrue('CS2', 'a pad launches a clip of a part in clip form', await until(() => api.arrangement().launches.some((l) => l.clip === 'Main'), 5000));
 
 	hand(device.button(104, 1));
 	expectTrue('CS4', 'a scene button launches the scene and clears the launches', await until(() => api.arrangement().launches.length === 0, 8000));
@@ -76,7 +80,7 @@ async function faders(t: Ctx): Promise<unknown> {
 	const { api, until, expect, expectTrue, demo } = t;
 	const device = must(api.surfaceSimulate('launchkey'), 'the simulated Launchkey');
 	await until(() => device.taken, 3000);
-	const hand = (position: number) => api.surfaceHand(device.level(COLUMN, position));
+	const hand = (position: number) => api.surfaceHand(device.level(HATS, position));
 	const document = await vscode.workspace.openTextDocument(demo);
 	const before = await hatLevel(t);
 	hand(127);
@@ -96,7 +100,7 @@ async function faders(t: Ctx): Promise<unknown> {
 	const edit = new vscode.WorkspaceEdit();
 	edit.replace(demo, new vscode.Range(document.positionAt(at), document.positionAt(at + '.gain(HH_VOL)'.length)), '.gain(.5)');
 	await vscode.workspace.applyEdit(edit);
-	await until(() => api.surfaceState().levels[COLUMN]?.kind === 'fixed', 3000);
+	await until(() => api.surfaceState().levels[HATS]?.kind === 'fixed', 3000);
 	for (let position = 65; position >= 32; position--) hand(position);
 	expectTrue('CS7', 'a part with a plain gain gets a slider that follows the fader', await until(async () => /\.gain\(slider\(0?\.252, 0, 1\)\)/.test(await hatLine(t)), 6000));
 	const after = await hatLine(t);

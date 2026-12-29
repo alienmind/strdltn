@@ -99,6 +99,7 @@ export class Session {
 			panel.onDidChangeViewState(() => {
 				if (panel.active) this.lastActiveAt = Date.now();
 				host.onState(this);
+				host.onFront?.(this);
 			}),
 		);
 		panel.onDidDispose(() => {

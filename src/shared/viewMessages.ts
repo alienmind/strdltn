@@ -70,7 +70,7 @@ const ARRANGEMENT: Checks = {
 	launch: { section: isIndex },
 	launchClip: { chain: isIndex, section: optional(isIndex), clip: optional(isText) },
 	// Its bars are checked against the song's length where they are written (`gestureProblem` of clipEdit.ts).
-	clipEdit: { chain: isIndex, gesture: shape({ op: isText }) },
+	clipEdit: { chain: isIndex, part: optional(isText), gesture: shape({ op: isText }) },
 	clipMidi: { op: oneOf('copy', 'export', 'drag', 'paste', 'import'), chain: isIndex, start: isNumber, bars: optional(isNumber) },
 	clipRename: { chain: isIndex, key: isText },
 	toggle: { chain: isIndex, button: muteOrSolo },

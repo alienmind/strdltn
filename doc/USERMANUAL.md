@@ -350,19 +350,22 @@ The Faders view reads your code. It never needs the song to play.
 | Part | Shows, does |
 |---|---|
 | Arrow and name | Unfold the inner sliders. A click on the name shows the chain in the code |
-| Peak number | The loudest moment of the last 3 seconds, in dB below full scale. "-Inf" in silence. Orange once it went over 0 dB (clipping); a click clears it |
-| Meter and gain fader | Two bars, left and right, from 0 down to 60 dB. The triangle is the gain fader: drag it. A click without a drag takes the gain fader out of the code; on a chain without one, the dim triangle puts a gain in: the chain's own constant if one is named after it and unused (`KICK` for kick), else `.gain(slider(1, 0, 1))` |
-| Inner faders | Blue sliders, each with its label, the constant's name and its value |
-| Knob button | Under every fader: maps a MIDI knob to that slider (section 6) |
+| Dot beside the name | The part ducks another or is ducked; the tooltip says which |
+| Stack and bus | On a part made of `stack(...)`: "stack 3" unfolds a strip for each of its patterns, "bus 5" lists the effects on the whole stack |
+| Peak number | The loudest moment of the last 3 seconds, in dB below full scale. A dash before any sound. Orange once it went over 0 dB (clipping); a click clears it |
+| Meter and gain fader | Two bars, left and right, from 0 down to 60 dB. The triangle in the part's color is the gain fader: drag it. A click on it without a drag takes the gain fader out of the code |
+| Value | The gain. Click it to type a number: Enter sets it, Escape leaves it. On a part whose gain has no slider it shows what the code has (`.29`, "in code" for a pattern, "+ gain" for none), and a click puts a fader on it: the chain's own constant if one is named after it and unused (`KICK` for kick), else a `slider(...)` in its `.gain()` |
+| Inner faders | One for each other slider, with its label above and its value below. The constant's name is in the tooltip |
+| Knob mark | Beside the track when a MIDI knob is mapped, or with the pointer on the fader: maps a MIDI knob to that slider (section 6) |
 | M, S | Mute and solo. They write upstream's labels: `_kick:` mutes, `Skick:` solos |
-| Pump meter | Under M and S: it jumps with the chain's notes while the song plays. Green with `._scope()` in the chain, a grey flat line without; a click adds or removes `._scope()`. The gain's value is in its corner |
-| Jack | At the foot. Its tooltip says the chain's orbit |
+| Scope | Hidden until the pulse button in the title bar shows it. It jumps with the chain's notes while the song plays. Green with `._scope()` in the chain, a grey flat line without; a click adds or removes `._scope()` |
+| Jack | Hidden until the eye in the title bar shows it. Its tooltip says the chain's orbit |
 
 ### How the numbers are made
 
 - **The meters measure real audio,** after the chain's own gain and effects and before the
   orbit's shared room and delay. They read every 50 ms; a bar falls 24 dB a second.
-- **The pump meter shows notes, not audio:** it jumps on every note with that note's gain
+- **The scope shows notes, not audio:** it jumps on every note with that note's gain
   and decays in about a tenth of a second. That is why it moves even on a quiet chain.
 - **A fader changes the sound at once and the code a moment later** (150 ms after you stop),
   like the slider in the code. Moving the slider in the code moves the fader.
@@ -370,16 +373,15 @@ The Faders view reads your code. It never needs the song to play.
 ### Sidechain cables
 
 A chain with `.duck("2:3")` turns orbits 2 and 3 down each time it hits: the classic
-pumping of a kick against a bass. The Faders view draws it as a cable from the kick's jack to
+pumping of a kick against a bass. With the eye in its title bar open, the Faders view draws it as a cable from the kick's jack to
 every strip on those orbits, each cable in the color of the strip it plugs into. A cable flashes
 when the kick hits.
 
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
   and the target gets an `.orbit()` of its own if it had none.
 - **Remove one:** drag the cable off by its end.
-- **Hide them:** the eye in the title bar of the Faders (or `strdltn.faders.cables` off). The ducks stay in the
-  code and keep working; only the drawing goes, which leaves the computer more time for the sound. While they are
-  hidden a jack offers no drag: show them again to plug or pull a cable.
+- **Hide them:** the eye again (`strdltn.faders.cables`). Jacks and cables are hidden at first: the faders get the
+  room and the computer has less to draw. The ducks stay in the code and keep working.
 
 ### The bar above the strips
 
@@ -389,11 +391,12 @@ In the title bar of the Faders view, as icons (in the tab's title bar when the v
 |---|---|
 | Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
 | Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
-| Eye (open or closed) | Hides or shows the sidechain cables (`strdltn.faders.cables`) |
+| Eye (open or closed) | Hides or shows the jacks and the sidechain cables (`strdltn.faders.cables`) |
+| Pulse | Hides or shows the scopes (`strdltn.faders.scopes`) |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
-The strips always fit the height of the panel: in a low panel the meters get shorter and the
-pump meters are hidden, and below that the strips scroll.
+The strips always fit the height of the panel: in a low panel the meters get shorter, and below
+that the strips scroll.
 
 ### Placing the Faders view
 

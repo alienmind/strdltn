@@ -1,5 +1,5 @@
 // The level meters of the Mixer. As Live's: two bars, left and right, on a scale from 0 down to 60 dB, behind the gain
-// fader, and above them the highest peak so far ("-Inf" before any sound, orange above 0 dB, where it clips at the
+// fader, and above them the highest peak so far (a dash before any sound, orange above 0 dB, where it clips at the
 // speakers). A click on it starts the peak again. The engine sends each chain's peak of the last 50 ms in dBFS with the
 // levels (`ScopeFrame.peak`, see "Level meters" in doc/ARCHITECTURE.md); `@master` is the whole mix.
 //
@@ -95,9 +95,9 @@ export class Meters {
 	}
 
 	private peakHold(key: string): HTMLElement {
-		const hold = el('button', 'peakhold', '-Inf');
+		const hold = el('button', 'peakhold', '-');
 		hold.dataset.meter = key;
-		this.holds.set(hold, '-Inf');
+		this.holds.set(hold, '-');
 		hold.title = 'Peak: the highest level of the last 3 seconds, in dB below full scale. Orange: it went above 0 and clipped. Click to clear';
 		hold.addEventListener('click', () => {
 			clearHold(this.state(key));

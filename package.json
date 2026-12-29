@@ -305,13 +305,23 @@
 			},
 			{
 				"command": "strdltn.faders.hideCables",
-				"title": "strdltn: Hide cables in the Faders",
+				"title": "strdltn: Hide jacks and cables in the Faders",
 				"icon": "$(eye)"
 			},
 			{
 				"command": "strdltn.faders.showCables",
-				"title": "strdltn: Show cables in the Faders",
+				"title": "strdltn: Show jacks and cables in the Faders",
 				"icon": "$(eye-closed)"
+			},
+			{
+				"command": "strdltn.faders.hideScopes",
+				"title": "strdltn: Hide scopes in the Faders",
+				"icon": "$(pulse)"
+			},
+			{
+				"command": "strdltn.faders.showScopes",
+				"title": "strdltn: Show scopes in the Faders",
+				"icon": "$(pulse)"
 			},
 			{
 				"command": "strdltn.mixer.saveColors",
@@ -567,6 +577,16 @@
 					"group": "navigation@4"
 				},
 				{
+					"command": "strdltn.faders.hideScopes",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.scopes",
+					"group": "navigation@5"
+				},
+				{
+					"command": "strdltn.faders.showScopes",
+					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.scopes",
+					"group": "navigation@5"
+				},
+				{
 					"command": "strdltn.openSettings",
 					"when": "(activeCustomEditorId == strdltn.editor || resourceExtname == .strudel)",
 					"group": "navigation@20"
@@ -632,6 +652,16 @@
 					"command": "strdltn.faders.showCables",
 					"when": "view == strdltn.mixer && !config.strdltn.faders.cables",
 					"group": "navigation@4"
+				},
+				{
+					"command": "strdltn.faders.hideScopes",
+					"when": "view == strdltn.mixer && config.strdltn.faders.scopes",
+					"group": "navigation@5"
+				},
+				{
+					"command": "strdltn.faders.showScopes",
+					"when": "view == strdltn.mixer && !config.strdltn.faders.scopes",
+					"group": "navigation@5"
 				},
 				{
 					"command": "strdltn.openSettings",
@@ -1019,8 +1049,13 @@
 					},
 					"strdltn.faders.cables": {
 						"type": "boolean",
-						"default": true,
-						"description": "Draw the duck cables under the strips of the strdltn::Faders view. Off: no cable is drawn or animated and a jack offers no drag; the ducks stay in the song and keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
+						"default": false,
+						"description": "Show the jacks on the strips of the strdltn::Faders view, and the duck cables between them, to plug and pull. Off: the faders get their room, nothing of them is drawn, and a small mark says which strip ducks or is ducked; the ducks keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
+					},
+					"strdltn.faders.scopes": {
+						"type": "boolean",
+						"default": false,
+						"description": "Show a scope under the faders of each strip of the strdltn::Faders view, for the parts with ._scope(). Off: the faders get their room and no scope is drawn; the ._scope() in the code stays. The pulse button in the view's title bar sets this too. View state only, never written into the song."
 					},
 					"strdltn.devices.animations": {
 						"type": "boolean",

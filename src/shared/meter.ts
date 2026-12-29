@@ -71,7 +71,7 @@ export function meterPicture(state: MeterState): string {
 	return `${q(state.left)}:${q(state.right)}:${q(state.holdL)}:${q(state.holdR)}:${state.clipped ? 1 : 0}`;
 }
 
-/** The peak number as the meter shows it: dB to two decimals, "-Inf" before any sound. */
+/** The peak number as the meter shows it: dB to one decimal, a dash before any sound. */
 export function holdText(state: MeterState): string {
-	return Number.isFinite(state.hold) ? state.hold.toFixed(2) : '-Inf';
+	return Number.isFinite(state.hold) ? state.hold.toFixed(1) : '-';
 }

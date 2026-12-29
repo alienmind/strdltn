@@ -11,7 +11,7 @@
 // gives the parts "kick" and "bass" of chain 0. A member is named by the comment on the line above it or at the end of
 // its line, else as the Faders view names it (`chains.ts`). Its key is its chain's engine key and its place:
 // `$#0/1`, `/0` for a song without labels. See "Stack members as parts" in doc/ARCHITECTURE.md.
-import { chainStatements, expressionOf, readChains } from './chains.ts';
+import { chainStatements, expressionOf, readChains, spineGain } from './chains.ts';
 
 export interface SongPart {
 	/** The key of its lane: the chain's engine key (`$kick`, `$#1`, empty for a bare song), and `/<n>` for member n. */
@@ -98,6 +98,26 @@ export function stackBuses(code: string): Record<number, BusCall[]> {
 			node = node.callee.object;
 		}
 		if (node?.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'stack' && calls.length) out[chain] = calls;
+	});
+	return out;
+}
+
+/**
+ * The gain each chain writes in its code, by chain index: a number as it is written, `in code` for a pattern, a name or
+ * a signal. A chain without a `.gain(...)` of its own is left out.
+ */
+export function gainTexts(code: string): Record<number, string> {
+	const out: Record<number, string> = {};
+	let statements;
+	try {
+		statements = chainStatements(code);
+	} catch {
+		// The code does not parse: the page shows the last good model and says so.
+		return out;
+	}
+	statements.forEach((statement, chain) => {
+		const argument = spineGain(expressionOf(statement))?.arguments?.[0];
+		if (argument) out[chain] = argument.type === 'Literal' && typeof argument.value === 'number' ? code.slice(argument.start, argument.end) : 'in code';
 	});
 	return out;
 }

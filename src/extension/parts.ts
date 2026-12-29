@@ -17,6 +17,7 @@ import type { DevicesView } from './devices';
 import type { AudioThread } from './audioThread';
 import type { LinuxPerformance } from './linuxPerformance';
 import type { PerformanceCheck } from './performanceCheck';
+import type { FadersExtras } from './fadersExtras';
 import type { SongList } from './files';
 import type { FirmwareCache, FirmwareLibrary } from './firmware';
 import type { FirmwareStore } from './firmwareStore';
@@ -91,8 +92,8 @@ export interface Parts {
 	screen: FirmwareScreen;
 	knobs: KnobLearn;
 	limiter: Switch;
-	/** `strdltn.faders.cables`: the Faders draw their duck cables (src/extension/fadersCables.ts). */
-	fadersCables: Switch;
+	/** What the strips of the Faders show on demand: jacks with cables, scopes. */
+	fadersExtras: FadersExtras;
 	automation: Automation;
 	mixer: MixerView;
 	mixerPlace: Place;

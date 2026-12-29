@@ -66,44 +66,46 @@ button:disabled { cursor: default; opacity: .35; }
 
 .main { flex: 1; display: flex; min-height: 0; }
 .main .strips { flex: 1; }
-/* strdltn.faders.cables off: the room kept for the cables under the strips goes to the strips. */
-.strips.hide-cables { padding-bottom: 10px; }
-
-/* The strips scroll sideways. The cables hang under them, so there is room below. */
+/* The strips scroll sideways. Every strip, in a group or not, puts its parts in the same eight rows (subgrid), so the
+   faders and the meters of all of them start and end at the same height, and a row that no strip uses takes no room:
+   color, name, stack, faders, LFOs, buttons, scope, jack. The faders take all the height that is left. */
 .strips {
 	position: relative;
 	flex: 1;
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: max-content;
-	/* One row as tall as the panel leaves after the 100px for the cables. The tracks of the
-	   faders take what the rest of the strip does not need, so the strip never runs past the
-	   panel. A fixed guess (100vh minus the rest) cut off M, S, the scope and the jacks each
-	   time the strip grew. */
-	grid-template-rows: minmax(min-content, 1fr);
-	align-items: stretch;
-	align-content: stretch;
+	grid-template-rows: auto auto auto minmax(110px, 1fr) auto auto auto auto;
 	justify-content: start;
-	gap: 5px;
-	padding: 6px 10px 100px;
+	column-gap: 5px;
+	padding: 6px 10px 10px;
 	overflow: auto;
 	min-height: 0;
 }
+/* The cables hang under the strips. */
+.strips.with-cables { padding-bottom: 100px; }
+.strip, .group, .group-members { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; }
+.color-bar { grid-row: 1; }
+.strip header { grid-row: 2; }
+.stack-row { grid-row: 3; }
+.body { grid-row: 4; }
+.lfos { grid-row: 5; }
+.ms { grid-row: 6; }
+.scope-box { grid-row: 7; }
+.strip footer { grid-row: 8; }
 .strips.drop-ready {
 	outline: 2px dashed var(--vscode-focusBorder, var(--strdltn-blue));
 	outline-offset: -4px;
 	background: color-mix(in srgb, var(--vscode-focusBorder, var(--strdltn-blue)) 8%, transparent);
 }
 .strips.old .strip { opacity: .55; }
-.empty { padding: 8px 0; color: var(--vscode-descriptionForeground); }
+.empty { grid-row: 1 / -1; padding: 8px 0; color: var(--vscode-descriptionForeground); }
 
 /* The look is the shared panel's (src/ui/panel.css); its top edge is the color bar, which can be clicked. The hover
    changes the line only: nothing on a strip animates while the meters draw. */
 .strip {
 	position: relative;
-	flex: none;
-	display: flex;
-	flex-direction: column;
+	grid-template-columns: minmax(0, 1fr);
 	width: var(--strip);
 	border-top: 0;
 	overflow: hidden;
@@ -122,23 +124,24 @@ button:disabled { cursor: default; opacity: .35; }
 	height: 4px;
 	background: var(--track-color, var(--strdltn-line-strong));
 	cursor: pointer;
-	transition: height 100ms ease, filter 100ms ease;
 }
-.color-bar:hover { height: 6px; filter: brightness(1.15); }
+.color-bar:hover { filter: brightness(1.25); }
 .strip.master .color-bar {
 	background: linear-gradient(90deg, var(--strdltn-play), var(--strdltn-warn), var(--strdltn-rec));
 	cursor: default;
-	height: 3px;
 }
-.strip.master .color-bar:hover { height: 3px; filter: none; }
+.strip.master .color-bar:hover { filter: none; }
 
 .strip header { display: flex; align-items: center; gap: 3px; padding: 4px 5px 2px; min-width: 0; }
 .strip header .fold { flex: none; font-size: 11px; color: var(--strdltn-dim); }
 .strip header .fold:hover:not(:disabled) { color: var(--strdltn-text); }
 .strip header .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-weight: 600; font-size: 13px; letter-spacing: .02em; }
+/* The strip ducks others or is ducked. */
+.duck-mark { display: none; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--sidechain); }
+.duck-mark.on { display: block; }
 .strip header .name:hover { text-decoration: underline; }
 
-.body { flex: 1; min-height: 0; display: flex; gap: 4px; padding: 0 4px 0 6px; }
+.body { min-height: 0; display: flex; padding: 0 4px; }
 
 /* MIDI map mode (MIDI MAP in Music Controls): a click on an outlined fader learns a MIDI knob for it. */
 .strips.midi-map .fader:has(input[data-slider]) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 5px; cursor: copy; }
@@ -146,24 +149,40 @@ button:disabled { cursor: default; opacity: .35; }
 .head-btn.lim { width: auto; padding: 0 6px; letter-spacing: .04em; }
 .head-btn.lim.on { background: color-mix(in srgb, var(--strdltn-mute) 26%, transparent); color: var(--strdltn-mute); border-color: var(--strdltn-mute); }
 
-.faders { flex: 1; display: flex; justify-content: center; gap: 3px; }
+.faders { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 3px; }
 .fader { display: flex; flex-direction: column; align-items: center; width: var(--fader); min-width: 0; }
-/* Every fader has the same fixed rows around its track, so tracks that share the free height line up across strips. */
-.sub-well, .meter-well { flex: 1 1 0; min-height: 60px; max-height: 400px; }
-.fader .top { display: block; height: 17px; }
-.fader .label, .fader .detail, .fader .value { display: block; height: 15px; line-height: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
-.fader .blank { visibility: hidden; }
-.fader .knob { height: 18px; }
-.fader .label { font-weight: 600; font-size: 11px; }
-.fader .detail { font-size: 10px; color: var(--strdltn-dim); }
-.fader .value { font-size: 11px; font-weight: 600; }
-.fader.off { opacity: .4; }
+/* Three rows: the peak or the slider's name, the track, the value. */
+.sub-well, .meter-well { flex: 1 1 0; min-height: 60px; }
+.fader .top, .peakhold { flex: none; height: 15px; line-height: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 10px; color: var(--strdltn-dim); }
+.fader .value, .value-field {
+	flex: none;
+	width: 100%;
+	height: 18px;
+	padding: 0 2px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: center;
+	line-height: 16px;
+	font: 600 11px/16px var(--strdltn-font);
+	font-variant-numeric: tabular-nums;
+	color: var(--strdltn-text);
+	background: var(--strdltn-well);
+	border: 1px solid var(--strdltn-line);
+	border-radius: 3px;
+}
+output.value { cursor: text; }
+output.value:hover, .add-gain:hover { border-color: var(--strdltn-dim); }
+.value-field { min-width: 0; outline: 1px solid var(--vscode-focusBorder, var(--strdltn-blue)); outline-offset: -1px; user-select: text; }
+.strip.master .fader.metered > span.value { background: none; border-color: transparent; font-weight: 400; color: var(--strdltn-dim); }
+/* The gain is in the code without a slider: the number is there to read, a click makes it a fader. */
+.fader .add-gain { font-weight: 400; color: var(--strdltn-dim); border-style: dashed; }
 
 /* Custom recessed vertical sub-control fader replacing raw native <input type="range">. */
 .sub-well {
 	position: relative;
 	width: 24px;
-	margin: 3px 0 5px;
+	margin: 2px 0 4px;
 	display: flex;
 	justify-content: center;
 }
@@ -215,8 +234,10 @@ button:disabled { cursor: default; opacity: .35; }
 	box-shadow: 0 0 0 1px var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue)));
 }
 
-/* MIDI learn for the fader's slider. Filled, with its CC, once a knob is mapped. */
-.fader .knob { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; padding: 0 2px; border: 0; background: none; cursor: pointer; color: var(--strdltn-dim); opacity: .65; --knob-fill: none; --knob-mark: currentColor; font-size: 10px; font-variant-numeric: tabular-nums; }
+/* MIDI learn for the fader's slider, beside its track: there when a knob is mapped or learning, when the fader is under
+   the pointer or has the focus, and in MIDI map mode. */
+.fader .knob { position: absolute; right: -1px; bottom: 22px; display: flex; flex-direction: column; align-items: center; min-width: 14px; padding: 0; color: var(--strdltn-dim); opacity: 0; --knob-fill: none; --knob-mark: currentColor; font-size: 10px; line-height: 11px; font-variant-numeric: tabular-nums; }
+.fader:hover .knob, .fader:focus-within .knob, .strips.midi-map .fader .knob { opacity: .75; }
 .fader .knob:hover { opacity: 1; }
 .fader .knob.on { color: var(--strdltn-play); opacity: 1; --knob-fill: currentColor; --knob-mark: var(--strdltn-panel); }
 .fader .knob.learning { color: var(--strdltn-rec); opacity: 1; --knob-fill: currentColor; --knob-mark: var(--strdltn-panel); animation: learn 1s ease-in-out infinite; }
@@ -238,7 +259,7 @@ button:disabled { cursor: default; opacity: .35; }
 .strip .scope.off { color: var(--strdltn-faint); opacity: .6; }
 .strip .scope:hover { border-color: var(--track-color, var(--vscode-focusBorder, var(--strdltn-blue))); }
 
-.strip footer { margin-top: auto; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 4px 6px; min-height: 32px; }
+.strip footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 4px 6px; min-height: 32px; }
 .route { flex: 1; font-size: 10px; color: var(--strdltn-dim); }
 .note { width: 100%; text-align: center; font-size: 10px; color: var(--strdltn-dim); }
 .jack { display: block; width: 24px; height: 24px; color: var(--sidechain); cursor: grab; border-radius: 50%; }
@@ -267,8 +288,7 @@ button:disabled { cursor: default; opacity: .35; }
 /* Level meters, as Live's, with segmented LED gaps, peak ticks, and wider stereo bars on Master. */
 .fader.metered { width: 52px; }
 .strip.master .fader.metered { width: 58px; }
-.meter-well { position: relative; width: 100%; margin: 3px 0 5px; }
-.peakhold { height: 17px; }
+.meter-well { position: relative; width: 100%; margin: 2px 0 4px; }
 .meter-scale { position: absolute; inset: 0; pointer-events: none; }
 .meter-scale span {
 	position: absolute;
@@ -283,11 +303,8 @@ button:disabled { cursor: default; opacity: .35; }
 /* The dB numbers once, on Master: on every strip they were the same column of numbers eleven times.
    The tick marks stay on every meter. */
 .strip:not(.master) .meter-scale { display: none; }
-.strips:not(.any-open) .fader.metered .blank { display: none; }
-/* A low panel: the scope gives its height to the meters, and the cables need less room. */
 @media (max-height: 320px) {
-	.strip .scope-box { display: none; }
-	.strips { padding-bottom: 64px; }
+	.strips.with-cables { padding-bottom: 64px; }
 }
 .meter-well canvas.meter { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The colors of the meter and scope canvases, read by themeColors() in src/ui/canvas.ts. */
@@ -315,7 +332,9 @@ button:disabled { cursor: default; opacity: .35; }
 	direction: rtl;
 	-webkit-appearance: none;
 	appearance: none;
-	background: transparent;
+	/* The lit part of the lane, up to the middle of the 12px thumb. */
+	background: linear-gradient(var(--lane), var(--lane)) 4px 100% / 3px calc(6px + var(--share, 0) * (100% - 12px)) no-repeat;
+	--lane: color-mix(in srgb, var(--track-color, var(--strdltn-text)) 60%, transparent);
 }
 .fader.metered .meter-well input::-webkit-slider-runnable-track { background: transparent; border: 0; }
 .fader.metered .meter-well input::-webkit-slider-thumb {
@@ -323,58 +342,19 @@ button:disabled { cursor: default; opacity: .35; }
 	appearance: none;
 	width: 11px;
 	height: 12px;
-	background: var(--strdltn-text);
+	background: var(--track-color, var(--strdltn-text));
 	clip-path: polygon(0 0, 100% 50%, 0 100%);
 	cursor: grab;
 }
 .fader.metered .meter-well input:focus-visible { outline: none; }
 .fader.metered .meter-well input:focus-visible::-webkit-slider-thumb { background: var(--vscode-focusBorder, var(--strdltn-blue)); }
-.peakhold {
-	min-width: 46px;
-	padding: 0 5px;
-	border-radius: 5px;
-	font-size: 11px;
-	font-weight: 600;
-	line-height: 15px;
-	background: var(--strdltn-well);
-	border: 1px solid var(--strdltn-line);
-	color: var(--strdltn-text);
-	cursor: pointer;
-}
-.peakhold.over { background: var(--strdltn-over); color: var(--strdltn-on-mute); border-color: transparent; }
-.fader.off.metered { opacity: 1; }
-.fader.off.metered .label, .fader.off.metered .value, .fader.off.metered input { opacity: .45; }
+.peakhold { width: 100%; font-variant-numeric: tabular-nums; }
+.peakhold:hover { color: var(--strdltn-text); }
+.peakhold.over { font-weight: 600; border-radius: 3px; background: var(--strdltn-over); color: var(--strdltn-on-mute); }
 
 /* M and S side by side above the scope. */
 .ms { display: flex; justify-content: center; gap: 5px; margin: 4px 6px 0; }
 .scope-box { position: relative; }
-.scope-box .scope-value {
-	position: absolute;
-	inset: 3px 6px 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--strdltn-text);
-	text-shadow: 0 1px 2px var(--strdltn-shade-heavy);
-	opacity: .9;
-	pointer-events: none;
-}
-.off-thumb {
-	position: absolute;
-	left: 0;
-	bottom: 1px;
-	width: 11px;
-	height: 12px;
-	padding: 0;
-	border: 0;
-	background: var(--strdltn-faint);
-	opacity: .55;
-	clip-path: polygon(0 0, 100% 50%, 0 100%);
-	cursor: pointer;
-}
-.off-thumb:hover { opacity: 1; background: var(--vscode-focusBorder, var(--strdltn-blue)); }
 
 /* Track color palette popover when clicking a strip's top accent bar. */
 .color-grid { display: grid; grid-template-columns: repeat(7, 18px); gap: 5px; }
@@ -398,8 +378,8 @@ button:disabled { cursor: default; opacity: .35; }
 .color-actions button:hover { background: var(--vscode-button-secondaryHoverBackground, var(--strdltn-neutral-medium)); }
 
 .fader.unused { opacity: .45; }
-.fader.unused .detail { font-style: italic; }
-.fader.shared .detail { color: var(--strdltn-solo); }
+.fader.unused .top { font-style: italic; }
+.fader.shared .top { color: var(--strdltn-solo); }
 
 .fader, .meter-well { position: relative; }
 .ghost-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--strdltn-text); opacity: .35; pointer-events: none; transition: top 40ms linear; }
@@ -459,35 +439,30 @@ button:disabled { cursor: default; opacity: .35; }
 /* A part made of stack(...), as a group track: the part's strip and, unfolded, a strip per member inside the
    group's border, in the part's color. A nested stack is a group inside the group. */
 .group {
-	display: flex;
-	align-items: stretch;
-	gap: 4px;
+	grid-auto-flow: column;
+	grid-auto-columns: max-content;
+	column-gap: 4px;
 	padding: 2px;
 	border: 1px solid color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 45%, transparent);
 	border-radius: 8px;
 	background: color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 5%, transparent);
 }
 .group.nested { border-style: dashed; padding: 2px; }
-.group-members { display: flex; align-items: stretch; gap: 4px; }
-.group-toggle {
-	margin: 0 5px 3px;
-	padding: 1px 4px;
-	border-radius: 3px;
-	font-size: 10px;
-	color: var(--strdltn-dim);
-	background: var(--strdltn-neutral-faint);
-	text-align: left;
-	white-space: nowrap;
-}
-.group-toggle:hover { color: var(--strdltn-text); background: var(--strdltn-line); }
-/* The bus of a stack: the calls after its closing ), in the group strip that stands for the whole stack. */
-.bus { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 5px 3px; font-size: 10px; }
-.bus-title { color: var(--strdltn-dim); font-weight: 600; }
-.bus-call { padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--track-color, var(--strdltn-blue)) 18%, transparent); white-space: nowrap; }
+.group-members { grid-auto-flow: column; grid-auto-columns: max-content; column-gap: 4px; }
+/* What a stack has in its own strip: the button that unfolds it, and its bus, the calls after its closing ). */
+.stack-row { display: flex; gap: 2px; min-width: 0; margin: 0 4px 3px; }
+.group-toggle, .bus { padding: 1px 2px; border-radius: 3px; font-size: 10px; color: var(--strdltn-dim); background: var(--strdltn-neutral-faint); white-space: nowrap; }
+.group-toggle { flex: 1; min-width: 0; overflow: hidden; text-align: left; }
+.group-toggle:hover, .bus:hover { color: var(--strdltn-text); background: var(--strdltn-line); }
+.bus-call { font-family: var(--vscode-editor-font-family, monospace); }
 .strip.member { width: calc(var(--strip) - 8px); }
 .strip.member.open { width: auto; }
-.strip.member .member-bar { height: 3px; opacity: .7; cursor: default; }
-.member-empty { align-self: center; font-size: 10px; color: var(--strdltn-dim); }
+.strip.member .member-bar { opacity: .7; cursor: default; }
+/* A pattern without a slider has nothing to move: a narrow strip, its name upright. */
+.strip.member.bare { width: auto; min-width: 46px; }
+.strip.bare .fold { visibility: hidden; }
+.strip.bare .faders .name { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.strip.bare .faders .name:hover { text-decoration: underline; }
 /* L and A beside M and S (src/mixer/stripButtons.ts): four buttons share the strip's width. */
 .ms { gap: 3px; }
 .ms .head-btn { flex: 1; max-width: 22px; }

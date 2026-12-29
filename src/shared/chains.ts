@@ -232,10 +232,7 @@ export function gainEdit(code: string, chain: number): { from: number; to: numbe
 	const statement = target && chainStatements(code)[chain];
 	if (!statement) return undefined;
 	const expression = expressionOf(statement);
-	let gainCall: Node | undefined;
-	for (let node = expression; node?.type === 'CallExpression' && node.callee.type === 'MemberExpression'; node = node.callee.object) {
-		if (node.callee.property?.name === 'gain') gainCall = node;
-	}
+	const gainCall = spineGain(expression);
 	if (target.gain === undefined) {
 		const argument = gainCall?.arguments?.length === 1 ? (gainCall.arguments[0] as Node) : undefined;
 		if (argument?.type === 'Literal' && typeof argument.value === 'number') {
@@ -385,6 +382,15 @@ function findChains(statements: Node[]): Node[] {
 		return [statement];
 	}
 	return [];
+}
+
+/** The first `.gain(...)` call of an expression's own spine; one inside a function or a stack is not the chain's. */
+export function spineGain(expression: Node): Node | undefined {
+	let gain: Node | undefined;
+	for (let node = expression; node?.type === 'CallExpression' && node.callee.type === 'MemberExpression'; node = node.callee.object) {
+		if (node.callee.property?.name === 'gain') gain = node;
+	}
+	return gain;
 }
 
 export function expressionOf(statement: Node): Node {

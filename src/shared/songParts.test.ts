@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { memberComment, songParts, stackBuses } from './songParts.ts';
+import { gainTexts, memberComment, songParts, stackBuses } from './songParts.ts';
 
 const BARE = `setcpm(124/4)
 stack(
@@ -40,4 +40,10 @@ test('a trailing comment names a member only when the member starts its line', (
 test('the calls after a stack are its bus, by chain', () => {
 	assert.deepEqual(stackBuses(BARE), { 0: [{ name: 'room', args: '.3' }, { name: 'cpm', args: '124.5/4' }] });
 	assert.deepEqual(stackBuses('$a: s("bd").room(.2)\n$b: stack(s("hh"), s("cp"))\n'), {});
+});
+
+test('gainTexts: the number a chain writes, "in code" for anything else, nothing without a gain of its own', () => {
+	const code = 'const V = slider(.5)\n$a: s("bd").gain(.29).room(.1)\n$b: s("hh").gain("<0 .5>")\n$c: s("cp")\n$d: stack(s("sd").gain(.3)).room(.1)\n$e: s("oh").gain(V)\n';
+	assert.deepEqual(gainTexts(code), { 0: '.29', 1: 'in code', 4: 'in code' });
+	assert.deepEqual(gainTexts('$a: s("bd"'), {});
 });

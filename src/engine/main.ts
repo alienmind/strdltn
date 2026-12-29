@@ -64,7 +64,7 @@ class EnginePage {
 
 	private changed(): void {
 		this.control?.reportState();
-		if (this.status) this.status.textContent = this.engine?.started ? `playing, cycle ${Math.floor(this.engine.cycle)}` : this.booted ? 'ready' : 'loading sounds';
+		if (this.status) this.status.textContent = this.engine?.started ? 'playing' : this.booted ? 'ready' : 'loading sounds';
 	}
 
 	private async handle(command: EngineCommand): Promise<unknown> {

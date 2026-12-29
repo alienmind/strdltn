@@ -594,8 +594,8 @@ heavy for VS Code stops with a message in Output > strdltn: use **Run Native** f
   take. Every take is kept, with the time in its name.
 - **Render** (the arrow down) plays the whole song once from the start with the sound off
   and writes `<song>.wav` and `<song>.mp3`. It takes as long as the song; Cancel in its
-  notification stops it. The length comes from `// @length <cycles>` in the song's header,
-  else 16 cycles (setting `strdltn.render.cycles`).
+  notification stops it. The length comes from `// @length <cycles>` in the song's header
+  or from its `arrange()`, else 16 cycles (setting `strdltn.render.cycles`).
 - Both show under **Render** in the Library; a click plays one. The MP3's quality is the
   setting `strdltn.render.mp3Bitrate`.
 

@@ -8,7 +8,7 @@ import { EDITOR_VIEW_TYPE, isStrudel } from './songSessions';
 
 export type TransportAction = 'play' | 'stop' | 'record' | 'render';
 
-/** Play, Stop, Record or Render on one engine. A render takes the song's `// @length`, else the setting. */
+/** Play, Stop, Record or Render on one engine. A render takes the song's own length, else the setting. */
 export function transportOn(session: Session, action: TransportAction): void {
 	if (action === 'play') return session.play();
 	if (action === 'stop') return session.stop();

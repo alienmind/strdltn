@@ -231,6 +231,7 @@ export const TOUR_SECTIONS: TourSection[] = [
 				say: 'Click a cell of a part: it loops from the next bar. Click it again to stop it.',
 				watch: 'A launch waits for the next bar, so the music stays in time.',
 				until: { kind: 'message', view: 'editor', any: [{ type: 'arrangement', message: { type: 'launchClip' } }] },
+				open: 'session',
 			},
 			{
 				id: 'code',

@@ -36,6 +36,12 @@ export function previewCycleSeconds(tempo?: { bpm?: number; cps?: number }): num
 	return Math.max(MIN_CYCLE_SECONDS, Math.min(MAX_CYCLE_SECONDS, raw));
 }
 
+/** The variation a sound plays when none is picked: its first, or the first that is not a file of silence, as a pack puts one at 0 for its rests. */
+export function firstVariation(urls: readonly string[] | undefined): number {
+	const first = urls?.findIndex((url) => !/silen(?:ce|t)/i.test(url.slice(url.lastIndexOf('/') + 1))) ?? 0;
+	return Math.max(0, first);
+}
+
 /** superdough's names of the plain waveforms, as Web Audio calls them. */
 const WAVES: Record<string, OscillatorType> = {
 	sine: 'sine',

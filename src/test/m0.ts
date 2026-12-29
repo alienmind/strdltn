@@ -20,7 +20,7 @@ import { runDropRelay } from './m0/dropRelay';
 import { runEditor } from './m0/editor';
 import { runEditorFeatures } from './m0/editorFeatures';
 import { runEnginePage } from './m0/enginePage';
-import { runFiles } from './m0/files';
+import { runFiles, runHydra } from './m0/files';
 import { runGesturesDevices } from './m0/gesturesDevices';
 import { runGesturesViews } from './m0/gesturesViews';
 import { runIdle } from './m0/idle';
@@ -93,9 +93,12 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['firmware', runFirmware],
 	['files', runFiles],
 	['docShots', runDocShots],
-	// Only when named (pnpm test:corpus): it plays every song of src/test/corpus/.
+	['hydra', runHydra],
 	['corpus', runCorpus],
 ];
+
+/** Steps that run only when named: Hydra, and every song of src/test/corpus/ (pnpm test:corpus). */
+const ONLY_NAMED = ['hydra', 'corpus'];
 
 /**
  * The smoke suite (pnpm test:smoke): one step per area, the most used paths, for a check during the work. The editor
@@ -136,7 +139,7 @@ export async function run(): Promise<void> {
 		// STRDLTN_TEST_SMOKE=1 (pnpm test:smoke) runs the smoke suite.
 		const named = process.env.STRDLTN_TEST_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
 		const only = named?.length ? named : process.env.STRDLTN_TEST_SMOKE === '1' ? SMOKE : undefined;
-		for (const [name, step] of STEPS.filter(([n]) => (only?.length ? only.includes(n) : n !== 'corpus'))) {
+		for (const [name, step] of STEPS.filter(([n]) => (only?.length ? only.includes(n) : !ONLY_NAMED.includes(n)))) {
 			// A step that throws, or waits past its limit, is recorded and the next one runs: one broken area does not hide
 			// the others, and a promise that never settles does not hang the run.
 			console.log(`test: step ${name}`);

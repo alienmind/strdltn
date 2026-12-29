@@ -1219,6 +1219,7 @@
 		"test:quick": "node scripts/test-vscode.mjs --quick",
 		"test:smoke": "node scripts/test-vscode.mjs --smoke",
 		"test:lanes": "node scripts/test-lanes.mjs",
+		"test:stress": "node scripts/test-vscode.mjs --stress",
 		"test:corpus": "node scripts/test-corpus.mjs",
 		"smoke": "node scripts/build.mjs && node scripts/smoke/serve.mjs",
 		"standalone": "node standalone/app/launch.mjs",

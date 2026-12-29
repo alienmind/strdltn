@@ -3,8 +3,10 @@
 // The instance has its own throwaway profile, so your own settings are not touched.
 // `--smoke` (pnpm test:smoke) runs one step per area, for a check during the work.
 // `--quick` (pnpm test:quick) runs every step without the long parts (the pack downloads,
-// the play of every template file, Hydra and the wait with a hidden tab); --smoke skips
-// them too. The full run is the regression test. All of them are silent unless --audible.
+// the play of every template file and the wait with a hidden tab); --smoke skips them too.
+// `--stress` (pnpm test:stress) measures the sound of the long, heavy song from start to end; no other run plays it.
+// Its numbers count only with --audible: a muted Chromium plays into a fake output, and its clock drops slots.
+// The full run is the regression test. All of them are silent unless --audible.
 //
 // Other arguments go to VS Code, for example:
 //   pnpm test:vscode -- --autoplay-policy=no-user-gesture-required
@@ -39,6 +41,12 @@ const corpus = process.argv.includes('--corpus');
 if (corpus) {
 	env.STRDLTN_TEST_ONLY = 'corpus';
 	env.STRDLTN_TEST_CORPUS = '1';
+}
+// --stress: only the audio step, on the stress song and all of its 104 bars. STRDLTN_AUDIO_BARS asks for fewer.
+if (process.argv.includes('--stress')) {
+	env.STRDLTN_TEST_ONLY = 'audio';
+	env.STRDLTN_AUDIO_SONG ??= join(root, 'src', 'test', 'stress', 'sea-of-souls.strudel');
+	env.STRDLTN_AUDIO_BARS ??= '104';
 }
 const quick = smoke || process.argv.includes('--quick') || process.env.STRDLTN_TEST_QUICK === '1';
 if (quick) env.STRDLTN_TEST_QUICK = '1';
@@ -89,7 +97,7 @@ const args = [
 	'--skip-welcome',
 	'--skip-release-notes',
 	'--disable-updates',
-	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--no-build', '--isolated'].includes(argument)),
+	...process.argv.slice(2).filter((argument) => !['--quick', '--smoke', '--audible', '--corpus', '--stress', '--no-build', '--isolated'].includes(argument)),
 	// The test's own copy of the template, so a change to the template does not change what the test plays.
 	workspace,
 ];

@@ -3,7 +3,7 @@
 // flaky wait is fixed.
 export const KNOWN_FAILURES = {
 	TOUR1: 'flaky',
-	A1: "flaky: the engine's sampling report of 12-video gets lost",
+	A1: "flaky: the engine's sampling report gets lost",
 	W2: 'flaky',
 	B12: 'flaky',
 };

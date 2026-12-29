@@ -74,7 +74,7 @@ async function demoGroups(t: Ctx, out: Results): Promise<void> {
 		await until(() => (model()?.groups?.length ?? 0) > 0, 8000);
 		const groups = model()?.groups ?? [];
 		out.groups = groups.map((g) => `${g.label}:${g.clip ?? ''}${g.selected ? '*' : ''}`);
-		expect('P14', 'a group per drum part of the demo', groups.map((g) => g.label), ['$kick', '$snare', '$clap', '$hh', '$hhr']);
+		expect('P14', 'a group per drum part of the demo', groups.map((g) => g.label), ['$kick', '$snare', '$hh', '$oh']);
 		expect('P14', '$kick is the selected group', groups.find((g) => g.selected)?.label, '$kick');
 		await shot('clip-demo-groups');
 		const snare = groups.find((g) => g.label === '$snare');

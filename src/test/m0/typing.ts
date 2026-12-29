@@ -124,19 +124,19 @@ export async function runTyping(t: Ctx): Promise<void> {
 			// Undo takes back what was typed.
 			const vol = (await textLf(uri)).indexOf('VOL =');
 			cases.undo = await typingCase(uri, [{ click: vol }, { type: 'zz' }, { wait: 300 }, { key: 'z', ctrl: true }], (before) => before);
-			// Clicks in demo.strudel while it plays with its full page visuals (Hydra, scopes,
-			// the piano roll), the closest to real use. Nothing is typed: only
+			// Clicks in demo.strudel while it plays with its scopes and
+			// the marks of the notes, the closest to real use. Nothing is typed: only
 			// where the cursor goes.
 			if (eol !== '\n') return cases;
 			const demoNow = await text(demo);
 			await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 			await vscode.commands.executeCommand('strdltn.play');
 			await until(() => started(demo), 10000);
-			// The page's visuals (scopes, the piano roll) are drawn on the first frames after the play; the clicks are
+			// The page's visuals (scopes) are drawn on the first frames after the play; the clicks are
 			// meant to land among them.
 			await sleep(1000);
-			const spots = ['$kick:', 'bank("tr909")', '.gain(BASS_VOL)', '.mask(arrange(', '$riser:', '.kaleid('].map((needle) => demoNow.indexOf(needle) + 2);
-			const clicks = await input('@title Sea of Souls', spots.map((click) => ({ click })));
+			const spots = ['$kick:', 'bank("tr909")', '.gain(BASS_VOL)', '.slice(16', '$growl:', '.lpenv('].map((needle) => demoNow.indexOf(needle) + 2);
+			const clicks = await input('@title On My Way to Hell', spots.map((click) => ({ click })));
 			cases.clicksInPlayingDemo = {
 				landed: (clicks.log ?? []).map((c) => `${c.click}->${c.head}${c.head === c.click ? '' : ' MISSED'}${c.focused ? '' : ' unfocused'} ${JSON.stringify(c).slice(0, 300)}`),
 				untouched: (await text(demo)) === demoNow,

@@ -531,11 +531,11 @@ samples and the packs of its songs, and is for a workspace that has no list yet.
 of a running engine always replaces the kept one. Preview needs an engine and says so.
 
 **Screenshots.** The pictures in `doc/` (`screenshot-*.png`, for the README and `doc/ABOUT.md`) and in `doc/manual/`
-(for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hhr` (so the
+(for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hh` (so the
 chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with bass unfolded
 (`doc-overview`); step 9b uses `browserStage` to open the panes and select a row for the details: the Browser
 (`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
-(`manual-fm1`). The stage, Devices and Hydra shots come from their own steps of the full run. Every shot first clears
+(`manual-fm1`). The stage and Devices shots come from their own steps of the full run, the Hydra shot from the step `hydra`, which runs only when named. Every shot first clears
 the notifications, because a toast of an earlier step sat over the Mixer in every later picture. The files are then cut
 with Pillow: whole window for overview, stage and Hydra; the side bar for the Browser, Reference and FM-1 Synths; the
 editor group for the editor; the bottom panel for the Mixer and Devices. The pictures of 2026-11-26 came from a 1440 by
@@ -799,9 +799,8 @@ and the faders get shorter in a low panel. The first report of a Mixer opened by
 came before the model reached it, so the test's `mixerShow` sends the model again with
 each try.
 
-Since 2026-11-21 `demo.strudel` is an arrangement that plays itself: 10 strips (the sub
-line is now `$acid`, and there are a clap and a pad), 18 sliders, and the kick ducks bass,
-acid, riser and pad on orbits 2 to 5. `src/shared/chains.test.ts` holds that table.
+`src/shared/chains.test.ts` holds the table of strips, sliders and duck cables of both test songs: the short
+`src/test/workspace/demo.strudel` and the long `src/test/stress/sea-of-souls.strudel`.
 
 ### MIDI routing
 
@@ -1154,13 +1153,17 @@ a GitHub template a user starts from. This repo holds it as the git submodule `s
 reference` and `pnpm tutorial` write into it). The songs load their samples from
 `github:alienmind/strdltn-template/main/samples`.
 
-The tests do not read the submodule: `src/test/workspace/` is a copy of the template as committed, opened by `pnpm
-test:vscode` and read by the unit tests, so a change to the template does not change what the tests play. Update the
-copy by hand when a test needs a new song.
+The tests do not read the submodule: `src/test/workspace/` is a copy of the template, opened by `pnpm test:vscode` and
+read by the unit tests, so a change to the template does not change what the tests play. Update the copy by hand when a
+test needs a new song. Its `demo.strudel` is not the template's: it is a short version of "On My Way to Hell", only the
+drop, made for the tests. It has 8 bars in four sections of 2 (the sub and the growl bass, then the kick, then the
+breakbeat, then everything with the 909 snare and hats), 7 parts and no Hydra, so a step that waits for a section waits
+seconds.
 
 | Path | Holds |
 |---|---|
-| `demo.strudel` | "Sea of Souls (club mix)" by AlienMind. The test plays it on every run. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
+| `demo.strudel` | "On My Way to Hell", with credit to Tinnitus |
+| `sea-of-souls-club-mix.strudel` | "Sea of Souls (club mix)" by AlienMind. It uses the vocals in `samples/sos-vocals/`, loaded with `samples('github:alienmind/strdltn-template/main/samples')` from `samples/strudel.json`, so the song also plays when pasted into strudel.cc. In [str]dltn the same files come from the local folder too, and a pack that cannot be read is a warning, not an error of the song (`taggedSamples`) |
 | `examples/` | Songs to learn from: three of ours, Hydra visuals, `coastline` from Strudel's own examples, and "Array (Lil Data Edit)" |
 | `lib/` | Snippets by category, one folder each |
 | `samples/` | Local samples |
@@ -4516,8 +4519,15 @@ A window that takes long to close after the last result was written is ended, an
 Three sizes of the same test. `pnpm test:smoke` (`--smoke`, which sets `STRDLTN_TEST_SMOKE`)
 runs the steps of the list `SMOKE` in `src/test/m0.ts`, one per area, for a check during the
 work. `pnpm test:quick` runs every step and leaves out the long parts: the pack downloads,
-the play of every template file, Hydra, and most of the wait with a hidden tab; the smoke
+the play of every template file, and most of the wait with a hidden tab; the smoke
 suite leaves them out too. `pnpm test:vscode` is the full run, the regression test.
+The steps `hydra` and `corpus` run only when `STRDLTN_TEST_ONLY` names them.
+
+`pnpm test:stress` (`--stress`) is separate and plays one long, heavy song from start to end:
+`src/test/stress/sea-of-souls.strudel`, 104 bars with Hydra and samples from the network. It counts underruns and dropped
+slots. No other run plays it. `STRDLTN_AUDIO_BARS=8` makes it short. For numbers that count, run it with `--audible`:
+with `--mute-audio` Chromium plays into a fake output and the scheduler drops slots it would not drop otherwise.
+
 Measured on 2026-12-01 on a Windows 11 machine: the smoke suite 85 to 95 s of steps
 (about 100 s with the start of the window), the full run 787 s of steps against 1210 s before the
 waits below (the same 335 of 340 checks passed). Most of what is left of the full run is the play

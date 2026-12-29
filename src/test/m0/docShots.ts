@@ -18,10 +18,10 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	await api.mixerShow(['bass']);
 	const kick = api.mixer().model?.chains.findIndex((chain) => chain.name === 'kick') ?? -1;
 	if (kick >= 0) api.mixerReveal(kick);
-	// The cursor on $hhr scrolls the chains from $kick to $hh into view, with their scopes and sliders, for the
+	// The cursor on $hh scrolls the chains from $kick to $hh into view, with their scopes and sliders, for the
 	// pictures of the editor (doc/USERMANUAL.md, editor.png).
-	await api.revealText('$hhr:');
-	// The Faders follow that cursor to $hhr; once it rested, the picture shows every strip again, bass unfolded.
+	await api.revealText('$hh:');
+	// The Faders follow that cursor to $hh; once it rested, the picture shows every strip again, bass unfolded.
 	await until(() => api.mixer().sight.length === 1, 2000);
 	t.allStrips();
 	await api.mixerShow(['bass']);

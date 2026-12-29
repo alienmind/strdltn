@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { createApi, type ApiDeps, type StrdltnApi } from './api';
 import { setupArrangement } from './arrangementSetup';
 import { registerBrowser, setupBrowser } from './browserSetup';
+import { ControlSurfaces } from './controlSurfaces';
 import { clearFirmwareCache, registerCacheCommands, workspaceUris } from './cacheCommands';
 import { setupClips } from './clipSetup';
 import { identityOf, registerDiagnostics } from './diagnostics';
@@ -48,6 +49,7 @@ export function activate(context: vscode.ExtensionContext): StrdltnApi {
 	subscribe(setupClips(p));
 	setupTutorialParts(p);
 	subscribe(setupArrangement(p));
+	subscribe([(p.controlSurfaces = new ControlSurfaces(p))]);
 	subscribe([
 		p.transport.registerEditor(),
 		...registerBrowser(p),

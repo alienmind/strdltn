@@ -42,11 +42,12 @@ import type { SnippetLibrary } from './snippets';
 import type { WelcomeScreen } from './welcome';
 import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialApi';
 import { type EngineApi, engineApi } from './engineApi';
+import type { ControlSurfaces, SurfaceApi } from './controlSurfaces';
 import type { RemoteEngine } from './remoteEngine';
 import type { VisualsView } from './visuals';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
-export interface StrdltnApi extends TutorialApi, EngineApi {
+export interface StrdltnApi extends TutorialApi, EngineApi, SurfaceApi {
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
 	/** The threads of playing engine pages raised by the priority helper (Windows) or /proc (Linux), each with its renderer process. */
 	audioThreads(): { pid: number; tid: number; kind: 'audio' | 'main' }[];
@@ -278,6 +279,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 
 /** The parts of the extension the API reads. `activate()` builds them and hands them over. */
 export interface ApiDeps extends TutorialApiDeps {
+	controlSurfaces: ControlSurfaces;
 	arrangement: ArrangementView;
 	songSplit: SongSplit;
 	clipMidi: ClipMidi;
@@ -341,6 +343,7 @@ export function createApi(d: ApiDeps): StrdltnApi {
 		...rackApi(d),
 		...tutorialApi(d),
 		...engineApi(d),
+		...d.controlSurfaces.api(),
 	};
 }
 

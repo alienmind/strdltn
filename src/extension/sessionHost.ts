@@ -66,6 +66,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 			p.rack.sliderLive(document, from, value);
 			p.mixer.sliderLive(document, from, value);
 			p.automation.sliderLive(document, from, value);
+			p.controlSurfaces.sliderLive(document, from, value);
 		},
 		onKnobGhost: (document, from, value) => p.mixer.knobGhost(document, from, value),
 		onPost: (session, message) => p.remoteEngine.forward(session, message),
@@ -75,6 +76,7 @@ function playbackReports(p: Parts): Partial<SessionHost> {
 		onEvaluated: (session, ok, code, at) => {
 			p.remoteEngine.evaluated(session, ok, code, at);
 			p.clips.evaluated(session.document);
+			p.controlSurfaces.evaluated(session.document);
 			if (ok) p.rack.songEvaluated(session.document);
 			p.stageCode.follow();
 		},

@@ -13,6 +13,7 @@ import type { ClipMidi } from './clipMidi';
 import type { ClipOpener } from './clipOpener';
 import type { ClipEditors } from './clips';
 import type { ClipSlot } from './clipSlot';
+import type { ControlSurfaces } from './controlSurfaces';
 import type { DevicesView } from './devices';
 import type { AudioThread } from './audioThread';
 import type { LinuxPerformance } from './linuxPerformance';
@@ -116,6 +117,8 @@ export interface Parts {
 	/** Answers of the engines to `tutorialQuery`, by id. */
 	tutorialAnswers: Answers<Extract<FromWebview, { type: 'tutorialHaps' }>>;
 	arrangement: ArrangementView;
+	/** The connected pad controllers, while `strdltn.experimental.controlSurfaces` is on. */
+	controlSurfaces: ControlSurfaces;
 	viewModes: ViewModes;
 	songSplit: SongSplit;
 	welcome: WelcomeScreen;

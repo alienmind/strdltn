@@ -14,6 +14,11 @@ import { epochNow, findPort, MidiQueue, type MidiEvent, type MidiOut, type MidiP
 export type ToMidiWorker =
 	| { type: 'send'; source: string; events: MidiOut[] }
 	| { type: 'listen'; port: string }
+	/** Opens an input and an output for a control surface and answers with `surface`. */
+	| { type: 'openSurface'; input: string; output: string }
+	/** Bytes to a control surface, at once and in order, beside the queue: its lights are no notes to end. */
+	| { type: 'direct'; port: string; messages: number[][] }
+	| { type: 'closeSurface'; input: string; output: string }
 	| { type: 'panic'; source?: string }
 	| { type: 'stats' };
 
@@ -21,6 +26,8 @@ export type ToMidiWorker =
 export type FromMidiWorker =
 	| { type: 'ports'; ports: MidiPorts }
 	| { type: 'input'; port: string; bytes: number[]; at: number }
+	/** A control surface's ports are open, or why they are not. */
+	| { type: 'surface'; input: string; error?: string }
 	| { type: 'stats'; sent: number; late: { p50: number; max: number } }
 	| { type: 'log'; level: 'info' | 'warn' | 'error'; message: string };
 
@@ -106,6 +113,15 @@ function listen(name: string): void {
 	inputs.set(name, input);
 }
 
+/** Lets go of a control surface's ports, so another program can open them. */
+function closeSurface(input: string, output: string): void {
+	wanted.delete(input);
+	inputs.get(input)?.closePort();
+	inputs.delete(input);
+	outputs.get(output)?.closePort();
+	outputs.delete(output);
+}
+
 /** Ports a song named that are not there, each said once until the ports change. */
 const missing = new Set<string>();
 
@@ -139,6 +155,17 @@ port.on('message', (message: ToMidiWorker) => {
 		case 'listen':
 			wanted.add(message.port);
 			listen(message.port);
+			break;
+		case 'openSurface':
+			wanted.add(message.input);
+			listen(message.input);
+			post({ type: 'surface', input: message.input, ...(inputs.has(message.input) && output(message.output) ? {} : { error: 'the port does not open' }) });
+			break;
+		case 'direct':
+			for (const bytes of message.messages) send({ port: message.port, bytes, at: 0 });
+			break;
+		case 'closeSurface':
+			closeSurface(message.input, message.output);
 			break;
 		case 'panic': {
 			const used = new Set(outputs.keys());

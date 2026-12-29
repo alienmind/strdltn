@@ -10,6 +10,9 @@ import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { partLanes, type PartLanes, partSpan } from '../shared/partLanes';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { partRunGesture } from '../shared/runGestures';
+import type { RingView } from '../shared/controlSurface/ring';
+import type { SurfaceSession } from '../shared/controlSurface/sessionPads';
+import { type SongSession, surfaceSession, withTime } from '../shared/controlSurface/songSession';
 import { applyEdits } from './textEdits';
 
 export type ClipMidiMessage = Extract<FromArrangement, { type: 'clipMidi' }>;
@@ -74,6 +77,12 @@ export class ArrangementView {
 	private readonly jumps: JumpState[] = [];
 	/** The parts launched by hand from the grid, as the engine reports them. */
 	private launches: ClipLaunchView[] = [];
+	/** The cell each part was launched from, by column: a clip can show in several rows. */
+	private readonly launchRows = new Map<number, number>();
+	/** The scene that waits for its bar. */
+	private queued?: { section: number; at: number };
+	/** The frames of the control surfaces. While one is connected the engines sample the parts as for a page. */
+	private rings: RingView[] = [];
 	/** The clip of the last Ctrl+C or Ctrl+X, and the song it came from. */
 	private clipboard?: { uri: string; clip: CopiedClip };
 	pages = 0;
@@ -126,14 +135,42 @@ export class ArrangementView {
 
 	/** The engines sample their parts while a page shows the Arrangement or the Session. */
 	private wantActivity(): void {
-		this.actions.want(this.visible);
+		this.actions.want(this.visible || this.rings.length > 0);
+	}
+
+	/** The control surfaces moved, came or went. */
+	setRings(rings: RingView[]): void {
+		const changed = !rings.length !== !this.rings.length;
+		this.rings = rings;
+		if (changed) this.wantActivity();
+		this.post({ type: 'rings', rings });
+	}
+
+	/** The parts, rows and cells of the Session: read again only for another text or another sampling. */
+	private songSession?: { document: vscode.TextDocument; version: number; report?: ActivityReport; session: SongSession };
+
+	/** The Session of the song in front as it is now, for a control surface. */
+	session(): SurfaceSession | undefined {
+		const document = this.document;
+		if (!document) return undefined;
+		const report = this.report();
+		const read = this.songSession;
+		if (!read || read.document !== document || read.version !== document.version || read.report !== report) {
+			const { tracks, lanes } = this.partLanes();
+			// Half typed code: the pads keep what they had.
+			if (tracks.length || read?.document !== document) this.songSession = { document, version: document.version, report, session: surfaceSession(document.uri.toString(), tracks, lanes, this.sections()) };
+		}
+		const playing = this.actions.isPlaying(document);
+		const clock = playing ? this.clocks.get(document.uri.toString()) : undefined;
+		return withTime(this.songSession!.session, { playing, ...(clock ? { clock } : {}), launches: this.launches, launchRows: this.launchRows, ...(this.queued ? { queued: this.queued } : {}) });
 	}
 
 	/** The engine reported the parts launched by hand. */
 	setClipLaunches(document: vscode.TextDocument, launches: ClipLaunchView[]): void {
 		if (document !== this.document) return;
 		this.launches = launches;
-		this.post({ type: 'clipLaunches', launches });
+		if (!launches.length) this.launchRows.clear();
+		this.post({ type: 'clipLaunches', launches, rows: [...this.launchRows] });
 	}
 
 	/** An engine sampled its song after an evaluation. */
@@ -150,7 +187,10 @@ export class ArrangementView {
 
 	setPlaying(document: vscode.TextDocument, on: boolean): void {
 		const uri = document.uri.toString();
-		if (!on) this.clocks.delete(uri);
+		if (!on) {
+			this.clocks.delete(uri);
+			if (document === this.document) this.queued = undefined;
+		}
 		if (on && this.startAt?.uri === uri) {
 			const section = this.startAt.section;
 			this.startAt = undefined;
@@ -165,6 +205,7 @@ export class ArrangementView {
 		if (document !== this.document) return;
 		this.jumps.push(jump);
 		if (this.jumps.length > 20) this.jumps.shift();
+		this.queued = jump.state === 'queued' ? { section: jump.section, at: jump.at } : undefined;
 		this.post({ type: 'jump', ...jump });
 		// A scene launch takes every part back to the song.
 		if (jump.state === 'queued') this.launches = [];
@@ -224,7 +265,7 @@ export class ArrangementView {
 			case 'ready': {
 				this.pages++;
 				this.send();
-				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches });
+				if (this.launches.length) this.post({ type: 'clipLaunches', launches: this.launches, rows: [...this.launchRows] });
 				const document = this.document;
 				if (document) {
 					const playing = this.actions.isPlaying(document);
@@ -246,6 +287,7 @@ export class ArrangementView {
 				return;
 			}
 			case 'launchClip':
+				if (message.row !== undefined) this.launchRows.set(message.chain, message.row);
 				return this.launchClip(message.chain, message.section, message.clip);
 			case 'clipEdit':
 				void this.clipEdit(message.chain, message.gesture);
@@ -422,6 +464,7 @@ export class ArrangementView {
 
 	private use(document: vscode.TextDocument): void {
 		this.document = document;
+		this.queued = undefined;
 		this.actions.fronted(document);
 		this.read();
 		const playing = this.actions.isPlaying(document);
@@ -464,6 +507,7 @@ export class ArrangementView {
 			stale: this.stale || undefined,
 			automation: this.document ? this.actions.automation(this.document) : undefined,
 		});
+		this.post({ type: 'rings', rings: this.rings });
 	}
 
 	private post(message: ToArrangement): void {

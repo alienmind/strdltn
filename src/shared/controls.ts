@@ -193,30 +193,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 				if (declarator.id?.type === 'Identifier' && values) numberLists.set(declarator.id.name, { values, at: statement.start });
 			}
 		}
-		// `inList`: the node sits in a list. An `arrange()` there is a value that changes over the song (a filter
-		// sweep in a list of values, as `PAD_CUTOFF` in demo.strudel), not the song's sections: the Transport bar
-		// showed the demo as three sections called 300, S2 and 2400 (seen in the integration test).
-		const visit = (node: AnyNode, inList = false) => {
-			if (!node || typeof node !== 'object') return;
-			// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
-			const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
-			// An `arrange` that places one part in time (arrangeCut.ts) is that part's form, not the song's sections.
-			if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange' && !isPartArrange(code, node)) {
-				const found = arrangeSections(code, node, numberLists);
-				if (found.length > best.length) best = found;
-			}
-			for (const key in node) {
-				if (key === 'type' || key === 'start' || key === 'end') continue;
-				const value = node[key];
-				const childInList = inList || node.type === 'ArrayExpression';
-				if (Array.isArray(value)) {
-					for (const child of value) if (child && typeof child.type === 'string') visit(child, childInList);
-				} else if (value && typeof value.type === 'string') {
-					visit(value, childInList);
-				}
-			}
-		};
-		visit(program);
+		best = songSectionsOf(code, program.body ?? [], numberLists);
 	} catch {
 		// Unparseable while typing; fall back to header length below.
 	}
@@ -231,6 +208,83 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 }
 
 const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) => sum + s.cycles, 0);
+
+/**
+ * The sections of the `arrange()` that is the song's form. One that a `$` statement plays itself wins over one nested
+ * in a `const`; among equals, the one with the most sections. Skipped: an `arrange()` of one part (`partLocal`), one in
+ * a list of values (a filter sweep in a list, as `PAD_CUTOFF` in demo.strudel: the Transport bar showed the demo as three
+ * sections called 300, S2 and 2400, seen in the integration test), and an automation curve.
+ */
+function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<string, { values: number[]; at: number }>): ArrangementSection[] {
+	const local = partLocal(statements);
+	let best: ArrangementSection[] = [];
+	let bestDirect = false;
+	const visit = (node: AnyNode, inList: boolean, played: AnyNode | undefined) => {
+		if (!node || typeof node !== 'object') return;
+		// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
+		const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
+		const direct = played?.start === node.start;
+		// An `arrange` that places one part in time (arrangeCut.ts) is that part's form, not the song's sections, unless
+		// a `$` statement of the song plays it itself: `$: arrange([176, mix], [6, silence])` is the whole song.
+		if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange' && (direct || !isPartArrange(code, node))) {
+			const found = arrangeSections(code, node, numberLists);
+			const better = direct !== bestDirect ? direct : found.length > best.length;
+			if (found.length && better) {
+				best = found;
+				bestDirect = direct;
+			}
+		}
+		for (const key in node) {
+			if (key === 'type' || key === 'start' || key === 'end') continue;
+			const value = node[key];
+			const childInList = inList || node.type === 'ArrayExpression';
+			if (Array.isArray(value)) {
+				for (const child of value) if (child && typeof child.type === 'string') visit(child, childInList, played);
+			} else if (value && typeof value.type === 'string') {
+				visit(value, childInList, played);
+			}
+		}
+	};
+	for (const statement of statements) {
+		if (!local.has(statement)) visit(statement, false, statement.type === 'LabeledStatement' ? statement.body?.expression : undefined);
+	}
+	return best;
+}
+
+/**
+ * The top-level statements whose `arrange()` belongs to one part and not to the song: in a song of several `$name:`
+ * parts, each named part (an `arrange` there places that part's patterns in time, as the break of demo.strudel does),
+ * and a `const` that one of them uses and no other statement does. A song with one `$` statement, or an anonymous `$:`,
+ * has its sections there.
+ */
+function partLocal(statements: AnyNode[]): Set<AnyNode> {
+	const parts = statements.filter((st) => st.type === 'LabeledStatement' && st.body?.type === 'ExpressionStatement');
+	const local = new Set<AnyNode>();
+	if (parts.length < 2) return local;
+	const named = parts.filter((st) => st.label?.name !== '$');
+	for (const part of named) local.add(part);
+	for (const statement of statements) {
+		if (statement.type !== 'VariableDeclaration' || statement.declarations?.length !== 1) continue;
+		const name = statement.declarations[0].id?.name;
+		if (typeof name !== 'string') continue;
+		const users = statements.filter((st) => st !== statement && uses(st, name));
+		if (users.length === 1 && named.includes(users[0])) local.add(statement);
+	}
+	return local;
+}
+
+/** Whether the identifier `name` appears anywhere in `node`. */
+function uses(node: AnyNode, name: string): boolean {
+	if (!node || typeof node !== 'object') return false;
+	if (node.type === 'Identifier' && node.name === name) return true;
+	for (const key in node) {
+		if (key === 'type' || key === 'start' || key === 'end') continue;
+		const value = node[key];
+		const children: AnyNode[] = Array.isArray(value) ? value : [value];
+		if (children.some((child) => child && typeof child.type === 'string' && uses(child, name))) return true;
+	}
+	return false;
+}
 
 /**
  * A song whose parts hold several clips each (`"<A@4 B@8>".pickRestart(BASS)`, src/shared/partClips.ts) and no

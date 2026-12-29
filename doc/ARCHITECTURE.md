@@ -2969,7 +2969,12 @@ author's form.
   between them) or the mask string, and the unit tests check that nothing outside that span changes. An `arrange` of
   bar counts and names (also one written by hand, such as `arrange([16, kick1], [16, drums1])`) is read as the part's
   clips, keyed by the names. One that plays one name is the part's form, not the song's sections: `parseArrangement`
-  leaves it out and `selectorBounds` takes the song's length from it. `arrange` starts its pattern again in each entry,
+  leaves it out and `selectorBounds` takes the song's length from it. So does an `arrange` of many names that belongs to
+  one part: in a song of several `$name:` parts, one inside a named part, or in a `const` that only one named part uses
+  (`partLocal`). The break of demo.strudel, `$breaks: arrange([32, silence], [8, a], ...)`, is the break's clips, not 22
+  sections of the song. Of the rest, an `arrange` that a `$` statement plays itself wins over one nested in a `const`,
+  even when it plays one name: `$: arrange([176, mix], [6, silence])` is the whole song's form, not the 21 entries of a
+  `const breaks` inside `mix` (`songSectionsOf`). `arrange` starts its pattern again in each entry,
   as `pickRestart` does: after a cut, a pattern that changes from cycle to cycle (`<a b c>`) starts over in the next
   entry; the mask keeps the song's own cycle. A plain part is no longer turned into our object form. No lane is
   read-only any more: the Session's striped "code" cells of a part made by code are gone, its cells launch like any

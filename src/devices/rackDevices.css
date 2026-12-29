@@ -128,6 +128,8 @@
 .seq-cell { min-width: 0; padding: 0; border-radius: 3px; background: var(--strdltn-panel); }
 .seq-cell.beat { background: var(--strdltn-raised-top); }
 .seq-cell.on { background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 82%, var(--strdltn-white)), var(--track-color, var(--strdltn-solo))); box-shadow: 0 0 5px color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 50%, transparent); }
+/* The playhead. */
+.seq-cell.now { outline: 1px solid var(--strdltn-mark); outline-offset: -1px; }
 .seq-cell:hover:not(:disabled) { outline: 1px solid var(--strdltn-text); }
 /* The cells past the end of a row with its own length; a drag across the cells moves the end. */
 .seq-cell.beyond { opacity: .35; background: transparent; outline: 1px dashed var(--strdltn-line-strong); outline-offset: -1px; }

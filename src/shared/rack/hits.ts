@@ -36,8 +36,14 @@ export function playsHit(name: string, hit: PartHit): boolean {
  * does a note that falls on an empty one (a function after the string moved it).
  */
 export function hitStep(row: SequenceRow, steps: number, hit: PartHit): number | undefined {
-	if (row.dir || !row.hits.length || !playsHit(row.sound, hit)) return undefined;
+	if (!playsHit(row.sound, hit)) return undefined;
+	const step = stepAt(row, steps, hit.cycle);
+	return step !== undefined && (row.hits[step] ?? 0) > 0 ? step : undefined;
+}
+
+/** The step of `row` at `cycle` of the song, for the playhead; none for a row that goes back and forth or at random. */
+export function stepAt(row: SequenceRow, steps: number, cycle: number): number | undefined {
 	const length = row.hits.length;
-	const step = ((Math.floor(hit.cycle * (row.rate ?? steps) + EARLY) % length) + length) % length;
-	return (row.hits[step] ?? 0) > 0 ? step : undefined;
+	if (row.dir || !length) return undefined;
+	return ((Math.floor(cycle * (row.rate ?? steps) + EARLY) % length) + length) % length;
 }

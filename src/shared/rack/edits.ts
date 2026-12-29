@@ -10,6 +10,7 @@ import type { FilterSlope } from '../filterCurve.ts';
 import { must } from '../must.ts';
 import { PATTERN_ADD, PLACES } from './calls.ts';
 import { componentCard } from './components/index.ts';
+import { withStages } from './envelopeCard.ts';
 import { familyOf } from './faces.ts';
 import { MODULATORS } from './modulators.ts';
 import { argSpec, KNOWN } from './ranges.ts';
@@ -64,7 +65,7 @@ export function rackValueEdits(code: string, chain: number, changes: RackChange[
 	const inserts = new Map<number, string>();
 	for (const change of changes) {
 		const card = rack.cards.find((c) => c.id === change.card);
-		const param = card?.params.find((p) => p.name === change.param);
+		const param = card && withStages(card).params.find((p) => p.name === change.param);
 		if (!card || !param) return { refused: `No ${change.param} on ${change.card}` };
 		if (card.bypassed) return { refused: `${card.title} is bypassed` };
 		if (!Number.isFinite(change.value)) return { refused: 'Not a number' };

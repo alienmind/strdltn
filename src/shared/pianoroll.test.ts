@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type ClipSource, readClipSource, type TextEdit } from './clip.ts';
-import { melodyEdits, readMelody } from './pianoroll.ts';
+import { drawnVelocity, melodyEdits, readMelody } from './pianoroll.ts';
 
 function apply(code: string, edits: TextEdit[]): string {
 	return [...edits].sort((a, b) => b.from - a.from).reduce((text, e) => text.slice(0, e.from) + e.insert + text.slice(e.to), code);
@@ -47,4 +47,12 @@ test('a view of later bars writes them in their own place of the loop', () => {
 
 test('a view as long as the clip writes as before', () => {
 	assert.equal(edit('$a: note("<c3 d3>")', 2, 0, (p) => p), '$a: note("<c3 d3>")');
+});
+
+test('a note drawn over another takes its velocity, so the string of the clip keeps its values', () => {
+	const notes = [1, 0.37, 1].map((velocity, i) => ({ start: i / 4, velocity }));
+	assert.equal(drawnVelocity(notes, 0.25), 0.37);
+	assert.equal(drawnVelocity(notes, 0.75), 1);
+	assert.equal(drawnVelocity([{ start: 0, velocity: 0.6 }], 0.5), 0.6);
+	assert.equal(drawnVelocity([], 0), 1);
 });

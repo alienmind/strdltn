@@ -5,7 +5,7 @@
 // wheel on the ring changes its hits). A part in clip form shows the clip playing, with a tab per clip. Expand opens the full step sequencer. A melody's `s` card stays its sound; one that names a firmware
 // (`.s("vibefm1:<id>")`, any text with `fm1:`) gets the place of the firmware's panel right after it.
 import type { DrumPart, SequenceChange, SequenceRow } from '../../shared/rack/drums.ts';
-import { hitStep } from '../../shared/rack/hits.ts';
+import { hitStep, stepAt } from '../../shared/rack/hits.ts';
 import { RATES, rowBadge, SWINGS } from '../../shared/stepRows.ts';
 import { el, svgEl } from '../../ui/dom.ts';
 import { flash } from '../../ui/flash.ts';
@@ -97,6 +97,20 @@ function gridRow(box: HTMLElement, row: SequenceRow, index: number, sequence: Se
 	rowGestures(cells, buttons, row.hits.length, { hold: act.hold, step: (step) => send({ row: index, step }), length: (length) => send({ row: index, length }) });
 }
 
+/** The step of each row where the song is now, outlined while it plays. */
+function playhead(box: HTMLElement, rows: Element[], sequence: Sequence, ctx: RackContext): void {
+	const lit: (Element | undefined)[] = [];
+	ctx.onMotion(box, (cycle) =>
+		sequence.rows.forEach((row, index) => {
+			const cell = rows[index]?.children[stepAt(row, sequence.steps, cycle) ?? -1];
+			if (cell === lit[index]) return;
+			lit[index]?.classList.remove('now');
+			cell?.classList.add('now');
+			lit[index] = cell;
+		}),
+	);
+}
+
 function grid(sequence: Sequence, ctx: RackContext): HTMLElement {
 	const box = el('div', 'seq-grid');
 	const send = (change: SequenceChange) => ctx.post({ type: 'rackStep', change, ...(sequence.clip ? { clip: sequence.clip } : {}) });
@@ -110,6 +124,7 @@ function grid(sequence: Sequence, ctx: RackContext): HTMLElement {
 			if (cell) flash(cell);
 		}),
 	);
+	playhead(box, cells, sequence, ctx);
 	return box;
 }
 

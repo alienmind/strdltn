@@ -12,6 +12,7 @@ import { gainTexts, sightLabels, stackBuses } from '../shared/songParts';
 import { FADERS_EXTRAS, type FadersExtras } from './fadersExtras';
 import { withMapped } from '../shared/fadersSight';
 import { lf } from '../shared/sync';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { SliderWrites } from './sliderWrite';
 import { VersionMemo } from './versionMemo';
 import { SongHistory } from './songHistory';
@@ -179,6 +180,8 @@ export class MixerView implements Surface {
 	 * state goes back through `actions.controls`. MAP is not a control of the song: the extension takes it first.
 	 */
 	control(message: Exclude<FromControls, MachineControl>): void {
+		const problem = viewMessageProblem('controls', message);
+		if (problem) return this.output.appendLine(`controls: message dropped: ${problem}`);
 		if (isSongControl(message)) return void this.editSong(message);
 		if (message.type === 'automation') return this.actions.automation?.(this.document, message.action);
 		if (!isTransportAction(message.action)) return;
@@ -275,6 +278,8 @@ export class MixerView implements Surface {
 
 	/** A message of the Mixer's page, or as the page would send it (the integration test). */
 	receive(message: FromMixer): void {
+		const problem = viewMessageProblem('mixer', message);
+		if (problem) return this.output.appendLine(`mixer: message dropped: ${problem}`);
 		switch (message.type) {
 			case 'ready':
 				return this.ready();

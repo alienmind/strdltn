@@ -10,6 +10,7 @@ import { CLIP_KEY, partForm, partForms } from '../shared/partClips';
 import { partLanes, type PartLanes, partSpan } from '../shared/partLanes';
 import type { ArrangementStyle } from '../shared/arrangeCut';
 import { partRunGesture } from '../shared/runGestures';
+import { viewMessageProblem } from '../shared/viewMessages';
 import { applyEdits } from './textEdits';
 
 export type ClipMidiMessage = Extract<FromArrangement, { type: 'clipMidi' }>;
@@ -219,6 +220,8 @@ export class ArrangementView {
 	}
 
 	private handle(message: FromArrangement): void {
+		const problem = viewMessageProblem('arrangement', message);
+		if (problem) return this.output.appendLine(`arrangement: message dropped: ${problem}`);
 		if (this.unread) this.readNow();
 		switch (message.type) {
 			case 'ready': {

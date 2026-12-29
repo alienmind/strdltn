@@ -37,6 +37,7 @@ export function buildClipModel(input: ClipModelInput): { model: ClipModel; rows:
 	const notices: string[] = [];
 	// A read-only part edits no string: what plays after it is no news.
 	if (source.transforms.length && !source.reason) notices.push(`after the string: ${source.transforms.map((t) => `.${t}()`).join(' ')}. The grid edits the string; grey notes are what plays besides`);
+	if (source.shared && source.shared.parts > 1) notices.push(`the string is in ${source.shared.name}: an edit changes ${source.shared.parts} parts`);
 	const scaleSteps = readScale(source.scale);
 	if (source.call === 'n' && source.scale && !scaleSteps) notices.push(`scale "${source.scale}" is not one we can name: rows show degrees only`);
 	if (source.scalePattern) notices.push('the scale changes (a pattern): rows show degrees only');

@@ -12,6 +12,7 @@
 import { type AstNode as Node, parseExpression, parseSong } from './ast.ts';
 import { type Literal, miniOf, spine } from './callSpine.ts';
 import { chainStatements, expressionOf, readChains, walk } from './chains.ts';
+import { follow } from './follow.ts';
 import { arrangeForm, isPartArrange } from './arrangeCut.ts';
 import { songSelectors } from './partRuns.ts';
 import { placeSelector } from './runSelector.ts';
@@ -198,11 +199,13 @@ export function partForms(song: string): PartForm[] {
 function formOf(code: string, program: Node, statement: Node, chain: number, name: string): PartForm {
 	const expression = expressionOf(statement);
 	if (arrangedByLists(expression)) return { form: 'other', reason: 'the part is arranged with part(...) lists: edit them in the code' };
-	const calls = spine(expression);
+	const calls = spine(follow(program, expression));
 	const head = calls?.[0];
 	if (!head || !GENERATORS.includes(head.name)) return { form: 'other', reason: `the part is built by code (${head?.name ?? 'not a chain of calls'}), not from one string` };
 	const call = head.name as GeneratorCall;
 	const arg = head.args[0];
+	// A string in a const or a helper is not this part's alone: a clip form written there would move other parts.
+	if (arg && !(statement.start <= arg.start && arg.end <= statement.end)) return { form: 'other', reason: `its ${call}(...) is in a const or a helper of the song, not in the part` };
 	if (isSelectorCall(arg)) return clipsForm(code, program, chain, call, arg);
 	const literal = miniOf(code, arg);
 	if (!literal) return { form: 'other', reason: `its ${call}(...) is made by code, not written as one string` };

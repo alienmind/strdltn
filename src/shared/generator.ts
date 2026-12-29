@@ -4,6 +4,8 @@
 import type { CatalogItem } from './catalog.ts';
 import { chainStatements, type Edits, expressionOf, spineCall } from './chains.ts';
 import { readClipSource } from './clip.ts';
+import { follow } from './follow.ts';
+import { parseSong } from './ast.ts';
 import { readMelody } from './pianoroll.ts';
 import { GM_DRUM_DEFAULT, GM_DRUMS } from './gmDrums.ts';
 import { readDrums, ringOf } from './steps.ts';
@@ -57,7 +59,7 @@ export function bankEdits(code: string, chain: number, bank: string): Edits {
 	if (!statement) return { refused: 'No such part' };
 	const expression = expressionOf(statement);
 	const quoted = JSON.stringify(bank);
-	const call = spineCall(expression, ['bank']);
+	const call = spineCall(follow(parseSong(code), expression), ['bank']);
 	if (!call) return { edits: [{ from: expression.end, to: expression.end, insert: `.bank(${quoted})` }] };
 	const argument = call.arguments[0];
 	if (argument?.type !== 'Literal' || typeof argument.value !== 'string') return { refused: 'The .bank() of this part is not a plain name' };

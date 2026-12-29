@@ -2970,10 +2970,12 @@ author's form.
   bar counts and names (also one written by hand, such as `arrange([16, kick1], [16, drums1])`) is read as the part's
   clips, keyed by the names. One that plays one name is the part's form, not the song's sections: `parseArrangement`
   leaves it out and `selectorBounds` takes the song's length from it. So does an `arrange` of many names that belongs to
-  one part: in a song of several `$name:` parts, one inside a named part, or in a `const` that only one named part uses
-  (`partLocal`). The break of demo.strudel, `$breaks: arrange([32, silence], [8, a], ...)`, is the break's clips, not 22
+  one part: in a song of several `$name:` parts, one inside a named part, or in a `const` that only one named part
+  reads, itself or through another `const` (`partLocal`). A muted `_$:` and a soloed `S$:` are parts with no name, as
+  `$:`. When a song has only such an `arrange`, it says how long the song is; two parts arranged over the same bars give
+  the sections, as many songs are written with no common `arrange` (`partSections`). The break of demo.strudel, `$breaks: arrange([32, silence], [8, a], ...)`, is the break's clips, not 22
   sections of the song. Of the rest, an `arrange` that a `$` statement plays itself wins over one nested in a `const`,
-  even when it plays one name: `$: arrange([176, mix], [6, silence])` is the whole song's form, not the 21 entries of a
+  even when it plays one name, and so does the last line of a song without labels: `$: arrange([176, mix], [6, silence])` is the whole song's form, not the 21 entries of a
   `const breaks` inside `mix` (`songSectionsOf`). `arrange` starts its pattern again in each entry,
   as `pickRestart` does: after a cut, a pattern that changes from cycle to cycle (`<a b c>`) starts over in the next
   entry; the mask keeps the song's own cycle. A plain part is no longer turned into our object form. No lane is
@@ -2988,6 +2990,27 @@ author's form.
   part's `stack(...)` closing `)` are listed as chips titled "Bus" in the group's own strip, the box around the member
   strips. They are shown, not edited there; the Rack of the part edits them.
 
+
+### Helpers and constants
+
+People write a part's sound once and use it in several: `const kit = x => s(x).bank("RolandTR909")`, then
+`$kick: kit("bd*4")`. `follow` (`src/shared/follow.ts`) gives the tree of a part with those names replaced by what they
+stand for, so the clip editors (`clip.ts`, `partClips.ts`) and the Rack (`rack/read.ts`) read `s("bd*4").bank("RolandTR909")`.
+
+- **What is followed:** the head of the part's chain, when it is a `const` that holds a chain or a call of a helper: an
+  arrow function of one expression, with plain parameters or defaults, and an argument for each. Helpers and consts may
+  use others. A function with a body in braces, a spread, `let` and a helper that calls itself are left as they are, and
+  so is a name inside an argument (`.hpf(rise)`).
+- **The nodes are the song's own.** Only the ones above a replaced name are copied (`origin` is the original), so the
+  place of each string and number is its real place in the text. `followedText` writes the chain out as code.
+- **An edit goes where the value is written:** to the string at the call (`kit("bd*4")`), or into the helper. The Rack
+  says so in the control's tooltip and the clip editor in its notices, with how many parts read it (`sharedAt`).
+- **What is new goes into the part,** after the call of the helper (`after`): a knob the code does not have yet, a
+  `.velocity(...)`.
+- **What is refused:** the power LED and the order of a call written in a helper (a comment there changes every part), the
+  LED of notes that several parts play, clips made from a string outside the part, and a knob on a sum of a parameter
+  (`speed(137/x)`), which shows its value as code.
+- **The pictures of the pattern functions** run the part written out (`writtenOut` in `rack/lensCode.ts`).
 
 ### A song split into tracks
 

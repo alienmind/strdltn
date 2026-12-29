@@ -33,6 +33,7 @@ import { runMidiClips } from './m0/midiClips';
 import { runMixerButtons, runMixerModel, runMixerPlaces } from './m0/mixer';
 import { runNativeEditor } from './m0/nativeEditor';
 import { runOneEngine } from './m0/oneEngine';
+import { runPlugins } from './m0/plugins';
 import { runPacks } from './m0/packs';
 import { runPanels } from './m0/panels';
 import { runSongSplit } from './m0/songSplit';
@@ -89,6 +90,7 @@ const STEPS: [string, (t: Ctx) => Promise<void>][] = [
 	['enginePage', runEnginePage],
 	['nativeEditor', runNativeEditor],
 	['oneEngine', runOneEngine],
+	['plugins', runPlugins],
 	['packs', runPacks],
 	['firmware', runFirmware],
 	['files', runFiles],

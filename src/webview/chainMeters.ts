@@ -25,7 +25,6 @@ interface Orbit {
 
 interface Controller {
 	getOrbit(orbit: number, channels?: number): Orbit;
-	output?: { destinationGain?: AudioNode };
 	strdltnMeters?: boolean;
 }
 
@@ -66,6 +65,8 @@ export class ChainMeters {
 	constructor(
 		private readonly audio: () => BaseAudioContext,
 		private readonly controller: () => Controller | undefined,
+		/** The node the whole mix comes out of (masterTap.ts). */
+		private readonly tap: () => AudioNode | undefined,
 	) {}
 
 	/** The parts whose spectrum the Rack reads. */
@@ -122,7 +123,7 @@ export class ChainMeters {
 		const out: Peaks = new Map();
 		const context = this.audio();
 		for (const [part, meter] of this.meters) if (meter.context === context && this.metered(part)) out.set(part, [this.peakOf(meter.left), this.peakOf(meter.right)]);
-		const tap = this.controller()?.output?.destinationGain;
+		const tap = this.tap();
 		if (tap && !(context instanceof OfflineAudioContext)) {
 			if (!this.master || this.master.context !== context) {
 				this.master = makeMeter(context);

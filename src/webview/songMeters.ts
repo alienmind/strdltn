@@ -4,6 +4,7 @@
 // none: its notes make no sound, and the page sends the frames.
 import * as strudelWebaudio from '@strudel/webaudio';
 import type { ScopeFrame } from '../shared/protocol';
+import { masterTap } from './masterTap';
 import { ChainMeters } from './chainMeters';
 import type { PartHit } from '../shared/rack/hits';
 import { HitStream } from './hitStream';
@@ -40,6 +41,7 @@ export class SongMeters {
 		this.chains = new ChainMeters(
 			() => strudelWebaudio.getAudioContext(),
 			() => strudelWebaudio.getSuperdoughAudioController(),
+			masterTap,
 		);
 		this.levels = new LevelStream({ meters: this.chains, playing: deps.playing, now: () => strudelWebaudio.getAudioContext().currentTime, post: deps.scopes, tick: deps.tick, frameMs: deps.frameMs || undefined }, CHAIN_KEY);
 		this.spectra = new SpectrumStream({ meters: this.chains, playing: deps.playing, post: deps.spectrum });

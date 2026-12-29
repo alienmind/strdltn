@@ -21,6 +21,8 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.sessions.all.delete(session);
 			p.audioThread.forget(session);
 			p.remoteEngine.closed(session);
+			// Another view of the song has its plugins now.
+			p.plugins.follow(session);
 			p.devices.forget(session);
 			p.clipSlot.pageGone(session);
 			if (session.viewMode !== 'strudel') p.arrangement.setPage(session.document.uri.toString(), undefined);
@@ -34,7 +36,9 @@ export function createSessionHost(p: Parts): SessionHost {
 			p.remoteEngine.state(session);
 			stopRivals(p, session);
 			stateChanged(p, session);
+			p.plugins.follow(session);
 		},
+		onPlugins: (session, message) => p.plugins.receive(session, message),
 		onAudio: (session, kind, wav, info) => audioCameBack(p, session, kind, wav, info),
 		...playbackReports(p),
 		...pageReports(p),
@@ -100,6 +104,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 		onViewJump: (session, offset) => p.viewModes.jumped(session.document, offset),
 		functionDoc: (name) => findFunction(p.browser.functionDocs(), name),
 		onReady: (session) => {
+			p.plugins.ready(session);
 			if (session.mode === 'editor') p.tutorial.pageReady(session.document);
 			if (session.mode === 'editor') tourPages.attach('editor', session.panel.webview, session.document.uri);
 			p.clipSlot.pageReady(session);

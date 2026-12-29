@@ -9,6 +9,7 @@ import type { LatencyHint } from './latency';
 import type { MidiOut, MidiPorts } from './midi';
 import type { RenderHap } from './midiRender';
 import type { PackInfo } from './packs';
+import type { FromPlugins, ToPlugins } from './plugins';
 import type { PartHit } from './rack/hits';
 import type { LensHap } from './rack/lens';
 import type { SyncUpdate } from './sync';
@@ -96,6 +97,8 @@ export interface MappingRow {
 }
 
 export type ToWebview =
+	/** The song's master plugins and what their pages say (src/shared/plugins.ts). */
+	| ToPlugins
 	/** From the engine that plays the song, for a page that only draws it. See src/shared/engineEvents.ts. */
 	| EngineEvent
 	/** `text` with `\n` line endings, as every text and offset between the two sides. `version` starts the sync, see src/shared/sync.ts. */
@@ -252,6 +255,7 @@ export interface ScopeFrame {
 }
 
 export type FromWebview =
+	| FromPlugins
 	| { type: 'ready' }
 	/** A message of the Arrangement or Session drawn in the viewport, for strdltn::Arrangement's host. */
 	| { type: 'arrangement'; message: FromArrangement }

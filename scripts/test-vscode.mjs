@@ -58,6 +58,7 @@ mkdirSync(shots, { recursive: true });
 const strdltnIgnore = join(root, '.strdltn', '.gitignore');
 if (!existsSync(strdltnIgnore)) writeFileSync(strdltnIgnore, '# Managed by strdltn (cache and temporary files). Safe to delete.\n*\n');
 env.STRDLTN_TEST_SHOTS = shots;
+env.STRDLTN_TEST_FIXTURES = join(root, 'src', 'test', 'fixtures');
 
 // A quiet window for the screenshots: no welcome tab, no git question, no chat panel.
 mkdirSync(join(profile, 'user', 'User'), { recursive: true });

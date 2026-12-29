@@ -4,6 +4,7 @@
 import * as vscode from 'vscode';
 import { type EngineCommandBody, readPlayResult } from '../shared/engineControl';
 import type { EngineClock } from '../shared/engineEvents';
+import type { ToPlugins } from '../shared/plugins';
 import type { ToWebview } from '../shared/protocol';
 import type { EvalTiming } from '../shared/quantize';
 import { remoteStep, type RemoteSend } from '../shared/remoteEngine';
@@ -16,6 +17,7 @@ import type { Session } from './session';
 export interface RemoteEngineDeps {
 	midi(): MidiBridge | undefined;
 	limiterOn(): boolean;
+	plugins(session: Session): ToPlugins;
 	showCode(on: boolean): void;
 	/**
 	 * Another view of `document` than `gone` plays it now (the Strudel editor, or the stage of VS Code's text editor

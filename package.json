@@ -203,6 +203,14 @@
 				"title": "strdltn: Stop native FM-1 emulator"
 			},
 			{
+				"command": "strdltn.plugins.show",
+				"title": "strdltn: Master Plugins..."
+			},
+			{
+				"command": "strdltn.plugins.add",
+				"title": "strdltn: Add a Master Plugin..."
+			},
+			{
 				"command": "strdltn.manageFirmwareRepos",
 				"title": "strdltn: Manage FM-1 firmware repositories..."
 			},

@@ -42,11 +42,15 @@ import type { SnippetLibrary } from './snippets';
 import type { WelcomeScreen } from './welcome';
 import { type TutorialApi, tutorialApi, type TutorialApiDeps } from './tutorialApi';
 import { type EngineApi, engineApi } from './engineApi';
+import { type PluginApi, pluginApi } from './plugins/api';
+import type { MasterPlugins } from './plugins/host';
+import type { PluginLibrary } from './plugins/library';
+import type { PluginWindows } from './plugins/windows';
 import type { RemoteEngine } from './remoteEngine';
 import type { VisualsView } from './visuals';
 
 /** What `activate` returns. Only the integration test in `src/test/` uses it. */
-export interface StrdltnApi extends TutorialApi, EngineApi {
+export interface StrdltnApi extends TutorialApi, EngineApi, PluginApi {
 	sessions(): { mode: string; uri: string; started: boolean; error?: string; logs: string[] }[];
 	/** The threads of playing engine pages raised by the priority helper (Windows) or /proc (Linux), each with its renderer process. */
 	audioThreads(): { pid: number; tid: number; kind: 'audio' | 'main' }[];
@@ -278,6 +282,9 @@ export interface StrdltnApi extends TutorialApi, EngineApi {
 
 /** The parts of the extension the API reads. `activate()` builds them and hands them over. */
 export interface ApiDeps extends TutorialApiDeps {
+	plugins: MasterPlugins;
+	pluginLibrary: PluginLibrary;
+	pluginWindows: PluginWindows;
 	arrangement: ArrangementView;
 	songSplit: SongSplit;
 	clipMidi: ClipMidi;
@@ -341,6 +348,7 @@ export function createApi(d: ApiDeps): StrdltnApi {
 		...rackApi(d),
 		...tutorialApi(d),
 		...engineApi(d),
+		...pluginApi(d),
 	};
 }
 

@@ -6,6 +6,7 @@ import type * as vscode from 'vscode';
 import { type FromPage, pageMessageFor, readToPage, type ToPage } from '../shared/engineRelay';
 import { metersMessage } from '../shared/engineWants';
 import type { ToWebview } from '../shared/protocol';
+import type { ToPlugins } from '../shared/plugins';
 import type { MidiBridge } from './midi';
 import type { Session } from './session';
 
@@ -17,6 +18,8 @@ export interface PageRelayDeps {
 	owner(): Session | undefined;
 	midi(): MidiBridge | undefined;
 	limiterOn(): boolean;
+	/** The master plugins of the song (src/extension/plugins/host.ts). */
+	plugins(session: Session): ToPlugins;
 	/** The key on the stage that hides or shows the code (`strdltn.stage.showCode`). */
 	showCode(on: boolean): void;
 	output: vscode.OutputChannel;
@@ -44,7 +47,10 @@ export class PageRelay {
 	/** The page started a song: it gets what is not in the song's code, and which of its streams a view reads. */
 	started(): void {
 		void this.deps.relay({ type: 'limiter', on: this.deps.limiterOn() });
-		const streams = this.deps.owner()?.streams;
+		const owner = this.deps.owner();
+		const plugins = owner && pageMessageFor(this.deps.plugins(owner));
+		if (plugins) void this.deps.relay(plugins);
+		const streams = owner?.streams;
 		if (!streams) return;
 		void this.deps.relay(metersMessage(streams.meters));
 		void this.deps.relay({ type: 'spectrum', chains: streams.spectrum });
@@ -61,6 +67,9 @@ export class PageRelay {
 			case 'spectrum':
 			case 'hits':
 			case 'firmwareStore':
+			case 'pluginMessages':
+			case 'pluginState':
+			case 'pluginStatus':
 				void this.deps.owner()?.receive(message);
 				return;
 			case 'showCode':

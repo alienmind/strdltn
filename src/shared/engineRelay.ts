@@ -10,12 +10,14 @@ import type { ClipLaunch, ClipLaunchView } from './clipLaunch';
 import type { DeviceInfo, DeviceRequest } from './devices';
 import type { MidiOut, MidiPorts } from './midi';
 import type { FromWebview, ScopeFrame, ToWebview } from './protocol';
+import { type FromPlugins, readFromPlugins, readToPlugins, type ToPlugins } from './plugins.ts';
 import { isPartHit } from './rack/hits.ts';
 
 /** Down, host to page. `slider` is the live value of a slider by its id (`slider_<offset>` of the evaluated code). */
 export type ToPage =
 	| Extract<ToWebview, { type: 'seek' | 'launch' | 'launchClip' | 'limiter' | 'preview' | 'midiIn' | 'midiPong' | 'midiPorts' | 'midiMonitor' | 'device' | 'meters' | 'spectrum' }>
-	| { type: 'slider'; id: string; value: number };
+	| { type: 'slider'; id: string; value: number }
+	| ToPlugins;
 
 /**
  * Up, page to host. `frame` comes by its own binary POST (src/extension/engineServer.ts), not through `readFromPage`.
@@ -23,7 +25,8 @@ export type ToPage =
  */
 export type FromPage =
 	| Extract<FromWebview, { type: 'jump' | 'clipLaunches' | 'midiOut' | 'midiPing' | 'midiListen' | 'midiPanic' | 'log' | 'devices' | 'scopes' | 'spectrum' | 'hits' | 'firmwareStore' | 'frame' }>
-	| { type: 'showCode'; on: boolean };
+	| { type: 'showCode'; on: boolean }
+	| FromPlugins;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const num = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -112,7 +115,7 @@ export function readToPage(value: unknown): ToPage | undefined {
 		case 'spectrum':
 			return value.chains === undefined || strings(value.chains) ? { type: 'spectrum', ...(value.chains ? { chains: value.chains } : {}) } : undefined;
 		default:
-			return readMidiToPage(value);
+			return readMidiToPage(value) ?? readToPlugins(value);
 	}
 }
 
@@ -152,7 +155,7 @@ function readAudioFromPage(value: Record<string, unknown>): FromPage | undefined
 		case 'showCode':
 			return typeof value.on === 'boolean' ? { type: 'showCode', on: value.on } : undefined;
 		default:
-			return undefined;
+			return readFromPlugins(value);
 	}
 }
 
@@ -201,6 +204,11 @@ export function pageMessageFor(message: ToWebview): ToPage | undefined {
 		case 'meters':
 		case 'spectrum':
 			return readToPage(message);
+		case 'pluginPage':
+			return message;
+		case 'plugins':
+			// The page has the plugins' files from its own server, by the same names (src/extension/enginePage.ts).
+			return { ...message, chain: message.chain.map((load) => ({ ...load, url: `extra/${load.url.split('/').pop() ?? ''}` })) };
 		case 'launchClip':
 			return message.at === undefined ? readToPage(message) : undefined;
 		default:

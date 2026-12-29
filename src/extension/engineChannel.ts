@@ -7,6 +7,7 @@
 // No `vscode` import and only erasable TypeScript: Node runs this file as it is (the gauge, the unit test).
 import type { ServerResponse } from 'node:http';
 import { Answers } from '../shared/answers.ts';
+import { bytesReplacer } from '../shared/bytesJson.ts';
 import { type EngineCommandBody, type EngineState, type PageReport, readReport } from '../shared/engineControl.ts';
 import type { FromPage } from '../shared/engineRelay.ts';
 import type { TakeResult } from '../shared/takeAssembly.ts';
@@ -49,7 +50,7 @@ export class EngineChannel {
 	ask(command: EngineCommandBody, timeoutMs = 10_000): Promise<unknown> {
 		return this.answers.ask((id) => {
 			if (!this.connected) return false;
-			const line = `data: ${JSON.stringify({ ...command, id })}\n\n`;
+			const line = `data: ${JSON.stringify({ ...command, id }, bytesReplacer)}\n\n`;
 			for (const client of this.clients) client.write(line);
 			return true;
 		}, timeoutMs);

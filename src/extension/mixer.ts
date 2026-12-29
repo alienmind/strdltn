@@ -133,6 +133,8 @@ export class MixerView implements Surface {
 				if (document !== this.document) return;
 				this.document = this.model = this.error = undefined;
 				this.send();
+				// Its tab may be open again already: no other change of the tabs would say so.
+				this.follow();
 			}),
 		);
 		this.follow();
@@ -532,7 +534,7 @@ export class MixerView implements Surface {
 		const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
 		const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
 		if (!uri || !uri.path.endsWith('.strudel')) return;
-		if (this.document?.uri.toString() === uri.toString()) return;
+		if (this.document?.uri.toString() === uri.toString() && !this.document.isClosed) return;
 		const document = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
 		if (document) return this.use(document);
 		void vscode.workspace.openTextDocument(uri).then(

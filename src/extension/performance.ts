@@ -3,6 +3,7 @@ import { sliderKeys } from '../shared/automation';
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import { macroMapEdits, macroMappingEdits, macroRenameEdits, macroSliderValue, readPerformanceCode, snapshotEdits } from '../shared/macroCode';
 import { emptyPerformance, morphValues, sameValues, type SliderRange, type SongPerformance, sliderText } from '../shared/macros';
+import { replacedSliders } from '../shared/marks';
 import type { ToMixer } from '../shared/mixer';
 import { lf } from '../shared/sync';
 
@@ -39,7 +40,7 @@ export class Performance {
 		if (songChanged) this.morphState = undefined;
 		this.current = document ? readPerformanceCode(lf(document.getText()), model) : emptyPerformance();
 		const morph = this.morphState && { slot: this.morphState.slot, amount: this.morphState.amount };
-		this.deps.post({ type: 'performance', performance: this.current, keys: model ? sliderKeys(model) : [], morph });
+		this.deps.post({ type: 'performance', performance: this.current, keys: model && document ? sliderKeys(model, replacedSliders(lf(document.getText()))) : [], morph });
 	}
 
 	private read(): { document: vscode.TextDocument; text: string; model: MixerModel } | undefined {
@@ -59,7 +60,7 @@ export class Performance {
 	private sliderRanges(): (SliderRange & { index: number })[] {
 		const now = this.read();
 		if (!now) return [];
-		const keys = sliderKeys(now.model);
+		const keys = sliderKeys(now.model, replacedSliders(now.text));
 		return now.model.sliders.map((s, i) => ({ key: keys[i] ?? '', min: s.min, max: s.max, step: s.step, index: s.index }));
 	}
 
@@ -67,7 +68,7 @@ export class Performance {
 	currentValues(): Record<string, number> {
 		const now = this.read();
 		if (!now) return {};
-		const keys = sliderKeys(now.model);
+		const keys = sliderKeys(now.model, replacedSliders(now.text));
 		const at = Date.now();
 		return Object.fromEntries(
 			now.model.sliders.map((s, i) => {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
 	addPoint,
 	cleanPoints,
+	gridPoints,
 	mergeTake,
 	movePoint,
 	type Point,
@@ -20,6 +21,15 @@ import { readChains } from './chains.ts';
 import { must } from './must.ts';
 
 const options = { minGap: 0.01, tolerance: 0.002 };
+
+test('a drawing goes to the write grid before it is simplified, and a fast move keeps its peak', () => {
+	const line = Array.from({ length: 65 }, (_, i): Point => [i / 64, i / 64]);
+	const grid = gridPoints(line, 1 / 16);
+	assert.ok(grid.every(([cycle]) => Number.isInteger(cycle * 16)));
+	assert.deepEqual([grid[0]?.[0], grid.at(-1)], [0, [1, 1]]);
+	const peak = gridPoints([[0, 0], [0.12, 0.4], [0.125, 1], [0.13, 0.4], [0.25, 0]], 1 / 16);
+	assert.deepEqual(peak, [[0, 0], [0.125, 1], [0.25, 0]]);
+});
 
 test('value at a cycle: linear between points, held outside, a step takes the later point', () => {
 	const points: Point[] = [

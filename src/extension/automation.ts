@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { type AutoLane, autoWriteEdits, readAutoLanes, reduceForCode } from '../shared/autoCode';
-import { type AutomationView, MAX_RATE, mergeTake, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
+import { replacedSliders } from '../shared/marks';
+import { type AutomationView, clampValue, copyPoint, CURVE_GRID, gridPoints, MAX_RATE, mergeTake, type Point, SIMPLIFY, sliderKeys, songCycle, type TakeRun } from '../shared/automation';
 import { type Edits, type MixerModel, readChains } from '../shared/chains';
 import { type ClockSnapshot, parseArrangement } from '../shared/controls';
 import { sortEdits } from '../shared/marks';
@@ -51,6 +52,18 @@ interface Read {
 	keys: string[];
 	lanes: AutoLane[];
 	length?: number;
+}
+
+function heldPoint(point: Point, range: { min: number; max: number }): Point {
+	const held = copyPoint(point);
+	held[1] = clampValue(point[1], range.min, range.max);
+	return held;
+}
+
+/** A run of a take with its moves on the grid a curve is written on, inside the run. */
+function onCurveGrid(run: TakeRun): TakeRun {
+	const points = gridPoints(run.points, CURVE_GRID).map(([cycle, value]): Point => [clampValue(cycle, run.from, run.to), value]);
+	return { ...run, points };
 }
 
 export interface AutomationActions {
@@ -145,7 +158,7 @@ export class Automation implements vscode.Disposable {
 			version: document.version,
 			text,
 			model,
-			keys: model ? sliderKeys(model) : [],
+			keys: 'error' in result ? (cached?.keys ?? []) : sliderKeys(result, replacedSliders(text)),
 			lanes: 'error' in result ? (cached?.lanes ?? []) : readAutoLanes(text),
 			length: parseArrangement(text).lengthCycles,
 		};
@@ -282,7 +295,7 @@ export class Automation implements vscode.Disposable {
 				const slider = read.model?.sliders[read.keys.indexOf(key)];
 				const range = slider ? Math.abs(slider.max - slider.min) || 1 : 1;
 				const before = read.lanes.find((l) => l.key === key)?.points ?? [];
-				const merged = mergeTake(before, runs, { minGap: take.cps / MAX_RATE, tolerance: SIMPLIFY * range });
+				const merged = mergeTake(before, runs.map((run) => onCurveGrid(run)), { minGap: take.cps / MAX_RATE, tolerance: SIMPLIFY * range });
 				const points = reduceForCode(merged, range, read.length);
 				if (!points.length) continue;
 				lanes.push({ key, points, on: true });
@@ -323,9 +336,13 @@ export class Automation implements vscode.Disposable {
 
 	// ---- the view's edits ---------------------------------------------------------------------------------------------
 
-	/** A lane edited in the Arrangement view: its points as they are after the gesture. No points: the slider goes back. */
+	/** A lane edited in the Arrangement view: its points as they are after the gesture, held to the slider's range. No points: the slider goes back. */
 	async setPoints(document: vscode.TextDocument, key: string, points: Point[]): Promise<void> {
-		await this.write(document, (read) => this.lanesEdits(read, [{ key, points, on: read.lanes.find((l) => l.key === key)?.on ?? true }]));
+		await this.write(document, (read) => {
+			const lane = read.lanes.find((l) => l.key === key);
+			const held = lane ? points.map((p) => heldPoint(p, lane)) : points;
+			return this.lanesEdits(read, [{ key, points: held, on: lane?.on ?? true }]);
+		});
 	}
 
 	/** The LED of a lane. */

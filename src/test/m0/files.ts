@@ -1,11 +1,11 @@
-// Steps of the integration test: every template file plays, and Hydra.
+// Steps of the integration test: every template file plays, and Hydra when it is named.
 import * as vscode from 'vscode';
 import { type Ctx, EDITOR, sleep } from './context';
 import { gesture, look } from './gesture';
 
-/** Every snippet and example plays; the Devices view while OBERVAVE plays; Hydra. */
+/** Every snippet and example plays; the Devices view while OBERVAVE plays. */
 export async function runFiles(t: Ctx): Promise<void> {
-	const { api, steps, hydra, quick, save, session, until, has, problems, lf, last, shot, restore, rackShow } = t;
+	const { api, steps, quick, save, session, until, has, lf, last, shot, restore, rackShow } = t;
 	// 7b. Every snippet and example of the template plays. This is what catches a
 	// function or a sound name that the pinned Strudel version does not have.
 	const files = (await vscode.workspace.findFiles('{lib,examples}/**/*.strudel')).sort((a, b) => a.path.localeCompare(b.path));
@@ -84,9 +84,11 @@ export async function runFiles(t: Ctx): Promise<void> {
 		t.expect('X31', 'the panel follows a renamed part', (steps.devicesRename as { followed?: boolean } | undefined)?.followed, true);
 	}
 	save();
+}
 
-	// 8. Hydra: loaded from unpkg.com at run time, needs WebGL.
-	if (!quick) {
+/** Hydra: loaded from unpkg.com at run time, needs WebGL. Runs only when named: `STRDLTN_TEST_ONLY=hydra`. */
+export async function runHydra(t: Ctx): Promise<void> {
+	const { steps, hydra, save, until, has, problems, last, shot, expect } = t;
 	await vscode.commands.executeCommand('vscode.openWith', hydra, EDITOR);
 	steps.hydraLoaded = await until(() => has('editor', hydra, 'local samples'), 30000);
 	await vscode.commands.executeCommand('strdltn.play');
@@ -95,12 +97,13 @@ export async function runFiles(t: Ctx): Promise<void> {
 	await sleep(3000);
 	steps.hydraReport = last('editor', hydra, 'report:');
 	steps.hydraProblems = problems('editor', hydra);
+	expect('HYDRA', 'the Hydra example plays', steps.hydraPlayed, true);
 	await vscode.commands.executeCommand('workbench.action.closeSidebar');
 	// For the picture only: the visuals take the side bar's room on their next frames.
 	await sleep(600);
 	await shot('hydra');
 	await vscode.commands.executeCommand('strdltn.stop');
-	}
+	save();
 }
 
 const RACK = '.panel.rack:has(.panel:not(.rack))';

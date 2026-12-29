@@ -23,8 +23,24 @@ function strips(m: MixerModel) {
 	}));
 }
 
-test('demo.strudel gives the table of the plan', () => {
+test('demo.strudel: its strips, the filter fader of the growl and the ducks of the kick', () => {
 	const m = model(readFileSync(new URL('../test/workspace/demo.strudel', import.meta.url), 'utf8'));
+	assert.deepEqual(strips(m), [
+		{ name: 'kick', gain: 'gain (KICK_VOL)', controls: [], orbit: 1 },
+		{ name: 'snare', gain: 'gain (SNARE_VOL)', controls: [], orbit: 1 },
+		{ name: 'hh', gain: 'gain (HH_VOL)', controls: [], orbit: 1 },
+		{ name: 'oh', gain: 'gain (OH_VOL)', controls: [], orbit: 1 },
+		{ name: 'break', gain: 'gain (BREAK_VOL)', controls: [], orbit: 3 },
+		{ name: 'bass', gain: 'gain (BASS_VOL)', controls: [], orbit: 2 },
+		{ name: 'growl', gain: 'gain (GROWL_VOL)', controls: ['lpf (GROWL_OPEN)'], orbit: 4 },
+	]);
+	assert.deepEqual(m.ducks.map((d) => [d.from, d.to, d.orbit]), [[0, 5, 2], [0, 6, 4]]);
+	assert.deepEqual(m.global, []);
+});
+
+// The song of the stress test: automation curves, a slider no part reads, five ducks from one kick.
+test('sea-of-souls.strudel: its strips, sliders and ducks', () => {
+	const m = model(readFileSync(new URL('../test/stress/sea-of-souls.strudel', import.meta.url), 'utf8'));
 	assert.deepEqual(strips(m), [
 		{ name: 'vocals', gain: 'gain (VOCALS_VOL)', controls: ['delay (VOCALS_ECHO)'], orbit: 6 },
 		{ name: 'kick', gain: 'gain (KICK_VOL)', controls: [], orbit: 1 },

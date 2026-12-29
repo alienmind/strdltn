@@ -1,5 +1,5 @@
-// Step of the integration test: `strdltn: Measure audio` on the stress loop (src/test/stress/), with the Faders in
-// sight, for 8 bars. A functional check only: the report comes back with its fields filled. The numbers depend on the
+// Step of the integration test: `strdltn: Measure audio` on the demo, with the Faders in sight, for its 8 bars; on the
+// stress song (src/test/stress/sea-of-souls.strudel) for all of its bars with pnpm test:stress. A functional check only: the report comes back with its fields filled. The numbers depend on the
 // machine and on what else runs on it, so no check judges them; they are recorded for a reader.
 import * as vscode from 'vscode';
 import type { AudioReport } from '../../shared/audioReport';
@@ -31,13 +31,11 @@ async function openViewsThenHide(t: Ctx): Promise<void> {
 }
 
 export async function runAudio(t: Ctx): Promise<void> {
-	const { api, steps, folder, openSong } = t;
+	const { api, steps, demo, folder, openSong } = t;
 	const results: Record<string, unknown> = {};
 	steps.audio = results;
-	const extension = vscode.extensions.getExtension('alienmind.strdltn');
-	if (!extension) throw new Error('the extension is not installed in the test window');
 	const song = vscode.Uri.joinPath(folder, 'zz-audio-stress.strudel');
-	await vscode.workspace.fs.writeFile(song, await vscode.workspace.fs.readFile(GAUGE_SONG ? vscode.Uri.file(GAUGE_SONG) : vscode.Uri.joinPath(extension.extensionUri, 'src', 'test', 'stress', 'stress-25-50.strudel')));
+	await vscode.workspace.fs.writeFile(song, await vscode.workspace.fs.readFile(GAUGE_SONG ? vscode.Uri.file(GAUGE_SONG) : demo));
 	const settings = JSON.parse(process.env.STRDLTN_AUDIO_SETTINGS ?? '{}') as Record<string, unknown>;
 	for (const [key, value] of Object.entries(settings)) await vscode.workspace.getConfiguration('strdltn').update(key, value, vscode.ConfigurationTarget.Global);
 	try {

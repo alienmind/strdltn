@@ -1,4 +1,4 @@
-// Another form of src/test/workspace/demo.strudel written in anonymous $: parts with array clips. Same music, other form.
+// Another form of src/test/stress/sea-of-souls.strudel written in anonymous $: parts with array clips. Same music, other form.
 // What changed: $name: parts are $: parts named by a comment above; clip objects are arrays picked by index; one shared form string places the parts that change at every section.
 // @title Sea of Souls (club mix)
 // @by AlienMind & ElaDark (voices)

@@ -7,14 +7,14 @@
 .filter-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .filter-bands { display: flex; gap: 6px; }
 /* The low-pass band has the part's color, as its node on the curve; the other two their own. */
-.filter-bands .band { --band: var(--strdltn-dev-line-strong); position: relative; height: auto; flex-direction: row; gap: 5px; padding: 0 2px 0 7px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.filter-bands .band { --band: var(--strdltn-line-strong); position: relative; height: auto; flex-direction: row; gap: 5px; padding: 0 2px 0 7px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .filter-bands .band::before { content: ''; position: absolute; inset: 3px auto 1px 0; width: 3px; border-radius: 2px; background: var(--band); }
 .filter-bands .band.hpf { --band: var(--strdltn-hpf); }
 .filter-bands .band.bpf { --band: var(--strdltn-bpf); }
 .filter-bands .band.lpf { --band: var(--track-color, var(--strdltn-solo)); }
 .filter-bands .band .knob-cell { --knob-color: var(--band); }
 /* The name of a band runs up beside its bar: over the knobs it would take the room of a row. */
-.filter-bands .card-head { flex-direction: column; height: auto; width: 13px; margin: 0; padding: 2px 0 0; border: 0; font-size: 10px; color: var(--strdltn-dev-dim); }
+.filter-bands .card-head { flex-direction: column; height: auto; width: 13px; margin: 0; padding: 2px 0 0; border: 0; font-size: 10px; color: var(--strdltn-dim); }
 .filter-bands .card-head .title { writing-mode: vertical-rl; transform: rotate(180deg); }
 /* The bands say which calls they are. */
 .filter-bands .card-calls { display: none; }
@@ -39,9 +39,9 @@
 /* The oscillator: its display, and a button per wave, three to a row. */
 .oscillator-box { width: 230px; }
 .wave-buttons { height: 100%; display: grid; grid-template: repeat(3, minmax(0, 32px)) / repeat(3, 34px); align-content: center; gap: 4px; }
-.wave-button { padding: 3px; border: 1px solid var(--strdltn-dev-line-strong); border-radius: 5px; color: var(--strdltn-dev-dim); background: linear-gradient(180deg, var(--strdltn-dev-raised-top), var(--strdltn-dev-raised)); box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 1px 2px var(--strdltn-dev-drop); }
-.wave-button:hover:not(:disabled) { color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-dim); }
-.wave-button.on { color: var(--track-color, var(--strdltn-solo)); border-color: currentColor; background: var(--strdltn-dev-well); box-shadow: 0 0 6px color-mix(in srgb, currentColor 40%, transparent); }
+.wave-button { padding: 3px; border: 1px solid var(--strdltn-line-strong); border-radius: 5px; color: var(--strdltn-dim); background: linear-gradient(180deg, var(--strdltn-raised-top), var(--strdltn-raised)); box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 1px 2px var(--strdltn-drop); }
+.wave-button:hover:not(:disabled) { color: var(--strdltn-text); border-color: var(--strdltn-dim); }
+.wave-button.on { color: var(--track-color, var(--strdltn-solo)); border-color: currentColor; background: var(--strdltn-well); box-shadow: 0 0 6px color-mix(in srgb, currentColor 40%, transparent); }
 .wave-icon { display: block; width: 100%; height: 100%; }
 .wave-icon polyline { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .arp-box, .off-box, .swing-box, .fast-box, .delay-box, .room-box { width: 150px; }
@@ -50,14 +50,14 @@
 .vowel-device .vowel-box { width: 250px; }
 .partials-device .partials-box { width: 230px; }
 .partials-device .partials-wave { width: 110px; }
-.orbit-peers { font-size: 10px; color: var(--strdltn-dev-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.orbit-peers { font-size: 10px; color: var(--strdltn-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
 /* What a pattern function did (components/lens.ts), dimmed while the song's new text is not evaluated. */
 .lens-device .lens-box { width: 210px; transition: opacity .2s; }
 .lens-device.face-ring .lens-box { width: 146px; }
 .lens-device.face-cycles .lens-box, .lens-device.face-dice .lens-box, .lens-device.face-fade .lens-box { width: 224px; }
 .lens-box.waiting { opacity: .45; }
 /* The place of the song: a line over the picture. */
-.song-line { position: absolute; left: -1px; top: 0; width: 2px; transform-origin: 1px 0; border-radius: 1px; background: var(--strdltn-dev-text); box-shadow: 0 0 6px var(--track-color, var(--strdltn-dev-text)); pointer-events: none; }
+.song-line { position: absolute; left: -1px; top: 0; width: 2px; transform-origin: 1px 0; border-radius: 1px; background: var(--strdltn-text); box-shadow: 0 0 6px var(--track-color, var(--strdltn-text)); pointer-events: none; }
 .song-line[hidden] { display: none; }
 
 /* The scope: the part's wave in its color, the last card of every Rack. */
@@ -65,8 +65,8 @@
 .scope-box { position: relative; flex: 1; min-height: 0; }
 
 /* The generator cards: what the part plays, first in its Rack. */
-.card-expand, .bank-button { height: 17px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--strdltn-dev-line-strong); font-size: 9.5px; font-weight: 600; color: var(--strdltn-dev-dim); background: var(--strdltn-dev-raised); }
-.card-expand:hover, .bank-button:hover:not(:disabled) { color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-dim); }
+.card-expand, .bank-button { height: 17px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--strdltn-line-strong); font-size: 9.5px; font-weight: 600; color: var(--strdltn-dim); background: var(--strdltn-raised); }
+.card-expand:hover, .bank-button:hover:not(:disabled) { color: var(--strdltn-text); border-color: var(--strdltn-dim); }
 .rack-card.notes { width: 210px; }
 .rack-card > .notes-box { flex: 1; min-height: 0; }
 
@@ -75,12 +75,12 @@
 .drum-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .drum-body .pads { flex: none; width: 214px; }
 /* The machine the sounds come from: its photo or its drawn front, and its name on a plate under it. */
-.machine-box { width: 190px; flex: none; margin: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--strdltn-dev-line); border-radius: 6px; background: var(--strdltn-dev-well); }
-.machine-photo { flex: 1; min-height: 0; margin: 6px 6px 3px; width: calc(100% - 12px); object-fit: contain; filter: drop-shadow(0 3px 4px var(--strdltn-dev-drop)); }
+.machine-box { width: 190px; flex: none; margin: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); }
+.machine-photo { flex: 1; min-height: 0; margin: 6px 6px 3px; width: calc(100% - 12px); object-fit: contain; filter: drop-shadow(0 3px 4px var(--strdltn-drop)); }
 .machine-box > .machine-front { flex: 1; min-height: 0; }
 .machine-front .plot { border: 0; background: none; }
-.machine-name { flex: none; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 0 6px 5px; font-size: 11.5px; color: var(--strdltn-dev-text); white-space: nowrap; }
-.machine-maker { color: var(--strdltn-dev-dim); font-size: 10px; }
+.machine-name { flex: none; display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 0 6px 5px; font-size: 11.5px; color: var(--strdltn-text); white-space: nowrap; }
+.machine-maker { color: var(--strdltn-dim); font-size: 10px; }
 .pads { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .pad {
 	min-width: 0;
@@ -90,26 +90,26 @@
 	justify-content: space-between;
 	gap: 2px;
 	padding: 0 5px;
-	border: 1px solid var(--strdltn-dev-line-strong);
+	border: 1px solid var(--strdltn-line-strong);
 	border-radius: 5px;
-	color: var(--strdltn-dev-dim);
-	background: linear-gradient(180deg, var(--strdltn-dev-raised-top), var(--strdltn-dev-raised));
-	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 1px 2px var(--strdltn-dev-drop);
+	color: var(--strdltn-dim);
+	background: linear-gradient(180deg, var(--strdltn-raised-top), var(--strdltn-raised));
+	box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 1px 2px var(--strdltn-drop);
 	overflow: hidden;
 }
 .pad.on {
-	color: var(--strdltn-dev-text);
-	border-color: color-mix(in srgb, var(--pad) 70%, var(--strdltn-dev-line-strong));
-	background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 26%, var(--strdltn-dev-raised)), color-mix(in srgb, var(--pad) 12%, var(--strdltn-dev-raised)));
+	color: var(--strdltn-text);
+	border-color: color-mix(in srgb, var(--pad) 70%, var(--strdltn-line-strong));
+	background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 26%, var(--strdltn-raised)), color-mix(in srgb, var(--pad) 12%, var(--strdltn-raised)));
 }
 /* The light of a pad or a step that sounds (src/ui/flash.ts), under the pad's text. */
 .pad, .seq-cell { --pad: var(--track-color, var(--strdltn-solo)); position: relative; isolation: isolate; }
 .pad::after, .seq-cell::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none; }
 .pad::after { background: linear-gradient(180deg, color-mix(in srgb, var(--pad) 82%, var(--strdltn-white)), var(--pad)); box-shadow: inset 0 0 10px color-mix(in srgb, var(--strdltn-white) 45%, transparent); }
 .seq-cell::after { background: color-mix(in srgb, var(--pad) 25%, var(--strdltn-white)); }
-.pad:hover:not(:disabled) { border-color: var(--strdltn-dev-text); }
+.pad:hover:not(:disabled) { border-color: var(--strdltn-text); }
 .pad:active:not(:disabled) { background: var(--track-color, var(--strdltn-solo)); color: var(--strdltn-on-accent); }
-.pad.empty { border-color: var(--strdltn-dev-line); background: var(--strdltn-dev-well); box-shadow: none; }
+.pad.empty { border-color: var(--strdltn-line); background: var(--strdltn-well); box-shadow: none; }
 .pad-sound { font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pad-note { font-size: 8px; line-height: 1; opacity: .7; }
 
@@ -118,20 +118,20 @@
 .seq-clips { display: flex; gap: 2px; overflow: hidden; }
 .seq-text { display: none; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Every row one height, whatever the number of rows; more rows than fit scroll, with a thin bar. */
-.seq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(24px, 34px); align-content: start; gap: 3px; padding: 5px; border: 1px solid var(--strdltn-dev-line); border-radius: 6px; background: var(--strdltn-dev-well); overflow-y: auto; scrollbar-width: thin; }
+.seq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(24px, 34px); align-content: start; gap: 3px; padding: 5px; border: 1px solid var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); overflow-y: auto; scrollbar-width: thin; }
 .seq-row { display: flex; align-items: stretch; gap: 4px; min-height: 0; }
 .seq-sound { flex: none; width: 48px; display: flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 600; overflow: hidden; white-space: nowrap; }
 .seq-ring { flex: none; width: 20px; height: 20px; cursor: ns-resize; }
-.seq-ring circle { fill: var(--strdltn-dev-line-strong); }
+.seq-ring circle { fill: var(--strdltn-line-strong); }
 .seq-ring circle.on { fill: var(--track-color, var(--strdltn-solo)); }
 .seq-cells { flex: 1; display: grid; gap: 2px; min-width: 0; touch-action: none; }
-.seq-cell { min-width: 0; padding: 0; border-radius: 3px; background: var(--strdltn-dev-panel); }
-.seq-cell.beat { background: var(--strdltn-dev-raised-top); }
+.seq-cell { min-width: 0; padding: 0; border-radius: 3px; background: var(--strdltn-panel); }
+.seq-cell.beat { background: var(--strdltn-raised-top); }
 .seq-cell.on { background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 82%, var(--strdltn-white)), var(--track-color, var(--strdltn-solo))); box-shadow: 0 0 5px color-mix(in srgb, var(--track-color, var(--strdltn-solo)) 50%, transparent); }
-.seq-cell:hover:not(:disabled) { outline: 1px solid var(--strdltn-dev-text); }
+.seq-cell:hover:not(:disabled) { outline: 1px solid var(--strdltn-text); }
 /* The cells past the end of a row with its own length; a drag across the cells moves the end. */
-.seq-cell.beyond { opacity: .35; background: transparent; outline: 1px dashed var(--strdltn-dev-line-strong); outline-offset: -1px; }
-.seq-meter { margin-left: 2px; font-weight: 400; color: var(--strdltn-dev-dim); }
+.seq-cell.beyond { opacity: .35; background: transparent; outline: 1px dashed var(--strdltn-line-strong); outline-offset: -1px; }
+.seq-meter { margin-left: 2px; font-weight: 400; color: var(--strdltn-dim); }
 /* Folded, the Sequence shows its string on one line instead of a slice. */
 .rack-card.sequence.collapsed { width: auto !important; max-width: 240px; padding: 0 8px 6px; }
 .rack-card.sequence.collapsed > .card-head { flex-direction: row; height: 24px; padding: 0; }
@@ -143,13 +143,13 @@
 /* The Sampler: the sample's waveform with its handles left of the knobs, as Simpler's display. */
 .sampler-body { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 8px; }
 .sampler-box { width: 250px; flex: none; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
-.sampler-box .waveform-wrap { --wf-accent: var(--track-color, var(--strdltn-solo)); flex: 1; height: auto; min-height: 0; border-color: var(--strdltn-dev-line); border-radius: 6px; background: var(--strdltn-dev-well); }
+.sampler-box .waveform-wrap { --wf-accent: var(--track-color, var(--strdltn-solo)); flex: 1; height: auto; min-height: 0; border-color: var(--strdltn-line); border-radius: 6px; background: var(--strdltn-well); }
 .sampler-box.no-sample .waveform-wrap { opacity: .4; }
-.sampler-note { flex: none; font-size: 10px; color: var(--strdltn-dev-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sampler-note { flex: none; font-size: 10px; color: var(--strdltn-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sampler-box.no-sample .sampler-note { white-space: normal; line-height: 1.2; }
 
 /* The effects of `.FX(...)` and the modules of `.K(...)`, in the order of the sound. */
 .fx-chain { display: flex; align-items: center; height: 100%; }
-.fx-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 62px; min-height: 74px; padding: 8px 9px; border-radius: 6px; border: 1px solid var(--track-color, var(--strdltn-dev-line-strong)); background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, transparent) 16%, var(--strdltn-dev-well)), var(--strdltn-dev-well)); font-size: 10.5px; white-space: nowrap; }
+.fx-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 62px; min-height: 74px; padding: 8px 9px; border-radius: 6px; border: 1px solid var(--track-color, var(--strdltn-line-strong)); background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, transparent) 16%, var(--strdltn-well)), var(--strdltn-well)); font-size: 10.5px; white-space: nowrap; }
 .fx-box b { font-weight: 600; }
-.fx-box span { max-width: 110px; padding: 2px 6px; border-radius: 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--track-color, var(--strdltn-dev-text)); background: var(--strdltn-dev-well); overflow: hidden; text-overflow: ellipsis; }
+.fx-box span { max-width: 110px; padding: 2px 6px; border-radius: 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--track-color, var(--strdltn-text)); background: var(--strdltn-well); overflow: hidden; text-overflow: ellipsis; }

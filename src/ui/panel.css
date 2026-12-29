@@ -1,0 +1,14 @@
+/* The panel of the Rack and of a strip of the Faders: a night surface with one thin line, and the part's color fading out
+   of its top edge. What is in it, and its size, is the view's. */
+@import '../shared/tokens.css';
+.panel {
+	border: 1px solid var(--strdltn-line);
+	border-top: 2px solid var(--track-color, var(--strdltn-line-strong));
+	border-radius: 8px;
+	color: var(--strdltn-text);
+	background: linear-gradient(180deg, color-mix(in srgb, var(--track-color, transparent) 13%, var(--strdltn-panel)), var(--strdltn-panel) 34px);
+	box-shadow: var(--strdltn-raised-shadow);
+}
+/* The fold arrow. A panel that folds by a class of its own turns it there. */
+.fold::before { content: '\25BE'; display: inline-block; width: 1em; }
+.fold[aria-expanded='false']::before { content: '\25B8'; }

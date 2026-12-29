@@ -45,6 +45,7 @@ import { type EngineApi, engineApi } from './engineApi';
 import { type PluginApi, pluginApi } from './plugins/api';
 import type { MasterPlugins } from './plugins/host';
 import type { PluginLibrary } from './plugins/library';
+import type { PluginMarket } from './plugins/market';
 import type { PluginWindows } from './plugins/windows';
 import type { RemoteEngine } from './remoteEngine';
 import type { VisualsView } from './visuals';
@@ -284,6 +285,7 @@ export interface StrdltnApi extends TutorialApi, EngineApi, PluginApi {
 export interface ApiDeps extends TutorialApiDeps {
 	plugins: MasterPlugins;
 	pluginLibrary: PluginLibrary;
+	pluginMarket: PluginMarket;
 	pluginWindows: PluginWindows;
 	arrangement: ArrangementView;
 	songSplit: SongSplit;

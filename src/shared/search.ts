@@ -1,6 +1,6 @@
 // Search and filters of the Browser. Plain functions over the items, so the webview and
 // the integration test filter the same way. `search.test.ts` holds the cases.
-import { type CatalogItem, type CategoryId, colorsOf, inCategory, type PlaceId, tagsOf, type UserIndex } from './catalog.ts';
+import { type CatalogItem, type CategoryId, colorsOf, inCategory, parentOf, type PlaceId, tagsOf, type UserIndex } from './catalog.ts';
 
 export interface Filter {
 	query: string;
@@ -53,12 +53,12 @@ function fuzzyName(label: string, term: string): boolean {
 /**
  * Where a search is made decides how a firmware matches. Outside Plugins only its exact name finds it (`dark-1`), so a
  * firmware whose long description says "techno" does not crowd a search for sounds and snippets. In Plugins the search
- * is about firmware: the name fuzzily, and its description, tags and author as for any item.
+ * is about firmware: the name fuzzily, and its description, tags and author as for any item. A plugin is found everywhere.
  */
 export function matchesQuery(item: CatalogItem, query: ReturnType<typeof parseQuery>, tags: string[], inPlugins = false): boolean {
-	if (item.kind === 'firmware' && query.words.length) {
-		if (!inPlugins) return !query.tags.length && bare(query.words.join('')) === bare(item.label);
-		if (query.words.every((term) => fuzzyName(item.label, term))) return query.tags.every((term) => tags.some((tag) => tagHas(tag, term)));
+	if ((item.kind === 'firmware' || item.kind === 'plugin') && query.words.length) {
+		if (!inPlugins && item.kind === 'firmware') return !query.tags.length && bare(query.words.join('')) === bare(item.label);
+		if (inPlugins && query.words.every((term) => fuzzyName(item.label, term))) return query.tags.every((term) => tags.some((tag) => tagHas(tag, term)));
 	}
 	for (const term of query.tags) if (!tags.some((tag) => tagHas(tag, term))) return false;
 	for (const term of query.words) {
@@ -94,7 +94,7 @@ export function filterItems(items: CatalogItem[], filter: Filter, user: UserInde
 		if (filter.color && !colorsOf(item, user).includes(filter.color)) return false;
 		const tags = tagsOf(item, user);
 		if (filter.chips.length && !matchesChips(tags, filter.chips)) return false;
-		return matchesQuery(item, query, tags, filter.category === 'plugins' || filter.category === 'fm1');
+		return matchesQuery(item, query, tags, filter.category === 'plugins' || parentOf(filter.category) === 'plugins');
 	});
 }
 
@@ -130,7 +130,7 @@ export function groupItems(items: CatalogItem[], byCategory: boolean): { key: st
 		group.items.push(item);
 	}
 	const list = [...groups.values()];
-	for (const group of list) group.items.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }));
+	for (const group of list) group.items.sort((a, b) => Number(b.featured ?? false) - Number(a.featured ?? false) || a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }));
 	if (!byCategory) list.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true }));
 	return list.map(({ rank: _rank, ...group }) => group);
 }

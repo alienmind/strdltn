@@ -7,7 +7,7 @@ import type { SnippetInfo } from './snippet.ts';
 import { firmwareCode, type FirmwareRuntime, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, type HubFirmware, type InstalledFirmware } from './firmware.ts';
 import { functionGroup, isPackTag, snippetTags, soundTags, splitBank, splitWords } from './tags.ts';
 
-export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'tutorial';
+export type ItemKind = 'sound' | 'snippet' | 'song' | 'function' | 'render' | 'midi' | 'firmware' | 'plugin' | 'tutorial';
 
 /** The rows of "Library" in the Browser. */
 export const CATEGORIES = [
@@ -20,6 +20,8 @@ export const CATEGORIES = [
 	// flagged with badges and filterable by Runtime/... and Repo/... tag chips.
 	{ id: 'plugins', label: 'Plugins', icon: 'plugin' },
 	{ id: 'fm1', label: 'FM-1 Synths', icon: 'firmware', parent: 'plugins' },
+	// Plugins for the master of a song (src/shared/pluginCatalog.ts).
+	{ id: 'webclap', label: 'WebCLAP', icon: 'plugin', parent: 'plugins' },
 	// The audio of songs: renders and recordings, next to their song. See src/shared/render.ts.
 	{ id: 'renders', label: 'Render', icon: 'render' },
 	// The MIDI ports of the machine, from the extension host (src/extension/midi.ts). Desktop only.
@@ -98,7 +100,9 @@ export interface CatalogItem {
 	url?: string;
 	/** A picture of it, as a webview URL: a firmware's screen. Its row is taller to show it. */
 	image?: string;
-	/** A firmware of the hub that is not installed: a double click installs it. */
+	/** Before the other rows of its group. */
+	featured?: boolean;
+	/** A firmware or a plugin that is not installed: a double click installs it. */
 	available?: boolean;
 	/** For FM-1 synths: VIBE `.wasm`, emulated `.fwsc`, or real FM-1 hardware over MIDI. */
 	runtime?: FirmwareRuntime;

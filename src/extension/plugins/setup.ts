@@ -18,6 +18,7 @@ export function setupPlugins(p: Parts): vscode.Disposable[] {
 	const windows = new PluginWindows(p.context, library, p.output);
 	p.plugins = new MasterPlugins({ sessions: p.sessions, library, windows, output: p.output });
 	const commands = new PluginCommands(p, library);
+	p.pluginCommands = commands;
 	p.pluginLibrary = library;
 	p.pluginWindows = windows;
 	void library.refresh();
@@ -30,7 +31,7 @@ export function setupPlugins(p: Parts): vscode.Disposable[] {
 	];
 }
 
-class PluginCommands {
+export class PluginCommands {
 	constructor(
 		private readonly p: Parts,
 		private readonly library: PluginLibrary,
@@ -80,7 +81,8 @@ class PluginCommands {
 		if (address && allowedAddress(address)) await this.install(() => this.library.addAddress(address));
 	}
 
-	private async install(get: () => Promise<InstalledPlugin>): Promise<void> {
+	/** Installs a plugin and offers to put it on the song in front. */
+	async install(get: () => Promise<InstalledPlugin>): Promise<void> {
 		let plugin: InstalledPlugin;
 		try {
 			plugin = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'strdltn: adding the plugin...' }, get);
@@ -93,7 +95,8 @@ class PluginCommands {
 		if (choice === use) await this.use(plugin);
 	}
 
-	private async use(plugin: InstalledPlugin): Promise<void> {
+	/** Puts it on the song in front and opens its window. */
+	async use(plugin: InstalledPlugin): Promise<void> {
 		const document = this.song();
 		if (!document) return void vscode.window.showInformationMessage('strdltn: open a song first. A master plugin belongs to a song.');
 		if (plugin.hasPage && !(await this.allowed(plugin))) return;

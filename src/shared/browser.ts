@@ -110,8 +110,12 @@ export type FromBrowser =
 	| { type: 'manageRepos' }
 	/** Flashes a `.fwsc` firmware directly onto connected M-VAVE FM-1 hardware over USB-MIDI SysEx. */
 	| { type: 'flashHardware'; id: string }
-	/** Installs an Available firmware into the project. */
+	/** Installs an Available firmware into the project, or an Available plugin on this computer. */
 	| { type: 'install'; id: string }
+	/** Takes an installed plugin off this computer. */
+	| { type: 'uninstall'; id: string }
+	/** The commands' way to add a plugin: from a file or an address. */
+	| { type: 'addPlugin' }
 	/** Batch-installs all currently shown Available firmwares into the project. */
 	| { type: 'installAll'; ids: string[] }
 	/** Turns one color on or off for the items. `color` 0 clears every color. */

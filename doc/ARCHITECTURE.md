@@ -1980,6 +1980,19 @@ installed ones.
 | The page around a plugin's page | `src/pluginPage/` | No |
 | Installed plugins, their windows, the commands `strdltn.plugins.show` and `strdltn.plugins.add` | `src/extension/plugins/` | Yes |
 
+**The Library's list** (Plugins > WebCLAP). `src/shared/pluginCatalog.ts` holds the plugins known without a network, reads a catalog in
+JSON and makes the rows; `src/extension/plugins/market.ts` reads `https://plugins.strdltn.com/catalog.json` once a day and installs. Without an
+answer the known list is shown. An entry has the plugin's id, an https address (which may be relative to the catalog) and the SHA-256 of
+the file: a download with another hash is not installed. An entry of the catalog replaces the known one of its id.
+
+```json
+{ "plugins": [{ "id": "eu.alienmind.dawcamweb", "name": "DAWCamWeb", "vendor": "AlienMind", "version": "0.1.0", "license": "MIT", "description": "...",
+  "features": ["audio-effect"], "url": "webclap/.../dawcamweb.wasm", "sha256": "...", "image": "...", "homepage": "...", "featured": true }] }
+```
+
+The files are downloaded by the extension host. A web page could not read them from a GitHub release: its download address sends no
+`Access-Control-Allow-Origin` (measured on 2026-12-29); `raw.githubusercontent.com` sends `*`.
+
 `masterTap()` is the last node before the speakers. The limiter, the recorder and the meters listen to it, so they hear the plugins,
 and a change of the chain moves none of them.
 

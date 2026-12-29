@@ -8,7 +8,7 @@ import { firmwareCode, HARDWARE_FM1_PROFILES } from '../shared/firmware';
 import { DEFAULT_PREVIEW_BPM, previewCycleSeconds, previewPlan } from '../shared/preview';
 import type { SoundInfo } from '../shared/protocol';
 import { parseSnippet } from '../shared/snippet';
-import type { BrowserActions } from './browser';
+import type { BrowserActions } from './browserActions';
 import type { SongList } from './files';
 
 export interface RowHost {
@@ -26,6 +26,7 @@ export interface RowHost {
 }
 
 const firmwareId = (item: CatalogItem) => item.id.slice('firmware:'.length);
+const pluginId = (item: CatalogItem) => item.id.slice('plugin:'.length);
 
 /** Play on a row: the engine of the playing song, the hardware, or a preview in the Browser's own page. */
 export async function playRow(host: RowHost, message: Extract<FromBrowser, { type: 'play' }>, page: BrowserPage): Promise<void> {
@@ -73,6 +74,7 @@ export async function insertRow(host: RowHost, message: Extract<FromBrowser, { t
 	const item = host.item(message.id);
 	if (!item) return;
 	if (item.kind === 'song' || item.kind === 'render' || item.kind === 'tutorial') return host.open(item);
+	if (item.kind === 'plugin') return item.available ? host.actions.installPlugin(pluginId(item)) : host.actions.usePlugin(pluginId(item));
 	// An Available firmware is installed first: Enter and a double click do that.
 	if (item.kind === 'firmware' && item.available) return host.actions.install(firmwareId(item));
 	if (item.kind === 'firmware' && item.runtime === 'hardware') return host.actions.insertHardware(firmwareId(item));
@@ -108,13 +110,14 @@ export function copyText(item: CatalogItem, index?: number): string | undefined 
 		return HARDWARE_FM1_PROFILES.find((p) => p.id === firmwareId(item))?.defaultPort ?? 'M-VAVE FM-1';
 	}
 	if (item.kind === 'song' || item.kind === 'render') return item.path;
-	if (item.kind === 'midi') return item.label;
+	if (item.kind === 'midi' || item.kind === 'plugin') return item.label;
 	return item.insert;
 }
 
 /** The buttons of a firmware row: install, its screen, its editor, fm1-live, the flasher. */
 export async function firmwareRow(host: RowHost, type: 'install' | 'screen' | 'openEditor' | 'runNative' | 'flashHardware', id: string): Promise<void> {
 	const item = host.item(id);
+	if (item?.kind === 'plugin' && type === 'install') return host.actions.installPlugin(pluginId(item));
 	if (item?.kind !== 'firmware') return;
 	const firmware = firmwareId(item);
 	if (type === 'install') return item.available ? host.actions.install(firmware) : undefined;
@@ -122,6 +125,11 @@ export async function firmwareRow(host: RowHost, type: 'install' | 'screen' | 'o
 	if (type === 'openEditor') return host.actions.openEditor(firmware);
 	if (type === 'runNative') return host.actions.runNative(firmware);
 	return host.actions.flashHardware(firmware);
+}
+
+export async function uninstallRow(host: RowHost, id: string): Promise<void> {
+	const item = host.item(id);
+	if (item?.kind === 'plugin') await host.actions.uninstallPlugin(pluginId(item));
 }
 
 /** Copy of a row: the code or the path it stands for, on the clipboard. */

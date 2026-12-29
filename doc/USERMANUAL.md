@@ -259,7 +259,7 @@ The **Controls** pane at the top of the Browser holds:
   only what does not (your project and the packs your songs load), a third everything.
 - **Collections.** Save a search with the button in Contents, and it becomes a row here.
 - **Categories.** All, Sounds (Synths, Soundfonts, Wavetables), Drums (by drum machine),
-  Samples, Plugins (FM-1 Synths: Installed, Available), Render (the audio
+  Samples, Plugins (FM-1 Synths and WebCLAP, each with Installed and Available), Render (the audio
   of your songs), MIDI (your devices), Songs, Snippets. A category opens into its parts.
   Hover a drum machine to insert its `.bank("...")`. The Reference has Functions: every
   function of Strudel with its documentation.
@@ -586,6 +586,24 @@ puts it back in the panel. A part that does not play (muted, or another part sol
 fader in the Faders view. Two parts that play the same firmware on the same orbit share
 these effects; give them their own orbits to set them apart. A `.fwsc` synth that is too
 heavy for VS Code stops with a message in Output > strdltn: use **Run Native** for it.
+
+### Plugins on the master (WebCLAP)
+
+**Plugins > WebCLAP** in the Browser lists plugins for the sound of the whole song: CLAP plugins made for the web, one
+`.wasm` file each. The search finds them by name, maker and what they do.
+
+| Do | What happens |
+|---|---|
+| Double click an **Available** plugin, or **Install** | It is downloaded and checked, and strdltn offers to put it on your song |
+| Double click an **Installed** one, or **Open** | It goes on the master of your song and its window opens |
+| **Uninstall** | It leaves this computer. A song that names it plays without it |
+| **`+`** on WebCLAP, or **strdltn: Add a Master Plugin...** | Adds a plugin from a file or an address |
+
+The song keeps its plugins and their settings in a comment at the top (`// @master 1 wclap ...`), which strudel.cc skips.
+
+**DAWCamWeb** records your jam as a video: the screen, your camera in a corner and the sound of the song. Its window opens in
+Chrome or Edge, because VS Code gives an extension no camera. strdltn asks before it opens it, and the browser asks before
+it turns the camera on.
 
 ## 9. Recording and rendering
 

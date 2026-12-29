@@ -20,6 +20,7 @@ const TONE = 'setcps(1)\n$tone: note("c3").s("sawtooth").gain(0.5)\n';
 /** A short click every second, for a take of the plugin in the browser. */
 const CLICKS = 'setcps(1)\n$click: note("c6").s("square").decay(0.04).sustain(0).gain(3)\n';
 const GAIN = 'com.example.template';
+const CAMERA = 'eu.alienmind.dawcamweb';
 const TAKE_MS = 1500;
 
 /** The gain's state: its magic, two parameters, each an id and a value. */
@@ -140,6 +141,26 @@ async function runEnginePage(t: Ctx, song: vscode.Uri, r: Record<string, unknown
 	}
 }
 
+/** The Library's WebCLAP category: DAWCamWeb is there to install, comes from its release, and moves to Installed. */
+async function runCatalog(t: Ctx, r: Record<string, unknown>): Promise<void> {
+	const { api } = t;
+	const rows = (group: string) => api.browserFind({ category: 'webclap', group });
+	r.offered = rows('Available')[0];
+	r.found = api.browserFind({ category: 'plugins', query: 'camera' }).includes(`plugin:${CAMERA}`);
+	await vscode.commands.executeCommand('strdltn.browser.focus');
+	const nothing = { query: '', chips: [], color: undefined, place: undefined, scope: undefined, group: undefined };
+	r.shown = await api.browserShow({ ...nothing, category: 'webclap' });
+	// The picture comes over the network; nothing reports it to the test.
+	await sleep(4000);
+	await t.shot('plugin-catalog');
+	r.installed = (await api.pluginInstall(CAMERA)).id;
+	r.moved = await t.until(() => rows('Installed').includes(`plugin:${CAMERA}`) && !rows('Available').includes(`plugin:${CAMERA}`), 3000);
+	await sleep(500);
+	await t.shot('plugin-catalog-installed');
+	await api.pluginRemove(CAMERA);
+	await api.browserShow({ ...nothing, category: 'all' });
+}
+
 async function runBrowser(t: Ctx, song: vscode.Uri, plugin: string, r: Record<string, unknown>): Promise<void> {
 	const shots = must(t.shots, 'the folder of the pictures');
 	const done = join(shots, 'plugin-done.json');
@@ -173,6 +194,7 @@ export async function runPlugins(t: Ctx): Promise<void> {
 	const r: Record<string, unknown> = {};
 	t.steps.plugins = r;
 	try {
+		await runCatalog(t, r);
 		await runGain(t, song, r);
 		await runEnginePage(t, song, r);
 		await t.api.pluginRemove(GAIN);
@@ -188,6 +210,8 @@ export async function runPlugins(t: Ctx): Promise<void> {
 function check(t: Ctx, r: Record<string, unknown>): void {
 	const near = (value: unknown, want: number) => typeof value === 'number' && Math.abs(value - want) < 0.5;
 	const [plain = 0, inserted = 99] = (r.insertHoleMs as number[] | undefined) ?? [];
+	t.expect('PLUGINS', 'the Library offers DAWCamWeb first, and a search finds it', [r.offered, r.found], [`plugin:${CAMERA}`, true]);
+	t.expect('PLUGINS', 'it installs from its release and moves to Installed', [r.installed, r.moved], [CAMERA, true]);
 	t.expectTrue('PLUGINS', 'a file that is no plugin is refused with the reason', String(r.refused).includes('not a WebAssembly file'));
 	t.expect('PLUGINS', 'a plugin installs from an address and from a file', [r.fromAddress, r.fromFile], ['Template', GAIN]);
 	t.expect('PLUGINS', 'the plugin runs on the master', r.ready, true);

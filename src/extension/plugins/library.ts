@@ -68,12 +68,14 @@ export class PluginLibrary implements vscode.Disposable {
 		return this.add(await vscode.workspace.fs.readFile(file), file.fsPath);
 	}
 
-	/** Installs a plugin from an address: https, or http on this computer (a plugin's own `serve`). */
-	async addAddress(address: string): Promise<InstalledPlugin> {
+	/** Installs a plugin from an address: https, or http on this computer (a plugin's own `serve`). Any file but the one of `sha256` is refused. */
+	async addAddress(address: string, sha256?: string): Promise<InstalledPlugin> {
 		const response = await fetch(address, { headers: { 'User-Agent': 'strdltn (VS Code extension)' }, signal: AbortSignal.timeout(FETCH_MS) });
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		if (Number(response.headers.get('content-length')) > MAX_BYTES) throw new Error(`it is larger than ${MAX_BYTES >> 20} MB`);
-		return this.add(new Uint8Array(await response.arrayBuffer()), address);
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		if (sha256 && createHash('sha256').update(bytes).digest('hex') !== sha256) throw new Error('the file is not the one of the catalog (its SHA-256 differs)');
+		return this.add(bytes, address);
 	}
 
 	async remove(id: string): Promise<void> {

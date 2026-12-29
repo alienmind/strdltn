@@ -137,10 +137,21 @@ test('parseArrangement leaves the arrange() of one part out of the song form', (
 	const own = '// @length 182\n$kick: s("bd*4")\n$breaks: arrange([32, silence], [8, a], [16, b], [8, c])\n';
 	assert.deepEqual(parseArrangement(own), { lengthCycles: 182, sections: [{ label: '182 bars', start: 0, cycles: 182 }] });
 	const viaConst = 'const brk = arrange([2, a], [2, b], [2, c])\n$kick: s("bd*4")\n$breaks: brk\n';
-	assert.deepEqual(parseArrangement(viaConst).sections, []);
+	// Alone, a part's own arrange says how long the song is, not its sections.
+	assert.deepEqual(parseArrangement(viaConst).sections, [{ label: '6 bars', start: 0, cycles: 6 }]);
+	const viaTwo = 'const a = arrange([2, x], [2, y], [2, z])\nconst b = a.gain(.4)\n$kick: s("bd*4")\n$breaks: b\n';
+	assert.equal(parseArrangement(viaTwo).sections.length, 1);
 	// A const that two parts use is still read: it is not one part's.
 	const shared = 'const form = arrange([2, a], [2, b], [2, c])\n$kick: form\n$breaks: form\n';
 	assert.equal(parseArrangement(shared).sections.length, 3);
+});
+
+test('parseArrangement keeps the sections of a song whose parts are each arranged, and of a muted or soloed $:', () => {
+	const names = (code: string) => parseArrangement(code).sections.map((s) => s.label);
+	assert.deepEqual(names('$drums: arrange([8, a], [8, b])\n$bass: arrange([8, c], [8, d])\n'), ['a', 'b']);
+	for (const label of ['$', '_$', 'S$']) assert.deepEqual(names(`${label}: arrange([8, x], [8, y])\n$kick: s("bd")\n`), ['x', 'y']);
+	// A song without labels plays its last line.
+	assert.deepEqual(names('const br = arrange([4, p], [2, a], [1, b])\nconst mix = stack(q, br)\narrange([176, mix], [6, silence])\n'), ['mix', 'silence']);
 });
 
 test('parseArrangement reads the sections of a song in clip form from its selectors', () => {

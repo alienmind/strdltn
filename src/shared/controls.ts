@@ -2,6 +2,7 @@
 // Tap Tempo, BPM drag, and MIDI map mode. Both sides import this file.
 import { type AstNode as AnyNode, parseSong } from './ast.ts';
 import { isPartArrange } from './arrangeCut.ts';
+import { isReference, walk } from './chainWalk.ts';
 import type { Quantize } from './quantize.ts';
 import type { SongScaleView } from './songScale.ts';
 import { selectorBounds } from './partClips.ts';
@@ -181,6 +182,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 	const validHeader = headerLength !== undefined && Number.isFinite(headerLength) && headerLength > 0 ? headerLength : undefined;
 
 	let best: ArrangementSection[] = [];
+	let partLength: number | undefined;
 	try {
 		const program = parseSong(code);
 		// Top-level lists of plain numbers by name: `const BARS = [10, 16, 16, 8]`, the bar counts our songs spread
@@ -193,7 +195,7 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 				if (declarator.id?.type === 'Identifier' && values) numberLists.set(declarator.id.name, { values, at: statement.start });
 			}
 		}
-		best = songSectionsOf(code, program.body ?? [], numberLists);
+		({ sections: best, partLength } = songSectionsOf(code, program.body ?? [], numberLists));
 	} catch {
 		// Unparseable while typing; fall back to header length below.
 	}
@@ -204,86 +206,96 @@ export function parseArrangement(code: string): { lengthCycles?: number; section
 	}
 	if (validHeader) return { lengthCycles: validHeader, sections: [{ label: `${validHeader} bars`, start: 0, cycles: validHeader }] };
 	const fromSelectors = selectorSections(code);
-	return fromSelectors.length ? { lengthCycles: songLength(fromSelectors), sections: fromSelectors } : { sections: [] };
+	if (fromSelectors.length) return { lengthCycles: songLength(fromSelectors), sections: fromSelectors };
+	return partLength ? { lengthCycles: partLength, sections: [{ label: `${partLength} bars`, start: 0, cycles: partLength }], lengthFixed: ARRANGED_LENGTH } : { sections: [] };
 }
 
 const songLength = (sections: ArrangementSection[]) => sections.reduce((sum, s) => sum + s.cycles, 0);
 
 /**
- * The sections of the `arrange()` that is the song's form. One that a `$` statement plays itself wins over one nested
- * in a `const`; among equals, the one with the most sections. Skipped: an `arrange()` of one part (`partLocal`), one in
- * a list of values (a filter sweep in a list, as `PAD_CUTOFF` in demo.strudel: the Transport bar showed the demo as three
- * sections called 300, S2 and 2400, seen in the integration test), and an automation curve.
+ * The sections of the `arrange()` that is the song's form. One that the song plays itself (`$: arrange(...)`, or as its
+ * last line) wins over one nested in a `const`; among equals, the one with the most sections. Left for last: an
+ * `arrange()` of one part (`partLocal`). Skipped: one in a list of values (a filter sweep in a list, as `PAD_CUTOFF` in
+ * sea-of-souls-club-mix.strudel: the Transport bar showed the song as three sections called 300, S2 and 2400), and an
+ * automation curve.
  */
-function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<string, { values: number[]; at: number }>): ArrangementSection[] {
+function songSectionsOf(code: string, statements: AnyNode[], numberLists: Map<string, { values: number[]; at: number }>): { sections: ArrangementSection[]; partLength?: number } {
 	const local = partLocal(statements);
+	const own: ArrangementSection[][] = [];
 	let best: ArrangementSection[] = [];
 	let bestDirect = false;
-	const visit = (node: AnyNode, inList: boolean, played: AnyNode | undefined) => {
-		if (!node || typeof node !== 'object') return;
+	const look = (node: AnyNode, parents: AnyNode[], statement: AnyNode) => {
+		if (node.type !== 'CallExpression' || node.callee?.type !== 'Identifier' || node.callee.name !== 'arrange') return;
+		if (parents.some((parent) => parent.type === 'ArrayExpression')) return;
 		// An `arrange()` marked `/*auto` is an automation curve (autoCode.ts), not the song's sections.
-		const curve = /^\s*\/\*auto /.test(code.slice(node.end ?? 0, (node.end ?? 0) + 12));
-		const direct = played?.start === node.start;
+		if (/^\s*\/\*auto /.test(code.slice(node.end, node.end + 12))) return;
+		const direct = playedBy(statement)?.start === node.start;
 		// An `arrange` that places one part in time (arrangeCut.ts) is that part's form, not the song's sections, unless
-		// a `$` statement of the song plays it itself: `$: arrange([176, mix], [6, silence])` is the whole song.
-		if (!inList && !curve && node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'arrange' && (direct || !isPartArrange(code, node))) {
-			const found = arrangeSections(code, node, numberLists);
-			const better = direct !== bestDirect ? direct : found.length > best.length;
-			if (found.length && better) {
-				best = found;
-				bestDirect = direct;
-			}
-		}
-		for (const key in node) {
-			if (key === 'type' || key === 'start' || key === 'end') continue;
-			const value = node[key];
-			const childInList = inList || node.type === 'ArrayExpression';
-			if (Array.isArray(value)) {
-				for (const child of value) if (child && typeof child.type === 'string') visit(child, childInList, played);
-			} else if (value && typeof value.type === 'string') {
-				visit(value, childInList, played);
-			}
-		}
+		// the song plays it itself: `$: arrange([176, mix], [6, silence])` is the whole song.
+		if ((!direct || local.has(statement)) && isPartArrange(code, node)) return;
+		const found = arrangeSections(code, node, numberLists);
+		if (!found.length) return;
+		if (local.has(statement)) return void own.push(found);
+		if (direct !== bestDirect ? direct : found.length > best.length) [best, bestDirect] = [found, direct];
 	};
-	for (const statement of statements) {
-		if (!local.has(statement)) visit(statement, false, statement.type === 'LabeledStatement' ? statement.body?.expression : undefined);
-	}
-	return best;
+	for (const statement of statements) walk(statement, [], (node, parents) => look(node, parents, statement));
+	return best.length ? { sections: best } : partSections(own);
 }
+
+/** What a statement plays: a part's expression, or the line a song without labels ends with. */
+const playedBy = (statement: AnyNode): AnyNode | undefined => (statement.type === 'LabeledStatement' ? statement.body?.expression : statement.type === 'ExpressionStatement' ? statement.expression : undefined);
+
+/**
+ * The song's sections from the `arrange()`s of its parts, when it has no other. Two parts arranged over the same bars
+ * are the usual way to write a song's form without a common `arrange()`: the one with the most sections says it. One
+ * part's alone says how long the song is, when nothing else does, and nothing about the other parts.
+ */
+function partSections(own: ArrangementSection[][]): { sections: ArrangementSection[]; partLength?: number } {
+	const bars = Math.max(0, ...own.map(songLength));
+	const longest = own.filter((sections) => songLength(sections) === bars).sort((a, b) => b.length - a.length);
+	return longest[0] && longest.length > 1 ? { sections: longest[0] } : { sections: [], ...(bars ? { partLength: bars } : {}) };
+}
+
+/** `$:`, also muted (`_$`) or soloed (`S$`): a part with no name. */
+const ANONYMOUS = /^_*S?\$_*$/;
 
 /**
  * The top-level statements whose `arrange()` belongs to one part and not to the song: in a song of several `$name:`
  * parts, each named part (an `arrange` there places that part's patterns in time, as the break of demo.strudel does),
- * and a `const` that one of them uses and no other statement does. A song with one `$` statement, or an anonymous `$:`,
- * has its sections there.
+ * and a `const` that only one of them reads, itself or through another `const`. A song with one `$` statement, or an
+ * anonymous `$:`, has its sections there.
  */
 function partLocal(statements: AnyNode[]): Set<AnyNode> {
 	const parts = statements.filter((st) => st.type === 'LabeledStatement' && st.body?.type === 'ExpressionStatement');
-	const local = new Set<AnyNode>();
-	if (parts.length < 2) return local;
-	const named = parts.filter((st) => st.label?.name !== '$');
-	for (const part of named) local.add(part);
+	if (parts.length < 2) return new Set();
+	const named = parts.filter((st) => !ANONYMOUS.test(st.label.name));
+	const local = new Set<AnyNode>(named);
+	const reads = new Map(statements.map((st) => [st, namesRead(st)]));
+	const readers = (statement: AnyNode, seen: Set<AnyNode>): Set<AnyNode> => {
+		for (const { id } of statement.declarations as AnyNode[]) {
+			for (const st of statements) {
+				if (seen.has(st) || st === statement || id?.type !== 'Identifier' || !reads.get(st)?.has(id.name)) continue;
+				seen.add(st);
+				if (st.type === 'VariableDeclaration') readers(st, seen);
+			}
+		}
+		return seen;
+	};
 	for (const statement of statements) {
-		if (statement.type !== 'VariableDeclaration' || statement.declarations?.length !== 1) continue;
-		const name = statement.declarations[0].id?.name;
-		if (typeof name !== 'string') continue;
-		const users = statements.filter((st) => st !== statement && uses(st, name));
+		if (statement.type !== 'VariableDeclaration') continue;
+		const users = [...readers(statement, new Set())].filter((st) => st.type !== 'VariableDeclaration');
 		if (users.length === 1 && named.includes(users[0])) local.add(statement);
 	}
 	return local;
 }
 
-/** Whether the identifier `name` appears anywhere in `node`. */
-function uses(node: AnyNode, name: string): boolean {
-	if (!node || typeof node !== 'object') return false;
-	if (node.type === 'Identifier' && node.name === name) return true;
-	for (const key in node) {
-		if (key === 'type' || key === 'start' || key === 'end') continue;
-		const value = node[key];
-		const children: AnyNode[] = Array.isArray(value) ? value : [value];
-		if (children.some((child) => child && typeof child.type === 'string' && uses(child, name))) return true;
-	}
-	return false;
+/** The variables a statement reads. */
+function namesRead(statement: AnyNode): Set<string> {
+	const names = new Set<string>();
+	walk(statement, [], (node, parents) => {
+		if (node.type === 'Identifier' && isReference(node, parents.at(-1))) names.add(node.name);
+	});
+	return names;
 }
 
 /**

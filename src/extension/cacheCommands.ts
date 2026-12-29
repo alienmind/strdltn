@@ -65,8 +65,7 @@ export async function clearFirmwareCache(p: Parts, ask: boolean): Promise<{ befo
 		if (answer !== 'Delete') return { before, after: before, kept: [] };
 	}
 	p.nativeFm1.stopAll();
-	const { kept } = await p.market.clearCache();
-	const after = await p.market.previews.usage();
+	const { kept, after } = await p.market.clearCache();
 	p.output.appendLine(`firmware cache: ${formatBytes(before.bytes)} deleted${kept.length ? `, kept ${kept.join(', ')}` : ''}`);
 	if (ask) void vscode.window.showInformationMessage(`Firmware cache deleted: ${formatBytes(before.bytes - after.bytes)}.${kept.length ? ` Not deleted: ${kept.join(', ')}.` : ''}`);
 	return { before, after, kept };

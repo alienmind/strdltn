@@ -13,60 +13,39 @@
 
 /* The head. */
 .panel.rack > header { gap: 8px; padding: 4px 8px; }
-.panel.rack .fold { color: var(--strdltn-dev-dim); }
+.panel.rack .fold { color: var(--strdltn-dim); }
 .panel.rack .swatch { width: 9px; height: 9px; border-radius: 3px; box-shadow: 0 0 6px var(--track-color, transparent); }
-.rack-tag, .rack-label { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--strdltn-dev-dim); }
+.rack-tag, .rack-label { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--strdltn-dim); }
 /* A part without a label is named from the comment above it, which can be a long sentence: one line, cut. */
 .rack-part { max-width: 22ch; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rack-part:hover { text-decoration: underline; }
-.panel.rack .note { font-size: 11px; color: var(--strdltn-dev-mark); }
+.panel.rack .note { font-size: 11px; color: var(--strdltn-mark); }
 .panel.rack .gap { flex: 1; }
-.rack-sep { width: 1px; height: 12px; overflow: hidden; color: transparent; background: var(--strdltn-dev-line-strong); }
+.rack-sep { width: 1px; height: 12px; overflow: hidden; color: transparent; background: var(--strdltn-line-strong); }
 
 /* Folded, a Rack is one row: its name, then its chain as code. A card folds the other way, to a slice. */
 .panel.rack.folded { min-width: 0; }
 .panel.rack.folded > .rack-main { display: none; }
 .panel.rack.folded > header { border-bottom: 0; }
 .panel.rack.folded > header > :not(.fold):not(.name):not(.swatch):not(.rack-chain):not(.rack-expand) { display: none; }
-.rack-chain { display: none; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; color: var(--strdltn-dev-dim); }
+.rack-chain { display: none; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; color: var(--strdltn-dim); }
 .panel.rack.folded .rack-chain { display: block; }
 .chain-piece { cursor: pointer; border-radius: 3px; padding: 0 2px; }
-.chain-piece:hover, .chain-piece:focus-visible { color: var(--strdltn-dev-text); background: var(--strdltn-dev-raised); outline: none; }
+.chain-piece:hover, .chain-piece:focus-visible { color: var(--strdltn-text); background: var(--strdltn-raised); outline: none; }
 .chain-piece.off { opacity: .5; text-decoration: line-through; }
 .chain-dot { padding: 0 1px; font-weight: 700; color: var(--track-color, var(--strdltn-solo)); }
 
-/* The buttons of a Rack (MIDI, +, M, S, L, A): one square each. */
-.head-btn {
-	flex: none;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 22px;
-	height: 20px;
-	padding: 0;
-	border-radius: 5px;
-	border: 1px solid var(--strdltn-dev-line-strong);
-	background: var(--strdltn-dev-raised);
-	color: var(--strdltn-dev-dim);
-	font-size: 10.5px;
-	font-weight: 600;
-	line-height: 1;
-	transition: color .1s ease, border-color .1s ease;
-}
-.head-btn:hover { color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-dim); }
-.head-btn:focus-visible, .rack-card button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.rack-card button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 .rack-add { font-size: 14px; font-weight: 400; }
 /* The M, S, L and A of the part, one over the other at the Rack's left; the cards scroll beside them. */
 .rack-main { flex: 1; min-height: 0; display: flex; }
 .rack-ms { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 24px 2px 6px 8px; }
-.rack-ms .ms-mute.on { color: var(--strdltn-on-mute); background: var(--strdltn-mute); border-color: var(--strdltn-mute); }
-.rack-ms .ms-solo.on { color: var(--strdltn-on-accent); background: var(--strdltn-solo); border-color: var(--strdltn-solo); }
 .rack-body { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: 0; padding: 5px 8px 7px 6px; overflow: auto hidden; scrollbar-width: thin; }
 
 /* A section: its name on a line that runs over its cards. */
 .rack-section { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .rack-label { display: flex; align-items: center; gap: 8px; height: 13px; white-space: nowrap; }
-.rack-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--strdltn-dev-line-strong), transparent); }
+.rack-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--strdltn-line-strong), transparent); }
 .rack-row { display: flex; align-items: stretch; gap: 0; }
 /* The way of the sound from card to card: a chevron, drawn so it is the same in every font. */
 .rack-arrow { align-self: center; position: relative; width: 13px; height: 12px; flex: none; font-size: 0; }
@@ -76,7 +55,7 @@
 	inset: 3px auto auto 2px;
 	width: 5px;
 	height: 5px;
-	border: solid var(--track-color, var(--strdltn-dev-dim));
+	border: solid var(--track-color, var(--strdltn-dim));
 	border-width: 1.5px 1.5px 0 0;
 	opacity: .75;
 	transform: rotate(45deg);
@@ -93,18 +72,18 @@
 	min-width: 72px;
 	overflow: hidden;
 	padding: 0 7px 7px;
-	border: 1px solid var(--strdltn-dev-line);
+	border: 1px solid var(--strdltn-line);
 	border-radius: 8px;
-	background: linear-gradient(180deg, var(--strdltn-dev-raised), var(--strdltn-dev-panel) 25px);
-	box-shadow: inset 0 1px 0 var(--strdltn-dev-glint), 0 2px 6px var(--strdltn-dev-drop);
+	background: linear-gradient(180deg, var(--strdltn-raised), var(--strdltn-panel) 25px);
+	box-shadow: inset 0 1px 0 var(--strdltn-glint), 0 2px 6px var(--strdltn-drop);
 	transition: border-color .12s ease;
 }
-.rack-card:hover { border-color: var(--strdltn-dev-line-strong); }
+.rack-card:hover { border-color: var(--strdltn-line-strong); }
 .rack-card.movable { cursor: grab; }
 .rack-card.lifted { opacity: .45; }
 .rack-card.drop-ok { outline: 2px dashed var(--track-color, var(--vscode-focusBorder)); outline-offset: -2px; }
 .rack-card.bypassed > :not(.card-head) { opacity: .4; filter: saturate(.25); }
-.rack-card.bypassed .title { color: var(--strdltn-dev-dim); }
+.rack-card.bypassed .title { color: var(--strdltn-dim); }
 /* The three widths of a device (sizes.ts); its picture takes the room its knobs leave. */
 .rack-card.size-s { width: var(--device-s); }
 .rack-card.size-m { width: var(--device-m); }
@@ -115,18 +94,18 @@
 /* The device picked in the folded row, for a moment after the Rack opens. */
 .rack-card.found { border-color: var(--track-color, var(--vscode-focusBorder)); box-shadow: 0 0 0 1px var(--track-color, var(--vscode-focusBorder)), 0 0 14px var(--track-color, var(--vscode-focusBorder)); }
 
-.card-head { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 -7px; padding: 0 7px 0 8px; border-bottom: 1px solid var(--strdltn-dev-line); font-size: 11.5px; white-space: nowrap; }
+.card-head { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; margin: 0 -7px; padding: 0 7px 0 8px; border-bottom: 1px solid var(--strdltn-line); font-size: 11.5px; white-space: nowrap; }
 .card-head .title { flex: none; max-width: 100%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .card-head .gap { flex: 1; }
 /* The calls the card stands for and the text they are given, as the code writes them. */
-.card-calls { flex: 0 1 auto; min-width: 0; max-width: 210px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--track-color, var(--strdltn-dev-dim)); opacity: .85; overflow: hidden; text-overflow: ellipsis; }
-.card-target { font-size: 10px; color: var(--strdltn-dev-mark); }
-.card-silent { padding: 1px 5px; border-radius: 4px; font-size: 9px; color: var(--strdltn-dev-mark); background: color-mix(in srgb, var(--strdltn-dev-mark) 14%, transparent); }
-.card-note { font-size: 10px; color: var(--strdltn-dev-dim); padding: 2px; }
+.card-calls { flex: 0 1 auto; min-width: 0; max-width: 210px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--track-color, var(--strdltn-dim)); opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+.card-target { font-size: 10px; color: var(--strdltn-mark); }
+.card-silent { padding: 1px 5px; border-radius: 4px; font-size: 9px; color: var(--strdltn-mark); background: color-mix(in srgb, var(--strdltn-mark) 14%, transparent); }
+.card-note { font-size: 10px; color: var(--strdltn-dim); padding: 2px; }
 /* The power LED: lit in the part's color while the card plays, dark when its calls are in a comment. */
-.power { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--strdltn-dev-faint); background: var(--strdltn-dev-well); }
-.power.on { background: var(--track-color, var(--strdltn-play)); border-color: color-mix(in srgb, var(--track-color, var(--strdltn-play)) 45%, var(--strdltn-dev-well)); box-shadow: 0 0 7px var(--track-color, var(--strdltn-play)); }
-.power:hover { border-color: var(--strdltn-dev-text); }
+.power { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--strdltn-faint); background: var(--strdltn-well); }
+.power.on { background: var(--track-color, var(--strdltn-play)); border-color: color-mix(in srgb, var(--track-color, var(--strdltn-play)) 45%, var(--strdltn-well)); box-shadow: 0 0 7px var(--track-color, var(--strdltn-play)); }
+.power:hover { border-color: var(--strdltn-text); }
 
 /* The controls: in one row, or in two where the cards are tall enough, down and then across. */
 .card-knobs { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-rows: minmax(0, 1fr); align-items: center; justify-content: center; gap: 2px 4px; }
@@ -138,26 +117,26 @@
 	.racks:not(.multi) .card-knobs:not(:has(> :nth-child(2))) .knob-svg { width: 52px; height: 52px; }
 }
 /* Not in the code yet: there to be turned, in grey. */
-.rack-knob.missing .knob-arc { stroke: var(--strdltn-dev-faint); filter: none; }
-.rack-knob.missing .knob-needle { stroke: var(--strdltn-dev-faint); }
-.rack-knob.missing .pvalue { color: var(--strdltn-dev-faint); background: none; }
-.rack-knob.missing:hover .knob-needle, .rack-knob.missing:hover .pvalue { color: var(--strdltn-dev-text); stroke: var(--strdltn-dev-text); }
-.rack-knob.modulated .pvalue { font-family: var(--vscode-editor-font-family, monospace); font-weight: 400; color: var(--device-mark, var(--strdltn-dev-mark)); }
+.rack-knob.missing .knob-arc { stroke: var(--strdltn-faint); filter: none; }
+.rack-knob.missing .knob-needle { stroke: var(--strdltn-faint); }
+.rack-knob.missing .pvalue { color: var(--strdltn-faint); background: none; }
+.rack-knob.missing:hover .knob-needle, .rack-knob.missing:hover .pvalue { color: var(--strdltn-text); stroke: var(--strdltn-text); }
+.rack-knob.modulated .pvalue { font-family: var(--vscode-editor-font-family, monospace); font-weight: 400; color: var(--device-mark, var(--strdltn-mark)); }
 .rack-knob.modulated .knob-dial { cursor: default; }
 .rack-knob.text { justify-content: center; gap: 4px; min-width: 56px; max-width: 150px; }
-.rack-text { max-width: 100%; padding: 4px 7px; border: 1px solid var(--strdltn-dev-line); border-radius: 5px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; color: var(--strdltn-dev-text); background: var(--strdltn-dev-well); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-text { max-width: 100%; padding: 4px 7px; border: 1px solid var(--strdltn-line); border-radius: 5px; font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; color: var(--strdltn-text); background: var(--strdltn-well); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rack-knob.choice.missing .pg-pill { opacity: .55; }
 /* A choice: a button that opens its menu. */
-.rack .pg-pill { padding: 2px 7px; border-radius: 5px; border: 1px solid var(--strdltn-dev-line-strong); font-size: 9.5px; font-weight: 600; color: var(--strdltn-dev-dim); background: var(--strdltn-dev-raised); }
-.rack .pg-pill:hover:not(:disabled) { color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-dim); }
-.rack .pg-pill.on { color: var(--strdltn-dev-well); background: var(--track-color, var(--strdltn-solo)); border-color: transparent; }
+.rack .pg-pill { padding: 2px 7px; border-radius: 5px; border: 1px solid var(--strdltn-line-strong); font-size: 9.5px; font-weight: 600; color: var(--strdltn-dim); background: var(--strdltn-raised); }
+.rack .pg-pill:hover:not(:disabled) { color: var(--strdltn-text); border-color: var(--strdltn-dim); }
+.rack .pg-pill.on { color: var(--strdltn-well); background: var(--track-color, var(--strdltn-solo)); border-color: transparent; }
 .rack .pg-pill:disabled { opacity: .45; cursor: default; }
-.rack .choice .pg-pill { padding: 4px 16px 4px 8px; color: var(--strdltn-dev-text); border-color: var(--strdltn-dev-line-strong); background: linear-gradient(45deg, transparent 50%, var(--strdltn-dev-dim) 50%) right 8px center / 4px 4px no-repeat, linear-gradient(135deg, var(--strdltn-dev-dim) 50%, transparent 50%) right 4px center / 4px 4px no-repeat, var(--strdltn-dev-well); }
+.rack .choice .pg-pill { padding: 4px 16px 4px 8px; color: var(--strdltn-text); border-color: var(--strdltn-line-strong); background: linear-gradient(45deg, transparent 50%, var(--strdltn-dim) 50%) right 8px center / 4px 4px no-repeat, linear-gradient(135deg, var(--strdltn-dim) 50%, transparent 50%) right 4px center / 4px 4px no-repeat, var(--strdltn-well); }
 
 /* A card folded to a slice: its name upright, as a folded device of Live. The arrow stands at the head's right end. */
-.card-fold { flex: none; order: 9; width: 12px; padding: 0; font-size: 12px; color: var(--strdltn-dev-faint); margin-left: auto; }
+.card-fold { flex: none; order: 9; width: 12px; padding: 0; font-size: 12px; color: var(--strdltn-faint); margin-left: auto; }
 .card-fold::before { content: '\25C2'; }
-.card-fold:hover { color: var(--strdltn-dev-text); }
+.card-fold:hover { color: var(--strdltn-text); }
 .rack-card.collapsed { width: 26px !important; min-width: 0; padding: 0 2px 6px; }
 .rack-card.collapsed > :not(.card-head) { display: none; }
 .rack-card.collapsed > .card-head { flex-direction: column; align-items: center; gap: 6px; height: 100%; margin: 0; padding: 7px 0 0; border: 0; }
@@ -201,9 +180,9 @@
 .rack.mapping .rack-knob:not(.text):not(.modulated) { outline: 1px solid var(--strdltn-midi); outline-offset: -1px; border-radius: 6px; }
 /* A modulator waits for its target: what it can move is lit, the rest steps back. */
 .rack.mod-mapping .rack-card:not(.map-device) { opacity: .4; }
-.rack.mod-mapping .rack-card.map-device { cursor: copy; border-color: var(--device-mark, var(--strdltn-dev-mark)); }
+.rack.mod-mapping .rack-card.map-device { cursor: copy; border-color: var(--device-mark, var(--strdltn-mark)); }
 .rack.mod-mapping .rack-card:has(.mod-map.on) { opacity: 1; }
-.rack.mod-mapping .rack-knob.map-target { outline: 1px solid var(--device-mark, var(--strdltn-dev-mark)); outline-offset: -1px; border-radius: 6px; background: color-mix(in srgb, var(--device-mark, var(--strdltn-dev-mark)) 16%, transparent); cursor: copy; }
+.rack.mod-mapping .rack-knob.map-target { outline: 1px solid var(--device-mark, var(--strdltn-mark)); outline-offset: -1px; border-radius: 6px; background: color-mix(in srgb, var(--device-mark, var(--strdltn-mark)) 16%, transparent); cursor: copy; }
 .mod-map.on { animation: rack-learn .6s steps(2) infinite; }
 .rack.mapping .rack-knob.learning, .rack.mapping .pad.learning { animation: rack-learn .6s steps(2) infinite; }
 @keyframes rack-learn { 50% { outline-color: transparent; } }
@@ -216,8 +195,8 @@
 .panel.idle { width: 150px; border-style: dashed; border-top-style: solid; opacity: .75; }
 .panel.idle .idle-body { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; font-size: 11px; }
 .panel.idle .idle-part { font-weight: 600; }
-.panel.idle .idle-why { color: var(--strdltn-dev-dim); }
+.panel.idle .idle-why { color: var(--strdltn-dim); }
 .rack-instrument > .panel.idle { width: 120px; }
 @media (prefers-reduced-motion: reduce) {
-	.head-btn, .rack-card { transition: none; }
+	.rack-card { transition: none; }
 }

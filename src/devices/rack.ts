@@ -208,7 +208,7 @@ export class RackPanel {
 		if (view.color) this.root.style.setProperty('--track-color', view.color);
 		else this.root.style.removeProperty('--track-color');
 		// What a pattern or a hand changes is marked in amber, or in cyan where the part itself is close to amber.
-		if (view.color && nearAmber(view.color)) this.root.style.setProperty('--device-mark', 'var(--strdltn-dev-mark-cold)');
+		if (view.color && nearAmber(view.color)) this.root.style.setProperty('--device-mark', 'var(--strdltn-mark-cold)');
 		else this.root.style.removeProperty('--device-mark');
 		this.root.classList.toggle('folded', this.folded);
 		this.root.classList.toggle('stale', !!view.stale);

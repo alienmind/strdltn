@@ -14,7 +14,7 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 	const { api, shot, expect, expectTrue, expectMatch } = t;
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
 	t.allStrips();
-	await api.mixerShow(['bass']);
+	await api.mixerShow(['growl']);
 	const menu = await gesture(t, '.strip[data-chain] input[data-slider]', [{ rightclick: true }], { read: { selector: '.menu .menu-item', all: true }, until: settled((g) => (g.read?.count ?? 0) > 0) });
 	const items = (menu.read?.elements ?? []).map((e) => e.text);
 	out.faderMenu = items;
@@ -34,8 +34,8 @@ async function faders(t: Ctx, out: Results): Promise<void> {
 	out.assign = assign.read?.elements[0]?.text;
 	expect('F6', 'the macro bar button reads Assign', assign.read?.elements[0]?.text, 'Assign');
 	const lit = (g: { read?: { elements: { classes: string[] }[] } }) => !!g.read?.elements[0]?.classes.includes('on');
-	const on = await gesture(t, '.strip.master .badge.lim', [{ click: true }], { until: lit, ms: 3000 });
-	const off = await gesture(t, '.strip.master .badge.lim', [{ click: true }], { until: (g) => !lit(g), ms: 3000 });
+	const on = await gesture(t, '.strip.master .head-btn.lim', [{ click: true }], { until: lit, ms: 3000 });
+	const off = await gesture(t, '.strip.master .head-btn.lim', [{ click: true }], { until: (g) => !lit(g), ms: 3000 });
 	out.lim = { on: on.read?.elements[0]?.classes, off: off.read?.elements[0]?.classes };
 	expectTrue('F3', 'LIM in the Master strip lights on a click', on.read?.elements[0]?.classes.includes('on'));
 	expectTrue('F3', 'and goes off on the next', !off.read?.elements[0]?.classes.includes('on'));

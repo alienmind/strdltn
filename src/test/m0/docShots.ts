@@ -7,7 +7,7 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	const { api, steps, demo, save, until, has, shot } = t;
 	// 9. Pictures for README.md and doc/ABOUT.md: the window as a user sees it while a
 	// song plays. The Strudel editor on the kick and its sliders and scopes, the Library
-	// on Drums with the TR-909 open in Results, the Mixer with bass unfolded.
+	// on Drums with the TR-909 open in Results, the Mixer with growl unfolded.
 	// The pictures in doc/ are cut out of it, see "Screenshots" in doc/ARCHITECTURE.md.
 	await vscode.commands.executeCommand('vscode.openWith', demo, EDITOR);
 	await until(() => has('editor', demo, 'local samples'), 30000);
@@ -15,16 +15,16 @@ export async function runDocShots(t: Ctx): Promise<void> {
 	await until(() => has('editor', demo, 'report:'), 30000);
 	const tr909doc = api.browserGroups('drums').find((bank) => /^rolandtr909$/i.test(bank));
 	await api.browserShow({ query: '', chips: [], color: undefined, place: undefined, scope: undefined, builtin: undefined, category: 'drums', group: tr909doc });
-	await api.mixerShow(['bass']);
+	await api.mixerShow(['growl']);
 	const kick = api.mixer().model?.chains.findIndex((chain) => chain.name === 'kick') ?? -1;
 	if (kick >= 0) api.mixerReveal(kick);
 	// The cursor on $hh scrolls the chains from $kick to $hh into view, with their scopes and sliders, for the
 	// pictures of the editor (doc/USERMANUAL.md, editor.png).
 	await api.revealText('$hh:');
-	// The Faders follow that cursor to $hh; once it rested, the picture shows every strip again, bass unfolded.
+	// The Faders follow that cursor to $hh; once it rested, the picture shows every strip again, growl unfolded.
 	await until(() => api.mixer().sight.length === 1, 2000);
 	t.allStrips();
-	await api.mixerShow(['bass']);
+	await api.mixerShow(['growl']);
 	const framesBefore = api.mixer().scopeFrames;
 	await until(() => api.mixer().scopeFrames - framesBefore > 20, 5000);
 	// The scopes of the song reach the Mixer while it plays, about 20 frames a second.

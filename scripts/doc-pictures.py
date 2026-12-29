@@ -17,7 +17,7 @@ JOBS = [
     ('manual-browser', 'sidebar', ['doc/screenshot-browser.png', 'doc/manual/browser.png']),
     ('manual-reference', 'sidebar', ['doc/manual/reference.png']),
     ('manual-fm1', 'sidebar', ['doc/screenshot-fm1-synths.png', 'doc/manual/fm1-synths.png']),
-    ('mixer-bass', 'panel', ['doc/screenshot-music.png', 'doc/manual/mixer.png']),
+    ('mixer-unfolded', 'panel', ['doc/screenshot-music.png', 'doc/manual/mixer.png']),
     ('devices', 'panel', ['doc/screenshot-devices.png', 'doc/manual/devices.png']),
 ]
 

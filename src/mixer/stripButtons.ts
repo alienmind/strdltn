@@ -20,8 +20,7 @@ export class StripButtons {
 	row(chain: MixerChain, index: number): HTMLElement {
 		const ms = el('div', 'ms');
 		const button = (text: string, on: boolean, title: string, which: 'mute' | 'solo') => {
-			const cls = which === 'mute' ? 'm' : 's';
-			const b = ms.appendChild(el('button', `badge ${cls}${on ? ' on' : ''}`, text));
+			const b = ms.appendChild(el('button', `head-btn ms-${which}${on ? ' on' : ''}`, text));
 			b.title = title;
 			b.addEventListener('click', () => post({ type: 'toggle', chain: index, button: which }));
 			if (chain.bare) {
@@ -32,7 +31,7 @@ export class StripButtons {
 		button('M', chain.muted, chain.muted ? `Muted: the label ${chain.label} starts or ends with _. Click to unmute` : 'Mute: writes _ in front of the label', 'mute');
 		button('S', chain.solo, chain.solo ? `Solo: the label ${chain.label} starts with S. Click to end the solo` : 'Solo: writes S in front of the label', 'solo');
 		const armed = this.armed?.chain === index ? this.armed.phase : undefined;
-		ms.append(...liveArmButtons('badge', this.live.has(index), armed, (which) => post({ type: which, chain: index })));
+		ms.append(...liveArmButtons('head-btn', this.live.has(index), armed, (which) => post({ type: which, chain: index })));
 		return ms;
 	}
 }

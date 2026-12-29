@@ -72,7 +72,7 @@ extension host (Node, may be remote)          webview (browser)
 | `src/extension/mixer.ts` | The Mixer in the bottom panel: follows the song in front and sends its model. See "Mixer" |
 | `src/shared/chains.ts`, `chainSliders.ts`, `chainWalk.ts`, `mixer.ts` | The model of a song for the Mixer (chains, sliders, duck cables), read with acorn, and the messages. `chainSliders.ts` reads the sliders, their constants and their uses; `chainWalk.ts` holds the walker and the node helpers. `chains.test.ts` holds the cases |
 | `src/engine/`, `src/extension/enginePage.ts`, `engineServer.ts`, `remoteEngine.ts` | The engine page in VS Code's integrated browser and its server on 127.0.0.1, with `strdltn.experimental.engineHost` set to `browser`. Built as `dist/engine.js`. See "Engine page" |
-| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `levels.ts` (meters, activity LEDs and pump scopes from the engine's levels) |
+| `src/mixer/main.ts`, `cables.ts` | The page of the Mixer and its cables. Built as `dist/mixer.js`. Its pieces: `stripDrop.ts` (a Browser item dropped on the strips), `colorPopover.ts` (the track color picker), `cableDrag.ts` (duck cables in the hand), `chainStrip.ts` (the strip of one chain), `levels.ts` (meters, cable pulses and pump scopes from the engine's levels) |
 | `src/extension/devices.ts` | The Devices view in the bottom panel: the firmware copies per engine, frames to the view, requests back. See "Devices" |
 | `src/devices/main.ts` | The page of the Devices view: a panel per firmware copy with its display, F1 to F6 and its parameters. Built as `dist/devices.js` |
 | `src/shared/devices.ts` | The messages between the engine, the host and the Devices view |
@@ -532,7 +532,7 @@ of a running engine always replaces the kept one. Preview needs an engine and sa
 
 **Screenshots.** The pictures in `doc/` (`screenshot-*.png`, for the README and `doc/ABOUT.md`) and in `doc/manual/`
 (for `doc/USERMANUAL.md`) come from one run of `pnpm test:vscode`. Step 9 plays `demo.strudel` with the cursor on `$hh` (so the
-chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with bass unfolded
+chains from `$kick` show with their scopes and sliders), the Browser on Drums > TR-909 and the Mixer with growl unfolded
 (`doc-overview`); step 9b uses `browserStage` to open the panes and select a row for the details: the Browser
 (`manual-browser`), Reference > Functions on `lpf` (`manual-reference`) and FM-1 Synths with SHRUB selected
 (`manual-fm1`). The stage and Devices shots come from their own steps of the full run, the Hydra shot from the step `hydra`, which runs only when named. Every shot first clears
@@ -640,7 +640,13 @@ has one; else the bar lines where the parts' clip selectors change run (`selecto
 lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, S2.
 Record Automation is described under "Automation".
 
-**Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow, 6px pulsing note-activity LED, and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).
+**Layout.** Top to bottom: clickable 4px track-color bar (`// @color <name>`), header with fold arrow and strip name, the peak of the level meter, the gain fader on its segmented stereo meter (or custom recessed vertical sub-faders when unfolded, center-out bipolar for `pan`), harmonized M (amber `#e5a00d`) and S (vivid blue `#3794ff`) buttons, the track-colored pump scope with soft vertical gradient fill and the gain's value overlaid, and the jack with color-coded plugged collar. Utility actions (`Expand`, `Collapse`, `Save Colors`, `MIDI Mappings`, `Reset MIDI`, `MIDI Routing`) live in a horizontal top Mixer toolbar. Crossing sidechain cables render a dark under-stroke halo, pill-backed orbit labels, and briefly pulse when the ducking chain fires (`frame.level > 0.2`).
+
+**Look.** A strip and a Rack share their pieces, one copy each in `src/ui/`: `panel.css` (the night surface, its line, the
+part's color fading out of the top edge, the fold arrow drawn from `aria-expanded`), `headButton.css` (the square M, S, L, A
+and LIM) and the font Inter (`fonts/inter.css`). `mixer.css` has one scale of text (13px names, 11px numbers and buttons, 10px
+captions) and one of corners (3, 5 and 8px). Popovers and menus keep the colors of VS Code's own. No strip animates on
+hover or on a level: the Faders are the most expensive view to draw on a slow PC.
 
 **Track colors (`src/shared/colors.ts`).** Curated 14-color Ableton-inspired palette fixed across themes. `readChains()` parses `// @color <name|#rrggbb>` comments directly above chains (allowing intervening comment lines; a blank line breaks the link) and deterministically auto-assigns unused palette colors to chains without one. Clicking a strip's top color bar writes, updates, or clears `// @color` in one undo step (`colorEdit`), and **Save Colors** writes missing comments in one batch (`assignMissingColorEdits`). The same color renders as a 3px vertical bar in both editors' gutter (`lineActionMap` / `lineActionSvg`), in Mixer strips and scopes, and as the owning-chain swatch on Devices panels.
 
@@ -743,7 +749,7 @@ scratch song and reads the text; the drag gesture itself is tested by hand.
 
 **M, S and the gain toggle.** M and S are two buttons above the scope, blue when on. The
 gain toggle has no button since 2026-11-22: a click on the gain fader's triangle without
-moving it (`clickToToggle` in `src/mixer/main.ts`) takes the gain fader out, and a chain
+moving it (`clickToToggle` in `src/mixer/chainStrip.ts`) takes the gain fader out, and a chain
 without one shows a dim triangle at the bottom of the meter that puts one in. Each
 click is an edit of the code made by the host from the text as it is at that moment
 (`toggledLabel`, `labelEdit`, `gainEdit` in `src/shared/chains.ts`), written into the
@@ -2340,7 +2346,7 @@ of three widths (`deviceSize.ts`: S 150, M 264, L 372 px), the smallest its cont
 **Look.** The Rack looks like our Loudnalyzer plugin: night surfaces with one thin line, titles in small
 capitals, Inter as the font (`src/ui/fonts/`, two weights, copied to `dist/` by the build), the sound in the part's color and
 amber for what a hand or a pattern changes. A part whose own color is near amber gets cyan marks (`nearAmber` in
-`src/shared/colors.ts`, `--device-mark` on the Rack). The colors are the `--strdltn-dev-*` tokens of `tokens.css`, with a
+`src/shared/colors.ts`, `--device-mark` on the Rack). The colors are the night panel tokens of `tokens.css` (`--strdltn-panel`, `--strdltn-line`, `--strdltn-dim`...), with a
 light set for `body.vscode-light`. `devices.css` has the view and the firmware panels, `rack.css` the Rack and its cards,
 `rackDevices.css` the size of each display and the parts only one device has. The height of the cards follows the
 view (`--rack-card-h`, 124 to 196 px, in `cqh` of the container `racks`); from 236 px of view the knobs stand in two rows.
@@ -4011,9 +4017,8 @@ in `src/shared/meter.ts`: the levels to a quarter dB and the clip mark); a peak 
 changes; sizes come from a `ResizeObserver`; colors from tokens (`--strdltn-meter-*`) read once and again on a theme
 change. The cables (`src/mixer/cables.ts`) keep the jack positions measured after a change of layout (a strip that
 resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
-a CSS class for 140 ms, not a frame loop. An activity LED is written only when its look changes (lit or not, its
-brightness to a tenth), with no CSS transition: a transition on a value that changes 20 times a second animates on
-every display frame. The cables can be hidden (`strdltn.faders.cables`, a setting because it is view state and never
+a CSS class for 140 ms, not a frame loop. Nothing on a strip that follows the level has a
+CSS transition: a transition on a value that changes 20 times a second animates on every display frame. The cables can be hidden (`strdltn.faders.cables`, a setting because it is view state and never
 goes into the song; `src/extension/fadersCables.ts` makes it a `Switch` that the eye buttons of the title bar and the
 Settings editor both change, sent to the page as `cables`). Hidden, `CableLayer` keeps the specs but builds no cable,
 observes no strip and runs no spring loop, no pulse starts, and `CableDrag` offers no drag (a cable in the hand would be

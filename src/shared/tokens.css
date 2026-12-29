@@ -107,26 +107,29 @@
 	--strdltn-error-text: #ffd6d6;
 	--strdltn-error-soft: rgba(241, 76, 76, 0.25);
 	--strdltn-error-hover: rgba(241, 76, 76, 0.45);
-	/* The devices of the Rack, in the look of our Loudnalyzer plugin: night surfaces with one thin line, the
+	/* The panels of the Rack and the Faders, in the look of our Loudnalyzer plugin: night surfaces with one thin line, the
 	   sound in the part's color, and a second color for what a hand or a pattern changes. */
-	--strdltn-dev-well: #0b0e14;
-	--strdltn-dev-panel: #12161f;
-	--strdltn-dev-raised: #1c2230;
-	--strdltn-dev-raised-top: #2b3346;
-	--strdltn-dev-line: #232a38;
-	--strdltn-dev-line-strong: #3a4458;
-	--strdltn-dev-text: #e6eaf2;
-	--strdltn-dev-dim: #8a94a8;
-	--strdltn-dev-faint: #566075;
-	--strdltn-dev-mark: #ffb454;
+	--strdltn-well: #0b0e14;
+	--strdltn-panel: #12161f;
+	--strdltn-raised: #1c2230;
+	--strdltn-raised-top: #2b3346;
+	--strdltn-line: #232a38;
+	--strdltn-line-strong: #3a4458;
+	--strdltn-text: #e6eaf2;
+	--strdltn-dim: #8a94a8;
+	--strdltn-faint: #566075;
+	--strdltn-mark: #ffb454;
 	/* The second color of a part whose own color is close to the first (markToken in colors.ts). */
-	--strdltn-dev-mark-cold: #5fd4e6;
-	--strdltn-dev-grid: rgba(86, 96, 117, 0.3);
-	--strdltn-dev-key: #ccd4e2;
-	--strdltn-dev-key-black: #333a47;
-	--strdltn-dev-glint: rgba(255, 255, 255, 0.1);
-	--strdltn-dev-drop: rgba(0, 0, 0, 0.5);
-	--strdltn-dev-font: 'Inter', var(--vscode-font-family, sans-serif);
+	--strdltn-mark-cold: #5fd4e6;
+	--strdltn-grid: rgba(86, 96, 117, 0.3);
+	--strdltn-key: #ccd4e2;
+	--strdltn-key-black: #333a47;
+	--strdltn-glint: rgba(255, 255, 255, 0.1);
+	--strdltn-drop: rgba(0, 0, 0, 0.5);
+	/* The corners of a button or a field, and of a card. */
+	--strdltn-radius-sm: 5px;
+	--strdltn-radius-md: 8px;
+	--strdltn-font: 'Inter', var(--vscode-font-family, sans-serif);
 	/* The filter curve's high-pass and band-pass nodes: the palette's cyan and amber (src/shared/colors.ts). */
 	--strdltn-hpf: var(--strdltn-cyan);
 	--strdltn-bpf: var(--strdltn-amber);
@@ -134,28 +137,28 @@
 
 /* VS Code puts the kind of its theme on the body of a webview. */
 body.vscode-light {
-	--strdltn-dev-well: #e8ecf3;
-	--strdltn-dev-panel: #f7f9fc;
-	--strdltn-dev-raised: #ffffff;
-	--strdltn-dev-raised-top: #ffffff;
-	--strdltn-dev-line: #d3dae6;
-	--strdltn-dev-line-strong: #aeb9cb;
-	--strdltn-dev-text: #18202e;
-	--strdltn-dev-dim: #566075;
-	--strdltn-dev-faint: #8a94a8;
-	--strdltn-dev-mark: #c96a00;
-	--strdltn-dev-mark-cold: #0a87a0;
-	--strdltn-dev-grid: rgba(86, 96, 117, 0.22);
-	--strdltn-dev-key: #ffffff;
-	--strdltn-dev-key-black: #3a4252;
-	--strdltn-dev-glint: rgba(255, 255, 255, 0.9);
-	--strdltn-dev-drop: rgba(24, 32, 46, 0.22);
+	--strdltn-well: #e8ecf3;
+	--strdltn-panel: #f7f9fc;
+	--strdltn-raised: #ffffff;
+	--strdltn-raised-top: #ffffff;
+	--strdltn-line: #d3dae6;
+	--strdltn-line-strong: #aeb9cb;
+	--strdltn-text: #18202e;
+	--strdltn-dim: #566075;
+	--strdltn-faint: #8a94a8;
+	--strdltn-mark: #c96a00;
+	--strdltn-mark-cold: #0a87a0;
+	--strdltn-grid: rgba(86, 96, 117, 0.22);
+	--strdltn-key: #ffffff;
+	--strdltn-key-black: #3a4252;
+	--strdltn-glint: rgba(255, 255, 255, 0.9);
+	--strdltn-drop: rgba(24, 32, 46, 0.22);
 }
 body.vscode-high-contrast {
-	--strdltn-dev-line: var(--vscode-contrastBorder, #8a94a8);
-	--strdltn-dev-line-strong: var(--vscode-contrastBorder, #e6eaf2);
-	--strdltn-dev-dim: #ccd4e2;
-	--strdltn-dev-faint: #8a94a8;
+	--strdltn-line: var(--vscode-contrastBorder, #8a94a8);
+	--strdltn-line-strong: var(--vscode-contrastBorder, #e6eaf2);
+	--strdltn-dim: #ccd4e2;
+	--strdltn-faint: #8a94a8;
 }
 
 .tabular,

@@ -72,6 +72,8 @@ writeFileSync(
 		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
 		'strdltn.visuals.inEditor': true,
 		'strdltn.stage.showCode': true,
+		// Pictures in another theme: STRDLTN_TEST_THEME="Default Light Modern", or "Default High Contrast".
+		...(process.env.STRDLTN_TEST_THEME ? { 'workbench.colorTheme': process.env.STRDLTN_TEST_THEME } : {}),
 	}),
 );
 

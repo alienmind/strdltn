@@ -665,4 +665,4 @@ Alex McLean and the Strudel contributors. [str]dltn Live[code] hosts the upstrea
 packages unchanged.
 
 Several snippets use techniques learned from Switch Angel, and her trance gate is in
-`lib/function/trancegate.strudel` and on the demo's pad.
+`lib/function/trancegate.strudel` and on the pad of `sea-of-souls-club-mix.strudel`.

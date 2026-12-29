@@ -9,6 +9,7 @@
 // To change the behavior, add a case to lensCode.test.ts first.
 import { type AstNode as Node, parseSong } from '../ast.ts';
 import { chainStatements, expressionOf, isReference, isSliderCall, walk } from '../chains.ts';
+import { follow, followedText } from '../follow.ts';
 import type { Rack } from './types.ts';
 import { spineOf } from './spine.ts';
 
@@ -99,14 +100,30 @@ function declarationsFor(program: Node, nodes: readonly Node[]): Node[] {
 }
 
 /**
+ * The song with the helpers of part `chain` written out in it, so each of its calls can be run alone, and where the
+ * calls start in the song as it is: what the Rack's cards know them by. Throws on code that does not parse.
+ */
+function writtenOut(song: string, chain: number): { code: string; dots: number[] } {
+	const statement = chainStatements(song)[chain];
+	if (!statement) return { code: song, dots: [] };
+	const expression = expressionOf(statement);
+	const followed = follow(parseSong(song), expression);
+	const dots = spineOf(song, followed).items.map((item) => item.dot);
+	return { code: followed === expression ? song : song.slice(0, expression.start) + followedText(song, followed) + song.slice(expression.end), dots };
+}
+
+/**
  * The program for the cards of `rack` that have a face, or undefined when none has or the part cannot be run apart
  * from its song.
  */
-export function lensPlan(code: string, rack: Rack): LensPlan | undefined {
+export function lensPlan(song: string, rack: Rack): LensPlan | undefined {
 	const faced = rack.cards.filter((card) => card.face && !card.bypassed);
 	if (!faced.length) return undefined;
 	let program: Node;
+	let code: string;
+	let dots: number[];
 	try {
+		({ code, dots } = writtenOut(song, rack.chain));
 		program = parseSong(code);
 	} catch {
 		// Half typed code: the Rack shows its last cards, and there is nothing to run.
@@ -116,7 +133,7 @@ export function lensPlan(code: string, rack: Rack): LensPlan | undefined {
 	if (!statement) return undefined;
 	const { root, items } = spineOf(code, expressionOf(statement));
 	const steps = faced.flatMap((card) => {
-		const index = card.id === 'source' ? 0 : items.findIndex((item) => item.dot === card.calls[0]?.from) + 1;
+		const index = card.id === 'source' ? 0 : dots.indexOf(card.calls[0]?.from ?? -1) + 1;
 		return index > 0 || card.id === 'source' ? [{ index, card: card.id }] : [];
 	});
 	if (!steps.length) return undefined;

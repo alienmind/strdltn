@@ -1,6 +1,7 @@
 // The types of the Rack's model: the cards of a part as readRack (read.ts) builds them, and what the model takes in.
 import type { FunctionDoc } from '../catalog.ts';
 import type { FilterSpec } from '../filterCurve.ts';
+import type { SharedCode } from '../follow.ts';
 import type { Face } from './faces.ts';
 import type { ChainPiece } from './summary.ts';
 
@@ -57,6 +58,8 @@ export interface RackParam {
 	/** Where the argument is in the code. */
 	from?: number;
 	to?: number;
+	/** The argument is in a const or a helper of the song: an edit changes every part that reads it. */
+	shared?: SharedCode;
 	/** A missing argument of a call: written at `at`, between `before` (`, `) and `after`. Without it a missing knob is a new call. */
 	insert?: { at: number; before: string; after?: string };
 }
@@ -66,6 +69,8 @@ export interface RackCall {
 	/** From the `.` before the name to the closing parenthesis. Inside a comment when the card is bypassed. */
 	from: number;
 	to: number;
+	/** A call of a const or a helper (follow.ts): its code with the part's arguments in place, and where the part goes on. */
+	followed?: { text: string; after: number };
 }
 
 export interface RackCard {

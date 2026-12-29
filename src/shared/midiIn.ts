@@ -74,6 +74,7 @@ function generatorEdit(code: string, source: ClipSource, on: boolean): Edit | { 
 		return off ? { from: source.selectorCall.from, to: source.selectorCall.to, insert: off } : { refused: 'The clips selector holds */ and cannot go into a comment' };
 	}
 	if (!source.literal) return undefined;
+	if (source.shared && source.shared.parts > 1) return { refused: `The notes are in ${source.shared.name}, which ${source.shared.parts} parts play` };
 	if (on && source.off) return { from: source.off.from, to: source.off.to, insert: `"${source.literal.text}"` };
 	if (source.literal.text.includes('*/') || source.literal.text.includes('"')) return { refused: UNCOMMENTABLE };
 	return { from: source.literal.from - 1, to: source.literal.to + 1, insert: `"~"/*off "${source.literal.text}"*/` };

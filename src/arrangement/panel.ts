@@ -114,8 +114,11 @@ export class ArrangementPanel {
 					const column = state.lanes.findIndex((lane) => lane.chain === launch.chain);
 					return column >= 0 ? [[column, launch] as const] : [];
 				}));
+				if (message.rows) this.grid.setLaunchRows(message.rows);
 				if (state.mode === 'session') this.sessionLoop();
 				return;
+			case 'rings':
+				return this.grid.setRings(message.rings);
 			case 'jump':
 				if (message.state === 'queued') state.queued = { section: message.section, at: message.at };
 				else if (state.queued?.section === message.section) state.queued = undefined;

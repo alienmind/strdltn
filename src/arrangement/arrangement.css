@@ -125,7 +125,7 @@
 
 	/* ---- Session grid: DOM, so slots take focus ---- */
 	.session { flex: 1; min-height: 0; overflow: auto; outline: none; }
-	.grid { display: grid; gap: 1px; padding: 0 0 6px; width: max-content; min-width: 100%; }
+	.grid { position: relative; display: grid; gap: 1px; padding: 0 0 6px; width: max-content; min-width: 100%; }
 	.grid > * { min-width: 0; }
 	.title {
 		position: sticky;
@@ -204,6 +204,12 @@
 	.scene .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	.scene .count, .scenes-title .count { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; color: var(--strdltn-warn); font-variant-numeric: tabular-nums; }
 	.scenes-title .count { margin-left: 6px; }
+	/* The frame of a control surface around the cells its pads hold. Out of the flow, so it takes no cell of the grid. */
+	.ring { position: absolute; inset: -1px; z-index: 1; border: 2px solid var(--ring); border-radius: 3px; pointer-events: none; }
+	.ring .name { position: absolute; right: -2px; bottom: -2px; padding: 0 5px; border-radius: 3px 0 3px 0; background: var(--ring); color: var(--strdltn-on-bright); font-size: 9px; font-weight: 600; line-height: 13px; white-space: nowrap; }
+	.ring.color-0 { --ring: var(--strdltn-ring-1); }
+	.ring.color-1 { --ring: var(--strdltn-ring-2); }
+	.ring.color-2 { --ring: var(--strdltn-ring-3); }
 	.scene.playing { border-left-color: var(--strdltn-play); }
 	.scene.playing .tri { background: var(--strdltn-play); }
 	.status { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--strdltn-surface-raised); }

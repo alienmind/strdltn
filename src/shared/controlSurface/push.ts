@@ -1,0 +1,102 @@
+// Ableton Push 2 and Push 3 in User mode, from Ableton's "Push 2 MIDI and Display Interface Manual". User mode gives the
+// pads, buttons and encoders to the User port, which any program may open, and leaves the Live port to Live. The manual is
+// for Push 2; that Push 3 answers to the same numbers is expected, and `pnpm surface:probe` shows it on the device.
+import { cc, type LightColor, type LightTarget, type MoveDirection, noteOn, type SurfaceAction, type SurfaceProfile } from './model.ts';
+import { type PaletteEntry, paletteIndex } from './palette.ts';
+
+const SIZE = 8;
+/** The bottom left pad; notes go up to the right, then up. */
+const FIRST_PAD = 36;
+/** The scene button beside the top row of pads; the numbers go down with the rows. */
+const TOP_SCENE = 43;
+/** The buttons under the display, above the pads. */
+const FIRST_LOWER_BUTTON = 20;
+const FIRST_ENCODER = 71;
+const STOP_CLIP = 29;
+const SHIFT = 49;
+const PLAY = 85;
+const ARROWS: Record<MoveDirection, number> = { left: 44, right: 45, up: 46, down: 47 };
+/** Page left and right, Octave up and down: a whole grid at once. */
+const PAGES: Record<MoveDirection, number> = { left: 62, right: 63, up: 55, down: 54 };
+const STEPS: Record<MoveDirection, { columns: number; rows: number }> = {
+	left: { columns: -1, rows: 0 },
+	right: { columns: 1, rows: 0 },
+	up: { columns: 0, rows: -1 },
+	down: { columns: 0, rows: 1 },
+};
+/** Messages of a whole turn of an encoder. */
+const TURN = 210;
+
+/** Entries of the pads' table by hue. A table loaded into the device by another program can hold other colors. */
+const PALETTE: PaletteEntry[] = [
+	{ hex: '#ff4032', full: 1, dim: 65 },
+	{ hex: '#c93c00', full: 3, dim: 69 },
+	{ hex: '#ffc516', full: 8, dim: 79 },
+	{ hex: '#fadc3b', full: 7, dim: 77 },
+	{ hex: '#b6ff0e', full: 9, dim: 81 },
+	{ hex: '#79ff18', full: 10, dim: 83 },
+	{ hex: '#34c216', full: 11, dim: 85 },
+	{ hex: '#269e72', full: 15, dim: 93 },
+	{ hex: '#31adff', full: 16, dim: 95 },
+	{ hex: '#3663fc', full: 17, dim: 97 },
+	{ hex: '#5722ff', full: 22, dim: 107 },
+	{ hex: '#972bff', full: 23, dim: 109 },
+	{ hex: '#ff2bd4', full: 26, dim: 115 },
+	{ hex: '#ff1032', full: 25, dim: 113 },
+];
+const WHITE = { full: 122, dim: 123 };
+
+const midiMode = (mode: number) => [0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, mode, 0xf7];
+const directionOf = (map: Record<MoveDirection, number>, controller: number) => (Object.keys(map) as MoveDirection[]).find((d) => map[d] === controller);
+
+function readControl(controller: number, value: number): SurfaceAction | undefined {
+	const encoder = controller - FIRST_ENCODER;
+	// 1 to 63 to the right, 127 down to 64 to the left.
+	if (encoder >= 0 && encoder < SIZE) return { type: 'encoder', index: encoder, turn: (value < 64 ? value : value - 128) / TURN };
+	if (controller === SHIFT) return { type: 'shift', on: value > 0 };
+	if (!value) return undefined;
+	const row = TOP_SCENE - controller;
+	if (row >= 0 && row < SIZE) return { type: 'scene', row };
+	const column = controller - FIRST_LOWER_BUTTON;
+	if (column >= 0 && column < SIZE) return { type: 'stopColumn', column };
+	const arrow = directionOf(ARROWS, controller);
+	if (arrow) return { type: 'move', ...STEPS[arrow] };
+	const page = directionOf(PAGES, controller);
+	if (page) return { type: 'move', ...STEPS[page], whole: true };
+	if (controller === STOP_CLIP) return { type: 'stopAll' };
+	if (controller === PLAY) return { type: 'transport', action: 'toggle' };
+	return undefined;
+}
+
+function read(bytes: readonly number[]): SurfaceAction | undefined {
+	const [status = 0, data = 0, value = 0] = bytes;
+	if ((status & 0xf0) === 0x90) {
+		// Notes 0 to 12 are fingers on the encoders and the strip. A Push 3 set to MPE gives each pad a channel of its own.
+		const pad = data - FIRST_PAD;
+		if (!value || pad < 0 || pad >= SIZE * SIZE) return undefined;
+		return { type: 'pad', column: pad % SIZE, row: SIZE - 1 - Math.floor(pad / SIZE) };
+	}
+	return (status & 0xf0) === 0xb0 && (status & 15) === 0 ? readControl(data, value) : undefined;
+}
+
+function light(target: LightTarget, color: LightColor): number[][] {
+	const index = paletteIndex(color, PALETTE, WHITE);
+	const white = color ? (color.dim ? 16 : 127) : 0;
+	switch (target.kind) {
+		case 'pad':
+			return [noteOn(0, FIRST_PAD + (SIZE - 1 - target.row) * SIZE + target.column, index)];
+		case 'scene':
+			return [cc(0, TOP_SCENE - target.row, index)];
+		case 'stopColumn':
+			return [cc(0, FIRST_LOWER_BUTTON + target.column, index)];
+		case 'move':
+			return [cc(0, ARROWS[target.direction], white)];
+		case 'play':
+			return [cc(0, PLAY, index)];
+	}
+}
+
+/** The Push named `name`: the same numbers for Push 2 and Push 3. */
+export function push(name: string): SurfaceProfile {
+	return { name, columns: SIZE, rows: SIZE, levels: 'encoders', enter: [midiMode(1)], leave: [midiMode(0)], read, light };
+}

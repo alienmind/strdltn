@@ -7,11 +7,13 @@
 // focus and a tooltip.
 import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
+import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
 import { countdownLabel } from '../shared/quantize.ts';
 import { clipProgress, type ColumnState, columnState, runProgress } from '../shared/sessionColumn.ts';
-import { columnCells, isFilled, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
+import { columnCells, isFilled, pressCell, type SessionCell, type SessionRow, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
+import { RingFrames } from './rings.ts';
 
 export interface GridSong {
 	tracks: ArrangementTrack[];
@@ -37,6 +39,7 @@ export class SessionGrid {
 	private launches = new Map<number, ClipLaunchView>();
 	/** The row clicked for each column's launch: a clip that shows in several scenes lights there. */
 	private launchRows = new Map<number, number>();
+	private readonly rings = new RingFrames();
 	private rows: SessionRow[] = [];
 	/** The cells by column, then row. */
 	private cells: SessionCell[][] = [];
@@ -77,7 +80,18 @@ export class SessionGrid {
 		});
 		tracks.forEach((track, index) => this.grid.appendChild(this.status(track, index)));
 		this.grid.appendChild(el('div', 'status sticky-right'));
+		this.rings.draw(this.grid, tracks.length, this.rows.length);
 		this.tick(time);
+	}
+
+	/** The cells the parts were launched from, also by a control surface. */
+	setLaunchRows(rows: [column: number, row: number][]): void {
+		this.launchRows = new Map(rows);
+	}
+
+	/** The frames of the control surfaces; one that moved is scrolled into sight. */
+	setRings(rings: RingView[]): void {
+		this.rings.set(rings, this.grid, this.song.tracks.length, this.rows.length);
 	}
 
 	private slot(track: ArrangementTrack, row: number, column: number): HTMLButtonElement {
@@ -141,19 +155,12 @@ export class SessionGrid {
 	 */
 	private launchCell(row: number, column: number, cell: SessionCell): void {
 		const current = this.launches.get(column);
-		if (cell.kind === 'code') return this.say(`${this.song.tracks[column]?.name ?? 'This part'} is made by code: its clips are read-only. Double click to go to its code`);
-		if (cell.kind === 'clip') {
-			// A clip in several scenes is one clip: the cell clicked is where it lights, and a click there stops it.
-			const again = current?.clip === cell.key && (this.launchRows.get(column) ?? row) === row;
-			this.launchRows.set(column, row);
-			if (again) this.post({ type: 'launchClip', chain: column });
-			else this.post({ type: 'launchClip', chain: column, clip: cell.key });
-			return;
-		}
-		if (cell.kind === 'empty' && this.song.lanes[column]?.form === 'clips') return;
-		const filled = cell.kind === 'section' && cell.filled;
-		if (!filled || current?.section === row) this.post({ type: 'launchClip', chain: column });
-		else this.post({ type: 'launchClip', chain: column, section: row });
+		const press = pressCell(cell, row, current, this.launchRows.get(column));
+		if (press === 'code') return this.say(`${this.song.tracks[column]?.name ?? 'This part'} is made by code: its clips are read-only. Double click to go to its code`);
+		if (press === 'empty' && this.song.lanes[column]?.form === 'clips') return;
+		// The cell clicked is where a clip that shows in several scenes lights.
+		this.launchRows.set(column, row);
+		this.post({ type: 'launchClip', chain: column, row, ...(typeof press === 'object' ? press : {}) });
 	}
 
 	/**

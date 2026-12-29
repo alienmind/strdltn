@@ -6,6 +6,7 @@ import type { ArrangementSection } from './controls.ts';
 import type { AutomationView, Point } from './automation.ts';
 import type { ClipLaunchView } from './clipLaunch';
 import type { ClipGesture } from './clipEdit.ts';
+import type { RingView } from './controlSurface/ring.ts';
 import type { PlacedRun } from './partClips.ts';
 
 /** At most this many bars of one section are queried. A longer section is sampled at even steps. */
@@ -347,8 +348,10 @@ export type ToArrangement =
 	| { type: 'clock'; cycle: number; cps: number; at: number; lands?: number }
 	| { type: 'playing'; on: boolean }
 	| ({ type: 'jump' } & JumpState)
-	/** The parts launched by hand from the Session grid, and from when. */
-	| { type: 'clipLaunches'; launches: ClipLaunchView[] }
+	/** The parts launched by hand from the Session grid, and from when; `rows`: the cells they were launched from. */
+	| { type: 'clipLaunches'; launches: ClipLaunchView[]; rows?: [column: number, row: number][] }
+	/** The frames of the connected control surfaces around the cells their pads hold. */
+	| { type: 'rings'; rings: RingView[] }
 	/** The answer to `clipMidi` `drag`: the clip at these bars as a .mid file, base64. */
 	| { type: 'clipFile'; chain: number; start: number; bars: number; name: string; data: string }
 	/** Asks the page for a `state` report. For the integration test. */
@@ -364,9 +367,9 @@ export type FromArrangement =
 	| { type: 'launch'; section: number }
 	/**
 	 * One cell of the Session grid: part `chain` loops `section` from the next bar line, or stops there (no section). A
-	 * part in clip form launches its clip `clip` instead.
+	 * part in clip form launches its clip `clip` instead. `row`: the cell's row, where a clip of several scenes lights.
 	 */
-	| { type: 'launchClip'; chain: number; section?: number; clip?: string }
+	| { type: 'launchClip'; chain: number; section?: number; clip?: string; row?: number }
 	/** A gesture on the clips of part `chain` in the Arrangement or the Session: written as one edit. */
 	| { type: 'clipEdit'; chain: number; gesture: ClipGesture }
 	/**

@@ -121,6 +121,28 @@ test('parseArrangement skips an automation curve', () => {
 	assert.deepEqual(parseArrangement(code).sections.map((s) => s.cycles), [8, 8]);
 });
 
+test('parseArrangement takes the arrange() a $ statement plays over one nested in a const', () => {
+	const code = [
+		'const breaks = arrange([4, silence], [2, a], [1, fill], [2, b], [1, fill])',
+		'const mix = stack(bass, breaks)',
+		'$: arrange([176, mix], [6, silence])',
+	].join('\n');
+	assert.deepEqual(parseArrangement(code).sections, [
+		{ label: 'mix', start: 0, cycles: 176 },
+		{ label: 'silence', start: 176, cycles: 6 },
+	]);
+});
+
+test('parseArrangement leaves the arrange() of one part out of the song form', () => {
+	const own = '// @length 182\n$kick: s("bd*4")\n$breaks: arrange([32, silence], [8, a], [16, b], [8, c])\n';
+	assert.deepEqual(parseArrangement(own), { lengthCycles: 182, sections: [{ label: '182 bars', start: 0, cycles: 182 }] });
+	const viaConst = 'const brk = arrange([2, a], [2, b], [2, c])\n$kick: s("bd*4")\n$breaks: brk\n';
+	assert.deepEqual(parseArrangement(viaConst).sections, []);
+	// A const that two parts use is still read: it is not one part's.
+	const shared = 'const form = arrange([2, a], [2, b], [2, c])\n$kick: form\n$breaks: form\n';
+	assert.equal(parseArrangement(shared).sections.length, 3);
+});
+
 test('parseArrangement reads the sections of a song in clip form from its selectors', () => {
 	const code = '//   0 INTRO  1 VERSE  2 DROP\nconst B = { A: "c2", B: "g2" }\n$b: note("<A@4 A@8 B@8>".pickRestart(B))\n$d: s("<~@4 A@16>".pickRestart({ A: "bd*4" }))\n';
 	const { lengthCycles, sections } = parseArrangement(code);

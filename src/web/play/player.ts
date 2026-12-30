@@ -7,8 +7,8 @@ import * as strudelHydra from '@strudel/hydra';
 import * as strudelMidi from '@strudel/midi';
 import { transpiler } from '@strudel/transpiler';
 import * as strudelWebaudio from '@strudel/webaudio';
-import { playNote, prebakeEngine } from '../webview/engineScope';
-import { SongSounds } from '../webview/songSounds';
+import { playNote, prebakeEngine } from '../../webview/engineScope';
+import { SongSounds } from '../../webview/songSounds';
 
 export interface PlayerEvents {
 	ready(): void;

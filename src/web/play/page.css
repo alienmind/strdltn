@@ -1,8 +1,8 @@
 /* The web editor's page: a bar on top in the look of Music Controls and the Faders, the code below it, and the visuals of
    the song behind the code. */
-@import '../shared/tokens.css';
-@import '../ui/fonts/inter.css';
-@import '../browser/controls.css';
+@import '../../shared/tokens.css';
+@import '../../ui/fonts/inter.css';
+@import '../../browser/controls.css';
 
 /* The shared pieces take VS Code's theme colors where there is a VS Code. Here they get the night panel's. */
 :root {

@@ -1,12 +1,12 @@
 // The web editor: one song in a browser tab, with nothing to install. A link can hold the whole song behind its `#`
 // (src/shared/shareLink.ts), and opens it here as text.
 import './page.css';
-import { songFromLink } from '../shared/shareLink';
+import { songFromLink } from '../../shared/shareLink';
 import { byId } from './elements';
 import { LinkDialog } from './linkDialog';
 import { Player } from './player';
 import { type Origin, SongStore } from './songStore';
-import { songFileName } from './songTitle';
+import { songFileName } from '../songTitle';
 import { type Tone, TopBar } from './topBar';
 
 const FIRST_SONG = 'songs/demo.strudel';

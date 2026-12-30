@@ -1,8 +1,8 @@
 // The bar on top of the page, in the look of Music Controls: the transport pill, the bar.beat readout, the tempo, the
 // song's name with its dot, and what is done with the song as a whole.
-import { createBeatHud } from '../browser/beatHud';
-import { icon } from '../browser/icons';
-import { songTitle } from './songTitle';
+import { createBeatHud } from '../../browser/beatHud';
+import { icon } from '../../browser/icons';
+import { songTitle } from '../songTitle';
 import { byId } from './elements';
 
 /** The clock of the page: how often its position is read. Between two reads the readout runs by itself. */

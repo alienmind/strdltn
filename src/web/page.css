@@ -1,0 +1,298 @@
+/* The page of the web editor: the rail, the side, the songs with their tabs, the panel below them and the line at the
+   bottom, laid out as VS Code has them. Every rule names a class of the page's own, so none reaches into a view. */
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	background: var(--vscode-sideBar-background);
+}
+
+.shell,
+.box,
+.notices,
+.starting {
+	color: var(--vscode-foreground);
+	font: var(--vscode-font-size) var(--strdltn-font);
+}
+
+.shell {
+	--line: 1px solid var(--vscode-panel-border);
+	display: grid;
+	grid-template: minmax(0, 1fr) 22px / 44px min(var(--side), 70vw) 1px minmax(0, 1fr);
+	grid-template-areas: 'rail side line middle' 'status status status status';
+	height: 100%;
+}
+.shell.no-side { grid-template-columns: 44px 0 1px minmax(0, 1fr); }
+.shell.no-side .side { visibility: hidden; }
+
+.shell [hidden], .box [hidden] { display: none !important; }
+
+.action, .rail-button, .tab-name, .tab-close, .panel-name, .file-name, .status-item, .plain, .pick-row {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+/* ---- the rail */
+.rail {
+	grid-area: rail;
+	display: flex;
+	flex-direction: column;
+	border-right: var(--line);
+}
+.rail-button {
+	display: grid;
+	place-content: center;
+	height: 42px;
+	border-left: 2px solid transparent;
+	color: var(--vscode-descriptionForeground);
+}
+.rail-button svg, .rail-button img { width: 22px; height: 22px; }
+.rail-button img { opacity: 0.65; }
+.rail-button:hover, .rail-button.active { color: var(--strdltn-white); }
+.rail-button:hover img, .rail-button.active img { opacity: 1; }
+.rail-button.active { border-left-color: var(--vscode-focusBorder); }
+.rail-space { flex: 1; }
+
+/* ---- the side */
+.side {
+	grid-area: side;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+}
+.side-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 35px;
+	padding: 0 8px 0 14px;
+	font-size: 11px;
+	text-transform: uppercase;
+}
+.side-head > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-body { position: relative; flex: 1; min-height: 0; }
+.browser-place { position: absolute; inset: 0; }
+
+.side-line { grid-area: line; }
+.side-line, .panel-line {
+	position: relative;
+	z-index: 2;
+	background: var(--vscode-panel-border);
+	touch-action: none;
+}
+.side-line::after, .panel-line::after { content: ''; position: absolute; inset: 0 -3px; cursor: col-resize; }
+.panel-line::after { inset: -3px 0; cursor: row-resize; }
+.side-line:hover::after, .panel-line:hover::after { background: var(--vscode-focusBorder); opacity: 0.7; transition: opacity 0.1s 0.3s; }
+.no-side .side-line, .no-panel .panel-line { visibility: hidden; }
+
+.actions { display: flex; flex: none; align-items: center; gap: 2px; }
+.action {
+	display: grid;
+	flex: none;
+	place-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: var(--strdltn-radius-sm);
+}
+.action:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.action:disabled { opacity: 0.4; cursor: default; }
+
+/* ---- the songs */
+.middle {
+	grid-area: middle;
+	display: grid;
+	grid-template: minmax(0, 1fr) 1px min(var(--panel), 80vh) / minmax(0, 1fr);
+	min-width: 0;
+}
+.no-panel .middle { grid-template-rows: minmax(0, 1fr) 0 0; }
+.no-panel .panel { visibility: hidden; }
+.songs {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	background: var(--vscode-editor-background);
+}
+.tabs { display: flex; flex: none; height: 35px; border-bottom: var(--line); background: var(--vscode-sideBar-background); }
+.tabs > .actions { padding: 0 8px; }
+.tab-list { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 35px;
+	padding: 0 6px 0 10px;
+	border-top: 1px solid transparent;
+	border-right: var(--line);
+	color: var(--vscode-descriptionForeground);
+}
+.tab.active { border-top-color: var(--vscode-focusBorder); background: var(--vscode-editor-background); color: var(--strdltn-white); }
+.tab-name { display: flex; align-items: center; gap: 6px; height: 100%; white-space: nowrap; }
+.tab-close { display: grid; place-content: center; width: 20px; height: 20px; margin-left: 4px; border-radius: var(--strdltn-radius-sm); opacity: 0; }
+.tab-close svg { width: 13px; height: 13px; }
+.tab-close:hover { background: var(--vscode-toolbar-hoverBackground); }
+.tab.active .tab-close, .tab:hover .tab-close, .tab-close:focus-visible { opacity: 1; }
+.crumbs { display: flex; flex: none; height: 22px; padding: 0 16px; align-items: center; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.crumbs:empty { display: none; }
+.crumbs span:not(:last-child)::after { content: '\203a'; margin: 0 6px; }
+.pages { position: relative; flex: 1; min-height: 0; }
+.nothing-open { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--vscode-descriptionForeground); }
+
+/* ---- a file that is only shown */
+.file-page { position: absolute; inset: 0; overflow: auto; outline: none; }
+.plain-text { margin: 0; padding: 12px 20px; font: var(--vscode-editor-font-size) / 1.45 var(--vscode-editor-font-family); white-space: pre-wrap; user-select: text; }
+.picture { display: block; max-width: 100%; margin: 20px auto; }
+.sound { display: block; margin: 40px auto; }
+.nothing-to-show { padding: 20px; color: var(--vscode-descriptionForeground); }
+.markdown { max-width: 900px; padding: 8px 28px 60px; line-height: 1.6; }
+.markdown a { color: var(--vscode-textLink-foreground); }
+.markdown img { max-width: 100%; border-radius: var(--strdltn-radius-sm); }
+.markdown :is(h1, h2) { padding-bottom: 5px; border-bottom: var(--line); }
+.markdown :is(code, pre) { border-radius: 3px; background: var(--vscode-textCodeBlock-background); font: 12.5px / 1.5 var(--vscode-editor-font-family); }
+.markdown code { padding: 1px 4px; }
+.markdown pre { overflow-x: auto; padding: 10px 14px; }
+.markdown pre code { padding: 0; }
+.markdown table { display: block; overflow-x: auto; border-collapse: collapse; }
+.markdown :is(td, th) { padding: 4px 10px; border: 1px solid var(--vscode-widget-border); text-align: left; }
+
+/* ---- the panel */
+.panel { display: flex; flex-direction: column; min-height: 0; background: var(--vscode-sideBar-background); }
+.panel-head { display: flex; flex: none; align-items: center; height: 32px; padding: 0 8px; }
+.panel-names { display: flex; flex: 1; height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.panel-name { flex: none; margin: 0 10px; border-bottom: 1px solid transparent; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.panel-name:hover, .panel-name.active { color: var(--strdltn-white); }
+.panel-name.active { border-bottom-color: var(--vscode-focusBorder); }
+.panel-body { position: relative; flex: 1; min-height: 0; }
+.output { position: absolute; inset: 0; margin: 0; overflow: auto; padding: 4px 16px; font: 12px / 1.45 var(--vscode-editor-font-family); white-space: pre-wrap; }
+
+.visuals, .visuals-stage { position: absolute; inset: 0; overflow: hidden; }
+.visuals-stage { background: var(--strdltn-screen); }
+.visuals-stage > canvas { z-index: 1; }
+.visuals.off .visuals-stage > canvas { visibility: hidden; }
+.visuals-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; color: var(--vscode-descriptionForeground); text-align: center; }
+.visuals-note p { margin: 0; max-width: 460px; }
+
+/* ---- the files */
+.files { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.file-rows { flex: 1; overflow: auto; padding-bottom: 20px; }
+.file-row { display: flex; align-items: center; height: 24px; padding: 0 6px 0 calc(8px + var(--depth) * 14px); }
+.file-row:hover { background: var(--vscode-list-hoverBackground); }
+.file-row.active { background: var(--vscode-list-inactiveSelectionBackground); color: var(--strdltn-white); }
+.file-row > .action { opacity: 0; }
+.file-row:hover > .action, .file-row > .action:focus-visible { opacity: 1; }
+.file-name { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; text-align: left; }
+.file-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-name svg { flex: none; }
+.file-row.own .file-name::after { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--strdltn-green); }
+.fold { display: grid; transition: rotate 0.1s; }
+.fold.open { rotate: 90deg; }
+.files-note { flex: none; margin: 0; padding: 8px 14px; border-top: var(--line); color: var(--vscode-descriptionForeground); font-size: 11.5px; }
+
+/* ---- the line at the bottom */
+.status { grid-area: status; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-top: var(--line); font-size: 12px; }
+.status-items { display: flex; flex: none; gap: 4px; }
+.status-item { display: flex; align-items: center; gap: 4px; height: 21px; padding: 0 6px; white-space: nowrap; }
+.status-item:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); }
+.status-item:disabled { cursor: default; }
+.status-item.error { background: var(--vscode-statusBarItem-warningBackground); color: var(--vscode-statusBarItem-warningForeground); }
+.status-item.on { color: var(--strdltn-green); }
+.status-item svg, .said svg { width: 13px; height: 13px; }
+.sign, .spin { display: inline-grid; }
+.spin { animation: page-spin 1s linear infinite; }
+@keyframes page-spin { to { rotate: 1turn; } }
+.said { flex: 1; overflow: hidden; color: var(--vscode-descriptionForeground); text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- questions */
+.plain { padding: 5px 12px; border: 1px solid var(--strdltn-line-strong); border-radius: var(--strdltn-radius-sm); background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.plain:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.plain.first { border-color: transparent; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.plain.first:hover { background: var(--vscode-button-hoverBackground); }
+.field { box-sizing: border-box; min-width: 0; padding: 5px 8px; border: 1px solid var(--vscode-input-border); border-radius: var(--strdltn-radius-sm); background: var(--vscode-input-background); color: var(--vscode-input-foreground); font: inherit; }
+.shell :focus-visible, .box :focus-visible { outline-color: var(--vscode-focusBorder); }
+
+.box {
+	box-sizing: border-box;
+	width: min(600px, calc(100vw - 24px));
+	max-height: min(720px, calc(100vh - 60px));
+	margin: 60px auto auto;
+	padding: 0;
+	border: 1px solid var(--vscode-editorWidget-border);
+	border-radius: var(--strdltn-radius-md);
+	background: var(--vscode-editorWidget-background);
+	box-shadow: 0 10px 40px var(--vscode-widget-shadow);
+}
+.box[open] { display: flex; flex-direction: column; }
+.box::backdrop { background: var(--strdltn-shade-half); }
+.box.settings { width: min(820px, calc(100vw - 24px)); }
+.box-head { display: flex; flex: none; align-items: center; padding: 10px 10px 4px 16px; }
+.box-head h2 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; }
+.box-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 6px 16px 16px; overflow: auto; }
+.box p { margin: 0; }
+.box .detail { color: var(--vscode-descriptionForeground); }
+.box .problem { min-height: 1.4em; color: var(--vscode-errorForeground); }
+.box form:not(.link-row) { display: flex; flex-direction: column; gap: 6px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.pick-rows { overflow: auto; }
+.pick-row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; box-sizing: border-box; width: 100%; padding: 5px 8px; border-radius: var(--strdltn-radius-sm); text-align: left; }
+.pick-row.at, .pick-row:hover { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.pick-more { justify-self: end; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.pick-detail { grid-column: 1 / -1; color: var(--vscode-descriptionForeground); font-size: 11.5px; }
+.pick-row:has(.tick) { grid-template-columns: 14px auto 1fr; }
+.tick { width: 12px; height: 12px; border: 1px solid var(--strdltn-line-strong); border-radius: 3px; }
+.picked .tick { background: var(--vscode-button-background); }
+.link-row { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; }
+
+.setting-list h3 { margin: 18px 0 6px; font-size: 14px; }
+.setting { padding: 8px 0; border-top: 1px solid var(--vscode-widget-border); }
+.setting-head { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.setting-head .field { order: 1; width: 220px; margin-left: auto; font-weight: 400; }
+.setting-text { margin: 4px 0; color: var(--vscode-descriptionForeground); font-size: 12.5px; line-height: 1.5; }
+.setting-text code { font-family: var(--vscode-editor-font-family); }
+.setting-text a { color: var(--vscode-textLink-foreground); }
+
+.notices { position: fixed; z-index: 80; right: 14px; bottom: 34px; display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 28px)); }
+.notice {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 8px;
+	padding: 10px 10px 10px 14px;
+	border: 1px solid var(--vscode-editorWidget-border);
+	border-left: 3px solid var(--vscode-focusBorder);
+	border-radius: var(--strdltn-radius-sm);
+	background: var(--vscode-editorWidget-background);
+	box-shadow: 0 6px 24px var(--vscode-widget-shadow);
+}
+.notice.warning { border-left-color: var(--strdltn-yellow); }
+.notice.error { border-left-color: var(--strdltn-red); }
+.notice p { margin: 0; overflow-wrap: anywhere; }
+.notice .buttons { grid-column: 1 / -1; }
+
+.starting { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; }
+
+/* ---- the views in their places. In VS Code each has a page of its own, so what is fixed to that page is fixed to the
+   view's element here. */
+.view { position: absolute; inset: 0; outline: none; }
+:where(.view) { overflow: auto; font: var(--vscode-font-size) var(--vscode-font-family); }
+.view[hidden] { display: none; }
+.view-webview { overflow: hidden; }
+.view-webview > #editor { position: absolute; inset: 0; overflow: auto; min-height: 0; }
+.view-webview > :is(#unlock, #error-toast, .viewport-song, .clip-popup, .mappings-back) { position: absolute; }
+/* A song's visuals are as large as their place, whatever size the canvas was made in. */
+:is(.view-webview, .visuals-stage) > :is(#test-canvas, #hydra-canvas) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+
+/* ---- a small window: the side lies over the songs */
+@media (max-width: 760px) {
+	.shell, .shell.no-side { grid-template-columns: 38px 0 0 minmax(0, 1fr); }
+	.side { position: fixed; z-index: 20; inset: 0 0 22px 38px; background: var(--vscode-sideBar-background); }
+	.tabs { height: auto; flex-direction: column; }
+	.tabs > .actions { height: 28px; overflow-x: auto; }
+	.tab-list { flex: none; }
+	.link-row { grid-template-columns: 1fr auto; }
+	.link-row span { grid-column: 1 / -1; }
+}

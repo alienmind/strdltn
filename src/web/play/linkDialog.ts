@@ -1,5 +1,5 @@
 // The Share dialog: the song as a link to this page and to strudel.cc, and a field that opens a link of either.
-import { songFromLink, songLink, STRUDEL_CC } from '../shared/shareLink';
+import { songFromLink, songLink, STRUDEL_CC } from '../../shared/shareLink';
 import { byId } from './elements';
 
 export class LinkDialog {

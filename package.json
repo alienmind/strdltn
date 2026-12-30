@@ -1267,7 +1267,7 @@
 		"reference": "node scripts/build-reference.mjs",
 		"tutorial": "node scripts/build-tutorial.mjs",
 		"devices": "node scripts/devices-doc.mjs",
-		"test:unit": "node --test \"src/**/*.test.ts\""
+		"test:unit": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\""
 	},
 	"devDependencies": {
 		"@breezystack/lamejs": "1.2.7",

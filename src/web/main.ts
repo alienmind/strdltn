@@ -260,11 +260,11 @@ class WebEditor {
 			return this.host.run(`strdltn.song.${undo}`);
 		}
 		const command = this.actions.forKey(event);
-		// Play is a click inside the page of the song, and Tab stays a way through the fields of another view.
+		// Play is a click inside the page of the song.
 		const inSong = this.tabs.songRoot?.contains(document.activeElement) || document.activeElement === document.body;
 		// The keys of the code (Ctrl+D selects the next match) are the clips' own keys in the Arrangement and the Session.
 		if (command?.startsWith('strdltn.editor.') && document.activeElement?.closest('.viewport-song')) return;
-		if (command && (event.key !== 'Tab' || inSong)) {
+		if (command) {
 			event.preventDefault();
 			event.stopPropagation();
 			return this.host.run(command);
@@ -274,7 +274,7 @@ class WebEditor {
 
 	private async palette(): Promise<void> {
 		const commands = this.actions.commands();
-		const items = commands.map(({ title, key, command }) => ({ label: title, ...(key ? { description: key } : {}), detail: command }));
+		const items = commands.map(({ title, key }) => ({ label: title.replace(/^strdltn:? /, ''), ...(key ? { description: key } : {}) }));
 		const at = await this.prompts.pick(items, 'Commands', 'What do you want to do?');
 		if (at !== undefined) this.host.run(commands[at]!.command);
 	}

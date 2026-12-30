@@ -268,6 +268,8 @@ export type FromWebview =
 	| { type: 'functionDoc'; id: number; name: string }
 	/** A click in a clip's popup moved the viewport to the code at this offset (`\n` line ends): a step of the history. */
 	| { type: 'viewJump'; offset: number }
+	/** An insert of the Browser is in the code: as the part `part`, or at the cursor. */
+	| { type: 'inserted'; part?: string }
 	/** The Arrangement or the Session shows beside the code too (src/webview/songPanes.ts), whatever the viewport shows. */
 	| { type: 'songPanes'; shown: boolean }
 	/** A button of the strip on top of the song. */

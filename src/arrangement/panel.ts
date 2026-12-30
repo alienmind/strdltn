@@ -14,6 +14,7 @@ import { columnCells, isFilled, sessionRows } from '../shared/sessionGrid.ts';
 import { el } from '../ui/dom.ts';
 import { takeMidiFile } from './midiDrag.ts';
 import { SessionGrid } from './grid.ts';
+import { listenSongKeys } from './songKeys.ts';
 import { TimelinePane } from './pane.ts';
 import { type ArrangementState, newArrangementState, type PaneHost, songNow } from './state.ts';
 
@@ -75,6 +76,7 @@ export class ArrangementPanel {
 		this.element.appendChild(this.pane.root);
 		this.grid = new SessionGrid(this.post, (text) => this.say(text));
 		this.element.appendChild(this.grid.root);
+		for (const { root } of [this.pane, this.grid]) listenSongKeys(root, (key) => this.post({ type: 'songKey', key }));
 		this.setMode(this.state.mode);
 	}
 

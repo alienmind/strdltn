@@ -8,7 +8,7 @@ export type FromStrip =
 	| FromControls
 	| { type: 'view'; mode: PageMode }
 	| { type: 'foldParts'; fold: boolean }
-	| { type: 'open'; what: 'sections' | 'settings' };
+	| { type: 'open'; what: 'sections' | 'settings' | 'clip' };
 
 /** A group of the row that can go. `words` are the names of the views, which leave their icons. */
 export type StripFold = 'tools' | 'quantize' | 'words' | 'history' | 'bpm' | 'automation' | 'record';

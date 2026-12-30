@@ -34,7 +34,9 @@ function pageFiles(out) {
 export function manifest() {
 	const { version, contributes } = JSON.parse(readFileSync('package.json', 'utf8'));
 	const icon = (value) => (typeof value === 'string' ? value : value?.dark?.replace(/^media\//, 'media/'));
-	const setting = ({ title: _, markdownDescription, description, type, enum: values, markdownEnumDescriptions, enumDescriptions, default: value, minimum, maximum }) => ({ type, enum: values, enumDescriptions: enumDescriptions ?? markdownEnumDescriptions, description: markdownDescription ?? description ?? '', default: value, minimum, maximum });
+	// A setting of several forms shows the one with names to pick from.
+	const setting = ({ anyOf, ...own }) => described({ ...anyOf?.find((form) => form.enum), ...own });
+	const described = ({ title: _, markdownDescription, description, type, enum: values, markdownEnumDescriptions, enumDescriptions, default: value, minimum, maximum }) => ({ type, enum: values, enumDescriptions: enumDescriptions ?? markdownEnumDescriptions, description: markdownDescription ?? description ?? '', default: value, minimum, maximum });
 	return {
 		version,
 		commands: contributes.commands.map(({ command, title, icon: sign, enablement }) => ({ command, title, icon: icon(sign), enablement })),

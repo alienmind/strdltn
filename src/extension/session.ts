@@ -354,6 +354,9 @@ export class Session {
 				this.panes = message.shown;
 				this.host.onSongPanes?.(this);
 				break;
+			case 'inserted':
+				this.host.onInserted?.(this.document, message.part);
+				break;
 			case 'viewJump':
 				this.viewMode = 'strudel';
 				this.host.onViewJump?.(this, message.offset);

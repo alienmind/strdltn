@@ -7,7 +7,7 @@
 // several; Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D and Delete act on the selection, and on whole scenes from their buttons (gridEdit.ts). A tap on a part's title shows its devices. A part made by
 // code has a read-only cell where it plays, whose double click goes to its code. The grid is DOM: few cells, each takes
 // focus and a tooltip.
-import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOn } from '../shared/arrangement.ts';
+import { type ArrangementTrack, type FromArrangement, type Lane, sectionAt, songPosition, textOnTint } from '../shared/arrangement.ts';
 import type { ClipLaunchView } from '../shared/clipLaunch.ts';
 import type { RingView } from '../shared/controlSurface/ring.ts';
 import type { ArrangementSection } from '../shared/controls.ts';
@@ -228,7 +228,8 @@ export class SessionGrid implements EditedGrid {
 		const slot = el('button', `slot${filled ? ' filled' : ''}${cell.kind === 'code' ? ' code' : ''}${track.muted ? ' muted' : ''}`);
 		if (track.color) {
 			slot.style.setProperty('--track-color', track.color);
-			slot.style.setProperty('--slot-text', textOn(track.color));
+			// The shares of arrangement.css.
+			slot.style.setProperty('--slot-text', textOnTint(track.color, cell.kind === 'code' ? 0.22 : 0.55, document.body.classList.contains('vscode-light')));
 		}
 		const section = this.rows[row]?.label ?? '';
 		if (filled) {

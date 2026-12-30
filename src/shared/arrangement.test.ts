@@ -16,6 +16,7 @@ import {
 	playsIn,
 	rulerStep,
 	textOn,
+	textOnTint,
 	sampleBars,
 	sectionAt,
 	songBars,
@@ -147,6 +148,12 @@ test('timeline geometry: zoom limits, fit, zoom around the pointer, scroll limit
 	assert.equal(rulerStep(30), 1);
 	assert.equal(rulerStep(10), 4);
 	assert.equal(rulerStep(2), 16);
+});
+
+test('the name of a clip reads on its tint, on a dark and on a light panel', () => {
+	assert.equal(textOnTint('#f08c2e', 0.55, false), '#fff');
+	assert.equal(textOnTint('#f08c2e', 0.55, true), '#111');
+	assert.equal(textOnTint('#d8c036', 1, false), '#111');
 });
 
 test('textOn picks dark text on light track colors and white on dark ones', () => {

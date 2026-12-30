@@ -232,8 +232,11 @@ In the menu:
 - **Track colors.** Every labeled part has a thin color bar beside its lines, the same color
   as its strip in the Faders view.
 - **Errors.** A mistake in the code shows a message at the bottom of the editor, and the
-  song keeps playing the last version that worked. **Jump to error** selects the line; the
+  song keeps playing the last version that worked. Common mistakes are said in words, with the line: "Line 2: the ( is not
+  closed". **Jump to error** goes to the place; the
   message goes away once the code plays again.
+- **Changed since Play.** While the song plays, a dot on Play says that the code has changed and what you hear is the
+  version before. Press Play to hear the change. A slider needs no Play, nor does a comment.
 - **Line actions (`M` / `S` / `C`).** Left of the line numbers, every labeled chain line has
   **M** (Mute) and **S** (Solo) buttons, and every line with a `slider(...)` has a **C**
   (MIDI Capture) button — each with a hover tooltip (see section 6). Other lines keep empty
@@ -351,7 +354,7 @@ right, with a divider you can drag (a double click resets it).
 | Click a sound or synth | Plays a 1-loop preview with smooth 0.5 s fade-out and clean disposal when the speaker button is on (works even with no song open). Never types |
 | Drag into the Strudel editor | Inserts a complete playable `$name:` line with an example pattern and `.gain(slider(...))` (inside `"..."`, only the bare name; dragging an effect function like `lpf` or `room` onto an existing chain appends it to that chain; Available FM-1 synths install first) |
 | Drag onto the Faders view | Appends a new playable `$name:` strip at the bottom of the song |
-| Enter, or double click | Types the code that plays it at the cursor: `s("bd")`, `s("bd").bank("RolandTR909")`, `note("c3").s("sawtooth")`. Inside a string, only the name |
+| Enter, or double click | Types the code that plays it at the cursor: `s("bd")`, `s("bd").bank("RolandTR909")`, `note("c3").s("sawtooth")`. Inside a string, only the name. When the cursor is in no part (on the title, a comment, an empty line), the sound becomes a part of its own, `$cowbell: s("cowbell")` |
 | Double click a song or a snippet | Opens its file in the Strudel editor |
 | The second insert button of a song | Types the song's code, without its header, at the cursor |
 | "Insert an example" on a function | Types the function's example from the reference at the cursor |
@@ -375,8 +378,9 @@ project. Commit it and they travel with your songs.
 ## 5. The Faders view
 
 The Faders view tab in the bottom panel shows the song in front, as the Session view of Ableton
-Live does: one strip per part of the song. It follows the cursor: the Master strip is always there, with the cursor in a
-part you see that part's strip, and with the whole song selected (Ctrl+A) you see all of them.
+Live does: the Master strip and one strip per part of the song. It opens with every part. Then it follows the cursor: with the
+cursor in a part you see that part's strip, and with the whole song selected (Ctrl+A) you see all of them again. A cursor
+outside the parts (a comment, an empty line) changes nothing.
 
 ![The Faders view: Master strip first, strips per chain with level meters, gain faders, inner sliders, M/S, knob buttons, pump meters and orange sidechain cables](manual/mixer.png)
 
@@ -419,7 +423,7 @@ The Faders view reads your code. It never needs the song to play.
 | Stack and bus | On a part made of `stack(...)`: "stack 3" unfolds a strip for each of its patterns, "bus 5" lists the effects on the whole stack |
 | Peak number | The loudest moment of the last 3 seconds, in dB below full scale. A dash before any sound. Orange once it went over 0 dB (clipping); a click clears it |
 | Meter and gain fader | Two bars, left and right, from 0 down to 60 dB. The triangle in the part's color is the gain fader: drag it. A click on it without a drag takes the gain fader out of the code |
-| Value | The gain. Click it to type a number: Enter sets it, Escape leaves it. On a part whose gain has no slider it shows what the code has (`.29`, "in code" for a pattern, "+ gain" for none), and a click puts a fader on it: the chain's own constant if one is named after it and unused (`KICK` for kick), else a `slider(...)` in its `.gain()` |
+| Value | The gain. Click it to type a number: Enter sets it, Escape leaves it. On a part whose gain has no slider it shows what the code has (`.29`, "+ fader" for a pattern, "+ gain" for none), and a click puts a fader on it: the chain's own constant if one is named after it and unused (`KICK` for kick), else a `slider(...)` in its `.gain()` |
 | Inner faders | One for each other slider, with its label above and its value below. The constant's name is in the tooltip |
 | Knob mark | Beside the track when a MIDI knob is mapped, or with the pointer on the fader: maps a MIDI knob to that slider (section 6) |
 | M, S | Mute and solo. They write upstream's labels: `_kick:` mutes, `Skick:` solos |
@@ -485,7 +489,7 @@ or closing that window, puts it back. The Faders view comes to the front when a 
 ### The Arrangement and the Session
 
 The Arrangement and the Session are two modes of the song's own tab: Arrange and Clips in Music Controls, or Ctrl+Alt+A and
-Ctrl+Alt+S, switch to them, and Tab switches between the two. The tools of the Arrangement (automation, snap, follow, zoom) are
+Ctrl+Alt+S, switch to them, and Tab switches between the two. Space plays and stops the song in both. The tools of the Arrangement (automation, snap, follow, zoom) are
 in the same row. The Arrangement shows the song on a timeline, a lane per part; the Session shows parts as columns. A part can hold
 several clips, as a column of Live's Session view does:
 
@@ -816,7 +820,9 @@ s("bd*4, ~ cp ~ cp, [~ oh]*4").bank("RolandTR909")
 | Ctrl+Enter | Play, or update the playing song |
 | Ctrl+. | Stop the song in front; again, stop a song in another tab |
 | Ctrl+S | Save. A song that has no file yet asks for a name |
-| Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session. Tab switches between them |
+| Ctrl+Alt+A, Ctrl+Alt+S | Show the song as Arrangement, as Session |
+| Space | In the Arrangement and the Session: play, stop |
+| Tab, Shift+Tab | In the Arrangement and the Session: change to the other one, open the clip. After Escape, Tab moves to the next button as everywhere |
 | Arrow keys, Enter | In the Session: select a cell, play it |
 | Shift + arrow keys, Shift + click, Ctrl+A | In the Session: select several cells, all of them. Escape goes back to one |
 | Ctrl+X, Ctrl+C, Ctrl+V, Delete | In the Arrangement and the Session: cut, copy, paste and delete the selected clips |

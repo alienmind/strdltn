@@ -84,6 +84,8 @@ export interface SessionHost {
 	onCaret?(session: Session, offset: number, anchor: number): void;
 	/** A recording or a render came back: write it next to the song. */
 	onAudio?(session: Session, kind: 'record' | 'render', wav: Uint8Array, info: { seconds: number; peak?: number }): Promise<void>;
+	/** An insert of the Browser is in the song: as the part `part`, or at the cursor. */
+	onInserted?(document: Song, part?: string): void;
 	/** An item (from the Browser) or plain text was dropped onto the Strudel editor. */
 	onDropSamples?(document: Song, offset: number, samples: SampleFile[]): void;
 	onDrop?(document: Song, offset: number, info: { id?: string; index?: number; text?: string }): Promise<void>;

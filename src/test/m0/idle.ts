@@ -67,18 +67,19 @@ export async function runIdle(t: Ctx): Promise<void> {
 }
 
 /**
- * FADERS-SIGHT: the engine meters the whole mix and the parts whose strips are shown, no other. With the cursor on the
- * song's first line (a comment) the frames carry the Master alone; with the whole song selected, every part that plays.
+ * FADERS-SIGHT: the engine meters the whole mix and the parts whose strips are shown, no other. With the cursor in one
+ * part the frames carry the Master and at most that part; with the whole song selected, every part that plays.
  */
 async function meteredParts(t: Ctx, results: Record<string, unknown>): Promise<void> {
 	const { api, until, expect, expectTrue } = t;
 	const chains = () => api.mixer().lastChains;
-	api.mixerSelect(0, 0);
-	results.masterOnly = await until(() => chains().length > 0 && chains().every((chain) => chain === '@master'), 4000);
-	results.masterOnlyChains = chains();
+	const first = api.mixer().model?.chains[0]?.from ?? 0;
+	api.mixerSelect(first, first);
+	results.onePart = await until(() => chains().length > 0 && chains().filter((chain) => chain !== '@master').length <= 1, 4000);
+	results.onePartChains = chains();
 	t.allStrips();
 	results.allParts = await until(() => chains().filter((chain) => chain !== '@master').length >= 3, 4000);
 	results.allPartsChains = chains();
-	expect('FADERS-SIGHT', 'with no part in sight the meter frames carry the Master alone', results.masterOnly, true);
+	expect('FADERS-SIGHT', 'with one part in sight the meter frames carry no other', results.onePart, true);
 	expectTrue('FADERS-SIGHT', 'with the whole song selected they carry the parts that play', results.allParts === true);
 }

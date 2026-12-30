@@ -118,7 +118,7 @@ export class ChainStrip {
 		const box = el('div', 'fader off');
 		this.page.meters.add(box, String(index));
 		const written = this.page.gainText(index);
-		const button = box.appendChild(el('button', 'value add-gain', written ?? '+ gain'));
+		const button = box.appendChild(el('button', 'value add-gain', written === 'in code' ? '+ fader' : (written ?? '+ gain')));
 		button.title = written === undefined ? 'No gain in the code. Click to add a fader for it' : `The gain is ${written === 'in code' ? 'a pattern in the code' : `${written} in the code`}, with no slider. Click to put a fader on it`;
 		button.addEventListener('click', add);
 		return box;

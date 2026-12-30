@@ -1,6 +1,6 @@
 // The layouts the browser keeps for the user: the one in use, and those saved under a name.
 import { isFields } from '../shared/messageCheck';
-import { type Dock, LAYOUTS, readDock } from './dock';
+import { type Dock, hideView, LAYOUTS, readDock } from './dock';
 
 const KEY = 'strdltn.dock';
 
@@ -19,6 +19,9 @@ function read(): unknown {
 	}
 }
 
+/** A tablet held upright has no room for the Browser beside the song: it opens from the rail. */
+const first = (): Dock => (matchMedia('(max-width: 900px) and (pointer: coarse)').matches ? hideView(hideView(LAYOUTS.Default!, 'browser'), 'files') : LAYOUTS.Default!);
+
 export function keptLayouts(): KeptLayouts {
 	const saved = read();
 	const fields = isFields(saved) ? saved : {};
@@ -27,7 +30,7 @@ export function keptLayouts(): KeptLayouts {
 		return dock ? [[name, dock] as const] : [];
 	});
 	const kept: KeptLayouts = {
-		now: readDock(fields.now) ?? LAYOUTS.Default!,
+		now: readDock(fields.now) ?? first(),
 		own: Object.fromEntries(own),
 		keep: () => localStorage.setItem(KEY, JSON.stringify({ now: kept.now, own: kept.own })),
 	};

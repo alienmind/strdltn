@@ -1,5 +1,6 @@
 // Which strips the Faders view shows, by song: the parts that the last cursor or selection in the song's editor
-// touched, in either editor (`chainsInRanges`, as the Rack follows them). None touched shows the Master alone. A part is
+// touched, in either editor (`chainsInRanges`, as the Rack follows them). A song whose parts were not touched yet shows
+// every strip, and a cursor on a line that is no part keeps what shows. A part is
 // kept by its name and place, so a part added above does not change which strip shows. View state, kept in memory:
 // it never goes into the song. See "Faders" in doc/ARCHITECTURE.md.
 import { type Disposable, Signal, type Song } from '#host';
@@ -22,6 +23,7 @@ export class FadersSight implements Disposable {
 		const model = readChains(document.text);
 		if ('error' in model) return;
 		const next = chainsInRanges(model.chains, ranges).map((chain) => ({ name: model.chains[chain]?.name ?? '', chain }));
+		if (!next.length) return;
 		const key = document.key;
 		if (JSON.stringify(next) === JSON.stringify(this.chosen.get(key) ?? [])) return;
 		this.chosen.set(key, next);
@@ -35,9 +37,10 @@ export class FadersSight implements Disposable {
 		if (chain) this.selectRanges(document, [{ from: chain.from, to: chain.from }]);
 	}
 
-	/** The indices of the parts in sight among `chains`, the song as last read: none for the Master alone. */
+	/** The indices of the parts in sight among `chains`, the song as last read. */
 	of(document: Song, chains: readonly { name: string }[]): number[] {
-		return foundChains(this.chosen.get(document.key) ?? [], chains);
+		const chosen = this.chosen.get(document.key);
+		return chosen ? foundChains(chosen, chains) : chains.map((_, chain) => chain);
 	}
 
 	dispose(): void {

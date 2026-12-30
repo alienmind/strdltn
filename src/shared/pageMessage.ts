@@ -16,6 +16,7 @@ const CHECKS: Checks = {
 	dropSamples: { offset: isOffset, samples: isSamples },
 	toggleChain: { chain: isOffset, button: (value) => value === 'mute' || value === 'solo' },
 	mappingRemove: { cc: isOffset, line: isOffset },
+	inserted: { part: optional(isText) },
 	strip: { ask: (value) => isFields(value) && isText(value.type) },
 	knobLearnAt: { from: optional(isOffset), toggle: optional((value) => typeof value === 'boolean') },
 };

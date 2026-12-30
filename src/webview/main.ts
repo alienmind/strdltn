@@ -15,8 +15,10 @@ import { LensEngine } from './lens';
 import { type ActivityReport, type BarActivity, pitchOf, sampleBars, songSections } from '../shared/arrangement';
 import { activities, countBar, memberCounts, tagStacks } from './stackTags';
 import { parseArrangement } from '../shared/controls';
-import { chooseInsertEdits, type InsertArgument, visualLabel } from '../shared/context';
-import { locateError } from '../shared/diagnostic';
+import { visualLabel } from '../shared/context';
+import type { Inserted } from '../shared/newPart';
+import { insertCode } from './insert';
+import { explainError } from '../shared/errorWords';
 import { SyncClient, type SyncUpdate } from '../shared/sync';
 import { type EditorSettings, type FirmwareInfo, type FromWebview, type Mode, type SampleMap, type SoundInfo, type ToWebview } from '../shared/protocol';
 import { initMidi, listenEverywhere, midiMessage, midiScope, midiStopped, onControlChange, withMidiIn } from './midi';
@@ -195,7 +197,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 			void preview(message.name, message.index);
 			break;
 		case 'insert':
-			insert(message.text, message.bare, message.argument, message.bank);
+			insert(message);
 			break;
 		case 'editorAction':
 			// VS Code resolves Ctrl+D of the Arrangement (a view, or this page's viewport) to select-next-match here too:
@@ -370,6 +372,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		// StrudelMirror 1.3.0 calls this without arguments, so the code comes from the mirror.
 		beforeEval: () => {
 			launches.evaluating(String(mirror.code ?? ''));
+			viewport().evaluating(String(mirror.code ?? ''));
 			visuals.beforeEval();
 			collecting.clear();
 			tagParts<any>(strudelCore.Pattern.prototype, { collect: (label, pattern) => collecting.set(label, pattern), wrap: (label, pattern) => launches.clips.wrap(label, pattern) });
@@ -386,6 +389,7 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 			rememberKnobs(mirror.code);
 			if (mode === 'stage') fillDock(meta?.widgets ?? []);
 			showErrorToast(undefined);
+			viewport().evaluated();
 			syncMasterLimiter();
 			songPlugins.transportChanged();
 			postClock();
@@ -398,10 +402,10 @@ function init(text: string, initialMode: Mode, samples: SampleMap, firmware: Fir
 		onEvalError: (error: Error & { pos?: unknown }) => {
 			visuals.afterEval(false);
 			log('error', `eval: ${error.message}`);
-			const place = locateError(mirror.code, error);
-			partHaps.evalFailed({ message: String(error.message), from: place?.from });
-			showErrorToast(String(error.message), place);
-			post({ type: 'evaluated', error: { message: String(error.message), from: place?.from, to: place?.to } });
+			const { message, place } = explainError(mirror.code, error);
+			partHaps.evalFailed({ message, from: place?.from });
+			showErrorToast(message, place);
+			post({ type: 'evaluated', error: { message, from: place?.from, to: place?.to } });
 		},
 	});
 
@@ -590,21 +594,8 @@ function applyFromHost(changes: unknown): void {
 	mirror.editor.dispatch({ changes, annotations: [fromHost.of(true), Transaction.addToHistory.of(false)] });
 }
 
-function insert(text: string, bare?: string, argument?: InsertArgument, bank?: string): void {
-	if (!mirror) return;
-	const state = mirror.editor.state;
-	const sel = state.selection.main;
-	const changes = chooseInsertEdits(state.doc.toString(), sel.from, sel.to, text, bare, argument, bank);
-	const [only] = changes;
-	if (only && changes.length === 1 && only.from === sel.from && only.to === sel.to) {
-		mirror.editor.dispatch(state.replaceSelection(only.insert));
-	} else {
-		const primary = changes.find((c) => c.from === sel.from && c.to === sel.to);
-		const deltaBefore = changes.filter((c) => c.to <= sel.from).reduce((sum, c) => sum + c.insert.length - (c.to - c.from), 0);
-		const anchor = sel.from + deltaBefore + (primary ? primary.insert.length : 0);
-		mirror.editor.dispatch({ changes, selection: { anchor }, userEvent: 'input' });
-	}
-	mirror.editor.focus();
+function insert(what: Inserted): void {
+	if (mirror) post({ type: 'inserted', part: insertCode(mirror.editor, what) });
 }
 
 /**

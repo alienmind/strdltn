@@ -165,9 +165,11 @@ async function sightChecks(t: Ctx): Promise<Record<string, unknown>> {
 	const kickAt = () => api.mixer().model?.chains[0]?.from ?? 0;
 	await vscode.commands.executeCommand('strdltn.mixer.focus');
 	const out: Record<string, unknown> = {};
+	t.allStrips();
+	await shows('kick riser');
 	api.mixerSelect(0, 0);
-	out.comment = await shows('');
-	await shot('faders-sight-master');
+	out.comment = await shows('kick riser');
+	await shot('faders-sight-comment');
 	// The real path: the cursor of the native editor that shows the song, reported once it rests.
 	const document = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString().endsWith('zz-mixer-test.strudel'))?.document;
 	const at = document ? document.positionAt(document.getText().indexOf('pulse')) : undefined;
@@ -195,7 +197,7 @@ async function sightChecks(t: Ctx): Promise<Record<string, unknown>> {
 		out.mapped = await shows('kick riser');
 	}
 	expect('FADERS-SIGHT', 'a strip on a MIDI knob stays shown with the cursor in another part', out.mapped, 'kick riser');
-	expect('FADERS-SIGHT', 'the cursor on a line that is not a part shows the Master alone', out.comment, '');
+	expect('FADERS-SIGHT', 'a cursor on a line that is not a part keeps the strips', out.comment, 'kick riser');
 	expect('FADERS-SIGHT', 'the cursor in a part shows its strip', out.riser, 'riser');
 	expect('FADERS-SIGHT', 'the whole song selected shows every strip', out.all, 'kick riser');
 	expect('FADERS-SIGHT', 'Expand all unfolds the strips shown', out.expanded, 'kick+');

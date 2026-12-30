@@ -123,6 +123,7 @@ function pageReports(p: Parts): Partial<SessionHost> {
 			p.clipSlot.pageReady(session);
 		},
 		onDrop: (document, offset, info) => p.edits.dropOntoDocument(document, offset, info),
+		onInserted: (document, part) => p.edits.sayInserted(document, part),
 		onDropSamples: (document, offset, samples) => void p.sampleDrops.onCode(document, offset, samples),
 		onPointerEnter: (document, offset) => p.browser.pointerEntered(() => void p.edits.dropOntoDocument(document, offset, {})),
 		onCaret: (session, offset, anchor) => {

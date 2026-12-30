@@ -361,8 +361,13 @@ export type ToArrangement =
 	/** Scroll the timeline so this bar is at its left (a section picked from the list). */
 	| { type: 'showBar'; bar: number };
 
+/** Play or stop, the other of the two views, the clip's window. */
+export type SongKey = 'play' | 'view' | 'clip';
+
 export type FromArrangement =
 	| { type: 'ready' }
+	/** A key for the whole song. The page answers it, it does not reach the host's Arrangement. */
+	| { type: 'songKey'; key: SongKey }
 	/** A click on the ruler or on a section: play from `cycle`, at once. */
 	| { type: 'seek'; cycle: number }
 	/** A scene launch: jump to the section at the next bar line. */
@@ -429,15 +434,26 @@ export type FromArrangement =
 
 /** Text color on a track color fill: dark on a light color, white on a dark one (relative luminance, WCAG). */
 export function textOn(hex: string | undefined): '#111' | '#fff' {
-	const match = /^#([0-9a-f]{6})$/i.exec(hex ?? '');
-	const digits = match?.[1];
-	if (!digits) return '#fff';
-	const channel = (i: number) => {
-		const c = parseInt(digits.slice(i, i + 2), 16) / 255;
-		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-	};
-	const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
-	return luminance > 0.3 ? '#111' : '#fff';
+	const rgb = channels(hex);
+	return rgb && luminance(rgb) > 0.3 ? '#111' : '#fff';
+}
+
+/** The same on `share` of the color over a dark or a light panel: whichever of the two reads better there. */
+export function textOnTint(hex: string, share: number, light: boolean): '#111' | '#fff' {
+	const panel = light ? 243 : 37;
+	const mixed = luminance((channels(hex) ?? [128, 128, 128]).map((one) => one * share + panel * (1 - share)));
+	const [dark, white] = [(mixed + 0.05) / (luminance([17, 17, 17]) + 0.05), 1.05 / (mixed + 0.05)];
+	return dark > white ? '#111' : '#fff';
+}
+
+function channels(hex: string | undefined): number[] | undefined {
+	const digits = /^#([0-9a-f]{6})$/i.exec(hex ?? '')?.[1];
+	return digits ? [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16)) : undefined;
+}
+
+function luminance(rgb: number[]): number {
+	const [r = 0, g = 0, b = 0] = rgb.map((one) => (one / 255 <= 0.03928 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**

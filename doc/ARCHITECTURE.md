@@ -198,7 +198,7 @@ The command posts `editorAction` to the webview, which runs `openSearchPanel` or
 | host -> webview | `samples {samples}` | The samples folder changed. Register the new map |
 | host -> webview | `packs {packs}` | The remote sample packs of the song, with the cached copy of the ones we have |
 | host -> webview | `preview {name, index}` | Play one sound once |
-| host -> webview | `insert {text}` | Insert at the cursor of the Strudel editor |
+| host -> webview | `insert {text}` | Insert into the Strudel editor, by `insertPlan` (below); the page answers `inserted {part}` |
 | host -> webview | `slider {index, value}` | Move a slider of the stage, as a drag would |
 | host -> webview | `sliderValue {index, from, value, auto?}` | Move a slider as a fader does; `auto` for automation playback: the code is not written. See "Automation" |
 | webview -> host | `sliderLive {from, value, auto?, cycle?}` | A slider moved live (a drag, a fader, a knob; or automation, with `auto` and the scheduler's cycle when it arrived) |
@@ -640,6 +640,17 @@ gives the code a scroll of its own below it. On the web the page around the view
 `ready`; any other open song's strip gets only its name and whether it plays. The page sends `strip {ask}`: a control, a view, a
 fold or an entry of the menu. A press in a tab beside the one in front makes its song the front one first (`MixerView.use`).
 A click in the strip is a click in the song's page, so Play there should also unlock its audio (expected, not tested).
+
+**Code changed since Play.** `PlayedCode` (`src/shared/playedCode.ts`) keeps the code that the engine last took and compares it
+with the text, without comments, spaces and slider numbers (a slider is heard at once). `Strip.setChanged` puts a dot on the lit Play.
+
+**Where an insert goes.** `insertPlan` (`src/shared/newPart.ts`), used by both editors. Inside a part, a string or a selection, the text
+goes there. A sound inserted on the title, a comment or behind a finished line becomes a part of its own, `$name:`, at the end of
+the song, because typed there it would break the line or never play. `SongEdits.sayInserted` says the new part's name.
+
+**Errors in words.** `explainError` (`src/shared/errorWords.ts`) looks for the usual mistakes behind a syntax error (a bracket or a
+quote not closed, one bracket too many, a missing comma) and gives a sentence and the place. The parser reports where it gave up, which is
+often lines below the mistake. Any other error keeps the engine's words.
 
 **Music Controls.** Play (green) and Stop (a red square) play the song the Mixer shows, through
 its engine; with none, Play opens the song and plays it. Play is lit while the song
@@ -2677,8 +2688,10 @@ upstream's `BlockWidget` gives every view the same canvas element, so with a can
 back from the other in its mutation observer, without end, and the page froze (measured on 2026-12-26 with
 `strdltn.visuals.inEditor` on, 3 of 3 runs; not after the fix, 1 run).
 
-Keys: Tab switches Arrangement and Session while either is in front; Shift+Tab opens the clip window of the part
-at the cursor (Live's Device and Clip View); Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and
+Keys: in the Arrangement and the Session the page answers Space (play, stop), Tab (the other view) and Shift+Tab (the clip
+window of the part at the cursor, Live's Device and Clip View) itself (`src/arrangement/songKeys.ts`, message `songKey`),
+not VS Code's keybindings. A field keeps its keys; a button in focus is pressed with Enter. After Escape, Tab moves the focus as on
+any page until another key is pressed, so a user without a mouse can leave the view; Ctrl+Alt+A and Ctrl+Alt+S show the Arrangement and the Session; Alt+Left and
 Alt+Right go back and forward while the Strudel editor's page is in front (VS Code's own Go Back keeps them elsewhere).
 Ctrl+Alt+A and Ctrl+Alt+S were not checked against every keymap.
 
@@ -4167,9 +4180,9 @@ kept for the cables. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, histo
 
 The Faders view shows the Master strip and the strips of the parts that the cursor or the selection of the song's
 editor touches, as the Devices view shows a Rack per part touched: one part under a cursor, several for a selection
-over several parts, every part for the whole song selected. A cursor on a line that is not a part (a comment, a
-`setcps`, an empty line) shows the Master alone, with a line that says how to see a strip; the Devices view keeps its
-last Rack then, the Faders do not. The mapping is the Rack's: `chainsInRanges` (`src/shared/selection.ts`) on the
+over several parts, every part for the whole song selected. Until a part is chosen, every strip shows. A cursor on a line
+that is not a part (a comment, a `setcps`, an empty line) keeps the strips as they are, as the Devices view keeps its
+last Rack. The mapping is the Rack's: `chainsInRanges` (`src/shared/selection.ts`) on the
 offsets of the native editor's selections (`onStrudelSelection` in `src/extension/editorSelection.ts`, shared with
 `RackHost`, 200 ms after the cursor rests) or the Strudel editor's `caret` (`onCaret` in `sessionHost.ts`).
 `FadersSight` (`src/extension/fadersSight.ts`) keeps the parts in sight per song by name and place

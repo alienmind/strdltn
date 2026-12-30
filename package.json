@@ -827,16 +827,6 @@
 				"mac": "cmd+alt+f"
 			},
 			{
-				"key": "tab",
-				"command": "strdltn.view.toggleArrangementSession",
-				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
-			},
-			{
-				"key": "shift+tab",
-				"command": "strdltn.view.toggleDetail",
-				"when": "activeCustomEditorId == strdltn.editor && strdltn.viewMode =~ /^(arrangement|session)$/"
-			},
-			{
 				"key": "ctrl+alt+a",
 				"command": "strdltn.view.arrangement",
 				"when": "activeCustomEditorId == strdltn.editor || resourceExtname == .strudel"

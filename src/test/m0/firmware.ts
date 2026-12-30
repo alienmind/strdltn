@@ -53,8 +53,8 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			await shot('firmware-screen');
 			api.firmwareScreen(undefined);
 
-			// Insert into a song that does not load the firmware: the load line after its comments, the line at the cursor.
-			// The cursor goes before the marker on its own line, so the inserted line is `$: note(...)// here`, which plays.
+			// Insert into a song that does not load the firmware: the load line after its comments, the part at the end.
+			// The cursor is on a comment, which is no place for code: the part goes to the end of the song.
 			const song = '// a song without firmware\n\n$: s("bd*2")\n// here\n';
 			await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(song));
 			await vscode.commands.executeCommand('vscode.openWith', target, EDITOR);
@@ -66,7 +66,7 @@ export async function runFirmware(t: Ctx): Promise<void> {
 			const insert: Record<string, unknown> = {
 				text: once,
 				loadLineAfterComments: once.startsWith(`// a song without firmware\nfirmware('${obervave}')\n`),
-				playLineAtCursor: once.includes('\n$: note("c2 eb2 g2 bb2").s("vibefm1:obervave")// here'),
+				playLineAtEnd: once.endsWith('\n// here\n\n$: note("c2 eb2 g2 bb2").s("vibefm1:obervave")\n'),
 			};
 			found.insert = insert;
 			await vscode.commands.executeCommand('strdltn.play');

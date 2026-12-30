@@ -88,6 +88,15 @@ export class Strip {
 		this.lightMenu();
 	}
 
+	get playing(): boolean {
+		return this.state.playing;
+	}
+
+	/** The code is not what plays: Play says that it brings it. */
+	setChanged(changed: boolean): void {
+		this.root.classList.toggle('changed', changed);
+	}
+
 	setMode(mode: PageMode): void {
 		for (const [view, button] of this.views) {
 			button.classList.toggle('on', view === mode);

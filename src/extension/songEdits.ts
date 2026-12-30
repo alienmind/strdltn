@@ -4,7 +4,8 @@
 import { actions, type Disposable, notices, type Song, type SongEdit, texts, type TextSelection, type TextView } from '#host';
 import type { CatalogItem } from '../shared/catalog';
 import { labelEdit } from '../shared/chains';
-import { chooseInsertEdits, type InsertArgument } from '../shared/context';
+import type { InsertArgument } from '../shared/context';
+import { insertPlan } from '../shared/newPart';
 import { dropEdits } from '../shared/drop';
 import { firmwareLoadEdit, HARDWARE_FM1_PROFILES, hardwareFirmwareCode, midimapLoadEdit } from '../shared/firmware';
 import type { Parts } from './parts';
@@ -58,8 +59,9 @@ export class SongEdits {
 		if (strudel) return strudel.insert(text, bare, argument, bank);
 		const applyNative = async ({ song, edit }: TextView, selections: readonly TextSelection[]) => {
 			const seen = new Set<string>();
-			const edits = selections
-				.flatMap(({ anchor, head }) => chooseInsertEdits(song.text, Math.min(anchor, head), Math.max(anchor, head), text, bare, argument, bank))
+			const plans = selections.map(({ anchor, head }) => insertPlan(song.text, Math.min(anchor, head), Math.max(anchor, head), { text, bare, argument, bank }));
+			const edits = plans
+				.flatMap((plan) => plan.edits)
 				.filter((e) => {
 					const key = `${e.from}:${e.to}:${e.insert}`;
 					if (seen.has(key)) return false;
@@ -67,6 +69,7 @@ export class SongEdits {
 					return true;
 				});
 			await edit(edits);
+			this.sayInserted(song, plans[0]?.part);
 		};
 		// Only into a Strudel file. A click in the Sounds view (before the Browser) while a
 		// markdown file had the focus typed sound names into it, and nobody saw it happen.
@@ -77,6 +80,13 @@ export class SongEdits {
 		const visible = texts.shown[0];
 		if (visible) return applyNative(visible, visible.selections.slice(0, 1));
 		void notices.tell('Open a .strudel file to insert into.');
+	}
+
+	/** The song may be out of sight behind the Browser, and what went in is not heard before the next Play. */
+	sayInserted(song: Song, part?: string): void {
+		const next = this.p.sessions.isPlaying(song) ? ' Press Play to hear it.' : '';
+		const name = song.name.replace(/\.strudel$/, '');
+		void notices.hint(part ? `Added to ${name} as ${part}.${next}` : `Inserted at the cursor of ${name}.${next}`, 6000);
 	}
 
 	/** The song an insert goes into, picked as insertText picks it. */

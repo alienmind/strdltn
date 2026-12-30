@@ -3,10 +3,12 @@
 // page's channel. A clip opens in a window over all of them (clipWindow.ts).
 import type { EditorView } from '@codemirror/view';
 import { ArrangementPanel } from '../arrangement/panel';
-import type { ArrangementMode, FromArrangement, ToArrangement } from '../shared/arrangement';
+import type { ArrangementMode, FromArrangement, SongKey, ToArrangement } from '../shared/arrangement';
 import type { ToClipPopup } from '../shared/clipView';
 import type { FromWebview } from '../shared/protocol';
 import type { PageMode } from '../shared/viewHistory';
+import { PlayedCode } from '../shared/playedCode';
+import type { FromStrip } from '../shared/strip';
 import { Strip } from '../strip/strip';
 import { el } from '../ui/dom';
 import { isTouch } from '../ui/touch';
@@ -39,6 +41,8 @@ export class Viewport {
 	private readonly box = el('div', 'viewport-song');
 	private readonly clip: ClipWindow;
 	private panes: SongPanes | undefined;
+	private played = new PlayedCode();
+	private compare: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(private readonly options: ViewportOptions) {
 		this.strip = new Strip((ask) => options.post({ type: 'strip', ask }));
@@ -101,6 +105,8 @@ export class Viewport {
 
 	/** The page has another song. */
 	songChanged(): void {
+		this.played = new PlayedCode();
+		this.strip.setChanged(false);
 		this.panes?.sync();
 	}
 
@@ -112,6 +118,22 @@ export class Viewport {
 	/** The text of the song changed. */
 	changed(): void {
 		this.clip.changed();
+		clearTimeout(this.compare);
+		this.compare = setTimeout(() => this.markChanged(), 200);
+	}
+
+	/** The engine reads `code`; `evaluated` follows when it plays. */
+	evaluating(code: string): void {
+		this.played.reads(code);
+	}
+
+	evaluated(): void {
+		this.played.good();
+		this.markChanged();
+	}
+
+	private markChanged(): void {
+		this.strip.setChanged(this.played.differs(this.options.editor()?.state.doc.toString() ?? ''));
 	}
 
 	/** The code at `offset`, shown in place of the Arrangement or the Session when one of them shows. */
@@ -132,6 +154,13 @@ export class Viewport {
 			this.options.host.dispatchEvent(new CustomEvent('strdltn-clip', { bubbles: true }));
 			return this.clip.open(message.chain, { clip: message.clip, bar: message.bar, generated: message.generated, scenes: mode === 'session' });
 		}
+		if (message.type === 'songKey') return this.options.post({ type: 'strip', ask: this.keyed(message.key, mode) });
 		this.options.post({ type: 'arrangement', message });
+	}
+
+	private keyed(key: SongKey, mode: ArrangementMode): FromStrip {
+		if (key === 'clip') return { type: 'open', what: 'clip' };
+		if (key === 'view') return { type: 'view', mode: mode === 'session' ? 'arrangement' : 'session' };
+		return { type: 'transport', action: this.strip.playing ? 'stop' : 'play' };
 	}
 }

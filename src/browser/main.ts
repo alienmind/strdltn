@@ -23,6 +23,7 @@ import { mountWaveform, type TrimRange, trimSuffix } from './waveform.ts';
 import { must } from '../shared/must.ts';
 import { el, vscodeApi } from '../ui/dom.ts';
 import { placeAt } from '../ui/popover.ts';
+import { isTouch } from '../ui/touch.ts';
 import '../ui/callout.ts';
 import { firstVariation } from '../shared/preview.ts';
 import { describeSearch, iconOf, isSavedSearch, variationLabel } from '../shared/rowText.ts';
@@ -466,6 +467,8 @@ function setQuery(query: string): void {
 	const isEmpty = !query.trim();
 	// What a search finds shows in Contents, under Controls where it is typed.
 	if (!isEmpty) panes.contents = true;
+	// A phone has room for the results or for the Library, not for both.
+	if (isTouch() && !isSplit && wasEmpty !== isEmpty) panes.library = isEmpty;
 	const now = Date.now();
 	const replace = !wasEmpty && !isEmpty && lastSearchAt > 0 && now - lastSearchAt < 1200;
 	lastSearchAt = isEmpty ? 0 : now;

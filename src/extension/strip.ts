@@ -8,6 +8,7 @@ import type { Parts } from './parts';
 import type { Session } from './session';
 
 const PAGE_MODES: readonly unknown[] = ['strudel', 'arrangement', 'session'];
+const OPENS = { sections: 'strdltn.view.sections', settings: 'strdltn.openSettings', clip: 'strdltn.clip.open' };
 
 export class StripHost {
 	private state: ControlsState | undefined;
@@ -46,7 +47,7 @@ export class StripHost {
 			case 'foldParts':
 				return void session.foldParts(!!ask.fold);
 			case 'open':
-				return void actions.run(ask.what === 'sections' ? 'strdltn.view.sections' : 'strdltn.openSettings');
+				return void actions.run(OPENS[ask.what] ?? OPENS.settings);
 			default:
 				return this.control(session, ask);
 		}

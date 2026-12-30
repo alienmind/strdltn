@@ -68,7 +68,9 @@ export function openSettings(actions: Actions, set: Set): void {
 	const draw = () => {
 		const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
 		list.replaceChildren();
-		for (const { title, settings } of manifest.settings) {
+		// What sets the sound's buffers is for a slow computer: it comes last.
+		const groups = [...manifest.settings].sort((a, b) => Number(a.title === 'Performance') - Number(b.title === 'Performance'));
+		for (const { title, settings } of groups) {
 			const shown = settings.filter(([key, entry]) => !DESKTOP_ONLY.test(key) && words.every((word) => `${key} ${nameOf(key)} ${entry.description}`.toLowerCase().includes(word)));
 			if (shown.length) list.append(el('h3', undefined, title.replace(/^strdltn:? ?/, '') || 'General'), ...shown.map(([key, entry]) => setting(key, entry)));
 		}

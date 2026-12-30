@@ -73,7 +73,6 @@ writeFileSync(
 		// Off by default (a slow PC breaks the sound up with them); the test checks what they draw.
 		'strdltn.visuals.inEditor': true,
 		'strdltn.stage.showCode': true,
-		'strdltn.faders.cables': true,
 		'strdltn.faders.scopes': true,
 		// Pictures in another theme: STRDLTN_TEST_THEME="Default Light Modern", or "Default High Contrast".
 		...(process.env.STRDLTN_TEST_THEME ? { 'workbench.colorTheme': process.env.STRDLTN_TEST_THEME } : {}),
@@ -471,7 +470,7 @@ async function runGestures(targets) {
 }
 
 // The window at 1920x1200 (16:10, as the pictures in the docs). The default window of 1440x900
-// left the bottom panel too low for the Mixer and its cables, which scrolled in every picture.
+// left the bottom panel too low for the Mixer, which scrolled in every picture.
 // DevTools' Browser.setWindowBounds does
 // nothing in VS Code's Electron (measured: no bounds came back and the pictures stayed
 // 1440x900). On Windows the window is moved with SetWindowPos instead; elsewhere it keeps its size.

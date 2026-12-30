@@ -331,14 +331,8 @@
 				"icon": "$(collapse-all)"
 			},
 			{
-				"command": "strdltn.faders.hideCables",
-				"title": "strdltn: Hide jacks and cables in the Faders",
-				"icon": "$(eye)"
-			},
-			{
-				"command": "strdltn.faders.showCables",
-				"title": "strdltn: Show jacks and cables in the Faders",
-				"icon": "$(eye-closed)"
+				"command": "strdltn.faders.turn",
+				"title": "strdltn: Turn the Faders around, jacks and cables behind"
 			},
 			{
 				"command": "strdltn.faders.hideScopes",
@@ -536,16 +530,6 @@
 					"group": "navigation@3"
 				},
 				{
-					"command": "strdltn.faders.hideCables",
-					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.cables",
-					"group": "navigation@4"
-				},
-				{
-					"command": "strdltn.faders.showCables",
-					"when": "activeWebviewPanelId == strdltn.mixerTab && !config.strdltn.faders.cables",
-					"group": "navigation@4"
-				},
-				{
 					"command": "strdltn.faders.hideScopes",
 					"when": "activeWebviewPanelId == strdltn.mixerTab && config.strdltn.faders.scopes",
 					"group": "navigation@5"
@@ -616,16 +600,6 @@
 					"command": "strdltn.mixer.saveColors",
 					"when": "view == strdltn.mixer",
 					"group": "navigation@3"
-				},
-				{
-					"command": "strdltn.faders.hideCables",
-					"when": "view == strdltn.mixer && config.strdltn.faders.cables",
-					"group": "navigation@4"
-				},
-				{
-					"command": "strdltn.faders.showCables",
-					"when": "view == strdltn.mixer && !config.strdltn.faders.cables",
-					"group": "navigation@4"
 				},
 				{
 					"command": "strdltn.faders.hideScopes",
@@ -1035,11 +1009,6 @@
 						"type": "boolean",
 						"default": false,
 						"description": "Code on stage: with strdltn.experimental.engineHost set to browser, the engine page shows a read-only copy of the active song's code over its visuals, in the editor's theme and font. It follows typing, the cursor and the selection, and its notes light up with the sound. On the stage, Ctrl and the mouse wheel or + and - size the code, and c hides or shows it. The toggle Code on stage of the strdltn Browser view sets this."
-					},
-					"strdltn.faders.cables": {
-						"type": "boolean",
-						"default": false,
-						"description": "Show the jacks on the strips of the strdltn::Faders view, and the duck cables between them, to plug and pull. Off: the faders get their room, nothing of them is drawn, and a small mark says which strip ducks or is ducked; the ducks keep working. The eye in the view's title bar sets this too. View state only, never written into the song."
 					},
 					"strdltn.faders.scopes": {
 						"type": "boolean",

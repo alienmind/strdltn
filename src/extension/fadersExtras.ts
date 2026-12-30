@@ -1,29 +1,30 @@
-// What the strips of the Faders show on demand: the jacks with their cables (`strdltn.faders.cables`) and the scopes
-// (`strdltn.faders.scopes`). View state, never in the song: a setting each, as a Switch the Faders page follows. The
-// buttons of the view's title bar and the Settings editor change the same value.
+// What the strips of the Faders show on demand, as a Switch each that the Faders page follows. View state, never in the
+// song. The scopes are a setting (`strdltn.faders.scopes`), changed by the button of the view's title bar or in Settings.
+// The back of the strips, with the jacks and the cables, is looked at for a moment: it is not kept, the Faders open on
+// their front.
 import { actions, type Disposable, settings } from '#host';
 import { extraOn, type FadersExtra } from '../shared/fadersView';
 import { Switch } from '../shared/switch';
 
 const SECTION = 'strdltn';
-const COMMANDS: Record<FadersExtra, string> = { cables: 'Cables', scopes: 'Scopes' };
+const SCOPES = `${SECTION}.faders.scopes`;
 
 export const FADERS_EXTRAS = ['cables', 'scopes'] as const;
 
 export type FadersExtras = Record<FadersExtra, Switch>;
 
-const read = (extra: FadersExtra): boolean => extraOn(settings.get(`${SECTION}.faders.${extra}`));
-const extraSwitch = (extra: FadersExtra) => new Switch(read(extra), (on) => void settings.set(`${SECTION}.faders.${extra}`, on));
+const readScopes = (): boolean => extraOn(settings.get(SCOPES));
 
-export const fadersExtras = (): FadersExtras => ({ cables: extraSwitch('cables'), scopes: extraSwitch('scopes') });
+export const fadersExtras = (): FadersExtras => ({ cables: new Switch(false), scopes: new Switch(readScopes(), (on) => void settings.set(SCOPES, on)) });
 
-/** The buttons of the title bar, and a change made in Settings. */
-export function registerFadersExtras(extras: FadersExtras): Disposable[] {
-	return FADERS_EXTRAS.flatMap((extra) => [
-		actions.register(`strdltn.faders.show${COMMANDS[extra]}`, () => extras[extra].set(true)),
-		actions.register(`strdltn.faders.hide${COMMANDS[extra]}`, () => extras[extra].set(false)),
+/** The commands, and a change made in Settings. */
+export function registerFadersExtras({ cables, scopes }: FadersExtras): Disposable[] {
+	return [
+		actions.register(`${SECTION}.faders.turn`, () => cables.set(!cables.on)),
+		actions.register(`${SECTION}.faders.showScopes`, () => scopes.set(true)),
+		actions.register(`${SECTION}.faders.hideScopes`, () => scopes.set(false)),
 		settings.onChange((touches) => {
-			if (touches(`${SECTION}.faders.${extra}`)) extras[extra].set(read(extra));
+			if (touches(SCOPES)) scopes.set(readScopes());
 		}),
-	]);
+	];
 }

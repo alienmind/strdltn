@@ -26,7 +26,7 @@ class MemoryStore implements Pick<Store, 'all' | 'put'> {
 export async function contractOfTheWeb(check: (label: string, actual: unknown, expected: unknown) => void): Promise<void> {
 	opened.store = new MemoryStore() as Pick<Store, 'all' | 'put'> as Store;
 	files.open(new Map(), new Map(), 'http://localhost/');
-	openValues(new Map(), { 'strdltn.faders.cables': true });
+	openValues(new Map(), { 'strdltn.faders.scopes': true });
 	const folder = here(ROOT).at('contract');
 	await disk.makeFolder(folder);
 	await runContract({ host: { actions, disk, project, settings, songs, stores }, folder, check });

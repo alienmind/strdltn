@@ -428,7 +428,7 @@ The Faders view reads your code. It never needs the song to play.
 | Knob mark | Beside the track when a MIDI knob is mapped, or with the pointer on the fader: maps a MIDI knob to that slider (section 6) |
 | M, S | Mute and solo. They write upstream's labels: `_kick:` mutes, `Skick:` solos |
 | Scope | Hidden until the pulse button in the title bar shows it. It jumps with the chain's notes while the song plays. Green with `._scope()` in the chain, a grey flat line without; a click adds or removes `._scope()` |
-| Jack | Hidden until the eye in the title bar shows it. Its tooltip says the chain's orbit |
+| Back | **Cables**, at the top right, turns all the strips around: behind each is its orbit and its jack |
 
 ### How the numbers are made
 
@@ -442,15 +442,16 @@ The Faders view reads your code. It never needs the song to play.
 ### Sidechain cables
 
 A chain with `.duck("2:3")` turns orbits 2 and 3 down each time it hits: the classic
-pumping of a kick against a bass. With the eye in its title bar open, the Faders view draws it as a cable from the kick's jack to
+pumping of a kick against a bass. Press **Cables** at the top right of the Faders view, or the dot beside a strip's name, and the
+strips turn around as a rack does. Behind, a cable runs from the kick's jack to
 every strip on those orbits, each cable in the color of the strip it plugs into. A cable flashes
 when the kick hits.
 
 - **Add one:** drag from a strip's jack onto another strip. The code gets the `.duck()`,
   and the target gets an `.orbit()` of its own if it had none.
 - **Remove one:** drag the cable off by its end.
-- **Hide them:** the eye again (`strdltn.faders.cables`). Jacks and cables are hidden at first: the faders get the
-  room and the computer has less to draw. The ducks stay in the code and keep working.
+- **Back to the faders:** press **Faders** in the same place. The view always opens on the faders. The ducks work whichever
+  side you look at.
 
 ### Macros, snapshots and LFOs
 
@@ -474,7 +475,6 @@ In the title bar of the Faders view, as icons (in the tab's title bar when the v
 |---|---|
 | Expand all / Collapse all (a box with + or -, the same icons as the song tab's Expand and Collapse of parts) | Unfolds every strip with all its sliders, or folds every strip back to its gain |
 | Palette | Writes the automatic track colors into the song as `// @color` comments. Greyed when every part has one |
-| Eye (open or closed) | Hides or shows the jacks and the sidechain cables (`strdltn.faders.cables`) |
 | Pulse | Hides or shows the scopes (`strdltn.faders.scopes`) |
 
 The dB numbers of the meters are on the Master strip; the other strips show the same tick marks without numbers.
@@ -849,7 +849,7 @@ On a Mac, Cmd in place of Ctrl.
 | `strdltn.editor.autocomplete` | The list of names while typing in the Strudel editor. Default on |
 | `strdltn.editor.partShading` | How a part's lines are marked in its color: `tint` (a light shade behind them), `box` or `off` |
 | `strdltn.browser.folders` | More folders whose songs show under Songs, each as a Place |
-| `strdltn.faders.cables`, `strdltn.faders.scopes` | The jacks and cables, and the scopes, of the Faders view. Default off |
+| `strdltn.faders.scopes` | The scopes of the Faders view. Default off |
 | `strdltn.devices.animations` | What moves by itself in the devices. Off saves CPU. Default on |
 | `strdltn.samplesFolder` | The folder of your samples. Default `samples` |
 | `strdltn.libFolder` | The folder of your snippets. Default `lib` |

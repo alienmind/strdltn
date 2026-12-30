@@ -702,15 +702,22 @@ has one; else the bar lines where the parts' clip selectors change run (`selecto
 lists them by index (`//   0 COUNTDOWN  1 INTRO ...`, `sectionNames`), else S1, S2.
 Record Automation is described under "Automation".
 
-**Layout.** Every strip puts its parts in the same eight rows of one grid (`.strips` in `mixer.css`; strips and groups are
+**Layout.** Every strip puts its parts in the same seven rows of one grid (`.strips` in `mixer.css`; strips and groups are
 subgrids of it): color bar (a click writes `// @color <name>`), header with fold arrow, name and duck mark, stack row, faders,
-LFO chips, buttons (M, S, L, A; LIM on Master), scope, jack. A row that no strip in sight uses has no height, the faders take
+LFO chips, buttons (M, S, L, A; LIM on Master), scope. A row that no strip in sight uses has no height, the faders take
 all that is left (at least 110px, then the strips scroll), and every meter starts and ends at the same height, also inside
 a group and on Master. A fader has three rows of its own: the peak of a metered one or the label of a slider, the track, the
 value (`typeValue` in `src/mixer/faderParts.ts`: a click makes it a text field, and the strips are not drawn again until
 it is closed). A gain that has no slider shows as the code has it (`gainTexts` in `src/shared/songParts.ts`, sent with the
-model). The bus of a stack is one button that lists its calls in a popover. Scopes and jacks are hidden by default, see
+model). The bus of a stack is one button that lists its calls in a popover. Scopes are hidden by default, see
 "Drawing in the Faders view".
+
+**The back.** The jacks and the cables are on the back of the strips, so they take no height from the faders. The button in the page's
+bar, the duck mark of a strip and `strdltn.faders.turn` turn the set around (`turn {}` to the host, `extra {cables}` back). `Turn`
+(`src/mixer/turn.ts`) turns the strips to 90 degrees, builds the other side while they are edge on, and turns them on from -90 to 0:
+the back is never drawn mirrored and each part keeps its place. With reduced motion, or in a hidden page, the side changes at once.
+The back of a strip (`backPlate` in `chainStrip.ts`) has the orbit and the jack; meters, faders and scopes are not made there. Which
+side shows is kept by the host until the window closes, not in a setting.
 
 **Look.** A strip and a Rack share their pieces, one copy each in `src/ui/`: `panel.css` (the night surface, its line, the
 part's color fading out of the top edge, the fold arrow drawn from `aria-expanded`), `headButton.css` (the square M, S, L, A
@@ -799,7 +806,7 @@ counts the frames that arrive while `demo.strudel` plays.
 
 **Cable colors.** A sidechain cable is a solid line in the track color of the strip it plugs into (`CableSpec.color`, the `--cable` variable on its SVG group), so each ducked orbit has its own color; its plugs, pill and label take the same color, and a duck hit brightens it. With one color for all, cables cannot be told apart. The cable in the hand stays the plain sidechain color.
 
-**Cable drags.** Every strip has one jack at its foot. The cables the chain sends (its
+**Cable drags.** Every strip has one jack on its back. The cables the chain sends (its
 duck) start there and the cables that duck it end there: two plugs on one strip are confusing.
 A drag from a jack where a cable ends pulls that cable off; from a jack with none, or
 with Alt held, it starts a new cable. A drag from it holds a cable
@@ -4164,16 +4171,14 @@ drawing, so typing elsewhere does not rebuild the cards under the hand. Observer
 The meters (`src/mixer/meters.ts`) draw at most once a frame and only a canvas whose picture changed (`meterPicture`
 in `src/shared/meter.ts`: the levels to a quarter dB and the clip mark); a peak number is written only when its text
 changes; sizes come from a `ResizeObserver`; colors from tokens (`--strdltn-meter-*`) read once and again on a theme
-change. The cables (`src/mixer/cables.ts`) keep the jack positions measured after a change of layout (a strip that
+change. The cables (`src/mixer/cables.ts`) keep the jack positions, measured by offsets (the turn does not change them) after a change of layout (a strip that
 resizes, folds or moves, the window, the fonts) instead of reading the layout every frame; the pulse of a duck cable is
 a CSS class for 140 ms, not a frame loop. Nothing on a strip that follows the level has a
 CSS transition: a transition on a value that changes 20 times a second animates on every display frame. The jacks with
-their cables and the scopes are hidden unless `strdltn.faders.cables` and `strdltn.faders.scopes` are on, settings because
-they are view state and never go into the song. `src/extension/fadersExtras.ts` makes each a `Switch` that the buttons of
-the title bar and the Settings editor both change, sent to the page as `extra`. Hidden, no jack and no scope canvas is
+their cables are made only while the strips show their back, and the scopes only with `strdltn.faders.scopes`: view state, never in
+the song. `src/extension/fadersExtras.ts` has a `Switch` for each, sent to the page as `extra`. Hidden, no jack and no scope canvas is
 made, `CableLayer` builds no cable, observes no strip and runs no spring loop, and no pulse starts; a mark at a strip's
-name says that it ducks or is ducked (`duckHint`, `src/shared/fadersView.ts`). The strips take the room
-kept for the cables. The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
+name says that it ducks or is ducked (`duckHint`, `src/shared/fadersView.ts`). The pump scopes (`src/mixer/scopes.ts`, `PumpScopes`, history in
 `src/shared/pump.ts`) draw once a frame and only the scopes with a new level, keyed by the part's label.
 
 ### Strips that follow the cursor

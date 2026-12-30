@@ -15,7 +15,7 @@ export async function runMixerModel(t: Ctx): Promise<void> {
 		ducks: mixer.model.ducks.map((d) => `${must(mixer.model!.chains[d.from], `chain ${d.from}`).name}->${d.to === undefined ? 'empty' : must(mixer.model!.chains[d.to], `chain ${d.to}`).name}@${d.orbit}`),
 		global: mixer.model.global.length,
 	};
-	// The panel tall enough for the whole Mixer, cables included: the editor is made lower, a step at a time, until
+	// The panel tall enough for the whole Mixer: the editor is made lower, a step at a time, until
 	// the Mixer's strips stop scrolling. The panel's height is not the same from run to run (about 290 px in a full
 	// run, 420 in a quick one, at 1920x1200), and VS Code has no command that sets it. Growing the focused panel
 	// with workbench.action.increaseViewSize was tried and dropped: in a full run it grew the editor instead.
@@ -33,12 +33,33 @@ export async function runMixerModel(t: Ctx): Promise<void> {
 		steps.panelFits = { shrinks, scrolls: state?.scrolls, fits: state?.fits };
 	}
 	steps.mixerFolded = await api.mixerShow([]);
-	// Every sidechain cable in its own color (the color of the strip it plugs into), and every strip whole in the panel.
-	steps.mixerCables = (() => {
-		const state = api.mixer().state;
-		const colors = state?.cableColors ?? [];
-		return { cables: state?.cables, colors, distinct: new Set(colors).size, fits: state?.fits };
-	})();
+	await runMixerBack(t);
+}
+
+/** FADERS-BACK: the strips turned around show a jack each and the cables, no fader, in the same height; and back. */
+async function runMixerBack(t: Ctx): Promise<void> {
+	const { api, steps, until, expect, shot } = t;
+	const now = () => api.mixer().state;
+	const faders = () => now()?.strips.reduce((sum, strip) => sum + strip.faders, 0) ?? -1;
+	const front = { strips: now()?.strips.length ?? -1, faders: faders() };
+	expect('FADERS-BACK', 'the front has faders and makes no jack or cable', front.faders > 0 && now()?.jacks === 0 && now()?.cables === 0, true);
+	await vscode.commands.executeCommand('strdltn.faders.turn');
+	try {
+		await until(() => now()?.jacks === front.strips && (now()?.cables ?? 0) > 0, 5000);
+		// Every sidechain cable in its own color, the color of the strip it plugs into.
+		const colors = now()?.cableColors ?? [];
+		steps.mixerCables = { cables: now()?.cables, colors, distinct: new Set(colors).size, fits: now()?.fits };
+		expect('FADERS-BACK', 'behind, a jack per part and no fader', JSON.stringify([now()?.jacks, faders()]), JSON.stringify([front.strips, 0]));
+		expect('FADERS-BACK', 'a cable per duck of the song', now()?.cables, api.mixer().model?.ducks.filter((duck) => duck.to !== undefined).length);
+		expect('FADERS-BACK', 'the back needs no more height than the front', now()?.scrolls, false);
+		// For the picture only: the second half of the turn, which the page does not report.
+		await sleep(400);
+		await shot('mixer-back');
+	} finally {
+		await vscode.commands.executeCommand('strdltn.faders.turn');
+	}
+	await until(() => now()?.jacks === 0 && faders() === front.faders, 5000);
+	expect('FADERS-BACK', 'turned again, the faders are there', JSON.stringify([now()?.jacks, now()?.cables, faders()]), JSON.stringify([0, 0, front.faders]));
 }
 
 /** The Mixer moved to a tab, a window and back. */
@@ -50,7 +71,7 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 	steps.mixerUnfolded = shown;
 	expect('G6', 'growl has a second slider and unfolds', shown?.strips.find((s) => s.name === 'growl')?.unfolded, true);
 	expect('G6', 'bass has only its gain and stays folded', shown?.strips.find((s) => s.name === 'bass')?.unfolded, false);
-	// For the picture only: mixerShow resolves on the page's report, the cables are drawn on the frame after.
+	// For the picture only: mixerShow resolves on the page's report, the meters are drawn on the frame after.
 	await sleep(300);
 	await shot('mixer-unfolded');
 	await hiddenExtras(t);
@@ -81,24 +102,21 @@ export async function runMixerPlaces(t: Ctx): Promise<void> {
 	save();
 }
 
-/** FADERS-EXTRAS: the scopes and the jacks hidden from the title bar are not made at all, and come back. */
+/** FADERS-EXTRAS: the scopes hidden from the title bar are not made at all, and come back. */
 async function hiddenExtras(t: Ctx): Promise<void> {
 	const { api, until, expect, shot } = t;
-	const made = () => ({ scopes: api.mixer().state?.scopes ?? -1, jacks: api.mixer().state?.jacks ?? -1, cables: api.mixer().state?.cables ?? -1 });
-	const total = () => Object.values(made()).reduce((sum, n) => sum + n, 0);
+	const made = () => api.mixer().state?.scopes ?? -1;
 	const before = made();
 	try {
-		await vscode.commands.executeCommand('strdltn.faders.hideCables');
 		await vscode.commands.executeCommand('strdltn.faders.hideScopes');
-		await until(() => total() === 0, 5000);
-		expect('FADERS-EXTRAS', 'hidden, no scope, jack or cable is made', JSON.stringify(made()), JSON.stringify({ scopes: 0, jacks: 0, cables: 0 }));
+		await until(() => made() === 0, 5000);
+		expect('FADERS-EXTRAS', 'hidden, no scope is made', made(), 0);
 		await shot('mixer-plain');
 	} finally {
-		await vscode.commands.executeCommand('strdltn.faders.showCables');
 		await vscode.commands.executeCommand('strdltn.faders.showScopes');
 	}
-	await until(() => JSON.stringify(made()) === JSON.stringify(before), 5000);
-	expect('FADERS-EXTRAS', 'shown again, as many as before', JSON.stringify(made()), JSON.stringify(before));
+	await until(() => made() === before, 5000);
+	expect('FADERS-EXTRAS', 'shown again, as many as before', made(), before);
 }
 
 /** M, S, G, BPM and cables on a scratch song. */

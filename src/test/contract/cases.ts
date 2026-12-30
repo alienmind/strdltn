@@ -182,7 +182,7 @@ async function unsavedSongs({ host: { songs }, check }: Contract): Promise<void>
 }
 
 async function remembers({ host: { settings, stores }, check }: Contract): Promise<void> {
-	const [group, key] = ['strdltn.faders', 'strdltn.faders.cables'];
+	const [group, key] = ['strdltn.faders', 'strdltn.faders.scopes'];
 	await settings.set(key, undefined);
 	const given = settings.get<boolean>(key);
 	const heard: boolean[][] = [];

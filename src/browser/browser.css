@@ -15,8 +15,6 @@
 /* A row under a finger. */
 @media (pointer: coarse) {
 	:root { --row: 38px; --row-tall: 114px; }
-	/* Two settings, not filters: a small screen has them in Settings alone. */
-	body .view-toggles { display: none; }
 }
 
 * {
@@ -1177,6 +1175,10 @@ svg {
 	flex-wrap: wrap;
 	gap: 6px;
 	padding: 0 8px 6px 10px;
+}
+/* Two settings, not filters: a small screen has them in Settings alone. */
+@media (pointer: coarse) {
+	.view-toggles { display: none; }
 }
 
 .colorbar {

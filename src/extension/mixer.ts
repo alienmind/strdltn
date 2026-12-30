@@ -284,6 +284,8 @@ export class MixerView implements Surface {
 		switch (message.type) {
 			case 'ready':
 				return this.ready();
+			case 'turn':
+				return this.actions.extras?.cables.set(!this.actions.extras.cables.on);
 			case 'limiter':
 			case 'mapMode':
 				return (message.type === 'limiter' ? this.actions.limiter : this.actions.machine?.mapMode)?.set(message.on);

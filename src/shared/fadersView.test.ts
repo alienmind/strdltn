@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { duckHint, extraOn, jackHint } from './fadersView.ts';
 
-test('fadersView: cables and scopes are hidden unless the setting is true', () => {
+test('fadersView: the scopes are hidden unless the setting is true', () => {
 	assert.equal(extraOn(undefined), false);
 	assert.equal(extraOn('yes'), false);
 	assert.equal(extraOn(true), true);

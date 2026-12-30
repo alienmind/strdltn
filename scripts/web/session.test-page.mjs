@@ -23,7 +23,7 @@ export async function testSession({ js, click, shot, press }, { text, replaceTex
 	await click('.tabs [data-command="strdltn.view.session"]');
 	await shows('three scenes', `document.querySelectorAll('.session .scene').length === 3`);
 	const before = await scenes();
-	await click(`document.querySelector('.session .slot.filled')`);
+	await click('.session .slot.filled');
 	await go('ArrowDown', 'ArrowDown');
 	check('the arrow keys move the selected cell down', (await picked()) === 'High', await picked());
 	await press('x', 'KeyX', CTRL);

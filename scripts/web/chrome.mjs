@@ -107,7 +107,7 @@ function driver({ send }) {
 		},
 		/** `held`: 1 Alt, 2 Ctrl, 4 Meta, 8 Shift. */
 		press: async (key, code, held = 0, text = undefined) => {
-			const windowsVirtualKeyCode = { Enter: 13, Escape: 27, Tab: 9 }[key] ?? key.toUpperCase().charCodeAt(0);
+			const windowsVirtualKeyCode = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 }[key] ?? key.toUpperCase().charCodeAt(0);
 			await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, modifiers: held, windowsVirtualKeyCode, text });
 			await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers: held, windowsVirtualKeyCode });
 		},

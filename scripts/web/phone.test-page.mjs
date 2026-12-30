@@ -50,7 +50,7 @@ export async function testPhone(tab, base, check) {
 	await click(`([...document.querySelectorAll('.menu-item')].find((one) => one.textContent === 'Devices'))`);
 	check('its Devices fill the page', (await shows('the devices', `document.querySelectorAll('.view-devices .panel.rack').length === 1`)) && (await only('panel')) && (await lit()) === 'devices', await parts());
 
-	await click(`([...document.querySelectorAll('.phone-part')].find((one) => one.textContent === 'grow'))`);
+	await click(`([...document.querySelectorAll('.phone-part')].find((one) => one.textContent === 'growl'))`);
 	const knob = `document.querySelector('.view-devices .knob-cell:not(.disabled)')`;
 	await shows('a knob', `!!${knob}`);
 	await js(`${knob}.scrollIntoView({ block: 'center', inline: 'center' })`);

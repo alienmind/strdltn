@@ -69,9 +69,8 @@ its authors.
 
 ## 1. Getting started
 
-**Install.** Download `strdltn.vsix` from the
-[latest release](https://github.com/alienmind/strdltn/releases/latest). In VS Code, open the
-Extensions view, press `...` and choose "Install from VSIX...".
+**Install.** In VS Code, open the Extensions view, search for `strdltn` and press Install. Or download `strdltn.vsix` from the
+[latest release](https://github.com/alienmind/strdltn/releases/latest), press `...` in that view and choose "Install from VSIX...".
 
 **Welcome.** The first time the extension starts, a Welcome tab opens with a short tour:
 **Play the demo song** opens the song "On My Way to Hell" and plays it, and each card has a **Try it**
@@ -125,6 +124,41 @@ hide while another kind of file is in front and no song plays, and come back wit
 `alienmind.strdltn` in your music repository
 ([the lines are in the README](https://github.com/alienmind/strdltn#install)), then press Code, Codespaces, "Create
 codespace". The sound comes out of your browser. MIDI works on desktop VS Code only.
+
+### What it needs
+
+**Editor:** VS Code 1.95 or later, on the desktop, in a browser (vscode.dev) or in Codespaces. VSCodium and other
+builds of Code - OSS work too (install the `.vsix` as above). The experimental engine page
+(`strdltn.experimental.engineHost`) needs a desktop VS Code with the integrated browser, 1.109 or later (only 1.149
+was tried); a build without it, a remote window or vscode.dev plays the songs in their editors and says so once.
+
+**Operating system:**
+
+| System | Works | Notes |
+|---|---|---|
+| Windows 10 or 11, x64 | Yes, the system we test on | MIDI and the audio priority helper are in the extension |
+| Windows on ARM (arm64) | Expected | Its binaries are built, not tried on a device |
+| macOS, Intel or Apple silicon | Expected | MIDI is in the extension, unsigned like upstream's; the priority helper does not exist for macOS |
+| Linux x64 or arm64, glibc | Yes, tried on CachyOS | MIDI needs `libasound.so.2` (ALSA). Real-time priority needs your user in an `audio` or `realtime` group; strdltn says what to do |
+| Linux with musl (Alpine) | Partly | No MIDI |
+| Codespaces, vscode.dev | Yes | Sound plays in your browser; no MIDI hardware |
+
+**Hardware**, from what we measured with the 64-bar test song and every view open:
+
+| | Minimum | Better |
+|---|---|---|
+| CPU | 4 cores or threads at full clock | More cores. On 2 slow cores songs stutter without the priority helper |
+| Memory | 8 GB | 16 GB. VS Code with a song and every view open uses about 2-2.3 GB |
+| Power | A laptop on the performance or balanced power profile | On power saver a laptop can run at a fifth of its speed, and songs break up |
+
+What helps when a song stutters is in section 14, "Song stutters".
+
+### A song is a program
+
+Strudel code is JavaScript, here as on strudel.cc: playing a song runs it. In strdltn a song
+runs in a page of its own that reads only its samples, its firmwares and the pack cache, not the rest of your workspace,
+but it can use the network. Play songs from people you trust, or read them first. VS Code's Workspace Trust question
+covers the folder a song came in.
 
 ## 2. The screen at a glance
 
